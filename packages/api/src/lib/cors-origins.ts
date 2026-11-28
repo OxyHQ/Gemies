@@ -32,7 +32,8 @@ import { log } from './logger.js';
  * preview build, anything sharing the suffix — is not admitted by an entry
  * here, which is the intent.
  *
- * `mention.earth` reads the public model catalogue before it opens a chat
+ * Mention (`mention.earth`, and its second web host `mention.org`) reads the
+ * public model catalogue before it opens a chat
  * through `/v1`. The latter has its own public CORS policy; the catalogue goes
  * through this exact-origin allowlist, so both surfaces have to admit Mention
  * for that browser flow to work.
@@ -44,6 +45,7 @@ export const PRODUCTION_ORIGINS: readonly string[] = [
   'https://alia.onl',
   'https://console.alia.onl',
   'https://mention.earth',
+  'https://mention.org',
   // Inbosh (the Oxy email client). inbox.oxy.so rides the `*.oxy.so` family; inbo.sh does not.
   'https://inbo.sh',
 ];

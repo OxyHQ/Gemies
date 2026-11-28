@@ -184,17 +184,20 @@ describe('the internal-routes CORS middleware', () => {
     ).toContain('x-oxy-app-assertion');
   });
 
-  it('allows Mention to read the catalogue over GET and preflight', async () => {
-    expect(await ask(MOUNTS.shipped, 'https://mention.earth')).toEqual({
-      status: 200,
-      allowOrigin: 'https://mention.earth',
-      allowCredentials: 'true',
-    });
-    expect(await ask(MOUNTS.shipped, 'https://mention.earth', 'OPTIONS')).toEqual({
-      status: 204,
-      allowOrigin: 'https://mention.earth',
-      allowCredentials: 'true',
-    });
+  it('allows Mention, on both of its web hosts, to read the catalogue over GET and preflight', async () => {
+    for (const origin of ['https://mention.earth', 'https://mention.org']) {
+      expect(await ask(MOUNTS.shipped, origin)).toEqual({
+        status: 200,
+        allowOrigin: origin,
+        allowCredentials: 'true',
+      });
+      expect(await ask(MOUNTS.shipped, origin, 'OPTIONS')).toEqual({
+        status: 204,
+        allowOrigin: origin,
+        allowCredentials: 'true',
+      });
+    }
+    expect((await ask(MOUNTS.shipped, 'https://mention.org.evil.example')).allowOrigin).toBeNull();
   });
 
   it('allows the Gemies web app, but not www, over GET and preflight', async () => {
