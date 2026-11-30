@@ -18,6 +18,8 @@
   ],
   "packageManager": "bun@1.4.3",
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "verify": "bun scripts/pre-push.mjs --all",
     "dev": "bun run --filter '*' dev",
     "dev:app": "bun run --filter @alia/app dev -- --clear --tunnel",
     "dev:api": "bun run --filter @alia/api dev",
