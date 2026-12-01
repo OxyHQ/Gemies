@@ -82,7 +82,7 @@ const SHELL_HEAD = [
   `<meta property="og:image" content="${SHARE_IMAGE}" />`,
   '<meta property="og:image:width" content="1200" />',
   '<meta property="og:image:height" content="630" />',
-  '<meta property="og:image:alt" content="The Gemies: a pink clover, a green frog, a paperclip, a yellow triangle and a purple cloud on a stone by a pond" />',
+  '<meta property="og:image:alt" content="Two people arrange a pink clover, a green frog and a silver paperclip." />',
   '<meta name="twitter:card" content="summary_large_image" />',
   '<meta name="twitter:title" content="Gemies" />',
   `<meta name="twitter:description" content="${DESCRIPTION}" />`,
