@@ -834,7 +834,7 @@ jobs:
           rm "$RUNNER_TEMP/api-image/inspect.json"
 
       - name: Retain the tested API candidate
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: api-image-arm64-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/api-image/
