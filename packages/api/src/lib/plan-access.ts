@@ -59,6 +59,7 @@ import {
 } from '../db/billing/subscriptionRepository.js';
 import { getPlanFeatures, type PlanFeatureData } from './gateway-client.js';
 import { TTLCache } from './ttl-cache.js';
+import { readSharedOneCredits } from './shared-one-credits';
 
 export interface Entitlements {
   features: Record<string, boolean | number>;
@@ -146,7 +147,45 @@ function planFrom(
   };
 }
 
-export async function getUserEntitlements(userId: string): Promise<Entitlements> {
+export async function getUserEntitlements(
+  userId: string,
+  onePlanId?: string | null,
+): Promise<Entitlements> {
+  const [standalone, sharedPlan] = await Promise.all([
+    getStandaloneEntitlements(userId),
+    onePlanId === undefined
+      ? readSharedOneCredits(userId).then((balance) => balance?.productAllowance?.planId)
+      : onePlanId,
+  ]);
+  if (!sharedPlan || sharedPlan === standalone.planId) return standalone;
+  return {
+    ...standalone,
+    features: combineFeatures(
+      await getPlanFeatures(sharedPlan),
+      Object.entries(standalone.features),
+    ),
+  };
+}
+
+function combineFeatures(
+  planFeatures: PlanFeatureData[],
+  initial: [string, boolean | number][] = [],
+): Record<string, boolean | number> {
+  const features = new Map(initial);
+  for (const feature of planFeatures) {
+    if (feature.enabled === false) continue;
+    const existing = features.get(feature.featureId);
+    features.set(
+      feature.featureId,
+      feature.limitValue == null
+        ? true
+        : Math.max(typeof existing === 'number' ? existing : 0, feature.limitValue),
+    );
+  }
+  return Object.fromEntries(features);
+}
+
+async function getStandaloneEntitlements(userId: string): Promise<Entitlements> {
   const cached = cache.get(userId);
   if (cached) return cached;
 
@@ -161,14 +200,7 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
   );
   const planFeatures = allPlanFeatures.filter((pf) => pf.enabled !== false);
 
-  const features: Record<string, boolean | number> = {};
-  for (const pf of planFeatures) {
-    if (pf.limitValue != null) {
-      features[pf.featureId] = Math.max((features[pf.featureId] as number) || 0, pf.limitValue);
-    } else {
-      features[pf.featureId] = true;
-    }
-  }
+  const features = combineFeatures(planFeatures);
 
   const highestPlan =
     planIds.includes('free') && planIds.length === 1

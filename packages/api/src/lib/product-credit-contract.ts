@@ -31,8 +31,13 @@ export const productCreditAdapterSchema = z
     'Individual offer mappings must be unique',
   );
 export type ProductCreditAdapter = z.infer<typeof productCreditAdapterSchema>;
+export function sharedOneCreditsEnabled(): boolean {
+  return process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER === 'shared_oxy_v1';
+}
+
 export function configuredProductCreditAdapter(): ProductCreditAdapter | null {
   const value = process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
+  if (sharedOneCreditsEnabled() || value === 'disabled') return null;
   return value ? productCreditAdapterSchema.parse(JSON.parse(value)) : null;
 }
 export interface ProductCreditSnapshot {
@@ -114,4 +119,18 @@ export function configuredProductCheckout() {
       billingPeriod: offer.billingPeriod ?? 'monthly',
     })),
   };
+}
+
+/**
+ * Oxy could not say whether this account holds a product grant: an outage, a
+ * timeout, a 5xx or an unreadable answer. It is NOT "no grant" — that is Oxy
+ * answering 403/404, after which legacy free and purchased funding applies —
+ * so it is never folded into the legacy path. Callers answer it 503.
+ */
+export class ProductCreditAuthorityUnavailableError extends Error {
+  readonly code = 'product_credit_authority_unavailable';
+  constructor(cause: unknown) {
+    super('Product credit authority is temporarily unavailable', { cause });
+    this.name = 'ProductCreditAuthorityUnavailableError';
+  }
 }

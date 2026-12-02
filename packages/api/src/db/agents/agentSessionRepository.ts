@@ -204,9 +204,11 @@ function toCreditReservation(row: AgentSessionRow): AgentSessionCreditReservatio
     ...(row.creditReservationProductAllocationId
       ? { productAllocationId: row.creditReservationProductAllocationId }
       : {}),
-    grantKind: row.creditReservationProductAllocationId
-      ? 'product_allowance'
-      : fundingSourceOf(initialFreeCredits),
+    grantKind: row.creditReservationSharedProduct
+      ? 'shared_product_allowance'
+      : row.creditReservationProductAllocationId
+        ? 'product_allowance'
+        : fundingSourceOf(initialFreeCredits),
   };
 }
 
@@ -689,6 +691,8 @@ function agentSessionValues(input: CreateAgentSessionInput): typeof agentSession
     ...(input.creditReservation !== undefined && {
       creditReservationOperationId: input.creditReservation.operationId ?? null,
       creditReservationProductAllocationId: input.creditReservation.productAllocationId ?? null,
+      creditReservationSharedProduct:
+        input.creditReservation.grantKind === 'shared_product_allowance',
       creditReservationOxyUserId: input.creditReservation.userId,
       creditReservationCreditsReserved: input.creditReservation.creditsReserved,
       creditReservationInitialFreeCredits: input.creditReservation.initialFreeCredits,

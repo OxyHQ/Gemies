@@ -1,3 +1,4 @@
+import { readSharedOneCredits } from '../shared-one-credits';
 import { randomUUID } from 'node:crypto';
 import { hostAwaitsResults, parseHostRequest, type HostRequest } from '../host-tools.js';
 import { productCreditPlanId } from '../product-credit-contract';
@@ -970,9 +971,11 @@ export async function buildChatRequestContext(
           const productCreditSnapshot = readSnapshot
             ? await productCreditSnapshotOrNone(readSnapshot)
             : undefined;
+          const shared = await readSharedOneCredits(creditAccountId);
           const window = await usageWindowFor(
             creditAccountId,
-            productCreditPlanId(productCreditSnapshot, creditAccountId),
+            shared?.productAllowance?.planId ??
+              productCreditPlanId(productCreditSnapshot, creditAccountId),
           );
           if (window?.exhausted) {
             return {

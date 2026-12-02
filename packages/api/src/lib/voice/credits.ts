@@ -17,9 +17,9 @@ import {
   creditsForCost,
   finalizeFixedCredits,
   refundReservation,
-  reserveCredits,
   type CreditReservation,
 } from '../credits-manager.js';
+import { reserveBackgroundProductCredits } from '../product-credit-access.js';
 import { log } from '../logger.js';
 
 /** How many minutes one reservation holds. */
@@ -32,7 +32,7 @@ export interface VoiceCreditDeps {
 }
 
 const DEFAULT_DEPS: VoiceCreditDeps = {
-  reserve: (userId, credits) => reserveCredits(userId, credits),
+  reserve: (userId, credits) => reserveBackgroundProductCredits(userId, credits),
   finalize: (reservation, credits) => finalizeFixedCredits(reservation, credits, 'voice'),
   refund: (reservation) => refundReservation(reservation),
 };

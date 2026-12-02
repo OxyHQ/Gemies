@@ -734,6 +734,7 @@ describe('a cost record says which balance funded it (#139 ws12)', () => {
       'free_allowance',
       'paid_balance',
       'product_allowance',
+      'shared_product_allowance',
     ]);
 
     // I10 restates the historical zero-table gate for the one durable
@@ -804,7 +805,7 @@ describe('a cost record says which balance funded it (#139 ws12)', () => {
     );
     expect(codeOfFile(path.join(REPO_ROOT, API_SRC, 'lib/credits-manager.ts'))).toContain(
       snippet(
-        "const grantKind: CreditFundingSource = productAllocationId ? 'product_allowance' : fundingSourceOf(reserveResult.creditsFree);",
+        "const grantKind: CreditFundingSource = shared ? 'shared_product_allowance' : productAllocationId ? 'product_allowance' : fundingSourceOf(reserveResult.creditsFree);",
       ),
     );
     // A queued session holding a product allocation rebuilds that source;
@@ -813,7 +814,7 @@ describe('a cost record says which balance funded it (#139 ws12)', () => {
       codeOfFile(path.join(REPO_ROOT, API_SRC, 'db/agents/agentSessionRepository.ts')),
     ).toContain(
       snippet(
-        "grantKind: row.creditReservationProductAllocationId ? 'product_allowance' : fundingSourceOf(initialFreeCredits)",
+        "grantKind: row.creditReservationSharedProduct ? 'shared_product_allowance' : row.creditReservationProductAllocationId ? 'product_allowance' : fundingSourceOf(initialFreeCredits)",
       ),
     );
   });

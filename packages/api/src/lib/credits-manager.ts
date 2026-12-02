@@ -1,3 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import { sharedOneCreditsEnabled } from './product-credit-contract';
+import {
+  readSharedOneCredits,
+  reserveSharedOneCredits,
+  settleSharedOneCredits,
+} from './shared-one-credits';
 import {
   reserveProductCreditAllocation,
   settleProductCreditAllocation,
@@ -178,11 +185,19 @@ export async function reserveCredits(
      */
     let operationId: string | undefined;
     let productAllocationId: string | undefined;
+    let shared = false;
     const reserveResult =
       admission === undefined
         ? await spendCreditsFreeFirst(getDb(), userId, amount)
         : await reservationTransaction(admission.executor, async (tx) => {
-            let balance = await spendCreditsFreeFirst(tx, userId, amount);
+            const sharedOperationId = sharedOneCreditsEnabled() ? randomUUID() : undefined;
+            shared =
+              sharedOperationId !== undefined &&
+              (await reserveSharedOneCredits(userId, sharedOperationId, amount)) === 'reserved';
+            let balance = shared
+              ? await findUserCredits(tx, userId)
+              : await spendCreditsFreeFirst(tx, userId, amount);
+            if (shared && !balance) throw new Error('Shared credit account is unavailable');
             if (balance === null && admission.productCreditSnapshot) {
               const allocation = await reserveProductCreditAllocation(
                 tx,
@@ -227,6 +242,7 @@ export async function reserveCredits(
               const [operation] = await tx
                 .insert(creditOperations)
                 .values({
+                  ...(shared ? { id: sharedOperationId } : {}),
                   userId,
                   bookId: book.id,
                   aliaRequestId: admission.aliaRequestId ?? null,
@@ -234,9 +250,11 @@ export async function reserveCredits(
                   capturedAt: new Date(book.capturedAt),
                   status: 'admitted',
                   creditsReserved: amount,
-                  grantKind: productAllocationId
-                    ? 'product_allowance'
-                    : fundingSourceOf(balance.creditsFree),
+                  grantKind: shared
+                    ? 'shared_product_allowance'
+                    : productAllocationId
+                      ? 'product_allowance'
+                      : fundingSourceOf(balance.creditsFree),
                   productAllocationId,
                   initialFreeCredits: balance.creditsFree,
                   initialPaidCredits: balance.creditsPaid,
@@ -267,9 +285,11 @@ export async function reserveCredits(
      * decision, not a balance one, and the repository's whole contract is that
      * each balance change is one statement returning the row it wrote.
      */
-    const grantKind: CreditFundingSource = productAllocationId
-      ? 'product_allowance'
-      : fundingSourceOf(reserveResult.creditsFree);
+    const grantKind: CreditFundingSource = shared
+      ? 'shared_product_allowance'
+      : productAllocationId
+        ? 'product_allowance'
+        : fundingSourceOf(reserveResult.creditsFree);
 
     log.credits.info({ amount, userId, grantKind }, 'Reserved credits for user');
     log.credits.info(
@@ -461,6 +481,26 @@ export async function finalizeFixedCredits(
   return settled;
 }
 
+async function sharedSettlementResult(userId: string, creditsCharged: number) {
+  // The settlement is already durable in Oxy. A failed display read must not undo the local receipt.
+  const balance = await readSharedOneCredits(userId).catch(() => null);
+  return {
+    creditsCharged,
+    creditsRemaining: (balance?.productAllowance?.remaining ?? 0) + (balance?.topUpCredits ?? 0),
+  };
+}
+
+async function settleSharedReservation(
+  reservation: CreditReservation,
+  operationId: string,
+  credits: number,
+) {
+  return sharedSettlementResult(
+    reservation.userId,
+    await settleSharedOneCredits(reservation.userId, operationId, credits),
+  );
+}
+
 async function settleFixedCredits(
   reservation: CreditReservation,
   credits: number,
@@ -496,6 +536,11 @@ async function settleFixedCredits(
         operation.pricingRule !== null
       )
         throw new Error('Conflicting fixed credit settlement replay');
+      if (operation.grantKind === 'shared_product_allowance') {
+        if (operation.creditsCharged === null)
+          throw new Error('Shared credit settlement is incomplete');
+        return sharedSettlementResult(reservation.userId, operation.creditsCharged);
+      }
       if (operation.productAllocationId) {
         const { productCreditAllocations } = await import(
           '../db/schema/product-credit-allocations'
@@ -524,17 +569,20 @@ async function settleFixedCredits(
         creditsRemaining: balance.creditsFree + balance.creditsPaid,
       };
     }
-    const result = operation.productAllocationId
-      ? await settleProductCreditAllocation(
-          tx,
-          reservation.userId,
-          operation.productAllocationId,
-          operation.creditsReserved,
-          chargeable,
-          new Date(),
-          refreshed,
-        )
-      : await _adjustReservation(reservation, chargeable, label, tx);
+    const result =
+      operation.grantKind === 'shared_product_allowance'
+        ? await settleSharedReservation(reservation, operation.id, chargeable)
+        : operation.productAllocationId
+          ? await settleProductCreditAllocation(
+              tx,
+              reservation.userId,
+              operation.productAllocationId,
+              operation.creditsReserved,
+              chargeable,
+              new Date(),
+              refreshed,
+            )
+          : await _adjustReservation(reservation, chargeable, label, tx);
     await tx
       .update(creditOperations)
       .set({
@@ -729,6 +777,11 @@ async function settleTrackedReservation(
         operation.reasoningTokens !== (usage.reasoningTokens ?? 0)
       )
         throw new Error('Conflicting credit settlement replay');
+      if (operation.grantKind === 'shared_product_allowance') {
+        if (operation.creditsCharged === null)
+          throw new Error('Shared credit settlement is incomplete');
+        return sharedSettlementResult(reservation.userId, operation.creditsCharged);
+      }
       if (operation.productAllocationId) {
         const { productCreditAllocations } = await import(
           '../db/schema/product-credit-allocations'
@@ -763,16 +816,19 @@ async function settleTrackedReservation(
     }
     const book = await loadCreditPriceBook(tx, operation.bookId);
     const needed = await calculateCredits(usage, modelId, book);
-    if (operation.productAllocationId) {
-      const result = await settleProductCreditAllocation(
-        tx,
-        reservation.userId,
-        operation.productAllocationId,
-        operation.creditsReserved,
-        needed,
-        new Date(),
-        refreshedProductSnapshot,
-      );
+    if (operation.productAllocationId || operation.grantKind === 'shared_product_allowance') {
+      const result =
+        operation.grantKind === 'shared_product_allowance'
+          ? await settleSharedReservation(reservation, operation.id, needed)
+          : await settleProductCreditAllocation(
+              tx,
+              reservation.userId,
+              operation.productAllocationId ?? '',
+              operation.creditsReserved,
+              needed,
+              new Date(),
+              refreshedProductSnapshot,
+            );
       await tx
         .update(creditOperations)
         .set({
@@ -841,14 +897,18 @@ export async function refundTrackedReservation(
   await reservationTransaction(executor, async (tx) => {
     const operation = await lockCreditOperation(tx, reservation);
     if (operation.status !== 'admitted') return;
-    if (operation.productAllocationId) {
-      await settleProductCreditAllocation(
-        tx,
-        reservation.userId,
-        operation.productAllocationId,
-        operation.creditsReserved,
-        0,
-      );
+    if (operation.productAllocationId || operation.grantKind === 'shared_product_allowance') {
+      if (operation.grantKind === 'shared_product_allowance') {
+        await settleSharedOneCredits(reservation.userId, operation.id, 0);
+      } else if (operation.productAllocationId) {
+        await settleProductCreditAllocation(
+          tx,
+          reservation.userId,
+          operation.productAllocationId,
+          operation.creditsReserved,
+          0,
+        );
+      }
       await tx
         .update(creditOperations)
         .set({ status: 'refunded', creditsRequested: 0, creditsCharged: 0, settledAt: new Date() })

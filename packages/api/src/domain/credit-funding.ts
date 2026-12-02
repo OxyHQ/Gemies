@@ -40,6 +40,7 @@ export const CREDIT_FUNDING_SOURCES = [
   'free_allowance',
   'paid_balance',
   'product_allowance',
+  'shared_product_allowance',
 ] as const;
 export type CreditFundingSource = (typeof CREDIT_FUNDING_SOURCES)[number];
 

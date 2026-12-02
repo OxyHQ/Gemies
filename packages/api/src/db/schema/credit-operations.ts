@@ -86,7 +86,7 @@ export const creditOperations = pgTable(
     index('credit_operations_user_idx').on(t.userId, t.capturedAt),
     check(
       'credit_operations_funding_check',
-      sql`${t.grantKind} IN ('free_allowance', 'paid_balance', 'product_allowance') AND ${t.initialFreeCredits} >= 0 AND ${t.initialPaidCredits} >= 0`,
+      sql`${t.grantKind} IN ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance') AND ${t.initialFreeCredits} >= 0 AND ${t.initialPaidCredits} >= 0`,
     ),
     check(
       'credit_operation_product_source',
