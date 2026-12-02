@@ -71,19 +71,23 @@ describe('room preparation', () => {
     expect(h.enqueue).not.toHaveBeenCalled();
     await room.abandon();
   });
-  it('queues selection, not a roster-wide round, with no bearer or task in its data', async () => {
-    const room = await prepareRoom(input);
+  it('queues reviewed participation with the full roster and no bearer or task', async () => {
+    const memberAgentIds = ['s', 'e', 'third'];
+    const room = await prepareRoom({ ...input, memberAgentIds });
     expect(room.ready).toBe(true);
     await room.start();
     expect(h.enqueue).toHaveBeenCalledOnce();
     const job = h.enqueue.mock.calls[0]?.[0];
     expect(job).toMatchObject({
-      version: 2,
+      version: 3,
       phase: 'select',
       triggerId: 'row-p',
       speakerId: '',
       pending: [],
     });
+    expect(job.roster.map((member: { info: { id: string } }) => member.info.id)).toEqual(
+      memberAgentIds,
+    );
     expect(JSON.stringify(job)).not.toContain('PRIVATE_BEARER');
     expect(job.roster[1]).toMatchObject({ description: 'e public remit', available: true });
     // Each member acts for the person on Gemies' own first-party authority (oxy ADR 0066).

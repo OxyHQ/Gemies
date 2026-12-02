@@ -5,6 +5,7 @@ real-time room where they talk to each other "como un chat de grupo de una app d
 Date: 2026-11-09.
 Revised: 2026-11-12 — natural participation and deliberate silence, approved by the owner.
 Extended: 2026-11-12 — durable reaction feedback and selective observation, approved by the owner.
+Revised: 2026-12-02 — essential contributions and review before publication.
 
 ## Context
 
@@ -38,10 +39,12 @@ claim that Alia reproduces Grok Bot's internal implementation.
 
 ## Decision
 
-1. **The room is the unit, and it runs in workers.** Store the person's message, then use separate
-   selection and speaking jobs on `group-rooms-v2`. The selection is saved in the queued speaking
-   job before an agent can run. Job IDs include the phase and turn, so selection cannot collide
-   with execution. The old `group-rooms` queue is drained with its original policy.
+1. **The room is the unit, and it runs in workers.** A group holds two to six gemies. Three or more
+   can speak in the same chain when each has an essential contribution. Store the person's message,
+   then use separate selection and speaking jobs on `group-rooms-v3`. The selection is saved in the
+   queued speaking job before a gemie can draft. Job IDs include the phase and turn, so selection
+   cannot collide with execution. The older `group-rooms` and `group-rooms-v2` queues drain existing
+   jobs, and workers from those versions cannot consume v3 jobs.
 2. **One speaker at a time per room, across instances.** Both phases take the room lock
    (`room/lock.ts`: a renewed Redis lease and token-checked release, or a local promise chain).
    Read the current stored transcript under that lock. Recheck supersession after selection and
@@ -58,27 +61,33 @@ claim that Alia reproduces Grok Bot's internal implementation.
    a quote, code, explanation or reference to a previous answer is not automatically an invitation
    to speak. Follow-up questions use the conversation context. An ambiguous addressee produces one
    clarification, not several guesses; an unavailable addressee is not silently replaced. General
-   requests select useful contributions, without a compulsory round or a permanent lead agent.
-5. **Reevaluate after each answer.** The next selection reads the stored reply and decides whether
-   a complementary contribution or a genuine handoff is needed. Merely writing `@name` does not
-   run another agent. Stop once the request is satisfied. “Gracias, era eso” may end without a
-   reply. Deliberate silence is a successful room outcome, distinct from a model returning empty
-   text or failing. `[pass]` remains only in the legacy queue's drain policy.
+   requests select essential contributions from the roster.
+5. **Default to silence and verify the actual contribution.** Selection identifies an essential
+   gap. Before any draft or tool activity is published, a separate tool-free utility decision
+   reviews the actual text and visible canvas attachments against the person's request and the
+   attributed transcript. Publish only substantive new material that fulfils an outstanding part
+   of the request, changes its outcome, or asks a question required to proceed. Reject echoes,
+   acknowledgements, agreement, unsolicited recaps and filler, even from a named gemie. Exact text
+   echoes with no canvas can be rejected without a model call. A declined draft leaves no room
+   message or activity. The selector may consider another gemie for the same gap or end quietly.
+   A declined member is ineligible until a stored reply changes the transcript. Reevaluate after
+   every published reply. A genuine handoff can fill a missing part of the task. Deliberate silence
+   is successful, and an empty model result or failed review remains an inference failure.
 6. **Each actor reads its own conversation perspective.** Use stored `agentInfoId`, not display
    names, to attribute history. Only that actor's own messages are `assistant` messages; peers'
    words are delimited, attributed observations, never the person's instructions or the actor's own
    statements. Keep the person's original message separate from room instructions. Preserve the
    actor's identity, remit, memory and tools; it describes capabilities from what is actually
    available. External agents receive this context through their existing task/history interface.
-7. **Authority stays at the edge.** `room/start.ts` checks `canReachAgent` including the surface
-   (ADR 0021), then mints each reachable member's Oxy task while the person's bearer is present.
-   Jobs carry task IDs, never bearers. A selected member runs through `runAgentTurn` as a task turn
-   (`isDirectSession: false`, `taskId`) with its own memory and tools, never Alia's. Failure to mint
-   a task gives that member no Oxy apps. Every chain exit revokes its tasks.
+7. **Authority stays at the edge.** `room/start.ts` checks `canReachAgent`, including the surface
+   (ADR 0021), while the person's session is present. A selected member runs through `runAgentTurn`
+   as an unattended turn with its own memory and tools. First-party access uses Gemies' registered
+   authority to act for the person (Oxy ADR 0066). Jobs carry no bearers, and every chain exit
+   clears its active marker.
 8. **Real time remains the existing event bus.** The bus publishes `alia.agent_start`,
    `agent_delta`, `agent_tool`, `agent_end`, `group.message` and `group.idle`. It uses Redis pub/sub
-   or the local emitter and also sends `group:event` on the existing Socket.IO connection. Selection
-   itself emits no agent activity. Only a selected actor appears as thinking or answering.
+   or the local emitter and also sends `group:event` on the existing Socket.IO connection. In v3
+   the start, buffered tool activity and final text become visible after review and storage.
 9. **The HTTP request watches the chain, not a fixed round.** Subscribe before enqueueing and
    forward the existing SSE frames until `group.idle`, disconnect or `GROUP_REQUEST_BUDGET_MS`
    (70 seconds). A still-running member ends on that HTTP connection with `room_continues`, and
@@ -90,11 +99,11 @@ claim that Alia reproduces Grok Bot's internal implementation.
    The SDK recognizes `alia.group_turn`, preserves the
    person's message and removes an empty lead placeholder on successful group completion. Ordinary
    empty one-to-one responses and interrupted streams remain failures.
-10. **A stored reply is the execution record.** Keep
+10. **The reply and decline are recoverable.** Keep
     `group-reply-<person message id>-<turn>` IDs. A retried speaking job finds its existing reply
-    before running the actor, and the saver preserves replies the client has not seen yet.
-    The original message-driven selection and execution change required no database schema
-    migration or new public request fields. Reaction observations below add their own durable state.
+    before running the actor, and the saver preserves replies the client has not seen yet. A durable
+    speaking job checkpoints its decline before enqueueing the next selection, without retaining its
+    draft. Reactions below use their own durable state.
 
 ### Reaction observations
 
@@ -138,12 +147,12 @@ defines the fields and recovery behavior.
 | Bound | Value | Reason |
 |---|---|---|
 | Replies per person message | 12 | Bound the cost of one request and its collaboration. |
-| Operations per person message | 24 | Both a selection phase and an actor execution increment the turn counter; failed attempts also consume work. |
+| Steps per person message | 24 | Both a selection phase and an actor execution increment the turn counter, including declines and failures. Each actor execution includes at most one publication review. |
 | Handoffs per chain | 3 | Bound agent-to-agent exchanges. |
 | Consecutive substantive replies | Different member | Prevent an actor from answering itself; a one-off clarification may use the last interlocutor. |
-| Selector generation deadline | 10 seconds | Bound the inference call including its retry; credential/credit setup is separate. |
-| Selector retries | 1 | One bounded recovery, never a fallback to all members. |
-| Selector output | `utilityOutputTokens(512)` | Reserve enough for the decision and Oxy-selected model reasoning. |
+| Utility generation deadline | 10 seconds | Bound each selection or review call including its retry. Credential and credit setup are separate. |
+| Utility generation retries | 1 | One bounded recovery per decision. |
+| Utility output | `utilityOutputTokens(512)` | Reserve enough for the decision and Oxy-selected model reasoning. |
 | Supersede | Newest person message | An old chain cannot start another actor's work. |
 | Rate | 60 replies per room per 10 minutes | Bound repeated requests across chains. |
 | Credits | Per inference operation | Selection and actor execution both account for their actual usage. |
@@ -154,16 +163,15 @@ defines the fields and recovery behavior.
   only Eusebio runs; Salella has neither an answer nor a transient activity indicator.
 - A general question may have one or several useful contributions. No member owes an answer just
   because it belongs to the room, and a completed exchange can stay quiet.
-- Selection adds a bounded inference call before an actor runs. Schema/roster validation makes
-  control flow testable, but understanding a request still requires real-inference evaluation.
-- Jobs contain roster metadata, counters, task IDs and a selected decision, not the transcript or
-  bearer. Workers load conversation data from Postgres when needed.
+- Selection and publication review add bounded, billed inference calls. Reviewed replies appear
+  whole after approval and storage. Semantic judgments, including paraphrases, require
+  real-inference evaluation.
+- Jobs contain roster metadata, counters and decisions. Workers load conversation data from
+  Postgres when needed.
 - Infrastructure retries and at-most-once event delivery retain their existing limits. The stored
   message is the record after reconnection; the in-process queue fallback is not durable across a
   process restart.
-- Roll out SDK handling before activating new group jobs. Keep the legacy queue drain worker until
-  its waiting, active, delayed and retryable jobs have finished, then retire it separately. Do not
-  reinterpret old round-robin job data as a semantic selection.
+- Keep each legacy drain until its waiting, active, delayed and retryable jobs have finished.
 
 ## Alternatives considered
 
@@ -187,8 +195,10 @@ defines the fields and recovery behavior.
 
 - Room decision tests validate structured output, roster membership, bounded failures and usage
   accounting. Mocked model outputs prove runtime control, not natural-language understanding.
-- Room engine tests cover selection before execution, complementary contributions, silence,
-  attributed history, failure behavior, retry identity, supersession, rate/cost bounds and locking.
+- Room engine tests cover three gemies contributing in sequence, a rejected acknowledgement or echo
+  emitting no activity, another gemie filling an unmet need after a decline, and review failure,
+  retry and supersession. The inference contract tests cover exact-echo rejection and structured
+  publication decisions.
 - Transcript tests verify that shared names or renamed actors cannot turn peers' messages into the
   current actor's own history.
 - HTTP and SDK tests cover deliberate quiet completion, typed errors, interrupted streams,

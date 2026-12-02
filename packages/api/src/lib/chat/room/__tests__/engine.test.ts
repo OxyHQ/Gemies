@@ -45,6 +45,8 @@ function harness(options: {
   rows?: TranscriptRow[];
   agentsGone?: boolean;
   select?: (input: RoomSelectionInput) => Promise<RoomDecision>;
+  review?: RoomEngineDeps['review'];
+  observeTool?: boolean;
 }) {
   const roster = options.roster ?? members;
   const rows: TranscriptRow[] = options.rows ?? [
@@ -66,6 +68,7 @@ function harness(options: {
 
   const deps: RoomEngineDeps = {
     select: options.select,
+    review: options.review,
     lock: createLocalRoomLock(),
     publish: async (event) => {
       events.push(event);
@@ -99,6 +102,10 @@ function harness(options: {
           creditsCharged: 0,
           error: out.error,
         } as AgentTurnResult;
+      }
+      if (options.observeTool) {
+        input.observer?.onToolCall?.({ toolCallId: 'tool', name: 'lookup', input: { agentId } });
+        input.observer?.onToolResult?.({ toolCallId: 'tool', name: 'lookup', output: out });
       }
       input.observer?.onTextDelta?.(out.slice(0, 3));
       input.observer?.onTextDelta?.(out.slice(3));
@@ -548,6 +555,164 @@ const selection = (
 ): RoomDecision => ({ action: 'speak', agentId, reason });
 const idle: RoomDecision = { action: 'idle', agentId: null, reason: 'complete' };
 const v2 = { version: 2, phase: 'select', speakerId: '', pending: [] } as const;
+const v3 = { ...v2, version: 3 } as const;
+
+describe('reviewed group participation', () => {
+  it('publishes three distinct essential contributions in sequence', async () => {
+    const contributions = {
+      a: 'The venue closes at 18:00.',
+      b: 'The AV handover takes 30 minutes. Book it for 17:15.',
+      c: 'The only shuttle after the handover departs at 17:55.',
+    };
+    const review = vi.fn<NonNullable<RoomEngineDeps['review']>>(async () => true);
+    const h = harness({
+      script: (id) => contributions[id as keyof typeof contributions],
+      select: async ({ lastSpeakerId }) => {
+        if (lastSpeakerId === null) return selection('a', 'contribution');
+        if (lastSpeakerId === 'a') return selection('b', 'handoff');
+        if (lastSpeakerId === 'b') return selection('c', 'contribution');
+        return idle;
+      },
+      review,
+    });
+
+    await h.drain(h.first(v3));
+
+    expect(h.rows.slice(1).map(({ agentId, content }) => [agentId, content])).toEqual(
+      Object.entries(contributions),
+    );
+    expect(review.mock.calls[2]?.[0]).toMatchObject({
+      draft: contributions.c,
+      rows: [
+        expect.objectContaining({ role: 'user' }),
+        expect.objectContaining({ agentId: 'a', content: contributions.a }),
+        expect.objectContaining({ agentId: 'b', content: contributions.b }),
+      ],
+    });
+    expect(h.events.filter((event) => event.event === 'group.message')).toHaveLength(3);
+    expect(h.events.at(-1)?.data.reason).toBe('done');
+  });
+
+  it.each(['I agree, thanks!', 'The venue shuts at six.'])(
+    'keeps a rejected draft private and considers an essential contribution after %j',
+    async (rejected) => {
+      const first = 'The venue closes at 18:00.';
+      const essential = 'Reserve the shuttle by 17:00. Seats cannot be booked after that.';
+      const review = vi.fn<NonNullable<RoomEngineDeps['review']>>(
+        async ({ draft }) => draft !== rejected,
+      );
+      const h = harness({
+        script: (id) => (id === 'a' ? first : id === 'b' ? rejected : essential),
+        select: async ({ lastSpeakerId, declinedSpeakerIds }) => {
+          if (lastSpeakerId === null) return selection('a');
+          if (lastSpeakerId === 'c') return idle;
+          return selection(declinedSpeakerIds?.includes('b') ? 'c' : 'b', 'contribution');
+        },
+        review,
+        observeTool: true,
+      });
+
+      await h.drain(h.first(v3));
+
+      expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a', 'b', 'c']);
+      expect(review.mock.calls[2]?.[0]).toMatchObject({
+        lastSpeakerId: 'a',
+        declinedSpeakerIds: ['b'],
+      });
+      expect(h.rows.slice(1).map(({ content }) => content)).toEqual([first, essential]);
+      expect(
+        h.events.filter(({ event }) => event === 'alia.agent_start').map(({ data }) => data.agent),
+      ).toEqual([members[0], members[2]]);
+      expect(JSON.stringify(h.events)).not.toContain(rejected);
+      expect(h.events.filter(({ event }) => event === 'alia.agent_tool')).toHaveLength(4);
+      expect(h.events.at(-1)?.data.reason).toBe('done');
+    },
+  );
+
+  it('finishes quietly when an addressed draft only acknowledges the person', async () => {
+    const h = harness({
+      script: () => 'You’re welcome!',
+      select: async ({ declinedSpeakerIds }) =>
+        declinedSpeakerIds?.length ? idle : selection('b'),
+      review: async () => false,
+      observeTool: true,
+    });
+
+    await h.drain(h.first(v3));
+
+    expect(h.rows).toHaveLength(1);
+    expect(kinds(h.events)).toEqual(['group.idle:']);
+    expect(h.events[0]?.data.reason).toBe('done');
+  });
+
+  it('keeps a failed review distinct from deliberate silence without leaking its draft', async () => {
+    const h = harness({
+      script: () => 'Unreviewed answer',
+      select: async () => selection('a'),
+      review: async () => {
+        throw new Error('inference failed: Unreviewed answer');
+      },
+      observeTool: true,
+    });
+
+    await h.drain(h.first(v3));
+
+    expect(h.rows).toHaveLength(1);
+    expect(kinds(h.events)).toEqual(['group.idle:']);
+    expect(h.events[0]?.data.reason).toBe('error');
+  });
+
+  it('drops a draft approved after the person has moved on', async () => {
+    const h = harness({
+      script: () => 'Now obsolete',
+      select: async () => selection('a'),
+      review: async () => {
+        h.setLatest('p2');
+        return true;
+      },
+    });
+
+    await h.drain(h.first(v3));
+
+    expect(h.rows).toHaveLength(1);
+    expect(kinds(h.events)).toEqual(['group.idle:']);
+    expect(h.events[0]?.data.reason).toBe('superseded');
+  });
+
+  it('reuses a checkpointed decline after successor enqueue fails', async () => {
+    const h = harness({
+      script: () => 'I agree',
+      select: async () => selection('a'),
+      review: async () => false,
+    });
+    await processRoomStep(h.first(v3), h.deps);
+    const speakJob = h.queued.shift()!;
+    let recoveredJob = speakJob;
+    await expect(
+      processRoomStep(
+        speakJob,
+        {
+          ...h.deps,
+          enqueue: async () => {
+            throw new Error('queue down');
+          },
+        },
+        async (checkpoint) => {
+          recoveredJob = checkpoint;
+        },
+      ),
+    ).rejects.toThrow('queue down');
+    await processRoomStep(recoveredJob, h.deps);
+
+    expect(h.runs).toHaveLength(1);
+    expect(h.rows).toHaveLength(1);
+    expect(h.events).toEqual([]);
+    expect(h.queued).toEqual([
+      expect.objectContaining({ phase: 'select', declinedSpeakerIds: ['a'], replies: 0 }),
+    ]);
+    expect(h.queued[0]).not.toHaveProperty('draftDeclined');
+  });
+});
 
 describe('v2 room participation: selection before execution', () => {
   it('runs only Eusebio for the reported request and preserves the exact user task', async () => {

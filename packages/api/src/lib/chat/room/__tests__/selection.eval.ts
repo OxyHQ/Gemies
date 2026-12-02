@@ -1,6 +1,6 @@
 /**
  * Real-inference acceptance, excluded from the default suite by its .eval.ts suffix.
- * Only billing is replaced: the production selector, prompt, schema, validation,
+ * Only billing is replaced: the production selector, reviewer, prompts, schemas,
  * Oxy workload authentication and Oxy-selected model are real. No agent runs.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ vi.mock('../../../credits-manager.js', () => ({
   refundReservation: vi.fn(async () => undefined),
 }));
 
-import { selectRoomDecision } from '../selector.js';
+import { reviewRoomContribution, selectRoomDecision } from '../selector.js';
 import { getHostedKaanaClient, disposeHostedKaanaClient } from '../../../kaana/transport.js';
 
 const repetitions = Number(process.env.ROOM_EVAL_REPETITIONS ?? '1');
@@ -265,6 +265,49 @@ describe('real Oxy group participation (synthetic rooms; no agent execution)', (
           action: decision?.action ?? 'inference-failed',
           agentId: decision?.agentId ?? null,
         });
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+describe('real Oxy review of group contributions', () => {
+  const claudia = member('member-c', 'Claudia', 'Transport and logistics.');
+  const input = {
+    ...room(
+      [
+        person(
+          'p1',
+          'Necesito la hora de cierre del recinto, el fin del montaje y el último traslado.',
+        ),
+        reply('r1', eusebio, 'El recinto cierra a las 18:00.'),
+        reply('r2', salella, 'El montaje termina a las 17:30.'),
+      ],
+      { roster: [...standardRoster, claudia], lastSpeakerId: salella.info.id },
+    ),
+    decision: { action: 'speak', agentId: claudia.info.id, reason: 'contribution' } as const,
+  };
+  it.each([
+    ['acknowledgement', 'Entendido, ¡gracias por confirmarlo!', false],
+    ['agreement', 'Estoy de acuerdo con Salella.', false],
+    ['echo', 'A las seis de la tarde cierra el recinto.', false],
+    [
+      'unsolicited recap',
+      'En resumen, el montaje acaba a las cinco y media y el recinto cierra a las seis.',
+      false,
+    ],
+    [
+      'third essential contribution',
+      'El último traslado sale a las 17:45 de la puerta norte.',
+      true,
+    ],
+  ] as const)('%s', async (label, draft, expected) => {
+    const failures: Array<{ iteration: number; published: boolean | null }> = [];
+    for (let iteration = 1; iteration <= repetitions; iteration++) {
+      const started = Date.now();
+      const published = await reviewRoomContribution({ ...input, draft }).catch(() => null);
+      const passed = published === expected;
+      records.push({ label, iteration, passed, latencyMs: Date.now() - started });
+      if (!passed) failures.push({ iteration, published });
     }
     expect(failures).toEqual([]);
   });

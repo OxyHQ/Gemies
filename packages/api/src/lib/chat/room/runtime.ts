@@ -6,7 +6,7 @@
 
 import { isUniqueViolation } from '@oxy.so/db';
 import type { Executor } from '../../../db/index.js';
-import type { RoomEngineDeps, RoomJobData } from './engine.js';
+import type { RoomEngineDeps, RoomJobData, RoomStepCheckpoint } from './engine.js';
 import { abandonRoomChain, processRoomStep } from './engine.js';
 import { getRoomLock } from './lock.js';
 import { ROOM_GEMIE_ID } from '../../../domain/alia-gemie.js';
@@ -17,7 +17,7 @@ const MAX_APPEND_ATTEMPTS = 4;
 
 export interface RoomRuntime {
   readonly deps: RoomEngineDeps;
-  processStep(data: RoomJobData): Promise<void>;
+  processStep(data: RoomJobData, checkpoint?: RoomStepCheckpoint): Promise<void>;
   abandon(data: RoomJobData): Promise<void>;
 }
 
@@ -25,7 +25,7 @@ let runtime: RoomRuntime | null = null;
 
 export function roomRuntime(): RoomRuntime {
   if (runtime) return runtime;
-  const deps: RoomEngineDeps = {
+  const deps: RoomEngineDeps & Required<Pick<RoomEngineDeps, 'select' | 'review'>> = {
     // A getter: the Redis client behind the lock is created on first use, not at import.
     get lock() {
       return getRoomLock();
@@ -64,6 +64,9 @@ export function roomRuntime(): RoomRuntime {
         reactions: Array.isArray(row.reactions) ? (row.reactions as string[]) : [],
         agentName: row.agentInfoId === null ? null : (row.agentInfoName ?? ''),
         agentInfo: toStoredMessage(row).agentInfo,
+        ...(row.role === 'assistant' && Array.isArray(row.toolInvocations)
+          ? { toolInvocations: row.toolInvocations }
+          : {}),
       }));
     },
     repliesSince: async (userId, conversationId, since) => {
@@ -81,6 +84,10 @@ export function roomRuntime(): RoomRuntime {
     select: async (input) => {
       const { selectRoomDecision } = await import('./selector.js');
       return selectRoomDecision(input);
+    },
+    review: async (input) => {
+      const { reviewRoomContribution } = await import('./selector.js');
+      return reviewRoomContribution(input);
     },
     runTurn: async (input) => {
       const { runAgentTurn } = await import('../../tools/agent-turn.js');
@@ -114,7 +121,7 @@ export function roomRuntime(): RoomRuntime {
   };
   runtime = {
     deps,
-    processStep: async (data) => {
+    processStep: async (data, checkpoint) => {
       const { holdConversationActivity } = await import('../activity.js');
       const controller = new AbortController();
       const stopRenewing = await holdConversationActivity(
@@ -125,16 +132,21 @@ export function roomRuntime(): RoomRuntime {
         { clearOnStop: false },
       );
       try {
-        await processRoomStep(data, {
-          ...deps,
-          select: (input) => deps.select!({ ...input, signal: controller.signal }),
-          runTurn: (input) => deps.runTurn({ ...input, signal: controller.signal }),
-          publish: async (event) => {
-            // Drain an in-flight renewal before clearing: it must not resurrect an idle chain.
-            if (event.event === 'group.idle') await stopRenewing();
-            await deps.publish(event);
+        await processRoomStep(
+          data,
+          {
+            ...deps,
+            select: (input) => deps.select({ ...input, signal: controller.signal }),
+            review: (input) => deps.review({ ...input, signal: controller.signal }),
+            runTurn: (input) => deps.runTurn({ ...input, signal: controller.signal }),
+            publish: async (event) => {
+              // Drain an in-flight renewal before clearing: it must not resurrect an idle chain.
+              if (event.event === 'group.idle') await stopRenewing();
+              await deps.publish(event);
+            },
           },
-        });
+          checkpoint,
+        );
       } finally {
         await stopRenewing();
       }

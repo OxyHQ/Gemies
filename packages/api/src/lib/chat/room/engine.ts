@@ -3,23 +3,21 @@
  *
  * A chain is the answer to one message of the person. It is a sequence of steps, one member each,
  * and each step is a job (`queue.ts`): take the room's lock, check the chain is still the latest,
- * read the transcript as it is NOW, run the member's turn (`runAgentTurn`, so credits, memory per
- * actor and typed failures are the agent turn's own), store the reply, publish what happened, decide
- * who speaks next (structured v2 selection; legacy jobs drain through `planNext`) and enqueue that step. Nothing here knows about HTTP.
+ * read the transcript, select a member or run the selected turn, review its draft before
+ * publication, then enqueue the next step. Legacy queues drain under their original policies.
  *
  * ## Failure semantics
  *
- * A member's failure (no credits, a gate, a timeout, an unreachable agent) ends THAT turn with
- * `alia.agent_end` `failed`; nothing is stored and the chain goes on to the next member. A member
- * that declines ({@link PASS_SENTINEL}) ends its turn with `declined`; nothing is stored and it is
- * not an error. An infrastructure error (database, lock) is thrown to the queue, which retries the
- * step; the reply's id is derived from the step, so a retry after the reply was stored does not
- * answer twice.
+ * A member's failure (no credits, a gate, a timeout, an unreachable agent) ends the current chain
+ * with a typed room failure. A declined draft emits no agent activity. An infrastructure error
+ * (database, lock) is thrown to the queue, which retries the step. On retry, a stored reply or
+ * checkpointed decline is reused.
  */
 
 import { createTurnToolExecution, type TurnToolJournal } from '../../tools/turn-tool-journal.js';
 import type { RoomDecision, RoomSelectionInput, RoomSpeakerDecision } from './decision.js';
-import { validateRoomDecision } from './decision.js';
+import { canConsiderMember, validateRoomDecision } from './decision.js';
+import type { RoomContributionInput } from './contribution.js';
 import { randomUUID } from 'node:crypto';
 import type { HydratedAgent } from '../../agent-identity.js';
 import type { AgentInfo, ToolInvocation } from '../../../domain/conversation.js';
@@ -47,8 +45,8 @@ import { GROUP_REPLY_MESSAGE_ID_PREFIX } from '../../../domain/conversation.js';
 
 /** One step of a chain, as the queue carries it. JSON only: it crosses Redis. */
 export interface RoomJobData {
-  /** v1 jobs drain on the legacy queue; only v2 jobs are created now. */
-  readonly version?: 2;
+  /** New chains use v3. Unversioned and v2 jobs drain on their original queues. */
+  readonly version?: 2 | 3;
   readonly phase?: 'select' | 'speak';
   readonly decision?: RoomSpeakerDecision;
   readonly userId: string;
@@ -68,6 +66,10 @@ export interface RoomJobData {
   /** Turns already taken: the index of this one. */
   readonly turns: number;
   readonly lastSpeakerId: string | null;
+  /** Drafts declined against the current transcript. A published reply clears this list. */
+  readonly declinedSpeakerIds?: readonly string[];
+  /** Persisted on the speaking job before queueing another selection. */
+  readonly draftDeclined?: true;
   readonly surfaceApplicationId: string | null;
   /** The space this room is the room of (ADR 0028): its name and brief, fixed when the chain started. */
   readonly space?: { readonly name: string; readonly instructions: string } | null;
@@ -91,6 +93,7 @@ export interface TranscriptRow {
   readonly createdAt?: Date;
   readonly reactions?: readonly string[];
   readonly agentInfo?: AgentInfo;
+  readonly toolInvocations?: readonly ToolInvocation[];
 }
 
 interface StoredReply {
@@ -101,6 +104,7 @@ interface StoredReply {
 
 export interface RoomEngineDeps {
   readonly select?: (input: RoomSelectionInput) => Promise<RoomDecision>;
+  readonly review?: (input: RoomContributionInput) => Promise<boolean>;
   readonly lock: RoomLock;
   readonly publish: (event: RoomEvent) => Promise<void> | void;
   /** Queues the next step. */
@@ -177,6 +181,7 @@ async function storeWithRetry(
 }
 
 export type RoomStepOutcome = 'skipped' | 'ended' | 'continued';
+export type RoomStepCheckpoint = (data: RoomJobData) => Promise<void>;
 
 /** The id a step's reply is stored under: derived, so a retried step finds its own reply. */
 export const replyIdOf = (triggerId: string, turn: number) =>
@@ -185,13 +190,38 @@ export const replyIdOf = (triggerId: string, turn: number) =>
 const infoOf = (roster: readonly RoomMember[], agentId: string) =>
   roster.find((member) => member.info.id === agentId);
 
-/** Run one step of a chain, serialized with every other step of the same room. */
-export function processRoomStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomStepOutcome> {
-  return deps.lock.run(roomKeyOf(data.userId, data.conversationId), () => runStep(data, deps));
+function selectionInput(data: RoomJobData, rows: readonly TranscriptRow[]): RoomSelectionInput {
+  return {
+    userId: data.userId,
+    conversationId: data.conversationId,
+    triggerId: data.triggerId,
+    roster: data.roster,
+    rows,
+    lastSpeakerId: data.lastSpeakerId,
+    depth: data.depth,
+    space: data.space,
+    declinedSpeakerIds: data.declinedSpeakerIds,
+  };
 }
 
-async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomStepOutcome> {
+/** Run one step of a chain, serialized with every other step of the same room. */
+export function processRoomStep(
+  data: RoomJobData,
+  deps: RoomEngineDeps,
+  checkpoint?: RoomStepCheckpoint,
+): Promise<RoomStepOutcome> {
+  return deps.lock.run(roomKeyOf(data.userId, data.conversationId), () =>
+    runStep(data, deps, checkpoint),
+  );
+}
+
+async function runStep(
+  data: RoomJobData,
+  deps: RoomEngineDeps,
+  checkpoint?: RoomStepCheckpoint,
+): Promise<RoomStepOutcome> {
   const { userId, conversationId, triggerId } = data;
+  const selectedRoom = data.version !== undefined;
   // Events leave in the order they were made: a delta never overtakes the one before it.
   let tail: Promise<unknown> = Promise.resolve();
   const emit = (event: RoomEvent['event'], body: Record<string, unknown>): Promise<void> => {
@@ -219,24 +249,21 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
   const triggerIndex = rows.findIndex((row) => row.id === triggerId);
   if (triggerIndex === -1) return end('superseded', 'skipped');
 
-  if (data.version === 2) {
+  if (selectedRoom) {
     if (data.turns >= MAX_TURNS_PER_MESSAGE) return end('turn_cap', 'ended');
     if (data.replies >= MAX_REPLIES_PER_MESSAGE) return end('reply_cap', 'ended');
     if (data.phase === 'select') {
-      const selectionInput: RoomSelectionInput = {
-        userId,
-        conversationId,
-        triggerId,
-        roster: data.roster,
-        rows,
-        lastSpeakerId: data.lastSpeakerId,
-        depth: data.depth,
-        space: data.space,
-      };
+      const input = selectionInput(data, rows);
+      if (
+        data.declinedSpeakerIds?.length &&
+        !data.roster.some((member) => canConsiderMember(input, member))
+      ) {
+        return end('done', 'ended');
+      }
       let decision: RoomDecision;
       try {
         if (!deps.select) throw new Error('No room selector configured');
-        decision = validateRoomDecision(await deps.select(selectionInput), selectionInput);
+        decision = validateRoomDecision(await deps.select(input), input);
       } catch {
         if (isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId))) {
           return end('superseded', 'skipped');
@@ -273,13 +300,13 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
   const replyId = replyIdOf(triggerId, data.turns);
   const alreadyStored = rows.find((row) => row.clientMessageId === replyId);
 
-  let reply: string | null = null;
+  let outcome: SpeakerOutcome = { status: 'failed' };
   if (alreadyStored) {
     // A retried step whose reply was stored before the failure: it spoke, do not answer twice.
-    if (data.version === 2 && alreadyStored.agentId !== data.speakerId)
-      return end('error', 'ended');
-    reply = textOf(alreadyStored.content);
-    if (data.version === 2 && member) {
+    if (selectedRoom && alreadyStored.agentId !== data.speakerId) return end('error', 'ended');
+    const reply = textOf(alreadyStored.content);
+    outcome = { status: 'posted', content: reply };
+    if (selectedRoom && member) {
       // The database commit may have preceded a lost event or failed next-job enqueue. Replay the
       // SAME turn and stored message so every subscriber converges, without another turn.
       await emit('alia.agent_start', {
@@ -304,29 +331,35 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
         },
       });
     }
+  } else if (data.draftDeclined) {
+    outcome = { status: 'silent' };
   } else if (member) {
-    reply = await speak({ data, deps, member, rows, triggerIndex, replyId, emit });
+    outcome = await speak({ data, deps, member, rows, triggerIndex, replyId, emit });
   }
 
-  if (data.version === 2) {
+  if (selectedRoom) {
     if (isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId))) {
       return end('superseded', 'skipped');
     }
-    if (reply === null) return end('error', 'ended');
+    if (outcome.status === 'failed') return end('error', 'ended');
     if (data.decision?.action === 'clarify') return end('done', 'ended');
-    const { decision: _decision, ...nextData } = data;
+    const posted = outcome.status === 'posted';
+    const { decision: _decision, draftDeclined, declinedSpeakerIds, ...nextData } = data;
+    if (!posted && !draftDeclined) await checkpoint?.({ ...data, draftDeclined: true });
     await deps.enqueue({
       ...nextData,
       phase: 'select',
       speakerId: '',
       handedByAgentId: null,
       turns: data.turns + 1,
-      replies: data.replies + 1,
-      lastSpeakerId: data.speakerId,
+      replies: data.replies + (posted ? 1 : 0),
+      lastSpeakerId: posted ? data.speakerId : data.lastSpeakerId,
+      ...(posted ? {} : { declinedSpeakerIds: [...(declinedSpeakerIds ?? []), data.speakerId] }),
     });
     return 'continued';
   }
 
+  const reply = outcome.status === 'posted' ? outcome.content : null;
   const state: ChainState = {
     pending: data.pending,
     depth: data.depth,
@@ -357,7 +390,9 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
   return 'continued';
 }
 
-/** One member's turn. Resolves with the text it stored, or `null` when it failed or declined. */
+type SpeakerOutcome = { status: 'posted'; content: string } | { status: 'silent' | 'failed' };
+
+/** Run one member and publish only an accepted reply. */
 async function speak(input: {
   readonly data: RoomJobData;
   readonly deps: RoomEngineDeps;
@@ -366,40 +401,31 @@ async function speak(input: {
   readonly triggerIndex: number;
   readonly replyId: string;
   readonly emit: (event: RoomEvent['event'], body: Record<string, unknown>) => Promise<void>;
-}): Promise<string | null> {
+}): Promise<SpeakerOutcome> {
   const { data, deps, member, rows, triggerIndex, replyId, emit } = input;
   const { info } = member;
-  const consultId = data.version === 2 ? replyId : randomUUID();
+  const selectedRoom = data.version !== undefined;
+  const reviewDraft = data.version === 3;
+  const consultId = selectedRoom ? replyId : randomUUID();
   const roster = data.roster.map((m) => m.info);
   const originalText = textOf(rows[triggerIndex]?.content);
-  const personText = data.version === 2 ? originalText : originalText.trim();
+  const personText = selectedRoom ? originalText : originalText.trim();
 
-  const fail = async (error: Record<string, unknown>) => {
-    await emit('alia.agent_end', { consultId, status: 'failed', error });
-    return null;
+  const start = () => emit('alia.agent_start', { consultId, agent: info, task: personText });
+  const fail = async (error: Record<string, unknown>): Promise<SpeakerOutcome> => {
+    if (!reviewDraft) await emit('alia.agent_end', { consultId, status: 'failed', error });
+    return { status: 'failed' };
   };
+  const superseded = async () =>
+    isSuperseded(
+      data.triggerId,
+      await deps.latestPersonMessageId(data.userId, data.conversationId),
+    );
 
   try {
     const agent = await deps.loadAgent(info.id);
-    if (
-      data.version === 2 &&
-      isSuperseded(
-        data.triggerId,
-        await deps.latestPersonMessageId(data.userId, data.conversationId),
-      )
-    )
-      return null;
-    await emit('alia.agent_start', {
-      consultId,
-      agent: {
-        id: info.id,
-        name: info.name,
-        handle: info.handle,
-        color: info.color,
-        character: info.character,
-      },
-      task: personText,
-    });
+    if (selectedRoom && (await superseded())) return { status: 'failed' };
+    if (!reviewDraft) await start();
     if (agent === null) return await fail({ code: 'agent_unavailable' });
 
     const handedBy =
@@ -415,36 +441,41 @@ async function speak(input: {
         row.agentName === null ? null : { id: row.agentId ?? undefined, name: row.agentName },
     });
     const history = historyForMembers(rows.slice(0, triggerIndex + 1).map(asRow), info.id);
-    const since = rows
-      .slice(triggerIndex + 1)
+    const currentRows = rows.slice(triggerIndex + 1);
+    const since = currentRows
       .filter((row) => row.role === 'assistant' && row.agentName !== null)
       .map((row) => ({ name: row.agentName!, content: textOf(row.content).trim() }))
       .filter((reply) => reply.content !== '');
 
-    // Deltas are held while they could still be the decline sentinel, so it is never shown.
+    // Legacy jobs stream, holding only a possible decline sentinel. Reviewed jobs keep all
+    // activity private until the draft is accepted and has been stored.
     const gate = createPassGate((content) => {
       void emit('alia.agent_delta', { consultId, content });
     });
+    const toolEvents: Record<string, unknown>[] = [];
+    const observeTool = (body: Record<string, unknown>) => {
+      if (reviewDraft) toolEvents.push(body);
+      else void emit('alia.agent_tool', body);
+    };
     const journal = await deps.openToolJournal?.(data.userId, data.conversationId, replyId);
     const toolExecution = journal
       ? createTurnToolExecution(`room:${replyId}`, journal, await journal.read())
       : undefined;
-    const outcome: AgentTurnResult = await deps.runTurn({
+    const draft: AgentTurnResult = await deps.runTurn({
       agent,
       toolExecution,
-      task:
-        data.version === 2
-          ? personText
-          : roomPrompt({
-              self: info,
-              roster,
-              personText,
-              since,
-              handedBy,
-              space: data.space ?? null,
-            }),
+      task: selectedRoom
+        ? personText
+        : roomPrompt({
+            self: info,
+            roster,
+            personText,
+            since,
+            handedBy,
+            space: data.space ?? null,
+          }),
       history,
-      ...(data.version === 2
+      ...(selectedRoom
         ? {
             room: {
               instructions: roomInstructions({
@@ -453,7 +484,7 @@ async function speak(input: {
                 clarify: data.decision?.action === 'clarify',
                 space: data.space,
               }),
-              observations: memberMessages(rows.slice(triggerIndex + 1).map(asRow), info.id),
+              observations: memberMessages(currentRows.map(asRow), info.id),
             },
           }
         : {}),
@@ -465,15 +496,17 @@ async function speak(input: {
       },
       payerOxyUserId: data.userId,
       observer: {
-        onTextDelta: (content) =>
-          data.version === 2
-            ? void emit('alia.agent_delta', { consultId, content })
-            : gate.push(content),
+        onTextDelta: reviewDraft
+          ? undefined
+          : (content) =>
+              selectedRoom
+                ? void emit('alia.agent_delta', { consultId, content })
+                : gate.push(content),
         onToolCall: ({ toolCallId, name, input: args }) => {
-          void emit('alia.agent_tool', { consultId, phase: 'call', toolCallId, name, input: args });
+          observeTool({ consultId, phase: 'call', toolCallId, name, input: args });
         },
         onToolResult: ({ toolCallId, name, output }) => {
-          void emit('alia.agent_tool', {
+          observeTool({
             consultId,
             phase: 'result',
             toolCallId,
@@ -483,39 +516,58 @@ async function speak(input: {
         },
       },
     });
-    const passed = data.version !== 2 && gate.finish();
+    const passed = !selectedRoom && gate.finish();
 
-    if (outcome.error !== undefined || outcome.response.trim() === '') {
+    const content = draft.response.trim();
+    if (draft.error !== undefined || content === '') {
       return await fail({ code: 'agent_unavailable' });
     }
-    if (data.version !== 2 && (passed || isPass(outcome.response))) {
+    if (!selectedRoom && (passed || isPass(content))) {
       await emit('alia.agent_end', { consultId, status: 'declined' });
-      return null;
+      return { status: 'silent' };
     }
 
-    if (
-      data.version === 2 &&
-      isSuperseded(
-        data.triggerId,
-        await deps.latestPersonMessageId(data.userId, data.conversationId),
-      )
-    ) {
-      await emit('alia.agent_end', { consultId, status: 'declined' });
-      return null;
+    if (selectedRoom && (await superseded())) {
+      if (!reviewDraft) await emit('alia.agent_end', { consultId, status: 'declined' });
+      return { status: 'failed' };
     }
-    const content = outcome.response.trim();
+    if (reviewDraft) {
+      if (!deps.review || !data.decision) return { status: 'failed' };
+      try {
+        const publish = await deps.review({
+          ...selectionInput(data, rows),
+          decision: data.decision,
+          draft: content,
+          canvas: draft.canvas,
+        });
+        if (!publish) return { status: 'silent' };
+      } catch {
+        // Utility model errors can contain the draft and room transcript.
+        log.agents.warn(
+          { conversationId: data.conversationId, agentId: info.id },
+          'Room draft review failed',
+        );
+        return { status: 'failed' };
+      }
+      if (await superseded()) return { status: 'failed' };
+    }
     const stored = await storeWithRetry(deps, {
       userId: data.userId,
       conversationId: data.conversationId,
       clientMessageId: replyId,
       content,
       agentInfo: info,
-      ...(outcome.canvas ? { toolInvocations: outcome.canvas } : {}),
+      ...(draft.canvas ? { toolInvocations: draft.canvas } : {}),
     });
+    if (reviewDraft) {
+      await start();
+      for (const body of toolEvents) await emit('alia.agent_tool', body);
+      await emit('alia.agent_delta', { consultId, content });
+    }
     await emit('alia.agent_end', {
       consultId,
       status: 'completed',
-      content: outcome.response,
+      content: reviewDraft ? content : draft.response,
       messageId: stored.id,
     });
     await emit('group.message', {
@@ -528,16 +580,12 @@ async function speak(input: {
         createdAt: stored.createdAt.toISOString(),
       },
     });
-    return content;
+    return { status: 'posted', content };
   } catch (error: unknown) {
     if (error instanceof RoomStoreError) {
       // Infrastructure, not the member: close its turn for the watchers, then let the queue retry the
       // step (the reply id is derived from the step, so a retry that finds it stored does not repeat).
-      await emit('alia.agent_end', {
-        consultId,
-        status: 'failed',
-        error: { code: 'store_failed' },
-      });
+      if (!reviewDraft) await fail({ code: 'store_failed' });
       throw error;
     }
     log.general.error({ err: error, agentId: info.id }, 'A group member failed');

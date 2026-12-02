@@ -6,6 +6,8 @@
 
 **Date:** 2026-11-13
 
+**Revised:** 2026-12-02 — scope of the pairwise chain and participation in shared rooms.
+
 **Supersedes:** ADR 0020 §5 (`consultAgent`) and the consultation half of §7 (a consulted agent
 joining the header); ADR 0028 §6's `askAlia`.
 
@@ -95,8 +97,8 @@ tools), so a follow-up is its next message from the chat, a new chain.
   positive integer is ignored, never read as unbounded.
 - **No ping-pong, no fan-out.** The gemie written to answers with `nested: true`: it can write to
   nobody. The gemie that wrote continues with a `sendMessage` bound to the one it talks to, once per
-  turn. A chain therefore has exactly two speakers and ends. A newer message in the same conversation
-  supersedes an older chain's pending answer. A room's reply rate per window (60 per 10 minutes)
+  turn. Each `sendMessage` chain therefore has exactly two speakers and ends. A newer message in
+  the same conversation supersedes an older chain's pending answer. A room's reply rate per window (60 per 10 minutes)
   applies to the conversation as to any room.
 - **Reach.** Who a gemie may write to is who the person could open (`canReachAgent`, with the app
   they are in), narrowed by the writer's `agent` grant, and for a space member exactly its peers and
@@ -120,6 +122,12 @@ the members talk when the person speaks (ADR 0028). What they say and who is wri
 person on the one realtime socket (ADR 0040): `room` frames, as a room's, and `conversation` rows,
 which carry `kind` so a client files a conversation between gemies in its own list and never among
 the person's.
+
+The two-speaker bound applies to the pairwise `sendMessage` chain. A person's group room holds
+two to six gemies, with three or more publishing in sequence when their contributions are
+individually essential. Group and space rooms default to silence and review drafts against the
+attributed transcript before posting them, including when a peer invites another gemie to
+contribute. See [ADR 0025](./0025-group-rooms.md).
 
 ### 5. What the person sees
 

@@ -1,5 +1,6 @@
-/** The room selector has no tools and cannot act for any member. */
+/** Selection and publication review have no tools and cannot act for any member. */
 import { generateObject } from 'ai';
+import type { z } from 'zod';
 import { getAIModel, resolveUtilityModel, utilityOutputTokens } from '../../chat-core.js';
 import { reserveBackgroundProductCredits } from '../../product-credit-access.js';
 import { finalizeCredits, refundReservation } from '../../credits-manager.js';
@@ -16,19 +17,29 @@ import {
   type RoomDecision,
   type RoomSelectionInput,
 } from './decision.js';
+import {
+  ROOM_CONTRIBUTION_SYSTEM,
+  RoomContributionSchema,
+  roomContributionPrompt,
+  type RoomContributionInput,
+} from './contribution.js';
 
-export async function selectRoomDecision(input: RoomSelectionInput): Promise<RoomDecision> {
-  const prompt = roomSelectionData(input);
+async function inferRoomDecision(
+  input: RoomSelectionInput,
+  prompt: string,
+  system: string,
+  schema: z.ZodType,
+) {
   const resolved = await resolveUtilityModel();
   const reservation = await reserveBackgroundProductCredits(input.userId);
-  if (!reservation) throw new Error('Room selection requires credits');
+  if (!reservation) throw new Error('Room inference requires credits');
   let settled = false;
   const started = Date.now();
   try {
     const result = await generateObject({
       model: getAIModel(resolved, 'agent_run'),
-      schema: input.trigger ? ReactionDecisionSchema : RoomDecisionSchema,
-      system: input.trigger ? REACTION_SELECTION_SYSTEM : ROOM_SELECTION_SYSTEM,
+      schema,
+      system,
       prompt,
       maxOutputTokens: utilityOutputTokens(512),
       maxRetries: 1,
@@ -50,25 +61,65 @@ export async function selectRoomDecision(input: RoomSelectionInput): Promise<Roo
       ),
     );
     settled = true;
-    const decision = validateRoomDecision(
-      input.trigger ? reactionRoomDecision(result.object, input.trigger) : result.object,
-      input,
-    );
-    log.agents.info(
-      {
-        conversationId: input.conversationId,
-        triggerId: input.triggerId,
-        action: decision.action,
-        agentId: decision.agentId,
-        reason: decision.reason,
-        latencyMs: Date.now() - started,
-        tokensUsed: usage.totalTokens ?? 0,
-        creditsCharged,
-      },
-      'Room participation selected',
-    );
-    return decision;
+    return {
+      object: result.object,
+      latencyMs: Date.now() - started,
+      tokensUsed: usage.totalTokens ?? 0,
+      creditsCharged,
+    };
   } finally {
     if (!settled) await refundReservation(reservation);
   }
+}
+
+export async function selectRoomDecision(input: RoomSelectionInput): Promise<RoomDecision> {
+  const { object, latencyMs, tokensUsed, creditsCharged } = await inferRoomDecision(
+    input,
+    roomSelectionData(input),
+    input.trigger ? REACTION_SELECTION_SYSTEM : ROOM_SELECTION_SYSTEM,
+    input.trigger ? ReactionDecisionSchema : RoomDecisionSchema,
+  );
+  const decision = validateRoomDecision(
+    input.trigger ? reactionRoomDecision(object, input.trigger) : object,
+    input,
+  );
+  log.agents.info(
+    {
+      conversationId: input.conversationId,
+      triggerId: input.triggerId,
+      action: decision.action,
+      agentId: decision.agentId,
+      reason: decision.reason,
+      latencyMs,
+      tokensUsed,
+      creditsCharged,
+    },
+    'Room participation selected',
+  );
+  return decision;
+}
+
+export async function reviewRoomContribution(input: RoomContributionInput): Promise<boolean> {
+  const prompt = roomContributionPrompt(input);
+  if (prompt === null) return false;
+  const { object, latencyMs, tokensUsed, creditsCharged } = await inferRoomDecision(
+    input,
+    prompt,
+    ROOM_CONTRIBUTION_SYSTEM,
+    RoomContributionSchema,
+  );
+  const { action } = RoomContributionSchema.parse(object);
+  log.agents.info(
+    {
+      conversationId: input.conversationId,
+      triggerId: input.triggerId,
+      action,
+      agentId: input.decision.agentId,
+      latencyMs,
+      tokensUsed,
+      creditsCharged,
+    },
+    'Room draft reviewed',
+  );
+  return action === 'publish';
 }

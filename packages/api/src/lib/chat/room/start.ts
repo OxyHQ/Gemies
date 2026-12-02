@@ -131,7 +131,7 @@ export const prepareRoom: PrepareRoom = async (input) => {
       await markConversationActive(userId, conversationId, trigger.id);
       try {
         await enqueueRoomJob({
-          version: 2,
+          version: 3,
           phase: 'select',
           userId,
           conversationId,
