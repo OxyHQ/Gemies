@@ -232,7 +232,7 @@ app.use(noStoreByDefault);
  * Exempt: the server-to-server receivers, each authenticated by its own
  * signature or service token and paced by its sender — Stripe, CrowdSource,
  * Oxy file and service events (`/webhooks`, `/billing/webhook`) and the
- * service-only `/internal` lane — and an Oxy Console app key (`oxy_sk_`),
+ * service-only `/internal` and Discord Gateway lanes — and an Oxy Console app key (`oxy_sk_`),
  * which authenticates nothing but the two app-only chat routes and is paced by
  * Oxy Console's own limits; this resolver cannot read it and would otherwise
  * put every customer behind one server address in the anonymous bucket. An
@@ -246,6 +246,7 @@ app.use(
       req.path.startsWith('/webhooks/') ||
       req.path === '/billing/webhook' ||
       req.path.startsWith('/internal/') ||
+      req.path.startsWith('/channel-bots/discord/') ||
       req.path.startsWith('/mcp/agents/') ||
       req.headers.authorization?.startsWith('Bearer oxy_sk_') === true,
   }),

@@ -41,7 +41,7 @@ const post = (channel: string) =>
   localFetch(`${base}/channels/${channel}/replies`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: 'hello' }),
+    body: JSON.stringify({ content: 'hello', nonce: 'a'.repeat(22) }),
   });
 
 it('posts one reply to the fixed Discord origin and forbids redirects', async () => {
@@ -52,7 +52,16 @@ it('posts one reply to the fixed Discord origin and forbids redirects', async ()
   expect(response.headers.get('ratelimit')).toContain('limit=600');
   expect(providerFetch).toHaveBeenCalledExactlyOnceWith(
     new URL('https://discord.com/api/v10/channels/123456789012345678/messages'),
-    expect.objectContaining({ method: 'POST', redirect: 'error' }),
+    expect.objectContaining({
+      method: 'POST',
+      redirect: 'error',
+      body: JSON.stringify({
+        content: 'hello',
+        nonce: 'a'.repeat(22),
+        enforce_nonce: true,
+        allowed_mentions: { parse: [], replied_user: false },
+      }),
+    }),
   );
 });
 

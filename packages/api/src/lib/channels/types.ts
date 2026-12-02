@@ -30,8 +30,8 @@ interface ChannelConfigAdapter {
 }
 
 export interface ChannelOutboundAdapter {
-  deliveryMode: 'direct' | 'gateway';
   sendText: (ctx: OutboundContext) => Promise<OutboundResult>;
+  findSentReply?: (ctx: OutboundContext, since: Date) => Promise<string | null>;
   sendMedia?: (ctx: OutboundContext) => Promise<OutboundResult>;
   chunker?: (text: string, limit: number) => string[];
 }
@@ -43,7 +43,8 @@ export interface OutboundContext {
   replyToId?: string;
   threadId?: string;
   signal?: AbortSignal;
-  metadata?: Record<string, any>;
+  delivery?: { id: string; attempt: number };
+  metadata?: Record<string, unknown>;
 }
 
 export interface OutboundResult {
@@ -51,6 +52,8 @@ export interface OutboundResult {
   ok: boolean;
   messageId?: string;
   error?: string;
+  uncertain?: boolean;
+  retryAfterMs?: number;
 }
 
 interface ChannelSecurityAdapter {
@@ -68,8 +71,8 @@ interface ChannelNormalizeAdapter {
 }
 
 interface ChannelWebhookAdapter {
-  verifySignature: (req: Request) => boolean;
-  parseMessage: (body: any) => ChannelInboundMessage | null;
+  verifySignature: (req: Pick<Request, 'headers' | 'body' | 'rawBody'>) => boolean;
+  parseMessages: (body: unknown) => ChannelInboundMessage[];
 }
 
 export interface ChannelInboundMessage {

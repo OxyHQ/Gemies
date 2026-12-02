@@ -11,7 +11,9 @@ import {
 } from '../../db/integrations/channelInboundRepository.js';
 import { log } from '../logger.js';
 import { processChannelMessage } from './inbound-handlers.js';
-import { sendChannelMessage } from './outbound.js';
+import { chunkChannelReply } from './outbound.js';
+import { reserveChannelReply } from '../../db/integrations/channelReplyRepository.js';
+import { wakeChannelReplyDispatcher } from './reply-dispatcher.js';
 import type { ChannelId } from './types.js';
 
 const HEARTBEAT_MS = 20_000;
@@ -52,25 +54,21 @@ async function run(work: ChannelInboundWork): Promise<void> {
     if (Date.now() >= deadline) controller.abort(new Error('Inbound turn timed out'));
     signal.throwIfAborted();
   };
-  const sendReply = async (text: string): Promise<boolean> => {
+  const reserveReply = async (
+    text: string,
+    ownerOxyUserId: string | null = null,
+  ): Promise<boolean> => {
     checkRunning();
-    // Settlement is the irreversible send reservation. A concurrent heartbeat must not
-    // interpret that terminal transition as a lease loss while the send is in progress.
+    const chunks = chunkChannelReply(channelType, text);
+    if (!chunks.length) return false;
     stopHeartbeat();
-    if (!(await settleChannelInbound(db, work, 'done'))) {
-      controller.abort(new Error('Inbound lease lost before reply'));
+    if (!(await reserveChannelReply(db, work, { platform: channelType, chunks, ownerOxyUserId }))) {
+      controller.abort(new Error('Inbound lease lost before reply reservation'));
       signal.throwIfAborted();
     }
     replyReserved = true;
-    checkRunning();
-    const results = await sendChannelMessage(channelType, work.message.chatId, text, {
-      replyToId: work.message.replyToId,
-      threadId: work.message.threadId,
-      signal,
-    });
-    const delivered = results.length > 0 && results.every((result) => result.ok);
-    if (!delivered) log.webhook.warn({ channelType, inboundId: work.id }, 'Channel reply failed');
-    return delivered;
+    wakeChannelReplyDispatcher();
+    return true;
   };
 
   const stopped = new Promise<never>((_, reject) => {
@@ -82,15 +80,15 @@ async function run(work: ChannelInboundWork): Promise<void> {
       findBotUserById(db, work.botUserId),
     ]);
     checkRunning();
-    if (!bot || bot.status !== 'active' || bot.userId !== null || botUser?.botId !== bot.id) {
+    if (bot?.status !== 'active' || bot.userId !== null || botUser?.botId !== bot.id) {
       throw new Error('Inbound message has no active system bot or bot user');
     }
     try {
-      await processChannelMessage({ channelType, botUser, work, signal, sendReply });
+      await processChannelMessage({ channelType, botUser, work, signal, sendReply: reserveReply });
     } catch (error: unknown) {
       if (replyReserved || signal.aborted) throw error;
       log.webhook.error({ err: error, channelType, inboundId: work.id }, 'Channel turn failed');
-      await sendReply('Sorry, an error occurred. Please try again.');
+      await reserveReply('Sorry, an error occurred. Please try again.', botUser.oxyUserId);
     }
   };
   try {

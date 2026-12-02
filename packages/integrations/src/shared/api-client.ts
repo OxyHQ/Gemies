@@ -181,17 +181,21 @@ export class APIClient {
     }
   }
 
-  async enqueueDiscordMessage(input: {
-    messageId: string;
-    chatId: string;
-    platformUserId: string;
-    displayName: string;
-    serverId?: string;
-    isDirect: boolean;
-    mentionsBot: boolean;
-    text: string;
-  }): Promise<void> {
-    // Admission returns an empty 202 once the queue has committed the message.
+  async enqueueDiscordMessage(
+    input:
+      | {
+          messageId: string;
+          chatId: string;
+          platformUserId: string;
+          displayName: string;
+          serverId?: string;
+          isDirect: boolean;
+          mentionsBot: boolean;
+          text: string;
+        }
+      | { nonce: string; messageId: string; chatId: string },
+  ): Promise<void> {
+    // Admission returns an empty 202 after committing the message or receipt.
     const response = await aliaApiFetch('/channel-bots/discord/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

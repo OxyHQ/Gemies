@@ -179,6 +179,8 @@ export const botUsers = pgTable(
     }).$type<BotUserAuthTokenMode>(),
     conversationId: text(),
     preferredModel: text(),
+    answeringAgentId: text(),
+    inboundNextAt: timestamptz(),
     metadata: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -194,7 +196,13 @@ export const botUsers = pgTable(
 );
 
 export const CHANNEL_INBOUND_KINDS = ['system'] as const;
-export const CHANNEL_INBOUND_STATUSES = ['received', 'processing', 'done', 'failed'] as const;
+export const CHANNEL_INBOUND_STATUSES = [
+  'received',
+  'processing',
+  'reply_pending',
+  'done',
+  'failed',
+] as const;
 
 /**
  * A message a messaging platform delivered, from acceptance until it is
@@ -204,7 +212,7 @@ export const CHANNEL_INBOUND_STATUSES = ['received', 'processing', 'done', 'fail
  * The worker renews its lease in `updated_at`; each claim assigns a new token.
  *
  * The provider message key survives settlement, which clears the payload.
- * A reply commits `done` before calling the provider, so it can only be sent once.
+ * A turn with a reply waits in `reply_pending` until the outbox settles it.
  */
 export const channelInbound = pgTable(
   'channel_inbound',
@@ -225,6 +233,7 @@ export const channelInbound = pgTable(
       .default('received'),
     attempts: integer().notNull().default(0),
     leaseToken: text(),
+    availableAt: timestamptz().notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -234,6 +243,7 @@ export const channelInbound = pgTable(
     index('channel_inbound_pending_idx')
       .on(t.updatedAt)
       .where(sql`${t.status} in ('received', 'processing')`),
+    index('channel_inbound_ready_idx').on(t.availableAt).where(sql`${t.status} = 'received'`),
     checkOneOf('channel_inbound_kind_check', t.kind, CHANNEL_INBOUND_KINDS),
     checkOneOf('channel_inbound_status_check', t.status, CHANNEL_INBOUND_STATUSES),
   ],

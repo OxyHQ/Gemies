@@ -5,7 +5,8 @@
 
 import type { Request, Response } from 'express';
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { channelMessageIsEmpty, type GemieTelegramBotAnswer } from '@gemies/server/internal';
 import { channelMessageSchema } from '../lib/channel-messages.js';
@@ -21,22 +22,11 @@ import { findBotUser, findSystemBot } from '../db/integrations/botRepository.js'
 import { redeemChannelBindingCode } from '../db/integrations/channelBindingRepository.js';
 import { enqueueSystemBotMessage } from '../lib/channels/accept-inbound.js';
 import { CHANNEL_LINK_CODE, channelLinkCodeHash } from '../lib/channels/bindings.js';
+import { recordDiscordReplyReceipt } from '../db/integrations/channelReplyRepository.js';
+import { channelAdmissionLimited } from '../lib/observability/metrics.js';
 import { processAcceptedChannelInbound } from '../lib/channels/inbound-sweep.js';
 
 const router = Router();
-const discordMessageRateLimit = rateLimit({
-  windowMs: 60_000,
-  limit: 600,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-});
-const discordBindingRateLimit = rateLimit({
-  windowMs: 60_000,
-  limit: 60,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-});
-
 const snowflake = z.string().regex(/^\d{17,20}$/);
 const discordMessage = z
   .object({
@@ -51,15 +41,69 @@ const discordMessage = z
   })
   .strict();
 
+const discordReceipt = z
+  .object({
+    nonce: z.string().regex(/^[\w-]{22}$/),
+    chatId: snowflake,
+    messageId: snowflake,
+  })
+  .strict();
+const discordAdmission = z.union([discordMessage, discordReceipt]);
+
+function rateLimitIdentity(req: Request) {
+  const credential = req.headers.authorization;
+  const sender = snowflake.safeParse(req.body?.platformUserId ?? req.body?.chatId);
+  if (!credential?.startsWith('Bearer ') || !sender.success) return ipKeyGenerator(req.ip ?? '');
+  return createHash('sha256').update(credential).update(':').update(sender.data).digest('hex');
+}
+
+function rejectRateLimited(res: Response, route: string) {
+  log.webhook.warn({ channelType: 'discord', route }, 'Discord request rejected by rate limit');
+  channelAdmissionLimited('rejected', 'discord');
+  res.sendStatus(429);
+}
+
+// Unverified traffic has a coarse request budget. A valid envelope can reach workload
+// authorization even at that limit. The durable queue paces the verified sender.
+const discordMessageRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: rateLimitIdentity,
+  handler: (req, res, next) => {
+    if (
+      req.headers.authorization?.startsWith('Bearer ') &&
+      discordAdmission.safeParse(req.body).success
+    ) {
+      next();
+    } else {
+      rejectRateLimited(res, 'messages');
+    }
+  },
+});
+const discordBindingRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: rateLimitIdentity,
+  handler: (_req, res) => rejectRateLimited(res, 'bindings'),
+});
+
 router.post(
   '/discord/messages',
   discordMessageRateLimit,
   authenticateIntegrations,
   async (req, res, next) => {
-    const parsed = discordMessage.safeParse(req.body);
+    const parsed = discordAdmission.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid message' });
     try {
       const message = parsed.data;
+      if ('nonce' in message) {
+        await recordDiscordReplyReceipt(getDb(), message);
+        return res.sendStatus(202);
+      }
       const id = await enqueueSystemBotMessage('discord', {
         ...message,
         replyToId: message.messageId,

@@ -1,15 +1,75 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
+import { z } from 'zod';
+import type { WhatsAppReplyStatus } from '../../../db/integrations/channelReplyRepository.js';
 import type {
   ChannelPlugin,
   OutboundContext,
   OutboundResult,
   ChannelInboundMessage,
 } from '../types.js';
-import type { Request } from 'express';
-import { getErrorMessage } from '../../errors/index.js';
+import { providerRetryAfter } from '../outbound.js';
 
 interface WhatsAppSendResponse {
   messages?: Array<{ id?: string }>;
+}
+
+const webhookChange = z.object({
+  value: z.object({
+    metadata: z.object({ phone_number_id: z.string() }),
+    statuses: z.array(z.unknown()).optional(),
+    messages: z.array(z.unknown()).optional(),
+    contacts: z
+      .array(
+        z.object({
+          wa_id: z.string(),
+          profile: z.object({ name: z.string().optional() }).optional(),
+        }),
+      )
+      .optional(),
+  }),
+});
+const webhookEntry = z.object({ changes: z.array(z.unknown()) });
+const webhookStatus = z.object({
+  id: z.string().min(1).max(512),
+  status: z.enum(['sent', 'delivered', 'read', 'failed']),
+  biz_opaque_callback_data: z.string().max(512).optional(),
+  errors: z.array(z.object({ code: z.number().int() })).optional(),
+});
+
+const whatsappMessage = z.object({
+  type: z.literal('text'),
+  id: z.string().min(1),
+  from: z.string().regex(/^\d{7,15}$/),
+  text: z.object({ body: z.string().min(1) }),
+  group_id: z.string().optional(),
+  context: z.object({ id: z.string() }).optional(),
+});
+
+function whatsappWebhookValues(body: unknown) {
+  const batch = z.object({ entry: z.array(z.unknown()) }).safeParse(body);
+  const phone = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!batch.success || !phone) return [];
+  return batch.data.entry.flatMap((rawEntry) => {
+    const entry = webhookEntry.safeParse(rawEntry);
+    if (!entry.success) return [];
+    return entry.data.changes.flatMap((rawChange) => {
+      const change = webhookChange.safeParse(rawChange);
+      if (!change.success || change.data.value.metadata.phone_number_id !== phone) return [];
+      return [change.data.value];
+    });
+  });
+}
+
+/** Status callbacks can accompany inbound messages and can contain multiple changes. */
+export function whatsappReplyStatuses(body: unknown): WhatsAppReplyStatus[] {
+  return whatsappWebhookValues(body).flatMap(({ statuses }) =>
+    (statuses ?? []).flatMap((rawStatus) => {
+      const status = webhookStatus.safeParse(rawStatus);
+      if (!status.success) return [];
+      const { id, status: state, biz_opaque_callback_data: marker, errors } = status.data;
+      return [{ messageId: id, status: state, marker, errorCode: errors?.[0]?.code }];
+    }),
+  );
 }
 
 export const whatsappPlugin: ChannelPlugin = {
@@ -37,46 +97,61 @@ export const whatsappPlugin: ChannelPlugin = {
   },
 
   outbound: {
-    deliveryMode: 'direct',
-
     async sendText(ctx: OutboundContext): Promise<OutboundResult> {
       const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
       const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
 
-      if (!phoneNumberId || !accessToken) {
+      if (!phoneNumberId || !/^\d+$/.test(phoneNumberId) || !accessToken) {
         return { channel: 'whatsapp', ok: false, error: 'WhatsApp credentials not configured' };
       }
 
       try {
-        const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
-          method: 'POST',
-          signal: ctx.signal,
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: ctx.to,
-            type: 'text',
-            text: { body: ctx.text },
-            ...(ctx.replyToId && {
-              context: { message_id: ctx.replyToId },
+        const res = await fetch(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`,
+          {
+            method: 'POST',
+            redirect: 'error',
+            signal: ctx.signal,
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: ctx.to,
+              type: 'text',
+              text: { body: ctx.text },
+              ...(ctx.delivery && {
+                biz_opaque_callback_data: `${ctx.delivery.id}.${ctx.delivery.attempt}`,
+              }),
+              ...(ctx.replyToId && {
+                context: { message_id: ctx.replyToId },
+              }),
             }),
-          }),
-        });
+          },
+        );
 
         if (!res.ok) {
-          const body = await res.text();
-          return { channel: 'whatsapp', ok: false, error: `WhatsApp API ${res.status}: ${body}` };
+          return {
+            channel: 'whatsapp',
+            ok: false,
+            error: `WhatsApp rejected the reply (HTTP ${res.status}).`,
+            uncertain: res.status >= 500,
+            retryAfterMs: providerRetryAfter(res),
+          };
         }
 
         const data = (await res.json()) as WhatsAppSendResponse;
         const messageId = data.messages?.[0]?.id;
         return { channel: 'whatsapp', ok: true, messageId };
-      } catch (err: unknown) {
-        return { channel: 'whatsapp', ok: false, error: getErrorMessage(err) };
+      } catch {
+        return {
+          channel: 'whatsapp',
+          ok: false,
+          uncertain: true,
+          error: 'WhatsApp did not acknowledge the reply.',
+        };
       }
     },
   },
@@ -96,7 +171,7 @@ export const whatsappPlugin: ChannelPlugin = {
   },
 
   webhook: {
-    verifySignature(req: Request): boolean {
+    verifySignature(req): boolean {
       const appSecret = process.env.WHATSAPP_APP_SECRET;
       if (!appSecret) return false;
 
@@ -104,7 +179,8 @@ export const whatsappPlugin: ChannelPlugin = {
       if (!signature) return false;
 
       try {
-        const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+        const rawBody =
+          req.rawBody ?? (typeof req.body === 'string' ? req.body : JSON.stringify(req.body));
         const expected =
           'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
 
@@ -114,34 +190,27 @@ export const whatsappPlugin: ChannelPlugin = {
       }
     },
 
-    parseMessage(body: any): ChannelInboundMessage | null {
-      try {
-        const entry = body.entry?.[0];
-        const change = entry?.changes?.[0];
-        const value = change?.value;
-
-        if (!value?.messages?.length) return null;
-
-        const msg = value.messages[0];
-        const contact = value.contacts?.[0];
-
-        if (msg.type !== 'text' || !msg.text?.body || typeof msg.id !== 'string' || !msg.id) {
-          return null;
-        }
-
-        return {
-          messageId: msg.id,
-          isDirect: !msg.group_id,
-          platformUserId: msg.from,
-          chatId: msg.from,
-          text: msg.text.body,
-          username: contact?.wa_id,
-          displayName: contact?.profile?.name,
-          replyToId: msg.context?.id,
-        };
-      } catch {
-        return null;
-      }
+    parseMessages(body: unknown): ChannelInboundMessage[] {
+      return whatsappWebhookValues(body).flatMap(({ messages, contacts }) =>
+        (messages ?? []).flatMap((raw) => {
+          const message = whatsappMessage.safeParse(raw);
+          if (!message.success) return [];
+          const { id, from, text, context, group_id } = message.data;
+          const contact = contacts?.find(({ wa_id }) => wa_id === from);
+          return [
+            {
+              messageId: id,
+              isDirect: !group_id,
+              platformUserId: from,
+              chatId: from,
+              text: text.body,
+              username: contact?.wa_id,
+              displayName: contact?.profile?.name,
+              replyToId: context?.id,
+            },
+          ];
+        }),
+      );
     },
   },
 };

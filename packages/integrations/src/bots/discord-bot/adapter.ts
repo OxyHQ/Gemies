@@ -47,7 +47,24 @@ export class DiscordBotAdapter implements BotAdapter {
 
     // Message handler
     this.client.on(Events.MessageCreate, async (message) => {
-      if (message.author.bot) return;
+      if (message.author.bot) {
+        if (
+          message.author.id === this.client.user?.id &&
+          typeof message.nonce === 'string' &&
+          /^[\w-]{22}$/.test(message.nonce)
+        ) {
+          try {
+            await apiClient.enqueueDiscordMessage({
+              nonce: message.nonce,
+              messageId: message.id,
+              chatId: message.channelId,
+            });
+          } catch (error: unknown) {
+            logger.error('Could not acknowledge Discord reply:', error);
+          }
+        }
+        return;
+      }
 
       const isDirect = message.channel.type === ChannelType.DM;
       if (!isDirect && !message.guildId) return;

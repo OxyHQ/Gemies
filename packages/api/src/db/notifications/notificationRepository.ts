@@ -67,7 +67,7 @@ export interface NewNotification {
 
 /** Persist a notification as `sent`, before any channel is attempted. */
 export async function createNotification(
-  db: ApiDatabase,
+  db: Pick<ApiDatabase, 'insert'>,
   input: NewNotification,
 ): Promise<NotificationRow> {
   const [row] = await db

@@ -6,6 +6,10 @@ import { requireAliaApi } from '../../shared/internal-auth';
 const snowflake = z.string().regex(/^\d{17,20}$/);
 const reply = z.object({
   content: z.string().min(1).max(2000),
+  nonce: z
+    .string()
+    .regex(/^[\w-]{22}$/)
+    .optional(),
   message_reference: z.object({ message_id: snowflake }).optional(),
 });
 
@@ -41,11 +45,18 @@ discordReplyRouter.post(
         headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...parsed.data,
+          ...(parsed.data.nonce && { enforce_nonce: true }),
           allowed_mentions: { parse: [], replied_user: false },
         }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
       });
-      if (!response.ok) return res.sendStatus(502);
+      if (!response.ok) {
+        const retryAfter = response.headers.get('retry-after');
+        if (response.status === 429 && retryAfter) res.setHeader('Retry-After', retryAfter);
+        return res.sendStatus(
+          response.status >= 400 && response.status < 500 ? response.status : 502,
+        );
+      }
       const message = (await response.json()) as { id?: string };
       res.json({ id: message.id });
     } catch {

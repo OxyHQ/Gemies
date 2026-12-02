@@ -74,14 +74,11 @@ export const AUDIO_JOB_STATUSES = ['processing', 'completed', 'failed'] as const
 /**
  * One notification.
  *
- * **All nine `type` values are kept**, including the five with no producer today
- * (`proactive_insight`, `daily_briefing`, `price_alert`, `integration_event`,
- * `reminder`). Four ARE produced — `agent_task_complete`, `trigger_result`,
+ * **All nine `type` values are kept**, including the four with no producer today
+ * (`proactive_insight`, `daily_briefing`, `price_alert`, `reminder`). Five are
+ * produced: `agent_task_complete`, `trigger_result`, `integration_event`,
  * `oxy_service`, `chat_response_ready` — so a narrowing of this tuple is a `post`
- * migration somebody takes deliberately against a census, not a tidy-up. Note
- * `integration_event` reads as produced on a naive grep because it is also a
- * TRIGGER type; that false positive is exactly why the narrowing needs the
- * census rather than a search.
+ * migration somebody takes deliberately against a census.
  *
  * `expires_at` is DEAD PLUMBING and kept as a faithful port:
  * `SendNotificationOptions` declares it and `notification-service.ts` writes it

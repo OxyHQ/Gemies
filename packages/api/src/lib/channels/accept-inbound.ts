@@ -1,7 +1,9 @@
 import { getDb } from '../../db/index.js';
 import { findSystemBot, upsertBotUser } from '../../db/integrations/botRepository.js';
-import { acceptChannelInbound } from '../../db/integrations/channelInboundRepository.js';
-import { bindingCommand, channelMessageAllowed, resolveChannelBinding } from './bindings.js';
+import { enqueuePacedChannelInbound } from '../../db/integrations/channelInboundRepository.js';
+import { bindingCommand, channelMessageAllowed, findDiscordChannelBinding } from './bindings.js';
+import { log } from '../logger.js';
+import { channelAdmissionLimited } from '../observability/metrics.js';
 import type { ChannelId, ChannelInboundMessage } from './types.js';
 
 /** Both provider webhooks and the authenticated Discord Gateway use the same durable queue. */
@@ -26,7 +28,7 @@ export async function enqueueSystemBotMessage(
     message = { ...message, text: stripped.trim(), mentionsBot: stripped !== message.text };
   }
   if (!channelMessageAllowed(channelType, message, false)) {
-    const binding = await resolveChannelBinding(db, channelType, message);
+    const binding = await findDiscordChannelBinding(db, message.chatId);
     if (!binding) return null;
   }
   const botUser = await upsertBotUser(db, {
@@ -37,7 +39,7 @@ export async function enqueueSystemBotMessage(
     username: message.username,
     displayName: message.displayName,
   });
-  return acceptChannelInbound(db, {
+  const queued = await enqueuePacedChannelInbound(db, {
     dedupeKey: JSON.stringify([bot.id, channelType, message.chatId, message.messageId]),
     kind: 'system',
     channelType,
@@ -45,4 +47,12 @@ export async function enqueueSystemBotMessage(
     botUserId: botUser.id,
     message: bindingCommand(message),
   });
+  if (queued?.deferredMs) {
+    log.webhook.warn(
+      { channelType, inboundId: queued.id, deferredMs: queued.deferredMs },
+      'Channel inbound deferred by sender rate limit',
+    );
+    channelAdmissionLimited('deferred', channelType);
+  }
+  return queued?.id ?? null;
 }

@@ -11,7 +11,6 @@ import {
   redeemChannelBindingCode,
   removeChannelBinding,
 } from '../integrations/channelBindingRepository.js';
-import { resolveChannelBinding } from '../../lib/channels/bindings.js';
 import { readAgentMemory, writeAgentMemory } from '../agents/agentMemoryRepository.js';
 import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
 
@@ -48,46 +47,6 @@ async function code(codeHash: string, durationMs = 60_000) {
 }
 
 describe('shared bot bindings', () => {
-  it('resolves channel, server mentions and private DMs in the right scope', async () => {
-    await redeemChannelBindingCode(db, {
-      ...(await code('server')),
-      scope: 'server',
-      targetId: 'guild',
-    });
-    await redeemChannelBindingCode(db, {
-      ...(await code('bound-channel')),
-      scope: 'channel',
-      targetId: 'bound-chat',
-    });
-    await redeemChannelBindingCode(db, {
-      ...(await code('bound-dm')),
-      scope: 'dm',
-      targetId: 'sender',
-    });
-    const group = {
-      chatId: 'unbound-chat',
-      platformUserId: 'sender',
-      text: 'hello',
-      serverId: 'guild',
-    };
-    await expect(resolveChannelBinding(db, 'discord', group)).resolves.toBeNull();
-    await expect(
-      resolveChannelBinding(db, 'discord', { ...group, mentionsBot: true }),
-    ).resolves.toMatchObject({ scope: 'server', agentId });
-    await expect(
-      resolveChannelBinding(db, 'discord', { ...group, chatId: 'bound-chat' }),
-    ).resolves.toMatchObject({ scope: 'channel', agentId });
-    await expect(
-      resolveChannelBinding(db, 'discord', { ...group, chatId: 'bound-chat', mentionsBot: true }),
-    ).resolves.toMatchObject({ scope: 'channel' });
-    await expect(
-      resolveChannelBinding(db, 'discord', { ...group, isDirect: true }),
-    ).resolves.toMatchObject({ scope: 'dm', agentId });
-    await expect(
-      resolveChannelBinding(db, 'slack', { ...group, isDirect: true }),
-    ).resolves.toBeNull();
-  });
-
   it('rejects expired or wrong-owner codes and redeems each live code only once across workers', async () => {
     const expired = await code('expired', -1000);
     expect(

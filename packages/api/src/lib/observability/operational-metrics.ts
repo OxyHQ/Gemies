@@ -8,7 +8,7 @@
  * is one cheap, indexed count.
  */
 
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
 import { agentInboxItems } from '../../db/schema/agent-runtime.js';
 import { automationEvents } from '../../db/schema/agency.js';
 import { channelInbound } from '../../db/schema/bots.js';
@@ -78,9 +78,15 @@ export async function databaseGauges(
           .select({ n: sql<number>`count(*)::int` })
           .from(channelInbound)
           .where(
-            and(
-              inArray(channelInbound.status, ['received', 'processing']),
-              lt(channelInbound.updatedAt, inboundCutoff),
+            or(
+              and(
+                eq(channelInbound.status, 'received'),
+                lt(channelInbound.availableAt, inboundCutoff),
+              ),
+              and(
+                eq(channelInbound.status, 'processing'),
+                lt(channelInbound.updatedAt, inboundCutoff),
+              ),
             ),
           ),
       ),

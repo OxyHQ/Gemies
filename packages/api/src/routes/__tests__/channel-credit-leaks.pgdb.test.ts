@@ -116,6 +116,7 @@ import { messages } from '../../db/schema/chat.js';
 import { getOrCreateUserCredits } from '../../db/billing/userCreditsRepository.js';
 import { resolveStoredModel } from '../../lib/chat-core.js';
 import type { BotUserRow } from '../../db/integrations/botRepository.js';
+import { resolveSharedBotGemie } from '../../lib/channels/bindings.js';
 import type { GemieBotRow } from '../../db/integrations/gemieBotRepository.js';
 import type { ChannelInboundMessage } from '../../lib/channels/types.js';
 import { storeChannelMedia } from '../../lib/files/oxy-files.js';
@@ -193,6 +194,7 @@ function linkedBotUser(oxyUserId: string): BotUserRow {
     // Set, so nothing has to write one to a row this fixture never inserted.
     conversationId: `${SUITE}-conv-${seq++}`,
     preferredModel: 'acme/stub-1',
+    answeringAgentId: null,
     metadata: {},
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -268,7 +270,7 @@ async function answerSystemBot(botUser: BotUserRow, inbound = message) {
 async function bind(
   ownerOxyUserId: string,
   agentId: string,
-  scope: 'dm' | 'channel',
+  scope: 'dm' | 'channel' | 'server',
   targetId: string,
 ) {
   const codeHash = `test-code-${seq++}`;
@@ -323,7 +325,7 @@ describe('processChannelMessage — the system bot', () => {
     expect(request?.system).toContain('You are Helper,');
     expect(request?.system).toContain('## YOUR REMIT');
     expect(request?.system).toContain('Owner prefers precise answers.');
-    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer', userId);
   });
 
   it('uses isolated per-channel memory and no person authority for a bound Discord channel', async () => {
@@ -352,7 +354,7 @@ describe('processChannelMessage — the system bot', () => {
     expect(request?.tools).toHaveProperty('memory');
     expect(request?.system).toContain('This channel discusses gardening.');
     expect(request?.system).not.toContain('PRIVATE OWNER FACT');
-    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer', owner);
   });
 
   it('ignores an unbound server message until the bot is mentioned and answers as Alia', async () => {
@@ -367,7 +369,46 @@ describe('processChannelMessage — the system bot', () => {
       system: expect.stringContaining('You are Alia,'),
       tools: {},
     });
-    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer', userId);
+  });
+
+  it('prefers channel, server and DM bindings to the bot-user default, then uses Alia', async () => {
+    const owner = await account(100, 0);
+    const sender = linkedBotUser(owner);
+    const channelAgent = (await gemieBot(owner)).agentId;
+    const serverAgent = (await gemieBot(owner)).agentId;
+    const defaultAgent = (await gemieBot(owner)).agentId;
+    const chatId = `precedence-channel-${seq++}`;
+    const serverId = `precedence-server-${seq++}`;
+    const platformUserId = `precedence-dm-${seq++}`;
+    await bind(owner, channelAgent, 'channel', chatId);
+    await bind(owner, serverAgent, 'server', serverId);
+    await bind(owner, channelAgent, 'dm', platformUserId);
+    const guild = {
+      ...message,
+      messageId: 'message',
+      isDirect: false,
+      mentionsBot: true,
+      serverId,
+    };
+    const withDefault = { ...sender, platformUserId, answeringAgentId: defaultAgent };
+    const cases = [
+      { sender: withDefault, inbound: { ...guild, chatId }, agentId: channelAgent },
+      { sender: withDefault, inbound: guild, agentId: serverAgent },
+      { sender: withDefault, inbound: { ...guild, serverId: 'no-binding' }, agentId: defaultAgent },
+      { sender: withDefault, inbound: { ...message, platformUserId }, agentId: channelAgent },
+      { sender, inbound: { ...guild, serverId: 'no-binding' }, agentId: ALIA_GEMIE_ID },
+    ];
+    for (const { sender: botUser, inbound, agentId } of cases) {
+      expect(await resolveSharedBotGemie(db, 'discord', inbound, botUser)).toMatchObject({
+        agent: { id: agentId },
+      });
+    }
+    vi.mocked(streamText).mockClear();
+    expect(
+      await answerSystemBot(withDefault, { ...guild, mentionsBot: false }),
+    ).not.toHaveBeenCalled();
+    expect(streamText).not.toHaveBeenCalled();
   });
 
   it('gives unlinked senders a link in private without starting inference or loading tools', async () => {
@@ -377,6 +418,7 @@ describe('processChannelMessage — the system bot', () => {
     const send = await answerSystemBot(user);
     expect(send).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('please link your account'),
+      null,
     );
     expect(streamText).not.toHaveBeenCalled();
     expect(ToolPipeline.forUser).not.toHaveBeenCalled();

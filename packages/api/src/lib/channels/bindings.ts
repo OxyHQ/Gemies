@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { ApiDatabase } from '../../db/index.js';
+import type { BotUserRow } from '../../db/integrations/botRepository.js';
+import { loadAliaGemie } from '../alia-gemie.js';
+import { resolveTurnGemie } from '../chat/turn-inputs.js';
 import { findChannelBinding } from '../../db/integrations/channelBindingRepository.js';
 import type { ChannelId, ChannelInboundMessage } from './types.js';
 
@@ -20,22 +23,54 @@ export function bindingCommand(message: ChannelInboundMessage): ChannelInboundMe
   };
 }
 
-export async function resolveChannelBinding(
+export function findDiscordChannelBinding(db: ApiDatabase, chatId: string) {
+  return findChannelBinding(db, { platform: 'discord', scope: 'channel', targetId: chatId });
+}
+
+/** The authenticated bot-user preference from PR #196 is the default for this sender. */
+export async function resolveSharedBotGemie(
   db: ApiDatabase,
   platform: ChannelId,
   message: ChannelInboundMessage,
+  botUser: BotUserRow,
 ) {
-  if (message.isDirect) {
-    return findChannelBinding(db, { platform, scope: 'dm', targetId: message.platformUserId });
+  const owner = botUser.isLinked ? botUser.oxyUserId : null;
+  const resolveOwned = async (agentId: string, ownerOxyUserId: string) => {
+    const configured = await resolveTurnGemie({
+      oxyUserId: ownerOxyUserId,
+      isDirectUserSession: false,
+      surfaceApplicationId: null,
+      channelGemieId: agentId,
+    });
+    if (configured.kind === 'resolution_unavailable')
+      throw new Error('Shared bot gemie could not be loaded');
+    return configured.kind === 'agent' && configured.agent.ownerOxyAccountId === ownerOxyUserId
+      ? configured.agent
+      : null;
+  };
+  if (owner) {
+    const channel =
+      !message.isDirect && platform === 'discord'
+        ? await findDiscordChannelBinding(db, message.chatId)
+        : null;
+    const direct = message.isDirect
+      ? await findChannelBinding(db, { platform, scope: 'dm', targetId: message.platformUserId })
+      : null;
+    const server =
+      !message.isDirect && platform === 'discord' && message.mentionsBot && message.serverId
+        ? await findChannelBinding(db, { platform, scope: 'server', targetId: message.serverId })
+        : null;
+    for (const binding of [direct, channel, server]) {
+      if (!binding || (message.isDirect && binding.ownerOxyUserId !== owner)) continue;
+      const agent = await resolveOwned(binding.agentId, binding.ownerOxyUserId);
+      if (agent) return { agent, binding, ownerOxyUserId: binding.ownerOxyUserId };
+    }
+    if (botUser.answeringAgentId) {
+      const agent = await resolveOwned(botUser.answeringAgentId, owner);
+      if (agent) return { agent, binding: null, ownerOxyUserId: owner };
+    }
   }
-  if (platform !== 'discord') return null;
-  const channel = await findChannelBinding(db, {
-    platform,
-    scope: 'channel',
-    targetId: message.chatId,
-  });
-  if (channel || !message.serverId || !message.mentionsBot) return channel;
-  return findChannelBinding(db, { platform, scope: 'server', targetId: message.serverId });
+  return { agent: await loadAliaGemie(), binding: null, ownerOxyUserId: owner };
 }
 
 export function channelMessageAllowed(

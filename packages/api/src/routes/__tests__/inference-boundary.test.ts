@@ -270,7 +270,10 @@ describe('every unauthenticated inbound entry point is replay-protected (#139 ws
 
   it('the dedup key is the message, and a Telegram delivery is never answered here', () => {
     const admission = code('lib/channels/accept-inbound.ts');
-    expect(admission).toContain('acceptChannelInbound(');
+    expect(admission).toContain('enqueuePacedChannelInbound(');
+    expect(code('db/integrations/channelInboundRepository.ts')).toContain(
+      '.onConflictDoNothing({ target: channelInbound.dedupeKey })',
+    );
     expect(admission).toContain('[bot.id, channelType, message.chatId, message.messageId]');
     expect(code('routes/channel-bots.ts')).toContain("enqueueSystemBotMessage('discord',");
     const webhooks = code('routes/webhooks.ts');

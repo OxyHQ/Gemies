@@ -6,11 +6,12 @@ import {
   acceptChannelInbound,
   claimChannelInbound,
   claimStalledChannelInbound,
+  enqueuePacedChannelInbound,
   purgeChannelInbound,
   renewChannelInbound,
   settleChannelInbound,
 } from '../integrations/channelInboundRepository';
-import { bots, channelInbound } from '../schema/bots';
+import { botUsers, bots, channelInbound } from '../schema/bots';
 
 /**
  * The durable inbound queue, against a REAL server. What matters here is what a
@@ -55,6 +56,7 @@ beforeAll(async () => {
 afterAll(async () => closePostgres());
 afterEach(async () => {
   await db.delete(channelInbound).where(eq(channelInbound.botId, botId));
+  await db.update(botUsers).set({ inboundNextAt: null }).where(eq(botUsers.botId, botId));
 });
 
 let n = 0;
@@ -150,12 +152,14 @@ describe('claimStalledChannelInbound', () => {
     expect(row).toMatchObject({ status: 'failed', message: null });
   });
 
-  it('leaves fresh messages and ones too old to answer alone', async () => {
-    const fresh = (await acceptChannelInbound(db, input(), at(290))) ?? '';
-    const ancient = (await acceptChannelInbound(db, input(), at(-7200))) ?? '';
+  it('recovers a queued message only once it is due and does not age out an admitted backlog', async () => {
+    const ready = (await acceptChannelInbound(db, input(), at(-7200))) ?? '';
+    const deferred = (await acceptChannelInbound(db, input(), at(310))) ?? '';
     const ids = (await claimStalledChannelInbound(db, { now: at(300), ...stale })).map((w) => w.id);
-    expect(ids).not.toContain(fresh);
-    expect(ids).not.toContain(ancient);
+    expect(ids).toContain(ready);
+    expect(ids).not.toContain(deferred);
+    expect(await claimChannelInbound(db, deferred, at(309))).toBeNull();
+    expect(await claimChannelInbound(db, deferred, at(310))).toMatchObject({ id: deferred });
   });
 });
 
@@ -166,7 +170,8 @@ describe('purgeChannelInbound', () => {
     if (!work) throw new Error('row was not claimed');
     await settleChannelInbound(db, work, 'done', at(-7200));
     const abandonedInput = input();
-    const abandoned = await acceptChannelInbound(db, abandonedInput, at(-7200));
+    const abandoned = (await acceptChannelInbound(db, abandonedInput, at(-7200))) ?? '';
+    await claimChannelInbound(db, abandoned, at(-7200));
     const live = (await acceptChannelInbound(db, input(), at(-10))) ?? '';
     await purgeChannelInbound(db, { now: T0, settledMs: 3_600_000, abandonedMs: 3_600_000 });
     const rows = await db.select().from(channelInbound);
@@ -177,5 +182,39 @@ describe('purgeChannelInbound', () => {
     });
     expect(rows.find((row) => row.id === live)).toMatchObject({ status: 'received' });
     expect(await acceptChannelInbound(db, abandonedInput, T0)).toBeNull();
+  });
+});
+
+describe('verified sender pacing', () => {
+  it('queues every new message, defers only the flooding sender, and ignores duplicate deliveries', async () => {
+    const other = await upsertBotUser(db, {
+      botId,
+      platform: 'ci-telegram',
+      platformUserId: 'other-sender',
+      chatId: 'ci-chat',
+    });
+    const first = input();
+    expect(await enqueuePacedChannelInbound(db, first, T0)).toMatchObject({ deferredMs: 0 });
+    expect(await enqueuePacedChannelInbound(db, first, T0)).toBeNull();
+    const flood = await Promise.all(
+      Array.from({ length: 8 }, () => enqueuePacedChannelInbound(db, input(), T0)),
+    );
+    expect(flood.map((entry) => entry?.deferredMs).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([
+      0, 0, 0, 0, 0, 6000, 12000, 18000,
+    ]);
+    const unrelated = await enqueuePacedChannelInbound(
+      db,
+      {
+        ...input(),
+        botUserId: other.id,
+        message: { ...first.message, platformUserId: 'other-sender' },
+      },
+      T0,
+    );
+    expect(unrelated).toMatchObject({ deferredMs: 0 });
+    const waiting = flood.find((entry) => entry?.deferredMs === 6000);
+    if (!waiting) throw new Error('sender was not paced');
+    expect(await claimChannelInbound(db, waiting.id, at(5))).toBeNull();
+    expect(await claimChannelInbound(db, waiting.id, at(6))).toMatchObject({ id: waiting.id });
   });
 });

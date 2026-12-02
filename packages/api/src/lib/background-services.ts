@@ -39,6 +39,10 @@ import { getDb } from '../db/index.js';
 import { failOrphanedAudioJobs } from '../db/notifications/audioJobRepository.js';
 import { moderationOutboxDispatcher } from './crowdsource/dispatcher.js';
 import { log } from './logger.js';
+import {
+  startChannelReplyDispatcher,
+  stopChannelReplyDispatcher,
+} from './channels/reply-dispatcher.js';
 import { startAgentRunReaper, stopAgentRunReaper } from './agent/run-reaper.js';
 import { initTaskQueue, shutdownTaskQueue, startWorker } from './task-queue.js';
 import {
@@ -103,6 +107,7 @@ export function startBackgroundServices(): void {
    * not only across a restart. Not leader-gated; see `run-reaper.ts`.
    */
   startAgentRunReaper();
+  startChannelReplyDispatcher();
   // Keep the shared skill catalogue in step with the repositories it is synced
   // from. Leader-gated, because it writes rows every account reads.
   startSkillRegistrySync();
@@ -140,6 +145,7 @@ export async function stopBackgroundServices(): Promise<void> {
   log.general.info('Moderation outbox dispatcher stopped');
 
   stopAgentRunReaper();
+  await stopChannelReplyDispatcher();
 
   // Close task queue (drains in-flight jobs)
   await shutdownTaskQueue();

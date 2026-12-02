@@ -125,6 +125,7 @@ export interface BotUserRow {
   authTokenMode: BotUserAuthTokenMode | null;
   conversationId: string | null;
   preferredModel: string | null;
+  answeringAgentId: string | null;
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
@@ -145,6 +146,7 @@ const BOT_USER_COLUMNS = {
   authTokenMode: botUsers.authTokenMode,
   conversationId: botUsers.conversationId,
   preferredModel: botUsers.preferredModel,
+  answeringAgentId: botUsers.answeringAgentId,
   metadata: sql<Record<string, unknown>>`${botUsers.metadata} - 'sessionToken'`,
   createdAt: botUsers.createdAt,
   updatedAt: botUsers.updatedAt,
@@ -302,6 +304,7 @@ export async function linkBotUser(
     .update(botUsers)
     .set({
       oxyUserId: input.oxyUserId,
+      answeringAgentId: sql`case when ${botUsers.oxyUserId} = ${input.oxyUserId} then ${botUsers.answeringAgentId} end`,
       isLinked: true,
       linkedAt: new Date(),
       authToken: null,
@@ -334,6 +337,7 @@ export async function unlinkBotUser(db: ApiDatabase, id: string): Promise<void> 
       oxyUserId: null,
       isLinked: false,
       conversationId: null,
+      answeringAgentId: null,
       linkedAt: null,
       metadata: sql`${botUsers.metadata} - 'sessionToken'`,
     })
@@ -348,6 +352,7 @@ export async function logoutBotUser(db: ApiDatabase, id: string): Promise<void> 
       oxyUserId: null,
       isLinked: false,
       conversationId: null,
+      answeringAgentId: null,
       metadata: sql`${botUsers.metadata} - 'sessionToken'`,
     })
     .where(eq(botUsers.id, id));

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import type { ChannelInboundMessage } from '../../lib/channels/types.js';
 import type { ApiDatabase } from '../index';
-import { channelInbound } from '../schema/bots';
+import { botUsers, channelInbound } from '../schema/bots';
 
 type Executor = Pick<ApiDatabase, 'select' | 'insert' | 'update' | 'delete'>;
 
@@ -30,6 +30,8 @@ interface AcceptChannelInbound {
 }
 
 export const CHANNEL_INBOUND_LEASE_MS = 5 * 60_000;
+const SENDER_INTERVAL_MS = 6_000;
+const SENDER_BURST_MS = 5 * SENDER_INTERVAL_MS;
 
 // Use the database clock across instances. Tests can pass explicit timestamps.
 function dbTime(now?: Date) {
@@ -50,14 +52,44 @@ export async function acceptChannelInbound(
 ): Promise<string | null> {
   const [row] = await db
     .insert(channelInbound)
-    .values({ ...input, ...(now ? { createdAt: now, updatedAt: now } : {}) })
+    .values({ ...input, ...(now ? { createdAt: now, updatedAt: now, availableAt: now } : {}) })
     .onConflictDoNothing({ target: channelInbound.dedupeKey })
     .returning({ id: channelInbound.id });
   return row?.id ?? null;
 }
 
-function pending() {
-  return inArray(channelInbound.status, ['received', 'processing']);
+/**
+ * Pace new messages per verified provider bot user. A committed message always gets a slot.
+ * Duplicate provider retries do not consume capacity.
+ */
+export async function enqueuePacedChannelInbound(
+  db: ApiDatabase,
+  input: AcceptChannelInbound,
+  now?: Date,
+) {
+  return db.transaction(async (tx) => {
+    const [sender] = await tx
+      .select({
+        next: botUsers.inboundNextAt,
+        now: sql<Date>`clock_timestamp()`.mapWith(botUsers.updatedAt),
+      })
+      .from(botUsers)
+      .where(eq(botUsers.id, input.botUserId))
+      .for('no key update');
+    const acceptedAt = now ?? sender.now;
+    const id = await acceptChannelInbound(tx, input, acceptedAt);
+    if (!id) return null;
+    const next = Math.max(acceptedAt.getTime(), sender.next?.getTime() ?? 0);
+    const availableAt = new Date(Math.max(acceptedAt.getTime(), next - SENDER_BURST_MS));
+    await tx
+      .update(botUsers)
+      .set({ inboundNextAt: new Date(next + SENDER_INTERVAL_MS) })
+      .where(eq(botUsers.id, input.botUserId));
+    if (availableAt > acceptedAt) {
+      await tx.update(channelInbound).set({ availableAt }).where(eq(channelInbound.id, id));
+    }
+    return { id, deferredMs: availableAt.getTime() - acceptedAt.getTime() };
+  });
 }
 
 function ownsLease(work: ChannelInboundLease, now?: Date) {
@@ -103,7 +135,13 @@ export async function claimChannelInbound(
   const [row] = await db
     .update(channelInbound)
     .set(nextLease(now))
-    .where(and(eq(channelInbound.id, id), eq(channelInbound.status, 'received')))
+    .where(
+      and(
+        eq(channelInbound.id, id),
+        eq(channelInbound.status, 'received'),
+        lte(channelInbound.availableAt, dbTime(now)),
+      ),
+    )
     .returning();
   return toWork(row);
 }
@@ -122,14 +160,13 @@ export async function renewChannelInbound(
 }
 
 /**
- * A fenced terminal transition. Before any outbound reply, the owner commits `done` and drops
- * the payload. This is the one durable send reservation per inbound row. Even a crash after a
- * provider accepts the reply, or an ambiguous network error, can never reopen the send.
+ * Release the turn lease and clear the original payload. A queued reply keeps the inbound
+ * row pending until the outbox confirms delivery or records permanent failure.
  */
 export async function settleChannelInbound(
   db: Executor,
   work: ChannelInboundLease,
-  status: 'done' | 'failed',
+  status: 'reply_pending' | 'done' | 'failed',
   now?: Date,
 ): Promise<boolean> {
   const [row] = await db
@@ -146,16 +183,22 @@ export async function claimStalledChannelInbound(
   options: { now?: Date; maxAgeMs: number; maxAttempts: number; limit: number },
 ): Promise<ChannelInboundWork[]> {
   const { now, maxAgeMs, maxAttempts, limit } = options;
-  const eligible = and(
-    pending(),
-    lte(channelInbound.updatedAt, beforeBy(CHANNEL_INBOUND_LEASE_MS, now)),
-    gt(channelInbound.createdAt, beforeBy(maxAgeMs, now)),
+  const eligible = or(
+    and(
+      eq(channelInbound.status, 'received'),
+      lte(channelInbound.availableAt, now ?? sql`statement_timestamp()`),
+    ),
+    and(
+      eq(channelInbound.status, 'processing'),
+      lte(channelInbound.updatedAt, beforeBy(CHANNEL_INBOUND_LEASE_MS, now)),
+      gt(channelInbound.updatedAt, beforeBy(maxAgeMs, now)),
+    ),
   );
   const candidates = await db
     .select({ id: channelInbound.id, attempts: channelInbound.attempts })
     .from(channelInbound)
     .where(eligible)
-    .orderBy(asc(channelInbound.createdAt))
+    .orderBy(asc(channelInbound.availableAt))
     .limit(limit);
   const claimed: ChannelInboundWork[] = [];
   for (const row of candidates) {
@@ -191,7 +234,12 @@ export async function purgeChannelInbound(
   await db
     .update(channelInbound)
     .set({ status: 'failed', message: null, leaseToken: null, updatedAt: dbTime(now) })
-    .where(and(pending(), lte(channelInbound.updatedAt, beforeBy(abandonedMs, now))));
+    .where(
+      and(
+        eq(channelInbound.status, 'processing'),
+        lte(channelInbound.updatedAt, beforeBy(abandonedMs, now)),
+      ),
+    );
   await db
     .delete(channelInbound)
     .where(

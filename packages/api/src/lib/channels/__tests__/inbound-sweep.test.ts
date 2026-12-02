@@ -10,7 +10,7 @@ const settle = vi.fn();
 const purge = vi.fn();
 const findBotUserById = vi.fn();
 const processChannelMessage = vi.fn<typeof HandleMessage>();
-const send = vi.fn();
+const reserve = vi.fn();
 
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/integrations/botRepository.js', () => ({
@@ -26,7 +26,13 @@ vi.mock('../../../db/integrations/channelInboundRepository.js', () => ({
   purgeChannelInbound: purge,
 }));
 vi.mock('../inbound-handlers.js', () => ({ processChannelMessage }));
-vi.mock('../outbound.js', () => ({ sendChannelMessage: send }));
+vi.mock('../outbound.js', () => ({
+  chunkChannelReply: (_platform: string, text: string) => [text],
+}));
+vi.mock('../../../db/integrations/channelReplyRepository.js', () => ({
+  reserveChannelReply: reserve,
+}));
+vi.mock('../reply-dispatcher.js', () => ({ wakeChannelReplyDispatcher: vi.fn() }));
 
 const { processAcceptedChannelInbound, reapStalledChannelInbound } = await import(
   '../inbound-sweep.js'
@@ -43,7 +49,7 @@ const work: ChannelInboundWork = {
   attempts: 1,
 };
 
-let state: 'received' | 'processing' | 'done' | 'failed';
+let state: 'received' | 'processing' | 'reply_pending' | 'done' | 'failed';
 let holder: ChannelInboundWork;
 let renewedAt: number;
 const markClaimed = () => {
@@ -93,7 +99,11 @@ beforeEach(() => {
   });
   findBotUserById.mockResolvedValue({ id: 'bu-1', botId: 'bot-1' });
   processChannelMessage.mockImplementation(reply);
-  send.mockResolvedValue([{ ok: true }]);
+  reserve.mockImplementation(async (_db, candidate) => {
+    if (!owns(candidate)) return false;
+    state = 'reply_pending';
+    return true;
+  });
 });
 
 afterEach(() => vi.useRealTimers());
@@ -108,11 +118,16 @@ describe('inbound sweep', () => {
     await vi.advanceTimersByTimeAsync(130_000);
     expect(renewedAt).toBe(120_000);
     expect(await reapStalledChannelInbound()).toBe(0);
-    expect(send).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(20_000);
     await running;
     expect(processChannelMessage).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledExactlyOnceWith('discord', 'c', 'an answer', expect.anything());
+    expect(reserve).toHaveBeenCalledExactlyOnceWith(expect.anything(), work, {
+      platform: 'discord',
+      chunks: ['an answer'],
+      ownerOxyUserId: null,
+    });
+    expect(state).toBe('reply_pending');
   });
 
   it('fences the send even when a worker loses the lease between heartbeats', async () => {
@@ -132,27 +147,9 @@ describe('inbound sweep', () => {
     finish.resolve();
     await running;
     expect(reclaimed).toHaveLength(1);
-    expect(send).not.toHaveBeenCalled();
+    expect(reserve).toHaveBeenCalledTimes(1);
     expect(state).toBe('processing');
     expect(owns(reclaimed[0])).toBe(true);
-  });
-
-  it('never retries a reply accepted by the provider before the worker can finish', async () => {
-    const providerAccepted = deferred();
-    send.mockImplementationOnce(() => {
-      providerAccepted.resolve();
-      // The provider accepted the reply, but the worker never got its response.
-      return new Promise(() => {});
-    });
-    const running = processAcceptedChannelInbound(work.id);
-    await providerAccepted.promise;
-    expect(state).toBe('done');
-    await vi.advanceTimersByTimeAsync(leaseMs + 1);
-    await running;
-    expect(await reapStalledChannelInbound()).toBe(0);
-    await processAcceptedChannelInbound(work.id);
-    expect(processChannelMessage).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('fails a message whose person is gone', async () => {

@@ -12,14 +12,12 @@ import {
 } from '../../db/integrations/channelBindingRepository.js';
 import { upsertConversation } from '../../db/chat/conversationRepository.js';
 import { insertMessages, listRecentTurns } from '../../db/chat/messageRepository.js';
-import { loadAliaGemie } from '../alia-gemie.js';
-import { resolveTurnGemie } from '../chat/turn-inputs.js';
 import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import type { ChannelId } from './types.js';
 import { log } from '../logger.js';
 import { publishConversation } from '../realtime/conversations.js';
 import { runAgentTurn, type AgentTurnMessage } from '../tools/agent-turn.js';
-import { channelMessageAllowed, resolveChannelBinding } from './bindings.js';
+import { channelMessageAllowed, resolveSharedBotGemie } from './bindings.js';
 
 /** Give verified private senders personal context and bound guild channels shared context. */
 export async function processChannelMessage(input: {
@@ -27,17 +25,17 @@ export async function processChannelMessage(input: {
   botUser: BotUserRow;
   work: Pick<ChannelInboundWork, 'message' | 'createdAt'>;
   signal: AbortSignal;
-  sendReply: (text: string) => Promise<boolean>;
+  sendReply: (text: string, ownerOxyUserId?: string | null) => Promise<boolean>;
 }): Promise<void> {
-  const { channelType, botUser, work, signal, sendReply } = input;
+  const { channelType, botUser, work, signal } = input;
   const { message, createdAt } = work;
   const db = getDb();
-  const binding = await resolveChannelBinding(db, channelType, message);
-  if (message.messageId && !channelMessageAllowed(channelType, message, binding !== null)) return;
   const oxyUserId = botUser.oxyUserId;
+  let replyOwner = oxyUserId;
+  const sendReply = (text: string) => input.sendReply(text, replyOwner);
   if (!botUser.isLinked || !oxyUserId) {
     if (!message.isDirect) {
-      if (!binding || message.mentionsBot) {
+      if (channelType !== 'discord' || message.mentionsBot) {
         await sendReply('Hi! Message me in private to link your Alia account.');
       }
       return;
@@ -76,28 +74,24 @@ export async function processChannelMessage(input: {
   }
 
   const person = { oxyUserId, isDirectSession: false, surfaceApplicationId: null };
-  const applicable =
-    binding && (!message.isDirect || binding.ownerOxyUserId === oxyUserId) ? binding : null;
-  const configured = applicable
-    ? await resolveTurnGemie({
-        oxyUserId: applicable.ownerOxyUserId,
-        isDirectUserSession: false,
-        surfaceApplicationId: null,
-        channelGemieId: applicable.agentId,
-      })
-    : null;
-  const linked =
-    configured?.kind === 'agent' &&
-    configured.agent.ownerOxyAccountId === applicable?.ownerOxyUserId
-      ? configured.agent
-      : null;
-  // A deleted, transferred or unavailable gemie's binding confers no authority.
-  if (!linked && message.messageId && !channelMessageAllowed(channelType, message, false)) return;
-  const agent = linked ?? (await loadAliaGemie());
+  const { agent, binding, ownerOxyUserId } = await resolveSharedBotGemie(
+    db,
+    channelType,
+    message,
+    botUser,
+  );
+  if (
+    message.messageId &&
+    !channelMessageAllowed(channelType, message, binding?.scope === 'channel')
+  )
+    return;
+  replyOwner = ownerOxyUserId;
   const personPresent = message.isDirect === true;
+  const configured =
+    binding !== null || (ownerOxyUserId !== null && agent.ownerOxyAccountId === ownerOxyUserId);
   const sharedMemory =
-    !personPresent && applicable && linked
-      ? { key: channelMemoryKey(applicable.id, message.chatId), bindingId: applicable.id }
+    !personPresent && binding
+      ? { key: channelMemoryKey(binding.id, message.chatId), bindingId: binding.id }
       : undefined;
   signal.throwIfAborted();
 
@@ -110,7 +104,7 @@ export async function processChannelMessage(input: {
       await setBotUserConversation(db, botUser.id, threadId);
     }
     // Existing system bot threads belong to the default gemie. Give a configured gemie its own.
-    conversationId = linked ? `${threadId}:gemie:${linked.id}` : threadId;
+    conversationId = configured ? `${threadId}:gemie:${agent.id}` : threadId;
     const recent = await listRecentTurns(db, oxyUserId, conversationId, 20).catch(
       (err: unknown) => {
         log.webhook.error({ err, channelType }, 'Failed to load channel conversation history');
@@ -133,7 +127,7 @@ export async function processChannelMessage(input: {
     signal,
     channel: {
       personPresent,
-      preferredModel: linked ? null : botUser.preferredModel,
+      preferredModel: configured ? null : botUser.preferredModel,
       sharedMemory,
     },
   });

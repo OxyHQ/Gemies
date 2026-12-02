@@ -1,5 +1,8 @@
 import express from 'express';
 import { verifySecret } from '@oxy.so/core/server';
+import { getDb } from '../db/index.js';
+import { recordWhatsAppReplyStatus } from '../db/integrations/channelReplyRepository.js';
+import { whatsappReplyStatuses } from '../lib/channels/plugins/whatsapp.js';
 import { getChannel } from '../lib/channels/registry.js';
 import { integrationsServiceFetch } from '../lib/integrations-client.js';
 import type { ChannelId } from '../lib/channels/types.js';
@@ -87,40 +90,42 @@ router.post('/:type', async (req, res) => {
     return res.json({ type: 1 });
   }
 
-  // Parse the inbound message
-  const message = channel.webhook.parseMessage(req.body);
-  if (!message?.messageId) {
-    return res.sendStatus(200);
+  if (channelType === 'whatsapp') {
+    try {
+      for (const status of whatsappReplyStatuses(req.body)) {
+        await recordWhatsAppReplyStatus(getDb(), status);
+      }
+    } catch (err: unknown) {
+      log.webhook.error({ err }, 'Could not record WhatsApp reply status');
+      return res.sendStatus(503);
+    }
   }
 
-  // The message TEXT is a user prompt and never goes to the log; its length is
-  // what an operator actually needs to tell an empty webhook from a real one.
-  // `username` is out for the same reason `text` is — the platform user id is
-  // the opaque handle every other line in this file correlates on.
-  log.webhook.info(
-    {
-      channelType,
-      from: message.platformUserId,
-      chatId: message.chatId,
-      textLength: message.text.length,
-    },
-    'Inbound message',
-  );
-
   try {
-    const inboundId = await enqueueSystemBotMessage(channelType, message);
-    if (!inboundId) return res.sendStatus(200);
-
-    // Respond immediately to webhook (Slack has 3s timeout)
+    const messages = channel.webhook.parseMessages(req.body);
+    for (const message of messages) {
+      // The message text and sender name stay out of request logs.
+      log.webhook.info(
+        {
+          channelType,
+          from: message.platformUserId,
+          chatId: message.chatId,
+          textLength: message.text.length,
+        },
+        'Inbound message',
+      );
+      const inboundId = await enqueueSystemBotMessage(channelType, message);
+      if (inboundId) {
+        void processAcceptedChannelInbound(inboundId).catch((err: unknown) => {
+          log.webhook.error({ err, channelType }, 'Async processing error');
+        });
+      }
+    }
     res.sendStatus(200);
-
-    processAcceptedChannelInbound(inboundId).catch((error: unknown) => {
-      log.webhook.error({ err: error, channelType }, 'Async processing error');
-    });
   } catch (error: unknown) {
-    // Nothing was stored, so let the platform retry rather than lose the message.
+    // Let the provider redeliver the batch. The queue deduplicates entries already committed.
     log.webhook.error({ err: error, channelType }, 'Error processing webhook message');
-    if (!res.headersSent) res.sendStatus(500);
+    res.sendStatus(500);
   }
 });
 

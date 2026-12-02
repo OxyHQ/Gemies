@@ -1,6 +1,5 @@
-import { getChannel, getCachedOutbound } from './registry.js';
-import type { ChannelId, OutboundContext, OutboundResult } from './types.js';
-import { getErrorMessage } from '../errors/index.js';
+import { getChannel } from './registry.js';
+import type { ChannelId } from './types.js';
 
 function defaultChunker(text: string, limit: number): string[] {
   if (text.length <= limit) return [text];
@@ -23,11 +22,11 @@ function defaultChunker(text: string, limit: number): string[] {
         remaining = remaining.slice(splitAt).trim();
       }
       if (remaining) current = remaining;
-    } else if ((current + '\n\n' + para).trim().length > limit) {
+    } else if (`${current}\n\n${para}`.trim().length > limit) {
       if (current) chunks.push(current.trim());
       current = para;
     } else {
-      current = current ? current + '\n\n' + para : para;
+      current = current ? `${current}\n\n${para}` : para;
     }
   }
 
@@ -35,38 +34,19 @@ function defaultChunker(text: string, limit: number): string[] {
   return chunks.length ? chunks : [text.slice(0, limit)];
 }
 
-export async function sendChannelMessage(
-  channelId: ChannelId,
-  to: string,
-  text: string,
-  opts?: Omit<OutboundContext, 'to' | 'text'>,
-): Promise<OutboundResult[]> {
+export function channelOutbound(channelId: ChannelId) {
+  return getChannel(channelId)?.outbound;
+}
+
+export function chunkChannelReply(channelId: ChannelId, text: string): string[] {
   const channel = getChannel(channelId);
-  if (!channel) {
-    return [{ channel: channelId, ok: false, error: `Channel "${channelId}" not registered` }];
-  }
+  if (!channel) throw new Error('Shared bot channel is unavailable');
+  const chunker = channelOutbound(channelId)?.chunker ?? defaultChunker;
+  return chunker(text, channel.meta.textChunkLimit).filter((chunk) => chunk.trim().length > 0);
+}
 
-  const outbound = getCachedOutbound(channelId) ?? channel.outbound;
-  const chunker = outbound.chunker ?? defaultChunker;
-  const chunks = chunker(text, channel.meta.textChunkLimit);
-  const results: OutboundResult[] = [];
-
-  for (const chunk of chunks) {
-    opts?.signal?.throwIfAborted();
-    const ctx: OutboundContext = { to, text: chunk, ...opts };
-    try {
-      const result = await outbound.sendText(ctx);
-      results.push(result);
-      if (!result.ok) break;
-    } catch (err: unknown) {
-      results.push({
-        channel: channelId,
-        ok: false,
-        error: getErrorMessage(err),
-      });
-      break;
-    }
-  }
-
-  return results;
+export function providerRetryAfter(response: Response): number | undefined {
+  if (response.status !== 429) return undefined;
+  const seconds = Number(response.headers.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 3_600_000) : undefined;
 }
