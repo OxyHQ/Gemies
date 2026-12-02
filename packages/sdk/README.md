@@ -163,6 +163,7 @@ one is the same conversation in the others.
 | One "Ask" sheet at the app's root, loaded with the first `ask` | `@gemies/sdk/ask` | yes, in the sheet's chunk |
 | The root's eager Ask provider and hook | `@gemies/sdk/ask/eager` | yes, loaded eagerly |
 | The same, text only | `@gemies/sdk/ask/text` | no |
+| `@gemies/sdk/ask` without Bloom's chart cards: you pass your own (`chartCards`) | `@gemies/sdk/ask/lean` | yes, in the sheet's chunk |
 | Data only: conversations, the stream, the model | `@gemies/sdk/runtime`, `@gemies/sdk/model` | no |
 | Her face on a button | `@gemies/sdk/avatar` | no |
 | Character parser and runtime URL | `@gemies/sdk/character` | no |
@@ -221,6 +222,22 @@ boundary of its own on web (the call, sounds and pickers import statically there
 of `@gemies/sdk/ask`. So either mount the provider from `@gemies/sdk/ask`, or lazy-import your
 own module that imports the root entry (or `@gemies/sdk/text`). Don't do both, or the chat they
 share lands in `__common.js`. The text-only entries draw no extra boundary either.
+
+The same goes for what the sheet shares with your own lazy screens. The sheet draws charts (a
+market quote, a generated chart) with Bloom's `LineChartCard` and `BarListCard`; if your app also
+draws them on a lazy screen of its own, the two chunks share them and Metro hoists them into
+`__common.js`. Mount the provider from `@gemies/sdk/ask/lean` instead and pass `chartCards`, the
+two cards loaded through the same `import()` your screen uses, so they load once, in their own
+chunk:
+
+```tsx
+import { GemieAskProvider } from '@gemies/sdk/ask/lean';
+import type { GemieChartCards } from '@gemies/sdk/ask/lean';
+
+<GemieAskProvider chartCards={myLazyChartCards /* GemieChartCards */}>{children}</GemieAskProvider>;
+```
+
+Without `chartCards` the lean sheet says a quote's price in words and draws no generated chart.
 
 The sheet offers the person's latest conversations with its lead under the greeting
 (`recentConversations={false}` turns it off). The code that configures the sheet sits above it, so

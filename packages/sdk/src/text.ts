@@ -5,6 +5,9 @@
 // Types can be imported from the root entry (they are erased); values from the root would bring
 // the call along.
 
+// Bloom's chart cards, the conversation's default (`components/charts/default-chart-cards`).
+import './components/charts/default-chart-cards';
+
 export { GemieChatContent } from './components/GemieChatContent';
 export type {
   GemieChatAgentRef,

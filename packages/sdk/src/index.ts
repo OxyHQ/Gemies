@@ -1,6 +1,9 @@
 // @gemies/sdk — the Gemies SDK
 // Reusable chat UI, voice, and streaming components for Oxy apps
 
+// Bloom's chart cards, the conversation's default (`components/charts/default-chart-cards`).
+import './components/charts/default-chart-cards';
+
 // ── Main components ──
 export { GemieChatContent } from './components/GemieChatWithVoice';
 export type {
@@ -27,6 +30,7 @@ export type { GemieChatParticipants, GemieLead, GemieParticipant } from './lib/p
 export { ANCHORS, leadToProfile } from './lib/flights';
 export { parseCatalogueTool, toolRendererKey } from './lib/catalogue-tool';
 export type { GemieToolRenderers, GemieToolResult } from './lib/tool-renderers';
+export type { GemieChartCards } from './components/charts/chart-cards';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProvider';
 export type {
   GemieAsk,

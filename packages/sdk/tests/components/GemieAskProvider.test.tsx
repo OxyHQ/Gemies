@@ -24,6 +24,8 @@ vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ currentLanguage: world.currentLanguage }),
   useAuth: () => ({ canUsePrivateApi: world.canUsePrivateApi, signIn: world.signIn }),
 }));
+// The default sheet's Bloom chart cards; the sheet itself is stubbed below.
+vi.mock('../../src/components/charts/default-chart-cards', () => ({}));
 vi.mock('../../src/components/GemieChatSheet', () => ({
   GemieChatSheet: forwardRef(function Sheet(props: Record<string, unknown>, ref) {
     world.sheets.push(props);
@@ -46,6 +48,7 @@ import {
 } from '../../src/components/GemieAskProvider';
 import { GemieAskProvider as LazyAskProvider } from '../../src/components/GemieAskProviderLazy';
 import { GemieAskProvider as TextAskProvider } from '../../src/components/GemieAskProviderText';
+import { GemieAskProvider as LeanAskProvider } from '../../src/components/GemieAskProviderLean';
 import {
   GemieAskProvider as EagerEntryProvider,
   useAskGemie as useEagerAskAgent,
@@ -63,6 +66,7 @@ async function settle(step: () => void = () => undefined) {
   await act(async () => {
     step();
     await import('../../src/components/GemieAskSheet');
+    await import('../../src/components/GemieAskSheetLean');
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
@@ -78,6 +82,7 @@ describe.each([
   ['ask/eager entry (static sheet)', EagerEntryProvider],
   ['ask entry (lazy sheet)', LazyAskProvider],
   ['ask/text entry (lazy sheet, no call)', TextAskProvider],
+  ['ask/lean entry (lazy sheet, the host’s chart cards)', LeanAskProvider],
 ])('GemieAskProvider of the %s', (_entry, GemieAskProvider) => {
   const hostTools = {
     definitions: [],
@@ -229,5 +234,25 @@ describe.each([
     });
     await settle(() => ask.ask());
     expect(world.sheets.at(-1)?.labels).toMatchObject({ locale: 'en', clear: 'Reset' });
+  });
+});
+
+describe('GemieAskProvider of the ask/lean entry', () => {
+  it('hands the sheet the host’s chart cards', async () => {
+    world.canUsePrivateApi = true;
+    world.sheets = [];
+    const chartCards = { LineChartCard: () => null, BarListCard: () => null } as never;
+    let renderer: ReactTestRenderer | null = null;
+    await act(async () => {
+      renderer = create(
+        <LeanAskProvider chartCards={chartCards}>
+          <Button />
+        </LeanAskProvider>,
+      );
+    });
+    await settle(() => ask.ask());
+
+    expect(world.sheets.at(-1)?.chartCards).toBe(chartCards);
+    await act(async () => renderer?.unmount());
   });
 });

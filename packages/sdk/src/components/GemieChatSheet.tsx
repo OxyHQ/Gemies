@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BREAKPOINTS } from '@oxy.so/bloom/styles';
 import { GemieChatLabelsProvider, type GemieChatLabels } from '../lib/labels';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
+import type { GemieChartCards } from './charts/chart-cards';
 import { useShareHandler } from '../hooks/useShareHandler';
 import type { GemieRuntimeHost } from '../runtime/config';
 import type { GemieHostTools } from '../runtime/host-tools';
@@ -59,6 +60,8 @@ export interface GemieChatSheetProps {
   hostTools?: GemieHostTools;
   /** The app's own drawing of catalogue tools' results, keyed `<app>:<tool>`. */
   toolRenderers?: GemieToolRenderers;
+  /** The chart cards the conversation draws with (see `GemieChatContentProps.chartCards`). */
+  chartCards?: GemieChartCards;
   /** The lead's feature gate refused something: show the app's upsell for `key`. */
   onFeatureLocked?: (key: string) => void;
   /** The power level (`auto`, `instant`, `medium`, `high`, `xhigh`, `pro`, `ultra`) or an exact `publisher/model` every turn is sent with; omitted, the server picks. */
@@ -123,6 +126,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       clientContext,
       hostTools,
       toolRenderers,
+      chartCards,
       onFeatureLocked,
       model,
       apiUrl,
@@ -281,6 +285,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       clientContext,
       hostTools,
       toolRenderers,
+      chartCards,
       onFeatureLocked,
       model,
       apiUrl,

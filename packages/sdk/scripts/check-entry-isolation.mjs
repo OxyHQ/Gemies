@@ -151,7 +151,14 @@ if (root.visited.size < MIN_MODULES_FROM_ROOT) {
 }
 
 for (const retired of RETIRED_MODULES) {
-  for (const entry of ['index.ts', 'voice.ts', 'runtime/index.ts', 'avatar.ts', 'ask.ts']) {
+  for (const entry of [
+    'index.ts',
+    'voice.ts',
+    'runtime/index.ts',
+    'avatar.ts',
+    'ask.ts',
+    'ask-lean.ts',
+  ]) {
     const result = walk(entry, retired);
     if (result.hits.length > 0) {
       failures.push(
@@ -208,6 +215,7 @@ const SERVICES_ENTRY_ENTRIES = [
   'voice-messages.ts',
   'text.ts',
   'ask-text.ts',
+  'ask-lean.ts',
 ];
 for (const entry of SERVICES_ENTRY_ENTRIES) {
   for (const barrel of [SERVICES_ROOT, `${SERVICES_ROOT}/ui`]) {
@@ -351,7 +359,7 @@ for (const heavy of [
  * app mounts at its root: the provider and its hook. The sheet each opens is loaded with the first
  * `ask`, through ONE lazy `import()`, so nothing of the chat is loaded WITH the entry.
  */
-const ASK_SHEET = path.join(SRC, 'components', 'GemieAskSheet.tsx');
+const ASK_SHEET = path.join(SRC, 'components', 'GemieAskSheetBase.tsx');
 const eagerAsk = walk('ask-eager.ts', RETIRED_MODULES[0], { staticOnly: true });
 for (const file of ['GemieAskProvider.tsx', 'GemieAskSheetWithVoice.tsx']) {
   if (!eagerAsk.visited.has(path.join(SRC, 'components', file))) {
@@ -384,6 +392,13 @@ const ASK_ENTRIES = [
       specifier: './GemieAskSheet',
     },
   },
+  {
+    entry: 'ask-lean.ts',
+    boundary: {
+      file: path.join(SRC, 'components', 'GemieAskProviderLean.tsx'),
+      specifier: './GemieAskSheetLean',
+    },
+  },
 ];
 for (const { entry } of ASK_ENTRIES) {
   const askStatic = walk(entry, RETIRED_MODULES[0], { staticOnly: true });
@@ -394,7 +409,9 @@ for (const { entry } of ASK_ENTRIES) {
   }
   for (const heavy of [
     ASK_SHEET,
+    path.join(SRC, 'components', 'GemieAskSheet.tsx'),
     path.join(SRC, 'components', 'GemieAskSheetWithVoice.tsx'),
+    path.join(SRC, 'components', 'GemieAskSheetLean.tsx'),
     path.join(SRC, 'components', 'GemieChatContent.tsx'),
     path.join(SRC, 'components', 'GemieChatSheet.tsx'),
     path.join(SRC, 'components', 'Markdown.tsx'),
@@ -414,7 +431,7 @@ for (const { entry } of ASK_ENTRIES) {
     !askLazy.visited.has(path.join(SRC, 'components', 'GemieChatSheet.tsx'))
   ) {
     failures.push(
-      `src/${entry} no longer reaches components/GemieAskSheet.tsx and the chat sheet through its ` +
+      `src/${entry} no longer reaches components/GemieAskSheetBase.tsx and the chat sheet through its ` +
         'lazy import — the sheet was removed or the walker stopped resolving.',
     );
   }
@@ -451,7 +468,7 @@ for (const entry of ['text.ts', 'ask-text.ts']) {
     );
   }
 }
-for (const entry of ['index.ts', 'ask.ts']) {
+for (const entry of ['index.ts', 'ask.ts', 'ask-lean.ts']) {
   const withCall = walk(entry, AUDIO_ENGINE);
   if (!withCall.visited.has(path.join(SRC, 'components', 'voice', 'VoiceSession.tsx'))) {
     failures.push(
@@ -522,6 +539,75 @@ if (walk('index.ts', RETIRED_MODULES[0]).dynamic.length === 0) {
   );
 }
 
+/**
+ * Bloom's chart cards come with every entry that draws the chat, through ONE module
+ * (`components/charts/default-chart-cards.ts`), except `@gemies/sdk/ask/lean`, which never reaches
+ * them, not even behind its lazy sheet: its host draws the charts with its own (`chartCards`), so an
+ * app that loads the cards behind an `import()` of its own does not get them shared between its
+ * chunk and the sheet's, and hoisted into its first paint.
+ */
+const CHART_CARDS = '@oxy.so/bloom/chart-cards';
+const DEFAULT_CHART_CARDS = path.join(SRC, 'components', 'charts', 'default-chart-cards.ts');
+const CHART_DRAWERS = [
+  path.join(SRC, 'components', 'thread', 'ToolResultCard.tsx'),
+  path.join(SRC, 'components', 'canvas', 'ChartRenderer.tsx'),
+];
+const exportedEntries = Object.values(
+  JSON.parse(fs.readFileSync(path.join(SRC, '..', 'package.json'), 'utf8')).exports,
+)
+  .filter((target) => target.startsWith('./src/'))
+  .map((target) => target.slice('./src/'.length));
+if (!exportedEntries.includes('ask-lean.ts')) {
+  failures.push('package.json no longer exports src/ask-lean.ts (`@gemies/sdk/ask/lean`).');
+}
+for (const entry of exportedEntries) {
+  for (const platform of ['web', undefined]) {
+    const where = platform === 'web' ? ' on web' : '';
+    const graph = walk(entry, CHART_CARDS, { platform });
+    const strays = graph.hits.filter((file) => file !== DEFAULT_CHART_CARDS);
+    if (strays.length > 0) {
+      failures.push(
+        `src/${entry} imports ${CHART_CARDS} outside components/charts/default-chart-cards.ts${where}. ` +
+          'Draw the cards through useChartCards(), so @gemies/sdk/ask/lean stays without them.\n' +
+          strays.map((file) => `    ${chainTo(file, graph.importedBy)}`).join('\n'),
+      );
+    }
+    const draws = CHART_DRAWERS.some((file) => graph.visited.has(file));
+    if (entry === 'ask-lean.ts') {
+      if (graph.hits.length > 0 || graph.visited.has(DEFAULT_CHART_CARDS)) {
+        failures.push(
+          `src/ask-lean.ts reaches Bloom's chart cards${where}; its host brings its own (chartCards).\n` +
+            [...new Set([...graph.hits, DEFAULT_CHART_CARDS])]
+              .filter((file) => graph.visited.has(file))
+              .map((file) => `    ${chainTo(file, graph.importedBy)}`)
+              .join('\n'),
+        );
+      }
+      // Positive control: lean still draws the conversation's charts, with the host's cards.
+      if (!draws) {
+        failures.push(
+          `src/ask-lean.ts no longer reaches the chart drawers${where} — the sheet was gutted or the walker broke.`,
+        );
+      }
+    } else if (draws && !graph.visited.has(DEFAULT_CHART_CARDS)) {
+      failures.push(
+        `src/${entry} draws the conversation's charts but never brings Bloom's cards${where}: ` +
+          'import components/charts/default-chart-cards for its effect next to the chat.',
+      );
+    }
+  }
+}
+// Positive control: the default ask entry does reach the cards, through the one module.
+{
+  const ask = walk('ask.ts', CHART_CARDS, { platform: 'web' });
+  if (ask.hits.length === 0 || !ask.hits.every((file) => file === DEFAULT_CHART_CARDS)) {
+    failures.push(
+      `src/ask.ts no longer reaches ${CHART_CARDS} through components/charts/default-chart-cards.ts ` +
+        '— the default sheet lost its charts, or the lean check proves nothing.',
+    );
+  }
+}
+
 if (failures.length > 0) {
   console.error('Entry isolation check FAILED:\n');
   for (const failure of failures) console.error(`  - ${failure}\n`);
@@ -532,5 +618,6 @@ console.log(
   `Entry check OK — the voice call and ${AUDIO_ENGINE} are reachable from src/index.ts ` +
     `(${root.visited.size} modules walked) and src/voice.ts; ` +
     `${RETIRED_MODULES.join(' and ')} are reachable from neither; src/text.ts and src/ask-text.ts ` +
-    "never reach the call; on web the SDK's only async chunk boundaries are the ask entries' sheets.",
+    "never reach the call; on web the SDK's only async chunk boundaries are the ask entries' sheets; " +
+    "Bloom's chart cards come with every entry that draws the chat but src/ask-lean.ts.",
 );

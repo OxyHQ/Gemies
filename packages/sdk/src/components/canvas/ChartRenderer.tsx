@@ -1,8 +1,6 @@
 import { useLabels } from '../../lib/labels';
-// The two cards by subpath: the `chart-cards` root is every chart Bloom draws (~190 KB on web).
-import { BarListCard } from '@oxy.so/bloom/chart-cards/bar-list';
-import { LineChartCard } from '@oxy.so/bloom/chart-cards/line';
 import { formatNumber } from '@oxy.so/bloom/locale';
+import { useChartCards } from '../charts/chart-cards';
 
 interface ChartData {
   chartType: 'bar' | 'line' | 'pie';
@@ -24,9 +22,14 @@ const format = (value: number) => formatNumber(value);
  *  - one `line` series → `LineChartCard`;
  *  - a `pie` → `BarListCard` in shares of the whole, which is what a pie says;
  *  - bars, or several series → `BarListCard` in raw values, one tab per series.
+ *
+ * The cards are the entry's (Bloom's) or the host's (`chartCards`); with neither, there is no chart.
  */
 export function ChartRenderer({ data, title }: ChartRendererProps) {
   const { t } = useLabels();
+  const cards = useChartCards();
+  if (cards === null) return null;
+  const { LineChartCard, BarListCard } = cards;
   const { chartType, labels, datasets } = data;
   const itemsOf = (values: number[]) =>
     labels.map((label, i) => ({ label, value: values[i] || 0 }));

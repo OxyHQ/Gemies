@@ -60,6 +60,7 @@ import {
   leadOf,
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
+import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
@@ -181,6 +182,11 @@ export interface GemieChatContentProps {
   hostTools?: GemieHostTools;
   /** The app's own drawing of a catalogue tool's result, keyed `<app>:<tool>`, before the generic card. */
   toolRenderers?: GemieToolRenderers;
+  /**
+   * The chart cards the conversation draws with, over the entry's own (Bloom's). Only
+   * `@gemies/sdk/ask/lean` comes without them, so a host on it passes its own here.
+   */
+  chartCards?: GemieChartCards;
   /**
    * The lead's feature gate refused something (`attachments.documents`…): the host shows its own
    * upsell. Also called for a locked row of the attach menu.
@@ -316,6 +322,7 @@ type ConversationViewProps = Omit<
   | 'conversationId'
   | 'apiUrl'
   | 'toolRenderers'
+  | 'chartCards'
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
@@ -863,6 +870,7 @@ export function GemieChatContent({
   apiUrl,
   app,
   toolRenderers,
+  chartCards,
   onFeatureLocked,
   ...props
 }: GemieChatContentProps) {
@@ -906,7 +914,13 @@ export function GemieChatContent({
     <GemieChatLabelsProvider labels={labels}>
       <GemieRuntimeProvider apiUrl={apiUrl ?? parent.apiUrl} host={host} app={chatApp}>
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
-          <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+          {chartCards === undefined ? (
+            <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+          ) : (
+            <GemieChartCardsProvider value={chartCards}>
+              <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+            </GemieChartCardsProvider>
+          )}
         </GemieToolRenderersProvider>
       </GemieRuntimeProvider>
     </GemieChatLabelsProvider>

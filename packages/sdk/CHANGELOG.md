@@ -1,5 +1,25 @@
 # @gemies/sdk
 
+## 10.1.0
+
+### `@gemies/sdk/ask/lean`
+
+A new entry: `@gemies/sdk/ask` whose sheet brings no chart cards of its own. The host passes
+`chartCards` (`{ LineChartCard, BarListCard }`, typed `GemieChartCards`) to its `GemieAskProvider`,
+and the conversation draws a market or FairCoin quote and a generated chart with them. An app that
+draws the same cards on a lazy screen of its own loads them once, through its own `import()`,
+instead of having them shared between that screen's chunk and the sheet's and hoisted into its
+first paint (`__common.js`) on web. Without `chartCards`, a quote says its price in words and a
+generated chart is not drawn.
+
+Every other entry draws as before, with Bloom's cards: they now come from one module
+(`components/charts/default-chart-cards`) that the root, `@gemies/sdk/text` and the default ask
+sheets import. `scripts/check-entry-isolation.mjs` holds that every entry that draws the chat
+brings them, that no other SDK module imports `@oxy.so/bloom/chart-cards`, and that
+`@gemies/sdk/ask/lean` never reaches them, not even behind its lazy sheet.
+
+`GemieChatSheet` and `GemieChatContent` take `chartCards` too, over the entry's own.
+
 ## 10.0.0
 
 Built on `@oxy.so/services` 15. The runtime's own data moved off React Query onto
