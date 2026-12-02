@@ -712,19 +712,39 @@ describe('group contribution clearance', () => {
     expect(h.events.at(-1)?.data.reason).toBe('done');
   });
 
-  it('routes outstanding unambiguous questions during a decision outage', async () => {
-    const contributions = new Map([
-      ['a', closingTime],
-      ['b', handover],
-      ['c', shuttle],
-    ]);
+  it.each([
+    ['timeout', new DOMException('decision timed out', 'TimeoutError')],
+    ['error', new Error('inference failed')],
+  ])(
+    'ends the round when a decision %s persists after a published reply',
+    async (_label, error) => {
+      const select = vi
+        .fn<NonNullable<RoomEngineDeps['select']>>()
+        .mockResolvedValueOnce(clearance('a', closingTime))
+        .mockRejectedValue(error);
+      const h = harness({
+        script: (id) => (id === 'a' ? closingTime : id === 'b' ? handover : shuttle),
+        select,
+      });
+
+      await h.drain(h.first(v3));
+
+      expect(select).toHaveBeenCalledTimes(4);
+      expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a']);
+      expect(h.rows.slice(1).map(({ content }) => content)).toEqual([closingTime]);
+      expect(h.events.filter(({ event }) => event === 'group.message')).toHaveLength(1);
+      expect(h.events.at(-1)).toMatchObject({ event: 'group.idle', data: { reason: 'done' } });
+    },
+  );
+
+  it('routes to the first explicit addressee during a decision outage with no replies', async () => {
     const h = harness({
       rows: [
         topic(
-          'Nadia, when does the venue close?\nBruno, when is the handover?\nCelia, when is the last shuttle?',
+          'Bruno, when is the handover?\nNadia, when does the venue close?\nCelia, when is the last shuttle?',
         ),
       ],
-      script: (id) => contributions.get(id) ?? '',
+      script: () => handover,
       select: async () => {
         throw new DOMException('decision timed out', 'TimeoutError');
       },
@@ -732,14 +752,9 @@ describe('group contribution clearance', () => {
 
     await h.drain(h.first(v3));
 
-    expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a', 'b', 'c']);
-    expect(h.rows.slice(1).map(({ content }) => content)).toEqual([
-      closingTime,
-      handover,
-      shuttle,
-      expect.stringContaining('no eligible gemie'),
-    ]);
-    expect(h.events.at(-1)?.data.reason).toBe('error');
+    expect(h.runs.map(({ agentId }) => agentId)).toEqual(['b']);
+    expect(h.rows.slice(1).map(({ content }) => content)).toEqual([handover]);
+    expect(h.events.at(-1)).toMatchObject({ event: 'group.idle', data: { reason: 'done' } });
   });
 
   it.each([
@@ -762,6 +777,25 @@ describe('group contribution clearance', () => {
       expect(h.events.at(-1)?.data.reason).toBe('done');
     },
   );
+
+  it('publishes a failure when decision retries exhaust with no replies or eligible members', async () => {
+    const select = vi.fn(async ({ excludedSpeakerIds }: RoomSelectionInput) => {
+      const next = members.find(({ id }) => !excludedSpeakerIds?.includes(id));
+      if (!next) throw new DOMException('decision timed out', 'TimeoutError');
+      return clearance(next.id, 'I agree, thanks!');
+    });
+    const h = harness({ script: () => 'must not run', select });
+
+    await h.drain(h.first(v3));
+
+    expect(select).toHaveBeenCalledTimes(6);
+    expect(h.runs).toEqual([]);
+    expect(h.rows.slice(1).map(({ content }) => content)).toEqual([
+      expect.stringContaining('no eligible gemie'),
+    ]);
+    expect(h.events.filter(({ event }) => event === 'group.message')).toHaveLength(1);
+    expect(h.events.at(-1)).toMatchObject({ event: 'group.idle', data: { reason: 'error' } });
+  });
 
   it('publishes a failure when all members are unavailable', async () => {
     const select = vi.fn(async () => quiet);

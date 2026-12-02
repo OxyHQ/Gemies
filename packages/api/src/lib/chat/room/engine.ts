@@ -244,7 +244,7 @@ async function decideRoomStep(
   deps: RoomEngineDeps,
   input: RoomSelectionInput,
   superseded: () => Promise<boolean>,
-): Promise<RoomDecision | 'superseded' | 'failed'> {
+): Promise<RoomDecision | 'superseded' | 'done' | 'failed'> {
   const directed = input.preTurn ? directedRoomFallback(input) : null;
   const attempts = input.preTurn ? ROOM_SELECTION_ATTEMPTS : 1;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -274,7 +274,9 @@ async function decideRoomStep(
       }
     }
   }
-  return (input.preTurn ? roomFallback(input) : null) ?? 'failed';
+  if (!input.preTurn) return 'failed';
+  if (data.replies > 0) return 'done';
+  return roomFallback(input) ?? 'failed';
 }
 
 function selectionInput(data: RoomJobData, rows: readonly TranscriptRow[]): RoomSelectionInput {
@@ -407,12 +409,13 @@ async function runStep(
             member.available !== false && !data.failedSpeakerIds?.includes(member.info.id),
         )
       ) {
-        return unavailable();
+        return data.replies > 0 ? end('done', 'ended') : unavailable();
       }
       const decision = await decideRoomStep(data, deps, input, superseded);
       if (decision === 'superseded' || (await superseded())) {
         return end('superseded', 'skipped');
       }
+      if (decision === 'done') return end('done', 'ended');
       if (decision === 'failed') return preTurn ? unavailable() : end('error', 'ended');
       if (decision.action === 'idle') return end('done', 'ended');
       const speaker = decision.agentId;

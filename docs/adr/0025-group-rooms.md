@@ -99,10 +99,12 @@ claim that Alia reproduces Grok Bot's internal implementation.
    continues through sockets and storage. The internal result distinguishes successful silence,
    replies, continuation and failure. Log a failed or unavailable gemie, exclude it for the round
    and continue without a failure bubble. A sole directed addressee's failure remains a typed
-   error. Retry a decision error or timeout twice with short jittered backoff. If it still fails,
-   route an explicitly addressed question to its addressee or pick an eligible member in roster
-   order for an open request. When no eligible member can run, store a visible room failure
-   notice and report the typed failure. Preserve stored replies and clear the active marker.
+   error. Retry a decision error or timeout twice with short jittered backoff. If it still fails
+   and a gemie has already replied to the current message, finish the round as `done` and preserve
+   the published replies. With zero replies, route an explicitly addressed question to its
+   addressee or pick an eligible member in roster order for an open request. If no eligible
+   member can run and there are zero replies, store a visible room failure notice and report
+   the typed failure. Clear the active marker when the round ends.
    The SDK recognizes `alia.group_turn`, preserves the
    person's message and removes an empty lead placeholder on successful group completion. Ordinary
    empty one-to-one responses and interrupted streams remain failures.

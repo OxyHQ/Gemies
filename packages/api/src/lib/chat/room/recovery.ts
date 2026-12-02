@@ -80,7 +80,7 @@ export function directedRoomFallback(input: RoomSelectionInput): RoomDecision | 
   };
 }
 
-/** An open request uses room order, with at most one fallback turn per eligible member. */
+/** Recover a round with zero published replies, using room order for an open request. */
 export function roomFallback(input: RoomSelectionInput): RoomDecision | null {
   if (addressedAssignments(input)) return directedRoomFallback(input);
   const answered = answeredMembers(input);

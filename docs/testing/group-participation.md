@@ -93,10 +93,11 @@ After deterministic API/SDK tests and selector evaluation:
    result is replayed with a changed provider call ID, and the final reply has the same stable ID.
 7. Disconnect the SSE stream, allow work to continue, reconnect through Socket.IO and reload.
    Confirm the same reply appears once, with the correct actor, and all activity settles.
-8. Exercise a decision timeout or failure after the first speaker, an inaccessible member, and a
-   member error after streaming began. Confirm that remaining members can contribute and prior
-   published replies stay. Force all decision attempts to fail on an open request and confirm
-   the fallback member speaks. Make every member unavailable and confirm a visible failure.
+8. Exercise a transient decision timeout, an inaccessible member, and a member error after
+   streaming began. Confirm that remaining members can contribute and published replies stay.
+   Force all decision retries to fail after a published reply and confirm the round ends without
+   another speaker or a failure notice. Repeat before any reply and confirm the fallback member
+   speaks. Make every member unavailable before any reply and confirm a visible failure.
    An echo or member error after effects must leave a receipt naming the attempted actions.
 9. Exercise reply, step (selection plus execution), handoff and room-rate bounds. Verify the
    active marker clears on normal end, quiet end, supersession and exhausted failure retries.
