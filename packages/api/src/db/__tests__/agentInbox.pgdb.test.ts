@@ -6,19 +6,16 @@ import {
   INBOX_ITEM_MAX_AGE_MS,
   INBOX_SUMMARY_MAX_BYTES,
   addInboxItem,
-  claimHeartbeat,
   countPendingInboxItems,
   deleteAgentSubscription,
-  dueHeartbeats,
+  listPendingInboxWakes,
   listAgentSubscriptions,
   listInboxItems,
   matchingAgentSubscriptions,
-  returnInboxItems,
   takeInboxItems,
   upsertAgentSubscription,
 } from '../agents/agentInboxRepository';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
-import { agentInboxItems } from '../schema/agent-runtime';
 import { agents } from '../schema/agents';
 import { TEST_CHARACTER } from './support/agent-character';
 
@@ -42,7 +39,10 @@ afterAll(async () => closePostgres());
 
 let n = 0;
 const OWNER = 'inbox-owner';
-const unique = () => `${Date.now()}-${(n += 1)}`;
+const unique = () => {
+  n += 1;
+  return `${Date.now()}-${n}`;
+};
 const T0 = new Date('2026-11-09T12:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 
@@ -90,7 +90,7 @@ const item = (agentId: string, key = `inbox:${unique()}`, now?: Date) => ({
 describe('subscriptions', () => {
   it('match by account, app and type, with wildcards, and ignore disabled ones', async () => {
     const id = await agent();
-    const source = `acct-${unique()}`;
+    const source = OWNER;
     const base = { agentId: id, ownerAccountId: OWNER, sourceAccountId: source };
     await upsertAgentSubscription(db, { ...base, appId: 'inbox', eventType: 'new_email' });
     await upsertAgentSubscription(db, { ...base, appId: '*', eventType: 'reminder' });
@@ -213,26 +213,10 @@ describe('the inbox', () => {
     const dismissed = await listInboxItems(db, id, { status: 'dismissed' });
     expect(dismissed).toHaveLength(1);
   });
-
-  it('gives delivered items back when their wake-up could not be scheduled', async () => {
-    const id = await agent();
-    await addInboxItem(db, item(id));
-    const taken = await takeInboxItems(db, id, T0);
-    await returnInboxItems(
-      db,
-      taken.map((row) => row.id),
-    );
-    expect(await countPendingInboxItems(db, id)).toBe(1);
-    const [row] = await db
-      .select()
-      .from(agentInboxItems)
-      .where(eq(agentInboxItems.id, taken[0]?.id ?? ''));
-    expect(row?.deliveredAt).toBeNull();
-  });
 });
 
-describe('the heartbeat', () => {
-  it('is due only for a published agent with an interval that has elapsed and something waiting', async () => {
+describe('inbox wake recovery', () => {
+  it('is due only for a published agent with attention enabled and something waiting', async () => {
     const due = await agent({ scheduleInterval: 15 });
     const empty = await agent({ scheduleInterval: 15 });
     const noInterval = await agent();
@@ -243,7 +227,7 @@ describe('the heartbeat', () => {
       await addInboxItem(db, item(id));
     }
 
-    const ids = (await dueHeartbeats(db, T0)).map((c) => c.agentId);
+    const ids = await listPendingInboxWakes(db, T0);
     expect(ids).toContain(due);
     expect(ids).not.toContain(empty);
     expect(ids).not.toContain(noInterval);
@@ -256,35 +240,14 @@ describe('the heartbeat', () => {
   it('can be set and turned off again through updateAgent, and an agent without one is not woken', async () => {
     const id = await agent();
     await addInboxItem(db, item(id));
-    expect((await dueHeartbeats(db, T0)).map((c) => c.agentId)).not.toContain(id);
+    expect(await listPendingInboxWakes(db, T0)).not.toContain(id);
 
     await updateAgent(db, id, { scheduleInterval: 30 });
     expect((await findAgentById(db, id))?.scheduleInterval).toBe(30);
-    expect((await dueHeartbeats(db, T0)).map((c) => c.agentId)).toContain(id);
+    expect(await listPendingInboxWakes(db, T0)).toContain(id);
 
     await updateAgent(db, id, { scheduleInterval: null });
     expect((await findAgentById(db, id))?.scheduleInterval).toBeNull();
-    expect((await dueHeartbeats(db, T0)).map((c) => c.agentId)).not.toContain(id);
-  });
-
-  it('waits out its interval after a wake-up', async () => {
-    const id = await agent({ scheduleInterval: 15 });
-    await addInboxItem(db, item(id));
-    const [candidate] = (await dueHeartbeats(db, T0)).filter((c) => c.agentId === id);
-    expect(candidate).toBeDefined();
-    expect(await claimHeartbeat(db, candidate!, T0)).toBe(true);
-
-    expect((await dueHeartbeats(db, at(10))).map((c) => c.agentId)).not.toContain(id);
-    expect((await dueHeartbeats(db, at(16))).map((c) => c.agentId)).toContain(id);
-  });
-
-  it('wakes an agent once when several instances try at the same moment', async () => {
-    const id = await agent({ scheduleInterval: 15 });
-    await addInboxItem(db, item(id));
-    const [candidate] = (await dueHeartbeats(db, T0)).filter((c) => c.agentId === id);
-    const claims = await Promise.all(
-      Array.from({ length: 6 }, () => claimHeartbeat(db, candidate!, T0)),
-    );
-    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(await listPendingInboxWakes(db, T0)).not.toContain(id);
   });
 });

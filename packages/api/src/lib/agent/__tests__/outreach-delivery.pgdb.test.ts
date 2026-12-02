@@ -123,3 +123,30 @@ it('concurrent Alia check-ins with one slot of the daily budget left post exactl
     CHECK_IN_DAILY_LIMIT,
   );
 });
+
+it('replays the same Alia email receipt without appending or notifying twice', async () => {
+  const owner = randomUUID();
+  const input = {
+    oxyUserId: owner,
+    content: 'Important email',
+    title: 'Important email',
+    conversationTitle: 'Alia',
+    idempotencyKey: 'inbox-email:decision',
+  };
+  const [first, replay] = await Promise.all([postAliaCheckIn(input), postAliaCheckIn(input)]);
+  expect(first).toMatchObject({ posted: true });
+  expect(replay).toEqual(first);
+  expect(
+    await countOutreachInConversationSince(
+      db,
+      owner,
+      aliaOutreachConversationId(owner),
+      new Date(0),
+    ),
+  ).toBe(1);
+  expect(
+    vi
+      .mocked(sendNotification)
+      .mock.calls.filter(([notification]) => notification.userId === owner),
+  ).toHaveLength(1);
+});

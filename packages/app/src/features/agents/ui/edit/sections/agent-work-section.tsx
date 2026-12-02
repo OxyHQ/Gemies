@@ -13,15 +13,10 @@ import { createTokenStyles } from '@oxy.so/bloom/theme';
 /** This section's own strings. */
 const K = 'agents.editor.work';
 
-/** How often a heartbeat may look, in minutes. A small fixed set, not a free number. */
-const HEARTBEAT_CHOICES = [15, 30, 60, 240, 1440] as const;
-/** What turning the heartbeat on starts at. */
-const DEFAULT_HEARTBEAT = 60;
+const WAKE_BUDGET_CHOICES = [15, 30, 60, 240, 1440] as const;
+const DEFAULT_WAKE_BUDGET = 15;
 
-/**
- * How the agent works when nobody asks: whether it wakes up to look at what is waiting for it,
- * and how often, and whose computer it uses.
- */
+/** Configure inbox attention and the gemie's computer. */
 export function AgentWorkSection({ agentId, name }: { agentId: string; name: string }) {
   const styles = useStyles();
   const { t } = useTranslation();
@@ -42,11 +37,17 @@ export function AgentWorkSection({ agentId, name }: { agentId: string; name: str
   };
 
   const choices = [
-    ...(interval !== null && !HEARTBEAT_CHOICES.some((choice) => choice === interval)
+    ...(interval !== null && !WAKE_BUDGET_CHOICES.some((choice) => choice === interval)
       ? [interval]
       : []),
-    ...HEARTBEAT_CHOICES,
-  ].map((minutes) => ({ value: String(minutes), label: t(`${K}.every`, { count: minutes }) }));
+    ...WAKE_BUDGET_CHOICES,
+  ].map((minutes) => ({
+    value: String(minutes),
+    label:
+      minutes <= 60
+        ? t(`${K}.wakesPerHour`, { count: Math.floor(60 / minutes) })
+        : t(`${K}.oneWakePerWindow`, { count: minutes }),
+  }));
 
   return (
     <AgentCreatorSection title={t(`${K}.title`)}>
@@ -54,18 +55,18 @@ export function AgentWorkSection({ agentId, name }: { agentId: string; name: str
         <SettingsSkeletonRows control="switch" rows={3} />
       ) : (
         <>
-          <AgentCreatorField label={t(`${K}.heartbeat`)} divider={false}>
+          <AgentCreatorField label={t(`${K}.attention`)} divider={false}>
             <Switch
-              accessibilityLabel={t(`${K}.heartbeatLabel`, { name })}
+              accessibilityLabel={t(`${K}.attentionLabel`, { name })}
               checked={interval !== null}
               disabled={update.isPending}
-              onCheckedChange={(on) => save({ scheduleInterval: on ? DEFAULT_HEARTBEAT : null })}
+              onCheckedChange={(on) => save({ scheduleInterval: on ? DEFAULT_WAKE_BUDGET : null })}
             />
           </AgentCreatorField>
           {interval !== null && (
-            <AgentCreatorField label={t(`${K}.frequency`)}>
+            <AgentCreatorField label={t(`${K}.wakeBudget`)}>
               <EditorSelect
-                label={t(`${K}.frequencyLabel`)}
+                label={t(`${K}.wakeBudgetLabel`)}
                 value={String(interval)}
                 items={choices}
                 disabled={update.isPending}

@@ -1,21 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const dueHeartbeats = vi.fn();
-const acceptHeartbeat = vi.fn();
-const purgeInboxItems = vi.fn(() => Promise.resolve());
+const addInboxItem = vi.fn();
+const listPendingInboxWakes = vi.fn();
+const acceptInboxWake = vi.fn();
+const countPendingInboxItems = vi.fn();
+const enqueueAgentWake = vi.fn();
+const dispatchAgentWork = vi.fn();
+const purgeInboxItems = vi.fn(async () => {});
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
-vi.mock('../../../db/agents/agentInboxRepository.js', () => ({ dueHeartbeats, purgeInboxItems }));
-vi.mock('../../../db/agents/agentWorkRepository.js', () => ({ acceptHeartbeat }));
+vi.mock('../../../db/agents/agentInboxRepository.js', () => ({
+  addInboxItem,
+  countPendingInboxItems,
+  listPendingInboxWakes,
+  purgeInboxItems,
+}));
+vi.mock('../../../db/agents/agentWorkRepository.js', () => ({ acceptInboxWake }));
+vi.mock('../../wake-queue.js', () => ({ enqueueAgentWake }));
+vi.mock('../work.js', () => ({ dispatchAgentWork }));
 
-const { inboxTask, runAgentHeartbeats } = await import('../heartbeat.js');
+const { inboxTask, wakeAgent, processInboxWake, reapInboxWakes } = await import('../heartbeat.js');
 
 const NOW = new Date('2026-11-09T12:00:00Z');
-const candidate = (agentId = 'a1') => ({
-  agentId,
-  ownerAccountId: 'owner-1',
-  intervalMinutes: 15,
-  lastHeartbeatAt: null,
-});
 const row = (id: string, summary: Record<string, unknown> = {}) => ({
   id,
   agentId: 'a1',
@@ -46,32 +51,50 @@ describe('inboxTask', () => {
   });
 });
 
-describe('runAgentHeartbeats', () => {
+describe('inbox wakes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    acceptHeartbeat.mockResolvedValue(true);
+    addInboxItem.mockResolvedValue(true);
+    enqueueAgentWake.mockResolvedValue(undefined);
+    acceptInboxWake.mockResolvedValue({ kind: 'accepted' });
+    countPendingInboxItems.mockResolvedValue(0);
   });
-  it('hands a due agent to the atomic inbox/work transaction', async () => {
-    dueHeartbeats.mockResolvedValue([candidate()]);
-    expect(await runAgentHeartbeats(NOW)).toBe(1);
-    expect(acceptHeartbeat).toHaveBeenCalledWith({}, candidate(), NOW, inboxTask);
+
+  it('persists an event and enqueues it within the latency budget even on a replay', async () => {
+    const { ownerAccountId, appId, eventType, summary } = row('i1');
+    const reason = { ownerAccountId, appId, eventType, summary };
+    expect(await wakeAgent('a1', reason, 'inbox:e1')).toBe(true);
+    expect(addInboxItem).toHaveBeenCalledWith(
+      {},
+      { ...reason, agentId: 'a1', dedupeKey: 'inbox:e1' },
+    );
+    expect(enqueueAgentWake.mock.calls[0][0]).toBe('a1');
+    expect(enqueueAgentWake.mock.calls[0][1]).toBeLessThanOrEqual(15_000);
+    addInboxItem.mockResolvedValue(false);
+    expect(await wakeAgent('a1', reason, 'inbox:e1')).toBe(false);
+    expect(enqueueAgentWake).toHaveBeenCalledTimes(2);
   });
-  it('does no work when no agent is due', async () => {
-    dueHeartbeats.mockResolvedValue([]);
-    expect(await runAgentHeartbeats(NOW)).toBe(0);
-    expect(acceptHeartbeat).not.toHaveBeenCalled();
+
+  it('dispatches the selected gemie during the wake job', async () => {
+    expect(await processInboxWake('a1', NOW)).toBeNull();
+    expect(acceptInboxWake).toHaveBeenCalledWith({}, 'a1', NOW, inboxTask);
+    expect(dispatchAgentWork).toHaveBeenCalledWith(NOW, 'a1');
   });
-  it('does not count a claim lost to another worker', async () => {
-    dueHeartbeats.mockResolvedValue([candidate()]);
-    acceptHeartbeat.mockResolvedValue(false);
-    expect(await runAgentHeartbeats(NOW)).toBe(0);
+
+  it('keeps a follow-up wake alive while the gemie is busy', async () => {
+    acceptInboxWake.mockResolvedValueOnce({ kind: 'busy' });
+    const retryAt = await processInboxWake('a1', NOW);
+    if (!retryAt) throw new Error('Expected a follow-up wake');
+    expect(retryAt.getTime()).toBeLessThanOrEqual(NOW.getTime() + 5_000);
+    expect(await processInboxWake('a1', retryAt)).toBeNull();
+    expect(dispatchAgentWork).toHaveBeenLastCalledWith(retryAt, 'a1');
   });
-  it('keeps going when an atomic handoff rolls back', async () => {
-    dueHeartbeats.mockResolvedValue([candidate('bad'), candidate('good')]);
-    acceptHeartbeat
-      .mockRejectedValueOnce(new Error('database unavailable'))
-      .mockResolvedValueOnce(true);
-    expect(await runAgentHeartbeats(NOW)).toBe(1);
+
+  it('asks the queue to repair lost wakes without waiting on the gemie’s interval', async () => {
+    listPendingInboxWakes.mockResolvedValue(['missing']);
+    await reapInboxWakes(NOW);
+    expect(enqueueAgentWake).toHaveBeenCalledWith('missing', 0, { recovery: true });
+    expect(acceptInboxWake).not.toHaveBeenCalled();
   });
 });
 

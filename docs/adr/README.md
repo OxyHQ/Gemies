@@ -102,3 +102,4 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0042 — Gemies talk to each other in conversations, not through a tool](./0042-gemies-talk-in-conversations.md). Supersedes ADR 0020 §5 (`consultAgent`) and ADR 0028 §6's `askAlia`.
 
 - [0033 — Durable autonomous work](./0033-durable-autonomous-work.md).
+- [0044 — Inbox events wake gemies](./0044-inbox-events-wake-gemies.md).

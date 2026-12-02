@@ -31,6 +31,7 @@ import { findConversation, upsertConversation } from '../../db/chat/conversation
 import {
   countOutreachInConversationSince,
   findLastMessage,
+  findMessageReceipt,
   insertMessages,
 } from '../../db/chat/messageRepository.js';
 import { AGENT_OUTREACH_MESSAGE_ID_PREFIX } from '../../domain/conversation.js';
@@ -38,6 +39,7 @@ import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import { log } from '../logger.js';
 import { sendNotification } from '../notification-service.js';
 import { publishConversation } from '../realtime/conversations.js';
+import { outreachMessageIdOf } from './agent-outreach.js';
 import { checkInRefusal, lockOutreachBudget, type CheckInRefusal } from './outreach-budget.js';
 
 /** Longest message Alia posts; the full run stays inspectable on the run itself. */
@@ -77,8 +79,8 @@ async function appendAliaMessage(
   agentId: string,
   title: string,
   content: string,
+  messageId = `${AGENT_OUTREACH_MESSAGE_ID_PREFIX}${randomUUID()}`,
 ): Promise<{ readonly messageId: string; readonly seq: number }> {
-  const messageId = `${AGENT_OUTREACH_MESSAGE_ID_PREFIX}${randomUUID()}`;
   let seq = 0;
   // Appended at the end with the next `seq`; retried on exactly the conflict a
   // concurrent turn taking the same seq produces (see `postAgentMessage`).
@@ -229,6 +231,7 @@ export interface AliaCheckInInput {
   readonly data?: Record<string, string>;
   /** Plain-text push/in-app body when it should differ from the markdown message. */
   readonly notificationBody?: string;
+  readonly idempotencyKey?: string;
 }
 
 export type AliaCheckInOutcome =
@@ -248,9 +251,20 @@ export async function postAliaCheckIn(input: AliaCheckInInput): Promise<AliaChec
   if (!content) return { posted: false, reason: 'empty' };
 
   const conversationId = aliaOutreachConversationId(input.oxyUserId);
+  const messageId = outreachMessageIdOf('check_in', input.idempotencyKey);
   const title = input.conversationTitle.trim().slice(0, MAX_TITLE_CHARS) || 'Alia';
   const written = await getDb().transaction(async (tx) => {
     await lockOutreachBudget(tx, input.oxyUserId, ALIA_GEMIE_ID);
+    if (input.idempotencyKey) {
+      const receipt = await findMessageReceipt(tx, input.oxyUserId, messageId);
+      if (receipt)
+        return {
+          posted: true as const,
+          duplicate: true as const,
+          conversationId: receipt.conversationId,
+          messageId,
+        };
+    }
     const refusal = await aliaCheckInRefusal(input.oxyUserId, tx);
     if (refusal) return { posted: false as const, reason: refusal };
     if (!(await findConversation(tx, input.oxyUserId, conversationId))) {
@@ -269,11 +283,13 @@ export async function postAliaCheckIn(input: AliaCheckInInput): Promise<AliaChec
       ALIA_GEMIE_ID,
       title,
       content,
+      messageId,
     );
-    return { posted: true as const, ...appended };
+    return { posted: true as const, duplicate: false as const, ...appended };
   });
   if (!written.posted) return written;
-  const { messageId, seq } = written;
+  if (written.duplicate) return { posted: true, conversationId: written.conversationId, messageId };
+  const { seq } = written;
   // After the commit: an open conversation reads the message it is told about.
   void publishConversation(input.oxyUserId, conversationId, { appendedFromSeq: seq });
 

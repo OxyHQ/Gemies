@@ -570,7 +570,7 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       category: data.category,
       tags: data.tags ?? [],
       price: data.price ?? null,
-      scheduleInterval: 60,
+      scheduleInterval: 15,
       capabilityGrants: data.capabilityGrants ?? [...DEFAULT_NEW_AGENT_GRANTS],
       skillIds: data.skills ?? [],
       libraryFileIds: data.knowledge ?? [],

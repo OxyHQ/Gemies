@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 /**
  * What an agent notices on its own (ADR 0026): the events it subscribes to, and the inbox they
- * land in until its heartbeat wakes it. The heartbeat interval itself is `scheduleInterval` on the
+ * land in before a wake. The budget for wakes uses `scheduleInterval` on the
  * agent, written with `useUpdateAgent`.
  */
 
@@ -49,7 +49,7 @@ export interface AgentInbox {
     reason: string | null;
     nextWakeAt?: string;
   };
-  /** The heartbeat in minutes (null: none) and when it last woke the agent (null: never). */
+  /** The wake budget setting and the last wake time. */
   heartbeat: { intervalMinutes: number | null; lastHeartbeatAt: string | null };
 }
 

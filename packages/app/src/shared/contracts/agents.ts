@@ -158,7 +158,7 @@ export interface Agent {
    * not send it.
    */
   modelId?: string | null;
-  /** Minutes between heartbeats (ADR 0026); `null` or absent means the agent has none. */
+  /** Inbox wake budget setting in minutes (ADR 0044). Null or absent pauses inbox work. */
   scheduleInterval?: number | null;
   /**
    * Whose computer it works on when it has one: `alia`, the person's shared workspace (the default and

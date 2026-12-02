@@ -1303,6 +1303,13 @@
       "when": 1795670182793,
       "tag": "0185_external_sessions_continue_terminal_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796243616127,
+      "tag": "0187_instant_inbox_wake",
+      "breakpoints": true
     }
   ]
 }

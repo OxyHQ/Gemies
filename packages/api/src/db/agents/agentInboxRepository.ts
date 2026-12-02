@@ -1,8 +1,7 @@
 /**
  * An agent's inbox and subscriptions (ADR 0026).
  *
- * Every transition is one conditional statement, so N instances routing events or waking the same agent
- * never double-deliver an item or wake it twice in one interval.
+ * Inbox writes deduplicate events per agent. Wake admission is serialized in agentWorkRepository.
  */
 
 import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
@@ -66,16 +65,32 @@ export async function matchingAgentSubscriptions(
   event: { accountId: string; appId: string; eventType: string },
 ): Promise<AgentSubscriptionRow[]> {
   return db
-    .select()
+    .select({
+      id: agentSubscriptions.id,
+      agentId: agentSubscriptions.agentId,
+      ownerAccountId: agentSubscriptions.ownerAccountId,
+      sourceAccountId: agentSubscriptions.sourceAccountId,
+      appId: agentSubscriptions.appId,
+      eventType: agentSubscriptions.eventType,
+      enabled: agentSubscriptions.enabled,
+    })
     .from(agentSubscriptions)
+    .innerJoin(agents, eq(agents.id, agentSubscriptions.agentId))
     .where(
       and(
         eq(agentSubscriptions.sourceAccountId, event.accountId),
+        eq(agents.identity, 'oxy'),
+        eq(agents.ownerOxyAccountId, agentSubscriptions.ownerAccountId),
+        or(
+          eq(agents.ownerOxyAccountId, agentSubscriptions.sourceAccountId),
+          eq(agents.oxyAccountId, agentSubscriptions.sourceAccountId),
+        ),
         eq(agentSubscriptions.enabled, true),
         inArray(agentSubscriptions.appId, [event.appId, '*']),
         inArray(agentSubscriptions.eventType, [event.eventType, '*']),
       ),
-    );
+    )
+    .orderBy(asc(agentSubscriptions.createdAt), asc(agentSubscriptions.id));
 }
 
 /** Add an item to an agent's inbox. False: this event was already there. */
@@ -150,6 +165,7 @@ export async function takeInboxItems(
   agentId: string,
   now: Date,
   limit: number = INBOX_ITEMS_PER_WAKE,
+  ownerAccountId?: string,
 ): Promise<AgentInboxItemRow[]> {
   await db
     .update(agentInboxItems)
@@ -167,7 +183,13 @@ export async function takeInboxItems(
   const picked = db
     .select({ id: agentInboxItems.id })
     .from(agentInboxItems)
-    .where(and(eq(agentInboxItems.agentId, agentId), eq(agentInboxItems.status, 'pending')))
+    .where(
+      and(
+        eq(agentInboxItems.agentId, agentId),
+        eq(agentInboxItems.status, 'pending'),
+        ownerAccountId ? eq(agentInboxItems.ownerAccountId, ownerAccountId) : undefined,
+      ),
+    )
     .orderBy(asc(agentInboxItems.receivedAt), asc(agentInboxItems.id))
     .limit(limit)
     // A concurrent taker skips the rows this one has locked instead of waiting for them and taking
@@ -188,15 +210,6 @@ export async function takeInboxItems(
   return (taken as AgentInboxItemRow[]).sort(
     (a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.id.localeCompare(b.id),
   );
-}
-
-/** Put delivered items back: the wake-up they were handed to could not be scheduled. */
-export async function returnInboxItems(db: Executor, ids: readonly string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await db
-    .update(agentInboxItems)
-    .set({ status: 'pending', deliveredAt: null })
-    .where(and(inArray(agentInboxItems.id, [...ids]), eq(agentInboxItems.status, 'delivered')));
 }
 
 /** Delivered and dismissed rows past their use. */
@@ -276,88 +289,42 @@ export async function deleteAgentSubscription(
   return rows.length === 1;
 }
 
-export interface HeartbeatCandidate {
-  agentId: string;
-  ownerAccountId: string;
-  intervalMinutes: number;
-  lastHeartbeatAt: Date | null;
-}
-
-/**
- * Active agents whose heartbeat is due AND that have something pending. The empty case is the common one and
- * costs this one query, no model call and no run.
- */
-export async function dueHeartbeats(db: Executor, now: Date): Promise<HeartbeatCandidate[]> {
-  const rows = await db
-    .select({
-      agentId: agents.id,
-      ownerAccountId: agents.ownerOxyAccountId,
-      intervalMinutes: agents.scheduleInterval,
-      lastHeartbeatAt: agents.lastHeartbeatAt,
-    })
-    .from(agents)
-    .where(
-      and(
-        eq(agents.isPublished, true),
-        // `idle` and `offline` are how an owner pauses an agent: a paused agent is not woken.
-        eq(agents.status, 'active'),
-        sql`${agents.scheduleInterval} > 0`,
-        sql`${agents.ownerOxyAccountId} is not null`,
-        or(
-          sql`${agents.lastHeartbeatAt} is null`,
-          sql`${agents.lastHeartbeatAt} <= ${now.toISOString()}::timestamptz - (${agents.scheduleInterval} * interval '1 minute')`,
-        ),
-        sql`exists (select 1 from ${agentInboxItems} where ${agentInboxItems.agentId} = ${agents.id} and ${agentInboxItems.status} = 'pending' and ${agentInboxItems.receivedAt} >= ${new Date(now.getTime() - INBOX_ITEM_MAX_AGE_MS).toISOString()}::timestamptz)`,
-        // Only a gemie with an Oxy account has background work (ADR 0036).
-        eq(agents.identity, 'oxy'),
-        sql`not exists (select 1 from agent_work_items w where w.agent_id = ${agents.id} and w.kind = 'heartbeat' and w.status in ('pending', 'running'))`,
-      ),
-    )
-    .orderBy(sql`${agents.lastHeartbeatAt} asc nulls first`, asc(agents.id))
-    .limit(200);
-  return rows.flatMap((row) =>
-    row.ownerAccountId && row.intervalMinutes
-      ? [{ ...row, ownerAccountId: row.ownerAccountId, intervalMinutes: row.intervalMinutes }]
-      : [],
+/** Active, published Oxy gemies with attention enabled are eligible for inbox work. */
+export function inboxWakeEnabled() {
+  return and(
+    eq(agents.isPublished, true),
+    eq(agents.status, 'active'),
+    eq(agents.identity, 'oxy'),
+    sql`${agents.scheduleInterval} > 0`,
+    sql`${agents.ownerOxyAccountId} is not null`,
   );
 }
 
-/**
- * Claim this agent's heartbeat: set `last_heartbeat_at` only if it is still what the caller read.
- * True for exactly one of several concurrent callers.
- */
-export async function claimHeartbeat(
-  db: Executor,
-  candidate: HeartbeatCandidate,
-  now: Date,
-): Promise<boolean> {
+export function hasFreshInboxItems(now: Date) {
+  return sql`exists (select 1 from ${agentInboxItems}
+    where ${agentInboxItems.agentId} = ${agents.id} and ${agentInboxItems.status} = 'pending'
+      and ${agentInboxItems.ownerAccountId} = ${agents.ownerOxyAccountId}
+      and ${agentInboxItems.receivedAt} >= ${new Date(now.getTime() - INBOX_ITEM_MAX_AGE_MS).toISOString()}::timestamptz)`;
+}
+
+/** Inbox work left behind by a crash or a lost queue job. */
+export async function listPendingInboxWakes(db: Executor, now: Date): Promise<string[]> {
   const rows = await db
-    .update(agents)
-    .set({ lastHeartbeatAt: now })
-    .where(
-      and(
-        eq(agents.id, candidate.agentId),
-        eq(agents.ownerOxyAccountId, candidate.ownerAccountId),
-        eq(agents.status, 'active'),
-        eq(agents.isPublished, true),
-        eq(agents.scheduleInterval, candidate.intervalMinutes),
-        candidate.lastHeartbeatAt === null
-          ? sql`${agents.lastHeartbeatAt} is null`
-          : eq(agents.lastHeartbeatAt, candidate.lastHeartbeatAt),
-      ),
-    )
-    .returning({ id: agents.id });
-  return rows.length === 1;
+    .select({ id: agents.id })
+    .from(agents)
+    .where(and(inboxWakeEnabled(), hasFreshInboxItems(now)))
+    .orderBy(asc(agents.id));
+  return rows.map(({ id }) => id);
 }
 
 export interface HeartbeatState {
-  /** The heartbeat in minutes; null when the agent has none. */
+  /** The attention cost setting in minutes; null when attention is off. */
   intervalMinutes: number | null;
   /** When the heartbeat last woke it for its inbox; null when it never has. */
   lastHeartbeatAt: Date | null;
 }
 
-/** What the owner needs to read the inbox: how often the agent looks and when it last did. */
+/** What the owner needs to read the inbox: the attention cost setting and the last wake. */
 export async function findHeartbeatState(
   db: Executor,
   agentId: string,
@@ -368,29 +335,4 @@ export async function findHeartbeatState(
     .where(eq(agents.id, agentId))
     .limit(1);
   return row ?? null;
-}
-
-/** Suppress the per-email classifier only after this exact agent's durable batch accepted it. */
-export async function emailIsBatched(
-  db: Executor,
-  agentId: string,
-  eventId: string,
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: agentInboxItems.id })
-    .from(agentInboxItems)
-    .innerJoin(agents, eq(agents.id, agentInboxItems.agentId))
-    .where(
-      and(
-        eq(agentInboxItems.agentId, agentId),
-        eq(agentInboxItems.dedupeKey, `inbox:${eventId}`),
-        inArray(agentInboxItems.status, ['pending', 'delivered']),
-        eq(agents.status, 'active'),
-        eq(agents.isPublished, true),
-        sql`${agents.scheduleInterval} > 0`,
-        eq(agents.identity, 'oxy'),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
 }

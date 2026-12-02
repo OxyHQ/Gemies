@@ -17,7 +17,6 @@ import {
 import { dispatchEventReportingFailure } from '../lib/automation-event-dispatch.js';
 import { log } from '../lib/logger.js';
 import { oxy } from '../lib/oxy.js';
-import { handleInboxEmailEvent } from '../lib/proactive/email-outreach.js';
 
 const resourceSchema = z
   .object({
@@ -48,25 +47,11 @@ const publisherCatalogSchema = z.object({
   catalog: z.object({ events: z.array(z.object({ type: z.string().min(1) })) }),
 });
 
-/**
- * Fields an event may carry that Alia uses in passing and never stores.
- *
- * Inbox's `new_email` carries a one-line `snippet` of the body for the
- * importance classifier (`lib/proactive/email-outreach.ts`). Sender and subject
- * were already part of the stored projection; the body, even a line of it, is
- * not something `automation_events` needs to keep.
- */
-const TRANSIENT_EVENT_FIELDS = ['snippet'] as const;
-
+/** The durable projection does not retain email body snippets. */
 function storedEventData(data: Record<string, unknown>): Record<string, unknown> {
   const stored = { ...data };
-  for (const field of TRANSIENT_EVENT_FIELDS) delete stored[field];
+  delete stored.snippet;
   return stored;
-}
-
-/** Inbox's "an email arrived" — the one event Alia also reads for her own initiative. */
-function isNewEmail(event: NormalizedAutomationEventInput): boolean {
-  return event.appId === 'inbox' && event.eventType === 'new_email';
 }
 
 const router = Router();
@@ -107,7 +92,7 @@ async function acceptVerifiedEvent(
       .status(403)
       .json({ error: 'insufficient_service_scope', requiredScope: 'capability-events:publish' });
   }
-  let registrations;
+  let registrations: Awaited<ReturnType<typeof oxy.agency.serviceCatalogs>>;
   try {
     // Discover with Alia's own platform transport; never forward an Alia-audience
     // caller token to Oxy. Registry ownership is checked against the live caller.
@@ -141,23 +126,7 @@ async function acceptVerifiedEvent(
   try {
     const claimed = await claimAutomationEvent(getDb(), event);
     if (!claimed) return response.status(202).json({ accepted: true, duplicate: true });
-    // Independent of any automation, and of their failure notification: an
-    // important email is told by Alia or by the agent whose mailbox it is.
-    const dispatched = dispatchEventReportingFailure(event);
-    if (isNewEmail(event)) {
-      void dispatched
-        .then(() =>
-          handleInboxEmailEvent({
-            eventId: event.eventId,
-            accountId: event.accountId,
-            occurredAt: event.occurredAt,
-            data: input.data,
-          }),
-        )
-        .catch((error: unknown) => {
-          log.triggers.warn({ err: error, eventId: event.eventId }, 'Email outreach did not run');
-        });
-    }
+    void dispatchEventReportingFailure(event);
     return response.status(202).json({ accepted: true, duplicate: false });
   } catch (error: unknown) {
     log.triggers.error(

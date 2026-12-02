@@ -1367,14 +1367,15 @@
       "lockedIdentity": "{{name}} es de Oxy: aquí no se puede cambiar quién es {{name}}. Lo que sí puedes es vincular tu propio WhatsApp o Telegram, y {{name}} responderá allí por ti.",
       "work": {
         "title": "Trabaja por su cuenta",
-        "heartbeat": "Latido",
-        "heartbeatLabel": "Mirar por su cuenta: {{name}} despierta de vez en cuando, solo si hay algo esperando en su bandeja.",
-        "frequency": "Cada cuánto",
-        "frequencyLabel": "Lo máximo que espera antes de mirar lo que ha llegado",
-        "every": {
-          "one": "Cada minuto",
-          "other": "Cada {{count}} minutos"
+        "attention": "Atención a la bandeja",
+        "attentionLabel": "{{name}} se activa cuando llegan eventos a su bandeja.",
+        "wakeBudget": "Límite de activaciones",
+        "wakeBudgetLabel": "Máximo de activaciones de la bandeja",
+        "wakesPerHour": {
+          "one": "Hasta una activación por hora",
+          "other": "Hasta {{count}} activaciones por hora"
         },
+        "oneWakePerWindow": "Hasta una activación cada {{count}} minutos",
         "computer": "Ordenador",
         "computerLabel": "Dónde trabaja {{name}} cuando usa un ordenador",
         "computerAlia": "El ordenador de Alia",

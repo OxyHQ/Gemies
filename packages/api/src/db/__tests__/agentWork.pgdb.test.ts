@@ -7,10 +7,10 @@ import {
   findHeartbeatState,
   addInboxItem,
   countPendingInboxItems,
-  dueHeartbeats,
+  listPendingInboxWakes,
   listInboxItems,
 } from '../agents/agentInboxRepository';
-import { acceptHeartbeat, addAgentFollowUp, listAgentWork } from '../agents/agentWorkRepository';
+import { acceptInboxWake, addAgentFollowUp, listAgentWork } from '../agents/agentWorkRepository';
 import { agentWorkItems } from '../schema/agent-work';
 import { agents } from '../schema/agents';
 import { createAgentSession } from '../agents/agentSessionRepository';
@@ -26,7 +26,7 @@ beforeAll(() => {
 afterAll(() => closePostgres());
 
 /** `attention: false` is the gemie's attention turned off: the owner's off switch for its work. */
-async function setup(attention = true) {
+async function setup(attention = true, interval = 5) {
   const owner = randomUUID();
   const agent = await createAgent(db, {
     identity: { source: 'oxy', oxyAccountId: randomUUID() },
@@ -36,7 +36,7 @@ async function setup(attention = true) {
     tagline: 'test',
     description: 'test',
     category: 'research',
-    scheduleInterval: 5,
+    scheduleInterval: interval,
   });
   if (!attention)
     await db.update(agents).set({ scheduleInterval: null }).where(eq(agents.id, agent.id));
@@ -49,22 +49,14 @@ async function setup(attention = true) {
     summary: { subject: 'a message' },
     now,
   });
-  const candidate = {
-    agentId: agent.id,
-    ownerAccountId: owner,
-    intervalMinutes: 5,
-    lastHeartbeatAt: null,
-  };
-  if (attention)
-    expect((await dueHeartbeats(db, now)).map((row) => row.agentId)).toContain(agent.id);
-  else expect((await dueHeartbeats(db, now)).map((row) => row.agentId)).not.toContain(agent.id);
-  return { agent, owner, candidate };
+  expect((await listPendingInboxWakes(db, now)).includes(agent.id)).toBe(attention);
+  return { agent, owner };
 }
 
 it('rolls back acknowledgement and heartbeat time when work creation fails', async () => {
-  const { candidate, agent } = await setup();
+  const { agent } = await setup();
   await expect(
-    acceptHeartbeat(db, candidate, now, () => {
+    acceptInboxWake(db, agent.id, now, () => {
       throw new Error('render failed');
     }),
   ).rejects.toThrow('render failed');
@@ -74,28 +66,28 @@ it('rolls back acknowledgement and heartbeat time when work creation fails', asy
 });
 
 it('two replicas create exactly one durable batch and acknowledge its events', async () => {
-  const { candidate, agent } = await setup();
+  const { agent } = await setup();
   expect(
     (
       await Promise.all([
-        acceptHeartbeat(db, candidate, now, () => 'work'),
-        acceptHeartbeat(db, candidate, now, () => 'work'),
+        acceptInboxWake(db, agent.id, now, () => 'work'),
+        acceptInboxWake(db, agent.id, now, () => 'work'),
       ])
-    ).filter(Boolean),
+    ).filter((result) => result.kind === 'accepted'),
   ).toHaveLength(1);
   expect(await countPendingInboxItems(db, agent.id)).toBe(0);
   expect(await listAgentWork(db, agent.id)).toHaveLength(1);
 });
 
 it('leaves events pending while the gemie’s attention is off', async () => {
-  const { candidate, agent } = await setup(false);
-  expect(await acceptHeartbeat(db, candidate, now, () => 'work')).toBe(false);
+  const { agent } = await setup(false);
+  expect(await acceptInboxWake(db, agent.id, now, () => 'work')).toEqual({ kind: 'idle' });
   expect(await countPendingInboxItems(db, agent.id)).toBe(1);
 });
 
 it('does not stack another heartbeat while the first execution is running', async () => {
-  const { candidate, agent, owner } = await setup();
-  await acceptHeartbeat(db, candidate, now, () => 'work');
+  const { agent, owner } = await setup();
+  await acceptInboxWake(db, agent.id, now, () => 'work');
   await db
     .update(agentWorkItems)
     .set({ status: 'running' })
@@ -109,12 +101,44 @@ it('does not stack another heartbeat while the first execution is running', asyn
     summary: {},
     now,
   });
-  const later = new Date(now.getTime() + 6 * 60000);
-  expect((await dueHeartbeats(db, later)).map((row) => row.agentId)).not.toContain(agent.id);
-  expect(
-    await acceptHeartbeat(db, { ...candidate, lastHeartbeatAt: now }, later, () => 'work'),
-  ).toBe(false);
+  const later = new Date(now.getTime() + 10_000);
+  expect(await acceptInboxWake(db, agent.id, later, () => 'work')).toEqual({ kind: 'busy' });
   expect(await countPendingInboxItems(db, agent.id)).toBe(1);
+
+  await db
+    .update(agentWorkItems)
+    .set({ status: 'completed' })
+    .where(eq(agentWorkItems.agentId, agent.id));
+  expect(await acceptInboxWake(db, agent.id, later, () => 'work')).toEqual({ kind: 'accepted' });
+  expect(await countPendingInboxItems(db, agent.id)).toBe(0);
+});
+
+it('allows a burst within the rolling budget and keeps the next wake pending until capacity returns', async () => {
+  const { agent, owner } = await setup(true, 30);
+  const addedAt = new Date(now.getTime() + 10_000);
+  for (const at of [now, addedAt]) {
+    expect(await acceptInboxWake(db, agent.id, at, () => 'work')).toEqual({ kind: 'accepted' });
+    await db
+      .update(agentWorkItems)
+      .set({ status: 'completed' })
+      .where(eq(agentWorkItems.agentId, agent.id));
+    await addInboxItem(db, {
+      agentId: agent.id,
+      ownerAccountId: owner,
+      appId: 'inbox',
+      eventType: 'new_email',
+      dedupeKey: randomUUID(),
+      summary: {},
+      now: at,
+    });
+  }
+  const retryAt = new Date(now.getTime() + 3_600_000);
+  expect(await acceptInboxWake(db, agent.id, addedAt, () => 'work')).toEqual({
+    kind: 'capped',
+    retryAt,
+  });
+  expect(await countPendingInboxItems(db, agent.id)).toBe(1);
+  expect(await acceptInboxWake(db, agent.id, retryAt, () => 'work')).toEqual({ kind: 'accepted' });
 });
 
 it('stores a bounded UTF-8 projection, not a character-count approximation', async () => {

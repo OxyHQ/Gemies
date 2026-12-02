@@ -1311,13 +1311,16 @@ export async function retryAutomationEvent(
   appId: string,
   eventId: string,
   now = new Date(),
+  notBefore?: Date,
 ): Promise<boolean> {
   const [row] = await db
     .update(automationEvents)
     .set({
       attempts: sql`${automationEvents.attempts} + 1`,
       status: sql`case when ${automationEvents.attempts} >= 11 then 'failed' else 'received' end`,
-      retryAfter: sql`${now.toISOString()}::timestamptz + least(3600, 60 * power(2, least(${automationEvents.attempts}, 6))) * interval '1 second'`,
+      retryAfter:
+        notBefore ??
+        sql`${now.toISOString()}::timestamptz + least(3600, 60 * power(2, least(${automationEvents.attempts}, 6))) * interval '1 second'`,
       updatedAt: now,
     })
     .where(

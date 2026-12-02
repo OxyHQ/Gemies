@@ -42,15 +42,16 @@ export async function establishAgentWork(agentId: string, ownerAccountId: string
 }
 
 /** Event batches and follow-ups use the existing durable runner, billing and tool policy. */
-export async function dispatchAgentWork(now = new Date()): Promise<number> {
+export async function dispatchAgentWork(now = new Date(), agentId?: string): Promise<number> {
   const db = getDb();
   // Reconcile after a worker or notification process died. A terminal execution is never replayed.
   await db.execute(sql`update agent_work_items w set status = s.status, updated_at = now()
     from agent_sessions s where w.session_id = s.id and w.status = 'running'
-    and s.status in ('completed', 'failed', 'cancelled')`);
-  await deliverPendingAgentWorkResults();
+    and s.status in ('completed', 'failed', 'cancelled')
+    ${agentId ? sql`and w.agent_id = ${agentId}` : sql``}`);
+  if (!agentId) await deliverPendingAgentWorkResults();
   let started = 0;
-  for (const work of await pendingWork(db, now)) {
+  for (const work of await pendingWork(db, now, agentId)) {
     try {
       if (work.attempts >= 12 || now.getTime() - work.dueAt.getTime() > 3 * 86400000) {
         await db
@@ -92,11 +93,10 @@ export async function dispatchAgentWork(now = new Date()): Promise<number> {
             .from(agentWorkItems)
             .where(eq(agentWorkItems.id, work.id))
             .for('update');
-          if (!fresh || fresh.status !== 'pending' || fresh.dueAt > now) return null;
+          if (fresh?.status !== 'pending' || fresh.dueAt > now) return null;
           const [live] = await tx.select().from(agents).where(eq(agents.id, work.agentId));
           if (
-            !live ||
-            live.status !== 'active' ||
+            live?.status !== 'active' ||
             (!work.sourceSessionId && live.ownerOxyAccountId !== work.ownerAccountId) ||
             (work.kind === 'heartbeat' && !live.scheduleInterval)
           )
@@ -219,6 +219,7 @@ export async function dispatchAgentWork(now = new Date()): Promise<number> {
     .where(
       and(
         inArray(agentWorkItems.status, ['running', 'cancelled']),
+        agentId ? eq(agentWorkItems.agentId, agentId) : undefined,
         eq(agentSessions.status, 'queued'),
       ),
     )

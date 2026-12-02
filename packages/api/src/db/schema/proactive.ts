@@ -20,12 +20,13 @@ import {
   boolean,
   foreignKey,
   index,
+  integer,
   pgTable,
   text,
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, generatedId, updatedAt } from '@oxy.so/db';
+import { createdAt, generatedId, timestamptz, updatedAt } from '@oxy.so/db';
 import { agents } from './agents';
 import { checkOneOf } from './columns';
 
@@ -55,10 +56,8 @@ export const emailAlertPreferences = pgTable(
 /**
  * What became of one email.
  *
- * `pending` is the claim, written before the classifier; every other value is
- * final. `skipped` is a decision not to look (switched off, budget spent);
- * `failed` is a classifier or delivery error — never retried, because a second
- * look could only produce a late notification.
+ * A pending decision is leased before classification and can be retried. Other verdicts are
+ * final. Skipped decisions include disabled alerts or exhausted outreach budgets.
  */
 export const EMAIL_OUTREACH_VERDICTS = [
   'pending',
@@ -79,11 +78,16 @@ export const emailOutreachDecisions = pgTable(
     messageId: text().notNull(),
     /** Who would be told. */
     oxyUserId: text().notNull(),
-    /** Alia's gemie for the person's own Inbox; the agent whose own mailbox it is otherwise. */
+    /** The subscribed gemie chosen to act, or Alia for a fallback alert. */
     agentId: text().notNull(),
     verdict: text({ enum: EMAIL_OUTREACH_VERDICTS as unknown as [string, ...string[]] })
       .$type<EmailOutreachVerdict>()
       .notNull(),
+    wakeSubscriber: boolean().notNull().default(false),
+    /** The attempt number also fences updates from an expired claimant. */
+    attempts: integer().notNull().default(0),
+    /** Until when the current attempt owns the claim, or when a retry becomes eligible. */
+    availableAt: timestamptz(),
     /** The classifier's category, or why it was skipped. Closed vocabulary, never email text. */
     reason: text(),
     /** The chat message that told the person, when one did. */

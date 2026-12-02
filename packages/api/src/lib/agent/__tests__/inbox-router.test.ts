@@ -5,14 +5,15 @@ const add = vi.fn();
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/agentInboxRepository.js', () => ({
   matchingAgentSubscriptions: matching,
-  addInboxItem: add,
 }));
+
+vi.mock('../heartbeat.js', () => ({ wakeAgent: add }));
 
 const { routeEventToAgentInboxes } = await import('../inbox-router.js');
 
 const event = {
   eventId: 'evt-1',
-  appId: 'inbox',
+  appId: 'calendar',
   accountId: 'owner-1',
   resource: {
     appId: 'inbox',
@@ -20,7 +21,7 @@ const event = {
     resourceType: 'mailbox',
     resourceId: 'm1',
   },
-  eventType: 'new_email',
+  eventType: 'changed',
   occurredAt: new Date('2026-11-09T10:00:00Z'),
   data: { subject: 'hola' },
 };
@@ -44,13 +45,12 @@ describe('routeEventToAgentInboxes', () => {
     matching.mockResolvedValue([sub('a1'), sub('a2')]);
     expect(await routeEventToAgentInboxes(event)).toBe(2);
     expect(add).toHaveBeenCalledWith(
-      {},
+      'a1',
       expect.objectContaining({
-        agentId: 'a1',
         ownerAccountId: 'owner-1',
-        dedupeKey: 'inbox:evt-1',
         summary: expect.objectContaining({ subject: 'hola', resourceId: 'm1' }),
       }),
+      'calendar:evt-1',
     );
   });
 
