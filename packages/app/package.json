@@ -99,7 +99,7 @@
     "@oxy.so/ship": "2.0.1",
     "@types/react": "~19.3.0",
     "react-test-renderer": "19.3.0",
-    "typescript": "~5.9.3",
+    "typescript": "~7.0.2",
     "vitest": "^4.1.10"
   },
   "optionalDependencies": {
