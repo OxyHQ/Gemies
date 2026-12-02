@@ -336,16 +336,15 @@ const INLINE_TOOLS_ALLOWED: Readonly<Record<string, string>> = {};
 
 describe('nothing hands a model a tool set the assembler did not build', () => {
   it('finds the model calls at all, so an empty scan cannot pass', () => {
-    // The floor: these two files really do call `generateText`, so a parser
-    // that stopped matching is distinguishable from a clean tree.
+    // The floor proves the scan still sees real inference calls.
     const callers = trackedSources().filter((f) =>
       /\b(?:generateText|streamText)\s*\(/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8')),
     );
     expect(callers.length).toBeGreaterThanOrEqual(5);
-    expect(callers).toContain('packages/api/src/lib/channels/inbound-handlers.ts');
-    // `agent-turn.ts`: a gemie's turn outside its live chat — the model call, its
-    // tools and its reservation — is one runner, behind rooms and gemie chains.
     expect(callers).toContain('packages/api/src/lib/tools/agent-turn.ts');
+    const channel = 'packages/api/src/lib/channels/inbound-handlers.ts';
+    expect(callers).not.toContain(channel);
+    expect(readFileSync(path.join(REPO_ROOT, channel), 'utf8')).toContain('await runAgentTurn(');
   });
 
   it('passes an inline literal only where the allow-list says, with the reason', () => {

@@ -200,19 +200,11 @@ export const CHANNEL_INBOUND_STATUSES = ['received', 'processing', 'done', 'fail
  * A message a messaging platform delivered, from acceptance until it is
  * answered.
  *
- * Telegram, Slack and the rest are acked with a 200 before the reply is made,
- * and never redeliver an acked update. Without a durable record, a process that
- * died between the ack and the reply lost the message and the person heard
- * nothing. This row is that record: written BEFORE the ack, claimed by whoever
- * processes it, and swept by `lib/channels/inbound-sweep.ts` if its worker died.
+ * The system bot stores this before acknowledging WhatsApp, Discord or Slack.
+ * The worker renews its lease in `updated_at`; each claim assigns a new token.
  *
- * `dedupe_key` replaces the old per-instance in-memory 60-second set, so a
- * platform's retry reaching a DIFFERENT instance (or the same one after a
- * restart) is recognised. An old key is taken over by a new message, which is
- * what the 60-second window meant.
- *
- * `message` is the person's text, so it exists only while the row is pending
- * and is cleared the moment the row settles.
+ * The provider message key survives settlement, which clears the payload.
+ * A reply commits `done` before calling the provider, so it can only be sent once.
  */
 export const channelInbound = pgTable(
   'channel_inbound',
@@ -232,6 +224,7 @@ export const channelInbound = pgTable(
       .notNull()
       .default('received'),
     attempts: integer().notNull().default(0),
+    leaseToken: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

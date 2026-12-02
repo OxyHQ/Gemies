@@ -18,6 +18,7 @@ import {
 } from './shared/internal-auth';
 import { createLogger } from './shared/logger';
 import { runShutdownSteps } from './shared/shutdown';
+import { discordReplyRouter } from './bots/discord-bot/replies';
 
 const logger = createLogger('Integrations');
 
@@ -196,6 +197,7 @@ async function main() {
   const telegram = telegramRoutes();
   app.use('/telegram/updates', requireAliaApi, telegram.updates);
   app.use('/telegram/bots', requireAliaApi, telegram.bots);
+  app.use('/discord', discordReplyRouter);
   logger.info('Mounted routes: /telegram');
 
   // MCP server management routes

@@ -1,13 +1,18 @@
-import { Client, GatewayIntentBits, Events, Partials, type Message } from 'discord.js';
+import {
+  Client,
+  GatewayIntentBits,
+  Events,
+  Partials,
+  ChannelType,
+  PermissionFlagsBits,
+} from 'discord.js';
 import { randomUUID } from 'node:crypto';
 import type { BotAdapter } from '../types';
-import { APIClient, type BotUser } from '../../shared/api-client';
-import { chunkText, errorStatus } from '../../shared/utils';
+import { APIClient } from '../../shared/api-client';
 import {
   initCommands,
   registerSlashCommands,
   handleTextCommand,
-  sendAuthRequest,
   runModelCommand,
 } from './commands';
 import { currentModelLabel } from '../../shared/catalogue';
@@ -44,30 +49,35 @@ export class DiscordBotAdapter implements BotAdapter {
     this.client.on(Events.MessageCreate, async (message) => {
       if (message.author.bot) return;
 
-      const isDM = !message.guild;
-      const isMentioned = message.mentions.has(this.client.user!);
-      if (!isDM && !isMentioned) return;
-
-      let content = message.content;
-      if (isMentioned) {
-        content = content.replace(new RegExp(`<@!?${this.client.user!.id}>`), '').trim();
+      const isDirect = message.channel.type === ChannelType.DM;
+      if (!isDirect && !message.guildId) return;
+      const botId = this.client.user?.id;
+      if (!botId) return;
+      const stripped = message.mentions.users.has(botId)
+        ? message.content.replace(new RegExp(`<@!?${botId}>`, 'g'), '')
+        : message.content;
+      const content = stripped.trim();
+      if (!content) return;
+      try {
+        const command = isDirect ? /^[!/](\w+)\s*(.*)/.exec(content) : null;
+        if (
+          command &&
+          (await handleTextCommand(message, command[1].toLowerCase(), command[2].trim()))
+        )
+          return;
+        await apiClient.enqueueDiscordMessage({
+          messageId: message.id,
+          chatId: message.channelId,
+          platformUserId: message.author.id,
+          displayName: message.author.displayName || message.author.username,
+          serverId: message.guildId ?? undefined,
+          isDirect,
+          mentionsBot: stripped !== message.content,
+          text: content,
+        });
+      } catch (error: unknown) {
+        logger.error('Could not enqueue Discord message:', error);
       }
-
-      // Text commands
-      const commandMatch = content.match(/^[!/](\w+)\s*(.*)/);
-      if (commandMatch) {
-        const [, command, args] = commandMatch;
-        const handled = await handleTextCommand(message, command.toLowerCase(), args.trim());
-        if (handled) return;
-      }
-
-      if (!content) {
-        await message.reply('Hi! Send me a message or use /help.');
-        return;
-      }
-
-      // Process chat message
-      await this.handleChat(message, content);
     });
 
     // Slash command interactions
@@ -76,11 +86,52 @@ export class DiscordBotAdapter implements BotAdapter {
       const { commandName } = interaction;
 
       switch (commandName) {
+        case 'link': {
+          await interaction.deferReply({ ephemeral: true });
+          const guildId = interaction.guildId;
+          const server = interaction.options.getString('scope') === 'server';
+          if (server && !guildId) {
+            await interaction.editReply('Run this command in the server you want to link.');
+            break;
+          }
+          if (
+            guildId &&
+            !interaction.memberPermissions?.has(
+              server ? PermissionFlagsBits.ManageGuild : PermissionFlagsBits.ManageChannels,
+            )
+          ) {
+            await interaction.editReply('You need permission to manage this channel or server.');
+            break;
+          }
+          try {
+            const result = await apiClient.linkDiscordGemie({
+              code: interaction.options.getString('code', true),
+              platformUserId: interaction.user.id,
+              scope: guildId ? (server ? 'server' : 'channel') : 'dm',
+              targetId: guildId ? (server ? guildId : interaction.channelId) : interaction.user.id,
+            });
+            const replies = {
+              linked: 'Gemie linked.',
+              occupied: 'A gemie is already linked here. Remove its binding in Gemies first.',
+              invalid: 'This code is invalid, expired or already used. Generate another in Gemies.',
+              unlinked: 'Link your Oxy account first. Send /start by DM to get a sign-in link.',
+            };
+            await interaction.editReply(replies[result]);
+          } catch {
+            await interaction.editReply('Could not link the gemie. Try again.');
+          }
+          break;
+        }
         case 'start':
           await interaction.reply({ content: 'Setting up...', ephemeral: true });
           try {
             const dm = await interaction.user.createDM();
-            await dm.send('Let me help you link your Alia account...');
+            await apiClient.createOrUpdateBotUser({
+              platformUserId: interaction.user.id,
+              chatId: dm.id,
+            });
+            const { authUrl } = await apiClient.requestAuthToken(interaction.user.id);
+            await dm.send(`Link your Alia account: ${authUrl}`);
             await interaction.editReply('Check your DMs!');
           } catch {
             await interaction.editReply('Please enable DMs from server members.');
@@ -147,6 +198,7 @@ export class DiscordBotAdapter implements BotAdapter {
                 fields: [
                   { name: '/start', value: 'Link account' },
                   { name: '/status', value: 'Check status' },
+                  { name: '/link', value: 'Link a gemie using a code from its editor' },
                   { name: '/new', value: 'New conversation' },
                   { name: '/model [text]', value: 'Choose the model Alia answers with' },
                   { name: '/logout', value: 'Disconnect' },
@@ -184,114 +236,5 @@ export class DiscordBotAdapter implements BotAdapter {
    */
   async shutdown() {
     await this.client.destroy();
-  }
-
-  /**
-   * Chat handler — uses generateText (single-shot) with Discord-specific formatting.
-   * Discord bot has unique behavior: sends "Thinking..." message first, then edits it.
-   */
-  private async handleChat(message: Message, content: string) {
-    const discordUserId = message.author.id;
-
-    try {
-      let botUser: BotUser | null;
-      try {
-        botUser = await apiClient.getBotUser(discordUserId);
-      } catch (error: unknown) {
-        if (errorStatus(error) === 404) {
-          await apiClient.createOrUpdateBotUser({
-            platformUserId: discordUserId,
-            chatId: message.channelId,
-            displayName: message.author.displayName || message.author.username,
-          });
-          await sendAuthRequest(message);
-          return;
-        }
-        throw error;
-      }
-
-      if (!botUser?.isLinked || !botUser?.oxyUserId) {
-        await sendAuthRequest(message);
-        return;
-      }
-
-      // Show typing
-      if ('sendTyping' in message.channel) {
-        await message.channel.sendTyping();
-      }
-      const typingInterval = setInterval(() => {
-        if ('sendTyping' in message.channel) {
-          message.channel.sendTyping().catch(() => {});
-        }
-      }, 5000);
-
-      try {
-        let conversationId = botUser.conversationId;
-        if (!conversationId) {
-          conversationId = randomUUID();
-          await apiClient.updateConversation(discordUserId, conversationId);
-        }
-
-        // Load conversation history (user/assistant only)
-        let messages_history: Array<{ role: string; content: string }> = [];
-        try {
-          const conversation = await apiClient.getConversation(
-            { kind: 'bot', platformUserId: botUser.platformUserId },
-            conversationId,
-          );
-          if (conversation?.messages?.length) {
-            messages_history = conversation.messages
-              .filter((m) => m.role === 'user' || m.role === 'assistant')
-              .slice(-20)
-              .map((m) => ({
-                role: m.role,
-                content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-              }));
-          }
-        } catch (error) {
-          // History load is best-effort — a missing or unreadable conversation just starts fresh.
-          logger.debug('Failed to load conversation history:', error);
-        }
-
-        messages_history.push({ role: 'user', content });
-
-        const thinkingMsg = await message.reply('Thinking...');
-
-        const result = await apiClient.chatCompletion(
-          { kind: 'bot', platformUserId: botUser.platformUserId },
-          messages_history,
-          {
-            // Unset, or no longer in the catalogue, means the request names no
-            // model and the server's default applies. See `shared/catalogue.ts`.
-            model: await apiClient.requestModel(botUser.preferredModel),
-            conversationId,
-            // The request's context, never a message of the conversation.
-            clientContext:
-              'The user is chatting via Discord. Be concise and friendly. Use Discord markdown. Keep responses under 1800 characters when possible.',
-          },
-        );
-
-        const fullResponse = result.content;
-
-        if (fullResponse) {
-          const chunks = chunkText(fullResponse, 2000);
-          await thinkingMsg.edit(chunks[0]);
-          for (let i = 1; i < chunks.length; i++) {
-            if ('send' in message.channel) {
-              await message.channel.send(chunks[i]);
-            }
-          }
-        } else {
-          await thinkingMsg.edit("Couldn't generate a response. Please try again.");
-        }
-
-        // Conversation is auto-saved by the API when conversationId is provided
-      } finally {
-        clearInterval(typingInterval);
-      }
-    } catch (error: unknown) {
-      logger.error('Chat error:', error);
-      await message.reply('Sorry, an error occurred. Please try again.').catch(() => {});
-    }
   }
 }

@@ -158,6 +158,8 @@ export interface ForUserOptions {
    * contact writing to a connected account are not the person.
    */
   personPresent?: boolean;
+  /** Names a public channel's own memory namespace. It carries no person's authority. */
+  sharedChannelMemory?: { readonly key: string; readonly bindingId: string };
   /**
    * The conversation this turn is in: a task it creates delivers each result there, so a task asked
    * for on Telegram answers on Telegram (`automation-create.ts`).
@@ -435,6 +437,7 @@ export class ToolPipeline {
       isDirectSession,
       actsForPerson,
       personPresent = isDirectSession,
+      sharedChannelMemory,
       conversationId,
       requesterAccountId = opts.userId,
       surfaceApplicationId = null,
@@ -568,7 +571,7 @@ export class ToolPipeline {
      * writing anywhere, which is why they are one family.
      */
     const aliaTools: ToolSet = { getCurrentDate: getCurrentDateTool };
-    if (grants.allows('artifacts')) {
+    if (!sharedChannelMemory && grants.allows('artifacts')) {
       aliaTools.generateFile = generateFileTool;
       aliaTools[CANVAS_TOOL] = canvasTool;
     }
@@ -601,43 +604,26 @@ export class ToolPipeline {
     // A device can only be described when the surface knows one.
     if (deviceInfo) aliaTools.getDeviceInfo = createGetDeviceInfoTool(deviceInfo);
 
-    /**
-     * 3. Tools bound to the PERSON. Every surface that acts for one gets them,
-     * and only those.
-     *
-     * The gate used to be `isDirectSession`, which conflated "has a bearer"
-     * with "acts for somebody" — so Telegram, triggers and the runner, which
-     * act for a person without holding a session, each rebuilt a subset by hand
-     * and each ended up with a different one. See {@link ForUserOptions.actsForPerson}
-     * for why an API-key turn must still be refused here.
-     */
+    // A gemie's memory belongs to its actor and its subject. Shared channel turns receive
+    // only their channel namespace. Nilo is supplied separately through Alia's Oxy tools.
+    const memoryActor = gemieOxyAccountId(agent);
+    if (
+      (actsForPerson || sharedChannelMemory) &&
+      grants.allows('memory') &&
+      agent.memoryStore === 'gemie' &&
+      memoryActor !== null
+    ) {
+      aliaTools.memory = buildAgentMemoryTool({
+        oxyUserId: sharedChannelMemory?.key ?? userId,
+        agentId: agent._id,
+        actorOxyAccountId: memoryActor,
+        channelBindingId: sharedChannelMemory?.bindingId,
+      });
+      if (actsForPerson) aliaTools.searchThread = createSearchThreadTool(userId, agent._id);
+    }
+
+    // 3. Tools bound to the person whose authority this turn holds.
     if (actsForPerson) {
-      /**
-       * Memory is per ACTOR, and the gemie's `memoryStore` says which store is
-       * its own. Alia's (`nilo`) is the person's Nilo memories, reached through
-       * the catalogue's `oxy_nilo_memories__*` tools below; every other gemie
-       * remembers the person in its own files (`agent_memory_documents`) and
-       * never reads or writes hers. An agent turn with the grant used to get
-       * Alia's four tools too, so whatever one agent "remembered" landed in the
-       * memory every other agent and Alia read — and the person saw it under Alia.
-       *
-       * A gemie's `memory` tool is also built by its runtime
-       * (`buildRuntimeTools`); built here too so a turn without a runtime has
-       * it, and the same tool under the same name either way. `searchThread`
-       * rides with it: a thread is a (person, gemie) pair of a gemie that keeps
-       * its own memory, and the gemie is closed over, never offered to the model.
-       */
-      // Its journal names the gemie's own account, so a gemie with none (an external agent, ADR
-      // 0036) has no memory of Gemies': it keeps its own, in its CLI.
-      const memoryActor = gemieOxyAccountId(agent);
-      if (grants.allows('memory') && agent.memoryStore === 'gemie' && memoryActor !== null) {
-        aliaTools.memory = buildAgentMemoryTool({
-          oxyUserId: userId,
-          agentId: agent._id,
-          actorOxyAccountId: memoryActor,
-        });
-        aliaTools.searchThread = createSearchThreadTool(userId, agent._id);
-      }
       // Only the accounts this person granted THIS gemie (ADR 0035 as amended), and only those
       // that are connected: a tool the model is shown is a tool it keeps trying. The grant is the
       // person's, not a capability family (`ACCOUNT_GRANTED_TOOLS`). `sendTelegramMessage` writes

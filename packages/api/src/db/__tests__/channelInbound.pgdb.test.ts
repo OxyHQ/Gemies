@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 import { upsertBotUser } from '../integrations/botRepository';
 import {
   acceptChannelInbound,
-  CHANNEL_DEDUPE_WINDOW_MS,
   claimChannelInbound,
   claimStalledChannelInbound,
   purgeChannelInbound,
+  renewChannelInbound,
   settleChannelInbound,
 } from '../integrations/channelInboundRepository';
 import { bots, channelInbound } from '../schema/bots';
@@ -53,6 +53,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => closePostgres());
+afterEach(async () => {
+  await db.delete(channelInbound).where(eq(channelInbound.botId, botId));
+});
 
 let n = 0;
 function input(text = 'hola') {
@@ -69,27 +72,21 @@ function input(text = 'hola') {
 
 const T0 = new Date('2026-11-09T12:00:00Z');
 const at = (sec: number) => new Date(T0.getTime() + sec * 1000);
-const stale = { staleMs: 120_000, maxAgeMs: 3_600_000, maxAttempts: 2, limit: 200 };
+const stale = { maxAgeMs: 3_600_000, maxAttempts: 2, limit: 200 };
 
 describe('acceptChannelInbound', () => {
-  it('accepts a message once and recognises a retry inside the window', async () => {
+  it('accepts a provider message only once, including a retry a day later', async () => {
     const msg = input();
     expect(await acceptChannelInbound(db, msg, T0)).toEqual(expect.any(String));
-    expect(await acceptChannelInbound(db, msg, at(30))).toBeNull();
+    expect(await acceptChannelInbound(db, msg, at(86_400))).toBeNull();
   });
 
-  it('lets the same key through again once the window has passed', async () => {
-    const msg = input();
-    const first = await acceptChannelInbound(db, msg, T0);
-    const second = await acceptChannelInbound(db, msg, at(CHANNEL_DEDUPE_WINDOW_MS / 1000 + 1));
-    expect(first).not.toBeNull();
-    expect(second).toBe(first);
-    const [row] = await db
-      .select()
-      .from(channelInbound)
-      .where(eq(channelInbound.id, first ?? ''));
-    expect(row?.status).toBe('received');
-    expect(row?.attempts).toBe(0);
+  it('accepts distinct messages with identical text', async () => {
+    const first = await acceptChannelInbound(db, input(), T0);
+    const second = await acceptChannelInbound(db, input(), T0);
+    expect(first).toEqual(expect.any(String));
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
   });
 });
 
@@ -104,8 +101,9 @@ describe('claim and settle', () => {
 
   it('drops the text when the row settles', async () => {
     const id = (await acceptChannelInbound(db, input('secreto'), T0)) ?? '';
-    await claimChannelInbound(db, id, at(1));
-    await settleChannelInbound(db, id, 'done', at(2));
+    const work = await claimChannelInbound(db, id, at(1));
+    if (!work) throw new Error('row was not claimed');
+    expect(await settleChannelInbound(db, work, 'done', at(2))).toBe(true);
     const [row] = await db.select().from(channelInbound).where(eq(channelInbound.id, id));
     expect(row).toMatchObject({ status: 'done', message: null });
   });
@@ -115,7 +113,7 @@ describe('claimStalledChannelInbound', () => {
   it('retakes a message whose worker went quiet, once, and counts the attempt', async () => {
     const id = (await acceptChannelInbound(db, input('quedó a medias'), T0)) ?? '';
     await claimChannelInbound(db, id, at(1)); // worker 1 starts, then dies
-    const now = at(300);
+    const now = at(301);
     const results = await Promise.all(
       Array.from({ length: 6 }, () => claimStalledChannelInbound(db, { now, ...stale })),
     );
@@ -127,10 +125,25 @@ describe('claimStalledChannelInbound', () => {
     });
   });
 
+  it('extends the lease and fences an expired worker from renewing or reserving a send', async () => {
+    const id = (await acceptChannelInbound(db, input(), T0)) ?? '';
+    const first = await claimChannelInbound(db, id, at(0));
+    if (!first) throw new Error('row was not claimed');
+    expect(await renewChannelInbound(db, first, at(150))).toBe(true);
+    expect(await claimStalledChannelInbound(db, { now: at(300), ...stale })).toEqual([]);
+    expect(await settleChannelInbound(db, first, 'done', at(450))).toBe(false);
+    const [second] = await claimStalledChannelInbound(db, { now: at(450), ...stale });
+    expect(second?.leaseToken).not.toBe(first.leaseToken);
+    expect(await renewChannelInbound(db, first, at(451))).toBe(false);
+    expect(await settleChannelInbound(db, first, 'done', at(451))).toBe(false);
+    expect(await settleChannelInbound(db, second, 'done', at(451))).toBe(true);
+    expect(await claimStalledChannelInbound(db, { now: at(900), ...stale })).toEqual([]);
+  });
+
   it('fails, rather than retries, a message already attempted the maximum times', async () => {
     const id = (await acceptChannelInbound(db, input(), T0)) ?? '';
     await claimChannelInbound(db, id, at(1)); // attempt 1
-    await claimStalledChannelInbound(db, { now: at(300), ...stale }); // attempt 2
+    await claimStalledChannelInbound(db, { now: at(301), ...stale }); // attempt 2
     const third = await claimStalledChannelInbound(db, { now: at(900), ...stale });
     expect(third.map((w) => w.id)).not.toContain(id);
     const [row] = await db.select().from(channelInbound).where(eq(channelInbound.id, id));
@@ -147,17 +160,22 @@ describe('claimStalledChannelInbound', () => {
 });
 
 describe('purgeChannelInbound', () => {
-  it('deletes settled rows past their use and abandoned ones, and keeps the rest', async () => {
+  it('drops old terminal rows and clears abandoned payloads while retaining their keys', async () => {
     const settled = (await acceptChannelInbound(db, input(), at(-7200))) ?? '';
-    await settleChannelInbound(db, settled, 'done', at(-7200));
-    const abandoned = (await acceptChannelInbound(db, input(), at(-7200))) ?? '';
+    const work = await claimChannelInbound(db, settled, at(-7200));
+    if (!work) throw new Error('row was not claimed');
+    await settleChannelInbound(db, work, 'done', at(-7200));
+    const abandonedInput = input();
+    const abandoned = await acceptChannelInbound(db, abandonedInput, at(-7200));
     const live = (await acceptChannelInbound(db, input(), at(-10))) ?? '';
     await purgeChannelInbound(db, { now: T0, settledMs: 3_600_000, abandonedMs: 3_600_000 });
-    const remaining = (await db.select({ id: channelInbound.id }).from(channelInbound)).map(
-      (r) => r.id,
-    );
-    expect(remaining).not.toContain(settled);
-    expect(remaining).not.toContain(abandoned);
-    expect(remaining).toContain(live);
+    const rows = await db.select().from(channelInbound);
+    expect(rows.some((row) => row.id === settled)).toBe(false);
+    expect(rows.find((row) => row.id === abandoned)).toMatchObject({
+      status: 'failed',
+      message: null,
+    });
+    expect(rows.find((row) => row.id === live)).toMatchObject({ status: 'received' });
+    expect(await acceptChannelInbound(db, abandonedInput, T0)).toBeNull();
   });
 });

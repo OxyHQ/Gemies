@@ -7,6 +7,7 @@ import type {
 } from '../types.js';
 import type { Request } from 'express';
 import { getErrorMessage } from '../../errors/index.js';
+import { integrationsServiceFetch } from '../../integrations-client.js';
 
 interface DiscordMessageResponse {
   id?: string;
@@ -27,7 +28,7 @@ export const discordPlugin: ChannelPlugin = {
   },
 
   config: {
-    isConfigured: () => !!process.env.DISCORD_BOT_TOKEN,
+    isConfigured: () => Boolean(process.env.DISCORD_BOT_TOKEN || process.env.INTEGRATIONS_URL),
     getEnvPrefix: () => 'DISCORD',
   },
 
@@ -36,24 +37,25 @@ export const discordPlugin: ChannelPlugin = {
 
     async sendText(ctx: OutboundContext): Promise<OutboundResult> {
       const token = process.env.DISCORD_BOT_TOKEN;
-      if (!token) {
-        return { channel: 'discord', ok: false, error: 'DISCORD_BOT_TOKEN not configured' };
-      }
-
       try {
-        const res = await fetch(`https://discord.com/api/v10/channels/${ctx.to}/messages`, {
+        const request: RequestInit = {
           method: 'POST',
-          headers: {
-            Authorization: `Bot ${token}`,
-            'Content-Type': 'application/json',
-          },
+          signal: ctx.signal,
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             content: ctx.text,
+            allowed_mentions: { parse: [], replied_user: false },
             ...(ctx.replyToId && {
               message_reference: { message_id: ctx.replyToId },
             }),
           }),
-        });
+        };
+        const res = token
+          ? await fetch(`https://discord.com/api/v10/channels/${ctx.to}/messages`, {
+              ...request,
+              headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
+            })
+          : await integrationsServiceFetch(`/discord/channels/${ctx.to}/replies`, request);
 
         if (!res.ok) {
           const body = await res.text();
@@ -126,16 +128,24 @@ export const discordPlugin: ChannelPlugin = {
       if (!data.content && !data.embeds?.length) return null;
 
       const author = data.author;
-      if (!author?.id) return null;
+      if (!author?.id || typeof data.id !== 'string' || !data.id) return null;
       if (author.bot) return null;
 
       return {
+        messageId: data.id,
+        isDirect: data.guild_id === undefined,
+        serverId: typeof data.guild_id === 'string' ? data.guild_id : undefined,
+        mentionedUserIds: Array.isArray(data.mentions)
+          ? data.mentions.flatMap((user: DiscordMessageResponse) =>
+              typeof user?.id === 'string' ? [user.id] : [],
+            )
+          : [],
         platformUserId: author.id,
         chatId: data.channel_id,
         text: data.content || '',
         username: author.username,
         displayName: author.global_name || author.username,
-        replyToId: data.message_reference?.message_id,
+        replyToId: data.id,
         threadId: data.thread?.id,
         attachments: data.attachments?.map((a: any) => ({
           type: a.content_type || 'file',

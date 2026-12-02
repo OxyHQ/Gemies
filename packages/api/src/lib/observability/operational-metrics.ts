@@ -14,6 +14,7 @@ import { automationEvents } from '../../db/schema/agency.js';
 import { channelInbound } from '../../db/schema/bots.js';
 import type { EmfPublisher, MetricDefinition } from '@oxy.so/telemetry/metrics';
 import type { ApiDatabase } from '../../db/index.js';
+import { CHANNEL_INBOUND_LEASE_MS } from '../../db/integrations/channelInboundRepository.js';
 import { log } from '../logger.js';
 
 const gauge = (name: string, dimensionSets?: readonly (readonly string[])[]): MetricDefinition => ({
@@ -25,9 +26,9 @@ const gauge = (name: string, dimensionSets?: readonly (readonly string[])[]): Me
 
 /** Oxy events accepted but not dispatched for over two minutes (a sweep should take them). */
 export const AUTOMATION_EVENTS_STALLED = gauge('AutomationEventsStalled');
-/** Messaging-platform messages stored but not answered for over two minutes. */
+/** Messaging-platform messages left unclaimed or with a stale lease. */
 export const CHANNEL_INBOUND_STALLED = gauge('ChannelInboundStalled');
-/** Messaging-platform messages that could not be answered (kept for an hour). */
+/** Messaging-platform messages that reached the failed state in the last hour. */
 export const CHANNEL_INBOUND_FAILED = gauge('ChannelInboundFailed');
 /** Items waiting in agents' inboxes for a heartbeat to deliver them. */
 export const AGENT_INBOX_PENDING = gauge('AgentInboxPending');
@@ -42,7 +43,6 @@ export interface OperationalGauge {
 
 /** Past these a row is not "in flight": the matching sweep should have taken it. */
 const STALLED_EVENT_AFTER_MS = 2 * 60_000;
-const STALLED_INBOUND_AFTER_MS = 2 * 60_000;
 
 const count = async (query: PromiseLike<Array<{ n: number }>>): Promise<number> =>
   (await query)[0]?.n ?? 0;
@@ -53,7 +53,7 @@ export async function databaseGauges(
   now: Date = new Date(),
 ): Promise<OperationalGauge[]> {
   const eventCutoff = new Date(now.getTime() - STALLED_EVENT_AFTER_MS);
-  const inboundCutoff = new Date(now.getTime() - STALLED_INBOUND_AFTER_MS);
+  const inboundCutoff = new Date(now.getTime() - CHANNEL_INBOUND_LEASE_MS);
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000);
   const reads: Array<[MetricDefinition, Promise<number>]> = [
     [
@@ -91,7 +91,12 @@ export async function databaseGauges(
         db
           .select({ n: sql<number>`count(*)::int` })
           .from(channelInbound)
-          .where(eq(channelInbound.status, 'failed')),
+          .where(
+            and(
+              eq(channelInbound.status, 'failed'),
+              gt(channelInbound.updatedAt, new Date(now.getTime() - 60 * 60_000)),
+            ),
+          ),
       ),
     ],
     [

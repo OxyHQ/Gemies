@@ -42,6 +42,7 @@ export interface OutboundContext {
   accountId?: string;
   replyToId?: string;
   threadId?: string;
+  signal?: AbortSignal;
   metadata?: Record<string, any>;
 }
 
@@ -72,6 +73,13 @@ interface ChannelWebhookAdapter {
 }
 
 export interface ChannelInboundMessage {
+  /** Older queued messages predate provider IDs and verified private-chat metadata. */
+  messageId?: string;
+  isDirect?: boolean;
+  serverId?: string;
+  mentionsBot?: boolean;
+  mentionedUserIds?: string[];
+  bindingCodeHash?: string;
   platformUserId: string;
   chatId: string;
   text: string;

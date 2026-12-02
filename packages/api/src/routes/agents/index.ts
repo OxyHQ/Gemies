@@ -14,6 +14,7 @@ import featureGatesRouter from './feature-gates.js';
 import primaryToolsRouter from './primary-tools.js';
 import inboxRouter from './inbox.js';
 import telegramBotRouter from './telegram-bot.js';
+import channelBindingsRouter from './channel-bindings.js';
 
 const router = Router();
 
@@ -40,6 +41,7 @@ router.use('/', featureGatesRouter);
 router.use('/', primaryToolsRouter);
 router.use('/', inboxRouter);
 router.use('/', telegramBotRouter);
+router.use('/', channelBindingsRouter);
 
 // Session-specific routes (sessions/:sid/...) before parameterized /:id routes
 router.use('/', sessionsRouter);

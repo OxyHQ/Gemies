@@ -50,6 +50,7 @@ export const whatsappPlugin: ChannelPlugin = {
       try {
         const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
           method: 'POST',
+          signal: ctx.signal,
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'Content-Type': 'application/json',
@@ -124,9 +125,13 @@ export const whatsappPlugin: ChannelPlugin = {
         const msg = value.messages[0];
         const contact = value.contacts?.[0];
 
-        if (msg.type !== 'text' || !msg.text?.body) return null;
+        if (msg.type !== 'text' || !msg.text?.body || typeof msg.id !== 'string' || !msg.id) {
+          return null;
+        }
 
         return {
+          messageId: msg.id,
+          isDirect: !msg.group_id,
           platformUserId: msg.from,
           chatId: msg.from,
           text: msg.text.body,

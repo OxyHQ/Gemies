@@ -1,6 +1,6 @@
 /**
- * What the integrations process asks about gemies' own Telegram bots (ADR 0037), as its verified
- * workload: the bots it speaks as, and the gemie's answer to a message one of them received.
+ * The integrations workload enqueues messages from the shared Discord bot and manages the turns
+ * and identities of gemies' own Telegram bots (ADR 0037).
  */
 
 import type { Request, Response } from 'express';
@@ -16,8 +16,81 @@ import {
 import { answerGemieTelegramMessage, TURN_FAILED_REPLY } from '../lib/gemie-telegram-bot.js';
 import { log } from '../lib/logger.js';
 import { authenticateIntegrations } from '../middleware/channel-auth.js';
+import { findBotUser, findSystemBot } from '../db/integrations/botRepository.js';
+import { redeemChannelBindingCode } from '../db/integrations/channelBindingRepository.js';
+import { enqueueSystemBotMessage } from '../lib/channels/accept-inbound.js';
+import { CHANNEL_LINK_CODE, channelLinkCodeHash } from '../lib/channels/bindings.js';
+import { processAcceptedChannelInbound } from '../lib/channels/inbound-sweep.js';
 
 const router = Router();
+
+const snowflake = z.string().regex(/^\d{17,20}$/);
+const discordMessage = z
+  .object({
+    messageId: snowflake,
+    chatId: snowflake,
+    platformUserId: snowflake,
+    displayName: z.string().max(128).optional(),
+    serverId: snowflake.optional(),
+    isDirect: z.boolean(),
+    mentionsBot: z.boolean(),
+    text: z.string().trim().min(1).max(4000),
+  })
+  .strict();
+
+router.post('/discord/messages', authenticateIntegrations, async (req, res, next) => {
+  const parsed = discordMessage.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid message' });
+  try {
+    const message = parsed.data;
+    const id = await enqueueSystemBotMessage('discord', {
+      ...message,
+      replyToId: message.messageId,
+    });
+    res.sendStatus(202);
+    if (id) {
+      void processAcceptedChannelInbound(id).catch((err: unknown) =>
+        log.webhook.error({ err, inboundId: id }, 'Discord inbound processing failed'),
+      );
+    }
+  } catch (error: unknown) {
+    next(error);
+  }
+});
+
+const discordBinding = z
+  .object({
+    code: z.string().regex(CHANNEL_LINK_CODE),
+    platformUserId: snowflake,
+    scope: z.enum(['channel', 'server', 'dm']),
+    targetId: snowflake,
+  })
+  .strict();
+
+// The integrations workload verifies the interaction and its channel/server permission.
+// The API independently checks the sender's live Oxy link and the code's owner.
+router.post('/discord/bindings', authenticateIntegrations, async (req, res, next) => {
+  const parsed = discordBinding.safeParse(req.body);
+  if (!parsed.success) return res.json({ result: 'invalid' });
+  const { code, platformUserId, scope, targetId } = parsed.data;
+  if (scope === 'dm' && targetId !== platformUserId) return res.json({ result: 'invalid' });
+  try {
+    const db = getDb();
+    const bot = await findSystemBot(db, 'discord', { activeOnly: true });
+    const sender = bot && (await findBotUser(db, bot.id, platformUserId));
+    if (!sender?.isLinked || !sender.oxyUserId) return res.json({ result: 'unlinked' });
+    const result = await redeemChannelBindingCode(db, {
+      platform: 'discord',
+      scope,
+      targetId,
+      codeHash: channelLinkCodeHash(code),
+      ownerOxyUserId: sender.oxyUserId,
+    });
+    res.json({ result });
+  } catch (error: unknown) {
+    next(error);
+  }
+});
 
 /** How often a long turn's response sends a byte, well inside the load balancer's idle timeout. */
 const KEEP_ALIVE_MS = 15_000;

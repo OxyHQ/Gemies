@@ -76,13 +76,15 @@ const MODEL = {
 const deviceInfo = { deviceName: 'Phone', osName: 'iOS', osVersion: '19' };
 const sseEmitter = { emit: () => undefined };
 
-async function chatTools(opts: { direct: boolean }) {
+async function chatTools(opts: { direct: boolean; systemBot?: boolean }) {
   return ToolPipeline.forUser({
     agent: aliaGemie(),
     userId: 'u1',
     accessToken: 'token',
     isDirectSession: opts.direct,
-    actsForPerson: opts.direct,
+    actsForPerson: opts.direct || opts.systemBot === true,
+    personPresent: opts.direct || opts.systemBot === true,
+    nested: opts.systemBot,
     requestId: 'r1',
     toolsEnabled: true,
     webSearch: true,
@@ -160,19 +162,21 @@ export async function measureScenarios(): Promise<ScenarioMeasure[]> {
     out.push(await finish('2 voice', system, sections, tools));
   }
 
-  // 3. A system bot (Discord): identity guard + channel prompt, no tools.
+  // 3. A verified private system bot turn uses the gemie tools and the chat prompt.
   {
-    const guard = buildIdentityGuard();
+    const { tools, appCatalogPrompt } = await chatTools({ direct: false, systemBot: true });
+    const system = await SystemPromptBuilder.build({
+      linkedAgent: aliaGemie(),
+      model: MODEL,
+      isDirectUserSession: false,
+      personPresent: true,
+      toolNames: Object.keys(tools),
+      appCatalog: appCatalogPrompt,
+    });
+    const sections = await promptSections('chat', {});
+    sections.push(['channel prompt', tokens(DEFAULT_CHANNEL_PROMPT)]);
     out.push(
-      await finish(
-        '3 system bot',
-        `${guard}\n\n---\n\n${DEFAULT_CHANNEL_PROMPT}`,
-        [
-          ['identity guard', tokens(guard)],
-          ['channel prompt', tokens(DEFAULT_CHANNEL_PROMPT)],
-        ],
-        {},
-      ),
+      await finish('3 system bot', `${system}\n\n${DEFAULT_CHANNEL_PROMPT}`, sections, tools),
     );
   }
 

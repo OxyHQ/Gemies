@@ -122,6 +122,8 @@ export interface SystemPromptOptions {
    * whose identity, memory and person context the prompt carries.
    */
   linkedAgent: HydratedAgent;
+  /** Private space notes are omitted when a gemie answers a shared channel. */
+  includeSpaceContext?: boolean;
   /**
    * The names of the tools registered for THIS turn, the client's own included.
    * Prompt text that names a tool is loaded only when the tool is in this list,
@@ -396,7 +398,8 @@ export class SystemPromptBuilder {
      * disagree: the person's own assistant has no remit, and answers anything.
      */
     if (!personAssistant) {
-      systemMessage = `${agentRemitPrompt(linkedAgent)}${await agentSpacePrompt(linkedAgent)}\n\n---\n\n${systemMessage}`;
+      const space = opts.includeSpaceContext === false ? '' : await agentSpacePrompt(linkedAgent);
+      systemMessage = `${agentRemitPrompt(linkedAgent)}${space}\n\n---\n\n${systemMessage}`;
       log.general.info(
         { agentName: agentPromptName(linkedAgent), archetype: linkedAgent.archetype },
         'Agent prompt injected',

@@ -52,6 +52,7 @@ export async function sendChannelMessage(
   const results: OutboundResult[] = [];
 
   for (const chunk of chunks) {
+    opts?.signal?.throwIfAborted();
     const ctx: OutboundContext = { to, text: chunk, ...opts };
     try {
       const result = await outbound.sendText(ctx);

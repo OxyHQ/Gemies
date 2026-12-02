@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { and, asc, eq } from 'drizzle-orm';
 
 /**
- * The two inbound chat handlers — the system bot's (`routes/webhooks.ts`) and a
+ * The two inbound chat handlers — the system bot's (`lib/channels/inbound-handlers.ts`) and a
  * gemie's own Telegram bot's (`lib/gemie-telegram-bot.ts`) — against a REAL
  * Postgres server, for one property: **the reservation is charged or given
  * back, never neither.**
@@ -23,8 +23,7 @@ import { and, asc, eq } from 'drizzle-orm';
  *
  * ## The model layer is stubbed; the credits are not
  *
- * `resolveStoredModel` and `generateText` stand for the outside world and are the two
- * things being made to fail. `reserveCredits`, `finalizeCredits` and
+ * `resolveStoredModel`, `streamText` and `generateText` stand for the model provider. `reserveCredits`, `finalizeCredits` and
  * `refundReservation` run for real against the real table.
  */
 
@@ -32,7 +31,9 @@ vi.mock('@oxy.so/core/server', () => ({ verifySecret: vi.fn(() => false) }));
 // Background product credits read `lib/oxy.ts` only when a product adapter is
 // configured, which this file never does; the real module would construct an
 // OxyServer at import time.
-vi.mock('../../lib/oxy.js', () => ({ oxy: {} }));
+vi.mock('../../lib/oxy.js', () => ({
+  oxy: { agency: { agentAvailability: vi.fn(async () => ({ anywhere: true })) } },
+}));
 vi.mock('../../lib/kaana/transport.js', () => ({ getKaanaClient: () => null }));
 // A voice note is transcribed on the dictation path; here, its words.
 vi.mock('../../lib/voice/transcribe.js', async (importOriginal) => ({
@@ -49,6 +50,13 @@ vi.mock('ai', () => ({
     usage: { inputTokens: 10, outputTokens: 10 },
     steps: [{ toolResults: [] }],
   })),
+  streamText: vi.fn(() => ({
+    fullStream: (async function* () {
+      yield { type: 'text-delta', text: 'an answer' };
+    })(),
+    totalUsage: Promise.resolve({ inputTokens: 10, outputTokens: 10, totalTokens: 20 }),
+    steps: Promise.resolve([{ toolResults: [] }]),
+  })),
   stepCountIs: vi.fn(() => 5),
   tool: vi.fn((definition: unknown) => definition),
 }));
@@ -57,16 +65,25 @@ vi.mock('../../lib/channels/registry.js', () => ({ getChannel: vi.fn(() => null)
 // about credit reservation on an inbound bot message, not about which tools a
 // bot turn gets, and the real pipeline imports every tool module behind it.
 vi.mock('../../lib/tool-pipeline.js', () => ({
-  ToolPipeline: { forUser: vi.fn(async () => ({ tools: {}, toolNameMapping: new Map() })) },
+  ToolPipeline: {
+    forUser: vi.fn(async (opts: { actsForPerson: boolean; sharedChannelMemory?: unknown }) => ({
+      tools:
+        opts.actsForPerson || opts.sharedChannelMemory ? { getCurrentDate: {}, memory: {} } : {},
+      toolNameMapping: new Map(),
+      appCatalogPrompt: '',
+      routing: {},
+    })),
+  },
 }));
 vi.mock('../../lib/agent-identity.js', () => ({
-  attachAgentIdentity: vi.fn(async (agent: unknown) => agent),
-  agentPromptName: vi.fn(() => 'Agent'),
+  attachAgentIdentity: vi.fn(async (agent: object) => ({ ...agent, name: 'Helper' })),
+  agentPromptName: vi.fn(() => 'Helper'),
 }));
-vi.mock('../../lib/channels/outbound.js', () => ({
-  sendChannelMessage: vi.fn(async () => undefined),
+vi.mock('../../lib/prompt-loader.js', () => ({
+  loadPrompt: vi.fn(async () => ''),
+  buildSystemPrompt: vi.fn(async () => 'Be helpful.'),
 }));
-vi.mock('../../lib/prompt-loader.js', () => ({ loadPrompt: vi.fn(async () => 'be helpful') }));
+vi.mock('../../lib/agent/soul.js', () => ({ evolveAgentSoul: vi.fn(async () => undefined) }));
 vi.mock('../../lib/logger.js', () => {
   const child = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   return {
@@ -91,7 +108,7 @@ vi.mock('../../lib/chat-core.js', () => ({
   getAIModel: vi.fn(() => ({})),
 }));
 
-import { generateText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../../db/index.js';
 import { agents } from '../../db/schema/agents.js';
 import { userCredits } from '../../db/schema/billing.js';
@@ -104,7 +121,17 @@ import type { ChannelInboundMessage } from '../../lib/channels/types.js';
 import { storeChannelMedia } from '../../lib/files/oxy-files.js';
 import { answerGemieTelegramMessage } from '../../lib/gemie-telegram-bot.js';
 import type { GemieTelegramBotMessage } from '@gemies/server/internal';
-import { processChannelMessage } from '../webhooks.js';
+import { processChannelMessage } from '../../lib/channels/inbound-handlers.js';
+import { ToolPipeline } from '../../lib/tool-pipeline.js';
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
+import { writeAgentMemory } from '../../db/agents/agentMemoryRepository.js';
+import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
+import {
+  channelMemoryKey,
+  findChannelBinding,
+  createChannelBindingCode,
+  redeemChannelBindingCode,
+} from '../../db/integrations/channelBindingRepository.js';
 
 let db: ApiDatabase;
 
@@ -146,6 +173,7 @@ const message: ChannelInboundMessage = {
   platformUserId: 'tg-1',
   chatId: 'chat-1',
   text: 'hello there',
+  isDirect: true,
 };
 
 function linkedBotUser(oxyUserId: string): BotUserRow {
@@ -200,6 +228,8 @@ async function gemieBot(
     tagline: 'a webhook fixture agent',
     description: 'seeded for the webhook credit suite',
     authorOxyUserId: ownerUserId,
+    ownerOxyAccountId: ownerUserId,
+    capabilityGrants: ['memory'],
     category: 'general',
     status: 'active',
     systemPrompt: 'Be helpful.',
@@ -223,11 +253,145 @@ async function gemieBot(
   };
 }
 
+async function answerSystemBot(botUser: BotUserRow, inbound = message) {
+  const sendReply = vi.fn(async () => true);
+  await processChannelMessage({
+    channelType: 'discord',
+    botUser,
+    work: { message: inbound, createdAt: new Date() },
+    signal: new AbortController().signal,
+    sendReply,
+  });
+  return sendReply;
+}
+
+async function bind(
+  ownerOxyUserId: string,
+  agentId: string,
+  scope: 'dm' | 'channel',
+  targetId: string,
+) {
+  const codeHash = `test-code-${seq++}`;
+  await createChannelBindingCode(db, {
+    agentId,
+    ownerOxyUserId,
+    codeHash,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  const target = { platform: 'discord' as const, scope, targetId };
+  expect(await redeemChannelBindingCode(db, { ...target, ownerOxyUserId, codeHash })).toBe(
+    'linked',
+  );
+  const binding = await findChannelBinding(db, target);
+  if (!binding) throw new Error('missing binding');
+  return binding;
+}
+
+async function remember(oxyUserId: string, agentId: string, content: string) {
+  await writeAgentMemory(db, {
+    oxyUserId,
+    agentId,
+    actorOxyAccountId: oxyUserId,
+    path: 'MEMORY.md',
+    content,
+    expectedHash: hashAgentMemory(''),
+    origin: 'person',
+  });
+}
+
 describe('processChannelMessage — the system bot', () => {
+  it('uses the bound gemie, its tools, remit and real MEMORY.md in the owner’s Discord DM', async () => {
+    const userId = await account(100, 0);
+    const botUser = linkedBotUser(userId);
+    const sender = `bound-sender-${seq++}`;
+    const { agentId } = await gemieBot(userId);
+    await bind(userId, agentId, 'dm', sender);
+    await remember(userId, agentId, 'Owner prefers precise answers.');
+    const send = await answerSystemBot(
+      { ...botUser, platformUserId: sender },
+      { ...message, platformUserId: sender },
+    );
+    expect(ToolPipeline.forUser).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        actsForPerson: true,
+        requesterAccountId: userId,
+        agent: expect.objectContaining({ id: agentId }),
+      }),
+    );
+    const request = vi.mocked(streamText).mock.lastCall?.[0];
+    expect(request?.tools).toHaveProperty('memory');
+    expect(request?.system).toContain('You are Helper,');
+    expect(request?.system).toContain('## YOUR REMIT');
+    expect(request?.system).toContain('Owner prefers precise answers.');
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+  });
+
+  it('uses isolated per-channel memory and no person authority for a bound Discord channel', async () => {
+    const owner = await account(100, 0);
+    const member = await account(100, 0);
+    const { agentId } = await gemieBot(owner);
+    const chatId = `bound-chat-${seq++}`;
+    const binding = await bind(owner, agentId, 'channel', chatId);
+    const key = channelMemoryKey(binding.id, chatId);
+    await remember(owner, agentId, 'PRIVATE OWNER FACT');
+    await remember(key, agentId, 'This channel discusses gardening.');
+    const send = await answerSystemBot(linkedBotUser(member), {
+      ...message,
+      chatId,
+      messageId: 'message',
+      isDirect: false,
+    });
+    expect(ToolPipeline.forUser).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        actsForPerson: false,
+        requesterAccountId: null,
+        sharedChannelMemory: { bindingId: binding.id, key },
+      }),
+    );
+    const request = vi.mocked(streamText).mock.lastCall?.[0];
+    expect(request?.tools).toHaveProperty('memory');
+    expect(request?.system).toContain('This channel discusses gardening.');
+    expect(request?.system).not.toContain('PRIVATE OWNER FACT');
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+  });
+
+  it('ignores an unbound server message until the bot is mentioned and answers as Alia', async () => {
+    vi.mocked(streamText).mockClear();
+    const userId = await account(100, 0);
+    const botUser = linkedBotUser(userId);
+    const inbound = { ...message, isDirect: false, serverId: 'unbound', messageId: 'msg' };
+    expect(await answerSystemBot(botUser, inbound)).not.toHaveBeenCalled();
+    expect(streamText).not.toHaveBeenCalled();
+    const send = await answerSystemBot(botUser, { ...inbound, mentionsBot: true });
+    expect(vi.mocked(streamText).mock.lastCall?.[0]).toMatchObject({
+      system: expect.stringContaining('You are Alia,'),
+      tools: {},
+    });
+    expect(send).toHaveBeenCalledExactlyOnceWith('an answer');
+  });
+
+  it('gives unlinked senders a link in private without starting inference or loading tools', async () => {
+    vi.mocked(streamText).mockClear();
+    vi.mocked(ToolPipeline.forUser).mockClear();
+    const user = { ...linkedBotUser('unverified'), isLinked: false, oxyUserId: null };
+    const send = await answerSystemBot(user);
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('please link your account'),
+    );
+    expect(streamText).not.toHaveBeenCalled();
+    expect(ToolPipeline.forUser).not.toHaveBeenCalled();
+  });
+
   it('charges the turn when it answers', async () => {
     const userId = await account(100, 0);
 
-    await processChannelMessage('discord', linkedBotUser(userId), message);
+    await answerSystemBot(linkedBotUser(userId));
+    expect(ToolPipeline.forUser).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        agent: expect.objectContaining({ id: ALIA_GEMIE_ID }),
+        actsForPerson: true,
+      }),
+    );
 
     // The positive control. 20 tokens settles at the 1-credit minimum, which is
     // exactly what was reserved — so a handler that refunded unconditionally
@@ -239,16 +403,18 @@ describe('processChannelMessage — the system bot', () => {
     const userId = await account(100, 0);
     vi.mocked(resolveStoredModel).mockRejectedValueOnce(new Error('no model'));
 
-    await processChannelMessage('discord', linkedBotUser(userId), message);
+    await answerSystemBot(linkedBotUser(userId));
 
     expect(await balanceOf(userId)).toEqual({ free: 100, paid: 0 });
   });
 
   it('gives the credit back when the model call THROWS', async () => {
     const userId = await account(100, 0);
-    vi.mocked(generateText).mockRejectedValueOnce(new Error('every provider is down'));
+    vi.mocked(streamText).mockImplementationOnce(() => {
+      throw new Error('every provider is down');
+    });
 
-    await processChannelMessage('discord', linkedBotUser(userId), message);
+    await expect(answerSystemBot(linkedBotUser(userId))).rejects.toThrow('every provider is down');
 
     expect(await balanceOf(userId)).toEqual({ free: 100, paid: 0 });
   });
@@ -257,7 +423,7 @@ describe('processChannelMessage — the system bot', () => {
     const userId = await account(0, 100);
     vi.mocked(resolveStoredModel).mockRejectedValueOnce(new Error('no model'));
 
-    await processChannelMessage('discord', linkedBotUser(userId), message);
+    await answerSystemBot(linkedBotUser(userId));
 
     expect(await balanceOf(userId)).toEqual({ free: 0, paid: 100 });
   });

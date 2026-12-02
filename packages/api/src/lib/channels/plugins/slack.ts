@@ -54,6 +54,7 @@ export const slackPlugin: ChannelPlugin = {
 
         const res = await fetch('https://slack.com/api/chat.postMessage', {
           method: 'POST',
+          signal: ctx.signal,
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -124,9 +125,11 @@ export const slackPlugin: ChannelPlugin = {
       if (event.subtype) return null;
       if (event.bot_id) return null;
 
-      if (!event.text || !event.user) return null;
+      if (!event.text || !event.user || typeof event.ts !== 'string' || !event.ts) return null;
 
       return {
+        messageId: event.ts,
+        isDirect: event.channel_type === 'im',
         platformUserId: event.user,
         chatId: event.channel,
         text: event.text,
