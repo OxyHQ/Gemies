@@ -158,7 +158,7 @@ export interface Agent {
    * not send it.
    */
   modelId?: string | null;
-  /** Inbox wake budget setting in minutes (ADR 0044). Null or absent pauses inbox work. */
+  /** Inbox wake budget setting in minutes (ADR 0045). Null or absent pauses inbox work. */
   scheduleInterval?: number | null;
   /**
    * Whose computer it works on when it has one: `alia`, the person's shared workspace (the default and

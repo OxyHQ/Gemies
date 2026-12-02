@@ -818,7 +818,8 @@ a notification that opens `/@handle`.
 - `result`: a finished top-level background run (goal, scheduled task) is
   delivered this way, never rate-limited — it is what the person asked for.
 - `check_in`: the agent's own `sendMessageToUser` tool, available only on a
-  top-level background run, including inbox work started by a subscription.
+  top-level background run, including inbox work started by a subscription
+  ([ADR 0045](./adr/0045-inbox-events-wake-gemies.md)).
   At most 3 per person and agent per rolling day, and none while its last 2
   messages are unanswered (`lib/agent/outreach-budget.ts`). Alia's own
   initiative (`postAliaCheckIn`, her outreach conversation) spends the same

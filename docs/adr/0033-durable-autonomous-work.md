@@ -3,7 +3,7 @@
 Status: Accepted, 2026-11-12, by the owner's request to implement autonomous collaborators.
 Supersedes ADR 0026's handoff and ADR 0027 decision 2. Exact-action automations remain exact-action automations.
 
-[ADR 0044](./0044-inbox-events-wake-gemies.md) changes the wake trigger and the default attention budget.
+[ADR 0045](./0045-inbox-events-wake-gemies.md) changes the wake trigger and the default attention budget.
 
 ## Decision
 

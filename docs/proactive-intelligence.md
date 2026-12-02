@@ -125,10 +125,11 @@ than a minute means a sweep is not taking them), `ChannelInboundFailed`, `AgentI
 Maximum or Average, not Sum. A queue that cannot be counted is left out so the rest still publishes. Off
 ECS nothing is published.
 
-## An agent that notices things (ADR 0026)
+## An agent that notices things
 
 Events an agent asked to hear about land in its **inbox** (`agent_inbox_items`).
 The first event enqueues a wake with a ten-second window to collect a batch.
+[ADR 0045](./adr/0045-inbox-events-wake-gemies.md) records how wake admission works.
 
 - **Subscriptions** (`agent_subscriptions`, `/agents/:id/subscriptions`) match
   `(account, app, type)` with `*` wildcards and at most 25 per agent. Sources

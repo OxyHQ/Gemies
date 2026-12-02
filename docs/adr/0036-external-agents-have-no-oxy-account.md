@@ -8,7 +8,7 @@ Its §6 and §7 are amended by [ADR 0039](./0039-external-agents-reach-their-too
 granted tools reach it over MCP, and its editor shows the connected accounts it may use.
 Date: 2026-11-13.
 
-[ADR 0044](./0044-inbox-events-wake-gemies.md) applies the same Oxy identity requirement to immediate inbox wakes.
+[ADR 0045](./0045-inbox-events-wake-gemies.md) applies the same Oxy identity requirement to immediate inbox wakes.
 
 ## Context
 
