@@ -79,7 +79,7 @@
     "expo-file-system": "^57.0.0 || ^58.0.0",
     "expo-web-browser": "^57.0.0 || ^58.0.0",
     "react-native-audio-api": "^0.13.6",
-    "react-native-qrcode-svg": "^6.3.21"
+    "react-native-qrcode-svg": "^6.3.56"
   },
   "peerDependenciesMeta": {
     "expo-clipboard": {
@@ -87,10 +87,10 @@
     }
   },
   "devDependencies": {
-    "@types/react-test-renderer": "^19.1.0",
+    "@types/react-test-renderer": "^19.3.1",
     "react-native-audio-api": "0.13.6",
-    "react-native-qrcode-svg": "^6.3.21",
-    "react-test-renderer": "19.3.0",
+    "react-native-qrcode-svg": "^6.3.56",
+    "react-test-renderer": "19.3.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }
