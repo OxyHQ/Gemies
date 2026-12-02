@@ -128,8 +128,10 @@ two to six gemies, with three or more publishing in sequence when their contribu
 individually essential. Group and space rooms use one pre-turn decision to clear the speaker and
 the proposed contribution, including after a handoff. A local comparison suppresses echoes
 before tools can run and checks the final text before storage. Cleared turns stream over the room
-bus. A failed member is excluded while other members can still contribute. Explicitly addressed
-questions have a bounded fallback when the decision model is unavailable. See [ADR 0025](./0025-group-rooms.md).
+bus. Group and space workers record tool calls durably under the reply ID. An effectful turn
+publishes its reply or an action receipt even when it fails, echoes a peer, or a newer user message
+arrives. Decision failures retry before routing to an addressee or an eligible open-room member.
+Exhaustion produces a visible failure notice. See [ADR 0025](./0025-group-rooms.md).
 
 ### 5. What the person sees
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HydratedAgent } from '../../../agent-identity.js';
 import type { AgentInfo } from '../../../../domain/conversation.js';
 import type { AgentTurnResult } from '../../../tools/agent-turn.js';
+import { effectWasAttempted, type TurnToolRuns } from '../../../../domain/turn-tool-journal.js';
 import { createInMemoryRoomBus, type RoomEvent } from '../bus.js';
 import {
   type RoomEngineDeps,
@@ -46,6 +47,7 @@ function harness(options: {
   agentsGone?: boolean;
   select?: (input: RoomSelectionInput) => Promise<RoomDecision>;
   tool?: (agentId: string) => void;
+  effect?: (agentId: string) => Promise<unknown>;
   afterDeltas?: () => Promise<void>;
 }) {
   const roster = options.roster ?? members;
@@ -65,9 +67,40 @@ function harness(options: {
   let latest: string | null = 'p1';
   let recentReplies = 0;
   let seq = rows.length;
+  const journals = new Map<string, TurnToolRuns>();
 
   const deps: RoomEngineDeps = {
     select: options.select,
+    selectionRetryDelay: async () => {},
+    openToolJournal: ({ clientMessageId }) => ({
+      read: async () => ({ ...journals.get(clientMessageId) }),
+      reserve: async (fingerprint, call) => {
+        const calls = journals.get(clientMessageId) ?? {};
+        const previous = calls[fingerprint];
+        if (previous) return previous;
+        calls[fingerprint] = call;
+        journals.set(clientMessageId, calls);
+        return call;
+      },
+      begin: async (fingerprint) => {
+        const calls = journals.get(clientMessageId);
+        const call = calls?.[fingerprint];
+        if (!calls || call?.state !== 'reserved') return false;
+        calls[fingerprint] = { ...call, state: 'claimed' };
+        return true;
+      },
+      finish: async (fingerprint, outcome) => {
+        const calls = journals.get(clientMessageId);
+        const call = calls?.[fingerprint];
+        if (!calls || !call) throw new Error('Expected tool claim');
+        calls[fingerprint] = { ...call, ...outcome };
+      },
+      clearUnattempted: async () => {
+        if (!Object.values(journals.get(clientMessageId) ?? {}).some(effectWasAttempted)) {
+          journals.delete(clientMessageId);
+        }
+      },
+    }),
     lock: createLocalRoomLock(),
     publish: async (event) => {
       events.push(event);
@@ -90,6 +123,12 @@ function harness(options: {
         person: input.person,
         room: input.room,
       });
+      if (options.effect) {
+        await input.toolExecution?.run(
+          { name: 'sendMessage', args: { recipient: 'team' }, effect: true },
+          () => options.effect!(agentId),
+        );
+      }
       const out = await options.script(agentId, {
         task: input.task,
         history: input.history ?? [],
@@ -122,6 +161,7 @@ function harness(options: {
         agentId: input.agentInfo.id,
       };
       rows.push(row);
+      journals.delete(input.clientMessageId);
       return { id: input.clientMessageId, seq: seq++, createdAt: new Date(0) };
     },
     now: () => 1_000_000,
@@ -693,20 +733,58 @@ describe('group contribution clearance', () => {
     await h.drain(h.first(v3));
 
     expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a', 'b', 'c']);
-    expect(h.rows.slice(1).map(({ content }) => content)).toEqual([closingTime, handover, shuttle]);
-    expect(h.events.at(-1)?.data.reason).toBe('done');
+    expect(h.rows.slice(1).map(({ content }) => content)).toEqual([
+      closingTime,
+      handover,
+      shuttle,
+      expect.stringContaining('no eligible gemie'),
+    ]);
+    expect(h.events.at(-1)?.data.reason).toBe('error');
   });
 
-  it('bounds an outage for an open question without starting an arbitrary member', async () => {
-    const select = vi.fn(async () => {
-      throw new Error('utility unavailable');
-    });
+  it.each([
+    new Error('utility unavailable'),
+    new DOMException('utility timed out', 'TimeoutError'),
+  ])(
+    'retries an open request, then queues and runs the deterministic speaker on %s',
+    async (error) => {
+      const select = vi
+        .fn<NonNullable<RoomEngineDeps['select']>>()
+        .mockRejectedValueOnce(error)
+        .mockRejectedValueOnce(error)
+        .mockRejectedValueOnce(error)
+        .mockResolvedValue(quiet);
+      const h = harness({ script: () => closingTime, select });
+      await h.drain(h.first(v3));
+      expect(select).toHaveBeenCalledTimes(4);
+      expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a']);
+      expect(h.rows.slice(1).map(({ content }) => content)).toEqual([closingTime]);
+      expect(h.events.at(-1)?.data.reason).toBe('done');
+    },
+  );
+
+  it('publishes a failure when all members are unavailable', async () => {
+    const select = vi.fn(async () => quiet);
     const h = harness({ script: () => 'must not run', select });
+    const job = h.first(v3);
+    await h.drain({
+      ...job,
+      roster: job.roster.map((member) => ({ ...member, available: false })),
+    });
+    expect(select).not.toHaveBeenCalled();
+    expect(h.runs).toEqual([]);
+    expect(h.rows[1]?.content).toContain('no eligible gemie');
+    expect(kinds(h.events)).toContain('group.message:');
+    expect(h.events.at(-1)?.data.reason).toBe('error');
+  });
+
+  it('keeps a successful nothing-new decision silent', async () => {
+    const h = harness({ select: async () => quiet, script: () => 'must not run' });
     await h.drain(h.first(v3));
-    expect(select).toHaveBeenCalledTimes(2);
+    expect(h.rows).toHaveLength(1);
     expect(h.runs).toEqual([]);
     expect(kinds(h.events)).toEqual(['group.idle:']);
-    expect(h.events[0]?.data.reason).toBe('done');
+    expect(h.events.at(-1)?.data.reason).toBe('done');
   });
 
   it('isolates a failed member and keeps it excluded after another publishes', async () => {
@@ -857,6 +935,86 @@ describe('group contribution clearance', () => {
       expect.objectContaining({ phase: 'select', redundantSpeakerIds: ['c'], replies: 0 }),
     ]);
     expect(h.queued[0]).not.toHaveProperty('finishedWithoutReply');
+  });
+
+  it('publishes the action receipt when the final words only echo a prior member', async () => {
+    const effect = vi.fn(async () => ({ success: true }));
+    const h = harness({
+      rows: [
+        topic('What time does the venue close and when is the last shuttle?'),
+        {
+          id: 'peer',
+          clientMessageId: 'peer',
+          role: 'assistant',
+          agentId: 'a',
+          agentName: 'Nadia',
+          content: closingTime,
+        },
+      ],
+      select: async ({ lastSpeakerId }) =>
+        lastSpeakerId === 'c' ? quiet : clearance('c', shuttle),
+      script: () => 'The venue shuts at six.',
+      effect,
+    });
+    await h.drain(h.first({ ...v3, lastSpeakerId: 'a' }));
+    expect(effect).toHaveBeenCalledOnce();
+    expect(h.rows.at(-1)?.content).toMatch(/Action receipt:[\s\S]*sendMessage/);
+    expect(kinds(h.events)).not.toContain('alia.agent_end:declined');
+  });
+
+  it('posts a visible error naming the action when the member fails after it runs', async () => {
+    const h = harness({
+      select: async ({ lastSpeakerId }) => (lastSpeakerId ? quiet : clearance('b', handover)),
+      effect: async () => ({ success: true }),
+      script: () => {
+        throw new Error('inference failed after the tool');
+      },
+    });
+    await h.drain(h.first(v3));
+    expect(h.rows.at(-1)?.content).toMatch(/couldn’t finish[\s\S]*sendMessage/);
+    expect(kinds(h.events)).toContain('group.message:');
+  });
+
+  it('finishes an effectful member before the next request can run', async () => {
+    const completed = vi.fn();
+    let release: (() => void) | undefined;
+    const action = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const effect = vi.fn(async (id: string) => {
+      if (id === 'a') await action;
+      return { success: true };
+    });
+    const h = harness({
+      select: async ({ triggerId, lastSpeakerId }) =>
+        lastSpeakerId
+          ? quiet
+          : triggerId === 'p1'
+            ? clearance('a', closingTime)
+            : clearance('b', handover),
+      script: (id) => {
+        if (id === 'b') completed(h.rows.find((row) => row.agentId === 'a')?.content);
+        return id === 'a' ? closingTime : handover;
+      },
+      effect,
+    });
+    await processRoomStep(h.first(v3), h.deps);
+    const old = processRoomStep(h.queued.shift()!, h.deps);
+    try {
+      await vi.waitFor(() => expect(effect).toHaveBeenCalledWith('a'));
+      h.rows.push({ ...topic('What time is the handover?'), id: 'p2', clientMessageId: 'c2' });
+      h.setLatest('p2');
+      const next = h.drain(h.first({ ...v3, triggerId: 'p2' }));
+      expect(h.runs.map(({ agentId }) => agentId)).toEqual(['a']);
+      release?.();
+      await next;
+    } finally {
+      release?.();
+      await old;
+    }
+    expect(completed).toHaveBeenCalledWith(closingTime);
+    expect(h.rows.slice(2).map(({ content }) => content)).toEqual([closingTime, handover]);
+    expect(kinds(h.events)).not.toContain('alia.agent_end:declined');
   });
 });
 

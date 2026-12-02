@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { canonicalCapabilityJson } from '@oxy.so/contracts';
 import type { ToolSet } from 'ai';
-import type { TurnToolRun, TurnToolRuns } from '../../domain/turn-tool-journal.js';
+import {
+  effectWasAttempted,
+  type TurnToolRun,
+  type TurnToolRuns,
+} from '../../domain/turn-tool-journal.js';
 import { inheritToolEffects, toolEffectOf } from '../agent/tool-effects.js';
 import { LOAD_TOOLS_TOOL } from '../tool-budget.js';
 
@@ -41,9 +45,7 @@ export function createTurnToolExecution(
   journal: TurnToolJournal,
   prior: TurnToolRuns,
 ): TurnToolExecution {
-  const hasPriorDispatch = Object.values(prior).some(
-    (call) => call.effect && call.state !== 'reserved',
-  );
+  const hasPriorDispatch = Object.values(prior).some(effectWasAttempted);
   const running = new Map<string, Promise<unknown>>();
   let accepting = true;
   return {
@@ -94,7 +96,7 @@ export function createTurnToolExecution(
     async settle() {
       accepting = false;
       await Promise.allSettled(running.values());
-      return Object.values(await journal.read()).filter(({ effect }) => effect);
+      return Object.values(await journal.read()).filter(effectWasAttempted);
     },
   };
 }

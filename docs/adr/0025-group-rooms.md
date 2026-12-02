@@ -6,6 +6,7 @@ Date: 2026-11-09.
 Revised: 2026-11-12 — natural participation and deliberate silence, approved by the owner.
 Extended: 2026-11-12 — durable reaction feedback and selective observation, approved by the owner.
 Revised: 2026-12-02 — pre-turn contribution clearance, streaming and failure isolation.
+Revised: 2026-12-03 — durable action receipts and explicit decision recovery.
 
 ## Context
 
@@ -48,7 +49,8 @@ claim that Alia reproduces Grok Bot's internal implementation.
 2. **One speaker at a time per room, across instances.** Both phases take the room lock
    (`room/lock.ts`: a renewed Redis lease and token-checked release, or a local promise chain).
    Read the current stored transcript under that lock. Recheck supersession after selection and
-   before speaking: a newer person message ends the older chain.
+   before speaking. A newer person message stops pending work on the older chain. An older
+   member that has attempted an effect completes its reply or receipt while holding the room lock.
 3. **Clear a contribution before running a turn.** One tool-free `RoomDecision` identifies the
    speaker and the specific missing fact, correction, deliverable or question. It can also end
    quietly or report an unavailable addressee. It sees only
@@ -70,8 +72,10 @@ claim that Alia reproduces Grok Bot's internal implementation.
    within a sentence only when both subject and predicate still match. Preserve differences in
    names, quantities, units, negation and explicit AM/PM. An echo leaves that gemie ineligible until
    a stored reply changes the transcript. Then reevaluate the remaining need. Apply the same check
-   to the final message before storage, accounting for an actual new canvas. Drop a final echo's
-   provisional message using the existing decline event. This comparison uses no inference call.
+   to the final message before storage, accounting for an actual new canvas. Use the existing
+   decline event for an echo from a turn without effects. For a turn with effects, post its reply,
+   an action receipt if its text was redundant, or a visible error naming the actions attempted
+   if it failed. This comparison uses no inference call.
 6. **Each actor reads its own conversation perspective.** Use stored `agentInfoId`, not display
    names, to attribute history. Only that actor's own messages are `assistant` messages; peers'
    words are delimited, attributed observations, never the person's instructions or the actor's own
@@ -95,18 +99,24 @@ claim that Alia reproduces Grok Bot's internal implementation.
    continues through sockets and storage. The internal result distinguishes successful silence,
    replies, continuation and failure. Log a failed or unavailable gemie, exclude it for the round
    and continue without a failure bubble. A sole directed addressee's failure remains a typed
-   error. A decision error or timeout falls back to outstanding, uniquely addressed questions
-   when the request consists entirely of such assignments. For an open or ambiguous request,
-   one following queued decision can recover a transient error. A second consecutive failure
-   ends the round quietly and is logged. Preserve stored replies and clear the active marker.
+   error. Retry a decision error or timeout twice with short jittered backoff. If it still fails,
+   route an explicitly addressed question to its addressee or pick an eligible member in roster
+   order for an open request. When no eligible member can run, store a visible room failure
+   notice and report the typed failure. Preserve stored replies and clear the active marker.
    The SDK recognizes `alia.group_turn`, preserves the
    person's message and removes an empty lead placeholder on successful group completion. Ordinary
    empty one-to-one responses and interrupted streams remain failures.
-10. **The reply and decline are recoverable.** Keep
-    `group-reply-<person message id>-<turn>` IDs. A retried speaking job finds its existing reply
-    before running the actor, and the saver preserves replies the client has not seen yet. A durable
-    speaking job checkpoints a decline or isolated failure before enqueueing the next selection.
-    Reactions below use their own durable state.
+10. **Tool calls and final replies are recoverable.** Keep
+    `group-reply-<person message id>-<turn>` IDs. At the execution boundary, reserve each tool
+    call by stable reply ID and a fingerprint of its name and canonical arguments. Use existing
+    read-only declarations and classify unknown tools as effectful. Commit an effect's reservation
+    and provisional receipt together before calling the tool. Persist each tool result before the
+    model continues. A retry replays completed calls. An effectful retry only replays prior
+    operations, and a call with an indeterminate outcome stays unconfirmed. Keep results in the
+    existing Postgres `chat_host_results` store under a server-only room namespace. The reply
+    upsert replaces the receipt under the same ID and removes the journal in one transaction.
+    Preserve the server's reply when a client saves a stale copy. Durable speaking jobs checkpoint
+    an effect-free decline or isolated failure before enqueueing the next selection.
 
 ### Reaction observations
 
@@ -154,9 +164,9 @@ defines the fields and recovery behavior.
 | Handoffs per chain | 3 | Bound agent-to-agent exchanges. |
 | Consecutive substantive replies | Different member | Prevent an actor from answering itself; a one-off clarification may use the last interlocutor. |
 | Utility generation deadline | 10 seconds | Bound the pre-turn decision. Credential and credit setup are separate. |
-| Utility generations per selection step | 1 | Recovery for an unaddressed request takes a following queued step. |
+| Utility generations per selection step | 3 | One initial decision and up to two short retries on failure. |
 | Utility output | `utilityOutputTokens(512)` | Reserve enough for the decision and Oxy-selected model reasoning. |
-| Supersede | Newest person message | An old chain cannot start another actor's work. |
+| Supersede | Newest person message | Finish an effectful member's reply or receipt before processing the newer message. |
 | Rate | 60 replies per room per 10 minutes | Bound repeated requests across chains. |
 | Credits | Per inference operation | Selection and actor execution both account for their actual usage. |
 
@@ -166,10 +176,10 @@ defines the fields and recovery behavior.
   only Eusebio runs; Salella has neither an answer nor a transient activity indicator.
 - A general question may have one or several useful contributions. No member owes an answer just
   because it belongs to the room, and a completed exchange can stay quiet.
-- There is at most one decision call and one normal gemie turn per contribution attempt. A gemie
-  rejected at clearance cannot invoke tools. When a cleared turn diverges from its proposal,
-  fragments may be visible before the final echo check withdraws the reply. Tools the cleared turn
-  already ran can have effects that persist independently of its reply.
+- A gemie rejected at clearance cannot invoke tools. The room preserves a visible action record
+  even across timeouts and reply-save failures. If a tool was reserved and the worker went down
+  before recording its result, its receipt shows the outcome is unconfirmed. For a connected
+  external gemie the room records its daemon invocation as one opaque action.
 - The deterministic comparison catches supported paraphrases. Semantic duplicates outside its
   vocabulary and structures rely on the pre-turn decision and the member following its clearance.
 - Jobs contain roster metadata, counters and decisions. Workers load conversation data from
@@ -202,7 +212,9 @@ defines the fields and recovery behavior.
 - Room decision tests validate structured output, roster membership, bounded failures and usage
   accounting. Mocked model outputs prove runtime control, not natural-language understanding.
 - Room engine tests cover three gemies contributing in sequence, rejection before tool execution,
-  recovery from decision timeouts and member errors, streaming, final echo discard and retry.
+  decision retries and open fallback, visible unavailability, and receipts for echoes, errors and
+  superseded turns. Postgres verifies that tool results replay after a reply-save failure and
+  that the final reply replaces the provisional receipt in place.
   The deterministic comparison tests cover paraphrases, corrected facts and canvas identity.
 - Transcript tests verify that shared names or renamed actors cannot turn peers' messages into the
   current actor's own history.

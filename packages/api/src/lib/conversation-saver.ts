@@ -26,6 +26,7 @@ import {
 } from '../db/chat/messageRepository.js';
 import {
   channelReplyMessageId,
+  GROUP_REPLY_MESSAGE_ID_PREFIX,
   isAgentWrittenMessageId,
   isMessageRole,
   usableMessageId,
@@ -489,8 +490,25 @@ export function keepAgentOutreach(
   stored: readonly MessageRow[],
   client: readonly InputMessage[],
 ): InputMessage[] {
+  const asInput = (row: MessageRow): InputMessage => {
+    const message = toStoredMessage(row);
+    return {
+      role: message.role,
+      content: message.content,
+      ...(row.clientMessageId ? { id: row.clientMessageId } : {}),
+      ...(message.agentInfo ? { agentInfo: message.agentInfo } : {}),
+      ...(message.toolInvocations ? { toolInvocations: message.toolInvocations } : {}),
+    };
+  };
+  const roomReplies = new Map(
+    stored
+      .filter((row) => row.clientMessageId?.startsWith(GROUP_REPLY_MESSAGE_ID_PREFIX))
+      .map((row) => [row.clientMessageId, asInput(row)]),
+  );
+  // A reloading client can hold a provisional action receipt after the room finalized its reply.
+  const history = client.map((message) => roomReplies.get(message.id ?? null) ?? message);
   const present = (row: MessageRow) =>
-    client.some(
+    history.some(
       (message) =>
         (message.id !== undefined && message.id === row.clientMessageId) ||
         sameMessage(row, message),
@@ -502,25 +520,18 @@ export function keepAgentOutreach(
     for (let back = index - 1; back >= 0 && anchor === -1; back--) {
       const previous = stored[back]!;
       if (isAgentWrittenMessageId(previous.clientMessageId)) continue;
-      for (let j = client.length - 1; j >= 0; j--) {
-        if (sameMessage(previous, client[j]!)) {
+      for (let j = history.length - 1; j >= 0; j--) {
+        if (sameMessage(previous, history[j]!)) {
           anchor = j;
           break;
         }
       }
     }
-    const message = toStoredMessage(row);
-    const kept: InputMessage = {
-      role: message.role,
-      content: message.content,
-      ...(row.clientMessageId ? { id: row.clientMessageId } : {}),
-      ...(message.agentInfo ? { agentInfo: message.agentInfo } : {}),
-    };
-    insertAfter.set(anchor, [...(insertAfter.get(anchor) ?? []), kept]);
+    insertAfter.set(anchor, [...(insertAfter.get(anchor) ?? []), asInput(row)]);
   }
-  if (insertAfter.size === 0) return [...client];
+  if (insertAfter.size === 0) return history;
   const merged: InputMessage[] = [...(insertAfter.get(-1) ?? [])];
-  for (const [j, message] of client.entries()) {
+  for (const [j, message] of history.entries()) {
     merged.push(message, ...(insertAfter.get(j) ?? []));
   }
   return merged;

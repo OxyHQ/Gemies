@@ -74,7 +74,6 @@ describe('room preparation', () => {
   it('queues reviewed participation with the full roster and no bearer or task', async () => {
     const memberAgentIds = ['s', 'e', 'third'];
     const room = await prepareRoom({ ...input, memberAgentIds });
-    expect(room.ready).toBe(true);
     await room.start();
     expect(h.enqueue).toHaveBeenCalledOnce();
     const job = h.enqueue.mock.calls[0]?.[0];
@@ -115,7 +114,6 @@ describe('room preparation', () => {
   it('does not lose a known unavailable identity when authority lookup fails', async () => {
     h.reach.mockRejectedValue(new Error('Oxy down'));
     const room = await prepareRoom(input);
-    expect(room.ready).toBe(false);
     await room.start();
     expect(h.enqueue.mock.calls[0]?.[0].roster[1]).toMatchObject({
       info: { name: 'Eusebio' },

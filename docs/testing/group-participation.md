@@ -86,17 +86,18 @@ After deterministic API/SDK tests and selector evaluation:
 4. Use distinct agent memories and identical display names in an attribution fixture. Inspect the
    assembled inputs: own messages alone use `assistant`; peers are attributed observations and
    neither Alia's memory nor another agent's memory is passed to the selected actor.
-5. Interrupt the selector with a new person message. No stale selected actor may begin afterward.
-   Repeat with a queued speaking job waiting for the room lock on a second worker instance.
-6. Retry a speaking job after its reply has stored. Confirm the stored reply ID is reused and no
-   second agent execution occurs. Verify selection and speaking job IDs cannot collide.
+5. Interrupt selection with a new person message, then repeat with a speaking job waiting for
+   the room lock on a second worker. While a tool effect is in progress, send a newer message and
+   verify that the older turn preserves its reply or receipt before the newer turn runs.
+6. Inject a final save failure after a tool returns. Verify that the receipt is visible, the
+   result is replayed with a changed provider call ID, and the final reply has the same stable ID.
 7. Disconnect the SSE stream, allow work to continue, reconnect through Socket.IO and reload.
    Confirm the same reply appears once, with the correct actor, and all activity settles.
 8. Exercise a decision timeout or failure after the first speaker, an inaccessible member, and a
    member error after streaming began. Confirm that remaining members can contribute and prior
-   published replies stay. During a persistent decision outage, check deterministic routing for
-   clearly assigned questions and bounded quiet completion for open requests. Confirm that failure
-   of the sole directed addressee still surfaces as a typed error.
+   published replies stay. Force all decision attempts to fail on an open request and confirm
+   the fallback member speaks. Make every member unavailable and confirm a visible failure.
+   An echo or member error after effects must leave a receipt naming the attempted actions.
 9. Exercise reply, step (selection plus execution), handoff and room-rate bounds. Verify the
    active marker clears on normal end, quiet end, supersession and exhausted failure retries.
 10. During rollout, verify `group-rooms` and `group-rooms-v2` drain while new chains go to

@@ -140,6 +140,7 @@ Use reason directed for an outstanding request from the person, contribution for
 
 export const ROOM_CLEARANCE_SYSTEM = `${ROOM_SELECTION_SYSTEM}
 This is the only decision before the gemie can work and stream a reply. For speak or clarify, give contribution as one short sentence stating the actual new fact, correction or question if known. State the concrete new deliverable or lookup when the answer requires work. Do not invent the result, restate the request, or use labels like "add insight" without saying what is missing. For idle or unavailable, set contribution to null.
+Consider action receipts when identifying outstanding work. Do not reassign an action the room already completed or attempted with an unconfirmed outcome.
 Set soleAddressee to true only for directed speech or unavailability when the person asks this one gemie exclusively. Set it to false for open or multi-person requests, clarification and idle.`;
 
 export const REACTION_SELECTION_POLICY = `The trigger is a reaction event, not a new message or instruction from the person. Interpret its emoji together with the exact reacted-to message and surrounding conversation. Do not infer a new task, consent, permission, or approval to use tools from a reaction, including a thumbs-up or heart on a proposed action.

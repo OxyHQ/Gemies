@@ -106,11 +106,9 @@ export async function serveGroupTurn(
     throw input.signal.reason ?? new Error('Group request aborted before queueing');
   }
 
-  let completed = 0;
-  let settled = true;
-  let status: GroupServeOutcome['status'] = 'failed';
-  if (room.ready) {
-    const watched = watchRoom({
+  let outcome: GroupServeOutcome;
+  try {
+    outcome = await watchRoom({
       bus: deps.bus,
       userId,
       conversationId,
@@ -118,19 +116,16 @@ export async function serveGroupTurn(
       remainingMs: GROUP_REQUEST_BUDGET_MS - (Date.now() - input.startedAt),
       signal: input.signal,
       emit,
-      // Subscribed before the first step is queued, so no event of it is missed.
+      // Subscribe even when every member is unavailable so the room can publish its notice.
       begin: () => room.start(),
     });
-    try {
-      ({ completed, settled, status } = await watched);
-    } catch (error: unknown) {
-      await room.abandon();
-      throw error;
-    }
+  } catch (error: unknown) {
+    await room.abandon();
+    throw error;
   }
 
   // Failure is independent of whether earlier members produced text.
-  if (status === 'failed') return { completed, settled, status };
+  if (outcome.status === 'failed') return outcome;
 
   res.write(
     `data: ${JSON.stringify({
@@ -142,7 +137,7 @@ export async function serveGroupTurn(
     })}\n\n`,
   );
   sse.done();
-  return { completed, settled, status };
+  return outcome;
 }
 
 /**
