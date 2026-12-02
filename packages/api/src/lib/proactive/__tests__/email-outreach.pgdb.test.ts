@@ -127,8 +127,8 @@ it('recovers a worker that died after claiming an email and fences its old attem
   await settleEmailOutreach(db, acquired.claim, { verdict: 'failed' });
   expect(await statusOf(event)).toMatchObject({ status: 'processed' });
   expect(await findEmailOutreach(db, event.accountId, messageId)).toMatchObject({
-    attempts: 2,
     verdict: 'important',
+    reason: 'needs_reply',
   });
   expect(h.queue).toHaveBeenCalledExactlyOnceWith(agent.id, expect.any(Number));
   expect(h.postAlia).not.toHaveBeenCalled();
@@ -141,8 +141,7 @@ it('recovers from a classifier outage without routing a duplicate or posting an 
   expect(await statusOf(event)).toMatchObject({ status: 'received', attempts: 1 });
   expect(await findEmailOutreach(db, event.accountId, messageId)).toMatchObject({
     verdict: 'pending',
-    attempts: 1,
-    availableAt: expect.any(Date),
+    reason: 'deferred:subscriber:1',
   });
   expect(h.queue).not.toHaveBeenCalled();
   expect(h.notify).not.toHaveBeenCalled();

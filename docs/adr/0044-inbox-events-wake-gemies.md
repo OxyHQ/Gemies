@@ -31,7 +31,8 @@ also die after claiming the alert or abandon it after one provider error.
   mail without a subscriber.
 - Email decisions are leased by mailbox and message. A re-delivered event
   recovers an expired lease or a deferred attempt with bounded exponential
-  backoff. The stable delivery key covers both an inbox handoff and a fallback
+  backoff. Pending decisions keep the lease state in the existing reason and
+  update timestamp. The stable delivery key covers both an inbox handoff and a fallback
   alert append. Explicit automations still dispatch independently.
 
 ## Consequences

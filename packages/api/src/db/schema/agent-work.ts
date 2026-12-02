@@ -31,9 +31,6 @@ export const agentWorkItems = pgTable(
   },
   (t) => [
     index('agent_work_due_idx').on(t.dueAt).where(sql`${t.status} = 'pending'`),
-    index('agent_work_wake_budget_idx')
-      .on(t.agentId, t.createdAt)
-      .where(sql`${t.kind} = 'heartbeat'`),
     index('agent_work_agent_status_idx').on(t.agentId, t.status),
     index('agent_work_root_idx').on(t.rootId),
     uniqueIndex('agent_work_session_key').on(t.sessionId),

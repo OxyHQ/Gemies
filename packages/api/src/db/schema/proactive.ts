@@ -20,13 +20,12 @@ import {
   boolean,
   foreignKey,
   index,
-  integer,
   pgTable,
   text,
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, generatedId, timestamptz, updatedAt } from '@oxy.so/db';
+import { createdAt, generatedId, updatedAt } from '@oxy.so/db';
 import { agents } from './agents';
 import { checkOneOf } from './columns';
 
@@ -83,12 +82,7 @@ export const emailOutreachDecisions = pgTable(
     verdict: text({ enum: EMAIL_OUTREACH_VERDICTS as unknown as [string, ...string[]] })
       .$type<EmailOutreachVerdict>()
       .notNull(),
-    wakeSubscriber: boolean().notNull().default(false),
-    /** The attempt number also fences updates from an expired claimant. */
-    attempts: integer().notNull().default(0),
-    /** Until when the current attempt owns the claim, or when a retry becomes eligible. */
-    availableAt: timestamptz(),
-    /** The classifier's category, or why it was skipped. Closed vocabulary, never email text. */
+    /** Pending lease state, or the terminal decision's category or reason. Never email text. */
     reason: text(),
     /** The chat message that told the person, when one did. */
     postedMessageId: text(),
