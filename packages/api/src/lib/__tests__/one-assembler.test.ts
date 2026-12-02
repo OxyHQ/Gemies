@@ -149,6 +149,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     "SOURCE: one origin (the actor's own sandboxed computer on GemiesOS). Merges nothing; `buildRuntimeTools` adds it under the `computer` grant.",
   'packages/api/src/lib/tools/result-truncation.ts':
     'POLICY: ToolSet -> ToolSet, wrapping results. Gathers nothing.',
+  'packages/api/src/lib/tools/turn-tool-journal.ts':
+    'POLICY: journals execution for an already assembled ToolSet. Preserves its membership and gathers no tools.',
   'packages/api/src/lib/tool-budget.ts':
     'POLICY: fits the ONE assembled set to the per-request tool budget. Registers it whole plus the one `loadTools` tool it owns; gathers from no source.',
 };

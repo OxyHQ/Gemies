@@ -19,7 +19,7 @@
  * integrations process (`telegram/webhook.ts` there), so it is never stored.
  */
 
-import type { GeneratedAgentTurn } from '../../domain/turn-tool-journal.js';
+import type { GeneratedAgentTurn } from '../../domain/conversation.js';
 import {
   boolean,
   index,

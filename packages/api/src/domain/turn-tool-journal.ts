@@ -1,13 +1,3 @@
-import type { ToolInvocation } from './conversation.js';
-
-export interface GeneratedAgentTurn {
-  response: string;
-  tokensUsed: number;
-  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
-  modelId: string;
-  canvas?: ToolInvocation[];
-}
-
 export interface TurnToolRun {
   readonly name: string;
   readonly effect: boolean;
