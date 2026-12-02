@@ -67,6 +67,8 @@ vi.mock('../../../src/components/icons/RiReplyLine', () => ({ RiReplyLine: () =>
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => ({ t: (key: string) => key }) }));
 
 import { ChatBubble } from '../../../src/components/thread/ChatBubble';
+// Bloom's emoji bar, the default every entry but `@gemies/sdk/ask/lean` brings.
+import '../../../src/components/thread/default-reaction-picker';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

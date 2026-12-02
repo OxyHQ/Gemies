@@ -16,6 +16,8 @@ const { element } = vi.hoisted(() => ({
   },
 }));
 
+// The default sheets bring Bloom's emoji bar for the bubbles (`default-reaction-picker`).
+vi.mock('@oxy.so/bloom/chat-composer', () => ({ ReactionPicker: () => null }));
 vi.mock('@oxy.so/services/ui/client', () => ({ useOxy: () => ({}), useAuth: () => ({}) }));
 vi.mock('../../../src/components/GemieChatSheet', () => ({
   GemieChatSheet: forwardRef(function Sheet() {

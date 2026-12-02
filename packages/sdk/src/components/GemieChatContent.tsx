@@ -61,6 +61,7 @@ import {
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
 import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
+import { type GemieReactionPicker, GemieReactionPickerProvider } from './thread/reaction-picker';
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
@@ -187,6 +188,12 @@ export interface GemieChatContentProps {
    * `@gemies/sdk/ask/lean` comes without them, so a host on it passes its own here.
    */
   chartCards?: GemieChartCards;
+  /**
+   * The emoji bar a bubble's react button opens, over the entry's own (Bloom's `ReactionPicker`).
+   * Only `@gemies/sdk/ask/lean` comes without it, so a host on it passes its own here; with none,
+   * a bubble has no react button.
+   */
+  reactionPicker?: GemieReactionPicker;
   /**
    * The lead's feature gate refused something (`attachments.documents`…): the host shows its own
    * upsell. Also called for a locked row of the attach menu.
@@ -323,6 +330,7 @@ type ConversationViewProps = Omit<
   | 'apiUrl'
   | 'toolRenderers'
   | 'chartCards'
+  | 'reactionPicker'
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
@@ -862,6 +870,28 @@ function GemieConversationView({
  * It is a conversation view over the shared runtime. The conversation open in it is the host's
  * when `conversationId` is given, and its own otherwise.
  */
+/**
+ * The conversation under the host's own Bloom parts, when it passes any (`chartCards`,
+ * `reactionPicker`); a host that passes none gets the same tree as before they existed.
+ */
+function withHostParts(
+  view: ReactNode,
+  chartCards: GemieChartCards | undefined,
+  reactionPicker: GemieReactionPicker | undefined,
+): ReactNode {
+  const withCards =
+    chartCards === undefined ? (
+      view
+    ) : (
+      <GemieChartCardsProvider value={chartCards}>{view}</GemieChartCardsProvider>
+    );
+  return reactionPicker === undefined ? (
+    withCards
+  ) : (
+    <GemieReactionPickerProvider value={reactionPicker}>{withCards}</GemieReactionPickerProvider>
+  );
+}
+
 export function GemieChatContent({
   labels,
   conversationId: controlledId,
@@ -871,6 +901,7 @@ export function GemieChatContent({
   app,
   toolRenderers,
   chartCards,
+  reactionPicker,
   onFeatureLocked,
   ...props
 }: GemieChatContentProps) {
@@ -914,12 +945,10 @@ export function GemieChatContent({
     <GemieChatLabelsProvider labels={labels}>
       <GemieRuntimeProvider apiUrl={apiUrl ?? parent.apiUrl} host={host} app={chatApp}>
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
-          {chartCards === undefined ? (
-            <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-          ) : (
-            <GemieChartCardsProvider value={chartCards}>
-              <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-            </GemieChartCardsProvider>
+          {withHostParts(
+            <GemieConversationView {...props} conversationId={controlledId ?? ownId} />,
+            chartCards,
+            reactionPicker,
           )}
         </GemieToolRenderersProvider>
       </GemieRuntimeProvider>

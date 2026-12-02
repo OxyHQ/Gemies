@@ -1,5 +1,4 @@
 import type { AiChatTurnAction } from '@oxy.so/bloom/ai-chat';
-import { ReactionPicker } from '@oxy.so/bloom/chat-composer';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +13,7 @@ import { useLabels } from '../../lib/labels';
 import { RiEmojiPicker } from '../icons/RiEmojiPicker';
 import { RiMoreDots } from '../icons/RiMoreDots';
 import { RiReplyLine } from '../icons/RiReplyLine';
+import { type GemieReactionPicker, useReactionPicker } from './reaction-picker';
 
 type Glyph = (props: { width?: number; height?: number; fill?: string }) => ReactNode;
 
@@ -53,6 +53,10 @@ export function ChatBubble({
   const theme = useTheme();
   const { state: hovered, onIn, onOut } = useInteractionState();
   const [pinned, setPinned] = useState(false);
+  // Bloom's emoji bar: the entry's, or the host's on `@gemies/sdk/ask/lean`; with neither, no react
+  // button (the pills below still show, and pressing one still takes it back).
+  const picker = useReactionPicker();
+  const canPick = onReact !== undefined && picker !== null;
   const mine = side === 'user';
   // The person's bubble is the theme's primary: Bloom's theme is seeded from the agent's colour, and
   // Bloom picks the text that reads on it.
@@ -60,14 +64,15 @@ export function ChatBubble({
     ? { background: theme.colors.primary, foreground: theme.colors.primaryForeground }
     : null;
   const shown = Platform.OS !== 'web' || hovered || pinned;
-  const hasIcons = onReact !== undefined || onReply !== undefined || menu.length > 0;
+  const hasIcons = canPick || onReply !== undefined || menu.length > 0;
   const icons = !hasIcons ? null : (
     <View
       style={[styles.icons, { opacity: shown ? 1 : 0 }]}
       pointerEvents={shown ? 'auto' : 'none'}
     >
-      {onReact === undefined ? null : (
+      {onReact === undefined || picker === null ? null : (
         <ReactMenu
+          picker={picker}
           label={t('chat.reactToMessage')}
           held={reactions}
           onReact={onReact}
@@ -152,11 +157,13 @@ function ReactionPill({ emoji, onPress }: { emoji: string; onPress?: () => void 
 
 /** The react button: it opens Bloom's emoji bar, and a pick leaves the emoji (or takes it back). */
 function ReactMenu({
+  picker: ReactionPicker,
   label,
   held,
   onReact,
   onOpenChange,
 }: {
+  picker: GemieReactionPicker;
   label: string;
   held: readonly string[];
   onReact: (emoji: string) => void;

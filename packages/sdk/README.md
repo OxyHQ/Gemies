@@ -163,7 +163,7 @@ one is the same conversation in the others.
 | One "Ask" sheet at the app's root, loaded with the first `ask` | `@gemies/sdk/ask` | yes, in the sheet's chunk |
 | The root's eager Ask provider and hook | `@gemies/sdk/ask/eager` | yes, loaded eagerly |
 | The same, text only | `@gemies/sdk/ask/text` | no |
-| `@gemies/sdk/ask` without Bloom's chart cards: you pass your own (`chartCards`) | `@gemies/sdk/ask/lean` | yes, in the sheet's chunk |
+| `@gemies/sdk/ask` without Bloom's chart cards or emoji bar: you pass your own (`chartCards`, `reactionPicker`) | `@gemies/sdk/ask/lean` | yes, in the sheet's chunk |
 | Data only: conversations, the stream, the model | `@gemies/sdk/runtime`, `@gemies/sdk/model` | no |
 | Her face on a button | `@gemies/sdk/avatar` | no |
 | Character parser and runtime URL | `@gemies/sdk/character` | no |
@@ -238,6 +238,12 @@ import type { GemieChartCards } from '@gemies/sdk/ask/lean';
 ```
 
 Without `chartCards` the lean sheet says a quote's price in words and draws no generated chart.
+
+The same holds for Bloom's emoji bar (`ReactionPicker`, from `@oxy.so/bloom/chat-composer`), which a
+bubble's react button opens. If your app draws Bloom's composer behind an `import()` of its own, pass
+`reactionPicker` to the lean provider, a component loaded through that same `import()`, so the
+composer's module loads once, in its own chunk. Without it, a bubble has no react button; the
+reactions a turn already has still show.
 
 The sheet offers the person's latest conversations with its lead under the greeting
 (`recentConversations={false}` turns it off). The code that configures the sheet sits above it, so
