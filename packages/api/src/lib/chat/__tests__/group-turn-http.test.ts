@@ -443,6 +443,30 @@ it('uses the existing SSE declined representation when an open member is superse
   });
 });
 
+it('drops a declined streaming reply and delivers the following member normally', async () => {
+  const t = setup({
+    onStart: async (publish) => {
+      await publish(member('a', 'a'));
+      await publish(e('alia.agent_delta', { consultId: 'a', content: 'partial' }));
+      await publish(e('alia.agent_end', { consultId: 'a', status: 'declined' }));
+      await publish(member('b', 'b'));
+      await publish(e('alia.agent_delta', { consultId: 'b', content: 'new result' }));
+      await publish(
+        e('alia.agent_end', { consultId: 'b', status: 'completed', messageId: 'result' }),
+      );
+      await publish(e('group.idle', { reason: 'done' }));
+    },
+  });
+  expect(await t.run()).toEqual({ completed: 1, settled: true, status: 'completed' });
+  const events = parse(t.chunks);
+  expect(
+    events.filter((frame) => frame.event === 'alia.agent_end').map((frame) => frame.data),
+  ).toEqual([
+    expect.objectContaining({ consultId: 'a', error: { code: 'agent_declined' } }),
+    expect.objectContaining({ consultId: 'b', status: 'completed', messageId: 'result' }),
+  ]);
+});
+
 it('a recovered consultation replaces its storage failure and duplicate replay counts once', async () => {
   const t = setup({
     onStart: async (publish) => {

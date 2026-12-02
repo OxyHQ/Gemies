@@ -25,7 +25,7 @@ let runtime: RoomRuntime | null = null;
 
 export function roomRuntime(): RoomRuntime {
   if (runtime) return runtime;
-  const deps: RoomEngineDeps & Required<Pick<RoomEngineDeps, 'select' | 'review'>> = {
+  const deps: RoomEngineDeps & Required<Pick<RoomEngineDeps, 'select'>> = {
     // A getter: the Redis client behind the lock is created on first use, not at import.
     get lock() {
       return getRoomLock();
@@ -85,10 +85,6 @@ export function roomRuntime(): RoomRuntime {
       const { selectRoomDecision } = await import('./selector.js');
       return selectRoomDecision(input);
     },
-    review: async (input) => {
-      const { reviewRoomContribution } = await import('./selector.js');
-      return reviewRoomContribution(input);
-    },
     runTurn: async (input) => {
       const { runAgentTurn } = await import('../../tools/agent-turn.js');
       return runAgentTurn(input);
@@ -137,7 +133,6 @@ export function roomRuntime(): RoomRuntime {
           {
             ...deps,
             select: (input) => deps.select({ ...input, signal: controller.signal }),
-            review: (input) => deps.review({ ...input, signal: controller.signal }),
             runTurn: (input) => deps.runTurn({ ...input, signal: controller.signal }),
             publish: async (event) => {
               // Drain an in-flight renewal before clearing: it must not resurrect an idle chain.

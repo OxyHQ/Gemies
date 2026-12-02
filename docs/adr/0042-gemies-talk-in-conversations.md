@@ -125,9 +125,11 @@ the person's.
 
 The two-speaker bound applies to the pairwise `sendMessage` chain. A person's group room holds
 two to six gemies, with three or more publishing in sequence when their contributions are
-individually essential. Group and space rooms default to silence and review drafts against the
-attributed transcript before posting them, including when a peer invites another gemie to
-contribute. See [ADR 0025](./0025-group-rooms.md).
+individually essential. Group and space rooms use one pre-turn decision to clear the speaker and
+the proposed contribution, including after a handoff. A local comparison suppresses echoes
+before tools can run and checks the final text before storage. Cleared turns stream over the room
+bus. A failed member is excluded while other members can still contribute. Explicitly addressed
+questions have a bounded fallback when the decision model is unavailable. See [ADR 0025](./0025-group-rooms.md).
 
 ### 5. What the person sees
 

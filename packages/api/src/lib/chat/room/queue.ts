@@ -1,6 +1,6 @@
 /**
  * Group room queue — one job per step of a room's chain (ADR 0025), on the shared conversation step
- * queue (`step-queue.ts`). The v3 queue keeps draft review mandatory during rolling deployments.
+ * queue (`step-queue.ts`). The v3 queue requires contribution clearance before a member can run.
  * The v2 and unversioned queues drain work started by their original workers.
  */
 

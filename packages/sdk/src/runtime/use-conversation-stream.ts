@@ -726,7 +726,7 @@ export function useConversationStream({
           return;
         }
         if (isGroupTurn && event.errorCode === 'agent_declined') {
-          // A superseded room reply was never stored. Drop its provisional text
+          // A declined room reply was never stored. Drop its provisional text
           // across both transports instead of presenting it as a failed saved reply.
           roomRef.current.ended.add(event.consultId);
           roomRef.current.discarded.add(event.consultId);

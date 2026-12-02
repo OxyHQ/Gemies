@@ -279,32 +279,35 @@ describe('the open group conversation', () => {
     expect(api.failedTurn?.anchorMessageId).toBe(api.messages.find((m) => m.role === 'user')?.id);
   });
 
-  it('drops a superseded provisional reply across SSE and socket without a phantom saved message', async () => {
-    harness.replies.push({
-      status: 200,
-      frames: [
-        frame({ eventVersion: 1, conversationId: 'c1', agentIds: ['nadia'] }, 'alia.group_turn'),
-        sse('agent_start', { agent: NADIA }),
-        sse('agent_delta', { content: 'Old answer' }),
-        sse('agent_end', { status: 'failed', error: { code: 'agent_declined' } }),
-        'data: [DONE]\n\n',
-      ],
-    });
-    await mount();
-    await push('alia.agent_start', { consultId: 'k1', agent: NADIA });
-    await act(async () => {
-      await api.append({ role: 'user', content: 'hi' });
-    });
-    expect(api.messages).toHaveLength(1);
-    expect(api.messages[0]).toMatchObject({ role: 'user', content: 'hi' });
-    await push('alia.agent_end', { consultId: 'k1', status: 'declined' });
-    await push('alia.agent_delta', { consultId: 'k1', content: 'late fragment' });
-    await push('group.idle', { reason: 'superseded' });
-    expect(api.messages).toHaveLength(1);
-    expect(api.failedTurn).toBeNull();
-    expect(api.error).toBeNull();
-    expect(onRoomFailure).not.toHaveBeenCalled();
-  });
+  it.each(['done', 'superseded'])(
+    'drops a declined provisional reply across SSE and socket on %s',
+    async (reason) => {
+      harness.replies.push({
+        status: 200,
+        frames: [
+          frame({ eventVersion: 1, conversationId: 'c1', agentIds: ['nadia'] }, 'alia.group_turn'),
+          sse('agent_start', { agent: NADIA }),
+          sse('agent_delta', { content: 'Old answer' }),
+          sse('agent_end', { status: 'failed', error: { code: 'agent_declined' } }),
+          'data: [DONE]\n\n',
+        ],
+      });
+      await mount();
+      await push('alia.agent_start', { consultId: 'k1', agent: NADIA });
+      await act(async () => {
+        await api.append({ role: 'user', content: 'hi' });
+      });
+      expect(api.messages).toHaveLength(1);
+      expect(api.messages[0]).toMatchObject({ role: 'user', content: 'hi' });
+      await push('alia.agent_end', { consultId: 'k1', status: 'declined' });
+      await push('alia.agent_delta', { consultId: 'k1', content: 'late fragment' });
+      await push('group.idle', { reason });
+      expect(api.messages).toHaveLength(1);
+      expect(api.failedTurn).toBeNull();
+      expect(api.error).toBeNull();
+      expect(onRoomFailure).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['error', 'rate_limited', 'turn_cap', 'reply_cap'])(
     'reports a late %s without needing an active member, once per chain',

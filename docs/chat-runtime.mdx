@@ -115,8 +115,8 @@ after that connection ends; the same room events arrive as `room` frames on the 
 realtime connection ([Realtime](./realtime.mdx)), and each stored reply as a `conversation` frame.
 
 - **Select before running.** The versioned `group-rooms-v3` queue separates selection and speaking.
-  A structured decision selects a participant, asks one clarification, ends deliberately or reports
-  an unavailable addressee. Its selected actor is saved in the speaking job. The older
+  One structured decision names the speaker and what they can add, asks one clarification, ends
+  deliberately or reports an unavailable addressee. The clearance is saved in the speaking job. The older
   `group-rooms` and `group-rooms-v2` queues drain existing chains.
 - **Natural participation.** A name without `@` can address an agent. Quotes, incidental names and
   quoted `@mentions` do not automatically activate anyone. Follow-ups use context; open questions
@@ -127,28 +127,25 @@ realtime connection ([Realtime](./realtime.mdx)), and each stored reply as a `co
   retain role `assistant`; other actors' words are attributed observations, not user instructions.
   Room policy is separate from the person's original request. Each actor retains its own tools and
   memory, and every operation retains the original requester's authority.
-- **Silence is the default.** A tool-free reviewer checks the final draft and its visible canvas
-  attachments for an essential contribution the room hasn't heard. Echoes, acknowledgements,
-  agreement and filler never justify a post. The room can quietly drop a draft, consider another
-  gemie or end.
-  This is distinct from empty model output, invalid routing, missing authority or inference failure;
-  those remain typed errors even after an earlier participant has produced a partial answer.
-  Supersession and background continuation can also close an empty HTTP subscription successfully,
-  without claiming that an answer was produced. HTTP waits for the chain, not a count of first-round responses. The
-  SDK accepts deliberate empty group completion and removes the empty lead placeholder, while
-  ordinary empty responses and cut-off streams still fail.
+- **Silence is the default.** Compare the proposed contribution with the original message and
+  stored replies before starting the member turn. Compare the final text again before storage.
+  The local comparison handles common acknowledgements, normalized clocks and equivalent phrasing.
+  A rejected proposal runs no tools. A rejected final message removes its provisional stream.
+- **Failure isolation.** Log and exclude a failed or unavailable member for the round. A sole
+  directed addressee's failure remains a typed error. On decision errors, use deterministic routing
+  for unambiguous addressed questions or allow one following selection for an open question.
+  The SDK accepts empty group completion and removes the empty lead placeholder.
 - **Bounded execution.** Retain the room lock across instances, 12 replies, 24 steps and 3 handoffs
-  per person message. Selection and speaking each count as a step, and speaking includes at most one review.
+  per person message. Selection and speaking each count as a step.
   Preserve supersession by the newest person message and 60 replies per room per 10 minutes.
-  Selection and review use Oxy's utility resolver, a 10-second generation deadline,
-  at most one retry and accounted usage. A returned generation is settled before roster validation;
-  throwing inference calls release their reservations. No hardcoded model or fallback that wakes every member.
+  Selection uses Oxy's utility resolver, a 10-second generation deadline and accounted usage.
+  A returned generation is settled before roster validation. Throwing inference calls release
+  their reservations.
 - **Recovery.** Replies use `group-reply-<person message id>-<turn>` IDs. Retried speaking jobs
-  reuse their stored reply or their checkpointed decline. The saver preserves unseen replies.
-- **Existing events.** A reviewed reply emits `alia.agent_start`, buffered tool events, its
-  final text and `alia.agent_end` after storage. `group.message` carries the reply and `group.idle` closes the
-  chain. These travel through the existing room bus and the `room` frame; no new WebSocket route or
-  public request field is introduced.
+  reuse their stored reply or checkpointed outcome. The saver preserves unseen replies.
+- **Existing events.** Cleared members stream `alia.agent_start`, text deltas and tool events as
+  they run. Completion identifies the stored reply, and `group.message` carries the same ID.
+  `group.idle` closes the chain. These travel through SSE and the existing realtime `room` frame.
 
 Code lives in `packages/api/src/lib/chat/room/`; `lib/chat/group-turn-http.ts` watches its events.
 [ADR 0025](./adr/0025-group-rooms.md) records the policy and deployment transition.

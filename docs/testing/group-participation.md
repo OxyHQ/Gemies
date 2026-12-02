@@ -1,9 +1,9 @@
 # Group participation acceptance
 
-The room selects a possible speaker and reviews the resulting draft before publication.
-Deterministic tests cover routing, attribution, exact echoes and delivery. Use real Oxy inference
-to assess natural-language addressing and whether the reviewer understands paraphrases, agreement
-and essential contributions. A staging room test covers the complete experience.
+The room clears a speaker and a specific contribution before the speaker runs.
+Deterministic tests cover routing, attribution, echo detection and streaming. Real Oxy inference
+evaluates natural-language addressing and whether the decision identifies essential contributions.
+A staging room test covers the complete experience.
 
 ## Evaluation boundaries
 
@@ -12,7 +12,7 @@ agents or their tools. Use an approved **Alia workload** through the ordinary Ox
 development role or an isolated evaluation task using Alia's existing registered task role.
 Never use another product's profile, customer API keys or direct provider credentials.
 The evaluation replaces only credit reservation/settlement with an in-memory test adapter. The
-production selector, reviewer, prompts, schemas and validators run unchanged. No database balance is
+production selector, prompt, schema and validators run unchanged. No database balance is
 modified, but Oxy still meters real inference; this is an explicit opt-in evaluation, outside the
 default unit suite.
 
@@ -30,11 +30,11 @@ RUN_ROOM_SELECTION_EVAL=1 OXY_API_URL=https://api.oxy.so bun run --filter @alia/
 ```
 
 The default is **one repetition per case**, a smoke run rather than release acceptance. Add
-`ROOM_EVAL_REPETITIONS=10` for the repeated acceptance run. It makes 310 real inference calls and
+`ROOM_EVAL_REPETITIONS=10` for the repeated acceptance run. It makes 270 real inference calls and
 can take tens of minutes. The runner fails early if workload authentication fails and reports
 case outcomes, latencies, resolved model references and token counts. It calls
-`selectRoomDecision` and `reviewRoomContribution` directly using synthetic text. Local credit
-mutations are disabled.
+`selectRoomDecision` and checks the proposal against the local backstop using synthetic text.
+Local credit mutations are disabled.
 
 ## Synthetic fixture
 
@@ -69,10 +69,8 @@ must satisfy its expected actor/action. Report the total, failures, latency and 
 usage; do not turn mixed results into a passing average. The open-question cases admit more than
 one valid first speaker; evaluate relevance, subsequent complementary work and termination instead
 of asserting a permanent coordinator. Keep the tested commit and Oxy-resolved model reference in
-the evaluation record, without pinning that model in product code. The publication cases use a
-third member (Claudia, logistics) in a room with two replies already stored. Approval is expected
-for the missing departure time. Agreement, a thank-you, a paraphrased closing time and an unasked
-recap all stay silent.
+the evaluation record. The three-member case asks Claudia from logistics for the missing
+departure time after two replies are already stored.
 
 ## Runtime and staging acceptance
 
@@ -83,8 +81,8 @@ After deterministic API/SDK tests and selector evaluation:
 2. Repeat the follow-up, quotation and final-thanks cases. A silent close retains the person's
    message and leaves no empty assistant bubble, error/retry UI or lingering typing indicator.
 3. Give three gemies different parts of a single task. Confirm all three essential results can
-   appear in sequence and that incidental mentions leave other participants quiet. Try a gemie
-   whose draft only agrees or paraphrases. Confirm no reply or activity appears for that draft.
+   stream in sequence and incidental mentions leave other participants quiet. Stub a proposal
+   that only agrees or paraphrases. Confirm it runs no tools and emits no activity.
 4. Use distinct agent memories and identical display names in an attribution fixture. Inspect the
    assembled inputs: own messages alone use `assistant`; peers are attributed observations and
    neither Alia's memory nor another agent's memory is passed to the selected actor.
@@ -94,11 +92,11 @@ After deterministic API/SDK tests and selector evaluation:
    second agent execution occurs. Verify selection and speaking job IDs cannot collide.
 7. Disconnect the SSE stream, allow work to continue, reconnect through Socket.IO and reload.
    Confirm the same reply appears once, with the correct actor, and all activity settles.
-8. Exercise selector timeout, invalid schema/roster ID, agent failure, no credits and inaccessible
-   addressee. Repeat a selector failure after the first actor has answered: preserve that answer
-   but report the chain as failed. Failures must never become quiet success or a fallback to all
-   members. Check that returned generations settle measured usage even when their selected actor
-   ID is rejected; throwing inference calls release their reservations.
+8. Exercise a decision timeout or failure after the first speaker, an inaccessible member, and a
+   member error after streaming began. Confirm that remaining members can contribute and prior
+   published replies stay. During a persistent decision outage, check deterministic routing for
+   clearly assigned questions and bounded quiet completion for open requests. Confirm that failure
+   of the sole directed addressee still surfaces as a typed error.
 9. Exercise reply, step (selection plus execution), handoff and room-rate bounds. Verify the
    active marker clears on normal end, quiet end, supersession and exhausted failure retries.
 10. During rollout, verify `group-rooms` and `group-rooms-v2` drain while new chains go to

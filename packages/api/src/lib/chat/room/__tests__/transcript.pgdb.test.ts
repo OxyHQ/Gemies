@@ -8,6 +8,9 @@ import {
 import { appendRoomReply, roomRuntime } from '../runtime.js';
 import { sharedMessagesOf } from '../../../shared-conversation.js';
 import { memberMessages } from '../transcript.js';
+import { processRoomStep, type RoomEngineDeps, type RoomJobData } from '../engine.js';
+import { createLocalRoomLock } from '../lock.js';
+import type { HydratedAgent } from '../../../agent-identity.js';
 
 let db: ApiDatabase;
 beforeAll(() => {
@@ -79,5 +82,87 @@ it('keeps what a member drew on its reply, which a share shows under the lead’
       artifacts: [{ id: 'c1', type: 'markdown', title: 'Plan', data: { content: '# Plan' } }],
     },
   ]);
+  await deleteMessages(db, userId, conversationId);
+});
+
+it('reloads one cleared room reply after the same speaking job is delivered twice', async () => {
+  const userId = 'room-clearance-retry-user';
+  const conversationId = 'room-clearance-retry-conversation';
+  const agentInfo = { id: 'scout', name: 'Scout', handle: 'scout', color: null, character: null };
+  await insertMessages(db, [
+    {
+      oxyUserId: userId,
+      conversationId,
+      role: 'user',
+      seq: 0,
+      clientMessageId: 'question',
+      content: 'When is the last shuttle?',
+    },
+  ]);
+  const runtime = roomRuntime().deps;
+  const triggerId = await runtime.latestPersonMessageId(userId, conversationId);
+  if (!triggerId) throw new Error('Expected the stored room trigger');
+  const contribution = 'The last shuttle departs at 17:55.';
+  const queue: RoomJobData[] = [];
+  let executions = 0;
+  const ids: string[] = [];
+  const deps: RoomEngineDeps = {
+    ...runtime,
+    lock: createLocalRoomLock(),
+    select: async () => ({
+      action: 'speak',
+      agentId: agentInfo.id,
+      reason: 'contribution',
+      contribution,
+      soleAddressee: false,
+    }),
+    enqueue: async (job) => {
+      queue.push(job);
+    },
+    publish: (event) => {
+      if (event.event === 'alia.agent_end' && typeof event.data.messageId === 'string') {
+        ids.push(event.data.messageId);
+      }
+    },
+    loadAgent: async () => ({ _id: agentInfo.id }) as HydratedAgent,
+    runTurn: async ({ observer }) => {
+      executions += 1;
+      observer?.onTextDelta?.(contribution);
+      return { response: contribution, tokensUsed: 0, creditsCharged: 0 };
+    },
+    storeReply: (reply) => appendRoomReply(db, reply),
+  };
+  await processRoomStep(
+    {
+      version: 3,
+      phase: 'select',
+      userId,
+      conversationId,
+      triggerId,
+      roster: [{ info: agentInfo }],
+      speakerId: '',
+      handedByAgentId: null,
+      pending: [],
+      depth: 0,
+      replies: 0,
+      turns: 0,
+      lastSpeakerId: null,
+      surfaceApplicationId: null,
+    },
+    deps,
+  );
+  const speaking = queue.shift();
+  if (!speaking) throw new Error('Expected the cleared speaking job');
+  await processRoomStep(speaking, deps);
+  await processRoomStep(speaking, deps);
+
+  const replies = (await listMessages(db, userId, conversationId)).filter(
+    ({ role }) => role === 'assistant',
+  );
+  expect(executions).toBe(1);
+  expect(replies).toMatchObject([
+    { clientMessageId: ids[0], content: contribution, agentInfoId: agentInfo.id },
+  ]);
+  expect(ids).toEqual([ids[0], ids[0]]);
   await deleteMessages(db, userId, conversationId);
 });

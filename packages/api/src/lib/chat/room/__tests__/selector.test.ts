@@ -25,9 +25,10 @@ vi.mock('../../../models/power-levels.js', () => ({
   servedReferenceOf: () => 'served/model',
 }));
 vi.mock('../../../logger.js', () => ({ log: { agents: { info: vi.fn() } } }));
-const { reviewRoomContribution, selectRoomDecision } = await import('../selector.js');
-const { ROOM_SELECTION_SYSTEM, REACTION_SELECTION_SYSTEM } = await import('../decision.js');
-const { ROOM_CONTRIBUTION_SYSTEM } = await import('../contribution.js');
+const { selectRoomDecision } = await import('../selector.js');
+const { ROOM_SELECTION_SYSTEM, ROOM_CLEARANCE_SYSTEM, REACTION_SELECTION_SYSTEM } = await import(
+  '../decision.js'
+);
 const input = {
   userId: 'u',
   conversationId: 'room',
@@ -103,111 +104,43 @@ describe('room selection inference accounting', () => {
   });
 });
 
-describe('room publication review', () => {
-  const priorReply = 'The venue closes at 18:00.';
-  const review = {
-    ...input,
-    decision: { action: 'speak', agentId: 'e', reason: 'contribution' } as const,
-    rows: [
-      ...input.rows,
-      {
-        id: 'a1',
-        clientMessageId: 'a1',
-        role: 'assistant',
-        content: priorReply,
-        agentName: 'Salella',
-        agentId: 's',
-      },
-    ],
+describe('pre-turn contribution clearance', () => {
+  const request = { ...input, preTurn: true };
+  const proposal = {
+    action: 'speak',
+    agentId: 'e',
+    reason: 'directed',
+    contribution: 'Eusebio can research the campaign audience.',
+    soleAddressee: true,
   };
 
-  it('rejects a verbatim echo before any further inference', async () => {
-    expect(
-      await reviewRoomContribution({ ...review, draft: ' The venue closes at\n18:00. ' }),
-    ).toBe(false);
-    expect(h.generate).not.toHaveBeenCalled();
-    expect(h.reserve).not.toHaveBeenCalled();
-  });
+  it('selects a specific contribution in one tool-free model call', async () => {
+    h.generate.mockResolvedValue({ object: proposal, usage: {} });
 
-  it.each([
-    ['I agree, thanks!', 'silent', false],
-    ['The venue shuts at six.', 'silent', false],
-    ['The required handover must start by 17:30.', 'publish', true],
-  ])(
-    'uses the structured verdict for %j after sending the attributed transcript',
-    async (draft, action, accepted) => {
-      h.generate.mockResolvedValue({ object: { action }, usage: {} });
+    expect(await selectRoomDecision(request)).toEqual(proposal);
 
-      expect(await reviewRoomContribution({ ...review, draft })).toBe(accepted);
-
-      const call = h.generate.mock.calls[0]?.[0];
-      expect(call.tools).toBeUndefined();
-      expect(call.system).toBe(ROOM_CONTRIBUTION_SYSTEM);
-      expect(JSON.parse(call.prompt)).toMatchObject({
-        draft,
-        triggerId: input.triggerId,
-        decision: review.decision,
-        messages: [
-          { role: 'user', content: input.rows[0]?.content },
-          { role: 'assistant', agentId: 's', content: priorReply },
-        ],
-      });
-      expect(h.settle).toHaveBeenCalledOnce();
-      expect(h.refund).not.toHaveBeenCalled();
-    },
-  );
-
-  it('keeps the end of long current replies available to the verifier', async () => {
-    const content = `${'x'.repeat(5000)} ${priorReply}`;
-    h.generate.mockResolvedValue({ object: { action: 'silent' }, usage: {} });
-    await reviewRoomContribution({
-      ...review,
-      rows: [review.rows[0]!, { ...review.rows[1]!, content }],
-      draft: 'The venue shuts at six.',
-    });
-    expect(JSON.parse(h.generate.mock.calls[0]?.[0].prompt).messages[1].content).toBe(content);
-  });
-
-  it('reviews a requested canvas against earlier artifacts without including other tool results', async () => {
-    const call = (toolName: string, result: unknown) => ({
-      toolCallId: 'private-call-metadata',
-      toolName,
-      state: 'result',
-      result,
-    });
-    const previous = { type: 'table', title: 'Venues', data: { rows: [['Theatre']] } };
-    const draft = { type: 'table', title: 'Shuttles', data: { rows: [['17:55']] } };
-    const [person, peer] = review.rows;
-    h.generate.mockResolvedValue({ object: { action: 'publish' }, usage: {} });
-
-    await expect(
-      reviewRoomContribution({
-        ...review,
-        rows: [
-          person!,
-          {
-            ...peer!,
-            toolInvocations: [call('canvas', previous), call('lookup', 'private-tool-output')],
-          },
-        ],
-        draft: priorReply,
-        canvas: [call('canvas', { ...draft, id: 'private-call-metadata' })],
-      }),
-    ).resolves.toBe(true);
-
-    const { prompt } = h.generate.mock.calls[0]?.[0];
-    expect(JSON.parse(prompt)).toMatchObject({
-      canvas: [draft],
-      earlierCanvases: [{ messageId: 'a1', content: [previous] }],
-    });
-    expect(prompt).not.toContain('private-tool-output');
-    expect(prompt).not.toContain('private-call-metadata');
-  });
-
-  it('requires a valid verdict for publication', async () => {
-    h.generate.mockResolvedValue({ object: { action: 'speak' }, usage: {} });
-    await expect(reviewRoomContribution({ ...review, draft: 'Another answer' })).rejects.toThrow();
+    expect(h.generate).toHaveBeenCalledOnce();
+    const call = h.generate.mock.calls[0]?.[0];
+    expect(call.tools).toBeUndefined();
+    expect(call.maxRetries).toBe(0);
+    expect(call.system).toBe(ROOM_CLEARANCE_SYSTEM);
+    expect(call.schema.safeParse({ ...proposal, contribution: undefined }).success).toBe(false);
     expect(h.settle).toHaveBeenCalledOnce();
+    expect(h.refund).not.toHaveBeenCalled();
+  });
+
+  it('accounts for inference even when a speaking decision has no contribution', async () => {
+    h.generate.mockResolvedValue({ object: { ...proposal, contribution: null }, usage: {} });
+    await expect(selectRoomDecision(request)).rejects.toThrow('Invalid contribution clearance');
+    expect(h.settle).toHaveBeenCalledOnce();
+    expect(h.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds a timed-out decision and leaves recovery to the next room step', async () => {
+    h.generate.mockRejectedValue(new DOMException('decision timed out', 'TimeoutError'));
+    await expect(selectRoomDecision(request)).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(h.generate).toHaveBeenCalledOnce();
+    expect(h.refund).toHaveBeenCalledOnce();
   });
 });
 

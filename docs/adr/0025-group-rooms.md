@@ -5,7 +5,7 @@ real-time room where they talk to each other "como un chat de grupo de una app d
 Date: 2026-11-09.
 Revised: 2026-11-12 — natural participation and deliberate silence, approved by the owner.
 Extended: 2026-11-12 — durable reaction feedback and selective observation, approved by the owner.
-Revised: 2026-12-02 — essential contributions and review before publication.
+Revised: 2026-12-02 — pre-turn contribution clearance, streaming and failure isolation.
 
 ## Context
 
@@ -42,15 +42,16 @@ claim that Alia reproduces Grok Bot's internal implementation.
 1. **The room is the unit, and it runs in workers.** A group holds two to six gemies. Three or more
    can speak in the same chain when each has an essential contribution. Store the person's message,
    then use separate selection and speaking jobs on `group-rooms-v3`. The selection is saved in the
-   queued speaking job before a gemie can draft. Job IDs include the phase and turn, so selection
+   queued speaking job before a gemie can run. Job IDs include the phase and turn, so selection
    cannot collide with execution. The older `group-rooms` and `group-rooms-v2` queues drain existing
    jobs, and workers from those versions cannot consume v3 jobs.
 2. **One speaker at a time per room, across instances.** Both phases take the room lock
    (`room/lock.ts`: a renewed Redis lease and token-checked release, or a local promise chain).
    Read the current stored transcript under that lock. Recheck supersession after selection and
    before speaking: a newer person message ends the older chain.
-3. **Selection precedes activity.** A structured `RoomDecision` chooses a speaker, requests one
-   clarification, ends the chain deliberately, or reports an unavailable addressee. It sees only
+3. **Clear a contribution before running a turn.** One tool-free `RoomDecision` identifies the
+   speaker and the specific missing fact, correction, deliverable or question. It can also end
+   quietly or report an unavailable addressee. It sees only
    participant identities, descriptions and attributed conversation data. It has no tools, private
    memory or authority to act. Validate its output against the roster. Run inference through Oxy's
    utility resolver, with bounded time/output and the existing reservation, settlement and refund
@@ -62,17 +63,15 @@ claim that Alia reproduces Grok Bot's internal implementation.
    to speak. Follow-up questions use the conversation context. An ambiguous addressee produces one
    clarification, not several guesses; an unavailable addressee is not silently replaced. General
    requests select essential contributions from the roster.
-5. **Default to silence and verify the actual contribution.** Selection identifies an essential
-   gap. Before any draft or tool activity is published, a separate tool-free utility decision
-   reviews the actual text and visible canvas attachments against the person's request and the
-   attributed transcript. Publish only substantive new material that fulfils an outstanding part
-   of the request, changes its outcome, or asks a question required to proceed. Reject echoes,
-   acknowledgements, agreement, unsolicited recaps and filler, even from a named gemie. Exact text
-   echoes with no canvas can be rejected without a model call. A declined draft leaves no room
-   message or activity. The selector may consider another gemie for the same gap or end quietly.
-   A declined member is ineligible until a stored reply changes the transcript. Reevaluate after
-   every published reply. A genuine handoff can fill a missing part of the task. Deliberate silence
-   is successful, and an empty model result or failed review remains an inference failure.
+5. **Default to silence and check for echoes locally.** The server compares the proposed contribution
+   with the triggering message and replies in the round before it starts a gemie or its tools.
+   The comparison covers standalone acknowledgements, normalized text and equivalent facts using
+   a small English/Spanish vocabulary and normalized clock times. A matching clock time may move
+   within a sentence only when both subject and predicate still match. Preserve differences in
+   names, quantities, units, negation and explicit AM/PM. An echo leaves that gemie ineligible until
+   a stored reply changes the transcript. Then reevaluate the remaining need. Apply the same check
+   to the final message before storage, accounting for an actual new canvas. Drop a final echo's
+   provisional message using the existing decline event. This comparison uses no inference call.
 6. **Each actor reads its own conversation perspective.** Use stored `agentInfoId`, not display
    names, to attribute history. Only that actor's own messages are `assistant` messages; peers'
    words are delimited, attributed observations, never the person's instructions or the actor's own
@@ -86,24 +85,28 @@ claim that Alia reproduces Grok Bot's internal implementation.
    clears its active marker.
 8. **Real time remains the existing event bus.** The bus publishes `alia.agent_start`,
    `agent_delta`, `agent_tool`, `agent_end`, `group.message` and `group.idle`. It uses Redis pub/sub
-   or the local emitter and also sends `group:event` on the existing Socket.IO connection. In v3
-   the start, buffered tool activity and final text become visible after review and storage.
-9. **The HTTP request watches the chain, not a fixed round.** Subscribe before enqueueing and
+   or the local emitter and also sends `group:event` on the existing Socket.IO connection. A cleared
+   member streams text and tool activity as it runs. The first output opens client activity, so
+   an isolated failure before output leaves no placeholder. The completed event carries the same
+   stable ID as the stored reply so SSE, sockets and a reload reconcile to one copy.
+9. **The HTTP request watches the chain.** Subscribe before enqueueing and
    forward the existing SSE frames until `group.idle`, disconnect or `GROUP_REQUEST_BUDGET_MS`
    (70 seconds). A still-running member ends on that HTTP connection with `room_continues`, and
    continues through sockets and storage. The internal result distinguishes successful silence,
-   replies, continuation and failure. Inference failures use `failTurn`, including a failure after an earlier member has already
-   answered; keep that partial reply without reporting the chain as successful. A settled chain that
-   was not superseded succeeds without an answer only after an explicit idle decision. Supersession
-   and background continuation close the HTTP subscription without claiming an answer.
+   replies, continuation and failure. Log a failed or unavailable gemie, exclude it for the round
+   and continue without a failure bubble. A sole directed addressee's failure remains a typed
+   error. A decision error or timeout falls back to outstanding, uniquely addressed questions
+   when the request consists entirely of such assignments. For an open or ambiguous request,
+   one following queued decision can recover a transient error. A second consecutive failure
+   ends the round quietly and is logged. Preserve stored replies and clear the active marker.
    The SDK recognizes `alia.group_turn`, preserves the
    person's message and removes an empty lead placeholder on successful group completion. Ordinary
    empty one-to-one responses and interrupted streams remain failures.
 10. **The reply and decline are recoverable.** Keep
     `group-reply-<person message id>-<turn>` IDs. A retried speaking job finds its existing reply
     before running the actor, and the saver preserves replies the client has not seen yet. A durable
-    speaking job checkpoints its decline before enqueueing the next selection, without retaining its
-    draft. Reactions below use their own durable state.
+    speaking job checkpoints a decline or isolated failure before enqueueing the next selection.
+    Reactions below use their own durable state.
 
 ### Reaction observations
 
@@ -147,11 +150,11 @@ defines the fields and recovery behavior.
 | Bound | Value | Reason |
 |---|---|---|
 | Replies per person message | 12 | Bound the cost of one request and its collaboration. |
-| Steps per person message | 24 | Both a selection phase and an actor execution increment the turn counter, including declines and failures. Each actor execution includes at most one publication review. |
+| Steps per person message | 24 | Selection and execution both consume a step, including declines and failures. |
 | Handoffs per chain | 3 | Bound agent-to-agent exchanges. |
 | Consecutive substantive replies | Different member | Prevent an actor from answering itself; a one-off clarification may use the last interlocutor. |
-| Utility generation deadline | 10 seconds | Bound each selection or review call including its retry. Credential and credit setup are separate. |
-| Utility generation retries | 1 | One bounded recovery per decision. |
+| Utility generation deadline | 10 seconds | Bound the pre-turn decision. Credential and credit setup are separate. |
+| Utility generations per selection step | 1 | Recovery for an unaddressed request takes a following queued step. |
 | Utility output | `utilityOutputTokens(512)` | Reserve enough for the decision and Oxy-selected model reasoning. |
 | Supersede | Newest person message | An old chain cannot start another actor's work. |
 | Rate | 60 replies per room per 10 minutes | Bound repeated requests across chains. |
@@ -163,9 +166,12 @@ defines the fields and recovery behavior.
   only Eusebio runs; Salella has neither an answer nor a transient activity indicator.
 - A general question may have one or several useful contributions. No member owes an answer just
   because it belongs to the room, and a completed exchange can stay quiet.
-- Selection and publication review add bounded, billed inference calls. Reviewed replies appear
-  whole after approval and storage. Semantic judgments, including paraphrases, require
-  real-inference evaluation.
+- There is at most one decision call and one normal gemie turn per contribution attempt. A gemie
+  rejected at clearance cannot invoke tools. When a cleared turn diverges from its proposal,
+  fragments may be visible before the final echo check withdraws the reply. Tools the cleared turn
+  already ran can have effects that persist independently of its reply.
+- The deterministic comparison catches supported paraphrases. Semantic duplicates outside its
+  vocabulary and structures rely on the pre-turn decision and the member following its clearance.
 - Jobs contain roster metadata, counters and decisions. Workers load conversation data from
   Postgres when needed.
 - Infrastructure retries and at-most-once event delivery retain their existing limits. The stored
@@ -195,10 +201,9 @@ defines the fields and recovery behavior.
 
 - Room decision tests validate structured output, roster membership, bounded failures and usage
   accounting. Mocked model outputs prove runtime control, not natural-language understanding.
-- Room engine tests cover three gemies contributing in sequence, a rejected acknowledgement or echo
-  emitting no activity, another gemie filling an unmet need after a decline, and review failure,
-  retry and supersession. The inference contract tests cover exact-echo rejection and structured
-  publication decisions.
+- Room engine tests cover three gemies contributing in sequence, rejection before tool execution,
+  recovery from decision timeouts and member errors, streaming, final echo discard and retry.
+  The deterministic comparison tests cover paraphrases, corrected facts and canvas identity.
 - Transcript tests verify that shared names or renamed actors cannot turn peers' messages into the
   current actor's own history.
 - HTTP and SDK tests cover deliberate quiet completion, typed errors, interrupted streams,
