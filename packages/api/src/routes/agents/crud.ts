@@ -1,3 +1,5 @@
+import { recheckInboxWakeBudget } from '../../lib/agent/heartbeat.js';
+import { MAX_INBOX_WAKES_PER_HOUR } from '../../domain/agent.js';
 import { establishAgentWork, stopAgentWork } from '../../lib/agent/work.js';
 import { releaseGemieTelegramBot } from '../../lib/gemie-telegram-bot-setup.js';
 import { listExternalLinks } from '../../db/agents/externalAgentRepository.js';
@@ -570,7 +572,7 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       category: data.category,
       tags: data.tags ?? [],
       price: data.price ?? null,
-      scheduleInterval: 15,
+      scheduleInterval: 60,
       capabilityGrants: data.capabilityGrants ?? [...DEFAULT_NEW_AGENT_GRANTS],
       skillIds: data.skills ?? [],
       libraryFileIds: data.knowledge ?? [],
@@ -685,8 +687,9 @@ const updateAgentSchema = z
     systemPrompt: z.string().optional(),
     /** A power level, a `publisher/model` from `GET /catalogue`, or null for `auto`. */
     modelId: z.string().min(1).max(200).nullable().optional(),
-    /** The heartbeat in minutes (`lib/agent/heartbeat.ts`), or null to turn it off. */
+    /** Legacy attention value. Null turns attention off. */
     scheduleInterval: z.number().int().min(5).max(1440).nullable().optional(),
+    inboxWakesPerHour: z.number().int().min(1).max(MAX_INBOX_WAKES_PER_HOUR).optional(),
     archetype: archetypeSchema.optional(),
     archetypeConfig: z.unknown().optional(),
     skills: z.array(z.string()).optional(),
@@ -744,10 +747,24 @@ router.patch('/:id', authenticateToken, async (req: Request, res: Response) => {
     });
     if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });
 
-    if (data.status === 'idle' || data.status === 'offline' || data.scheduleInterval === null) {
+    if (
+      data.status === 'idle' ||
+      data.status === 'offline' ||
+      data.scheduleInterval === null ||
+      data.isPublished === false
+    ) {
       await stopAgentWork(id, true);
     } else if (outcome.agent.ownerOxyAccountId === req.user.id) {
       await establishAgentWork(id, req.user.id);
+    }
+
+    if (data.inboxWakesPerHour !== undefined) {
+      await recheckInboxWakeBudget(id).catch((err: unknown) =>
+        log.agents.warn(
+          { err, agentId: id },
+          'Could not reschedule an inbox wake after budget edit',
+        ),
+      );
     }
 
     // The SAME shape `GET /agents/:id` answers with, child lists attached (`agentAnswer`).

@@ -11,10 +11,16 @@ const state = vi.hoisted(() => ({
   userId: 'owner-1',
   loaded: { ok: true } as { ok: boolean; agent?: unknown; refusal?: string },
   count: 0,
-  heartbeat: { intervalMinutes: 30, lastHeartbeatAt: new Date('2026-11-09T12:00:00Z') } as {
+  heartbeat: {
+    intervalMinutes: 30,
+    wakesPerHour: 4,
+    lastHeartbeatAt: new Date('2026-11-09T12:00:00Z'),
+  } as {
     intervalMinutes: number | null;
+    wakesPerHour: number;
     lastHeartbeatAt: Date | null;
   } | null,
+  workStatus: vi.fn(),
   upsert: vi.fn(),
   remove: vi.fn(),
 }));
@@ -53,7 +59,7 @@ vi.mock('../../../lib/logger.js', () => {
 
 vi.mock('../../../db/agents/agentWorkRepository.js', () => ({
   listAgentWork: async () => [],
-  readAgentWorkState: async () => ({ state: 'waiting', reason: null }),
+  readAgentWorkState: state.workStatus,
 }));
 
 const { default: router } = await import('../inbox.js');
@@ -84,7 +90,12 @@ beforeEach(() => {
   state.userId = 'owner-1';
   state.loaded = { ok: true, agent: AGENT };
   state.count = 0;
-  state.heartbeat = { intervalMinutes: 30, lastHeartbeatAt: new Date('2026-11-09T12:00:00Z') };
+  state.heartbeat = {
+    intervalMinutes: 30,
+    wakesPerHour: 4,
+    lastHeartbeatAt: new Date('2026-11-09T12:00:00Z'),
+  };
+  state.workStatus.mockReset().mockResolvedValue({ state: 'waiting', reason: null });
   state.upsert.mockReset();
   state.upsert.mockImplementation(async (_db, input) => ({ id: 's1', enabled: true, ...input }));
   state.remove.mockReset();
@@ -184,22 +195,44 @@ describe('GET /agents/:id/inbox', () => {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
 
-  it('says how often the agent looks and when it last did', async () => {
+  it('shows the hourly cap and last wake time', async () => {
     const { status, body } = await read();
     expect(status).toBe(200);
     expect(body).toEqual({
       items: [],
       work: [],
       workStatus: { state: 'waiting', reason: null },
-      heartbeat: { intervalMinutes: 30, lastHeartbeatAt: '2026-11-09T12:00:00.000Z' },
+      heartbeat: {
+        intervalMinutes: 30,
+        wakesPerHour: 4,
+        lastHeartbeatAt: '2026-11-09T12:00:00.000Z',
+      },
     });
   });
 
+  it('exposes a budget-delayed wake and its next slot', async () => {
+    const workStatus = {
+      state: 'scheduled',
+      reason: 'wake_budget',
+      nextWakeAt: '2026-11-09T13:00:00.000Z',
+    };
+    state.workStatus.mockResolvedValue(workStatus);
+    expect((await read()).body.workStatus).toEqual(workStatus);
+  });
+
   it('says so plainly when the agent has no heartbeat and has never looked', async () => {
-    state.heartbeat = { intervalMinutes: null, lastHeartbeatAt: null };
-    expect((await read()).body.heartbeat).toEqual({ intervalMinutes: null, lastHeartbeatAt: null });
+    state.heartbeat = { intervalMinutes: null, wakesPerHour: 4, lastHeartbeatAt: null };
+    expect((await read()).body.heartbeat).toEqual({
+      intervalMinutes: null,
+      wakesPerHour: 4,
+      lastHeartbeatAt: null,
+    });
     state.heartbeat = null;
-    expect((await read()).body.heartbeat).toEqual({ intervalMinutes: null, lastHeartbeatAt: null });
+    expect((await read()).body.heartbeat).toEqual({
+      intervalMinutes: null,
+      wakesPerHour: null,
+      lastHeartbeatAt: null,
+    });
   });
 });
 

@@ -90,6 +90,13 @@ describe('inbox wakes', () => {
     expect(dispatchAgentWork).toHaveBeenLastCalledWith(retryAt, 'a1');
   });
 
+  it('hands the exact next available slot back to the wake queue when capped', async () => {
+    const retryAt = new Date(NOW.getTime() + 45 * 60_000);
+    acceptInboxWake.mockResolvedValueOnce({ kind: 'capped', retryAt });
+    expect(await processInboxWake('a1', NOW)).toEqual(retryAt);
+    expect(dispatchAgentWork).not.toHaveBeenCalled();
+  });
+
   it('asks the queue to repair lost wakes without waiting on the gemie’s interval', async () => {
     listPendingInboxWakes.mockResolvedValue(['missing']);
     await reapInboxWakes(NOW);

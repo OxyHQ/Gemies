@@ -160,14 +160,13 @@ router.get('/:id/inbox', authenticateToken, async (req: Request, res: Response) 
       listInboxItems(getDb(), agent._id, status.success ? { status: status.data } : {}),
       findHeartbeatState(getDb(), agent._id),
     ]);
-    // `heartbeat`: how often the agent looks and when it last did, so an empty inbox next to an old
-    // timestamp reads as "nothing happened", not "it is not working".
     res.json({
       items,
       work: await listAgentWork(getDb(), agent._id),
       workStatus: await readAgentWorkState(getDb(), agent._id),
       heartbeat: {
         intervalMinutes: heartbeat?.intervalMinutes ?? null,
+        wakesPerHour: heartbeat?.wakesPerHour ?? null,
         lastHeartbeatAt: heartbeat?.lastHeartbeatAt?.toISOString() ?? null,
       },
     });

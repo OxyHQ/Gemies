@@ -11,7 +11,7 @@ import {
   type AgentSubscriptionRow,
 } from '../../db/agents/agentInboxRepository.js';
 import type { NormalizedAutomationEventInput } from '../../db/automation/automationDefinitionRepository.js';
-import { getDb } from '../../db/index.js';
+import { getDb, type Executor } from '../../db/index.js';
 import { wakeAgent } from './heartbeat.js';
 
 /** What an inbox keeps of an event: where and when, plus the projection `automation_events` stores. */
@@ -28,6 +28,7 @@ export function wakeAgentForEvent(
   event: NormalizedAutomationEventInput,
   recipient: Pick<AgentSubscriptionRow, 'agentId' | 'ownerAccountId'>,
   dedupeKey = `${event.appId}:${event.eventId}`,
+  prepare?: (tx: Executor) => Promise<boolean>,
 ): Promise<boolean> {
   return wakeAgent(
     recipient.agentId,
@@ -38,6 +39,7 @@ export function wakeAgentForEvent(
       summary: summaryOf(event),
     },
     dedupeKey,
+    ...(prepare ? ([prepare] as const) : []),
   );
 }
 

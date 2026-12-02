@@ -67,24 +67,26 @@ message idempotent. A failing source backs off `min(60, 2^n)` minutes and after
 
 Inbox delivers `new_email` on the signed Oxy event lane (`POST /webhooks/oxy`).
 The dispatcher runs the durable email step alongside any explicit automations.
-A matching subscription on either the owner's Inbox or the gemie's own
-mailbox assigns the email to one gemie. If several subscriptions match, the
-oldest one takes it. The gemie can read the message through Inbox and take the
+An eligible subscription on either the owner's Inbox or the gemie's own
+mailbox assigns the email to one gemie. The oldest eligible subscription wins.
+If that gemie becomes unavailable before its run starts, the sweep releases
+the email to the next eligible subscriber or to Alia. The gemie can read the message through Inbox and take the
 action its remit calls for, then report a useful result through
 `sendMessageToUser`. Alia sends a fallback alert for an unclaimed email,
 subject to the mailbox's alert preference and her existing outreach budget.
 
 A leased decision in `email_outreach_decisions` deduplicates by mailbox account
-and message id. Junk and mail over two hours old are skipped. The utility tier
+and message id. Junk is skipped. The utility tier
 classifies sender and subject using a closed schema before a full run can be
 enqueued. Sender-controlled fields are fenced as untrusted data. The event
 projection retains no body snippet. Only important mail reaches the wake
 queue or Alia's fallback alert.
 
-The event stays retryable until its email step settles. An expired lease can
-be reclaimed, and failures back off exponentially from two minutes with up to
-five attempts. A retry uses the same recipient and delivery key. The inbox
-insert and Alia's conversation append both deduplicate on that key.
+The event stays retryable until its email step settles. Expired leases can be
+reclaimed. Classifier retries back off exponentially from two minutes to an
+hour. If the failure continues after 24 hours, Alia posts one notice and the
+event remains recoverable through hourly probes. The inbox insert and Alia's
+conversation append use the same per-email delivery key across retries.
 
 ## Nothing accepted is lost
 
@@ -135,12 +137,11 @@ The first event enqueues a wake with a ten-second window to collect a batch.
   `(account, app, type)` with `*` wildcards and at most 25 per agent. Sources
   are the owner's account or the agent's own mailbox. The dispatcher routes
   events independently of explicit automations.
-- **Wake budget** uses the existing `schedule_interval`. Within an hour
-  a gemie can spend up to `floor(60 / schedule_interval)` wakes. Values above
-  60 permit one wake per configured window. New gemies start at four wakes
-  per hour and `null` pauses inbox work. A pending batch can wake as soon as
-  the current run is done and the budget allows it. The minute sweep restores
-  lost wake jobs.
+- **Wake budget** defaults to four wakes per rolling hour and is configurable
+  per gemie. The legacy `schedule_interval` only controls whether attention
+  is enabled. At capacity, the queue keeps the pending batch until the next
+  slot and the inbox shows when it can run. The minute sweep restores lost
+  wake jobs.
 - **Durable work** commits inbox acknowledgement, the last wake time and
   `agent_work_items` together. At most 20 events enter a batch. Admission
   reserves credits and creates one session in a second transaction. Queue

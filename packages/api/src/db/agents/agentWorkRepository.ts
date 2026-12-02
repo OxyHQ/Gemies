@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, lte, or, sql } from 'drizzle-orm';
+import { readInboxWakesPerHour } from '../../domain/agent';
 import type { ApiDatabase, Executor } from '../index';
 import { agents } from '../schema/agents';
 import { agentWorkItems } from '../schema/agent-work';
@@ -16,7 +17,7 @@ export async function lockAgentWork(db: Executor, agentId: string) {
   await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).for('update');
 }
 
-const MINUTE_MS = 60_000;
+const WAKE_WINDOW_MS = 60 * 60_000;
 
 type WakeAdmission = { kind: 'idle' | 'busy' | 'accepted' } | { kind: 'capped'; retryAt: Date };
 
@@ -32,11 +33,11 @@ export async function acceptInboxWake(
     const [agent] = await tx
       .select({
         owner: agents.ownerOxyAccountId,
-        interval: agents.scheduleInterval,
+        config: agents.archetypeConfig,
       })
       .from(agents)
       .where(and(eq(agents.id, agentId), inboxWakeEnabled(), hasFreshInboxItems(now)));
-    if (!agent?.owner || !agent.interval) return { kind: 'idle' };
+    if (!agent?.owner) return { kind: 'idle' };
 
     // A terminal session releases its inbox work slot before the next wake, even when the
     // periodic dispatcher has yet to reconcile that session.
@@ -56,27 +57,12 @@ export async function acceptInboxWake(
       .where(eq(agents.id, agentId));
     if (busy?.active) return { kind: 'busy' };
 
-    const maxWakes = Math.max(1, Math.floor(60 / agent.interval));
-    const windowMs = Math.max(60, agent.interval) * MINUTE_MS;
-    const [blockingWake] = await tx
-      .select({ at: agentWorkItems.createdAt })
-      .from(agentWorkItems)
-      .where(
-        and(
-          eq(agentWorkItems.agentId, agentId),
-          eq(agentWorkItems.kind, 'heartbeat'),
-          gt(agentWorkItems.createdAt, new Date(now.getTime() - windowMs)),
-        ),
-      )
-      .orderBy(desc(agentWorkItems.createdAt))
-      .offset(maxWakes - 1)
-      .limit(1);
-    if (blockingWake)
-      return { kind: 'capped', retryAt: new Date(blockingWake.at.getTime() + windowMs) };
+    const retryAt = await nextInboxWakeSlot(tx, agentId, readInboxWakesPerHour(agent.config), now);
+    if (retryAt) return { kind: 'capped', retryAt };
 
-    const items = await takeInboxItems(tx, agentId, now, undefined, agent.owner);
-    if (!items.length) return { kind: 'idle' };
     const id = randomUUID();
+    const items = await takeInboxItems(tx, agentId, now, undefined, agent.owner, id);
+    if (!items.length) return { kind: 'idle' };
     await tx.insert(agentWorkItems).values({
       id,
       rootId: id,
@@ -90,6 +76,24 @@ export async function acceptInboxWake(
     await tx.update(agents).set({ lastHeartbeatAt: now }).where(eq(agents.id, agentId));
     return { kind: 'accepted' };
   });
+}
+
+/** Earliest time the rolling window has room. Shared by admission and owner-facing status. */
+async function nextInboxWakeSlot(db: Executor, agentId: string, limit: number, now: Date) {
+  const [blockingWake] = await db
+    .select({ at: agentWorkItems.createdAt })
+    .from(agentWorkItems)
+    .where(
+      and(
+        eq(agentWorkItems.agentId, agentId),
+        eq(agentWorkItems.kind, 'heartbeat'),
+        gt(agentWorkItems.createdAt, new Date(now.getTime() - WAKE_WINDOW_MS)),
+      ),
+    )
+    .orderBy(desc(agentWorkItems.createdAt))
+    .offset(limit - 1)
+    .limit(1);
+  return blockingWake ? new Date(blockingWake.at.getTime() + WAKE_WINDOW_MS) : null;
 }
 
 export async function pendingWork(db: Executor, now: Date, agentId?: string) {
@@ -203,7 +207,7 @@ export async function listAgentWork(db: Executor, agentId: string) {
     .limit(50);
 }
 
-export async function readAgentWorkState(db: Executor, agentId: string) {
+export async function readAgentWorkState(db: Executor, agentId: string, now = new Date()) {
   const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
   if (agent?.status !== 'active') return { state: 'paused' as const, reason: null };
   const work = await listAgentWork(db, agentId);
@@ -215,6 +219,24 @@ export async function readAgentWorkState(db: Executor, agentId: string) {
     return { state: 'scheduled' as const, reason: null, nextWakeAt: pending.dueAt.toISOString() };
   if (!agent.scheduleInterval) return { state: 'paused' as const, reason: null };
   if (agent.identity !== 'oxy') return { state: 'blocked' as const, reason: 'no_background_work' };
+  const [inbox] = await db
+    .select({ id: agents.id })
+    .from(agents)
+    .where(and(eq(agents.id, agentId), inboxWakeEnabled(), hasFreshInboxItems(now)));
+  if (inbox) {
+    const nextWakeAt = await nextInboxWakeSlot(
+      db,
+      agentId,
+      readInboxWakesPerHour(agent.archetypeConfig),
+      now,
+    );
+    if (nextWakeAt)
+      return {
+        state: 'scheduled' as const,
+        reason: 'wake_budget',
+        nextWakeAt: nextWakeAt.toISOString(),
+      };
+  }
   const latest = work[0];
   if (latest?.status === 'failed')
     return { state: 'blocked' as const, reason: latest.reason ?? 'execution_failed' };

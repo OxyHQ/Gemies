@@ -18,22 +18,28 @@ also die after claiming the alert or abandon it after one provider error.
   successor when items arrive during an active wake. If the gemie is still
   working, the job waits for the current session to finish. The minute sweep
   restores missing jobs.
-- Wake admission locks the gemie in Postgres. `schedule_interval` specifies a
-  rolling budget of `floor(60 / interval)` batches per hour or one batch per
-  configured window above 60 minutes. New gemies start at four batches per hour.
-  The existing pause settings and Oxy identity requirement still apply.
-  Inbox acknowledgement, wake time and the work item commit together.
-- The durable Oxy event dispatcher owns the email decision. It assigns one
-  subscribed gemie on either mailbox, using the oldest matching subscription.
-  A short utility classification gates the wake. Important email starts the
-  gemie's normal autonomous runner with the message and mailbox reference.
-  The gemie can read and act within its remit. Alia's budgeted alert covers
-  mail without a subscriber.
-- Email decisions are leased by mailbox and message. A re-delivered event
-  recovers an expired lease or a deferred attempt with bounded exponential
-  backoff. Pending decisions keep the lease state in the existing reason and
-  update timestamp. The stable delivery key covers both an inbox handoff and a fallback
-  alert append. Explicit automations still dispatch independently.
+- Wake admission locks the gemie in Postgres and counts its accepted inbox
+  batches in a rolling hour. Existing and new gemies default to four wakes.
+  A gemie can override that limit in its settings. The legacy
+  `schedule_interval` value only records whether attention is enabled.
+  At capacity, the job is delayed to the first free slot. The inbox shows
+  that time and the worker logs that the budget delayed the wake.
+- The durable Oxy event dispatcher assigns one email to the oldest matching
+  subscriber eligible for inbox work. Routing and wake admission share the
+  eligibility check. Alia's budgeted alert covers important mail when there
+  is no eligible subscriber. Important email starts the gemie's autonomous
+  runner with the message and mailbox reference.
+- An email stays assigned until the runner starts, under the same gemie
+  lock that protects rerouting. If the assigned gemie can no longer run
+  before that point, the sweep cancels its handoff and releases the classified
+  email to another eligible subscriber or to Alia. The mailbox and message
+  still share one durable decision and delivery key.
+- Classification failures retry from two minutes with a one-hour cap on
+  each delay. After 24 hours, a continuing failure creates one durable
+  notice to the owner and records a recoverable failure. The event stays
+  eligible for hourly probes. Recovery picks up the original email and
+  reuses its receipt, so Alia does not post a second alert for it.
+  Explicit automations still dispatch independently.
 
 ## Consequences
 
@@ -52,4 +58,4 @@ would lose pending work when Redis or a process fails.
 `agentWork.pgdb.test.ts` covers the rolling budget and concurrent admission.
 `work.pgdb.test.ts` exercises immediate session creation and the next wake after
 the active session ends. `email-outreach.pgdb.test.ts` exercises abandoned
-leases, classifier retries and replay of a partially completed wake handoff.
+leases, a day-long outage and recovery, eligibility before routing, and reassignment before the runner starts.

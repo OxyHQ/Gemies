@@ -256,3 +256,20 @@ export function readArchetypeConfig(value: unknown): ArchetypeConfig {
     }),
   };
 }
+
+/** Inbox wake accounting is independent of the legacy attention interval. */
+export const DEFAULT_INBOX_WAKES_PER_HOUR = 4;
+export const MAX_INBOX_WAKES_PER_HOUR = 12;
+
+export function readInboxWakesPerHour(config: unknown): number {
+  const value =
+    config && typeof config === 'object' && 'inboxWakesPerHour' in config
+      ? config.inboxWakesPerHour
+      : undefined;
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_INBOX_WAKES_PER_HOUR
+    ? value
+    : DEFAULT_INBOX_WAKES_PER_HOUR;
+}

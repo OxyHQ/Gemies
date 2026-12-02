@@ -2,19 +2,24 @@ import { z } from 'zod';
 import { zodSchema } from 'ai';
 import { getDb } from '../../db/index.js';
 import { matchingAgentSubscriptions } from '../../db/agents/agentInboxRepository.js';
-import { findAgentByOxyAccountId } from '../../db/agents/agentRepository.js';
+import { findAgentById, findAgentByOxyAccountId } from '../../db/agents/agentRepository.js';
 import type { NormalizedAutomationEventInput } from '../../db/automation/automationDefinitionRepository.js';
 import { hasAnyConversation } from '../../db/chat/conversationRepository.js';
 import {
   claimEmailOutreach,
   deferEmailOutreach,
   isEmailAlertEnabled,
-  MAX_EMAIL_OUTREACH_ATTEMPTS,
+  emailInboxKey,
+  EMAIL_OUTREACH_HORIZON_MS,
+  markEmailRecoverable,
+  queueEmailOutreach,
+  releaseQueuedEmail,
   settleEmailOutreach,
 } from '../../db/proactive/emailOutreachRepository.js';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import { generateTextViaKaana } from '../inference/kaana-text.js';
-import { log } from '../logger.js';
+import { agentOpensOn } from '../agent-availability.js';
+import { enqueueAgentWake } from '../wake-queue.js';
 import { messageLanguageOf } from '../memory/user-memory-service.js';
 import { aliaCheckInRefusal, postAliaCheckIn } from '../agent/alia-outreach.js';
 import { wakeAgentForEvent } from '../agent/inbox-router.js';
@@ -59,7 +64,7 @@ const newEmailDataSchema = z.object({
   folder: z.string().max(100).optional(),
 });
 
-const EMAIL_MAX_AGE_MS = 2 * 60 * 60_000;
+const HANDOFF_RECHECK_MS = 2 * 60_000;
 // Leave time for the 10-second inbox debounce on the healthy path.
 const CLASSIFIER_BUDGET_MS = 4_000;
 const MAX_SENDER_CHARS = 120;
@@ -163,7 +168,7 @@ export class EmailOutreachRetry extends Error {
   }
 }
 
-/** The shared durable event dispatcher calls this before acknowledging event processing. */
+/** Email decisions stay pending until their single subscriber starts, or Alia settles the alert. */
 export async function handleInboxEmailEvent(event: NormalizedAutomationEventInput): Promise<void> {
   const parsed = newEmailDataSchema.safeParse(event.data);
   if (!parsed.success) return;
@@ -171,67 +176,119 @@ export async function handleInboxEmailEvent(event: NormalizedAutomationEventInpu
   if (data.folder !== undefined && data.folder !== 'inbox') return;
 
   const db = getDb();
-  const subscriptions = await matchingAgentSubscriptions(db, event);
-  // One email has one handler, even with overlapping or multiple subscriptions. The oldest
-  // matching subscription gets it and the claim keeps that recipient across retries.
-  const subscriber = subscriptions[0];
-  const mailboxAgent = subscriber ? null : await findAgentByOxyAccountId(db, event.accountId);
+  const matches = await matchingAgentSubscriptions(db, event, { wakeEligible: true });
+  const eligible = new Map(matches.map((sub) => [sub.agentId, sub]));
+  await Promise.all(
+    [...eligible].map(async ([id]) => {
+      const agent = await findAgentById(db, id);
+      if (!agent || (await agentOpensOn(agent, null)) !== 'reachable') eligible.delete(id);
+    }),
+  );
+  const subscriber = eligible.values().next().value;
+  const mailboxAgent = await findAgentByOxyAccountId(db, event.accountId);
   const oxyUserId =
     subscriber?.ownerAccountId ?? (mailboxAgent ? mailboxAgent.ownerOxyAccountId : event.accountId);
   if (!oxyUserId) return;
 
-  const acquired = await claimEmailOutreach(db, {
+  const input = {
     mailboxAccountId: event.accountId,
     messageId: data.messageId,
     oxyUserId,
     agentId: subscriber?.agentId ?? ALIA_GEMIE_ID,
     wakeSubscriber: Boolean(subscriber),
-  });
+    eligibleAgentIds: [...eligible.keys()],
+  };
+  const recheck = () => new EmailOutreachRetry(new Date(Date.now() + HANDOFF_RECHECK_MS));
+  let acquired = await claimEmailOutreach(db, input);
+  if (acquired.kind === 'queued') {
+    const { email } = acquired;
+    const canRun = eligible.get(email.agentId)?.ownerAccountId === email.oxyUserId;
+    if (!(await releaseQueuedEmail(db, email, canRun))) {
+      if (canRun) await enqueueAgentWake(email.agentId, 0, { recovery: true });
+      throw recheck();
+    }
+    acquired = await claimEmailOutreach(db, input);
+  }
   if (acquired.kind === 'settled') return;
   if (acquired.kind === 'busy') throw new EmailOutreachRetry(acquired.retryAt);
+  if (acquired.kind === 'queued') throw recheck();
+
   const { claim } = acquired;
   const settle = (outcome: Parameters<typeof settleEmailOutreach>[2]) =>
     settleEmailOutreach(db, claim, outcome);
-
-  const isStale = () => Date.now() - event.occurredAt.getTime() > EMAIL_MAX_AGE_MS;
   const ownerMailbox = event.accountId === claim.oxyUserId;
+  const from = oneLine(data.from, MAX_SENDER_CHARS);
+  const subject = oneLine(data.subject, MAX_SUBJECT_CHARS);
+  const deliveryKey = emailInboxKey(claim.id);
+
+  const postAliaEmail = async (delayed: boolean) => {
+    const spanish = (await messageLanguageOf(claim.oxyUserId)) === 'es';
+    const title = delayed
+      ? spanish
+        ? 'Email pendiente de revisar'
+        : 'Email awaiting review'
+      : spanish
+        ? 'Email importante'
+        : 'Important email';
+    const explanation = spanish
+      ? 'El servicio que revisa el correo sigue sin estar disponible. El email está en Inbox y volveré a revisarlo cuando se restablezca el servicio.'
+      : 'The email review service is still unavailable. The email is in Inbox and I’ll review it when the service recovers.';
+    return postAliaCheckIn({
+      oxyUserId: claim.oxyUserId,
+      title,
+      conversationTitle: 'Alia',
+      content: [
+        delayed ? explanation : title,
+        `**${spanish ? 'De' : 'From'}:** ${quoteUntrusted(from, MAX_SENDER_CHARS)}`,
+        `**${spanish ? 'Asunto' : 'Subject'}:** ${quoteUntrusted(subject, MAX_SUBJECT_CHARS)}`,
+      ].join('\n'),
+      notificationBody: `${from}: ${subject}`,
+      data: { kind: delayed ? 'email_review_delayed' : 'important_email', emailId: data.messageId },
+      idempotencyKey: deliveryKey,
+      ...(delayed && { deliveryFailure: true }),
+    });
+  };
+
   try {
-    if (isStale()) return await settle({ verdict: 'skipped', reason: 'stale' });
-    // A worker that died on its final attempt still has a pending claim until its lease expires.
-    if (claim.attempts > MAX_EMAIL_OUTREACH_ATTEMPTS)
-      return await settle({ verdict: 'failed', reason: 'attempts_exhausted' });
-    if (claim.wakeSubscriber) {
-      // Recheck the original recipient rather than hand an already claimed email to a new voice.
-      if (
-        !subscriptions.some(
-          (sub) => sub.agentId === claim.agentId && sub.ownerAccountId === claim.oxyUserId,
-        )
-      )
-        return await settle({ verdict: 'skipped', reason: 'subscription_removed' });
-    } else {
+    if (!claim.wakeSubscriber && !claim.postedMessageId) {
       if (!(await hasAnyConversation(db, claim.oxyUserId)))
         return await settle({ verdict: 'skipped', reason: 'not_an_alia_user' });
       if (!(await isEmailAlertEnabled(db, claim.oxyUserId, mailboxAgent?._id ?? claim.agentId)))
         return await settle({ verdict: 'skipped', reason: 'disabled' });
-      // Replays must reach the idempotent append even if the previous append filled the budget.
-      if (claim.attempts === 1) {
+      if (claim.attempts === 1 && !claim.category) {
         const refusal = await aliaCheckInRefusal(claim.oxyUserId);
         if (refusal) return await settle({ verdict: 'skipped', reason: refusal });
       }
     }
 
-    const from = oneLine(data.from, MAX_SENDER_CHARS);
-    const subject = oneLine(data.subject, MAX_SUBJECT_CHARS);
-    const { verdict, category } = await classifyEmail({
-      oxyUserId: claim.oxyUserId,
-      forAgent: !ownerMailbox,
-      from,
-      subject,
-    });
-    if (verdict === 'not_important') return await settle({ verdict, reason: category });
-    if (isStale()) return await settle({ verdict: 'skipped', reason: 'stale' });
+    let category = claim.category;
+    if (!category) {
+      let classification: EmailClassification;
+      try {
+        classification = await classifyEmail({
+          oxyUserId: claim.oxyUserId,
+          forAgent: !ownerMailbox,
+          from,
+          subject,
+        });
+      } catch (error) {
+        const now = new Date();
+        if (now.getTime() < claim.createdAt.getTime() + EMAIL_OUTREACH_HORIZON_MS) throw error;
+        let postedMessageId = claim.postedMessageId;
+        if (!postedMessageId) {
+          const notice = await postAliaEmail(true);
+          if (!notice.posted) throw new Error('Could not post email recovery notice');
+          postedMessageId = notice.messageId;
+        }
+        throw new EmailOutreachRetry(await markEmailRecoverable(db, claim, postedMessageId, now), {
+          cause: error,
+        });
+      }
+      if (classification.verdict === 'not_important')
+        return await settle({ verdict: 'not_important', reason: classification.category });
+      category = classification.category;
+    }
 
-    const deliveryKey = `inbox-email:${claim.id}`;
     if (claim.wakeSubscriber) {
       await wakeAgentForEvent(
         {
@@ -244,43 +301,22 @@ export async function handleInboxEmailEvent(event: NormalizedAutomationEventInpu
               (event.resource.resourceType === 'mailbox' ? event.resource.resourceId : undefined),
             from,
             subject,
+            ...(claim.postedMessageId && { reviewDelayNotified: true }),
           },
         },
         { agentId: claim.agentId, ownerAccountId: claim.oxyUserId },
         deliveryKey,
+        async (tx) => (await queueEmailOutreach(tx, claim, category)) === 'queued',
       );
-      return await settle({ verdict, reason: category });
+      throw recheck();
     }
 
-    const spanish = (await messageLanguageOf(claim.oxyUserId)) === 'es';
-    if (isStale()) return await settle({ verdict: 'skipped', reason: 'stale' });
-    const title = spanish ? 'Email importante' : 'Important email';
-    const posted = await postAliaCheckIn({
-      oxyUserId: claim.oxyUserId,
-      title,
-      conversationTitle: 'Alia',
-      content: [
-        title,
-        `**${spanish ? 'De' : 'From'}:** ${quoteUntrusted(from, MAX_SENDER_CHARS)}`,
-        `**${spanish ? 'Asunto' : 'Subject'}:** ${quoteUntrusted(subject, MAX_SUBJECT_CHARS)}`,
-      ].join('\n'),
-      notificationBody: `${from}: ${subject}`,
-      data: { kind: 'important_email', emailId: data.messageId },
-      idempotencyKey: deliveryKey,
-    });
+    if (claim.postedMessageId) return await settle({ verdict: 'important', reason: category });
+    const posted = await postAliaEmail(false);
     if (!posted.posted) return await settle({ verdict: 'skipped', reason: posted.reason });
-    await settle({ verdict, reason: category, postedMessageId: posted.messageId });
+    await settle({ verdict: 'important', reason: category, postedMessageId: posted.messageId });
   } catch (error) {
-    if (claim.attempts >= MAX_EMAIL_OUTREACH_ATTEMPTS) {
-      log.agents.warn(
-        { err: error, eventId: event.eventId },
-        'Email processing exhausted its retries',
-      );
-      await settle({ verdict: 'failed', reason: 'attempts_exhausted' });
-      return;
-    }
-    const retryAt = await deferEmailOutreach(db, claim);
-    // Keep the stored event pending until the email claim is eligible again.
-    throw new EmailOutreachRetry(retryAt, { cause: error });
+    if (error instanceof EmailOutreachRetry) throw error;
+    throw new EmailOutreachRetry(await deferEmailOutreach(db, claim), { cause: error });
   }
 }

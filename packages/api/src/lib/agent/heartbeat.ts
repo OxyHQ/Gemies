@@ -6,7 +6,7 @@ import {
   type AgentInboxItemRow,
 } from '../../db/agents/agentInboxRepository.js';
 import { acceptInboxWake } from '../../db/agents/agentWorkRepository.js';
-import { getDb } from '../../db/index.js';
+import { getDb, type Executor } from '../../db/index.js';
 import { log } from '../logger.js';
 import { enqueueAgentWake } from '../wake-queue.js';
 
@@ -23,6 +23,7 @@ export function inboxTask(items: readonly AgentInboxItemRow[]): string {
     type: item.eventType,
     fields: Object.fromEntries(
       Object.entries(item.summary)
+        .filter(([key]) => key !== '_wakeWorkId')
         .slice(0, 20)
         .map(([key, value]) => [
           key.slice(0, 80),
@@ -40,7 +41,7 @@ export function inboxTask(items: readonly AgentInboxItemRow[]): string {
     ...(items.some((item) => item.appId === 'inbox' && item.eventType === 'new_email')
       ? [
           'For new email, use the Inbox tools to read the message by messageId in the indicated mailbox. Use your own mailbox tools for agent mail and the person’s Inbox tools for owner mail.',
-          'Carry out the work your remit calls for, including replying when appropriate. Report the result when it is useful to the person.',
+          'Carry out the work your remit calls for, including replying when appropriate. If reviewDelayNotified is true, the person already knows the email arrived. Report useful results or new blockers.',
         ]
       : []),
     'Verify the result. Tell the person about useful outcomes or blockers using sendMessageToUser; otherwise finish quietly.',
@@ -56,8 +57,14 @@ export async function wakeAgent(
   agentId: string,
   reason: Omit<Parameters<typeof addInboxItem>[1], 'agentId' | 'dedupeKey'>,
   dedupeKey: string,
+  prepare?: (tx: Executor) => Promise<boolean>,
 ): Promise<boolean> {
-  const added = await addInboxItem(getDb(), { ...reason, agentId, dedupeKey });
+  const db = getDb();
+  const item = { ...reason, agentId, dedupeKey };
+  const added = prepare
+    ? await db.transaction(async (tx) => ((await prepare(tx)) ? addInboxItem(tx, item) : null))
+    : await addInboxItem(db, item);
+  if (added === null) return false;
   await enqueueAgentWake(agentId, INBOX_WAKE_DELAY_MS);
   return added;
 }
@@ -67,7 +74,13 @@ export async function processInboxWake(agentId: string, now = new Date()): Promi
   const db = getDb();
   const admission = await acceptInboxWake(db, agentId, now, inboxTask);
   if (admission.kind === 'idle') return null;
-  if (admission.kind === 'capped') return admission.retryAt;
+  if (admission.kind === 'capped') {
+    log.agents.info(
+      { agentId, nextWakeAt: admission.retryAt },
+      'Inbox wake delayed by hourly budget',
+    );
+    return admission.retryAt;
+  }
 
   const { dispatchAgentWork } = await import('./work.js');
   await dispatchAgentWork(now, agentId);
@@ -75,6 +88,12 @@ export async function processInboxWake(agentId: string, now = new Date()): Promi
     return new Date(now.getTime() + BUSY_RECHECK_MS);
   }
   return null;
+}
+
+/** An edited limit can make a previously capped job due now. */
+export async function recheckInboxWakeBudget(agentId: string): Promise<void> {
+  if (await countPendingInboxItems(getDb(), agentId))
+    await enqueueAgentWake(agentId, 0, { budgetChanged: true });
 }
 
 /** Repair missing queue jobs and discard inbox items past their retention window. */

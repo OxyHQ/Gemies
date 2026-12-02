@@ -232,6 +232,8 @@ export interface AliaCheckInInput {
   /** Plain-text push/in-app body when it should differ from the markdown message. */
   readonly notificationBody?: string;
   readonly idempotencyKey?: string;
+  /** Delivery failures are operational notices and can be posted after the check-in budget is spent. */
+  readonly deliveryFailure?: boolean;
 }
 
 export type AliaCheckInOutcome =
@@ -265,8 +267,10 @@ export async function postAliaCheckIn(input: AliaCheckInInput): Promise<AliaChec
           messageId,
         };
     }
-    const refusal = await aliaCheckInRefusal(input.oxyUserId, tx);
-    if (refusal) return { posted: false as const, reason: refusal };
+    if (!input.deliveryFailure) {
+      const refusal = await aliaCheckInRefusal(input.oxyUserId, tx);
+      if (refusal) return { posted: false as const, reason: refusal };
+    }
     if (!(await findConversation(tx, input.oxyUserId, conversationId))) {
       await upsertConversation(tx, {
         oxyUserId: input.oxyUserId,

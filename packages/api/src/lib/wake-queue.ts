@@ -20,18 +20,27 @@ async function processWake(agentId: string): Promise<Date | null> {
 export async function enqueueAgentWake(
   agentId: string,
   delay: number,
-  options: { recovery?: boolean } = {},
+  options: { recovery?: boolean; budgetChanged?: boolean } = {},
 ): Promise<void> {
   if (queue) {
     // BullMQ reserves colons in custom job IDs. Its deduplication ID can use the
     // canonical wake key and retain a successor if mail arrives during processing.
     const key = `wake:${agentId}`;
-    if (options.recovery) {
+    if (options.recovery || options.budgetChanged) {
       const jobId = await queue.getDeduplicationJobId(key);
-      if (jobId && (await queue.getJob(jobId))) return;
+      const existing = jobId ? await queue.getJob(jobId) : undefined;
+      if (existing && options.recovery) return;
+      if (existing && (await existing.isDelayed())) {
+        try {
+          await existing.changeDelay(delay);
+          return;
+        } catch {
+          // A worker promoted it while we checked. The deduplication key keeps its successor.
+        }
+      }
       // Redis can retain the dedup key when an individual job key is lost. The
       // dedup mapping is only removed if it still points at this same missing job.
-      if (jobId) {
+      if (jobId && !existing) {
         const job = new Job(queue, key, { agentId }, { deduplication: { id: key } }, jobId);
         await job.removeDeduplicationKey();
       }
@@ -46,7 +55,11 @@ export async function enqueueAgentWake(
     );
     return;
   }
-  if (localWakes.has(agentId)) return;
+  const local = localWakes.get(agentId);
+  if (local) {
+    if (!options.budgetChanged) return;
+    clearTimeout(local);
+  }
   const timer = setTimeout(() => {
     localWakes.delete(agentId);
     void processWake(agentId)

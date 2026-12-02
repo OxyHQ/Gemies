@@ -13,6 +13,7 @@
 
 import {
   claimStalledAutomationEvents,
+  deferAutomationEvent,
   retryAutomationEvent,
   markAutomationEventStatus,
   matchingEventAutomations,
@@ -36,7 +37,7 @@ export async function dispatchEvent(event: NormalizedAutomationEventInput): Prom
     // The email step owns both the subscription wake and the fallback alert. Explicit
     // automations can progress independently, and both steps survive an interrupted dispatch.
     const results = await Promise.allSettled([
-      handleInboxEmailEvent(event),
+      dispatchEmail(event),
       dispatchMatchingAutomations(event),
     ]);
     for (const result of results) if (result.status === 'rejected') throw result.reason;
@@ -45,6 +46,15 @@ export async function dispatchEvent(event: NormalizedAutomationEventInput): Prom
     await dispatchMatchingAutomations(event);
   }
   await markAutomationEventStatus(getDb(), event.appId, event.eventId, 'processed');
+}
+
+async function dispatchEmail(event: NormalizedAutomationEventInput): Promise<void> {
+  try {
+    await handleInboxEmailEvent(event);
+  } catch (error) {
+    if (error instanceof EmailOutreachRetry) throw error;
+    throw new EmailOutreachRetry(new Date(Date.now() + STALLED_AFTER_MS), { cause: error });
+  }
 }
 
 async function dispatchMatchingAutomations(event: NormalizedAutomationEventInput): Promise<void> {
@@ -72,14 +82,24 @@ export async function dispatchEventReportingFailure(
   try {
     await dispatchEvent(event);
   } catch (error: unknown) {
+    if (error instanceof EmailOutreachRetry) {
+      if (error.cause)
+        log.triggers.warn(
+          { err: error.cause, eventId: event.eventId, retryAt: error.retryAt },
+          'Email review deferred',
+        );
+      await deferAutomationEvent(getDb(), event, error.retryAt).catch((err: unknown) =>
+        log.triggers.warn({ err, eventId: event.eventId }, 'Could not schedule email retry'),
+      );
+      return;
+    }
     log.triggers.error(
       { err: error, eventId: event.eventId, appId: event.appId },
       'Normalized Oxy event failed',
     );
-    const exhausted = await (error instanceof EmailOutreachRetry
-      ? retryAutomationEvent(getDb(), event.appId, event.eventId, new Date(), error.retryAt)
-      : retryAutomationEvent(getDb(), event.appId, event.eventId)
-    ).catch(() => false);
+    const exhausted = await retryAutomationEvent(getDb(), event.appId, event.eventId).catch(
+      () => false,
+    );
     if (!exhausted) return;
     await sendNotification({
       userId: event.accountId,

@@ -191,10 +191,10 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
   {
     table: emailOutreachDecisions,
     /**
-     * From creation. A row is only the idempotency key of one email's
-     * outreach decision; Oxy redelivers an event within hours, never months.
+     * From the latest decision update. A recoverable email keeps renewing this clock while
+     * the sweep still owns it. A settled receipt survives the whole redelivery window.
      */
-    column: emailOutreachDecisions.createdAt,
+    column: emailOutreachDecisions.updatedAt,
     retentionSeconds: 90 * DAY,
     reason:
       'Idempotency keys for email outreach (one per considered email); they hold a verdict, never the email.',

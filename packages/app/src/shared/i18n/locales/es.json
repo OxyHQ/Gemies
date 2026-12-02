@@ -1375,7 +1375,6 @@
           "one": "Hasta una activación por hora",
           "other": "Hasta {{count}} activaciones por hora"
         },
-        "oneWakePerWindow": "Hasta una activación cada {{count}} minutos",
         "computer": "Ordenador",
         "computerLabel": "Dónde trabaja {{name}} cuando usa un ordenador",
         "computerAlia": "El ordenador de Alia",
@@ -1408,6 +1407,7 @@
           "waiting": "Esperando novedades"
         },
         "reason": {
+          "wake_budget": "Se alcanzó el límite de activaciones. Próxima activación: {{when}}.",
           "needs_session": "Abre Gemies con tu cuenta para continuar.",
           "insufficient_credits": "No hay suficientes créditos para continuar.",
           "work_limit_reached": "Ha llegado al límite de la tarea. Revisa sus avances.",

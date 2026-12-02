@@ -10,4 +10,4 @@
  * field. The conversations, collections, agent profiles and threads are the SDK's (`@gemies/sdk`
  * versions its own).
  */
-export const PERSISTED_DATA_VERSION = 1;
+export const PERSISTED_DATA_VERSION = 2;

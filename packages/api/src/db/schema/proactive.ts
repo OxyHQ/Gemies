@@ -12,7 +12,7 @@
  *   considered, claimed BEFORE the classifier runs. It is the idempotency key:
  *   Oxy delivers an event at least once, and a second delivery of the same
  *   email must never notify twice. It stores the verdict and its category, never
- *   the email itself — not the subject, not the snippet. Swept after 90 days
+ *   the email itself — not the subject, not the snippet. Swept after 90 inactive days
  *   (`db/expiryTargets.ts`): a redelivery that late is not a thing Oxy does.
  */
 
@@ -56,7 +56,8 @@ export const emailAlertPreferences = pgTable(
  * What became of one email.
  *
  * A pending decision is leased before classification and can be retried. Other verdicts are
- * final. Skipped decisions include disabled alerts or exhausted outreach budgets.
+ * final except a classification outage, which has a visible receipt and an hourly recovery probe.
+ * Skipped decisions include disabled alerts or exhausted outreach budgets.
  */
 export const EMAIL_OUTREACH_VERDICTS = [
   'pending',

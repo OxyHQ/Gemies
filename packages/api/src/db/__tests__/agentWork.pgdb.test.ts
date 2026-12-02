@@ -10,7 +10,12 @@ import {
   listPendingInboxWakes,
   listInboxItems,
 } from '../agents/agentInboxRepository';
-import { acceptInboxWake, addAgentFollowUp, listAgentWork } from '../agents/agentWorkRepository';
+import {
+  acceptInboxWake,
+  addAgentFollowUp,
+  listAgentWork,
+  readAgentWorkState,
+} from '../agents/agentWorkRepository';
 import { agentWorkItems } from '../schema/agent-work';
 import { agents } from '../schema/agents';
 import { createAgentSession } from '../agents/agentSessionRepository';
@@ -113,10 +118,11 @@ it('does not stack another heartbeat while the first execution is running', asyn
   expect(await countPendingInboxItems(db, agent.id)).toBe(0);
 });
 
-it('allows a burst within the rolling budget and keeps the next wake pending until capacity returns', async () => {
-  const { agent, owner } = await setup(true, 30);
-  const addedAt = new Date(now.getTime() + 10_000);
-  for (const at of [now, addedAt]) {
+it('gives existing interval-60 gemies four wakes and exposes the next slot for capped work', async () => {
+  const { agent, owner } = await setup(true, 60);
+  const addedAt = new Date(now.getTime() + 30_000);
+  for (const offset of [0, 10_000, 20_000, 30_000]) {
+    const at = new Date(now.getTime() + offset);
     expect(await acceptInboxWake(db, agent.id, at, () => 'work')).toEqual({ kind: 'accepted' });
     await db
       .update(agentWorkItems)
@@ -138,6 +144,17 @@ it('allows a burst within the rolling budget and keeps the next wake pending unt
     retryAt,
   });
   expect(await countPendingInboxItems(db, agent.id)).toBe(1);
+  expect(await readAgentWorkState(db, agent.id, addedAt)).toEqual({
+    state: 'scheduled',
+    reason: 'wake_budget',
+    nextWakeAt: retryAt.toISOString(),
+  });
+  expect(
+    await acceptInboxWake(db, agent.id, new Date(retryAt.getTime() - 1), () => 'work'),
+  ).toEqual({
+    kind: 'capped',
+    retryAt,
+  });
   expect(await acceptInboxWake(db, agent.id, retryAt, () => 'work')).toEqual({ kind: 'accepted' });
 });
 

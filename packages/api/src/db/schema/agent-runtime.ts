@@ -218,6 +218,7 @@ export const agentInboxItems = pgTable(
     dedupeKey: text().notNull(),
     summary: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     status: text({ enum: AGENT_INBOX_STATUSES as unknown as [string, ...string[]] })
+      .$type<(typeof AGENT_INBOX_STATUSES)[number]>()
       .notNull()
       .default('pending'),
     receivedAt: createdAt(),

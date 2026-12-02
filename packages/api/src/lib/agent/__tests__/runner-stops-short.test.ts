@@ -50,7 +50,10 @@ vi.mock('../activity-events.js', () => ({
   emitAgentActivity: () => undefined,
   emitLegacyAliaActivity: () => undefined,
 }));
-vi.mock('../work.js', () => ({ autonomousWorkMayRun: async () => true }));
+vi.mock('../work.js', () => ({
+  autonomousWorkMayRun: async () => true,
+  startAutonomousWork: async () => true,
+}));
 vi.mock('../../agent-account.js', () => ({ canReachAgent: async () => 'reachable' }));
 vi.mock('../../../db/agents/agentSessionRepository.js', () => ({
   RUNNER_MAX_ATTEMPTS: 3,

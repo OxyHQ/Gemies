@@ -350,20 +350,20 @@ describe('inbox attention', () => {
     await act(async () =>
       switchLabelled(tree, 'wakes when new events arrive')?.props.onCheckedChange(true),
     );
-    expect(updateAgent).toHaveBeenCalledWith({ id: 'agent-1', updates: { scheduleInterval: 15 } });
+    expect(updateAgent).toHaveBeenCalledWith({ id: 'agent-1', updates: { scheduleInterval: 60 } });
   });
 
   it('turning it off sends null', async () => {
     mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 240 }];
     const tree = await render();
     const frequency = select(tree, 'Maximum inbox wakes');
-    expect(frequency?.props.value).toBe('240');
+    expect(frequency?.props.value).toBe('4');
     expect(frequency?.props.items.map((item: { value: string }) => item.value)).toEqual([
-      '15',
-      '30',
-      '60',
-      '240',
-      '1440',
+      '1',
+      '2',
+      '4',
+      '8',
+      '12',
     ]);
     await act(async () =>
       switchLabelled(tree, 'wakes when new events arrive')?.props.onCheckedChange(false),
@@ -374,18 +374,26 @@ describe('inbox attention', () => {
     });
   });
 
-  it('picking a wake budget sends its interval setting', async () => {
+  it('picking a wake budget changes only the independent hourly setting', async () => {
     mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 60 }];
     const tree = await render();
-    await act(async () => select(tree, 'Maximum inbox wakes')?.props.onChange('1440'));
+    await act(async () => select(tree, 'Maximum inbox wakes')?.props.onChange('8'));
     expect(updateAgent).toHaveBeenCalledWith({
       id: 'agent-1',
-      updates: { scheduleInterval: 1440 },
+      updates: { inboxWakesPerHour: 8 },
     });
   });
 
-  it('keeps an interval set elsewhere visible as a choice', async () => {
-    mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 5 }];
+  it('keeps a custom wake limit visible as a choice', async () => {
+    mine.agents = [
+      {
+        _id: 'agent-1',
+        name: 'Scout',
+        handle: 'scout',
+        scheduleInterval: 60,
+        inboxWakesPerHour: 5,
+      },
+    ];
     const tree = await render();
     expect(select(tree, 'Maximum inbox wakes')?.props.items[0].value).toBe('5');
   });

@@ -5,6 +5,7 @@
  */
 
 import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { readInboxWakesPerHour } from '../../domain/agent';
 import type { ApiDatabase } from '../index';
 import { agentInboxItems, agentSubscriptions } from '../schema/agent-runtime';
 import { agents } from '../schema/agents';
@@ -44,15 +45,20 @@ export const INBOX_ITEMS_PER_WAKE = 20;
 /** Pending items older than this are dismissed instead of delivered: stale news is not news. */
 export const INBOX_ITEM_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
+// Reserve space for the work ID that ties a delivered item to its batch.
+const INBOX_SUMMARY_DATA_MAX_BYTES = INBOX_SUMMARY_MAX_BYTES - 64;
+
 function capSummary(data: Record<string, unknown>): Record<string, unknown> {
-  const json = JSON.stringify(data);
-  if (Buffer.byteLength(json, 'utf8') <= INBOX_SUMMARY_MAX_BYTES) return data;
+  const clean = { ...data };
+  delete clean._wakeWorkId;
+  const json = JSON.stringify(clean);
+  if (Buffer.byteLength(json, 'utf8') <= INBOX_SUMMARY_DATA_MAX_BYTES) return clean;
   // Keep whole small fields, drop what does not fit: a truncated JSON string is not JSON.
   const kept: Record<string, unknown> = {};
   let size = 2;
-  for (const [key, value] of Object.entries(data)) {
+  for (const [key, value] of Object.entries(clean)) {
     const part = Buffer.byteLength(JSON.stringify({ [key]: value }), 'utf8');
-    if (size + part > INBOX_SUMMARY_MAX_BYTES) continue;
+    if (size + part > INBOX_SUMMARY_DATA_MAX_BYTES) continue;
     kept[key] = value;
     size += part;
   }
@@ -63,6 +69,7 @@ function capSummary(data: Record<string, unknown>): Record<string, unknown> {
 export async function matchingAgentSubscriptions(
   db: Executor,
   event: { accountId: string; appId: string; eventType: string },
+  options: { wakeEligible?: boolean } = {},
 ): Promise<AgentSubscriptionRow[]> {
   return db
     .select({
@@ -86,6 +93,7 @@ export async function matchingAgentSubscriptions(
           eq(agents.oxyAccountId, agentSubscriptions.sourceAccountId),
         ),
         eq(agentSubscriptions.enabled, true),
+        options.wakeEligible ? inboxWakeEnabled() : undefined,
         inArray(agentSubscriptions.appId, [event.appId, '*']),
         inArray(agentSubscriptions.eventType, [event.eventType, '*']),
       ),
@@ -152,7 +160,10 @@ export async function listInboxItems(
     )
     .orderBy(desc(agentInboxItems.receivedAt))
     .limit(options.limit ?? 100);
-  return rows as AgentInboxItemRow[];
+  return rows.map(({ summary, ...row }) => {
+    const { _wakeWorkId, ...projection } = summary;
+    return { ...row, summary: projection };
+  });
 }
 
 /**
@@ -166,6 +177,7 @@ export async function takeInboxItems(
   now: Date,
   limit: number = INBOX_ITEMS_PER_WAKE,
   ownerAccountId?: string,
+  workId?: string,
 ): Promise<AgentInboxItemRow[]> {
   await db
     .update(agentInboxItems)
@@ -198,7 +210,13 @@ export async function takeInboxItems(
     .for('update', { skipLocked: true });
   const taken = await db
     .update(agentInboxItems)
-    .set({ status: 'delivered', deliveredAt: now })
+    .set({
+      status: 'delivered',
+      deliveredAt: now,
+      ...(workId && {
+        summary: sql`${agentInboxItems.summary} || jsonb_build_object('_wakeWorkId', ${workId}::text)`,
+      }),
+    })
     .where(
       and(
         sql`${agentInboxItems.id} = ANY (ARRAY(${picked}))`,
@@ -207,7 +225,7 @@ export async function takeInboxItems(
       ),
     )
     .returning();
-  return (taken as AgentInboxItemRow[]).sort(
+  return taken.sort(
     (a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.id.localeCompare(b.id),
   );
 }
@@ -289,7 +307,7 @@ export async function deleteAgentSubscription(
   return rows.length === 1;
 }
 
-/** Active, published Oxy gemies with attention enabled are eligible for inbox work. */
+/** Persisted eligibility shared by subscription routing, inbox admission and runner start. */
 export function inboxWakeEnabled() {
   return and(
     eq(agents.isPublished, true),
@@ -318,8 +336,9 @@ export async function listPendingInboxWakes(db: Executor, now: Date): Promise<st
 }
 
 export interface HeartbeatState {
-  /** The attention cost setting in minutes; null when attention is off. */
+  /** Legacy attention value. Null means attention is off. */
   intervalMinutes: number | null;
+  wakesPerHour: number;
   /** When the heartbeat last woke it for its inbox; null when it never has. */
   lastHeartbeatAt: Date | null;
 }
@@ -330,9 +349,15 @@ export async function findHeartbeatState(
   agentId: string,
 ): Promise<HeartbeatState | null> {
   const [row] = await db
-    .select({ intervalMinutes: agents.scheduleInterval, lastHeartbeatAt: agents.lastHeartbeatAt })
+    .select({
+      intervalMinutes: agents.scheduleInterval,
+      lastHeartbeatAt: agents.lastHeartbeatAt,
+      config: agents.archetypeConfig,
+    })
     .from(agents)
     .where(eq(agents.id, agentId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { config, ...state } = row;
+  return { ...state, wakesPerHour: readInboxWakesPerHour(config) };
 }

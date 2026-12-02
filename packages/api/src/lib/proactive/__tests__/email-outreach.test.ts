@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/agentRepository.js', () => ({
   findAgentByOxyAccountId: h.mailboxAgent,
+  findAgentById: vi.fn(async () => ({})),
 }));
 vi.mock('../../../db/agents/agentInboxRepository.js', () => ({
   matchingAgentSubscriptions: h.subscriptions,
@@ -30,8 +31,10 @@ vi.mock('../../../db/proactive/emailOutreachRepository.js', () => ({
   deferEmailOutreach: h.defer,
   settleEmailOutreach: h.settle,
   isEmailAlertEnabled: h.enabled,
-  MAX_EMAIL_OUTREACH_ATTEMPTS: 5,
+  emailInboxKey: (id: string) => `inbox-email:${id}`,
+  EMAIL_OUTREACH_HORIZON_MS: 24 * 3600000,
 }));
+vi.mock('../../agent-availability.js', () => ({ agentOpensOn: vi.fn(async () => 'reachable') }));
 vi.mock('../../inference/kaana-text.js', () => ({ generateTextViaKaana: h.classify }));
 vi.mock('../../memory/user-memory-service.js', () => ({
   messageLanguageOf: vi.fn(async () => 'es'),
@@ -49,6 +52,7 @@ const claim = {
   agentId: 'gemie',
   oxyUserId: 'owner',
   attempts: 1,
+  createdAt: new Date(),
   wakeSubscriber: true,
 };
 
@@ -94,17 +98,17 @@ describe('email attention', () => {
         { agentId: 'gemie', ownerAccountId: 'owner' },
         { agentId: 'another-gemie', ownerAccountId: 'owner' },
       ]);
-      await handleInboxEmailEvent(email(account));
+      await expect(handleInboxEmailEvent(email(account))).rejects.toThrow(
+        'Email processing will retry',
+      );
       expect(h.wake).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ data: expect.objectContaining({ messageId: 'msg-1', mailbox }) }),
         { agentId: 'gemie', ownerAccountId: 'owner' },
         'inbox-email:decision',
+        expect.any(Function),
       );
       expect(h.postAlia).not.toHaveBeenCalled();
-      expect(h.settle).toHaveBeenCalledWith({}, claim, {
-        verdict: 'important',
-        reason: 'needs_reply',
-      });
+      expect(h.settle).not.toHaveBeenCalled();
     },
   );
 
@@ -134,30 +138,20 @@ describe('email attention', () => {
     });
   });
 
-  it('defers a provider outage and only settles failed at the attempt cap', async () => {
+  it('defers a provider outage after the previous attempt cap', async () => {
+    const retry = { ...claim, attempts: 8 };
+    h.claim.mockResolvedValue({ kind: 'claimed', claim: retry });
     h.classify.mockRejectedValue(new Error('provider unavailable'));
     await expect(handleInboxEmailEvent(email())).rejects.toMatchObject({
       cause: new Error('provider unavailable'),
       retryAt: expect.any(Date),
     });
     expect(h.settle).not.toHaveBeenCalled();
-    expect(h.defer).toHaveBeenCalledWith({}, claim);
-
-    h.claim.mockResolvedValue({ kind: 'claimed', claim: { ...claim, attempts: 5 } });
-    await handleInboxEmailEvent(email());
-    expect(h.settle).toHaveBeenCalledWith(
-      {},
-      { ...claim, attempts: 5 },
-      {
-        verdict: 'failed',
-        reason: 'attempts_exhausted',
-      },
-    );
+    expect(h.defer).toHaveBeenCalledWith({}, retry);
   });
 
-  it('does not classify junk, stale mail, or a terminal duplicate', async () => {
+  it('does not classify junk or a terminal duplicate', async () => {
     await handleInboxEmailEvent(email('owner', { folder: 'spam' }));
-    await handleInboxEmailEvent({ ...email(), occurredAt: new Date(0) });
     h.claim.mockResolvedValue({ kind: 'settled' });
     await handleInboxEmailEvent(email());
     expect(h.classify).not.toHaveBeenCalled();
