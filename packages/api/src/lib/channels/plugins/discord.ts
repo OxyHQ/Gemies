@@ -36,10 +36,15 @@ export const discordPlugin: ChannelPlugin = {
     deliveryMode: 'direct',
 
     async sendText(ctx: OutboundContext): Promise<OutboundResult> {
+      if (!/^\d{17,20}$/.test(ctx.to)) {
+        return { channel: 'discord', ok: false, error: 'Invalid Discord channel ID' };
+      }
+      const channelId = encodeURIComponent(ctx.to);
       const token = process.env.DISCORD_BOT_TOKEN;
       try {
         const request: RequestInit = {
           method: 'POST',
+          redirect: 'error',
           signal: ctx.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -51,11 +56,11 @@ export const discordPlugin: ChannelPlugin = {
           }),
         };
         const res = token
-          ? await fetch(`https://discord.com/api/v10/channels/${ctx.to}/messages`, {
+          ? await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
               ...request,
               headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
             })
-          : await integrationsServiceFetch(`/discord/channels/${ctx.to}/replies`, request);
+          : await integrationsServiceFetch(`/discord/channels/${channelId}/replies`, request);
 
         if (!res.ok) {
           const body = await res.text();
