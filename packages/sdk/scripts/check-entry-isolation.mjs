@@ -608,6 +608,69 @@ for (const entry of exportedEntries) {
   }
 }
 
+/**
+ * Bloom's emoji bar (`@oxy.so/bloom/chat-composer`) the same way: every entry that draws the chat
+ * brings it through ONE module (`components/thread/default-reaction-picker.ts`), except
+ * `@gemies/sdk/ask/lean`, which never reaches `@oxy.so/bloom/chat-composer`, not even behind its
+ * lazy sheet: its host hands its own (`reactionPicker`), so an app that loads Bloom's composer
+ * behind an `import()` of its own does not get it shared between its chunk and the sheet's.
+ */
+const CHAT_COMPOSER = '@oxy.so/bloom/chat-composer';
+const DEFAULT_REACTION_PICKER = path.join(
+  SRC,
+  'components',
+  'thread',
+  'default-reaction-picker.ts',
+);
+const BUBBLE = path.join(SRC, 'components', 'thread', 'ChatBubble.tsx');
+for (const entry of exportedEntries) {
+  for (const platform of ['web', undefined]) {
+    const where = platform === 'web' ? ' on web' : '';
+    const graph = walk(entry, CHAT_COMPOSER, { platform });
+    const strays = graph.hits.filter((file) => file !== DEFAULT_REACTION_PICKER);
+    if (strays.length > 0) {
+      failures.push(
+        `src/${entry} imports ${CHAT_COMPOSER} outside components/thread/default-reaction-picker.ts${where}. ` +
+          'Draw the picker through useReactionPicker(), so @gemies/sdk/ask/lean stays without it.\n' +
+          strays.map((file) => `    ${chainTo(file, graph.importedBy)}`).join('\n'),
+      );
+    }
+    const draws = graph.visited.has(BUBBLE);
+    if (entry === 'ask-lean.ts') {
+      if (graph.hits.length > 0 || graph.visited.has(DEFAULT_REACTION_PICKER)) {
+        failures.push(
+          `src/ask-lean.ts reaches ${CHAT_COMPOSER}${where}; its host brings its own (reactionPicker).\n` +
+            [...new Set([...graph.hits, DEFAULT_REACTION_PICKER])]
+              .filter((file) => graph.visited.has(file))
+              .map((file) => `    ${chainTo(file, graph.importedBy)}`)
+              .join('\n'),
+        );
+      }
+      // Positive control: lean still draws the bubbles, with the host's picker.
+      if (!draws) {
+        failures.push(
+          `src/ask-lean.ts no longer reaches the chat bubble${where} — the sheet was gutted or the walker broke.`,
+        );
+      }
+    } else if (draws && !graph.visited.has(DEFAULT_REACTION_PICKER)) {
+      failures.push(
+        `src/${entry} draws the chat's bubbles but never brings Bloom's emoji bar${where}: ` +
+          'import components/thread/default-reaction-picker for its effect next to the chat.',
+      );
+    }
+  }
+}
+// Positive control: the default ask entry does reach the picker, through the one module.
+{
+  const ask = walk('ask.ts', CHAT_COMPOSER, { platform: 'web' });
+  if (ask.hits.length === 0 || !ask.hits.every((file) => file === DEFAULT_REACTION_PICKER)) {
+    failures.push(
+      `src/ask.ts no longer reaches ${CHAT_COMPOSER} through components/thread/default-reaction-picker.ts ` +
+        '— the default sheet lost its emoji bar, or the lean check proves nothing.',
+    );
+  }
+}
+
 if (failures.length > 0) {
   console.error('Entry isolation check FAILED:\n');
   for (const failure of failures) console.error(`  - ${failure}\n`);
@@ -619,5 +682,5 @@ console.log(
     `(${root.visited.size} modules walked) and src/voice.ts; ` +
     `${RETIRED_MODULES.join(' and ')} are reachable from neither; src/text.ts and src/ask-text.ts ` +
     "never reach the call; on web the SDK's only async chunk boundaries are the ask entries' sheets; " +
-    "Bloom's chart cards come with every entry that draws the chat but src/ask-lean.ts.",
+    "Bloom's chart cards and emoji bar come with every entry that draws the chat but src/ask-lean.ts.",
 );

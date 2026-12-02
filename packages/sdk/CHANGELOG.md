@@ -1,5 +1,27 @@
 # @gemies/sdk
 
+## 10.2.0
+
+### `@gemies/sdk/ask/lean` takes the host's emoji bar
+
+The lean sheet brings no `@oxy.so/bloom/chat-composer` of its own any more. The host passes
+`reactionPicker` (Bloom's `ReactionPicker`, typed `GemieReactionPicker`) to its `GemieAskProvider`,
+and a bubble's react button opens it. The bubble used only that picker, but importing it brought
+the whole composer module (its compact composer, suggestion list and more, ~37 KB minified on web).
+An app that draws Bloom's composer on a lazy screen of its own then had it shared between that
+screen's chunk and the sheet's, and hoisted into its first paint (`__common.js`) on web. Without
+`reactionPicker`, a bubble has no react button; the reactions a turn already has still show, and
+pressing one still takes it back.
+
+Every other entry draws as before, with Bloom's picker: it now comes from one module
+(`components/thread/default-reaction-picker`) that the root, `@gemies/sdk/text` and the default
+ask sheets import, next to the chart cards. `scripts/check-entry-isolation.mjs` holds that every
+entry that draws the chat brings it, that no other SDK module imports
+`@oxy.so/bloom/chat-composer`, and that `@gemies/sdk/ask/lean` never reaches it, not even behind
+its lazy sheet.
+
+`GemieChatSheet` and `GemieChatContent` take `reactionPicker` too, over the entry's own.
+
 ## 10.1.0
 
 ### `@gemies/sdk/ask/lean`

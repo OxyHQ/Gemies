@@ -18,6 +18,7 @@ import { BREAKPOINTS } from '@oxy.so/bloom/styles';
 import { GemieChatLabelsProvider, type GemieChatLabels } from '../lib/labels';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
 import type { GemieChartCards } from './charts/chart-cards';
+import type { GemieReactionPicker } from './thread/reaction-picker';
 import { useShareHandler } from '../hooks/useShareHandler';
 import type { GemieRuntimeHost } from '../runtime/config';
 import type { GemieHostTools } from '../runtime/host-tools';
@@ -62,6 +63,8 @@ export interface GemieChatSheetProps {
   toolRenderers?: GemieToolRenderers;
   /** The chart cards the conversation draws with (see `GemieChatContentProps.chartCards`). */
   chartCards?: GemieChartCards;
+  /** The emoji bar a bubble's react button opens (see `GemieChatContentProps.reactionPicker`). */
+  reactionPicker?: GemieReactionPicker;
   /** The lead's feature gate refused something: show the app's upsell for `key`. */
   onFeatureLocked?: (key: string) => void;
   /** The power level (`auto`, `instant`, `medium`, `high`, `xhigh`, `pro`, `ultra`) or an exact `publisher/model` every turn is sent with; omitted, the server picks. */
@@ -127,6 +130,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       hostTools,
       toolRenderers,
       chartCards,
+      reactionPicker,
       onFeatureLocked,
       model,
       apiUrl,
@@ -286,6 +290,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       hostTools,
       toolRenderers,
       chartCards,
+      reactionPicker,
       onFeatureLocked,
       model,
       apiUrl,

@@ -45,6 +45,7 @@ export interface GemieAskProviderProps
     | 'hostTools'
     | 'toolRenderers'
     | 'chartCards'
+    | 'reactionPicker'
     | 'labels'
     | 'voice'
     | 'clientContext'
