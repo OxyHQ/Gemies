@@ -1367,13 +1367,13 @@
       "lockedIdentity": "{{name}} is Oxy’s: who {{name}} is cannot be changed here. What you can do is link your own WhatsApp or Telegram, and {{name}} answers there for you.",
       "work": {
         "title": "Works on its own",
-        "heartbeat": "Heartbeat",
-        "heartbeatLabel": "Check on its own: {{name}} wakes up now and then, only if something is waiting in its inbox.",
-        "frequency": "How often",
-        "frequencyLabel": "The longest it waits before looking at what arrived",
-        "every": {
-          "one": "Every minute",
-          "other": "Every {{count}} minutes"
+        "attention": "Inbox attention",
+        "attentionLabel": "{{name}} wakes when new events arrive in its inbox.",
+        "wakeBudget": "Wake budget",
+        "wakeBudgetLabel": "Maximum inbox wakes",
+        "wakesPerHour": {
+          "one": "Up to one wake per hour",
+          "other": "Up to {{count}} wakes per hour"
         },
         "computer": "Computer",
         "computerLabel": "Where {{name}} works when it uses a computer",
@@ -1407,6 +1407,7 @@
           "waiting": "Waiting for news"
         },
         "reason": {
+          "wake_budget": "Inbox wake limit reached. Next wake at {{when}}.",
           "needs_session": "Open Gemies with your account to resume work.",
           "insufficient_credits": "There are not enough credits to continue.",
           "work_limit_reached": "Stopped at the task limit. Review its progress.",

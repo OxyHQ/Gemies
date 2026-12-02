@@ -30,6 +30,9 @@ export function AgentInboxSection({ agentId, name }: { agentId: string; name: st
                 <Text variant="body-2-regular">
                   {t(`${K}.reason.${inbox.workStatus.reason}`, {
                     defaultValue: t(`${K}.reason.execution_failed`),
+                    when: inbox.workStatus.nextWakeAt
+                      ? new Date(inbox.workStatus.nextWakeAt).toLocaleString()
+                      : undefined,
                   })}
                 </Text>
               ) : null}

@@ -158,8 +158,10 @@ export interface Agent {
    * not send it.
    */
   modelId?: string | null;
-  /** Minutes between heartbeats (ADR 0026); `null` or absent means the agent has none. */
+  /** Legacy attention setting. Null or absent pauses inbox work. */
   scheduleInterval?: number | null;
+  /** Rolling hourly inbox wake limit (ADR 0045). */
+  inboxWakesPerHour?: number;
   /**
    * Whose computer it works on when it has one: `alia`, the person's shared workspace (the default and
    * only for its owner), or its `own` machine. Absent on an older answer reads as `alia`.

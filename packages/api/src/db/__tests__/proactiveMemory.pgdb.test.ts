@@ -110,21 +110,67 @@ describe('email_outreach_decisions (migration 0084)', () => {
       messageId: 'msg-1',
       oxyUserId: mailbox,
       agentId: ALIA_GEMIE_ID,
+      wakeSubscriber: false,
     };
-    const claim = await claimEmailOutreach(db, input);
-    expect(claim).toEqual(expect.any(String));
-    expect(await claimEmailOutreach(db, input)).toBeNull();
+    const acquired = await claimEmailOutreach(db, input);
+    expect(acquired.kind).toBe('claimed');
+    if (acquired.kind !== 'claimed') throw new Error('Expected to acquire the email lease');
+    const { claim } = acquired;
+    expect(await claimEmailOutreach(db, input)).toEqual({
+      kind: 'busy',
+      retryAt: expect.any(Date),
+    });
 
-    await settleEmailOutreach(db, claim!, {
+    await settleEmailOutreach(db, claim, {
       verdict: 'important',
       reason: 'needs_reply',
       postedMessageId: 'agent-push-1',
     });
-    await settleEmailOutreach(db, claim!, { verdict: 'failed', reason: 'error' });
+    await settleEmailOutreach(db, claim, { verdict: 'failed', reason: 'error' });
     expect(await findEmailOutreach(db, mailbox, 'msg-1')).toMatchObject({
       verdict: 'important',
       reason: 'needs_reply',
       postedMessageId: 'agent-push-1',
+    });
+  });
+
+  it('preserves the acting recipient and fences a claimant whose lease expired', async () => {
+    const mailboxAccountId = randomUUID();
+    const gemie = await agent(mailboxAccountId);
+    const input = {
+      mailboxAccountId,
+      messageId: 'message',
+      oxyUserId: mailboxAccountId,
+      agentId: gemie._id,
+      wakeSubscriber: true,
+    };
+    const now = new Date();
+    const first = await claimEmailOutreach(db, input, now);
+    const recovered = await claimEmailOutreach(
+      db,
+      {
+        ...input,
+        agentId: ALIA_GEMIE_ID,
+        wakeSubscriber: false,
+      },
+      new Date(now.getTime() + 60_001),
+    );
+    if (first.kind !== 'claimed' || recovered.kind !== 'claimed')
+      throw new Error('Expected both leases to be acquired in order');
+    expect(recovered.claim).toMatchObject({
+      agentId: gemie._id,
+      wakeSubscriber: true,
+      attempts: 2,
+    });
+    await settleEmailOutreach(db, first.claim, { verdict: 'failed' });
+    expect(await findEmailOutreach(db, mailboxAccountId, input.messageId)).toMatchObject({
+      verdict: 'pending',
+      reason: 'leased:subscriber:2',
+    });
+    await settleEmailOutreach(db, recovered.claim, { verdict: 'important', reason: 'needs_reply' });
+    expect(await findEmailOutreach(db, mailboxAccountId, input.messageId)).toMatchObject({
+      verdict: 'important',
+      reason: 'needs_reply',
     });
   });
 
@@ -145,6 +191,7 @@ describe('email_outreach_decisions (migration 0084)', () => {
       messageId: 'msg-2',
       oxyUserId: owner,
       agentId: mine._id,
+      wakeSubscriber: true,
     });
     await deleteAgent(db, mine._id);
     expect(

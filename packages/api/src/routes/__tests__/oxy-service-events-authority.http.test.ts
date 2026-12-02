@@ -33,7 +33,10 @@ vi.mock('../../lib/notification-service.js', () => ({ sendNotification: vi.fn() 
 vi.mock('../../lib/agent/inbox-router.js', () => ({
   routeEventToAgentInboxes: vi.fn(() => Promise.resolve(0)),
 }));
-vi.mock('../../lib/proactive/email-outreach.js', () => ({ handleInboxEmailEvent: vi.fn() }));
+vi.mock('../../lib/proactive/email-outreach.js', () => ({
+  handleInboxEmailEvent: vi.fn(),
+  EmailOutreachRetry: class extends Error {},
+}));
 import { OxyServer } from '@oxy.so/core/server';
 import router from '../oxy-service-events.js';
 

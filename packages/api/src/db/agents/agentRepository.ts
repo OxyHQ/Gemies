@@ -58,6 +58,7 @@
  * parent patch and the child replace are one logical write sharing one handle.
  */
 
+import { readInboxWakesPerHour } from '../../domain/agent';
 import { and, asc, desc, eq, getTableColumns, inArray, max, sql, type SQL } from 'drizzle-orm';
 import { sqlColumnName } from '@oxy.so/db';
 import type { PgColumn } from 'drizzle-orm/pg-core';
@@ -182,6 +183,7 @@ export interface AgentRecord {
   /** The agent's power level or `publisher/model`; null runs `auto`. */
   modelId: string | null;
   scheduleInterval: number | null;
+  inboxWakesPerHour?: number;
   /** ABSENT on an agent that has never evolved. */
   soul?: AgentSoul;
   archetype: AgentArchetype;
@@ -298,6 +300,7 @@ export function toAgentRecord(row: AgentRow): AgentRecord {
     systemPrompt: row.systemPrompt,
     modelId: row.modelId,
     scheduleInterval: row.scheduleInterval,
+    inboxWakesPerHour: readInboxWakesPerHour(row.archetypeConfig),
     soul: toSoul(row),
     archetype: row.archetype as AgentArchetype,
     archetypeConfig: row.archetypeConfig,
@@ -981,8 +984,9 @@ export interface UpdateAgentInput {
   systemPrompt?: string;
   /** The agent's power level or `publisher/model`; null goes back to `auto`. */
   modelId?: string | null;
-  /** The heartbeat in minutes, or null to turn it off. */
+  /** Legacy attention value. Null turns attention off. */
   scheduleInterval?: number | null;
+  inboxWakesPerHour?: number;
   archetype?: AgentArchetype;
   archetypeConfig?: unknown;
   skillIds?: string[];
@@ -1013,7 +1017,7 @@ export async function updateAgent(
   id: string,
   input: UpdateAgentInput,
 ): Promise<AgentRecord | null> {
-  const { skillIds, libraryFileIds, ...columns } = input;
+  const { skillIds, libraryFileIds, inboxWakesPerHour, ...columns } = input;
   const patch: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(columns)) {
     if (value !== undefined) patch[key] = value;
@@ -1021,6 +1025,26 @@ export async function updateAgent(
 
   return db.transaction(async (tx) => {
     if (!(await lockAgent(tx, id))) return null;
+
+    if (inboxWakesPerHour !== undefined || columns.archetypeConfig !== undefined) {
+      // Preserve the independently edited wake limit when a client replaces its archetype fields.
+      const [current] = await tx
+        .select({ config: agents.archetypeConfig })
+        .from(agents)
+        .where(eq(agents.id, id));
+      if (
+        inboxWakesPerHour !== undefined ||
+        (current?.config &&
+          typeof current.config === 'object' &&
+          'inboxWakesPerHour' in current.config)
+      ) {
+        const config = columns.archetypeConfig ?? current?.config;
+        patch.archetypeConfig = {
+          ...(config && typeof config === 'object' && !Array.isArray(config) ? config : {}),
+          inboxWakesPerHour: inboxWakesPerHour ?? readInboxWakesPerHour(current?.config),
+        };
+      }
+    }
 
     let row: AgentRow | undefined;
     if (Object.keys(patch).length > 0) {

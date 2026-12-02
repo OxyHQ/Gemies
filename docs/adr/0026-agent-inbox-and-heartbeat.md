@@ -6,6 +6,8 @@ Date: 2026-11-09.
 
 The handoff and autonomous-work policy are updated by [ADR 0033](./0033-durable-autonomous-work.md), accepted 2026-11-12.
 
+[ADR 0045](./0045-inbox-events-wake-gemies.md) supersedes periodic wake admission.
+
 ## Context
 
 Until now an agent did nothing until something woke it: a message, a goal, an automation the person

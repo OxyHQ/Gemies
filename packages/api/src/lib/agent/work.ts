@@ -2,11 +2,13 @@ import cronParser from 'cron-parser';
 import { automationDefinitions, automationRuns, automationActions } from '../../db/schema/agency';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { getDb } from '../../db/index';
+import { getDb, type Executor } from '../../db/index';
 import { agents } from '../../db/schema/agents';
 import { agentGoals } from '../../db/schema/agent-runtime';
 import { agentSessions } from '../../db/schema/agent-sessions';
 import { agentWorkItems } from '../../db/schema/agent-work';
+import { inboxWakeEnabled } from '../../db/agents/agentInboxRepository';
+import { startInboxEmails } from '../../db/proactive/emailOutreachRepository';
 import { lockAgentWork, pendingWork } from '../../db/agents/agentWorkRepository';
 import { findAgentById } from '../../db/agents/agentRepository';
 import { createAgentSession } from '../../db/agents/agentSessionRepository';
@@ -42,15 +44,16 @@ export async function establishAgentWork(agentId: string, ownerAccountId: string
 }
 
 /** Event batches and follow-ups use the existing durable runner, billing and tool policy. */
-export async function dispatchAgentWork(now = new Date()): Promise<number> {
+export async function dispatchAgentWork(now = new Date(), agentId?: string): Promise<number> {
   const db = getDb();
   // Reconcile after a worker or notification process died. A terminal execution is never replayed.
   await db.execute(sql`update agent_work_items w set status = s.status, updated_at = now()
     from agent_sessions s where w.session_id = s.id and w.status = 'running'
-    and s.status in ('completed', 'failed', 'cancelled')`);
-  await deliverPendingAgentWorkResults();
+    and s.status in ('completed', 'failed', 'cancelled')
+    ${agentId ? sql`and w.agent_id = ${agentId}` : sql``}`);
+  if (!agentId) await deliverPendingAgentWorkResults();
   let started = 0;
-  for (const work of await pendingWork(db, now)) {
+  for (const work of await pendingWork(db, now, agentId)) {
     try {
       if (work.attempts >= 12 || now.getTime() - work.dueAt.getTime() > 3 * 86400000) {
         await db
@@ -92,13 +95,19 @@ export async function dispatchAgentWork(now = new Date()): Promise<number> {
             .from(agentWorkItems)
             .where(eq(agentWorkItems.id, work.id))
             .for('update');
-          if (!fresh || fresh.status !== 'pending' || fresh.dueAt > now) return null;
-          const [live] = await tx.select().from(agents).where(eq(agents.id, work.agentId));
+          if (fresh?.status !== 'pending' || fresh.dueAt > now) return null;
+          const [live] = await tx
+            .select()
+            .from(agents)
+            .where(
+              and(
+                eq(agents.id, work.agentId),
+                work.kind === 'heartbeat' ? inboxWakeEnabled() : undefined,
+              ),
+            );
           if (
-            !live ||
-            live.status !== 'active' ||
-            (!work.sourceSessionId && live.ownerOxyAccountId !== work.ownerAccountId) ||
-            (work.kind === 'heartbeat' && !live.scheduleInterval)
+            live?.status !== 'active' ||
+            (!work.sourceSessionId && live.ownerOxyAccountId !== work.ownerAccountId)
           )
             return null;
           const source = work.sourceSessionId
@@ -219,6 +228,7 @@ export async function dispatchAgentWork(now = new Date()): Promise<number> {
     .where(
       and(
         inArray(agentWorkItems.status, ['running', 'cancelled']),
+        agentId ? eq(agentWorkItems.agentId, agentId) : undefined,
         eq(agentSessions.status, 'queued'),
       ),
     )
@@ -244,7 +254,8 @@ export async function stopAgentWork(agentId: string, onlyIfPaused = false): Prom
   await db.transaction(async (tx) => {
     await lockAgentWork(tx, agentId);
     const [agent] = await tx.select().from(agents).where(eq(agents.id, agentId));
-    if (onlyIfPaused && agent?.status === 'active' && agent.scheduleInterval) return;
+    if (onlyIfPaused && agent?.status === 'active' && agent.scheduleInterval && agent.isPublished)
+      return;
     const attentionOnly = onlyIfPaused && agent?.status === 'active';
     await tx
       .update(agentWorkItems)
@@ -259,9 +270,9 @@ export async function stopAgentWork(agentId: string, onlyIfPaused = false): Prom
   });
 }
 
-export async function autonomousWorkMayRun(sessionId: string): Promise<boolean> {
-  const [row] = await getDb()
-    .select({ id: agentWorkItems.id })
+async function activeAutonomousWork(db: Executor, sessionId: string) {
+  const [work] = await db
+    .select({ id: agentWorkItems.id, kind: agentWorkItems.kind })
     .from(agentWorkItems)
     .innerJoin(agents, eq(agents.id, agentWorkItems.agentId))
     .where(
@@ -270,10 +281,24 @@ export async function autonomousWorkMayRun(sessionId: string): Promise<boolean> 
         eq(agentWorkItems.status, 'running'),
         eq(agents.status, 'active'),
         sql`(${agentWorkItems.sourceSessionId} is not null or ${agents.ownerOxyAccountId} = ${agentWorkItems.ownerAccountId})`,
-        sql`(${agentWorkItems.kind} <> 'heartbeat' or ${agents.scheduleInterval} > 0)`,
+        sql`(${agentWorkItems.kind} <> 'heartbeat' or (${inboxWakeEnabled()}))`,
       ),
     );
-  return Boolean(row);
+  return work;
+}
+
+export async function autonomousWorkMayRun(sessionId: string): Promise<boolean> {
+  return Boolean(await activeAutonomousWork(getDb(), sessionId));
+}
+
+/** The first runner step commits to the inbox batch under the same lock as a reroute. */
+export async function startAutonomousWork(sessionId: string, agentId: string): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    await lockAgentWork(tx, agentId);
+    const work = await activeAutonomousWork(tx, sessionId);
+    if (!work) return false;
+    return work.kind !== 'heartbeat' || startInboxEmails(tx, agentId, work.id);
+  });
 }
 
 /** Adopt only unexecuted internal one-shots. User automations and historical deliveries stay intact. */

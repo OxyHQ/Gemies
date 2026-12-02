@@ -343,53 +343,67 @@ describe('the connected accounts it may use', () => {
   });
 });
 
-describe('the heartbeat', () => {
-  it('is off with no frequency row when the agent has no interval; turning it on starts at an hour', async () => {
+describe('inbox attention', () => {
+  it('is off with no budget row while attention is off and starts at four wakes per hour', async () => {
     const tree = await render();
-    expect(select(tree, 'The longest')).toBeUndefined();
-    await act(async () => switchLabelled(tree, 'Check on its own')?.props.onCheckedChange(true));
+    expect(select(tree, 'Maximum inbox wakes')).toBeUndefined();
+    await act(async () =>
+      switchLabelled(tree, 'wakes when new events arrive')?.props.onCheckedChange(true),
+    );
     expect(updateAgent).toHaveBeenCalledWith({ id: 'agent-1', updates: { scheduleInterval: 60 } });
   });
 
   it('turning it off sends null', async () => {
     mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 240 }];
     const tree = await render();
-    const frequency = select(tree, 'The longest');
-    expect(frequency?.props.value).toBe('240');
+    const frequency = select(tree, 'Maximum inbox wakes');
+    expect(frequency?.props.value).toBe('4');
     expect(frequency?.props.items.map((item: { value: string }) => item.value)).toEqual([
-      '15',
-      '30',
-      '60',
-      '240',
-      '1440',
+      '1',
+      '2',
+      '4',
+      '8',
+      '12',
     ]);
-    await act(async () => switchLabelled(tree, 'Check on its own')?.props.onCheckedChange(false));
+    await act(async () =>
+      switchLabelled(tree, 'wakes when new events arrive')?.props.onCheckedChange(false),
+    );
     expect(updateAgent).toHaveBeenCalledWith({
       id: 'agent-1',
       updates: { scheduleInterval: null },
     });
   });
 
-  it('picking a frequency sends its minutes', async () => {
+  it('picking a wake budget changes only the independent hourly setting', async () => {
     mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 60 }];
     const tree = await render();
-    await act(async () => select(tree, 'The longest')?.props.onChange('1440'));
+    await act(async () => select(tree, 'Maximum inbox wakes')?.props.onChange('8'));
     expect(updateAgent).toHaveBeenCalledWith({
       id: 'agent-1',
-      updates: { scheduleInterval: 1440 },
+      updates: { inboxWakesPerHour: 8 },
     });
   });
 
-  it('keeps an interval set elsewhere visible as a choice', async () => {
-    mine.agents = [{ _id: 'agent-1', name: 'Scout', handle: 'scout', scheduleInterval: 5 }];
+  it('keeps a custom wake limit visible as a choice', async () => {
+    mine.agents = [
+      {
+        _id: 'agent-1',
+        name: 'Scout',
+        handle: 'scout',
+        scheduleInterval: 60,
+        inboxWakesPerHour: 5,
+      },
+    ];
     const tree = await render();
-    expect(select(tree, 'The longest')?.props.items[0].value).toBe('5');
+    expect(select(tree, 'Maximum inbox wakes')?.props.items[0].value).toBe('5');
   });
 
   it('tells the person when the save fails', async () => {
     updateAgent.mockRejectedValue(new Error('boom'));
     const tree = await render();
-    await act(async () => switchLabelled(tree, 'Check on its own')?.props.onCheckedChange(true));
+    await act(async () =>
+      switchLabelled(tree, 'wakes when new events arrive')?.props.onCheckedChange(true),
+    );
     expect(toast.error).toHaveBeenCalled();
   });
 });

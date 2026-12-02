@@ -13,6 +13,7 @@
 
 import {
   claimStalledAutomationEvents,
+  deferAutomationEvent,
   retryAutomationEvent,
   markAutomationEventStatus,
   matchingEventAutomations,
@@ -22,6 +23,7 @@ import { getDb } from '../db/index.js';
 import { routeEventToAgentInboxes } from './agent/inbox-router.js';
 import { dispatchStructuredAutomation } from './automation-dispatcher.js';
 import { log } from './logger.js';
+import { EmailOutreachRetry, handleInboxEmailEvent } from './proactive/email-outreach.js';
 import { sendNotification } from './notification-service.js';
 
 /** A healthy dispatch settles in seconds; this is well past the slowest one. */
@@ -31,14 +33,33 @@ const STALLED_MAX_AGE_MS = 24 * 60 * 60_000;
 const SWEEP_BATCH = 50;
 
 export async function dispatchEvent(event: NormalizedAutomationEventInput): Promise<void> {
-  // Agents that subscribed to this event hear about it through their inbox, whether or not any
-  // automation also matches (ADR 0026). Idempotent, so a re-dispatch adds nothing.
-  await routeEventToAgentInboxes(event);
-  const definitions = await matchingEventAutomations(getDb(), event);
-  if (definitions.length === 0) {
-    await markAutomationEventStatus(getDb(), event.appId, event.eventId, 'processed');
-    return;
+  if (event.appId === 'inbox' && event.eventType === 'new_email') {
+    // The email step owns both the subscription wake and the fallback alert. Explicit
+    // automations can progress independently, and both steps survive an interrupted dispatch.
+    const results = await Promise.allSettled([
+      dispatchEmail(event),
+      dispatchMatchingAutomations(event),
+    ]);
+    for (const result of results) if (result.status === 'rejected') throw result.reason;
+  } else {
+    await routeEventToAgentInboxes(event);
+    await dispatchMatchingAutomations(event);
   }
+  await markAutomationEventStatus(getDb(), event.appId, event.eventId, 'processed');
+}
+
+async function dispatchEmail(event: NormalizedAutomationEventInput): Promise<void> {
+  try {
+    await handleInboxEmailEvent(event);
+  } catch (error) {
+    if (error instanceof EmailOutreachRetry) throw error;
+    throw new EmailOutreachRetry(new Date(Date.now() + STALLED_AFTER_MS), { cause: error });
+  }
+}
+
+async function dispatchMatchingAutomations(event: NormalizedAutomationEventInput): Promise<void> {
+  const definitions = await matchingEventAutomations(getDb(), event);
+  if (definitions.length === 0) return;
   await markAutomationEventStatus(getDb(), event.appId, event.eventId, 'matched');
 
   for (const automation of definitions) {
@@ -52,7 +73,6 @@ export async function dispatchEvent(event: NormalizedAutomationEventInput): Prom
       data: event.data,
     });
   }
-  await markAutomationEventStatus(getDb(), event.appId, event.eventId, 'processed');
 }
 
 /** {@link dispatchEvent}, with a failure recorded and told to the person. */
@@ -62,6 +82,17 @@ export async function dispatchEventReportingFailure(
   try {
     await dispatchEvent(event);
   } catch (error: unknown) {
+    if (error instanceof EmailOutreachRetry) {
+      if (error.cause)
+        log.triggers.warn(
+          { err: error.cause, eventId: event.eventId, retryAt: error.retryAt },
+          'Email review deferred',
+        );
+      await deferAutomationEvent(getDb(), event, error.retryAt).catch((err: unknown) =>
+        log.triggers.warn({ err, eventId: event.eventId }, 'Could not schedule email retry'),
+      );
+      return;
+    }
     log.triggers.error(
       { err: error, eventId: event.eventId, appId: event.appId },
       'Normalized Oxy event failed',

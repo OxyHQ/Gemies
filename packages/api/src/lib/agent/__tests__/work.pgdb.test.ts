@@ -73,6 +73,11 @@ import { sendNotification } from '../../notification-service';
 import { addAgentFollowUp } from '../../../db/agents/agentWorkRepository';
 import { saveGemieBot } from '../../../db/integrations/gemieBotRepository';
 
+import { processInboxWake, wakeAgent } from '../heartbeat';
+import { enqueueAgentWake } from '../../wake-queue';
+
+vi.mock('../../wake-queue', () => ({ enqueueAgentWake: vi.fn(async () => {}) }));
+
 let db: ApiDatabase;
 beforeAll(() => {
   const connected = connectPostgres(process.env.DATABASE_URL);
@@ -117,6 +122,57 @@ async function balance(owner: string) {
   const [row] = await db.select().from(userCredits).where(eq(userCredits.id, owner));
   return row.creditsFree;
 }
+
+it('starts an email session within the debounce window and wakes again after in-flight work', async () => {
+  const { agent, owner, id } = await seed();
+  await db.delete(agentWorkItems).where(eq(agentWorkItems.id, id));
+  await db.update(agents).set({ scheduleInterval: 15 }).where(eq(agents.id, agent.id));
+  const mail = {
+    ownerAccountId: owner,
+    appId: 'inbox',
+    eventType: 'new_email',
+    summary: { messageId: 'first-email', mailbox: 'owner', subject: 'Confirm the appointment' },
+  };
+  const received = new Date();
+  await wakeAgent(agent.id, mail, 'email:first');
+  const queued = vi.mocked(enqueueAgentWake).mock.lastCall;
+  if (!queued) throw new Error('Expected an inbox wake');
+  const [wakeId, delay] = queued;
+  expect(wakeId).toBe(agent.id);
+  expect(delay).toBeLessThanOrEqual(15_000);
+  const wakeAt = new Date(received.getTime() + delay);
+  await processInboxWake(agent.id, wakeAt);
+  const [first] = await db.select().from(agentSessions).where(eq(agentSessions.agentId, agent.id));
+  expect(first).toMatchObject({ status: 'queued' });
+  expect(first.task).toContain('"messageId":"first-email"');
+  expect(first.task).toContain('use the Inbox tools to read the message');
+  expect(first.task).toContain('including replying when appropriate');
+  expect(first.task).not.toMatch(/si quieres|pídeme|if you want|ask me/i);
+  expect(enqueueAgentSession).toHaveBeenCalledWith(
+    expect.objectContaining({ sessionId: first.id, agentId: agent.id }),
+  );
+
+  await sessions.updateAgentSession(db, first.id, { status: 'running' });
+  await wakeAgent(
+    agent.id,
+    { ...mail, summary: { messageId: 'second-email', mailbox: 'owner' } },
+    'email:second',
+  );
+  const retryAt = await processInboxWake(agent.id, new Date(wakeAt.getTime() + delay));
+  if (!retryAt) throw new Error('Expected a follow-up wake');
+  expect(
+    await db.select().from(agentSessions).where(eq(agentSessions.agentId, agent.id)),
+  ).toHaveLength(1);
+
+  await sessions.updateAgentSession(db, first.id, { status: 'completed' });
+  await processInboxWake(agent.id, retryAt);
+  const started = await db.select().from(agentSessions).where(eq(agentSessions.agentId, agent.id));
+  expect(started).toHaveLength(2);
+  expect(started.find((session) => session.id !== first.id)?.task).toContain(
+    '"messageId":"second-email"',
+  );
+  await stopAgentWork(agent.id);
+});
 
 it('concurrent chat scheduling creates one continuation, with no Oxy task (oxy ADR 0066)', async () => {
   const { owner, agent, id } = await seed();

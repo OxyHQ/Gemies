@@ -12,7 +12,7 @@
  *   considered, claimed BEFORE the classifier runs. It is the idempotency key:
  *   Oxy delivers an event at least once, and a second delivery of the same
  *   email must never notify twice. It stores the verdict and its category, never
- *   the email itself — not the subject, not the snippet. Swept after 90 days
+ *   the email itself — not the subject, not the snippet. Swept after 90 inactive days
  *   (`db/expiryTargets.ts`): a redelivery that late is not a thing Oxy does.
  */
 
@@ -55,10 +55,9 @@ export const emailAlertPreferences = pgTable(
 /**
  * What became of one email.
  *
- * `pending` is the claim, written before the classifier; every other value is
- * final. `skipped` is a decision not to look (switched off, budget spent);
- * `failed` is a classifier or delivery error — never retried, because a second
- * look could only produce a late notification.
+ * A pending decision is leased before classification and can be retried. Other verdicts are
+ * final except a classification outage, which has a visible receipt and an hourly recovery probe.
+ * Skipped decisions include disabled alerts or exhausted outreach budgets.
  */
 export const EMAIL_OUTREACH_VERDICTS = [
   'pending',
@@ -79,12 +78,12 @@ export const emailOutreachDecisions = pgTable(
     messageId: text().notNull(),
     /** Who would be told. */
     oxyUserId: text().notNull(),
-    /** Alia's gemie for the person's own Inbox; the agent whose own mailbox it is otherwise. */
+    /** The subscribed gemie chosen to act, or Alia for a fallback alert. */
     agentId: text().notNull(),
     verdict: text({ enum: EMAIL_OUTREACH_VERDICTS as unknown as [string, ...string[]] })
       .$type<EmailOutreachVerdict>()
       .notNull(),
-    /** The classifier's category, or why it was skipped. Closed vocabulary, never email text. */
+    /** Pending lease state, or the terminal decision's category or reason. Never email text. */
     reason: text(),
     /** The chat message that told the person, when one did. */
     postedMessageId: text(),

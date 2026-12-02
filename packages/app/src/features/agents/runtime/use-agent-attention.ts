@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 /**
  * What an agent notices on its own (ADR 0026): the events it subscribes to, and the inbox they
- * land in until its heartbeat wakes it. The heartbeat interval itself is `scheduleInterval` on the
+ * land in before a wake. The attention switch uses `scheduleInterval` on the
  * agent, written with `useUpdateAgent`.
  */
 
@@ -41,7 +41,7 @@ export interface AgentInboxItem {
   receivedAt: string;
 }
 
-/** What waits for the agent, and how often it looks (`GET /agents/:id/inbox`). */
+/** What waits for the agent and when it can act (`GET /agents/:id/inbox`). */
 export interface AgentInbox {
   items: AgentInboxItem[];
   workStatus?: {
@@ -49,8 +49,12 @@ export interface AgentInbox {
     reason: string | null;
     nextWakeAt?: string;
   };
-  /** The heartbeat in minutes (null: none) and when it last woke the agent (null: never). */
-  heartbeat: { intervalMinutes: number | null; lastHeartbeatAt: string | null };
+  /** The wake budget setting and the last wake time. */
+  heartbeat: {
+    intervalMinutes: number | null;
+    wakesPerHour?: number | null;
+    lastHeartbeatAt: string | null;
+  };
 }
 
 export function useAgentSubscriptions(agentId: string) {
@@ -84,6 +88,9 @@ export function useAgentInbox(agentId: string) {
         ...(response.data.workStatus ? { workStatus: response.data.workStatus } : {}),
         heartbeat: {
           intervalMinutes: response.data.heartbeat?.intervalMinutes ?? null,
+          ...(response.data.heartbeat?.wakesPerHour != null && {
+            wakesPerHour: response.data.heartbeat.wakesPerHour,
+          }),
           lastHeartbeatAt: response.data.heartbeat?.lastHeartbeatAt ?? null,
         },
       };

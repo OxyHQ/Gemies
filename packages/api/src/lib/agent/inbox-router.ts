@@ -6,9 +6,13 @@
  * the same event adds nothing.
  */
 
-import { addInboxItem, matchingAgentSubscriptions } from '../../db/agents/agentInboxRepository.js';
+import {
+  matchingAgentSubscriptions,
+  type AgentSubscriptionRow,
+} from '../../db/agents/agentInboxRepository.js';
 import type { NormalizedAutomationEventInput } from '../../db/automation/automationDefinitionRepository.js';
-import { getDb } from '../../db/index.js';
+import { getDb, type Executor } from '../../db/index.js';
+import { wakeAgent } from './heartbeat.js';
 
 /** What an inbox keeps of an event: where and when, plus the projection `automation_events` stores. */
 function summaryOf(event: NormalizedAutomationEventInput): Record<string, unknown> {
@@ -18,6 +22,25 @@ function summaryOf(event: NormalizedAutomationEventInput): Record<string, unknow
     resourceId: event.resource.resourceId,
     ...event.data,
   };
+}
+
+export function wakeAgentForEvent(
+  event: NormalizedAutomationEventInput,
+  recipient: Pick<AgentSubscriptionRow, 'agentId' | 'ownerAccountId'>,
+  dedupeKey = `${event.appId}:${event.eventId}`,
+  prepare?: (tx: Executor) => Promise<boolean>,
+): Promise<boolean> {
+  return wakeAgent(
+    recipient.agentId,
+    {
+      ownerAccountId: recipient.ownerAccountId,
+      appId: event.appId,
+      eventType: event.eventType,
+      summary: summaryOf(event),
+    },
+    dedupeKey,
+    ...(prepare ? ([prepare] as const) : []),
+  );
 }
 
 /** Returns how many inboxes received the event. */
@@ -32,14 +55,7 @@ export async function routeEventToAgentInboxes(
     // One agent with a wildcard and an exact subscription is told once.
     if (seen.has(subscription.agentId)) continue;
     seen.add(subscription.agentId);
-    const stored = await addInboxItem(db, {
-      agentId: subscription.agentId,
-      ownerAccountId: subscription.ownerAccountId,
-      appId: event.appId,
-      eventType: event.eventType,
-      dedupeKey: `${event.appId}:${event.eventId}`,
-      summary: summaryOf(event),
-    });
+    const stored = await wakeAgentForEvent(event, subscription);
     if (stored) added += 1;
   }
   return added;

@@ -184,7 +184,10 @@ export function useUpdateAgent() {
       );
       return response.data.agent;
     },
-    onSuccess: (agent) => {
+    onSuccess: (agent, { updates }) => {
+      if (updates.inboxWakesPerHour !== undefined || updates.scheduleInterval !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.inbox(agent._id) });
+      }
       queryClient.setQueryData(queryKeys.agents.detail(agent._id), agent);
       // The chat reads the agent's profile from the SDK (`agentProfile`): the header's avatar and
       // the lead's name come from it, so an edit reaches them the way it reaches the sidebar's list.

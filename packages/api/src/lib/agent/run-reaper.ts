@@ -36,7 +36,7 @@ import { reapStalledAutomationEvents } from '../automation-event-dispatch.js';
 import { reapStalledChannelInbound } from '../channels/inbound-sweep.js';
 import { syncDueGemieBotProfiles } from '../gemie-telegram-bot-profile.js';
 import { pruneGemieBotTurns } from '../../db/integrations/gemieBotRepository.js';
-import { runAgentHeartbeats } from './heartbeat.js';
+import { reapInboxWakes } from './heartbeat.js';
 
 const REAP_EVERY_MS = 60_000;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60_000;
@@ -130,9 +130,9 @@ async function sweep(): Promise<void> {
     await pruneGemieBotTurns(getDb(), TWO_DAYS_MS).catch((err: unknown) =>
       log.channels.error({ err }, '[GemieBotTurns] Prune error'),
     );
-    // Agents with something waiting in their inbox whose heartbeat is due (`heartbeat.ts`).
-    await runAgentHeartbeats().catch((err: unknown) =>
-      log.agents.error({ err }, '[AgentHeartbeat] Error'),
+    // Restore lost wake jobs for inboxes that still have pending events.
+    await reapInboxWakes().catch((err: unknown) =>
+      log.agents.error({ err }, '[AgentInboxWake] Error'),
     );
     await dispatchAgentWork().catch((err: unknown) =>
       log.agents.error({ err }, 'Agent work sweep failed'),

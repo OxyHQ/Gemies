@@ -122,4 +122,57 @@ it('concurrent Alia check-ins with one slot of the daily budget left post exactl
   expect(await countOutreachInConversationSince(db, owner, conversationId, new Date(0))).toBe(
     CHECK_IN_DAILY_LIMIT,
   );
+
+  const deliveryFailure = {
+    oxyUserId: owner,
+    content: 'Email is awaiting review',
+    title: 'Email awaiting review',
+    conversationTitle: 'Alia',
+    idempotencyKey: 'inbox-email:over-budget',
+    deliveryFailure: true,
+  };
+  const [notice, replay] = await Promise.all([
+    postAliaCheckIn(deliveryFailure),
+    postAliaCheckIn(deliveryFailure),
+  ]);
+  expect(notice).toMatchObject({ posted: true });
+  expect(replay).toEqual(notice);
+  expect(await countOutreachInConversationSince(db, owner, conversationId, new Date(0))).toBe(
+    CHECK_IN_DAILY_LIMIT + 1,
+  );
+  expect(
+    vi
+      .mocked(sendNotification)
+      .mock.calls.filter(
+        ([notification]) =>
+          notification.userId === owner && notification.title === deliveryFailure.title,
+      ),
+  ).toHaveLength(1);
+});
+
+it('replays the same Alia email receipt without appending or notifying twice', async () => {
+  const owner = randomUUID();
+  const input = {
+    oxyUserId: owner,
+    content: 'Important email',
+    title: 'Important email',
+    conversationTitle: 'Alia',
+    idempotencyKey: 'inbox-email:decision',
+  };
+  const [first, replay] = await Promise.all([postAliaCheckIn(input), postAliaCheckIn(input)]);
+  expect(first).toMatchObject({ posted: true });
+  expect(replay).toEqual(first);
+  expect(
+    await countOutreachInConversationSince(
+      db,
+      owner,
+      aliaOutreachConversationId(owner),
+      new Date(0),
+    ),
+  ).toBe(1);
+  expect(
+    vi
+      .mocked(sendNotification)
+      .mock.calls.filter(([notification]) => notification.userId === owner),
+  ).toHaveLength(1);
 });

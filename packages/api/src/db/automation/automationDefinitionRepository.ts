@@ -481,8 +481,8 @@ export async function claimAutomationEvent(
  * Each one is CLAIMED by a conditional UPDATE on the `updated_at` that was read,
  * so N instances sweeping at once hand every event to exactly one of them.
  * Re-dispatching is idempotent in any case: a run is keyed by the event id.
- * Events older than `maxAgeMs` are left alone — a day-old email is not worth a
- * run now — and `failed` ones were already reported to the person.
+ * The age cutoff applies to ordinary automation events. Inbox email stays recoverable after
+ * an outage, including after the owner has been notified.
  */
 export async function claimStalledAutomationEvents(
   db: Executor,
@@ -498,7 +498,10 @@ export async function claimStalledAutomationEvents(
         inArray(automationEvents.status, ['received', 'matched']),
         lt(automationEvents.updatedAt, staleBefore),
         sql`(${automationEvents.retryAfter} is null or ${automationEvents.retryAfter} <= ${options.now.toISOString()}::timestamptz)`,
-        gt(automationEvents.receivedAt, receivedAfter),
+        or(
+          gt(automationEvents.receivedAt, receivedAfter),
+          and(eq(automationEvents.appId, 'inbox'), eq(automationEvents.eventType, 'new_email')),
+        ),
       ),
     )
     .orderBy(asc(automationEvents.receivedAt))
@@ -1303,6 +1306,24 @@ export async function claimAutomationConversation(
     .where(eq(automationDefinitions.id, automationId))
     .limit(1);
   return row?.conversationId ?? null;
+}
+
+/** Mailbox decisions own their retry horizon, independently of automation attempt counts. */
+export async function deferAutomationEvent(
+  db: Executor,
+  event: Pick<NormalizedAutomationEventInput, 'appId' | 'eventId'>,
+  retryAt: Date,
+) {
+  await db
+    .update(automationEvents)
+    .set({ retryAfter: retryAt, updatedAt: new Date() })
+    .where(
+      and(
+        eq(automationEvents.appId, event.appId),
+        eq(automationEvents.eventId, event.eventId),
+        inArray(automationEvents.status, ['received', 'matched']),
+      ),
+    );
 }
 
 /** A temporary failure remains recoverable; only exhaustion is terminal. One notifier wins. */

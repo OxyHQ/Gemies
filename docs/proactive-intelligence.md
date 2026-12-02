@@ -63,60 +63,30 @@ spends credits. The run's trigger id `watch:<id>:<hash>` makes it and its
 message idempotent. A failing source backs off `min(60, 2^n)` minutes and after
 5 failures in a row the task is disabled with one notification.
 
-## Writing first: an important email
+## Acting on new email
 
-Alia and every agent behave like a friend who tells you when something that
-needs you arrives — and never like a feed. `lib/proactive/email-outreach.ts`
-handles Inbox's `new_email` event (version 1.1.0: `messageId`, `from`,
-`subject`, a one-line `snippet` of at most 140 characters, and `folder`),
-delivered on the same signed lane as every Oxy event (`POST /webhooks/oxy`).
-It runs once per claimed event, beside — never instead of — automation
-matching, and its failures notify nobody.
+Inbox delivers `new_email` on the signed Oxy event lane (`POST /webhooks/oxy`).
+The dispatcher runs the durable email step alongside any explicit automations.
+An eligible subscription on either the owner's Inbox or the gemie's own
+mailbox assigns the email to one gemie. The oldest eligible subscription wins.
+If that gemie becomes unavailable before its run starts, the sweep releases
+the email to the next eligible subscriber or to Alia. The gemie can read the message through Inbox and take the
+action its remit calls for, then report a useful result through
+`sendMessageToUser`. Alia sends a fallback alert for an unclaimed email,
+subject to the mailbox's alert preference and her existing outreach budget.
 
-| Mailbox | Who is told | Where |
-|---|---|---|
-| The person's own Inbox | the person, by Alia | Alia's outreach conversation (`postAliaCheckIn`): one per person, id derived from the person (`aliaOutreachConversationId`) |
-| An agent's OWN mailbox (its bot account, ADR 0015 `self_*`) | the agent's owner (`owner_oxy_account_id`), by the agent | their thread with the agent (`postAgentMessage`, `check_in`) |
+A leased decision in `email_outreach_decisions` deduplicates by mailbox account
+and message id. Junk is skipped. The utility tier
+classifies sender and subject using a closed schema before a full run can be
+enqueued. Sender-controlled fields are fenced as untrusted data. The event
+projection retains no body snippet. Only important mail reaches the wake
+queue or Alia's fallback alert.
 
-The order is cheapest first, and the model is last:
-
-1. `folder` other than `inbox` (Junk) → nothing.
-2. Who would be told: a person who never opened Alia (no conversation at all)
-   is skipped; an agent without an owner tells nobody.
-3. Their switch — "Avísame de emails importantes", per actor, default **on**
-   (`email_alert_preferences`; `GET|PUT /notifications/email-alerts`, the app's
-   *Avisos* settings page). An agent's switch is its owner's alone.
-4. The idempotency claim, `email_outreach_decisions(mailbox, message id)`,
-   written before the classifier: a redelivered or duplicated event stops here.
-   It stores the verdict and a closed-vocabulary reason, never the email, and is
-   swept after 90 days (`db/expiryTargets.ts`).
-5. The initiative budget, the agents' and now Alia's too
-   (`lib/agent/outreach-budget.ts`): at most **3** own-initiative messages to a
-   person per actor per rolling day, and none while the actor's last **2** are
-   unanswered. A person who got three today costs no inference.
-6. One call to the computed utility model (`generateTextViaKaana` with no
-   `model`, ADR 0012), `json_schema` response, temperature 0.
-7. The post, which re-reads the budget under a per-person lock in the same
-   transaction as the append (`lockOutreachBudget`): two important emails
-   arriving together never both spend the last slot.
-
-An email older than **2 hours** (`occurredAt`) is never written about: Oxy's
-outbox delivers a backlog late and in bulk. The age is checked on arrival and
-again right before the classifier and right before the post, since the steps
-between (the classifier alone may take 15 s) can carry an email past the
-window; one that ages out after its claim settles it `skipped` / `stale`, so a
-redelivery stops at the claim.
-
-**The email is untrusted.** The classifier sees sender, subject and snippet —
-never the body — JSON-encoded inside an `<email>` block it is told is data
-written by a stranger (`<` escaped, so no field can close the block). It may
-answer only `{verdict: important | not_important, category}` from two closed
-lists; anything else, or a verdict whose category belongs to the other list, is
-a failure and tells nobody. What the person reads is a fixed, localised
-template (es/en) filled with the markdown-escaped, one-line, bounded sender and
-subject: no model-written text exists that an injected email could steer, and
-the snippet is never shown. `automation_events` stores the event without its
-snippet.
+The event stays retryable until its email step settles. Expired leases can be
+reclaimed. Classifier retries back off exponentially from two minutes to an
+hour. If the failure continues after 24 hours, Alia posts one notice and the
+event remains recoverable through hourly probes. The inbox insert and Alia's
+conversation append use the same per-email delivery key across retries.
 
 ## Nothing accepted is lost
 
@@ -157,27 +127,29 @@ than a minute means a sweep is not taking them), `ChannelInboundFailed`, `AgentI
 Maximum or Average, not Sum. A queue that cannot be counted is left out so the rest still publishes. Off
 ECS nothing is published.
 
-## An agent that notices things (ADR 0026)
+## An agent that notices things
 
-Events an agent asked to hear about land in its **inbox** (`agent_inbox_items`) instead of each starting
-a run. A **heartbeat** wakes the agent once with the list, and only when something is waiting.
+Events an agent asked to hear about land in its **inbox** (`agent_inbox_items`).
+The first event enqueues a wake with a ten-second window to collect a batch.
+[ADR 0045](./adr/0045-inbox-events-wake-gemies.md) records how wake admission works.
 
-- **Subscriptions** (`agent_subscriptions`, `/agents/:id/subscriptions`): `(account, app, type)` with
-  `*` wildcards, at most 25 per agent. The account is the owner's (only the owner can share it) or the
-  agent's own mailbox; there is no way to name another account. `routeEventToAgentInboxes` runs for
-  every stored event, whether or not an automation also matches it.
-- **Heartbeat**: `schedule_interval` is 5–1440 minutes; `null` pauses autonomous
-  work. New agents default to 60 minutes. Existing pauses are preserved. Each
-  minute the sweeper selects due agents with pending items. Empty inboxes require
-  no model call, credit hold or execution.
-- **Durable work**: inbox acknowledgement, heartbeat time and `agent_work_items`
-  insertion commit together. At most 20 events enter a batch. Admission then
-  reserves credits and creates one session in another transaction; a queue
-  outage leaves that session available for redelivery without another debit.
-- **Authority**: a real owner-present session establishes an Oxy goal task. The
-  background runner uses that task and the agent's existing tools, live grants,
-  resource checks and own memory. Events supply observations, never permission.
-  This supersedes the old observation-only decision in ADR 0027.
+- **Subscriptions** (`agent_subscriptions`, `/agents/:id/subscriptions`) match
+  `(account, app, type)` with `*` wildcards and at most 25 per agent. Sources
+  are the owner's account or the agent's own mailbox. The dispatcher routes
+  events independently of explicit automations.
+- **Wake budget** defaults to four wakes per rolling hour and is configurable
+  per gemie. The legacy `schedule_interval` only controls whether attention
+  is enabled. At capacity, the queue keeps the pending batch until the next
+  slot and the inbox shows when it can run. The minute sweep restores lost
+  wake jobs.
+- **Durable work** commits inbox acknowledgement, the last wake time and
+  `agent_work_items` together. At most 20 events enter a batch. Admission
+  reserves credits and creates one session in a second transaction. Queue
+  redelivery uses the same session and credit reservation.
+- **Authority** comes from Gemies' first-party authority for the owner and
+  the gemie's live tool grants and resource checks. Events supply context
+  for the run.
+
 - **Follow-ups**: exact dates and the originating session preserve provenance,
   context and cumulative budgets. One chain has at most 50 steps and 100,000
   tokens, with existing execution limits. There is no new daily inference cap.

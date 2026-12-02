@@ -3,6 +3,8 @@
 Status: Accepted, 2026-11-12, by the owner's request to implement autonomous collaborators.
 Supersedes ADR 0026's handoff and ADR 0027 decision 2. Exact-action automations remain exact-action automations.
 
+[ADR 0045](./0045-inbox-events-wake-gemies.md) changes the wake trigger and the default attention budget.
+
 ## Decision
 
 An agent can investigate, continue a task and start useful related work, including acting through its existing tools. A heartbeat is not a second runtime or an authorization shortcut: it submits to the existing leased runner, tool assembler, product policy and credit accounting. No per-action approval flow is added. External connectors retain their live grants; Oxy tools retain requester, actor, account and resource checks. Agent memory remains per agent and person.

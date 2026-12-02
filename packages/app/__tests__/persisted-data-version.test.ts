@@ -23,7 +23,7 @@ const SHAPES: Record<string, string[]> = {
 };
 
 /** Bump both together: `PERSISTED_DATA_VERSION`, and this to what the failure prints. */
-const RECORDED = { version: 1, fingerprint: 'c2fcde0eb8cdb550' };
+const RECORDED = { version: 2, fingerprint: '348b2f215215452e' };
 
 /** Every file under `src` that declares a persisted answer: `answerSource('<type>', { … persist`. */
 function persistedTypes(): string[] {

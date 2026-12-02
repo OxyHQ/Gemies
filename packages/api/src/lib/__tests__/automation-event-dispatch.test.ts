@@ -16,6 +16,11 @@ vi.mock('../../db/automation/automationDefinitionRepository.js', () => ({
 }));
 vi.mock('../automation-dispatcher.js', () => ({ dispatchStructuredAutomation: dispatch }));
 vi.mock('../notification-service.js', () => ({ sendNotification: notify }));
+const email = vi.fn(async () => {});
+vi.mock('../proactive/email-outreach.js', () => ({
+  handleInboxEmailEvent: email,
+  EmailOutreachRetry: class extends Error {},
+}));
 const routeToInboxes = vi.fn(() => Promise.resolve(0));
 vi.mock('../agent/inbox-router.js', () => ({ routeEventToAgentInboxes: routeToInboxes }));
 
@@ -86,11 +91,12 @@ describe('reapStalledAutomationEvents', () => {
     expect(JSON.stringify(notify.mock.calls)).not.toContain('private upstream details');
   });
 
-  it('routes a re-dispatched event to agent inboxes even when no automation matches it', async () => {
+  it('re-runs email processing when an email is re-dispatched without matching automations', async () => {
     claim.mockResolvedValue([event('e1')]);
     match.mockResolvedValue([]);
     await reapStalledAutomationEvents();
-    expect(routeToInboxes).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'e1' }));
+    expect(email).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'e1' }));
+    expect(routeToInboxes).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
   });
 

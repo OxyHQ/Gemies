@@ -12,6 +12,7 @@
 
 import { Queue, Worker, type Job } from 'bullmq';
 import { log } from './logger.js';
+import { startWakeQueue, shutdownWakeQueue } from './wake-queue.js';
 import { getErrorMessage } from './errors/index.js';
 
 // ── Types ──
@@ -236,6 +237,7 @@ export async function startWorker(): Promise<void> {
     log.agents.error({ err }, 'Worker error');
   });
 
+  await startWakeQueue();
   log.general.info('Task queue worker started');
 }
 
@@ -336,6 +338,7 @@ export async function cancelJob(sessionId: string): Promise<boolean> {
  * Graceful shutdown. Call before process exit.
  */
 export async function shutdownTaskQueue(): Promise<void> {
+  await shutdownWakeQueue();
   if (worker) {
     await worker.close();
     worker = null;

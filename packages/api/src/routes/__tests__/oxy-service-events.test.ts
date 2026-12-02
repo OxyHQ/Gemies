@@ -8,7 +8,7 @@ import { codeOfFile, snippet } from '../../__tests__/support/source-code.js';
 const state = vi.hoisted(() => ({
   claim: vi.fn(async (_db: unknown, _event: unknown) => false),
   dispatch: vi.fn(),
-  emailOutreach: vi.fn(async (_event: unknown) => ({ status: 'ignored' })),
+  emailOutreach: vi.fn(async (_event: unknown) => {}),
 }));
 
 vi.mock('../../db/index.js', () => ({ getDb: vi.fn(() => ({})) }));
@@ -26,6 +26,7 @@ vi.mock('../../lib/agent/inbox-router.js', () => ({
 }));
 vi.mock('../../lib/proactive/email-outreach.js', () => ({
   handleInboxEmailEvent: state.emailOutreach,
+  EmailOutreachRetry: class extends Error {},
 }));
 vi.mock('../../lib/logger.js', () => {
   const child = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -265,9 +266,12 @@ describe('normalized Oxy app events', () => {
     expect(state.emailOutreach).toHaveBeenCalledTimes(1);
     expect(state.emailOutreach).toHaveBeenCalledWith({
       eventId: withSnippet.eventId,
+      appId: 'inbox',
       accountId: 'account-1',
+      eventType: 'new_email',
+      resource: withSnippet.resource,
       occurredAt: new Date(withSnippet.occurredAt),
-      data: withSnippet.data,
+      data: stored.data,
     });
   });
 

@@ -1,4 +1,4 @@
-import { autonomousWorkMayRun } from './work.js';
+import { autonomousWorkMayRun, startAutonomousWork } from './work.js';
 import { canReachAgent } from '../agent-account.js';
 /**
  * Agent Runner — Autonomous Agent Execution Engine (v3)
@@ -175,7 +175,7 @@ async function driveAgentSession(
 ): Promise<void> {
   const sessionId = session._id;
 
-  if (session.workItemId && !(await autonomousWorkMayRun(sessionId))) {
+  if (session.workItemId && !(await startAutonomousWork(sessionId, session.agentId))) {
     await updateAgentSession(getDb(), sessionId, {
       status: 'cancelled',
       result: 'Autonomous work was stopped',
