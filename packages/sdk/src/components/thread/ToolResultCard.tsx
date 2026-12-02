@@ -15,10 +15,10 @@ import {
 } from '../../runtime/model';
 import { useLabels } from '../../lib/labels';
 import { useGemieRuntime } from '../../runtime/config';
+import { type GemieChartCards, useChartCards } from '../charts/chart-cards';
 import { AiChatMessageLine } from '@oxy.so/bloom/ai-chat';
 import { Badge } from '@oxy.so/bloom/badge';
 import { Card, CardBody, CardHeader } from '@oxy.so/bloom/card';
-import { LineChartCard } from '@oxy.so/bloom/chart-cards/line';
 import { IconCircle } from '@oxy.so/bloom/icon-circle';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCalendarScheduleLine } from '@oxy.so/bloom/icons/RiCalendarScheduleLine';
@@ -58,7 +58,13 @@ export function ToolResultCard({ card }: { card: ToolCard }) {
   }
 }
 
-function PriceLineChart({ chart }: { chart: PriceChart }) {
+function PriceLineChart({
+  chart,
+  LineChartCard,
+}: {
+  chart: PriceChart;
+  LineChartCard: GemieChartCards['LineChartCard'];
+}) {
   return (
     <LineChartCard
       title={chart.title}
@@ -99,12 +105,14 @@ function PriceInWords({ title, price, hint }: { title: string; price: string; hi
 
 function MarketResult({ data }: { data: MarketCardData }) {
   const { t, locale } = useLabels();
-  const chart = marketChart(data, t, locale);
+  const cards = useChartCards();
+  // Without cards to draw it with, a quote says its price in words, as one with no line does.
+  const chart = cards === null ? null : marketChart(data, t, locale);
   return (
     <>
       <AiChatMessageLine block>
-        {chart !== null ? (
-          <PriceLineChart chart={chart} />
+        {chart !== null && cards !== null ? (
+          <PriceLineChart chart={chart} LineChartCard={cards.LineChartCard} />
         ) : (
           <PriceInWords
             title={`${data.name} · ${data.symbol}`}
@@ -124,12 +132,13 @@ function MarketResult({ data }: { data: MarketCardData }) {
 
 function FairCoinResult({ data }: { data: FairCoinCardData }) {
   const { t, locale } = useLabels();
+  const cards = useChartCards();
   const { chart, notes } = faircoinChart(data, t, locale);
   return (
     <>
       <AiChatMessageLine block>
-        {chart !== null ? (
-          <PriceLineChart chart={chart} />
+        {chart !== null && cards !== null ? (
+          <PriceLineChart chart={chart} LineChartCard={cards.LineChartCard} />
         ) : (
           <PriceInWords
             title={`${t('faircoin.name')} · ${t('faircoin.symbol')}`}

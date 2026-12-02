@@ -32,6 +32,8 @@ vi.mock('@oxy.so/bloom/table', async () => {
   };
 });
 
+// Every entry but `@gemies/sdk/ask/lean` draws with Bloom's cards (stubbed above).
+import '../../../src/components/charts/default-chart-cards';
 import { ChartRenderer } from '../../../src/components/canvas/ChartRenderer';
 import { TableRenderer } from '../../../src/components/canvas/TableRenderer';
 

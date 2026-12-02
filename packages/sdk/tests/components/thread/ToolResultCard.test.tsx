@@ -47,6 +47,7 @@ vi.mock('@oxy.so/bloom/ai-chat', async () => hosts('AiChatMessageLine'));
 vi.mock('@oxy.so/bloom/badge', async () => hosts('Badge'));
 vi.mock('@oxy.so/bloom/card', async () => hosts('Card', 'CardBody', 'CardHeader'));
 vi.mock('@oxy.so/bloom/chart-cards/line', async () => hosts('LineChartCard'));
+vi.mock('@oxy.so/bloom/chart-cards/bar-list', async () => hosts('BarListCard'));
 vi.mock('@oxy.so/bloom/icon-circle', async () => hosts('IconCircle'));
 vi.mock('@oxy.so/bloom/item', async () => ({ Item: await slotted('Item', ['title', 'trailing']) }));
 vi.mock('@oxy.so/bloom/segmented-control', async () =>
@@ -63,6 +64,8 @@ vi.mock('@oxy.so/bloom/icons/RiSnowflakeLine', () => ({ RiSnowflakeLine: () => n
 vi.mock('@oxy.so/bloom/icons/RiSunFoggyLine', () => ({ RiSunFoggyLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSunLine', () => ({ RiSunLine: () => null }));
 
+// Every entry but `@gemies/sdk/ask/lean` draws with Bloom's cards (stubbed above).
+import '../../../src/components/charts/default-chart-cards';
 import { ToolResultCard } from '../../../src/components/thread/ToolResultCard';
 import { GemieRuntimeProvider, type GemieRuntimeHost } from '../../../src/runtime/config';
 import type { ToolCard } from '../../../src/runtime/model';
