@@ -151,6 +151,7 @@ router.post(
         targetId,
         codeHash: channelLinkCodeHash(code),
         ownerOxyUserId: sender.oxyUserId,
+        defaultBotUserId: sender.id,
       });
       res.json({ result });
     } catch (error: unknown) {

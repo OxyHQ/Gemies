@@ -86,6 +86,15 @@ export function roomRuntime(): RoomRuntime {
       const { runAgentTurn } = await import('../../tools/agent-turn.js');
       return runAgentTurn(input);
     },
+    openToolJournal: async (userId, conversationId, replyId) => {
+      const { getDb } = await import('../../../db/index.js');
+      const { openTurnToolJournal } = await import('../../../db/chat/turnToolJournalRepository.js');
+      return openTurnToolJournal(getDb(), {
+        namespace: 'room',
+        turn: [userId, conversationId, replyId],
+        authority: [userId, conversationId],
+      });
+    },
     storeReply: async (input) => {
       const { getDb } = await import('../../../db/index.js');
       for (let attempt = 1; ; attempt++) {

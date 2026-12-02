@@ -1,3 +1,5 @@
+import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
+import { EditorSelect } from './editor-select';
 import apiClient from '@/shared/api/client';
 import { errorStatus } from '@/shared/api/error-utils';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -10,7 +12,7 @@ import { confirm } from '@oxy.so/bloom/surfaces';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import { useOxy } from '@oxy.so/services/ui/client';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 
 const K = 'agents.editor.channelBindings';
@@ -25,7 +27,34 @@ interface Binding {
 
 export function AgentChannelBindingsSection({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const { isAuthenticated } = useOxy();
+  const { isAuthenticated, user } = useOxy();
+  const owned = useMyAgents();
+  const client = useQueryClient();
+  const defaultsPath = API_ROUTES.agents.sharedBotDefault;
+  const defaultKey = queryKeys.agents.sharedBotDefault(user?.id ?? '');
+  const defaults = useQuery({
+    queryKey: defaultKey,
+    queryFn: async () => (await apiClient.get<{ agentIds: (string | null)[] }>(defaultsPath)).data,
+    enabled: isAuthenticated && !!user,
+  });
+  const saveDefault = useMutation({
+    mutationFn: async (id: string) =>
+      (
+        await apiClient.put<{ agentIds: (string | null)[] }>(defaultsPath, {
+          agentId: id === 'alia' ? null : id,
+        })
+      ).data,
+    onSuccess: (saved) => client.setQueryData(defaultKey, saved),
+    onError: () => toast.error(t(`${K}.defaultFailed`)),
+  });
+  const agentIds = defaults.data?.agentIds ?? [];
+  const options = [
+    { value: 'alia', label: t(`${K}.aliaDefault`) },
+    ...(owned.value ?? [])
+      .filter((agent) => agent.ownerOxyAccountId === user?.id && agent.status === 'active')
+      .map((agent) => ({ value: agent._id, label: agent.name || agent.handle || agent.tagline })),
+  ];
+  const selected = agentIds.length === 1 ? (agentIds[0] ?? 'alia') : '';
   const path = API_ROUTES.agents.channelBindings(agentId);
   const bindings = useQuery({
     queryKey: queryKeys.agents.channelBindings(agentId),
@@ -66,6 +95,25 @@ export function AgentChannelBindingsSection({ agentId }: { agentId: string }) {
         <SettingsSkeletonRows rows={2} control="none" />
       ) : (
         <>
+          <AgentCreatorField label={t(`${K}.default`)} multiline>
+            {defaults.isPending ? (
+              <SettingsSkeletonRows rows={1} control="none" />
+            ) : defaults.isError ? (
+              <Button appearance="outline" size="sm" onPress={() => void defaults.refetch()}>
+                {t(`${K}.loadDefaultFailed`)}
+              </Button>
+            ) : agentIds.length ? (
+              <EditorSelect
+                label={t(`${K}.default`)}
+                value={selected}
+                items={options}
+                onChange={(id) => saveDefault.mutate(id)}
+                disabled={saveDefault.isPending}
+              />
+            ) : (
+              <Text variant="body-2-regular">{t(`${K}.linkForDefault`)}</Text>
+            )}
+          </AgentCreatorField>
           <AgentCreatorField label={t(`${K}.link`)} multiline>
             <Text variant="body-2-regular">{t(`${K}.howTo`)}</Text>
             <Button

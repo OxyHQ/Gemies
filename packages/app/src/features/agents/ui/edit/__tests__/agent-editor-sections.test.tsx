@@ -206,6 +206,7 @@ beforeEach(() => {
     .mockImplementation(async (url: string, config?: { params?: { path?: string } }) => {
       if (url === '/notifications/email-alerts') return { data: alerts };
       if (url.endsWith('/telegram-bot')) return { data: telegramBot };
+      if (url.endsWith('/shared-bot-default')) return { data: { agentIds: [null] } };
       if (url.endsWith('/channel-bindings')) return { data: { bindings: channelBindings } };
       if (url.endsWith('/inbox'))
         return { data: { items, heartbeat: { intervalMinutes: 60, lastHeartbeatAt } } };
@@ -782,6 +783,29 @@ describe('its own Telegram bot (ADR 0037)', () => {
 });
 
 describe('shared bot bindings', () => {
+  it('selects an owned gemie and clears it by choosing Alia', async () => {
+    mine.agents = [{ _id: 'agent-1', name: 'Scout', ownerOxyAccountId: 'A', status: 'active' }];
+    api.put
+      .mockResolvedValueOnce({ data: { agentIds: ['agent-1'] } })
+      .mockResolvedValueOnce({ data: { agentIds: [null] } });
+    const tree = await render();
+    const select = () =>
+      all(tree, 'EditorSelect').find(
+        (node) => node.props.label === 'Default gemie for my shared bots',
+      );
+    expect(select()?.props.items).toContainEqual({ value: 'agent-1', label: 'Scout' });
+    await act(async () => select()?.props.onChange('agent-1'));
+    await settle();
+    expect(api.put).toHaveBeenLastCalledWith('/agents/me/shared-bot-default', {
+      agentId: 'agent-1',
+    });
+    expect(select()?.props.value).toBe('agent-1');
+    await act(async () => select()?.props.onChange('alia'));
+    await settle();
+    expect(api.put).toHaveBeenLastCalledWith('/agents/me/shared-bot-default', { agentId: null });
+    expect(select()?.props.value).toBe('alia');
+  });
+
   it('generates a code, refreshes the linked places and removes a binding', async () => {
     const code = 'link-code-for-this-gemie';
     const path = '/agents/agent-1/channel-bindings';

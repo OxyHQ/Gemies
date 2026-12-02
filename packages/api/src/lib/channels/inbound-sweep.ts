@@ -5,6 +5,7 @@ import {
   claimChannelInbound,
   claimStalledChannelInbound,
   purgeChannelInbound,
+  releaseChannelInbound,
   renewChannelInbound,
   settleChannelInbound,
   type ChannelInboundWork,
@@ -12,7 +13,10 @@ import {
 import { log } from '../logger.js';
 import { processChannelMessage } from './inbound-handlers.js';
 import { chunkChannelReply } from './outbound.js';
-import { reserveChannelReply } from '../../db/integrations/channelReplyRepository.js';
+import {
+  failChannelInbound,
+  reserveChannelReply,
+} from '../../db/integrations/channelReplyRepository.js';
 import { wakeChannelReplyDispatcher } from './reply-dispatcher.js';
 import type { ChannelId } from './types.js';
 
@@ -31,6 +35,7 @@ async function run(work: ChannelInboundWork): Promise<void> {
   const deadline = Date.now() + RUN_MS;
   const timeout = setTimeout(() => controller.abort(new Error('Inbound turn timed out')), RUN_MS);
   let replyReserved = false;
+  let senderOxyUserId: string | null = null;
   let heartbeating = true;
   const stopHeartbeat = () => {
     heartbeating = false;
@@ -80,23 +85,31 @@ async function run(work: ChannelInboundWork): Promise<void> {
       findBotUserById(db, work.botUserId),
     ]);
     checkRunning();
+    senderOxyUserId = botUser?.isLinked ? botUser.oxyUserId : null;
+    if (work.exhausted) throw new Error('Channel turn attempts exhausted');
     if (bot?.status !== 'active' || bot.userId !== null || botUser?.botId !== bot.id) {
       throw new Error('Inbound message has no active system bot or bot user');
     }
-    try {
-      await processChannelMessage({ channelType, botUser, work, signal, sendReply: reserveReply });
-    } catch (error: unknown) {
-      if (replyReserved || signal.aborted) throw error;
-      log.webhook.error({ err: error, channelType, inboundId: work.id }, 'Channel turn failed');
-      await reserveReply('Sorry, an error occurred. Please try again.', botUser.oxyUserId);
-    }
+    await processChannelMessage({ channelType, botUser, work, signal, sendReply: reserveReply });
   };
   try {
     await Promise.race([process(), stopped]);
     if (!replyReserved) await settleChannelInbound(db, work, 'done');
   } catch (error: unknown) {
     log.webhook.error({ err: error, channelType, inboundId: work.id }, 'Inbound processing error');
-    if (!replyReserved) await settleChannelInbound(db, work, 'failed');
+    if (replyReserved) return;
+    if (work.exhausted || work.attempts >= INBOUND_MAX_ATTEMPTS) {
+      await failChannelInbound(
+        db,
+        work,
+        channelType,
+        senderOxyUserId,
+        'The shared bot could not finish this turn after recovery.',
+      );
+      wakeChannelReplyDispatcher();
+    } else {
+      await releaseChannelInbound(db, work);
+    }
   } finally {
     clearTimeout(timeout);
     stopHeartbeat();
@@ -117,7 +130,16 @@ export async function reapStalledChannelInbound(): Promise<number> {
     maxAttempts: INBOUND_MAX_ATTEMPTS,
     limit: SWEEP_BATCH,
   });
-  await Promise.all(stalled.map(run));
-  await purgeChannelInbound(db, { settledMs: SETTLED_KEPT_MS, abandonedMs: INBOUND_MAX_AGE_MS });
+  await Promise.all(
+    stalled.map((work) =>
+      run(work).catch((err: unknown) =>
+        log.webhook.warn(
+          { err, inboundId: work.id },
+          'Channel recovery lost its lease or could not commit',
+        ),
+      ),
+    ),
+  );
+  await purgeChannelInbound(db, { settledMs: SETTLED_KEPT_MS });
   return stalled.length;
 }

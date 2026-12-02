@@ -71,3 +71,7 @@ CREATE INDEX IF NOT EXISTS "channel_inbound_ready_idx" ON "channel_inbound" USIN
 ALTER TABLE "channel_inbound"
 	DROP CONSTRAINT IF EXISTS "channel_inbound_status_check",
 	ADD CONSTRAINT "channel_inbound_status_check" CHECK ("channel_inbound"."status" in ('received', 'processing', 'reply_pending', 'done', 'failed'));
+--> statement-breakpoint
+ALTER TABLE "channel_inbound" ADD COLUMN IF NOT EXISTS "turn_checkpoint" jsonb;
+--> statement-breakpoint
+ALTER TABLE "channel_inbound" ADD COLUMN IF NOT EXISTS "action_receipt" text;

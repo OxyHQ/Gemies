@@ -5905,6 +5905,18 @@
           "notNull": true,
           "default": "now()"
         },
+        "action_receipt": {
+          "name": "action_receipt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "turn_checkpoint": {
+          "name": "turn_checkpoint",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",

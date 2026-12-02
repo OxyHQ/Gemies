@@ -3,6 +3,12 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchChannelReply, drainChannelReplies } from '../../lib/channels/reply-dispatcher.js';
 import type { ChannelId, ChannelOutboundAdapter } from '../../lib/channels/types.js';
+import { openChannelTurnCheckpoint } from '../../lib/channels/channel-turn-checkpoint.js';
+import { finalizeCredits } from '../../lib/credits-manager.js';
+import { toolArgumentFingerprint } from '../../lib/tools/turn-tool-journal.js';
+import { openTurnToolJournal } from '../chat/turnToolJournalRepository.js';
+import { userCredits } from '../schema/billing.js';
+import { getOrCreateUserCredits } from '../billing/userCreditsRepository.js';
 import { closePostgres, connectPostgres } from '../index.js';
 import { upsertBotUser } from '../integrations/botRepository.js';
 import {
@@ -15,6 +21,7 @@ import {
   CHANNEL_REPLY_MAX_ATTEMPTS,
   WHATSAPP_UNCERTAIN_MS,
   claimChannelReplies,
+  failChannelInbound,
   recordChannelReplyAccepted,
   recordDiscordReplyReceipt,
   recordWhatsAppReplyStatus,
@@ -90,7 +97,7 @@ afterEach(async () => {
   await db.delete(notifications).where(eq(notifications.oxyUserId, owner));
 });
 
-async function reserve(platform: ChannelId = 'discord', chunks = ['reply']) {
+async function acceptWork(platform: ChannelId = 'discord') {
   const id = await acceptChannelInbound(
     db,
     {
@@ -106,10 +113,15 @@ async function reserve(platform: ChannelId = 'discord', chunks = ['reply']) {
   if (!id) throw new Error('inbound was not accepted');
   const work = await claimChannelInbound(db, id, now());
   if (!work) throw new Error('inbound was not claimed');
+  return work;
+}
+
+async function reserve(platform: ChannelId = 'discord', chunks = ['reply']) {
+  const work = await acceptWork(platform);
   expect(
     await reserveChannelReply(db, work, { platform, chunks, ownerOxyUserId: owner }, now()),
   ).toBe(true);
-  return id;
+  return work.id;
 }
 
 describe('durable shared-bot replies', () => {
@@ -121,6 +133,7 @@ describe('durable shared-bot replies', () => {
     const turns = await claimStalledChannelInbound(db, {
       now: now(),
       maxAgeMs: 3_600_000,
+      botId,
       maxAttempts: 2,
       limit: 5,
     });
@@ -175,6 +188,7 @@ describe('durable shared-bot replies', () => {
     }
     expect(sendText).toHaveBeenCalledTimes(1);
     expect(await readChunks(id)).toMatchObject([
+      { status: 'reserved', chunkIndex: -1 },
       { status: 'failed', lastError: 'Slack history is unavailable for this reply.' },
     ]);
     expect(await readInbound(id)).toMatchObject({ status: 'failed' });
@@ -268,6 +282,7 @@ describe('durable shared-bot replies', () => {
     await drain();
     expect(sendText).toHaveBeenCalledTimes(1);
     expect(await readChunks(id)).toMatchObject([
+      { status: 'reserved', chunkIndex: -1 },
       {
         status: 'failed',
         attempts: 1,
@@ -304,20 +319,22 @@ describe('durable shared-bot replies', () => {
     ]);
   });
 
-  it('stops at the attempt budget and notifies the owner with the failure reason', async () => {
-    sendText.mockResolvedValue({
-      channel: 'discord',
-      ok: false,
-      error: 'Discord rejected the reply (HTTP 403).',
-    });
+  it('uses the outbox for one sender notice after reply exhaustion and notifies the owner', async () => {
+    sendText.mockImplementation(async ({ text }) =>
+      text === 'first'
+        ? { channel: 'discord', ok: false, error: 'Discord rejected the reply (HTTP 403).' }
+        : { channel: 'discord', ok: true, messageId: 'failure-notice' },
+    );
     const id = await reserve('discord', ['first', 'second']);
     for (let attempt = 1; attempt <= CHANNEL_REPLY_MAX_ATTEMPTS; attempt++) {
       await drain();
       advance(120_001);
     }
+    await Promise.all([drain(), drain()]);
     await drain();
-    expect(sendText).toHaveBeenCalledTimes(CHANNEL_REPLY_MAX_ATTEMPTS);
+    expect(sendText).toHaveBeenCalledTimes(CHANNEL_REPLY_MAX_ATTEMPTS + 1);
     expect(await readChunks(id)).toMatchObject([
+      { status: 'delivered', providerMessageId: 'failure-notice', chunkIndex: -1 },
       {
         status: 'failed',
         attempts: CHANNEL_REPLY_MAX_ATTEMPTS,
@@ -336,6 +353,24 @@ describe('durable shared-bot replies', () => {
         channels: ['in_app'],
       },
     ]);
+  });
+
+  it('spends a failed notice’s own retry budget without queuing another notice', async () => {
+    sendText.mockResolvedValue({ channel: 'discord', ok: false, error: 'Discord unavailable' });
+    const id = await reserve();
+    for (let attempt = 0; attempt < 2 * CHANNEL_REPLY_MAX_ATTEMPTS; attempt++) {
+      await drain();
+      advance(120_001);
+    }
+    await drain();
+    expect(sendText).toHaveBeenCalledTimes(2 * CHANNEL_REPLY_MAX_ATTEMPTS);
+    expect(await readChunks(id)).toMatchObject([
+      { status: 'failed', attempts: CHANNEL_REPLY_MAX_ATTEMPTS, chunkIndex: -1 },
+      { status: 'failed', attempts: CHANNEL_REPLY_MAX_ATTEMPTS, chunkIndex: 0 },
+    ]);
+    expect(
+      await db.select().from(notifications).where(eq(notifications.oxyUserId, owner)),
+    ).toHaveLength(1);
   });
 
   it('resumes the first undelivered chunk after backoff without repeating previous chunks', async () => {
@@ -365,5 +400,122 @@ describe('durable shared-bot replies', () => {
     ]);
     expect(replyRetryDelay(5, 0)).toBe(60_000);
     expect(replyRetryDelay(5, 0.5)).toBe(90_000);
+  });
+});
+
+describe('durable turn checkpoints', () => {
+  const actor = { agentId: 'gemie', payerOxyUserId: owner, ownerOxyUserId: owner };
+  const action = {
+    name: 'createTicket',
+    args: { subject: 'hello', options: { b: 2, a: 1 } },
+    effect: true,
+  };
+  const reclaim = async (id: string, maxAttempts = 2) => {
+    advance(5 * 60_000);
+    const recovered = (
+      await claimStalledChannelInbound(db, {
+        now: now(),
+        maxAgeMs: 3_600_000,
+        botId,
+        maxAttempts,
+        limit: 50,
+      })
+    ).find((work) => work.id === id);
+    if (!recovered) throw new Error('turn was not reclaimed');
+    return recovered;
+  };
+
+  it('replays a completed result and the exact credit debit and rendered text after a crash', async () => {
+    await getOrCreateUserCredits(db, owner);
+    await db
+      .update(userCredits)
+      .set({ creditsFree: 100, creditsPaid: 0 })
+      .where(eq(userCredits.id, owner));
+    const first = await acceptWork();
+    const start = await openChannelTurnCheckpoint(db, first, actor, now);
+    const reservation = await start.checkpoint.reserve();
+    if (!reservation) throw new Error('credits were not reserved');
+    const effect = vi.fn(async () => ({ success: true, reference: 'ticket-1' }));
+    expect(await start.tools.run(action, effect)).toMatchObject({ reference: 'ticket-1' });
+    const generated = {
+      response: 'Created ticket-1.',
+      tokensUsed: 20,
+      modelId: 'test-model',
+      usage: { promptTokens: 10, completionTokens: 10, totalTokens: 20 },
+    };
+    await start.checkpoint.store(generated);
+    await finalizeCredits(reservation, generated.usage, generated.modelId);
+    const recovered = await openChannelTurnCheckpoint(db, await reclaim(first.id), actor, now);
+    expect(recovered.checkpoint.generated).toEqual(generated);
+    const replay = await recovered.checkpoint.reserve();
+    if (!replay) throw new Error('hold not restored');
+    expect(replay.operationId).toBe(reservation.operationId);
+    await finalizeCredits(replay, generated.usage, generated.modelId);
+    expect(
+      await recovered.tools.run(
+        { ...action, args: { options: { a: 1, b: 2 }, subject: 'hello' } },
+        effect,
+      ),
+    ).toMatchObject({ reference: 'ticket-1' });
+    expect(effect).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(userCredits).where(eq(userCredits.id, owner))).toMatchObject([
+      { creditsFree: 99 },
+    ]);
+  });
+
+  it('resumes an undispatched reservation and leaves an interrupted dispatch unconfirmed', async () => {
+    const first = await acceptWork();
+    const base = { namespace: 'channel' as const, turn: [first.id], authority: [first.id] };
+    const journal = openTurnToolJournal(db, base);
+    const fingerprint = toolArgumentFingerprint(action.name, action.args);
+    await journal.reserve(fingerprint, { name: action.name, effect: true, state: 'reserved' });
+    const other = openTurnToolJournal(db, { ...base, namespace: 'room' });
+    expect(await other.read()).toEqual({});
+    const second = await openChannelTurnCheckpoint(db, await reclaim(first.id, 3), actor, now);
+    const effect = vi.fn(async () => {
+      throw new Error('External action might have completed');
+    });
+    await expect(second.tools.run(action, effect)).rejects.toThrow('might have completed');
+    const third = await openChannelTurnCheckpoint(db, await reclaim(first.id, 3), actor, now);
+    await expect(third.tools.run(action, effect)).rejects.toThrow('could not be confirmed');
+    expect(effect).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues exactly one sender failure and owner action receipt after the second crash', async () => {
+    await getOrCreateUserCredits(db, owner);
+    await db
+      .update(userCredits)
+      .set({ creditsFree: 100, creditsPaid: 0 })
+      .where(eq(userCredits.id, owner));
+    const first = await acceptWork();
+    const started = await openChannelTurnCheckpoint(db, first, actor, now);
+    expect(await started.checkpoint.reserve()).not.toBeNull();
+    await started.tools.run(action, async () => ({ success: true }));
+    await reclaim(first.id);
+    const exhausted = await reclaim(first.id);
+    expect(exhausted.exhausted).toBe(true);
+    await failChannelInbound(
+      db,
+      exhausted,
+      'discord',
+      owner,
+      'The turn attempts were exhausted.',
+      now(),
+    );
+    await expect(
+      failChannelInbound(db, exhausted, 'discord', owner, 'same work', now()),
+    ).rejects.toThrow('lease lost');
+    await Promise.all([drain(), drain()]);
+    await drain();
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(sendText.mock.lastCall?.[0].text).toContain('I couldn’t finish');
+    expect(await readInbound(first.id)).toMatchObject({ status: 'failed' });
+    expect(await db.select().from(userCredits).where(eq(userCredits.id, owner))).toMatchObject([
+      { creditsFree: 100 },
+    ]);
+    expect(await readChunks(first.id)).toMatchObject([{ status: 'delivered', chunkIndex: -1 }]);
+    expect(
+      await db.select().from(notifications).where(eq(notifications.oxyUserId, owner)),
+    ).toMatchObject([{ body: expect.stringContaining('createTicket: Completed.') }]);
   });
 });

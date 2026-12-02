@@ -19,6 +19,7 @@
  * integrations process (`telegram/webhook.ts` there), so it is never stored.
  */
 
+import type { GeneratedAgentTurn } from '../../domain/turn-tool-journal.js';
 import {
   boolean,
   index,
@@ -234,6 +235,14 @@ export const channelInbound = pgTable(
     attempts: integer().notNull().default(0),
     leaseToken: text(),
     availableAt: timestamptz().notNull().defaultNow(),
+    actionReceipt: text(),
+    turnCheckpoint: jsonb().$type<{
+      agentId: string;
+      payerOxyUserId: string;
+      ownerOxyUserId: string;
+      creditOperationId?: string;
+      generated?: GeneratedAgentTurn;
+    }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

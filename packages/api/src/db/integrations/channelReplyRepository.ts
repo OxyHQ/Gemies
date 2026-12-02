@@ -6,11 +6,24 @@ import type { ApiDatabase, Executor } from '../index.js';
 import { createNotification } from '../notifications/notificationRepository.js';
 import { channelInbound } from '../schema/bots.js';
 import { channelReplies } from '../schema/channel-replies.js';
-import { settleChannelInbound, type ChannelInboundWork } from './channelInboundRepository.js';
+import {
+  channelTurnToolKey,
+  refundChannelTurn,
+} from '../../lib/channels/channel-turn-checkpoint.js';
+import { clearTurnToolJournal, readTurnToolRuns } from '../chat/turnToolJournalRepository.js';
+import { turnActionReceipt } from '../../domain/turn-tool-journal.js';
+import {
+  settleChannelInbound,
+  withChannelInboundLease,
+  type ChannelInboundWork,
+} from './channelInboundRepository.js';
 
 export const CHANNEL_REPLY_LEASE_MS = 45_000;
 export const CHANNEL_REPLY_MAX_ATTEMPTS = 5;
 export const WHATSAPP_UNCERTAIN_MS = 60_000;
+const FAILURE_NOTICE_INDEX = -1;
+const FAILURE_NOTICE =
+  'I couldn’t finish that reply. Check for any actions already taken before asking again.';
 const WHATSAPP_STATUS_WAIT_MS = 15 * 60_000;
 
 export type ChannelReply = typeof channelReplies.$inferSelect;
@@ -32,6 +45,23 @@ export function replyRetryDelay(attempts: number, random = Math.random()): numbe
   return Math.round(ceiling * (0.5 + 0.5 * random));
 }
 
+async function captureActionReceipt(db: Executor, inboundId: string) {
+  const key = channelTurnToolKey(inboundId);
+  const calls = Object.values(await readTurnToolRuns(db, key)).filter(
+    ({ effect, state }) => effect && state !== 'reserved',
+  );
+  await clearTurnToolJournal(db, key);
+  if (calls.length) {
+    await db
+      .update(channelInbound)
+      .set({
+        actionReceipt: turnActionReceipt(calls, true),
+        updatedAt: channelInbound.updatedAt,
+      })
+      .where(eq(channelInbound.id, inboundId));
+  }
+}
+
 /** Commit the fenced inbound transition and every outbound chunk in one transaction. */
 export async function reserveChannelReply(
   db: ApiDatabase,
@@ -42,6 +72,7 @@ export async function reserveChannelReply(
   if (!input.chunks.length) throw new Error('Cannot reserve an empty channel reply');
   return db.transaction(async (tx) => {
     if (!(await settleChannelInbound(tx, work, 'reply_pending', now))) return false;
+    await captureActionReceipt(tx, work.id);
     await tx.insert(channelReplies).values(
       input.chunks.map((body, chunkIndex) => ({
         id: randomBytes(16).toString('base64url'),
@@ -58,6 +89,69 @@ export async function reserveChannelReply(
     );
     return true;
   });
+}
+
+async function queueFailureNotice(
+  db: Executor,
+  row: Pick<ChannelReply, 'inboundId' | 'platform' | 'destination' | 'threadId' | 'ownerOxyUserId'>,
+  reason: string,
+  now?: Date,
+) {
+  await db.insert(channelReplies).values({
+    ...row,
+    id: randomBytes(16).toString('base64url'),
+    chunkIndex: FAILURE_NOTICE_INDEX,
+    body: FAILURE_NOTICE,
+    nextAttemptAt: clock(now),
+  });
+  if (!row.ownerOxyUserId) return;
+  const [inbound] = await db
+    .select({ actionReceipt: channelInbound.actionReceipt })
+    .from(channelInbound)
+    .where(eq(channelInbound.id, row.inboundId));
+  await createNotification(db, {
+    oxyUserId: row.ownerOxyUserId,
+    type: 'integration_event',
+    title: 'Shared bot reply failed',
+    body: inbound?.actionReceipt ? `${reason}\n\n${inbound.actionReceipt}` : reason,
+    channels: ['in_app'],
+    deliveryStatus: {},
+    priority: 'normal',
+    data: { platform: row.platform, inboundId: row.inboundId },
+  });
+}
+
+export async function failChannelInbound(
+  db: ApiDatabase,
+  work: ChannelInboundWork,
+  platform: ChannelId,
+  senderOxyUserId: string | null,
+  reason: string,
+  now?: Date,
+) {
+  await withChannelInboundLease(
+    db,
+    work,
+    async (tx, row) => {
+      await refundChannelTurn(tx, row.turnCheckpoint);
+      if (!(await settleChannelInbound(tx, work, 'failed', now)))
+        throw new Error('Inbound turn lease lost');
+      await captureActionReceipt(tx, work.id);
+      await queueFailureNotice(
+        tx,
+        {
+          inboundId: work.id,
+          platform,
+          destination: work.message.chatId,
+          threadId: work.message.threadId ?? null,
+          ownerOxyUserId: row.turnCheckpoint?.ownerOxyUserId ?? senderOxyUserId,
+        },
+        reason,
+        now,
+      );
+    },
+    now,
+  );
 }
 
 /** Skip other workers' rows, and admit only the earliest undelivered chunk per reply. */
@@ -254,7 +348,7 @@ export async function recordChannelReplyFailure(
       ...(final ? { body: null } : {}),
     })
     .where(eq(channelReplies.id, row.id));
-  if (!final) return;
+  if (!final || row.chunkIndex === FAILURE_NOTICE_INDEX) return;
 
   await db
     .update(channelReplies)
@@ -272,18 +366,18 @@ export async function recordChannelReplyFailure(
       ),
     );
   await settleInbound(db, row.inboundId, 'failed', now);
-  if (row.ownerOxyUserId) {
-    await createNotification(db, {
-      oxyUserId: row.ownerOxyUserId,
-      type: 'integration_event',
-      title: 'Shared bot reply failed',
-      body: reason,
-      channels: ['in_app'],
-      deliveryStatus: {},
-      priority: 'normal',
-      data: { platform: row.platform, inboundId: row.inboundId, chunk: row.chunkIndex + 1 },
-    });
-  }
+  await queueFailureNotice(
+    db,
+    {
+      inboundId: row.inboundId,
+      platform: row.platform,
+      destination: row.destination,
+      threadId: row.threadId,
+      ownerOxyUserId: row.ownerOxyUserId,
+    },
+    reason,
+    now,
+  );
 }
 
 export interface WhatsAppReplyStatus {

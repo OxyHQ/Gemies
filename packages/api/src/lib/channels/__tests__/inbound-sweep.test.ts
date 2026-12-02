@@ -7,6 +7,7 @@ const claim = vi.fn();
 const claimStalled = vi.fn();
 const renew = vi.fn();
 const settle = vi.fn();
+const release = vi.fn();
 const purge = vi.fn();
 const findBotUserById = vi.fn();
 const processChannelMessage = vi.fn<typeof HandleMessage>();
@@ -23,6 +24,7 @@ vi.mock('../../../db/integrations/channelInboundRepository.js', () => ({
   claimStalledChannelInbound: claimStalled,
   renewChannelInbound: renew,
   settleChannelInbound: settle,
+  releaseChannelInbound: release,
   purgeChannelInbound: purge,
 }));
 vi.mock('../inbound-handlers.js', () => ({ processChannelMessage }));
@@ -99,6 +101,9 @@ beforeEach(() => {
   });
   findBotUserById.mockResolvedValue({ id: 'bu-1', botId: 'bot-1' });
   processChannelMessage.mockImplementation(reply);
+  release.mockImplementation(async (_db, candidate) => {
+    if (owns(candidate)) state = 'received';
+  });
   reserve.mockImplementation(async (_db, candidate) => {
     if (!owns(candidate)) return false;
     state = 'reply_pending';
@@ -152,10 +157,10 @@ describe('inbound sweep', () => {
     expect(owns(reclaimed[0])).toBe(true);
   });
 
-  it('fails a message whose person is gone', async () => {
+  it('releases a message for recovery when the person could not be loaded', async () => {
     findBotUserById.mockResolvedValue(null);
     await processAcceptedChannelInbound(work.id);
     expect(processChannelMessage).not.toHaveBeenCalled();
-    expect(state).toBe('failed');
+    expect(state).toBe('received');
   });
 });

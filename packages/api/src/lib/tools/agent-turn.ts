@@ -44,6 +44,9 @@ import { servedModelId, servedReferenceOf } from '../models/power-levels.js';
 import { isExternalAgent, runExternalAgentTurn } from '../external-agents/turn.js';
 import type { ToolInvocation } from '../../domain/conversation.js';
 import { CANVAS_TOOL } from './canvas.js';
+import type { GeneratedAgentTurn } from '../../domain/turn-tool-journal.js';
+import { journalTurnTools, type TurnToolExecution } from './turn-tool-journal.js';
+import type { ChannelId } from '../channels/types.js';
 import { DEFAULT_CHANNEL_PROMPT } from '../channels/channel-prompt.js';
 
 /** Bounded so one turn never holds a room, or a conversation between gemies, for long. */
@@ -84,6 +87,46 @@ export function aliaReadingTools(tools: ToolSet): ToolSet {
         (name.startsWith('oxy_') && !isAliaMemoryTool(name)),
     ),
   );
+}
+
+export interface AgentTurnCheckpoint {
+  generated?: GeneratedAgentTurn;
+  reserve(): Promise<CreditReservation | null>;
+  store(result: GeneratedAgentTurn): Promise<void>;
+}
+
+export interface ChannelTurnOrigin {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly replyChannel: {
+    readonly kind: 'bot';
+    readonly platform: ChannelId;
+    readonly identityId: string;
+    readonly chatId: string;
+    readonly threadId?: string;
+  };
+}
+
+/** Shape consumed by the approvals gate when PR #196 is rebased. */
+export interface ChannelTurnApprovalOrigin {
+  readonly conversationId: string;
+  readonly requestIdentity: string;
+  readonly replyChannel: Omit<ChannelTurnOrigin['replyChannel'], 'platform' | 'threadId'> & {
+    readonly platform: 'discord';
+  };
+}
+
+async function settleGeneratedTurn(
+  reservation: CreditReservation,
+  generated: GeneratedAgentTurn,
+): Promise<AgentTurnResult> {
+  const { creditsCharged } = await finalizeCredits(reservation, generated.usage, generated.modelId);
+  return {
+    response: generated.response,
+    tokensUsed: generated.tokensUsed,
+    creditsCharged,
+    ...(generated.canvas ? { canvas: generated.canvas } : {}),
+  };
 }
 
 export interface AgentTurnResult {
@@ -166,8 +209,12 @@ export async function runAgentTurn(input: {
   channel?: {
     readonly personPresent: boolean;
     readonly preferredModel: string | null;
+    readonly origin?: ChannelTurnOrigin;
     readonly sharedMemory?: ForUserOptions['sharedChannelMemory'];
   };
+  approval?: ChannelTurnApprovalOrigin;
+  toolExecution?: TurnToolExecution;
+  checkpoint?: AgentTurnCheckpoint;
   /** A tighter limit than {@link AGENT_TIMEOUT_MS}, for a turn that shares a request's time. */
   timeoutMs?: number;
   /** Caller cancellation (for example, a newer substantive message or retracted feedback). */
@@ -179,6 +226,13 @@ export async function runAgentTurn(input: {
   const readOnlyAssistant = personAssistant && !channel;
   input.signal?.throwIfAborted();
 
+  const { checkpoint, toolExecution } = input;
+  if (checkpoint?.generated) {
+    const reservation = await checkpoint.reserve();
+    if (!reservation) throw new Error('Generated turn has no credit reservation');
+    return settleGeneratedTurn(reservation, checkpoint.generated);
+  }
+
   // An external agent (ADR 0030) is answered by the person's own daemon: no model, no tools of
   // ours, no credits. This one branch serves group rooms, conversations between gemies and any
   // other caller.
@@ -186,16 +240,24 @@ export async function runAgentTurn(input: {
     // The external task protocol has no enforceable tools-disabled mode. Keep feedback in later
     // ordinary context, without giving a daemon an unsolicited task that could execute actions.
     if (input.observation) return failed('This agent cannot receive a tool-free observation turn');
-    return runExternalAgentTurn({
-      agentId: agent._id,
-      task: input.room
-        ? `${input.room.instructions}\n\nThe message to answer: ${JSON.stringify(task)}\n\nSubsequent room observations: ${JSON.stringify(input.room.observations)}`
-        : task,
-      ...(input.history ? { history: input.history } : {}),
-      ...(observer?.onTextDelta ? { onTextDelta: observer.onTextDelta } : {}),
-      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
-      ...(input.signal ? { signal: input.signal } : {}),
-    });
+    const execute = () =>
+      runExternalAgentTurn({
+        agentId: agent._id,
+        task: input.room
+          ? `${input.room.instructions}\n\nThe message to answer: ${JSON.stringify(task)}\n\nSubsequent room observations: ${JSON.stringify(input.room.observations)}`
+          : task,
+        ...(input.history ? { history: input.history } : {}),
+        ...(observer?.onTextDelta ? { onTextDelta: observer.onTextDelta } : {}),
+        ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+        ...(input.signal ? { signal: input.signal } : {}),
+      });
+    return toolExecution
+      ? toolExecution.run(
+          { name: 'External gemie', args: { agentId: agent.id, task }, effect: true },
+          execute,
+          input.signal,
+        )
+      : execute();
   }
 
   // The gemie's remit, then — for a member of a SPACE — the space and its shared notes (ADR 0028). This
@@ -239,6 +301,7 @@ export async function runAgentTurn(input: {
         surfaceApplicationId: person.surfaceApplicationId,
         ...(person.personalization === false ? { personalization: false } : {}),
         nested: true,
+        ...(toolExecution ? { runId: toolExecution.turnId } : {}),
         inputLimits: resolved.catalogue,
         toolsEnabled: true,
         webSearch: true,
@@ -299,8 +362,9 @@ export async function runAgentTurn(input: {
 
   /** Reserved after everything that can refuse without spending. */
   input.signal?.throwIfAborted();
-  const reservation: CreditReservation | null =
-    await reserveBackgroundProductCredits(payerOxyUserId);
+  const reservation: CreditReservation | null = checkpoint
+    ? await checkpoint.reserve()
+    : await reserveBackgroundProductCredits(payerOxyUserId);
   if (!reservation) {
     log.credits.info({ agentId: agent._id, payerOxyUserId }, 'Agent turn refused: no credits');
     return failed('Not enough credits for this turn', 'insufficient_credits');
@@ -349,7 +413,9 @@ export async function runAgentTurn(input: {
     const result = streamText({
       ...turnConfig,
       messages: history,
-      tools: agentTools,
+      tools: toolExecution
+        ? journalTurnTools(agentTools, toolExecution, nameOf, agent.id)
+        : agentTools,
       ...toolRouting,
       stopWhen: stepBudget(AGENT_MAX_STEPS),
     });
@@ -413,14 +479,22 @@ export async function runAgentTurn(input: {
     const completionTokens = (usage?.outputTokens || 0) + (answerUsage?.outputTokens || 0);
     const tokensUsed = (usage?.totalTokens || 0) + (answerUsage?.totalTokens || 0);
     signal.throwIfAborted();
-    const { creditsCharged } = await finalizeCredits(
-      reservation,
-      { promptTokens, completionTokens, totalTokens: tokensUsed },
-      servedModelId(
+    const generated: GeneratedAgentTurn = {
+      response,
+      tokensUsed,
+      usage: { promptTokens, completionTokens, totalTokens: tokensUsed },
+      modelId: servedModelId(
         modelId,
         servedReferenceOf({ providerMetadata: await (owed ?? result).providerMetadata }),
       ),
-    );
+      ...(canvas.length ? { canvas } : {}),
+    };
+    if (checkpoint) {
+      if (!response.trim()) throw new Error('The channel turn did not generate a reply');
+      await checkpoint.store(generated);
+    }
+    const completed = await settleGeneratedTurn(reservation, generated);
+    const { creditsCharged } = completed;
     // Only once the charge returned: a finalize that threw is refunded below.
     settled = true;
 
@@ -450,7 +524,7 @@ export async function runAgentTurn(input: {
       );
     }
 
-    return { response, tokensUsed, creditsCharged, ...(canvas.length > 0 ? { canvas } : {}) };
+    return completed;
   } catch (error: unknown) {
     log.general.error(
       input.observation ? { agentId: agent._id } : { err: error, agentId: agent._id },
@@ -463,6 +537,6 @@ export async function runAgentTurn(input: {
     );
   } finally {
     clearTimeout(timeout);
-    if (!settled) await refundReservation(reservation);
+    if (!settled && !checkpoint) await refundReservation(reservation);
   }
 }

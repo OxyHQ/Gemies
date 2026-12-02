@@ -124,7 +124,11 @@ export async function reserveBackgroundProductCredits(userId: string, amount?: n
 }
 
 /** Resolve remote policy before taking database locks, then reserve with the job atomically. */
-export async function prepareBackgroundCreditReservation(userId: string, amount: number) {
+export async function prepareBackgroundCreditReservation(
+  userId: string,
+  amount?: number,
+  aliaRequestId?: string,
+) {
   const { reserveCredits } = await import('./credits-manager');
   const { captureCreditPriceBook } = await import('./credit-price-snapshot');
   const snapshot = configuredProductCreditAdapter()
@@ -135,6 +139,7 @@ export async function prepareBackgroundCreditReservation(userId: string, amount:
     reserveCredits(userId, amount, {
       priceBook,
       requestedModel: 'background-product-work',
+      aliaRequestId,
       productCreditSnapshot: snapshot,
       executor,
     });

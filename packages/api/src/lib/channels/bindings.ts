@@ -44,7 +44,9 @@ export async function resolveSharedBotGemie(
     });
     if (configured.kind === 'resolution_unavailable')
       throw new Error('Shared bot gemie could not be loaded');
-    return configured.kind === 'agent' && configured.agent.ownerOxyAccountId === ownerOxyUserId
+    return configured.kind === 'agent' &&
+      configured.agent.status === 'active' &&
+      configured.agent.ownerOxyAccountId === ownerOxyUserId
       ? configured.agent
       : null;
   };

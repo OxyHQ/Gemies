@@ -1439,6 +1439,11 @@
       },
       "channelBindings": {
         "title": "Shared bots",
+        "default": "Default gemie for my shared bots",
+        "aliaDefault": "Alia (default)",
+        "defaultFailed": "Could not save your default gemie.",
+        "loadDefaultFailed": "Retry loading your default gemie",
+        "linkForDefault": "Link your account to a shared bot to choose a default.",
         "link": "Link this gemie",
         "howTo": "Link your Oxy account to the bot first. Use /link in Discord, or send !link followed by the code in a WhatsApp or Slack DM. In Discord, choose Server to answer on mentions across the server. A linked channel answers automatically. Shared chats keep their own memory and use the sender’s credits.",
         "generate": "Generate link code",

@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, lte, notExists, or, sql } from 'drizzle-orm';
 import type { ChannelInboundMessage } from '../../lib/channels/types.js';
-import type { ApiDatabase } from '../index';
+import type { ApiDatabase, Executor } from '../index';
 import { botUsers, channelInbound } from '../schema/bots';
+import { channelReplies } from '../schema/channel-replies.js';
 
-type Executor = Pick<ApiDatabase, 'select' | 'insert' | 'update' | 'delete'>;
-
-interface ChannelInboundLease {
+export interface ChannelInboundLease {
   id: string;
   leaseToken: string;
 }
@@ -18,6 +17,7 @@ export interface ChannelInboundWork extends ChannelInboundLease {
   message: ChannelInboundMessage;
   createdAt: Date;
   attempts: number;
+  exhausted?: boolean;
 }
 
 interface AcceptChannelInbound {
@@ -146,6 +146,19 @@ export async function claimChannelInbound(
   return toWork(row);
 }
 
+export async function withChannelInboundLease<T>(
+  db: ApiDatabase,
+  work: ChannelInboundLease,
+  run: (tx: Executor, row: typeof channelInbound.$inferSelect) => Promise<T>,
+  now?: Date,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(channelInbound).where(ownsLease(work, now)).for('update');
+    if (!row) throw new Error('Inbound turn lease lost');
+    return run(tx, row);
+  });
+}
+
 export async function renewChannelInbound(
   db: Executor,
   work: ChannelInboundLease,
@@ -171,31 +184,49 @@ export async function settleChannelInbound(
 ): Promise<boolean> {
   const [row] = await db
     .update(channelInbound)
-    .set({ status, message: null, leaseToken: null, updatedAt: dbTime(now) })
+    .set({ status, message: null, leaseToken: null, turnCheckpoint: null, updatedAt: dbTime(now) })
     .where(ownsLease(work, now))
     .returning({ id: channelInbound.id });
   return Boolean(row);
 }
 
+export async function releaseChannelInbound(db: Executor, work: ChannelInboundLease) {
+  await db
+    .update(channelInbound)
+    .set({
+      status: 'received',
+      leaseToken: null,
+      updatedAt: dbTime(),
+      availableAt: dbTime(),
+    })
+    .where(ownsLease(work));
+}
+
 /** Recover an unclaimed message or an expired lease. Both the scan and each write check expiry. */
 export async function claimStalledChannelInbound(
   db: Executor,
-  options: { now?: Date; maxAgeMs: number; maxAttempts: number; limit: number },
+  options: { now?: Date; maxAgeMs: number; maxAttempts: number; limit: number; botId?: string },
 ): Promise<ChannelInboundWork[]> {
-  const { now, maxAgeMs, maxAttempts, limit } = options;
-  const eligible = or(
-    and(
-      eq(channelInbound.status, 'received'),
-      lte(channelInbound.availableAt, now ?? sql`statement_timestamp()`),
-    ),
-    and(
-      eq(channelInbound.status, 'processing'),
-      lte(channelInbound.updatedAt, beforeBy(CHANNEL_INBOUND_LEASE_MS, now)),
-      gt(channelInbound.updatedAt, beforeBy(maxAgeMs, now)),
+  const { now, maxAgeMs, maxAttempts, limit, botId } = options;
+  const eligible = and(
+    botId ? eq(channelInbound.botId, botId) : undefined,
+    or(
+      and(
+        eq(channelInbound.status, 'received'),
+        lte(channelInbound.availableAt, now ?? sql`statement_timestamp()`),
+      ),
+      and(
+        eq(channelInbound.status, 'processing'),
+        lte(channelInbound.updatedAt, beforeBy(CHANNEL_INBOUND_LEASE_MS, now)),
+      ),
     ),
   );
   const candidates = await db
-    .select({ id: channelInbound.id, attempts: channelInbound.attempts })
+    .select({
+      id: channelInbound.id,
+      attempts: channelInbound.attempts,
+      expired: sql<boolean>`${channelInbound.updatedAt} <= ${now ? sql`${new Date(now.getTime() - maxAgeMs).toISOString()}::timestamptz` : beforeBy(maxAgeMs)}`,
+    })
     .from(channelInbound)
     .where(eligible)
     .orderBy(asc(channelInbound.availableAt))
@@ -207,20 +238,14 @@ export async function claimStalledChannelInbound(
       eq(channelInbound.attempts, row.attempts),
       eligible,
     );
-    if (row.attempts >= maxAttempts) {
-      await db
-        .update(channelInbound)
-        .set({ status: 'failed', message: null, leaseToken: null, updatedAt: dbTime(now) })
-        .where(stillEligible);
-      continue;
-    }
+    const exhausted = row.attempts >= maxAttempts || (row.attempts > 0 && row.expired);
     const [won] = await db
       .update(channelInbound)
-      .set(nextLease(now))
+      .set({ ...nextLease(now), ...(exhausted ? { attempts: row.attempts } : {}) })
       .where(stillEligible)
       .returning();
     const work = toWork(won);
-    if (work) claimed.push(work);
+    if (work) claimed.push({ ...work, ...(exhausted ? { exhausted: true } : {}) });
   }
   return claimed;
 }
@@ -228,24 +253,24 @@ export async function claimStalledChannelInbound(
 /** Clear expired payloads while retaining their provider dedupe keys. */
 export async function purgeChannelInbound(
   db: Executor,
-  options: { now?: Date; settledMs: number; abandonedMs: number },
+  options: { now?: Date; settledMs: number },
 ): Promise<void> {
-  const { now, settledMs, abandonedMs } = options;
-  await db
-    .update(channelInbound)
-    .set({ status: 'failed', message: null, leaseToken: null, updatedAt: dbTime(now) })
-    .where(
-      and(
-        eq(channelInbound.status, 'processing'),
-        lte(channelInbound.updatedAt, beforeBy(abandonedMs, now)),
+  const { now, settledMs } = options;
+  await db.delete(channelInbound).where(
+    and(
+      inArray(channelInbound.status, ['done', 'failed']),
+      lt(channelInbound.updatedAt, beforeBy(settledMs, now)),
+      notExists(
+        db
+          .select({ id: channelReplies.id })
+          .from(channelReplies)
+          .where(
+            and(
+              eq(channelReplies.inboundId, channelInbound.id),
+              inArray(channelReplies.status, ['reserved', 'sending']),
+            ),
+          ),
       ),
-    );
-  await db
-    .delete(channelInbound)
-    .where(
-      and(
-        inArray(channelInbound.status, ['done', 'failed']),
-        lt(channelInbound.updatedAt, beforeBy(settledMs, now)),
-      ),
-    );
+    ),
+  );
 }

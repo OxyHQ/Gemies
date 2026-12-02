@@ -1,7 +1,7 @@
 import { and, eq, gt, like, lte, sql } from 'drizzle-orm';
 import type { ApiDatabase } from '../index.js';
 import { agentMemoryDocuments, agentMemoryJournal } from '../schema/agent-runtime.js';
-import { agents } from '../schema/agents.js';
+import { findActiveOwnedSharedBotGemie, seedSharedBotDefault } from './botRepository.js';
 import { channelBindingCodes, channelBindings } from '../schema/channel-bindings.js';
 
 export type ChannelBinding = typeof channelBindings.$inferSelect;
@@ -43,10 +43,10 @@ export async function createChannelBindingCode(
 /** A successful claim spends the code even if the target is already occupied. */
 export async function redeemChannelBindingCode(
   db: ApiDatabase,
-  input: Target & { codeHash: string; ownerOxyUserId: string },
+  input: Target & { codeHash: string; ownerOxyUserId: string; defaultBotUserId?: string },
   now?: Date,
 ): Promise<'linked' | 'occupied' | 'invalid'> {
-  const { codeHash, ownerOxyUserId, ...target } = input;
+  const { codeHash, ownerOxyUserId, defaultBotUserId, ...target } = input;
   return db.transaction(async (tx) => {
     const [claimed] = await tx
       .delete(channelBindingCodes)
@@ -59,11 +59,7 @@ export async function redeemChannelBindingCode(
       )
       .returning({ agentId: channelBindingCodes.agentId });
     if (!claimed) return 'invalid';
-    const [agent] = await tx
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.id, claimed.agentId), eq(agents.ownerOxyAccountId, ownerOxyUserId)))
-      .for('share');
+    const agent = await findActiveOwnedSharedBotGemie(tx, claimed.agentId, ownerOxyUserId);
     if (!agent) return 'invalid';
     const [binding] = await tx
       .insert(channelBindings)
@@ -72,7 +68,10 @@ export async function redeemChannelBindingCode(
         target: [channelBindings.platform, channelBindings.scope, channelBindings.targetId],
       })
       .returning({ id: channelBindings.id });
-    return binding ? 'linked' : 'occupied';
+    if (!binding) return 'occupied';
+    if (defaultBotUserId)
+      await seedSharedBotDefault(tx, defaultBotUserId, ownerOxyUserId, agent.id);
+    return 'linked';
   });
 }
 

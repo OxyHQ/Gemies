@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { getDb } from '../../db/index.js';
 import {
   setBotUserAuthToken,
@@ -17,13 +17,15 @@ import type { ChannelId } from './types.js';
 import { log } from '../logger.js';
 import { publishConversation } from '../realtime/conversations.js';
 import { runAgentTurn, type AgentTurnMessage } from '../tools/agent-turn.js';
+import { openChannelTurnCheckpoint } from './channel-turn-checkpoint.js';
 import { channelMessageAllowed, resolveSharedBotGemie } from './bindings.js';
 
 /** Give verified private senders personal context and bound guild channels shared context. */
 export async function processChannelMessage(input: {
   channelType: ChannelId;
   botUser: BotUserRow;
-  work: Pick<ChannelInboundWork, 'message' | 'createdAt'>;
+  work: Pick<ChannelInboundWork, 'message' | 'createdAt'> &
+    Partial<Pick<ChannelInboundWork, 'id' | 'leaseToken' | 'attempts'>>;
   signal: AbortSignal;
   sendReply: (text: string, ownerOxyUserId?: string | null) => Promise<boolean>;
 }): Promise<void> {
@@ -118,20 +120,66 @@ export async function processChannelMessage(input: {
 
   signal.throwIfAborted();
   await getOrCreateUserCredits(oxyUserId);
+  const durable =
+    work.id && work.leaseToken
+      ? await openChannelTurnCheckpoint(
+          db,
+          { id: work.id, leaseToken: work.leaseToken, attempts: work.attempts },
+          {
+            agentId: agent.id,
+            payerOxyUserId: oxyUserId,
+            ownerOxyUserId: ownerOxyUserId ?? oxyUserId,
+          },
+        )
+      : undefined;
+  const messageId = message.messageId ?? work.id;
+  const origin = messageId
+    ? {
+        conversationId:
+          conversationId ??
+          `channel:${createHash('sha256')
+            .update(JSON.stringify([channelType, botUser.botId, message.chatId, message.threadId]))
+            .digest('hex')}`,
+        messageId,
+        replyChannel: {
+          kind: 'bot' as const,
+          platform: channelType,
+          identityId: botUser.id,
+          chatId: message.chatId,
+          ...(message.threadId ? { threadId: message.threadId } : {}),
+        },
+      }
+    : undefined;
   const outcome = await runAgentTurn({
     agent,
+    ...(origin &&
+      channelType === 'discord' && {
+        approval: {
+          conversationId: origin.conversationId,
+          requestIdentity: origin.messageId,
+          replyChannel: {
+            kind: 'bot' as const,
+            platform: 'discord' as const,
+            identityId: origin.replyChannel.identityId,
+            chatId: origin.replyChannel.chatId,
+          },
+        },
+      }),
+    checkpoint: durable?.checkpoint,
+    toolExecution: durable?.tools,
     task: message.text,
     person,
     payerOxyUserId: oxyUserId,
     history,
     signal,
     channel: {
+      origin,
       personPresent,
       preferredModel: configured ? null : botUser.preferredModel,
       sharedMemory,
     },
   });
-  if (outcome.failure === 'model_unavailable') {
+  if (outcome.failure === 'model_unavailable' && !durable) {
     await sendReply('Sorry, no AI models are available right now.');
     return;
   }

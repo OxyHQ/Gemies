@@ -39,6 +39,50 @@ tool calls. The Discord Gateway also shares one network address across all of it
    [Outbox repository](../../packages/api/src/db/integrations/channelReplyRepository.ts#L38) ·
    [Dispatch worker](../../packages/api/src/lib/channels/reply-dispatcher.ts#L21)
 
+4. **Write the sender’s default from Shared bots settings.** The authenticated
+   `PUT /agents/me/shared-bot-default` sets an active, owned gemie on the caller’s linked shared
+   bot-user rows. A null `agentId` selects Alia. Discord’s successful `/link` fills an empty
+   preference on that sender’s row in the same transaction. The resolver rechecks ownership and
+   active status, so stale preferences fall through to Alia. The resolved `agent.id` and
+   `channel.origin` travel together into `runAgentTurn`. The latter contains `conversationId`,
+   `messageId` and the verified `replyChannel`. Discord also supplies the matching `approval`
+   input shape from PR #196, with the provider message ID in `requestIdentity`.
+5. **Resume turns under the same identity and credit operation.** The inbound ID stays stable
+   across leases. A reclaimed channel turn must still resolve to the same gemie, payer and owner
+   before it can read its prior result. A single tracked credit operation keyed
+   `channel:<inboundId>:inference` is reserved with the checkpoint in one transaction. Generated
+   text, usage and model are saved before settling. Recovery reuses them and replays settlement
+   against that operation. Terminal failure refunds an unsettled hold in the failure transaction.
+6. **Share the tool journal introduced by #197.** Rooms and channels use
+   [turn-tool-journal.ts](../../packages/api/src/lib/tools/turn-tool-journal.ts) and
+   [turnToolJournalRepository.ts](../../packages/api/src/db/chat/turnToolJournalRepository.ts).
+   Reserve the canonical tool-identity and argument fingerprint before dispatch. Commit a
+   separate dispatch marker before calling the external tool. A reservation without that marker
+   can be resumed. A completed result is replayed. A dispatch with a missing result is unconfirmed,
+   so even an effect that may have succeeded is never called again on recovery. A recovered turn
+   that dispatched any effect also refuses new effectful fingerprints.
+7. **Notify both parties when recovery runs out.** Turn exhaustion and reply exhaustion each
+   converge on one terminal transaction. The sender notice occupies the inbound’s unique
+   failure slot in the same outbox and uses the same provider reconciliation. The owner receives
+   the reason and a receipt with tool names and outcomes where known. That receipt contains no
+   tool arguments or raw results and survives long enough to explain a later outbox failure.
+   The notice has a retry budget of its own. If the provider continues rejecting sends, the
+   notice can fail while the owner’s notification remains available.
+
+### Shared journal API
+
+- `openTurnToolJournal(db, { namespace, turn, authority }, write?)` exposes
+  `read`, `reserve`, `begin` and `finish` over the server-only `chat_host_results` namespace.
+  Use `channel` with the inbound ID or `room` with the stable reply ID scoped to the user and
+  conversation. A caller can supply its own transaction boundary. The repository also exports
+  the equivalent primitives for callers that commit room receipts with journal writes.
+- `createTurnToolExecution(turnId, journal, prior)` exposes `run(call, execute, signal?)`
+  and `settle()`. `toolArgumentFingerprint(identity, args)` canonicalizes JSON object keys.
+  `journalTurnTools(tools, execution, nameOf, agentId)` wraps the tools sent to inference.
+- #197 should use these shared APIs on rebase and retain its room-specific transcript and
+  receipt handling. #196 can consume the existing `approval` projection and `agent.id`
+  when its optional gate is present.
+
 ## Consequences
 
 - **Discord** supplies a deterministic chunk nonce and sends with `enforce_nonce: true`. The
@@ -71,7 +115,9 @@ tool calls. The Discord Gateway also shares one network address across all of it
   [Meta Message Status Webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status)
 
 The provider responses and terminal states are stored together. Chunk text is cleared when it
-reaches a terminal state, and terminal inbound dedupe keys and their outbox metadata are kept for
+reaches a terminal state. A completed generation can be replayed after a crash. A stream interrupted
+before it finishes may need fresh inference, with completed effects replayed from the journal.
+Terminal inbound dedupe keys and their outbox metadata are kept for
 eight days. Telegram’s separate Bot API inbox and gemie turn protocol continue under ADR 0037.
 
 ## Alternatives considered
@@ -84,6 +130,7 @@ provider.
 ## Enforcement
 
 API Postgres tests cover the inbound transition, crash recovery, lease takeover, chunk ordering,
-owner notifications, retry timing, and resolver precedence. HTTP tests cover independent senders
+owner and sender failure notices, checkpointed tools and credits, and resolver precedence. HTTP
+and editor tests cover setting and clearing the default. HTTP tests also cover independent senders
 sharing one proxy, rate-limit telemetry, and Discord’s nonce forwarding. The migration journal
 and lock checks validate migration 0186.

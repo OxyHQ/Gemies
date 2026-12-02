@@ -1,5 +1,6 @@
 import { TEST_CHARACTER } from '../../db/__tests__/support/agent-character';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import express, { type RequestHandler } from 'express';
 import { and, asc, eq } from 'drizzle-orm';
 
 /**
@@ -27,6 +28,13 @@ import { and, asc, eq } from 'drizzle-orm';
  * `refundReservation` run for real against the real table.
  */
 
+vi.mock('../../middleware/auth.js', () => ({
+  authenticateToken: ((req, _res, next) => {
+    const id = req.get('x-fixture-user');
+    if (id) Object.assign(req, { user: { id }, accessToken: 'test-session' });
+    next();
+  }) satisfies RequestHandler,
+}));
 vi.mock('@oxy.so/core/server', () => ({ verifySecret: vi.fn(() => false) }));
 // Background product credits read `lib/oxy.ts` only when a product adapter is
 // configured, which this file never does; the real module would construct an
@@ -115,7 +123,20 @@ import { userCredits } from '../../db/schema/billing.js';
 import { messages } from '../../db/schema/chat.js';
 import { getOrCreateUserCredits } from '../../db/billing/userCreditsRepository.js';
 import { resolveStoredModel } from '../../lib/chat-core.js';
-import type { BotUserRow } from '../../db/integrations/botRepository.js';
+import {
+  findBotUserById,
+  linkBotUser,
+  upsertBotUser,
+  type BotUserRow,
+} from '../../db/integrations/botRepository.js';
+import { bots, channelInbound } from '../../db/schema/bots.js';
+import {
+  acceptChannelInbound,
+  claimChannelInbound,
+  claimStalledChannelInbound,
+} from '../../db/integrations/channelInboundRepository.js';
+import channelBindingsRouter from '../agents/channel-bindings.js';
+import * as agentTurn from '../../lib/tools/agent-turn.js';
 import { resolveSharedBotGemie } from '../../lib/channels/bindings.js';
 import type { GemieBotRow } from '../../db/integrations/gemieBotRepository.js';
 import type { ChannelInboundMessage } from '../../lib/channels/types.js';
@@ -409,6 +430,172 @@ describe('processChannelMessage — the system bot', () => {
       await answerSystemBot(withDefault, { ...guild, mentionsBot: false }),
     ).not.toHaveBeenCalled();
     expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it('writes and clears the authenticated default, rejects foreign and inactive gemies, and ignores stale ownership', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY ??= 'a'.repeat(64);
+    const owner = await account(100, 0);
+    const other = await account(100, 0);
+    const own = (await gemieBot(owner)).agentId;
+    const foreign = (await gemieBot(other)).agentId;
+    const offline = (await gemieBot(owner)).agentId;
+    await db.update(agents).set({ status: 'offline' }).where(eq(agents.id, offline));
+    const [bot] = await db
+      .insert(bots)
+      .values({
+        platform: 'discord',
+        botId: `${SUITE}-default`,
+        name: 'Default fixture',
+        botToken: 'fixture',
+        status: 'active',
+      })
+      .returning();
+    const sender = await upsertBotUser(db, {
+      botId: bot.id,
+      platform: 'discord',
+      platformUserId: `${SUITE}-default-sender`,
+      chatId: 'target',
+    });
+    await linkBotUser(db, sender.id, { oxyUserId: owner });
+    const readSender = async () => (await findBotUserById(db, sender.id))!;
+    const app = express().use(express.json(), channelBindingsRouter);
+    const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+      const started = app.listen(0, '127.0.0.1', () => resolve(started));
+    });
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('test server unavailable');
+      const url = `http://127.0.0.1:${address.port}/me/shared-bot-default`;
+      const put = (agentId: string | null, authenticated = true) =>
+        fetch(url, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authenticated ? { 'x-fixture-user': owner } : {}),
+          },
+          body: JSON.stringify({ agentId }),
+        });
+      expect((await put(own, false)).status).toBe(401);
+      for (const id of [foreign, offline, 'missing-gemie'])
+        expect((await put(id)).status).toBe(404);
+      expect(await (await put(own)).json()).toEqual({ agentIds: [own] });
+      expect(
+        await resolveSharedBotGemie(
+          db,
+          'discord',
+          { ...message, platformUserId: sender.platformUserId },
+          await readSender(),
+        ),
+      ).toMatchObject({ agent: { id: own }, binding: null });
+      const prompt = {
+        ...message,
+        platformUserId: sender.platformUserId,
+        messageId: 'checkpoint-message',
+      };
+      const inbound = await acceptChannelInbound(db, {
+        kind: 'system',
+        dedupeKey: `${SUITE}-checkpoint`,
+        channelType: 'discord',
+        botId: bot.id,
+        botUserId: sender.id,
+        message: prompt,
+      });
+      const work = inbound && (await claimChannelInbound(db, inbound));
+      if (!work) throw new Error('inbound not claimed');
+      const linked = await readSender();
+      const run = vi.spyOn(agentTurn, 'runAgentTurn');
+      await expect(
+        processChannelMessage({
+          channelType: 'discord',
+          botUser: linked,
+          work,
+          signal: new AbortController().signal,
+          sendReply: async () => {
+            throw new Error('worker died before outbox reservation');
+          },
+        }),
+      ).rejects.toThrow('worker died before outbox reservation');
+      await db
+        .update(channelInbound)
+        .set({ updatedAt: new Date(Date.now() - 301_000) })
+        .where(eq(channelInbound.id, work.id));
+      const recovered = (
+        await claimStalledChannelInbound(db, {
+          maxAgeMs: 3_600_000,
+          botId: bot.id,
+          maxAttempts: 2,
+          limit: 50,
+        })
+      ).find(({ id }) => id === work.id);
+      if (!recovered) throw new Error('inbound not recovered');
+      vi.mocked(streamText).mockClear();
+      const send = vi.fn(async () => true);
+      await processChannelMessage({
+        channelType: 'discord',
+        botUser: await readSender(),
+        work: recovered,
+        signal: new AbortController().signal,
+        sendReply: send,
+      });
+      const origin = {
+        conversationId: expect.any(String),
+        requestIdentity: prompt.messageId,
+        replyChannel: {
+          kind: 'bot',
+          platform: 'discord',
+          identityId: sender.id,
+          chatId: prompt.chatId,
+        },
+      };
+      expect(run).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          agent: expect.objectContaining({ id: own }),
+          approval: origin,
+          channel: expect.objectContaining({
+            origin: {
+              conversationId: expect.any(String),
+              messageId: prompt.messageId,
+              replyChannel: origin.replyChannel,
+            },
+          }),
+        }),
+      );
+      expect(streamText).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledExactlyOnceWith('an answer', owner);
+      expect(await balanceOf(owner)).toEqual({ free: 99, paid: 0 });
+      expect(await (await put(null)).json()).toEqual({ agentIds: [null] });
+      expect((await readSender()).answeringAgentId).toBeNull();
+      for (const [id, scope] of [
+        [own, 'channel'],
+        [offline, 'dm'],
+      ] as const) {
+        const codeHash = `${SUITE}-link-${scope}`;
+        await createChannelBindingCode(db, {
+          codeHash,
+          agentId: id,
+          ownerOxyUserId: owner,
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+        const result = await redeemChannelBindingCode(db, {
+          platform: 'discord',
+          scope,
+          targetId: `${SUITE}-${scope}`,
+          codeHash,
+          ownerOxyUserId: owner,
+          defaultBotUserId: sender.id,
+        });
+        expect(result).toBe(scope === 'channel' ? 'linked' : 'invalid');
+        expect((await readSender()).answeringAgentId).toBe(own);
+      }
+      expect((await put(own)).status).toBe(200);
+      await db.update(agents).set({ ownerOxyAccountId: other }).where(eq(agents.id, own));
+      expect(await resolveSharedBotGemie(db, 'discord', message, await readSender())).toMatchObject(
+        { agent: { id: ALIA_GEMIE_ID } },
+      );
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await db.delete(bots).where(eq(bots.id, bot.id));
+    }
   });
 
   it('gives unlinked senders a link in private without starting inference or loading tools', async () => {
