@@ -1,3 +1,4 @@
+import { bindApprovalTarget, declareToolEffect } from '../agent/tool-effects.js';
 /**
  * `sendMessage` — a gemie writes to another gemie (ADR 0042), as a person writes to someone.
  *
@@ -20,7 +21,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { tool, type ToolSet } from 'ai';
+import { tool, type ToolExecutionOptions, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { findAgentById } from '../../db/agents/agentRepository.js';
 import { getDb } from '../../db/index.js';
@@ -103,19 +104,22 @@ function ownGemiesLine(gemies: readonly OwnGemie[]): string {
  * The gemie `to` names: an id as it is, else one of the person's own gemies by @handle or name.
  * A name that fits several is refused with their names, never guessed.
  */
-async function resolveRecipient(
-  to: string,
-  options: SendMessageOptions,
-): Promise<{ id: string } | { error: string }> {
-  if ((await findAgentById(getDb(), to)) !== null) return { id: to };
-  const named = gemiesNamed(await writableGemies(options), to);
-  if (named.length === 1) return { id: named[0]!.id };
+async function resolveRecipient(to: string, options: SendMessageOptions) {
+  const db = getDb();
+  const address = to.trim();
+  const byId = await findAgentById(db, address);
+  if (byId) return { agent: byId };
+  const gemies = await writableGemies(options);
+  const named = address.startsWith('@')
+    ? gemies.filter((gemie) => gemie.handle?.toLowerCase() === address.slice(1).toLowerCase())
+    : gemiesNamed(gemies, address);
   if (named.length > 1) {
     return {
       error: `Several gemies are called that: ${named.map((gemie) => `${gemie.name} (${gemie.id})`).join(', ')}. Ask the person which one.`,
     };
   }
-  return { error: 'Gemie not found' };
+  const agent = named[0] && (await findAgentById(db, named[0].id));
+  return agent ? { agent } : { error: 'Gemie not found' };
 }
 
 /** Why the recipient's gate refuses what the turn carries, in words the writer acts on; or null. */
@@ -160,80 +164,119 @@ export async function buildSendMessageTool(options: SendMessageOptions): Promise
     info: gemieInfo(options.from, agentPromptName(options.from)),
   };
 
+  // The approval classifier and delivery must use the same resolution for this invocation.
+  const recipients = new WeakMap<
+    ToolExecutionOptions,
+    { to: string; recipient: ReturnType<typeof resolveRecipient> }
+  >();
+  const recipientFor = (to: string, invocation?: ToolExecutionOptions) => {
+    if (!invocation) return resolveRecipient(to, options);
+    const cached = recipients.get(invocation);
+    if (cached?.to === to) return cached.recipient;
+    const recipient = resolveRecipient(to, options);
+    recipients.set(invocation, { to, recipient });
+    return recipient;
+  };
+  const recipientId = async (args: Record<string, unknown>, invocation?: ToolExecutionOptions) =>
+    typeof args.to === 'string' ? (await recipientFor(args.to, invocation)).agent?._id : undefined;
+
   return {
-    [SEND_MESSAGE_TOOL]: tool({
-      description:
-        'continues' in delivery
-          ? 'Write to the gemie you are talking to again, in your conversation with it. Its answer reaches you afterwards. Write once per turn, with everything it needs.'
-          : "Talk to the person's other gemies and to the agents they connected (a coding agent such as Claude Code or Codex on their computer), and to public gemies: write to one in your conversation with it, as a person writes to someone. When the person asks you to talk to, ask or tell another gemie or agent, this is how. It does not answer here: when it answers, you read its answer and continue — write to it again, or tell the person what you found. It cannot see this chat, so put everything it needs in `text`. After writing, tell the person briefly whom you wrote to and why; do not wait or guess its answer. " +
-            'Find others with `searchAgents` (for example Sindi for anything about housing).' +
-            own,
-      inputSchema: z.object({
-        to: z
-          .string()
-          .min(1)
-          .describe(
-            'The gemie to write to: its id, its @handle, or its name as the person says it',
-          ),
-        text: z
-          .string()
-          .min(1)
-          .describe('The message, with everything the gemie needs to answer it'),
-      }),
-      execute: async ({ to, text }) => {
-        try {
-          const resolved = await resolveRecipient(to, options);
-          if ('error' in resolved) return { error: resolved.error };
-          const { id } = resolved;
-          if (
-            id === options.from._id ||
-            (options.allowedAgentIds !== undefined && !options.allowedAgentIds.includes(id))
-          ) {
-            return { error: 'That is not a gemie you can write to' };
-          }
-          const found = await findAgentById(getDb(), id);
-          if (
-            found === null ||
-            (await canReachAgent(found, {
-              oxyUserId: options.person.oxyUserId,
-              accessToken: options.person.accessToken,
-              surfaceApplicationId: options.person.surfaceApplicationId,
-            })) !== 'reachable'
-          ) {
-            return { error: 'Gemie not found' };
-          }
-          const recipient = await attachAgentIdentity(found);
-          const refused = await gateRefusal(recipient, options);
-          if (refused !== null) return { error: refused };
-          const info = gemieInfo(recipient, agentPromptName(recipient));
-          const sent =
+    [SEND_MESSAGE_TOOL]: bindApprovalTarget(
+      declareToolEffect(
+        tool({
+          description:
             'continues' in delivery
-              ? await delivery.continues(text)
-              : await sendGemieMessage({
-                  userId: options.person.oxyUserId,
-                  from,
-                  to: { agent: recipient, info },
-                  text,
-                  originConversationId: delivery.startsIn,
+              ? 'Write to the gemie you are talking to again, in your conversation with it. Its answer reaches you afterwards. Write once per turn, with everything it needs.'
+              : "Talk to the person's other gemies and to the agents they connected (a coding agent such as Claude Code or Codex on their computer), and to public gemies: write to one in your conversation with it, as a person writes to someone. When the person asks you to talk to, ask or tell another gemie or agent, this is how. It does not answer here: when it answers, you read its answer and continue — write to it again, or tell the person what you found. It cannot see this chat, so put everything it needs in `text`. After writing, tell the person briefly whom you wrote to and why; do not wait or guess its answer. " +
+                'Find others with `searchAgents` (for example Sindi for anything about housing).' +
+                own,
+          inputSchema: z.object({
+            to: z
+              .string()
+              .min(1)
+              .describe(
+                'The gemie to write to: its id, its @handle, or its name as the person says it',
+              ),
+            text: z
+              .string()
+              .min(1)
+              .describe('The message, with everything the gemie needs to answer it'),
+          }),
+          execute: async ({ to, text }, invocation) => {
+            try {
+              const selection = recipientFor(to, invocation);
+              recipients.delete(invocation);
+              const resolved = await selection;
+              if (!resolved.agent) return { error: resolved.error };
+              const { agent: found } = resolved;
+              const id = found._id;
+              if (
+                id === options.from._id ||
+                (options.allowedAgentIds !== undefined && !options.allowedAgentIds.includes(id))
+              ) {
+                return { error: 'That is not a gemie you can write to' };
+              }
+              if (
+                (await canReachAgent(found, {
+                  oxyUserId: options.person.oxyUserId,
+                  accessToken: options.person.accessToken,
                   surfaceApplicationId: options.person.surfaceApplicationId,
-                  ...(options.person.personalization === false
-                    ? { personalization: false as const }
-                    : {}),
-                });
-          if ('error' in sent) return { error: sent.error };
-          return {
-            status: 'sent',
-            conversationId: sent.conversationId,
-            // The chain its events carry, so the person's chat follows this exchange and no other.
-            chainId: sent.chainId,
-            from: from.info,
-            to: info,
-          };
-        } catch (error: unknown) {
-          log.general.error({ err: error, to }, 'sendMessage failed');
-          return { error: getErrorMessage(error) };
-        }
-      },
-    }),
+                })) !== 'reachable'
+              ) {
+                return { error: 'Gemie not found' };
+              }
+              const recipient = await attachAgentIdentity(found);
+              const refused = await gateRefusal(recipient, options);
+              if (refused !== null) return { error: refused };
+              const info = gemieInfo(recipient, agentPromptName(recipient));
+              const sent =
+                'continues' in delivery
+                  ? await delivery.continues(text)
+                  : await sendGemieMessage({
+                      userId: options.person.oxyUserId,
+                      from,
+                      to: { agent: recipient, info },
+                      text,
+                      originConversationId: delivery.startsIn,
+                      surfaceApplicationId: options.person.surfaceApplicationId,
+                      ...(options.person.personalization === false
+                        ? { personalization: false as const }
+                        : {}),
+                    });
+              if ('error' in sent) return { error: sent.error };
+              return {
+                status: 'sent',
+                conversationId: sent.conversationId,
+                // The chain its events carry, so the person's chat follows this exchange and no other.
+                chainId: sent.chainId,
+                from: from.info,
+                to: info,
+              };
+            } catch (error: unknown) {
+              log.general.error({ err: error, to }, 'sendMessage failed');
+              return { error: getErrorMessage(error) };
+            }
+          },
+        }),
+        async (args, { invocation }) => {
+          if (
+            typeof args.to !== 'string' ||
+            options.from.ownerOxyAccountId !== options.person.oxyUserId
+          )
+            return 'outgoing';
+          const { agent: recipient } = await recipientFor(args.to, invocation);
+          return recipient?.ownerOxyAccountId === options.person.oxyUserId &&
+            recipient.identity?.source === 'oxy' &&
+            options.from.identity.source === 'oxy'
+            ? 'internal'
+            : 'outgoing';
+        },
+        {
+          connector: 'gemies',
+          recipient: recipientId,
+        },
+      ),
+      recipientId,
+    ),
   };
 }

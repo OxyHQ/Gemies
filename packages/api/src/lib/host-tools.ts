@@ -1,3 +1,4 @@
+import { declareToolEffect } from './agent/tool-effects.js';
 /**
  * Host tools: UI effects the embedding app performs on the person's screen
  * (Alia ADR 0020 §6, `docs/agent-embedding.md` §2).
@@ -157,48 +158,51 @@ export function buildHostTools(
   for (const definition of host.tools) {
     if (definition.awaitsResult && !awaited) continue;
     const validator = jsonObjectSchemaToZod(definition.inputSchema);
-    tools[hostToolName(host.app, definition.name)] = tool({
-      description: `[In the app on the person's screen] ${definition.description}`,
-      inputSchema: jsonSchema<Record<string, unknown>>(definition.inputSchema, {
-        validate: (value) => {
-          const parsed = validator.safeParse(value);
-          return parsed.success
-            ? { success: true, value: parsed.data as Record<string, unknown> }
-            : { success: false, error: new Error('Input does not match the host tool schema') };
+    tools[hostToolName(host.app, definition.name)] = declareToolEffect(
+      tool({
+        description: `[In the app on the person's screen] ${definition.description}`,
+        inputSchema: jsonSchema<Record<string, unknown>>(definition.inputSchema, {
+          validate: (value) => {
+            const parsed = validator.safeParse(value);
+            return parsed.success
+              ? { success: true, value: parsed.data as Record<string, unknown> }
+              : { success: false, error: new Error('Input does not match the host tool schema') };
+          },
+        }),
+        execute: async (
+          input: Record<string, unknown>,
+          { toolCallId, abortSignal }: { toolCallId: string; abortSignal?: AbortSignal },
+        ) => {
+          const action = {
+            eventVersion: 1,
+            toolCallId,
+            app: host.app,
+            name: definition.name,
+            input,
+          };
+          if (!definition.awaitsResult || !awaited) {
+            emitter.emit('alia.host_action', action);
+            return HOST_TOOL_DISPATCHED;
+          }
+          const key = {
+            turnId: awaited.turn.id,
+            toolCallId,
+            authorityKey: awaited.turn.authorityKey,
+          };
+          try {
+            await awaited.results.open(key);
+          } catch {
+            return { status: 'failed', detail: 'The app could not be asked.' };
+          }
+          emitter.emit('alia.host_action', { ...action, awaitsResult: true, turnId: key.turnId });
+          const answer = await awaited.results.wait(key, abortSignal);
+          return answer ? hostOutcomeResult(answer) : HOST_RESULT_STALE;
         },
+        // An image result (a screenshot) reaches the model as the image itself, in this turn only.
+        toModelOutput: ({ output }) => hostToolModelOutput(output),
       }),
-      execute: async (
-        input: Record<string, unknown>,
-        { toolCallId, abortSignal }: { toolCallId: string; abortSignal?: AbortSignal },
-      ) => {
-        const action = {
-          eventVersion: 1,
-          toolCallId,
-          app: host.app,
-          name: definition.name,
-          input,
-        };
-        if (!definition.awaitsResult || !awaited) {
-          emitter.emit('alia.host_action', action);
-          return HOST_TOOL_DISPATCHED;
-        }
-        const key = {
-          turnId: awaited.turn.id,
-          toolCallId,
-          authorityKey: awaited.turn.authorityKey,
-        };
-        try {
-          await awaited.results.open(key);
-        } catch {
-          return { status: 'failed', detail: 'The app could not be asked.' };
-        }
-        emitter.emit('alia.host_action', { ...action, awaitsResult: true, turnId: key.turnId });
-        const answer = await awaited.results.wait(key, abortSignal);
-        return answer ? hostOutcomeResult(answer) : HOST_RESULT_STALE;
-      },
-      // An image result (a screenshot) reaches the model as the image itself, in this turn only.
-      toModelOutput: ({ output }) => hostToolModelOutput(output),
-    });
+      'unknown',
+    );
   }
   return tools;
 }

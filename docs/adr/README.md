@@ -100,6 +100,7 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0040 — Realtime over one socket: an account log, typed frames, the turn on SSE](./0040-realtime-over-one-socket.md).
 - [0041 — Voice turns are delegated to the turn pipeline; the voice is a Kaana catalogue default](./0041-voice-turns-are-delegated-to-the-turn-pipeline.md).
 - [0042 — Gemies talk to each other in conversations, not through a tool](./0042-gemies-talk-in-conversations.md). Supersedes ADR 0020 §5 (`consultAgent`) and ADR 0028 §6's `askAlia`.
+- [0044 — Human approval for outgoing actions and payments](./0044-action-approvals.md). Supersedes ADR 0020 §3.
 
 - [0046 — Shared bots queue replies until the provider confirms delivery](./0046-durable-shared-bot-replies.md).
 

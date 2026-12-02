@@ -1,3 +1,4 @@
+import { computerCommandEffect } from '../../agent/tool-effects.js';
 /**
  * The `computer` family as the model sees it, and the client as the host sees
  * it — with the host replaced by a double, so this suite needs no network.
@@ -166,32 +167,30 @@ describe('the computer tools', () => {
 
 describe('the risk of each computer call', () => {
   it('reads autonomously, changes at R1, and flags a background process (R2)', () => {
-    expect(classifyActionRisk('computer_status', {}).riskLevel).toBe('R0');
-    expect(classifyActionRisk('list_computer_files', {}).riskLevel).toBe('R0');
-    expect(classifyActionRisk('read_computer_file', { path: '/workspace/a' }).riskLevel).toBe('R0');
-    expect(classifyActionRisk('computer_start', {}).riskLevel).toBe('R1');
-    expect(
-      classifyActionRisk('write_computer_file', { path: '/workspace/a', text: 'x' }).riskLevel,
-    ).toBe('R1');
-    expect(classifyActionRisk('run_computer_command', { command: 'npm test' }).riskLevel).toBe(
+    expect(classifyActionRisk('read', {}).riskLevel).toBe('R0');
+    expect(classifyActionRisk('read', {}).riskLevel).toBe('R0');
+    expect(classifyActionRisk('read', { path: '/workspace/a' }).riskLevel).toBe('R0');
+    expect(classifyActionRisk('internal', {}).riskLevel).toBe('R1');
+    expect(classifyActionRisk('internal', { path: '/workspace/a', text: 'x' }).riskLevel).toBe(
       'R1',
     );
+    expect(classifyActionRisk('internal', { command: 'npm test' }).riskLevel).toBe('R1');
     expect(
-      classifyActionRisk('run_computer_command', { command: 'npm start', background: true })
-        .riskLevel,
+      classifyActionRisk(computerCommandEffect({ background: true }), {
+        command: 'npm start',
+        background: true,
+      }).riskLevel,
     ).toBe('R2');
   });
 
   it('still blocks a destructive command, sandbox or not', () => {
-    expect(
-      classifyActionRisk('run_computer_command', { command: 'rm -rf /workspace' }).riskLevel,
-    ).toBe('R3');
+    expect(classifyActionRisk('internal', { command: 'rm -rf /workspace' }).riskLevel).toBe('R3');
   });
 
   it('offers no rollback window it cannot honour', () => {
-    expect(
-      classifyActionRisk('write_computer_file', { path: '/workspace/a', text: 'x' }).reversible,
-    ).toBe(false);
+    expect(classifyActionRisk('internal', { path: '/workspace/a', text: 'x' }).reversible).toBe(
+      false,
+    );
   });
 });
 

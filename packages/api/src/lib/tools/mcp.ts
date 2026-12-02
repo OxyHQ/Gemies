@@ -12,6 +12,7 @@
  * (`untrustedPlainText`), so nothing invisible or outsized reaches the prompt.
  */
 
+import { bindApprovalTarget, declareToolEffect } from '../agent/tool-effects.js';
 import { integrationsFetch } from '../integrations-client.js';
 import { tool, type ToolSet } from 'ai';
 import { getDb } from '../../db/index.js';
@@ -19,7 +20,7 @@ import {
   listRunnableMcpServersForUser,
   type McpServerRow,
 } from '../../db/integrations/mcpServerRepository.js';
-import { integrationsConfigFor } from '../mcp-connector-config.js';
+import { curatedEntryOf, integrationsConfigFor } from '../mcp-connector-config.js';
 import type { McpServerTool } from '../../db/schema/integrations.js';
 import { log } from '../logger.js';
 import { TTLCache } from '../ttl-cache.js';
@@ -125,20 +126,38 @@ function createServerTool(
 ) {
   let inputSchema;
   try {
-    inputSchema = jsonSchemaToZod(mcpTool.inputSchema as Record<string, any>);
+    inputSchema = jsonSchemaToZod(mcpTool.inputSchema as Record<string, unknown>);
   } catch {
     inputSchema = jsonSchemaToZod({});
   }
 
-  return tool({
+  const built = tool({
     description: `[${untrustedPlainText(displayName, 120)}] ${
       untrustedPlainText(mcpTool.description, MAX_TOOL_DESCRIPTION) || mcpTool.name
     }`,
     inputSchema,
     execute: async (args: unknown) => {
-      return callServerTool(oxyUserId, server, mcpTool.name, args as Record<string, any>);
+      return callServerTool(oxyUserId, server, mcpTool.name, args as Record<string, unknown>);
     },
   });
+  return bindApprovalTarget(
+    declareToolEffect(
+      built,
+      mcpTool.readOnlyHint === true &&
+        mcpTool.destructiveHint !== true &&
+        curatedEntryOf(server) !== undefined
+        ? 'read'
+        : 'unknown',
+      {
+        connector:
+          server.registryId ??
+          (server.configUrl && URL.canParse(server.configUrl)
+            ? new URL(server.configUrl).host
+            : server.id),
+      },
+    ),
+    () => JSON.stringify([server.id, server.transport, server.configUrl, mcpTool.name]),
+  );
 }
 
 /**
@@ -151,7 +170,7 @@ async function callServerTool(
   oxyUserId: string,
   server: McpServerRow,
   toolName: string,
-  args: Record<string, any>,
+  args: Record<string, unknown>,
 ): Promise<string> {
   const response = await integrationsFetch(
     oxyUserId,

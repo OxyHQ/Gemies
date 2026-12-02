@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -114,36 +115,39 @@ const SHAPES: Partial<Record<(typeof CANVAS_TYPES)[number], z.ZodType>> = {
 /** The canvas tool's name, as the pipeline grants it and a turn's tool calls carry it. */
 export const CANVAS_TOOL = 'canvas';
 
-export const canvasTool = tool({
-  description:
-    'Show rich content the person can open and export: a report (markdown), slide deck, dashboard, chart, table, code, form or image. Not for a simple text answer. To revise one, call again with the same title and type.',
-  inputSchema: z.object({
-    type: z.enum(CANVAS_TYPES),
-    title: z.string(),
-    data: z
-      .any()
-      .describe(
-        'chart: { chartType: "bar"|"line"|"pie", labels, datasets: [{ label, values }] }, one value per label. table: { headers, rows }, one cell per header. code: { language, code }. form: { fields }. image: { url, alt? }. markdown: { content }. artifact: { content, language? }. deck: { slides: [{ title, subtitle?, bullets?, body?, notes? }] }. dashboard: { widgets: [{ kind: "stat", label, value, delta? } | { kind: "chart", title?, chartType, labels, datasets (one value per label) } | { kind: "table", title?, headers, rows (one cell per header) } | { kind: "text", title?, content }] }',
-      ),
-  }),
-  execute: async ({ type, title, data }) => {
-    const shape = SHAPES[type];
-    if (shape) {
-      const parsed = shape.safeParse(data);
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        return {
-          error: `The ${type} was not drawn: ${issue ? `${issue.path.join('.') || 'data'}: ${issue.message}` : 'its data is invalid'}. Send it again in the shape the tool describes.`,
-        };
+export const canvasTool = declareToolEffect(
+  tool({
+    description:
+      'Show rich content the person can open and export: a report (markdown), slide deck, dashboard, chart, table, code, form or image. Not for a simple text answer. To revise one, call again with the same title and type.',
+    inputSchema: z.object({
+      type: z.enum(CANVAS_TYPES),
+      title: z.string(),
+      data: z
+        .any()
+        .describe(
+          'chart: { chartType: "bar"|"line"|"pie", labels, datasets: [{ label, values }] }, one value per label. table: { headers, rows }, one cell per header. code: { language, code }. form: { fields }. image: { url, alt? }. markdown: { content }. artifact: { content, language? }. deck: { slides: [{ title, subtitle?, bullets?, body?, notes? }] }. dashboard: { widgets: [{ kind: "stat", label, value, delta? } | { kind: "chart", title?, chartType, labels, datasets (one value per label) } | { kind: "table", title?, headers, rows (one cell per header) } | { kind: "text", title?, content }] }',
+        ),
+    }),
+    execute: async ({ type, title, data }) => {
+      const shape = SHAPES[type];
+      if (shape) {
+        const parsed = shape.safeParse(data);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          return {
+            error: `The ${type} was not drawn: ${issue ? `${issue.path.join('.') || 'data'}: ${issue.message}` : 'its data is invalid'}. Send it again in the shape the tool describes.`,
+          };
+        }
+        data = parsed.data;
       }
-      data = parsed.data;
-    }
-    return {
-      id: randomUUID(),
-      type,
-      title,
-      data,
-      message: 'Canvas component created',
-    };
-  },
-});
+      return {
+        id: randomUUID(),
+        type,
+        title,
+        data,
+        message: 'Canvas component created',
+      };
+    },
+  }),
+  'internal',
+);

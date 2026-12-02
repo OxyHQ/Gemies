@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { canonicalCapabilityJson } from '@oxy.so/contracts';
 import type { ToolSet } from 'ai';
 import type { TurnToolRun, TurnToolRuns } from '../../domain/turn-tool-journal.js';
-import { inheritToolEffects, isTurnReadOnlyTool } from '../agent/tool-effects.js';
+import { inheritToolEffects, toolEffectOf } from '../agent/tool-effects.js';
 import { LOAD_TOOLS_TOOL } from '../tool-budget.js';
 
 export interface TurnToolJournal {
@@ -120,7 +120,7 @@ export function journalTurnTools(
                 name: nameOf(name),
                 identity: `${agentId}:${name}`,
                 args,
-                effect: !isTurnReadOnlyTool(name, tool),
+                effect: toolEffectOf(tool)?.effect !== 'read',
               },
               (operationId) =>
                 Promise.resolve(execute(args, { ...options, toolCallId: operationId })),

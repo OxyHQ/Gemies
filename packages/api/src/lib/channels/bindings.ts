@@ -27,7 +27,7 @@ export function findDiscordChannelBinding(db: ApiDatabase, chatId: string) {
   return findChannelBinding(db, { platform: 'discord', scope: 'channel', targetId: chatId });
 }
 
-/** The authenticated bot-user preference from PR #196 is the default for this sender. */
+/** Resolve the binding hierarchy for the verified sender before the turn starts. */
 export async function resolveSharedBotGemie(
   db: ApiDatabase,
   platform: ChannelId,

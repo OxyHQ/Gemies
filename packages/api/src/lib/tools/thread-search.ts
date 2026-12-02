@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * The agent looking back through its OWN thread with this person.
  *
@@ -49,58 +50,61 @@ import { getErrorMessage } from '../errors/index.js';
 const MAX_HITS = 10;
 
 export const createSearchThreadTool = (oxyUserId: string, agentId: string) =>
-  tool({
-    description:
-      'Search everything said earlier in THIS conversation, including turns far above what you can currently see. Use it whenever the person refers to something from before — a decision, a name, a preference, a link — rather than saying you do not remember. EVERY word in the query must appear in the message, so search for one or two distinctive words the person would actually have written, never a whole question.',
+  declareToolEffect(
+    tool({
+      description:
+        'Search everything said earlier in THIS conversation, including turns far above what you can currently see. Use it whenever the person refers to something from before — a decision, a name, a preference, a link — rather than saying you do not remember. EVERY word in the query must appear in the message, so search for one or two distinctive words the person would actually have written, never a whole question.',
 
-    inputSchema: z.object({
-      query: z
-        .string()
-        .describe(
-          'One or two distinctive words that would appear in the message. All of them must be present, so more words means fewer results — not more. Quotes match a phrase; a leading minus excludes a word.',
-        ),
-    }),
+      inputSchema: z.object({
+        query: z
+          .string()
+          .describe(
+            'One or two distinctive words that would appear in the message. All of them must be present, so more words means fewer results — not more. Quotes match a phrase; a leading minus excludes a word.',
+          ),
+      }),
 
-    execute: async ({ query }) => {
-      try {
-        const trimmed = query.trim();
-        if (trimmed === '') {
-          return { results: [], message: 'Nothing was searched for.' };
+      execute: async ({ query }) => {
+        try {
+          const trimmed = query.trim();
+          if (trimmed === '') {
+            return { results: [], message: 'Nothing was searched for.' };
+          }
+
+          const hits = await searchThread(getDb(), {
+            oxyUserId,
+            agentId,
+            query: trimmed,
+            limit: MAX_HITS,
+          });
+
+          return {
+            results: hits.map((hit) => ({
+              role: hit.role,
+              text: hit.text,
+              at: hit.createdAt.toISOString(),
+            })),
+            /**
+             * An empty result gets a SENTENCE, not just an empty array.
+             *
+             * A model handed `{ results: [] }` reliably decides the tool is
+             * broken and either retries the same query or apologises for a
+             * failure that did not happen. Saying what an empty result MEANS —
+             * and that every word had to be present, which is the thing a model
+             * typing a sentence gets wrong — turns it into an answer it can act
+             * on.
+             */
+            ...(hits.length === 0
+              ? {
+                  message:
+                    'No message in this conversation contains ALL of those words. That is an answer, not a failure — the search works. Try fewer, more distinctive words: every word in the query has to be present, so a question finds nothing.',
+                }
+              : {}),
+          };
+        } catch (error: unknown) {
+          log.chat.error({ err: error, agentId }, 'Thread search failed');
+          return { results: [], error: getErrorMessage(error) };
         }
-
-        const hits = await searchThread(getDb(), {
-          oxyUserId,
-          agentId,
-          query: trimmed,
-          limit: MAX_HITS,
-        });
-
-        return {
-          results: hits.map((hit) => ({
-            role: hit.role,
-            text: hit.text,
-            at: hit.createdAt.toISOString(),
-          })),
-          /**
-           * An empty result gets a SENTENCE, not just an empty array.
-           *
-           * A model handed `{ results: [] }` reliably decides the tool is
-           * broken and either retries the same query or apologises for a
-           * failure that did not happen. Saying what an empty result MEANS —
-           * and that every word had to be present, which is the thing a model
-           * typing a sentence gets wrong — turns it into an answer it can act
-           * on.
-           */
-          ...(hits.length === 0
-            ? {
-                message:
-                  'No message in this conversation contains ALL of those words. That is an answer, not a failure — the search works. Try fewer, more distinctive words: every word in the query has to be present, so a question finds nothing.',
-              }
-            : {}),
-        };
-      } catch (error: unknown) {
-        log.chat.error({ err: error, agentId }, 'Thread search failed');
-        return { results: [], error: getErrorMessage(error) };
-      }
-    },
-  });
+      },
+    }),
+    'read',
+  );

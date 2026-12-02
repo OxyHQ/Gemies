@@ -1,5 +1,6 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 /** Durable attention and continuations. Events are acknowledged in the same transaction. */
-import { check, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { createdAt, generatedId, timestamptz, updatedAt } from '@oxy.so/db';
 
@@ -19,6 +20,7 @@ export const agentWorkItems = pgTable(
     dueAt: timestamptz().notNull(),
     rootId: text().notNull(),
     sourceSessionId: text(),
+    approvalScope: jsonb().$type<ApprovalScope>(),
     sourceToolCallId: text(),
     sessionId: text(),
     status: text({ enum: ['pending', 'running', 'completed', 'failed', 'cancelled'] })

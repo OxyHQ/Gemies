@@ -72,7 +72,7 @@
 import { asSchema, tool, type Tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 
-import { declareReadOnly } from './agent/tool-effects.js';
+import { declareToolEffect } from './agent/tool-effects.js';
 import { isAliaMemoryTool } from './tools/oxy-tool-names.js';
 import {
   requestInputBudgetBytes,
@@ -781,7 +781,7 @@ function createLoadToolsTool(state: LoaderState): Tool {
     return fitsCount(1) ? 'size_limit' : 'tool_limit';
   };
 
-  return declareReadOnly(
+  return declareToolEffect(
     tool({
       description:
         "Load tools from the person's connected apps (listed in the system prompt) so you can call them from your next step. " +
@@ -916,6 +916,7 @@ function createLoadToolsTool(state: LoaderState): Tool {
         };
       },
     }),
+    'read',
   );
 }
 

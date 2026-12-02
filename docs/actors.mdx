@@ -93,10 +93,11 @@ External MCP/OAuth connections and other Alia capability families retain their
 existing configuration. The historical app-level table has no runtime readers
 or writers and does not grant access.
 
-## No agent asks for approval
+## Approval for outgoing actions
 
-This migration adds no approval prompt. Existing product constraints, bounded
-operations, R0–R3 runtime policy and threat-detector blocking stay in force.
+A gemie's owner can enable action approvals in its settings. The setting is off
+by default. When enabled, the person approves drafts that send in their name
+or spend their money. Existing authority and operation limits apply in both modes.
 Asking for missing information with `askUserQuestion` remains an ordinary
 question. See [Governance](./agents.md#governance).
 

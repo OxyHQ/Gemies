@@ -55,7 +55,7 @@ prompt and a new gemie in the sidebar.
      issued; a read-only agent never asks; the capability is negotiated (`auth-ok.features`), so an
      older Gemies or daemon simply never asks. The events carry their own names, `alia.cli_permission_*`,
      not the retired `alia.approval_*` of ADR 0020 §3, which stays in force: no agent of Gemies asks
-     the person for approval, and `__tests__/noApprovals.test.ts` keeps that so. This is the third-party CLI's own question to its own
+     the person for approval through this event. Gemies action approvals use [ADR 0044](./0044-action-approvals.md). This is the third-party CLI's own question to its own
      user about their own computer: not an Oxy grant, consent or "reauthorise".
    - **Codex has no such hook** in `codex exec`; it keeps `sandbox_mode` (ADR 0031). `codex app-server`
      would be the way in.

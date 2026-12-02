@@ -1,4 +1,5 @@
 import { AgentChannelBindingsSection } from '@/features/agents/ui/edit/sections/agent-channel-bindings-section';
+import { AgentApprovalSettings } from './agent-approval-settings';
 import { AgentAccountsSection } from '@/features/agents/ui/edit/sections/agent-accounts-section';
 import { AgentConnectorsSection } from '@/features/agents/ui/edit/sections/agent-connectors-section';
 import { AgentHearsSection } from '@/features/agents/ui/edit/sections/agent-hears-section';
@@ -16,7 +17,7 @@ import type { AvatarCharacter } from '@oxy.so/bloom/agent-avatar';
  * remembers about the person.
  *
  * A gemie with no Oxy account (an external agent, ADR 0036) has only what needs none: the connectors
- * it may use, which reach it as its tools (ADR 0039). The rest is Gemies' runtime, which it never
+ * it may use (ADR 0039), and action approval for Gemies tools. The rest is Gemies' runtime, which it never
  * enters.
  */
 export function AgentEditorSections({
@@ -32,10 +33,17 @@ export function AgentEditorSections({
   /** Whether the gemie IS an Oxy account. */
   hasAccount: boolean;
 }) {
-  if (!hasAccount) return <AgentConnectorsSection agentId={agentId} name={name} />;
+  if (!hasAccount)
+    return (
+      <>
+        <AgentApprovalSettings agentId={agentId} />
+        <AgentConnectorsSection agentId={agentId} name={name} />
+      </>
+    );
   return (
     <>
       <AgentWorkSection agentId={agentId} name={name} />
+      <AgentApprovalSettings agentId={agentId} />
       <AgentAccountsSection agentId={agentId} name={name} />
       <AgentTelegramBotSection agentId={agentId} name={name} look={look} />
       <AgentChannelBindingsSection key={agentId} agentId={agentId} />

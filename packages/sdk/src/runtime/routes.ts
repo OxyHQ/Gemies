@@ -11,6 +11,11 @@
  */
 export const API_ROUTES = {
   chat: '/v1/chat/completions',
+  actionApprovals: {
+    list: '/v1/action-approvals',
+    decide: (id: string, decision: 'approve' | 'reject') =>
+      `/v1/action-approvals/${encodeURIComponent(id)}/${decision}`,
+  },
   /** The answer to an awaited host action, read by the turn that is waiting for it. */
   hostResults: (turnId: string) => `/v1/chat/turns/${encodeURIComponent(turnId)}/host-results`,
   /** The person's folders and projects (`runtime/collections.ts`). */

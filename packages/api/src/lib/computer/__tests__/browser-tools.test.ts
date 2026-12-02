@@ -1,3 +1,4 @@
+import { resolveToolEffect } from '../../agent/tool-effects.js';
 /**
  * The agent's browser as the model sees it — tools, labels, refusals, risk —
  * and the client's browser calls as the host sees them.
@@ -7,7 +8,7 @@ import type { ToolExecutionOptions } from 'ai';
 import { classifyActionRisk } from '../../agent/governance.js';
 import { FIXED_FAMILY_TOOLS } from '../../../domain/capability-grants.js';
 import { BROWSER_TOOL_NAMES, WEB_UNTRUSTED_HEADER, buildBrowserTools } from '../browser-tools.js';
-import { HttpComputerClient, agentActorId } from '../computer-client.js';
+import { type ComputerClient, HttpComputerClient, agentActorId } from '../computer-client.js';
 import { GemiesOsError } from '../computer-errors.js';
 import { COMPUTER_TOOL_NAMES, buildComputerTools } from '../computer-tools.js';
 import { HostWaker } from '../host-waker.js';
@@ -140,28 +141,20 @@ describe('the browser tools', () => {
 });
 
 describe('browser risk', () => {
-  it('lets the agent look on its own', () => {
+  it('preserves direct browsing when approvals are off and requires takeover for inputs when enabled', async () => {
+    const tools = buildBrowserTools({ client: {} as ComputerClient, actorId: 'owner' });
     for (const name of ['browser_read', 'browser_screenshot', 'browser_scroll']) {
-      expect(classifyActionRisk(name, {}).riskLevel).toBe('R0');
+      expect(classifyActionRisk(await resolveToolEffect(tools[name], {}), {}).riskLevel).toBe('R0');
     }
-  });
-
-  it('lets it navigate and click as R1', () => {
-    for (const name of ['browser_open', 'browser_click', 'browser_close']) {
-      expect(classifyActionRisk(name, { url: 'https://example.com' }).riskLevel).toBe('R1');
+    for (const name of ['browser_open', 'browser_close', 'browser_click']) {
+      expect(classifyActionRisk(await resolveToolEffect(tools[name], {}), {}).riskLevel).toBe('R1');
     }
-  });
-
-  it('asks before typing or pressing Enter in the background, not with the person in the chat', () => {
-    expect(classifyActionRisk('browser_type', { text: 'x' }).riskLevel).toBe('R2');
-    expect(classifyActionRisk('browser_type', { text: 'x' }, { attended: true }).riskLevel).toBe(
-      'R1',
-    );
-    expect(classifyActionRisk('browser_key', { key: 'Enter' }).riskLevel).toBe('R2');
-    expect(classifyActionRisk('browser_key', { key: 'Enter' }, { attended: true }).riskLevel).toBe(
-      'R1',
-    );
-    expect(classifyActionRisk('browser_key', { key: 'Tab' }).riskLevel).toBe('R1');
+    for (const name of ['browser_click', 'browser_type', 'browser_key']) {
+      expect(
+        classifyActionRisk(await resolveToolEffect(tools[name], {}, { approvals: true }), {})
+          .riskLevel,
+      ).toBe('R3');
+    }
   });
 });
 

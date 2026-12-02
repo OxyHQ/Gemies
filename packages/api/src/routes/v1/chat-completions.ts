@@ -1,3 +1,7 @@
+import { usableMessageId } from '../../domain/conversation.js';
+import { approvalReplyChannel } from '../../lib/approvals/channel-reply.js';
+import { chatActionApprovalGate, type ActionApprovalGate } from '../../lib/approvals/policy.js';
+import { wakeActionApprovals } from '../../lib/approvals/worker.js';
 import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import { safeRefund } from '../../lib/credits-manager.js';
@@ -62,6 +66,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
   const sse = new SSEWriter(res);
   let coordinatedTurn: CoordinatedAgentTurn | null = null;
   let controlIdentity: TurnIdentity | undefined;
+  let approvalGate: ActionApprovalGate | undefined;
   let observation:
     | ReturnType<ReturnType<typeof chatTurnControl>['observer']['observe']>
     | undefined;
@@ -347,8 +352,34 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       }
     }
 
+    // The turn's attachments: the gates of a gemie it writes to apply to them (`sendMessage`).
+    const turnAttachments = ctx.featureUses.filter((use) => isAttachmentFeature(use.feature));
+    const owner = turnOwnerId(req);
+    const replyChannel = conversationId ? approvalReplyChannel(req, conversationId) : undefined;
+    const userMessages = messages.filter((message) => message.role === 'user');
+    const latest = userMessages.at(-1);
+    if (latest && owner && conversationId && (isDirectUserSession || replyChannel)) {
+      const requestText =
+        typeof latest.content === 'string'
+          ? latest.content
+          : (latest.content
+              ?.filter((part) => part.type === 'text')
+              .map((part) => part.text)
+              .join('\n') ?? '');
+      approvalGate = chatActionApprovalGate(linkedAgent, owner, requestText, {
+        conversationId,
+        // Older clients omit IDs. The user-message history stays stable on regeneration.
+        requestIdentity: usableMessageId(latest.id) ?? userMessages,
+        replyChannel,
+        attachments: turnAttachments,
+        assistantMessageId,
+        surfaceApplicationId: ctx.surfaceApplicationId,
+        mcpServerId: mcpServerId ?? undefined,
+      });
+    }
+
     if (agentRuntimeEnabled && presentPersonId) {
-      const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
+      const lastUserMessage = latest;
       const task =
         typeof lastUserMessage?.content === 'string'
           ? lastUserMessage.content
@@ -369,6 +400,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         agent: linkedAgent,
         oxyUserId: presentPersonId,
         conversationId,
+        approvalScope: approvalGate?.descendantScope,
         task,
       });
       if (body.stream) {
@@ -460,8 +492,6 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
     // Assemble all tools via the unified pipeline
     const sseEmitter = createResponseSSEEmitter(res, sse.ensureHeaders);
-    // The turn's attachments: the gates of a gemie it writes to apply to them (`sendMessage`).
-    const turnAttachments = ctx.featureUses.filter((use) => isAttachmentFeature(use.feature));
     let assembled: Awaited<ReturnType<typeof ToolPipeline.forUser>>;
     try {
       assembled = req.machineCredential
@@ -469,6 +499,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         : await ToolPipeline.forUser({
             userId: req.user?.id ?? req.channelContext?.accountId ?? '',
             accessToken: req.accessToken,
+            approvalGate,
             isDirectSession: isDirectUserSession,
             personPresent,
             // A session acts for the person holding it, and a verified channel for its person; an
@@ -669,6 +700,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       convertedMessages,
       truncatedTools,
       toolRouting,
+      approvalGate,
       toolNameMapping,
       systemPromptTokens,
       requestedModel,
@@ -765,6 +797,16 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     );
     clearTimeout(globalTimer);
     observation?.stop();
+    if (approvalGate?.stopped) {
+      await approvalGate
+        .park()
+        .then(() => {
+          void wakeActionApprovals();
+        })
+        .catch((err: unknown) =>
+          log.v1.warn({ err, requestId }, 'Could not park the approval origin'),
+        );
+    }
     if (controlIdentity) {
       await chatTurnControl()
         .repository.finish(controlIdentity, requestId, completed)

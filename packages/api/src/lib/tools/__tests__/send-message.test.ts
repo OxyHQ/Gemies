@@ -1,3 +1,5 @@
+import { ActionApprovalGate, applyApprovalPolicy } from '../../approvals/policy.js';
+import { resolveToolEffect } from '../../agent/tool-effects.js';
 /**
  * `sendMessage` (ADR 0042): a gemie writes to another, and the tool returns at once.
  *
@@ -15,6 +17,7 @@ const H = vi.hoisted(() => ({
   people: [] as unknown[],
   reach: 'reachable' as string,
   sent: [] as Array<Record<string, unknown>>,
+  drafts: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock('../../agent-features.js', async (importOriginal) => {
@@ -32,11 +35,23 @@ vi.mock('../../agent-features.js', async (importOriginal) => {
     },
   };
 });
+vi.mock('../../../db/approvals/actionApprovalRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../db/approvals/actionApprovalRepository.js')>()),
+  findOriginApproval: async () => null,
+  draftUnlessVetoed: async (_db: unknown, draft: Record<string, unknown>) => {
+    H.drafts.push(draft);
+    return { row: { ...draft, id: 'approval-1', status: 'pending' } };
+  },
+}));
+vi.mock('../../realtime/conversations.js', () => ({ publishConversation: async () => undefined }));
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/agentRepository.js', () => ({
-  findAgentById: async (_db: unknown, id: string) =>
-    id === 'missing' ? null : { ...SINDI, _id: id },
-  listActiveAgentsByAuthor: async () => [],
+  findAgentById: vi.fn(async (_db: unknown, id: string) => {
+    if (id === SINDI._id)
+      return { ...SINDI, identity: { source: 'oxy' }, ownerOxyAccountId: 'different-owner' };
+    return [WRITER, ...OWNED].find((agent) => agent._id === id) ?? null;
+  }),
+  listActiveAgentsByAuthor: async () => OWNED,
 }));
 vi.mock('../../agent-account.js', () => ({ canReachAgent: async () => H.reach }));
 vi.mock('../../agent-identity.js', async (importOriginal) => ({
@@ -69,7 +84,21 @@ const SINDI = {
   name: 'Sindi',
   featureGates: { 'attachments.documents': { app: 'homiio', feature: 'files' } },
 };
-const WRITER = { _id: 'writer', name: 'Pepe', handle: 'pepe', color: null, character: null };
+const WRITER = {
+  _id: 'writer',
+  name: 'Pepe',
+  handle: 'pepe',
+  color: null,
+  character: null,
+  ownerOxyAccountId: 'person-1',
+  identity: { source: 'oxy' },
+};
+const OWNED = [
+  { ...WRITER, _id: 'owned', handle: 'scout-bot', name: 'Research Scout' },
+  { ...WRITER, _id: 'alex-1', handle: 'alex-one', name: 'Alex' },
+  { ...WRITER, _id: 'alex-2', handle: 'alex-two', name: 'Alex' },
+  { ...WRITER, _id: 'other-scout', handle: 'another-bot', name: 'scout-bot' },
+];
 const person = {
   oxyUserId: 'person-1',
   accessToken: 'PERSON-TOKEN',
@@ -83,6 +112,7 @@ beforeEach(() => {
   H.sequence.length = 0;
   H.people.length = 0;
   H.sent.length = 0;
+  H.drafts.length = 0;
   H.check = null;
   H.reach = 'reachable';
 });
@@ -187,4 +217,52 @@ describe('continuing a chain', () => {
       error: 'You already wrote this turn.',
     });
   });
+});
+
+it('exempts hosted gemies of the same owner by id, handle, or name and gates ambiguity', async () => {
+  const tools = await buildSendMessageTool({
+    person,
+    from: WRITER as never,
+    delivery: { startsIn: 'chat-1' },
+  });
+  const args = { to: 'sindi', text: 'Send the report' };
+  expect(await resolveToolEffect(tools.sendMessage, args)).toBe('outgoing');
+  expect(await resolveToolEffect(tools.sendMessage, { ...args, to: 'owned' })).toBe('internal');
+  const direct = await buildSendMessageTool({
+    person,
+    from: WRITER as never,
+    delivery: { startsIn: 'chat-1' },
+  });
+  applyApprovalPolicy(direct, undefined, async () => false);
+  expect(await direct.sendMessage.execute?.(args, { toolCallId: 'c', messages: [] })).toMatchObject(
+    {
+      status: 'sent',
+    },
+  );
+  expect(H.drafts).toEqual([]);
+
+  const approvalGate = new ActionApprovalGate({
+    oxyUserId: person.oxyUserId,
+    agentId: WRITER._id,
+    origin: 'chat',
+    originId: 'chat-1:message-1',
+    conversationId: 'chat-1',
+  });
+  applyApprovalPolicy(tools, approvalGate, async () => true);
+  for (const to of ['owned', '@scout-bot', 'Research Scout']) {
+    expect(
+      await tools.sendMessage.execute?.({ ...args, to }, { toolCallId: to, messages: [] }),
+    ).toMatchObject({ status: 'sent', to: { id: 'owned' } });
+  }
+  expect(H.sent).toHaveLength(4);
+  expect(H.drafts).toEqual([]);
+
+  const ambiguous = { ...args, to: 'Alex' };
+  expect(
+    await tools.sendMessage.execute?.(ambiguous, { toolCallId: 'ambiguous', messages: [] }),
+  ).toMatchObject({ status: 'awaiting_approval', approvalId: 'approval-1' });
+  expect(H.drafts).toEqual([
+    expect.objectContaining({ args: ambiguous, conversationId: 'chat-1' }),
+  ]);
+  expect(H.sent).toHaveLength(4);
 });

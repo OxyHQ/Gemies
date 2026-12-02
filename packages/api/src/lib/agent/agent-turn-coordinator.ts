@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 /**
  * Makes a linked-agent chat request one durable, tool-capable turn instead of
  * launching an unrelated autonomous session beside it.
@@ -30,6 +31,7 @@ export class AgentTurnCoordinator {
     /** The person present in the turn; Gemies acts for them on its own authority (oxy ADR 0066). */
     oxyUserId: string;
     conversationId?: string;
+    approvalScope?: ApprovalScope;
     task: string;
   }): Promise<CoordinatedAgentTurn> {
     const conversation = input.conversationId
@@ -85,6 +87,7 @@ export class AgentTurnCoordinator {
                 agentId: input.agent._id,
                 ownerAccountId: input.oxyUserId,
                 sourceSessionId: session.id,
+                approvalScope: input.approvalScope,
                 at,
                 note,
                 now,
@@ -108,6 +111,8 @@ export class AgentTurnCoordinator {
               userId: input.oxyUserId,
               task: task.slice(0, 2000),
               origin: 'delegation',
+              conversationId: input.conversationId,
+              approvalScope: input.approvalScope,
               ...(conversation?.agentThreadId ? { threadId: conversation.agentThreadId } : {}),
             }),
         );

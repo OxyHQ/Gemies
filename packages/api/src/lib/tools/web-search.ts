@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * Web Search Tool
  *
@@ -90,11 +91,14 @@ export async function searchWeb(query: string): Promise<WebSearchResponse> {
   }
 }
 
-export const webSearchTool = tool({
-  description:
-    'Search the web for current information, news and facts. Use it for up-to-date or uncertain matters, not common knowledge.',
-  inputSchema: z.object({
-    query: z.string().describe('The search query'),
+export const webSearchTool = declareToolEffect(
+  tool({
+    description:
+      'Search the web for current information, news and facts. Use it for up-to-date or uncertain matters, not common knowledge.',
+    inputSchema: z.object({
+      query: z.string().describe('The search query'),
+    }),
+    execute: async ({ query }: { query: string }): Promise<WebSearchResponse> => searchWeb(query),
   }),
-  execute: async ({ query }: { query: string }): Promise<WebSearchResponse> => searchWeb(query),
-});
+  'read',
+);

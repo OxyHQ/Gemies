@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, lte, or, sql } from 'drizzle-orm';
 import { readInboxWakesPerHour } from '../../domain/agent';
@@ -119,6 +120,7 @@ export async function addAgentFollowUp(
     agentId: string;
     ownerAccountId: string;
     sourceSessionId: string;
+    approvalScope?: ApprovalScope;
     at: Date;
     note: string;
     /** Asked for in a live chat turn (its source session holds a chat lease). */
@@ -185,6 +187,7 @@ export async function addAgentFollowUp(
         dueAt: input.at,
         objective: input.note,
         sourceSessionId: source.id,
+        approvalScope: input.approvalScope,
         sourceToolCallId: input.toolCallId,
       })
       .returning();

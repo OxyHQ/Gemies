@@ -1,12 +1,5 @@
 import { registeredCatalog } from './fixtures/oxy-catalog.js';
-/**
- * Own Oxy operations add no internal approval prompt (ADR 0022). Calls carry
- * verified requester and operation proof; the receiving product enforces its
- * account, resource and operation limits.
- *
- * The seam is `fetch`: Oxy's authority endpoints and the app itself. Every
- * assertion about "it ran" is a count of requests to the app's origin.
- */
+/** The receiving product authorizes every dispatch after Gemies' policy admits it. */
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -169,21 +162,8 @@ function exec(tools: Record<string, unknown>, name: string) {
   return built;
 }
 
-const APPROVAL_WORDS = /approv|review/i;
-
 describe('Alia acting for the person', () => {
-  it('runs every effect directly — a payment and a deletion included — and files nothing', async () => {
-    const tools = await buildOxyServiceTools(PERSON, aliaContext());
-    const names = CATALOG.tools.map((t) => t.name);
-    for (const name of names) {
-      const result = await exec(tools, `oxy_social__${name}`).execute({ id: 'p1' });
-      // What the app answered, never a proposal or an approval error.
-      expect(result).toEqual({ ok: true });
-    }
-    expect(appCalls()).toHaveLength(names.length);
-  });
-
-  it('a payment executes under a ticket Oxy issues for that exact call', async () => {
+  it('dispatches an admitted payment under a ticket Oxy issues for that exact call', async () => {
     const tools = await buildOxyServiceTools(PERSON, aliaContext());
     expect(await exec(tools, 'oxy_social__payInvoice').execute({ id: 'inv-1' })).toEqual({
       ok: true,
@@ -197,20 +177,12 @@ describe('Alia acting for the person', () => {
     expect(tickets).toHaveLength(1);
   });
 
-  it('a payment Oxy refuses (a finance limit) does not run, and is not turned into a card', async () => {
+  it('an Oxy finance limit can still refuse an admitted payment', async () => {
     ticketAllowed = false;
     const tools = await buildOxyServiceTools(PERSON, aliaContext());
     const result = await exec(tools, 'oxy_social__payInvoice').execute({ id: 'inv-1' });
     expect(result).toMatchObject({ error: 'oxy_app_unavailable' });
-    expect(JSON.stringify(result)).not.toMatch(APPROVAL_WORDS);
     expect(appCalls()).toHaveLength(0);
-  });
-
-  it('tells the model nothing about asking first', async () => {
-    const tools = await buildOxyServiceTools(PERSON, aliaContext());
-    for (const name of ['deletePost', 'payInvoice']) {
-      expect(exec(tools, `oxy_social__${name}`).description ?? '').not.toMatch(APPROVAL_WORDS);
-    }
   });
 
   it('an app that never answered is "result unknown", not a failure to retry', async () => {

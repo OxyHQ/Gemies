@@ -34,7 +34,7 @@ function defaultChunker(text: string, limit: number): string[] {
   return chunks.length ? chunks : [text.slice(0, limit)];
 }
 
-export function channelOutbound(channelId: ChannelId) {
+export function channelOutbound(channelId: string) {
   return getChannel(channelId)?.outbound;
 }
 

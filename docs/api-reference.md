@@ -122,8 +122,8 @@ earlier revisions of this page had both wrong:
 
 - `alia.plan_preview` carries `eventVersion`, `planId` and `steps`. It does **not** carry
   `intent` or `confidence`.
-- There are no approval events, on SSE or Socket.IO: no agent asks for approval
-  (ADR 0020 §3).
+- An outgoing draft reports `awaiting_approval` in `alia.tool_result`. The
+  approval API exposes the saved draft and its current status.
 
 ### Conversations, memory and context
 
@@ -154,6 +154,23 @@ The conversation routes an embedding app uses ([agent-embedding.md](./agent-embe
 | `POST /conversations/:id/read` | The person has seen it: `unreadCount` goes to `0` on every surface (a `conversation` frame, [Realtime](./realtime.mdx)); `updatedAt` does not move. `404` for a conversation that is not theirs |
 | `GET /v1/shared/:token` | No auth, `X-Robots-Tag: noindex`, `Cache-Control: no-store`, 60 reads per minute per link. `{ title, agent?, messages: [{ role, content, agent?, artifacts? }], expiresAt }` — text, images, who spoke and the canvas artifacts Alia drew (`artifacts: [{ id, type, title, data }]`, owner 2026-10-27); never another tool's input or output, a document or the system prompt (`lib/shared-conversation.ts`). Unknown, expired and revoked are the same `404` |
 | `POST /suggestions/welcome` | `{ count?, agentId?, clientContext? }`. With `agentId`, that agent's starters (`404` for one the caller may not use); without, Alia's pool with the suggestions `clientContext` names first |
+
+### Action approvals
+
+Only a gemie's owner can read or change its setting through an interactive
+session. `GET /agents/:id/action-approvals` returns `{ "enabled": false }` by
+default. `PATCH /agents/:id/action-approvals` takes the same object with the
+desired boolean. The API returns 404 for another owner's gemie.
+
+These routes require the owner's Oxy user session. Decision requests are
+idempotent and return the current approval. The decision body is empty.
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/action-approvals` | List pending drafts. Supply `conversationId` to include resolved cards in that conversation. |
+| `GET /v1/action-approvals/:id` | Read one draft and its current state. |
+| `POST /v1/action-approvals/:id/approve` | Allow one dispatch of the saved draft. |
+| `POST /v1/action-approvals/:id/reject` | Close the draft permanently. |
 
 ### Agents and execution
 

@@ -136,6 +136,7 @@ export interface BuildBaseConfigParams {
    * (`lib/tool-budget.ts`). Absent or empty: every tool, every step.
    */
   toolRouting?: ToolRouting;
+  stopForApproval?: () => boolean;
   /**
    * How hard the caller asked this request to think, or `null` for the model's
    * own default. Validated against the model's catalogue entry upstream.
@@ -256,6 +257,7 @@ export function buildBaseConfig(params: BuildBaseConfigParams): BaseConfigResult
     stopWhen: [
       stepBudget((params.stepBounds ?? CHAT_TURN_STEP_BOUNDS).maxSteps),
       hasToolCall(ASK_USER_QUESTION_TOOL),
+      ...(params.stopForApproval ? [params.stopForApproval] : []),
     ],
     onFinish: async (result: {
       /**

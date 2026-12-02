@@ -28,6 +28,12 @@ import { reserveBackgroundProductCredits } from '../product-credit-access';
 import { streamText, type ToolSet } from 'ai';
 import type { ForUserOptions } from '../tool-pipeline.js';
 import { stepBudget } from '../tool-budget.js';
+import {
+  channelDecisionText,
+  chatActionApprovalGate,
+  type ChatApprovalContext,
+} from '../approvals/policy.js';
+import type { SharedBotReplyChannel } from '../../domain/action-approval.js';
 import { owedAnswerRequest, owesAnswer } from '../chat/tool-synthesis.js';
 import { agentPromptName, type HydratedAgent } from '../agent-identity.js';
 import { agentRemitPrompt } from '../agent/archetype-prompts.js';
@@ -97,22 +103,7 @@ export interface AgentTurnCheckpoint {
 export interface ChannelTurnOrigin {
   readonly conversationId: string;
   readonly messageId: string;
-  readonly replyChannel: {
-    readonly kind: 'bot';
-    readonly platform: ChannelId;
-    readonly identityId: string;
-    readonly chatId: string;
-    readonly threadId?: string;
-  };
-}
-
-/** Shape consumed by the approvals gate when PR #196 is rebased. */
-export interface ChannelTurnApprovalOrigin {
-  readonly conversationId: string;
-  readonly requestIdentity: string;
-  readonly replyChannel: Omit<ChannelTurnOrigin['replyChannel'], 'platform' | 'threadId'> & {
-    readonly platform: 'discord';
-  };
+  readonly replyChannel: Readonly<SharedBotReplyChannel<ChannelId>>;
 }
 
 async function settleGeneratedTurn(
@@ -211,7 +202,8 @@ export async function runAgentTurn(input: {
     readonly origin?: ChannelTurnOrigin;
     readonly sharedMemory?: ForUserOptions['sharedChannelMemory'];
   };
-  approval?: ChannelTurnApprovalOrigin;
+  /** A verified channel handler can supply the durable origin and reply address. */
+  approval?: ChatApprovalContext;
   toolExecution?: TurnToolExecution;
   checkpoint?: AgentTurnCheckpoint;
   /** A tighter limit than {@link AGENT_TIMEOUT_MS}, for a turn that shares a request's time. */
@@ -220,15 +212,21 @@ export async function runAgentTurn(input: {
   signal?: AbortSignal;
 }): Promise<AgentTurnResult> {
   const { agent, task, person, payerOxyUserId, observer, channel } = input;
+  const approvalGate =
+    input.approval && !input.observation
+      ? chatActionApprovalGate(agent, person.oxyUserId, task, input.approval)
+      : undefined;
   const start = Date.now();
   const personAssistant = agent.reach === 'person';
   const readOnlyAssistant = personAssistant && !channel;
   input.signal?.throwIfAborted();
 
   const { checkpoint, toolExecution } = input;
+  const priorApproval = checkpoint ? await approvalGate?.priorDecision() : undefined;
   if (checkpoint?.generated) {
     const reservation = await checkpoint.reserve();
     if (!reservation) throw new Error('Generated turn has no credit reservation');
+    await approvalGate?.park();
     return settleGeneratedTurn(reservation, checkpoint.generated);
   }
 
@@ -270,6 +268,21 @@ export async function runAgentTurn(input: {
     return failed('No model is available for that agent right now', 'model_unavailable');
   }
   const modelId = resolved.modelId;
+  if (checkpoint && priorApproval) {
+    // Saving a draft and saving the turn checkpoint are separate durable operations.
+    // On recovery, close the original turn from its draft without another tool pass.
+    const reservation = await checkpoint.reserve();
+    if (!reservation) throw new Error('Parked turn has no credit reservation');
+    const generated: GeneratedAgentTurn = {
+      response: channelDecisionText(priorApproval),
+      tokensUsed: 0,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      modelId,
+    };
+    await checkpoint.store(generated);
+    await approvalGate?.park();
+    return settleGeneratedTurn(reservation, generated);
+  }
   const model = getAIModel(resolved, 'agent_run');
 
   /**
@@ -290,6 +303,7 @@ export async function runAgentTurn(input: {
         toolNameMapping: new Map<string, string>(),
       }
     : await ToolPipeline.forUser({
+        ...(approvalGate ? { approvalGate, conversationId: input.approval?.conversationId } : {}),
         userId: person.oxyUserId,
         ...(person.accessToken ? { accessToken: person.accessToken } : {}),
         isDirectSession: person.isDirectSession,
@@ -416,7 +430,9 @@ export async function runAgentTurn(input: {
         ? journalTurnTools(agentTools, toolExecution, nameOf, agent.id)
         : agentTools,
       ...toolRouting,
-      stopWhen: stepBudget(AGENT_MAX_STEPS),
+      stopWhen: approvalGate
+        ? [stepBudget(AGENT_MAX_STEPS), () => approvalGate.stopped]
+        : stepBudget(AGENT_MAX_STEPS),
     });
 
     let response = '';
@@ -456,14 +472,20 @@ export async function runAgentTurn(input: {
           }),
         );
       } else if (part.type === 'error') {
-        throw part.error;
+        if (!approvalGate?.awaitingDecision) throw part.error;
       }
     }
 
+    const pendingReply = approvalGate?.pendingReply;
+    if (pendingReply) say(response ? `\n\n${pendingReply}` : pendingReply);
+
     // A loop whose steps ran out on tool results owes an answer: one tools-disabled pass writes it.
-    const owed = owesAnswer(await result.steps)
-      ? streamText(owedAnswerRequest(turnConfig, [...history, ...(await result.response).messages]))
-      : null;
+    const owed =
+      !approvalGate?.awaitingDecision && owesAnswer(await result.steps)
+        ? streamText(
+            owedAnswerRequest(turnConfig, [...history, ...(await result.response).messages]),
+          )
+        : null;
     if (owed) {
       for await (const part of owed.fullStream) {
         if (part.type === 'text-delta' && part.text) say(part.text);
@@ -536,6 +558,13 @@ export async function runAgentTurn(input: {
     );
   } finally {
     clearTimeout(timeout);
+    if (approvalGate?.awaitingDecision) {
+      await approvalGate
+        .park()
+        .catch((err: unknown) =>
+          log.general.warn({ err, agentId: agent._id }, 'Could not park the channel approval'),
+        );
+    }
     if (!settled && !checkpoint) await refundReservation(reservation);
   }
 }

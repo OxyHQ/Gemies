@@ -34,8 +34,8 @@ Schemas: `lib/structured-automation-creation.ts`.
 ## Alia's standing lane
 
 Alia acts for the owner in their Oxy apps the way an assistant reads its owner's
-mail: no permission prompt per run, nothing provisioned when the task is saved and
-nothing to renew. Gemies' declared first-party authority (Oxy ADR 0066,
+mail: nothing provisioned when the task is saved and nothing to renew. Gemies'
+declared first-party authority (Oxy ADR 0066,
 [requester authority](./requester-authority.md)) covers it. When a run starts its
 scope is built:
 
@@ -263,9 +263,10 @@ requires `autonomous`; `draft` and `read_only` definitions produce no effects.
 ## Governance
 
 The risk classes (`R0`–`R3`) are documented once, in
-[Agents → Governance](./agents.md#governance). No run — background or attended,
-Alia's or an agent's — asks for approval (ADR 0020 §3): R2 runs flagged, R3 is
-blocked.
+[Agents → Governance](./agents.md#governance). Runs execute directly by default
+(ADR 0020 §3). For a gemie whose owner has enabled
+[action approvals](./adr/0044-action-approvals.md), outgoing, spending and
+unknown effects park the work item or routine until a decision or expiry.
 
 The Oxy autonomy vocabulary is `read_only`, `draft`, `execute_on_request` and
 `autonomous`; the most restrictive live policy wins. Risk classes still govern

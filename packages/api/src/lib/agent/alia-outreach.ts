@@ -124,7 +124,7 @@ async function appendAliaMessage(
  * The task's own conversation, claimed and created if it does not exist yet —
  * before anything is posted into it.
  */
-async function ensureAliaTaskConversation(
+export async function ensureAliaTaskConversation(
   input: Pick<
     AliaTaskMessageInput,
     'oxyUserId' | 'automationId' | 'agentId' | 'objective' | 'conversationId'

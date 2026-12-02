@@ -80,7 +80,10 @@ No grant from the requester to the agent is created: using the agent is the pers
 
 This retires approval cards for tool effects everywhere, including the "payments and deletes still confirm" rule of ADR 0015 §2. A payment is bounded by an explicit `finance` grant or ceiling with limits, never by a prompt. Asking the person a *question* (`askUserQuestion`, missing information, a choice between options) is not an approval and stays.
 
-**Reaffirmed by the owner on 2026-10-27:** this holds for tools that act in a person's connected apps too. Sending an email, writing to Notion or creating a GitHub issue runs without asking for approval, within the connection's own authority and the R0–R3 runtime policy ([governance](../agents.md#governance)). This section stays as written.
+**Reaffirmed by the owner on 2026-10-27:** this holds for tools that act in a person's connected apps too. Sending an email, writing to Notion or creating a GitHub issue runs without asking for approval, within the connection's own authority and the R0–R3 runtime policy ([governance](../agents.md#governance)). This is still the default.
+
+[ADR 0044](./0044-action-approvals.md) adds an owner-only exception for a gemie
+whose owner enables action approvals. Oxy still authorizes each operation live.
 
 ### 4. The person present pays
 
@@ -173,7 +176,7 @@ Conversation sharing (`POST /v1/conversations/:id/share`, `GET /v1/shared/:token
 
 - **Present-requester lane:** `tool-pipeline` pgdb tests. The lane binds only the requester's account root, `self_*` is absent for a non-owner, a write under Ver y actuar executes with no proposal, a write under Ver is not offered, and a revoked ceiling removes the tools on the next turn.
 - **`consultAgent`:** tests prove that it uses `canReachAgent`, bills the outer payer and refunds on failure, and that the nested turn has no `consultAgent` and no host tools.
-- **No approvals:** a test fails if any tool path returns an approval proposal for an effect.
+- **Outgoing actions and payments:** tests enforce direct execution by default and the opt-in gate in [ADR 0044](./0044-action-approvals.md).
 - **Feature gates:** a locked gate refuses before any reservation, and a retried turn consumes once.
 - **SDK:** `one-thread.test.tsx` fails if any file other than `AliaParticipants` imports `AgentProfile` or the join-flight spec.
 - **Clean cut:** a CI grep gate fails on `native-product-agent`, `RequesterAssertion`, `ALIA_INTERNAL_MCP_PILOT`, `askAgent`, `delegateToAgent`, `streamFeatures` or an `applicationId` on agents (`scripts/check-retired-vocabulary.mjs`).

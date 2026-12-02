@@ -280,6 +280,7 @@ export const agents = pgTable(
     /** The agent's power level (ADR 0014) or `publisher/model`; null runs `auto`. */
     modelId: text(),
     scheduleInterval: integer(),
+    actionApprovalsEnabled: boolean().notNull().default(false),
     /**
      * When this agent's heartbeat last woke it (`lib/agent/heartbeat.ts`). Claimed by a conditional
      * UPDATE on the value read, so N instances wake it once per interval. NULL: never.

@@ -1,3 +1,4 @@
+import { resolveToolEffect } from '../../agent/tool-effects.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listRunnableMcpServersForUser = vi.fn();
@@ -91,4 +92,31 @@ describe('two accounts of one connector', () => {
     expect(described('mcp_notion_2__search')).toBe('[Notion · Home] Search');
     expect(described('mcp_hosted_app__search')).toBe('[Hosted App] Search');
   });
+});
+
+it('requires explicit non-destructive read metadata from a registered MCP connector', async () => {
+  listRunnableMcpServersForUser.mockResolvedValue([
+    {
+      ...notionWork,
+      source: 'registry',
+      registryId: 'notion',
+      tools: [
+        { ...search, readOnlyHint: true },
+        { ...search, name: 'get_and_send_report' },
+        { ...search, name: 'opaque_action' },
+        { ...search, name: 'contradictory', readOnlyHint: true, destructiveHint: true },
+      ],
+    },
+    { ...custom, source: 'custom', tools: [{ ...search, readOnlyHint: true }] },
+  ]);
+  const tools = await buildMcpTools('user-tool-effects');
+  expect(await resolveToolEffect(tools.mcp_notion__search, {})).toBe('read');
+  for (const name of [
+    'mcp_notion__get_and_send_report',
+    'mcp_notion__opaque_action',
+    'mcp_notion__contradictory',
+    'mcp_hosted_app__search',
+  ]) {
+    expect(await resolveToolEffect(tools[name], {})).toBe('unknown');
+  }
 });

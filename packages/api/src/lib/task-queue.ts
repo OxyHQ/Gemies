@@ -1,3 +1,4 @@
+import type { ActionApproval } from '../db/approvals/actionApprovalRepository.js';
 /**
  * Task Queue — BullMQ-based async job queue for agent sessions.
  *
@@ -44,10 +45,13 @@ let queue: Queue<AgentJobData, AgentJobResult> | null = null;
 let worker: Worker<AgentJobData, AgentJobResult> | null = null;
 let redisAvailable = false;
 
-async function processAgentSession(data: AgentJobData): Promise<AgentJobResult> {
+export async function processAgentSession(
+  data: AgentJobData,
+  approval?: ActionApproval,
+): Promise<AgentJobResult> {
   const { sessionId, userId } = data;
   const { runAgentSession } = await import('./agent/runner.js');
-  const outcome = await runAgentSession(sessionId);
+  const outcome = await runAgentSession(sessionId, approval);
   // Not this worker's run to report on: it is settled, or another worker is
   // driving it and will advance and notify when it finishes.
   if (outcome === 'skipped') return { sessionId, status: 'skipped', result: '' };
@@ -92,8 +96,9 @@ async function processAgentSession(data: AgentJobData): Promise<AgentJobResult> 
     if (
       session &&
       !session.parentSessionId &&
-      !session.workItemId &&
-      !(await isAgentSelfStarted(inputs))
+      (approval || (!session.workItemId && !(await isAgentSelfStarted(inputs)))) &&
+      (!session.workItemId ||
+        !(await (await import('./agent/work-delivery.js')).requestedAgentWork(session.workItemId)))
     ) {
       const { postAgentMessage, runResultMessage } = await import('./agent/agent-outreach.js');
       const { deliveryConversationOf } = await import('./automation-delivery.js');
@@ -108,7 +113,7 @@ async function processAgentSession(data: AgentJobData): Promise<AgentJobResult> 
         });
       // Where the task was asked for (a Telegram chat of the gemie's bot, an app conversation);
       // the gemie's thread when it was asked nowhere, or that conversation is gone.
-      const asked = deliveryConversationOf(inputs);
+      const asked = approval?.conversationId ?? deliveryConversationOf(inputs);
       const outcome = await post(asked);
       if (asked && !outcome.posted && outcome.reason === 'conversation_not_found') await post();
     }

@@ -51,6 +51,7 @@ export const API_ROUTES = {
 
   // Agents routes
   agents: {
+    actionApprovals: (id: string) => `/agents/${encodeURIComponent(id)}/action-approvals`,
     list: '/agents',
     me: '/agents/me',
     /** External agents: coding-agent CLIs the person connected (ADR 0030). */

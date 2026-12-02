@@ -40,6 +40,8 @@ import { withoutToolMarkup } from './tool-markup.js';
 import { clientToolResult } from '../tools/result-truncation.js';
 
 export interface NonStreamingParams {
+  isParked?: () => boolean;
+  pendingReply?: () => string | undefined;
   req: Request;
   res: Response;
   requestId: string;
@@ -119,7 +121,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
 
   log.v1.info('Non-streaming request, using generateText');
 
-  const { result, text, finishReason, usage } = await generateAnswered(baseConfig);
+  const { result, text, finishReason, usage } = await generateAnswered(baseConfig, params.isParked);
   clearFirstByteTimer();
   assertLive?.();
 
@@ -134,7 +136,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
   log.v1.info({ usage: tokenUsage }, 'Token usage');
 
   // A call the model wrote as text is not an answer, and is never stored or returned.
-  const assistantResponse = withoutToolMarkup(text || '');
+  const assistantResponse = withoutToolMarkup(params.pendingReply?.() ?? text ?? '');
 
   const nonStreamToolInvocations = result.toolCalls
     .filter((tc) => !isInvalidToolCall(tc))

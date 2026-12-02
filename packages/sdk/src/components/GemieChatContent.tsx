@@ -1,3 +1,4 @@
+import { useConversationActionApprovals } from '../runtime/action-approvals';
 /**
  * The conversation: header, thread and composer, with its voice call. The one screen of the
  * bottom sheet, `GemieChatScreen` and the Alia app — they are frames around this.
@@ -545,6 +546,11 @@ function GemieConversationView({
 
   // ── The ambient wave — one persistent overlay across idle, voice, read-aloud and dictation ──
   const tts = useTTS({ apiUrl: runtime.apiUrl, ...runtime.speech });
+  const actionApprovals = useConversationActionApprovals(
+    isAuthenticated ? user?.id : undefined,
+    conversationId,
+    isLoading,
+  );
   const { state: voiceState } = voice;
   const wave = useAmbientWave({
     voice: voiceState
@@ -823,6 +829,7 @@ function GemieConversationView({
                 onStartEdit={edit.start}
                 newConversationOffer={newConversationOffer}
                 approvals={approvalCards}
+                actionApprovals={showsPast ? undefined : actionApprovals}
                 agentActivity={agentRun === null ? null : agentActivity}
                 call={voice.isActive ? { agentState: voice.agentState } : undefined}
                 empty={welcome}

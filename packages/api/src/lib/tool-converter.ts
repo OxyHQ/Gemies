@@ -1,3 +1,4 @@
+import { declareToolEffect } from './agent/tool-effects.js';
 /**
  * Tool Converter
  *
@@ -70,19 +71,22 @@ export function convertOpenAIToolsToToolSet(
     // Create tool with dynamic schema from OpenAI format
     const zodSchema = jsonSchemaToZod(t.function.parameters);
 
-    toolSet[sanitizedName] = tool({
-      description: t.function.description || `Tool: ${originalName}`,
-      inputSchema: zodSchema,
-      execute: async (params: unknown) => {
-        // Return params for client-side execution
-        // The actual tool execution happens on the client (Cursor/VS Code)
-        return {
-          _originalToolName: originalName,
-          _sanitizedToolName: sanitizedName,
-          params,
-        };
-      },
-    });
+    toolSet[sanitizedName] = declareToolEffect(
+      tool({
+        description: t.function.description || `Tool: ${originalName}`,
+        inputSchema: zodSchema,
+        execute: async (params: unknown) => {
+          // Return params for client-side execution
+          // The actual tool execution happens on the client (Cursor/VS Code)
+          return {
+            _originalToolName: originalName,
+            _sanitizedToolName: sanitizedName,
+            params,
+          };
+        },
+      }),
+      'unknown',
+    );
   }
 
   return toolSet;

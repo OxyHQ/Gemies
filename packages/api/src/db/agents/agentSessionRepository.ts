@@ -1,3 +1,5 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
+import { actionApprovals } from '../schema/action-approvals.js';
 /**
  * Agent sessions, on Postgres.
  *
@@ -112,6 +114,7 @@ export interface AgentSessionRecord {
   oxyUserId: string;
   threadId: string | null;
   conversationId: string | null;
+  approvalScope?: ApprovalScope;
   goalId: string | null;
   workItemId?: string | null;
   generation: number;
@@ -215,6 +218,7 @@ function toAgentSessionRecord(row: AgentSessionRow): AgentSessionRecord {
     oxyUserId: row.oxyUserId,
     threadId: row.threadId,
     conversationId: row.conversationId,
+    ...(row.approvalScope ? { approvalScope: row.approvalScope } : {}),
     goalId: row.goalId,
     workItemId: row.workItemId,
     generation: row.generation,
@@ -647,6 +651,7 @@ export interface CreateAgentSessionInput {
   task: string;
   threadId?: string;
   conversationId?: string;
+  approvalScope?: ApprovalScope;
   goalId?: string;
   workItemId?: string;
   generation?: number;
@@ -670,6 +675,7 @@ function agentSessionValues(input: CreateAgentSessionInput): typeof agentSession
     task: input.task,
     threadId: input.threadId ?? null,
     conversationId: input.conversationId ?? null,
+    approvalScope: input.approvalScope,
     goalId: input.goalId ?? null,
     workItemId: input.workItemId ?? null,
     ...(input.generation !== undefined && { generation: input.generation }),
@@ -888,11 +894,18 @@ export type AgentSessionRunClaim =
  * (a row a worker was driving before leases existed). A synchronous chat turn
  * (`chat_lease_expires_at` set) belongs to its HTTP request and is never taken.
  */
+function noParkedApproval() {
+  return sql`not exists (select 1 from ${actionApprovals}
+    where ${actionApprovals.sessionId} = ${agentSessions.id}
+    and ${actionApprovals.resumedAt} is null)`;
+}
+
 export async function claimAgentSessionRun(
   db: Executor,
   id: string,
   owner: string,
   now: Date = new Date(),
+  approvalId?: string,
 ): Promise<AgentSessionRunClaim> {
   const [row] = await db
     .update(agentSessions)
@@ -900,7 +913,10 @@ export async function claimAgentSessionRun(
       status: 'running',
       runnerLeaseOwner: owner,
       runnerLeaseExpiresAt: new Date(now.getTime() + RUNNER_LEASE_MS),
-      runnerAttempts: sql`${agentSessions.runnerAttempts} + 1`,
+      runnerAttempts:
+        approvalId === undefined
+          ? sql`${agentSessions.runnerAttempts} + 1`
+          : agentSessions.runnerAttempts,
       statsStartedAt: sql`coalesce(${agentSessions.statsStartedAt}, ${now.toISOString()}::timestamptz)`,
       statsLastActivityAt: now,
     })
@@ -908,6 +924,14 @@ export async function claimAgentSessionRun(
       and(
         eq(agentSessions.id, id),
         inArray(agentSessions.status, ['queued', 'running']),
+        approvalId === undefined
+          ? noParkedApproval()
+          : sql`exists (
+          select 1 from ${actionApprovals} where ${actionApprovals.id} = ${approvalId}
+            and ${actionApprovals.sessionId} = ${agentSessions.id}
+            and ${actionApprovals.status} not in ('pending', 'executing')
+            and ${actionApprovals.resumedAt} is null
+        )`,
         sql`${agentSessions.chatLeaseExpiresAt} is null`,
         sql`(${agentSessions.runnerLeaseExpiresAt} is null or ${agentSessions.runnerLeaseExpiresAt} < ${now.toISOString()}::timestamptz)`,
       ),
@@ -975,6 +999,7 @@ export async function listLapsedAgentSessionRuns(
     .where(
       and(
         eq(agentSessions.status, 'running'),
+        noParkedApproval(),
         sql`${agentSessions.runnerLeaseExpiresAt} is not null`,
         lt(agentSessions.runnerLeaseExpiresAt, now),
       ),
@@ -1014,6 +1039,7 @@ export async function failExhaustedAgentSessionRun(
       and(
         eq(agentSessions.id, id),
         eq(agentSessions.status, 'running'),
+        noParkedApproval(),
         lt(agentSessions.runnerLeaseExpiresAt, now),
         sql`${agentSessions.runnerAttempts} >= ${RUNNER_MAX_ATTEMPTS}`,
       ),

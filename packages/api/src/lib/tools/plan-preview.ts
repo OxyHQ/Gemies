@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * Plan Preview Tool
  *
@@ -19,34 +20,37 @@ export interface PlanStep {
  * @param onPlan Callback fired when the AI generates a plan — use to send SSE event.
  */
 export function createPlanPreviewTool(onPlan: (steps: PlanStep[]) => void) {
-  return tool({
-    description:
-      'Show the user a step-by-step plan ONLY when the task needs 3+ other tool calls. ' +
-      'NEVER for greetings, simple questions, brainstorming, creative writing, conversation, advice, explanations, single-tool tasks or anything you can answer directly. ' +
-      'When in doubt, just respond.',
-    inputSchema: z.object({
-      steps: z
-        .array(
-          z.object({
-            action: z.string().min(1).describe('Short action label, e.g. "Search the web"'),
-            description: z.string().min(1).describe('One-sentence explanation of this step'),
-            toolName: z.string().optional().describe('Tool name if applicable'),
-          }),
-        )
-        .min(2)
-        .describe('Ordered list of planned steps (minimum 2)'),
+  return declareToolEffect(
+    tool({
+      description:
+        'Show the user a step-by-step plan ONLY when the task needs 3+ other tool calls. ' +
+        'NEVER for greetings, simple questions, brainstorming, creative writing, conversation, advice, explanations, single-tool tasks or anything you can answer directly. ' +
+        'When in doubt, just respond.',
+      inputSchema: z.object({
+        steps: z
+          .array(
+            z.object({
+              action: z.string().min(1).describe('Short action label, e.g. "Search the web"'),
+              description: z.string().min(1).describe('One-sentence explanation of this step'),
+              toolName: z.string().optional().describe('Tool name if applicable'),
+            }),
+          )
+          .min(2)
+          .describe('Ordered list of planned steps (minimum 2)'),
+      }),
+      execute: async ({ steps }) => {
+        // Filter out steps with blank/whitespace-only actions
+        const valid = steps.filter((s) => s.action.trim() && s.description.trim()) as PlanStep[];
+        if (valid.length < 2) {
+          return {
+            shown: false,
+            reason: 'Not enough valid steps to show a plan. Just respond directly.',
+          };
+        }
+        onPlan(valid);
+        return { shown: true, stepCount: valid.length };
+      },
     }),
-    execute: async ({ steps }) => {
-      // Filter out steps with blank/whitespace-only actions
-      const valid = steps.filter((s) => s.action.trim() && s.description.trim()) as PlanStep[];
-      if (valid.length < 2) {
-        return {
-          shown: false,
-          reason: 'Not enough valid steps to show a plan. Just respond directly.',
-        };
-      }
-      onPlan(valid);
-      return { shown: true, stepCount: valid.length };
-    },
-  });
+    'internal',
+  );
 }

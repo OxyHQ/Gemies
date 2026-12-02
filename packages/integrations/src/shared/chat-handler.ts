@@ -75,7 +75,14 @@ export async function handleIncomingMessage(
       ...(messageId ? { messageId } : {}),
     });
     await answerThroughChat(
-      { ...params, identity, conversationId, content, ...(messageId ? { messageId } : {}) },
+      {
+        ...params,
+        identity,
+        conversationId,
+        content,
+        channelReplyTo: params.inbound.chatId,
+        ...(messageId ? { messageId } : {}),
+      },
       apiClient,
     );
   } catch (error: unknown) {
@@ -94,6 +101,7 @@ export interface ChatTurnParams {
   content: MessageContent;
   /** The id the user message is stored under, when the platform's message has one to keep. */
   messageId?: string;
+  channelReplyTo?: string;
   sendResponse: (text: string) => Promise<void>;
   setTyping?: (typing: boolean) => Promise<void>;
   /** Max chars per message (default 4000) */
@@ -164,6 +172,7 @@ export async function answerThroughChat(
     // model and the server's default applies. See `./catalogue.ts`.
     model: await apiClient.requestModel(undefined),
     conversationId,
+    channelReplyTo: params.channelReplyTo,
     // Where the turn happens, as the request's context: the API merges it into the system prompt.
     // Never a message: a system message in the history was stored as the conversation's first.
     clientContext: `The user is chatting via ${platform}. Be concise and friendly.${platformContext ? ` ${platformContext}` : ''}`,

@@ -120,7 +120,10 @@ vi.mock('../../../src/runtime/use-agent-activity', () => ({ useAgentActivity: ()
 vi.mock('../../../src/runtime/attachment-utils', () => ({
   buildMessageContent: async (text: string) => ({ content: text, dropped: [] }),
 }));
-vi.mock('../../../src/runtime/api', () => ({ useGemieApi: () => ({ patch: async () => ({}) }) }));
+vi.mock('../../../src/runtime/api', () => {
+  const api = { patch: async () => ({}), get: async () => ({ data: { approvals: [] } }) };
+  return { useGemieApi: () => api };
+});
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({
     user: { id: 'me' },

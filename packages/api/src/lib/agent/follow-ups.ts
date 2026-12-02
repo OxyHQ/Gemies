@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 /** A dated continuation of this session, preserving its requester and bounded work history. */
 import { getDb } from '../../db/index.js';
 import { addAgentFollowUp } from '../../db/agents/agentWorkRepository.js';
@@ -31,6 +32,7 @@ export async function scheduleAgentFollowUp(input: {
   readonly ownerAccountId: string;
   readonly agentId: string;
   readonly sourceSessionId: string;
+  readonly approvalScope?: ApprovalScope;
   readonly at: Date;
   readonly note: string;
   readonly now?: Date;
@@ -46,6 +48,7 @@ export async function scheduleAgentFollowUp(input: {
     agentId: input.agentId,
     ownerAccountId: input.ownerAccountId,
     sourceSessionId: input.sourceSessionId,
+    approvalScope: input.approvalScope,
     at: input.at,
     note,
     ...(input.fromChat ? { fromChat: true } : {}),

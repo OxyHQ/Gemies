@@ -1,3 +1,4 @@
+import { declareToolEffect, computerCommandEffect } from '../agent/tool-effects.js';
 /**
  * The `computer` capability family: an agent's own sandboxed machine.
  *
@@ -134,141 +135,162 @@ export function buildComputerTools(options: {
   return {
     ...buildBrowserTools({ client, actorId }),
 
-    computer_status: tool({
-      description:
-        'Show whether your computer (a private Linux sandbox with node, python3, git and bash, no internet access from the shell, and a persistent /workspace) is running, stopped, or asleep (the whole machine sleeps when unused; any other computer tool wakes it, which takes up to a minute and a half).',
-      inputSchema: z.object({}),
-      execute: async () => {
-        try {
-          const status = await client.status(actorId);
-          return JSON.stringify(status);
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
-
-    computer_start: tool({
-      description:
-        'Start your computer: a private Linux sandbox (node, python3, git, bash; no internet access). Only /workspace survives a stop; it stops by itself after 10 minutes without use. The other computer tools start it automatically when needed.',
-      inputSchema: z.object({}),
-      execute: async () => {
-        try {
-          return JSON.stringify(await client.start(actorId));
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
-
-    computer_stop: tool({
-      description:
-        'Stop your computer. Anything still running is interrupted; files in /workspace are kept.',
-      inputSchema: z.object({}),
-      execute: async () => {
-        try {
-          return JSON.stringify(await client.stop(actorId));
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
-
-    run_computer_command: tool({
-      description:
-        'Run a bash command on your computer (no internet access; /workspace persists, /tmp does not and cannot hold executables). ' +
-        'Give every distinct command its own operationId; repeating a call with the same operationId returns the first result instead of running it again. ' +
-        'A foreground command is stopped after timeoutSeconds (default 60, max 300). Set background=true for a long-running process; its output goes to a log file under /workspace/.gemies-os/jobs/ that you can read later. ' +
-        UNTRUSTED_NOTE,
-      inputSchema: z.object({
-        command: z.string().min(1).max(16_000).describe('The bash command'),
-        cwd: pathSchema
-          .optional()
-          .describe('Working directory inside /workspace (default /workspace)'),
-        operationId: z
-          .string()
-          .min(1)
-          .max(64)
-          .describe('A short id unique to this command, e.g. "install-deps-1"'),
-        timeoutSeconds: z.number().int().min(1).max(300).optional(),
-        background: z.boolean().optional(),
+    computer_status: declareToolEffect(
+      tool({
+        description:
+          'Show whether your computer (a private Linux sandbox with node, python3, git and bash, no internet access from the shell, and a persistent /workspace) is running, stopped, or asleep (the whole machine sleeps when unused; any other computer tool wakes it, which takes up to a minute and a half).',
+        inputSchema: z.object({}),
+        execute: async () => {
+          try {
+            const status = await client.status(actorId);
+            return JSON.stringify(status);
+          } catch (error) {
+            return failure(error);
+          }
+        },
       }),
-      execute: async (
-        { command, cwd, operationId, timeoutSeconds, background },
-        { abortSignal },
-      ) => {
-        try {
-          const input = {
-            operationId: scopedOperationId(scope, operationId),
-            command,
-            ...(cwd === undefined ? {} : { cwd }),
-            ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
-            ...(background === undefined ? {} : { background }),
-          };
-          return describeReceipt(
-            await withRunning(client, actorId, () => client.run(actorId, input, abortSignal)),
-          );
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
+      'read',
+    ),
 
-    list_computer_files: tool({
-      description: `List a directory in your computer's /workspace. ${UNTRUSTED_NOTE}`,
-      inputSchema: z.object({ path: pathSchema.optional() }),
-      execute: async ({ path }) => {
-        try {
-          const listing = await withRunning(client, actorId, () =>
-            client.list(actorId, path ?? '/workspace'),
-          );
-          const lines = listing.entries.map(
-            (entry) =>
-              `${entry.type === 'directory' ? 'dir ' : entry.type === 'file' ? 'file' : entry.type} ${entry.path}${entry.type === 'file' ? ` (${entry.size} B)` : ''}`,
-          );
-          if (listing.truncated) lines.push('(listing truncated at 1000 entries)');
-          return fenced(lines.length ? lines.join('\n') : `${listing.path} is empty`);
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
-
-    read_computer_file: tool({
-      description: `Read a UTF-8 text file (up to 256 KB) from your computer's /workspace. Symlinks are refused. ${UNTRUSTED_NOTE}`,
-      inputSchema: z.object({ path: pathSchema }),
-      execute: async ({ path }) => {
-        try {
-          const file = await withRunning(client, actorId, () => client.read(actorId, path));
-          return fenced(file.text);
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
-
-    write_computer_file: tool({
-      description:
-        "Write a UTF-8 text file (up to 256 KB) in your computer's /workspace, replacing it if it exists. Missing parent directories are created.",
-      inputSchema: z.object({
-        path: pathSchema,
-        text: z
-          .string()
-          .max(256 * 1024)
-          .describe('The full new contents of the file'),
+    computer_start: declareToolEffect(
+      tool({
+        description:
+          'Start your computer: a private Linux sandbox (node, python3, git, bash; no internet access). Only /workspace survives a stop; it stops by itself after 10 minutes without use. The other computer tools start it automatically when needed.',
+        inputSchema: z.object({}),
+        execute: async () => {
+          try {
+            return JSON.stringify(await client.start(actorId));
+          } catch (error) {
+            return failure(error);
+          }
+        },
       }),
-      execute: async ({ path, text }) => {
-        try {
-          const parent = path.replace(/\/[^/]*$/, '') || '/workspace';
-          const written = await withRunning(client, actorId, async () => {
-            if (parent !== '/workspace') await client.mkdir(actorId, parent);
-            return client.write(actorId, path, text);
-          });
-          return `Wrote ${written.bytes} bytes to ${written.path}`;
-        } catch (error) {
-          return failure(error);
-        }
-      },
-    }),
+      'internal',
+    ),
+
+    computer_stop: declareToolEffect(
+      tool({
+        description:
+          'Stop your computer. Anything still running is interrupted; files in /workspace are kept.',
+        inputSchema: z.object({}),
+        execute: async () => {
+          try {
+            return JSON.stringify(await client.stop(actorId));
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+      'internal',
+    ),
+
+    run_computer_command: declareToolEffect(
+      tool({
+        description:
+          'Run a bash command on your computer (no internet access; /workspace persists, /tmp does not and cannot hold executables). ' +
+          'Give every distinct command its own operationId; repeating a call with the same operationId returns the first result instead of running it again. ' +
+          'A foreground command is stopped after timeoutSeconds (default 60, max 300). Set background=true for a long-running process; its output goes to a log file under /workspace/.gemies-os/jobs/ that you can read later. ' +
+          UNTRUSTED_NOTE,
+        inputSchema: z.object({
+          command: z.string().min(1).max(16_000).describe('The bash command'),
+          cwd: pathSchema
+            .optional()
+            .describe('Working directory inside /workspace (default /workspace)'),
+          operationId: z
+            .string()
+            .min(1)
+            .max(64)
+            .describe('A short id unique to this command, e.g. "install-deps-1"'),
+          timeoutSeconds: z.number().int().min(1).max(300).optional(),
+          background: z.boolean().optional(),
+        }),
+        execute: async (
+          { command, cwd, operationId, timeoutSeconds, background },
+          { abortSignal },
+        ) => {
+          try {
+            const input = {
+              operationId: scopedOperationId(scope, operationId),
+              command,
+              ...(cwd === undefined ? {} : { cwd }),
+              ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
+              ...(background === undefined ? {} : { background }),
+            };
+            return describeReceipt(
+              await withRunning(client, actorId, () => client.run(actorId, input, abortSignal)),
+            );
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+      computerCommandEffect,
+    ),
+
+    list_computer_files: declareToolEffect(
+      tool({
+        description: `List a directory in your computer's /workspace. ${UNTRUSTED_NOTE}`,
+        inputSchema: z.object({ path: pathSchema.optional() }),
+        execute: async ({ path }) => {
+          try {
+            const listing = await withRunning(client, actorId, () =>
+              client.list(actorId, path ?? '/workspace'),
+            );
+            const lines = listing.entries.map(
+              (entry) =>
+                `${entry.type === 'directory' ? 'dir ' : entry.type === 'file' ? 'file' : entry.type} ${entry.path}${entry.type === 'file' ? ` (${entry.size} B)` : ''}`,
+            );
+            if (listing.truncated) lines.push('(listing truncated at 1000 entries)');
+            return fenced(lines.length ? lines.join('\n') : `${listing.path} is empty`);
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+      'read',
+    ),
+
+    read_computer_file: declareToolEffect(
+      tool({
+        description: `Read a UTF-8 text file (up to 256 KB) from your computer's /workspace. Symlinks are refused. ${UNTRUSTED_NOTE}`,
+        inputSchema: z.object({ path: pathSchema }),
+        execute: async ({ path }) => {
+          try {
+            const file = await withRunning(client, actorId, () => client.read(actorId, path));
+            return fenced(file.text);
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+      'read',
+    ),
+
+    write_computer_file: declareToolEffect(
+      tool({
+        description:
+          "Write a UTF-8 text file (up to 256 KB) in your computer's /workspace, replacing it if it exists. Missing parent directories are created.",
+        inputSchema: z.object({
+          path: pathSchema,
+          text: z
+            .string()
+            .max(256 * 1024)
+            .describe('The full new contents of the file'),
+        }),
+        execute: async ({ path, text }) => {
+          try {
+            const parent = path.replace(/\/[^/]*$/, '') || '/workspace';
+            const written = await withRunning(client, actorId, async () => {
+              if (parent !== '/workspace') await client.mkdir(actorId, parent);
+              return client.write(actorId, path, text);
+            });
+            return `Wrote ${written.bytes} bytes to ${written.path}`;
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+      'internal',
+    ),
   };
 }

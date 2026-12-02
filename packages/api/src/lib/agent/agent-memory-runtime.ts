@@ -1,3 +1,4 @@
+import { declareToolEffect, memoryEffect } from './tool-effects.js';
 /**
  * The agent's own memory of one person, used while it works.
  *
@@ -89,64 +90,67 @@ export function buildAgentMemoryTool(input: {
     const now = new Set((await listAgentMemory(getDb(), oxyUserId, agentId)).map((f) => f.path));
     return [...(await atStart)].some((path) => !now.has(path) && !forgottenByAgent.has(path));
   };
-  return tool({
-    description: channelBindingId
-      ? 'Long-term memory for this channel: MEMORY.md and memory/<topic>.md. List, read, append, replace or forget a file. Save only useful context appropriate for everyone who can read this channel.'
-      : "Your own long-term memory about this person, kept across conversations: MEMORY.md (the index you always see) and memory/<topic>.md files. Actions: list; read a file; append a line; replace a file's whole content; forget (delete) a whole file when the person asks you to forget it. Save only what will still matter later.",
-    inputSchema: z.object({
-      action: z.enum(['list', 'read', 'append', 'replace', 'forget']),
-      path: z.string().optional().describe('MEMORY.md (default) or memory/<topic>.md'),
-      content: z
-        .string()
-        .optional()
-        .describe('The line to append, or the new whole content for replace'),
+  return declareToolEffect(
+    tool({
+      description: channelBindingId
+        ? 'Long-term memory for this channel: MEMORY.md and memory/<topic>.md. List, read, append, replace or forget a file. Save only useful context appropriate for everyone who can read this channel.'
+        : "Your own long-term memory about this person, kept across conversations: MEMORY.md (the index you always see) and memory/<topic>.md files. Actions: list; read a file; append a line; replace a file's whole content; forget (delete) a whole file when the person asks you to forget it. Save only what will still matter later.",
+      inputSchema: z.object({
+        action: z.enum(['list', 'read', 'append', 'replace', 'forget']),
+        path: z.string().optional().describe('MEMORY.md (default) or memory/<topic>.md'),
+        content: z
+          .string()
+          .optional()
+          .describe('The line to append, or the new whole content for replace'),
+      }),
+      execute: async ({ action, path, content }) => {
+        try {
+          // Settled before anything this turn reads or writes, so it is what the turn began with.
+          await atStart;
+          if (action === 'list') {
+            const files = await listAgentMemory(getDb(), oxyUserId, agentId);
+            return files.length === 0
+              ? 'No memory files yet.'
+              : files.map((f) => `${f.path} (${f.byteLength} bytes)`).join('\n');
+          }
+          const target = parseAgentMemoryPath(path ?? AGENT_MEMORY_INDEX).path;
+          if (action === 'forget') {
+            const removed = await deleteAgentMemory(getDb(), { oxyUserId, agentId, path: target });
+            forgottenByAgent.add(target);
+            return removed === 0 ? `${target} did not exist.` : `Forgot ${target}.`;
+          }
+          const current = await readAgentMemory(getDb(), oxyUserId, agentId, target);
+          if (action === 'read') return current?.content || `${target} is empty.`;
+          if (!content?.trim()) return 'Error: content is required';
+          if (await forgottenByPerson()) {
+            return 'Error: the person removed part of your memory while you were working. Nothing was saved; do not save it again unless they ask you to.';
+          }
+          const before = current?.content ?? '';
+          const next =
+            action === 'append'
+              ? `${before.replace(/\s+$/, '')}${before.trim() ? '\n' : ''}${content.trim()}\n`
+              : content;
+          if (Buffer.byteLength(next, 'utf8') > AGENT_MEMORY_FILE_MAX_BYTES) {
+            return 'Error: the file would be too large. Condense it with replace, or move detail to a memory/<topic>.md file.';
+          }
+          await writeAgentMemory(getDb(), {
+            oxyUserId,
+            agentId,
+            actorOxyAccountId,
+            path: target,
+            content: next,
+            expectedHash: current?.contentHash ?? hashAgentMemory(''),
+            origin: 'agent',
+            channelBindingId,
+          });
+          return `Saved ${target}.`;
+        } catch (err: unknown) {
+          if (err instanceof AgentMemoryConflictError)
+            return 'Error: the file changed while you were writing (the person may have edited it). Read it again, then retry.';
+          return `Error: ${getErrorMessage(err)}`;
+        }
+      },
     }),
-    execute: async ({ action, path, content }) => {
-      try {
-        // Settled before anything this turn reads or writes, so it is what the turn began with.
-        await atStart;
-        if (action === 'list') {
-          const files = await listAgentMemory(getDb(), oxyUserId, agentId);
-          return files.length === 0
-            ? 'No memory files yet.'
-            : files.map((f) => `${f.path} (${f.byteLength} bytes)`).join('\n');
-        }
-        const target = parseAgentMemoryPath(path ?? AGENT_MEMORY_INDEX).path;
-        if (action === 'forget') {
-          const removed = await deleteAgentMemory(getDb(), { oxyUserId, agentId, path: target });
-          forgottenByAgent.add(target);
-          return removed === 0 ? `${target} did not exist.` : `Forgot ${target}.`;
-        }
-        const current = await readAgentMemory(getDb(), oxyUserId, agentId, target);
-        if (action === 'read') return current?.content || `${target} is empty.`;
-        if (!content?.trim()) return 'Error: content is required';
-        if (await forgottenByPerson()) {
-          return 'Error: the person removed part of your memory while you were working. Nothing was saved; do not save it again unless they ask you to.';
-        }
-        const before = current?.content ?? '';
-        const next =
-          action === 'append'
-            ? `${before.replace(/\s+$/, '')}${before.trim() ? '\n' : ''}${content.trim()}\n`
-            : content;
-        if (Buffer.byteLength(next, 'utf8') > AGENT_MEMORY_FILE_MAX_BYTES) {
-          return 'Error: the file would be too large. Condense it with replace, or move detail to a memory/<topic>.md file.';
-        }
-        await writeAgentMemory(getDb(), {
-          oxyUserId,
-          agentId,
-          actorOxyAccountId,
-          path: target,
-          content: next,
-          expectedHash: current?.contentHash ?? hashAgentMemory(''),
-          origin: 'agent',
-          channelBindingId,
-        });
-        return `Saved ${target}.`;
-      } catch (err: unknown) {
-        if (err instanceof AgentMemoryConflictError)
-          return 'Error: the file changed while you were writing (the person may have edited it). Read it again, then retry.';
-        return `Error: ${getErrorMessage(err)}`;
-      }
-    },
-  });
+    memoryEffect,
+  );
 }

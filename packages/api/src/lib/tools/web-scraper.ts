@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -45,18 +46,21 @@ export async function readWebPage(url: string, signal?: AbortSignal) {
   }
 }
 
-export const webScraperTool = tool({
-  description:
-    'Read the main content and citation metadata of a public web page. Pages that need JavaScript or interaction may be unreadable.',
-  inputSchema: z.object({
-    url: z.url().describe('The public URL to read'),
-    extractLinks: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        'Retained in the tool input contract. Clarity owns crawl discovery; document reads do not expose raw outgoing-link graphs.',
-      ),
+export const webScraperTool = declareToolEffect(
+  tool({
+    description:
+      'Read the main content and citation metadata of a public web page. Pages that need JavaScript or interaction may be unreadable.',
+    inputSchema: z.object({
+      url: z.url().describe('The public URL to read'),
+      extractLinks: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe(
+          'Retained in the tool input contract. Clarity owns crawl discovery; document reads do not expose raw outgoing-link graphs.',
+        ),
+    }),
+    execute: async ({ url }, { abortSignal }) => readWebPage(url, abortSignal),
   }),
-  execute: async ({ url }, { abortSignal }) => readWebPage(url, abortSignal),
-});
+  'read',
+);

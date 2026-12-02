@@ -1,3 +1,4 @@
+import type { ActionApprovalGate } from '../approvals/policy.js';
 /**
  * One Kaana-hosted attempt for /v1/chat/completions.
  *
@@ -91,6 +92,7 @@ export interface ChatLoopState {
 }
 
 export interface ProviderLoopParams {
+  approvalGate?: ActionApprovalGate;
   req: Request;
   res: Response;
   sse: SSEWriter;
@@ -330,6 +332,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
         convertedMessages,
         truncatedTools,
         toolRouting,
+        stopForApproval: () => params.approvalGate?.stopped === true,
         reasoningEffort,
         systemPromptTokens,
         streamState,
@@ -363,6 +366,8 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
         // Handle non-streaming requests
         if (body.stream !== true) {
           await runNonStreaming({
+            isParked: () => params.approvalGate?.awaitingDecision === true,
+            pendingReply: () => params.approvalGate?.pendingReply,
             settlement: state,
             req,
             res,
@@ -429,6 +434,8 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
 
         // Stream OpenAI-compatible chunks
         const streamResult = await runStream({
+          isParked: () => params.approvalGate?.awaitingDecision === true,
+          pendingReply: () => params.approvalGate?.pendingReply,
           result,
           res,
           sse,

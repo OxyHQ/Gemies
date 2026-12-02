@@ -1,3 +1,4 @@
+import { bindApprovalTarget, declareToolEffect } from '../agent/tool-effects.js';
 import { createHash } from 'node:crypto';
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -99,23 +100,30 @@ export async function buildSendTelegramTool(
   }
 
   return {
-    sendTelegramMessage: tool({
-      description:
-        'Send the person a message on their own Telegram (from the Gemies bot). Only when they asked for it, now or in a task or watch they set up.',
-      inputSchema: z.object({
-        message: z.string().describe('The complete message'),
-      }),
-      execute: async ({ message }) => {
-        // A run that is retried does not send again what it already sent.
-        if (runId === undefined) return sendOnce(message);
-        const claim = await claimSend(runId, scope.oxyUserId, message);
-        if (!claim.claimed) {
-          return { success: true, message: 'Telegram message already sent in this run' };
-        }
-        const result = await sendOnce(message);
-        if (!result.success) await claim.release();
-        return result;
-      },
-    }),
+    sendTelegramMessage: bindApprovalTarget(
+      declareToolEffect(
+        tool({
+          description:
+            'Send the person a message on their own Telegram (from the Gemies bot). Only when they asked for it, now or in a task or watch they set up.',
+          inputSchema: z.object({
+            message: z.string().describe('The complete message'),
+          }),
+          execute: async ({ message }) => {
+            // A run that is retried does not send again what it already sent.
+            if (runId === undefined) return sendOnce(message);
+            const claim = await claimSend(runId, scope.oxyUserId, message);
+            if (!claim.claimed) {
+              return { success: true, message: 'Telegram message already sent in this run' };
+            }
+            const result = await sendOnce(message);
+            if (!result.success) await claim.release();
+            return result;
+          },
+        }),
+        'outgoing',
+        { connector: 'telegram', recipient: () => scope.oxyUserId },
+      ),
+      () => linked.id,
+    ),
   };
 }

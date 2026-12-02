@@ -1,3 +1,4 @@
+import { wakeActionApprovals } from '../approvals/worker.js';
 import { dispatchAgentWork } from './work.js';
 /**
  * The sweep that keeps background agent runs from being lost.
@@ -97,6 +98,7 @@ async function sweep(): Promise<void> {
   if (sweeping) return;
   sweeping = true;
   try {
+    void wakeActionApprovals();
     await reapAgentRuns().catch((err: unknown) =>
       log.agents.error({ err }, '[AgentRun] Reap error'),
     );

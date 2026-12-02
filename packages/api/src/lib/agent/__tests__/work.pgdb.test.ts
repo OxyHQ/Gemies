@@ -190,6 +190,7 @@ it('concurrent chat scheduling creates one continuation, with no Oxy task (oxy A
     agentId: agent.id,
     ownerAccountId: owner,
     sourceSessionId: source.id,
+    approvalScope: { requestKey: randomUUID(), ancestors: ['chat:original-turn'] },
     now,
     at: new Date(now.getTime() + 300_000),
     note: 'Say hello',
@@ -200,7 +201,19 @@ it('concurrent chat scheduling creates one continuation, with no Oxy task (oxy A
     expect(receipts[0]).toMatch(/^Scheduled for /);
     const work = await db.select().from(agentWorkItems).where(eq(agentWorkItems.agentId, agent.id));
     expect(work).toHaveLength(1);
-    expect(work[0]).toMatchObject({ deliveryMode: 'requested', sourceSessionId: source.id });
+    expect(work[0]).toMatchObject({
+      deliveryMode: 'requested',
+      sourceSessionId: source.id,
+      approvalScope: input.approvalScope,
+    });
+    await sessions.updateAgentSession(db, source.id, { status: 'completed' });
+    await dispatchAgentWork(input.at);
+    const [running] = await db
+      .select()
+      .from(agentWorkItems)
+      .where(eq(agentWorkItems.id, work[0].id));
+    const session = await sessions.findAgentSessionById(db, running.sessionId!);
+    expect(session?.approvalScope).toEqual(input.approvalScope);
     expect(Object.keys(work[0]).some((key) => /task/i.test(key))).toBe(false);
   } finally {
     await stopAgentWork(agent.id);

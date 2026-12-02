@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { avatarCharacterFor } from '@oxy.so/contracts';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -35,188 +36,191 @@ import { publishGemieChanged } from '../realtime/account.js';
  * that was never created is a listing that can never render.
  */
 export const createAgentTool = (userId: string, accessToken: string | undefined) =>
-  tool({
-    description:
-      'Create an AI agent when the user asks to create, build or make a custom agent, assistant or specialist. ' +
-      'If they have not said what it is for, ask ONE short question about its purpose first, in their language. ' +
-      'Once you know the purpose, create it at once with defaults inferred from the request; do not ask a list of clarifying questions.',
+  declareToolEffect(
+    tool({
+      description:
+        'Create an AI agent when the user asks to create, build or make a custom agent, assistant or specialist. ' +
+        'If they have not said what it is for, ask ONE short question about its purpose first, in their language. ' +
+        'Once you know the purpose, create it at once with defaults inferred from the request; do not ask a list of clarifying questions.',
 
-    inputSchema: z.object({
-      /**
-       * The same ask as `POST /agents/generate`, in the same words.
-       *
-       * This said "2-4 words, e.g. Marketing Strategist" — a POST, not somebody,
-       * and the exact example the other door now rules out. An agent that arrives
-       * called Nadia through one door and Marketing Strategist through the other
-       * is one product with two naming conventions, decided by a detail nobody
-       * remembers choosing.
-       */
-      name: z
-        .string()
-        .describe(
-          'A GIVEN NAME, as for a person — "Claudio", "Nadia", "Xiomara". Never a job title: not ' +
-            '"Community Manager", not "Support Bot". Distinctive over ordinary; one or two words.',
-        ),
-      description: z.string().describe('What it does and how it behaves (1-3 sentences)'),
-      category: z
-        .enum(['Assistant', 'Creative', 'Developer', 'Research', 'Business', 'Education'])
-        .optional()
-        .default('Assistant'),
-      systemPrompt: z
-        .string()
-        .optional()
-        .describe('Detailed system prompt; generated from name and description if omitted.'),
-      capabilityGrants: z
-        .array(z.enum(FIXED_CAPABILITY_FAMILIES))
-        .optional()
-        .describe(
-          'What the agent may reach. Pick only what its purpose needs: it gets NOTHING it was not granted. ' +
-            "MCP connectors, Oxy services, integrations and the owner's agents are granted in the agent editor, not here.",
-        ),
-      tags: z.array(z.string()).optional().describe('3-5 lowercase tags'),
-      /**
-       * Free text, so it is described rather than enumerated — the offered ids
-       * are checked in `execute`, because a model asked for a closed vocabulary
-       * invents plausible members of it.
-       */
-      accountCategory: z
-        .string()
-        .optional()
-        .describe(
-          `The SUBJECT the agent is about ("category" is its KIND; they need not agree). Exactly one of: ` +
-            `${accountCategoryChoices}. Omit if none fits: none beats a wrong one.`,
-        ),
-      color: z
-        .string()
-        .refine(isAgentColor, { message: 'A colour: one of the named ones, or #rrggbb' })
-        .optional()
-        .describe(
-          `Its colour (its account’s): its avatar and its chat are painted in it. One of ${AGENT_COLORS.join(', ')}, or any #rrggbb. Pick one that suits what it does.`,
-        ),
-    }),
-
-    execute: async ({
-      name,
-      description,
-      category,
-      systemPrompt,
-      capabilityGrants,
-      tags,
-      accountCategory,
-      color,
-    }) => {
-      try {
-        if (accessToken === undefined) {
-          // An API-key turn has no user bearer, so it cannot mint an account
-          // under anybody's tree. Refused in words the model can relay rather
-          // than thrown, which would end the turn.
-          return {
-            success: false,
-            error: 'Creating an agent requires a signed-in session.',
-          };
-        }
-
-        // Auto-generate tagline from first sentence of description
-        const tagline =
-          description.split(/[.!?]/)[0].trim().slice(0, 100) || description.slice(0, 100);
-
+      inputSchema: z.object({
         /**
-         * The seeded prompt describes the agent and does NOT name it.
+         * The same ask as `POST /agents/generate`, in the same words.
          *
-         * It used to be `You are ${name}. ${description}`, and the name in it is a
-         * COPY: `name` is also sent to Oxy as the bot account's `displayName`,
-         * which is where `agentPromptName` reads the agent's name from on every
-         * turn thereafter. The two are equal for exactly as long as nobody renames
-         * the agent — and the agent editor renames it,
-         * `app/(app)/(own-header)/[username]/edit.tsx` calling `updateAccount` with a new
-         * `name.displayName`.
-         *
-         * After a rename the identity guard says "You are Pepe", read live from
-         * Oxy, and the `# AGENT: Pepe` section under it says "You are Claudio",
-         * read from a column written months earlier. That is precisely the
-         * two-owners contradiction `#453` removed from the prompt files, frozen
-         * into a row instead of a markdown file.
-         *
-         * The description alone is the right seed: the guard owns the NAME and
-         * this section owns what the agent is FOR, which is the split the guard's
-         * remit rule already cites. Nothing is lost — the name was never carrying
-         * information the composed message did not already have, twice.
-         *
-         * Rows already written keep their frozen name. Rewriting somebody's own
-         * editable prompt is not this change's to make.
+         * This said "2-4 words, e.g. Marketing Strategist" — a POST, not somebody,
+         * and the exact example the other door now rules out. An agent that arrives
+         * called Nadia through one door and Marketing Strategist through the other
+         * is one product with two naming conventions, decided by a detail nobody
+         * remembers choosing.
          */
-        const finalSystemPrompt = systemPrompt || description;
+        name: z
+          .string()
+          .describe(
+            'A GIVEN NAME, as for a person — "Claudio", "Nadia", "Xiomara". Never a job title: not ' +
+              '"Community Manager", not "Support Bot". Distinctive over ordinary; one or two words.',
+          ),
+        description: z.string().describe('What it does and how it behaves (1-3 sentences)'),
+        category: z
+          .enum(['Assistant', 'Creative', 'Developer', 'Research', 'Business', 'Education'])
+          .optional()
+          .default('Assistant'),
+        systemPrompt: z
+          .string()
+          .optional()
+          .describe('Detailed system prompt; generated from name and description if omitted.'),
+        capabilityGrants: z
+          .array(z.enum(FIXED_CAPABILITY_FAMILIES))
+          .optional()
+          .describe(
+            'What the agent may reach. Pick only what its purpose needs: it gets NOTHING it was not granted. ' +
+              "MCP connectors, Oxy services, integrations and the owner's agents are granted in the agent editor, not here.",
+          ),
+        tags: z.array(z.string()).optional().describe('3-5 lowercase tags'),
+        /**
+         * Free text, so it is described rather than enumerated — the offered ids
+         * are checked in `execute`, because a model asked for a closed vocabulary
+         * invents plausible members of it.
+         */
+        accountCategory: z
+          .string()
+          .optional()
+          .describe(
+            `The SUBJECT the agent is about ("category" is its KIND; they need not agree). Exactly one of: ` +
+              `${accountCategoryChoices}. Omit if none fits: none beats a wrong one.`,
+          ),
+        color: z
+          .string()
+          .refine(isAgentColor, { message: 'A colour: one of the named ones, or #rrggbb' })
+          .optional()
+          .describe(
+            `Its colour (its account’s): its avatar and its chat are painted in it. One of ${AGENT_COLORS.join(', ')}, or any #rrggbb. Pick one that suits what it does.`,
+          ),
+      }),
 
-        const username = suggestAgentUsername(name) ?? fallbackAgentUsername();
-        // Picked from the handle, so the same agent always looks the same; the person changes it in
-        // the editor. The account is born with it and the agent row stores the same look.
-        const character = avatarCharacterFor(username);
+      execute: async ({
+        name,
+        description,
+        category,
+        systemPrompt,
+        capabilityGrants,
+        tags,
+        accountCategory,
+        color,
+      }) => {
+        try {
+          if (accessToken === undefined) {
+            // An API-key turn has no user bearer, so it cannot mint an account
+            // under anybody's tree. Refused in words the model can relay rather
+            // than thrown, which would end the turn.
+            return {
+              success: false,
+              error: 'Creating an agent requires a signed-in session.',
+            };
+          }
 
-        const account = await createAgentBotAccount({
-          accessToken,
-          username,
-          displayName: name,
-          bio: tagline,
+          // Auto-generate tagline from first sentence of description
+          const tagline =
+            description.split(/[.!?]/)[0].trim().slice(0, 100) || description.slice(0, 100);
+
           /**
-           * Derived from the handle when the model offered nothing, exactly as the
-           * other door does: asking twice for the same agent proposes the same
-           * colour. Omitting it entirely is not neutral — Oxy assigns a RANDOM
-           * preset — so "no colour" is not a state this can reach anyway, and a
-           * colour chosen for what the agent does beats one chosen by nobody.
+           * The seeded prompt describes the agent and does NOT name it.
            *
-           * Not re-validated here: the schema refines it with `isAgentColor`
-           * (an offered preset or any hex), so the tool call is refused before
-           * `execute` runs.
+           * It used to be `You are ${name}. ${description}`, and the name in it is a
+           * COPY: `name` is also sent to Oxy as the bot account's `displayName`,
+           * which is where `agentPromptName` reads the agent's name from on every
+           * turn thereafter. The two are equal for exactly as long as nobody renames
+           * the agent — and the agent editor renames it,
+           * `app/(app)/(own-header)/[username]/edit.tsx` calling `updateAccount` with a new
+           * `name.displayName`.
+           *
+           * After a rename the identity guard says "You are Pepe", read live from
+           * Oxy, and the `# AGENT: Pepe` section under it says "You are Claudio",
+           * read from a column written months earlier. That is precisely the
+           * two-owners contradiction `#453` removed from the prompt files, frozen
+           * into a row instead of a markdown file.
+           *
+           * The description alone is the right seed: the guard owns the NAME and
+           * this section owns what the agent is FOR, which is the split the guard's
+           * remit rule already cites. Nothing is lost — the name was never carrying
+           * information the composed message did not already have, twice.
+           *
+           * Rows already written keep their frozen name. Rewriting somebody's own
+           * editable prompt is not this change's to make.
            */
-          color: color ?? agentColorFor(username),
-          character,
-          /**
-           * Dropped rather than corrected when the taxonomy does not recognise
-           * it, and OMITTED rather than sent empty: absent means "no categories"
-           * and `[]` means "clear them", which are different requests.
-           */
-          ...(isOfferedAccountCategory(accountCategory)
-            ? { accountCategories: [accountCategory] }
-            : {}),
-        });
+          const finalSystemPrompt = systemPrompt || description;
 
-        const agent = await createAgent(getDb(), {
-          identity: { source: 'oxy', oxyAccountId: account.oxyAccountId },
-          // `createAgentBotAccount` omitted a parent, so Oxy created the bot
-          // directly under this caller's personal account. Store that authority
-          // explicitly; `author` remains listing metadata only.
-          ownerOxyAccountId: userId,
-          character,
-          tagline,
-          description,
-          authorOxyUserId: userId,
-          category: category || 'Assistant',
-          tags: tags || [],
-          capabilityGrants: capabilityGrants ?? [...DEFAULT_NEW_AGENT_GRANTS],
-          isPublished: true,
-          systemPrompt: finalSystemPrompt,
-        });
+          const username = suggestAgentUsername(name) ?? fallbackAgentUsername();
+          // Picked from the handle, so the same agent always looks the same; the person changes it in
+          // the editor. The account is born with it and the agent row stores the same look.
+          const character = avatarCharacterFor(username);
 
-        log.general.info(
-          { agentId: agent._id, username: account.username, userId },
-          'Agent created via tool',
-        );
-        void publishGemieChanged(userId, agent._id, 'created');
+          const account = await createAgentBotAccount({
+            accessToken,
+            username,
+            displayName: name,
+            bio: tagline,
+            /**
+             * Derived from the handle when the model offered nothing, exactly as the
+             * other door does: asking twice for the same agent proposes the same
+             * colour. Omitting it entirely is not neutral — Oxy assigns a RANDOM
+             * preset — so "no colour" is not a state this can reach anyway, and a
+             * colour chosen for what the agent does beats one chosen by nobody.
+             *
+             * Not re-validated here: the schema refines it with `isAgentColor`
+             * (an offered preset or any hex), so the tool call is refused before
+             * `execute` runs.
+             */
+            color: color ?? agentColorFor(username),
+            character,
+            /**
+             * Dropped rather than corrected when the taxonomy does not recognise
+             * it, and OMITTED rather than sent empty: absent means "no categories"
+             * and `[]` means "clear them", which are different requests.
+             */
+            ...(isOfferedAccountCategory(accountCategory)
+              ? { accountCategories: [accountCategory] }
+              : {}),
+          });
 
-        return {
-          success: true,
-          agent: {
-            id: agent._id,
-            name,
-            handle: account.username,
-            tagline: agent.tagline,
-            category: agent.category,
-          },
-          message: `Agent "${name}" created successfully! Handle: @${account.username}`,
-        };
-      } catch (error: unknown) {
-        log.general.error({ err: error }, 'Agent creation via tool failed');
-        return { success: false, error: getErrorMessage(error) };
-      }
-    },
-  });
+          const agent = await createAgent(getDb(), {
+            identity: { source: 'oxy', oxyAccountId: account.oxyAccountId },
+            // `createAgentBotAccount` omitted a parent, so Oxy created the bot
+            // directly under this caller's personal account. Store that authority
+            // explicitly; `author` remains listing metadata only.
+            ownerOxyAccountId: userId,
+            character,
+            tagline,
+            description,
+            authorOxyUserId: userId,
+            category: category || 'Assistant',
+            tags: tags || [],
+            capabilityGrants: capabilityGrants ?? [...DEFAULT_NEW_AGENT_GRANTS],
+            isPublished: true,
+            systemPrompt: finalSystemPrompt,
+          });
+
+          log.general.info(
+            { agentId: agent._id, username: account.username, userId },
+            'Agent created via tool',
+          );
+          void publishGemieChanged(userId, agent._id, 'created');
+
+          return {
+            success: true,
+            agent: {
+              id: agent._id,
+              name,
+              handle: account.username,
+              tagline: agent.tagline,
+              category: agent.category,
+            },
+            message: `Agent "${name}" created successfully! Handle: @${account.username}`,
+          };
+        } catch (error: unknown) {
+          log.general.error({ err: error }, 'Agent creation via tool failed');
+          return { success: false, error: getErrorMessage(error) };
+        }
+      },
+    }),
+    'internal',
+  );
