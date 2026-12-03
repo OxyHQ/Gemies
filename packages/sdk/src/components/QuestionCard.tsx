@@ -1,7 +1,7 @@
 import { Questionnaire, type QuestionnaireAnswers } from '@oxy.so/bloom/questionnaire';
-import { Muted } from '@oxy.so/bloom/typography';
+import { questionnaireItems } from '../lib/questionnaire-items.generated';
 import { type Ref, useId } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { type QuestionCardHandle, useQuestionKeyboard } from '../hooks/useQuestionKeyboard';
 import { type AskedQuestion, formatAnswers } from '../lib/questions';
 
@@ -60,18 +60,8 @@ export function QuestionCard({
   return (
     <View ref={rootRef}>
       <Questionnaire
+        questions={questionnaireItems(questions)}
         testID={testID}
-        questions={questions.map((q, i) => ({
-          id: idOf(i),
-          question: q.question,
-          select: q.multiSelect ? 'multiple' : 'single',
-          other: true,
-          options: q.options.map((option, index) => ({
-            value: String(index),
-            label: option.label,
-            description: option.description,
-          })),
-        }))}
         onComplete={complete}
         onDismiss={onDismiss ? dismiss : undefined}
       />
@@ -79,19 +69,4 @@ export function QuestionCard({
   );
 }
 
-/** The questions Alia asked, as plain lines: the thread's record of them once they are answered. */
-export function AskedQuestions({ questions }: { questions: AskedQuestion[] }) {
-  return (
-    <View style={styles.questions}>
-      {questions.map((q, i) => (
-        // The model's questions never reorder: the position is the identity.
-        // biome-ignore lint/suspicious/noArrayIndexKey: see above
-        <Muted key={i}>{q.question}</Muted>
-      ))}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  questions: { marginVertical: 8, gap: 4 },
-});
+export { AskedQuestions } from './AskedQuestions';

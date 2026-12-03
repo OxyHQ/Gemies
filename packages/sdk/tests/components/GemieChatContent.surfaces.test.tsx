@@ -58,7 +58,10 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/lib/clipboard', () => ({ copyText: vi.fn(async () => true) }));
-vi.mock('@oxy.so/bloom/chat-screen', () => ({ ChatHeader: () => null }));
+vi.mock('@oxy.so/bloom/chat-screen', () => ({
+  ChatHeader: () => null,
+  ScrollToBottomButton: () => null,
+}));
 vi.mock('react-native', async () => ({
   ...(await import('../support/style-stubs')).reactNativeStyles,
   View: 'View',
@@ -134,7 +137,6 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
     arrivals.map((arrival) => arrival.agent),
   useAvatarFlights: () => ({ launch: async () => {}, anchor: () => undefined }),
 }));
-vi.mock('@oxy.so/bloom/chat-screen', () => ({ ScrollToBottomButton: () => null }));
 vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
 vi.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
 vi.mock('@oxy.so/bloom/icons/RiEditLine', () => ({ RiEditLine: () => null }));

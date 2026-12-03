@@ -69,7 +69,7 @@ vi.mock('../../../src/components/canvas/CanvasComponent', async () => ({
   CanvasComponent: await stub('Canvas')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
-vi.mock('../../../src/components/QuestionCard', () => ({ AskedQuestions: () => null }));
+vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: async () => true }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { success: () => {}, error: () => {} } }));
 vi.mock('../../../src/components/ReplyMarkdown', async () => ({

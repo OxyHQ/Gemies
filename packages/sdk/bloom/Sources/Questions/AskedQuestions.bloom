@@ -1,0 +1,14 @@
+/// The record left in the conversation after the person's answer.
+public struct AskedQuestionLines: View {
+  let labels: [String]
+
+  var body: some View {
+    VStack {
+      for index in 0..<labels.count {
+        Text(labels[index]).font("14").leading("20px").foreground(.muted).id("\(index)")
+      }
+    }
+    .spacing(.xs)
+    .margin(.vertical, .sm)
+  }
+}

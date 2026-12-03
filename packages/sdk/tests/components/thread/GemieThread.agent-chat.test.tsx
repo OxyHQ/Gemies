@@ -169,7 +169,7 @@ vi.mock('../../../src/components/thread/NewConversationOffer', async () => ({
   NewConversationOffer: await stub('Offer')(),
 }));
 vi.mock('expo-image', async () => ({ Image: await stub('Image')() }));
-vi.mock('../../../src/components/QuestionCard', async () => ({
+vi.mock('../../../src/components/AskedQuestions', async () => ({
   AskedQuestions: await stub('AskedQuestions')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', async () => ({

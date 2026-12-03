@@ -1,0 +1,36 @@
+public struct AskedOption {
+  let label: String
+  let description: String?
+}
+
+public struct AskedQuestion {
+  let question: String
+  let options: [AskedOption]
+  let multiSelect: Bool
+}
+
+public struct Choice {
+  let value: String
+  let label: String
+  let description: String?
+}
+
+public struct Question {
+  let id: String
+  let question: String
+  let select: String
+  let other: Bool
+  let options: [Choice]
+}
+
+/// Adapt stored questions to the shared Bloom Questionnaire. Option IDs are positional, as are
+/// its submitted answers; duplicate labels are allowed.
+public func questionnaireItems(_ questions: [AskedQuestion]) -> [Question] {
+  return questions.enumerated().map { (index, item) in
+    Question(id: "q\(index)", question: item.question,
+      select: item.multiSelect ? "multiple" : "single", other: true,
+      options: item.options.enumerated().map { (index, option) in
+        Choice(value: "\(index)", label: option.label, description: option.description)
+      })
+  }
+}
