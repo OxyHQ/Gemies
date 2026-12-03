@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 export async function buildBloomViews(script, entries) {
   const entry = fileURLToPath(script);
   const root = fileURLToPath(new URL('../bloom/', script));
+  const sources = fileURLToPath(new URL('../bloom/Sources/', script));
   process.chdir(root);
   for (const [name, source, destination] of entries) {
     const output = new URL(`../src/${destination}.generated.js`, script);
@@ -21,6 +22,10 @@ export async function buildBloomViews(script, entries) {
               { filter: /^@oxy\.so\/bloom-language\/dom(?:\/react)?$/ },
               ({ path }) => ({ path, external: true }),
             );
+            // Authored modules can share the Unicode tables from the installed language runtime.
+            builder.onResolve({ filter: /^@oxy\.so\/bloom-language\/text$/ }, ({ path, importer }) => {
+              if (importer.startsWith(sources)) return { path, external: true };
+            });
             builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
               contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
               loader: 'js',
