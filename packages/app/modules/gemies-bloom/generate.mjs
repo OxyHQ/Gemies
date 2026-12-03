@@ -14,7 +14,12 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
-for (const name of ['MemorySettings', 'ProactiveSettings', 'PersonalizationSettings']) {
+for (const name of [
+  'MemorySettings',
+  'ProactiveSettings',
+  'PersonalizationSettings',
+  'GeneralSettings',
+]) {
   const target = path.join(sources, name);
   mkdirSync(target, { recursive: true });
   cpSync(
@@ -45,7 +50,7 @@ run(backend, [
   'kotlin-compose',
   '--library',
   '--module',
-  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings',
+  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings,GeneralSettings',
   stage,
   '--out',
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),

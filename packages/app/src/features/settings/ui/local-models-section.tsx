@@ -8,11 +8,9 @@ import {
   useLocalRuntimeStore,
 } from '@/features/local-models/runtime/local-runtime-store';
 import { Button } from '@oxy.so/bloom/button';
-import {
-  SettingsGeneralPage,
-  SettingsTextField,
-  SettingsValueField,
-} from '@oxy.so/bloom/settings-modal';
+import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal/pages';
+import { SettingsTextField } from '@oxy.so/bloom/settings-modal/fields';
+import { SettingsValueField } from '@oxy.so/bloom/settings-modal/rows';
 import { Switch } from '@oxy.so/bloom/switch';
 import { useState } from 'react';
 import { Platform } from 'react-native';

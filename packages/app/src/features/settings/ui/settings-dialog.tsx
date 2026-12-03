@@ -1,69 +1,31 @@
 import type { DialogControlProps } from '@oxy.so/bloom/dialog';
-import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal';
+import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal/modal';
 import { useOxy } from '@oxy.so/services/ui/client';
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { AccountsSection } from './accounts-section';
-import { BillingSection } from './billing-section';
-import { ConnectorsSection } from './connectors-section';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
-import { ExternalAgentsSection } from './external-agents-section';
-import { GeneralSection } from './general-section';
-import { LocalModelsSection } from './local-models-section';
-import { SETTINGS_GROUPS } from './sections';
-import { SecuritySection } from './security-section';
-import { SkillsSection } from './skills-section';
-import { StorageSection } from './storage-section';
-import { UsageSection } from './usage-section';
-import { WritingStyleSection } from './writing-style-section';
+import { settingsIcons } from './settings-icons';
+import { settingsNavigation, type SettingsPage } from './SettingsNavigation.bloom';
 
-// Load the language renderer on the first visit to one of these settings pages.
-const PersonalizationSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.PersonalizationSection })),
+// General is also available to guests. They can open it without fetching account settings.
+const GeneralSettingsPage = lazy(() =>
+  import('./general-section').then(({ GeneralSection }) => ({ default: GeneralSection })),
 );
-const DevicesSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.DevicesSection })),
-);
-const MemorySection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.MemorySection })),
-);
-const ProactiveSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.ProactiveSection })),
-);
+const SettingsPageContent = lazy(() => import('./settings-page-content'));
 
-const CONTENT: Record<string, ReactNode> = {
-  general: <GeneralSection />,
-  devices: (
-    <Suspense fallback={<SettingsRowsSkeleton />}>
-      <DevicesSection />
+function pageContent(page: SettingsPage) {
+  return (
+    <Suspense
+      fallback={
+        <SettingsRowsSkeleton
+          control={page === 'memory' || page === 'proactive' ? 'switch' : 'value'}
+        />
+      }
+    >
+      {page === 'general' ? <GeneralSettingsPage /> : <SettingsPageContent page={page} />}
     </Suspense>
-  ),
-  storage: <StorageSection />,
-  personalization: (
-    <Suspense fallback={<SettingsRowsSkeleton control="value" />}>
-      <PersonalizationSection />
-    </Suspense>
-  ),
-  'external-agents': <ExternalAgentsSection />,
-  connectors: <ConnectorsSection />,
-  accounts: <AccountsSection />,
-  'local-models': <LocalModelsSection />,
-  usage: <BillingSection />,
-  limits: <UsageSection />,
-  security: <SecuritySection />,
-  memory: (
-    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
-      <MemorySection />
-    </Suspense>
-  ),
-  proactive: (
-    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
-      <ProactiveSection />
-    </Suspense>
-  ),
-  'writing-style': <WritingStyleSection />,
-  skills: <SkillsSection />,
-};
+  );
+}
 
 interface Props {
   control: DialogControlProps;
@@ -86,17 +48,15 @@ export default function SettingsDialog({
   const { t } = useTranslation();
   const groups = useMemo(
     () =>
-      SETTINGS_GROUPS.map((group) => ({
+      settingsNavigation(isAuthenticated).map((group) => ({
         label: t(group.titleKey),
-        items: group.sections
-          .filter((section) => isAuthenticated || section.id === 'general')
-          .map((section) => ({
-            key: section.id,
-            page: section.id,
-            label: t(section.labelKey),
-            icon: section.icon,
-          })),
-      })).filter((group) => group.items.length),
+        items: group.entries.map((entry) => ({
+          key: entry.page,
+          page: entry.page,
+          label: t(entry.labelKey),
+          icon: settingsIcons[entry.page],
+        })),
+      })),
     [isAuthenticated, t],
   );
   const pages = useMemo(
@@ -107,7 +67,7 @@ export default function SettingsDialog({
             item.key,
             {
               title: item.label,
-              content: CONTENT[item.key],
+              content: pageContent(item.key),
             } satisfies SettingsModalPage,
           ]),
         ),
