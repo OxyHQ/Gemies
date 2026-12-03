@@ -3,6 +3,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useCallback, useMemo } from 'react';
 import {
   NativeModules,
+  Platform,
   requireNativeComponent,
   StyleSheet,
   UIManager,
@@ -33,9 +34,13 @@ function getIsland() {
   // Only initialise the native module when there are suggestions to display.
   // Another SDK consumer can have a host that registered different views.
   if (registeredIsland === undefined) {
+    const supported =
+      Platform.OS === 'ios'
+        ? NativeModules.BloomIslands?.directEventVersion === 1 &&
+          NativeModules.BloomIslands.registeredIslands?.includes('ComposerSuggestions')
+        : NativeModules.GemiesBloom?.composerSuggestionsVersion === 1;
     registeredIsland =
-      NativeModules.GemiesBloom?.composerSuggestionsVersion === 1 &&
-      UIManager.hasViewManagerConfig('BloomIsland')
+      supported && UIManager.hasViewManagerConfig('BloomIsland')
         ? requireNativeComponent<IslandProps>('BloomIsland')
         : null;
   }

@@ -1,0 +1,55 @@
+name: Gemies iOS
+on:
+  pull_request:
+    paths:
+      - packages/app/modules/gemies-bloom-ios/**
+      - packages/app/modules/gemies-bloom/toolchain.mjs
+      - packages/app/react-native.config.js
+      - packages/sdk/bloom/**
+      - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
+      - .github/workflows/ios-bloom.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build and launch the iOS app
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - name: Generate the native app and install its pods
+        working-directory: packages/app
+        run: |
+          bunx expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+          rg -q 'BloomIsland' Podfile.lock
+      - name: Build and launch on an iPhone simulator
+        working-directory: packages/app
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in reversed(list(json.load(sys.stdin)["devices"].items())):
+              if ".iOS-" in runtime:
+                  for device in devices:
+                      if device["name"].startswith("iPhone"):
+                          print(device["udid"])
+                          sys.exit(0)
+          sys.exit("An iPhone simulator is required")')
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcodebuild build -quiet -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" CODE_SIGNING_ALLOWED=NO
+          xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
+          xcrun simctl launch "$device" ai.gemies.app

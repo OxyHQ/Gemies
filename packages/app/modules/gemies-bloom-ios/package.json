@@ -1,0 +1,15 @@
+{
+  "name": "gemies-bloom-ios",
+  "version": "1.0.0",
+  "private": true,
+  "codegenConfig": {
+    "name": "BloomIslandSpec",
+    "type": "components",
+    "jsSrcsDir": "specs",
+    "ios": {
+      "componentProvider": {
+        "BloomIsland": "BloomIslandComponentView"
+      }
+    }
+  }
+}
