@@ -75,3 +75,29 @@ it('clears a removed row, the final unchecked bubble, and a change of conversati
   act(() => renderer.update(<Mount scope="two" />));
   expect(current.parts.size).toBe(0);
 });
+
+it('reuses the history index between taps and orders overlapping messages at their live position', async () => {
+  const readId = vi.fn(() => '__proto__');
+  const historicCopy: Message = {
+    ...row('unused'),
+    get id() {
+      return readId();
+    },
+  };
+  const earlier = [historicCopy, row('old')];
+  const rows = [row('answer'), row('__proto__')];
+  const last = { messageId: '__proto__', index: 0, text: 'Last' };
+  act(() => {
+    renderer = create(<Mount scope="one" earlier={earlier} rows={rows} />);
+  });
+  act(() => current.toggle(last));
+  expect(readId).toHaveBeenCalled();
+  readId.mockClear();
+  act(() => current.toggle(first));
+  act(() => current.toggle(question));
+  expect(readId).not.toHaveBeenCalled();
+  await act(async () => {
+    current.copy?.();
+  });
+  expect(mocks.copy).toHaveBeenCalledWith('Question\nFirst bubble\nLast', mocks.t);
+});

@@ -35,6 +35,8 @@ export interface WireThreadMessage extends Omit<Message, 'id'> {
 
 /** What is behind the conversation on screen: the rest of an agent's thread. */
 export interface ThreadHistory {
+  /** The stable boundary of the next earlier page, when provided by an exchange. */
+  before?: string;
   /** Everything said before the conversation on screen, oldest first. */
   messages: ThreadMessage[];
   /** A page is on its way; the reader is at the top waiting for it. */

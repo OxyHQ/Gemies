@@ -34,6 +34,7 @@ import {
   countMessages,
   deleteMessages,
   listMessages,
+  listExchangePage,
   replaceMessages,
   voteMessage,
   type MessageRow,
@@ -496,6 +497,15 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
     if (!exchange.success) return res.status(400).json({ error: 'Invalid exchange id' });
     const exchangeId = exchange.data;
     const summaryOnly = req.query.summary === '1';
+    const page = z
+      .object({
+        exchangeLimit: z.coerce.number().int().min(1).max(100).optional(),
+        before: z.string().min(1).max(255).optional(),
+      })
+      .safeParse(req.query);
+    if (!page.success || (page.data.before !== undefined && page.data.exchangeLimit === undefined))
+      return res.status(400).json({ error: 'Invalid exchange page' });
+    const { exchangeLimit, before } = page.data;
     // Before the reads, for the reason the list gives.
     const realtimeSeq = await accountEventHead(getDb(), userId);
     const conversation = await findConversation(getDb(), userId, conversationId);
@@ -504,11 +514,15 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
       return res.status(404).json({ error: 'Conversation not found' });
     }
 
-    const [rows, [summary]] = await Promise.all([
-      summaryOnly ? null : listMessages(getDb(), userId, conversationId, exchangeId),
+    const [transcript, [summary]] = await Promise.all([
+      summaryOnly
+        ? null
+        : exchangeLimit === undefined
+          ? listMessages(getDb(), userId, conversationId, exchangeId).then((rows) => ({ rows }))
+          : listExchangePage(getDb(), userId, conversationId, exchangeId, exchangeLimit, before),
       summarizeConversations(getDb(), userId, [conversation]),
     ]);
-    if (exchangeId !== undefined && summary.kind !== 'gemies') {
+    if ((exchangeId !== undefined || exchangeLimit !== undefined) && summary.kind !== 'gemies') {
       return res.status(404).json({ error: 'Conversation not found' });
     }
     const messageCount =
@@ -520,7 +534,8 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
       ...summary,
       ...(exchangeId === undefined ? {} : { chainId: exchangeId }),
       ...(messageCount === undefined ? {} : { messageCount }),
-      ...(rows === null ? {} : { messages: toClientMessages(rows) }),
+      ...(transcript === null ? {} : { messages: toClientMessages(transcript.rows) }),
+      ...(transcript && 'nextCursor' in transcript ? { nextCursor: transcript.nextCursor } : {}),
       realtimeSeq,
     });
   } catch (error: unknown) {

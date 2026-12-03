@@ -1,0 +1,88 @@
+/// A delivered segment in a read-only exchange. The scrolling host keeps its native viewport,
+/// the animated portrait and the platform's accessible controls, all in the same composition.
+public struct ExchangeRow: Codable, Identifiable {
+  let id: String
+  let text: String
+  let day: String
+  let author: String
+  let authorId: String
+  let mine: Bool
+  let continues: Bool
+  let canCopy: Bool
+  let quote: String
+  let quoteId: String
+}
+
+public struct ExchangeBubble: View {
+  let row: ExchangeRow
+  let maxBubbleWidth: Double
+  let selecting: Bool
+  let authorEnabled: Bool
+  let fittedText: View
+  let avatar: View
+  let selectionControl: View
+  let actionsControl: View
+  let onAuthor: () -> Void
+  let onActions: () -> Void
+  let onSelect: () -> Void
+  let onQuote: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !row.day.isEmpty {
+        HStack(alignment: .center) {
+          Spacer()
+          Text(row.day).font(.caption1).foreground(.muted)
+          Spacer()
+        }
+        .frame(width: .full)
+        .padding(.vertical, .sm)
+      }
+      if !row.author.isEmpty {
+        let identity = HStack(alignment: .center, spacing: .xs) {
+          Embed(avatar)
+          Text(row.author).font(.body2).weight(.medium).foreground(.muted)
+        }
+        .padding(.vertical, .xs)
+        if authorEnabled {
+          identity.role(.button).onPress { onAuthor() }
+        } else {
+          identity
+        }
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        if row.mine {
+          Spacer()
+          if !selecting { Embed(actionsControl) }
+        } else if selecting { Embed(selectionControl) }
+        let bubble = VStack(alignment: .leading, spacing: .xs) {
+          if !row.quoteId.isEmpty {
+            let preview = Text(row.quote).font(.body2).lines(2)
+            if selecting { preview } else { preview.role(.button).onPress { onQuote() } }
+          }
+          Embed(fittedText)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .sm)
+        .padding(.vertical, "1")
+        .background(row.mine ? "primary" : "popover")
+        .corner(.xl)
+        .frame(maxWidth: maxBubbleWidth)
+        if selecting {
+          bubble.onPress { onSelect() }
+        } else {
+          bubble.onLongPress { onActions() }
+        }
+        if row.mine {
+          if selecting { Embed(selectionControl) }
+        } else {
+          if !selecting { Embed(actionsControl) }
+          Spacer()
+        }
+      }
+      .frame(width: .full)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, row.continues ? "xs" : "lg")
+  }
+}

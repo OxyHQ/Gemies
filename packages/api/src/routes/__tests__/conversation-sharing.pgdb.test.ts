@@ -401,6 +401,21 @@ describe('GET /conversations/:id for a Gemie exchange', () => {
         { content: 'Question in this exchange' },
         { content: 'Answer in this exchange' },
       ]);
+      const newest = await get({ chainId, exchangeLimit: '1' });
+      expect(newest.body.messages).toMatchObject([{ content: 'Answer in this exchange' }]);
+      const cursor = newest.body.nextCursor;
+      if (typeof cursor !== 'string') throw new Error('Expected an earlier page');
+      const older = await get({ chainId, exchangeLimit: '1', before: cursor });
+      expect(older.body.messages).toMatchObject([{ content: 'Question in this exchange' }]);
+      expect(older.body.nextCursor).toBeNull();
+      expect(
+        (await get({ chainId, exchangeLimit: '1', before: 'missing-row' })).body,
+      ).toMatchObject({
+        messages: [],
+        nextCursor: null,
+      });
+      expect((await get({ chainId, exchangeLimit: '0' })).status).toBe(400);
+      expect((await get({ before: cursor })).status).toBe(400);
       expect((await get({ summary: '1' })).body.messageCount).toBe(3);
       expect((await get({ chainId: chainId.slice(0, 8) })).status).toBe(400);
       expect((await get({ chainId }, BOB)).status).toBe(404);

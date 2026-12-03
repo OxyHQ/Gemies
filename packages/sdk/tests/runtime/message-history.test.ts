@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Message } from '../../src/runtime/types';
 import {
   buildOutboundMessages,
+  mergeExchangeHead,
   normalizeConversationMessages,
 } from '../../src/runtime/message-history';
 
@@ -46,5 +47,21 @@ describe('chat message history', () => {
     ];
 
     expect(normalizeConversationMessages(stored)).toEqual(stored);
+  });
+});
+
+describe('mergeExchangeHead', () => {
+  const messages = ['old', 'common', 'recent', 'live'].map(
+    (id) => ({ id, role: 'assistant', content: id }) as Message,
+  );
+  it('puts an older loaded prefix before a refreshed page and socket arrivals after it', () => {
+    const [old, common, recent, live] = messages as [Message, Message, Message, Message];
+    expect(mergeExchangeHead([old, common, live], [common, recent])).toEqual([
+      old,
+      common,
+      recent,
+      live,
+    ]);
+    expect(mergeExchangeHead([live], [common, recent])).toEqual([common, recent, live]);
   });
 });
