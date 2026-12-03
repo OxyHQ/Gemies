@@ -109,6 +109,15 @@ describe('room decision boundary', () => {
     ).toThrow('handoff');
   });
 
+  it('shares and enforces the room step’s excluded speakers', () => {
+    const declined = { ...input, excludedSpeakerIds: ['s'] };
+    expect(clarificationSpeaker(declined)).toBe('e');
+    expect(JSON.parse(roomSelectionData(declined)).excludedSpeakerIds).toEqual(['s']);
+    expect(() =>
+      validateRoomDecision({ action: 'speak', agentId: 's', reason: 'contribution' }, declined),
+    ).toThrow('excluded');
+  });
+
   it('clarifies through the most recent available interlocutor, otherwise the first available member', () => {
     const previous = {
       ...input,

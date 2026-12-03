@@ -23,7 +23,8 @@ export interface StepQueueOptions<T> {
   /** One id per step, so a step is queued once however often it is asked. BullMQ refuses ':'. */
   readonly jobIdOf: (data: T) => string;
   readonly conversationIdOf: (data: T) => string;
-  readonly process: (data: T) => Promise<void>;
+  /** Durable workers can checkpoint control data on the current job before enqueueing its successor. */
+  readonly process: (data: T, checkpoint?: (data: T) => Promise<void>) => Promise<void>;
   /** A step whose retries are spent: end its chain for the watchers and give its authority back. */
   readonly abandon: (data: T) => Promise<void>;
   /**
@@ -101,7 +102,7 @@ export function createStepQueue<T extends Payload>(options: StepQueueOptions<T>)
             { conversationId: options.conversationIdOf(job.data as T), jobId: job.id },
             `Worker processing a ${options.label} step`,
           );
-          await options.process(job.data as T);
+          await options.process(job.data as T, (updated) => job.updateData(updated));
         },
         // Steps of different conversations run in parallel; steps of one queue on its lock, so a
         // high concurrency would only park workers on a busy one.

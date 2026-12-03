@@ -1,4 +1,4 @@
-/** The room selector has no tools and cannot act for any member. */
+/** The room's pre-turn decision has no tools and cannot act for any member. */
 import { generateObject } from 'ai';
 import { getAIModel, resolveUtilityModel, utilityOutputTokens } from '../../chat-core.js';
 import { reserveBackgroundProductCredits } from '../../product-credit-access.js';
@@ -7,31 +7,42 @@ import { servedModelId, servedReferenceOf } from '../../models/power-levels.js';
 import { log } from '../../logger.js';
 import {
   ROOM_SELECTION_SYSTEM,
+  ROOM_CLEARANCE_SYSTEM,
   REACTION_SELECTION_SYSTEM,
   ReactionDecisionSchema,
   reactionRoomDecision,
   RoomDecisionSchema,
+  RoomClearanceSchema,
   roomSelectionData,
   validateRoomDecision,
   type RoomDecision,
   type RoomSelectionInput,
 } from './decision.js';
-
 export async function selectRoomDecision(input: RoomSelectionInput): Promise<RoomDecision> {
   const prompt = roomSelectionData(input);
+  const schema = input.trigger
+    ? ReactionDecisionSchema
+    : input.preTurn
+      ? RoomClearanceSchema
+      : RoomDecisionSchema;
+  const system = input.trigger
+    ? REACTION_SELECTION_SYSTEM
+    : input.preTurn
+      ? ROOM_CLEARANCE_SYSTEM
+      : ROOM_SELECTION_SYSTEM;
   const resolved = await resolveUtilityModel();
   const reservation = await reserveBackgroundProductCredits(input.userId);
-  if (!reservation) throw new Error('Room selection requires credits');
+  if (!reservation) throw new Error('Room inference requires credits');
   let settled = false;
   const started = Date.now();
   try {
     const result = await generateObject({
       model: getAIModel(resolved, 'agent_run'),
-      schema: input.trigger ? ReactionDecisionSchema : RoomDecisionSchema,
-      system: input.trigger ? REACTION_SELECTION_SYSTEM : ROOM_SELECTION_SYSTEM,
+      schema,
+      system,
       prompt,
       maxOutputTokens: utilityOutputTokens(512),
-      maxRetries: 1,
+      maxRetries: input.preTurn ? 0 : 1,
       abortSignal: input.signal
         ? AbortSignal.any([input.signal, AbortSignal.timeout(10_000)])
         : AbortSignal.timeout(10_000),

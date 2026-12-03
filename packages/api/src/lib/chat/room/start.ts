@@ -1,10 +1,8 @@
 /**
  * Starting a room's chain, at the edge where the person's request still holds their bearer.
  *
- * Everything that needs the person's own session happens here, once: who of the members they may
- * reach (`canReachAgent`, including the app they are in), storing their message, and minting the Oxy
- * task each member's turns will act under. The queue then carries only ids — never a bearer — and
- * the worker runs `runAgentTurn` as a task turn, like a background agent session does.
+ * Check which members the person can reach on this app and store their message before queueing.
+ * The worker uses Gemies' registered authority for its unattended turns.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -26,15 +24,13 @@ import { ROOM_GEMIE_ID } from '../../../domain/alia-gemie.js';
 
 type SaveParams = Parameters<typeof saveConversation>[0];
 
-/** A chain that has been prepared (the person's message stored, authority minted) and not yet queued. */
+/** A prepared chain with a stored trigger, ready for the HTTP watcher to subscribe. */
 export interface PreparedRoom {
   /** The person message the chain answers; events of this chain carry it as `chainId`. */
   readonly chainId: string;
-  /** Whether at least one member is available for selection. */
-  readonly ready: boolean;
   /** Queues the first step. Subscribe to the bus BEFORE calling it. */
   start(): Promise<void>;
-  /** Gives the minted authority back when the chain will not run. */
+  /** Clear the activity marker when the chain will not run. */
   abandon(): Promise<void>;
 }
 
@@ -126,12 +122,11 @@ export const prepareRoom: PrepareRoom = async (input) => {
 
   return {
     chainId: trigger.id,
-    ready: roster.some((member) => member.available !== false),
     start: async () => {
       await markConversationActive(userId, conversationId, trigger.id);
       try {
         await enqueueRoomJob({
-          version: 2,
+          version: 3,
           phase: 'select',
           userId,
           conversationId,

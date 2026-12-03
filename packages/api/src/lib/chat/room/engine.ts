@@ -3,23 +3,39 @@
  *
  * A chain is the answer to one message of the person. It is a sequence of steps, one member each,
  * and each step is a job (`queue.ts`): take the room's lock, check the chain is still the latest,
- * read the transcript as it is NOW, run the member's turn (`runAgentTurn`, so credits, memory per
- * actor and typed failures are the agent turn's own), store the reply, publish what happened, decide
- * who speaks next (structured v2 selection; legacy jobs drain through `planNext`) and enqueue that step. Nothing here knows about HTTP.
+ * read the transcript, clear a specific contribution or run the cleared member's streaming turn,
+ * then enqueue the next step. Legacy queues drain under their original policies.
  *
  * ## Failure semantics
  *
- * A member's failure (no credits, a gate, a timeout, an unreachable agent) ends THAT turn with
- * `alia.agent_end` `failed`; nothing is stored and the chain goes on to the next member. A member
- * that declines ({@link PASS_SENTINEL}) ends its turn with `declined`; nothing is stored and it is
- * not an error. An infrastructure error (database, lock) is thrown to the queue, which retries the
- * step; the reply's id is derived from the step, so a retry after the reply was stored does not
- * answer twice.
+ * Selection errors retry before deterministic routing. An effectful turn retains a durable receipt
+ * even when a reply fails. The queue retries infrastructure errors, reusing committed replies,
+ * checkpointed declines and journaled tool outputs.
  */
 
-import { createTurnToolExecution, type TurnToolJournal } from '../../tools/turn-tool-journal.js';
 import type { RoomDecision, RoomSelectionInput, RoomSpeakerDecision } from './decision.js';
 import { validateRoomDecision } from './decision.js';
+import {
+  currentRoomTexts,
+  hasNewCanvas,
+  isAcknowledgement,
+  isRedundantContribution,
+} from './contribution.js';
+import { directedRoomFallback, roomFallback, ROOM_SELECTION_ATTEMPTS } from './recovery.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import type {
+  RoomReplyKey,
+  RoomToolJournal,
+  RoomToolTurnKey,
+} from '../../../db/chat/roomRepository.js';
+import { ROOM_GEMIE_ID } from '../../../domain/alia-gemie.js';
+import {
+  effectWasAttempted,
+  turnActionReceipt,
+  turnToolFailed,
+  type TurnToolRun,
+} from '../../../domain/turn-tool-journal.js';
+import { createTurnToolExecution, type TurnToolExecution } from '../../tools/turn-tool-journal.js';
 import { randomUUID } from 'node:crypto';
 import type { HydratedAgent } from '../../agent-identity.js';
 import type { AgentInfo, ToolInvocation } from '../../../domain/conversation.js';
@@ -47,8 +63,8 @@ import { GROUP_REPLY_MESSAGE_ID_PREFIX } from '../../../domain/conversation.js';
 
 /** One step of a chain, as the queue carries it. JSON only: it crosses Redis. */
 export interface RoomJobData {
-  /** v1 jobs drain on the legacy queue; only v2 jobs are created now. */
-  readonly version?: 2;
+  /** New chains use v3. Unversioned and v2 jobs drain on their original queues. */
+  readonly version?: 2 | 3;
   readonly phase?: 'select' | 'speak';
   readonly decision?: RoomSpeakerDecision;
   readonly userId: string;
@@ -68,6 +84,12 @@ export interface RoomJobData {
   /** Turns already taken: the index of this one. */
   readonly turns: number;
   readonly lastSpeakerId: string | null;
+  /** Exclude redundant proposals until a published reply changes the transcript. */
+  readonly redundantSpeakerIds?: readonly string[];
+  /** Do not rerun a failed member in the same round. Its turn may have used tools. */
+  readonly failedSpeakerIds?: readonly string[];
+  /** Checkpoint a completed attempt before enqueueing the following selection. */
+  readonly finishedWithoutReply?: 'silent' | 'failed';
   readonly surfaceApplicationId: string | null;
   /** The space this room is the room of (ADR 0028): its name and brief, fixed when the chain started. */
   readonly space?: { readonly name: string; readonly instructions: string } | null;
@@ -91,16 +113,20 @@ export interface TranscriptRow {
   readonly createdAt?: Date;
   readonly reactions?: readonly string[];
   readonly agentInfo?: AgentInfo;
+  readonly toolInvocations?: readonly ToolInvocation[];
 }
 
 interface StoredReply {
   readonly id: string;
   readonly seq: number;
   readonly createdAt: Date;
+  readonly content?: string;
 }
 
 export interface RoomEngineDeps {
   readonly select?: (input: RoomSelectionInput) => Promise<RoomDecision>;
+  readonly openToolJournal?: (key: RoomToolTurnKey) => RoomToolJournal;
+  readonly selectionRetryDelay?: (attempt: number) => Promise<void>;
   readonly lock: RoomLock;
   readonly publish: (event: RoomEvent) => Promise<void> | void;
   /** Queues the next step. */
@@ -114,24 +140,17 @@ export interface RoomEngineDeps {
   readonly repliesSince: (userId: string, conversationId: string, since: Date) => Promise<number>;
   readonly loadAgent: (agentId: string) => Promise<HydratedAgent | null>;
   readonly runTurn: typeof runAgentTurn;
-  readonly openToolJournal?: (
-    userId: string,
-    conversationId: string,
-    replyId: string,
-  ) => Promise<TurnToolJournal>;
-  readonly storeReply: (input: {
-    readonly userId: string;
-    readonly conversationId: string;
-    readonly clientMessageId: string;
-    readonly content: string;
-    readonly agentInfo: AgentInfo;
-    /**
-     * What the member drew while answering: its finished `canvas` calls (`AgentTurnResult.canvas`),
-     * kept on its own message as a gemie's answer to another gemie is (ADR 0042), so a reload and a share show them where
-     * they were seen live. Never its other tools: their results are the person's data.
-     */
-    readonly toolInvocations?: readonly ToolInvocation[];
-  }) => Promise<StoredReply>;
+  readonly storeReply: (
+    input: RoomReplyKey & {
+      readonly content: string;
+      /**
+       * What the member drew while answering: its finished `canvas` calls (`AgentTurnResult.canvas`),
+       * kept on its own message as a gemie's answer to another gemie is (ADR 0042), so a reload and a share show them where
+       * they were seen live. Never its other tools: their results are the person's data.
+       */
+      readonly toolInvocations?: readonly ToolInvocation[];
+    },
+  ) => Promise<StoredReply>;
   readonly now: () => number;
   /** Waits between attempts to store a reply that did not store. Defaults to {@link STORE_RETRY_DELAYS_MS}. */
   readonly storeRetryDelaysMs?: readonly number[];
@@ -177,6 +196,7 @@ async function storeWithRetry(
 }
 
 export type RoomStepOutcome = 'skipped' | 'ended' | 'continued';
+export type RoomStepCheckpoint = (data: RoomJobData) => Promise<void>;
 
 /** The id a step's reply is stored under: derived, so a retried step finds its own reply. */
 export const replyIdOf = (triggerId: string, turn: number) =>
@@ -185,13 +205,126 @@ export const replyIdOf = (triggerId: string, turn: number) =>
 const infoOf = (roster: readonly RoomMember[], agentId: string) =>
   roster.find((member) => member.info.id === agentId);
 
-/** Run one step of a chain, serialized with every other step of the same room. */
-export function processRoomStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomStepOutcome> {
-  return deps.lock.run(roomKeyOf(data.userId, data.conversationId), () => runStep(data, deps));
+const ROOM_NOTICE_AUTHOR: AgentInfo = {
+  id: ROOM_GEMIE_ID,
+  name: 'Gemies',
+  handle: '',
+  color: null,
+  character: null,
+};
+
+type EmitRoomEvent = (event: RoomEvent['event'], body: Record<string, unknown>) => Promise<void>;
+
+async function publishCompleted(
+  emit: EmitRoomEvent,
+  reply: { id: string; content: string; seq?: number | null; createdAt?: Date },
+  agentInfo: AgentInfo,
+  consultId = reply.id,
+) {
+  await emit('alia.agent_end', {
+    consultId,
+    status: 'completed',
+    content: reply.content,
+    messageId: reply.id,
+  });
+  await emit('group.message', {
+    message: {
+      id: reply.id,
+      role: 'assistant',
+      content: reply.content,
+      agentInfo,
+      ...(reply.seq == null ? {} : { seq: reply.seq }),
+      ...(reply.createdAt ? { createdAt: reply.createdAt.toISOString() } : {}),
+    },
+  });
 }
 
-async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomStepOutcome> {
+async function decideRoomStep(
+  data: RoomJobData,
+  deps: RoomEngineDeps,
+  input: RoomSelectionInput,
+  superseded: () => Promise<boolean>,
+): Promise<RoomDecision | 'superseded' | 'done' | 'failed'> {
+  const directed = input.preTurn ? directedRoomFallback(input) : null;
+  const attempts = input.preTurn ? ROOM_SELECTION_ATTEMPTS : 1;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      if (!deps.select) throw new Error('No room selector configured');
+      const decision = validateRoomDecision(await deps.select(input), input);
+      if (directed?.soleAddressee && decision.action !== 'idle') {
+        if (decision.agentId !== directed.agentId || decision.action !== directed.action) {
+          throw new Error('Selection violated a uniquely addressed request');
+        }
+        return { ...decision, reason: directed.reason, soleAddressee: true };
+      }
+      return decision;
+    } catch {
+      // Generation errors can contain prompts. Log identifiers and counts only.
+      log.agents.warn(
+        { conversationId: data.conversationId, triggerId: data.triggerId, attempt },
+        'Room selection failed',
+      );
+      if (await superseded()) return 'superseded';
+      if (attempt < attempts) {
+        const pause =
+          deps.selectionRetryDelay ??
+          ((count: number) => delay(100 * count + Math.floor(Math.random() * 100)));
+        await pause(attempt);
+        if (await superseded()) return 'superseded';
+      }
+    }
+  }
+  if (!input.preTurn) return 'failed';
+  if (data.replies > 0) return 'done';
+  return roomFallback(input) ?? 'failed';
+}
+
+function selectionInput(data: RoomJobData, rows: readonly TranscriptRow[]): RoomSelectionInput {
+  return {
+    userId: data.userId,
+    conversationId: data.conversationId,
+    triggerId: data.triggerId,
+    roster: data.roster,
+    rows,
+    lastSpeakerId: data.lastSpeakerId,
+    depth: data.depth,
+    space: data.space,
+    preTurn: data.version === 3,
+    excludedSpeakerIds: [...(data.redundantSpeakerIds ?? []), ...(data.failedSpeakerIds ?? [])],
+  };
+}
+
+function followingSelection(data: RoomJobData, changes: Partial<RoomJobData>): RoomJobData {
+  const { decision: _decision, finishedWithoutReply: _finished, ...prior } = data;
+  return {
+    ...prior,
+    phase: 'select',
+    speakerId: '',
+    handedByAgentId: null,
+    turns: data.turns + 1,
+    ...changes,
+  };
+}
+
+/** Run one step of a chain, serialized with every other step of the same room. */
+export function processRoomStep(
+  data: RoomJobData,
+  deps: RoomEngineDeps,
+  checkpoint?: RoomStepCheckpoint,
+): Promise<RoomStepOutcome> {
+  return deps.lock.run(roomKeyOf(data.userId, data.conversationId), () =>
+    runStep(data, deps, checkpoint),
+  );
+}
+
+async function runStep(
+  data: RoomJobData,
+  deps: RoomEngineDeps,
+  checkpoint?: RoomStepCheckpoint,
+): Promise<RoomStepOutcome> {
   const { userId, conversationId, triggerId } = data;
+  const selectedRoom = data.version !== undefined;
+  const preTurn = data.version === 3;
   // Events leave in the order they were made: a delta never overtakes the one before it.
   let tail: Promise<unknown> = Promise.resolve();
   const emit = (event: RoomEvent['event'], body: Record<string, unknown>): Promise<void> => {
@@ -206,51 +339,116 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
     return outcome;
   };
 
-  // A newer person message supersedes this chain: the latest one is the one being answered.
-  const latest = await deps.latestPersonMessageId(userId, conversationId);
-  if (isSuperseded(triggerId, latest)) return end('superseded', 'skipped');
+  const member = infoOf(data.roster, data.speakerId);
+  const replyId = replyIdOf(triggerId, data.turns);
+  const replyKey = { userId, conversationId, clientMessageId: replyId };
+  const journal =
+    member && (!selectedRoom || data.phase === 'speak')
+      ? deps.openToolJournal?.({ ...replyKey, triggerId, agentInfo: member.info })
+      : undefined;
+  const priorRuns = (await journal?.read()) ?? {};
+  const priorEffects = Object.values(priorRuns).filter(effectWasAttempted);
+  const superseded = async () =>
+    isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId));
+  const notice = async (agentInfo: AgentInfo, content: string) => {
+    const stored = await storeWithRetry(deps, { ...replyKey, agentInfo, content });
+    await emit('alia.agent_start', { consultId: replyId, agent: agentInfo });
+    await publishCompleted(emit, { ...stored, content: stored.content ?? content }, agentInfo);
+  };
+  const unavailable = async () => {
+    await notice(
+      ROOM_NOTICE_AUTHOR,
+      'I couldn’t continue this room turn because no eligible gemie could respond.',
+    );
+    return end('error', 'ended');
+  };
+
+  if (await superseded()) {
+    if (member && priorEffects.length) {
+      await notice(member.info, turnActionReceipt(priorEffects));
+    } else {
+      await journal?.clearUnattempted();
+    }
+    return end('superseded', 'skipped');
+  }
 
   const since = new Date(deps.now() - ROOM_REPLY_WINDOW_MS);
-  if (roomRateExceeded(await deps.repliesSince(userId, conversationId, since))) {
+  if (
+    !priorEffects.length &&
+    roomRateExceeded(await deps.repliesSince(userId, conversationId, since))
+  ) {
     return end('rate_limited', 'ended');
   }
 
   const rows = await deps.loadTranscript(userId, conversationId);
   const triggerIndex = rows.findIndex((row) => row.id === triggerId);
-  if (triggerIndex === -1) return end('superseded', 'skipped');
+  if (triggerIndex === -1) {
+    if (member && priorEffects.length) await notice(member.info, turnActionReceipt(priorEffects));
+    else await journal?.clearUnattempted();
+    return end('superseded', 'skipped');
+  }
+  const previous = preTurn
+    ? currentRoomTexts(
+        rows[triggerIndex],
+        rows.slice(triggerIndex + 1).filter((row) => row.clientMessageId !== replyId),
+      )
+    : [];
 
-  if (data.version === 2) {
+  if (selectedRoom) {
     if (data.turns >= MAX_TURNS_PER_MESSAGE) return end('turn_cap', 'ended');
     if (data.replies >= MAX_REPLIES_PER_MESSAGE) return end('reply_cap', 'ended');
     if (data.phase === 'select') {
-      const selectionInput: RoomSelectionInput = {
-        userId,
-        conversationId,
-        triggerId,
-        roster: data.roster,
-        rows,
-        lastSpeakerId: data.lastSpeakerId,
-        depth: data.depth,
-        space: data.space,
-      };
-      let decision: RoomDecision;
-      try {
-        if (!deps.select) throw new Error('No room selector configured');
-        decision = validateRoomDecision(await deps.select(selectionInput), selectionInput);
-      } catch {
-        if (isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId))) {
-          return end('superseded', 'skipped');
-        }
-        // Model errors may contain prompts. Log only identifiers, never the raw generation error.
-        log.agents.warn({ conversationId, triggerId }, 'Room selection failed');
-        return end('error', 'ended');
+      const input = selectionInput(data, rows);
+      if (preTurn && previous[0]?.trim() && isAcknowledgement(previous[0])) {
+        return end('done', 'ended');
       }
-      if (isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId))) {
+      if (
+        preTurn &&
+        !data.roster.some(
+          (member) =>
+            member.available !== false && !data.failedSpeakerIds?.includes(member.info.id),
+        )
+      ) {
+        return data.replies > 0 ? end('done', 'ended') : unavailable();
+      }
+      const decision = await decideRoomStep(data, deps, input, superseded);
+      if (decision === 'superseded' || (await superseded())) {
         return end('superseded', 'skipped');
       }
+      if (decision === 'done') return end('done', 'ended');
+      if (decision === 'failed') return preTurn ? unavailable() : end('error', 'ended');
       if (decision.action === 'idle') return end('done', 'ended');
-      if (decision.action === 'unavailable') return end('error', 'ended');
-      const speaker = decision.agentId!;
+      const speaker = decision.agentId;
+      if (speaker === null) return end('error', 'ended');
+      if (decision.action === 'unavailable') {
+        if (preTurn) {
+          log.agents.warn(
+            { conversationId, triggerId, agentId: speaker },
+            'Room member unavailable',
+          );
+        }
+        if (!preTurn) return end('error', 'ended');
+        if (decision.soleAddressee) return unavailable();
+        await deps.enqueue(
+          followingSelection(data, {
+            failedSpeakerIds: [...(data.failedSpeakerIds ?? []), speaker],
+          }),
+        );
+        return 'continued';
+      }
+      if (
+        preTurn &&
+        decision.contribution &&
+        isRedundantContribution(decision.contribution, previous)
+      ) {
+        if (decision.soleAddressee) return end('done', 'ended');
+        await deps.enqueue(
+          followingSelection(data, {
+            redundantSpeakerIds: [...(data.redundantSpeakerIds ?? []), speaker],
+          }),
+        );
+        return 'continued';
+      }
       await deps.enqueue({
         ...data,
         phase: 'speak',
@@ -263,23 +461,26 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
       return 'continued';
     }
     // A speak job contains the validated decision chosen before it was queued.
-    if (data.phase !== 'speak' || !data.decision || data.decision.agentId !== data.speakerId) {
+    if (
+      data.phase !== 'speak' ||
+      !data.decision ||
+      data.decision.agentId !== data.speakerId ||
+      (preTurn && !data.decision.contribution)
+    ) {
       return end('error', 'ended');
     }
     if (infoOf(data.roster, data.speakerId)?.available === false) return end('error', 'ended');
   }
 
-  const member = infoOf(data.roster, data.speakerId);
-  const replyId = replyIdOf(triggerId, data.turns);
   const alreadyStored = rows.find((row) => row.clientMessageId === replyId);
 
-  let reply: string | null = null;
-  if (alreadyStored) {
+  let outcome: SpeakerOutcome = { status: 'failed' };
+  if (alreadyStored && !priorEffects.length) {
     // A retried step whose reply was stored before the failure: it spoke, do not answer twice.
-    if (data.version === 2 && alreadyStored.agentId !== data.speakerId)
-      return end('error', 'ended');
-    reply = textOf(alreadyStored.content);
-    if (data.version === 2 && member) {
+    if (selectedRoom && alreadyStored.agentId !== data.speakerId) return end('error', 'ended');
+    const reply = textOf(alreadyStored.content);
+    outcome = { status: 'posted', content: reply };
+    if (selectedRoom && member) {
       // The database commit may have preceded a lost event or failed next-job enqueue. Replay the
       // SAME turn and stored message so every subscriber converges, without another turn.
       await emit('alia.agent_start', {
@@ -287,46 +488,72 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
         agent: member.info,
         task: textOf(rows[triggerIndex]?.content),
       });
-      await emit('alia.agent_end', {
-        consultId: replyId,
-        status: 'completed',
-        content: reply,
-        messageId: replyId,
-      });
-      await emit('group.message', {
-        message: {
-          id: replyId,
-          role: 'assistant',
-          content: reply,
-          agentInfo: member.info,
-          ...(alreadyStored.seq == null ? {} : { seq: alreadyStored.seq }),
-          ...(alreadyStored.createdAt ? { createdAt: alreadyStored.createdAt.toISOString() } : {}),
-        },
-      });
+      await publishCompleted(
+        emit,
+        { id: replyId, content: reply, seq: alreadyStored.seq, createdAt: alreadyStored.createdAt },
+        member.info,
+      );
     }
+  } else if (data.finishedWithoutReply) {
+    outcome = { status: data.finishedWithoutReply };
+  } else if (
+    preTurn &&
+    !priorEffects.length &&
+    data.decision?.contribution &&
+    isRedundantContribution(data.decision.contribution, previous)
+  ) {
+    outcome = { status: 'silent' };
   } else if (member) {
-    reply = await speak({ data, deps, member, rows, triggerIndex, replyId, emit });
+    if (preTurn && !journal) throw new Error('Room tool journal unavailable');
+    outcome = await speak({
+      data,
+      deps,
+      member,
+      rows,
+      triggerIndex,
+      replyId,
+      emit,
+      previous,
+      toolExecution: journal
+        ? createTurnToolExecution(`room:${replyId}`, journal, priorRuns)
+        : undefined,
+    });
   }
 
-  if (data.version === 2) {
+  if (outcome.status !== 'posted') await journal?.clearUnattempted();
+  if (selectedRoom) {
     if (isSuperseded(triggerId, await deps.latestPersonMessageId(userId, conversationId))) {
       return end('superseded', 'skipped');
     }
-    if (reply === null) return end('error', 'ended');
-    if (data.decision?.action === 'clarify') return end('done', 'ended');
-    const { decision: _decision, ...nextData } = data;
-    await deps.enqueue({
-      ...nextData,
-      phase: 'select',
-      speakerId: '',
-      handedByAgentId: null,
-      turns: data.turns + 1,
-      replies: data.replies + 1,
-      lastSpeakerId: data.speakerId,
-    });
+    if (outcome.status === 'failed' && (!preTurn || data.decision?.soleAddressee)) {
+      return end('error', 'ended');
+    }
+    const posted = outcome.status === 'posted';
+    if (data.decision?.soleAddressee || (posted && data.decision?.action === 'clarify')) {
+      return end('done', 'ended');
+    }
+    if (outcome.status !== 'posted' && !data.finishedWithoutReply) {
+      await checkpoint?.({ ...data, finishedWithoutReply: outcome.status });
+    }
+    await deps.enqueue(
+      followingSelection(data, {
+        replies: data.replies + (posted ? 1 : 0),
+        lastSpeakerId: posted ? data.speakerId : data.lastSpeakerId,
+        redundantSpeakerIds: posted
+          ? undefined
+          : outcome.status === 'silent'
+            ? [...(data.redundantSpeakerIds ?? []), data.speakerId]
+            : data.redundantSpeakerIds,
+        failedSpeakerIds:
+          outcome.status === 'failed'
+            ? [...(data.failedSpeakerIds ?? []), data.speakerId]
+            : data.failedSpeakerIds,
+      }),
+    );
     return 'continued';
   }
 
+  const reply = outcome.status === 'posted' ? outcome.content : null;
   const state: ChainState = {
     pending: data.pending,
     depth: data.depth,
@@ -357,7 +584,9 @@ async function runStep(data: RoomJobData, deps: RoomEngineDeps): Promise<RoomSte
   return 'continued';
 }
 
-/** One member's turn. Resolves with the text it stored, or `null` when it failed or declined. */
+type SpeakerOutcome = { status: 'posted'; content: string } | { status: 'silent' | 'failed' };
+
+/** Run one member and publish only an accepted reply. */
 async function speak(input: {
   readonly data: RoomJobData;
   readonly deps: RoomEngineDeps;
@@ -365,42 +594,108 @@ async function speak(input: {
   readonly rows: readonly TranscriptRow[];
   readonly triggerIndex: number;
   readonly replyId: string;
-  readonly emit: (event: RoomEvent['event'], body: Record<string, unknown>) => Promise<void>;
-}): Promise<string | null> {
-  const { data, deps, member, rows, triggerIndex, replyId, emit } = input;
+  readonly previous: readonly string[];
+  readonly toolExecution?: TurnToolExecution;
+  readonly emit: EmitRoomEvent;
+}): Promise<SpeakerOutcome> {
+  const { data, deps, member, rows, triggerIndex, replyId, toolExecution, emit } = input;
   const { info } = member;
-  const consultId = data.version === 2 ? replyId : randomUUID();
+  const selectedRoom = data.version !== undefined;
+  const preTurn = data.version === 3;
+  const consultId = selectedRoom ? replyId : randomUUID();
   const roster = data.roster.map((m) => m.info);
   const originalText = textOf(rows[triggerIndex]?.content);
-  const personText = data.version === 2 ? originalText : originalText.trim();
+  const personText = selectedRoom ? originalText : originalText.trim();
 
-  const fail = async (error: Record<string, unknown>) => {
-    await emit('alia.agent_end', { consultId, status: 'failed', error });
-    return null;
+  let started = false;
+  const start = async () => {
+    if (started) return;
+    started = true;
+    await emit('alia.agent_start', { consultId, agent: info, task: personText });
+  };
+  const activity = (
+    event: 'alia.agent_delta' | 'alia.agent_tool',
+    body: Record<string, unknown>,
+  ) => {
+    void start();
+    void emit(event, body);
+  };
+  const decline = async () => {
+    if (started) await emit('alia.agent_end', { consultId, status: 'declined' });
+  };
+  const fail = async (error: Record<string, unknown>): Promise<SpeakerOutcome> => {
+    if (preTurn) {
+      log.agents.warn(
+        { conversationId: data.conversationId, agentId: info.id, code: error.code },
+        'Cleared room member failed',
+      );
+    }
+    if (preTurn && !data.decision?.soleAddressee) {
+      await decline();
+    } else {
+      await start();
+      await emit('alia.agent_end', { consultId, status: 'failed', error });
+    }
+    return { status: 'failed' };
+  };
+  const superseded = async () =>
+    isSuperseded(
+      data.triggerId,
+      await deps.latestPersonMessageId(data.userId, data.conversationId),
+    );
+  let effects: TurnToolRun[] = [];
+  const post = async (
+    content: string,
+    canvas?: AgentTurnResult['canvas'],
+  ): Promise<SpeakerOutcome> => {
+    let stored: StoredReply;
+    try {
+      stored = await storeWithRetry(deps, {
+        userId: data.userId,
+        conversationId: data.conversationId,
+        clientMessageId: replyId,
+        content,
+        agentInfo: info,
+        ...(canvas ? { toolInvocations: canvas } : {}),
+      });
+    } catch (error) {
+      // The action receipt already exists in storage. Deliver it while the queue retries finalization.
+      await start();
+      if (effects.length) {
+        await publishCompleted(
+          emit,
+          { id: replyId, content: turnActionReceipt(effects, true) },
+          info,
+        );
+      } else {
+        await emit('alia.agent_end', {
+          consultId,
+          status: 'failed',
+          error: { code: 'store_failed' },
+        });
+      }
+      throw error;
+    }
+    const canonical = stored.content ?? content;
+    await start();
+    await publishCompleted(emit, { ...stored, content: canonical }, info, consultId);
+    return { status: 'posted', content: canonical };
   };
 
   try {
     const agent = await deps.loadAgent(info.id);
-    if (
-      data.version === 2 &&
-      isSuperseded(
-        data.triggerId,
-        await deps.latestPersonMessageId(data.userId, data.conversationId),
-      )
-    )
-      return null;
-    await emit('alia.agent_start', {
-      consultId,
-      agent: {
-        id: info.id,
-        name: info.name,
-        handle: info.handle,
-        color: info.color,
-        character: info.character,
-      },
-      task: personText,
-    });
-    if (agent === null) return await fail({ code: 'agent_unavailable' });
+    if (selectedRoom && (await superseded())) {
+      effects = (await toolExecution?.settle()) ?? [];
+      if (effects.length) return await post(turnActionReceipt(effects));
+      return { status: 'failed' };
+    }
+    // Cleared turns start on the first activity so a failure before any output needs no client UI.
+    if (!preTurn) await start();
+    if (agent === null) {
+      effects = (await toolExecution?.settle()) ?? [];
+      if (effects.length) return await post(turnActionReceipt(effects, true));
+      return await fail({ code: 'agent_unavailable' });
+    }
 
     const handedBy =
       data.handedByAgentId === null
@@ -415,45 +710,43 @@ async function speak(input: {
         row.agentName === null ? null : { id: row.agentId ?? undefined, name: row.agentName },
     });
     const history = historyForMembers(rows.slice(0, triggerIndex + 1).map(asRow), info.id);
-    const since = rows
+    const currentRows = rows
       .slice(triggerIndex + 1)
+      .filter((row) => row.clientMessageId !== replyId);
+    const since = currentRows
       .filter((row) => row.role === 'assistant' && row.agentName !== null)
       .map((row) => ({ name: row.agentName!, content: textOf(row.content).trim() }))
       .filter((reply) => reply.content !== '');
 
-    // Deltas are held while they could still be the decline sentinel, so it is never shown.
+    // The unversioned queue holds a possible decline sentinel during its legacy drain.
     const gate = createPassGate((content) => {
       void emit('alia.agent_delta', { consultId, content });
     });
-    const journal = await deps.openToolJournal?.(data.userId, data.conversationId, replyId);
-    const toolExecution = journal
-      ? createTurnToolExecution(`room:${replyId}`, journal, await journal.read())
-      : undefined;
-    const outcome: AgentTurnResult = await deps.runTurn({
+    const result: AgentTurnResult = await deps.runTurn({
       agent,
-      toolExecution,
-      task:
-        data.version === 2
-          ? personText
-          : roomPrompt({
-              self: info,
-              roster,
-              personText,
-              since,
-              handedBy,
-              space: data.space ?? null,
-            }),
+      task: selectedRoom
+        ? personText
+        : roomPrompt({
+            self: info,
+            roster,
+            personText,
+            since,
+            handedBy,
+            space: data.space ?? null,
+          }),
       history,
-      ...(data.version === 2
+      ...(toolExecution ? { toolExecution } : {}),
+      ...(selectedRoom
         ? {
             room: {
               instructions: roomInstructions({
                 self: info,
                 roster,
                 clarify: data.decision?.action === 'clarify',
+                contribution: data.decision?.contribution,
                 space: data.space,
               }),
-              observations: memberMessages(rows.slice(triggerIndex + 1).map(asRow), info.id),
+              observations: memberMessages(currentRows.map(asRow), info.id),
             },
           }
         : {}),
@@ -466,14 +759,12 @@ async function speak(input: {
       payerOxyUserId: data.userId,
       observer: {
         onTextDelta: (content) =>
-          data.version === 2
-            ? void emit('alia.agent_delta', { consultId, content })
-            : gate.push(content),
+          selectedRoom ? activity('alia.agent_delta', { consultId, content }) : gate.push(content),
         onToolCall: ({ toolCallId, name, input: args }) => {
-          void emit('alia.agent_tool', { consultId, phase: 'call', toolCallId, name, input: args });
+          activity('alia.agent_tool', { consultId, phase: 'call', toolCallId, name, input: args });
         },
         onToolResult: ({ toolCallId, name, output }) => {
-          void emit('alia.agent_tool', {
+          activity('alia.agent_tool', {
             consultId,
             phase: 'result',
             toolCallId,
@@ -483,65 +774,44 @@ async function speak(input: {
         },
       },
     });
-    const passed = data.version !== 2 && gate.finish();
+    effects = (await toolExecution?.settle()) ?? [];
+    const passed = !selectedRoom && gate.finish();
 
-    if (outcome.error !== undefined || outcome.response.trim() === '') {
+    const content = result.response.trim();
+    if (result.error !== undefined || content === '') {
+      if (effects.length) return await post(turnActionReceipt(effects, true));
       return await fail({ code: 'agent_unavailable' });
     }
-    if (data.version !== 2 && (passed || isPass(outcome.response))) {
-      await emit('alia.agent_end', { consultId, status: 'declined' });
-      return null;
+    if (effects.some(turnToolFailed)) {
+      return await post(turnActionReceipt(effects, true), result.canvas);
+    }
+    if (!selectedRoom && (passed || isPass(content))) {
+      if (effects.length) return await post(turnActionReceipt(effects), result.canvas);
+      await decline();
+      return { status: 'silent' };
     }
 
-    if (
-      data.version === 2 &&
-      isSuperseded(
-        data.triggerId,
-        await deps.latestPersonMessageId(data.userId, data.conversationId),
-      )
-    ) {
-      await emit('alia.agent_end', { consultId, status: 'declined' });
-      return null;
+    if (selectedRoom && !effects.length && (await superseded())) {
+      await decline();
+      return { status: 'failed' };
     }
-    const content = outcome.response.trim();
-    const stored = await storeWithRetry(deps, {
-      userId: data.userId,
-      conversationId: data.conversationId,
-      clientMessageId: replyId,
-      content,
-      agentInfo: info,
-      ...(outcome.canvas ? { toolInvocations: outcome.canvas } : {}),
-    });
-    await emit('alia.agent_end', {
-      consultId,
-      status: 'completed',
-      content: outcome.response,
-      messageId: stored.id,
-    });
-    await emit('group.message', {
-      message: {
-        id: stored.id,
-        role: 'assistant',
-        content,
-        agentInfo: info,
-        seq: stored.seq,
-        createdAt: stored.createdAt.toISOString(),
-      },
-    });
-    return content;
+    if (preTurn && isRedundantContribution(content, input.previous)) {
+      if (effects.length) return await post(turnActionReceipt(effects), result.canvas);
+      if (!hasNewCanvas(result.canvas ?? [], currentRows)) {
+        await decline();
+        return { status: 'silent' };
+      }
+    }
+    return await post(content, result.canvas);
   } catch (error: unknown) {
-    if (error instanceof RoomStoreError) {
-      // Infrastructure, not the member: close its turn for the watchers, then let the queue retry the
-      // step (the reply id is derived from the step, so a retry that finds it stored does not repeat).
-      await emit('alia.agent_end', {
-        consultId,
-        status: 'failed',
-        error: { code: 'store_failed' },
-      });
-      throw error;
-    }
-    log.general.error({ err: error, agentId: info.id }, 'A group member failed');
-    return fail({ code: 'agent_unavailable', message: getErrorMessage(error) });
+    if (error instanceof RoomStoreError) throw error;
+    effects = (await toolExecution?.settle()) ?? [];
+    if (effects.length) return await post(turnActionReceipt(effects, true));
+    if (!preTurn) log.general.error({ err: error, agentId: info.id }, 'A group member failed');
+    return fail({
+      code: 'agent_unavailable',
+      ...(!preTurn ? { message: getErrorMessage(error) } : {}),
+    });
   }
 }
 

@@ -7,6 +7,10 @@ export interface TurnToolRun {
 
 export type TurnToolRuns = Record<string, TurnToolRun>;
 
+export function effectWasAttempted(call: TurnToolRun): boolean {
+  return call.effect && call.state !== 'reserved';
+}
+
 function resultStatus(result: unknown): 'completed' | 'returned' | 'error' | 'unknown' {
   if (typeof result === 'object' && result !== null) {
     if ('status' in result && result.status === 'unknown') return 'unknown';
@@ -42,11 +46,9 @@ const summaries = {
 
 export function turnActionReceipt(calls: readonly TurnToolRun[], failed = false): string {
   const heading = failed ? 'I couldn’t finish the reply. Actions attempted:' : 'Action receipt:';
-  const lines = calls
-    .filter((call) => call.effect && call.state !== 'reserved')
-    .map((call) => {
-      const status = call.state === 'returned' ? resultStatus(call.result) : 'unknown';
-      return `- ${call.name}: ${summaries[status]}`;
-    });
+  const lines = calls.filter(effectWasAttempted).map((call) => {
+    const status = call.state === 'returned' ? resultStatus(call.result) : 'unknown';
+    return `- ${call.name}: ${summaries[status]}`;
+  });
   return [heading, ...lines].join('\n');
 }

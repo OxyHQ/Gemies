@@ -5,9 +5,9 @@ import { HOST_RESULT_STATES, HOST_TOOL_OUTCOMES } from '../../domain/chat-host-r
 import { checkOneOf } from './columns';
 
 /**
- * The answers to awaited host actions, between the replica that receives one and the replica
- * whose turn waits for it. The person's own content (a page's text) is held only until the
- * waiting turn reads it, and then deleted; it is not a conversation record.
+ * Short-lived execution results shared across replicas. Awaited host actions use UUID v4 turn IDs.
+ * Room tool calls use a server-only namespace and retain their results until the reply commits.
+ * The conversation carries visible messages and action receipts.
  */
 export const chatHostResults = pgTable(
   'chat_host_results',

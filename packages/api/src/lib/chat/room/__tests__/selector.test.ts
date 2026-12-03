@@ -26,7 +26,9 @@ vi.mock('../../../models/power-levels.js', () => ({
 }));
 vi.mock('../../../logger.js', () => ({ log: { agents: { info: vi.fn() } } }));
 const { selectRoomDecision } = await import('../selector.js');
-const { ROOM_SELECTION_SYSTEM, REACTION_SELECTION_SYSTEM } = await import('../decision.js');
+const { ROOM_SELECTION_SYSTEM, ROOM_CLEARANCE_SYSTEM, REACTION_SELECTION_SYSTEM } = await import(
+  '../decision.js'
+);
 const input = {
   userId: 'u',
   conversationId: 'room',
@@ -99,6 +101,46 @@ describe('room selection inference accounting', () => {
     await expect(selectRoomDecision(input)).rejects.toThrow('non-member');
     expect(h.settle).toHaveBeenCalledOnce();
     expect(h.refund).not.toHaveBeenCalled();
+  });
+});
+
+describe('pre-turn contribution clearance', () => {
+  const request = { ...input, preTurn: true };
+  const proposal = {
+    action: 'speak',
+    agentId: 'e',
+    reason: 'directed',
+    contribution: 'Eusebio can research the campaign audience.',
+    soleAddressee: true,
+  };
+
+  it('selects a specific contribution in one tool-free model call', async () => {
+    h.generate.mockResolvedValue({ object: proposal, usage: {} });
+
+    expect(await selectRoomDecision(request)).toEqual(proposal);
+
+    expect(h.generate).toHaveBeenCalledOnce();
+    const call = h.generate.mock.calls[0]?.[0];
+    expect(call.tools).toBeUndefined();
+    expect(call.maxRetries).toBe(0);
+    expect(call.system).toBe(ROOM_CLEARANCE_SYSTEM);
+    expect(call.schema.safeParse({ ...proposal, contribution: undefined }).success).toBe(false);
+    expect(h.settle).toHaveBeenCalledOnce();
+    expect(h.refund).not.toHaveBeenCalled();
+  });
+
+  it('accounts for inference even when a speaking decision has no contribution', async () => {
+    h.generate.mockResolvedValue({ object: { ...proposal, contribution: null }, usage: {} });
+    await expect(selectRoomDecision(request)).rejects.toThrow('Invalid contribution clearance');
+    expect(h.settle).toHaveBeenCalledOnce();
+    expect(h.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds a timed-out decision and leaves recovery to the next room step', async () => {
+    h.generate.mockRejectedValue(new DOMException('decision timed out', 'TimeoutError'));
+    await expect(selectRoomDecision(request)).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(h.generate).toHaveBeenCalledOnce();
+    expect(h.refund).toHaveBeenCalledOnce();
   });
 });
 

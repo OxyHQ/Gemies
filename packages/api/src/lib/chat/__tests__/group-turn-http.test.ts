@@ -34,8 +34,6 @@ const e = (
 ): RoomEvent => ({ userId: 'u1', conversationId: 'conv', chainId, event, data });
 
 function setup(options: {
-  firstRoundSize?: number;
-  unreachable?: string[];
   /** Runs when the chain is started, with the bus: the room "answering". */
   onStart?: (publish: (event: RoomEvent) => Promise<void>) => Promise<void> | void;
   startedAt?: number;
@@ -59,10 +57,10 @@ function setup(options: {
   const prepareRoom = vi.fn(
     async (): Promise<PreparedRoom> => ({
       chainId: 'p1',
-      ready: options.firstRoundSize !== 0,
       start: async () => {
         started();
-        await options.onStart?.((event) => bus.publish(event));
+        if (options.onStart) await options.onStart((event) => bus.publish(event));
+        else await bus.publish(e('group.idle', { reason: 'done' }));
       },
       abandon: abandoned,
     }),
@@ -161,7 +159,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
 
   it('subscribes before the first step is queued, so no early event is lost', async () => {
     const t = setup({
-      firstRoundSize: 1,
       onStart: async (publish) => {
         await publish(member('k1', 'a'));
         await publish(e('alia.agent_end', { consultId: 'k1', status: 'completed', content: 'x' }));
@@ -174,7 +171,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
 
   it('ignores the events of other chains of the room', async () => {
     const t = setup({
-      firstRoundSize: 1,
       onStart: async (publish) => {
         await publish(e('alia.agent_delta', { consultId: 'zz', content: 'old chain' }, 'p0'));
         await publish(e('alia.agent_end', { consultId: 'zz', status: 'completed' }, 'p0'));
@@ -189,7 +185,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
 
   it('a member that declines is invisible to the request', async () => {
     const t = setup({
-      firstRoundSize: 2,
       onStart: async (publish) => {
         await publish(member('k1', 'a'));
         await publish(e('alia.agent_end', { consultId: 'k1', status: 'declined' }));
@@ -206,7 +201,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
 
   it('a failed member still shows start then failed end, and every member failing is a typed failure', async () => {
     const t = setup({
-      firstRoundSize: 2,
       onStart: async (publish) => {
         await publish(member('k1', 'a'));
         await publish(
@@ -242,7 +236,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
 
   it('ends cleanly when the request limit nears, closing the open member and leaving the room running', async () => {
     const t = setup({
-      firstRoundSize: 2,
       startedAt: Date.now() - GROUP_REQUEST_BUDGET_MS + 30,
       onStart: async (publish) => {
         await publish(member('k1', 'a'));
@@ -262,7 +255,6 @@ describe('serveGroupTurn as a subscriber of the room', () => {
   it('stops watching when the client goes away, without ending the room', async () => {
     const controller = new AbortController();
     const t = setup({
-      firstRoundSize: 2,
       signal: controller.signal,
       onStart: async (publish) => {
         await publish(member('k1', 'a'));
@@ -275,19 +267,28 @@ describe('serveGroupTurn as a subscriber of the room', () => {
     expect(t.abandoned).not.toHaveBeenCalled();
   });
 
-  it('fails the request without ghost member cards when no member is available', async () => {
-    const t = setup({ firstRoundSize: 0, unreachable: ['a', 'b'] });
-    const outcome = await t.run();
-    expect(outcome).toEqual({ completed: 0, settled: true, status: 'failed' });
-    expect(t.started).not.toHaveBeenCalled();
-    const ends = parse(t.chunks).filter((f) => f.event === 'alia.agent_end');
-    expect(ends).toHaveLength(0);
-    expect(t.sse.done).not.toHaveBeenCalled();
+  it('starts the chain and forwards the no-eligible-member notice', async () => {
+    const t = setup({
+      onStart: async (publish) => {
+        await publish(member('notice', 'Gemies'));
+        await publish(
+          e('alia.agent_end', {
+            consultId: 'notice',
+            status: 'completed',
+            messageId: 'notice',
+            content: 'No eligible gemie could respond.',
+          }),
+        );
+        await publish(e('group.idle', { reason: 'error' }));
+      },
+    });
+    expect(await t.run()).toEqual({ completed: 1, settled: true, status: 'failed' });
+    expect(t.started).toHaveBeenCalledOnce();
+    expect(t.chunks.join('')).toContain('No eligible gemie could respond.');
   });
 
   it('a chain that ends (superseded, capped) settles the request', async () => {
     const t = setup({
-      firstRoundSize: 3,
       onStart: async (publish) => {
         await publish(e('group.idle', { reason: 'superseded' }));
       },
@@ -326,12 +327,11 @@ describe('serveGroupTurn as a subscriber of the room', () => {
   });
 
   it('starts the chain with the person’s personalization, on unless they sent `false`', async () => {
-    const on = setup({ firstRoundSize: 0 });
+    const on = setup({});
     await on.run();
     expect(on.prepareRoom).toHaveBeenCalledWith(expect.objectContaining({ personalization: true }));
 
     const off = setup({
-      firstRoundSize: 0,
       body: { stream: true, messages: [{ role: 'user', content: 'x' }], personalization: false },
     });
     await off.run();
@@ -370,7 +370,6 @@ describe('group completion is not the same as producing text', () => {
 
   it('does not finish after a fixed number of speakers while selection continues', async () => {
     const t = setup({
-      firstRoundSize: 1,
       onStart: async (publish) => {
         for (const id of ['a', 'b', 'c']) {
           await publish(member(id, id));
@@ -441,6 +440,30 @@ it('uses the existing SSE declined representation when an open member is superse
     status: 'failed',
     error: { code: 'agent_declined' },
   });
+});
+
+it('drops a declined streaming reply and delivers the following member normally', async () => {
+  const t = setup({
+    onStart: async (publish) => {
+      await publish(member('a', 'a'));
+      await publish(e('alia.agent_delta', { consultId: 'a', content: 'partial' }));
+      await publish(e('alia.agent_end', { consultId: 'a', status: 'declined' }));
+      await publish(member('b', 'b'));
+      await publish(e('alia.agent_delta', { consultId: 'b', content: 'new result' }));
+      await publish(
+        e('alia.agent_end', { consultId: 'b', status: 'completed', messageId: 'result' }),
+      );
+      await publish(e('group.idle', { reason: 'done' }));
+    },
+  });
+  expect(await t.run()).toEqual({ completed: 1, settled: true, status: 'completed' });
+  const events = parse(t.chunks);
+  expect(
+    events.filter((frame) => frame.event === 'alia.agent_end').map((frame) => frame.data),
+  ).toEqual([
+    expect.objectContaining({ consultId: 'a', error: { code: 'agent_declined' } }),
+    expect.objectContaining({ consultId: 'b', status: 'completed', messageId: 'result' }),
+  ]);
 });
 
 it('a recovered consultation replaces its storage failure and duplicate replay counts once', async () => {

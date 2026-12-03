@@ -92,7 +92,7 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     column: chatHostResults.expiresAt,
     retentionSeconds: 0,
     reason:
-      'Awaited host-action answers a crashed replica never read; a read answer is deleted at once.',
+      'Unconsumed host answers and interrupted room tool results; completed turns remove their results.',
   },
   {
     table: apiKeyUsage,

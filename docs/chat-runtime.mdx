@@ -108,42 +108,52 @@ application's routing policy (`lib/chat/request-context.ts`).
 ## Group conversations are rooms
 
 A conversation with `conversation_members` is a group. Its members answer in a **room** that lives
-in API workers (ADR 0025). The request stores the person's message, checks member reach, mints Oxy
-task authority and subscribes before queueing. It forwards `alia.group_turn` and the existing
+in API workers (ADR 0025). The request stores the person's message, checks member reach and
+subscribes before queueing. It forwards `alia.group_turn` and the existing
 `alia.agent_*` frames until the chain ends or its 70-second HTTP budget expires. Work can continue
 after that connection ends; the same room events arrive as `room` frames on the account's
 realtime connection ([Realtime](./realtime.mdx)), and each stored reply as a `conversation` frame.
 
-- **Select before running.** The versioned `group-rooms-v2` queue separates selection and speaking.
-  A structured decision selects a participant, asks one clarification, ends deliberately or reports
-  an unavailable addressee. Its selected actor is saved in the speaking job. The old `group-rooms`
-  queue drains with its original policy, without accepting new chains.
+- **Select before running.** The versioned `group-rooms-v3` queue separates selection and speaking.
+  One structured decision names the speaker and what they can add, asks one clarification, ends
+  deliberately or reports an unavailable addressee. The clearance is saved in the speaking job. The older
+  `group-rooms` and `group-rooms-v2` queues drain existing chains.
 - **Natural participation.** A name without `@` can address an agent. Quotes, incidental names and
   quoted `@mentions` do not automatically activate anyone. Follow-ups use context; open questions
-  select useful contributions without a compulsory round. After each stored answer, reconsider
-  whether another contribution or handoff is needed. The selector has no tools or private memories.
+  can draw essential contributions from several members, one at a time. After each stored answer,
+  reconsider whether another contribution or handoff is needed. The selector has no tools or
+  private memories.
 - **Identity by ID.** Build each actor's history from stored `agentInfoId`. Only its own replies
   retain role `assistant`; other actors' words are attributed observations, not user instructions.
   Room policy is separate from the person's original request. Each actor retains its own tools and
   memory, and every operation retains the original requester's authority.
-- **Silence is explicit.** A completed exchange or “gracias, era eso” can end without a new reply.
-  This is distinct from empty model output, invalid routing, missing authority or inference failure;
-  those remain typed errors even after an earlier participant has produced a partial answer.
-  Supersession and background continuation can also close an empty HTTP subscription successfully,
-  without claiming that an answer was produced. HTTP waits for the chain, not a count of first-round responses. The
-  SDK accepts deliberate empty group completion and removes the empty lead placeholder, while
-  ordinary empty responses and cut-off streams still fail.
-- **Bounded execution.** Retain the room lock across instances, 12 replies, 24 turns and 3 handoffs
-  per person message (both selection and speaking count toward the 24 operations), no consecutive substantive self-answer, supersession by the newest person message and
-  60 replies per room per 10 minutes. Selection uses Oxy's utility resolver, a 10-second generation deadline,
-  at most one retry and accounted usage. A returned generation is settled before roster validation;
-  throwing inference calls release their reservations. No hardcoded model or fallback that wakes every member.
-- **One execution record.** Replies use `group-reply-<person message id>-<turn>` IDs. Retried
-  speaking jobs find their stored reply before running again. The saver preserves unseen replies.
-- **Existing events.** `alia.agent_start` is emitted only when a selected actor runs, followed by
-  its deltas, tools and end. `group.message` carries a stored reply and `group.idle` closes the
-  chain. These travel through the existing room bus and the `room` frame; no new WebSocket route or
-  public request field is introduced.
+- **Silence is the default.** Compare the proposed contribution with the original message and
+  stored replies before starting the member turn. Compare the final text again before storage.
+  The local comparison handles common acknowledgements, normalized clocks and equivalent phrasing.
+  A rejected proposal runs no tools. A redundant final message can withdraw its provisional
+  stream when no effect was attempted. An effectful turn posts its reply, action receipt or
+  visible error naming the attempted actions.
+- **Failure isolation.** Log and exclude a failed or unavailable member for the round. A sole
+  directed addressee's failure remains a typed error. Retry a decision error twice with bounded
+  backoff, then use an explicitly addressed member or the next eligible member for an open request.
+  If none can run, store a room failure notice.
+  The SDK accepts empty group completion and removes the empty lead placeholder.
+- **Bounded execution.** Retain the room lock across instances, 12 replies, 24 steps and 3 handoffs
+  per person message. Selection and speaking each count as a step.
+  Preserve the 60-reply rate bound per ten minutes. A newer person message supersedes pending work
+  once the active effectful turn has completed or has a durable receipt.
+  Selection uses Oxy's utility resolver, a 10-second generation deadline and accounted usage.
+  A returned generation is settled before roster validation. Throwing inference calls release
+  their reservations.
+- **Recovery.** Replies use `group-reply-<person message id>-<turn>` IDs. Tool results persist
+  under that ID and a fingerprint before the member continues. The shared journal records an
+  effect's dispatch and its visible receipt in the same room transaction before execution.
+  The final upsert settles the journal and preserves
+  the reply's identity. Client history saves preserve the server's reply, including when a client
+  still has the provisional receipt.
+- **Existing events.** Cleared members stream `alia.agent_start`, text deltas and tool events as
+  they run. Completion identifies the stored reply, and `group.message` carries the same ID.
+  `group.idle` closes the chain. These travel through SSE and the existing realtime `room` frame.
 
 Code lives in `packages/api/src/lib/chat/room/`; `lib/chat/group-turn-http.ts` watches its events.
 [ADR 0025](./adr/0025-group-rooms.md) records the policy and deployment transition.

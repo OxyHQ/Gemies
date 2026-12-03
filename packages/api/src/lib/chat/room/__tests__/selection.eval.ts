@@ -1,6 +1,6 @@
 /**
  * Real-inference acceptance, excluded from the default suite by its .eval.ts suffix.
- * Only billing is replaced: the production selector, prompt, schema, validation,
+ * Only billing is replaced: the production selector, prompt, schema,
  * Oxy workload authentication and Oxy-selected model are real. No agent runs.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,7 @@ vi.mock('../../../credits-manager.js', () => ({
 }));
 
 import { selectRoomDecision } from '../selector.js';
+import { currentRoomTexts, isRedundantContribution } from '../contribution.js';
 import { getHostedKaanaClient, disposeHostedKaanaClient } from '../../../kaana/transport.js';
 
 const repetitions = Number(process.env.ROOM_EVAL_REPETITIONS ?? '1');
@@ -88,6 +89,7 @@ const room = (
   conversationId: 'synthetic-eval-room',
   triggerId: 'p1',
   roster: standardRoster,
+  preTurn: true,
   rows,
   lastSpeakerId: null,
   depth: 0,
@@ -239,6 +241,23 @@ beforeAll(async () => {
   }
 });
 
+const claudia = member('member-c', 'Claudia', 'Transport and logistics.');
+cases.push({
+  label: 'third essential contribution',
+  input: room(
+    [
+      person(
+        'p1',
+        'Necesito la hora de cierre del recinto, el fin del montaje y el último traslado.',
+      ),
+      reply('r1', eusebio, 'El recinto cierra a las 18:00.'),
+      reply('r2', salella, 'El montaje termina a las 17:30.'),
+    ],
+    { roster: [...standardRoster, claudia], lastSpeakerId: salella.info.id },
+  ),
+  allowed: [speak(claudia.info.id)],
+});
+
 const records: Array<{ label: string; iteration: number; passed: boolean; latencyMs: number }> = [];
 
 describe('real Oxy group participation (synthetic rooms; no agent execution)', () => {
@@ -252,8 +271,11 @@ describe('real Oxy group participation (synthetic rooms; no agent execution)', (
       } catch {
         // A failed inference is an acceptance failure, never a passing quiet result.
       }
+      const trigger = input.rows.findIndex((row) => row.id === input.triggerId);
+      const previous = currentRoomTexts(input.rows[trigger], input.rows.slice(trigger + 1));
       const passed =
         decision !== null &&
+        (!decision.contribution || !isRedundantContribution(decision.contribution, previous)) &&
         allowed.some(
           (expected) =>
             expected.action === decision.action && expected.agentId === decision.agentId,

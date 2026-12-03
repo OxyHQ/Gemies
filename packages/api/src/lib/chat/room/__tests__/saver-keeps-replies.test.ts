@@ -58,4 +58,27 @@ describe('a room reply the client never saw survives the client’s next turn', 
     expect(merged.map((m) => m.content)).toEqual(['hello', 'late reply', 'and now']);
     expect(merged[1]).toMatchObject({ agentInfo: { name: 'Nadia' } });
   });
+
+  it('keeps the settled action receipt when a client saves a provisional copy', () => {
+    const id = replyIdOf('p1', 1);
+    const settled = row({
+      clientMessageId: id,
+      role: 'assistant',
+      content: 'Action receipt: sendMessage completed.',
+      agentInfoId: 'a',
+      agentInfoName: 'Nadia',
+    });
+    expect(
+      keepAgentOutreach(
+        [settled],
+        [
+          { id, role: 'assistant', content: 'Confirmation pending.' },
+          { id: 'later', role: 'user', content: 'Thanks.' },
+        ],
+      ),
+    ).toMatchObject([
+      { id, content: settled.content, agentInfo: { id: 'a' } },
+      { id: 'later', content: 'Thanks.' },
+    ]);
+  });
 });
