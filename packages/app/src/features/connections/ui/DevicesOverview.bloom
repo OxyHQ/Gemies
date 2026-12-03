@@ -2,6 +2,7 @@ public struct PhoneRow {
   let id: String
   let name: String
   let os: String
+  let icon: View
 }
 
 public struct DevicesOverview: View {
@@ -20,7 +21,6 @@ public struct DevicesOverview: View {
   let retryLabel: String
   let emptyLabel: String
   let emptyDescription: String
-  let icon: View
   let placeholder: View
   let feedback: View?
   let onOpen: (String) -> Void
@@ -30,7 +30,7 @@ public struct DevicesOverview: View {
   func phone(_ row: PhoneRow) -> some View {
     GroupedSectionItem(row.name)
       .description(row.os)
-      .leadingView(icon)
+      .leadingView(row.icon)
       .onPress { onOpen(row.id) }
       .id(row.id)
   }
@@ -47,8 +47,8 @@ public struct DevicesOverview: View {
             } else {
               GroupedSectionItem(connectLabel)
                 .description(connectDescription)
-                .disabled(connectDisabled)
                 .onPress { onConnect() }
+                .disabled(connectDisabled)
             }
           }
         }

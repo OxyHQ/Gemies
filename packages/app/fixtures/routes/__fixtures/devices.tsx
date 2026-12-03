@@ -6,7 +6,7 @@ import type { ConnectedDevice } from '@/features/connections/model/device-types'
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -26,7 +26,7 @@ const agents = [
     character: { preset: 'purple_heart', color: 'pink' },
   },
 ];
-function demoDevices(): DeviceSettingsSource {
+function demoDevices(denyContacts: boolean): DeviceSettingsSource {
   const now = new Date().toISOString();
   const handset = {
     id: 'demo-pixel',
@@ -51,7 +51,7 @@ function demoDevices(): DeviceSettingsSource {
     describeDevice: async () => handset,
     listDevices: async () => [local, tablet].filter((d) => d !== null),
     readLocalDevice: async () => local && { ...local, linked: true },
-    systemAccess: async () => true,
+    systemAccess: async (capability) => !(denyContacts && capability === 'contacts'),
     connectPhone: async () => {
       local = { ...handset, capabilities: [], agentIds: [] };
       return local;
@@ -70,7 +70,8 @@ export default function DevicesFixture() {
   const router = useRouter();
   const { t } = useTranslation();
   const [client] = useState(() => new QueryClient());
-  const [source] = useState(demoDevices);
+  const { deny } = useLocalSearchParams<{ deny?: string }>();
+  const [source] = useState(() => demoDevices(deny === 'contacts'));
   return (
     <QueryClientProvider client={client}>
       <View style={styles.screen}>

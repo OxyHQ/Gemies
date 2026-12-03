@@ -4,6 +4,7 @@ export interface PhoneRow {
   readonly id: string;
   readonly name: string;
   readonly os: string;
+  readonly icon: Child | ReactElement;
 }
 export interface DevicesOverviewProps {
   readonly thisDevice: string;
@@ -21,7 +22,6 @@ export interface DevicesOverviewProps {
   readonly retryLabel: string;
   readonly emptyLabel: string;
   readonly emptyDescription: string;
-  readonly icon: Child | ReactElement;
   readonly placeholder: Child | ReactElement;
   readonly feedback: (Child | ReactElement) | undefined | null;
   readonly onOpen: (p0: string) => void;

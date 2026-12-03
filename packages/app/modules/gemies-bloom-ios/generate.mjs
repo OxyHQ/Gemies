@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = '9cbd4192bee6c8b6fece2c65fff35b165fd5b8ea';
+const revision = 'f0b80b9b28300edfdb6bda963b617ec3e4ed14c8';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
@@ -29,6 +29,12 @@ inputs.set(
   'Sources/MemorySettings/MemorySettings.bloom',
   path.resolve(root, '../../src/features/settings/ui/MemorySettings.bloom'),
 );
+for (const name of ['DevicesOverview', 'DeviceDetails']) {
+  inputs.set(
+    `Sources/${name}/${name}.bloom`,
+    path.resolve(root, `../../src/features/connections/ui/${name}.bloom`),
+  );
+}
 const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
   path.resolve(root, '../../bloom/Sources/SkillImport'),
