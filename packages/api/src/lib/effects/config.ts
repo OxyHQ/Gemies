@@ -1,16 +1,19 @@
 /**
  * The one switch for the transactional effect outbox (ADR 0049).
  *
- * Read per call, never cached at import: tests flip it, and an operator who flips it on a running
- * task expects the next turn to follow it.
+ * It is a code default, not an environment variable: turning it on is a reviewed change to
+ * {@link EFFECT_OUTBOX_ENABLED} that ships through the normal deploy, and it is the same in every
+ * environment.
  *
- * `EFFECT_OUTBOX_ENABLED` decides where a turn's side effects are WRITTEN. Off (the default,
- * everywhere), a finished turn settles its credits and sends its notification directly, as it
- * always has. On, it writes them as outbox rows and the worker runs them. The worker itself always
- * runs, so rows written before a flip back to off still drain instead of being stranded.
+ * It decides where a finished turn's side effects are WRITTEN. Off (the default), a finished turn
+ * settles its credits and sends its notification directly, as it always has. On, it writes them as
+ * outbox rows and the worker runs them. The worker itself always runs, so rows written while this
+ * was on still drain after it is turned back off.
  */
 
+export const EFFECT_OUTBOX_ENABLED = false;
+
+/** A function, not the constant itself, so a test can stand in for the switch. */
 export function effectOutboxEnabled(): boolean {
-  const raw = process.env.EFFECT_OUTBOX_ENABLED?.trim().toLowerCase();
-  return raw === '1' || raw === 'true';
+  return EFFECT_OUTBOX_ENABLED;
 }

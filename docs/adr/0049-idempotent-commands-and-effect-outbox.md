@@ -1,6 +1,6 @@
 # 49. Commands are idempotent, and a turn's side effects go through a transactional outbox
 
-Status: Accepted (receipts on; the outbox behind `EFFECT_OUTBOX_ENABLED`, off by default)
+Status: Accepted (receipts on; the outbox behind a code default, off)
 
 Date: 2026-12-03
 
@@ -67,7 +67,8 @@ the effect after the commit, retrying until it lands or is given up on.
    it stands down when credit reconciliation settled the hold from Kaana's receipts first.
    (b) `notification.send`: "your answer is ready" for a client that disconnected; its effect id
    rides in the notification's data so a second run finds it and stops.
-5. **The flag.** `EFFECT_OUTBOX_ENABLED` (default off, everywhere) decides where a finished turn's
+5. **The flag.** `EFFECT_OUTBOX_ENABLED` in `lib/effects/config.ts`, a code default and not an
+   environment variable (off), decides where a finished turn's
    effects are written. Off, they run inline exactly as before. On, `finalizeChatCredits` writes the
    settlement row and `notifyDisconnectedClient` the notification row; the response still reports
    `credits_charged`, priced from the hold's own captured price book, but `credits_remaining` is

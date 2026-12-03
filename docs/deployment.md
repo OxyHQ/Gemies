@@ -331,20 +331,21 @@ healthy and still receives traffic. Moving the target group to `/health/ready` i
 ### The effect outbox (`EFFECT_OUTBOX_ENABLED`, off by default)
 
 ADR 0049. Command receipts are always on: a retried turn start or `POST /agents` with the same
-client id returns the original result. The transactional effect outbox is not: with
-`EFFECT_OUTBOX_ENABLED` unset (or anything but `1`/`true`), a finished turn settles its credits and
-sends its notification inline, as before. Turn it on per environment with this order:
+client id returns the original result. The transactional effect outbox is not. It is a code default,
+`EFFECT_OUTBOX_ENABLED` in `packages/api/src/lib/effects/config.ts` (not an environment variable),
+and it is `false`: a finished turn settles its credits and sends its notification inline, as before.
+To turn it on, change that constant in a PR and let it deploy:
 
-1. Deploy the image that carries migration `0189`. Every task runs the worker, which is harmless
-   with no rows.
-2. Set `EFFECT_OUTBOX_ENABLED=true` on one task or in staging and watch `Effect outbox batch
-   complete` and `Effect dead-lettered` in the logs; `effect_outbox` rows with `status = 'done'`
-   are the proof. With it on, `alia_usage.credits_remaining` is `null`: the balance arrives in the
-   credits-changed event once the worker settles.
+1. The image carrying migration `effect_outbox` must already be live; every task runs the worker,
+   which is harmless with no rows.
+2. After the flip, watch `Effect outbox batch complete` and `Effect dead-lettered` in the logs;
+   `effect_outbox` rows with `status = 'done'` are the proof. With it on,
+   `alia_usage.credits_remaining` is `null`: the balance arrives in the credits-changed event once
+   the worker settles.
 3. A `dead_letter` row is an effect that will not happen without a person: read its `last_error`,
    fix the cause, and set `status = 'pending', attempts = 0, available_at = now()` to run it again.
 
-Turning the flag off is safe at any time: the worker keeps draining rows already written.
+Flipping it back is safe at any time: the worker keeps draining rows already written.
 
 ### Auditing a change to plan configuration
 

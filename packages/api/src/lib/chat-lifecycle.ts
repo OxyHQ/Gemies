@@ -248,7 +248,7 @@ export async function finalizeChatCredits(
   servedReference: string | null = null,
 ): Promise<{
   creditsCharged: number;
-  /** Null when the settlement was queued (`EFFECT_OUTBOX_ENABLED`): the balance is not known yet. */
+  /** Null when the settlement was queued (the effect outbox switch): the balance is not known yet. */
   creditsRemaining: number | null;
   creditWarning: CreditWarning | null;
 }> {

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * `EFFECT_OUTBOX_ENABLED` decides where a finished turn's side effects are written. Off, the
+ * the effect outbox switch decides where a finished turn's side effects are written. Off, the
  * direct path runs exactly as it always did and nothing touches the outbox; on, the outbox row is
  * the only thing written and the hold is treated as settled so the release point does not refund.
  */
 
 const mocks = vi.hoisted(() => ({
+  enabled: vi.fn(() => false),
   finalizeCredits: vi.fn(),
   queueCreditSettlement: vi.fn(),
   queueDisconnectNotification: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   recordUsage: vi.fn(),
 }));
 
+vi.mock('../config.js', () => ({ effectOutboxEnabled: mocks.enabled }));
 vi.mock('../../credits-manager.js', () => ({ finalizeCredits: mocks.finalizeCredits }));
 vi.mock('../turn-finish.js', () => ({
   queueCreditSettlement: mocks.queueCreditSettlement,
@@ -54,7 +56,7 @@ const req = {} as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delete process.env.EFFECT_OUTBOX_ENABLED;
+  mocks.enabled.mockReturnValue(false);
   mocks.finalizeCredits.mockResolvedValue({ creditsCharged: 3, creditsRemaining: 97 });
   mocks.queueCreditSettlement.mockResolvedValue(3);
   mocks.queueDisconnectNotification.mockResolvedValue(undefined);
@@ -79,18 +81,11 @@ describe('with the flag off (the default)', () => {
     expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
     expect(mocks.queueDisconnectNotification).not.toHaveBeenCalled();
   });
-
-  it.each(['false', '0', '', 'yes'])('stays off for EFFECT_OUTBOX_ENABLED=%j', async (value) => {
-    process.env.EFFECT_OUTBOX_ENABLED = value;
-    await finalizeChatCredits(ctx, req, { creditsSettled: false });
-    expect(mocks.finalizeCredits).toHaveBeenCalledTimes(1);
-    expect(mocks.queueCreditSettlement).not.toHaveBeenCalled();
-  });
 });
 
 describe('with the flag on', () => {
   beforeEach(() => {
-    process.env.EFFECT_OUTBOX_ENABLED = 'true';
+    mocks.enabled.mockReturnValue(true);
   });
 
   it('queues the settlement instead of running it, and does not know the balance yet', async () => {
