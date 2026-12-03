@@ -19,7 +19,9 @@ import { useMessageVote } from '../../hooks/useMessageVote';
 import { useMessageReactions } from '../../hooks/useMessageReactions';
 import { useOpenThought } from '../../hooks/useOpenThought';
 import { useReadAloud } from '../../hooks/useReadAloud';
+import { FIND_BAR_CLEARANCE, useRowJump } from '../../hooks/useRowJump';
 import { useThoughtScope } from '../../hooks/useThoughtScope';
+import type { ThreadJumpTarget } from '../../hooks/useThreadNavigation';
 import { useThreadRows } from '../../hooks/useThreadRows';
 import { useTimelineWindow } from '../../hooks/useTimelineWindow';
 import { useAgentRunFailureToast } from '../../hooks/useAgentRunFailureToast';
@@ -73,6 +75,10 @@ export interface GemieThreadProps {
    * any list — leaves the reader twenty messages past the thing they searched for.
    */
   focusCursor?: string | null;
+  /** A row to bring into view: a match of the find bar, or a turn picked from the list. */
+  jumpTo?: ThreadJumpTarget | null;
+  /** The message marked as the find bar's current match. */
+  highlightedId?: string | null;
   /**
    * The turn that got no answer. It is told with a toast and a Retry, and the person's message
    * stays in the thread.
@@ -143,6 +149,8 @@ export const GemieThread = memo(function GemieThread({
   conversationLoading = false,
   history: historyProps,
   focusCursor,
+  jumpTo,
+  highlightedId,
   failedTurn = null,
   onRetryTurn,
   onRegenerate,
@@ -282,6 +290,16 @@ export const GemieThread = memo(function GemieThread({
     onLoadHistory: loadMore,
     onScroll,
   });
+  // While a match is marked the find bar floats over the top: the list holds that room open, so
+  // even the first row can be brought out from under it.
+  const clearance = highlightedId == null ? 0 : FIND_BAR_CLEARANCE;
+  const { listRef, registerRow } = useRowJump({
+    clearance,
+    target: jumpTo,
+    ids,
+    reveal: timeline.reveal,
+    threadRef,
+  });
 
   const nothingToShow =
     rows.length === 0 && !conversationLoading && !isLoading && !loadingHistory && !voiceThinking;
@@ -323,6 +341,8 @@ export const GemieThread = memo(function GemieThread({
           isLoading={isLastReply ? isLoading : false}
           conversationId={conversationOf(index)}
           onLayout={index === focusIndex ? handleFocusLayout : undefined}
+          registerRow={registerRow}
+          highlighted={message.id === highlightedId}
           actions={actions}
           readAloudState={readAloud.stateOf(message.id)}
           readAloudBlocked={readAloud.blocked}
@@ -373,7 +393,11 @@ export const GemieThread = memo(function GemieThread({
         <View style={styles.column}>
           {rows.length === 0 && conversationLoading ? <ThreadSkeleton /> : null}
 
-          <View style={styles.list} onLayout={timeline.onListLayout}>
+          <View
+            ref={listRef}
+            style={clearance === 0 ? styles.list : [styles.list, { paddingTop: clearance }]}
+            onLayout={timeline.onListLayout}
+          >
             {/* The slot the history loader shows in, held open for as long as there is history to
                 load. The thread anchors ONE growth per request — the first after
                 `onStartReached` — so a loader that appeared on request would spend that anchor on

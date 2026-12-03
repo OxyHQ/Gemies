@@ -824,6 +824,23 @@
         "one": "Mostrar 1 línea más",
         "other": "Mostrar {{count}} líneas más"
       }
+    },
+    "find": {
+      "count": "{{current}} de {{total}}",
+      "loadedOnly": "Solo se busca en los mensajes cargados aquí.",
+      "newer": "Coincidencia siguiente",
+      "none": "Sin coincidencias",
+      "older": "Coincidencia anterior",
+      "placeholder": "Buscar en la conversación"
+    },
+    "followUp": {
+      "queued": "Esperando para enviar tu mensaje…",
+      "steering": "Enviando tu respuesta a {{agent}}…"
+    },
+    "turns": {
+      "attachment": "Adjunto",
+      "loadEarlier": "Cargar mensajes anteriores",
+      "title": "Ir a un turno"
     }
   },
   "creditPacks": {
@@ -1179,7 +1196,9 @@
     "sharingStopped": "Ya no se comparte",
     "sharingStoppedDescription": "El enlace ya no abre esta conversación.",
     "notShared": "Esta conversación no tiene enlace para compartir.",
-    "stopSharingFailed": "No se pudo dejar de compartir. Inténtalo de nuevo."
+    "stopSharingFailed": "No se pudo dejar de compartir. Inténtalo de nuevo.",
+    "findInConversation": "Buscar en la conversación",
+    "jumpToTurn": "Ir a un turno"
   },
   "welcome": {
     "greetingNamed": "Hola {{name}}, ¿qué tienes en mente?",

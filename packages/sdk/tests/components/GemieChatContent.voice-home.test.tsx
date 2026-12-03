@@ -103,6 +103,13 @@ vi.mock('@oxy.so/bloom/composer-panel', () => ({}));
 vi.mock('../../src/components/AmbientField', () => ({ AmbientField: () => null }));
 vi.mock('../../src/components/thread/GemieThread', () => ({ GemieThread: () => null }));
 vi.mock('../../src/components/thread/ThreadSearch', () => ({ ThreadSearch: () => null }));
+vi.mock('../../src/components/thread/ThreadFindBar', () => ({ ThreadFindBar: () => null }));
+vi.mock('../../src/components/thread/ThreadTurns', () => ({
+  LONG_THREAD_TURNS: 6,
+  ThreadTurnList: () => null,
+  ThreadTurnsButton: () => null,
+}));
+vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: () => null }));
 vi.mock('../../src/runtime/use-agent-activity', () => ({ useAgentActivity: () => ({}) }));
 vi.mock('../../src/hooks/useThreadView', () => ({
   useThreadView: () => ({

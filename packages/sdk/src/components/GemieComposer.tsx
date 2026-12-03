@@ -118,6 +118,8 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
    * questions: where the person is about to type the reply that declines it.
    */
   approval?: ReactNode;
+  /** Where a message that is not in a running turn yet is (`FollowUpStatus`), over the field. */
+  followUp?: ReactNode;
   /** The tab on the card's top edge (`ComposerPanelStatusTab`). */
   status?: ReactNode;
   /** Drawn where send would be while there is nothing to send (voice mode). */
@@ -164,6 +166,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   suggestions,
   questions,
   approval,
+  followUp,
   status,
   emptyAction,
   accessory,
@@ -342,6 +345,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           onReturnFocus={returnToField}
         />
       ) : null}
+      {followUp}
       <ComposerLoader phase={loaderPhase ?? (busy ? 'streaming' : 'idle')}>
         <ComposerPill
           value={value}

@@ -300,6 +300,14 @@ describe('the rest of the menu', () => {
     expect(withSearch.onClear).toBe(clearMessages);
   });
 
+  it('finds and lists turns whenever the chat offers it, stored or not', () => {
+    const openFind = vi.fn();
+    const openTurns = vi.fn();
+    const menu = mount({ chat: chat({ conversationId: undefined, openFind, openTurns }) });
+    expect(menu.onFind).toBe(openFind);
+    expect(menu.onJumpToTurn).toBe(openTurns);
+  });
+
   it('shows the terminal of the thread’s own agent', () => {
     const menu = mount({ agentId: 'a1' });
     act(() => menu.onOpenTerminal());

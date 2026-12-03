@@ -48,9 +48,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
 import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
+import { useFindShortcut } from '../hooks/useFindShortcut';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
 import { useAttachMenu } from '../hooks/useAttachMenu';
 import { usePendingQuestions } from '../hooks/usePendingQuestions';
+import { useThreadNavigation } from '../hooks/useThreadNavigation';
 import { useThreadView } from '../hooks/useThreadView';
 import { useTTS } from '../hooks/useTTS';
 import { BubblesProvider } from '../lib/bubbles';
@@ -72,6 +74,7 @@ import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-opt
 import { GEMIE_FEATURES, featureOffer, useAgentFeatures, useAgentProfile } from '../runtime/agents';
 import { type GemieRuntimeHost, GemieRuntimeProvider, useGemieRuntime } from '../runtime/config';
 import { type GemieHostTools, APP_SLUG } from '../runtime/host-tools';
+import { useConversationStore } from '../runtime/conversation-store';
 import { useCreateConversation } from '../runtime/conversations';
 import { useRefreshGemieThread } from '../runtime/use-gemie-thread';
 import type { GemieThreadAddress } from '../runtime/routes';
@@ -87,8 +90,11 @@ import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
 import { InertWhen } from './InertWhen';
 import { GemieBetweenGemies } from './GemieBetweenGemies';
+import { FollowUpStatus } from './thread/FollowUpStatus';
 import { GemieThread } from './thread/GemieThread';
+import { ThreadFindBar } from './thread/ThreadFindBar';
 import { ThreadSearch } from './thread/ThreadSearch';
+import { LONG_THREAD_TURNS, ThreadTurnList, ThreadTurnsButton } from './thread/ThreadTurns';
 import { VoiceModeIcon } from './VoiceModeIcon';
 import { VoiceCallContext } from './voice/VoiceCallContext';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
@@ -116,6 +122,10 @@ export interface GemieChatState {
   participants: GemieChatParticipants;
   /** Search what was said in the agent's thread. Present only on a thread (`threadHandle`, `gemieThread`). */
   openSearch: (() => void) | undefined;
+  /** Find words in the conversation on screen (⌘F / Ctrl+F on web). Present once there is something to find. */
+  openFind: (() => void) | undefined;
+  /** The list of the conversation's turns, each a jump to it. Present once there is a turn. */
+  openTurns: (() => void) | undefined;
   /** The conversation as it stands now, for an export. Read when called, not when rendered. */
   getMessages: () => readonly Message[];
 }
@@ -705,6 +715,49 @@ function GemieConversationView({
     if (sent) composer.setText('');
   }, [approvals, composer, decliningOption]);
 
+  // ── Moving around a long thread: find, and the list of turns ──
+  const showsPast = view.jumped;
+  const pastMessages = view.history?.messages;
+  /** What the thread draws, oldest first: the history behind it, then the conversation. */
+  const threadRows = useMemo<Message[]>(
+    () => [
+      ...(pastMessages ?? []),
+      // Nothing live under a window: it is a view of the past.
+      ...(showsPast ? [] : messages.filter((m) => m.role === 'user' || m.role === 'assistant')),
+    ],
+    [pastMessages, showsPast, messages],
+  );
+  const navigation = useThreadNavigation(threadRows, conversationId);
+  const { openFind, openTurns, close: closeNavigation } = navigation;
+  const { closeSearch, openSearch: openThreadSearch } = view;
+  // One thing over the thread at a time.
+  const findInThread = useCallback(() => {
+    closeSearch();
+    openFind();
+  }, [closeSearch, openFind]);
+  const listTurns = useCallback(() => {
+    closeSearch();
+    openTurns();
+  }, [closeSearch, openTurns]);
+  const searchThread = useCallback(() => {
+    closeNavigation();
+    openThreadSearch();
+  }, [closeNavigation, openThreadSearch]);
+  const turnCount = useMemo(
+    () => threadRows.reduce((count, m) => (m.role === 'user' ? count + 1 : count), 0),
+    [threadRows],
+  );
+  const canFind = threadRows.length > 0;
+  const canList = turnCount > 0;
+  useFindShortcut(canFind && isFocused && betweenGemies === null ? findInThread : undefined);
+
+  // A message not yet in a turn being answered: said above the composer while that is so.
+  const queued = useConversationStore(
+    (s) =>
+      conversationId !== undefined && s.pendingInitialMessage?.conversationId === conversationId,
+  );
+  const followUp = approvals.steering.size > 0 ? 'steering' : queued ? 'queued' : undefined;
+
   // ── The chrome ──
   const latestMessages = useRef(messages);
   latestMessages.current = messages;
@@ -717,7 +770,9 @@ function GemieConversationView({
       clearMessages: clearConversation,
       markState: voice.markState,
       participants,
-      openSearch: threadAddress === undefined ? undefined : view.openSearch,
+      openSearch: threadAddress === undefined ? undefined : searchThread,
+      openFind: canFind ? findInThread : undefined,
+      openTurns: canList ? listTurns : undefined,
       getMessages: () => latestMessages.current,
     }),
     [
@@ -728,7 +783,11 @@ function GemieConversationView({
       voice.markState,
       participants,
       threadAddress,
-      view.openSearch,
+      searchThread,
+      canFind,
+      findInThread,
+      canList,
+      listTurns,
     ],
   );
   const frame = useMemo(() => chrome?.(state) ?? {}, [chrome, state]);
@@ -790,6 +849,11 @@ function GemieConversationView({
           onSubmit={() => void (replyDeclines ? submitReply() : composer.submit(composer.text))}
           // Stop gives way to send while a reply would decline the question the agent waits on.
           busy={isLoading && !replyDeclines}
+          followUp={
+            followUp === undefined ? undefined : (
+              <FollowUpStatus state={followUp} agent={lead.name} />
+            )
+          }
           approval={
             approvals.pending === undefined ? undefined : (
               <ApprovalBar approvals={approvals} isFocused={isFocused} />
@@ -835,7 +899,6 @@ function GemieConversationView({
     </>
   );
 
-  const showsPast = view.jumped;
   return (
     <GemieFlightsProvider value={flights}>
       <InertWhen inert={betweenGemies !== null}>
@@ -865,6 +928,8 @@ function GemieConversationView({
                 conversationLoading={conversationLoading || loading}
                 history={view.history}
                 focusCursor={view.focusCursor}
+                jumpTo={navigation.jump}
+                highlightedId={navigation.highlightedId}
                 failedTurn={failedTurn}
                 onRetryTurn={retryFailedTurn}
                 onRegenerate={composer.regenerate}
@@ -892,6 +957,20 @@ function GemieConversationView({
           {!view.searchOpen || threadAddress === undefined ? null : (
             <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
           )}
+          {navigation.panel === 'find' ? (
+            <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
+          ) : null}
+          {navigation.panel === 'turns' ? (
+            <ThreadTurnList
+              turns={navigation.turns}
+              onJump={navigation.jumpToTurn}
+              onLoadEarlier={view.history?.loadMore}
+              onClose={navigation.close}
+            />
+          ) : null}
+          {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
+            <ThreadTurnsButton onPress={listTurns} />
+          ) : null}
         </AiChatContainer>
       </InertWhen>
       {betweenGemies === null ? null : (
