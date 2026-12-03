@@ -1,3 +1,5 @@
+import { savedChatRoute } from '@/shared/routing/agent-address';
+import { conversationDestination } from '@/shared/routing/ConversationDestination.bloom';
 import * as React from 'react';
 import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -38,7 +40,7 @@ export function CommandPalette() {
     // At rest the palette is a shortlist of what you were just doing; once
     // there is a query it searches far wider.
     return all
-      .filter((conversation) => conversation.kind !== 'gemies')
+      .filter((conversation) => conversationDestination(conversation) !== 'exchange')
       .slice(0, query.trim() ? SEARCHABLE_CONVERSATIONS : RESTING_CONVERSATIONS);
   }, [all, query]);
 
@@ -139,7 +141,7 @@ export function CommandPalette() {
       label: conv.title ?? '',
       group,
       icon: favoriteIds.includes(conv.id) ? RiStarFill : RiChat3Line,
-      onSelect: () => router.push(`/(app)/c/${conv.id}`),
+      onSelect: () => router.push(savedChatRoute(conv.id)),
     }));
 
     return [...actions, ...recents];

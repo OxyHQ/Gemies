@@ -1,5 +1,9 @@
 import type { Agent } from '@/shared/contracts/agents';
-import { gemieOfThreadPath } from '@/shared/routing/agent-address';
+import {
+  conversationDestination,
+  type ConversationAddress,
+} from '@/shared/routing/ConversationDestination.bloom';
+import { conversationPath, gemieOfThreadPath } from '@/shared/routing/agent-address';
 
 /**
  * The agent whose thread or conversation the path shows, if any: `/@handle` is the agent's
@@ -13,16 +17,11 @@ export function activeAgentFor({
 }: {
   pathname: string;
   agents: readonly Agent[];
-  conversations: readonly { id: string; agentId?: string | null }[];
+  conversations: readonly (ConversationAddress & { id: string; agentId?: string | null })[];
 }): Agent | undefined {
-  const threadGemie = gemieOfThreadPath(pathname, agents);
-  if (threadGemie !== undefined) return threadGemie;
-  const conversationId = /^\/c\/([^/]+)/.exec(pathname)?.[1];
-  if (conversationId !== undefined) {
-    const agentId = conversations.find(
-      (conversation) => conversation.id === conversationId,
-    )?.agentId;
-    return agentId ? agents.find((agent) => agent._id === agentId) : undefined;
-  }
-  return undefined;
+  const path = conversationPath(pathname);
+  if (path.kind !== 'conversation') return gemieOfThreadPath(path, agents);
+  const chat = conversations.find(({ id }) => id === path.segment);
+  if (!chat?.agentId || conversationDestination(chat) !== 'direct') return undefined;
+  return agents.find((agent) => agent._id === chat.agentId);
 }

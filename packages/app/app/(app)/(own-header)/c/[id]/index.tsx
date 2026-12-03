@@ -1,3 +1,4 @@
+import { conversationDestination } from '@/shared/routing/ConversationDestination.bloom';
 import { groupMembersOf } from '@/features/agents/model/group-members';
 import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
@@ -26,11 +27,11 @@ const ChatConversationPage = () => {
   // own agents, are what the chat draws. The chat waits for them (its skeleton) rather than
   // greeting as Alia for a moment.
   const { value: conversation, status, isFetching, refresh } = useConversation(id);
-  const agents = useMyAgents();
-  const memberIds = conversation?.memberAgentIds;
+  const destination = conversationDestination(conversation, !isAuthResolved || isAuthenticated);
+  const agents = useMyAgents(destination === 'group');
+  const memberIds = destination === 'group' ? conversation?.memberAgentIds : undefined;
   const group = useMemo(() => groupMembersOf(memberIds, agents.value), [memberIds, agents.value]);
-  const isGroup = conversation?.kind !== 'gemies' && (memberIds?.length ?? 0) > 0;
-  const waitingForGroup = isGroup && group === undefined;
+  const waitingForGroup = destination === 'group' && group === undefined;
   const read = waitingForGroup ? agents : { status, isFetching, refresh };
   const back = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -38,7 +39,7 @@ const ChatConversationPage = () => {
   }, [router]);
 
   // Wait for the kind before mounting a composer on a deep link.
-  if (waitingForGroup || (conversation === undefined && (!isAuthResolved || isAuthenticated))) {
+  if (waitingForGroup || destination === 'loading') {
     return (
       <GemieExchangeFrame isFocused={isFocused}>
         <ShellPageHeader
@@ -64,7 +65,7 @@ const ChatConversationPage = () => {
 
   // A conversation between the person's gemies (ADR 0042) is theirs: the person reads it, live,
   // and never writes in it, so it opens with no composer.
-  if (conversation?.kind === 'gemies') {
+  if (destination === 'exchange') {
     return (
       <GemieExchangeFrame isFocused={isFocused}>
         <GemieBetweenGemies conversationId={id} onBack={back} surface={false} />
@@ -76,7 +77,7 @@ const ChatConversationPage = () => {
     <ConversationScreen
       conversationId={id}
       agentId={
-        isGroup
+        destination === 'group'
           ? undefined
           : conversation?.agentId === null
             ? undefined
