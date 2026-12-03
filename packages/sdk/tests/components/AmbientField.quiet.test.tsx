@@ -35,7 +35,7 @@ const appState = vi.hoisted(() => ({
   platform: 'web',
   version: 31,
   current: 'active' as string,
-  listener: null as null | ((state: string) => void),
+  listeners: new Set<() => void>(),
 }));
 
 vi.mock('react-native-reanimated', async () => {
@@ -78,7 +78,19 @@ vi.mock('react-native-reanimated', async () => {
   };
 });
 
-vi.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => rea.reduce }));
+vi.mock('@oxy.so/bloom/hooks', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (notify: () => void) => {
+    appState.listeners.add(notify);
+    return () => {
+      appState.listeners.delete(notify);
+    };
+  };
+  return {
+    usePrefersReducedMotion: () => rea.reduce,
+    useAppForeground: () => useSyncExternalStore(subscribe, () => appState.current === 'active'),
+  };
+});
 
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -92,19 +104,6 @@ vi.mock('react-native', async () => {
       },
       get Version() {
         return appState.version;
-      },
-    },
-    AppState: {
-      get currentState() {
-        return appState.current;
-      },
-      addEventListener: (_event: string, listener: (state: string) => void) => {
-        appState.listener = listener;
-        return {
-          remove: () => {
-            appState.listener = null;
-          },
-        };
       },
     },
   };
@@ -173,7 +172,7 @@ beforeEach(() => {
   rea.cancelled.clear();
   rea.values = [];
   appState.current = 'active';
-  appState.listener = null;
+  appState.listeners.clear();
 });
 
 describe('the Android field texture', () => {
@@ -276,10 +275,16 @@ describe('AmbientField stops while nobody can see it', () => {
     const field = mount();
     const loops = field.loops();
 
-    act(() => appState.listener?.('background'));
+    appState.current = 'background';
+    act(() => {
+      for (const notify of appState.listeners) notify();
+    });
     for (const loop of loops) expect(rea.cancelled.has(loop)).toBe(true);
 
-    act(() => appState.listener?.('active'));
+    appState.current = 'active';
+    act(() => {
+      for (const notify of appState.listeners) notify();
+    });
     for (const loop of loops) expect(isResume(loop.value)).toBe(true);
   });
 
