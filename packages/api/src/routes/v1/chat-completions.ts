@@ -66,6 +66,8 @@ import {
 import { turnOwnerId } from '../../lib/chat/turn-owner.js';
 import { startActorActivity, type ActorActivity } from '../../lib/realtime/activity.js';
 import { agentPromptName } from '../../lib/agent-identity.js';
+import { startSpan } from '../../lib/observability/spans.js';
+import { chatRunId, traceOf } from '../../lib/observability/trace-context.js';
 
 const router = Router();
 
@@ -75,7 +77,9 @@ const router = Router();
  */
 export const handleChatCompletions = async (req: Request, res: Response) => {
   const requestStartTime = Date.now();
-  const requestId = `chatcmpl-${crypto.randomUUID()}`;
+  // The run id, and the id this request is already traced by (`lib/observability/trace-context.ts`).
+  const requestId = chatRunId(res);
+  const turnSpan = startSpan('chat.turn', () => requestId);
   const sse = new SSEWriter(res);
   let coordinatedTurn: CoordinatedAgentTurn | null = null;
   let controlIdentity: TurnIdentity | undefined;
@@ -899,6 +903,12 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         },
       );
     }
+    // The turn's own span: a stream answers 200 whether or not the turn it carries failed.
+    const errorCode = traceOf(res)?.errorCode;
+    turnSpan.end({
+      outcome: completed ? 'completed' : errorCode === undefined ? 'incomplete' : 'failed',
+      ...(errorCode === undefined ? {} : { errorCode }),
+    });
   }
 };
 

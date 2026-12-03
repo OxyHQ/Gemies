@@ -216,3 +216,61 @@ describe('onTurnEnd', () => {
     expect(onTurnEnd).not.toHaveBeenCalled();
   });
 });
+
+/** What the person reads under a turn that got no answer: it names the request for support. */
+describe('the error row of a failed turn', () => {
+  const failedDetail = async (next: NonNullable<typeof harness.next>) => {
+    await mount();
+    harness.next = next;
+    await act(async () => {
+      await api.append({ role: 'user', content: 'hello?' });
+    });
+    return api.failedTurn?.detail;
+  };
+
+  it('carries the code and id of a turn that failed before the stream opened', async () => {
+    expect(
+      await failedDetail({
+        status: 503,
+        body: {
+          error: {
+            code: 'PROVIDER_UNAVAILABLE',
+            retryable: true,
+            reference: 'chatcmpl-1',
+            traceId: 'chatcmpl-1',
+          },
+        },
+      }),
+    ).toBe('PROVIDER_UNAVAILABLE · Ref chatcmpl-1');
+  });
+
+  it('keeps a refused request’s message and adds its id', async () => {
+    expect(
+      await failedDetail({
+        status: 400,
+        body: { error: { message: 'Too many tools', traceId: 'chatcmpl-2' } },
+      }),
+    ).toBe('Too many tools · Ref chatcmpl-2');
+  });
+
+  it('reads the id beside a plain-text error', async () => {
+    expect(
+      await failedDetail({
+        status: 500,
+        body: { error: 'Something went wrong!', traceId: 'req_3' },
+      }),
+    ).toBe('Something went wrong! · Ref req_3');
+  });
+
+  it('adds the id to an error written into the open stream', async () => {
+    await mount();
+    const { outcome } = await begin();
+    await deliver(
+      `data: ${JSON.stringify({ error: { message: 'No such skill', traceId: 'chatcmpl-4' } })}\n\ndata: [DONE]\n\n`,
+    );
+    await act(async () => {
+      await outcome;
+    });
+    expect(api.failedTurn?.detail).toBe('No such skill · Ref chatcmpl-4');
+  });
+});

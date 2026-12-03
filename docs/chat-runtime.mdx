@@ -696,6 +696,12 @@ keeping partial output when there was some. `@gemies/sdk` raises an
 step itself: Kaana owns retries, and the AI SDK cannot resume a multi-step run
 at the step that failed.
 
+Every error body and stream error frame, a refusal's included, also carries
+`traceId`: the id the request's logs are written under, which for a chat turn is
+the run id ([Observability](./observability.md)). `reference` still appears only
+on a turn that failed, and is what clients tell the two apart by; the SDK puts
+`Ref <id>` under both.
+
 Streaming error events retain Oxy's exact error code, retryability, retry delay
 and request ID through the AI SDK adapter. The product maps the typed code
 before considering free-form messages or HTTP status. In particular, a platform

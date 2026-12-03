@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readGemieMeta } from '../../src/runtime/turn-failure';
+import { failureDetail, readGemieMeta, traceIdOf } from '../../src/runtime/turn-failure';
 
 /**
  * How a stream chunk is told apart from an answer.
@@ -84,5 +84,34 @@ describe('readGemieMeta', () => {
     ]) {
       expect(readGemieMeta(odd)).toEqual({ synthetic: false, retryable: true });
     }
+  });
+});
+
+describe('failureDetail', () => {
+  it('names a failed turn by its code and reference, never by the server’s words', () => {
+    expect(
+      failureDetail({ code: 'TIMEOUT', reference: 'chatcmpl-1', message: 'Slow', traceId: 'x' }),
+    ).toBe('TIMEOUT · Ref chatcmpl-1');
+  });
+
+  it('keeps a refusal’s words and adds the id of the request', () => {
+    expect(
+      failureDetail({ code: 'invalid_request', message: 'Too many tools', traceId: 'req_1' }),
+    ).toBe('Too many tools · Ref req_1');
+  });
+
+  it('says what it has when the server sent no id, or nothing', () => {
+    expect(failureDetail({ message: 'Too many tools' })).toBe('Too many tools');
+    expect(failureDetail({ code: 'INTERNAL', traceId: 'req_2' })).toBe('INTERNAL · Ref req_2');
+    expect(failureDetail({})).toBeUndefined();
+  });
+});
+
+describe('traceIdOf', () => {
+  it('reads the id inside the error object, or beside an error that is a string', () => {
+    expect(traceIdOf({ error: { traceId: 'req_1' } })).toBe('req_1');
+    expect(traceIdOf({ error: 'Something went wrong!', traceId: 'req_2' })).toBe('req_2');
+    expect(traceIdOf({ error: 'Something went wrong!' })).toBeUndefined();
+    expect(traceIdOf(null)).toBeUndefined();
   });
 });

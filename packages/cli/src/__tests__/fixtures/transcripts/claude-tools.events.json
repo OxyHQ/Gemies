@@ -1,0 +1,101 @@
+[
+  {
+    "activity": {
+      "id": "toolu_01",
+      "tool": "Read",
+      "summary": "/workspace/notes.txt",
+      "status": "running"
+    }
+  },
+  {
+    "activity": {
+      "id": "toolu_01",
+      "tool": "Read",
+      "summary": "/workspace/notes.txt",
+      "status": "error"
+    }
+  },
+  {
+    "activity": {
+      "id": "toolu_02",
+      "tool": "Read",
+      "summary": "/workspace/missing.txt",
+      "status": "running"
+    }
+  },
+  {
+    "activity": {
+      "id": "toolu_02",
+      "tool": "Read",
+      "summary": "/workspace/missing.txt",
+      "status": "error"
+    }
+  },
+  {
+    "delta": "My"
+  },
+  {
+    "delta": " first read of `notes.tx"
+  },
+  {
+    "delta": "t` used"
+  },
+  {
+    "delta": " the wrong direct"
+  },
+  {
+    "delta": "ory."
+  },
+  {
+    "delta": " I'll retry it in"
+  },
+  {
+    "delta": " the working"
+  },
+  {
+    "delta": " directory."
+  },
+  {
+    "activity": {
+      "id": "toolu_03",
+      "tool": "Read",
+      "summary": "/workspace/notes.txt",
+      "status": "running"
+    }
+  },
+  {
+    "activity": {
+      "id": "toolu_03",
+      "tool": "Read",
+      "summary": "/workspace/notes.txt",
+      "status": "done"
+    }
+  },
+  {
+    "delta": "`notes.txt` says"
+  },
+  {
+    "delta": " \"hello from the note.\""
+  },
+  {
+    "delta": " Reading `missing.txt"
+  },
+  {
+    "delta": "` failed because"
+  },
+  {
+    "delta": " the"
+  },
+  {
+    "delta": " file does not exist,"
+  },
+  {
+    "delta": " as exp"
+  },
+  {
+    "delta": "ected."
+  },
+  {
+    "session": "00000000-0000-4000-8000-000000000001"
+  }
+]
