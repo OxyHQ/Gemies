@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 /** The compiled list must take over a slow first download without dropping keyboard focus. */
 export async function verifyComposerSuggestions(context, origin, touch) {
   const page = await context.newPage();
-  const chunk = /ComposerSuggestionsDOM[^/]*\.js$/;
+  const chunk = /\/bloom-web-views-[^/]+\.js$/;
   const download = Promise.withResolvers();
   await page.route(chunk, async (route) => {
     await download.promise;
