@@ -72,11 +72,34 @@ function arrivingMessages(previous, next) {
   }
   return arrived;
 }
+function indexLiveTimeline(rows, includeAuthor) {
+  let excluded = [];
+  let streaming = [];
+  for (const [index, row] of rows.entries()) {
+    if (row.role === "assistant") {
+      if (row.agentInfo != null) {
+        if (!includeAuthor(row.agentInfo.id)) {
+          excluded.push(index);
+          continue;
+        }
+      }
+      if (row.isStreaming === true && row.turnOutcome == null) {
+        streaming.push(index);
+      }
+    } else {
+      if (row.role !== "user") {
+        excluded.push(index);
+      }
+    }
+  }
+  return { excluded: [...excluded], streaming: [...streaming] };
+}
 export {
   arrivingMessages,
   collapseAfter,
   focusMargin,
   foldedPageStart,
+  indexLiveTimeline,
   indexThreadHistory,
   initialRows,
   pageRows,

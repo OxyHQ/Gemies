@@ -1,3 +1,4 @@
+import { appendStreamBatch } from './thread/live-timeline';
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
 import { ASK_USER_QUESTION_TOOL } from '../tools';
 import { useOxy } from '@oxy.so/services/ui/client';
@@ -198,11 +199,6 @@ export interface UseConversationStreamOptions {
 /** The typed end the chat request gives a member still speaking when it closes (ADR 0025). */
 const ROOM_CONTINUES = 'room_continues';
 
-/** The words a message holds, as text: a member's reply is plain text as it streams. */
-function messageWords(message: Message): string {
-  return typeof message.content === 'string' ? message.content : '';
-}
-
 export function useConversationStream({
   conversationId,
   replyLayout,
@@ -308,22 +304,7 @@ export function useConversationStream({
     pendingReasoningRef.current = '';
     pendingAgentContentRef.current = new Map();
 
-    setMessages((prev) => {
-      const updated = prev.map((message) => {
-        const words = agentContent.get(message.id);
-        return words === undefined
-          ? message
-          : { ...message, content: messageWords(message) + words };
-      });
-      const lastMessage = updated[updated.length - 1];
-      if (lastMessage?.role === 'assistant' && (content || reasoning)) {
-        const changes: Partial<Message> = {};
-        if (content) changes.content = lastMessage.content + content;
-        if (reasoning) changes.thinking = (lastMessage.thinking || '') + reasoning;
-        updated[updated.length - 1] = { ...lastMessage, ...changes };
-      }
-      return updated;
-    });
+    setMessages((prev) => appendStreamBatch(prev, agentContent, content, reasoning));
   }, []);
 
   /** Drop everything still batched: the turn it belonged to is being undone. */
