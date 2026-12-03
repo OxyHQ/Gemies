@@ -1,12 +1,5 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  View,
-  type LayoutChangeEvent,
-  type ViewStyle,
-  StyleSheet,
-} from 'react-native';
+import { Platform, View, type LayoutChangeEvent, type ViewStyle, StyleSheet } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -19,7 +12,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
+import { useAppForeground, usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { AgentState } from '../types';
 
@@ -448,14 +441,7 @@ export const AmbientField = memo(function AmbientField({
   const [field, setField] = useState({ width: 0, height: 0 });
   const reduceMotion = usePrefersReducedMotion();
 
-  // On web, AppState follows the page's visibility.
-  const [inForeground, setInForeground] = useState(AppState.currentState !== 'background');
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      setInForeground(state !== 'background');
-    });
-    return () => subscription.remove();
-  }, []);
+  const inForeground = useAppForeground();
   const running = !paused && inForeground;
 
   // Fallbacks so the hook count never depends on which optional shared values
