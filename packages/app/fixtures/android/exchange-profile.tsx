@@ -38,7 +38,9 @@ const messages: Message[] = Array.from({ length: 1000 }, (_, index) => ({
   content:
     index === 999
       ? 'The final local message is visible.'
-      : `Message ${index}. The notes from our last meeting are ready to read.`,
+      : index === 998
+        ? 'https://example.org/release-notes'
+        : `Message ${index}. The notes from our last meeting are ready to read.`,
 }));
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const offline = 'http://127.0.0.1:1';

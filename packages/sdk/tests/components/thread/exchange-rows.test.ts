@@ -65,3 +65,22 @@ it.each<Partial<Message>>([
     expect(textExchange([first, { ...second, ...change }], new Map())).toBeNull();
   },
 );
+
+it('uses one local HTTP preview only when the viewport can render it and keeps the original selection', () => {
+  const url = 'https://example.com/release?version=3#notes';
+  const message = { ...second, content: url };
+  const exchange = textExchange([message], new Map(), true);
+  expect(exchange?.rows[0]?.link).toEqual({ url, siteName: 'example.com', title: url });
+  expect(exchange && Array.from(exchange.parts.values(), (part) => part.text)).toEqual([url]);
+  expect(textExchange([message], new Map(), false)).toBeNull();
+  const outgoing = { ...message, role: 'user' as const, agentInfo: undefined };
+  expect(textExchange([outgoing], new Map())).toBeNull();
+  expect(textExchange([outgoing], new Map(), true)?.rows[0]?.link?.url).toBe(url);
+  for (const content of [
+    `Read ${url}`,
+    `**${url}**`,
+    'https://person:password@example.com/private',
+  ]) {
+    expect(textExchange([{ ...message, content }], new Map(), true)).toBeNull();
+  }
+});

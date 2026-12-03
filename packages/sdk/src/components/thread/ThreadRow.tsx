@@ -51,6 +51,7 @@ import { ChatLinkCard } from './ChatLinkCard';
 import { TurnDiffComments } from './TurnDiffComments';
 import { ANCHORS, useGemieFlights } from '../../lib/flights';
 import { useLabels } from '../../lib/labels';
+import { standaloneLink } from '../../lib/standalone-link';
 import { canvasResultOf } from '../../lib/canvas-result';
 import { askedQuestions, isQuestionInvocation } from '../../lib/questions';
 import { parseCatalogueTool, useToolRenderers } from '../../lib/tool-renderers';
@@ -211,7 +212,7 @@ export const ThreadRow = memo(function ThreadRow({
   message,
   messageMedia,
   messageRail,
-  linkPreview,
+  linkPreview: suppliedLink,
   isNew,
   isLastReply,
   isLoading,
@@ -280,6 +281,11 @@ export const ThreadRow = memo(function ThreadRow({
     : null;
 
   const bubbles = useBubbles();
+  const linkedAddress =
+    bubbles && !message.isStreaming && !attached && !suppliedLink
+      ? standaloneLink(text)
+      : undefined;
+  const linkPreview = suppliedLink ?? linkedAddress;
   const selection = useMessageSelectionContext();
   const firstAttachment = attachments[0];
   const quoteText =
@@ -347,7 +353,7 @@ export const ThreadRow = memo(function ThreadRow({
                       ? { messageId: message.id, index: 0, text: copyText }
                       : undefined
                   }
-                  plainText={attached || diffComments.length > 0 ? undefined : text}
+                  plainText={attached || linkPreview || diffComments.length > 0 ? undefined : text}
                   menu={questionActions}
                   onReply={onQuestionReply}
                   bubbleRef={targetRef}
@@ -386,7 +392,7 @@ export const ThreadRow = memo(function ThreadRow({
                         onColor={foreground}
                       />
                       <TurnDiffComments comments={diffComments} color={foreground} />
-                      {text.length > 0 ? (
+                      {text.length > 0 && !linkedAddress ? (
                         <Text
                           fitLines
                           variant="body-regular"
@@ -401,7 +407,7 @@ export const ThreadRow = memo(function ThreadRow({
                           {...linkPreview}
                           tone="outgoing"
                           onColor={foreground}
-                          style={styles.linkPreview}
+                          style={linkedAddress ? undefined : styles.linkPreview}
                         />
                       ) : null}
                     </>
@@ -427,6 +433,7 @@ export const ThreadRow = memo(function ThreadRow({
     <Animated.View ref={rowRef} onLayout={onLayout} style={rowStyle}>
       <ReplyTurn
         linkPreview={linkPreview}
+        addressOnly={!!linkedAddress}
         parts={parts}
         message={message}
         messageMedia={messageMedia}
@@ -460,6 +467,7 @@ export const ThreadRow = memo(function ThreadRow({
 
 interface ReplyTurnProps {
   linkPreview?: ThreadRowProps['linkPreview'];
+  addressOnly?: boolean;
   parts: ReturnType<typeof chatMediaParts>;
   message: Message;
   messageMedia?: ReactNode;
@@ -491,6 +499,7 @@ interface ReplyTurnProps {
 
 function ReplyTurn({
   linkPreview,
+  addressOnly,
   parts,
   message,
   messageMedia,
@@ -738,7 +747,11 @@ function ReplyTurn({
           />
         ) : null}
         {linkPreview ? (
-          <ChatLinkCard {...linkPreview} tone="incoming" style={styles.linkPreview} />
+          <ChatLinkCard
+            {...linkPreview}
+            tone="incoming"
+            style={addressOnly ? undefined : styles.linkPreview}
+          />
         ) : null}
       </>
     ) : null;
@@ -963,7 +976,9 @@ function ReplyTurn({
                               bubbleRef={targetSegment === index ? targetRef : undefined}
                               highlightTarget={targetSegment === index && highlightTarget}
                             >
-                              {body ? replyBody(body, last && composing && !deliverBubbles) : null}
+                              {body && !addressOnly
+                                ? replyBody(body, last && composing && !deliverBubbles)
+                                : null}
                               {last ? richBody : null}
                             </ChatBubble>
                           );

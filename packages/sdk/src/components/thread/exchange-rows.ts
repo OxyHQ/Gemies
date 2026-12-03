@@ -1,6 +1,7 @@
 import { parseInlineMarkdown } from '@oxy.so/bloom/markdown/inline';
 import { standaloneEmojiText } from '@oxy.so/bloom/message-bubble';
 import { ALIA_GEMIE_ID, canonicalGemieId } from '../../lib/alia-gemie';
+import { standaloneLink } from '../../lib/standalone-link';
 import { messageText, questionParts, replyBubbleTexts } from '../../lib/content-utils';
 import type { Message } from '../../runtime/types';
 import { type BubblePart, selectionKey } from './message-selection-context';
@@ -16,6 +17,7 @@ export interface ExchangeRowData {
   canCopy: boolean;
   quote: string;
   quoteId: string;
+  link?: NonNullable<ReturnType<typeof standaloneLink>>;
 }
 
 /** Only content with identical presentation and actions can use the native text viewport. */
@@ -32,11 +34,16 @@ function plainSegment(text: string, mine: boolean): boolean {
   return nodes.length === 1 && nodes[0]?.type === 'text' && nodes[0].value === text;
 }
 
-export function textExchange(messages: readonly Message[], dates: ReadonlyMap<string, string>) {
+export function textExchange(
+  messages: readonly Message[],
+  dates: ReadonlyMap<string, string>,
+  linksEnabled = false,
+) {
   const rows: ExchangeRowData[] = [];
   const parts = new Map<string, BubblePart>();
   const copyByRow = new Map<string, string>();
   const authors = new Map<string, NonNullable<Message['agentInfo']>>();
+  let hasLinks = false;
   let previous: Message | undefined;
   for (const message of messages) {
     const { agentInfo, id, role } = message;
@@ -70,7 +77,10 @@ export function textExchange(messages: readonly Message[], dates: ReadonlyMap<st
       (mine || (agentInfo !== undefined && previous?.agentInfo?.id === agentInfo.id));
     if (agentInfo) authors.set(agentInfo.id, agentInfo);
     for (const [index, text] of texts.entries()) {
-      if (!plainSegment(text, mine)) return null;
+      const link = texts.length === 1 ? standaloneLink(text) : undefined;
+      if (link && !linksEnabled) return null;
+      if (link) hasLinks = true;
+      if (!link && !plainSegment(text, mine)) return null;
       const part = { messageId: id, index, text };
       const key = selectionKey(part);
       if (parts.has(key)) return null;
@@ -88,9 +98,10 @@ export function textExchange(messages: readonly Message[], dates: ReadonlyMap<st
         canCopy,
         quote: '',
         quoteId: '',
+        ...(link && { link }),
       });
     }
     previous = message;
   }
-  return { rows, parts, authors, copyByRow };
+  return { rows, parts, authors, copyByRow, hasLinks };
 }

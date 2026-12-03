@@ -2,6 +2,7 @@
 import { run, toolchain } from './toolchain.mjs';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,10 @@ cpSync(path.join(root, 'Package.bloom'), path.join(stage, 'Package.bloom'));
 const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
+cpSync(
+  createRequire(import.meta.url).resolve('@oxy.so/bloom/message-media/MessageLinkContent.bloom'),
+  path.join(sources, 'ChatAttachments/MessageLinkContent.bloom'),
+);
 writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify({ name: 'gemies-bloom-host', private: true }),

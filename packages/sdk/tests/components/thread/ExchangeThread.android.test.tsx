@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   select: vi.fn(),
   copy: vi.fn(),
   open: vi.fn(),
+  link: vi.fn(),
   descriptor: vi.fn(),
   command: vi.fn(),
   t: (key: string) => key,
@@ -19,13 +20,27 @@ vi.mock('react-native', () => ({
   UIManager: {
     hasViewManagerConfig: () => true,
     dispatchViewManagerCommand: mocks.command,
-    getViewManagerConfig: () => ({ Commands: { registerAvatarLoop: 1 } }),
+    getViewManagerConfig: () => ({
+      Constants: { linkCards: true },
+      Commands: { registerAvatarLoop: 1 },
+    }),
   },
+}));
+vi.mock('@oxy.so/bloom/message-media', () => ({
+  resolveMessageMediaPaint: () => ({
+    accent: '#666666',
+    text: '#222222',
+    textMuted: '#555555',
+    placeholder: '#cccccc',
+  }),
 }));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({ loadNativeAvatarRest: mocks.descriptor }));
 vi.mock('@oxy.so/bloom/message-bubble', () => ({ standaloneEmojiText: () => undefined }));
 vi.mock('@oxy.so/bloom/screen', () => ({ useScreenContext: mocks.screen, Screen: 'Screen' }));
-vi.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => false }));
+vi.mock('@oxy.so/bloom/hooks', () => ({
+  openExternal: mocks.link,
+  usePrefersReducedMotion: () => false,
+}));
 vi.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ isDark: true }),
   useColorTokens: () => ({}),
@@ -146,12 +161,17 @@ it('preserves the viewport when an earlier page introduces another author', asyn
   });
   const first = tree.root.findByType('NativeExchangeHost' as never);
   const previous = { ...message, id: 'earlier', agentInfo: { id: 'pepe', name: 'Pepe' } };
+  const history = { messages: [], loading: false, before: 'earlier-page', loadMore: vi.fn() };
   await act(async () =>
-    tree.update(createElement(NativeExchangeThread, { ...props, messages: [previous, message] })),
+    tree.update(
+      createElement(NativeExchangeThread, { ...props, messages: [previous, message], history }),
+    ),
   );
   expect(tree.root.findByType('NativeExchangeHost' as never)).toBe(first);
   expect(first.props.rows).toHaveLength(1);
+  expect(first.props.oldestPageKey).toBeUndefined();
   await act(async () => resolve({ ...animated, key: 'pepe' }));
+  expect(first.props.oldestPageKey).toBe('earlier-page');
   expect(first.props.rows.map((row: { authorId: string }) => row.authorId)).toEqual([
     'pepe',
     'mira-id',
@@ -183,4 +203,31 @@ it('keeps interactive conversations on the existing thread', async () => {
   expect(tree.root.findByType('FullThread' as never).props.messages).toBe(props.messages);
   expect(mocks.descriptor).not.toHaveBeenCalled();
   await act(async () => tree.unmount());
+});
+
+it('opens the original address from a supported native link row only outside selection', async () => {
+  const url = 'https://example.com/release?version=3#notes';
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      createElement(NativeExchangeThread, {
+        ...props,
+        messages: [{ ...message, role: 'user', agentInfo: undefined, content: url }],
+      }),
+    );
+  });
+  const native = tree.root.findByType('NativeExchangeHost' as never);
+  const row = native.props.rows[0];
+  expect(row.link).toEqual({ siteName: 'example.com', title: url, url });
+  const tap = () => native.props.onExchangeIntent({ nativeEvent: { name: 'link', id: row.id } });
+  tap();
+  expect(mocks.link).toHaveBeenCalledWith(url);
+  mocks.selection.set(row.id, {});
+  try {
+    tap();
+    expect(mocks.link).toHaveBeenCalledTimes(1);
+  } finally {
+    mocks.selection.clear();
+    await act(async () => tree.unmount());
+  }
 });

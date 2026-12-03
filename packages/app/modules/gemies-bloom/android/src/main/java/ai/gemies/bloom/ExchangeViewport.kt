@@ -2,6 +2,7 @@ package ai.gemies.bloom
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,10 +14,16 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +66,9 @@ internal fun ExchangeViewport(
     modifier: Modifier = Modifier,
     oldestPageKey: String? = null,
     onOlder: (String) -> Unit = {},
+    links: Map<String, LinkPreviewData> = emptyMap(),
+    linkColors: Map<String, Long> = emptyMap(),
+    onLink: (String) -> Unit = {},
 ) {
     if (rows.isEmpty()) return
     // Index zero is the bottom of the newest bubble, including when that bubble is taller
@@ -90,12 +100,12 @@ internal fun ExchangeViewport(
     }
     val loadOlder by rememberUpdatedState(onOlder)
     var lastBoundary by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(state, oldestPageKey) {
+    LaunchedEffect(state, oldestPageKey, rows.size) {
         if (oldestPageKey == null || lastBoundary == oldestPageKey) return@LaunchedEffect
         snapshotFlow {
                 val layout = state.layoutInfo
                 val last = layout.visibleItemsInfo.lastOrNull()?.index
-                last != null && last >= layout.totalItemsCount - 4
+                layout.totalItemsCount == rows.size && last != null && last >= rows.size - 4
             }
             .collect { nearStart ->
                 if (nearStart && lastBoundary != oldestPageKey) {
@@ -153,7 +163,12 @@ internal fun ExchangeViewport(
                         maxBubble.value.toDouble(),
                         selected.isNotEmpty(),
                         canOpenAuthor,
-                        fittedText = { FittedMessageText(row.text, row.mine) },
+                        fittedText = {
+                            val link = links[row.id]
+                            if (link == null) FittedMessageText(row.text, row.mine)
+                            else ExchangeLink(link, linkColors, row.mine, selected.isNotEmpty(),
+                                onOpen = { onLink(row.id) }, onHold = { menuOpen = true })
+                        },
                         avatar = { avatar(row.authorId) },
                         actionsControl = {
                             Box(
@@ -234,6 +249,35 @@ internal fun ExchangeViewport(
             }
         }
     }
+}
+
+/** The card is measured in its message item, in the same LazyColumn layout as its neighbours. */
+@Composable
+private fun ExchangeLink(data: LinkPreviewData, colors: Map<String, Long>, mine: Boolean,
+    selecting: Boolean, onOpen: () -> Unit, onHold: () -> Unit) {
+    val text = if (mine) Colors.onPrimary else Colors.foreground
+    val accent = if (mine) text else Colors.primary
+    val muted = Colors.muted
+    val ink = remember(mine, colors, text, accent, muted) {
+        val tone = if (mine) "outgoing" else "incoming"
+        fun color(role: String, fallback: Color) =
+            colors[tone + role] ?: (fallback.toArgb().toLong() and 0xffffffffL)
+        mapOf(
+            "accent" to color("Accent", accent),
+            "textColor" to color("Text", text),
+            "mutedColor" to color("Muted", muted),
+            "placeholderColor" to color("Placeholder", muted.copy(alpha = .16f)),
+        )
+    }
+    val rule = Color(ink.getValue("accent"))
+    val gestures = if (selecting) Modifier.clearAndSetSemantics {} else
+        Modifier.combinedClickable(role = Role.Button, onClick = onOpen, onLongClick = onHold)
+    LinkContent(data, ink,
+        Modifier.width(260.dp).then(gestures).drawBehind {
+            val width = 3.dp.toPx().coerceAtMost(size.width)
+            val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+            drawRect(rule, Offset(x, 0f), Size(width, size.height))
+        }.padding(start = 15.dp))
 }
 
 /**

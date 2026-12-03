@@ -4,7 +4,8 @@ import {
   type NativeVectorLoop,
 } from '@oxy.so/bloom/agent-avatar';
 import { Screen, useScreenContext } from '@oxy.so/bloom/screen';
-import { usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
+import { openExternal, usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
+import { resolveMessageMediaPaint } from '@oxy.so/bloom/message-media';
 import { useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import {
   type ComponentRef,
@@ -25,6 +26,7 @@ import {
 import { copyText } from '../../lib/clipboard';
 import { useLabels } from '../../lib/labels';
 import { agentCharacterOf } from '../../lib/participants';
+import { standaloneLink } from '../../lib/standalone-link';
 import { useGemieRuntime } from '../../runtime/config';
 import { threadDateLabels } from '../../runtime/thread/message-days';
 import { textExchange, type ExchangeRowData } from './exchange-rows';
@@ -56,6 +58,14 @@ const Viewport = UIManager.hasViewManagerConfig('GemiesExchangeViewport')
   ? requireNativeComponent<HostProps>('GemiesExchangeViewport')
   : null;
 
+const hasLinkCards =
+  Viewport &&
+  (
+    UIManager.getViewManagerConfig('GemiesExchangeViewport') as {
+      Constants?: { linkCards?: boolean };
+    } | null
+  )?.Constants?.linkCards === true;
+
 export function NativeExchangeThread(props: GemieThreadProps) {
   if (
     !Viewport ||
@@ -78,7 +88,8 @@ function CompiledExchange({
   const boundary = history?.loadMore && !history.loading ? history.before : undefined;
   const screen = useScreenContext();
   const { t, locale } = useLabels();
-  const { isDark } = useTheme();
+  const theme = useTheme();
+  const { isDark } = theme;
   const colors = useColorTokens();
   const motion = usePrefersReducedMotion();
   const { host } = useGemieRuntime();
@@ -92,7 +103,11 @@ function CompiledExchange({
     () =>
       fallback
         ? null
-        : textExchange(messages, threadDateLabels(messages, new Date(), locale, t, true)),
+        : textExchange(
+            messages,
+            threadDateLabels(messages, new Date(), locale, t, true),
+            !!hasLinkCards,
+          ),
     [fallback, messages, locale, t],
   );
   // A descriptor belongs to a recipe, independent of how many segments its author sent.
@@ -169,18 +184,28 @@ function CompiledExchange({
     [t],
   );
   const selectedIds = useMemo(() => Array.from(selection?.parts.keys() ?? []), [selection?.parts]);
-  const themeColors = useMemo(
-    () =>
-      JSON.stringify({
-        foreground: colors.foreground,
-        onPrimary: colors.primaryForeground,
-        primary: colors.primary,
-        mutedForeground: colors.mutedForeground,
-        popover: colors.popover,
-        card: colors.card,
-      }),
-    [colors],
-  );
+  const hasLinks = data?.hasLinks;
+  const themeColors = useMemo(() => {
+    const linkColors: Record<string, string> = {};
+    if (hasLinks) {
+      for (const tone of ['incoming', 'outgoing'] as const) {
+        const paint = resolveMessageMediaPaint(theme, tone);
+        linkColors[`${tone}Accent`] = paint.accent;
+        linkColors[`${tone}Text`] = paint.text;
+        linkColors[`${tone}Muted`] = paint.textMuted;
+        linkColors[`${tone}Placeholder`] = paint.placeholder;
+      }
+    }
+    return JSON.stringify({
+      ...linkColors,
+      foreground: colors.foreground,
+      onPrimary: colors.primaryForeground,
+      primary: colors.primary,
+      mutedForeground: colors.mutedForeground,
+      popover: colors.popover,
+      card: colors.card,
+    });
+  }, [colors, hasLinks, theme]);
   const intent = useCallback(
     ({ nativeEvent: event }: NativeSyntheticEvent<Intent>) => {
       const { id, name } = event;
@@ -203,6 +228,11 @@ function CompiledExchange({
         };
       if (name === 'unsupported') {
         setFallback(true);
+        return;
+      }
+      if (name === 'link' && part && !selection?.parts.size) {
+        const target = standaloneLink(part.text);
+        if (target) openExternal(target.url);
         return;
       }
       if (name === 'copy') {
@@ -271,7 +301,7 @@ function CompiledExchange({
       dark={isDark}
       themeColors={themeColors}
       initialPosition={position.current}
-      oldestPageKey={boundary}
+      oldestPageKey={ready ? boundary : undefined}
       onExchangeIntent={intent}
     />
   );

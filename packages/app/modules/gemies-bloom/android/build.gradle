@@ -15,12 +15,16 @@ def generated = new File(stage, '.bloom/build/native/bloom-islands')
 def bloomPackage = providers.exec {
     commandLine 'node', '-p', "require.resolve('@oxy.so/bloom/package.json')"
 }.standardOutput.asText.get().trim()
+def linkContent = providers.exec {
+    commandLine 'node', '-p', "require.resolve('@oxy.so/bloom/message-media/MessageLinkContent.bloom')"
+}.standardOutput.asText.get().trim()
 def fonts = new File(file(bloomPackage).parentFile, 'src/fonts/assets')
 def bloom = tasks.register('generateBloomIslands', Exec) {
     inputs.files('../generate.mjs', '../toolchain.mjs', '../Package.bloom')
     inputs.files(new File(fonts, 'InterVariable.ttf'), new File(fonts, 'Inter-OFL.txt'))
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
+    inputs.file(linkContent)
     outputs.dir(new File(generated, 'android/src/main/kotlin'))
     outputs.dir(new File(generated, 'js'))
     outputs.dir(new File(stage, 'assets'))
