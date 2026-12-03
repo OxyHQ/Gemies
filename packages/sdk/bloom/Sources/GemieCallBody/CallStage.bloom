@@ -1,0 +1,34 @@
+/// The conversation header and the waves are drawn by the enclosing call screen. This
+/// viewport arranges the status and its actions inside that screen's safe area.
+public struct CallStage: View {
+  let answered: Bool
+  let reconnecting: Bool
+  let duration: String
+  let callingLabel: String
+  let reconnectingLabel: String
+  let notice: String
+  let short: Bool
+  let controls: () -> View
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      ScrollView {
+        VStack(alignment: .center, spacing: "6") {
+          Text(reconnecting ? reconnectingLabel : answered ? duration : callingLabel)
+            .font(.title1).weight(.semibold).textAlign(.center).monospacedDigit()
+            .testID("gemie-call-screen-status")
+          if !notice.isEmpty {
+            Text(notice).font(.body).textAlign(.center).liveRegion(.polite)
+              .testID("gemie-call-screen-notice")
+          }
+        }
+        .frame(width: .full)
+        .padding(.horizontal, .xxl)
+        .padding(.top, short ? "md" : "3xl")
+      }
+      .grow()
+      controls()
+    }
+    .frame(width: .full, height: .full)
+  }
+}

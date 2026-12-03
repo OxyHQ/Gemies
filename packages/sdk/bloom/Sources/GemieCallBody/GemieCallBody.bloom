@@ -1,0 +1,31 @@
+/// Native controls drive the same session intents as the system call notification.
+public struct GemieCallBody: View {
+  let answered: Bool
+  let reconnecting: Bool
+  let duration: String
+  let callingLabel: String
+  let reconnectingLabel: String
+  let notice: String
+  let short: Bool
+  let muted: Bool
+  let outputMuted: Bool
+  let audioCaption: String
+  let audioLabel: String
+  let endLabel: String
+  let muteCaption: String
+  let muteLabel: String
+  let onOutput: () -> Void
+  let onEnd: () -> Void
+  let onMute: () -> Void
+
+  var body: some View {
+    CallStage(answered: answered, reconnecting: reconnecting, duration: duration,
+              callingLabel: callingLabel, reconnectingLabel: reconnectingLabel,
+              notice: notice, short: short) {
+      CallActions(answered: answered, muted: muted, outputMuted: outputMuted,
+                  audioCaption: audioCaption, audioLabel: audioLabel, endLabel: endLabel,
+                  muteCaption: muteCaption, muteLabel: muteLabel,
+                  onOutput: onOutput, onEnd: onEnd, onMute: onMute)
+    }
+  }
+}

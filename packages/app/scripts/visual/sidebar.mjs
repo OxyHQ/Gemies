@@ -463,7 +463,21 @@ try {
     );
     assert.ok(await mute.isDisabled());
     assert.ok(await audioOutputButton.isDisabled());
-    assert.match(await call.getByTestId('gemie-call-screen-status').innerText(), /calling/i);
+    const callStatus = call.getByTestId('gemie-call-screen-status');
+    assert.match(await callStatus.innerText(), /calling/i);
+    const statusStyle = await callStatus.evaluate((element) => {
+      const { fontSize, lineHeight } = getComputedStyle(element);
+      return [fontSize, lineHeight];
+    });
+    assert.deepEqual(statusStyle, ['24px', '34px'], "The call uses Bloom's title-1 text step");
+    for (const action of [mute, audioOutputButton, end]) {
+      const button = await action.boundingBox();
+      assert.ok(button && button.y >= callBounds.y);
+      assert.ok(
+        button.y + button.height <= callBounds.y + callBounds.height,
+        'Call action visible above the bottom edge',
+      );
+    }
     await waitForRingback(page, true);
     await end.click();
     await waitForRingback(page, false);

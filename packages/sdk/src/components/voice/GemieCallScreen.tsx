@@ -1,11 +1,12 @@
 import { avatarBodyHex, resolveAvatarCharacter } from '@oxy.so/bloom/agent-avatar';
-import { CallMinimisedPill, CallScreen } from '@oxy.so/bloom/call-ui';
+import { CallMinimisedPill, CallScreen, type CallControlsProps } from '@oxy.so/bloom/call-ui';
 import { Button } from '@oxy.so/bloom/button';
 import { RiCollapseDiagonalLine } from '@oxy.so/bloom/icons/RiCollapseDiagonalLine';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { getCallBody } from './compiled-call-body';
 import { CallPresentation } from './CallPresentation';
 import { CallBackdropContext } from './call-backdrop-context';
 import { AmbientField, type AmbientFieldProps } from '../AmbientField';
@@ -81,6 +82,56 @@ export function GemieCallScreen({
     endCall: voiceControls.end,
   };
 
+  const controls = useMemo<CallControlsProps>(
+    () => ({
+      controls: ['output', 'end', 'mute'],
+      disabledControls: answered ? [] : ['output', 'mute'],
+      outputMuted,
+      onOutputMutedChange: onToggleOutput,
+      muted: isMuted,
+      onMutedChange: onToggleMute,
+      onEndCall: onEnd,
+      captions: { output: t('voice.call.audio'), mute: voiceControls.mute },
+      labels: {
+        mute: voiceControls.mute,
+        unmute: voiceControls.unmute,
+        endCall: voiceControls.end,
+        muteOutput: t('voice.call.muteOutput'),
+        unmuteOutput: t('voice.call.unmuteOutput'),
+      },
+      showLabels: true,
+    }),
+    [answered, isMuted, outputMuted, onEnd, onToggleOutput, onToggleMute, t, voiceControls],
+  );
+
+  const minimise = useCallback(() => setMinimised(true), []);
+  const header = useMemo(
+    () => (
+      <GemieFlightsProvider value={null}>
+        <PageHeader
+          {...gemieParticipantsTitle(participants)}
+          onBack={null}
+          safeArea={false}
+          sticky={false}
+          scrim="none"
+          leading={
+            <Button
+              tone="neutral"
+              appearance="outline"
+              iconOnly
+              leadingIcon={RiCollapseDiagonalLine}
+              accessibilityLabel={t('voice.call.minimize')}
+              onPress={minimise}
+              testID="gemie-call-screen-minimise"
+            />
+          }
+          testID="gemie-call-screen-header"
+        />
+      </GemieFlightsProvider>
+    ),
+    [participants, minimise, t],
+  );
+
   if (minimised) {
     return (
       <CallMinimisedPill
@@ -101,8 +152,10 @@ export function GemieCallScreen({
     );
   }
 
+  const Body = getCallBody();
+
   return (
-    <CallPresentation name={participant.name} onMinimise={() => setMinimised(true)}>
+    <CallPresentation name={participant.name} onMinimise={minimise}>
       <CallScreen
         testID="gemie-call-screen"
         mode="voice"
@@ -110,29 +163,7 @@ export function GemieCallScreen({
         backdrop={backdrop}
         name={participant.name}
         surface="app"
-        header={
-          <GemieFlightsProvider value={null}>
-            <PageHeader
-              {...gemieParticipantsTitle(participants)}
-              onBack={null}
-              safeArea={false}
-              sticky={false}
-              scrim="none"
-              leading={
-                <Button
-                  tone="neutral"
-                  appearance="outline"
-                  iconOnly
-                  leadingIcon={RiCollapseDiagonalLine}
-                  accessibilityLabel={t('voice.call.minimize')}
-                  onPress={() => setMinimised(true)}
-                  testID="gemie-call-screen-minimise"
-                />
-              }
-              testID="gemie-call-screen-header"
-            />
-          </GemieFlightsProvider>
-        }
+        header={header}
         accentColor={accentColor}
         status={status}
         duration={duration}
@@ -141,22 +172,20 @@ export function GemieCallScreen({
           calling,
           reconnecting: voiceControls.reconnecting,
         }}
-        controls={{
-          controls: ['output', 'end', 'mute'],
-          disabledControls: answered ? [] : ['output', 'mute'],
-          outputMuted,
-          onOutputMutedChange: onToggleOutput,
-          muted: isMuted,
-          onMutedChange: onToggleMute,
-          onEndCall: onEnd,
-          captions: { output: t('voice.call.audio'), mute: voiceControls.mute },
-          labels: {
-            ...labels,
-            muteOutput: t('voice.call.muteOutput'),
-            unmuteOutput: t('voice.call.unmuteOutput'),
-          },
-          showLabels: true,
-        }}
+        controls={controls}
+        {...(Body && {
+          voiceBody: (
+            <Body
+              answered={answered}
+              reconnecting={reconnecting}
+              duration={duration ?? ''}
+              callingLabel={calling}
+              reconnectingLabel={voiceControls.reconnecting}
+              notice={notice ?? ''}
+              controls={controls}
+            />
+          ),
+        })}
       />
     </CallPresentation>
   );
