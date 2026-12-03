@@ -4,6 +4,7 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
   ['CallStage', 'GemieCallBody/CallStage', 'components/voice/CallStageDOM'],
+  ['visitDateBreaks', 'ChatTimeline/DateBreaks', 'runtime/thread/date-breaks'],
   [
     'ComposerSuggestions',
     'ComposerSuggestions/ComposerSuggestions',
