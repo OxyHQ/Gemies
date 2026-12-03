@@ -23,6 +23,8 @@ Removing the chip (or the note under the line) takes it out. A message may be on
 - Read-only threads (a shared conversation, one between gemies) take no comments.
 - Find in the conversation and the list of turns read a sent comment as its card does (file name and
   words), not as the block.
+- `processMessage` reads a message once: text full of unclosed `[TAG` markers no longer takes
+  quadratic time. A tag whose attributes hold a `[` is now left as written.
 - New words: `chat.diffComments.*` (en, es).
 
 ## 10.9.0
