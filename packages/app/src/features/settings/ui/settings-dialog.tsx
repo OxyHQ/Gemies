@@ -7,8 +7,10 @@ import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
 import { settingsIcons } from './settings-icons';
 import { settingsNavigation, type SettingsPage } from './SettingsNavigation.bloom';
 
-// The compact menu can open without evaluating any settings page. Keep its detailed
-// pages in a shared chunk so Metro does not move their controls into the startup bundle.
+// General is also available to guests. They can open it without fetching account settings.
+const GeneralSettingsPage = lazy(() =>
+  import('./general-section').then(({ GeneralSection }) => ({ default: GeneralSection })),
+);
 const SettingsPageContent = lazy(() => import('./settings-page-content'));
 
 function pageContent(page: SettingsPage) {
@@ -20,7 +22,7 @@ function pageContent(page: SettingsPage) {
         />
       }
     >
-      <SettingsPageContent page={page} />
+      {page === 'general' ? <GeneralSettingsPage /> : <SettingsPageContent page={page} />}
     </Suspense>
   );
 }
