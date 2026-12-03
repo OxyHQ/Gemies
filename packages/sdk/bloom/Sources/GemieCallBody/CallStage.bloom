@@ -15,10 +15,10 @@ public struct CallStage: View {
       ScrollView {
         VStack(alignment: .center, spacing: "6") {
           Text(reconnecting ? reconnectingLabel : answered ? duration : callingLabel)
-            .font(.title1).weight(.semibold)
+            .font(.title1).weight(.semibold).textAlign(.center).monospacedDigit()
             .testID("gemie-call-screen-status")
           if !notice.isEmpty {
-            Text(notice).font(.body).liveRegion(.polite)
+            Text(notice).font(.body).textAlign(.center).liveRegion(.polite)
               .testID("gemie-call-screen-notice")
           }
         }
