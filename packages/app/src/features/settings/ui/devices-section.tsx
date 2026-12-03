@@ -11,7 +11,10 @@ import { Button } from '@oxy.so/bloom/button';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiSmartphoneLine } from '@oxy.so/bloom/icons/RiSmartphoneLine';
 import { confirm } from '@oxy.so/bloom/surfaces';
-import { DeviceDetailsSurface, DevicesOverviewSurface } from './device-settings-surfaces';
+import {
+  DeviceDetailsSurface,
+  DevicesOverviewSurface,
+} from '@/features/connections/ui/device-settings-surfaces';
 import { Muted } from '@oxy.so/bloom/typography';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { readAgentCharacter } from '@gemies/sdk';
@@ -25,14 +28,18 @@ import {
   onDeviceChange,
   readLocalDevice,
   updateAccess,
-} from '../runtime/device-connection';
-import { describeDevice, nativeDevice, systemAccess } from '../runtime/device-hardware';
+} from '@/features/connections/runtime/device-connection';
+import {
+  describeDevice,
+  nativeDevice,
+  systemAccess,
+} from '@/features/connections/runtime/device-hardware';
 import {
   deviceCapabilities,
   type DeviceCapability,
   type DeviceGrants,
   type LocalDevice,
-} from '../model/device-types';
+} from '@/features/connections/model/device-types';
 
 const K = 'settings.devices';
 function toggle<T>(list: T[], item: T, enabled: boolean) {
