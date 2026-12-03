@@ -1,3 +1,7 @@
+import {
+  ProductCreditAuthorityUnavailableError,
+  sharedOneCreditsEnabled,
+} from './product-credit-contract';
 import { oxyAccountIdSchema } from '@oxy.so/contracts';
 import { OxyApiError } from '@oxy.so/core';
 /** Unconfigured by default. Uses only the current validated user request. */
@@ -7,19 +11,7 @@ import {
   type ProductCreditSnapshot,
 } from './product-credit-allocations';
 
-/**
- * Oxy could not say whether this account holds a product grant: an outage, a
- * timeout, a 5xx or an unreadable answer. It is NOT "no grant" — that is Oxy
- * answering 403/404, after which legacy free and purchased funding applies —
- * so it is never folded into the legacy path. Callers answer it 503.
- */
-export class ProductCreditAuthorityUnavailableError extends Error {
-  readonly code = 'product_credit_authority_unavailable';
-  constructor(cause: unknown) {
-    super('Product credit authority is temporarily unavailable', { cause });
-    this.name = 'ProductCreditAuthorityUnavailableError';
-  }
-}
+export { ProductCreditAuthorityUnavailableError } from './product-credit-contract';
 
 /**
  * A grant read whose definitive refusal (Oxy answered 403/404: no grant, no
@@ -106,7 +98,7 @@ export async function readConfiguredProductCreditSnapshotForService(
  * funding; an Oxy outage is ProductCreditAuthorityUnavailableError, never that. */
 export async function reserveBackgroundProductCredits(userId: string, amount?: number) {
   const { reserveCredits } = await import('./credits-manager');
-  if (!configuredProductCreditAdapter())
+  if (!sharedOneCreditsEnabled() && !configuredProductCreditAdapter())
     return amount === undefined ? reserveCredits(userId) : reserveCredits(userId, amount);
   const snapshot = await productCreditSnapshotOrNone(() =>
     readConfiguredProductCreditSnapshotForService(userId),

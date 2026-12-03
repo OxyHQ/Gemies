@@ -1,3 +1,5 @@
+import { readSharedOneCredits } from './shared-one-credits';
+import { sharedOneCreditsEnabled } from './product-credit-contract';
 /** Current Oxy period allowance; independent of purchased and daily free credits. */
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../db/index';
@@ -59,6 +61,8 @@ export function productAllowanceReadModel(
 /** `null` when there is no allowance to show; an Oxy that cannot answer throws
  * `ProductCreditAuthorityUnavailableError` rather than reading as "none". */
 export async function readCurrentProductAllowance(userId: string, accessToken?: string) {
+  if (sharedOneCreditsEnabled())
+    return (await readSharedOneCredits(userId))?.productAllowance ?? null;
   const input = accessToken
     ? await productCreditSnapshotOrNone(() =>
         readConfiguredProductCreditSnapshot(userId, accessToken),

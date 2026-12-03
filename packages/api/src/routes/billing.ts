@@ -1,3 +1,4 @@
+import { readSharedOneCreditPacks, startSharedOnePackCheckout } from '../lib/shared-one-credits';
 import { configuredProductCheckout } from '../lib/product-credit-contract';
 import { effectiveCreditPlan, readCurrentProductAllowance } from '../lib/product-credit-read-model';
 import { ProductCreditAuthorityUnavailableError } from '../lib/product-credit-access';
@@ -128,8 +129,13 @@ async function getOrCreateStripeCustomer(
   return customer.id;
 }
 
-router.get('/packages', async (_req: Request, res: Response) => {
+router.get('/packages', optionalAuth, async (req: Request, res: Response) => {
   try {
+    if (req.user && req.accessToken && !req.serviceApp) {
+      res.set('Cache-Control', 'no-store');
+      const sharedPacks = await readSharedOneCreditPacks(req, req.user.id);
+      if (sharedPacks) return res.json({ packages: sharedPacks, source: 'oxy_one' });
+    }
     const packages = await getCreditPackages(true);
     res.json({
       packages: packages.map((p) => ({
@@ -141,6 +147,8 @@ router.get('/packages', async (_req: Request, res: Response) => {
       })),
     });
   } catch (error: unknown) {
+    if (error instanceof ProductCreditAuthorityUnavailableError)
+      return res.status(503).json({ error: error.code });
     log.credits.error({ err: error }, 'Error fetching packages');
     res.status(500).json({ error: getSafeErrorMessage(error, 'Failed to fetch credit packages') });
   }
@@ -157,6 +165,12 @@ router.post('/checkout/credits', authenticateToken, async (req: Request, res: Re
     const { packageId, successUrl, cancelUrl } = createCheckoutSchema.parse(req.body);
     const userId = req.user!.id;
 
+    const sharedPacks = await readSharedOneCreditPacks(req, userId);
+    if (sharedPacks) {
+      if (!sharedPacks.some((pack) => pack.id === packageId))
+        return res.status(400).json({ error: 'Invalid package ID' });
+      return res.json(await startSharedOnePackCheckout(req, packageId));
+    }
     const allPackages = await getCreditPackages(true);
     const pkg = allPackages.find((p) => p.packageId === packageId);
     if (!pkg) {
@@ -201,6 +215,8 @@ router.post('/checkout/credits', authenticateToken, async (req: Request, res: Re
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Invalid input', details: error.issues });
     }
+    if (error instanceof ProductCreditAuthorityUnavailableError)
+      return res.status(503).json({ error: error.code });
     if (respondBillingUnavailable(error, res)) return;
     log.credits.error({ err: error }, 'Error creating checkout session');
     res
@@ -224,6 +240,9 @@ router.post('/checkout/custom-credits', authenticateToken, async (req: Request, 
   try {
     const { credits, successUrl, cancelUrl } = customCreditsSchema.parse(req.body);
     const userId = req.user!.id;
+
+    if (await readSharedOneCreditPacks(req, userId))
+      return res.status(409).json({ error: 'Choose an Oxy One credit pack' });
 
     // Use best per-credit rate from active packages, fall back to constant
     const packages = await getCreditPackages(true);
@@ -273,6 +292,8 @@ router.post('/checkout/custom-credits', authenticateToken, async (req: Request, 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Invalid input', details: error.issues });
     }
+    if (error instanceof ProductCreditAuthorityUnavailableError)
+      return res.status(503).json({ error: error.code });
     if (respondBillingUnavailable(error, res)) return;
     log.credits.error({ err: error }, 'Error creating custom credits checkout');
     res
@@ -742,8 +763,11 @@ router.post('/portal', authenticateToken, async (req: Request, res: Response) =>
 // Entitlements: returns allowed models + feature flags for the current user
 router.get('/entitlements', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const entitlements = await getUserEntitlements(req.user!.id);
     const productAllowance = await readCurrentProductAllowance(req.user!.id, req.accessToken);
+    const entitlements = await getUserEntitlements(
+      req.user!.id,
+      productAllowance?.source === 'oxy_one' ? productAllowance.planId : null,
+    );
     res.set('Cache-Control', 'no-store');
     res.json({
       ...entitlements,

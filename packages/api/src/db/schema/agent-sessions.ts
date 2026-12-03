@@ -162,6 +162,7 @@ export const agentSessions = pgTable(
 
     creditReservationOperationId: text().references(() => creditOperations.id),
     creditReservationProductAllocationId: text().references(() => productCreditAllocations.id),
+    creditReservationSharedProduct: boolean().notNull().default(false),
     creditReservationOxyUserId: text(),
     creditReservationCreditsReserved: integer(),
     creditReservationInitialFreeCredits: integer(),

@@ -1,3 +1,4 @@
+import { readSharedOneCredits } from '../lib/shared-one-credits';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import { getRefreshedUserCredits } from '../lib/user-credits-helpers.js';
@@ -15,11 +16,18 @@ const router = Router();
 
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const [userCredits, entitlements, productAllowance] = await Promise.all([
-      getRefreshedUserCredits(req.user!.id),
-      getUserEntitlements(req.user!.id).catch(() => null),
-      readCurrentProductAllowance(req.user!.id, req.accessToken),
+    const userId = req.user!.id;
+    const [userCredits, shared] = await Promise.all([
+      getRefreshedUserCredits(userId),
+      readSharedOneCredits(userId),
     ]);
+    const productAllowance = shared
+      ? shared.productAllowance
+      : await readCurrentProductAllowance(userId, req.accessToken);
+    const entitlements = await getUserEntitlements(
+      userId,
+      shared?.productAllowance?.planId ?? null,
+    ).catch(() => null);
     // The plan's rolling window (`lib/usage-window.ts`), or `null` when the
     // plan has none or it cannot be read: the balance is still worth showing.
     const planId = effectiveCreditPlan(entitlements?.planId, productAllowance?.planId ?? null);
@@ -29,7 +37,12 @@ router.get('/', authenticateToken, async (req, res) => {
     res.json({
       subjectAccountId: req.user!.id,
       productAllowance,
-      credits: userCredits.creditsFree + userCredits.creditsPaid,
+      topUpCredits: shared?.topUpCredits ?? 0,
+      credits:
+        userCredits.creditsFree +
+        userCredits.creditsPaid +
+        (shared?.productAllowance?.remaining ?? 0) +
+        (shared?.topUpCredits ?? 0),
       freeCredits: userCredits.creditsFree,
       freeLimit: userCredits.creditsFreeLimit,
       paidCredits: userCredits.creditsPaid,

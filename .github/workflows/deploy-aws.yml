@@ -274,6 +274,7 @@ jobs:
         id: kaana
         env:
           INTEGRATIONS_ENV: ${{ steps.integrations.outputs.env_overrides }}
+          ALIA_OXY_PRODUCT_CREDIT_ADAPTER: ${{ vars.ALIA_OXY_PRODUCT_CREDIT_ADAPTER }}
         run: |
           # `/oxy/$APP/OXY_SERVICE_API_KEY` and `..._SECRET` are NOT checked here
           # any more, and the omission is the point rather than an oversight.
@@ -312,6 +313,17 @@ jobs:
           }')"
 
           merged_env="$(jq -cs '.[0] * .[1]' <(echo "${INTEGRATIONS_ENV:-{\}}") <(echo "$required_env"))"
+
+          case "$ALIA_OXY_PRODUCT_CREDIT_ADAPTER" in
+            shared_oxy_v1|disabled)
+              merged_env="$(jq -c --arg adapter "$ALIA_OXY_PRODUCT_CREDIT_ADAPTER" '. + {ALIA_OXY_PRODUCT_CREDIT_ADAPTER: $adapter}' <<<"$merged_env")"
+              ;;
+            "") ;;
+            *)
+              echo "::error::Unsupported Oxy One credit adapter configuration."
+              exit 1
+              ;;
+          esac
 
           printf 'env_overrides=%s\n' "$merged_env" >>"$GITHUB_OUTPUT"
 
