@@ -82,6 +82,18 @@ jobs:
         working-directory: packages/app
         run: |
           command -v xcodegen || brew install xcodegen
+          # Install the public hook's real candidate only in the test bundle. The
+          # previous step launched the unchanged product built from bun.lock.
+          revision=033cba0c91d11d981bb597a654fcd4a365327acd
+          source="$RUNNER_TEMP/Bloom-location"
+          git init -q "$source"
+          git -C "$source" fetch --quiet --depth=1 https://github.com/OxyHQ/Bloom.git "$revision"
+          git -C "$source" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
+          (cd "$source" && bun install --frozen-lockfile && bun run build &&
+            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
+          export BLOOM_FIXTURE_PACKAGE="$RUNNER_TEMP/oxy.so-bloom-$version.tgz"
           fixtures/ios/test-installed.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" fixtures/ios/location LocationProbe
       - name: Save device interaction results
         if: always()

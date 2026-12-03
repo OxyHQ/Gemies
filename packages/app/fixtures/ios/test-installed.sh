@@ -7,7 +7,22 @@ product=$2
 fixture=$(cd "$3" && pwd)
 scheme=$4
 work=$(mktemp -d "${TMPDIR:-/tmp}/gemies-fixture.XXXXXXXX")
-trap 'rm -rf "$work"' EXIT
+# A draft may test a pinned Bloom candidate without changing the installed Release
+# or the workspace lockfile. Restore the real package even if bundling fails.
+cleanup() {
+  if [[ -e "$work/original-bloom" || -L "$work/original-bloom" ]]; then
+    rm -rf "$installed"
+    mv "$work/original-bloom" "$installed"
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+if [[ -n "${BLOOM_FIXTURE_PACKAGE:-}" ]]; then
+  installed=$(cd "$app" && dirname "$(node -p "require.resolve('@oxy.so/bloom/package.json')")")
+  mv "$installed" "$work/original-bloom"
+  mkdir -p "$installed"
+  tar -xzf "$BLOOM_FIXTURE_PACKAGE" --strip-components=1 -C "$installed"
+fi
 cp -R "$product" "$work/Gemies.app"
 cd "$app"
 EXPO_PUBLIC_ALIA_FIXTURES=1 bunx expo export:embed --platform ios --dev false --minify false \
