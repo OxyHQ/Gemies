@@ -9,6 +9,7 @@ RCT_EXPORT_MODULE()
 + (BOOL)requiresMainQueueSetup { return YES; }
 - (NSDictionary *)constantsToExport {
   [GemieLocationBridge registerLocation];
-  return @{@"locationVersion": @1};
+  [GemiePollBridge registerPoll];
+  return @{@"locationVersion": @1, @"pollVersion": @1};
 }
 @end

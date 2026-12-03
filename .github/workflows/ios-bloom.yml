@@ -9,8 +9,11 @@ on:
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
       - packages/sdk/src/components/thread/*ChatLocation*
+      - packages/sdk/src/components/thread/*ChatPoll*
+      - packages/sdk/src/components/thread/chat-poll-presentation.ts
       - packages/app/fixtures/ios/**
       - packages/app/fixtures/routes/__fixtures/location.tsx
+      - packages/app/fixtures/routes/__fixtures/poll.tsx
       - packages/app/scripts/ios/simulator-smoke.sh
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
@@ -46,6 +49,26 @@ jobs:
           path: ~/Library/Caches/CocoaPods
           key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      - name: Install the native accessibility and message-hold candidate
+        working-directory: packages/app
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/Bloom-attachments"
+          controls=fc3a54f27bf52442ee52ca92f0072dd175b2c60d
+          hold=dcd0f45be30796b0a36782ddd079eb85466245f3
+          git init -q "$source"
+          git -C "$source" remote add origin https://github.com/OxyHQ/Bloom.git
+          git -C "$source" fetch --quiet --filter=blob:none --no-tags origin "$controls" "$hold"
+          git -C "$source" checkout --quiet --detach "$hold"
+          git -C "$source" -c user.name=CI -c user.email=ci@localhost merge --quiet --no-edit "$controls"
+          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = f7f3fac10e2d18956d2caa27233adfd1b9a8919d
+          (cd "$source" && bun install --frozen-lockfile && bun run build &&
+            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
+          installed=$(node -p 'require("path").dirname(require.resolve("@oxy.so/bloom/package.json"))')
+          mv "$installed" "$RUNNER_TEMP/original-bloom"
+          mkdir "$installed"
+          tar -xzf "$RUNNER_TEMP/oxy.so-bloom-$version.tgz" --strip-components=1 -C "$installed"
       - name: Generate the native app and install its pods
         working-directory: packages/app
         run: |
@@ -77,29 +100,17 @@ jobs:
       - name: Launch the installed app
         working-directory: packages/app
         run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
-      - name: Exercise the chat location card in the installed app
+      - name: Exercise the chat location card and poll in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
         run: |
           command -v xcodegen || brew install xcodegen
-          # Install the public hook's real candidate only in the test bundle. The
-          # previous step launched the unchanged product built from bun.lock.
-          revision=033cba0c91d11d981bb597a654fcd4a365327acd
-          source="$RUNNER_TEMP/Bloom-location"
-          git init -q "$source"
-          git -C "$source" fetch --quiet --depth=1 https://github.com/OxyHQ/Bloom.git "$revision"
-          git -C "$source" checkout --quiet --detach FETCH_HEAD
-          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
-          (cd "$source" && bun install --frozen-lockfile && bun run build &&
-            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
-          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
-          export BLOOM_FIXTURE_PACKAGE="$RUNNER_TEMP/oxy.so-bloom-$version.tgz"
           fixtures/ios/test-installed.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" fixtures/ios/location LocationProbe
       - name: Save device interaction results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: chat-location-iPhone
+          name: chat-attachments-iPhone
           path: ${{ runner.temp }}/LocationProbe.xcresult
           if-no-files-found: ignore
           retention-days: 3
