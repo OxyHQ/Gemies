@@ -57,7 +57,6 @@ struct ExchangeCollection: UIViewControllerRepresentable {
 
   private func configure(_ cell: UICollectionViewCell, id: String) {
     guard let snapshot, let reader, let row = rows[id] else { return }
-    cell.contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
     cell.backgroundColor = .clear
     let rail = min(max(collection.bounds.width, 1), 768)
     let selecting = !selected.isEmpty
@@ -73,6 +72,9 @@ struct ExchangeCollection: UIViewControllerRepresentable {
         reducedMotion: snapshot.reducedMotion, labels: snapshot.labels, slot: slot, reader: reader)
         .frame(width: rail)
         .frame(maxWidth: .infinity)
+        // UIKit may replace its content view when assigning a hosting configuration.
+        // Counter the inverted collection on the hosted row itself, including its controls.
+        .scaleEffect(x: 1, y: -1)
         .environment(\.bloomPalette, palette)
         .environment(\.colorScheme, scheme)
     }.margins(.all, 0)

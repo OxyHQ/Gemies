@@ -25,7 +25,7 @@ private struct ReaderCheck: View {
     let paths: [[String: Any]] = [["d":"M0 20L10 0L20 20Z", "fill":4294934528, "fillOpacity":1, "opacity":1]]
     let portrait: [String: Any] = ["key":"mira", "canLoop":true, "firstFrame":["revision":1,"viewBox":[0,0,20,20],"opacity":1,"paths":paths]]
     let rows: [[String: Any]] = (start..<1000).map { i in
-      ["id":"m\(i)", "text": i == 0 && start < 0 ? "Page received" : "Message \(i)", "day": i == 999 ? "Today 4:01 AM" : "",
+      ["id":"m\(i)", "text": i == 3 && start < 0 ? "Page received" : "Message \(i)", "day": i == 999 ? "Today 4:01 AM" : "",
        "author":"Mira","authorId":"mira-id","mine":false,"continues":false,
        "canCopy":true,"quote":"","quoteId":""]
     }
