@@ -1,10 +1,12 @@
 /**
- * What the integrations process asks about gemies' own Telegram bots (ADR 0037), as its verified
- * workload: the bots it speaks as, and the gemie's answer to a message one of them received.
+ * The integrations workload enqueues messages from the shared Discord bot and manages the turns
+ * and identities of gemies' own Telegram bots (ADR 0037).
  */
 
 import type { Request, Response } from 'express';
 import { Router } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { channelMessageIsEmpty, type GemieTelegramBotAnswer } from '@gemies/server/internal';
 import { channelMessageSchema } from '../lib/channel-messages.js';
@@ -16,8 +18,147 @@ import {
 import { answerGemieTelegramMessage, TURN_FAILED_REPLY } from '../lib/gemie-telegram-bot.js';
 import { log } from '../lib/logger.js';
 import { authenticateIntegrations } from '../middleware/channel-auth.js';
+import { findBotUser, findSystemBot } from '../db/integrations/botRepository.js';
+import { redeemChannelBindingCode } from '../db/integrations/channelBindingRepository.js';
+import { enqueueSystemBotMessage } from '../lib/channels/accept-inbound.js';
+import { CHANNEL_LINK_CODE, channelLinkCodeHash } from '../lib/channels/bindings.js';
+import { recordDiscordReplyReceipt } from '../db/integrations/channelReplyRepository.js';
+import { channelAdmissionLimited } from '../lib/observability/metrics.js';
+import { processAcceptedChannelInbound } from '../lib/channels/inbound-sweep.js';
 
 const router = Router();
+const snowflake = z.string().regex(/^\d{17,20}$/);
+const discordMessage = z
+  .object({
+    messageId: snowflake,
+    chatId: snowflake,
+    platformUserId: snowflake,
+    displayName: z.string().max(128).optional(),
+    serverId: snowflake.optional(),
+    isDirect: z.boolean(),
+    mentionsBot: z.boolean(),
+    text: z.string().trim().min(1).max(4000),
+  })
+  .strict();
+
+const discordReceipt = z
+  .object({
+    nonce: z.string().regex(/^[\w-]{22}$/),
+    chatId: snowflake,
+    messageId: snowflake,
+  })
+  .strict();
+const discordAdmission = z.union([discordMessage, discordReceipt]);
+
+function rateLimitIdentity(req: Request) {
+  const credential = req.headers.authorization;
+  const sender = snowflake.safeParse(req.body?.platformUserId ?? req.body?.chatId);
+  if (!credential?.startsWith('Bearer ') || !sender.success) return ipKeyGenerator(req.ip ?? '');
+  return createHash('sha256').update(credential).update(':').update(sender.data).digest('hex');
+}
+
+function rejectRateLimited(res: Response, route: string) {
+  log.webhook.warn({ channelType: 'discord', route }, 'Discord request rejected by rate limit');
+  channelAdmissionLimited('rejected', 'discord');
+  res.sendStatus(429);
+}
+
+// Unverified traffic has a coarse request budget. A valid envelope can reach workload
+// authorization even at that limit. The durable queue paces the verified sender.
+const discordMessageRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: rateLimitIdentity,
+  handler: (req, res, next) => {
+    if (
+      req.headers.authorization?.startsWith('Bearer ') &&
+      discordAdmission.safeParse(req.body).success
+    ) {
+      next();
+    } else {
+      rejectRateLimited(res, 'messages');
+    }
+  },
+});
+const discordBindingRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: rateLimitIdentity,
+  handler: (_req, res) => rejectRateLimited(res, 'bindings'),
+});
+
+router.post(
+  '/discord/messages',
+  discordMessageRateLimit,
+  authenticateIntegrations,
+  async (req, res, next) => {
+    const parsed = discordAdmission.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid message' });
+    try {
+      const message = parsed.data;
+      if ('nonce' in message) {
+        await recordDiscordReplyReceipt(getDb(), message);
+        return res.sendStatus(202);
+      }
+      const id = await enqueueSystemBotMessage('discord', {
+        ...message,
+        replyToId: message.messageId,
+      });
+      res.sendStatus(202);
+      if (id) {
+        void processAcceptedChannelInbound(id).catch((err: unknown) =>
+          log.webhook.error({ err, inboundId: id }, 'Discord inbound processing failed'),
+        );
+      }
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+);
+
+const discordBinding = z
+  .object({
+    code: z.string().regex(CHANNEL_LINK_CODE),
+    platformUserId: snowflake,
+    scope: z.enum(['channel', 'server', 'dm']),
+    targetId: snowflake,
+  })
+  .strict();
+
+// The integrations workload verifies the interaction and its channel/server permission.
+// The API independently checks the sender's live Oxy link and the code's owner.
+router.post(
+  '/discord/bindings',
+  discordBindingRateLimit,
+  authenticateIntegrations,
+  async (req, res, next) => {
+    const parsed = discordBinding.safeParse(req.body);
+    if (!parsed.success) return res.json({ result: 'invalid' });
+    const { code, platformUserId, scope, targetId } = parsed.data;
+    if (scope === 'dm' && targetId !== platformUserId) return res.json({ result: 'invalid' });
+    try {
+      const db = getDb();
+      const bot = await findSystemBot(db, 'discord', { activeOnly: true });
+      const sender = bot && (await findBotUser(db, bot.id, platformUserId));
+      if (!sender?.isLinked || !sender.oxyUserId) return res.json({ result: 'unlinked' });
+      const result = await redeemChannelBindingCode(db, {
+        platform: 'discord',
+        scope,
+        targetId,
+        codeHash: channelLinkCodeHash(code),
+        ownerOxyUserId: sender.oxyUserId,
+        defaultBotUserId: sender.id,
+      });
+      res.json({ result });
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+);
 
 /** How often a long turn's response sends a byte, well inside the load balancer's idle timeout. */
 const KEEP_ALIVE_MS = 15_000;

@@ -30,8 +30,8 @@ interface ChannelConfigAdapter {
 }
 
 export interface ChannelOutboundAdapter {
-  deliveryMode: 'direct' | 'gateway';
   sendText: (ctx: OutboundContext) => Promise<OutboundResult>;
+  findSentReply?: (ctx: OutboundContext, since: Date) => Promise<string | null>;
   sendMedia?: (ctx: OutboundContext) => Promise<OutboundResult>;
   chunker?: (text: string, limit: number) => string[];
 }
@@ -42,7 +42,9 @@ export interface OutboundContext {
   accountId?: string;
   replyToId?: string;
   threadId?: string;
-  metadata?: Record<string, any>;
+  signal?: AbortSignal;
+  delivery?: { id: string; attempt: number };
+  metadata?: Record<string, unknown>;
 }
 
 export interface OutboundResult {
@@ -50,6 +52,8 @@ export interface OutboundResult {
   ok: boolean;
   messageId?: string;
   error?: string;
+  uncertain?: boolean;
+  retryAfterMs?: number;
 }
 
 interface ChannelSecurityAdapter {
@@ -67,11 +71,18 @@ interface ChannelNormalizeAdapter {
 }
 
 interface ChannelWebhookAdapter {
-  verifySignature: (req: Request) => boolean;
-  parseMessage: (body: any) => ChannelInboundMessage | null;
+  verifySignature: (req: Pick<Request, 'headers' | 'body' | 'rawBody'>) => boolean;
+  parseMessages: (body: unknown) => ChannelInboundMessage[];
 }
 
 export interface ChannelInboundMessage {
+  /** Older queued messages predate provider IDs and verified private-chat metadata. */
+  messageId?: string;
+  isDirect?: boolean;
+  serverId?: string;
+  mentionsBot?: boolean;
+  mentionedUserIds?: string[];
+  bindingCodeHash?: string;
   platformUserId: string;
   chatId: string;
   text: string;

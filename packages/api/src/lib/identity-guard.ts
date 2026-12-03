@@ -24,17 +24,8 @@
  *  - NEITHER names the serving operator, a deployment id or its own system
  *    prompt.
  *
- * ## It is prepended to seven compositions
- *
- * `system-prompt-builder.ts` (chat), `runner.ts` (autonomous), `voice.ts`,
- * `trigger-engine.ts`, `internal.ts`, and BOTH webhook paths — an agent's own
- * Telegram bot and the shared system bot. The count has twice been wrong here:
- * it claimed "every composition path" while covering three, then said five
- * while the system-bot path at `webhooks.ts` had no guard at all and leaned on
- * a markdown line in `prompts/alia-telegram.md` to keep a provider name out of
- * a DM. Grep `buildIdentityGuard` before trusting the number; no test counts
- * the call sites, and this comment says so rather than citing one that does not
- * exist, as it previously did.
+ * Chat and shared system bots use the guard through `SystemPromptBuilder`. Other callers,
+ * including a gemie’s own Telegram bot and unattended runs, use it when assembling their prompt.
  *
  * ## It owns the NAME, and THAT is a measurement
  *

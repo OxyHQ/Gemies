@@ -46,6 +46,8 @@ export const queryKeys = {
     subscriptions: (id: string) => ['agents', 'subscriptions', id] as const,
     inbox: (id: string) => ['agents', 'inbox', id] as const,
     /** The gemie's own Telegram bot (ADR 0037). */
+    sharedBotDefault: (userId: string) => ['agents', 'shared-bot-default', userId] as const,
+    channelBindings: (id: string) => ['agents', 'channel-bindings', id] as const,
     telegramBot: (id: string) => ['agents', 'telegram-bot', id] as const,
   },
   credits: {

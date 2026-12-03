@@ -834,8 +834,11 @@ async function settleTrackedReservation(
   });
 }
 
-async function refundTrackedReservation(reservation: CreditReservation): Promise<void> {
-  await getDb().transaction(async (tx) => {
+export async function refundTrackedReservation(
+  reservation: CreditReservation,
+  executor?: Executor,
+): Promise<void> {
+  await reservationTransaction(executor, async (tx) => {
     const operation = await lockCreditOperation(tx, reservation);
     if (operation.status !== 'admitted') return;
     if (operation.productAllocationId) {
@@ -911,8 +914,9 @@ async function loadCreditPriceBook(tx: Executor, id: string): Promise<CreditPric
 export async function restoreCreditReservation(
   userId: string,
   operationId: string,
+  executor?: Executor,
 ): Promise<CreditReservation> {
-  return getDb().transaction(async (tx) => {
+  return reservationTransaction(executor, async (tx) => {
     const [operation] = await tx
       .select()
       .from(creditOperations)

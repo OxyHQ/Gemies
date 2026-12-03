@@ -33,6 +33,7 @@ const api = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
+const copy = vi.hoisted(() => vi.fn(async () => true));
 const mine = vi.hoisted(() => ({ agents: undefined as unknown, pending: false }));
 const connections = vi.hoisted(() => ({ list: [] as unknown[] }));
 const updateAgent = vi.hoisted(() => vi.fn());
@@ -45,6 +46,7 @@ vi.mock('@oxy.so/bloom/agent-creator', async () =>
   hosts('AgentCreatorField', 'AgentCreatorSection'),
 );
 vi.mock('@oxy.so/bloom/typography', async () => hosts('Text'));
+vi.mock('expo-clipboard', () => ({ setStringAsync: copy }));
 vi.mock('@/features/agents/ui/edit/sections/editor-select', async () => hosts('EditorSelect'));
 vi.mock('@oxy.so/bloom/switch', async () => hosts('Switch'));
 vi.mock('@oxy.so/bloom/button', async () =>
@@ -183,6 +185,7 @@ let documents: { path: string }[] = [];
 /** What the agent's file holds now, as `GET /agents/:id/memory?path=` answers. */
 let memoryFile = { content: '- likes tea\n', hash: 'h1' };
 let telegramBot: { bot: unknown; available: boolean } = { bot: null, available: true };
+let channelBindings: unknown[] = [];
 
 beforeEach(() => {
   commitAccountProjection('A', 'session-A');
@@ -191,6 +194,7 @@ beforeEach(() => {
   items = [];
   lastHeartbeatAt = null;
   documents = [];
+  channelBindings = [];
   memoryFile = { content: '- likes tea\n', hash: 'h1' };
 
   alerts = {
@@ -202,6 +206,8 @@ beforeEach(() => {
     .mockImplementation(async (url: string, config?: { params?: { path?: string } }) => {
       if (url === '/notifications/email-alerts') return { data: alerts };
       if (url.endsWith('/telegram-bot')) return { data: telegramBot };
+      if (url.endsWith('/shared-bot-default')) return { data: { agentIds: [null] } };
+      if (url.endsWith('/channel-bindings')) return { data: { bindings: channelBindings } };
       if (url.endsWith('/inbox'))
         return { data: { items, heartbeat: { intervalMinutes: 60, lastHeartbeatAt } } };
       if (url.endsWith('/subscriptions')) return { data: { subscriptions } };
@@ -773,5 +779,56 @@ describe('its own Telegram bot (ADR 0037)', () => {
     expect(button(tree, 'Unlink')).toBeDefined();
     const texts = all(tree, 'Text').map((node) => String(node.props.children));
     expect(texts.some((text) => /^Linked as @nate\. Scout recognises you/.test(text))).toBe(true);
+  });
+});
+
+describe('shared bot bindings', () => {
+  it('selects an owned gemie and clears it by choosing Alia', async () => {
+    mine.agents = [{ _id: 'agent-1', name: 'Scout', ownerOxyAccountId: 'A', status: 'active' }];
+    api.put
+      .mockResolvedValueOnce({ data: { agentIds: ['agent-1'] } })
+      .mockResolvedValueOnce({ data: { agentIds: [null] } });
+    const tree = await render();
+    const select = () =>
+      all(tree, 'EditorSelect').find(
+        (node) => node.props.label === 'Default gemie for my shared bots',
+      );
+    expect(select()?.props.items).toContainEqual({ value: 'agent-1', label: 'Scout' });
+    await act(async () => select()?.props.onChange('agent-1'));
+    await settle();
+    expect(api.put).toHaveBeenLastCalledWith('/agents/me/shared-bot-default', {
+      agentId: 'agent-1',
+    });
+    expect(select()?.props.value).toBe('agent-1');
+    await act(async () => select()?.props.onChange('alia'));
+    await settle();
+    expect(api.put).toHaveBeenLastCalledWith('/agents/me/shared-bot-default', { agentId: null });
+    expect(select()?.props.value).toBe('alia');
+  });
+
+  it('generates a code, refreshes the linked places and removes a binding', async () => {
+    const code = 'link-code-for-this-gemie';
+    const path = '/agents/agent-1/channel-bindings';
+    api.post.mockResolvedValueOnce({
+      data: { code, expiresAt: new Date(Date.now() + 60_000).toISOString() },
+    });
+    const tree = await render();
+    const button = (label: string) =>
+      all(tree, 'Button').find((node) => node.props.children === label);
+    await act(async () => button('Generate link code')?.props.onPress());
+    await settle();
+    expect(api.post).toHaveBeenCalledWith(`${path}/code`);
+    expect(texts(tree)).toContain(code);
+    await act(async () => button('Copy code')?.props.onPress());
+    expect(copy).toHaveBeenCalledWith(code);
+
+    channelBindings = [{ id: 'binding-1', platform: 'discord', scope: 'channel', targetId: '123' }];
+    await act(async () => button('Refresh')?.props.onPress());
+    await settle();
+    expect(
+      all(tree, 'AgentCreatorField').some((row) => row.props.label === 'Discord · Channel'),
+    ).toBe(true);
+    await act(async () => button('Remove binding')?.props.onPress());
+    expect(api.delete).toHaveBeenCalledWith(`${path}/binding-1`);
   });
 });

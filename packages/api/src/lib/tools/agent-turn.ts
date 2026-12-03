@@ -1,15 +1,14 @@
 import { reserveBackgroundProductCredits } from '../product-credit-access';
 /**
- * ONE turn of a gemie that is not the person's live chat with it, streamed and PAID FOR: a member's
- * turn in a group room (ADR 0025), a reaction observation, and both sides of a conversation between
- * gemies (ADR 0042) — the gemie that was written to answering, and the one that wrote continuing
- * once it has the answer.
+ * A paid, streamed gemie turn for a room, a reaction observation, a conversation between
+ * gemies (ADR 0042), or a system bot. The bot uses the chat prompt builder for a verified
+ * private sender, including this gemie's memory of them.
  *
  * ## It is the gemie's turn FOR THE SAME PERSON
  *
  * The turn is assembled by `ToolPipeline.forUser` as that person's turn with this gemie as the
  * agent, so it reaches exactly what an ordinary conversation with it would — its own families and
- * memory of this person, and the person's Oxy apps on the task the turn runs under (ADR 0022).
+ * memory tools for this person, and the person's Oxy apps on the task the turn runs under.
  *
  * `nested: true` is the recursion bound and the surface bound at once: a turn here never opens a
  * conversation with another gemie, searches the catalogue, creates agents, or gets host or SSE
@@ -43,13 +42,17 @@ import { log } from '../logger.js';
 import { getErrorMessage } from '../errors/index.js';
 import { servedModelId, servedReferenceOf } from '../models/power-levels.js';
 import { isExternalAgent, runExternalAgentTurn } from '../external-agents/turn.js';
-import type { ToolInvocation } from '../../domain/conversation.js';
+import type { GeneratedAgentTurn, ToolInvocation } from '../../domain/conversation.js';
 import { CANVAS_TOOL } from './canvas.js';
+import { journalTurnTools, type TurnToolExecution } from './turn-tool-journal.js';
+import type { ChannelId } from '../channels/types.js';
+import { DEFAULT_CHANNEL_PROMPT } from '../channels/channel-prompt.js';
 
 /** Bounded so one turn never holds a room, or a conversation between gemies, for long. */
 const AGENT_TIMEOUT_MS = 45_000;
 const AGENT_MAX_STEPS = 8;
 const AGENT_MAX_OUTPUT_TOKENS = 4096;
+const CHANNEL_TURN_TIMEOUT_MS = 3 * 60_000;
 
 /**
  * What the person's own assistant (`reach = 'person'`, Alia) can use in a turn here, where another
@@ -85,6 +88,46 @@ export function aliaReadingTools(tools: ToolSet): ToolSet {
   );
 }
 
+export interface AgentTurnCheckpoint {
+  generated?: GeneratedAgentTurn;
+  reserve(): Promise<CreditReservation | null>;
+  store(result: GeneratedAgentTurn): Promise<void>;
+}
+
+export interface ChannelTurnOrigin {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly replyChannel: {
+    readonly kind: 'bot';
+    readonly platform: ChannelId;
+    readonly identityId: string;
+    readonly chatId: string;
+    readonly threadId?: string;
+  };
+}
+
+/** Shape consumed by the approvals gate when PR #196 is rebased. */
+export interface ChannelTurnApprovalOrigin {
+  readonly conversationId: string;
+  readonly requestIdentity: string;
+  readonly replyChannel: Omit<ChannelTurnOrigin['replyChannel'], 'platform' | 'threadId'> & {
+    readonly platform: 'discord';
+  };
+}
+
+async function settleGeneratedTurn(
+  reservation: CreditReservation,
+  generated: GeneratedAgentTurn,
+): Promise<AgentTurnResult> {
+  const { creditsCharged } = await finalizeCredits(reservation, generated.usage, generated.modelId);
+  return {
+    response: generated.response,
+    tokensUsed: generated.tokensUsed,
+    creditsCharged,
+    ...(generated.canvas ? { canvas: generated.canvas } : {}),
+  };
+}
+
 export interface AgentTurnResult {
   response: string;
   tokensUsed: number;
@@ -92,6 +135,7 @@ export interface AgentTurnResult {
   creditsCharged: number;
   /** Why there is no response: a turn here fails as a value, never a throw. */
   error?: string;
+  failure?: 'model_unavailable' | 'insufficient_credits';
   /**
    * The canvas artifacts the turn drew, as its finished `canvas` invocations, in call order: the
    * part of its work that outlives it beside its words, kept on the gemie's own message (a
@@ -129,8 +173,8 @@ export interface AgentTurnObserver {
   onToolResult?: (result: { toolCallId: string; name: string; output: unknown }) => void;
 }
 
-function failed(error: string): AgentTurnResult {
-  return { response: '', tokensUsed: 0, creditsCharged: 0, error };
+function failed(error: string, failure?: AgentTurnResult['failure']): AgentTurnResult {
+  return { response: '', tokensUsed: 0, creditsCharged: 0, error, ...(failure ? { failure } : {}) };
 }
 
 /**
@@ -141,8 +185,8 @@ function failed(error: string): AgentTurnResult {
  */
 export async function runAgentTurn(input: {
   /**
-   * The gemie whose turn it is. The person's own assistant (`reach = 'person'`, Alia) works
-   * read-only, under the base identity ({@link aliaReadingTools}); any other gemie under its remit.
+   * The gemie whose turn it is. The person's own assistant (`reach = 'person'`, Alia)
+   * works read-only in a conversation with another gemie ({@link aliaReadingTools}).
    */
   agent: HydratedAgent;
   task: string;
@@ -160,14 +204,33 @@ export async function runAgentTurn(input: {
   room?: { readonly instructions: string; readonly observations: readonly AgentTurnMessage[] };
   /** A server-attributed observation can invite words, never tools or an inferred user task. */
   observation?: { readonly instructions: string; readonly content: string };
+  /** A verified private sender can use their own tools and personalization on a system bot. */
+  channel?: {
+    readonly personPresent: boolean;
+    readonly preferredModel: string | null;
+    readonly origin?: ChannelTurnOrigin;
+    readonly sharedMemory?: ForUserOptions['sharedChannelMemory'];
+  };
+  approval?: ChannelTurnApprovalOrigin;
+  toolExecution?: TurnToolExecution;
+  checkpoint?: AgentTurnCheckpoint;
   /** A tighter limit than {@link AGENT_TIMEOUT_MS}, for a turn that shares a request's time. */
   timeoutMs?: number;
   /** Caller cancellation (for example, a newer substantive message or retracted feedback). */
   signal?: AbortSignal;
 }): Promise<AgentTurnResult> {
-  const { agent, task, person, payerOxyUserId, observer } = input;
+  const { agent, task, person, payerOxyUserId, observer, channel } = input;
   const start = Date.now();
   const personAssistant = agent.reach === 'person';
+  const readOnlyAssistant = personAssistant && !channel;
+  input.signal?.throwIfAborted();
+
+  const { checkpoint, toolExecution } = input;
+  if (checkpoint?.generated) {
+    const reservation = await checkpoint.reserve();
+    if (!reservation) throw new Error('Generated turn has no credit reservation');
+    return settleGeneratedTurn(reservation, checkpoint.generated);
+  }
 
   // An external agent (ADR 0030) is answered by the person's own daemon: no model, no tools of
   // ours, no credits. This one branch serves group rooms, conversations between gemies and any
@@ -176,38 +239,36 @@ export async function runAgentTurn(input: {
     // The external task protocol has no enforceable tools-disabled mode. Keep feedback in later
     // ordinary context, without giving a daemon an unsolicited task that could execute actions.
     if (input.observation) return failed('This agent cannot receive a tool-free observation turn');
-    return runExternalAgentTurn({
-      agentId: agent._id,
-      task: input.room
-        ? `${input.room.instructions}\n\nThe message to answer: ${JSON.stringify(task)}\n\nSubsequent room observations: ${JSON.stringify(input.room.observations)}`
-        : task,
-      ...(input.history ? { history: input.history } : {}),
-      ...(observer?.onTextDelta ? { onTextDelta: observer.onTextDelta } : {}),
-      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
-      ...(input.signal ? { signal: input.signal } : {}),
-    });
+    const execute = () =>
+      runExternalAgentTurn({
+        agentId: agent._id,
+        task: input.room
+          ? `${input.room.instructions}\n\nThe message to answer: ${JSON.stringify(task)}\n\nSubsequent room observations: ${JSON.stringify(input.room.observations)}`
+          : task,
+        ...(input.history ? { history: input.history } : {}),
+        ...(observer?.onTextDelta ? { onTextDelta: observer.onTextDelta } : {}),
+        ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+        ...(input.signal ? { signal: input.signal } : {}),
+      });
+    return toolExecution
+      ? toolExecution.run(
+          { name: 'External gemie', args: { agentId: agent.id, task }, effect: true },
+          execute,
+          input.signal,
+        )
+      : execute();
   }
 
   // The gemie's remit, then — for a member of a SPACE — the space and its shared notes (ADR 0028). This
   // is the system prompt of every turn here (a group room, a conversation between gemies), so the
   // space reaches the member here and not only in a chat with the person. What the turn is FOR is the
   // caller's protocol (`room.instructions`), after it.
-  const systemPrompt = personAssistant
-    ? buildIdentityGuard()
-    : `${buildIdentityGuard({
-        agentName: agentPromptName(agent),
-      })}\n\n---\n\n${agentRemitPrompt(agent)}${await agentSpacePrompt(agent)}`;
-  const observationMemory =
-    input.observation && agent.memoryStore === 'gemie' && person.personalization !== false
-      ? await (await import('../agent/agent-memory-runtime.js')).agentMemoryPromptSection(
-          person.oxyUserId,
-          agent._id,
-          { readOnly: true },
-        )
-      : '';
-
-  const resolved = await resolveStoredModel(agent.modelId).catch(() => null);
-  if (resolved === null) return failed('No model is available for that agent right now');
+  const resolved = await resolveStoredModel(channel?.preferredModel ?? agent.modelId).catch(
+    () => null,
+  );
+  if (resolved === null) {
+    return failed('No model is available for that agent right now', 'model_unavailable');
+  }
   const modelId = resolved.modelId;
   const model = getAIModel(resolved, 'agent_run');
 
@@ -221,7 +282,7 @@ export async function runAgentTurn(input: {
     routing: toolRouting,
     appCatalogPrompt,
     toolNameMapping,
-  } = input.observation
+  } = input.observation || (channel?.personPresent === false && !channel.sharedMemory)
     ? {
         tools: {} as ToolSet,
         routing: {},
@@ -232,11 +293,14 @@ export async function runAgentTurn(input: {
         userId: person.oxyUserId,
         ...(person.accessToken ? { accessToken: person.accessToken } : {}),
         isDirectSession: person.isDirectSession,
-        actsForPerson: true,
-        requesterAccountId: person.oxyUserId,
+        ...(channel ? { personPresent: channel.personPresent } : {}),
+        actsForPerson: channel?.personPresent ?? true,
+        requesterAccountId: channel?.personPresent === false ? null : person.oxyUserId,
+        ...(channel?.sharedMemory ? { sharedChannelMemory: channel.sharedMemory } : {}),
         surfaceApplicationId: person.surfaceApplicationId,
         ...(person.personalization === false ? { personalization: false } : {}),
         nested: true,
+        ...(toolExecution ? { runId: toolExecution.turnId } : {}),
         inputLimits: resolved.catalogue,
         toolsEnabled: true,
         webSearch: true,
@@ -245,7 +309,7 @@ export async function runAgentTurn(input: {
         ...(input.gemieChain ? { gemieChain: input.gemieChain } : {}),
         // The person's assistant only reads here (see ALIA_READING_BUILTIN_TOOLS); connectors that
         // act are not even fetched.
-        ...(personAssistant
+        ...(readOnlyAssistant
           ? {
               oxyAutonomy: 'read_only' as const,
               instancedSources: input.gemieChain
@@ -254,14 +318,55 @@ export async function runAgentTurn(input: {
             }
           : {}),
       });
-  const agentTools = personAssistant ? aliaReadingTools(allTools) : allTools;
+  const agentTools = readOnlyAssistant ? aliaReadingTools(allTools) : allTools;
+
+  let systemPrompt: string;
+  if (channel) {
+    const { SystemPromptBuilder } = await import('../system-prompt-builder.js');
+    systemPrompt = await SystemPromptBuilder.build({
+      model: resolved.catalogue,
+      isDirectUserSession: false,
+      personPresent: channel.personPresent,
+      ...(channel.personPresent ? { userId: person.oxyUserId } : {}),
+      personalization: channel.personPresent && person.personalization !== false,
+      linkedAgent: agent,
+      appCatalog: appCatalogPrompt,
+      toolNames: Object.keys(agentTools),
+      includeSpaceContext: channel.personPresent,
+    });
+    if (channel.sharedMemory && agentTools.memory) {
+      const { agentMemoryPromptSection } = await import('../agent/agent-memory-runtime.js');
+      systemPrompt += await agentMemoryPromptSection(channel.sharedMemory.key, agent.id, {
+        sharedChannel: true,
+      });
+    }
+    if (!channel.personPresent) {
+      systemPrompt +=
+        '\n\nYou are answering in a shared chat. Your tools and context contain no private information about the sender or the gemie’s owner.';
+    }
+    systemPrompt += `\n\n${DEFAULT_CHANNEL_PROMPT}`;
+  } else {
+    systemPrompt = personAssistant
+      ? buildIdentityGuard()
+      : `${buildIdentityGuard({
+          agentName: agentPromptName(agent),
+        })}\n\n---\n\n${agentRemitPrompt(agent)}${await agentSpacePrompt(agent)}`;
+    if (input.observation && agent.memoryStore === 'gemie' && person.personalization !== false) {
+      systemPrompt += await (
+        await import('../agent/agent-memory-runtime.js')
+      ).agentMemoryPromptSection(person.oxyUserId, agent._id, { readOnly: true });
+    }
+    systemPrompt += appCatalogPrompt;
+  }
 
   /** Reserved after everything that can refuse without spending. */
-  const reservation: CreditReservation | null =
-    await reserveBackgroundProductCredits(payerOxyUserId);
+  input.signal?.throwIfAborted();
+  const reservation: CreditReservation | null = checkpoint
+    ? await checkpoint.reserve()
+    : await reserveBackgroundProductCredits(payerOxyUserId);
   if (!reservation) {
     log.credits.info({ agentId: agent._id, payerOxyUserId }, 'Agent turn refused: no credits');
-    return failed('Not enough credits for this turn');
+    return failed('Not enough credits for this turn', 'insufficient_credits');
   }
 
   let settled = false;
@@ -269,7 +374,8 @@ export async function runAgentTurn(input: {
   const signal = input.signal
     ? AbortSignal.any([controller.signal, input.signal])
     : controller.signal;
-  const limitMs = Math.min(input.timeoutMs ?? AGENT_TIMEOUT_MS, AGENT_TIMEOUT_MS);
+  const defaultTimeout = channel ? CHANNEL_TURN_TIMEOUT_MS : AGENT_TIMEOUT_MS;
+  const limitMs = Math.min(input.timeoutMs ?? defaultTimeout, defaultTimeout);
   const timeout = setTimeout(() => controller.abort(), limitMs);
   const nameOf = (toolName: string) => toolNameMapping.get(toolName) ?? toolName;
   const observe = (call: () => void) => {
@@ -281,6 +387,7 @@ export async function runAgentTurn(input: {
   };
 
   try {
+    signal.throwIfAborted();
     const history = [
       ...(input.history ?? []),
       ...(input.observation
@@ -297,8 +404,6 @@ export async function runAgentTurn(input: {
       model,
       system:
         systemPrompt +
-        observationMemory +
-        appCatalogPrompt +
         (input.room ? `\n\n${input.room.instructions}` : '') +
         (input.observation ? `\n\n${input.observation.instructions}` : ''),
       maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
@@ -307,7 +412,9 @@ export async function runAgentTurn(input: {
     const result = streamText({
       ...turnConfig,
       messages: history,
-      tools: agentTools,
+      tools: toolExecution
+        ? journalTurnTools(agentTools, toolExecution, nameOf, agent.id)
+        : agentTools,
       ...toolRouting,
       stopWhen: stepBudget(AGENT_MAX_STEPS),
     });
@@ -370,14 +477,23 @@ export async function runAgentTurn(input: {
     const promptTokens = (usage?.inputTokens || 0) + (answerUsage?.inputTokens || 0);
     const completionTokens = (usage?.outputTokens || 0) + (answerUsage?.outputTokens || 0);
     const tokensUsed = (usage?.totalTokens || 0) + (answerUsage?.totalTokens || 0);
-    const { creditsCharged } = await finalizeCredits(
-      reservation,
-      { promptTokens, completionTokens, totalTokens: tokensUsed },
-      servedModelId(
+    signal.throwIfAborted();
+    const generated: GeneratedAgentTurn = {
+      response,
+      tokensUsed,
+      usage: { promptTokens, completionTokens, totalTokens: tokensUsed },
+      modelId: servedModelId(
         modelId,
         servedReferenceOf({ providerMetadata: await (owed ?? result).providerMetadata }),
       ),
-    );
+      ...(canvas.length ? { canvas } : {}),
+    };
+    if (checkpoint) {
+      if (!response.trim()) throw new Error('The channel turn did not generate a reply');
+      await checkpoint.store(generated);
+    }
+    const completed = await settleGeneratedTurn(reservation, generated);
+    const { creditsCharged } = completed;
     // Only once the charge returned: a finalize that threw is refunded below.
     settled = true;
 
@@ -396,6 +512,7 @@ export async function runAgentTurn(input: {
     // A persona's soul evolves with its conversations; the person's own assistant has none.
     if (
       !input.observation &&
+      channel?.personPresent !== false &&
       !personAssistant &&
       tokensUsed > 0 &&
       response &&
@@ -406,7 +523,7 @@ export async function runAgentTurn(input: {
       );
     }
 
-    return { response, tokensUsed, creditsCharged, ...(canvas.length > 0 ? { canvas } : {}) };
+    return completed;
   } catch (error: unknown) {
     log.general.error(
       input.observation ? { agentId: agent._id } : { err: error, agentId: agent._id },
@@ -419,6 +536,6 @@ export async function runAgentTurn(input: {
     );
   } finally {
     clearTimeout(timeout);
-    if (!settled) await refundReservation(reservation);
+    if (!settled && !checkpoint) await refundReservation(reservation);
   }
 }

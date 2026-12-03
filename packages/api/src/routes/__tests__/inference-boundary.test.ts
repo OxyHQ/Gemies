@@ -235,11 +235,8 @@ describe('every unauthenticated inbound entry point is replay-protected (#139 ws
     },
     {
       route: 'routes/webhooks.ts',
-      /**
-       * A 60-second content-hash dedup, per bot, stored in `channel_inbound` so a
-       * redelivery to another task (or after a restart) is seen.
-       */
-      marker: 'acceptChannelInbound(',
+      /** Provider message IDs are deduplicated by the shared durable queue. */
+      marker: 'enqueueSystemBotMessage(',
     },
   ] as const;
 
@@ -272,9 +269,14 @@ describe('every unauthenticated inbound entry point is replay-protected (#139 ws
   });
 
   it('the dedup key is the message, and a Telegram delivery is never answered here', () => {
-    // A system bot's retry is recognised by its content within the window.
+    const admission = code('lib/channels/accept-inbound.ts');
+    expect(admission).toContain('enqueuePacedChannelInbound(');
+    expect(code('db/integrations/channelInboundRepository.ts')).toContain(
+      '.onConflictDoNothing({ target: channelInbound.dedupeKey })',
+    );
+    expect(admission).toContain('[bot.id, channelType, message.chatId, message.messageId]');
+    expect(code('routes/channel-bots.ts')).toContain("enqueueSystemBotMessage('discord',");
     const webhooks = code('routes/webhooks.ts');
-    expect(webhooks).toContain("createHash('md5').update(message.text)");
     // Telegram's own update id is the dedup key, in the integrations inbox (ADR 0037): this
     // route only relays it there.
     expect(webhooks).toContain("router.post('/telegram/:botId'");

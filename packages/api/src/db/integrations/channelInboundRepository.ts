@@ -1,30 +1,26 @@
-/**
- * The durable record of inbound platform messages (`channel_inbound`).
- *
- * Written before the platform is acked, claimed by whichever instance answers
- * it, and re-claimed by the sweep when that instance died. Every transition is
- * one conditional UPDATE, so N instances never answer the same message twice
- * through this path.
- */
-
-import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, gt, inArray, lt, lte, notExists, or, sql } from 'drizzle-orm';
 import type { ChannelInboundMessage } from '../../lib/channels/types.js';
-import type { ApiDatabase } from '../index';
-import { channelInbound } from '../schema/bots';
+import type { ApiDatabase, Executor } from '../index';
+import { botUsers, channelInbound } from '../schema/bots';
+import { channelReplies } from '../schema/channel-replies.js';
 
-type Executor = Pick<ApiDatabase, 'select' | 'insert' | 'update' | 'delete'>;
-
-export interface ChannelInboundWork {
+export interface ChannelInboundLease {
   id: string;
-  kind: 'system';
+  leaseToken: string;
+}
+
+export interface ChannelInboundWork extends ChannelInboundLease {
   channelType: string;
   botId: string;
   botUserId: string;
   message: ChannelInboundMessage;
+  createdAt: Date;
   attempts: number;
+  exhausted?: boolean;
 }
 
-export interface AcceptChannelInbound {
+interface AcceptChannelInbound {
   dedupeKey: string;
   kind: 'system';
   channelType: string;
@@ -33,161 +29,248 @@ export interface AcceptChannelInbound {
   message: ChannelInboundMessage;
 }
 
-/** The old in-memory window: the same key within it is a platform retry. */
-export const CHANNEL_DEDUPE_WINDOW_MS = 60_000;
+export const CHANNEL_INBOUND_LEASE_MS = 5 * 60_000;
+const SENDER_INTERVAL_MS = 6_000;
+const SENDER_BURST_MS = 5 * SENDER_INTERVAL_MS;
 
-/**
- * Record a delivered message. Returns its id, or null when the same key was
- * accepted within {@link CHANNEL_DEDUPE_WINDOW_MS} (a platform retry).
- *
- * A key older than the window is TAKEN OVER by the new message, because the
- * same person saying the same thing a minute later is a new message.
- */
+// Use the database clock across instances. Tests can pass explicit timestamps.
+function dbTime(now?: Date) {
+  return now ?? sql`clock_timestamp()`;
+}
+
+function beforeBy(ms: number, now?: Date) {
+  return now
+    ? new Date(now.getTime() - ms)
+    : sql`statement_timestamp() - ${ms} * interval '1 millisecond'`;
+}
+
+/** Store a provider message before acknowledging it. Its key lasts for the whole retention window. */
 export async function acceptChannelInbound(
   db: Executor,
   input: AcceptChannelInbound,
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<string | null> {
-  const cutoff = new Date(now.getTime() - CHANNEL_DEDUPE_WINDOW_MS);
-  const rows = await db
+  const [row] = await db
     .insert(channelInbound)
-    .values({ ...input, status: 'received', attempts: 0, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({
-      target: channelInbound.dedupeKey,
-      set: {
-        kind: input.kind,
-        channelType: input.channelType,
-        botId: input.botId,
-        botUserId: input.botUserId,
-        message: input.message,
-        status: 'received',
-        attempts: 0,
-        createdAt: now,
-        updatedAt: now,
-      },
-      setWhere: lt(channelInbound.createdAt, cutoff),
-    })
+    .values({ ...input, ...(now ? { createdAt: now, updatedAt: now, availableAt: now } : {}) })
+    .onConflictDoNothing({ target: channelInbound.dedupeKey })
     .returning({ id: channelInbound.id });
-  return rows[0]?.id ?? null;
+  return row?.id ?? null;
 }
 
-function toWork(row: typeof channelInbound.$inferSelect): ChannelInboundWork | null {
-  if (!row.message) return null;
+/**
+ * Pace new messages per verified provider bot user. A committed message always gets a slot.
+ * Duplicate provider retries do not consume capacity.
+ */
+export async function enqueuePacedChannelInbound(
+  db: ApiDatabase,
+  input: AcceptChannelInbound,
+  now?: Date,
+) {
+  return db.transaction(async (tx) => {
+    const [sender] = await tx
+      .select({
+        next: botUsers.inboundNextAt,
+        now: sql<Date>`clock_timestamp()`.mapWith(botUsers.updatedAt),
+      })
+      .from(botUsers)
+      .where(eq(botUsers.id, input.botUserId))
+      .for('no key update');
+    const acceptedAt = now ?? sender.now;
+    const id = await acceptChannelInbound(tx, input, acceptedAt);
+    if (!id) return null;
+    const next = Math.max(acceptedAt.getTime(), sender.next?.getTime() ?? 0);
+    const availableAt = new Date(Math.max(acceptedAt.getTime(), next - SENDER_BURST_MS));
+    await tx
+      .update(botUsers)
+      .set({ inboundNextAt: new Date(next + SENDER_INTERVAL_MS) })
+      .where(eq(botUsers.id, input.botUserId));
+    if (availableAt > acceptedAt) {
+      await tx.update(channelInbound).set({ availableAt }).where(eq(channelInbound.id, id));
+    }
+    return { id, deferredMs: availableAt.getTime() - acceptedAt.getTime() };
+  });
+}
+
+function ownsLease(work: ChannelInboundLease, now?: Date) {
+  const staleBefore = now
+    ? beforeBy(CHANNEL_INBOUND_LEASE_MS, now)
+    : sql`clock_timestamp() - ${CHANNEL_INBOUND_LEASE_MS} * interval '1 millisecond'`;
+  return and(
+    eq(channelInbound.id, work.id),
+    eq(channelInbound.status, 'processing'),
+    eq(channelInbound.leaseToken, work.leaseToken),
+    gt(channelInbound.updatedAt, staleBefore),
+  );
+}
+
+function toWork(row: typeof channelInbound.$inferSelect | undefined): ChannelInboundWork | null {
+  if (!row?.message || !row.leaseToken) return null;
   return {
     id: row.id,
-    kind: row.kind as ChannelInboundWork['kind'],
+    leaseToken: row.leaseToken,
     channelType: row.channelType,
     botId: row.botId,
     botUserId: row.botUserId,
     message: row.message,
+    createdAt: row.createdAt,
     attempts: row.attempts,
   };
 }
 
-/** Take a freshly accepted message for processing. Null when someone else has it. */
+function nextLease(now?: Date) {
+  return {
+    status: 'processing' as const,
+    attempts: sql`${channelInbound.attempts} + 1`,
+    leaseToken: randomUUID(),
+    updatedAt: dbTime(now),
+  };
+}
+
 export async function claimChannelInbound(
   db: Executor,
   id: string,
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<ChannelInboundWork | null> {
   const [row] = await db
     .update(channelInbound)
-    .set({ status: 'processing', attempts: sql`${channelInbound.attempts} + 1`, updatedAt: now })
-    .where(and(eq(channelInbound.id, id), eq(channelInbound.status, 'received')))
+    .set(nextLease(now))
+    .where(
+      and(
+        eq(channelInbound.id, id),
+        eq(channelInbound.status, 'received'),
+        lte(channelInbound.availableAt, dbTime(now)),
+      ),
+    )
     .returning();
-  return row ? toWork(row) : null;
+  return toWork(row);
 }
 
-/** Finish a row. The person's text is dropped with it. */
-export async function settleChannelInbound(
+export async function withChannelInboundLease<T>(
+  db: ApiDatabase,
+  work: ChannelInboundLease,
+  run: (tx: Executor, row: typeof channelInbound.$inferSelect) => Promise<T>,
+  now?: Date,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(channelInbound).where(ownsLease(work, now)).for('update');
+    if (!row) throw new Error('Inbound turn lease lost');
+    return run(tx, row);
+  });
+}
+
+export async function renewChannelInbound(
   db: Executor,
-  id: string,
-  status: 'done' | 'failed',
-  now: Date = new Date(),
-): Promise<void> {
-  await db
+  work: ChannelInboundLease,
+  now?: Date,
+): Promise<boolean> {
+  const [row] = await db
     .update(channelInbound)
-    .set({ status, message: null, updatedAt: now })
-    .where(eq(channelInbound.id, id));
+    .set({ updatedAt: dbTime(now) })
+    .where(ownsLease(work, now))
+    .returning({ id: channelInbound.id });
+  return Boolean(row);
 }
 
 /**
- * Unfinished rows whose worker went quiet. Each is claimed by a conditional
- * UPDATE on the `updated_at` that was read, so one sweeper gets each row.
- *
- * Rows already attempted `maxAttempts` times are failed instead of retried: a
- * message that keeps killing its worker is not worth a third try, and a second
- * reply is a worse outcome than a quiet failure.
+ * Release the turn lease and clear the original payload. A queued reply keeps the inbound
+ * row pending until the outbox confirms delivery or records permanent failure.
  */
+export async function settleChannelInbound(
+  db: Executor,
+  work: ChannelInboundLease,
+  status: 'reply_pending' | 'done' | 'failed',
+  now?: Date,
+): Promise<boolean> {
+  const [row] = await db
+    .update(channelInbound)
+    .set({ status, message: null, leaseToken: null, turnCheckpoint: null, updatedAt: dbTime(now) })
+    .where(ownsLease(work, now))
+    .returning({ id: channelInbound.id });
+  return Boolean(row);
+}
+
+export async function releaseChannelInbound(db: Executor, work: ChannelInboundLease) {
+  await db
+    .update(channelInbound)
+    .set({
+      status: 'received',
+      leaseToken: null,
+      updatedAt: dbTime(),
+      availableAt: dbTime(),
+    })
+    .where(ownsLease(work));
+}
+
+/** Recover an unclaimed message or an expired lease. Both the scan and each write check expiry. */
 export async function claimStalledChannelInbound(
   db: Executor,
-  options: { now: Date; staleMs: number; maxAgeMs: number; maxAttempts: number; limit: number },
+  options: { now?: Date; maxAgeMs: number; maxAttempts: number; limit: number; botId?: string },
 ): Promise<ChannelInboundWork[]> {
-  const staleBefore = new Date(options.now.getTime() - options.staleMs);
-  const createdAfter = new Date(options.now.getTime() - options.maxAgeMs);
-  const candidates = await db
-    .select()
-    .from(channelInbound)
-    .where(
+  const { now, maxAgeMs, maxAttempts, limit, botId } = options;
+  const eligible = and(
+    botId ? eq(channelInbound.botId, botId) : undefined,
+    or(
       and(
-        inArray(channelInbound.status, ['received', 'processing']),
-        lt(channelInbound.updatedAt, staleBefore),
-        gt(channelInbound.createdAt, createdAfter),
+        eq(channelInbound.status, 'received'),
+        lte(channelInbound.availableAt, now ?? sql`statement_timestamp()`),
       ),
-    )
-    .orderBy(asc(channelInbound.createdAt))
-    .limit(options.limit);
+      and(
+        eq(channelInbound.status, 'processing'),
+        lte(channelInbound.updatedAt, beforeBy(CHANNEL_INBOUND_LEASE_MS, now)),
+      ),
+    ),
+  );
+  const candidates = await db
+    .select({
+      id: channelInbound.id,
+      attempts: channelInbound.attempts,
+      expired: sql<boolean>`${channelInbound.updatedAt} <= ${now ? sql`${new Date(now.getTime() - maxAgeMs).toISOString()}::timestamptz` : beforeBy(maxAgeMs)}`,
+    })
+    .from(channelInbound)
+    .where(eligible)
+    .orderBy(asc(channelInbound.availableAt))
+    .limit(limit);
   const claimed: ChannelInboundWork[] = [];
   for (const row of candidates) {
-    if (row.attempts >= options.maxAttempts) {
-      await db
-        .update(channelInbound)
-        .set({ status: 'failed', message: null, updatedAt: options.now })
-        .where(and(eq(channelInbound.id, row.id), eq(channelInbound.updatedAt, row.updatedAt)));
-      continue;
-    }
+    const stillEligible = and(
+      eq(channelInbound.id, row.id),
+      eq(channelInbound.attempts, row.attempts),
+      eligible,
+    );
+    const exhausted = row.attempts >= maxAttempts || (row.attempts > 0 && row.expired);
     const [won] = await db
       .update(channelInbound)
-      .set({
-        status: 'processing',
-        attempts: sql`${channelInbound.attempts} + 1`,
-        updatedAt: options.now,
-      })
-      .where(
-        and(
-          eq(channelInbound.id, row.id),
-          inArray(channelInbound.status, ['received', 'processing']),
-          eq(channelInbound.updatedAt, row.updatedAt),
-        ),
-      )
+      .set({ ...nextLease(now), ...(exhausted ? { attempts: row.attempts } : {}) })
+      .where(stillEligible)
       .returning();
-    const work = won ? toWork(won) : null;
-    if (work) claimed.push(work);
+    const work = toWork(won);
+    if (work) claimed.push({ ...work, ...(exhausted ? { exhausted: true } : {}) });
   }
   return claimed;
 }
 
-/** Rows that were abandoned too long ago to answer, and settled rows past their use. */
+/** Clear expired payloads while retaining their provider dedupe keys. */
 export async function purgeChannelInbound(
   db: Executor,
-  options: { now: Date; settledMs: number; abandonedMs: number },
+  options: { now?: Date; settledMs: number },
 ): Promise<void> {
-  const settledBefore = new Date(options.now.getTime() - options.settledMs);
-  const abandonedBefore = new Date(options.now.getTime() - options.abandonedMs);
-  await db
-    .delete(channelInbound)
-    .where(
-      and(
-        inArray(channelInbound.status, ['done', 'failed']),
-        lt(channelInbound.updatedAt, settledBefore),
+  const { now, settledMs } = options;
+  await db.delete(channelInbound).where(
+    and(
+      inArray(channelInbound.status, ['done', 'failed']),
+      lt(channelInbound.updatedAt, beforeBy(settledMs, now)),
+      notExists(
+        db
+          .select({ id: channelReplies.id })
+          .from(channelReplies)
+          .where(
+            and(
+              eq(channelReplies.inboundId, channelInbound.id),
+              inArray(channelReplies.status, ['reserved', 'sending']),
+            ),
+          ),
       ),
-    );
-  await db
-    .delete(channelInbound)
-    .where(
-      and(
-        inArray(channelInbound.status, ['received', 'processing']),
-        lt(channelInbound.updatedAt, abandonedBefore),
-      ),
-    );
+    ),
+  );
 }

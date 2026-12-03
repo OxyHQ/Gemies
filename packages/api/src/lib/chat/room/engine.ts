@@ -17,6 +17,7 @@
  * answer twice.
  */
 
+import { createTurnToolExecution, type TurnToolJournal } from '../../tools/turn-tool-journal.js';
 import type { RoomDecision, RoomSelectionInput, RoomSpeakerDecision } from './decision.js';
 import { validateRoomDecision } from './decision.js';
 import { randomUUID } from 'node:crypto';
@@ -113,6 +114,11 @@ export interface RoomEngineDeps {
   readonly repliesSince: (userId: string, conversationId: string, since: Date) => Promise<number>;
   readonly loadAgent: (agentId: string) => Promise<HydratedAgent | null>;
   readonly runTurn: typeof runAgentTurn;
+  readonly openToolJournal?: (
+    userId: string,
+    conversationId: string,
+    replyId: string,
+  ) => Promise<TurnToolJournal>;
   readonly storeReply: (input: {
     readonly userId: string;
     readonly conversationId: string;
@@ -419,8 +425,13 @@ async function speak(input: {
     const gate = createPassGate((content) => {
       void emit('alia.agent_delta', { consultId, content });
     });
+    const journal = await deps.openToolJournal?.(data.userId, data.conversationId, replyId);
+    const toolExecution = journal
+      ? createTurnToolExecution(`room:${replyId}`, journal, await journal.read())
+      : undefined;
     const outcome: AgentTurnResult = await deps.runTurn({
       agent,
+      toolExecution,
       task:
         data.version === 2
           ? personText

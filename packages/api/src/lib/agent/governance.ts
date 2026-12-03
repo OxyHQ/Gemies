@@ -1,3 +1,4 @@
+import { READ_ONLY_TOOLS } from './tool-effects.js';
 import { getDb } from '../../db/index.js';
 import { insertRollbackRecord } from '../../db/agents/rollbackRecordRepository.js';
 import { autonomyFlags } from '../autonomy/flags.js';
@@ -19,26 +20,6 @@ export interface ActionRisk {
   reversible: boolean;
   externalImpact: boolean;
 }
-
-const READ_ONLY_TOOLS = new Set([
-  'getCurrentDate',
-  'webSearch',
-  'webScraper',
-  'read_file',
-  'list_files',
-  'search_files',
-  'listAccountChats',
-  'readAccountMessages',
-  'searchOutlookMail',
-  'readOutlookMail',
-  'listOutlookEvents',
-  'listTeamsChats',
-  'readTeamsChat',
-  'listTeams',
-  'listTeamsChannels',
-  'searchSharePointFiles',
-  'readSharePointFile',
-]);
 
 const REVERSIBLE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'createAutomation']);
 

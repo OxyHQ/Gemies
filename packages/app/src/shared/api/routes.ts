@@ -84,6 +84,8 @@ export const API_ROUTES = {
       `/agents/${id}/subscriptions/${subscriptionId}`,
     inbox: (id: string) => `/agents/${id}/inbox`,
     /** The gemie's own Telegram bot (ADR 0037). */
+    sharedBotDefault: '/agents/me/shared-bot-default',
+    channelBindings: (id: string) => `/agents/${id}/channel-bindings`,
     telegramBot: (id: string) => `/agents/${id}/telegram-bot`,
     telegramBotLink: (id: string) => `/agents/${id}/telegram-bot/link`,
     activityGrid: (id: string) => `/agents/${id}/activity-grid`,

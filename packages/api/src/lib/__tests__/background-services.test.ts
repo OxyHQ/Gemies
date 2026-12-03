@@ -41,6 +41,7 @@ const STOPPER_FOR: Readonly<Record<string, string>> = {
   // is one call that settles; there is nothing left to stop.
   failOrphanedAudioJobs: '',
   startAgentRunReaper: 'stopAgentRunReaper',
+  startChannelReplyDispatcher: 'stopChannelReplyDispatcher',
   startWorker: 'shutdownTaskQueue',
   startAliaTaskWorker: 'shutdownAliaTaskQueue',
   startRoomWorker: 'shutdownRoomQueue',
@@ -91,6 +92,8 @@ const failOrphanedAudioJobs = vi.fn(() => {
 });
 const startAgentRunReaper = tracedSync('startAgentRunReaper');
 const stopAgentRunReaper = tracedSync('stopAgentRunReaper');
+const startChannelReplyDispatcher = tracedSync('startChannelReplyDispatcher');
+const stopChannelReplyDispatcher = traced('stopChannelReplyDispatcher');
 
 /** A sentinel, so the audio-job cleanup can be asserted to receive the handle `getDb()` returned. */
 const DB_HANDLE = Symbol('db') as unknown as ReturnType<typeof getDbSignature>;
@@ -121,6 +124,10 @@ vi.mock('../connector-catalogue/scheduler.js', () => ({
   stopConnectorCatalogue,
 }));
 vi.mock('../../db/notifications/audioJobRepository.js', () => ({ failOrphanedAudioJobs }));
+vi.mock('../channels/reply-dispatcher.js', () => ({
+  startChannelReplyDispatcher,
+  stopChannelReplyDispatcher,
+}));
 vi.mock('../agent/run-reaper.js', () => ({ startAgentRunReaper, stopAgentRunReaper }));
 vi.mock('../../db/index.js', () => ({ getDb }));
 vi.mock('../logger.js', () => ({
@@ -161,6 +168,7 @@ describe('startBackgroundServices', () => {
     expect(startAliaTaskWorker).toHaveBeenCalledTimes(1);
     expect(failOrphanedAudioJobs).toHaveBeenCalledTimes(1);
     expect(startAgentRunReaper).toHaveBeenCalledTimes(1);
+    expect(startChannelReplyDispatcher).toHaveBeenCalledTimes(1);
     expect(initRoomQueue).toHaveBeenCalledTimes(1);
     expect(startRoomWorker).toHaveBeenCalledTimes(1);
     expect(initGemieQueue).toHaveBeenCalledTimes(1);
@@ -216,6 +224,7 @@ describe('startBackgroundServices', () => {
       'initGemieQueue',
       'failOrphanedAudioJobs',
       'startAgentRunReaper',
+      'startChannelReplyDispatcher',
       'startSkillRegistrySync',
       'startConnectorCatalogue',
       'startWorker',
@@ -271,6 +280,7 @@ describe('stopBackgroundServices', () => {
     expect(shutdownGemieQueue).toHaveBeenCalledTimes(1);
     expect(stopSkillRegistrySync).toHaveBeenCalledTimes(1);
     expect(stopConnectorCatalogue).toHaveBeenCalledTimes(1);
+    expect(stopChannelReplyDispatcher).toHaveBeenCalledTimes(1);
   });
 
   it('leaves nothing running that it started', async () => {
@@ -293,7 +303,7 @@ describe('stopBackgroundServices', () => {
     await settle();
     const started = [...order];
     // Vacuity floor: an empty `started` would make the loop below assert nothing.
-    expect(started.length).toBe(15);
+    expect(started.length).toBe(16);
 
     order.length = 0;
     await stopBackgroundServices();
@@ -369,6 +379,7 @@ describe('stopBackgroundServices', () => {
       'reactions.stop',
       // Stop re-enqueueing lapsed runs before the queue it enqueues into closes.
       'stopAgentRunReaper',
+      'stopChannelReplyDispatcher',
       'shutdownTaskQueue',
       'shutdownAliaTaskQueue',
       'shutdownRoomQueue',

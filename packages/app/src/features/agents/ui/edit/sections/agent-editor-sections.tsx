@@ -1,3 +1,4 @@
+import { AgentChannelBindingsSection } from '@/features/agents/ui/edit/sections/agent-channel-bindings-section';
 import { AgentAccountsSection } from '@/features/agents/ui/edit/sections/agent-accounts-section';
 import { AgentConnectorsSection } from '@/features/agents/ui/edit/sections/agent-connectors-section';
 import { AgentHearsSection } from '@/features/agents/ui/edit/sections/agent-hears-section';
@@ -37,6 +38,7 @@ export function AgentEditorSections({
       <AgentWorkSection agentId={agentId} name={name} />
       <AgentAccountsSection agentId={agentId} name={name} />
       <AgentTelegramBotSection agentId={agentId} name={name} look={look} />
+      <AgentChannelBindingsSection key={agentId} agentId={agentId} />
       <AgentConnectorsSection agentId={agentId} name={name} />
       <AgentHearsSection agentId={agentId} name={name} />
       <AgentInboxSection agentId={agentId} name={name} />

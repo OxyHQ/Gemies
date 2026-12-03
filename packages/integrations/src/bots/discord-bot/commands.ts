@@ -140,12 +140,27 @@ export async function runModelCommand(
 }
 
 export async function registerSlashCommands(client: Client): Promise<void> {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  const appId = client.user?.id;
+  if (!token || !appId) return;
   const commands = [
     new SlashCommandBuilder()
       .setName('start')
       .setDescription('Start using Alia AI / Link your account'),
     new SlashCommandBuilder().setName('status').setDescription('Check your account status'),
     new SlashCommandBuilder().setName('new').setDescription('Start a new conversation'),
+    new SlashCommandBuilder()
+      .setName('link')
+      .setDescription('Link a gemie using a code from its editor')
+      .addStringOption((opt) =>
+        opt.setName('code').setDescription('One-time link code from Gemies').setRequired(true),
+      )
+      .addStringOption((opt) =>
+        opt
+          .setName('scope')
+          .setDescription('Default: this channel or direct message')
+          .addChoices({ name: 'Server (mention only)', value: 'server' }),
+      ),
     new SlashCommandBuilder()
       .setName('model')
       .setDescription('Choose the model Alia answers with')
@@ -159,10 +174,10 @@ export async function registerSlashCommands(client: Client): Promise<void> {
     new SlashCommandBuilder().setName('logout').setDescription('Disconnect your Alia account'),
   ];
 
-  const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_BOT_TOKEN!);
+  const rest = new REST({ version: '10' }).setToken(token);
 
   try {
-    await rest.put(Routes.applicationCommands(client.user!.id), {
+    await rest.put(Routes.applicationCommands(appId), {
       body: commands.map((c) => c.toJSON()),
     });
     logger.info('Slash commands registered');

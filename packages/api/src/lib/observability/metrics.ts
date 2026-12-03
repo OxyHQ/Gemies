@@ -44,6 +44,16 @@ export function privateContentFallbackRecorded(kind: string, reason: string): vo
   operationalMetrics?.record(OXY_FILES_FALLBACK_WRITES, 1, { Kind: kind, Reason: reason });
 }
 
+const channelAdmissionMetric: MetricDefinition = {
+  name: 'ChannelInboundRateLimited',
+  unit: 'Count',
+  kind: 'sum',
+};
+
+export function channelAdmissionLimited(outcome: 'deferred' | 'rejected', platform: string): void {
+  operationalMetrics?.record(channelAdmissionMetric, 1, { Outcome: outcome, Platform: platform });
+}
+
 /** Flush the last interval and stop the timer, for graceful shutdown. */
 export function stopOperationalMetrics(): void {
   operationalMetrics?.stop();

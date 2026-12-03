@@ -41,3 +41,6 @@ export * from './agent-work';
 export * from './message-reactions';
 export * from './realtime';
 export * from './collections';
+
+export * from './channel-bindings';
+export * from './channel-replies';

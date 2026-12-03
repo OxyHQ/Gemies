@@ -6,6 +6,7 @@
  */
 
 import type { ToolSet } from 'ai';
+import { inheritToolEffects } from '../agent/tool-effects.js';
 import { withoutHostImageData } from '../chat/host-image-result.js';
 import { log } from '../logger.js';
 
@@ -211,14 +212,14 @@ export function wrapToolsWithTruncation(
     }
 
     const originalExecute = tool.execute;
-    wrapped[name] = {
+    wrapped[name] = inheritToolEffects(tool, {
       ...tool,
       execute: async (...args: any[]) =>
         boundToolResult(
           await (originalExecute as (...args: unknown[]) => unknown)(...args),
           maxChars,
         ),
-    };
+    });
   }
 
   return wrapped;

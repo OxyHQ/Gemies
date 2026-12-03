@@ -42,19 +42,25 @@ const MEMORY_UPKEEP =
 export async function agentMemoryPromptSection(
   oxyUserId: string,
   agentId: string,
-  options?: { readonly readOnly?: boolean },
+  options?: { readonly readOnly?: boolean; readonly sharedChannel?: boolean },
 ): Promise<string> {
   const index = await readAgentMemory(getDb(), oxyUserId, agentId, AGENT_MEMORY_INDEX).catch(
     () => undefined,
   );
   const content = index?.content.trim();
+  const subject = options?.sharedChannel ? 'this channel' : 'this person';
+  const upkeep = options?.sharedChannel
+    ? 'Keep useful public channel context with the `memory` tool. Save only information appropriate for everyone who can read the channel.'
+    : MEMORY_UPKEEP;
   if (!content) {
     if (options?.readOnly) return '';
+    if (options?.sharedChannel)
+      return `\n\n## Your memory of this channel\nMEMORY.md is empty. ${upkeep}`;
     return '\n\n## Your memory of this person\nYour MEMORY.md for this person is empty. When you learn something worth remembering across conversations (who they are, what they want from you, decisions, preferences), save it with the `memory` tool.';
   }
   const slice = agentMemoryPromptSlice(content);
   const body = `${slice.content}${slice.truncated ? '\n[…truncated; read the rest with the memory tool]' : ''}`;
-  return `${memoryDataBlock('Your memory of this person (MEMORY.md)', body)}${options?.readOnly ? '' : `\n\n${MEMORY_UPKEEP}`}`;
+  return `${memoryDataBlock(`Your memory of ${subject} (MEMORY.md)`, body)}${options?.readOnly ? '' : `\n\n${upkeep}`}`;
 }
 
 /**
@@ -70,8 +76,9 @@ export function buildAgentMemoryTool(input: {
   oxyUserId: string;
   agentId: string;
   actorOxyAccountId: string;
+  channelBindingId?: string;
 }) {
-  const { oxyUserId, agentId, actorOxyAccountId } = input;
+  const { oxyUserId, agentId, actorOxyAccountId, channelBindingId } = input;
   // What was kept when the turn began. Unreadable then, the turn holds no copy to put back.
   const atStart = Promise.resolve()
     .then(() => listAgentMemory(getDb(), oxyUserId, agentId))
@@ -83,8 +90,9 @@ export function buildAgentMemoryTool(input: {
     return [...(await atStart)].some((path) => !now.has(path) && !forgottenByAgent.has(path));
   };
   return tool({
-    description:
-      "Your own long-term memory about this person, kept across conversations: MEMORY.md (the index you always see) and memory/<topic>.md files. Actions: list; read a file; append a line; replace a file's whole content; forget (delete) a whole file when the person asks you to forget it. Save only what will still matter later.",
+    description: channelBindingId
+      ? 'Long-term memory for this channel: MEMORY.md and memory/<topic>.md. List, read, append, replace or forget a file. Save only useful context appropriate for everyone who can read this channel.'
+      : "Your own long-term memory about this person, kept across conversations: MEMORY.md (the index you always see) and memory/<topic>.md files. Actions: list; read a file; append a line; replace a file's whole content; forget (delete) a whole file when the person asks you to forget it. Save only what will still matter later.",
     inputSchema: z.object({
       action: z.enum(['list', 'read', 'append', 'replace', 'forget']),
       path: z.string().optional().describe('MEMORY.md (default) or memory/<topic>.md'),
@@ -131,6 +139,7 @@ export function buildAgentMemoryTool(input: {
           content: next,
           expectedHash: current?.contentHash ?? hashAgentMemory(''),
           origin: 'agent',
+          channelBindingId,
         });
         return `Saved ${target}.`;
       } catch (err: unknown) {

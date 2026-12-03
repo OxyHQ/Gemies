@@ -1,7 +1,6 @@
-import type { ChannelPlugin, ChannelId, ChannelOutboundAdapter } from './types.js';
+import type { ChannelPlugin, ChannelId } from './types.js';
 
 const channels: ChannelPlugin[] = [];
-const outboundCache = new Map<ChannelId, ChannelOutboundAdapter>();
 
 export function registerChannel(plugin: ChannelPlugin): void {
   const existing = channels.findIndex((c) => c.id === plugin.id);
@@ -10,7 +9,6 @@ export function registerChannel(plugin: ChannelPlugin): void {
   } else {
     channels.push(plugin);
   }
-  outboundCache.set(plugin.id, plugin.outbound);
 }
 
 export function getChannel(id: ChannelId): ChannelPlugin | undefined {
@@ -23,8 +21,4 @@ export function listChannels(): ChannelPlugin[] {
 
 export function getConfiguredChannels(): ChannelPlugin[] {
   return channels.filter((c) => c.config.isConfigured());
-}
-
-export function getCachedOutbound(id: ChannelId): ChannelOutboundAdapter | undefined {
-  return outboundCache.get(id);
 }

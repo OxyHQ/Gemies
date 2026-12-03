@@ -181,6 +181,40 @@ export class APIClient {
     }
   }
 
+  async enqueueDiscordMessage(
+    input:
+      | {
+          messageId: string;
+          chatId: string;
+          platformUserId: string;
+          displayName: string;
+          serverId?: string;
+          isDirect: boolean;
+          mentionsBot: boolean;
+          text: string;
+        }
+      | { nonce: string; messageId: string; chatId: string },
+  ): Promise<void> {
+    // Admission returns an empty 202 after committing the message or receipt.
+    const response = await aliaApiFetch('/channel-bots/discord/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Discord inbound admission failed (${response.status})`);
+  }
+
+  async linkDiscordGemie(input: {
+    code: string;
+    platformUserId: string;
+    scope: 'channel' | 'server' | 'dm';
+    targetId: string;
+  }): Promise<'linked' | 'occupied' | 'invalid' | 'unlinked'> {
+    const { data } = await this.client.post('/channel-bots/discord/bindings', input);
+    return data.result;
+  }
+
   async createOrUpdateBotUser(data: {
     platformUserId: string;
     chatId: string;

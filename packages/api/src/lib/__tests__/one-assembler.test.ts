@@ -149,6 +149,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     "SOURCE: one origin (the actor's own sandboxed computer on GemiesOS). Merges nothing; `buildRuntimeTools` adds it under the `computer` grant.",
   'packages/api/src/lib/tools/result-truncation.ts':
     'POLICY: ToolSet -> ToolSet, wrapping results. Gathers nothing.',
+  'packages/api/src/lib/tools/turn-tool-journal.ts':
+    'POLICY: journals execution for an already assembled ToolSet. Preserves its membership and gathers no tools.',
   'packages/api/src/lib/tool-budget.ts':
     'POLICY: fits the ONE assembled set to the per-request tool budget. Registers it whole plus the one `loadTools` tool it owns; gathers from no source.',
 };
@@ -336,16 +338,15 @@ const INLINE_TOOLS_ALLOWED: Readonly<Record<string, string>> = {};
 
 describe('nothing hands a model a tool set the assembler did not build', () => {
   it('finds the model calls at all, so an empty scan cannot pass', () => {
-    // The floor: these two files really do call `generateText`, so a parser
-    // that stopped matching is distinguishable from a clean tree.
+    // The floor proves the scan still sees real inference calls.
     const callers = trackedSources().filter((f) =>
       /\b(?:generateText|streamText)\s*\(/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8')),
     );
     expect(callers.length).toBeGreaterThanOrEqual(5);
-    expect(callers).toContain('packages/api/src/lib/channels/inbound-handlers.ts');
-    // `agent-turn.ts`: a gemie's turn outside its live chat — the model call, its
-    // tools and its reservation — is one runner, behind rooms and gemie chains.
     expect(callers).toContain('packages/api/src/lib/tools/agent-turn.ts');
+    const channel = 'packages/api/src/lib/channels/inbound-handlers.ts';
+    expect(callers).not.toContain(channel);
+    expect(readFileSync(path.join(REPO_ROOT, channel), 'utf8')).toContain('await runAgentTurn(');
   });
 
   it('passes an inline literal only where the allow-list says, with the reason', () => {

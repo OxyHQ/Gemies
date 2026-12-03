@@ -90,7 +90,7 @@ vi.mock('../db/integrations/botRepository.js', () => ({
   findSystemBot: vi.fn(async () => null),
   findLinkedBotUser: vi.fn(async () => null),
 }));
-vi.mock('../lib/channels/outbound.js', () => ({ sendChannelMessage: vi.fn(async () => []) }));
+vi.mock('../lib/channels/inbound-sweep.js', () => ({ processAcceptedChannelInbound: vi.fn() }));
 
 vi.mock('../lib/logger.js', () => {
   const child = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };

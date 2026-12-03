@@ -102,6 +102,15 @@ export interface ToolInvocation {
   result?: unknown;
 }
 
+/** A complete generation saved before channel credit settlement. */
+export interface GeneratedAgentTurn {
+  response: string;
+  tokensUsed: number;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+  modelId: string;
+  canvas?: ToolInvocation[];
+}
+
 /**
  * The agent that produced a message, when one did.
  *

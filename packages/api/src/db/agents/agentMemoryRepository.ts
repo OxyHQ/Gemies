@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { ApiDatabase, Executor } from '../index.js';
 import { agentMemoryDocuments, agentMemoryJournal } from '../schema/agent-runtime.js';
+import { channelBindings } from '../schema/channel-bindings.js';
 import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
 
 export class AgentMemoryConflictError extends Error {
@@ -102,9 +103,25 @@ export async function writeAgentMemory(
     content: string;
     expectedHash: string;
     origin: 'person' | 'agent' | 'import' | 'rollback';
+    channelBindingId?: string;
   },
 ) {
   return db.transaction(async (tx) => {
+    if (input.channelBindingId) {
+      // Removal deletes the channel's files. Lock the binding so a running tool cannot
+      // recreate them after that transaction has removed the binding.
+      const [binding] = await tx
+        .select({ id: channelBindings.id })
+        .from(channelBindings)
+        .where(
+          and(
+            eq(channelBindings.id, input.channelBindingId),
+            eq(channelBindings.agentId, input.agentId),
+          ),
+        )
+        .for('share');
+      if (!binding) throw new Error('The channel binding has been removed');
+    }
     const current = await readAgentMemory(tx, input.oxyUserId, input.agentId, input.path);
     const emptyHash = hashAgentMemory('');
     const currentHash = current?.contentHash ?? emptyHash;

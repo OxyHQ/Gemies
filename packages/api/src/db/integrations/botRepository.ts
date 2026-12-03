@@ -20,8 +20,10 @@
  * as "any".
  */
 
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { ApiDatabase } from '../index';
+import type { Executor } from '../index';
+import { agents } from '../schema/agents';
 import { botUsers, bots, type BotStatus, type BotUserAuthTokenMode } from '../schema/bots';
 
 /** A bot as stored, WITHOUT either credential. */
@@ -125,6 +127,7 @@ export interface BotUserRow {
   authTokenMode: BotUserAuthTokenMode | null;
   conversationId: string | null;
   preferredModel: string | null;
+  answeringAgentId: string | null;
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
@@ -145,6 +148,7 @@ const BOT_USER_COLUMNS = {
   authTokenMode: botUsers.authTokenMode,
   conversationId: botUsers.conversationId,
   preferredModel: botUsers.preferredModel,
+  answeringAgentId: botUsers.answeringAgentId,
   metadata: sql<Record<string, unknown>>`${botUsers.metadata} - 'sessionToken'`,
   createdAt: botUsers.createdAt,
   updatedAt: botUsers.updatedAt,
@@ -302,6 +306,7 @@ export async function linkBotUser(
     .update(botUsers)
     .set({
       oxyUserId: input.oxyUserId,
+      answeringAgentId: sql`case when ${botUsers.oxyUserId} = ${input.oxyUserId} then ${botUsers.answeringAgentId} end`,
       isLinked: true,
       linkedAt: new Date(),
       authToken: null,
@@ -334,6 +339,7 @@ export async function unlinkBotUser(db: ApiDatabase, id: string): Promise<void> 
       oxyUserId: null,
       isLinked: false,
       conversationId: null,
+      answeringAgentId: null,
       linkedAt: null,
       metadata: sql`${botUsers.metadata} - 'sessionToken'`,
     })
@@ -348,6 +354,7 @@ export async function logoutBotUser(db: ApiDatabase, id: string): Promise<void> 
       oxyUserId: null,
       isLinked: false,
       conversationId: null,
+      answeringAgentId: null,
       metadata: sql`${botUsers.metadata} - 'sessionToken'`,
     })
     .where(eq(botUsers.id, id));
@@ -379,4 +386,75 @@ export async function setBotUserPreferredModel(
   preferredModel: string | null,
 ): Promise<void> {
   await db.update(botUsers).set({ preferredModel }).where(eq(botUsers.id, id));
+}
+
+const SHARED_BOT_PLATFORMS = ['discord', 'slack', 'whatsapp'];
+
+function sharedBotUsers(db: Executor, owner: string) {
+  return and(
+    eq(botUsers.oxyUserId, owner),
+    eq(botUsers.isLinked, true),
+    inArray(
+      botUsers.botId,
+      db
+        .select({ id: bots.id })
+        .from(bots)
+        .where(and(isNull(bots.userId), inArray(bots.platform, SHARED_BOT_PLATFORMS))),
+    ),
+  );
+}
+
+export async function listSharedBotDefaults(db: Executor, owner: string) {
+  return db
+    .selectDistinct({ agentId: agents.id })
+    .from(botUsers)
+    .leftJoin(
+      agents,
+      and(
+        eq(agents.id, botUsers.answeringAgentId),
+        eq(agents.ownerOxyAccountId, owner),
+        eq(agents.status, 'active'),
+      ),
+    )
+    .where(sharedBotUsers(db, owner))
+    .then((rows) => rows.map(({ agentId }) => agentId));
+}
+
+/** The same ownership and lifecycle check guards settings and link-code redemption. */
+export async function findActiveOwnedSharedBotGemie(db: Executor, agentId: string, owner: string) {
+  const [agent] = await db
+    .select({ id: agents.id })
+    .from(agents)
+    .where(
+      and(eq(agents.id, agentId), eq(agents.ownerOxyAccountId, owner), eq(agents.status, 'active')),
+    )
+    .for('share');
+  return agent;
+}
+
+export async function setSharedBotDefault(db: ApiDatabase, owner: string, agentId: string | null) {
+  return db.transaction(async (tx) => {
+    if (agentId && !(await findActiveOwnedSharedBotGemie(tx, agentId, owner))) return null;
+    const rows = await tx
+      .update(botUsers)
+      .set({ answeringAgentId: agentId })
+      .where(sharedBotUsers(tx, owner))
+      .returning({ id: botUsers.id });
+    return { agentIds: rows.length ? [agentId] : [] };
+  });
+}
+
+/** A link code can establish the first default for that verified Discord sender. */
+export async function seedSharedBotDefault(
+  db: Executor,
+  botUserId: string,
+  owner: string,
+  agentId: string,
+) {
+  await db
+    .update(botUsers)
+    .set({ answeringAgentId: agentId })
+    .where(
+      and(sharedBotUsers(db, owner), eq(botUsers.id, botUserId), isNull(botUsers.answeringAgentId)),
+    );
 }
