@@ -12,8 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,6 +30,7 @@ import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import so.oxy.bloom.ui.Font
 
 class ExchangeViewportTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -56,10 +59,12 @@ class ExchangeViewportTest {
         val selected = mutableStateOf(setOf<String>())
         val authors = mutableListOf<String>()
         val copied = mutableListOf<String>()
+        var lineHeightPx = 0f
         compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, 1.15f)
             ) {
+                lineHeightPx = with(LocalDensity.current) { Font.body.lineHeight.toPx() }
                 ExchangeViewport(
                     data.value,
                     selected.value,
@@ -79,6 +84,13 @@ class ExchangeViewportTest {
             }
         }
         compose.onNodeWithText("Message 999").assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Message 999", useUnmergedTree = true).performSemanticsAction(
+            SemanticsActions.GetTextLayoutResult
+        ) {
+            it(layouts)
+        }
+        assertEquals(lineHeightPx, layouts.single().getLineBottom(0), 1f)
         assertTrue(
             compose.onAllNodes(hasText("Message ", substring = true)).fetchSemanticsNodes().size in
                 2..24
@@ -135,7 +147,7 @@ class ExchangeViewportTest {
             )
         val manager = ExchangeHostManager()
         lateinit var host: ExchangeHost
-        lateinit var fabricParent: com.facebook.react.views.view.ReactViewGroup
+        lateinit var fabricParent: android.widget.FrameLayout
         compose.activityRule.scenario.onActivity { activity ->
             activity.setTurnScreenOn(true)
             activity.setShowWhenLocked(true)
@@ -149,7 +161,12 @@ class ExchangeViewportTest {
                     )
                 )
             manager.reducedMotion(host, true)
-            fabricParent = com.facebook.react.views.view.ReactViewGroup(activity)
+            fabricParent =
+                object : android.widget.FrameLayout(activity) {
+                    override fun requestLayout() {
+                        if (!isLaidOut) super.requestLayout()
+                    }
+                }
             fabricParent.addView(host)
             activity.setContentView(fabricParent)
         }

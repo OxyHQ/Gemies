@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Message } from '../../../src/runtime/types';
 
 const mocks = vi.hoisted(() => ({
+  screen: vi.fn<() => object | null>(() => null),
   select: vi.fn(),
   copy: vi.fn(),
   open: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({ loadNativeAvatarRest: mocks.descriptor }));
 vi.mock('@oxy.so/bloom/message-bubble', () => ({ standaloneEmojiText: () => undefined }));
+vi.mock('@oxy.so/bloom/screen', () => ({ useScreenContext: mocks.screen, Screen: 'Screen' }));
 vi.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => false }));
 vi.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ isDark: true }),
@@ -60,7 +62,10 @@ const props = {
   threadRef: { current: null },
 };
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.screen.mockReturnValue(null);
+});
 it('routes native intents by stable segment and author, delivers a requested loop, and retains the reading anchor on rich replies', async () => {
   const loadLoop = vi.fn(async () => ({ length: 3 }));
   mocks.descriptor.mockResolvedValue({
@@ -73,6 +78,10 @@ it('routes native intents by stable segment and author, delivers a requested loo
   await act(async () => {
     tree = create(createElement(CompiledExchangePreview, props), { createNodeMock: () => ({}) });
   });
+  expect(tree.root.findByType('Screen' as never).props.contentClearance).toBe(0);
+  mocks.screen.mockReturnValue({});
+  await act(async () => tree.update(createElement(CompiledExchangePreview, props)));
+  expect(tree.root.findAllByType('Screen' as never)).toHaveLength(0);
   const native = tree.root.findByType('NativeExchangeHost' as never);
   expect(native.props.rows[0].author).toBe('Mira');
   expect(native.props.portraits['mira-id']).toEqual({

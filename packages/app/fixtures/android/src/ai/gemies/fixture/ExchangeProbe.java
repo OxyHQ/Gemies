@@ -30,6 +30,7 @@ public final class ExchangeProbe extends Instrumentation {
   private static final String PACKAGE = "ai.gemies.app.viewportcheck";
   private int pairs;
   private boolean capture;
+  private boolean actions;
   private Activity activity;
   private UiAutomation accessibility;
   private final List<Long> frames = new ArrayList<>();
@@ -41,6 +42,7 @@ public final class ExchangeProbe extends Instrumentation {
     super.onCreate(args);
     pairs = Integer.parseInt(args.getString("pairs", "12"));
     capture = Boolean.parseBoolean(args.getString("capture", "false"));
+    actions = Boolean.parseBoolean(args.getString("actions", "false"));
     start();
   }
 
@@ -74,7 +76,8 @@ public final class ExchangeProbe extends Instrumentation {
                   .getWindow()
                   .addOnFrameMetricsAvailableListener(listener, new Handler(worker.getLooper())));
       waitForText(READY, 60000);
-      int count = pairs + 3;
+      if (actions) checkActions();
+      int count = actions ? 0 : pairs + 3;
       for (int pair = 0; pair < count; pair++) {
         String[] order =
             pair % 2 == 0 ? new String[] {"Fabric", "Compose"} : new String[] {"Compose", "Fabric"};
@@ -165,6 +168,21 @@ public final class ExchangeProbe extends Instrumentation {
     SystemClock.sleep(180);
   }
 
+  private void checkActions() {
+    click(waitForText("Compose", 10000));
+    waitForText(LATEST, 10000);
+    click(waitForText("Pepe", 10000));
+    waitForText("Local author profile-pepe", 10000);
+    hold(waitForText(LATEST, 10000));
+    click(waitForText("Select message", 10000));
+    waitForText("Selected 1 messages", 10000);
+    click(waitForText("Message 998.", 10000));
+    waitForText("Selected 2 messages", 10000);
+    click(waitForText(LATEST, 10000));
+    waitForText("Selected 1 messages", 10000);
+    click(waitForText("Close history", 10000));
+  }
+
   private static long gcCount() {
     return Long.parseLong(Debug.getRuntimeStat("art.gc.gc-count"));
   }
@@ -233,11 +251,37 @@ public final class ExchangeProbe extends Instrumentation {
   }
 
   private void click(AccessibilityNodeInfo node) {
+    actOn(node, AccessibilityNodeInfo.ACTION_CLICK);
+  }
+
+  private void actOn(AccessibilityNodeInfo node, int action) {
     do {
-      if (node.isClickable() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+      if ((node.getActions() & action) != 0 && node.performAction(action)) return;
       node = node.getParent();
     } while (node != null && PACKAGE.contentEquals(node.getPackageName()));
     throw new AssertionError("Fixture control could not be activated");
+  }
+
+  private void hold(AccessibilityNodeInfo node) {
+    android.graphics.Rect bounds = new android.graphics.Rect();
+    node.getBoundsInScreen(bounds);
+    int[] origin = new int[2];
+    runOnMainSync(() -> activity.getWindow().getDecorView().getLocationOnScreen(origin));
+    long start = SystemClock.uptimeMillis();
+    for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+      MotionEvent event =
+          MotionEvent.obtain(
+              start,
+              SystemClock.uptimeMillis(),
+              action,
+              bounds.centerX() - origin[0],
+              bounds.centerY() - origin[1],
+              0);
+      runOnMainSync(() -> activity.dispatchTouchEvent(event));
+      event.recycle();
+      if (action == MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 80L);
+    }
   }
 
   private void swipe(float x, float from, float to) {

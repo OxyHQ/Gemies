@@ -117,7 +117,8 @@ internal fun ExchangeViewport(
             Modifier.fillMaxHeight().width(rail),
             state = state,
             reverseLayout = true,
-            verticalArrangement = Arrangement.Top,
+            verticalArrangement = Arrangement.Bottom,
+            contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
         ) {
             items(newestFirst, key = { it.id }) { row ->
                 var menuOpen by remember { mutableStateOf(false) }
@@ -222,8 +223,13 @@ internal fun ExchangeViewport(
  */
 @Composable
 private fun FittedMessageText(text: String, mine: Boolean) {
+    val density = LocalDensity.current
+    val body = Font.body
+    // Compose scales an sp line height by its ratio to the font size. On Android's
+    // nonlinear accessibility scale, convert each design token first, as native Text does.
+    val leading = with(density) { (body.lineHeight.toPx() / body.fontSize.toPx()).em }
     val style =
-        textStyleOf(Font.body, TextUnit.Unspecified)
+        textStyleOf(body, leading)
             .copy(
                 color = if (mine) Colors.onPrimary else Colors.foreground,
                 fontFamily = BloomFonts.sans(),

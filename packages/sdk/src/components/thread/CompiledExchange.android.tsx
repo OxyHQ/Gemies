@@ -3,6 +3,7 @@ import {
   type NativeAvatarRest,
   type NativeVectorLoop,
 } from '@oxy.so/bloom/agent-avatar';
+import { Screen, useScreenContext } from '@oxy.so/bloom/screen';
 import { usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
 import { useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -57,6 +58,7 @@ function CompiledExchange({
   ...props
 }: GemieThreadProps & { Viewport: ExchangeHostComponent }) {
   const { messages, onOpenDirectChat } = props;
+  const screen = useScreenContext();
   const { t, locale } = useLabels();
   const { isDark } = useTheme();
   const colors = useColorTokens();
@@ -223,7 +225,7 @@ function CompiledExchange({
   if (!data.rows.length) return <GemieThread {...props} />;
   if (descriptors?.recipes !== recipes)
     return <GemieThread {...props} messages={[]} conversationLoading />;
-  return (
+  const viewport = (
     <Viewport
       ref={view}
       style={{ flex: 1 }}
@@ -238,5 +240,13 @@ function CompiledExchange({
       initialPosition={position.current}
       onExchangeIntent={intent}
     />
+  );
+  // Match AiChatThread's surface ownership when embedded in an app panel or opened standalone.
+  return screen ? (
+    viewport
+  ) : (
+    <Screen scroll="auto" contentClearance={0}>
+      {viewport}
+    </Screen>
   );
 }

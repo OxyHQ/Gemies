@@ -44,15 +44,19 @@ function History({ renderer, id }: { renderer: Renderer; id: number }) {
   const ref = useRef<AiChatThreadHandle | null>(null);
   const conversationId = `profile-local-${id}`;
   const selection = useMessageSelection(conversationId, messages);
+  const [author, setAuthor] = useState('');
   const Thread = renderer === 'Fabric' ? GemieThread : ExchangeThread;
   return (
     <MessageSelectionContext.Provider value={selection}>
+      {author ? <Text>Local author {author}</Text> : null}
+      {selection.parts.size ? <Text>Selected {selection.parts.size} messages</Text> : null}
       <BubblesProvider value>
         <Thread
           threadRef={ref}
           messages={messages}
           conversationId={conversationId}
           isLoading={false}
+          onOpenDirectChat={({ id }) => setAuthor(id)}
           readOnly
         />
       </BubblesProvider>
