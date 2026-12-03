@@ -1,5 +1,4 @@
-import { toElement } from '@oxy.so/bloom-language/core';
-import { ProactiveSettings } from './ProactiveSettings.bloom';
+import { ProactiveSettingsSurface } from './proactive-settings-surface';
 import { useEmailAlerts } from '@/features/notifications/runtime/use-email-alerts';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { useTranslation } from '@/shared/i18n/use-translation';
@@ -15,22 +14,35 @@ const K = 'settings.assistant.proactive';
  * the last two are unanswered) are the same for everybody and not a setting.
  */
 export function ProactiveSection() {
-  const { t } = useTranslation();
   const { alerts, loading, failed, setEnabled } = useEmailAlerts();
 
-  return toElement(
-    ProactiveSettings({
-      loading,
-      unavailable: failed || !alerts,
-      placeholder: <SettingsRowsSkeleton control="switch" />,
-      errorLabel: t(`${K}.loadFailed`),
-      sectionTitle: t(`${K}.emailTitle`),
-      alertLabel: t(`${K}.aliaEmailLabel`),
-      alertDescription: t(`${K}.aliaEmailDescription`),
-      limitsLabel: t(`${K}.limitsLabel`),
-      limitsDescription: t(`${K}.limitsDescription`),
-      enabled: alerts?.alia.enabled ?? false,
-      onChange: (enabled) => setEnabled(null, enabled),
-    }),
+  return (
+    <ProactivePreferences
+      loading={loading}
+      unavailable={failed || !alerts}
+      enabled={alerts?.alia.enabled ?? false}
+      onChange={(enabled) => setEnabled(null, enabled)}
+    />
+  );
+}
+
+export function ProactivePreferences(props: {
+  loading: boolean;
+  unavailable: boolean;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ProactiveSettingsSurface
+      {...props}
+      placeholder={<SettingsRowsSkeleton control="switch" />}
+      errorLabel={t(`${K}.loadFailed`)}
+      sectionTitle={t(`${K}.emailTitle`)}
+      alertLabel={t(`${K}.aliaEmailLabel`)}
+      alertDescription={t(`${K}.aliaEmailDescription`)}
+      limitsLabel={t(`${K}.limitsLabel`)}
+      limitsDescription={t(`${K}.limitsDescription`)}
+    />
   );
 }

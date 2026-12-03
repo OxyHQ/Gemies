@@ -1,7 +1,4 @@
-import {
-  DeviceSettings,
-  type DeviceSettingsSource,
-} from '@/features/connections/ui/devices-section';
+import { DeviceSettings, type DeviceSettingsSource } from '@/features/settings/ui/devices-section';
 import type { ConnectedDevice } from '@/features/connections/model/device-types';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { PageHeader } from '@oxy.so/bloom/page-header';

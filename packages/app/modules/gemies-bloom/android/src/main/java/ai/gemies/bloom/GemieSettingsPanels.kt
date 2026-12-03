@@ -8,6 +8,7 @@ import bloom.gemies.devicedetails.DeviceInfoRow
 import bloom.gemies.devicedetails.DevicePermissionRow
 import bloom.gemies.devicesoverview.DevicesOverview
 import bloom.gemies.devicesoverview.PhoneRow
+import bloom.gemies.proactivesettings.ProactiveSettings
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -18,10 +19,11 @@ private typealias Send = (String, String) -> Unit
 private typealias Panel = @Composable (Send) -> Unit
 
 /** The same typed Bloom layouts and indexed host children that iOS renders. */
-internal object GemieDevicePanels {
+internal object GemieSettingsPanels {
     fun register() {
         register("DevicesOverview", ::overview)
         register("DeviceDetails", ::details)
+        register("ProactiveSettings", ::proactive)
     }
 
     private fun register(name: String, decode: (JSONObject) -> Panel) {
@@ -87,6 +89,19 @@ private fun details(data: JSONObject): Panel {
             onPermission = { id, enabled -> send("permission", JSONArray().put(id).put(enabled).toString()) },
             onAgent = { id, enabled -> send("agent", JSONArray().put(id).put(enabled).toString()) },
             onDisconnect = { send("disconnect", "null") },
+        )
+    }
+}
+
+private fun proactive(data: JSONObject): Panel {
+    val placeholder = data.optJSONObject("placeholder")?.slot()
+    return { send ->
+        ProactiveSettings(
+            loading = data.optBoolean("loading"), unavailable = data.optBoolean("unavailable"), placeholder = { placeholder?.invoke() },
+            errorLabel = data.optString("errorLabel"), sectionTitle = data.optString("sectionTitle"),
+            alertLabel = data.optString("alertLabel"), alertDescription = data.optString("alertDescription"),
+            limitsLabel = data.optString("limitsLabel"), limitsDescription = data.optString("limitsDescription"),
+            enabled = data.optBoolean("enabled"), onChange = { enabled -> send("onChange", enabled.toString()) },
         )
     }
 }

@@ -38,13 +38,14 @@ vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ oxyServices: { session: { accessToken: 'test-token' } } }),
 }));
 
+import { fetch as expoFetch } from 'expo/fetch';
 import { usePersonalitySamplePhrase } from '../use-personality-sample-phrase';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let renderer: ReactTestRenderer | null = null;
 
-function mountHook(): { fetchPhrase: (styleId: 'witty') => void } {
+function mountHook() {
   const captured: { current: ReturnType<typeof usePersonalitySamplePhrase> | null } = {
     current: null,
   };
@@ -55,8 +56,10 @@ function mountHook(): { fetchPhrase: (styleId: 'witty') => void } {
   act(() => {
     renderer = create(<Probe />);
   });
-  if (captured.current === null) throw new Error('the hook did not run');
-  return captured.current;
+  return () => {
+    if (!captured.current) throw new Error('Hook has not mounted');
+    return captured.current;
+  };
 }
 
 beforeEach(() => {
@@ -74,8 +77,8 @@ afterEach(() => {
 
 describe('the personality sample names a model', () => {
   async function requestOneSample() {
-    const { fetchPhrase } = mountHook();
-    act(() => fetchPhrase('witty'));
+    const current = mountHook();
+    act(() => current().fetchPhrase('witty'));
     // The hook debounces by 300ms before it fetches at all.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400);
@@ -91,6 +94,39 @@ describe('the personality sample names a model', () => {
 
     expect(fetchCalls).toHaveLength(1);
     expect(fetchCalls[0].body.messages).toBeInstanceOf(Array);
+  });
+
+  it('cancels another style and keeps the cached selection when its old request settles', async () => {
+    const sample = 'A cached greeting';
+    const payload = JSON.stringify({ choices: [{ delta: { content: sample } }] });
+    let fail!: (err: Error) => void;
+    const inFlight = new Promise<never>((_, reject) => {
+      fail = reject;
+    });
+    const fetch = vi.mocked(expoFetch);
+    fetch.mockResolvedValueOnce(
+      new Response('data: ' + payload + '\n') as Awaited<ReturnType<typeof expoFetch>>,
+    );
+    fetch.mockReturnValueOnce(inFlight);
+    const current = mountHook();
+    act(() => current().fetchPhrase('witty'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(current().phrase).toBe(sample);
+    act(() => current().fetchPhrase('brief'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    const signal = fetch.mock.lastCall?.[1]?.signal;
+    expect(current().isStreaming).toBe(true);
+    act(() => current().fetchPhrase('witty'));
+    expect(signal?.aborted).toBe(true);
+    expect(current().isStreaming).toBe(false);
+    await act(async () => {
+      fail(new Error('connection closed'));
+    });
+    expect(current().phrase).toBe(sample);
   });
 
   it('names no model, so the server default answers', async () => {

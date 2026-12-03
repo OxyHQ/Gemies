@@ -89,7 +89,7 @@ class DevicePanelsTest {
 
     @Test
     fun overviewAndDetailsDispatchTheDisplayedDevicePermissionAndAgent() {
-        GemieDevicePanels.register()
+        GemieSettingsPanels.register()
         val overview = IslandRegistry.islands.getValue("DevicesOverview")
         val details = IslandRegistry.islands.getValue("DeviceDetails")
         val selected = mutableStateOf(false)

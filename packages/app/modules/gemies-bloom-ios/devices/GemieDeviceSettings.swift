@@ -6,7 +6,7 @@ import DeviceDetails
 
 @MainActor @objc(GemieDeviceSettings)
 public final class GemieDeviceSettings: NSObject {
-  @objc public static func registerPanels() {
+  @objc @discardableResult public static func registerPanels() -> [String] {
     BloomIslands.register("DevicesOverview") { json, emit in
       guard let data = try? JSONDecoder().decode(Overview.self, from: Data(json.utf8)) else { return nil }
       return AnyView(data.content(emit))
@@ -15,6 +15,8 @@ public final class GemieDeviceSettings: NSObject {
       guard let data = try? JSONDecoder().decode(Details.self, from: Data(json.utf8)) else { return nil }
       return AnyView(data.content(emit))
     }
+    registerProactiveSettings()
+    return BloomIslands.registered
   }
 }
 
