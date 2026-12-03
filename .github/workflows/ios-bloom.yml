@@ -9,6 +9,8 @@ on:
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
       - packages/app/react-native.config.js
+      - packages/app/fixtures/ios/call/**
+      - packages/sdk/src/components/voice/compiled-call-body.native.tsx
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
       - packages/sdk/src/components/BloomIslandHost*
@@ -49,6 +51,18 @@ jobs:
           cd ios
           pod install
           grep -Eq '^  - BloomIsland \(' Podfile.lock
+      - name: Exercise native call controls on iPhone
+        run: |
+          command -v xcodegen || brew install xcodegen
+          packages/app/fixtures/ios/call/test.sh
+      - name: Save failed call diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gemies-Call-iPhone
+          path: ${{ runner.temp }}/GemiesCall.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Build and launch on an iPhone simulator
         working-directory: packages/app
         run: |

@@ -1,0 +1,43 @@
+name: CallCheck
+options:
+  deploymentTarget:
+    iOS: '16.4'
+packages:
+  Fixture:
+    path: Generated
+  BloomRuntime:
+    path: Generated/BloomRuntime
+targets:
+  CallCheck:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.call
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: '6.0'
+    dependencies:
+      - package: Fixture
+        product: GemieCallBody
+      - package: BloomRuntime
+        product: BloomUI
+  CallCheckUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.call.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CallCheck
+    dependencies:
+      - target: CallCheck
+schemes:
+  CallCheck:
+    build:
+      targets:
+        CallCheck: all
+    test:
+      targets: [CallCheckUITests]
