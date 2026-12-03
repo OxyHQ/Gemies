@@ -1,23 +1,27 @@
 package ai.gemies.bloom
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -26,10 +30,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bloom.gemies.skillcatalogue.SkillBook
@@ -75,25 +84,13 @@ private class ShelfEvent(
     override fun canCoalesce() = false
 }
 
+/**
+ * All the print belongs to the cover's single accessible action. Measure it at the user's font
+ * scale and keep its layout alongside the texture while this cover is visible.
+ */
 @Composable
-private fun BookFace(book: ShelfBook, dark: Boolean, open: () -> Unit) {
-    val pixels =
-        remember(book.texture) {
-            // Decode only visible covers. A single nearest-neighbour image preserves the hard
-            // edges of the frame-zero mosaic, including when the viewport is scrolled.
-            if (book.texture.length != 54 * 6) null
-            else {
-                val colors =
-                    IntArray(54) { index ->
-                        0xff000000.toInt() or
-                            (book.texture.substring(index * 6, index * 6 + 6).toIntOrNull(16) ?: 0)
-                    }
-                Bitmap.createBitmap(colors, 6, 9, Bitmap.Config.ARGB_8888).asImageBitmap()
-            }
-        }
-    val scrim = if (dark) Color.Black else Color.White
-    val ink = if (dark) Color.White else Color.Black
-    Box(
+private fun BookFace(book: ShelfBook, dark: Boolean, print: TextMeasurer, open: () -> Unit) {
+    Spacer(
         Modifier.size(110.dp, 165.dp)
             .clip(RoundedCornerShape(4.dp))
             .clickable(role = Role.Button, onClick = open)
@@ -105,69 +102,109 @@ private fun BookFace(book: ShelfBook, dark: Boolean, open: () -> Unit) {
                     true
                 }
             }
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            if (pixels != null)
-                drawImage(
-                    pixels,
-                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                    filterQuality = FilterQuality.None,
-                )
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter)
-                .padding(2.dp)
-                .fillMaxWidth()
-                .height(108.dp)
-                .clip(RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp))
-                .background(
+            .drawWithCache {
+                val pixels =
+                    if (book.texture.length == 54 * 6) {
+                        val colors =
+                            IntArray(54) { index ->
+                                var color = 0
+                                for (position in index * 6 until index * 6 + 6) {
+                                    val digit = Character.digit(book.texture[position], 16)
+                                    if (digit < 0) return@IntArray android.graphics.Color.BLACK
+                                    color = (color shl 4) or digit
+                                }
+                                0xff000000.toInt() or color
+                            }
+                        Bitmap.createBitmap(colors, 6, 9, Bitmap.Config.ARGB_8888).asImageBitmap()
+                    } else null
+                val inset = 2.dp.roundToPx().toFloat()
+                val pad = 7.7.dp.roundToPx().toFloat()
+                val panel =
+                    Rect(
+                        inset,
+                        size.height - inset - 108.dp.roundToPx(),
+                        size.width - inset,
+                        size.height - inset,
+                    )
+                val corner = CornerRadius(2.dp.toPx())
+                val outline =
+                    Path().apply {
+                        addRoundRect(RoundRect(panel, bottomLeft = corner, bottomRight = corner))
+                    }
+                val scrim = if (dark) Color.Black else Color.White
+                val ink = if (dark) Color.White else Color.Black
+                val shading =
                     Brush.verticalGradient(
                         0f to scrim.copy(alpha = 0f),
                         .35f to scrim.copy(alpha = .55f),
                         1f to scrim.copy(alpha = .85f),
+                        startY = panel.top,
+                        endY = panel.bottom,
                     )
-                )
-                .padding(7.7.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            BasicText(
-                book.title,
-                style =
-                    TextStyle(
-                        fontSize = 19.sp,
-                        lineHeight = 21.85.sp,
-                        fontWeight = FontWeight.Black,
-                        color = ink.copy(alpha = if (dark) .95f else .9f),
-                    ),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Column {
-                if (book.author.isNotEmpty())
-                    BasicText(
-                        book.author,
+                val limits =
+                    Constraints(
+                        maxWidth = (panel.width - 2 * pad).roundToInt().coerceAtLeast(0),
+                        maxHeight = (panel.height - 2 * pad).roundToInt().coerceAtLeast(0),
+                    )
+                val title =
+                    print.measure(
+                        book.title,
                         style =
                             TextStyle(
-                                fontSize = 9.sp,
-                                color = ink.copy(alpha = if (dark) .6f else .5f),
+                                fontSize = 19.sp,
+                                lineHeight = 21.85.sp,
+                                fontWeight = FontWeight.Black,
+                                color = ink.copy(alpha = if (dark) .95f else .9f),
                             ),
-                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        maxLines = 3,
+                        constraints = limits,
                     )
-                if (book.date.isNotEmpty())
-                    BasicText(
+                fun caption(text: String, alpha: Float, available: Int) =
+                    if (text.isEmpty() || available <= 0) null
+                    else
+                        print.measure(
+                            text,
+                            style = TextStyle(fontSize = 9.sp, color = ink.copy(alpha = alpha)),
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            constraints = limits.copy(maxHeight = available),
+                        )
+                val remaining = limits.maxHeight - title.size.height
+                val author = caption(book.author, if (dark) .6f else .5f, remaining)
+                val date =
+                    caption(
                         book.date,
-                        style =
-                            TextStyle(
-                                fontSize = 9.sp,
-                                color = ink.copy(alpha = if (dark) .4f else .35f),
-                            ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        if (dark) .4f else .35f,
+                        remaining - (author?.size?.height ?: 0),
                     )
+                fun start(width: Int) =
+                    if (layoutDirection == LayoutDirection.Rtl) panel.right - pad - width
+                    else panel.left + pad
+                val bottom = panel.bottom - pad
+                val dateTop = bottom - (date?.size?.height ?: 0)
+                onDrawBehind {
+                    if (pixels != null)
+                        drawImage(
+                            pixels,
+                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                            filterQuality = FilterQuality.None,
+                        )
+                    clipPath(outline) {
+                        drawRect(shading, panel.topLeft, panel.size)
+                        drawText(title, topLeft = Offset(start(title.size.width), panel.top + pad))
+                        if (author != null)
+                            drawText(
+                                author,
+                                topLeft =
+                                    Offset(start(author.size.width), dateTop - author.size.height),
+                            )
+                        if (date != null)
+                            drawText(date, topLeft = Offset(start(date.size.width), dateTop))
+                    }
+                }
             }
-        }
-    }
+    )
 }
 
 @Composable
@@ -178,6 +215,7 @@ internal fun CatalogueShelf(
     canPage: Boolean,
     onAction: (String, String) -> Unit,
 ) {
+    val print = rememberTextMeasurer()
     val state = rememberLazyListState()
     val action by rememberUpdatedState(onAction)
     val lastId = books.lastOrNull()?.id
@@ -214,7 +252,7 @@ internal fun CatalogueShelf(
                         110.0,
                         book.installed,
                         book.actionLabel,
-                        cover = { BookFace(book, dark) { action("open", book.id) } },
+                        cover = { BookFace(book, dark, print) { action("open", book.id) } },
                         onInstall = { if (!book.installed) action("install", book.id) },
                     )
                 }
