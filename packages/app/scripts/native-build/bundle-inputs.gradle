@@ -3,7 +3,7 @@
 def appRoot = rootProject.projectDir.parentFile
 def sdkRoot = new File(appRoot.parentFile, 'sdk')
 
-tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAssets') }.configureEach {
     inputs.files(fileTree(sdkRoot) {
         include 'package.json', 'src/**', 'bloom/Sources/**', 'worklets/**'
         exclude '**/__tests__/**', '**/*.test.*'
