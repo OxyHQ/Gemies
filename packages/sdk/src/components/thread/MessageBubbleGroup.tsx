@@ -1,3 +1,4 @@
+import type { LinkPreviewMessageProps } from '@oxy.so/bloom/message-media';
 import {
   createContext,
   Fragment,
@@ -23,6 +24,7 @@ export interface MessageBubbleGroupProps {
 type Surface = ComponentType<MessageBubbleGroupProps>;
 type Views = {
   MessageBubbleGroup: Surface;
+  ChatLink?: ComponentType<LinkPreviewMessageProps>;
   ChatLocation?: ComponentType<ChatLocationCardProps>;
   ChatContact?: ComponentType<ChatContactCardProps>;
   ChatPoll?: ComponentType<ChatPollCardProps>;

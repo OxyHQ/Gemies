@@ -27,6 +27,12 @@ const entries = [
     false,
   ],
   ['ChatPoll, ChatPollChoice', 'ChatAttachments/ChatPoll', 'components/thread/ChatPollDOM', false],
+  [
+    'MessageLinkContent',
+    '@oxy.so/bloom/message-media/MessageLinkContent.bloom',
+    'components/thread/ChatLinkDOM',
+    false,
+  ],
   ['ChatLocation', 'ChatAttachments/ChatLocation', 'components/thread/ChatLocationDOM'],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
@@ -54,7 +60,7 @@ for (const [name, source, destination, reactExports = true] of entries) {
             }),
           );
           builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
-            contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
+            contents: `export { ${name} } from ${JSON.stringify(source.startsWith('@') ? source : `../bloom/Sources/${source}.bloom`)};`,
             loader: 'js',
           }));
           builder.onLoad({ filter: /\.bloom$/ }, async ({ path }) => ({
