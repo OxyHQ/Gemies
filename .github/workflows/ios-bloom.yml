@@ -36,6 +36,26 @@ jobs:
           path: ~/Library/Caches/CocoaPods
           key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      - name: Install the two staged artifacts of the pending Bloom release
+        run: |
+          set -euo pipefail
+          revision=a84d5d3fab19000c777b56c95eaa945a507401de
+          source="$RUNNER_TEMP/Bloom-release"
+          git init --quiet "$source"
+          git -C "$source" fetch --quiet --depth=1 https://github.com/OxyHQ/Bloom.git "$revision"
+          git -C "$source" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
+          (cd "$source" && bun install --frozen-lockfile && bun run build && npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          (cd "$source/packages/bloom-language" && bun run build && npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          for item in "bloom 24.5.0" "bloom-language 2.15.0"; do
+            read -r name version <<< "$item"
+            installed=$(node -p 'require("path").dirname(require.resolve(process.argv[1] + "/package.json"))' "@oxy.so/$name")
+            mv "$installed" "$RUNNER_TEMP/original-$name"
+            mkdir "$installed"
+            tar -xzf "$RUNNER_TEMP/oxy.so-$name-$version.tgz" --strip-components=1 -C "$installed"
+            test "$(node -p 'require(process.argv[1]).version' "$installed/package.json")" = "$version"
+          done
+          node -e 'for (const name of ["@oxy.so/bloom", "@oxy.so/bloom-language", "@oxy.so/core", "@oxy.so/services", "react-native"]) console.log(name, require(name+"/package.json").version)'
       - name: Generate the native app and install its pods
         working-directory: packages/app
         run: |
