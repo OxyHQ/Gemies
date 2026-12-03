@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +54,54 @@ class ExchangeViewportTest {
             if (i == 200) "Quoted message" else "",
             if (i == 200) "id-4" else "",
         )
+
+    @Test
+    fun aDragPublishesItsSettledAnchorAndRestoresTheSameMessageAndOffset() {
+        val rows = (0..149).map(::row)
+        val positions = mutableListOf<ReadingPosition>()
+        val restore = mutableStateOf<ReadingPosition?>(null)
+        compose.setContent {
+            key(restore.value) {
+                ExchangeViewport(
+                    rows,
+                    emptySet(),
+                    ExchangeLabels("More", "Copy", "Select", "Select {text}"),
+                    initial = restore.value,
+                    canOpenAuthor = false,
+                    onAuthor = {},
+                    onCopy = {},
+                    onSelect = {},
+                    onPosition = { positions.add(it) },
+                    avatar = {},
+                    modifier = Modifier.size(340.dp, 420.dp),
+                )
+            }
+        }
+        compose.onNodeWithText("Message 149").assertIsDisplayed()
+        val initial = compose.runOnIdle {
+            assertTrue(positions.last().atEnd)
+            positions.toList()
+        }
+        val list = compose.onNode(hasScrollAction())
+        list.performTouchInput {
+            down(percentOffset(0.5f, 0.2f))
+            repeat(6) { moveBy(Offset(0f, height * 0.08f), delayMillis = 16) }
+        }
+        compose.runOnIdle { assertEquals(initial, positions) }
+        list.performTouchInput {
+            advanceEventTime(500)
+            up()
+        }
+        val anchor = compose.runOnIdle {
+            val settled = positions.last()
+            assertFalse(settled.atEnd)
+            assertNotEquals(initial.last(), settled)
+            positions.clear()
+            restore.value = settled
+            settled
+        }
+        compose.runOnIdle { assertEquals(anchor, positions.last()) }
+    }
 
     @Test
     fun linkIsMeasuredWithItsNeighboursAndKeepsItsActionsWhenScrolledBack() {

@@ -36,6 +36,7 @@ import bloom.gemies.exchangepresentation.ExchangeRow
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import so.oxy.bloom.ui.*
 
 internal data class ExchangeLabels(
@@ -87,14 +88,15 @@ internal fun ExchangeViewport(
     val report by rememberUpdatedState(onPosition)
     LaunchedEffect(state) {
         snapshotFlow {
-                val visible = state.layoutInfo.visibleItemsInfo.firstOrNull()
-                if (state.isScrollInProgress || visible == null) null
-                else
-                    ReadingPosition(
-                        visible.key as String,
-                        state.firstVisibleItemScrollOffset,
-                        !state.canScrollBackward,
-                    )
+                // During a drag or fling, observe only the transition back to idle.
+                if (state.isScrollInProgress) return@snapshotFlow null
+                val visible =
+                    state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@snapshotFlow null
+                ReadingPosition(
+                    visible.key as String,
+                    state.firstVisibleItemScrollOffset,
+                    !state.canScrollBackward,
+                )
             }
             .collect { if (it != null) report(it) }
     }
@@ -107,12 +109,9 @@ internal fun ExchangeViewport(
                 val last = layout.visibleItemsInfo.lastOrNull()?.index
                 layout.totalItemsCount == rows.size && last != null && last >= rows.size - 4
             }
-            .collect { nearStart ->
-                if (nearStart && lastBoundary != oldestPageKey) {
-                    lastBoundary = oldestPageKey
-                    loadOlder(oldestPageKey)
-                }
-            }
+            .first { it }
+        lastBoundary = oldestPageKey
+        loadOlder(oldestPageKey)
     }
     val newest = newestFirst.first().id
     var previousNewest by remember { mutableStateOf(newest) }
