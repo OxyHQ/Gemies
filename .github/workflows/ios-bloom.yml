@@ -9,6 +9,8 @@ on:
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
       - packages/app/react-native.config.js
+      - packages/app/fixtures/ios/catalogue/**
+      - packages/app/src/features/skills/ui/catalogue-shelf*.tsx
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
       - packages/sdk/src/components/BloomIslandHost*
@@ -77,6 +79,20 @@ jobs:
             kill -0 "$pid" || { echo "::error::Gemies exited during startup"; exit 1; }
           done
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/GemiesLaunch/iphone.png"
+          echo "IOS_PROBE_DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Compare the installed skill catalogue and the compiled catalogue
+        working-directory: packages/app
+        run: |
+          command -v xcodegen || brew install xcodegen
+          fixtures/ios/catalogue/test.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
+      - name: Save comparison measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gemies-catalogue-comparison
+          path: ${{ runner.temp }}/GemiesShelves.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Save failed Xcode output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

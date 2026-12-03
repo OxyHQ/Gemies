@@ -1,0 +1,27 @@
+name: ShelfProbe
+options:
+  deploymentTarget: { iOS: '17.0' }
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  ShelfProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.shelfprobe
+  ShelfProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.shelfprobe.ui
+        TEST_TARGET_NAME: ShelfProbe
+    dependencies: [{target: ShelfProbe}]
+schemes:
+  ShelfProbe:
+    build: {targets: {ShelfProbe: all}}
+    test: {targets: [ShelfProbeUITests]}

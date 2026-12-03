@@ -17,7 +17,12 @@ export function getGemiesBloomIsland(name: string): IslandComponent | null {
       : NativeModules.GemiesBloom?.islandNames?.includes(name) ||
         (name === 'ComposerSuggestions' &&
           NativeModules.GemiesBloom?.composerSuggestionsVersion === 1);
-  if (!supported || !UIManager.hasViewManagerConfig('BloomIsland')) return null;
+  return supported ? getGemiesBloomHost() : null;
+}
+
+/** Host for an app-native extension which separately advertises and registers its compiled view. */
+export function getGemiesBloomHost(): IslandComponent | null {
+  if (!UIManager.hasViewManagerConfig('BloomIsland')) return null;
   registered ??= getBloomIslandHost();
   return registered;
 }
