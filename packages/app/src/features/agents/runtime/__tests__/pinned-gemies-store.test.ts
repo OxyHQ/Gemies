@@ -29,6 +29,15 @@ beforeEach(async () => {
 });
 
 describe('pinned Gemies', () => {
+  it('restores the first six distinct valid shortcuts and skips redundant writes', async () => {
+    wire.values.set(keyFor('a'), '["p1","",null,"p2","p1",42,"p3","p4","p5","p6","p7"]');
+    await pins().loadPinnedGemies('a');
+    expect(pins().pinnedIds).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+    expect(await pins().setGemiePinned('p1', true)).toBe('saved');
+    expect(await pins().setGemiePinned('absent', false)).toBe('saved');
+    expect(wire.set).not.toHaveBeenCalled();
+  });
+
   it('keeps ordered, unique pins in one account after a reload and isolates other accounts', async () => {
     await pins().loadPinnedGemies('a');
     await pins().setGemiePinned('gemie-a', true);

@@ -1,7 +1,8 @@
 import { AccountScopedKey } from '@/shared/state/account-scope';
 import { create } from 'zustand';
+import { restoredGemiePins, updatedGemiePins } from '../model/GemiePins.bloom';
 
-export const MAX_PINNED_GEMIES = 6;
+export { gemiePinLimit as MAX_PINNED_GEMIES } from '../model/GemiePins.bloom';
 export const EMPTY_PINNED_GEMIES: readonly string[] = [];
 
 type PinResult = 'saved' | 'full' | 'unavailable' | 'failed';
@@ -12,7 +13,7 @@ interface PinnedGemiesState {
   pinnedIds: readonly string[];
   loadPinnedGemies: (accountId: string | null) => Promise<void>;
   setGemiePinned: (agentId: string, pinned: boolean) => Promise<PinResult>;
-  prunePinnedGemies: (knownAgentIds: ReadonlySet<string>) => Promise<PinResult>;
+  prunePinnedGemies: (knownAgentIds: Pick<ReadonlySet<string>, 'has'>) => Promise<PinResult>;
 }
 
 const storage = new AccountScopedKey('alia-pinned-gemies');
@@ -22,9 +23,7 @@ function pinsFromStorage(stored: string | null): readonly string[] {
   try {
     const parsed: unknown = JSON.parse(stored);
     return Array.isArray(parsed)
-      ? [
-          ...new Set(parsed.filter((id): id is string => typeof id === 'string' && id !== '')),
-        ].slice(0, MAX_PINNED_GEMIES)
+      ? restoredGemiePins(parsed.filter((id): id is string => typeof id === 'string'))
       : EMPTY_PINNED_GEMIES;
   } catch {
     return EMPTY_PINNED_GEMIES;
@@ -77,12 +76,7 @@ export const usePinnedGemiesStore = create<PinnedGemiesState>((set, get) => {
       }
     },
     setGemiePinned: (agentId, pinned) =>
-      save((current) => {
-        const exists = current.includes(agentId);
-        if (exists === pinned) return current;
-        if (!pinned) return current.filter((id) => id !== agentId);
-        return current.length >= MAX_PINNED_GEMIES ? null : [...current, agentId];
-      }),
+      save((current) => updatedGemiePins(current, agentId, pinned) ?? null),
     prunePinnedGemies: (knownAgentIds) =>
       save((current) =>
         current.every((id) => knownAgentIds.has(id))
