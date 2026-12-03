@@ -1,3 +1,4 @@
+import { savedChatRoute } from '@/shared/routing/agent-address';
 import { useCreateConversation } from '@gemies/sdk/runtime';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
@@ -14,7 +15,7 @@ export function useStartGroup() {
     async (agentIds: readonly string[]): Promise<void> => {
       const conversation = await create.run({ agentIds });
       if (!conversation) return;
-      router.push(`/(app)/c/${conversation.id}`);
+      router.push(savedChatRoute(conversation.id));
     },
     [create, router],
   );

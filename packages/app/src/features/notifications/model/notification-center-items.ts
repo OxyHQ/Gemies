@@ -1,3 +1,4 @@
+import { savedChatRoute } from '@/shared/routing/agent-address';
 import type { BloomIconComponent } from '@oxy.so/bloom/icons';
 import type {
   NotificationCenterItem,
@@ -36,7 +37,7 @@ export function notificationHref(
 ): string | null {
   const path = notification.data?.path;
   if (typeof path === 'string' && APP_PATH.test(path)) return path;
-  return notification.conversationId ? `/(app)/c/${notification.conversationId}` : null;
+  return notification.conversationId ? savedChatRoute(notification.conversationId) : null;
 }
 
 /** The types that are something a conversation or agent did, as opposed to a system notice. */

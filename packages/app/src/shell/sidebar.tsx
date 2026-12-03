@@ -34,6 +34,7 @@ import {
 import { agentDisplayName, agentIdentityMatches } from '@/features/agents/model/identity';
 import {
   agentChatRoute,
+  savedChatRoute,
   conversationPath,
   gemieOfThreadPath,
   gemieThreadAddress,
@@ -600,7 +601,7 @@ function useSidebarProps(session: SidebarSession) {
       // row without messages while it is read).
       prefetchConversation(id);
       closeNav?.();
-      router.replace(`/(app)/c/${id}`);
+      router.replace(savedChatRoute(id));
     },
     [router, prefetchConversation, closeNav],
   );
