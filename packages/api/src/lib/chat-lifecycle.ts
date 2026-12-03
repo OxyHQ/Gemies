@@ -386,7 +386,12 @@ export function notifyDisconnectedClient(
 
   if (effectOutboxEnabled()) {
     queueDisconnectNotification({ turnKey, userId, conversationId, assistantResponse }).catch(
-      (err) => log.v1.warn({ err }, 'Failed to queue disconnect notification'),
+      // The type only: the failed insert's message carries the reply's text.
+      (error: unknown) =>
+        log.v1.warn(
+          { errorType: error instanceof Error ? error.name : typeof error },
+          'Failed to queue disconnect notification',
+        ),
     );
     return;
   }

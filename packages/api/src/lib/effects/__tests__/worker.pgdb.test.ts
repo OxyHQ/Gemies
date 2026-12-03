@@ -16,9 +16,8 @@ const handlers = vi.hoisted(() => ({
   'notification.send': vi.fn(),
 }));
 vi.mock('../handlers.js', () => ({ EFFECT_HANDLERS: handlers }));
-vi.mock('../../logger.js', () => ({
-  log: { general: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
-}));
+const logged = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+vi.mock('../../logger.js', () => ({ log: { general: logged } }));
 
 import { drainEffects } from '../worker';
 
@@ -158,6 +157,22 @@ describe('retry with backoff', () => {
     // A dead letter is not picked up again.
     await drainEffects(db);
     expect(handlers['credit.settle']).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps an error message out of the log, where it could carry the reply text', async () => {
+    handlers['notification.send'].mockRejectedValue(
+      new Error('Failed query: params: u1,the private reply text'),
+    );
+    await enqueue('turn-1', 'notification.send');
+    await drainEffects(db);
+
+    expect(logged.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ errorType: 'Error', kind: 'notification.send' }),
+      'Effect failed, will retry',
+    );
+    expect(JSON.stringify(logged.warn.mock.calls)).not.toContain('private reply text');
+    // The operator still has all of it, in the row.
+    expect((await row('turn-1', 'notification.send'))?.lastError).toContain('private reply text');
   });
 
   it('dead-letters at once on a failure retrying cannot fix', async () => {

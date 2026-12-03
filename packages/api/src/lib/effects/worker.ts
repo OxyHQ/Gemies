@@ -46,6 +46,8 @@ function timeout(ms: number): { promise: Promise<never>; cancel: () => void } {
   return { promise, cancel: () => clearTimeout(timer) };
 }
 
+const errorTypeOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+
 async function run(effect: ClaimedEffect): Promise<void> {
   const handler = EFFECT_HANDLERS[effect.kind] as (
     payload: unknown,
@@ -88,13 +90,16 @@ export async function drainEffects(
         delayMs: effectRetryDelayMs(effect.attempts, options.random?.()),
       });
       result.failed += 1;
-      const context = { effectId: effect.id, kind: effect.kind, attempts: effect.attempts };
+      // The error's TYPE only: a failed query's message carries its parameters, which for a
+      // notification is the reply's own text. The whole message is in the row's `last_error`.
+      const errorType = errorTypeOf(error);
+      const { id: effectId, kind, attempts } = effect;
       if (outcome.deadLettered) {
         result.deadLettered += 1;
         // A dead letter is work that will not happen without a person: error level, not a warning.
-        log.general.error({ ...context, error: message }, 'Effect dead-lettered');
+        log.general.error({ effectId, kind, attempts, errorType }, 'Effect dead-lettered');
       } else {
-        log.general.warn({ ...context, error: message }, 'Effect failed, will retry');
+        log.general.warn({ effectId, kind, attempts, errorType }, 'Effect failed, will retry');
       }
       continue;
     }
@@ -121,12 +126,14 @@ let inFlight: Promise<void> | undefined;
 export function wakeEffectWorker(): void {
   if (!stopping || inFlight) return;
   inFlight = drainEffects(getDb(), { signal: stopping.signal })
-    .then((result) => {
-      if (result.processed > 0 || result.failed > 0) {
-        log.general.info(result, 'Effect outbox batch complete');
+    .then(({ processed, failed, deadLettered }) => {
+      if (processed > 0 || failed > 0) {
+        log.general.info({ processed, failed, deadLettered }, 'Effect outbox batch complete');
       }
     })
-    .catch((err: unknown) => log.general.error({ err }, 'Effect outbox drain failed'))
+    .catch((error: unknown) =>
+      log.general.error({ errorType: errorTypeOf(error) }, 'Effect outbox drain failed'),
+    )
     .finally(() => {
       inFlight = undefined;
     });
