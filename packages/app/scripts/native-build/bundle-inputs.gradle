@@ -1,0 +1,22 @@
+// Metro resolves the workspace SDK as source. React Native's default Gradle
+// input tree only watches JS/TS beneath the app, including on release builds.
+def appRoot = rootProject.projectDir.parentFile
+def sdkRoot = new File(appRoot.parentFile, 'sdk')
+
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    inputs.files(fileTree(sdkRoot) {
+        include 'package.json', 'src/**', 'bloom/Sources/**', 'worklets/**'
+        exclude '**/__tests__/**', '**/*.test.*'
+    }).withPropertyName('gemiesSdkSources').withPathSensitivity(PathSensitivity.RELATIVE)
+
+    inputs.files(fileTree(appRoot) {
+        include 'package.json', 'app.json', 'global.css', 'assets/**', 'src/**/*.bloom',
+                'src/**/*.json', 'bloom/Sources/**', '.env', '.env.local',
+                '.env.production', '.env.production.local'
+    }).withPropertyName('gemiesAppResources').withPathSensitivity(PathSensitivity.RELATIVE)
+
+    inputs.file(new File(appRoot.parentFile.parentFile, 'bun.lock'))
+        .withPropertyName('gemiesWorkspaceLock').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property('gemiesExpoPublicEnvironment',
+        providers.environmentVariablesPrefixedBy('EXPO_PUBLIC_'))
+}
