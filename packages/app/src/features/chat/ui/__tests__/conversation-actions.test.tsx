@@ -41,6 +41,10 @@ vi.mock('@gemies/sdk/model', () => ({
   ALIA_GEMIE_ID: 'alia-gemie-id',
 }));
 vi.mock('@gemies/sdk/runtime', () => ({
+  deliverMarkdownFile: async (...args: [string, string, string]) => {
+    if (world.deliverFails) throw new Error('no share');
+    world.delivered.push(args);
+  },
   useShareConversation: () => ({
     share: async (id: string) => {
       if (world.shareFails) throw new Error('refused');
@@ -74,10 +78,6 @@ vi.mock('expo-router', () => ({
   useRouter: () => ({ replace: (path: string) => world.replaced.push(path) }),
 }));
 vi.mock('@/features/chat/runtime/conversation-share', () => ({
-  deliverMarkdownFile: async (...args: [string, string, string]) => {
-    if (world.deliverFails) throw new Error('no share');
-    world.delivered.push(args);
-  },
   deliverShareLink: async (...args: [string, string, string]) => {
     if (world.linkFails) throw new Error('no sheet');
     world.links.push(args);

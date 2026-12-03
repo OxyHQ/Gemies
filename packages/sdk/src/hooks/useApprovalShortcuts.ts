@@ -31,7 +31,7 @@ export interface ShortcutKeyEvent {
 }
 
 /** Whether keys typed here are text: a field, or anything the person can edit. */
-function isEditing(target: unknown): boolean {
+export function isEditing(target: unknown): boolean {
   const el = target as { tagName?: string; isContentEditable?: boolean } | null;
   if (el === null || typeof el !== 'object') return false;
   const tag = el.tagName?.toLowerCase();

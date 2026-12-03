@@ -99,6 +99,7 @@ export {
   useSharedConversation,
 } from './sharing';
 export { gemiesSharedConversationUrl } from '../lib/origins';
+export { deliverMarkdownFile } from './markdown-file';
 export type {
   GemieConversationShare,
   GemieSharedAgent,

@@ -36,6 +36,8 @@ import {
 } from './ComposerDropZone';
 import { ComposerSuggestions } from './ComposerSuggestions';
 import { QuestionCard } from './QuestionCard';
+import type { ShortcutKeyEvent } from '../hooks/useApprovalShortcuts';
+import type { QuestionCardHandle } from '../hooks/useQuestionKeyboard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 /**
@@ -72,6 +74,11 @@ export interface GemieComposerQuestions {
   /** Sends the answers as the next message. */
   onSubmit: (message: string) => void;
   onDismiss: () => void;
+  /**
+   * The composer's chat is on screen, so the card may take the focus when nothing else holds it.
+   * Default `false`: on web, ↑ in an empty composer moves into the card either way.
+   */
+  autoFocus?: boolean;
 }
 
 export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion> {
@@ -172,6 +179,21 @@ function GemieComposerBody<T extends GemieSuggestion>({
   const report = useCallback(
     (message: string) => (onError ? onError(message) : toast.error(message)),
     [onError],
+  );
+  const ownFieldRef = useRef<TextInputHandle | null>(null);
+  const fieldRef = inputRef ?? ownFieldRef;
+  const questionRef = useRef<QuestionCardHandle>(null);
+  const returnToField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
+  // ↑ in an empty field moves into the question above it, once the host has had the key.
+  const handleKeyPress = useCallback(
+    (event: TextInputKeyPressEvent) => {
+      onKeyPress?.(event);
+      if (event.defaultPrevented || value !== '') return;
+      const { key, shiftKey, altKey, ctrlKey, metaKey } = event.nativeEvent as ShortcutKeyEvent;
+      if (key !== 'ArrowUp' || shiftKey || altKey || ctrlKey || metaKey) return;
+      if (questionRef.current?.focus()) event.preventDefault();
+    },
+    [onKeyPress, value],
   );
   // Paste is a DOM gesture on a DOM node; the panel publishes no ref to one.
   const hostId = `composer-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -312,9 +334,12 @@ function GemieComposerBody<T extends GemieSuggestion>({
         // Beside the loader, not through the pill's `question` slot: the light traces the box it
         // wraps, so a question inside it would be ringed too.
         <QuestionCard
+          ref={questionRef}
           questions={questions.items}
           onSubmit={questions.onSubmit}
           onDismiss={questions.onDismiss}
+          autoFocus={questions.autoFocus}
+          onReturnFocus={returnToField}
         />
       ) : null}
       <ComposerLoader phase={loaderPhase ?? (busy ? 'streaming' : 'idle')}>
@@ -322,7 +347,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           value={value}
           onValueChange={onValueChange}
           onSubmit={() => onSubmit()}
-          inputRef={inputRef}
+          inputRef={fieldRef}
           busy={busy}
           onStop={onStop}
           disabled={disabled || intake.isBusy || !hasContent}
@@ -347,7 +372,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           onAttachmentRetry={intake.retry}
           status={status}
           emptyAction={emptyAction}
-          onKeyPress={onKeyPress}
+          onKeyPress={handleKeyPress}
           labels={panelLabels}
           // The loader paints the pill's surface behind its light; the controls go frosted over it.
           surface={false}

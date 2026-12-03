@@ -783,6 +783,7 @@ function GemieConversationView({
             items: asked.questions,
             onSubmit: (message) => void composer.sendTurn(message, undefined, composer.turnOptions),
             onDismiss: asked.dismiss,
+            autoFocus: isFocused,
           }}
           value={composer.text}
           onValueChange={composer.setText}
