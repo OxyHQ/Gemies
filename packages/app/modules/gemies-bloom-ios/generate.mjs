@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = 'ccc6aa4c886f9cd4c1037092b8fe1aa7ed223fee';
+const revision = '1a5a0a7c4fe0103d3f3423a02ca3e0f9389f1710';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
