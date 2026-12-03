@@ -41,6 +41,7 @@ const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
   path.join(sdk, 'bloom/Sources/GemieCallBody'),
   path.join(sdk, 'bloom/Sources/ExchangePresentation'),
+  path.join(sdk, 'bloom/Sources/ChatAttachments'),
   path.resolve(root, '../../bloom/Sources/SkillImport'),
 ];
 for (const directory of surfaces) {
