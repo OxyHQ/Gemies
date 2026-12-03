@@ -45,7 +45,9 @@ vi.mock('@oxy.so/bloom/ai-chat', async () => {
   };
 });
 
-import { NavigationOriginContext } from '@/shared/platform/navigation-origin';
+vi.mock('@oxy.so/bloom/connection-status', () => ({ useConnectionNoticeHeight: vi.fn(() => 0) }));
+
+import { useConnectionNoticeHeight } from '@oxy.so/bloom/connection-status';
 import { ChatWorkspace, KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 
 function render(over: Record<string, unknown> = {}) {
@@ -105,13 +107,10 @@ describe('the keyboard frame of a conversation', () => {
     expect(avoider.findAllByType('TheChat')).toHaveLength(1);
   });
   it('includes the measured origin when the navigator begins below an in-flow status row', () => {
+    vi.mocked(useConnectionNoticeHeight).mockReturnValueOnce(24);
     let renderer!: ReactTestRenderer;
     act(() => {
-      renderer = create(
-        <NavigationOriginContext.Provider value={24}>
-          <KeyboardFrame>{React.createElement('TheChat')}</KeyboardFrame>
-        </NavigationOriginContext.Provider>,
-      );
+      renderer = create(<KeyboardFrame>{React.createElement('TheChat')}</KeyboardFrame>);
     });
     const frame = renderer.root.find((n) => n.props.keyboardVerticalOffset === 24);
     expect(frame.props.keyboardVerticalOffset).toBe(24);
