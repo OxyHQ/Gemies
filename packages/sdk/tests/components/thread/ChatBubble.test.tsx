@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
  * the chat this is modelled on (react, reply, more) and appear on hover.
  */
 
-const { hosts } = vi.hoisted(() => ({
+const { hosts, input } = vi.hoisted(() => ({
+  input: { touch: false, platform: 'web' },
   hosts: async (...names: string[]) => {
     const ReactModule = await import('react');
     return Object.fromEntries(
@@ -21,10 +22,18 @@ const { hosts } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('@oxy.so/bloom/checkbox', async () => await hosts('Checkbox'));
+vi.mock('@oxy.so/bloom/icons/RiCheckboxCircleFill', () => ({ RiCheckboxCircleFill: () => null }));
+vi.mock('@oxy.so/bloom/icons/RiCheckboxBlankCircleLine', () => ({ RiCheckboxBlankCircleLine: () => null }));
+vi.mock('../../../src/components/thread/TurnMenu', () => ({ TurnMenu: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock(
+  '../../../src/components/thread/ReplyTargetMarker',
+  async () => await hosts('ReplyTargetMarker'),
+);
 vi.mock('react-native', async () => ({
   ...(await import('../../support/style-stubs')).reactNativeStyles,
   ...(await hosts('View', 'Pressable', 'Text')),
-  Platform: { OS: 'web' },
+  Platform: { get OS() { return input.platform; } },
 }));
 vi.mock('@oxy.so/bloom/dropdown-menu', async () => {
   const items = await hosts('DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent');
@@ -41,13 +50,26 @@ vi.mock('@oxy.so/bloom/dropdown-menu', async () => {
 vi.mock('@oxy.so/bloom/hooks', async () => {
   const ReactModule = await import('react');
   return {
+    useTouchInput: () => input.touch,
     useInteractionState: () => {
       const [state, setState] = ReactModule.useState(false);
       return { state, onIn: () => setState(true), onOut: () => setState(false) };
     },
   };
 });
-vi.mock('@oxy.so/bloom/chat-composer', async () => await hosts('ReactionPicker'));
+vi.mock('@oxy.so/bloom/chat-composer', async () => {
+  const ReactModule = await import('react');
+  return {
+    ...(await hosts('MessageContextMenu')),
+    ReactionPicker: ({trigger, ...props}: Record<string, unknown> & {trigger?: React.ReactNode}) =>
+      ReactModule.createElement('ReactionPicker', props, trigger),
+  };
+});
+vi.mock('@oxy.so/bloom/agent-reply', async () => await hosts('AgentReplyBubble'));
+vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+  ...(await hosts('MessageBubble', 'ReactionDock')),
+  standaloneEmojiText: (text?: string) => (text === '👩🏽‍💻' ? text : undefined),
+}));
 vi.mock('@oxy.so/bloom/theme', async () => ({
   ...(await import('../../support/style-stubs')).bloomTokenStyles,
   withAlpha: (color: string, alpha: number) => `${color}@${alpha}`,
@@ -66,6 +88,7 @@ vi.mock('../../../src/components/icons/RiMoreDots', () => ({ RiMoreDots: () => n
 vi.mock('../../../src/components/icons/RiReplyLine', () => ({ RiReplyLine: () => null }));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => ({ t: (key: string) => key }) }));
 
+import { MessageSelectionContext, selectionKey } from '../../../src/components/thread/message-selection-context';
 import { ChatBubble } from '../../../src/components/thread/ChatBubble';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -90,6 +113,13 @@ function mount(
     onReply?: () => void;
     reactions?: string[];
     onReact?: (emoji: string) => void;
+    plainText?: string;
+    media?: React.ReactNode;
+    followsAuthor?: boolean;
+    continuesAuthor?: boolean;
+    replyTo?: { senderName: string; preview: string };
+    onPressReply?: () => void;
+    highlightTarget?: boolean;
   } = {},
 ) {
   let renderer!: ReturnType<typeof create>;
@@ -110,33 +140,135 @@ const row = (root: ReactTestInstance) =>
 /** The icons: 2 apart. */
 const isGroup = (n: ReactTestInstance) => is(n, 'View') && styleOf(n).gap === 2;
 const group = (root: ReactTestInstance) => root.find(isGroup);
-/** The pills, on the bubble's lower edge. */
-const isPillRow = (n: ReactTestInstance) => is(n, 'View') && styleOf(n).marginTop === -10;
 const labels = (root: ReactTestInstance) =>
   root.findAll((n) => is(n, 'Pressable')).map((b) => b.props.accessibilityLabel);
 
 describe('ChatBubble', () => {
+  it('exposes the checked state on native and web and a single control over links and reactions', () => {
+    const part = { messageId: 'turn', index: 1, text: 'A later bubble' };
+    const toggle = vi.fn();
+    let renderer!: ReturnType<typeof create>;
+    const mountSelected = (checked: boolean) => (
+      <MessageSelectionContext.Provider value={{
+        parts: new Map([[checked ? selectionKey(part) : 'different', part]]), toggle, clear: vi.fn(),
+      }}>
+        <ChatBubble side="reply" selectionPart={part} onReact={vi.fn()}>{'Words'}</ChatBubble>
+      </MessageSelectionContext.Provider>
+    );
+    act(() => { renderer = create(mountSelected(false)); });
+    const overlay = () => renderer.root.find((n) => is(n, 'Checkbox'));
+    expect(overlay().props.checked).toBe(false);
+    expect(renderer.root.findAll((n) => is(n, 'View') && n.props.inert && n.props.pointerEvents === 'none')).toHaveLength(1);
+    act(() => overlay().props.onCheckedChange(true));
+    expect(toggle).toHaveBeenCalledWith(part);
+    act(() => renderer.update(mountSelected(true)));
+    expect(overlay().props.checked).toBe(true);
+    act(() => renderer.unmount());
+  });
+  it('renders a document-only turn once with its menu and without an empty text bubble', () => {
+    const media = createElement('DocumentTile');
+    const root = mount('user', { media, plainText: '', menu: [action('select')] });
+    expect(root.findAll((n) => is(n, 'DocumentTile'))).toHaveLength(1);
+    expect(root.findAll((n) => is(n, 'MessageBubble'))).toHaveLength(0);
+  });
+  it.each([
+    ['user', 'outgoing'],
+    ['reply', 'incoming'],
+  ] as const)(
+    'renders %s standalone emoji in the shared message component with reply and reactions',
+    (side, direction) => {
+      const onReply = vi.fn();
+      const onReact = vi.fn();
+      const root = mount(side, { plainText: '👩🏽‍💻', onReply, onReact, reactions: ['👍'] });
+      const surface = root.find((node) => is(node, 'MessageBubble'));
+      expect(surface.props.text).toBe('👩🏽‍💻');
+      expect(surface.props.direction).toBe(direction);
+      expect(surface.props.children).toBeUndefined();
+      expect(surface.props.onToggleReaction).toBe(onReact);
+      expect(surface.props.onSwipeReply).toBe(onReply);
+      expect(surface.props.reactions[0].emoji).toBe('👍');
+    },
+  );
+
   it("puts the person's bubble at the end in the theme's primary, icons first", () => {
     const root = mount('user', { onReply: vi.fn() });
     expect(styleOf(row(root)).justifyContent).toBe('flex-end');
     const children = row(root).children as ReactTestInstance[];
     expect(styleOf(children[0]!).gap).toBe(2);
-    expect(styleOf(children[1]!)).toMatchObject({
-      backgroundColor: '#009957',
-      borderRadius: 24,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      maxWidth: '80%',
-    });
+    const surface = root.find((node) => is(node, 'MessageBubble'));
+    expect(surface.props.direction).toBe('outgoing');
+    expect(surface.props.maxWidth).toBe('100%');
+    expect(surface.props.shape).toBe('rounded');
+    expect(surface.props.rowInsets).toBe(false);
+    expect(surface.findByProps({ testID: 'words' })).toBeTruthy();
+    expect(styleOf(children[1]!)).toEqual({ minWidth: 0, maxWidth: '80%', flexShrink: 1 });
   });
 
-  it('puts a reply at the start in a neutral bubble, 8px tall, icons after it', () => {
+  it('puts the Bloom reply surface at the start and supplies only the row width constraints', () => {
     const root = mount('reply', { onReply: vi.fn() });
     expect(styleOf(row(root)).justifyContent).toBe('flex-start');
     const children = row(root).children as ReactTestInstance[];
-    // The neutral bubble: Bloom's popover token, as `bg-background-tertiary-default` drew it.
-    expect(styleOf(children[0]!)).toMatchObject({ backgroundColor: 'popover', paddingVertical: 8 });
+    const surface = root.find((node) => is(node, 'AgentReplyBubble'));
+    expect(surface.findByProps({ testID: 'words' })).toBeTruthy();
+    expect(styleOf(children[0]!)).toEqual({
+      minWidth: 0,
+      maxWidth: '80%',
+      flexShrink: 1,
+    });
     expect(styleOf(children[1]!).gap).toBe(2);
+  });
+
+  it.each([
+    ['user', [], 'MessageBubble'],
+    ['reply', [], 'AgentReplyBubble'],
+    ['reply', ['👍'], 'AgentReplyBubble'],
+  ] as const)(
+    'fits a %s bubble with reactions %s to the available turn width',
+    (side, reactions, name) => {
+      const root = mount(side, { reactions: [...reactions] });
+      const column = root.find((node) => is(node, 'View') && typeof node.props.onLayout === 'function');
+      for (const width of [360, 810]) {
+        act(() => column.props.onLayout({ nativeEvent: { layout: { width } } }));
+        expect(root.find((node) => is(node, name)).props.lineFitWidth).toBe(width);
+      }
+    },
+  );
+
+  it('groups consecutive bubbles with four points of space and keeps sixteen between authors', () => {
+    const namedReply = mount('reply', { followsAuthor: true, onReply: vi.fn() });
+    const unnamedReply = mount('reply');
+    const question = mount('user');
+    expect(styleOf(outer(namedReply)).paddingBottom).toBeUndefined();
+    expect(styleOf(outer(mount('reply', { continuesAuthor: true })))).toMatchObject({
+      paddingTop: 4,
+    });
+    expect(styleOf(outer(namedReply)).paddingTop).toBeUndefined();
+    expect(styleOf(outer(unnamedReply))).toMatchObject({ paddingTop: 16 });
+    expect(styleOf(outer(question))).toMatchObject({ paddingTop: 16 });
+    const replyAction = namedReply.find(
+      (node) => is(node, 'Pressable') && node.props.accessibilityLabel === 'chat.replyToMessage',
+    );
+    expect(styleOf(replyAction)).toMatchObject({ width: 24, height: 24 });
+  });
+
+  it('marks the outer edge only on the intended original', () => {
+    for (const side of ['user', 'reply'] as const) {
+      const root = mount(side, { highlightTarget: true });
+      expect(root.find((node) => is(node, 'ReplyTargetMarker')).props.outgoing).toBe(
+        side === 'user',
+      );
+      expect(mount(side).findAll((node) => is(node, 'ReplyTargetMarker'))).toHaveLength(0);
+    }
+  });
+
+  it('passes the sent quote and its navigation to Bloom', () => {
+    const replyTo = { senderName: 'Mira', preview: 'The second bubble' };
+    const onPressReply = vi.fn();
+    const root = mount('user', { replyTo, onPressReply });
+    const bubble = root.find((node) => is(node, 'MessageBubble'));
+    expect(bubble.props.replyTo).toEqual(replyTo);
+    act(() => bubble.props.onPressReply());
+    expect(onPressReply).toHaveBeenCalledOnce();
   });
 
   it('shows the icons only while the row is hovered', () => {
@@ -150,6 +282,22 @@ describe('ChatBubble', () => {
     expect(styleOf(group(root)).opacity).toBe(0);
   });
 
+  it('reveals actions on keyboard focus and keeps them available on touch web', () => {
+    const desktop = mount('reply', { onReply: vi.fn() });
+    act(() => outer(desktop).props.onFocus());
+    expect(styleOf(group(desktop)).opacity).toBe(1);
+    act(() => outer(desktop).props.onBlur());
+    expect(styleOf(group(desktop)).opacity).toBe(0);
+    input.touch = true;
+    try {
+      const phone = mount('reply', { onReply: vi.fn() });
+      expect(styleOf(group(phone)).opacity).toBe(1);
+      expect(group(phone).props.pointerEvents).toBe('auto');
+    } finally {
+      input.touch = false;
+    }
+  });
+
   it('has the three icons of the chat it is modelled on, in order: react, reply, more', () => {
     const root = mount('reply', {
       onReact: vi.fn(),
@@ -161,6 +309,52 @@ describe('ChatBubble', () => {
       'chat.replyToMessage',
       'chat.moreActions',
     ]);
+  });
+
+  it.each(['web', 'android'])('groups touch actions into one accessible menu on %s', (platform) => {
+    input.touch = true;
+    input.platform = platform;
+    const onReact = vi.fn(), onReply = vi.fn(), copy = vi.fn(), toggle = vi.fn();
+    const part = { messageId: 'turn', index: 0, text: 'Hello' };
+    let renderer: ReturnType<typeof create> | undefined;
+    try {
+      act(() => {
+        renderer = create(
+          <MessageSelectionContext.Provider value={{ parts: new Map(), toggle, clear: vi.fn() }}>
+            <ChatBubble side="reply" onReply={onReply} onReact={onReact} selectionPart={part}
+              reactions={['❤️']} menu={[action('copy', copy)]}>Hello</ChatBubble>
+          </MessageSelectionContext.Provider>,
+        );
+      });
+      const root = renderer!.root;
+      expect(labels(root)).toEqual(['chat.moreActions']);
+      const more = root.find((n) => is(n, 'Pressable'));
+      expect(styleOf(more)).toMatchObject({ width: 44, height: 44 });
+      const messageMenu = () => root.find((n) => is(n, 'MessageContextMenu'));
+      act(() => messageMenu().props.onOpenChange(true));
+      const menu = messageMenu().props;
+      expect(menu.open).toBe(true);
+      expect(menu.label).toBe('chat.turnActions');
+      expect(menu.selectedReaction).toBe('❤️');
+      expect(menu.items.map((item: { label: string }) => item.label)).toEqual([
+        'chat.replyToMessage', 'copy', 'chat.selectMessage',
+      ]);
+      act(() => {
+        menu.onSelect('reply');
+        menu.onSelect('copy');
+        menu.onSelect('select');
+        menu.onSelectReaction('🎉');
+      });
+      expect(onReply).toHaveBeenCalledOnce();
+      expect(copy).toHaveBeenCalledOnce();
+      expect(toggle).toHaveBeenCalledWith(part);
+      expect(onReact).toHaveBeenCalledWith('🎉');
+      expect(messageMenu().props.open).toBe(false);
+    } finally {
+      if (renderer) act(() => renderer!.unmount());
+      input.touch = false;
+      input.platform = 'web';
+    }
   });
 
   it('opens the emoji bar under react, and a pick reacts', () => {
@@ -189,21 +383,31 @@ describe('ChatBubble', () => {
     expect(reply).toHaveBeenCalledOnce();
   });
 
-  it('draws the reactions as pills on the bubble’s lower edge, and a pill takes its reaction back', () => {
-    const onReact = vi.fn();
-    const root = mount('user', { reactions: ['👍', '🎉'], onReact });
-    const pills = root
-      .findAll((n) => is(n, 'Pressable'))
-      .filter((n) => String(n.props.accessibilityLabel).startsWith('chat.reaction'));
-    expect(pills).toHaveLength(2);
-    act(() => pills[0]!.props.onPress());
-    expect(onReact).toHaveBeenCalledWith('👍');
-    expect(styleOf(root.find(isPillRow)).justifyContent).toBe('flex-end');
-  });
+  it.each(['user', 'reply'] as const)(
+    'delegates %s reaction controls and their mask to Bloom',
+    (side) => {
+      const onReact = vi.fn();
+      const root = mount(side, { reactions: ['👍', '🎉'], onReact });
+      const dock = root.find((node) =>
+        is(node, side === 'user' ? 'MessageBubble' : 'ReactionDock'),
+      );
+      expect(dock.props.direction).toBe(side === 'user' ? 'outgoing' : 'incoming');
+      expect(dock.props.reactions).toEqual(
+        ['👍', '🎉'].map((emoji) => ({
+          emoji,
+          count: 1,
+          showCount: false,
+          mine: true,
+          label: 'chat.reaction',
+        })),
+      );
+      act(() => (side === 'user' ? dock.props.onToggleReaction : dock.props.onToggle)('👍'));
+      expect(onReact).toHaveBeenCalledWith('👍');
+    },
+  );
 
-  it('draws no pill row without reactions', () => {
-    const root = mount('reply');
-    expect(root.findAll(isPillRow)).toHaveLength(0);
+  it('omits the reaction controls on an unreacted reply', () => {
+    expect(mount('reply').findAll((node) => is(node, 'ReactionDock'))).toHaveLength(0);
   });
 
   it('draws only the icons the turn can use: the person has no vote to cast on a question', () => {

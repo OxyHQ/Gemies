@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PageHeaderProps } from '@oxy.so/bloom/page-header';
 
 /**
  * The chat's new Bloom surfaces, by what they DO rather than how they look:
@@ -84,6 +85,7 @@ for (const icon of [
   'RiShare2Line',
   'RiGroupLine',
   'RiEyeOffLine',
+  'RiNotification3Line',
 ]) {
   vi.doMock(`@oxy.so/bloom/icons/${icon}`, () => ({ [icon]: () => null }));
 }
@@ -92,8 +94,15 @@ vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShell: () => shell.value }));
 vi.mock('@oxy.so/bloom/page-header', async () => {
   const ReactModule = await import('react');
   return {
-    PageHeader: ({ leading, actions, ...props }: Record<string, React.ReactNode>) =>
-      ReactModule.createElement('PageHeader', props, leading, actions),
+    PageHeader: ({ leading, actions, ...props }: PageHeaderProps) =>
+      ReactModule.createElement(
+        'PageHeader',
+        props,
+        leading,
+        typeof actions === 'function'
+          ? actions({ compact: Boolean(shell.value?.actionsCompact), spacious: false })
+          : actions,
+      ),
   };
 });
 
@@ -155,6 +164,32 @@ describe('ChatHeaderActions', () => {
     expect(choices).toHaveLength(2);
     act(() => choices[1].props.onPress());
     expect(openContext).toHaveBeenCalledWith('agent-2');
+  });
+
+  it('keeps context, sharing and notifications reachable from the compact menu', async () => {
+    const openContext = vi.fn();
+    const onShare = vi.fn(async () => undefined);
+    const onOpenNotifications = vi.fn();
+    const r = render(
+      <ChatHeaderActions
+        compact
+        agents={[{ id: 'agent-1', name: 'Pixel', character: {} as never }]}
+        onOpenAgentContext={openContext}
+        onShare={onShare}
+        onOpenNotifications={onOpenNotifications}
+      />,
+    );
+    expect(all(r, 'Button').map((node) => node.props.accessibilityLabel)).toEqual([
+      'chatHeader.moreOptions',
+    ]);
+    for (const label of ['chatHeader.contextNamed', 'chatHeader.share', 'sidebar.notifications']) {
+      const item = all(r, 'MenuItem').find((node) => node.props.children === label);
+      expect(item).toBeDefined();
+      await act(async () => item?.props.onPress());
+    }
+    expect(openContext).toHaveBeenCalledWith('agent-1');
+    expect(onShare).toHaveBeenCalledOnce();
+    expect(onOpenNotifications).toHaveBeenCalledOnce();
   });
 
   it('offers search, the panel, export and delete when the screen can do all of them', () => {
@@ -351,6 +386,35 @@ describe('ShellPageHeader', () => {
     shell.value = { ...baseShell, compact: true };
     const r = render(<ShellPageHeader title="Skills" actions={<ButtonStub label="Create" />} />);
     expect(items(r)).toEqual(['Create', 'Open Code']);
+  });
+
+  it('uses Bloom’s Back to open the drawer on a compact chat and keeps its menu last', () => {
+    shell.value = { ...baseShell, compact: true, navCollapsed: true, actionsCompact: true };
+    const onBack = vi.fn();
+    const r = render(
+      <ShellPageHeader
+        title="Pepe"
+        titleLayout="stacked"
+        titleAlign="center"
+        titleAppearance="capsule"
+        navigationButton="back"
+        onBack={onBack}
+        actions={<ButtonStub label="More options" />}
+      />,
+    );
+    const header = all(r, 'PageHeader')[0];
+    expect(header.props).toMatchObject({
+      backLabel: 'Open navigation',
+      presentation: 'floating',
+      placement: 'inline',
+      titleLayout: 'stacked',
+      titleAlign: 'center',
+      titleAppearance: 'capsule',
+    });
+    expect(items(r)).toEqual(['More options']);
+    act(() => header.props.onBack());
+    expect(baseShell.openNav).toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
   });
 });
 

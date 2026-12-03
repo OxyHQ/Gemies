@@ -78,6 +78,56 @@ describe('one draft per composer', () => {
     expect(seen.new).toMatchObject({ text: '', attachments: [] });
   });
 
+  it('replaces the selected bubble and restores it when canceling an edit', () => {
+    const address = store().address('c1');
+    const first = { messageId: 'm1', text: 'one', role: 'assistant' as const };
+    const second = { messageId: 'm2', text: 'two', role: 'assistant' as const };
+    store().setText(address, 'my words');
+    store().addAttachment(address, picture('p1'));
+    store().setReplyTo(address, first);
+    store().setReplyTo(address, second);
+    expect(draftOf('c1')).toMatchObject({
+      text: 'my words',
+      replyTo: second,
+      attachments: [picture('p1')],
+    });
+
+    store().startEdit(address, {
+      messageId: 'm3',
+      text: 'earlier',
+      replyTo: first,
+      mcpServerId: null,
+      skillNames: [],
+    });
+    expect(draftOf('c1')?.replyTo).toEqual(first);
+    store().cancelEdit(address);
+    expect(draftOf('c1')).toMatchObject({ text: 'my words', replyTo: second });
+
+    store().discardMessageTargets(address);
+    expect(draftOf('c1')?.replyTo).toBeUndefined();
+    expect(draftOf('c1')?.text).toBe('my words');
+  });
+
+  it('restores a failed reply only while its field is free', () => {
+    const address = store().address('c1');
+    const sent = {
+      text: 'my answer',
+      replyTo: { messageId: 'm1', text: 'one', role: 'assistant' as const },
+    };
+    store().restoreFailed(address, sent);
+    expect(draftOf('c1')).toMatchObject(sent);
+    store().clear(address);
+    const later = { messageId: 'm2', text: 'two', role: 'user' as const };
+    store().setReplyTo(address, later);
+    store().restoreFailed(address, { ...sent, attachments: [picture('old')] });
+    expect(draftOf('c1')).toMatchObject({ text: '', replyTo: later, attachments: [] });
+    expect(revoked).toEqual(['blob:http://app/old']);
+
+    store().bindAccount('B');
+    store().restoreFailed(address, sent);
+    expect(store().drafts).toEqual({});
+  });
+
   it('releases a removed attachment’s URL, and only that one', () => {
     const address = store().address('c1');
     store().addAttachment(address, picture('p1'));

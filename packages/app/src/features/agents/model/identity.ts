@@ -17,22 +17,14 @@
  * is called is a difference nobody reports.
  */
 
+import { agentDisplayName } from '@/shared/format/agent-display-name';
 import type { Agent } from '@/shared/contracts/agents';
 import { agentHandle } from '@/shared/routing/agent-address';
 
 /** The identity fields any renderable agent-like row carries. */
 type AgentIdentityFields = Pick<Agent, 'name' | 'handle'>;
 
-/**
- * The name to SHOW. Never empty.
- *
- * The handle is tried before the generic word because it is still the agent's
- * own identity — an account Oxy resolved only partially is better rendered as
- * `@researcher` than as "Agent".
- */
-export function agentDisplayName(agent: AgentIdentityFields): string {
-  return agent.name?.trim() || agent.handle?.trim() || 'Agent';
-}
+export { agentDisplayName } from '@/shared/format/agent-display-name';
 
 /** Whether a query matches what a person can actually see of this agent. */
 export function agentIdentityMatches(agent: AgentIdentityFields, query: string): boolean {

@@ -91,7 +91,7 @@ describe('GemieChatSheet avatar flights', () => {
       /onStart\(\{ text, \.\.\.\(images\.length > 0 \? \{ images \} : \{\}\) \}\);\s*await flights\.launch\(firstFlights\)/,
     );
     expect(composer).toMatch(
-      /if \(firstTurn\) await flights\.launch\(firstFlights\);\s*await sendTurn\(/,
+      /if \(firstTurn\)[\s\S]*?firstFlight\.current \?\? flights\.launch\(firstFlights\)[\s\S]*?await flight;[\s\S]*?await sendTurn\(/,
     );
   });
 
@@ -109,7 +109,7 @@ describe('GemieChatSheet avatar flights', () => {
     expect(read('GemieWelcomeMessage.tsx')).toMatch(/anchor=\{ANCHORS\.welcome\}/);
     expect(read('GemieParticipants.tsx')).toMatch(/flights\?\.anchor\(ANCHORS\.profile\)/);
     expect(read('GemieParticipants.tsx')).toMatch(
-      /avatarHidden=\{flights\?\.isLanding\(ANCHORS\.profile\)\}/,
+      /opacity:\s*flights\?\.isLanding\(ANCHORS\.profile\)\s*\?\s*0\s*:\s*1/,
     );
   });
 });

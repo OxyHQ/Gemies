@@ -8,8 +8,9 @@
  */
 
 export { API_ROUTES as GEMIES_API_ROUTES } from './routes';
-export { ALIA_GEMIE_ID } from '../lib/alia-gemie';
+export { ALIA_GEMIE_ID, isGemieCall } from '../lib/alia-gemie';
 export * from './power-levels';
+export { isChatMessageMedia, chatMediaParts } from './message-media';
 export { englishCopy } from '../lib/copy';
 export type { Translate } from '../lib/copy';
 export * from './thread/agent-activity';
@@ -26,11 +27,14 @@ export { failureDetail } from './turn-failure';
 export type { FailedTurn } from './turn-failure';
 export type {
   AgentRun,
+  ChatMessageMedia,
+  ChatPoll,
   AutomationResource,
   AutomationTrigger,
   Conversation,
   Message,
   MessageContent,
+  MessageReply,
   SendOptions,
   ToolInvocation,
 } from './types';

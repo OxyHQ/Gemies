@@ -3,6 +3,9 @@
  * person's last message, shaped for an agent turn (`lib/tools/agent-turn.ts`).
  */
 
+import { quotedContext } from '../message-reply.js';
+import { modelMediaText } from '../../../domain/chat-media.js';
+import type { MessageReply } from '../../../domain/conversation.js';
 import type { AgentTurnMessage } from '../../tools/agent-turn.js';
 
 /** How much of the conversation a member reads: enough to follow it, bounded for cost. */
@@ -14,6 +17,7 @@ export interface GroupInputMessage {
   readonly id?: string;
   readonly role: string;
   readonly content?: unknown;
+  readonly replyTo?: MessageReply;
   readonly agentInfo?: { readonly id?: string; readonly name: string } | null;
   /** Server-owned feedback from this conversation's person. */
   readonly reactions?: readonly string[];
@@ -30,7 +34,7 @@ export function textOf(content: unknown): string {
       (part as { type?: unknown }).type === 'text' &&
       typeof (part as { text?: unknown }).text === 'string'
         ? [(part as { text: string }).text]
-        : [],
+        : modelMediaText(part) ?? [],
     )
     .join('\n');
 }
@@ -62,7 +66,14 @@ export function memberMessages(
             },
           ]
         : [];
-      if (message.role === 'user') return [{ role: 'user', content: text }, ...feedback];
+      if (message.role === 'user') {
+        const content = message.replyTo
+          ? `${quotedContext(message.replyTo)}
+
+${text}`
+          : text;
+        return [{ role: 'user', content }, ...feedback];
+      }
       if (selfId !== undefined && message.agentInfo?.id === selfId)
         return [{ role: 'assistant', content: text }, ...feedback];
       return [

@@ -45,3 +45,4 @@ export * from './collections';
 export * from './channel-bindings';
 export * from './channel-replies';
 export * from './action-approvals';
+export * from './mobile-devices';

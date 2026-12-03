@@ -45,7 +45,7 @@ export interface UseAmbientWaveResult {
   mode: AmbientWaveMode;
 }
 
-const IDLE_INTENSITY = 0.13;
+export const IDLE_INTENSITY = 0.13;
 const THINKING_INTENSITY = 0.2;
 const ACTIVE_INTENSITY = 0.35;
 

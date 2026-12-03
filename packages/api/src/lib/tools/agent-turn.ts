@@ -35,6 +35,7 @@ import {
 } from '../approvals/policy.js';
 import type { SharedBotReplyChannel } from '../../domain/action-approval.js';
 import { owedAnswerRequest, owesAnswer } from '../chat/tool-synthesis.js';
+import { bubbleReplyOptions } from '../chat/reply-bubbles.js';
 import { agentPromptName, type HydratedAgent } from '../agent-identity.js';
 import { agentRemitPrompt } from '../agent/archetype-prompts.js';
 import { agentSpacePrompt } from '../agent/space-prompt.js';
@@ -240,6 +241,7 @@ export async function runAgentTurn(input: {
     const execute = () =>
       runExternalAgentTurn({
         agentId: agent._id,
+        ...(input.room && { replyLayout: 'bubbles' }),
         task: input.room
           ? `${input.room.instructions}\n\nThe message to answer: ${JSON.stringify(task)}\n\nSubsequent room observations: ${JSON.stringify(input.room.observations)}`
           : task,
@@ -414,12 +416,13 @@ export async function runAgentTurn(input: {
         : [{ role: 'user' as const, content: task }]),
       ...(input.room?.observations ?? []),
     ];
+    const system =
+      systemPrompt +
+      (input.room ? `\n\n${input.room.instructions}` : '') +
+      (input.observation ? `\n\n${input.observation.instructions}` : '');
     const turnConfig = {
       model,
-      system:
-        systemPrompt +
-        (input.room ? `\n\n${input.room.instructions}` : '') +
-        (input.observation ? `\n\n${input.observation.instructions}` : ''),
+      ...(input.room ? bubbleReplyOptions(system) : { system }),
       maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
       abortSignal: signal,
     };

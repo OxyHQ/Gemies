@@ -17,6 +17,7 @@ import { RiBookOpenLine } from '@oxy.so/bloom/icons/RiBookOpenLine';
 import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiDownloadLine } from '@oxy.so/bloom/icons/RiDownloadLine';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
+import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
 import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
@@ -28,6 +29,9 @@ import { confirm } from '@oxy.so/bloom/surfaces';
 import React, { useRef } from 'react';
 
 export interface ChatHeaderActionsProps {
+  /** Keep one control visible and move secondary actions into its menu. */
+  compact?: boolean;
+  onOpenNotifications?: () => void;
   /** Search what was said in this thread. Absent where there is no thread. */
   onSearch?: () => void;
   /** Share a read-only link to the conversation. Absent where it cannot be shared. */
@@ -81,6 +85,8 @@ interface ChatHeaderAgent {
  * streamed token.
  */
 export const ChatHeaderActions = React.memo(function ChatHeaderActions({
+  compact = false,
+  onOpenNotifications,
   onSearch,
   onShare,
   onStopSharing,
@@ -135,7 +141,7 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
   const onlyAgent = agents?.length === 1 ? agents[0] : undefined;
   return (
     <Button.Group accessibilityLabel={t('chatHeader.chatActions')}>
-      {onlyAgent && onOpenAgentContext ? (
+      {!compact && onlyAgent && onOpenAgentContext ? (
         <Button
           iconOnly
           leadingIcon={RiBookOpenLine}
@@ -144,7 +150,7 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
           onPress={() => onOpenAgentContext(onlyAgent.id)}
         />
       ) : null}
-      {onShare === undefined ? null : (
+      {compact || onShare === undefined ? null : (
         <Button
           iconOnly
           leadingIcon={RiShare2Line}
@@ -175,7 +181,7 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
               ))}
             </>
           )}
-          {onlyAgent === undefined && onOpenAgentContext !== undefined
+          {(compact || onlyAgent === undefined) && onOpenAgentContext !== undefined
             ? agents?.map((agent) => (
                 <DropdownMenuItem
                   key={`context-${agent.id}`}
@@ -186,6 +192,22 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
                 </DropdownMenuItem>
               ))
             : null}
+          {compact && onShare ? (
+            <DropdownMenuItem
+              onPress={() => void once(onShare)()}
+              leading={<RiShare2Line size="sm" />}
+            >
+              {t('chatHeader.share')}
+            </DropdownMenuItem>
+          ) : null}
+          {onOpenNotifications ? (
+            <DropdownMenuItem
+              onPress={onOpenNotifications}
+              leading={<RiNotification3Line size="sm" />}
+            >
+              {t('sidebar.notifications')}
+            </DropdownMenuItem>
+          ) : null}
           {onStartGroup === undefined ? null : (
             <DropdownMenuItem onPress={onStartGroup} leading={<RiGroupLine size="sm" />}>
               {t('chatHeader.startGroup')}

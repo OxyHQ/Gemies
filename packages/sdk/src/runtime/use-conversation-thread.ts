@@ -1,17 +1,19 @@
 import { toast } from '@oxy.so/bloom/toast';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { useStore, withStore } from '@oxy.so/bloom-data';
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { useGemieActivityStore } from '../lib/activity-store';
 import { turnActivityState } from '../lib/turn-state';
 import { useLabels } from '../lib/labels';
+import { isChatMessageMedia, pollDefinition } from './message-media';
+import type { ChatMessageMedia } from './types';
 import { getTextFromContent } from '../lib/content-utils';
 import type { GemieAttachment } from '../types';
 import { buildMessageContent } from './attachment-utils';
 import type { GemieHostTools } from './host-tools';
 import { useDocumentUpload } from './oxy-files';
 import { useGemieRuntime } from './config';
-import { releaseAttachments, useComposerDraftStore } from './composer-draft-store';
+import { type DraftEdit, releaseAttachments, useComposerDraftStore } from './composer-draft-store';
 import { useConversationStore } from './conversation-store';
 import {
   useClearConversation,
@@ -35,9 +37,26 @@ import { useGemieRealtime } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { normalizeConversationMessages } from './message-history';
 import type { Message, SendOptions } from './types';
+import {
+  claimOutgoing,
+  clearOutgoing,
+  enqueueOutgoing,
+  moveOutgoing,
+  NO_OUTGOING,
+  outgoingAddress,
+  removeOutgoing,
+  updateOutgoing,
+  useGemieOutbox,
+  useOutgoingTimeline,
+} from './gemie-outbox';
 
 export interface UseConversationThreadOptions {
   conversationId?: string;
+  replyLayout?: 'bubbles';
+  /** Messaging conversations accept follow-up turns while a reply is streaming. */
+  queueMessages?: boolean;
+  ephemeral?: boolean;
+  groupIds?: readonly string[];
   /** The power level (or device model) every turn is sent with. */
   model?: string;
   agentId?: string;
@@ -99,6 +118,10 @@ function inFront(): boolean {
 
 export function useConversationThread({
   conversationId,
+  replyLayout,
+  queueMessages = false,
+  ephemeral = false,
+  groupIds,
   model,
   agentId,
   clientContext,
@@ -171,6 +194,7 @@ export function useConversationThread({
     turnOptionsOf,
   } = useConversationStream({
     conversationId,
+    replyLayout,
     model,
     agentId,
     clientContext,
@@ -192,6 +216,33 @@ export function useConversationThread({
     [conversationId, setMessages],
   );
   const upload = useDocumentUpload();
+
+  const localThread = useId();
+  const provisionalDestination = useRef<string | null>(null);
+  const recipient = groupIds?.length ? JSON.stringify([...groupIds].sort()) : agentId;
+  const outboxKey = outgoingAddress(
+    user?.id ?? null,
+    conversationId,
+    recipient,
+    ephemeral && !conversationId ? localThread : undefined,
+  );
+  const outgoing = useGemieOutbox((state) =>
+    queueMessages ? (state.lanes.get(outboxKey) ?? NO_OUTGOING) : NO_OUTGOING,
+  );
+  const head = outgoing[0];
+  const owner = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    owner.current = outboxKey;
+    return () => {
+      owner.current = null;
+      provisionalDestination.current = null;
+      if (ephemeral && !conversationId) clearOutgoing(outboxKey);
+    };
+  }, [outboxKey, conversationId, ephemeral]);
+
+  // Pending messages are projected into the visible timeline. They stay out of the active
+  // request's private history and its token buffer until the previous turn has finished.
+  const visibleMessages = useOutgoingTimeline(outboxKey, messages, outgoing);
 
   // The turn's lifecycle, published for every "Ask Alia" button (`useGemieActivity`).
   const activitySource = useId();
@@ -233,11 +284,14 @@ export function useConversationThread({
 
   // Sync chatId and load messages when conversation changes or when
   // seeded cache data upgrades to full data (messages go from empty to populated).
-  useEffect(() => {
-    if (!conversationId || conversationQueryLoading) return;
-
-    const incomingMessages = conversation?.messages || [];
+  useLayoutEffect(() => {
+    if (!conversationId) return;
     const isNewConversation = lastConversationId.current !== conversationId;
+    // A reused screen must retire the previous conversation before painting,
+    // even when the new one's first history read is still pending.
+    if (conversationQueryLoading && (!isNewConversation || lastConversationId.current === null))
+      return;
+    const incomingMessages = conversation?.messages || [];
     const isDataUpgrade =
       !isNewConversation && incomingMessages.length > 0 && messages.length === 0;
 
@@ -300,7 +354,11 @@ export function useConversationThread({
 
     void append(
       { role: 'user', content: pending.content },
-      { mcpServerId: pending.mcpServerId, skillNames: pending.skillNames },
+      {
+        mcpServerId: pending.mcpServerId,
+        skillNames: pending.skillNames,
+        replyTo: pending.replyTo,
+      },
     ).then(async (outcome) => {
       // The request carries the bytes inline now; the temporary URLs behind
       // the tiles have nothing left to show.
@@ -313,12 +371,29 @@ export function useConversationThread({
       // was ever reached, and this guard ran on messages.length === 0, so the row
       // is provably empty. Undo it rather than leave a blank chat in the sidebar.
       // A failed delete still leaves the user whole — it only leaves the row.
+      if (queueMessages && useGemieOutbox.getState().lanes.get(outboxKey)?.length) {
+        // Follow-ups were addressed to this conversation while its first request was out.
+        // Keep its home and restore only the failed first turn to its own composer.
+        useComposerDraftStore.getState().restoreFailed(
+          { ...newChatDraft, target: conversationId },
+          {
+            text: pending.text,
+            attachments: pending.attachments,
+            mcpServerId: pending.mcpServerId,
+            skillNames: pending.skillNames,
+            replyTo: pending.replyTo,
+          },
+        );
+        toast.error(labels.sendFailed);
+        return;
+      }
       await deleteConversation(conversationId).catch(() => {});
-      useComposerDraftStore.getState().restore(newChatDraft, {
+      useComposerDraftStore.getState().restoreFailed(newChatDraft, {
         text: pending.text,
         attachments: pending.attachments,
         mcpServerId: pending.mcpServerId,
         skillNames: pending.skillNames,
+        ...(pending.replyTo && { replyTo: pending.replyTo }),
       });
       host.closeConversation?.();
       toast.error(labels.sendFailed);
@@ -326,12 +401,125 @@ export function useConversationThread({
   }, [
     conversationId,
     pendingInitialMessage,
+    queueMessages,
+    outboxKey,
     isLoading,
     messages.length,
     append,
     deleteConversation,
     host,
     labels,
+  ]);
+
+  useEffect(() => {
+    if (
+      !head ||
+      !queueMessages ||
+      isLoading ||
+      conversationQueryLoading ||
+      conversationQueryError ||
+      (conversationFetching && !conversation?.messages?.length) ||
+      (pendingInitialMessage && pendingInitialMessage.conversationId === conversationId)
+    )
+      return;
+    const id = head.message.id;
+    if (head.state === 'sending') return;
+    // A second mounted view may hear that the prior request ended before it receives its history.
+    // Only a reader with that turn in its transcript can build the next request.
+    if (head.afterMessageId && !messages.some((message) => message.id === head.afterMessageId))
+      return;
+    // The stream may have finished while its screen was off. A persisted row with our id
+    // acknowledges delivery, without starting a second inference.
+    if (
+      messages.some((message) => message.id === id && !message.unsaved) ||
+      conversation?.messages?.some((message) => message.id === id && !message.unsaved)
+    ) {
+      removeOutgoing(outboxKey, id);
+      return;
+    }
+    if (head.state === 'failed') {
+      // This server refusal cannot be retried; the next explicitly sent message may proceed.
+      if (failedTurn?.userMessageId === id && !failedTurn.retryable && outgoing.length > 1)
+        removeOutgoing(outboxKey, id, false);
+      return;
+    }
+    if (!claimOutgoing(outboxKey, head)) return;
+    void (async () => {
+      try {
+        if (head.needsConversation) {
+          const created = await createConversation(
+            groupIds?.length ? { agentIds: groupIds } : { agentId },
+          );
+          if (!created) {
+            updateOutgoing(outboxKey, id, { state: 'failed' });
+            return;
+          }
+          const currentHead = useGemieOutbox.getState().lanes.get(outboxKey)?.[0];
+          if (currentHead?.message.id !== id) return;
+          const destination = outgoingAddress(user?.id ?? null, created.id, recipient);
+          moveOutgoing(outboxKey, destination);
+          if (owner.current === outboxKey) {
+            provisionalDestination.current = destination;
+            host.openConversation?.(created.id);
+          }
+          return;
+        }
+        let content = head.prepared;
+        if (content === undefined) {
+          const built = head.attachments.length
+            ? await buildMessageContent(head.text, head.attachments, upload)
+            : undefined;
+          content = built?.content ?? head.text;
+          reportDroppedAttachments(built?.dropped, labels);
+          updateOutgoing(outboxKey, id, { prepared: content });
+        }
+        if (
+          owner.current !== outboxKey ||
+          useGemieOutbox.getState().lanes.get(outboxKey)?.[0]?.message.id !== id
+        ) {
+          updateOutgoing(outboxKey, id, { state: 'waiting' });
+          return;
+        }
+        if (isEmptyContent(content)) {
+          updateOutgoing(outboxKey, id, { prepared: undefined, state: 'failed' });
+          return;
+        }
+        host.onTurnStart?.();
+        const outcome =
+          failedTurn?.userMessageId === id
+            ? await retry()
+            : await append({ ...head.message, content }, head.options);
+        if (outcome === 'sent') removeOutgoing(outboxKey, id);
+        else updateOutgoing(outboxKey, id, { state: 'failed' });
+      } catch {
+        updateOutgoing(outboxKey, id, { state: 'failed' });
+        if (owner.current === outboxKey) toast.error(labels.sendFailed);
+      }
+    })();
+  }, [
+    head,
+    createConversation,
+    groupIds,
+    recipient,
+    agentId,
+    user?.id,
+    outgoing.length,
+    queueMessages,
+    isLoading,
+    conversationFetching,
+    conversation,
+    conversationQueryLoading,
+    conversationQueryError,
+    pendingInitialMessage,
+    conversationId,
+    outboxKey,
+    messages,
+    failedTurn,
+    upload,
+    labels,
+    host,
+    append,
+    retry,
   ]);
 
   // Actions
@@ -341,7 +529,11 @@ export function useConversationThread({
       attachments?: GemieAttachment[],
       options?: SendOptions,
     ): Promise<boolean> => {
-      if ((!content.trim() && !attachments?.length) || isLoading) return false;
+      if (!content.trim() && !attachments?.length) return false;
+      if (queueMessages) {
+        return enqueueOutgoing(outboxKey, content, attachments, options);
+      }
+      if (isLoading) return false;
       const draft = useComposerDraftStore.getState().address(conversationId ?? null);
 
       host.onTurnStart?.();
@@ -360,11 +552,12 @@ export function useConversationThread({
       // is `errored` — the turn stays in the thread with its error and a retry,
       // and the composer stays clear because the text is already on screen.
       if (outcome === 'failed') {
-        useComposerDraftStore.getState().restore(draft, {
+        useComposerDraftStore.getState().restoreFailed(draft, {
           text: content,
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
+          ...(options?.replyTo && { replyTo: options.replyTo }),
         });
         toast.error(labels.sendFailed);
         return false;
@@ -373,14 +566,36 @@ export function useConversationThread({
       releaseAttachments(attachments ?? []);
       return true;
     },
-    [isLoading, append, conversationId, host, labels, upload],
+    [queueMessages, outboxKey, isLoading, append, conversationId, host, labels, upload],
+  );
+
+  const sendRichMessage = useCallback(
+    (media: ChatMessageMedia, options?: SendOptions) => {
+      if (!queueMessages || !isChatMessageMedia(media)) return false;
+      const destination = provisionalDestination.current;
+      return enqueueOutgoing(
+        destination ?? outboxKey,
+        '',
+        [],
+        options,
+        !conversationId && !ephemeral && destination === null,
+        media.type === 'poll' ? pollDefinition(media) : media,
+      );
+    },
+    [queueMessages, outboxKey, conversationId, ephemeral],
   );
 
   const startConversation = useStartConversation({ agentId });
   const createNewConversation = useCallback(
-    (text: string, attachments?: GemieAttachment[], options?: SendOptions) =>
-      startConversation(text, { attachments, options }),
-    [startConversation],
+    (text: string, attachments?: GemieAttachment[], options?: SendOptions) => {
+      if (!queueMessages) return startConversation(text, { attachments, options });
+      if (!text.trim() && !attachments?.length) return Promise.resolve(false);
+      const destination = provisionalDestination.current;
+      return Promise.resolve(
+        enqueueOutgoing(destination ?? outboxKey, text, attachments, options, destination === null),
+      );
+    },
+    [queueMessages, outboxKey, startConversation],
   );
 
   /**
@@ -398,11 +613,15 @@ export function useConversationThread({
 
   /** Leave this thread for an empty one. Nothing is deleted: the conversation stays in the list. */
   const startOver = useCallback(() => {
+    if (!conversationId) {
+      const drafts = useComposerDraftStore.getState();
+      drafts.discardMessageTargets(drafts.address(null));
+    }
     void stop();
     setMessages([]);
     clearFailedTurn();
     host.closeConversation?.();
-  }, [stop, setMessages, clearFailedTurn, host]);
+  }, [conversationId, stop, setMessages, clearFailedTurn, host]);
 
   /**
    * Rewrite a user turn: cut the thread back to it and send the new version.
@@ -418,6 +637,7 @@ export function useConversationThread({
       newContent: EditedContent,
       options?: SendOptions,
       attachments?: GemieAttachment[],
+      editing?: DraftEdit,
     ): Promise<boolean> => {
       // Truncate to messages before the edited one, then re-send.
       // setMessages eagerly syncs messagesRef so append reads truncated history.
@@ -455,7 +675,9 @@ export function useConversationThread({
         return idx < 0 ? prev : prev.slice(0, idx);
       });
 
-      const outcome = await append({ role: 'user', content }, options);
+      const originalOptions =
+        options?.replyTo === original.replyTo ? options : { ...options, replyTo: original.replyTo };
+      const outcome = await append({ role: 'user', content }, originalOptions);
 
       // append rolls back to the truncated list; only this scope still knows what
       // was cut, so it restores the rest and returns the edit to the composer.
@@ -464,11 +686,13 @@ export function useConversationThread({
       // the composer gets the text, and the attachments added while editing.
       if (outcome === 'failed') {
         setMessages(beforeEdit);
-        useComposerDraftStore.getState().restore(draft, {
+        useComposerDraftStore.getState().restoreFailed(draft, {
           text: typeof newContent === 'string' ? newContent : getTextFromContent(content),
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
+          ...(original.replyTo && { replyTo: original.replyTo }),
+          ...(editing && { editing }),
         });
         toast.error(labels.sendFailed);
         return false;
@@ -527,10 +751,14 @@ export function useConversationThread({
    */
   const retryFailedTurn = useCallback(async (): Promise<boolean> => {
     if (isLoading) return false;
+    if (head?.state === 'failed') {
+      updateOutgoing(outboxKey, head.message.id, { state: 'waiting' });
+      return true;
+    }
     host.onTurnStart?.();
     const outcome = await retry();
     return outcome !== 'failed';
-  }, [isLoading, retry, host]);
+  }, [isLoading, retry, host, head, outboxKey]);
 
   /**
    * Empty the thread — on the server first, then on screen.
@@ -562,6 +790,7 @@ export function useConversationThread({
    * screen's own list is all there is and the local reset is the whole job.
    */
   const clearConversation = useCallback(async (): Promise<boolean> => {
+    const draft = useComposerDraftStore.getState().address(conversationId ?? null);
     if (isLoading && !(await stop())) {
       toast.error(labels.conversationClearFailed);
       return false;
@@ -576,22 +805,40 @@ export function useConversationThread({
       }
     }
 
+    clearOutgoing(outboxKey);
+    useComposerDraftStore.getState().discardMessageTargets(draft);
     setMessages([]);
     // The message the error hung under is gone with the rest.
     clearFailedTurn();
     return true;
-  }, [isLoading, stop, conversationId, clearMessages, setMessages, clearFailedTurn, labels]);
+  }, [
+    isLoading,
+    stop,
+    conversationId,
+    clearMessages,
+    setMessages,
+    clearFailedTurn,
+    labels,
+    outboxKey,
+  ]);
 
-  // True while loading conversation messages (initial fetch or seeded→full upgrade)
+  // A cached or just-fetched transcript reaches the stream in the sync effect.
+  // Keep the thread skeleton until that hand-off has produced its first rows.
   const conversationLoading =
-    conversationQueryLoading ||
-    (conversationFetching && (!conversation?.messages || conversation.messages.length === 0));
+    visibleMessages.length === 0 &&
+    (conversationQueryLoading ||
+      (conversationFetching &&
+        (conversation?.messages === undefined || !!conversation.lastMessage)) ||
+      (conversation?.messages?.some((message) => message?.role && message.content !== undefined) ??
+        false));
 
   return {
     // State
     conversationId,
     conversation,
-    messages,
+    messages: visibleMessages,
+    transcriptMessages: messages,
+    queueMessages,
     isLoading,
     composerPhase,
     conversationLoading,
@@ -599,6 +846,7 @@ export function useConversationThread({
 
     // Actions
     sendMessage,
+    sendRichMessage,
     createNewConversation,
     ensureConversation,
     startOver,
@@ -617,7 +865,16 @@ export function useConversationThread({
     agentRun,
     approvals,
     settleApproval,
-    failedTurn,
+    failedTurn:
+      failedTurn ??
+      (head?.state === 'failed'
+        ? {
+            userMessageId: head.message.id,
+            anchorMessageId: head.message.id,
+            retryable: true,
+            partial: false,
+          }
+        : null),
     retryFailedTurn,
   };
 }

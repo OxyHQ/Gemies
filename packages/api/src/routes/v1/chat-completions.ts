@@ -1,4 +1,6 @@
-import { usableMessageId } from '../../domain/conversation.js';
+import { usesReplyBubbles } from '../../lib/chat/reply-bubbles.js';
+import { withMessageReply, resolveMessageReply } from '../../lib/chat/message-reply.js';
+import { type MessageReply, usableMessageId } from '../../domain/conversation.js';
 import { approvalReplyChannel } from '../../lib/approvals/channel-reply.js';
 import { chatActionApprovalGate, type ActionApprovalGate } from '../../lib/approvals/policy.js';
 import { wakeActionApprovals } from '../../lib/approvals/worker.js';
@@ -17,6 +19,7 @@ import { recordToolResults } from '../../db/chat/messageRepository.js';
 import { listGroupMembers } from '../../db/chat/conversationMemberRepository.js';
 import { isGemieConversation } from '../../db/chat/gemieConversationRepository.js';
 import { serveGroupTurn } from '../../lib/chat/group-turn-http.js';
+import { InvalidChatMedia, normalizeChatMedia } from '../../domain/chat-media.js';
 import { conversationReactionContext } from '../../lib/chat/reaction-context.js';
 import { holdConversationActivity } from '../../lib/chat/activity.js';
 import { getDb } from '../../db/index.js';
@@ -180,6 +183,13 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
   try {
     log.v1.info('Request received');
+    try {
+      normalizeChatMedia(req.body?.messages ?? req.body?.input);
+    } catch (error) {
+      if (!(error instanceof InvalidChatMedia)) throw error;
+      res.status(400).json({ error: { message: error.message, type: 'invalid_request_error', param: 'messages', code: 'invalid_chat_media' } });
+      return;
+    }
     if (req.user?.id && typeof req.body?.conversationId === 'string') {
       releaseActivity = await holdConversationActivity(
         req.user.id,
@@ -200,6 +210,36 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         // A rejected duplicate never owns or finalizes the existing turn.
         controlIdentity = undefined;
         answerTurnControlError(res, error);
+        return;
+      }
+    }
+
+    let replyTo: MessageReply | undefined;
+    if (req.body?.replyTo !== undefined) {
+      const incoming = Array.isArray(req.body.messages) ? req.body.messages.at(-1) : undefined;
+      if (
+        req.user?.id &&
+        !req.serviceApp &&
+        typeof req.body.conversationId === 'string' &&
+        incoming?.role === 'user'
+      ) {
+        replyTo = await resolveMessageReply(
+          getDb(),
+          req.user.id,
+          req.body.conversationId,
+          req.body.replyTo,
+          incoming.id,
+        );
+      }
+      if (!replyTo) {
+        res.status(400).json({
+          error: {
+            type: 'invalid_request_error',
+            code: 'invalid_reply_target',
+            param: 'replyTo',
+            message: 'Select a message in this conversation to reply to.',
+          },
+        });
         return;
       }
     }
@@ -236,6 +276,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           userId: req.user.id,
           conversationId: req.body.conversationId,
           memberAgentIds: members,
+          ...(replyTo && { replyTo }),
           requestId,
           startedAt: requestStartTime,
           signal: providerAbort.signal,
@@ -329,6 +370,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         conversationId,
         agentId: linkedAgent._id,
         assistantMessageId,
+        ...(replyTo && { replyTo }),
         ...(host === undefined ? {} : { originApp: host.app }),
         messages,
         creditReservation: state.creditReservation,
@@ -456,13 +498,15 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         requestId,
         modelId: state.modelId,
         stream: Boolean(body.stream),
+        ...(usesReplyBubbles(body) && { replyLayout: 'bubbles' }),
         agentId: linkedAgent._id,
-        messages,
+        messages: withMessageReply(messages, replyTo),
         signal: providerAbort.signal,
         lifecycle: {
           userId: req.user.id,
           conversationId,
           assistantMessageId,
+          ...(replyTo && { replyTo }),
           messages,
           modelId: state.modelId,
           requestedModel,
@@ -501,6 +545,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
             accessToken: req.accessToken,
             approvalGate,
             isDirectSession: isDirectUserSession,
+            pairedPhones: body.pairedPhones === true && isDirectUserSession && !req.channelContext,
             personPresent,
             // A session acts for the person holding it, and a verified channel for its person; an
             // API key does not.
@@ -594,7 +639,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     const systemMessage = systemPrompt.text + reactionContext;
 
     // Replace or inject system message
-    const rawMessages = [...messages];
+    const rawMessages = [...withMessageReply(messages, replyTo)];
     if (rawMessages.length === 0 || rawMessages[0].role !== 'system') {
       // No system message, add ours at the start
       rawMessages.unshift({ role: 'system', content: systemMessage });
@@ -693,6 +738,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       messages,
       conversationId,
       assistantMessageId,
+      ...(replyTo && { replyTo }),
       ...(host === undefined ? {} : { originApp: host.app }),
       stepBounds: turnStepBounds(hostAwaitsResults(host)),
       ...(activity === undefined ? {} : { activity }),

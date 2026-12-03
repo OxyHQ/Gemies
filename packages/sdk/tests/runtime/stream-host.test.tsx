@@ -66,7 +66,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const host = {
   deviceInfo: vi.fn(async () => ({ platformOS: 'test' })),
-  turnRequest: vi.fn(() => ({ deepResearch: true })),
+  turnRequest: vi.fn((): { deepResearch: boolean; pairedPhones?: boolean } => ({
+    deepResearch: true,
+    pairedPhones: true,
+  })),
   onOutput: vi.fn(),
   onToolResult: vi.fn(),
   onArtifact: vi.fn(),
@@ -116,6 +119,25 @@ afterEach(async () => {
 });
 
 describe('the request a turn makes', () => {
+  it('keeps successive bubbles in one request and one replayable assistant turn', async () => {
+    host.turnRequest.mockReturnValueOnce({ deepResearch: false });
+    harness.responses.push([
+      content('First thought.'),
+      content('\u2029'),
+      content('A follow-up.'),
+      done,
+    ]);
+    await mount({ conversationId: 'c1', replyLayout: 'bubbles' });
+    await act(async () => {
+      await api.append({ role: 'user', content: 'How did it go?' });
+    });
+    expect(harness.requests).toHaveLength(1);
+    expect(harness.requests[0]?.body.replyLayout).toBe('bubbles');
+    expect(api.messages.filter((message) => message.role === 'assistant')).toMatchObject([
+      { content: 'First thought.\u2029A follow-up.', isStreaming: false },
+    ]);
+  });
+
   it('goes to the product API with the conversation, the agent, the level and the host’s modes', async () => {
     harness.responses.push([content('hi'), done]);
     await mount({ conversationId: 'c1', agentId: 'a1', model: 'high' });
@@ -138,6 +160,7 @@ describe('the request a turn makes', () => {
       model: 'high',
       // Deep research only when on.
       deepResearch: true,
+      pairedPhones: true,
       mcpServerId: 'm1',
       skillIds: ['s'],
     });

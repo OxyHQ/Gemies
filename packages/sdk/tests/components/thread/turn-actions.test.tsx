@@ -15,6 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
+vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
+  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
+}));
 vi.mock('react-native', async () =>
   (await import('../../support/native-module-stubs')).reactNativeModule(platform),
 );
@@ -162,6 +165,9 @@ vi.mock('@oxy.so/bloom/agent-progress', async () => ({
 }));
 vi.mock('@oxy.so/bloom/chat-screen', async () => ({ ChatDateHeader: await stub('DayHeader')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
+vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+  UnreadSeparator: await stub('UnreadSeparator')(),
+}));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
 vi.mock('@oxy.so/bloom/web-search', async () => ({ WebSearch: await stub('WebSearch')() }));
 vi.mock('@oxy.so/bloom/agent-thinking', async () => ({ AgentThinking: await stub('Thinking')() }));

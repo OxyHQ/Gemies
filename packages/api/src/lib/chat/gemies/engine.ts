@@ -279,8 +279,8 @@ async function reply(data: GemieStepData, deps: GemieEngineDeps): Promise<GemieS
     },
   });
   const tokens = data.tokens + outcome.tokensUsed;
-  const content = outcome.response.trim();
-  if (outcome.error !== undefined || content === '') {
+  const content = outcome.response;
+  if (outcome.error !== undefined || !content.trim()) {
     await emit('alia.agent_end', {
       consultId: replyId,
       status: 'failed',

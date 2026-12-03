@@ -17,7 +17,8 @@ import { Platform } from 'react-native';
  * suspended frame. Rendered before it has loaded, it suspends: wrap it in a `Suspense` whose
  * fallback is the surface's skeleton.
  *
- * A native bundle holds every module already, so there it loads at once, as a static import would.
+ * Native already has the code on disk. Evaluate it when the surface opens so its dependencies
+ * do not run during application launch.
  */
 export type Preloadable<P extends object> = ((props: P) => ReactElement) & {
   preload: () => Promise<unknown>;
@@ -48,7 +49,6 @@ export function preloadable<P extends object>(
     const [ready] = useState(() => loaded);
     return createElement((ready ?? Lazy) as ComponentType<P>, props);
   }
-  if (Platform.OS !== 'web') preload().catch(() => {});
   return Object.assign(Component, { preload });
 }
 

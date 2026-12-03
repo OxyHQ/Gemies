@@ -11,6 +11,7 @@
  */
 
 import { messageFailureOf } from '../domain/conversation.js';
+import { modelMediaText } from '../domain/chat-media.js';
 import type { ModelMessage } from 'ai';
 import { turnContentText } from '@gemies/server/internal';
 import type { ResolvedFiles } from './files/person-files.js';
@@ -98,6 +99,8 @@ export function convertToAISDKMessages(
         result.push({
           role: 'user',
           content: msg.content.flatMap((part): readonly unknown[] => {
+            const description = modelMediaText(part);
+            if (description) return [{ type: 'text', text: description }];
             if (part.type === 'image_url' && part.image_url?.url) {
               return [{ type: 'image', image: part.image_url.url }];
             }
@@ -303,9 +306,11 @@ export function priorToolCallsOf(
  */
 function assistantContent(content: ChatMessage['content']): ChatMessage['content'] {
   if (!Array.isArray(content)) return content || '';
-  return content.map((part) =>
-    messageFailureOf([part])
+  return content.map((part) => {
+    const text = modelMediaText(part);
+    if (text) return { type: 'text', text };
+    return messageFailureOf([part])
       ? { type: 'text', text: '(The task the person asked for could not be finished.)' }
-      : part,
-  );
+      : part;
+  });
 }

@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio", "remote-notification"]
+        "UIBackgroundModes": ["audio", "voip", "remote-notification"]
       }
     },
     "android": {
@@ -21,6 +21,10 @@
       },
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.WRITE_CALENDAR"
+      ],
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -45,7 +49,7 @@
         "react-native-audio-api",
         {
           "iosMicrophonePermission": "Allow Gemies to hear what you dictate and what you say in voice calls.",
-          "iosBackgroundMode": false,
+          "iosBackgroundMode": true,
           "androidForegroundService": false,
           "androidPermissions": [
             "android.permission.RECORD_AUDIO",
@@ -60,6 +64,28 @@
         {
           "photosPermission": "Allow Gemies to attach photos to your messages.",
           "cameraPermission": "Allow Gemies to take photos for your messages."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow the Gemies you choose to find contacts by name on this device."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Allow the Gemies you choose to read calendar events on this device.",
+          "remindersPermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow the Gemies you choose to get this device’s location while Gemies is open.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
         }
       ],
       "expo-secure-store",

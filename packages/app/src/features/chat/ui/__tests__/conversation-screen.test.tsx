@@ -1,4 +1,5 @@
 import React from 'react';
+import { ALIA_GEMIE_ID } from '@gemies/sdk/model';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +28,13 @@ const world = vi.hoisted(() => ({
 }));
 
 const openAgentEditor = vi.hoisted(() => vi.fn());
+const router = vi.hoisted(() => ({
+  canGoBack: vi.fn(),
+  back: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('@/features/chat/runtime/use-open-agent-editor', () => ({
   useOpenAgentEditor: () => openAgentEditor,
 }));
@@ -40,7 +48,22 @@ vi.mock('@gemies/sdk', async () => {
       world.props = props;
       return ReactModule.createElement('GemieChatContent', null);
     },
-    GemieParticipants: (props: object) => ReactModule.createElement('Participants', props),
+    GemieVoiceButton: 'GemieVoiceButton',
+    gemieParticipantsTitle: (
+      participants: { leadPending?: boolean; lead: { name: string } } | undefined,
+      { title, onPress }: { title?: string; onPress?: () => void },
+    ) => {
+      const visible = participants && !participants.leadPending;
+      return {
+        title: title ?? (visible ? participants.lead.name : undefined),
+        titleVisual: visible
+          ? ReactModule.createElement('Participants', { participants })
+          : undefined,
+        onPressTitle: visible ? onPress : undefined,
+        titleAlign: 'center',
+        titleLayout: 'stacked',
+      };
+    },
   };
 });
 vi.mock('@/shared/ui/page-chrome', async () => {
@@ -49,8 +72,8 @@ vi.mock('@/shared/ui/page-chrome', async () => {
     ShellPageHeader: (props: object) => ReactModule.createElement('ShellPageHeader', props),
   };
 });
-vi.mock('@gemies/sdk/model', () => ({
-  ALIA_GEMIE_ID: 'alia-gemie-id',
+vi.mock('@gemies/sdk/model', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@gemies/sdk/model')>()),
   // The real rule, kept small: a level is sent as itself, a connected device model too.
   resolveModeSelection: (stored: string | null | undefined, ids: string[] | undefined) => {
     const ok =
@@ -70,6 +93,10 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 vi.mock('@oxy.so/bloom/composer-panel', () => ({
   ComposerPanelStatusTab: (props: object) => React.createElement('StatusTab', props),
 }));
+vi.mock('@oxy.so/bloom/button', async () =>
+  (await import('@/shared/testing/bloom-button-stub')).buttonModule(),
+);
+vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 34, left: 0, right: 0 }),
 }));
@@ -105,9 +132,6 @@ vi.mock('@/features/chat/runtime/use-app-voice-options', () => ({
   useAppVoiceOptions: () => ({ canStartVoice: () => null }),
 }));
 vi.mock('@/features/chat/runtime/use-credit-warnings', () => ({ useCreditWarnings: () => {} }));
-vi.mock('@/features/chat/runtime/use-local-models-invite', () => ({
-  useLocalModelsInvite: () => {},
-}));
 vi.mock('@/features/chat/runtime/use-suggestions', () => ({
   useWelcomeSuggestions: () => ({
     data: [{ suggestionId: 's1', text: 'Plan my week', isTemplate: false }],
@@ -163,6 +187,12 @@ function mount(props: React.ComponentProps<typeof ConversationScreen> = {}) {
   return (renderer as unknown as ReactTestRenderer).root;
 }
 const content = () => world.props as Record<string, any>;
+const headerOf = (chat: object = {}) =>
+  content().chrome(chat).header as
+    | React.ReactElement<
+        React.ComponentProps<typeof import('@/shared/ui/page-chrome').ShellPageHeader>
+      >
+    | undefined;
 
 beforeEach(() => {
   world.props = null;
@@ -178,6 +208,11 @@ beforeEach(() => {
   world.setChatId.mockClear();
   world.setGhostMode.mockClear();
   world.signIn.mockClear();
+  openAgentEditor.mockClear();
+  router.canGoBack.mockReset();
+  router.back.mockClear();
+  router.push.mockClear();
+  router.replace.mockClear();
   act(() => renderer?.unmount());
   renderer = undefined;
 });
@@ -261,44 +296,159 @@ describe('the breadcrumb', () => {
     expect(content().chrome({}).title).toBe('chat.newChat');
   });
 
-  it('puts the SDK’s participants in the header once there is a conversation, and draws no title of its own there', () => {
+  it('uses the SDK’s centered, stacked identity and keeps the chat actions in the header', () => {
     mount({ conversationId: 'c1', agentName: 'Atlas' });
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
-    const header = content().chrome({ participants, hasMessages: true })
-      .header as React.ReactElement<{ title: React.ReactElement<Record<string, unknown>> }>;
-    expect(header.props.title.props).toMatchObject({ participants });
-    // The actions travel in the header: a container given its own draws no breadcrumb row.
-    expect(header.props).toHaveProperty('actions');
+    const chat = { participants, hasMessages: true };
+    const header = headerOf(chat);
+    expect(header?.props).toMatchObject({
+      title: 'Atlas',
+      titleAlign: 'center',
+      titleLayout: 'stacked',
+      navigationButton: 'back',
+      titleVisual: { props: { participants } },
+    });
+    const slot = header?.props.actions;
+    const actions =
+      typeof slot === 'function'
+        ? (slot({ compact: false, spacious: true }) as React.ReactElement<React.PropsWithChildren>)
+            .props.children
+        : null;
+    expect(React.Children.toArray(actions).at(-1)).toMatchObject({ props: { chat } });
+  });
+
+  it('uses the group’s saved name with its available profiles and without any', () => {
+    world.title = 'Trip to Lugo';
+    const group = [
+      { id: 'a1', name: 'Atlas' },
+      { id: 'a2', name: 'Nadia' },
+    ] as never;
+    const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
+    mount({ conversationId: 'c1', group });
+    expect(headerOf({ participants })?.props).toMatchObject({
+      title: 'Trip to Lugo',
+      titleVisual: { props: { participants } },
+    });
+
+    mount({ conversationId: 'c1', group: [] });
+    expect(headerOf({ participants })?.props).toMatchObject({
+      title: 'Trip to Lugo',
+      titleVisual: undefined,
+    });
+    expect(content().group).toEqual([]);
   });
 
   it('opens the lead’s editor from the header avatar: an agent’s, Alia’s on her gemie, no group’s', () => {
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
     mount({ conversationId: 'c1', agentId: 'a1', agentName: 'Atlas' });
-    const header = content().chrome({ participants, hasMessages: true })
-      .header as React.ReactElement<{ title: React.ReactElement<{ onPress?: () => void }> }>;
-    header.props.title.props.onPress?.();
+    headerOf({ participants })?.props.onPressTitle?.();
     expect(openAgentEditor).toHaveBeenCalledWith('a1');
 
     mount({ conversationId: 'c1' });
-    const alia = content().chrome({ participants, hasMessages: true })
-      .header as React.ReactElement<{ title: React.ReactElement<{ onPress?: () => void }> }>;
-    alia.props.title.props.onPress?.();
+    headerOf({ participants })?.props.onPressTitle?.();
     // Her identity locked, the person's own accounts on her (ADR 0035).
-    expect(openAgentEditor).toHaveBeenLastCalledWith('alia-gemie-id');
+    expect(openAgentEditor).toHaveBeenLastCalledWith(ALIA_GEMIE_ID);
 
     mount({ conversationId: 'c1', group: [{ id: 'a1', name: 'Atlas' }] as never });
-    const room = content().chrome({ participants, hasMessages: true })
-      .header as React.ReactElement<{ title: React.ReactElement<{ onPress?: () => void }> }>;
-    expect(room.props.title.props.onPress).toBeUndefined();
+    expect(headerOf({ participants })?.props.onPressTitle).toBeUndefined();
   });
 
-  it('is drawn at once while the route resolves the conversation: its header, the chat told to wait', () => {
+  it('returns to the preceding route or takes a direct link back to the app', () => {
+    mount({ conversationId: 'c1' });
+    const onBack = headerOf()?.props.onBack;
+    expect(onBack).toBeDefined();
+    router.canGoBack.mockReturnValueOnce(true);
+    onBack?.();
+    expect(router.back).toHaveBeenCalledOnce();
+    expect(router.replace).not.toHaveBeenCalled();
+    router.canGoBack.mockReturnValueOnce(false);
+    onBack?.();
+    expect(router.replace).toHaveBeenCalledWith('/(app)');
+  });
+
+  it('starts the available SDK voice call from the trailing button and retains compact actions', () => {
+    const startVoice = vi.fn();
+    mount({ conversationId: 'c1', agentId: 'a1' });
+    const chat = { startVoice };
+    const chrome = content().chrome(chat);
+    const slot = headerOf(chat)?.props.actions;
+    expect(typeof slot).toBe('function');
+    const actions = (slot as (options: object) => React.ReactElement<React.PropsWithChildren>)({
+      compact: true,
+      spacious: false,
+    });
+    const items = React.Children.toArray(actions.props.children) as React.ReactElement<
+      Record<string, any>
+    >[];
+    expect(items).toHaveLength(2);
+    expect(items[0]?.props.chat).toBe(chat);
+    expect(items[0]?.props.compact).toBe(true);
+    items[0]?.props.onOpenNotifications();
+    expect(router.push).toHaveBeenCalledWith('/(app)/notifications');
+    const phone = items[1]!;
+    expect(phone.type).toBe('GemieVoiceButton');
+    expect(phone.props).toMatchObject({
+      agentId: 'a1',
+      testID: 'conversation-start-voice',
+    });
+    phone.props.onPress();
+    expect(chrome.voiceInHeader).toBe(true);
+    expect(startVoice).toHaveBeenCalledOnce();
+    expect(content().chrome({}).voiceInHeader).toBe(false);
+    mount();
+    expect(content().chrome(chat).voiceInHeader).toBe(false);
+  });
+
+  it('shows the phone in the header before the first turn of a direct Gemie chat', () => {
+    mount({ agentId: 'a1', agentName: 'Atlas' });
+    const chat = { hasMessages: false, startVoice: vi.fn() };
+    expect(headerOf(chat)).toBeDefined();
+    expect(content().chrome(chat).voiceInHeader).toBe(true);
+    mount();
+    expect(headerOf({ hasMessages: false })).toBeUndefined();
+    expect(content().chrome({ hasMessages: false }).voiceInHeader).toBe(false);
+  });
+
+  it('keeps the phone in the same position when the SDK reports a busy conversation', () => {
+    mount({ conversationId: 'c1', agentId: 'a1' });
+    const startVoice = vi.fn();
+    const trailingButton = (voiceBusy: boolean) => {
+      const chat = { startVoice, voiceBusy };
+      expect(content().chrome(chat).voiceInHeader).toBe(true);
+      const slot = headerOf(chat)?.props.actions;
+      const actions = (slot as (options: object) => React.ReactElement<React.PropsWithChildren>)({
+        compact: true,
+        spacious: false,
+      });
+      return React.Children.toArray(actions.props.children).at(-1) as React.ReactElement<
+        Record<string, unknown>
+      >;
+    };
+    const idle = trailingButton(false);
+    const busy = trailingButton(true);
+    expect(busy.type).toBe(idle.type);
+    expect(busy.props).toMatchObject({
+      testID: idle.props.testID,
+      onPress: idle.props.onPress,
+      disabled: true,
+    });
+    expect(idle.props.disabled).toBe(false);
+  });
+
+  it('uses cached participants in the header while the route resolves the conversation', () => {
     mount({ agentId: 'a1', agentName: 'Atlas', loading: true });
     expect(content().loading).toBe(true);
+    const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
+    expect(headerOf({ participants })?.props.titleVisual).toMatchObject({
+      props: { participants },
+    });
+  });
+
+  it('uses the known route name until there is an agent id', () => {
+    mount({ agentName: 'Atlas', loading: true });
     const header = content().chrome({ hasMessages: false }).header as React.ReactElement<{
       title: unknown;
     }>;
-    // The name the route knows, not the lead's profile (the chat is still reading it).
     expect(header.props.title).toBe('Atlas');
   });
 
@@ -428,6 +578,8 @@ describe('the frame', () => {
     mount({ conversationId: 'c1', agentId: 'a1', agentName: 'Atlas' });
     expect(content()).toMatchObject({ bubbles: true });
     mount({ conversationId: 'c1' });
+    expect(content()).toMatchObject({ bubbles: false });
+    mount({ conversationId: 'c1', agentId: ALIA_GEMIE_ID });
     expect(content()).toMatchObject({ bubbles: false });
   });
 

@@ -21,6 +21,7 @@ const world = vi.hoisted(() => ({
   call: null as null | { conversationId?: string },
 }));
 
+vi.mock('../../src/lib/clipboard', () => ({ copyText: vi.fn(async () => true) }));
 vi.mock('react-native', async () => ({
   ...(await import('../support/style-stubs')).reactNativeStyles,
   View: 'View',
@@ -44,7 +45,10 @@ vi.mock('../../src/components/GemieParticipants', () => ({
 }));
 vi.mock('../../src/runtime/agents', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAgentProfile: () => ({ value: undefined, isLoading: false }),
+  useAgentProfile: (id?: string) => ({
+    value: id ? { id, name: 'Pepe', starters: [] } : undefined,
+    isLoading: false,
+  }),
   useAgentFeatures: () => ({ value: undefined, isLoading: false }),
 }));
 vi.mock('../../src/runtime/oxy-files', () => ({ useDocumentUpload: () => async () => 'file-1' }));
@@ -53,6 +57,7 @@ vi.mock('@oxy.so/bloom/agent-avatar', () => ({
   avatarBodyHex: () => '#00c972',
   resolveAvatarCharacter: (character: unknown) => character,
 }));
+vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiFileTextLine', () => ({ RiFileTextLine: () => null }));
 vi.mock('@oxy.so/services/ui/client', async () => ({
   ...(await import('../support/app-assertion-host')).hostWithoutAppAssertion,
@@ -78,19 +83,24 @@ vi.mock('../../src/components/InertWhen', () => ({
   InertWhen: ({ children }: { children?: unknown }) => children,
 }));
 vi.mock('@oxy.so/bloom/button', () => ({
-  Button: (props: { onPress?: () => void }) => {
-    world.startVoice = props.onPress ?? null;
-    return null;
-  },
+  Button: Object.assign(
+    (props: { onPress?: () => void }) => {
+      world.startVoice = props.onPress ?? null;
+      return null;
+    },
+    { Group: ({ children }: { children?: React.ReactNode }) => children },
+  ),
 }));
 vi.mock('@oxy.so/bloom/ai-chat', () => ({
   AiChatContainer: ({
+    actions,
     composer,
     children,
   }: {
+    actions: React.ReactNode;
     composer: React.ReactNode;
     children: React.ReactNode;
-  }) => React.createElement('Container', null, children, composer),
+  }) => React.createElement('Container', null, actions, children, composer),
 }));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   AvatarFlightLayer: () => null,
@@ -126,7 +136,13 @@ vi.mock('@oxy.so/bloom/icons/RiImageLine', () => ({ RiImageLine: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
 vi.mock('../../src/components/GemieComposer', () => ({
   // The mic button the chat offers an empty composer.
-  GemieComposer: ({ emptyAction }: { emptyAction?: React.ReactNode }) => emptyAction ?? null,
+  GemieComposer: ({
+    emptyAction,
+    dictationDisabled,
+  }: {
+    emptyAction?: React.ReactNode;
+    dictationDisabled?: boolean;
+  }) => React.createElement('TextComposer', { dictationDisabled }, emptyAction),
 }));
 vi.mock('../../src/components/GemieGroupWelcome', () => ({ GemieGroupWelcome: () => null }));
 vi.mock('../../src/components/VoiceModeIcon', () => ({ VoiceModeIcon: () => null }));
@@ -231,6 +247,7 @@ describe('the voice call of the conversation view', () => {
 
     expect(world.created).toEqual([]);
     expect(world.call?.conversationId).toBe('c1');
+    expect(renderer?.root.findAllByType('TextComposer' as never)).toHaveLength(0);
   });
 
   it('lives in a conversation made when the call starts, on a chat that has none', async () => {
@@ -249,6 +266,8 @@ describe('the voice call of the conversation view', () => {
     await press();
 
     expect(world.created).toEqual([{ agentId: 'agent-1' }]);
+    expect(world.call).toMatchObject({ participant: { id: 'agent-1', name: 'Pepe' } });
+    expect(renderer?.root.findByType('TextComposer' as never).props.dictationDisabled).toBe(true);
   });
 
   it('is not offered in a group: a call has one gemie, and a group’s turns are its members’', async () => {

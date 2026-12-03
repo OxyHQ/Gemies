@@ -82,11 +82,12 @@ export function useStartConversation({ agentId }: { agentId?: string } = {}) {
       // A refusal was already told (useCreateConversation's toast): the draft comes back.
       const conversation = await createConversation({ agentId }).catch(() => undefined);
       if (conversation === undefined) {
-        useComposerDraftStore.getState().restore(draft, {
+        useComposerDraftStore.getState().restoreFailed(draft, {
           text,
           attachments,
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
+          ...(options?.replyTo && { replyTo: options.replyTo }),
         });
         return false;
       }
@@ -97,6 +98,7 @@ export function useStartConversation({ agentId }: { agentId?: string } = {}) {
         attachments,
         mcpServerId: options?.mcpServerId ?? null,
         skillNames: options?.skillNames ?? [],
+        ...(options?.replyTo && { replyTo: options.replyTo }),
       });
       host.openConversation?.(conversation.id);
       return true;

@@ -30,35 +30,9 @@ export type { LocalRuntimeConsent } from './local-runtime-migration';
 /** Ollama's own OpenAI-compatible surface, which is the common case. */
 export const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1';
 
-/**
- * Whether the person has been asked, and what they said.
- *
- * Three states rather than a boolean, because "not yet asked" and "asked and
- * said no" must not look the same: the first should still be offered, the
- * second must never be offered again.
- */
 interface LocalRuntimeState {
-  /**
-   * Nothing touches `localhost` until this is `granted`.
-   *
-   * The probe is one request from the person's own browser to their own
-   * machine, which is cheap and reveals nothing to anyone else — but it is
-   * still their machine, and Chrome is moving toward prompting for local
-   * network access itself. A browser permission dialog arriving with no
-   * context is worse than being asked in the product first, so the product
-   * asks first and the probe waits.
-   */
+  /** Only Settings can grant access to probe this device for models. */
   consent: LocalRuntimeConsent;
-  /**
-   * Whether the invite has already been put in front of this person.
-   *
-   * Separate from `consent` because dismissing a card is not an answer:
-   * recording a stray tap as `declined` would be a permanent no nobody gave,
-   * and recording nothing brought the card back on every launch. This records
-   * only that the question was ASKED, so it is asked once and the setting still
-   * offers what was never answered.
-   */
-  inviteSeen: boolean;
   endpoint: string;
   /** Stable across reconnects and app launches; how other devices name this one. */
   runtimeId: string;
@@ -67,7 +41,6 @@ interface LocalRuntimeState {
   /** Last known model list, so the picker has something before the first probe. */
   models: string[];
   setConsent: (consent: LocalRuntimeConsent) => void;
-  markInviteSeen: () => void;
   setEndpoint: (endpoint: string) => void;
   setLabel: (label: string) => void;
   setModels: (models: string[]) => void;
@@ -77,13 +50,11 @@ export const useLocalRuntimeStore = create<LocalRuntimeState>()(
   persist(
     (set) => ({
       consent: 'unasked',
-      inviteSeen: false,
       endpoint: DEFAULT_LOCAL_ENDPOINT,
       runtimeId: createRandomUuid(),
       label: '',
       models: [],
       setConsent: (consent) => set({ consent }),
-      markInviteSeen: () => set({ inviteSeen: true }),
       setEndpoint: (endpoint) => set({ endpoint }),
       setLabel: (label) => set({ label }),
       setModels: (models) => set({ models }),

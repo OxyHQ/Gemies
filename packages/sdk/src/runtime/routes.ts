@@ -44,6 +44,8 @@ export const API_ROUTES = {
     /** Its own marks: `{ pinned?, favorite? }`. */
     marks: (id: string) => `/v1/conversations/${id}`,
     vote: (id: string, messageId: string) => `/v1/conversations/${id}/messages/${messageId}/vote`,
+    pollVote: (id: string, messageId: string) =>
+      `/v1/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/poll-vote`,
     react: (id: string, messageId: string) =>
       `/v1/conversations/${id}/messages/${messageId}/reactions`,
     /** Mint (`POST { ttlHours }`) or revoke (`DELETE`) the conversation's read-only share link. */

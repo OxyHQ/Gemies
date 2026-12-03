@@ -59,6 +59,25 @@ describe('what the durable copy keeps of a conversation', () => {
     expect(kept?.content).toEqual([{ type: 'text', text: 'what is this' }]);
   });
 
+  it('rehydrates bounded polls with the reader’s vote, contacts and places', () => {
+    const cards = [
+      {
+        type: 'poll',
+        question: 'When?',
+        options: [
+          { id: 'a', label: 'Today', votes: 1, selected: true },
+          { id: 'b', label: 'Tomorrow', votes: 0, selected: false },
+        ],
+      },
+      { type: 'contact', name: 'A', phone: '12345' },
+      { type: 'location', latitude: 0, longitude: 0 },
+    ];
+    const content = [...cards, { type: 'image_url', image_url: { url: 'data:omitted' } }];
+    expect(
+      trimConversationMessages(record([message('cards', { content })])).messages[0]?.content,
+    ).toEqual(cards);
+  });
+
   it('at most 150 KB, dropping the oldest messages first', () => {
     const big = Array.from({ length: 30 }, (_, i) =>
       message(`m${i}`, { content: 'x'.repeat(10_000) }),

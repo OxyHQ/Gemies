@@ -4,3 +4,19 @@
  * leaf: imports nothing.
  */
 export const ALIA_GEMIE_ID = '01a1cf00-cecf-7a24-868b-42b452105a6f';
+
+/** Older Alia messages and activity frames used a symbolic id or no actor id. */
+export function canonicalGemieId(agentId: string | null): string {
+  return agentId === null || agentId === 'alia' ? ALIA_GEMIE_ID : agentId;
+}
+
+/** An outgoing call to another Gemie. Talking to Alia uses her inline voice mode. */
+export function isGemieCall(agentId: string | undefined): boolean {
+  return canonicalGemieId(agentId ?? null) !== ALIA_GEMIE_ID;
+}
+
+export function isDirectGemie(actorId: string | null, directGemieId: string | undefined): boolean {
+  return (
+    directGemieId === undefined || canonicalGemieId(actorId) === canonicalGemieId(directGemieId)
+  );
+}

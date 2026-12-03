@@ -1,0 +1,10 @@
+{
+  "name": "gemies-bloom",
+  "version": "1.0.0",
+  "private": true,
+  "codegenConfig": {
+    "name": "BloomIslands",
+    "type": "modules",
+    "android": { "javaPackageName": "so.oxy.bloom.islands" }
+  }
+}

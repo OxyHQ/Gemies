@@ -13,6 +13,8 @@
  * checkpointed declines and journaled tool outputs.
  */
 
+import type { MessageReply } from '../../../domain/conversation.js';
+import { quotedContext } from '../message-reply.js';
 import type { RoomDecision, RoomSelectionInput, RoomSpeakerDecision } from './decision.js';
 import { validateRoomDecision } from './decision.js';
 import {
@@ -108,6 +110,7 @@ export interface TranscriptRow {
   readonly role: string;
   readonly content: unknown;
   readonly agentName: string | null;
+  readonly replyTo?: MessageReply;
   readonly agentId?: string | null;
   readonly seq?: number | null;
   readonly createdAt?: Date;
@@ -704,12 +707,15 @@ async function speak(input: {
     const asRow = (row: TranscriptRow): GroupInputMessage => ({
       id: row.clientMessageId ?? row.id,
       reactions: row.reactions,
+      replyTo: row.replyTo,
       role: row.role,
       content: row.content,
       agentInfo:
         row.agentName === null ? null : { id: row.agentId ?? undefined, name: row.agentName },
     });
     const history = historyForMembers(rows.slice(0, triggerIndex + 1).map(asRow), info.id);
+    const replyTo = rows[triggerIndex]?.replyTo;
+    if (replyTo) history.push({ role: 'user', content: quotedContext(replyTo) });
     const currentRows = rows
       .slice(triggerIndex + 1)
       .filter((row) => row.clientMessageId !== replyId);
@@ -777,8 +783,8 @@ async function speak(input: {
     effects = (await toolExecution?.settle()) ?? [];
     const passed = !selectedRoom && gate.finish();
 
-    const content = result.response.trim();
-    if (result.error !== undefined || content === '') {
+    const content = selectedRoom ? result.response : result.response.trim();
+    if (result.error !== undefined || !content.trim()) {
       if (effects.length) return await post(turnActionReceipt(effects, true));
       return await fail({ code: 'agent_unavailable' });
     }

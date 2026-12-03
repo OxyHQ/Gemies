@@ -1,0 +1,37 @@
+public struct SuggestionRow: Codable {
+  let id: String
+  let before: String
+  let match: String
+  let after: String
+  let selected: Bool
+}
+
+public struct ComposerSuggestions: View {
+  let rows: [SuggestionRow]
+  let onPick: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      for row in rows {
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .center, spacing: .none) {
+            Text(row.before, Text(row.match).foreground(.primary).weight(.medium), row.after)
+            .font(.sm)
+            .lines(1)
+          }
+          .padding(.horizontal, "6")
+          .padding(.vertical, .xs)
+          .frame(width: .full, minHeight: "30")
+          .background(row.selected ? "accent" : "transparent")
+          .corner("3xl")
+          .role(.button)
+          .onPress { onPick(row.id) }
+        }
+        .frame(width: .full)
+        .corner("3xl")
+        .id(row.id)
+      }
+    }
+    .role(.list)
+  }
+}

@@ -144,6 +144,33 @@ describe('runTextToolFallback', () => {
     expect(res._written.join('')).not.toContain('DSML');
   });
 
+  it('keeps the complete streamed reply when a bubble reply runs a withheld call', async () => {
+    const execute = vi.fn().mockResolvedValue('result');
+    const res = createMockRes();
+    const firstBubble = 'I’ll check.\u2029This may take a moment.';
+    mockStreamText.mockReturnValue(followUpStream('I found an answer.\u2029Here it is.'));
+    const result = await runTextToolFallback({
+      assistantResponse: firstBubble,
+      withheldToolMarkup: DSML_CALL,
+      preserveStreamedReply: true,
+      toolInvocations: [],
+      tools: { testTool: { execute } } as unknown as ToolSet,
+      baseConfig: { messages: [] },
+      res: res as never,
+      requestId: 'r',
+      modelId: 'm',
+      resolved: { provider: 'openai', modelId: 'gpt-4o' },
+    });
+    const followUp = res._written
+      .filter((line) => line.startsWith('data: {'))
+      .map((line) => JSON.parse(line.slice(6)).choices[0].delta.content ?? '')
+      .join('');
+    expect(followUp).toBe('\n\nI found an answer.\u2029Here it is.');
+    expect(result.assistantResponse).toBe(firstBubble + followUp);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(mockStreamText).toHaveBeenCalledOnce();
+  });
+
   it('shows nothing of a withheld DSML call it cannot run', async () => {
     const execute = vi.fn();
     const toolInvocations: ToolInvocation[] = [];

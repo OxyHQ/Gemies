@@ -47,6 +47,7 @@ vi.mock('@oxy.so/bloom/settings-modal', async () => {
     },
   };
 });
+vi.mock('@/features/connections/ui/devices-section', () => ({ DevicesSection: () => null }));
 vi.mock('@/features/settings/ui/general-section', () => ({
   GeneralSection: () => null,
 }));
@@ -106,6 +107,8 @@ function Harness() {
 beforeEach(() => {
   state.authenticated = true;
   state.opens = [];
+  state.props = null;
+  state.committed = null;
   state.close.mockClear();
 });
 afterEach(() => act(() => renderer?.unmount()));
@@ -118,35 +121,59 @@ function mount() {
     );
   });
 }
-it('commits compact page mode before first deep link and every reopen', () => {
+async function openSettings(page?: string, params?: Record<string, string>) {
+  act(() => actions.open(page, params));
+  await act(() => vi.dynamicImportSettled());
+}
+
+it('keeps the dialog off the initial render', () => {
   mount();
-  act(() => actions.open());
+  expect(state.props).toBeNull();
+  expect(state.opens).toHaveLength(0);
+});
+
+it('honours a close during the first open before the dialog module is ready', async () => {
+  mount();
+  act(() => {
+    actions.open();
+    actions.close();
+  });
+  await act(() => vi.dynamicImportSettled());
+  expect(state.opens).toHaveLength(0);
+  await openSettings('general');
+  expect(state.opens).toHaveLength(1);
+});
+
+it('commits compact page mode before first deep link and every reopen', async () => {
+  mount();
+  await openSettings();
   expect(state.opens.at(-1)).toEqual({
     page: 'general',
     initialView: 'navigation',
   });
-  act(() => actions.open('external-agents'));
+  await openSettings('external-agents');
   expect(state.opens.at(-1)).toEqual({ page: 'external-agents', initialView: 'page' });
   act(() => actions.close());
-  act(() => actions.open());
-  act(() => actions.open('external-agents'));
+  await openSettings();
+  await openSettings('external-agents');
   expect(state.opens.at(-1)).toEqual({ page: 'external-agents', initialView: 'page' });
 });
-it('does not expose private sections or deep links to a signed-out account', () => {
+it('does not expose private sections or deep links to a signed-out account', async () => {
   state.authenticated = false;
   mount();
-  act(() => actions.open('external-agents'));
+  await openSettings('external-agents');
   expect(state.props.pages['external-agents']).toBeUndefined();
   expect(state.props.pages.connectors).toBeUndefined();
   expect(state.opens.at(-1).page).toBe('general');
 });
-it('retains the parameters a deep link opened a page with', () => {
+it('retains the parameters a deep link opened a page with', async () => {
   mount();
-  act(() => actions.open('skills', { id: 'pdf-forms' }));
+  await openSettings('skills', { id: 'pdf-forms' });
   expect(actions.params).toEqual({ id: 'pdf-forms' });
 });
-it('hands off SDK surfaces only after modal exit completes', () => {
+it('hands off SDK surfaces only after modal exit completes', async () => {
   mount();
+  await openSettings();
   const account = vi.fn();
   act(() => actions.afterClose(account));
   expect(state.close).toHaveBeenCalledOnce();

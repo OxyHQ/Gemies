@@ -13,7 +13,7 @@ import {
   useComposerDraftStore,
   useDraftAddress,
 } from '../runtime/composer-draft-store';
-import type { SendOptions } from '../runtime/types';
+import type { ChatMessageMedia, MessageReply, SendOptions } from '../runtime/types';
 import type { ConversationThread } from '../runtime/use-conversation-thread';
 import { useTurnEdit } from '../runtime/use-turn-edit';
 import type { GemieAttachment, GemieSuggestion } from '../types';
@@ -24,11 +24,13 @@ import { useFocusWhenPresented } from './useFocusWhenPresented';
 export interface GemieTurn {
   text: string;
   images?: ReadonlyArray<string>;
+  media?: ChatMessageMedia;
 }
 
 export interface UseChatComposerOptions {
   conversationId: string | undefined;
   thread: ConversationThread;
+  loadingHistory: boolean;
   /** Nothing is stored: the first turn is sent without creating a conversation (ghost mode). */
   ephemeral: boolean;
   /** The composer is closed (the usage limit): nothing may be sent. */
@@ -86,6 +88,7 @@ function dataUrlAttachment(url: string, index: number): GemieAttachment {
 export function useChatComposer({
   conversationId,
   thread,
+  loadingHistory,
   ephemeral,
   closed,
   onWrite,
@@ -138,6 +141,7 @@ export function useChatComposer({
   );
   const edit = useTurnEdit({ target, messages, turnOptionsOf, onEditMessage: editMessage });
   const { editing } = edit;
+  const { sendRichMessage } = thread;
 
   // ── Sending ──
   // A turn goes into the open conversation; with none open, it creates one and is sent from it —
@@ -152,13 +156,14 @@ export function useChatComposer({
 
   // The first turn of an empty chat goes to the host when it asked for it; every other turn is
   // sent here.
-  const firstTurn = messages.length === 0;
+  const firstTurn = messages.length === 0 && !loadingHistory;
   /** What leaves the empty chat with its first message: a group's members, or the greeting's lead. */
   const firstFlights = useMemo(
     () => (group === undefined ? [leadToProfile(lead)] : groupFirstSend(group)),
     [group, lead],
   );
   const startsElsewhere = onStart !== undefined && firstTurn;
+  const firstFlight = useRef<Promise<unknown> | null>(null);
   const submitTurn = useCallback(
     async (text: string, attachments: GemieAttachment[] = [], options?: SendOptions) => {
       onWrite();
@@ -173,7 +178,15 @@ export function useChatComposer({
         return;
       }
       // The greeting leaves with the first turn: measure it before it does.
-      if (firstTurn) await flights.launch(firstFlights);
+      if (firstTurn) {
+        const flight = firstFlight.current ?? flights.launch(firstFlights);
+        firstFlight.current = flight;
+        try {
+          await flight;
+        } finally {
+          if (firstFlight.current === flight) firstFlight.current = null;
+        }
+      }
       await sendTurn(text, attachments, options);
     },
     [startsElsewhere, onStart, firstTurn, flights, firstFlights, sendTurn, onWrite],
@@ -184,13 +197,56 @@ export function useChatComposer({
   useEffect(() => {
     if (!initialTurn || initialSent.current) return;
     initialSent.current = true;
-    void sendTurn(initialTurn.text, initialTurn.images?.map(dataUrlAttachment));
-  }, [initialTurn, sendTurn]);
+    if (initialTurn.media) sendRichMessage(initialTurn.media);
+    else void sendTurn(initialTurn.text, initialTurn.images?.map(dataUrlAttachment));
+  }, [initialTurn, sendTurn, sendRichMessage]);
+
+  const submitRichMessage = useCallback(
+    async (media: ChatMessageMedia) => {
+      if (closed || editing || !thread.queueMessages) return false;
+      if (!isAuthenticated && onSignInRequired) {
+        onSignInRequired();
+        return false;
+      }
+      onWrite();
+      if (startsElsewhere) {
+        onStart({ text: '', media });
+        await flights.launch(firstFlights);
+        return true;
+      }
+      const options = draft.replyTo ? { ...turnOptions, replyTo: draft.replyTo } : turnOptions;
+      const accepted = sendRichMessage(media, options);
+      if (accepted && draft.replyTo)
+        useComposerDraftStore.getState().setReplyTo(address, undefined);
+      return accepted;
+    },
+    [
+      closed,
+      editing,
+      thread.queueMessages,
+      isAuthenticated,
+      onSignInRequired,
+      onWrite,
+      startsElsewhere,
+      onStart,
+      flights,
+      firstFlights,
+      turnOptions,
+      draft.replyTo,
+      sendRichMessage,
+      address,
+    ],
+  );
 
   const submit = useCallback(
     async (value: string) => {
       const text = value.trim();
-      if ((!text && photos.length === 0) || isLoading || closed) return;
+      if (
+        (!text && photos.length === 0) ||
+        (isLoading && (!thread.queueMessages || editing !== undefined)) ||
+        closed
+      )
+        return;
       // An edit rewrites the question's words; an attachment alone does not make a replacement.
       if (editing !== undefined && !text) return;
       // Signed out: the host asks for the sign-in instead of firing a request that would 401. The
@@ -202,18 +258,24 @@ export function useChatComposer({
       const attachments = photos.length > 0 ? photos : undefined;
       // Cleared optimistically: the send path restores text, attachments and the turn's connector
       // and skills to this draft if the request fails.
-      useComposerDraftStore.getState().clear(address);
+      const drafts = useComposerDraftStore.getState();
+      // Enter and the send button can both fire before React has drawn the cleared field.
+      if (value === draft.text && drafts.drafts[address.target ?? ''] !== draft) return;
+      drafts.clear(address);
+      const options = draft.replyTo ? { ...turnOptions, replyTo: draft.replyTo } : turnOptions;
       try {
-        if (editing !== undefined) await edit.submit(text, turnOptions, attachments);
-        else await submitTurn(text, attachments, turnOptions);
+        if (editing !== undefined) await edit.submit(text, options, attachments);
+        else await submitTurn(text, attachments, options);
       } catch (err) {
         // Nothing was sent (the photos could not be read): keep the draft.
-        useComposerDraftStore.getState().restore(address, { text: value, attachments: photos });
+        useComposerDraftStore.getState().restoreFailed(address, { ...draft, text: value });
         reportError(err instanceof Error ? err.message : 'Could not attach the photos');
       }
     },
     [
+      draft,
       photos,
+      thread.queueMessages,
       isLoading,
       closed,
       editing,
@@ -272,6 +334,17 @@ export function useChatComposer({
   useEffect(() => {
     if (editingId !== undefined) inputRef.current?.focus();
   }, [editingId]);
+  const startReply = useCallback(
+    (reply: MessageReply) => {
+      useComposerDraftStore.getState().setReplyTo(address, reply);
+      inputRef.current?.focus();
+    },
+    [address],
+  );
+  const cancelReply = useCallback(() => {
+    useComposerDraftStore.getState().setReplyTo(address, undefined);
+    inputRef.current?.focus();
+  }, [address]);
   const { onKeyPress: onSuggestionKeyPress } = suggestions;
   const cancelEdit = edit.cancel;
   const onKeyPress = useCallback(
@@ -283,13 +356,21 @@ export function useChatComposer({
         cancelEdit();
         return;
       }
+      if (draft.replyTo && event.nativeEvent.key === 'Escape') {
+        event.preventDefault();
+        cancelReply();
+        return;
+      }
       onSuggestionKeyPress(event);
     },
-    [editing, cancelEdit, onSuggestionKeyPress],
+    [editing, cancelEdit, draft.replyTo, cancelReply, onSuggestionKeyPress],
   );
 
   return {
     text: draft.text,
+    replyTo: draft.replyTo,
+    startReply,
+    cancelReply,
     setText,
     photos,
     addAttachment,
@@ -301,6 +382,7 @@ export function useChatComposer({
     firstTurn,
     sendTurn,
     submit,
+    submitRichMessage,
     regenerate,
     suggestions: { ...suggestions, onPick: pickSuggestion },
     inputRef,

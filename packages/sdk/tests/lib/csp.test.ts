@@ -35,7 +35,10 @@ describe('@gemies/sdk/csp', () => {
       ),
     );
     expect(named.length).toBeGreaterThan(0);
-    expect(named.filter(({ origin }) => !declared.has(origin))).toEqual([]);
+    // Opening a Maps link is navigation. It never grants Google API, image or script access.
+    expect(named.filter(({ origin }) => !declared.has(origin))).toEqual([
+      { file: 'src/lib/chat-card-destinations.ts', origin: 'https://www.google.com' },
+    ]);
   });
 
   it('declares where the voice worklets come from', () => {

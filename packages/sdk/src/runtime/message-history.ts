@@ -1,3 +1,4 @@
+import { isChatMessageMedia, pollDefinition } from './message-media';
 import type { Message, ToolInvocation } from './types';
 
 /** Message shape accepted by the chat-completions endpoint. */
@@ -24,7 +25,11 @@ function formatOutboundMessage(message: Message): OutboundMessage {
   const outbound: OutboundMessage = {
     id: message.id,
     role: message.role,
-    content: message.content,
+    content: Array.isArray(message.content)
+      ? message.content.map((part) =>
+          isChatMessageMedia(part) && part.type === 'poll' ? pollDefinition(part) : part,
+        )
+      : message.content,
   };
 
   if (message.role === 'assistant' && message.toolInvocations?.length) {

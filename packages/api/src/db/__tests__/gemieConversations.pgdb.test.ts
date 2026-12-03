@@ -132,7 +132,7 @@ describe('one conversation per person and pair', () => {
 });
 
 describe('a chain of several turns, on Postgres', () => {
-  it('stores the whole conversation, each gemie as itself, readable as the view reads it', async () => {
+  it('keeps the exchange in the private thread and the original DM with its lead', async () => {
     await createConversation(db, {
       oxyUserId: USER,
       conversationId: 'chat',
@@ -159,7 +159,9 @@ describe('a chain of several turns, on Postgres', () => {
       runTurn: async (turn) => {
         if (turn.agent._id === LUMEN.id) {
           const said = JSON.parse(turn.task.slice(turn.task.lastIndexOf('): ') + 3)) as string;
-          return { response: `About "${said}": yes.`, tokensUsed: 10, creditsCharged: 1 };
+          const response = `About "${said}": yes.`;
+          turn.observer?.onTextDelta?.(response);
+          return { response, tokensUsed: 10, creditsCharged: 1 };
         }
         pepeTurns += 1;
         if (pepeTurns < 3) {
@@ -200,10 +202,12 @@ describe('a chain of several turns, on Postgres', () => {
       // The person is told in their chat, as a gemie posts there on its own.
       tellPerson: async (input: {
         userId: string;
+        agentId: string;
         conversationId: string;
         content: string;
         key: string;
       }) => {
+        expect(input.agentId).toBe(PEPE.id);
         const stored = await real.storeReply({
           userId: input.userId,
           conversationId: input.conversationId,
@@ -243,6 +247,25 @@ describe('a chain of several turns, on Postgres', () => {
     expect(chat.map((m) => [m.role, m.content, m.agentInfo?.id])).toEqual([
       ['assistant', 'Lumen and I agree: take it.', PEPE.id],
     ]);
+    expect(await listGroupMembers(db, USER, 'chat')).toEqual([]);
+    expect(await listGroupMembers(db, USER, conversationId)).toEqual([PEPE.id, LUMEN.id]);
+    expect(
+      events
+        .filter((event) => event.event === 'alia.agent_start')
+        .map((event) => [event.conversationId, event.data.agent]),
+    ).toEqual([
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+    ]);
+    expect(
+      events
+        .filter((event) => event.event === 'alia.agent_delta')
+        .map((event) => event.conversationId),
+    ).toEqual([conversationId, conversationId, conversationId]);
     // Its preview and the conversation between gemies moved with what was said.
     const [row] = await db
       .select()

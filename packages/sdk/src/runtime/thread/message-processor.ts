@@ -24,17 +24,23 @@ export interface ProcessedMessage {
 function processForApp(content: string): ProcessedMessage {
   // Remove Telegram-specific tags and title tags
   const cleanedText = content
-    .replace(/\[(?:ALIA_)?REACT:[^\]]+\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGIMAGE[^\]]*\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGLINKS[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TGLINKS\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGDOC[^\]]*\]\s*/g, '')
-    .replace(TITLE_STRIP_RE, '')
-    .trim();
+    .replace(/\[(?:ALIA_)?REACT:[^\]]+\][^\S\u2029]*/g, '')
+    .replace(/\[(?:ALIA_)?TGIMAGE[^\]]*\][^\S\u2029]*/g, '')
+    .replace(/\[(?:ALIA_)?TGLINKS[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TGLINKS\][^\S\u2029]*/g, '')
+    .replace(/\[(?:ALIA_)?TGDOC[^\]]*\][^\S\u2029]*/g, '')
+    .replace(TITLE_STRIP_RE, '');
+
+  // A trailing paragraph separator delivers a bubble before the next token arrives.
+  const boundary = cleanedText.lastIndexOf('\u2029');
+  const text =
+    boundary < 0
+      ? cleanedText.trim()
+      : cleanedText.slice(0, boundary + 1).trimStart() + cleanedText.slice(boundary + 1).trimEnd();
 
   // App-specific components like [COMPACTLIST], [BANNER], etc. are kept
   // They will be rendered by the Markdown component
   return {
-    text: cleanedText,
+    text,
     components: [], // Could extract components here if needed
   };
 }

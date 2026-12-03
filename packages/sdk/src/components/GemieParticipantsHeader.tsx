@@ -1,27 +1,52 @@
-import { AiChatHeader } from '@oxy.so/bloom/ai-chat';
+import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
+import { Button } from '@oxy.so/bloom/button';
+import { RiMenuLine } from '@oxy.so/bloom/icons/RiMenuLine';
+import { PageHeader } from '@oxy.so/bloom/page-header';
 import { memo } from 'react';
 import type { GemieChatParticipants } from '../lib/participants';
-import { GemieParticipants } from './GemieParticipants';
+import { gemieParticipantsTitle, type GemieParticipantsTitleOptions } from './GemieParticipants';
 
-export interface GemieParticipantsHeaderProps {
+export interface GemieParticipantsHeaderProps extends GemieParticipantsTitleOptions {
   participants: GemieChatParticipants;
-  /** Pressing the participants. Omitted, every avatar in it waves. */
-  onPress?: () => void;
 }
 
-/**
- * The conversation's header inside Bloom's AI chat shell: the participants as its title, in
- * Bloom's `AiChatHeader`, between the shell's own navigation and panel buttons on a compact
- * screen. A host puts this in `chrome.header` instead of drawing a title of its own. Outside a
- * shell it is the participants alone.
- */
+/** The participants and the compact chat shell's navigation and panel controls. */
 export const GemieParticipantsHeader = memo(function GemieParticipantsHeader({
   participants,
-  onPress,
+  ...options
 }: GemieParticipantsHeaderProps) {
+  const shell = useAiChatShell();
   return (
-    <AiChatHeader>
-      <GemieParticipants participants={participants} onPress={onPress} />
-    </AiChatHeader>
+    <PageHeader
+      {...gemieParticipantsTitle(participants, options)}
+      leading={
+        shell?.compact && shell.navCollapsed && shell.hasNav ? (
+          <Button.Group>
+            <Button
+              iconOnly
+              leadingIcon={RiMenuLine}
+              accessibilityLabel={shell.labels.openNavigation}
+              onPress={shell.openNav}
+            />
+          </Button.Group>
+        ) : undefined
+      }
+      actions={
+        shell?.compact && shell.hasPanel ? (
+          <Button.Group>
+            <Button
+              iconOnly
+              leadingIcon={shell.panelIcon}
+              accessibilityLabel={shell.labels.openPanel(shell.panelLabel)}
+              onPress={shell.openPanel}
+            />
+          </Button.Group>
+        ) : undefined
+      }
+      onBack={null}
+      scrim="none"
+      sticky={false}
+      safeArea={false}
+    />
   );
 });

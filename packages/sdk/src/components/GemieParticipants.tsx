@@ -1,5 +1,5 @@
 /**
- * The conversation's participants: Bloom's `AgentProfile` with `[lead, ...joined]` (ADR 0020 §7).
+ * The conversation's participants in Bloom's PageHeader (ADR 0020 §7).
  *
  * Who is in a conversation is known when it opens: its lead, a group's members, or the two gemies
  * of a conversation between gemies (ADR 0042). Nobody joins a chat mid-turn any more — a gemie that
@@ -7,19 +7,22 @@
  * never joined. A GROUP's first message flies its members' avatars out of the empty chat into it
  * (`groupFirstSend`), Bloom's own multi-agent choreography.
  *
- * This is the ONLY file that draws `AgentProfile` (`one-thread.test.tsx` holds it), so the header
- * of the sheet, the screen and the Alia app are one header.
+ * The sheet, the screen and the app share the same visual and title props.
  */
 
-import { AgentProfile } from '@oxy.so/bloom/agent-reply';
+import { AgentAvatar } from '@oxy.so/bloom/agent-avatar';
 import { type AvatarFlightSpec, avatarJoinFlights } from '@oxy.so/bloom/avatar-flight';
+import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
+import { PageHeader, type PageHeaderProps } from '@oxy.so/bloom/page-header';
 import { memo, useMemo } from 'react';
+import { View } from 'react-native';
 import { ANCHORS, useGemieFlights } from '../lib/flights';
 import type { GemieChatParticipants, GemieParticipant } from '../lib/participants';
-import { useConversationActivityText } from '../realtime/activity-text';
 
 /** How long the answering member's avatar takes to land on its reply. */
 const REPLY_LANDING_MS = 800;
+/** The vector artwork has a transparent margin around its silhouette. */
+const HEADER_AVATAR_SIZE = 80;
 
 /**
  * A group's first message, as Bloom's multi-agent chat flies it: the member that answers first
@@ -45,41 +48,106 @@ export function groupFirstSend(members: readonly GemieParticipant[]): AvatarFlig
   ];
 }
 
-export interface GemieParticipantsProps {
-  participants: GemieChatParticipants;
-  /** Pressing the profile. Omitted, every avatar in it waves. */
+export interface GemieParticipantsTitleOptions {
+  /** A named group's title, or a fallback when its profiles are unavailable. */
+  title?: string;
+  /** Opens the participants' profile from the whole identity. */
   onPress?: () => void;
+  titleAccessibilityLabel?: string;
 }
 
-const noop = () => undefined;
+type GemieParticipantsTitleProps = Pick<
+  PageHeaderProps,
+  | 'title'
+  | 'titleVisual'
+  | 'titleAppearance'
+  | 'titleLayout'
+  | 'titleAlign'
+  | 'titleReveal'
+  | 'titleAccessibilityLabel'
+  | 'onPressTitle'
+>;
 
-/**
- * The header's participants: the lead's avatar above its name, with the others in the conversation
- * ("Pepe + Lumen"). Place it in the chat's chrome; it is the conversation's title.
- */
+function visibleMembers(
+  participants: GemieChatParticipants | null | undefined,
+): GemieParticipant[] {
+  if (!participants || participants.leadPending) return [];
+  return participants.directGemieId === undefined
+    ? [participants.lead, ...participants.joined]
+    : [participants.lead];
+}
+
+/** Spread this identity into an existing PageHeader. Its host supplies the navigation and actions. */
+export function gemieParticipantsTitle(
+  participants: GemieChatParticipants | null | undefined,
+  { title, onPress, titleAccessibilityLabel }: GemieParticipantsTitleOptions = {},
+): GemieParticipantsTitleProps {
+  const members = visibleMembers(participants);
+  const label = title?.trim() || members.map(({ name }) => name).join(' + ') || undefined;
+  return {
+    title: label,
+    titleVisual:
+      participants && members.length > 0 ? (
+        <GemieParticipantsVisual participants={participants} />
+      ) : undefined,
+    titleAppearance: 'capsule',
+    titleLayout: 'stacked',
+    titleAlign: 'center',
+    titleReveal: 'always',
+    titleAccessibilityLabel: titleAccessibilityLabel ?? label,
+    onPressTitle: members.length > 0 ? onPress : undefined,
+  };
+}
+
+export interface GemieParticipantsProps extends GemieParticipantsTitleOptions {
+  participants: GemieChatParticipants;
+}
+
+/** A standalone participants header. Use gemieParticipantsTitle inside another PageHeader. */
 export const GemieParticipants = memo(function GemieParticipants({
   participants,
-  onPress,
+  ...options
 }: GemieParticipantsProps) {
-  const flights = useGemieFlights();
-  // WhatsApp's header: the names give way to what one of them is doing, while they do it.
-  const activity = useConversationActivityText(participants.conversationId);
-  const agents = useMemo(
-    () =>
-      [participants.lead, ...participants.joined].map((agent) => ({
-        id: agent.id,
-        name: agent.name,
-        avatar: agent.character,
-      })),
-    [participants],
-  );
   return (
-    <AgentProfile
-      agents={agents}
-      {...(activity === null ? {} : { label: activity })}
-      onPress={onPress ?? noop}
-      avatarRef={flights?.anchor(ANCHORS.profile)}
-      avatarHidden={flights?.isLanding(ANCHORS.profile)}
+    <PageHeader
+      {...gemieParticipantsTitle(participants, options)}
+      onBack={null}
+      scrim="none"
+      sticky={false}
+      safeArea={false}
     />
+  );
+});
+
+const GemieParticipantsVisual = memo(function GemieParticipantsVisual({
+  participants,
+}: {
+  participants: GemieChatParticipants;
+}) {
+  const flights = useGemieFlights();
+  const members = useMemo(() => visibleMembers(participants), [participants]);
+  const [lead] = members;
+  return (
+    <View
+      ref={flights?.anchor(ANCHORS.profile)}
+      collapsable={false}
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ opacity: flights?.isLanding(ANCHORS.profile) ? 0 : 1 }}
+      testID="gemie-participants-visual"
+    >
+      {lead && members.length === 1 ? (
+        <AgentAvatar character={lead.character} size={HEADER_AVATAR_SIZE} />
+      ) : (
+        <AvatarGroup
+          layout="conversation"
+          items={members.map(({ id, name, character }) => ({ id, name, character, kind: 'bot' }))}
+          size={HEADER_AVATAR_SIZE}
+          overflow="count"
+        />
+      )}
+    </View>
   );
 });

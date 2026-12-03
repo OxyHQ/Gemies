@@ -68,10 +68,7 @@ describe('the thread renders Bloom AI Chat turns', () => {
   it('reveals only a turn that has just arrived', () => {
     const animateProps = code.match(/animate=\{[^}]*\}/g) ?? [];
 
-    expect(animateProps).toHaveLength(2);
-    for (const prop of animateProps) {
-      expect(prop).toBe('animate={isNew}');
-    }
+    expect(animateProps).toEqual(['animate={isNew}', 'animate={isNew && !deliverBubbles}']);
   });
 
   it('leaves the entrance to Bloom alone, with no second one on the row', () => {

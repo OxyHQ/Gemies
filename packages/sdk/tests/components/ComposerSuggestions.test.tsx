@@ -29,6 +29,7 @@ vi.mock('@oxy.so/bloom/typography', async () => {
 });
 
 import { ComposerSuggestions } from '../../src/components/ComposerSuggestions';
+import { ComposerSuggestionsSurface } from '../../src/components/ComposerSuggestionsSurface';
 import { composerCompletions } from '../../src/lib/suggestions';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -94,5 +95,37 @@ describe('ComposerSuggestions', () => {
       );
     });
     expect((renderer as TestRenderer.ReactTestRenderer).toJSON()).toBeNull();
+  });
+
+  it('resolves the current template by ID and ignores an outdated native or DOM pick', () => {
+    const onPick = vi.fn();
+    const first = { id: 'old', text: 'First suggestion' };
+    const template = { id: 'current', text: 'Plan a trip to [place]', template: true };
+    act(() => {
+      renderer = TestRenderer.create(
+        <ComposerSuggestions
+          completions={composerCompletions('', [first], [])}
+          selected={-1}
+          onPick={onPick}
+        />,
+      );
+    });
+    const view = renderer as TestRenderer.ReactTestRenderer;
+    act(() => {
+      view.update(
+        <ComposerSuggestions
+          completions={composerCompletions('', [template], [])}
+          selected={-1}
+          onPick={onPick}
+        />,
+      );
+    });
+    const surface = view.root.findByType(ComposerSuggestionsSurface);
+    act(() => {
+      surface.props.onPick(first.id);
+      surface.props.onPick(template.id);
+    });
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0]?.[0]).toBe(template);
   });
 });

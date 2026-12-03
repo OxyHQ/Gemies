@@ -1,0 +1,165 @@
+import { avatarBodyHex, resolveAvatarCharacter } from '@oxy.so/bloom/agent-avatar';
+import { CallMinimisedPill, CallScreen } from '@oxy.so/bloom/call-ui';
+import { Button } from '@oxy.so/bloom/button';
+import { RiCollapseDiagonalLine } from '@oxy.so/bloom/icons/RiCollapseDiagonalLine';
+import { PageHeader } from '@oxy.so/bloom/page-header';
+import { useTheme } from '@oxy.so/bloom/theme';
+import { useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { CallPresentation } from './CallPresentation';
+import { CallBackdropContext } from './call-backdrop-context';
+import { AmbientField, type AmbientFieldProps } from '../AmbientField';
+import { useLabels } from '../../lib/labels';
+import { groupParticipants, type GemieParticipant } from '../../lib/participants';
+import { GemieFlightsProvider } from '../../lib/flights';
+import { gemieParticipantsTitle } from '../GemieParticipants';
+
+export interface GemieCallScreenProps {
+  participant: GemieParticipant;
+  answered: boolean;
+  agentState?: AmbientFieldProps['agentState'];
+  waveAmplitude?: AmbientFieldProps['waveAmplitude'];
+  reconnecting?: boolean;
+  isMuted: boolean;
+  outputMuted: boolean;
+  onToggleMute: () => void;
+  onToggleOutput: () => void;
+  onEnd: () => void;
+  notice?: string | null;
+}
+
+function elapsed(seconds: number): string {
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return [pad(Math.floor(seconds / 60)), pad(seconds % 60)].join(':');
+}
+
+/** The voice session owns the call. Expanding or minimising it only changes its Bloom surface. */
+export function GemieCallScreen({
+  participant,
+  answered,
+  agentState,
+  waveAmplitude,
+  reconnecting = false,
+  isMuted,
+  outputMuted,
+  onToggleMute,
+  onToggleOutput,
+  onEnd,
+  notice,
+}: GemieCallScreenProps) {
+  const { t, voiceControls } = useLabels();
+  const { isDark } = useTheme();
+  const participants = useMemo(() => groupParticipants([participant]), [participant]);
+  const [minimised, setMinimised] = useState(false);
+  const setPanelBackdrop = useContext(CallBackdropContext);
+  const backdrop = useMemo(
+    () => <AmbientField waveAmplitude={waveAmplitude} agentState={agentState} isDarkMode={isDark} />,
+    [waveAmplitude, agentState, isDark],
+  );
+  useLayoutEffect(() => {
+    if (!minimised || !setPanelBackdrop) return;
+    setPanelBackdrop(backdrop);
+    return () => setPanelBackdrop(null);
+  }, [minimised, backdrop, setPanelBackdrop]);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!answered) return;
+    const pickedUp = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - pickedUp) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [answered]);
+
+  const duration = answered ? elapsed(seconds) : undefined;
+  const calling = t('voice.call.dialing');
+  const status = reconnecting ? 'reconnecting' : answered ? 'active' : 'calling';
+  const accentColor = avatarBodyHex(resolveAvatarCharacter(participant.character));
+  const labels = {
+    mute: voiceControls.mute,
+    unmute: voiceControls.unmute,
+    endCall: voiceControls.end,
+  };
+
+  if (minimised) {
+    return (
+      <CallMinimisedPill
+        testID="gemie-call-pill"
+        name={participant.name}
+        surface="app"
+        duration={duration}
+        statusText={reconnecting ? voiceControls.reconnecting : !answered ? calling : undefined}
+        accentColor={accentColor}
+        muted={isMuted}
+        muteDisabled={!answered}
+        onMutedChange={onToggleMute}
+        onExpand={() => setMinimised(false)}
+        onEndCall={onEnd}
+        labels={{ ...labels, expand: t('voice.call.restore') }}
+        style={styles.pill}
+      />
+    );
+  }
+
+  return (
+    <CallPresentation name={participant.name} onMinimise={() => setMinimised(true)}>
+      <CallScreen
+        testID="gemie-call-screen"
+        mode="voice"
+        presentation="immersive"
+        backdrop={backdrop}
+        name={participant.name}
+        surface="app"
+        header={
+          <GemieFlightsProvider value={null}>
+            <PageHeader
+              {...gemieParticipantsTitle(participants)}
+              onBack={null}
+              safeArea={false}
+              sticky={false}
+              scrim="none"
+              leading={
+                <Button
+                  tone="neutral"
+                  appearance="outline"
+                  iconOnly
+                  leadingIcon={RiCollapseDiagonalLine}
+                  accessibilityLabel={t('voice.call.minimize')}
+                  onPress={() => setMinimised(true)}
+                  testID="gemie-call-screen-minimise"
+                />
+              }
+              testID="gemie-call-screen-header"
+            />
+          </GemieFlightsProvider>
+        }
+        accentColor={accentColor}
+        status={status}
+        duration={duration}
+        notice={notice ?? undefined}
+        labels={{
+          calling,
+          reconnecting: voiceControls.reconnecting,
+        }}
+        controls={{
+          controls: ['output', 'end', 'mute'],
+          disabledControls: answered ? [] : ['output', 'mute'],
+          outputMuted,
+          onOutputMutedChange: onToggleOutput,
+          muted: isMuted,
+          onMutedChange: onToggleMute,
+          onEndCall: onEnd,
+          captions: { output: t('voice.call.audio'), mute: voiceControls.mute },
+          labels: {
+            ...labels,
+            muteOutput: t('voice.call.muteOutput'),
+            unmuteOutput: t('voice.call.unmuteOutput'),
+          },
+          showLabels: true,
+        }}
+      />
+    </CallPresentation>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { alignSelf: 'center', marginVertical: 6 },
+});

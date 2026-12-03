@@ -3,13 +3,18 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  open: true,
+  readAgents: vi.fn(),
   start: vi.fn(),
   close: vi.fn(),
   error: vi.fn(),
   agents: Array.from({ length: 7 }, (_, index) => ({ _id: String(index), name: `Gemie ${index}` })),
 }));
 vi.mock('@/features/agents/runtime/use-my-agents', () => ({
-  useMyAgents: () => ({ value: state.agents }),
+  useMyAgents: () => {
+    state.readAgents();
+    return { value: state.agents };
+  },
 }));
 vi.mock('@/features/agents/runtime/use-start-group', () => ({
   useStartGroup: () => ({ start: state.start, starting: false }),
@@ -19,7 +24,7 @@ vi.mock('@/features/agents/model/identity', () => ({
 }));
 vi.mock('@/features/chat/runtime/ui-store', () => ({
   useUIStore: (selector: (ui: object) => unknown) =>
-    selector({ groupPickerOpen: true, setGroupPickerOpen: state.close }),
+    selector({ groupPickerOpen: state.open, setGroupPickerOpen: state.close }),
 }));
 vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -50,6 +55,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let renderer: ReactTestRenderer;
 beforeEach(() => {
   vi.clearAllMocks();
+  state.open = true;
   state.start.mockResolvedValue(undefined);
   act(() => {
     renderer = create(<GroupPickerDialog />);
@@ -65,6 +71,25 @@ const rows = () =>
 const createAction = () => renderer.root.findByType('Dialog' as never).props.actions[0];
 
 describe('group member selection', () => {
+  it('reads members while open and releases the picker after its dismissal animation', () => {
+    act(() => renderer.unmount());
+    state.readAgents.mockClear();
+    state.open = false;
+    act(() => {
+      renderer = create(<GroupPickerDialog />);
+    });
+    expect(state.readAgents).not.toHaveBeenCalled();
+    state.open = true;
+    act(() => renderer.update(<GroupPickerDialog />));
+    expect(rows()).toHaveLength(state.agents.length);
+    state.open = false;
+    act(() => renderer.update(<GroupPickerDialog />));
+    const dialog = renderer.root.findByType('Dialog' as never);
+    expect(dialog.props.open).toBe(false);
+    act(() => dialog.props.onDismissed());
+    expect(renderer.toJSON()).toBeNull();
+  });
+
   it('selects through List, keeps the six-member limit, and submits the chosen identities once', async () => {
     expect(createAction().disabled).toBe(true);
     for (let index = 0; index < 7; index++) act(() => rows()[index]!.onCheckedChange(true));

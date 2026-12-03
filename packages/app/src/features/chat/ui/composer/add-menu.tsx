@@ -117,10 +117,47 @@ export interface ComposerAddMenu {
   onSelect: (rowId: string) => void;
 }
 
+export function useComposerFiles(addAttachment: (file: GemieAttachment) => void) {
+  const { pickDocument } = useDocumentPicker();
+  const { t } = useTranslation();
+  return useCallback(async () => {
+    const docs = await pickDocument();
+    docs?.forEach((doc) => {
+      // The picker passes the same gate as a drop or a paste. Only on
+      // web is its size the file's own (`File.size`); a native picker
+      // may not know it and reports 0, so there only the ceiling
+      // applies.
+      const verdict = classifyIntake({
+        name: doc.name,
+        mimeType: doc.mimeType,
+        size: doc.size,
+      });
+      if (!verdict.accepted && (Platform.OS === 'web' || verdict.refusal === 'too-large')) {
+        toast.error(
+          verdict.refusal === 'too-large'
+            ? t('composer.fileTooLarge', {
+                name: doc.name,
+                limit: `${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB`,
+              })
+            : t('composer.fileEmpty', { name: doc.name }),
+        );
+        return;
+      }
+      addAttachment({
+        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        uri: doc.uri,
+        type: 'document',
+        name: doc.name,
+        size: doc.size,
+        mimeType: doc.mimeType,
+      });
+    });
+  }, [pickDocument, t, addAttachment]);
+}
+
 export function useComposerAddMenu(options: ComposerAddMenuOptions): ComposerAddMenu {
   const { t } = useTranslation();
   const { pickImage, takePhoto } = useImagePicker();
-  const { pickDocument } = useDocumentPicker();
 
   const {
     addAttachment,
@@ -134,6 +171,7 @@ export function useComposerAddMenu(options: ComposerAddMenuOptions): ComposerAdd
     onToggleConnector,
   } = options;
 
+  const chooseFiles = useComposerFiles(addAttachment);
   const groups = useMemo<ComposerPanelAddMenuGroup[]>(() => {
     const built: ComposerPanelAddMenuGroup[] = [];
     // The template's two groups: "Add" (attachments, then rows with a
@@ -264,38 +302,7 @@ export function useComposerAddMenu(options: ComposerAddMenuOptions): ComposerAdd
           return;
         case ROW.files:
           if (!canAttach) return;
-          void pickDocument().then((docs) => {
-            docs?.forEach((doc) => {
-              // The picker passes the same gate as a drop or a paste. Only on
-              // web is its size the file's own (`File.size`); a native picker
-              // may not know it and reports 0, so there only the ceiling
-              // applies.
-              const verdict = classifyIntake({
-                name: doc.name,
-                mimeType: doc.mimeType,
-                size: doc.size,
-              });
-              if (!verdict.accepted && (Platform.OS === 'web' || verdict.refusal === 'too-large')) {
-                toast.error(
-                  verdict.refusal === 'too-large'
-                    ? t('composer.fileTooLarge', {
-                        name: doc.name,
-                        limit: `${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB`,
-                      })
-                    : t('composer.fileEmpty', { name: doc.name }),
-                );
-                return;
-              }
-              addAttachment({
-                id: `doc-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                uri: doc.uri,
-                type: 'document',
-                name: doc.name,
-                size: doc.size,
-                mimeType: doc.mimeType,
-              });
-            });
-          });
+          void chooseFiles();
           return;
         case ROW.deepResearch:
           toggleMode('deepResearch');
@@ -315,14 +322,12 @@ export function useComposerAddMenu(options: ComposerAddMenuOptions): ComposerAdd
       }
     },
     [
-      addAttachment,
       addImages,
-      t,
       canAttach,
       onOpenCanvas,
       onToggleConnector,
       onToggleSkill,
-      pickDocument,
+      chooseFiles,
       pickImage,
       takePhoto,
       toggleMode,

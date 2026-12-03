@@ -249,6 +249,24 @@ describe('a conversation between two gemies', () => {
 });
 
 describe('what a turn of the chain keeps', () => {
+  it('stores the same Markdown indentation and bubble breaks that it streams to the exchange', async () => {
+    const text = '    const n = 2;\u2029That is the answer.\n';
+    const w = world({
+      lumen: async () => ({ text }),
+      pepe: async () => ({ text: 'Done.' }),
+    });
+    await w.start('Calculate something for me');
+    await w.drain();
+    const between = w.events.filter((event) => event.conversationId === 'between');
+    const deltas = between
+      .filter((event) => event.event === 'alia.agent_delta')
+      .map((event) => event.data.content)
+      .join('');
+    expect(deltas).toBe(text);
+    expect(w.stores.find((input) => input.agentInfo.id === 'lumen')?.content).toBe(text);
+    expect(between.find((event) => event.event === 'alia.agent_end')?.data.content).toBe(text);
+  });
+
   it('stores the canvas the answering gemie drew with its words', async () => {
     const canvas: ToolInvocation = {
       toolCallId: 'c1',

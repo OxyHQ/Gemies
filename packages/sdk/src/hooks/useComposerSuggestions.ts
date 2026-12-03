@@ -61,6 +61,8 @@ export function useComposerSuggestions<T extends GemieSuggestion>({
     [enabled, dismissed, draft, welcome, matches],
   );
 
+  const focused = completions[selected];
+
   const onKeyPress = useCallback(
     (event: TextInputKeyPressEvent) => {
       if (completions.length === 0) return;
@@ -68,17 +70,21 @@ export function useComposerSuggestions<T extends GemieSuggestion>({
       if (key === 'ArrowDown' || key === 'ArrowUp') {
         event.preventDefault();
         const step = key === 'ArrowDown' ? 1 : -1;
-        setSelected((current) => (current + step + completions.length) % completions.length);
-      } else if (key === 'Enter' && selected >= 0) {
+        setSelected((current) => {
+          const count = completions.length;
+          if (current < 0 || current >= count) return step === 1 ? 0 : count - 1;
+          return (current + step + count) % count;
+        });
+      } else if (key === 'Enter' && focused !== undefined) {
         event.preventDefault();
-        onPick(completions[selected]!.suggestion);
+        onPick(focused.suggestion);
       } else if (key === 'Escape') {
         event.preventDefault();
         setDismissed(true);
       }
     },
-    [completions, selected, onPick],
+    [completions.length, focused, onPick],
   );
 
-  return { completions, selected, onKeyPress };
+  return { completions, selected: focused === undefined ? -1 : selected, onKeyPress };
 }

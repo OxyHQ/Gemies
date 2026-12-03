@@ -50,7 +50,7 @@ function MemoryFileRow({
   agentId: string;
   path: string;
   divider: boolean;
-  onForget: (path: string) => void;
+  onForget?: (path: string) => void;
 }) {
   const { t } = useTranslation();
   const { data: document, isPending, isError, refetch } = useAgentMemoryDocument(agentId, path);
@@ -105,7 +105,8 @@ function MemoryFileRow({
             accessibilityLabel={path}
             size="sm"
             value={edit?.draft ?? document.content}
-            onChangeText={handleChange}
+            editable={onForget !== undefined}
+            onChangeText={onForget !== undefined ? handleChange : undefined}
             autoResize
             rows={3}
             maxRows={12}
@@ -115,24 +116,26 @@ function MemoryFileRow({
               {[t(`${K}.changedMeanwhile`), document.content].join('\n\n')}
             </Admonition>
           ) : null}
-          <View style={styles.row}>
-            <Button.Group size="sm" accessibilityLabel={path}>
-              <Button onPress={handleSave} disabled={!dirty || save.isPending}>
-                {conflict ? t(`${K}.saveMineOverIt`) : t('settings.saveButton')}
-              </Button>
-              {conflict ? (
-                <Button onPress={() => setEdit(null)} disabled={save.isPending}>
-                  {t(`${K}.discardMine`)}
+          {onForget ? (
+            <View style={styles.row}>
+              <Button.Group size="sm" accessibilityLabel={path}>
+                <Button onPress={handleSave} disabled={!dirty || save.isPending}>
+                  {conflict ? t(`${K}.saveMineOverIt`) : t('settings.saveButton')}
                 </Button>
-              ) : null}
-              <Button
-                iconOnly
-                leadingIcon={RiDeleteBinLine}
-                accessibilityLabel={`${t(`${K}.forget`)} ${path}`}
-                onPress={() => onForget(path)}
-              />
-            </Button.Group>
-          </View>
+                {conflict ? (
+                  <Button onPress={() => setEdit(null)} disabled={save.isPending}>
+                    {t(`${K}.discardMine`)}
+                  </Button>
+                ) : null}
+                <Button
+                  iconOnly
+                  leadingIcon={RiDeleteBinLine}
+                  accessibilityLabel={`${t(`${K}.forget`)} ${path}`}
+                  onPress={() => onForget(path)}
+                />
+              </Button.Group>
+            </View>
+          ) : null}
         </View>
       )}
     </AgentCreatorField>
@@ -147,10 +150,12 @@ export function AgentMemorySection({
   agentId,
   name,
   title: heading,
+  readOnly = false,
 }: {
   agentId: string;
   name: string;
   title?: string;
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const title = heading ?? t(`${K}.title`);
@@ -206,20 +211,22 @@ export function AgentMemorySection({
               agentId={agentId}
               path={file.path}
               divider={index > 0}
-              onForget={handleForget}
+              onForget={readOnly ? undefined : handleForget}
             />
           ))}
-          <AgentCreatorField label={t(`${K}.forgetAll`)}>
-            <Button
-              size="sm"
-              appearance="outline"
-              tone="danger"
-              leadingIcon={RiDeleteBinLine}
-              onPress={() => handleForget()}
-            >
-              {t(`${K}.forgetAllTitle`, { name })}
-            </Button>
-          </AgentCreatorField>
+          {readOnly ? null : (
+            <AgentCreatorField label={t(`${K}.forgetAll`)}>
+              <Button
+                size="sm"
+                appearance="outline"
+                tone="danger"
+                leadingIcon={RiDeleteBinLine}
+                onPress={() => handleForget()}
+              >
+                {t(`${K}.forgetAllTitle`, { name })}
+              </Button>
+            </AgentCreatorField>
+          )}
         </>
       )}
     </AgentCreatorSection>

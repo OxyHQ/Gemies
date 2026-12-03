@@ -122,13 +122,16 @@ export function GemieChatScreen({
   // this deep in a host's tree, which is why the offset is measured.)
   const share = useShareHandler(onShare);
   const chrome = useCallback<NonNullable<GemieChatContentProps['chrome']>>(
-    ({ hasMessages, startOver, participants, conversationId }) => ({
+    ({ hasMessages, startOver, participants, conversationId, startVoice, voiceBusy }) => ({
+      voiceInHeader: startVoice !== undefined,
       header: (
         <GemieChatHeader
           hasMessages={hasMessages}
           participants={participants}
           onClear={startOver}
           onBack={onBack}
+          startVoice={startVoice}
+          voiceBusy={voiceBusy}
           onShare={share && conversationId !== undefined ? () => share(conversationId) : undefined}
           menu={headerMenu}
           leading={headerLeft}

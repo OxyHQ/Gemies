@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { GemieAttachment } from '../types';
+import type { MessageReply } from './types';
 
 /**
  * What a composer is holding before it is sent: the text, the attachments and
@@ -61,6 +62,8 @@ export interface DraftAddress {
 export interface ComposerDraft {
   text: string;
   attachments: GemieAttachment[];
+  /** The bubble this turn answers, independent of its typed text. */
+  replyTo?: MessageReply;
   /** The connector chosen for the next turn. */
   mcpServerId: string | null;
   /** The skills chosen for the next turn. */
@@ -76,7 +79,10 @@ export interface ComposerDraft {
 export type DraftTurn = Pick<ComposerDraft, 'mcpServerId' | 'skillNames'>;
 
 /** What the composer held before an edit took it over, for a cancel to give back. */
-export type DraftBeforeEdit = Pick<ComposerDraft, 'text' | 'mcpServerId' | 'skillNames'>;
+export type DraftBeforeEdit = Pick<
+  ComposerDraft,
+  'text' | 'replyTo' | 'mcpServerId' | 'skillNames'
+>;
 
 export interface DraftEdit {
   /** The user turn being rewritten. */
@@ -86,6 +92,7 @@ export interface DraftEdit {
 
 /** The turn an edit loads into the composer: its words and the options it was sent with. */
 export interface EditedTurn extends DraftTurn {
+  replyTo?: MessageReply;
   messageId: string;
   text: string;
 }
@@ -127,6 +134,9 @@ interface DraftStoreState {
   address: (target: DraftTarget) => DraftAddress;
 
   setText: (address: DraftAddress, text: string) => void;
+  setReplyTo: (address: DraftAddress, replyTo?: MessageReply) => void;
+  /** The conversation was emptied. Retain the unsent draft and drop its reference to history. */
+  discardMessageTargets: (address: DraftAddress) => void;
   addAttachment: (address: DraftAddress, attachment: GemieAttachment) => void;
   /** Takes the tile away and releases its URL. */
   removeAttachment: (address: DraftAddress, id: string) => void;
@@ -138,6 +148,8 @@ interface DraftStoreState {
    * back in front of any added since, which are kept.
    */
   restore: (address: DraftAddress, draft: Partial<ComposerDraft>) => void;
+  /** A later draft takes precedence over an earlier send's rollback. */
+  restoreFailed: (address: DraftAddress, draft: Partial<ComposerDraft>) => void;
   /**
    * Empty the draft for a send. The attachments are NOT released: the send
    * still needs them, and a failed one hands them back through `restore`.
@@ -175,6 +187,27 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
     });
   };
 
+  const restore = (address: DraftAddress, restored: Partial<ComposerDraft>, failed = false) =>
+    write(
+      address,
+      (draft) => {
+        const returning = restored.attachments ?? [];
+        const ids = new Set(returning.map((a) => a.id));
+        if (failed && (draft.text || draft.replyTo || draft.editing)) {
+          // The field already belongs to a newer turn. Its text, quote and files stay together.
+          const keptUris = new Set(draft.attachments.map((a) => a.uri));
+          releaseAttachments(returning.filter((a) => !keptUris.has(a.uri)));
+          return draft;
+        }
+        return {
+          ...draft,
+          ...restored,
+          attachments: [...returning, ...draft.attachments.filter((a) => !ids.has(a.id))],
+        };
+      },
+      () => releaseAttachments(restored.attachments ?? []),
+    );
+
   return {
     account: null,
     drafts: {},
@@ -194,6 +227,14 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
     address: (target) => ({ account: get().account, target }),
 
     setText: (address, text) => write(address, (draft) => ({ ...draft, text })),
+
+    setReplyTo: (address, replyTo) =>
+      write(address, (draft) => {
+        const { editing, ...rest } = draft;
+        return { ...rest, ...editing?.before, replyTo };
+      }),
+
+    discardMessageTargets: (address) => get().setReplyTo(address, undefined),
 
     addAttachment: (address, attachment) =>
       write(
@@ -216,20 +257,8 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
         ...change({ mcpServerId: draft.mcpServerId, skillNames: draft.skillNames }),
       })),
 
-    restore: (address, restored) =>
-      write(
-        address,
-        (draft) => {
-          const returning = restored.attachments ?? [];
-          const ids = new Set(returning.map((a) => a.id));
-          return {
-            ...draft,
-            ...restored,
-            attachments: [...returning, ...draft.attachments.filter((a) => !ids.has(a.id))],
-          };
-        },
-        () => releaseAttachments(restored.attachments ?? []),
-      ),
+    restore,
+    restoreFailed: (address, restored) => restore(address, restored, true),
 
     clear: (address) => write(address, () => null),
 
@@ -237,12 +266,14 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
       write(address, (draft) => ({
         ...draft,
         text: turn.text,
+        replyTo: turn.replyTo,
         mcpServerId: turn.mcpServerId,
         skillNames: turn.skillNames,
         editing: {
           messageId: turn.messageId,
           before: draft.editing?.before ?? {
             text: draft.text,
+            replyTo: draft.replyTo,
             mcpServerId: draft.mcpServerId,
             skillNames: draft.skillNames,
           },

@@ -80,6 +80,7 @@ export class FakeEngine implements VoiceAudioEngine {
   readonly enqueued: Array<{ itemId: string; bytes: number }> = [];
   failWith: VoiceAudioEngineErrorCode | null = null;
   heard: { itemId: string; playedMs: number } | null = null;
+  readonly setOutputMuted = vi.fn();
   flushes = 0;
   stopped = false;
 

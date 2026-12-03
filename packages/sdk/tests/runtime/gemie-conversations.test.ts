@@ -3,6 +3,7 @@ import {
   type GemieConversationLive,
   foldGemieConversationEvent,
   gemieConversationOf,
+  distinctGemieExchanges,
 } from '../../src/runtime/gemie-conversations';
 import type { RoomEvent } from '../../src/runtime/room-events';
 
@@ -53,6 +54,28 @@ describe('the call', () => {
       gemieConversationOf({ toolCallId: 't', toolName: 'webSearch', state: 'result' }),
     ).toBeNull();
   });
+});
+
+it('counts each transcript once, including before chain-specific records existed', () => {
+  const call = {
+    conversationId: 'pair',
+    chainId: 'first',
+    from: PEPE,
+    to: LUMEN,
+    writing: false,
+    error: null,
+  };
+  const next = { ...call, chainId: 'second' };
+  const other = { ...call, conversationId: 'another' };
+  const legacy = { ...call, chainId: null };
+  expect(distinctGemieExchanges([call, next, call, other])).toEqual([call, next, other]);
+  expect(distinctGemieExchanges([call, legacy, other, next])).toEqual([legacy, other]);
+  expect(
+    distinctGemieExchanges([
+      { ...call, conversationId: null },
+      { ...call, error: 'failed' },
+    ]),
+  ).toEqual([]);
 });
 
 describe('following the conversation live', () => {

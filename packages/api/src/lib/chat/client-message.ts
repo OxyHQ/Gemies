@@ -15,18 +15,20 @@
  * - `role` is `user` or `assistant`; any other row (a `system` or `tool` row) is not a message of
  *   the conversation and is dropped.
  * - `content` is the words and the attachments the thread draws: a string, or only the `text`,
- *   `image_url`, `file` and `failure` parts.
+ *   `image_url`, `file`, `failure`, `contact`, `location` and `poll` parts.
  * - `toolInvocations` is each call as the thread draws it (`clientToolInvocation`): its name,
  *   state, arguments and its result in the client's form (`lib/tools/result-truncation.ts`
  *   `clientToolResult`), the same form the live `alia.tool_result` frame carries.
  */
 
 import type { MessageRow } from '../../db/chat/messageRepository.js';
+import { pollForViewer, storedMedia } from '../../domain/chat-media.js';
 import {
   type AgentInfo,
   isMessageRole,
   type MessageContentPart,
   type MessageRole,
+  type MessageReply,
 } from '../../domain/conversation.js';
 import { clientToolResult } from '../tools/result-truncation.js';
 
@@ -34,7 +36,7 @@ import { clientToolResult } from '../tools/result-truncation.js';
  * The content parts a thread draws: words, an image, an attachment (`file`), and a run's typed
  * failure (`failure`, `domain/conversation.ts`).
  */
-const CLIENT_PART_TYPES: ReadonlySet<string> = new Set(['text', 'image_url', 'file', 'failure']);
+const CLIENT_PART_TYPES: ReadonlySet<string> = new Set(['text', 'image_url', 'file', 'failure', 'contact', 'location', 'poll']);
 
 /** One tool call as the thread draws it. */
 export interface ClientToolInvocation {
@@ -49,6 +51,7 @@ export interface ClientMessage {
   /** The client's id for the message (`client_message_id`); the row's own key when it has none. */
   readonly id: string;
   readonly role: MessageRole;
+  readonly replyTo?: MessageReply;
   readonly content: string | MessageContentPart[];
   readonly toolInvocations?: ClientToolInvocation[];
   /** The emoji the person left on it, and the revision a reaction is sent against. */
@@ -66,6 +69,7 @@ export interface ClientMessage {
 export function clientContent(
   content: unknown,
   partTypes: ReadonlySet<string> = CLIENT_PART_TYPES,
+  viewer?: Pick<MessageRow, 'pollBallots' | 'oxyUserId'>,
 ): string | MessageContentPart[] {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
@@ -75,7 +79,12 @@ export function clientContent(
       typeof part === 'object' &&
       typeof (part as { type?: unknown }).type === 'string' &&
       partTypes.has((part as { type: string }).type),
-  );
+  ).flatMap((part): MessageContentPart[] => {
+    if (part.type !== 'contact' && part.type !== 'location' && part.type !== 'poll') return [part];
+    const media = storedMedia(part);
+    if (media?.type === 'poll' && viewer) return [pollForViewer(media, viewer.pollBallots, viewer.oxyUserId)];
+    return media ? [media] : [];
+  });
 }
 
 /** One stored tool call as the thread draws it; `null` for an entry that is not a call. */
@@ -102,7 +111,8 @@ export function toClientMessage(row: MessageRow): ClientMessage | null {
   return {
     id: row.clientMessageId ?? row.id,
     role: row.role,
-    content: clientContent(row.content),
+    content: clientContent(row.content, CLIENT_PART_TYPES, row),
+    ...(row.replyTo && { replyTo: row.replyTo }),
     ...(toolInvocations.length > 0 ? { toolInvocations } : {}),
     ...(Array.isArray(row.reactions) && row.reactions.length > 0
       ? { reactions: row.reactions.filter((emoji): emoji is string => typeof emoji === 'string') }

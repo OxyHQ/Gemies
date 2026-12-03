@@ -5,6 +5,7 @@
  * partial answers. After the request ends, room events continue over the existing socket bus.
  */
 
+import type { MessageReply } from '../../domain/conversation.js';
 import type { Request, Response } from 'express';
 import { appSurfaceOf } from '../app-surface.js';
 import { log } from '../logger.js';
@@ -47,6 +48,7 @@ export async function serveGroupTurn(
     readonly sse: SSEWriter;
     readonly userId: string;
     readonly conversationId: string;
+    readonly replyTo?: MessageReply;
     readonly memberAgentIds: readonly string[];
     readonly requestId: string;
     readonly startedAt: number;
@@ -97,6 +99,7 @@ export async function serveGroupTurn(
     conversationId,
     memberAgentIds,
     messages: history,
+    ...(input.replyTo && { replyTo: input.replyTo }),
     accessToken: req.accessToken,
     surfaceApplicationId: await appSurfaceOf(req),
     personalization: body.personalization !== false,

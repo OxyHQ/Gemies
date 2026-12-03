@@ -17,7 +17,7 @@ describe('groupParticipants', () => {
     expect(joined.map((m) => m.id)).toEqual(['b', 'c']);
   });
 
-  it('is Alia alone for no members', () => {
-    expect(groupParticipants([])).toEqual({ lead: ALIA_LEAD, joined: [] });
+  it('supplies a structural lead without displaying Alia for an empty group', () => {
+    expect(groupParticipants([])).toEqual({ lead: ALIA_LEAD, joined: [], leadPending: true });
   });
 });

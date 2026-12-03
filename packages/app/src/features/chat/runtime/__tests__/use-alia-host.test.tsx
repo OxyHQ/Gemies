@@ -8,6 +8,8 @@ import type { GemieRuntimeHost } from '@gemies/sdk/runtime';
  */
 
 const invalidated: unknown[] = [];
+const push = vi.hoisted(() => vi.fn());
+const route = vi.hoisted(() => ({ pathname: '/', threadId: undefined as string | undefined }));
 
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
@@ -19,8 +21,9 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }));
 vi.mock('expo-router', () => ({
-  usePathname: () => '/',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => route.pathname,
+  useGlobalSearchParams: () => ({ threadId: route.threadId }),
+  useRouter: () => ({ push, replace: vi.fn() }),
 }));
 vi.mock('@clarity.surf/sdk', () => ({ resolveFaviconUrl: () => undefined }));
 vi.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => () => undefined }));
@@ -37,6 +40,7 @@ vi.mock('@/shared/platform/device-info', () => ({ collectDeviceInfo: () => ({}) 
 // The person's agents are the account's (`myAgents`): reading them again is `refreshMyAgents`.
 vi.mock('@/shared/api/account-data', () => ({
   refreshMyAgents: () => invalidated.push('my-agents'),
+  heldMyAgents: () => [{ _id: 'mira', handle: 'mira' }],
 }));
 vi.mock('@/features/chat/runtime/decide-approval', () => ({ decideApproval: vi.fn() }));
 
@@ -64,6 +68,27 @@ describe('a coding CLI asking its user for permission', () => {
   it('carries the person’s answer to Gemies', () => {
     expect(host().onApprovalDecision).toBe(decideApproval);
   });
+});
+
+it('opens a message author at the same permanent address as the sidebar', () => {
+  push.mockClear();
+  const open = host().openDirectChat;
+  open?.({ id: 'mira', handle: 'former-handle' });
+  open?.({ id: 'guest', handle: 'sindi' });
+  open?.({ id: 'local gemie' });
+  expect(push.mock.calls).toEqual([['/@mira'], ['/@sindi'], ['/agents/local%20gemie']]);
+  route.pathname = '/@mira';
+  try {
+    host().openDirectChat?.({ id: 'mira' });
+    expect(push).toHaveBeenCalledTimes(3);
+    route.threadId = 'archived';
+    host().openDirectChat?.({ id: 'mira' });
+    expect(push).toHaveBeenCalledTimes(4);
+    expect(push).toHaveBeenLastCalledWith('/@mira');
+  } finally {
+    route.pathname = '/';
+    route.threadId = undefined;
+  }
 });
 
 describe('a server tool finishing', () => {

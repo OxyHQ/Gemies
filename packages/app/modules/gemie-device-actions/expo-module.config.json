@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GemieDeviceActionsModule"] },
+  "android": { "modules": ["expo.modules.gemiedeviceactions.GemieDeviceActionsModule"] }
+}

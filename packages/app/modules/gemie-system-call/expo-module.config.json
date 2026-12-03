@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GemieSystemCallModule"] },
+  "android": { "modules": ["expo.modules.gemiesystemcall.GemieSystemCallModule"] }
+}

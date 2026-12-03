@@ -34,6 +34,7 @@ import {
   type ConversationSource,
   type MessageContent,
   type MessageRole,
+  type MessageReply,
   type ToolInvocation,
 } from '../domain/conversation.js';
 import { resolveUtilityModel, getAIModel } from './chat-core.js';
@@ -51,6 +52,7 @@ const TITLE_STRIP_RE = new RegExp(String.raw`\[(${TAG})\].*?\[\/\1\]|<(${TAG})>.
 /** The shape callers actually pass (a subset of ChatMessage / stored message fields). */
 interface InputMessage {
   role: string;
+  replyTo?: MessageReply;
   content?: MessageContent;
   toolInvocations?: ToolInvocation[];
   agentInfo?: AgentInfo;
@@ -81,6 +83,8 @@ function stripTitleTags(content: string): string {
 }
 
 export interface SaveConversationParams {
+  /** The server-resolved quote on the incoming user turn. */
+  replyTo?: MessageReply;
   userId: string;
   conversationId: string;
   messages: InputMessage[];
@@ -181,7 +185,7 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
    * own ids — and the vote and read-aloud routes, which find a message by the
    * client's id, answered 404 for every reply of the session until a reload.
    */
-  const clientHistory = messages
+  const clientHistory: InputMessage[] = messages
     // A conversation holds what its person and its gemie said. A system message is the prompt of
     // the turn (a channel's "The user is chatting via telegram…", an embedding app's context):
     // the request's context, never a message of the conversation. Stored, it was served to every
@@ -199,6 +203,9 @@ async function storeConversation(params: SaveConversationParams): Promise<Conver
         ...(isAgentWrittenMessageId(id) ? { agentInfo: m.agentInfo } : {}),
       };
     });
+
+  const incoming = clientHistory.at(-1);
+  if (params.replyTo && incoming?.role === 'user') incoming.replyTo = params.replyTo;
 
   // A channel turn answers its person's last message, and its reply is named after it: that is how
   // a retried delivery of the message knows it was answered (`channelReplyMessageId`).
@@ -667,6 +674,7 @@ function buildStoredMessage(
     oxyUserId: userId,
     role: message.role as MessageRole,
     content: message.content ?? '',
+    ...(message.replyTo && { replyTo: message.replyTo }),
     seq,
     createdAt: new Date(),
     ...(message.toolInvocations ? { toolInvocations: message.toolInvocations } : {}),

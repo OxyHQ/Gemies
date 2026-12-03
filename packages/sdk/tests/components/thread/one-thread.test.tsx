@@ -21,6 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
+vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
+  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
+}));
+vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('react-native', async () =>
   (await import('../../support/native-module-stubs')).reactNativeModule(platform),
 );
@@ -200,6 +204,9 @@ vi.mock('@oxy.so/bloom/agent-thinking', async () => ({
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({ Box: await stub('Skeleton')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
+vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+  UnreadSeparator: await stub('UnreadSeparator')(),
+}));
 
 const { DataProvider, Store } = await import('@oxy.so/bloom-data');
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
@@ -364,9 +371,8 @@ describe('one place draws the thread', () => {
       files
         .filter((file) => pattern.test(code(file)))
         .map((file) => file.slice(PACKAGES.length + 1));
-    /** Bloom's `AgentProfile`, imported by name from its entry. */
-    const PROFILE =
-      /import\s*\{[^}]*\bAgentProfile\b[^}]*\}\s*from\s*'@oxy\.so\/bloom\/agent-reply'/;
+    /** The visual for the PageHeader titleVisual slot. */
+    const PROFILE = /\bfunction\s+GemieParticipantsVisual\s*\(/;
     /**
      * Joining agents to it: Bloom's join (`useAvatarJoin`, `avatarJoinFlights`), or a join flight
      * built by hand — a merge landing, or a flight out of a reply.
@@ -378,7 +384,7 @@ describe('one place draws the thread', () => {
     expect(owners(PROFILE)).toEqual(OWNER);
     expect(owners(JOIN)).toEqual(OWNER);
     // Positive controls: the patterns see an importer and a spec at all.
-    expect(PROFILE.test("import { AgentProfile } from '@oxy.so/bloom/agent-reply'")).toBe(true);
+    expect(PROFILE.test('function GemieParticipantsVisual(')).toBe(true);
     expect(JOIN.test('landing: centeredLanding(14), merge: true')).toBe(true);
     expect(JOIN.test('from: ANCHORS.reply(agent.id)')).toBe(true);
     expect(JOIN.test("import { useAvatarJoin } from '@oxy.so/bloom/avatar-flight'")).toBe(true);

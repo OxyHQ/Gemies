@@ -1,6 +1,7 @@
 import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as runtimeConfig from '../../../src/runtime/config';
 import { BubblesProvider } from '../../../src/lib/bubbles';
 import { ALIA_LEAD } from '../../../src/lib/participants';
 
@@ -24,6 +25,31 @@ const thread = vi.hoisted(() => ({
   props: null as null | Record<string, unknown>,
   scrollToEnd: [] as unknown[],
   scrollToOffset: [] as number[],
+}));
+
+const arrival = vi.hoisted(() => ({ reduced: false, starts: [] as string[] }));
+vi.mock('@oxy.so/bloom/motion', async () => {
+  const ReactModule = await import('react');
+  return {
+    EASING: { outQuart: [0.165, 0.84, 0.44, 1] },
+    defineKeyframes: (frames: unknown) => frames,
+    timingOf: (spec: unknown) => spec,
+    MotionView: ({
+      children,
+      play,
+      ...props
+    }: React.PropsWithChildren<{ play?: { id: number }; testID: string }>) => {
+      ReactModule.useLayoutEffect(() => {
+        if (play) arrival.starts.push(props.testID);
+      }, [play?.id, props.testID]);
+      return ReactModule.createElement('BubbleMotion', { ...props, play }, children);
+    },
+  };
+});
+vi.mock('@oxy.so/bloom/hooks', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  usePrefersReducedMotion: () => arrival.reduced,
+  useTouchInput: () => false,
 }));
 
 vi.mock('@oxy.so/bloom/agent-reply', async () => ({
@@ -158,10 +184,18 @@ vi.mock('@oxy.so/bloom/message-media', async () => ({
   StickerMessage: await stub('StickerMessage')(),
   VoiceMessage: await stub('VoiceMessage')(),
 }));
+vi.mock('@oxy.so/bloom/carousel', async () => ({
+  Carousel: await stub('Carousel')(),
+  CarouselItem: await stub('CarouselItem')(),
+}));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
+vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+  UnreadSeparator: await stub('UnreadSeparator')(),
+}));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
 vi.mock('@oxy.so/bloom/web-search', async () => ({ WebSearch: await stub('WebSearch')() }));
 vi.mock('@oxy.so/bloom/agent-thinking', async () => ({ AgentThinking: await stub('Thinking')() }));
+vi.mock('@oxy.so/bloom/chat-indicators', async () => ({ TypingDots: await stub('TypingDots')() }));
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({
   Box: await stub('Skeleton')(),
@@ -183,7 +217,11 @@ const api = vi.hoisted(() => ({ patch: async () => ({}) }));
 vi.mock('../../../src/runtime/api', () => ({ useGemieApi: () => api }));
 vi.mock('@oxy.so/services/ui/client', () => ({ useOxy: () => ({ user: { id: 'u1' } }) }));
 // Stable across renders, as the real hook's `t` is (see `use-translation.ts`).
-const translation = vi.hoisted(() => ({ t: (key: string) => key, locale: 'en-GB' }));
+const translation = vi.hoisted(() => ({
+  t: (key: string) => key,
+  locale: 'en-GB',
+  activity: (name: string | null) => (name ? `${name} is typing…` : 'Typing…'),
+}));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => translation }));
 // The thought scope reads the open conversation's read state through the conversation client.
 vi.mock('../../../src/runtime/conversations', () => ({ useConversationsClient: () => ({}) }));
@@ -215,6 +253,7 @@ for (const icon of [
 vi.mock('@oxy.so/bloom/button', async () => ({ Button: await stub('Button')() }));
 
 const { GemieThread } = await import('../../../src/components/thread/GemieThread');
+const { ThreadRow } = await import('../../../src/components/thread/ThreadRow');
 type Props = React.ComponentProps<typeof GemieThread>;
 type Message = Props['messages'][number];
 
@@ -222,6 +261,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let renderer: ReactTestRenderer | null = null;
 afterEach(() => {
+  arrival.reduced = false;
+  arrival.starts = [];
   if (renderer !== null) act(() => renderer?.unmount());
   renderer = null;
 });
@@ -272,6 +313,45 @@ const buttons = (r: ReactTestRenderer) =>
 
 /** Every string the tree draws, in order. */
 const drawn = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+
+it.each([1, 3])(
+  'keeps a single result in the text column and lays out multiple result cards in the panel (%i)',
+  (count) => {
+    const result: Message = {
+      id: 'forecast',
+      role: 'assistant',
+      agentInfo: PEPE,
+      content: 'Forecast.',
+      toolInvocations: Array.from({ length: count }, (_, index) => ({
+        toolCallId: `weather-${index}`,
+        toolName: 'getWeather',
+        state: 'result',
+        args: {},
+        result: { card: { type: 'weather', data: { place: `Town ${index}` } } },
+      })),
+    };
+    const root = mount({ messages: [result] }).root;
+    expect(thread.props?.contentLayout).toBe('full-width');
+    const cards = root.findAll((node) => (node.type as unknown) === 'ToolCard');
+    expect(cards.map(({ props }) => props.card.data.place)).toEqual(
+      Array.from({ length: count }, (_, index) => `Town ${index}`),
+    );
+    const rails = root.findAll((node) => (node.type as unknown) === 'Carousel');
+    expect(rails).toHaveLength(count > 1 ? 1 : 0);
+    if (count > 1) {
+      const rail = root.find((node) => (node.type as unknown) === 'Carousel');
+      const viewport = rail.parent?.parent;
+      if (!viewport) throw new Error('Missing carousel viewport');
+      for (const [width, inset] of [
+        [390, 16],
+        [1120, 192],
+      ]) {
+        act(() => viewport.props.onLayout({ nativeEvent: { layout: { width } } }));
+        expect(rail.props.inset).toBe(inset);
+      }
+    }
+  },
+);
 
 it('draws the card of the conversation a gemie wrote in, and no generic step for it', () => {
   const r = mount({});
@@ -351,7 +431,408 @@ it('identifies both the direct Gemie and an explicitly named sender beside their
   const identities = r.root.findAll((node) => (node.type as unknown) === 'AgentIdentity');
   expect(identities.map(({ props }) => props.name)).toEqual(['Pepe', 'Eusebio']);
   expect(identities.every(({ props }) => props.character)).toBe(true);
+  expect(identities.every(({ props }) => props.onPress === undefined)).toBe(true);
   expect(drawn(r).indexOf('Pepe')).toBeLessThan(drawn(r).indexOf('Listo, te saludaré'));
+});
+
+it.each([false, true])(
+  'opens the actual author’s direct chat from a group or a read-only exchange (readOnly=%s)',
+  (readOnly) => {
+    const openDirectChat = vi.fn();
+    const currentRuntime = runtimeConfig.useGemieRuntime;
+    const runtime = vi.spyOn(runtimeConfig, 'useGemieRuntime').mockImplementation(() => {
+      const config = currentRuntime();
+      return { ...config, host: { ...config.host, openDirectChat } };
+    });
+    try {
+      const authors = [PEPE, SINDI, ALIA_LEAD];
+      const messages: Message[] = authors.map((author) => ({
+        id: author.id,
+        role: 'assistant',
+        content: author.name,
+        agentInfo: author,
+      }));
+      const r = mount({ messages, readOnly });
+      const identities = r.root.findAll((node) => (node.type as unknown) === 'AgentIdentity');
+      expect(identities.map(({ props }) => props.name)).toEqual(['Pepe', 'Sindi', 'Alia']);
+      for (const author of identities.slice(0, 2)) {
+        expect(author.props.pressLabel).toBe('chat.openDirectChatWith');
+        act(() => author.props.onPress());
+      }
+      expect(openDirectChat.mock.calls).toEqual([
+        [{ id: 'pepe', handle: 'pepe' }],
+        [{ id: 'sindi', handle: 'sindi' }],
+      ]);
+      expect(identities[2]?.props.onPress).toBeUndefined();
+    } finally {
+      runtime.mockRestore();
+    }
+  },
+);
+
+it('groups split and saved replies of one author but restarts after a date, exchange or speaker change', () => {
+  const turn = (id: string, content: string, createdAt: string, agentInfo = PEPE): Message => ({
+    id,
+    role: 'assistant',
+    content,
+    createdAt,
+    agentInfo,
+  });
+  const day = '2026-12-01T10:00:00Z';
+  const tomorrow = '2026-12-02T10:00:00Z';
+  const r = mount({
+    messages: [
+      turn('a', 'One\u2029Two', day),
+      turn('b', 'Three', day),
+      { ...turn('c', 'Four', tomorrow), toolInvocations: conversation[1]!.toolInvocations },
+      turn('d', 'Five', tomorrow),
+      turn('e', 'Six', tomorrow, SINDI),
+    ],
+  });
+  const bubbles = r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  expect(bubbles.map(({ props }) => props.continuesAuthor)).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ]);
+  expect(
+    r.root
+      .findAll((node) => (node.type as unknown) === 'AgentIdentity')
+      .map(({ props }) => props.name),
+  ).toEqual(['Pepe', 'Pepe', 'Pepe', 'Sindi']);
+});
+
+it.each(['direct', 'group'])('groups consecutive outgoing bubbles in a %s Gemie chat', (kind) => {
+  const lead = { ...ALIA_LEAD, ...PEPE, isAlia: false };
+  const createdAt = '2026-12-03T09:01:00Z';
+  const question = (id: string, content: Message['content']): Message => ({
+    id,
+    role: 'user',
+    content,
+    createdAt,
+  });
+  act(() => {
+    renderer = create(
+      <BubblesProvider value>
+        <GemieThread
+          isLoading={false}
+          threadRef={{ current: null }}
+          participants={{
+            lead,
+            directGemieId: kind === 'direct' ? lead.id : undefined,
+            joined: kind === 'direct' ? [] : [{ ...lead, ...SINDI }],
+          }}
+          messages={[
+            question('link', 'https://gemies.app'),
+            question('caption', 'What do you think?'),
+            question('photo', [{ type: 'image_url', image_url: { url: 'photo' } }]),
+            { ...question('later', 'Still there?'), createdAt: '2026-12-03T10:03:00Z' },
+            { id: 'answer', role: 'assistant', content: 'Yes', agentInfo: PEPE },
+            question('after-answer', 'Thank you!'),
+          ]}
+        />
+      </BubblesProvider>,
+    );
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const outgoing = r.root.findAll(
+    (node) => (node.type as unknown) === 'ChatBubble' && node.props.side === 'user',
+  );
+  expect(outgoing.map(({ props }) => props.continuesAuthor)).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+  ]);
+});
+
+it('forwards only standalone text to Bloom for user messages and individual Gemie segments', () => {
+  act(() => {
+    renderer = create(
+      <BubblesProvider value>
+        <GemieThread
+          conversationId="now"
+          isLoading={false}
+          threadRef={{ current: null }}
+          messages={[
+            {
+              role: 'user',
+              id: 'caption',
+              content: [
+                { type: 'text', text: '🚀' },
+                { type: 'image_url', image_url: { url: 'photo' } },
+              ],
+            },
+            { role: 'user', id: 'text', content: '🚀' },
+            { role: 'assistant', id: 'agent', content: 'Listo\u2029🇪🇸', agentInfo: PEPE },
+          ]}
+        />
+      </BubblesProvider>,
+    );
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const bubbles = r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  expect(bubbles.map(({ props }) => props.plainText)).toEqual([undefined, '🚀', 'Listo', '🇪🇸']);
+});
+
+it('quotes the selected bubble and a photo-only turn by identity and keeps shared or unsaved rows read-only', () => {
+  const onReply = vi.fn();
+  const messages: Message[] = [
+    { role: 'user', id: 'photo', content: [{ type: 'image_url', image_url: { url: 'photo' } }] },
+    { role: 'assistant', id: 'segments', content: 'First\u2029Second', agentInfo: PEPE },
+    { role: 'assistant', id: 'local', content: 'Unstored', unsaved: true, agentInfo: PEPE },
+  ];
+  const previous = {
+    role: 'assistant' as const,
+    id: 'past',
+    content: 'Other stretch',
+    conversationId: 'prior',
+    cursor: 'k',
+  };
+  const thread = (readOnly: boolean) => (
+    <BubblesProvider value>
+      <GemieThread
+        conversationId="now"
+        messages={messages}
+        history={{ messages: [previous], loading: false }}
+        isLoading={false}
+        readOnly={readOnly}
+        onReplyTarget={onReply}
+        threadRef={{ current: null }}
+      />
+    </BubblesProvider>
+  );
+  act(() => {
+    renderer = create(thread(false));
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const bubbles = () => r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  const [past, photo, , second, local] = bubbles();
+  expect(past?.props.onReply).toBeUndefined();
+  expect(local?.props.onReply).toBeUndefined();
+  expect(typeof photo?.props.onReact).toBe('function');
+  expect(typeof second?.props.onReact).toBe('function');
+  expect(local?.props.onReact).toBeUndefined();
+  act(() => {
+    photo?.props.onReply();
+    second?.props.onReply();
+  });
+  expect(onReply.mock.calls).toEqual([
+    [{ role: 'user', messageId: 'photo', text: expect.any(String) }],
+    [
+      {
+        role: 'assistant',
+        messageId: 'segments',
+        segmentIndex: 1,
+        authorName: 'Pepe',
+        text: 'Second',
+      },
+    ],
+  ]);
+  act(() => r.update(thread(true)));
+  expect(bubbles().every(({ props }) => props.onReply === undefined)).toBe(true);
+  expect(bubbles().every(({ props }) => props.onReact === undefined)).toBe(true);
+});
+
+it('delivers complete Gemie bubbles, keeps the typing indicator between them and flushes when stopped', () => {
+  const conversation = (content: string, streaming = true, source: 'voice' | 'text' = 'text') => (
+    <BubblesProvider value>
+      <GemieThread
+        messages={[
+          { id: 'm1', role: 'assistant', content, isStreaming: streaming, source, agentInfo: PEPE },
+        ]}
+        conversationId="c"
+        threadRef={{ current: null }}
+        isLoading={streaming}
+      />
+    </BubblesProvider>
+  );
+  act(() => {
+    renderer = create(conversation('First'));
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const bubbles = () => r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  expect(bubbles()).toHaveLength(0);
+  expect(drawn(r)).toContain('Pepe is typing');
+  expect(arrival.starts).toEqual([]);
+  act(() => r.update(conversation('First\u2029')));
+  expect(bubbles()).toHaveLength(1);
+  act(() => r.update(conversation('First\u2029Draft of second')));
+  expect(bubbles()).toHaveLength(1);
+  expect(drawn(r)).not.toContain('Draft of second');
+  expect(arrival.starts).toEqual(['gemie-bubble-arrival-m1-0']);
+  expect(drawn(r)).toContain('Pepe is typing');
+  act(() => r.update(conversation('First\u2029Draft of second', false)));
+  expect(bubbles()).toHaveLength(2);
+  expect(drawn(r)).toContain('Draft of second');
+  expect(arrival.starts).toEqual(['gemie-bubble-arrival-m1-0', 'gemie-bubble-arrival-m1-1']);
+  expect(drawn(r)).not.toContain('Pepe is typing');
+  act(() => r.update(conversation('Live transcript', true, 'voice')));
+  expect(drawn(r)).toContain('Live transcript');
+  expect(arrival.starts).toHaveLength(2);
+  act(() => r.unmount());
+  act(() => {
+    renderer = create(conversation('First\u2029Draft of second', false));
+  });
+  expect(arrival.starts).toHaveLength(2);
+  const reloaded = renderer as unknown as ReactTestRenderer;
+  arrival.reduced = true;
+  act(() => reloaded.update(conversation('First\u2029Draft of second\u2029Next', true)));
+  act(() => reloaded.update(conversation('First\u2029Draft of second\u2029Next', false)));
+  expect(arrival.starts).toHaveLength(2);
+});
+
+it('opens a sent quote on the selected segment even when the original is outside the mounted window', () => {
+  const replyTo = {
+    messageId: 'original',
+    role: 'assistant' as const,
+    authorName: 'Pepe',
+    segmentIndex: 1,
+    text: 'Second',
+  };
+  const messages: Message[] = [
+    { id: 'original', role: 'assistant', agentInfo: PEPE, content: 'First\u2029Second' },
+    ...Array.from({ length: 60 }, (_, i) => ({
+      id: String(i),
+      role: 'user' as const,
+      content: 'Later',
+    })),
+    { id: 'new', role: 'user', content: 'Tell me more', replyTo },
+  ];
+  act(() => {
+    renderer = create(
+      <BubblesProvider value>
+        <GemieThread
+          messages={messages}
+          threadRef={{ current: null }}
+          conversationId="c"
+          isLoading={false}
+        />
+      </BubblesProvider>,
+    );
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const bubbles = () => r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  expect(bubbles().some(({ props }) => props.side === 'reply')).toBe(false);
+  const sent = bubbles().find(({ props }) => props.replyTo);
+  expect(sent?.props.replyTo).toEqual({ senderName: 'Pepe', preview: 'Second' });
+  act(() => sent?.props.onPressReply());
+  const restored = bubbles().filter(({ props }) => props.side === 'reply');
+  expect(restored.map(({ props }) => typeof props.bubbleRef)).toEqual(['undefined', 'function']);
+});
+
+it('preserves the complete text for hosts with the original text-only reply callback', () => {
+  const onReply = vi.fn();
+  const body = 'Words longer than a reply preview. '.repeat(20).trim();
+  const r = mount({
+    onReply,
+    messages: [{ id: 'local', role: 'assistant', content: body, agentInfo: PEPE, unsaved: true }],
+  });
+  const bubble = r.root.find((node) => (node.type as unknown) === 'ChatBubble');
+  act(() => bubble.props.onReply());
+  expect(onReply.mock.calls).toEqual([[body]]);
+});
+
+it('staggers a finished push and remembers its delivery when its row remounts', () => {
+  const user: Message = { id: 'user', role: 'user', content: 'What is next?' };
+  const push: Message = {
+    id: 'push',
+    role: 'assistant',
+    content: 'One\u2029Two\u2029Three',
+    agentInfo: PEPE,
+  };
+  const r = mount({ messages: [user] });
+  act(() =>
+    r.update(
+      <GemieThread
+        messages={[user, push]}
+        conversationId="c"
+        isLoading={false}
+        threadRef={{ current: null }}
+      />,
+    ),
+  );
+  const motions = r.root.findAll((node) => (node.type as unknown) === 'BubbleMotion');
+  expect(motions.map(({ props }) => props.play.timing.delay ?? 0)).toEqual([0, 110, 220]);
+  expect(motions.map(({ props }) => props.play.fill)).toEqual(['none', 'backwards', 'backwards']);
+  expect(motions.every(({ props }) => props.play.timing.duration === 240)).toBe(true);
+  const props = r.root.find(
+    (node) => node.props.message === push && node.props.actions && node.props.presentedArrivals,
+  ).props as React.ComponentProps<typeof ThreadRow>;
+  act(() => r.update(<ThreadRow {...props} isNew />));
+  expect(r.root.findAll((node) => (node.type as unknown) === 'BubbleMotion')).toHaveLength(0);
+  expect(arrival.starts).toHaveLength(3);
+});
+
+it('shows local typing as long as the displayed assistant text is streaming', () => {
+  const lead = { ...ALIA_LEAD, id: 'pepe', name: 'Pepe', isAlia: false };
+  const reply: Message = { id: 'reply', role: 'assistant', content: '', isStreaming: true };
+  const props: Props = {
+    messages: [reply],
+    participants: { lead, joined: [], directGemieId: lead.id },
+    defaultAuthor: lead,
+    isLoading: true,
+    threadRef: { current: null },
+  };
+  const r = mount(props);
+  const dots = () => r.root.findAll((node) => (node.type as unknown) === 'TypingDots');
+  expect(dots()).toHaveLength(0);
+  const writing = { ...reply, content: 'First thought.\u2029' };
+  act(() => r.update(<GemieThread {...props} messages={[writing]} />));
+  expect(dots()).toHaveLength(1);
+  expect(drawn(r)).toContain('Pepe is typing');
+  act(() => r.update(<GemieThread {...props} messages={[writing]} readOnly />));
+  expect(dots()).toHaveLength(0);
+  act(() =>
+    r.update(
+      <GemieThread {...props} isLoading={false} messages={[{ ...writing, isStreaming: false }]} />,
+    ),
+  );
+  expect(dots()).toHaveLength(0);
+});
+
+it('keeps untagged DM replies and the exchange link while omitting the consulted speaker', () => {
+  const lead = { ...ALIA_LEAD, id: 'pepe', name: 'Pepe', isAlia: false };
+  const directMessages = requestedGreeting.map((message) =>
+    message.role === 'assistant' && message.agentInfo === undefined
+      ? {
+          ...message,
+          toolInvocations: [
+            {
+              toolCallId: 'direct-exchange',
+              toolName: 'sendMessage',
+              state: 'result' as const,
+              result: { conversationId: 'exchange', from: lead, to: EUSEBIO },
+            },
+          ],
+        }
+      : message,
+  );
+  act(() => {
+    renderer = create(
+      <BubblesProvider value>
+        <GemieThread
+          messages={directMessages}
+          participants={{ lead, joined: [], directGemieId: lead.id }}
+          defaultAuthor={lead}
+          isLoading={false}
+          threadRef={{ current: null }}
+        />
+      </BubblesProvider>,
+    );
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const identities = r.root.findAll((node) => (node.type as unknown) === 'AgentIdentity');
+  expect(identities.map(({ props }) => props.name)).toEqual(['Pepe']);
+  expect(drawn(r)).toContain('Listo, te saludaré');
+  expect(drawn(r)).not.toContain('¡Hola! Ya pasaron tres minutos.');
+  expect(
+    r.root.findAll((node) => (node.type as unknown) === 'GemieConversationCard')[0]?.props.call,
+  ).toMatchObject({ conversationId: 'exchange', to: { id: EUSEBIO.id } });
 });
 
 it('marks the first new reply while reading earlier messages and clears the divider at the end', () => {

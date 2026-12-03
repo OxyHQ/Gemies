@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { isDirectGemie } from '../lib/alia-gemie';
 import { useLabels } from '../lib/labels';
 import {
   type Message,
   type ThreadMessage,
   arrivedIds,
-  daySeparators,
+  threadDateLabels,
   threadSeamIds,
   turnTimings,
 } from '../runtime/model';
@@ -15,6 +16,14 @@ const NO_HISTORY: ThreadMessage[] = [];
 
 /** For a row the timings map has never heard of: a shared frozen object keeps memoised rows still. */
 const EMPTY_TIMING = Object.freeze({ startedAt: null, endedAt: null });
+
+/** A historic untagged reply belongs to the direct conversation's own Gemie. */
+function belongsInThread(message: Message, directGemieId: string | undefined): boolean {
+  const author = message.agentInfo?.id;
+  return (
+    message.role !== 'assistant' || author === undefined || isDirectGemie(author, directGemieId)
+  );
+}
 
 /** True for Alia's own replies (a delegated agent's are not). */
 function isGemieReply(message: Message): boolean {
@@ -31,6 +40,7 @@ export interface UseThreadRowsOptions {
   /** The conversation's messages are still on their way. */
   conversationLoading: boolean;
   showTime?: boolean;
+  directGemieId?: string;
 }
 
 /**
@@ -47,13 +57,24 @@ export function useThreadRows({
   conversationId,
   conversationLoading,
   showTime,
+  directGemieId,
 }: UseThreadRowsOptions) {
   const { t, locale } = useLabels();
-  const history = historyMessages ?? NO_HISTORY;
+  const history = useMemo(
+    () =>
+      directGemieId === undefined
+        ? (historyMessages ?? NO_HISTORY)
+        : (historyMessages?.filter((message) => belongsInThread(message, directGemieId)) ??
+          NO_HISTORY),
+    [historyMessages, directGemieId],
+  );
 
   const live = useMemo(
-    () => messages.filter((m) => m.role === 'user' || m.role === 'assistant'),
-    [messages],
+    () =>
+      messages.filter(
+        (m) => (m.role === 'user' || m.role === 'assistant') && belongsInThread(m, directGemieId),
+      ),
+    [messages, directGemieId],
   );
 
   /**
@@ -103,19 +124,10 @@ export function useThreadRows({
   const timings = useMemo(() => turnTimings(shape), [shape]);
 
   /** Bloom's inline date and time labels, in the reader's locale. */
-  const dayLabels = useMemo(() => {
-    const labels = new Map<string, string>();
-    for (const { messageId, label, time } of daySeparators(shape, new Date(), locale, showTime)) {
-      const date =
-        label.kind === 'today'
-          ? t('chat.today')
-          : label.kind === 'yesterday'
-            ? t('chat.yesterday')
-            : label.text;
-      labels.set(messageId, time === undefined ? date : t('chat.dateAndTime', { date, time }));
-    }
-    return labels;
-  }, [shape, locale, showTime, t]);
+  const dayLabels = useMemo(
+    () => threadDateLabels(shape, new Date(), locale, t, showTime),
+    [shape, locale, showTime, t],
+  );
 
   /**
    * Where one conversation of a thread ends and the next begins: the model was given a fresh

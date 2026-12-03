@@ -1,3 +1,4 @@
+import type { PageHeaderProps } from '@oxy.so/bloom/page-header';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,21 +8,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const seen = vi.hoisted(() => ({
-  profiles: [] as Array<{ agents: Array<{ id: string }>; avatarHidden?: boolean }>,
+  avatars: [] as Array<{ size: number; character: unknown }>,
+  groups: [] as Array<{ size: number; items: Array<{ id: string }> }>,
+  headers: [] as PageHeaderProps[],
 }));
 
-vi.mock('@oxy.so/bloom/agent-reply', () => ({
-  AgentProfile: (props: { agents: Array<{ id: string }>; avatarHidden?: boolean }) => {
-    seen.profiles.push(props);
+vi.mock('@oxy.so/bloom/agent-avatar', () => ({
+  AgentAvatar: (props: (typeof seen.avatars)[number]) => {
+    seen.avatars.push(props);
     return null;
   },
 }));
+vi.mock('@oxy.so/bloom/avatar-group', () => ({
+  AvatarGroup: (props: (typeof seen.groups)[number]) => {
+    seen.groups.push(props);
+    return null;
+  },
+}));
+vi.mock('@oxy.so/bloom/page-header', () => ({
+  PageHeader: (props: PageHeaderProps) => {
+    seen.headers.push(props);
+    return props.titleVisual;
+  },
+}));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({ avatarJoinFlights: () => [] }));
+vi.mock('react-native', async () => ({
+  ...(await import('../support/style-stubs')).reactNativeStyles,
+  View: 'View',
+}));
 vi.mock('../../src/lib/agent-character', () => ({ readAgentCharacter: (value: unknown) => value }));
 vi.mock('../../src/lib/alia-character', () => ({ ALIA_AVATAR: { preset: 'alia' } }));
 
-import { GemieParticipants } from '../../src/components/GemieParticipants';
-import { ALIA_LEAD } from '../../src/lib/participants';
+import { GemieParticipants, gemieParticipantsTitle } from '../../src/components/GemieParticipants';
+import { ALIA_LEAD, groupParticipants } from '../../src/lib/participants';
+import { useRealtimeActivityStore } from '../../src/realtime/activity';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -32,27 +52,97 @@ async function render(element: React.ReactElement) {
     else renderer.update(element);
   });
 }
-const drawn = () => seen.profiles.at(-1)?.agents.map((agent) => agent.id);
+const header = () => seen.headers.at(-1);
 
 beforeEach(() => {
-  seen.profiles = [];
+  seen.avatars = [];
+  seen.groups = [];
+  seen.headers = [];
 });
 afterEach(async () => {
   if (renderer !== null) await act(async () => renderer?.unmount());
   renderer = null;
+  useRealtimeActivityStore.getState().clear();
 });
 
 describe('GemieParticipants', () => {
-  it('draws the lead first', async () => {
-    const lead = { ...ALIA_LEAD, id: 'sindi', name: 'Sindi', isAlia: false };
-    await render(<GemieParticipants participants={{ lead, joined: [] }} />);
-    expect(drawn()).toEqual(['sindi']);
+  it('leaves the visual empty while a non-Alia lead is still loading', async () => {
+    await render(
+      <GemieParticipants
+        participants={{ lead: ALIA_LEAD, joined: [], leadPending: true }}
+        title="Team"
+        onPress={vi.fn()}
+      />,
+    );
+    expect(header()?.title).toBe('Team');
+    expect(header()?.titleVisual).toBeUndefined();
+    expect(header()?.onPressTitle).toBeUndefined();
   });
 
-  it('draws the others in the conversation after it, in order', async () => {
+  it('does not display Alia for a group whose profiles are unavailable', async () => {
+    await render(<GemieParticipants participants={groupParticipants([])} />);
+    expect(seen.avatars).toEqual([]);
+    expect(header()?.title).toBeUndefined();
+  });
+
+  it('draws a single animated lead above the canonical title capsule', async () => {
+    const lead = { ...ALIA_LEAD, id: 'sindi', name: 'Sindi', isAlia: false };
+    await render(<GemieParticipants participants={{ lead, joined: [] }} />);
+    expect(seen.avatars.at(-1)).toEqual({ character: lead.character, size: 80 });
+    expect(header()).toMatchObject({
+      title: 'Sindi',
+      titleAccessibilityLabel: 'Sindi',
+      titleLayout: 'stacked',
+      titleAlign: 'center',
+      titleAppearance: 'capsule',
+      titleReveal: 'always',
+    });
+  });
+
+  it('keeps a direct header on its lead, regardless of who is active in the thread', async () => {
+    const lead = { ...ALIA_LEAD, id: 'pepe', name: 'Pepe', isAlia: false };
+    const lumen = { ...lead, id: 'lumen', name: 'Lumen' };
+    const conversationId = 'direct';
+    const participants = { lead, joined: [lumen], directGemieId: lead.id, conversationId };
+    await render(<GemieParticipants participants={participants} />);
+    act(() => {
+      useRealtimeActivityStore.getState().apply({
+        conversationId,
+        actor: { agentId: lumen.id, name: lumen.name },
+        state: 'tool',
+        ttlMs: 1_000,
+      });
+    });
+    expect(header()?.title).toBe('Pepe');
+    expect(seen.groups).toEqual([]);
+    act(() => {
+      useRealtimeActivityStore.getState().apply({
+        conversationId,
+        actor: { agentId: lead.id },
+        state: 'writing',
+        ttlMs: 1_000,
+      });
+    });
+    expect(header()?.title).toBe('Pepe');
+    expect(header()?.subtitle).toBeUndefined();
+  });
+
+  it('keeps every member in order and uses the real group title and one profile target', async () => {
     const lead = { ...ALIA_LEAD, id: 'pepe', name: 'Pepe', isAlia: false };
     const lumen = { id: 'lumen', name: 'Lumen', character: { preset: 'lumen' } as never };
-    await render(<GemieParticipants participants={{ lead, joined: [lumen] }} />);
-    expect(drawn()).toEqual(['pepe', 'lumen']);
+    const onPress = vi.fn();
+    const options = { title: 'Equipo de producto', titleAccessibilityLabel: 'Ver equipo', onPress };
+    const title = gemieParticipantsTitle({ lead, joined: [lumen] }, options);
+    await render(<GemieParticipants participants={{ lead, joined: [lumen] }} {...options} />);
+    expect(seen.groups.at(-1)?.items.map(({ id }) => id)).toEqual(['pepe', 'lumen']);
+    expect(seen.groups.at(-1)).toMatchObject({
+      size: 80,
+      layout: 'conversation',
+      overflow: 'count',
+    });
+    expect(header()?.title).toBe(title.title);
+    expect(header()?.titleAccessibilityLabel).toBe('Ver equipo');
+    act(() => header()?.onPressTitle?.());
+    expect(onPress).toHaveBeenCalledOnce();
   });
 });

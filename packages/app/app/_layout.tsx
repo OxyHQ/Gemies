@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { AppErrorBoundary } from '@/shell/error-boundary';
+import { BloomWebViews } from '@/shell/bloom-web-views';
 import { bindApiClient, releaseApiClient } from '@/shared/api/client';
 import { createAppQueryClient, followDataEnvironment } from '@/shared/api/query-client';
 import '@/shared/i18n';
@@ -137,7 +138,7 @@ function RootLayout() {
       persistKey={BLOOM_THEME_PERSIST_KEY}
       storage={BLOOM_THEME_STORAGE}
     >
-      <AgentAvatarProvider>
+      <AgentAvatarProvider followPointer>
         <AppErrorBoundary>
           <QueryClientProvider client={queryClient}>
             <OxyProvider
@@ -158,7 +159,9 @@ function RootLayout() {
                 },
               }}
             >
-              <AppContent />
+              <BloomWebViews>
+                <AppContent />
+              </BloomWebViews>
             </OxyProvider>
           </QueryClientProvider>
         </AppErrorBoundary>

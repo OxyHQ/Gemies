@@ -14,6 +14,7 @@ import { Textarea } from '@oxy.so/bloom/textarea';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
 import { useOxy } from '@oxy.so/services/ui/client';
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 type ContextDraft = Pick<AgentDraft, 'systemPrompt' | 'skills'>;
@@ -32,12 +33,68 @@ export function AgentContext({
   const { t } = useTranslation();
   const { isAuthenticated } = useOxy();
   const settings = useAliaSettings();
-  const styles = useStyles();
   const isAlia = agent._id === ALIA_GEMIE_ID;
   const name = isAlia ? ALIA_LEAD.name : agentDisplayName(agent);
   const editable = draft !== undefined && edit !== undefined;
-  const instructions = t('agents.context.instructions');
   const memory = t('agents.context.memory');
+  const notice = !isAuthenticated
+    ? t('agents.context.signIn')
+    : agent.external
+      ? t('agents.context.external')
+      : undefined;
+
+  return (
+    <AgentContextPanel
+      name={name}
+      isAlia={isAlia}
+      notice={notice}
+      draft={editable ? draft : undefined}
+      edit={editable ? edit : undefined}
+      onClose={onClose}
+      memory={
+        notice !== undefined || isAlia ? undefined : (
+          <AgentMemorySection agentId={agent._id} name={name} title={memory} />
+        )
+      }
+      onOpenAliaMemory={isAlia ? () => settings.open('memory') : undefined}
+      skills={
+        notice === undefined ? (
+          <AgentSkillsSection
+            isAlia={isAlia}
+            skills={draft?.skills}
+            onChange={editable ? (skills) => edit({ skills }) : undefined}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+export function AgentContextPanel({
+  name,
+  isAlia,
+  notice,
+  draft,
+  edit,
+  onClose,
+  memory,
+  onOpenAliaMemory,
+  skills,
+}: {
+  name: string;
+  isAlia?: boolean;
+  notice?: string;
+  draft?: ContextDraft;
+  edit?: (patch: Partial<ContextDraft>) => void;
+  onClose?: () => void;
+  memory?: ReactNode;
+  onOpenAliaMemory?: () => void;
+  skills?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const editable = draft !== undefined && edit !== undefined;
+  const instructions = t('agents.context.instructions');
 
   return (
     <View style={styles.surface} testID="agent-context">
@@ -63,10 +120,8 @@ export function AgentContext({
         ) : null}
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        {!isAuthenticated ? (
-          <Text variant="body-2-regular">{t('agents.context.signIn')}</Text>
-        ) : agent.external ? (
-          <Text variant="body-2-regular">{t('agents.context.external')}</Text>
+        {notice !== undefined ? (
+          <Text variant="body-2-regular">{notice}</Text>
         ) : (
           <>
             {editable ? (
@@ -98,27 +153,18 @@ export function AgentContext({
                 )}
               </View>
             </AgentCreatorSection>
-            {isAlia ? (
-              <AgentCreatorSection title={memory}>
+            {onOpenAliaMemory ? (
+              <AgentCreatorSection title={t('agents.context.memory')}>
                 <View style={styles.cardBody}>
-                  <Button
-                    size="sm"
-                    appearance="outline"
-                    tone="neutral"
-                    onPress={() => settings.open('memory')}
-                  >
+                  <Button size="sm" appearance="outline" tone="neutral" onPress={onOpenAliaMemory}>
                     {t('agents.context.manageMemory')}
                   </Button>
                 </View>
               </AgentCreatorSection>
             ) : (
-              <AgentMemorySection agentId={agent._id} name={name} title={memory} />
+              memory
             )}
-            <AgentSkillsSection
-              isAlia={isAlia}
-              skills={draft?.skills}
-              onChange={editable ? (skills) => edit({ skills }) : undefined}
-            />
+            {skills}
           </>
         )}
       </ScrollView>

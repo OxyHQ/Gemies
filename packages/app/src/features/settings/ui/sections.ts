@@ -11,6 +11,7 @@ import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
 import { RiLightbulbFlashLine } from '@oxy.so/bloom/icons/RiLightbulbFlashLine';
 import { RiQuillPenLine } from '@oxy.so/bloom/icons/RiQuillPenLine';
 import { RiTerminalBoxLine } from '@oxy.so/bloom/icons/RiTerminalBoxLine';
+import { RiSmartphoneLine } from '@oxy.so/bloom/icons/RiSmartphoneLine';
 import { RiComputerLine } from '@oxy.so/bloom/icons/RiComputerLine';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
@@ -125,6 +126,12 @@ export const SETTINGS_GROUPS: { titleKey: string; sections: SettingsSection[] }[
   {
     titleKey: 'settings.groups.device',
     sections: [
+      {
+        id: 'devices',
+        route: '/(app)/settings/devices',
+        icon: RiSmartphoneLine,
+        labelKey: 'settings.devices.title',
+      },
       {
         id: 'local-models',
         route: '/(app)/settings/local-models',

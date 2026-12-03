@@ -4,7 +4,10 @@ import { AgentThinking } from '@oxy.so/bloom/agent-thinking';
 import { AiChatThread, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
 import { Divider } from '@oxy.so/bloom/divider';
+import { UnreadSeparator } from '@oxy.so/bloom/message-bubble';
 import { ThreadSkeleton } from './ThreadSkeleton';
+import { threadReadingColumn } from './thread-reading-layout';
+import { useReplyTarget } from './useReplyTarget';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import {
   Fragment,
@@ -37,21 +40,22 @@ import { useFailedTurnToast } from '../../hooks/useFailedTurnToast';
 import { copyText } from '../../lib/clipboard';
 import { messageText } from '../../lib/content-utils';
 import { useBubbles } from '../../lib/bubbles';
+import { useMessageSelectionContext } from './message-selection-context';
 import { useLabels } from '../../lib/labels';
 import type { GemieChatParticipants, GemieParticipant } from '../../lib/participants';
 import { useConversationActivity } from '../../realtime/activity';
 import type { AgentActivityState } from '../../runtime/thread/agent-activity';
 import type { FailedTurn } from '../../runtime/turn-failure';
-import type { Message } from '../../runtime/types';
+import type { Message, MessageReply } from '../../runtime/types';
 import type { MessageReactionSnapshot } from '../../runtime/message-reactions';
 import type { ThreadHistory } from '../../runtime/thread/thread-history';
 import type { AgentState } from '../../types';
 import { AgentResultCard } from './AgentResultCard';
 import { AgentTaskCard } from './AgentTaskCard';
 import { type ApprovalsProps, ApprovalCards } from './ApprovalCard';
-import { GemieWorking } from './GemieWorking';
+import { GemieWorking, useStreamWriting } from './GemieWorking';
 import { NewConversationOffer } from './NewConversationOffer';
-import { type ThreadActions, ThreadRow } from './ThreadRow';
+import { continuesMessageAuthor, type ThreadActions, ThreadRow } from './ThreadRow';
 
 /**
  * How near the top asks for the page above, px.
@@ -60,6 +64,7 @@ import { type ThreadActions, ThreadRow } from './ThreadRow';
  * end while the request flies, and a thread is read upwards at speed.
  */
 const NEAR_TOP = 300;
+const NO_ACTIVITY_MESSAGES: readonly Message[] = [];
 
 /** The agent's offer to start the next stretch of the thread fresh. */
 export interface NewConversationOfferProps {
@@ -125,9 +130,14 @@ export interface GemieThreadProps {
    */
   threadRef: RefObject<AiChatThreadHandle | null>;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  /** Quote a turn's words into the composer (a bubble's reply button). Omitted, the button is not drawn. */
+  /** Quote the selected bubble as text when a host uses its own composer. */
   onReply?: (text: string) => void;
+  /** Select a saved message or one of its bubbles for a threaded reply. Takes precedence over onReply. */
+  onReplyTarget?: (target: MessageReply) => void;
+  /** Override the host navigation when opening a direct chat from an overlaid exchange. */
+  onOpenDirectChat?: ThreadActions['openDirectChat'];
   /** A saved reaction updates the live message as well as the account's store. */
+  onVotePoll?: ThreadActions['onVotePoll'];
   onReactionChange?: (update: MessageReactionSnapshot) => void;
   /** A conversation read by somebody it was shared with: no votes, no read-aloud, no regenerate. */
   readOnly?: boolean;
@@ -178,6 +188,9 @@ export const GemieThread = memo(function GemieThread({
   threadRef,
   onScroll,
   onReply,
+  onReplyTarget,
+  onOpenDirectChat,
+  onVotePoll,
   onReactionChange,
   readOnly = false,
 }: GemieThreadProps) {
@@ -186,7 +199,13 @@ export const GemieThread = memo(function GemieThread({
   const voiceThinking = call?.agentState === 'thinking';
   const { messages: pastMessages, loading: loadingHistory = false, loadMore } = historyProps ?? {};
   const bubbles = useBubbles();
-  const working = useConversationActivity(showActivity && !readOnly ? conversationId : undefined);
+  const selecting = !!useMessageSelectionContext()?.parts.size;
+  const directGemieId = participants?.directGemieId;
+  const activityVisible = showActivity && !readOnly;
+  const activity = useConversationActivity(
+    activityVisible ? conversationId : undefined,
+    directGemieId,
+  );
 
   useFailedTurnToast(failedTurn, onRetryTurn);
   useAgentRunFailureToast(agentActivity, failedTurn);
@@ -208,7 +227,21 @@ export const GemieThread = memo(function GemieThread({
     conversationId,
     conversationLoading,
     showTime: bubbles,
+    directGemieId,
   });
+  const presentedArrivals = useRef(new Set<string>()).current;
+  useEffect(() => {
+    for (const id of presentedArrivals) {
+      if (!arrived.has(id)) presentedArrivals.delete(id);
+    }
+  }, [arrived, presentedArrivals]);
+  const working = useStreamWriting(
+    activity,
+    activityVisible ? live : NO_ACTIVITY_MESSAGES,
+    participants,
+    defaultAuthor,
+    conversationId,
+  );
 
   // Mark replies that actually arrive while the reader is above the latest messages.
   const [newReplies, setNewReplies] = useState<{ conversationId: string; first: string } | null>(
@@ -260,29 +293,6 @@ export const GemieThread = memo(function GemieThread({
   });
   const readAloud = useReadAloud(callActive);
   const copy = useCallback((text: string) => copyText(text, t), [t]);
-  const actions = useMemo<ThreadActions>(
-    () => ({
-      copy,
-      vote,
-      reactionsOf: reactions.reactionsOf,
-      react: reactions.toggle,
-      readAloud: readAloud.toggle,
-      openThought,
-      reply: onReply,
-      readOnly,
-    }),
-    [
-      copy,
-      vote,
-      reactions.reactionsOf,
-      reactions.toggle,
-      readAloud.toggle,
-      openThought,
-      onReply,
-      readOnly,
-    ],
-  );
-
   /**
    * Whether the reply at `index` can be asked for again: Alia's last reply, the last thing in the
    * thread (a question after it has its own retry), not the one a failure hangs under, and with a
@@ -339,6 +349,48 @@ export const GemieThread = memo(function GemieThread({
     onScroll,
   });
 
+  const { listRef, openReply, targetProps, navigating } = useReplyTarget(
+    threadRef,
+    timeline.revealMessage,
+    conversationId,
+  );
+  const messageIds = useMemo(() => new Set(ids), [ids]);
+
+  const actions = useMemo<ThreadActions>(
+    () => ({
+      copy,
+      vote,
+      onVotePoll,
+      reactionsOf: reactions.reactionsOf,
+      react: reactions.toggle,
+      readAloud: readAloud.toggle,
+      openThought,
+      openDirectChat: onOpenDirectChat,
+      reply: onReplyTarget
+        ? (target) => onReplyTarget(target)
+        : onReply
+          ? (_target, text) => onReply(text)
+          : undefined,
+      textOnlyReply: !onReplyTarget && onReply !== undefined,
+      openReply,
+      readOnly,
+    }),
+    [
+      copy,
+      vote,
+      onVotePoll,
+      reactions.reactionsOf,
+      reactions.toggle,
+      readAloud.toggle,
+      openThought,
+      onReply,
+      onReplyTarget,
+      onOpenDirectChat,
+      openReply,
+      readOnly,
+    ],
+  );
+
   const nothingToShow =
     rows.length === 0 && !conversationLoading && !isLoading && !loadingHistory && !voiceThinking;
   if (nothingToShow) {
@@ -350,10 +402,11 @@ export const GemieThread = memo(function GemieThread({
     );
   }
 
-  const messageIds = new Set(rows.map((message) => message.id));
   const renderApproval = (entry: ConversationActionApprovals['entries'][number]) =>
     actionApprovals === undefined ? null : (
-      <ActionApprovalCard key={entry.id} entry={entry} decide={actionApprovals.decide} />
+      <View key={entry.id} style={threadReadingColumn}>
+        <ActionApprovalCard entry={entry} decide={actionApprovals.decide} />
+      </View>
     );
   const detachedApprovals = actionApprovals?.entries.filter(
     (entry) => entry.messageId === null || !messageIds.has(entry.messageId),
@@ -364,12 +417,23 @@ export const GemieThread = memo(function GemieThread({
     const timing = timingOf(message.id);
     const dayLabel = dayLabels.get(message.id);
     const isLastReply = index === lastReplyIndex;
+    const previous = index === timeline.start ? undefined : rows[index - 1];
+    const newStretch = seamIds.has(message.id);
+    const firstUnread = firstNewReply === message.id;
+    const continuesAuthor =
+      dayLabel === undefined &&
+      !newStretch &&
+      !firstUnread &&
+      !actionApprovals?.entries.some((entry) => entry.messageId === previous?.id) &&
+      continuesMessageAuthor(previous, message, defaultAuthor);
     return (
       <Fragment key={message.id || `row-${index}`}>
-        {seamIds.has(message.id) ? <Divider spacing={16}>{t('chat.newStretch')}</Divider> : null}
-        {dayLabel === undefined ? null : <ChatDateHeader label={dayLabel} placement="inline" />}
-        {firstNewReply === message.id ? (
-          <Divider spacing={16}>{t('chat.newMessages')}</Divider>
+        {newStretch || dayLabel !== undefined || firstUnread ? (
+          <View style={threadReadingColumn}>
+            {newStretch ? <Divider spacing={16}>{t('chat.newStretch')}</Divider> : null}
+            {dayLabel === undefined ? null : <ChatDateHeader label={dayLabel} placement="inline" />}
+            {firstUnread ? <UnreadSeparator label={t('chat.newMessages')} /> : null}
+          </View>
         ) : null}
         <ThreadRow
           message={message}
@@ -384,6 +448,11 @@ export const GemieThread = memo(function GemieThread({
           onLayout={index === focusIndex ? handleFocusLayout : undefined}
           actions={actions}
           defaultAuthor={defaultAuthor}
+          continuesAuthor={continuesAuthor}
+          presentedArrivals={presentedArrivals}
+          canReply={!callActive && conversationOf(index) === conversationId}
+          canOpenReply={message.replyTo !== undefined && messageIds.has(message.replyTo.messageId)}
+          {...targetProps(message.id)}
           readAloudState={readAloud.stateOf(message.id)}
           readAloudBlocked={readAloud.blocked}
           onRegenerate={canRegenerate(message, index) ? onRegenerate : undefined}
@@ -420,27 +489,35 @@ export const GemieThread = memo(function GemieThread({
   return (
     <View style={styles.thread}>
       <AiChatThread
+        contentLayout="full-width"
         ref={threadRef}
-        autoFollow={autoFollow}
+        autoFollow={autoFollow && !navigating && !selecting}
         followAnimated={false}
         followThreshold={AT_BOTTOM_THRESHOLD}
-        onStartReached={timeline.onStartReached}
+        onStartReached={navigating ? undefined : timeline.onStartReached}
         onStartReachedThreshold={NEAR_TOP}
         maintainStartPosition={timeline.onStartReached !== undefined}
         onScroll={timeline.onScroll}
       >
-        {/* The transcript column, centred: a little wider than the composer (896 against its
-            768), so the answer has room to breathe. */}
-        <View style={styles.column}>
-          {rows.length === 0 && conversationLoading ? <ThreadSkeleton /> : null}
+        <View>
+          {rows.length === 0 && conversationLoading ? (
+            <View style={threadReadingColumn}>
+              <ThreadSkeleton />
+            </View>
+          ) : null}
 
-          <View style={styles.list} onLayout={timeline.onListLayout}>
+          <View
+            ref={listRef}
+            collapsable={false}
+            style={styles.list}
+            onLayout={timeline.onListLayout}
+          >
             {/* The slot the history loader shows in, held open for as long as there is history to
                 load. The thread anchors ONE growth per request — the first after
                 `onStartReached` — so a loader that appeared on request would spend that anchor on
                 itself and leave the page that follows it to push the reader down. */}
             {loadMore === undefined && !loadingHistory ? null : (
-              <View style={styles.historySlot}>
+              <View style={[threadReadingColumn, styles.historySlot]}>
                 {loadingHistory ? (
                   <Skeleton.Region style={styles.historyLoading}>
                     <Skeleton.Box width="70%" height={14} borderRadius={8} />
@@ -455,48 +532,50 @@ export const GemieThread = memo(function GemieThread({
             {detachedApprovals?.map(renderApproval)}
           </View>
 
-          {/* Agent execution — in-progress card or completed result card. A run that failed has no
+          <View style={threadReadingColumn}>
+            {/* Agent execution — in-progress card or completed result card. A run that failed has no
               card, finished or still open: it is told with a toast (`useAgentRunFailureToast`). */}
-          {agentActivity && agentActivity.eventCount > 0 && !agentActivity.hasError ? (
-            agentActivity.isComplete ? (
-              <AgentResultCard activity={agentActivity} />
-            ) : (
-              <AgentTaskCard activity={agentActivity} />
-            )
-          ) : null}
+            {agentActivity && agentActivity.eventCount > 0 && !agentActivity.hasError ? (
+              agentActivity.isComplete ? (
+                <AgentResultCard activity={agentActivity} />
+              ) : (
+                <AgentTaskCard activity={agentActivity} />
+              )
+            ) : null}
 
-          {approvals === undefined || approvals.entries.length === 0 ? null : (
-            <ApprovalCards {...approvals} />
-          )}
+            {approvals === undefined || approvals.entries.length === 0 ? null : (
+              <ApprovalCards {...approvals} />
+            )}
 
-          {/* The agent's offer to start the next stretch fresh. Last in the list on purpose: it
+            {/* The agent's offer to start the next stretch fresh. Last in the list on purpose: it
               must not cover what is being read, and ignoring it has to leave the thread exactly as
               it was. */}
-          {newConversationOffer === undefined ? null : (
-            <NewConversationOffer
-              reason={newConversationOffer.reason}
-              onAccept={newConversationOffer.onAccept}
-              onDismiss={newConversationOffer.onDismiss}
-            />
-          )}
+            {newConversationOffer === undefined ? null : (
+              <NewConversationOffer
+                reason={newConversationOffer.reason}
+                onAccept={newConversationOffer.onAccept}
+                onDismiss={newConversationOffer.onDismiss}
+              />
+            )}
 
-          {/* Waiting indicator for a call: the agent is thinking but there is no reply to hold it
+            {/* Waiting indicator for a call: the agent is thinking but there is no reply to hold it
               yet (right after the person spoke). */}
-          <GemieWorking activity={working} participants={participants} messages={live} />
+            <GemieWorking activity={working} participants={participants} messages={live} />
 
-          {working.length === 0 &&
-          voiceThinking &&
-          !isLoading &&
-          messages[messages.length - 1]?.role !== 'assistant' ? (
-            <AgentThinking variant="wave" label={t('chat.thinking')} showTimer={false} />
-          ) : null}
+            {working.length === 0 &&
+            voiceThinking &&
+            !isLoading &&
+            live[live.length - 1]?.role !== 'assistant' ? (
+              <AgentThinking variant="wave" label={t('chat.thinking')} showTimer={false} />
+            ) : null}
 
-          {/* Bloom's `AgentChat`: while a turn is busy and its reply has no word yet, AgentThinking
+            {/* Bloom's `AgentChat`: while a turn is busy and its reply has no word yet, AgentThinking
               sits under the transcript, in its column. A turn already running tools shows their
               own working line. */}
-          {working.length === 0 && isLoading && isSilent(messages[messages.length - 1]) ? (
-            <AgentThinking variant="wave" label={t('chat.thinking')} />
-          ) : null}
+            {working.length === 0 && isLoading && isSilent(live[live.length - 1]) ? (
+              <AgentThinking variant="wave" label={t('chat.thinking')} />
+            ) : null}
+          </View>
         </View>
       </AiChatThread>
     </View>
@@ -513,7 +592,6 @@ const styles = StyleSheet.create({
   },
   emptyContent: { width: '100%', maxWidth: 768, alignSelf: 'center' },
   thread: { flexGrow: 1, flexShrink: 1, flexBasis: '0%' },
-  column: { width: '100%', maxWidth: 896, alignSelf: 'center' },
   list: { position: 'relative' },
   historySlot: { height: 56, alignItems: 'center', justifyContent: 'center' },
   historyLoading: { width: '100%', gap: 10 },

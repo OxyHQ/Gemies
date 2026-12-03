@@ -5,6 +5,7 @@ import { callThread } from '../lib/call-thread';
 import { turnActivityState } from '../lib/turn-state';
 import { useGemieRuntime } from '../runtime/config';
 import { useRefreshConversation } from '../runtime/conversations';
+import type { GemieSystemCallAdapter } from '../types';
 import type { Message } from '../runtime/types';
 import { type SoundSources, useVoiceSoundEffects } from './useSoundEffects';
 import { type UseVoiceLauncherOptions, useVoiceLauncher } from './useVoiceLauncher';
@@ -12,10 +13,18 @@ import { type UseVoiceLauncherOptions, useVoiceLauncher } from './useVoiceLaunch
 /** What a host tells the chat about its voice call (see {@link UseVoiceLauncherOptions}). */
 export type GemieVoiceOptions = Omit<
   UseVoiceLauncherOptions,
-  'apiUrl' | 'conversationId' | 'agentId' | 'accountId' | 'resolveConversation' | 'isFocused'
+  | 'apiUrl'
+  | 'conversationId'
+  | 'agentId'
+  | 'accountId'
+  | 'resolveConversation'
+  | 'isFocused'
+  | 'deferRingbackUntilAudioActive'
 > & {
   /** The cues played as the call thinks, uses tools, connects and ends. Omitted, the call is silent. */
   sounds?: SoundSources;
+  /** Native telephony for outgoing Gemie calls on supported devices. */
+  systemCalls?: GemieSystemCallAdapter;
 };
 
 export interface UseChatVoiceOptions {
@@ -23,6 +32,8 @@ export interface UseChatVoiceOptions {
   options: false | GemieVoiceOptions | undefined;
   conversationId: string | undefined;
   agentId: string | undefined;
+  /** A Gemie call requires its resolved participant before it can open. */
+  leadPending: boolean;
   /** Whether the screen holding the chat is the one on show. A live call ends when it is not. */
   isFocused: boolean;
   /** Makes the conversation a call lives in when none is open (after the gate). */
@@ -48,6 +59,7 @@ export function useChatVoice({
   options,
   conversationId,
   agentId,
+  leadPending,
   isFocused,
   ensureConversation,
   messages,
@@ -56,9 +68,9 @@ export function useChatVoice({
   isLoading,
 }: UseChatVoiceOptions) {
   const runtime = useGemieRuntime();
-  const { user } = useOxy();
+  const { user, isAuthenticated } = useOxy();
   const enabled = options !== false;
-  const { sounds, ...launcherOptions }: GemieVoiceOptions =
+  const { sounds, systemCalls, ...launcherOptions }: GemieVoiceOptions =
     options === false || options === undefined ? {} : options;
   const { onCallEnded } = launcherOptions;
 
@@ -73,8 +85,12 @@ export function useChatVoice({
     voice: runtime.speech.voice,
     resolveConversation: ensureConversation,
     onMessagesSaved: refreshConversation,
-    isFocused,
+    isFocused: enabled && isFocused && (!leadPending || !isAuthenticated),
+    deferRingbackUntilAudioActive: systemCalls !== undefined,
     ...launcherOptions,
+    // A signed-out host can still send the person through its sign-in gate while the profile is private.
+    canStartVoice: () =>
+      launcherOptions.canStartVoice?.() ?? (leadPending && !isAuthenticated ? 'sign-in' : null),
     // The call's transcript is in the thread, whatever else the host refreshes.
     onCallEnded: () => {
       if (conversationId !== undefined) refreshConversation(conversationId);
@@ -117,5 +133,5 @@ export function useChatVoice({
     return turnActivityState(messages, isLoading);
   }, [messages, isLoading, isActive, agentState]);
 
-  return { enabled, launcher, isActive, state, agentState, activate, markState };
+  return { enabled, systemCalls, launcher, isActive, state, agentState, activate, markState };
 }

@@ -1,4 +1,6 @@
 import { parseHeldReaction, parseReaction } from '../domain/message-reactions.js';
+import { InvalidChatMedia, normalizeChatMedia, pollOptionId } from '../domain/chat-media.js';
+import { setPollVote } from '../db/chat/pollRepository.js';
 import { ReactionMutationConflict } from '../db/chat/reactionRepository.js';
 import { applyConversationReaction } from '../lib/chat/reactions/mutation.js';
 import { publishConversationReaction } from '../lib/chat/reactions/bus.js';
@@ -547,6 +549,7 @@ router.post('/', authenticateTokenOrApiKey, async (req: Request, res: Response) 
     }
 
     // Anything that is not recognisably a message is dropped, as before.
+    normalizeChatMedia(messages);
     const validMessages = messages.flatMap((message: unknown) => {
       const whitelisted = messageFromBody(message);
       return whitelisted === null ? [] : [whitelisted];
@@ -603,8 +606,28 @@ router.post('/', authenticateTokenOrApiKey, async (req: Request, res: Response) 
       updatedAt: conversation.updatedAt,
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidChatMedia) return res.status(400).json({ error: error.message });
     log.chat.error({ err: error }, 'Error saving conversation');
     res.status(500).json({ error: 'Failed to save conversation' });
+  }
+});
+
+router.post('/:id/messages/:messageId/poll-vote', authenticateToken, async (req: Request<{ id: string; messageId: string }>, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const { id, messageId } = req.params;
+    const input = z.object({ optionId: pollOptionId.nullable() }).strict().safeParse(req.body);
+    if (!input.success) return res.status(400).json({ error: 'Supply an option ID, or null to clear the vote.' });
+    if (await isGemieConversation(getDb(), userId, id)) return res.status(403).json(BETWEEN_GEMIES);
+    const result = await setPollVote(getDb(), userId, id, messageId, input.data.optionId);
+    if (result.status === 'missing') return res.status(404).json({ error: 'Poll not found' });
+    if (result.status === 'invalid') return res.status(400).json({ error: 'Unknown poll option' });
+    if (result.changed) void publishConversation(userId, id, { reload: true });
+    return res.json({ messageId, poll: result.poll });
+  } catch (error) {
+    log.chat.error({ err: error }, 'Error voting on a conversation poll');
+    return res.status(500).json({ error: 'Failed to vote on poll' });
   }
 });
 

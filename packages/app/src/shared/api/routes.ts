@@ -4,6 +4,13 @@
  */
 
 export const API_ROUTES = {
+  devices: {
+    list: '/devices',
+    one: (id: string) => `/devices/${encodeURIComponent(id)}`,
+    next: (id: string) => `/devices/${encodeURIComponent(id)}/next`,
+    result: (id: string, actionId: string) =>
+      `/devices/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}/result`,
+  },
   // Auth routes
   auth: {
     forgotPassword: '/auth/forgot-password',

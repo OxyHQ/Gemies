@@ -78,6 +78,19 @@ afterEach(() => {
 });
 
 describe('opening a call', () => {
+  it('reports pickup on the first upstream session.ready, even before microphone acknowledgement', async () => {
+    const onAnswered = vi.fn();
+    const call = newCall({ onAnswered });
+    await accepted(call);
+    expect(onAnswered).not.toHaveBeenCalled();
+    socket().receive(READY);
+    expect(onAnswered).toHaveBeenCalledOnce();
+    expect(kind(call)).toBe('connecting');
+    socket().receive({ type: 'session.reconnecting', seq: 2 });
+    socket().receive({ ...READY, seq: 3 });
+    expect(onAnswered).toHaveBeenCalledOnce();
+    call.hangUp();
+  });
   it('waits for a destination-bound credential before opening the microphone or socket', async () => {
     let release!: (value: string) => void;
     const credential = new Promise<string>((resolve) => {
@@ -214,6 +227,21 @@ describe('opening a call', () => {
 });
 
 describe('the conversation', () => {
+  it('mutes and restores the speaker without muting the microphone', async () => {
+    const call = newCall();
+    await live(call);
+    call.toggleOutputMuted();
+    expect(engine.setOutputMuted).toHaveBeenCalledWith(true);
+    expect(call.snapshot().outputMuted).toBe(true);
+    const before = socket().audio().length;
+    engine.capture();
+    expect(socket().audio()).toHaveLength(before + 1);
+    call.toggleOutputMuted();
+    expect(engine.setOutputMuted).toHaveBeenLastCalledWith(false);
+    expect(call.snapshot().outputMuted).toBe(false);
+    call.hangUp();
+  });
+
   it('sends microphone frames once live, and nothing while muted', async () => {
     const call = newCall();
     await live(call);

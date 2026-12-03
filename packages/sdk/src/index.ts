@@ -12,9 +12,12 @@ export type {
   GemieChatContentProps,
   GemieChatState,
 } from './components/GemieChatContent';
-export { GemieParticipants } from './components/GemieParticipants';
-export type { GemieParticipantsProps } from './components/GemieParticipants';
-export { GemieBetweenGemies } from './components/GemieBetweenGemies';
+export { GemieParticipants, gemieParticipantsTitle } from './components/GemieParticipants';
+export type {
+  GemieParticipantsProps,
+  GemieParticipantsTitleOptions,
+} from './components/GemieParticipants';
+export { GemieBetweenGemies, GemieExchangeFrame } from './components/GemieBetweenGemies';
 export type { GemieBetweenGemiesProps } from './components/GemieBetweenGemies';
 export { GemieParticipantsHeader } from './components/GemieParticipantsHeader';
 export {
@@ -147,3 +150,6 @@ export { KeyboardAwareScrollView, KeyboardAvoidingView, KeyboardProvider } from 
 
 // ── Theme ──
 export type { GemieColors } from './theme';
+
+export type { GemieSystemCallAdapter, GemieSystemCallHandle } from './types';
+export { GemieVoiceButton } from './components/GemieVoiceButton';

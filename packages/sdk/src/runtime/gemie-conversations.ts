@@ -68,6 +68,25 @@ export function gemieConversationOf(call: ToolInvocation): GemieConversationCall
   };
 }
 
+/** One link per distinct exchange. A historic pair-wide link already includes all its chains. */
+export function distinctGemieExchanges(calls: readonly GemieConversationCall[]) {
+  const valid = calls.filter(
+    (call): call is GemieConversationCall & { conversationId: string } =>
+      call.conversationId !== null && call.error === null,
+  );
+  const wholePairs = new Set(
+    valid.filter((call) => call.chainId === null).map((call) => call.conversationId),
+  );
+  const seen = new Set<string>();
+  return valid.filter((call) => {
+    if (call.chainId !== null && wholePairs.has(call.conversationId)) return false;
+    const key = JSON.stringify([call.conversationId, call.chainId]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** What the card knows of the conversation while it watches it. */
 export interface GemieConversationLive {
   /** The chain is running: one of them is writing, or the other is about to answer. */

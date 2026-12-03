@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { GemieAttachment } from '../types';
-import type { MessageContent } from './types';
+import type { MessageContent, MessageReply } from './types';
 
 /**
  * A first message queued for a conversation that was just created. `content` is
@@ -16,6 +16,7 @@ export interface PendingInitialMessage {
   mcpServerId: string | null;
   /** The skills chosen for that message, carried across the screen hand-off. */
   skillNames: string[];
+  replyTo?: MessageReply;
 }
 
 interface ConversationStoreState {

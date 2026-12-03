@@ -82,7 +82,7 @@ export function buildSpaceSections({
   query: string;
   closedIds: readonly string[];
   onOpenChange: (spaceId: string, open: boolean) => void;
-  sectionActions: (space: Space) => ReactNode;
+  sectionActions?: (space: Space) => ReactNode;
   agentRow: (agent: Agent) => SidebarTreeItem;
   roomRow: (plan: SpacePlan) => SidebarTreeItem;
   addAgentsRow: (space: Space) => SidebarTreeItem;
@@ -106,7 +106,7 @@ export function buildSpaceSections({
         collapsible: true,
         open: !closedIds.includes(space.id),
         onOpenChange: (open: boolean) => onOpenChange(space.id, open),
-        actions: sectionActions(space),
+        actions: sectionActions?.(space),
         items,
       },
     ];

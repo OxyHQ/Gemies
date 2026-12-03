@@ -1,7 +1,9 @@
+import { ALIA_GEMIE_ID } from '../../src/lib/alia-gemie';
 import { DataProvider, Store } from '@oxy.so/bloom-data';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GemieAgentProfile } from '../../src/runtime/agents';
 
 /**
  * What the conversation stands on and speaks through, whoever mounts it: the ambient field behind
@@ -24,7 +26,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
   messages: [] as Record<string, unknown>[],
+  detail: { value: undefined as Record<string, unknown> | undefined, isLoading: false },
   isLoading: false,
+  streamLayout: undefined as string | undefined,
   error: null as Error | null,
   appended: [] as { message: { role: string; content: unknown }; options: unknown }[],
   clearError: vi.fn(),
@@ -38,14 +42,22 @@ const world = vi.hoisted(() => ({
   suggested: null as null | string,
   /** Every conversation the chat asked to create, by what it named. */
   created: [] as Record<string, unknown>[],
+  profile: undefined as GemieAgentProfile | undefined,
+  agentRun: null as { turnId: string; agentId: string } | null,
 }));
 
+vi.mock('../../src/lib/clipboard', () => ({ copyText: vi.fn(async () => true) }));
+vi.mock('@oxy.so/bloom/chat-screen', () => ({ ChatHeader: () => null }));
 vi.mock('react-native', async () => ({
   ...(await import('../support/style-stubs')).reactNativeStyles,
   View: 'View',
   Text: 'Text',
 }));
 vi.mock('react-native-reanimated', () => ({}));
+vi.mock('@oxy.so/bloom/theme', async (original) => ({
+  ...(await original<typeof import('@oxy.so/bloom/theme')>()),
+  useTheme: () => ({ isDark: false }),
+}));
 vi.mock('../../src/lib/flights', () => ({
   GemieFlightsProvider: ({ children }: { children: React.ReactNode }) => children,
   ANCHORS: {
@@ -59,7 +71,7 @@ vi.mock('../../src/lib/agent-character', () => ({ readAgentCharacter: (value: un
 vi.mock('../../src/lib/alia-character', () => ({ ALIA_AVATAR: { preset: 'alia' } }));
 vi.mock('../../src/runtime/agents', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAgentProfile: () => ({ value: undefined, isLoading: false }),
+  useAgentProfile: () => ({ value: world.profile, isLoading: true }),
   useAgentFeatures: () => ({ value: undefined, isLoading: false }),
 }));
 vi.mock('../../src/runtime/oxy-files', () => ({ useDocumentUpload: () => async () => 'file-1' }));
@@ -68,6 +80,7 @@ vi.mock('@oxy.so/bloom/agent-avatar', () => ({
   avatarBodyHex: () => '#00c972',
   resolveAvatarCharacter: (character: unknown) => character,
 }));
+vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiFileTextLine', () => ({ RiFileTextLine: () => null }));
 vi.mock('@oxy.so/services/ui/client', async () => ({
   ...(await import('../support/app-assertion-host')).hostWithoutAppAssertion,
@@ -80,13 +93,12 @@ vi.mock('@oxy.so/core', () => ({ getAccountDisplayName: () => 'Nate' }));
 vi.mock('@oxy.so/bloom/toast', () => ({
   toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-vi.mock('../../src/components/GemieBetweenGemies', () => ({ GemieBetweenGemies: () => null }));
+vi.mock('../../src/components/GemieBetweenGemies', () => ({
+  GemieBetweenGemies: (props: Record<string, unknown>) => React.createElement('Exchange', props),
+}));
 vi.mock('../../src/components/GemieParticipants', () => ({
   GemieParticipants: () => null,
   groupFirstSend: () => [],
-}));
-vi.mock('../../src/components/InertWhen', () => ({
-  InertWhen: ({ children }: { children?: unknown }) => children,
 }));
 vi.mock('@oxy.so/bloom/button', () => ({
   Button: (props: { onPress?: () => void; accessibilityLabel?: string }) => {
@@ -112,6 +124,7 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   useAvatarFlights: () => ({ launch: async () => {}, anchor: () => undefined }),
 }));
 vi.mock('@oxy.so/bloom/chat-screen', () => ({ ScrollToBottomButton: () => null }));
+vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
 vi.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
 vi.mock('@oxy.so/bloom/icons/RiEditLine', () => ({ RiEditLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiImageLine', () => ({ RiImageLine: () => null }));
@@ -125,9 +138,19 @@ vi.mock('../../src/components/AmbientField', () => ({
     return React.createElement('AmbientField', props);
   },
 }));
-vi.mock('../../src/components/thread/GemieThread', () => ({
-  GemieThread: (props: Record<string, unknown>) => React.createElement('Thread', props),
-}));
+vi.mock('../../src/components/thread/GemieThread', async () => {
+  const { useOpenGemieConversation } = await import('../../src/lib/gemie-conversation-opener');
+  const { useBubbles } = await import('../../src/lib/bubbles');
+  return {
+    GemieThread: function Thread(props: Record<string, unknown>) {
+      return React.createElement('Thread', {
+        ...props,
+        bubbles: useBubbles(),
+        openExchange: useOpenGemieConversation(),
+      });
+    },
+  };
+});
 vi.mock('../../src/components/thread/ThreadSearch', () => ({ ThreadSearch: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
 vi.mock('../../src/components/GemieComposer', () => ({
@@ -159,6 +182,7 @@ vi.mock('../../src/hooks/useTTS', () => ({
   }),
 }));
 vi.mock('../../src/hooks/useAmbientWave', () => ({
+  IDLE_INTENSITY: 0.13,
   useAmbientWave: () => ({ waveAmplitude: 0, agentState: 'idle', intensity: 0.4 }),
 }));
 vi.mock('../../src/hooks/useFocusWhenPresented', () => ({ useFocusWhenPresented: () => {} }));
@@ -166,35 +190,36 @@ vi.mock('../../src/hooks/useImagePicker', () => ({
   useImagePicker: () => ({ pickImage: async () => [] }),
 }));
 vi.mock('../../src/hooks/useSoundEffects', () => ({ useVoiceSoundEffects: () => {} }));
-vi.mock('../../src/hooks/useComposerSuggestions', () => ({
-  useComposerSuggestions: () => ({ completions: [], selected: -1, onKeyPress: () => {} }),
-  useSuggestionQuery: () => '',
-}));
 vi.mock('../../src/lib/image-data-url', () => ({ imageUriToDataUrl: async (u: string) => u }));
-vi.mock('../../src/runtime/use-agent-activity', () => ({ useAgentActivity: () => ({}) }));
+vi.mock('../../src/runtime/use-agent-activity', () => ({
+  useAgentActivity: (turnId: string | null, agentId?: string) => ({ turnId, agentId }),
+}));
 vi.mock('../../src/runtime/use-conversation-stream', () => ({
-  useConversationStream: () => ({
-    messages: world.messages,
-    append: async (message: { role: string; content: unknown }, options?: unknown) => {
-      world.appended.push({ message, options });
-      return 'sent';
-    },
-    isLoading: world.isLoading,
-    error: world.error,
-    clearError: world.clearError,
-    setMessages: () => {},
-    stop: () => {},
-    suggestedNewConversation: world.suggested,
-    dismissSuggestedNewConversation: () => {},
-    agentRun: null,
-    failedTurn: null,
-    retryFailedTurn: async () => 'sent',
-    clearFailedTurn: () => {},
-    turnOptionsOf: () => undefined,
-  }),
+  useConversationStream: ({ replyLayout }: { replyLayout?: string }) => {
+    world.streamLayout = replyLayout;
+    return {
+      messages: world.messages,
+      append: async (message: { role: string; content: unknown }, options?: unknown) => {
+        world.appended.push({ message, options });
+        return 'sent';
+      },
+      isLoading: world.isLoading,
+      error: world.error,
+      clearError: world.clearError,
+      setMessages: () => {},
+      stop: () => {},
+      suggestedNewConversation: world.suggested,
+      dismissSuggestedNewConversation: () => {},
+      agentRun: world.agentRun,
+      failedTurn: null,
+      retryFailedTurn: async () => 'sent',
+      clearFailedTurn: () => {},
+      turnOptionsOf: () => undefined,
+    };
+  },
 }));
 vi.mock('../../src/runtime/conversations', () => ({
-  useConversation: () => ({ value: undefined, error: null, isLoading: false, isFetching: false }),
+  useConversation: () => ({ ...world.detail, error: null, isFetching: false }),
   useCreateConversation: () => ({
     run: async (params: Record<string, unknown>) => {
       world.created.push(params);
@@ -248,7 +273,9 @@ const press = () => act(async () => world.startVoice?.());
 
 beforeEach(() => {
   world.messages = [];
+  world.detail = { value: undefined, isLoading: false };
   world.isLoading = false;
+  world.streamLayout = undefined;
   world.error = null;
   world.appended = [];
   world.signedIn = true;
@@ -258,6 +285,8 @@ beforeEach(() => {
   world.call = null;
   world.suggested = null;
   world.created = [];
+  world.profile = undefined;
+  world.agentRun = null;
   world.clearError.mockClear();
   useVoiceCallRequests.getState().clear();
   useComposerDraftStore.setState({ account: 'u1', drafts: {} });
@@ -265,6 +294,82 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+});
+
+it('reserves a pending lead before its profile loads and uses the cached identity while refreshing', () => {
+  const chrome = vi.fn((_chat: GemieChatState) => ({}));
+  const props = { agent: { id: 'pepe' }, chrome };
+  mount(props);
+  expect(chrome.mock.lastCall?.[0].participants.leadPending).toBe(true);
+
+  world.profile = {
+    id: 'pepe',
+    name: 'Pepe',
+    starters: [],
+    features: [],
+    character: { preset: 'blue_beret' },
+  };
+  update(props);
+  expect(chrome.mock.lastCall?.[0].participants).toMatchObject({
+    lead: { id: 'pepe', name: 'Pepe', character: { preset: 'blue_beret' }, isAlia: false },
+  });
+  expect(chrome.mock.lastCall?.[0].participants.leadPending).toBeUndefined();
+});
+
+it('opens an existing group without greeting or suggesting a first turn during hydration', () => {
+  const props = { group: [], welcomeSuggestions: [{ id: 'hello', text: 'Say hello' }] };
+  const group = { id: 'c1', lastMessage: 'Already here' };
+  const message = { id: 'm1', role: 'assistant', content: group.lastMessage };
+  const thread = () => renderer?.root.findByType('Thread' as never).props;
+  world.detail = { value: group, isLoading: true };
+  mount(props);
+  expect(thread()?.conversationLoading).toBe(true);
+  expect(composer().suggestions.completions).toHaveLength(0);
+
+  world.detail = { value: { ...group, messages: [message] }, isLoading: false };
+  update(props);
+  expect(thread()?.conversationLoading).toBe(true);
+  expect(composer().suggestions.completions).toHaveLength(0);
+  world.messages = [message];
+  update(props);
+  expect(thread()).toMatchObject({ conversationLoading: false, messages: [message] });
+
+  world.messages = [];
+  world.detail.value = { id: 'c1', messages: [] };
+  update(props);
+  expect(thread()?.conversationLoading).toBe(false);
+  expect(composer().suggestions.completions).toHaveLength(1);
+});
+
+it('uses the same bubble layout for an embedded Gemie’s stream, composer and rows', () => {
+  const props = { agent: { id: 'pepe' } };
+  world.profile = { id: 'pepe', name: 'Pepe', starters: [], features: [] };
+  mount(props);
+  const thread = () => renderer?.root.findByType('Thread' as never).props;
+  expect(world.streamLayout).toBe('bubbles');
+  expect(composer().layout).toBe('chat');
+  expect(thread()).toMatchObject({ bubbles: true, defaultAuthor: { name: 'Pepe' } });
+
+  update({ ...props, bubbles: false });
+  expect(world.streamLayout).toBeUndefined();
+  expect(thread()?.bubbles).toBe(false);
+
+  update();
+  expect(composer().layout).toBe('pill');
+  expect(thread()?.defaultAuthor).toBeUndefined();
+  expect(thread()?.bubbles).toBe(false);
+  expect(world.streamLayout).toBeUndefined();
+});
+
+it('shows the direct Gemie’s run in the thread and leaves another Gemie’s run in its own chat', () => {
+  const props = { agent: { id: 'pepe' } };
+  world.agentRun = { turnId: 'consulted-turn', agentId: 'peer' };
+  mount(props);
+  expect(renderer?.root.findByType('Thread' as never).props.agentActivity).toBeNull();
+
+  world.agentRun = { turnId: 'own-turn', agentId: 'pepe' };
+  update(props);
+  expect(renderer?.root.findByType('Thread' as never).props.agentActivity).toEqual(world.agentRun);
 });
 
 describe('a call replaces dictation', () => {
@@ -294,6 +399,82 @@ describe('a call replaces dictation', () => {
     expect(composer().emptyAction).toBeUndefined();
   });
 
+  it('keeps Alia in the composer for her implicit, canonical and legacy identities', () => {
+    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+    for (const id of [undefined, ALIA_GEMIE_ID, 'alia']) {
+      const props = { chrome, agent: id === undefined ? undefined : { id } };
+      if (renderer) update(props);
+      else mount(props);
+      expect(composer().layout).toBe('pill');
+      expect(composer().emptyAction).toBeDefined();
+      expect(chrome.mock.lastCall?.[0].startVoice).toBeUndefined();
+    }
+  });
+
+  it('starts a direct Gemie call from the header and leaves its composer free', async () => {
+    const actions = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+    world.profile = { id: 'pepe', name: 'Pepe', starters: [], features: [] };
+    mount({ chrome: actions, agent: { id: 'pepe' } });
+    expect(composer().layout).toBe('chat');
+    expect(composer().emptyAction).toBeUndefined();
+    expect(renderer?.root.findAllByType('VoiceCall' as never)).toHaveLength(0);
+    const start = actions.mock.lastCall?.[0].startVoice;
+    expect(start).toBeTypeOf('function');
+    expect(actions.mock.lastCall?.[0].voiceBusy).toBe(false);
+    await act(async () => start?.());
+
+    expect(renderer?.root.findAllByType('VoiceCall' as never)).toHaveLength(1);
+    expect(actions.mock.lastCall?.[0]).toMatchObject({ startVoice: start, voiceBusy: true });
+  });
+
+  it('offers no header call in a group', () => {
+    const chrome = vi.fn((_chat: GemieChatState) => ({}));
+    mount({
+      chrome,
+      group: [
+        { id: 'first', name: 'First', character: { preset: 'first' } as never },
+        { id: 'second', name: 'Second', character: { preset: 'second' } as never },
+      ],
+    });
+    expect(chrome.mock.lastCall?.[0].startVoice).toBeUndefined();
+    expect(composer().layout).toBe('chat');
+    expect(composer().emptyAction).toBeUndefined();
+  });
+
+  it('keeps voice in the header but guards the action during a reply and a read-only exchange', async () => {
+    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+    world.profile = { id: 'pepe', name: 'Pepe', starters: [], features: [] };
+    const direct = { chrome, agent: { id: 'pepe' } };
+    mount(direct);
+    const startVoice = chrome.mock.lastCall?.[0].startVoice;
+    expect(startVoice).toBeTypeOf('function');
+
+    world.isLoading = true;
+    update(direct);
+    expect(chrome.mock.lastCall?.[0]).toMatchObject({ startVoice, voiceBusy: true });
+    expect(composer().emptyAction).toBeUndefined();
+    await act(async () => startVoice?.());
+    expect(renderer?.root.findAllByType('VoiceCall' as never)).toHaveLength(0);
+
+    world.isLoading = false;
+    update({ ...direct, isFocused: false });
+    expect(chrome.mock.lastCall?.[0]).toMatchObject({ startVoice, voiceBusy: true });
+    await act(async () => startVoice?.());
+    expect(renderer?.root.findAllByType('VoiceCall' as never)).toHaveLength(0);
+
+    update({ ...direct, isFocused: true });
+    expect(chrome.mock.lastCall?.[0]).toMatchObject({ startVoice, voiceBusy: false });
+    const thread = renderer?.root.findByType('Thread' as never);
+    act(() => thread?.props.openExchange({ conversationId: 'pair', chainId: 'exchange' }));
+    expect(chrome.mock.lastCall?.[0]).toMatchObject({ startVoice, voiceBusy: true });
+    await act(async () => startVoice?.());
+    expect(renderer?.root.findAllByType('VoiceCall' as never)).toHaveLength(0);
+
+    const exchange = renderer?.root.findByType('Exchange' as never);
+    act(() => exchange?.props.onBack());
+    expect(chrome.mock.lastCall?.[0]).toMatchObject({ startVoice, voiceBusy: false });
+  });
+
   it('is not offered by the text-only entry, which has no call to draw, whatever `voice` says', () => {
     act(() => {
       renderer = TestRenderer.create(
@@ -309,6 +490,23 @@ describe('a call replaces dictation', () => {
 });
 
 describe('the ambient field behind the chat', () => {
+  it('gives a directly opened exchange one resting field that pauses off screen', async () => {
+    const { GemieExchangeFrame } = await vi.importActual<
+      typeof import('../../src/components/GemieBetweenGemies')
+    >('../../src/components/GemieBetweenGemies');
+    const exchange = (focused: boolean) => (
+      <GemieExchangeFrame isFocused={focused}>{null}</GemieExchangeFrame>
+    );
+    act(() => {
+      renderer = TestRenderer.create(exchange(true));
+    });
+    const field = renderer?.root.findByType('AmbientField' as never);
+    expect(field?.props).toMatchObject({ layout: 'screen', intensity: 0.13, paused: false });
+    act(() => renderer?.update(exchange(false)));
+    expect(renderer?.root.findByType('AmbientField' as never)).toBe(field);
+    expect(field?.props.paused).toBe(true);
+  });
+
   it('is exactly one layer, and it runs while the screen is on show', () => {
     mount();
     expect(renderer?.root.findAllByType('AmbientField' as never)).toHaveLength(1);
@@ -318,6 +516,38 @@ describe('the ambient field behind the chat', () => {
   it('pauses while another route covers the screen', () => {
     mount({ isFocused: false });
     expect(world.field.at(-1)?.paused).toBe(true);
+  });
+
+  it('keeps the same backdrop and draft while an exchange replaces the chat foreground', () => {
+    mount();
+    if (!renderer) throw new Error('Chat did not mount');
+    const root = renderer.root;
+    const find = (type: string) => root.findByType(type as never);
+    const boundary = () => root.findByProps({ testID: 'inert-when' });
+    const foreground = root.findByProps({ testID: 'gemie-conversation-foreground' });
+    const backdrop = find('AmbientField');
+    const thread = find('Thread');
+    act(() => composer().onValueChange('Unfinished draft'));
+    act(() => thread.props.openExchange({ conversationId: 'pair', chainId: 'exchange' }));
+
+    expect(find('AmbientField')).toBe(backdrop);
+    expect(find('Thread')).toBe(thread);
+    expect(boundary().props.accessibilityElementsHidden).toBe(true);
+    expect(foreground.props.pointerEvents).toBe('none');
+    expect(foreground.props.style).toContainEqual({ opacity: 0 });
+    const exchange = find('Exchange');
+    expect(exchange.props).toMatchObject({
+      conversationId: 'pair',
+      chainId: 'exchange',
+      surface: false,
+    });
+    expect(world.composer.unmounts).toBe(0);
+
+    act(() => exchange.props.onBack());
+    expect(root.findAllByType('Exchange' as never)).toHaveLength(0);
+    expect(find('AmbientField')).toBe(backdrop);
+    expect(boundary().props.accessibilityElementsHidden).toBe(false);
+    expect(draftOf()?.text).toBe('Unfinished draft');
   });
 
   it('is the screen’s shape unless the frame is a sheet', () => {
@@ -418,6 +648,52 @@ describe('rewriting a question', () => {
 
     expect(preventDefault).toHaveBeenCalled();
     expect(draftOf()?.editing).toBeUndefined();
+  });
+});
+
+describe('replying to a bubble', () => {
+  const quote = {
+    messageId: 'a1',
+    segmentIndex: 1,
+    role: 'assistant',
+    authorName: 'Mira',
+    text: 'Second bubble',
+  } as const;
+  const selectReply = () => renderer?.root.findByType('Thread' as never).props.onReplyTarget(quote);
+
+  it('keeps the existing text, cancels the quote with Escape and submits a structured reply', async () => {
+    world.messages = [{ id: 'a1', role: 'assistant', content: quote.text }];
+    mount();
+    act(() => composer().onValueChange('My draft'));
+    act(selectReply);
+    expect(composer().value).toBe('My draft');
+    expect(composer().replyTo).toEqual(quote);
+
+    const preventDefault = vi.fn();
+    act(() => composer().onKeyPress({ nativeEvent: { key: 'Escape' }, preventDefault }));
+    expect(preventDefault).toHaveBeenCalled();
+    expect(composer().value).toBe('My draft');
+    expect(composer().replyTo).toBeUndefined();
+
+    act(selectReply);
+    await act(async () => composer().onSubmit());
+    expect(world.appended).toHaveLength(1);
+    expect(world.appended[0]?.message.content).toBe('My draft');
+    expect(world.appended[0]?.options).toMatchObject({ replyTo: quote });
+    expect(composer().replyTo).toBeUndefined();
+  });
+
+  it('keeps a selected bubble across an empty submit, then cancels it without changing the draft', async () => {
+    world.messages = [{ id: 'a1', role: 'assistant', content: quote.text }];
+    mount();
+    act(selectReply);
+    await act(async () => composer().onSubmit());
+    expect(world.appended).toEqual([]);
+    expect(composer().replyTo).toEqual(quote);
+    act(() => composer().onValueChange('Continue typing'));
+    act(() => composer().onCancelReply());
+    expect(composer().replyTo).toBeUndefined();
+    expect(composer().value).toBe('Continue typing');
   });
 });
 

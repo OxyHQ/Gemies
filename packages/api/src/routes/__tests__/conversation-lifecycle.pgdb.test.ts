@@ -602,6 +602,42 @@ describe('every stage of the lifecycle is scoped to the owner (#139 ws6)', () =>
     expect(await storedMessages()).toHaveLength(1);
   });
 
+  it('rehydrates structured messages and authenticates an idempotent vote across retries and history rewrites', async () => {
+    const conversationId = 'rich-messages';
+    const poll = { type: 'poll', question: 'Which day?', options: [{ id: 'a', label: 'Monday' }, { id: 'b', label: 'Tuesday' }] };
+    const contact = { type: 'contact', name: 'Mira', email: 'mira@example.com' };
+    const location = { type: 'location', title: 'Meeting point', latitude: 41.39, longitude: 2.17 };
+    const save = (content: unknown[]) => call('post', '/', {
+      user: ALICE, body: { conversationId, messages: [{ id: 'card', role: 'user', content }] },
+    });
+    const vote = (user: { id: string } | undefined, optionId: string | null) =>
+      call('post', '/:id/messages/:messageId/poll-vote', { user, params: { id: conversationId, messageId: 'card' }, body: { optionId } });
+    const read = async () => {
+      const response = await call('get', '/:id', { user: ALICE, params: { id: conversationId } });
+      expect(response.status).toBe(200);
+      return (response.body as { messages: { content: unknown[] }[] }).messages[0].content;
+    };
+
+    expect((await save([poll, contact, location])).status).toBe(200);
+    expect((await vote(undefined, 'a')).status).toBe(401);
+    expect((await vote(BOB, 'a')).status).toBe(404);
+    expect((await vote(ALICE, 'missing')).status).toBe(400);
+    const copies = await Promise.all([vote(ALICE, 'a'), vote(ALICE, 'a')]);
+    expect(copies.map(copy => copy.status)).toEqual([200, 200]);
+    expect(copies[1].body).toEqual(copies[0].body);
+    const storedPoll = { ...poll, options: poll.options.map(option => ({...option, votes: Number(option.id === 'a'), selected: option.id === 'a' })) };
+    expect(await read()).toEqual([storedPoll, contact, location]);
+    expect((await save([poll, contact, location])).status).toBe(200);
+    expect(await read()).toEqual([storedPoll, contact, location]);
+    expect((await vote(ALICE, 'b')).body).toMatchObject({ poll: { options: [{ votes: 0, selected: false }, { votes: 1, selected: true }] } });
+    expect((await vote(ALICE, null)).body).toMatchObject({ poll: { options: [{ votes: 0, selected: false }, { votes: 0, selected: false }] } });
+    await vote(ALICE, 'a');
+    expect((await save([{ ...poll, question: 'Different poll' }])).status).toBe(200);
+    expect(await read()).toMatchObject([{ question: 'Different poll', options: [{ votes: 0 }, { votes: 0 }] }]);
+    expect((await save([{ ...location, latitude: 91 }])).status).toBe(400);
+    expect(await read()).toMatchObject([{ question: 'Different poll' }]);
+  });
+
   it('does not let a second user vote on its messages', async () => {
     const conversationId = await seed();
 
@@ -719,6 +755,7 @@ describe('every stage of the lifecycle is scoped to the owner (#139 ws6)', () =>
         ['post', '/'],
         ['patch', '/:id/messages/:messageId/vote'],
         ['post', '/:id/messages/:messageId/reactions'],
+        ['post', '/:id/messages/:messageId/poll-vote'],
         ['delete', '/:id/messages'],
         ['post', '/:id/share'],
         ['delete', '/:id/share'],

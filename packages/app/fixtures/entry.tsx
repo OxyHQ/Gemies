@@ -13,6 +13,7 @@
  * stores — and only its own page is fixture code. The fixture routes live
  * outside `app/` because anything in `app/` is a route in every build.
  */
+import { DemoHistoryProvider } from './demo-history';
 import { ExpoRoot } from 'expo-router';
 import Head from 'expo-router/head';
 import type { RequireContext } from 'expo-router/build/types';
@@ -34,7 +35,9 @@ merged.id = `${appContext.id}+fixtures`;
 export function FixtureApp() {
   return (
     <Head.Provider>
-      <ExpoRoot context={merged} />
+      <DemoHistoryProvider>
+        <ExpoRoot context={merged} />
+      </DemoHistoryProvider>
     </Head.Provider>
   );
 }

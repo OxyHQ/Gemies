@@ -4,27 +4,34 @@
  * live. Only finished `canvas` calls: every other tool's result is the person's data and stays out.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 
-const H = vi.hoisted(() => ({ parts: [] as object[] }));
+const H = vi.hoisted(() => ({
+  parts: [] as object[],
+  model: undefined as MockLanguageModelV3 | undefined,
+}));
 
 vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ai')>();
   return {
     ...actual,
-    streamText: () => ({
-      fullStream: (async function* () {
-        yield* H.parts;
-      })(),
-      totalUsage: Promise.resolve({ totalTokens: 3, inputTokens: 1, outputTokens: 2 }),
-      providerMetadata: Promise.resolve(undefined),
-      steps: Promise.resolve([{ toolResults: [] }]),
-      response: Promise.resolve({ messages: [] }),
-    }),
+    streamText: (options: Parameters<typeof actual.streamText>[0]) =>
+      H.model
+        ? actual.streamText(options)
+        : {
+            fullStream: (async function* () {
+              yield* H.parts;
+            })(),
+            totalUsage: Promise.resolve({ totalTokens: 3, inputTokens: 1, outputTokens: 2 }),
+            providerMetadata: Promise.resolve(undefined),
+            steps: Promise.resolve([{ toolResults: [] }]),
+            response: Promise.resolve({ messages: [] }),
+          },
   };
 });
 vi.mock('../../chat-core.js', () => ({
   resolveStoredModel: async () => ({ modelId: 'acme/chat-1', catalogue: null }),
-  getAIModel: () => ({}),
+  getAIModel: () => H.model ?? {},
 }));
 vi.mock('../../tool-pipeline.js', () => ({
   ToolPipeline: {
@@ -72,7 +79,7 @@ const SINDI = {
 const chartArgs = { type: 'chart', title: 'Rents', data: { chartType: 'bar' } };
 const chart = { id: 'c-uuid', ...chartArgs, message: 'Canvas component created' };
 
-const run = () =>
+const run = (overrides?: Partial<Parameters<typeof runAgentTurn>[0]>) =>
   runAgentTurn({
     agent: SINDI,
     task: 'Rents in Gràcia?',
@@ -83,10 +90,50 @@ const run = () =>
       surfaceApplicationId: null,
     },
     payerOxyUserId: 'person-1',
+    ...overrides,
   });
 
 beforeEach(() => {
   H.parts = [];
+  H.model = undefined;
+});
+
+it('publishes and returns the same normalized reply in a room turn', async () => {
+  H.model = new MockLanguageModelV3({
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: 'stream-start', warnings: [] },
+          { type: 'text-start', id: 'reply' },
+          { type: 'text-delta', id: 'reply', delta: 'The first option looks good.\n[[n' },
+          { type: 'text-delta', id: 'reply', delta: 'ext]]\nI can compare the numbers.' },
+          { type: 'text-end', id: 'reply' },
+          {
+            type: 'finish',
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage: {
+              inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 1, text: 1, reasoning: 0 },
+            },
+          },
+        ],
+        initialDelayInMs: null,
+        chunkDelayInMs: null,
+      }),
+    }),
+  });
+  const onTextDelta = vi.fn();
+  const result = await run({
+    room: { instructions: 'Keep the conversation moving.', observations: [] },
+    observer: { onTextDelta },
+  });
+  expect(result.response).toBe('The first option looks good.\u2029I can compare the numbers.');
+  expect(onTextDelta.mock.calls.flat().join('')).toBe(result.response);
+  expect(H.model.doStreamCalls).toHaveLength(1);
+  expect(H.model.doStreamCalls[0].prompt[0]).toMatchObject({
+    role: 'system',
+    content: expect.stringContaining('Keep the conversation moving.\n\nOccasionally'),
+  });
 });
 
 describe('what a nested turn drew', () => {

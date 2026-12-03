@@ -17,6 +17,11 @@
     "packages/gemies-os-protocol"
   ],
   "packageManager": "bun@1.4.3",
+  "patchedDependencies": {
+    "@oxy.so/app-preset@6.9.1": "patches/oxy-app-preset@6.9.1.patch",
+    "@react-native-community/netinfo@12.0.1": "patches/react-native-community-netinfo@12.0.1.patch",
+    "react-native-audio-api@0.13.6": "patches/react-native-audio-api@0.13.6.patch"
+  },
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
     "verify": "bun scripts/pre-push.mjs --all",
@@ -80,8 +85,8 @@
     "expo-font": "58.0.10",
     "expo-image": "58.0.17",
     "@react-native-menu/menu": "2.0.0",
-    "expo-modules-core": "58.0.26",
-    "expo-modules-jsi": "58.0.19",
+    "expo-modules-core": "58.0.30",
+    "expo-modules-jsi": "58.0.22",
     "react-native-safe-area-context": "5.10.1",
     "@oxy.so/core": "7.67.0",
     "@oxy.so/contracts": "7.12.0",
