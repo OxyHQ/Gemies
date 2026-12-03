@@ -1,4 +1,3 @@
-import { toElement } from '@oxy.so/bloom-language/core';
 import { agentDisplayName } from '@/shared/format/agent-display-name';
 import { useAnswer } from '@gemies/sdk/runtime';
 import { skip } from '@oxy.so/bloom-data';
@@ -12,8 +11,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiSmartphoneLine } from '@oxy.so/bloom/icons/RiSmartphoneLine';
 import { confirm } from '@oxy.so/bloom/surfaces';
-import { DeviceDetails } from './DeviceDetails.bloom';
-import { DevicesOverview } from './DevicesOverview.bloom';
+import { DeviceDetailsSurface, DevicesOverviewSurface } from './device-settings-surfaces';
 import { Muted } from '@oxy.so/bloom/typography';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { readAgentCharacter } from '@gemies/sdk';
@@ -225,103 +223,107 @@ export function DeviceSettings({
     ];
     if (device)
       info.push({ label: t(`${K}.seen`), value: new Date(device.lastSeenAt).toLocaleString() });
-    return toElement(
-      DeviceDetails({
-        name: detail.name,
-        info,
-        permissionsTitle: t(`${K}.permissions`),
-        permissions: deviceCapabilities.map((id) => ({
-          id,
-          label: t(`${K}.${id}`),
-          detail: t(`${K}.${id}Info`),
-          enabled: detail.capabilities.includes(id) && (!mine || actual.data?.[id] !== false),
-        })),
-        agentsTitle: t(`${K}.agents`),
-        agents: (agents ?? []).map((agent) => ({
-          id: agent._id,
-          label: agentDisplayName(agent),
-          avatar: (
-            <AgentAvatar character={readAgentCharacter(agent.character, agent.color)} size={32} />
+    return (
+      <DeviceDetailsSurface
+        {...{
+          name: detail.name,
+          info,
+          permissionsTitle: t(`${K}.permissions`),
+          permissions: deviceCapabilities.map((id) => ({
+            id,
+            label: t(`${K}.${id}`),
+            detail: t(`${K}.${id}Info`),
+            enabled: detail.capabilities.includes(id) && (!mine || actual.data?.[id] !== false),
+          })),
+          agentsTitle: t(`${K}.agents`),
+          agents: (agents ?? []).map((agent) => ({
+            id: agent._id,
+            label: agentDisplayName(agent),
+            avatar: (
+              <AgentAvatar character={readAgentCharacter(agent.character, agent.color)} size={32} />
+            ),
+            enabled: detail.agentIds.includes(agent._id),
+          })),
+          noAgents: t(`${K}.noAgents`),
+          editable: mine && !busy,
+          busy: busy,
+          back: (
+            <Button
+              appearance="plain"
+              leadingIcon={RiArrowLeftLine}
+              onPress={() => {
+                select(null);
+                setNotice(null);
+              }}
+              style={styles.back}
+            >
+              {t('common.back')}
+            </Button>
           ),
-          enabled: detail.agentIds.includes(agent._id),
-        })),
-        noAgents: t(`${K}.noAgents`),
-        editable: mine && !busy,
-        busy: busy,
-        back: (
-          <Button
-            appearance="plain"
-            leadingIcon={RiArrowLeftLine}
-            onPress={() => {
-              select(null);
-              setNotice(null);
-            }}
-            style={styles.back}
-          >
-            {t('common.back')}
-          </Button>
-        ),
-        note: <Muted>{t(mine ? K + '.foreground' : K + '.remote')}</Muted>,
-        feedback,
-        disconnectLabel: t(`${K}.disconnect`),
-        onPermission: (id, enabled) => {
-          const capability = deviceCapabilities.find((entry) => entry === id);
-          if (capability) void change(() => updateCapability(capability, enabled));
-        },
-        onAgent: (id, enabled) => {
-          if (!mine) return;
-          void change(async () => {
-            const grants: DeviceGrants = {
-              agentIds: toggle(detail.agentIds, id, enabled),
-              capabilities: detail.capabilities,
-            };
-            await updateAccess(account, grants);
-          });
-        },
-        onDisconnect: () => {
-          void remove();
-        },
-      }),
+          note: <Muted>{t(mine ? K + '.foreground' : K + '.remote')}</Muted>,
+          feedback,
+          disconnectLabel: t(`${K}.disconnect`),
+          onPermission: (id, enabled) => {
+            const capability = deviceCapabilities.find((entry) => entry === id);
+            if (capability) void change(() => updateCapability(capability, enabled));
+          },
+          onAgent: (id, enabled) => {
+            if (!mine) return;
+            void change(async () => {
+              const grants: DeviceGrants = {
+                agentIds: toggle(detail.agentIds, id, enabled),
+                capabilities: detail.capabilities,
+              };
+              await updateAccess(account, grants);
+            });
+          },
+          onDisconnect: () => {
+            void remove();
+          },
+        }}
+      />
     );
   }
 
-  return toElement(
-    DevicesOverview({
-      thisDevice: t(`${K}.thisDevice`),
-      paired: t(`${K}.paired`),
-      isNative: nativeDevice,
-      localPhone:
-        local.data?.linked && local.data.id
-          ? { id: local.data.id, name: local.data.name, os: local.data.os }
-          : null,
-      localLoading: local.isPending,
-      connectLabel: t(`${K}.connect`),
-      connectDescription: t(`${K}.connectInfo`),
-      connectDisabled: busy || local.isError,
-      otherDevices,
-      loading: devices.isPending,
-      loadFailed: devices.isError,
-      loadFailedLabel: t(`${K}.loadFailed`),
-      retryLabel: t('common.tryAgain'),
-      emptyLabel: t(`${K}.empty`),
-      emptyDescription: t(`${K}.emptyInfo`),
-      icon: <RiSmartphoneLine width={22} height={22} />,
-      placeholder: <SettingsRowsSkeleton />,
-      feedback,
-      onOpen: (id) => {
-        setNotice(null);
-        select(id);
-      },
-      onConnect: () => {
-        void change(async () => {
-          const connected = await connectPhone(account);
-          select(connected.id);
-        });
-      },
-      onRetry: () => {
-        void devices.refetch();
-      },
-    }),
+  const icon = <RiSmartphoneLine width={22} height={22} />;
+  return (
+    <DevicesOverviewSurface
+      {...{
+        thisDevice: t(`${K}.thisDevice`),
+        paired: t(`${K}.paired`),
+        isNative: nativeDevice,
+        localPhone:
+          local.data?.linked && local.data.id
+            ? { id: local.data.id, name: local.data.name, os: local.data.os, icon }
+            : null,
+        localLoading: local.isPending,
+        connectLabel: t(`${K}.connect`),
+        connectDescription: t(`${K}.connectInfo`),
+        connectDisabled: busy || local.isError,
+        otherDevices: otherDevices.map(({ id, name, os }) => ({ id, name, os, icon })),
+        loading: devices.isPending,
+        loadFailed: devices.isError,
+        loadFailedLabel: t(`${K}.loadFailed`),
+        retryLabel: t('common.tryAgain'),
+        emptyLabel: t(`${K}.empty`),
+        emptyDescription: t(`${K}.emptyInfo`),
+        placeholder: <SettingsRowsSkeleton />,
+        feedback,
+        onOpen: (id) => {
+          setNotice(null);
+          select(id);
+        },
+        onConnect: () => {
+          void change(async () => {
+            const connected = await connectPhone(account);
+            select(connected.id);
+          });
+        },
+        onRetry: () => {
+          void devices.refetch();
+        },
+      }}
+    />
   );
 }
 const styles = StyleSheet.create({

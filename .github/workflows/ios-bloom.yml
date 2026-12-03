@@ -8,6 +8,9 @@ on:
       - packages/app/bloom/**
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
+      - packages/app/src/features/connections/ui/**
+      - packages/app/fixtures/ios/**
+      - packages/app/fixtures/routes/__fixtures/devices.tsx
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
@@ -65,7 +68,7 @@ jobs:
           xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
           xcrun simctl bootstatus "$device" -b
           xcodebuild build -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
-            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" 2>&1 \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/Gemies-xcodebuild.log" \
             | awk '/SwiftEmitModule |PhaseScriptExecution |error:|Undefined symbols|BUILD (SUCCEEDED|FAILED)/ { print; fflush() }'
           xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
@@ -77,6 +80,16 @@ jobs:
             kill -0 "$pid" || { echo "::error::Gemies exited during startup"; exit 1; }
           done
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/GemiesLaunch/iphone.png"
+          command -v xcodegen || brew install xcodegen
+          fixtures/ios/test-installed.sh "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" fixtures/ios/device-settings DevicePanelProbe
+      - name: Save device interaction results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-settings-iPhone
+          path: ${{ runner.temp }}/DevicePanelProbe.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Save failed Xcode output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
