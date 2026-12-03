@@ -1,5 +1,7 @@
 {
   "common": {
+    "offline": "No internet connection",
+    "backOnline": "Back online",
     "or": "OR",
     "error": "Error",
     "success": "Success",

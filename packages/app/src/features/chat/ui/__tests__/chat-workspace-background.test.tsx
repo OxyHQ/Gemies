@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, create } from 'react-test-renderer';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => {
@@ -45,6 +45,7 @@ vi.mock('@oxy.so/bloom/ai-chat', async () => {
   };
 });
 
+import { NavigationOriginContext } from '@/shared/platform/navigation-origin';
 import { ChatWorkspace, KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 
 function render(over: Record<string, unknown> = {}) {
@@ -106,5 +107,17 @@ describe('the keyboard frame of a conversation', () => {
     const avoider = renderer.root.findByType('KeyboardAvoidingView');
     expect(avoider.props.keyboardVerticalOffset).toBe(48);
     expect(avoider.findAllByType('TheChat')).toHaveLength(1);
+  });
+  it('includes the measured origin when the navigator begins below an in-flow status row', () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        <NavigationOriginContext.Provider value={24}>
+          <KeyboardFrame>{React.createElement('TheChat')}</KeyboardFrame>
+        </NavigationOriginContext.Provider>,
+      );
+    });
+    const frame = renderer.root.find((n) => n.props.keyboardVerticalOffset === 72);
+    expect(frame.props.keyboardVerticalOffset).toBe(72);
   });
 });
