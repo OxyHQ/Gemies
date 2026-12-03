@@ -1,5 +1,5 @@
 import { toElement } from '@oxy.so/bloom-language/core';
-import { MemorySettings } from './MemorySettings.bloom';
+import { MemorySettings } from '@/features/settings/ui/settings-bloom-views';
 import { useUserData } from '@/features/memory/runtime/use-user-data';
 import { useUserDataStore } from '@/features/memory/runtime/user-data-store';
 import apiClient from '@/shared/api/client';

@@ -1,0 +1,37 @@
+public struct PreferenceChoice {
+  let value: String
+  let label: String
+}
+
+public struct PersonalizationPreference {
+  let id: String
+  let title: String
+  let description: String
+  let value: String
+  let choices: [PreferenceChoice]
+}
+
+public struct PersonalizationSettings: View {
+  let rows: [PersonalizationPreference]
+  let onChange: (String, String) -> Void
+
+  var body: some View {
+    GroupedSection {
+      for row in rows {
+        GroupedSectionItem(row.title)
+          .lines(0)
+          .description(row.description)
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              row.title,
+              Binding(get: row.value, set: { value in onChange(row.id, value) }),
+              row.choices,
+            )
+          )
+          .id(row.id)
+      }
+    }
+  }
+}

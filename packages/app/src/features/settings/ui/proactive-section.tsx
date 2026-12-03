@@ -1,5 +1,5 @@
 import { toElement } from '@oxy.so/bloom-language/core';
-import { ProactiveSettings } from './ProactiveSettings.bloom';
+import { ProactiveSettings } from '@/features/settings/ui/settings-bloom-views';
 import { useEmailAlerts } from '@/features/notifications/runtime/use-email-alerts';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { useTranslation } from '@/shared/i18n/use-translation';
@@ -15,13 +15,28 @@ const K = 'settings.assistant.proactive';
  * the last two are unanswered) are the same for everybody and not a setting.
  */
 export function ProactiveSection() {
-  const { t } = useTranslation();
   const { alerts, loading, failed, setEnabled } = useEmailAlerts();
 
+  return (
+    <ProactivePreferences
+      loading={loading}
+      unavailable={failed || !alerts}
+      enabled={alerts?.alia.enabled ?? false}
+      onChange={(enabled) => setEnabled(null, enabled)}
+    />
+  );
+}
+
+export function ProactivePreferences(props: {
+  loading: boolean;
+  unavailable: boolean;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const { t } = useTranslation();
   return toElement(
     ProactiveSettings({
-      loading,
-      unavailable: failed || !alerts,
+      ...props,
       placeholder: <SettingsRowsSkeleton control="switch" />,
       errorLabel: t(`${K}.loadFailed`),
       sectionTitle: t(`${K}.emailTitle`),
@@ -29,8 +44,6 @@ export function ProactiveSection() {
       alertDescription: t(`${K}.aliaEmailDescription`),
       limitsLabel: t(`${K}.limitsLabel`),
       limitsDescription: t(`${K}.limitsDescription`),
-      enabled: alerts?.alia.enabled ?? false,
-      onChange: (enabled) => setEnabled(null, enabled),
     }),
   );
 }

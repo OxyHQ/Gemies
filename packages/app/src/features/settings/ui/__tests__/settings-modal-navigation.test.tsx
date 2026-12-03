@@ -48,7 +48,7 @@ vi.mock('@oxy.so/bloom/settings-modal', async () => {
     },
   };
 });
-vi.mock('@/features/connections/ui/devices-section', () => ({ DevicesSection: () => null }));
+vi.mock('@/features/settings/ui/devices-section', () => ({ DevicesSection: () => null }));
 vi.mock('@/features/settings/ui/general-section', () => ({
   GeneralSection: () => null,
 }));
