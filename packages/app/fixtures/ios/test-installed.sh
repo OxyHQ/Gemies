@@ -13,6 +13,11 @@ cd "$app"
 EXPO_PUBLIC_ALIA_FIXTURES=1 bunx expo export:embed --platform ios --dev false --minify false \
   --entry-file "$app/fixtures/native-entry.tsx" --bundle-output "$work/fixture.jsbundle" --assets-dest "$work/Gemies.app"
 "$app/ios/Pods/hermes-engine/destroot/bin/hermesc" -emit-binary -O -out "$work/Gemies.app/main.jsbundle" "$work/fixture.jsbundle"
+# Both test renderers use this embedded fixture. A downloaded production update has no fixture routes.
+if [[ -f "$work/Gemies.app/Expo.plist" ]]; then
+  /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled false' "$work/Gemies.app/Expo.plist" ||
+    /usr/libexec/PlistBuddy -c 'Add :EXUpdatesEnabled bool false' "$work/Gemies.app/Expo.plist"
+fi
 # Simulator validation requires signing the copy after replacing its assets.
 codesign --force --sign - "$work/Gemies.app"
 xcrun simctl terminate "$device" ai.gemies.app || true
@@ -26,4 +31,6 @@ if ! xcodebuild test -quiet -scheme "$scheme" -project "$scheme.xcodeproj" -para
   if [[ -d "$result" ]]; then xcrun xcresulttool get test-results tests --path "$result" --compact; fi
   exit 1
 fi
-
+if [[ "${5:-}" == metrics ]]; then
+  xcrun xcresulttool get test-results metrics --path "$result" --compact
+fi
