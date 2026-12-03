@@ -37,8 +37,17 @@ it('registers the same Fabric props and direct event in Metro and native codegen
   expect(bindings.default).toMatchObject({
     name: 'BloomIsland',
     config: {
-      directEventTypes: { topIslandEvent: { registrationName: 'onIslandEvent' } },
-      validAttributes: { island: true, props: true, themeScheme: true, themeColors: true },
+      directEventTypes: {
+        topIslandEvent: { registrationName: 'onIslandEvent' },
+        topIslandContentSizeChange: { registrationName: 'onIslandContentSizeChange' },
+      },
+      validAttributes: {
+        island: true,
+        props: true,
+        themeScheme: true,
+        themeColors: true,
+        measureContent: true,
+      },
     },
   });
 });

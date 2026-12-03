@@ -4,5 +4,5 @@ let package = Package(
   platforms: [.iOS(17), .android(26)],
   adopt: Expo(entry: "expo-router/entry"),
   dependencies: [.package("Bloom", from: "24.3.0")],
-  targets: [.module("ComposerSuggestions", native: .island), .module("SkillImport", native: .island)]
+  targets: [.module("ComposerSuggestions", native: .island), .module("SkillImport", native: .island), .module("MemorySettings", native: .island)]
 )
