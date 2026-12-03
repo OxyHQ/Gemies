@@ -1,4 +1,5 @@
 const { createOxyMetroConfig } = require('@oxy.so/app-preset/metro');
+const { withBloomLanguage } = require('@oxy.so/bloom-language-compiler/metro');
 
 // The preset owns the monorepo watch folder and block list, symlink +
 // package-exports resolution, the font/wasm asset extensions and the base face
@@ -14,4 +15,4 @@ if (process.env.EXPO_PUBLIC_ALIA_FIXTURES === '1') {
   config.cacheVersion = `${config.cacheVersion ?? ''}:alia-fixtures`;
 }
 
-module.exports = config;
+module.exports = withBloomLanguage(config);

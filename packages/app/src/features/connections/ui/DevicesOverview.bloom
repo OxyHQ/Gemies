@@ -1,0 +1,77 @@
+public struct PhoneRow {
+  let id: String
+  let name: String
+  let os: String
+}
+
+public struct DevicesOverview: View {
+  let thisDevice: String
+  let paired: String
+  let isNative: Bool
+  let localPhone: PhoneRow?
+  let localLoading: Bool
+  let connectLabel: String
+  let connectDescription: String
+  let connectDisabled: Bool
+  let otherDevices: [PhoneRow]
+  let loading: Bool
+  let loadFailed: Bool
+  let loadFailedLabel: String
+  let retryLabel: String
+  let emptyLabel: String
+  let emptyDescription: String
+  let icon: View
+  let placeholder: View
+  let feedback: View?
+  let onOpen: (String) -> Void
+  let onConnect: () -> Void
+  let onRetry: () -> Void
+
+  func phone(_ row: PhoneRow) -> some View {
+    GroupedSectionItem(row.name)
+      .description(row.os)
+      .leadingView(icon)
+      .onPress { onOpen(row.id) }
+      .id(row.id)
+  }
+
+  var body: some View {
+    VStack {
+      if isNative {
+        SettingsSection(thisDevice) {
+          GroupedSection {
+            if localLoading {
+              placeholder
+            } else if let current = localPhone {
+              phone(current)
+            } else {
+              GroupedSectionItem(connectLabel)
+                .description(connectDescription)
+                .disabled(connectDisabled)
+                .onPress { onConnect() }
+            }
+          }
+        }
+      }
+      if !isNative || !otherDevices.isEmpty || loadFailed {
+        SettingsSection(paired) {
+          GroupedSection {
+            if loading {
+              placeholder
+            } else if loadFailed {
+              GroupedSectionItem(loadFailedLabel)
+                .value(retryLabel)
+                .onPress { onRetry() }
+            } else if otherDevices.isEmpty {
+              GroupedSectionItem(emptyLabel).description(emptyDescription)
+            } else {
+              for device in otherDevices { phone(device) }
+            }
+          }
+        }
+      }
+      if let feedback = feedback { feedback }
+    }
+    .spacing(.xl)
+  }
+}

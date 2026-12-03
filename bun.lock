@@ -94,6 +94,7 @@
         "@oxy.so/app-preset": "6.9.2",
         "@oxy.so/bloom": "24.3.0",
         "@oxy.so/bloom-data": "0.1.2",
+        "@oxy.so/bloom-language": "2.14.0",
         "@oxy.so/contracts": "7.15.0",
         "@oxy.so/core": "7.73.0",
         "@oxy.so/expo-splash": "^1.1.0",
@@ -162,6 +163,7 @@
         "zustand": "^5.0.15",
       },
       "devDependencies": {
+        "@oxy.so/bloom-language-compiler": "1.22.0",
         "@oxy.so/ship": "2.0.1",
         "@types/react": "~19.3.0",
         "@types/react-dom": "~19.3.0",

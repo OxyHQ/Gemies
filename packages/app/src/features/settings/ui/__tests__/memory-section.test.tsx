@@ -1,3 +1,4 @@
+import './bloom-language-native-mocks';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -30,10 +31,6 @@ const { hosts } = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 const openURL = vi.hoisted(() => vi.fn());
 
-vi.mock('react-native', async () => ({
-  ...(await import('@/shared/testing/style-stubs')).reactNativeStyles,
-  ...(await hosts('View', 'Text')),
-}));
 vi.mock('expo-linking', () => ({ openURL }));
 vi.mock('@oxy.so/bloom/grouped-section', async () => hosts('GroupedSection', 'GroupedSectionItem'));
 vi.mock('@oxy.so/bloom/switch', async () => hosts('Switch'));
@@ -47,6 +44,7 @@ vi.mock('@/shared/api/client', () => ({
   default: { get: api.get, put: api.put },
 }));
 
+const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
 const { MemorySection } = await import('@/features/settings/ui/memory-section');
 const { useUserDataStore } = await import('@/features/memory/runtime/user-data-store');
 const { commitAccountProjection } = await import('@/shared/state/account-epoch');
@@ -60,7 +58,9 @@ async function render(): Promise<ReactTestRenderer> {
   await act(async () => {
     renderer = create(
       <QueryClientProvider client={client}>
-        <MemorySection />
+        <BloomThemeProvider mode="light">
+          <MemorySection />
+        </BloomThemeProvider>
       </QueryClientProvider>,
     );
   });

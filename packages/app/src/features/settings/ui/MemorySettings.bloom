@@ -1,0 +1,41 @@
+public struct MemorySettings: View {
+  let title: String
+  let description: String
+  let openLabel: String
+  let recallLabel: String
+  let recallDescription: String
+  let enabled: Bool
+  let updating: Bool
+  let onOpen: () -> Void
+  let onToggle: (Bool) -> Void
+
+  var body: some View {
+    VStack {
+      GroupedSection {
+        GroupedSectionItem(title)
+          .lines(0)
+          .description(description)
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            Button(Text(openLabel))
+              .size(.sm)
+              .style(.outline)
+              .tint(.neutral)
+              .onPress { onOpen() }
+          )
+        GroupedSectionItem(recallLabel)
+          .lines(0)
+          .description(recallDescription)
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            Toggle(Binding(get: enabled, set: onToggle))
+              .label(recallLabel)
+              .disabled(updating)
+          )
+      }
+    }
+    .frame(width: .full)
+  }
+}

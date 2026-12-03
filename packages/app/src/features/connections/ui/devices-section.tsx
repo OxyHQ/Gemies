@@ -1,3 +1,4 @@
+import { toElement } from '@oxy.so/bloom-language/core';
 import { agentDisplayName } from '@/shared/format/agent-display-name';
 import { useAnswer } from '@gemies/sdk/runtime';
 import { skip } from '@oxy.so/bloom-data';
@@ -8,12 +9,11 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { AgentAvatar } from '@oxy.so/bloom/agent-avatar';
 import { Button } from '@oxy.so/bloom/button';
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiSmartphoneLine } from '@oxy.so/bloom/icons/RiSmartphoneLine';
-import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { confirm } from '@oxy.so/bloom/surfaces';
-import { Switch } from '@oxy.so/bloom/switch';
+import { DeviceDetails } from './DeviceDetails.bloom';
+import { DevicesOverview } from './DevicesOverview.bloom';
 import { Muted } from '@oxy.so/bloom/typography';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { readAgentCharacter } from '@gemies/sdk';
@@ -202,20 +202,6 @@ export function DeviceSettings({
         select(null);
       });
   }
-  function deviceRow(id: string, name: string, subtitle: string) {
-    return (
-      <GroupedSectionItem
-        key={id}
-        icon={<RiSmartphoneLine width={22} height={22} />}
-        title={name}
-        description={subtitle}
-        onPress={() => {
-          setNotice(null);
-          select(id);
-        }}
-      />
-    );
-  }
   const feedback = notice ? (
     <View style={styles.feedback}>
       <Muted>{t(`${K}.${notice}`)}</Muted>
@@ -232,161 +218,113 @@ export function DeviceSettings({
     </View>
   ) : null;
 
-  if (selected && detail)
-    return (
-      <View style={styles.stack}>
-        <Button
-          appearance="plain"
-          leadingIcon={RiArrowLeftLine}
-          onPress={() => {
-            select(null);
-            setNotice(null);
-          }}
-          style={styles.back}
-        >
-          {t('common.back')}
-        </Button>
-        <SettingsSection label={detail.name}>
-          <GroupedSection>
-            <GroupedSectionItem title={t(K + '.model')} value={detail.model} />
-            <GroupedSectionItem title={t(K + '.os')} value={detail.os} />
-            {device && (
-              <GroupedSectionItem
-                title={t(K + '.seen')}
-                value={new Date(device.lastSeenAt).toLocaleString()}
-              />
-            )}
-          </GroupedSection>
-        </SettingsSection>
-        <SettingsSection label={t(K + '.permissions')}>
-          <GroupedSection>
-            {deviceCapabilities.map((capability) => (
-              <GroupedSectionItem
-                key={capability}
-                title={t(`${K}.${capability}`)}
-                description={t(`${K}.${capability}Info`)}
-                descriptionLines={0}
-                wrapControl
-                rightElement={
-                  <Switch
-                    accessibilityLabel={t(`${K}.${capability}`)}
-                    checked={
-                      detail.capabilities.includes(capability) &&
-                      (!mine || actual.data?.[capability] !== false)
-                    }
-                    disabled={!mine || busy}
-                    onCheckedChange={(checked) => {
-                      void change(() => updateCapability(capability, checked));
-                    }}
-                  />
-                }
-              />
-            ))}
-          </GroupedSection>
-        </SettingsSection>
-        <SettingsSection label={t(K + '.agents')}>
-          <GroupedSection>
-            {agents?.length ? (
-              agents.map((agent) => (
-                <GroupedSectionItem
-                  key={agent._id}
-                  title={agentDisplayName(agent)}
-                  icon={
-                    <AgentAvatar
-                      character={readAgentCharacter(agent.character, agent.color)}
-                      size={32}
-                    />
-                  }
-                  rightElement={
-                    <Switch
-                      accessibilityLabel={agentDisplayName(agent)}
-                      checked={detail.agentIds.includes(agent._id)}
-                      disabled={!mine || busy}
-                      onCheckedChange={(checked) => {
-                        void change(async () => {
-                          const grants: DeviceGrants = {
-                            agentIds: toggle(detail.agentIds, agent._id, checked),
-                            capabilities: detail.capabilities,
-                          };
-                          await updateAccess(account, grants);
-                        });
-                      }}
-                    />
-                  }
-                />
-              ))
-            ) : (
-              <GroupedSectionItem title={t(K + '.noAgents')} />
-            )}
-          </GroupedSection>
-        </SettingsSection>
-        <Muted>{t(mine ? K + '.foreground' : K + '.remote')}</Muted>
-        {feedback}
-        <Button
-          appearance="outline"
-          tone="danger"
-          disabled={busy}
-          onPress={() => {
-            void remove();
-          }}
-        >
-          {t(K + '.disconnect')}
-        </Button>
-      </View>
+  if (selected && detail) {
+    const info = [
+      { label: t(`${K}.model`), value: detail.model },
+      { label: t(`${K}.os`), value: detail.os },
+    ];
+    if (device)
+      info.push({ label: t(`${K}.seen`), value: new Date(device.lastSeenAt).toLocaleString() });
+    return toElement(
+      DeviceDetails({
+        name: detail.name,
+        info,
+        permissionsTitle: t(`${K}.permissions`),
+        permissions: deviceCapabilities.map((id) => ({
+          id,
+          label: t(`${K}.${id}`),
+          detail: t(`${K}.${id}Info`),
+          enabled: detail.capabilities.includes(id) && (!mine || actual.data?.[id] !== false),
+        })),
+        agentsTitle: t(`${K}.agents`),
+        agents: (agents ?? []).map((agent) => ({
+          id: agent._id,
+          label: agentDisplayName(agent),
+          avatar: (
+            <AgentAvatar character={readAgentCharacter(agent.character, agent.color)} size={32} />
+          ),
+          enabled: detail.agentIds.includes(agent._id),
+        })),
+        noAgents: t(`${K}.noAgents`),
+        editable: mine && !busy,
+        busy: busy,
+        back: (
+          <Button
+            appearance="plain"
+            leadingIcon={RiArrowLeftLine}
+            onPress={() => {
+              select(null);
+              setNotice(null);
+            }}
+            style={styles.back}
+          >
+            {t('common.back')}
+          </Button>
+        ),
+        note: <Muted>{t(mine ? K + '.foreground' : K + '.remote')}</Muted>,
+        feedback,
+        disconnectLabel: t(`${K}.disconnect`),
+        onPermission: (id, enabled) => {
+          const capability = deviceCapabilities.find((entry) => entry === id);
+          if (capability) void change(() => updateCapability(capability, enabled));
+        },
+        onAgent: (id, enabled) => {
+          if (!mine) return;
+          void change(async () => {
+            const grants: DeviceGrants = {
+              agentIds: toggle(detail.agentIds, id, enabled),
+              capabilities: detail.capabilities,
+            };
+            await updateAccess(account, grants);
+          });
+        },
+        onDisconnect: () => {
+          void remove();
+        },
+      }),
     );
+  }
 
-  return (
-    <View style={styles.stack}>
-      {nativeDevice && (
-        <SettingsSection label={t(K + '.thisDevice')}>
-          <GroupedSection>
-            {local.isPending ? (
-              <SettingsRowsSkeleton />
-            ) : local.data?.linked && local.data.id ? (
-              deviceRow(local.data.id, local.data.name, local.data.os)
-            ) : (
-              <GroupedSectionItem
-                title={t(K + '.connect')}
-                description={t(K + '.connectInfo')}
-                disabled={busy || local.isError}
-                onPress={() => {
-                  void change(async () => {
-                    const connected = await connectPhone(account);
-                    select(connected.id);
-                  });
-                }}
-              />
-            )}
-          </GroupedSection>
-        </SettingsSection>
-      )}
-      {(!nativeDevice || otherDevices.length > 0 || devices.isError) && (
-        <SettingsSection label={t(K + '.paired')}>
-          <GroupedSection>
-            {devices.isPending ? (
-              <SettingsRowsSkeleton />
-            ) : devices.isError ? (
-              <GroupedSectionItem
-                title={t(K + '.loadFailed')}
-                value={t('common.tryAgain')}
-                onPress={() => {
-                  void devices.refetch();
-                }}
-              />
-            ) : otherDevices.length ? (
-              otherDevices.map((item) => deviceRow(item.id, item.name, item.os))
-            ) : (
-              <GroupedSectionItem title={t(K + '.empty')} description={t(K + '.emptyInfo')} />
-            )}
-          </GroupedSection>
-        </SettingsSection>
-      )}
-      {feedback}
-    </View>
+  return toElement(
+    DevicesOverview({
+      thisDevice: t(`${K}.thisDevice`),
+      paired: t(`${K}.paired`),
+      isNative: nativeDevice,
+      localPhone:
+        local.data?.linked && local.data.id
+          ? { id: local.data.id, name: local.data.name, os: local.data.os }
+          : null,
+      localLoading: local.isPending,
+      connectLabel: t(`${K}.connect`),
+      connectDescription: t(`${K}.connectInfo`),
+      connectDisabled: busy || local.isError,
+      otherDevices,
+      loading: devices.isPending,
+      loadFailed: devices.isError,
+      loadFailedLabel: t(`${K}.loadFailed`),
+      retryLabel: t('common.tryAgain'),
+      emptyLabel: t(`${K}.empty`),
+      emptyDescription: t(`${K}.emptyInfo`),
+      icon: <RiSmartphoneLine width={22} height={22} />,
+      placeholder: <SettingsRowsSkeleton />,
+      feedback,
+      onOpen: (id) => {
+        setNotice(null);
+        select(id);
+      },
+      onConnect: () => {
+        void change(async () => {
+          const connected = await connectPhone(account);
+          select(connected.id);
+        });
+      },
+      onRetry: () => {
+        void devices.refetch();
+      },
+    }),
   );
 }
 const styles = StyleSheet.create({
-  stack: { gap: 20 },
   feedback: { gap: 6 },
   back: { alignSelf: 'flex-start' },
 });

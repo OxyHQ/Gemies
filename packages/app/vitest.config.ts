@@ -1,5 +1,12 @@
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { transform } from 'esbuild';
 import { defineConfig } from 'vitest/config';
+
+const appRoot = fileURLToPath(new URL('.', import.meta.url));
+const { compileBloomModule } = createRequire(import.meta.url)(
+  '@oxy.so/bloom-language-compiler/compile',
+);
 
 /**
  * The app's `@/*` path alias, which is declared in `tsconfig.json` and was
@@ -14,7 +21,19 @@ import { defineConfig } from 'vitest/config';
  * re-implementation, and a test of a re-implementation measures nothing.
  */
 export default defineConfig({
+  plugins: [
+    {
+      name: 'gemies-bloom',
+      async transform(source, id) {
+        if (!id.endsWith('.bloom')) return;
+        const { code } = compileBloomModule(source, id, { root: appRoot, dev: true });
+        return transform(code, { loader: 'ts', sourcefile: id, sourcemap: 'inline' });
+      },
+    },
+  ],
   resolve: {
+    // Bloom's shared renderer delegates glass and other surfaces to the platform.
+    extensions: ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json', '.web.js', '.web.tsx'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       // Its native module does not exist under vitest; see the stub.
