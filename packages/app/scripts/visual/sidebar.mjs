@@ -19,7 +19,8 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const server = await serveExport(resolve(appRoot, process.argv[2] ?? 'dist-fixtures'));
 const output = await mkdtemp(join(tmpdir(), 'gemies-sidebar-'));
 // A headed browser preserves desktop hover capability; Linux CI can use xvfb-run.
-const browser = await chromium.launch({ headless: false });
+// Use Chromium's software audio sink so the playback clock also advances without a speaker.
+const browser = await chromium.launch({ headless: false, args: ['--disable-audio-output'] });
 const results = [];
 
 // Observe the real media element, including successful decoding and playback after a user tap.
@@ -384,6 +385,13 @@ try {
         .locator('svg[viewBox]')
         .nth(kind === 'group' ? 2 : 0)
         .waitFor();
+      // Choosing a group closes the animated drawer before the panel returns to full height.
+      if (touch) {
+        await page.waitForFunction(
+          (panel) => panel.getBoundingClientRect().top === 0,
+          await conversationPanel.elementHandle(),
+        );
+      }
       const [panel, back, visual, label] = await Promise.all(
         [conversationPanel, backButton, portrait, capsule].map((element) => element.boundingBox()),
       );
