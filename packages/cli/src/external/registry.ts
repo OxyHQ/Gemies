@@ -11,5 +11,11 @@ export function runtimeFor(cli: ExternalCli, command?: string): ExternalRuntime 
       return codexRuntime(command);
     case 'opencode':
       return opencodeRuntime(command);
+    case 'chatgpt':
+      // Served by the ChatGPT relay (`chatgpt-turn` frames), never by a coding runtime.
+      return {
+        resumes: false,
+        run: () => Promise.reject(new Error('ChatGPT answers chatgpt-turn frames only')),
+      };
   }
 }

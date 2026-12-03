@@ -59,6 +59,15 @@ import type { UserMemoryProfile } from '../../db/memory/userMemoryRepository.js'
 import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import { reserveCredits, refundReservation, type CreditReservation } from '../credits-manager.js';
 import { isExternalAgent } from '../external-agents/turn.js';
+import { chatgptComputerOf } from '../external-agents/chatgpt.js';
+import { chatgptRelayEnabled } from '../external-agents/chatgpt-config.js';
+import { newComputerTurnState } from '../inference/chatgpt-computer-model.js';
+import {
+  chatgptComputerUserOf,
+  chatgptTurnShape,
+  gemieMayUseComputer,
+  selectedChatgptComputer,
+} from './chatgpt-routing.js';
 import type { Entitlements } from '../plan-access.js';
 import {
   buildTurnSkills,
@@ -418,7 +427,7 @@ export async function buildChatRequestContext(
     });
     return null;
   }
-  const toolsEnabled = body.tool_choice !== 'none';
+  let toolsEnabled = body.tool_choice !== 'none';
 
   /**
    * The `file` parts, by id, refused here when malformed: before the stream
@@ -684,6 +693,21 @@ export async function buildChatRequestContext(
    */
   const localRuntime: UserRuntimeSelection | null = parseUserRuntimeModel(body.model);
   /**
+   * The person's own ChatGPT on their computer (ADR 0047). `computerUserId` is set only for their
+   * own interactive turn with the switch on and the model selected (`chatgpt-routing.ts`); the
+   * turn is otherwise a normal hosted one. It is a hosted turn FIRST — reserved, gated and
+   * recorded like any — whose model hop tries their computer, so a computer that cannot answer
+   * costs the turn nothing but the one-line notice. `computerSelected` is a stale or foreign
+   * selection (a channel, a service caller): answered by `auto`, never by their computer.
+   */
+  const computerSelected = chatgptRelayEnabled() && selectedChatgptComputer(body.model);
+  const computerUserId =
+    localRuntime === null && computerSelected
+      ? chatgptComputerUserOf(chatgptTurnShape(req, body, deepResearch === true))
+      : null;
+  const computer = computerUserId === null ? null : await chatgptComputerOf(computerUserId);
+  if (computerUserId !== null) toolsEnabled = false;
+  /**
    * The resolution a local turn uses in place of `resolveModel`.
    *
    * Built inside the gate below rather than in the prefetch, because that is
@@ -797,6 +821,22 @@ export async function buildChatRequestContext(
   let resolved: ResolvedModel;
   if (localResolved !== null) {
     resolved = localResolved;
+  } else if (computerSelected) {
+    const auto = resolveDefaultModel();
+    resolved =
+      computerUserId === null
+        ? auto
+        : {
+            ...auto,
+            keyConfig: {
+              ...auto.keyConfig,
+              computerChatgpt: {
+                userId: computerUserId,
+                agentId: computer?.agentId ?? null,
+                state: newComputerTurnState(),
+              },
+            },
+          };
   } else {
     try {
       resolved =
@@ -829,7 +869,7 @@ export async function buildChatRequestContext(
   // A local turn is named by the full `local/<runtime>/<model>` the person
   // picked; `resolved.modelId` is only the runtime's own tag.
   const modelId = localRuntime === null ? resolved.modelId : String(body.model);
-  const requestedModel = typeof body.model === 'string' ? body.model : modelId;
+  const requestedModel = typeof body.model === 'string' && !computerSelected ? body.model : modelId;
 
   /**
    * The effort level: `low` | `medium` | `high`, and only one the model
@@ -1286,6 +1326,19 @@ export async function buildChatRequestContext(
 
     /** The gemie this turn is for: the one it named, or Alia's (`lib/chat/turn-inputs.ts`). */
     const linkedAgent = turnAgent.agent;
+
+    // Another person's gemie is never answered by this person's computer (ADR 0047).
+    if (
+      computerUserId !== null &&
+      !gemieMayUseComputer({
+        requestedAgentId,
+        agentOwnerId: linkedAgent.ownerOxyAccountId,
+        userId: computerUserId,
+      })
+    ) {
+      resolved = resolveDefaultModel();
+      toolsEnabled = body.tool_choice !== 'none';
+    }
 
     // The caller's already verified machine bearer reaches only Oxy inference,
     // which revalidates it and derives the application's payer. Never fall back

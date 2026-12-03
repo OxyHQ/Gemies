@@ -55,6 +55,8 @@ router.all('/:agentId', (req: Request, res: Response, next: NextFunction) => {
     // One answer for an unknown agent, a revoked one and a wrong credential: nothing to tell apart.
     if (
       link === undefined ||
+      // A ChatGPT connection is not a gemie and reaches no tools (ADR 0047).
+      link.cli === 'chatgpt' ||
       link.credentialHash === null ||
       !externalAgentCredentialMatches(bearerOf(req), link.credentialHash)
     ) {

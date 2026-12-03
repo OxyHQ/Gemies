@@ -18,10 +18,17 @@ import type http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { getDb } from '../../db/index.js';
 import {
+  chatgptConsentOf,
   findExternalLink,
   markExternalLinkConnected,
+  setChatgptConsent,
 } from '../../db/agents/externalAgentRepository.js';
 import {
+  CHATGPT_CONSENT_VERSION,
+  CHATGPT_ERROR_CODES,
+  CHATGPT_TURN_ORIGIN,
+  CHATGPT_TURN_TIMEOUT_MS,
+  type ChatgptConsentState,
   EXTERNAL_APPROVAL_REQUEST_ID,
   EXTERNAL_APPROVAL_SUMMARY_MAX,
   EXTERNAL_CLI_SESSION_ID,
@@ -43,6 +50,7 @@ import { log } from '../logger.js';
 import { sanitizeAnswer, sanitizeApprovalOptions } from './approvals.js';
 import { signalAccount } from '../realtime/publish.js';
 import { authenticateSocketToken } from '../socket-session-auth.js';
+import { chatgptRelayEnabled } from './chatgpt-config.js';
 import { externalAgentCredentialMatches } from './credential.js';
 import { sanitizeFileChanges } from './file-changes.js';
 import type { WebSocketRoute } from '../websocket-upgrades.js';
@@ -60,10 +68,20 @@ const SERVER_FEATURES = ['approvals'];
 /** How long a daemon has to list the sessions its CLI has on disk. */
 const LIST_SESSIONS_TIMEOUT_MS = 10_000;
 
+/** What a ChatGPT turn carries instead of a task (ADR 0047): Gemies' prompt and the conversation. */
+export interface ChatgptTurnPayload {
+  /** The Oxy account of the link's owner: the daemon refuses a turn that is for anyone else. */
+  userId: string;
+  instructions?: string;
+  input: readonly ChatTurn[];
+}
+
 export interface ExternalTurnInput {
   agentId: string;
   task: string;
   history: readonly ChatTurn[];
+  /** Set for a `chatgpt` link's turn, and only for it (ADR 0047). */
+  chatgpt?: ChatgptTurnPayload;
   /** The conversation this turn continues; lets the daemon resume the CLI's own session. */
   threadKey?: string;
   /** The folder the conversation's session works in (ADR 0043). */
@@ -87,8 +105,21 @@ export class ExternalAgentOfflineError extends Error {
   }
 }
 
+/** A ChatGPT daemon refused or failed a turn (ADR 0047); `code` says why. */
+export class ChatgptTurnError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = 'ChatgptTurnError';
+  }
+}
+
 interface Connection {
   readonly ws: WebSocket;
+  /** Which kind of connection this socket serves: a `chatgpt` link takes ChatGPT turns and nothing else. */
+  readonly cli: string;
   /** The credential this socket was opened with; null on the retired Oxy-session lane. */
   readonly credentialHash: string | null;
   /** The account that owns the link: who hears this agent come online and go offline. */
@@ -124,7 +155,7 @@ type TurnEvent =
   | { type: 'activity'; activity: ExternalActivity }
   | { type: 'approval'; event: ExternalApprovalEvent }
   | { type: 'end'; text: string }
-  | { type: 'error'; message: string; offline?: boolean }
+  | { type: 'error'; message: string; offline?: boolean; code?: string }
   | { type: 'sessions'; sessions: TerminalSessionInfo[]; roots: string[] };
 
 type Command =
@@ -136,9 +167,11 @@ type Command =
       threadKey?: string;
       cwd?: string;
       resumeId?: string;
+      chatgpt?: ChatgptTurnPayload;
       timeoutMs?: number;
     }
   | { kind: 'list-sessions'; requestId: string }
+  | ({ kind: 'consent' } & ChatgptConsentState)
   | { kind: 'approval'; requestId: string; answer: ExternalApprovalAnswer }
   | { kind: 'cancel'; turnId: string }
   /** The link was revoked, or its credential replaced, on another instance: drop the socket held here. */
@@ -165,6 +198,8 @@ export interface ExternalAgentRelay {
   listSessions(agentId: string): Promise<ExternalComputerListing>;
   /** True when it is connected to any instance. */
   isReachable(agentId: string): Promise<boolean>;
+  /** Tells a `chatgpt` daemon its consent changed in Settings, wherever it is connected. */
+  pushConsent(agentId: string, consent: ChatgptConsentState): void;
   disconnect(agentId: string, why: Disconnect): void;
   shutdown(): void;
 }
@@ -390,9 +425,16 @@ export function createExternalAgentRelay(
         reject(new Error('Aborted'));
         return;
       }
+      // A `chatgpt` link takes ChatGPT turns and no other; a coding agent never takes one (ADR 0047).
+      if ((connection.cli === 'chatgpt') !== (input.chatgpt !== undefined)) {
+        reject(new Error('That connection does not take this kind of turn'));
+        return;
+      }
 
       const turnId = randomUUID();
-      const timeoutMs = input.timeoutMs ?? EXTERNAL_TURN_TIMEOUT_MS;
+      const timeoutMs =
+        input.timeoutMs ??
+        (input.chatgpt === undefined ? EXTERNAL_TURN_TIMEOUT_MS : CHATGPT_TURN_TIMEOUT_MS);
       const timer = setTimeout(() => {
         const pending = pendingTurns.get(turnId);
         if (!pending) return;
@@ -423,6 +465,17 @@ export function createExternalAgentRelay(
         text: '',
       });
 
+      if (input.chatgpt) {
+        send(connection.ws, {
+          type: 'chatgpt-turn',
+          turnId,
+          origin: CHATGPT_TURN_ORIGIN,
+          userId: input.chatgpt.userId,
+          ...(input.chatgpt.instructions ? { instructions: input.chatgpt.instructions } : {}),
+          input: input.chatgpt.input,
+        });
+        return;
+      }
       send(connection.ws, {
         type: 'turn',
         turnId,
@@ -473,6 +526,12 @@ export function createExternalAgentRelay(
       });
       return;
     }
+    if (command.kind === 'consent') {
+      if (typeof command.active === 'boolean' && typeof command.version === 'string') {
+        send(connection.ws, { type: 'consent', active: command.active, version: command.version });
+      }
+      return;
+    }
     if (command.kind === 'list-sessions' && typeof command.requestId === 'string') {
       const { requestId } = command;
       listLocalSessions(agentId)
@@ -512,6 +571,7 @@ export function createExternalAgentRelay(
       ...(command.threadKey ? { threadKey: command.threadKey } : {}),
       ...(command.cwd ? { cwd: command.cwd } : {}),
       ...(command.resumeId ? { resumeId: command.resumeId } : {}),
+      ...(command.chatgpt ? { chatgpt: command.chatgpt } : {}),
       signal: controller.signal,
       ...(command.timeoutMs === undefined ? {} : { timeoutMs: command.timeoutMs }),
       onDelta: (text) => publishEvent(command.turnId, { type: 'delta', text }),
@@ -524,6 +584,7 @@ export function createExternalAgentRelay(
           type: 'error',
           message: err instanceof Error ? err.message : 'The external agent failed',
           ...(err instanceof ExternalAgentOfflineError ? { offline: true } : {}),
+          ...(err instanceof ChatgptTurnError ? { code: err.code } : {}),
         }),
       )
       .finally(() => remoteTurns.delete(command.turnId));
@@ -552,7 +613,9 @@ export function createExternalAgentRelay(
     if (input.signal?.aborted) throw new Error('Aborted');
 
     const turnId = randomUUID();
-    const timeoutMs = input.timeoutMs ?? EXTERNAL_TURN_TIMEOUT_MS;
+    const timeoutMs =
+      input.timeoutMs ??
+      (input.chatgpt === undefined ? EXTERNAL_TURN_TIMEOUT_MS : CHATGPT_TURN_TIMEOUT_MS);
 
     return new Promise<{ response: string }>((resolve, reject) => {
       let text = '';
@@ -615,7 +678,9 @@ export function createExternalAgentRelay(
               reject(
                 event.offline
                   ? new ExternalAgentOfflineError(event.message)
-                  : new Error(event.message),
+                  : event.code
+                    ? new ChatgptTurnError(event.message, event.code)
+                    : new Error(event.message),
               ),
             );
           }
@@ -634,6 +699,7 @@ export function createExternalAgentRelay(
             ...(input.threadKey ? { threadKey: input.threadKey } : {}),
             ...(input.cwd ? { cwd: input.cwd } : {}),
             ...(input.resumeId ? { resumeId: input.resumeId } : {}),
+            ...(input.chatgpt ? { chatgpt: input.chatgpt } : {}),
             timeoutMs,
           };
           return cluster.publish(`${CMD_PREFIX}${input.agentId}`, JSON.stringify(command));
@@ -727,6 +793,8 @@ export function createExternalAgentRelay(
       const link = await findExternalLink(getDb(), frame.agentId);
       if (link === undefined) return refuse('unknown_agent');
       if (!(await opensLink(link, frame))) return refuse('invalid_credential');
+      // ChatGPT on the person's computer is off unless the operator turned it on (ADR 0047).
+      if (link.cli === 'chatgpt' && !chatgptRelayEnabled()) return refuse('feature_disabled');
 
       const existing = connections.get(frame.agentId);
       if (existing && existing.ws.readyState === WebSocket.OPEN) {
@@ -734,13 +802,27 @@ export function createExternalAgentRelay(
       }
       connections.set(frame.agentId, {
         ws,
+        cli: link.cli,
         credentialHash: link.credentialHash,
         ownerOxyUserId: link.ownerOxyUserId,
       });
       announce(frame.agentId);
       // Its owner's surfaces show it online now (`presence`, `docs/realtime.mdx`).
       signalAccount(link.ownerOxyUserId, 'presence', { agentId: frame.agentId, online: true });
-      send(ws, { type: 'auth-ok', agentId: frame.agentId, features: SERVER_FEATURES });
+      const consent = link.cli === 'chatgpt' ? chatgptConsentOf(link) : null;
+      send(ws, {
+        type: 'auth-ok',
+        agentId: frame.agentId,
+        features: SERVER_FEATURES,
+        ...(link.cli === 'chatgpt'
+          ? {
+              consent: {
+                active: consent?.active === true,
+                version: consent?.version ?? CHATGPT_CONSENT_VERSION,
+              },
+            }
+          : {}),
+      });
       void markExternalLinkConnected(getDb(), frame.agentId).catch((err: unknown) =>
         log.general.warn({ err }, 'Could not stamp external agent connection'),
       );
@@ -822,9 +904,33 @@ export function createExternalAgentRelay(
         const pending = ownedPending(agentId, frame.turnId);
         if (!pending) return;
         settle(frame.turnId, pending);
+        const message = typeof frame.message === 'string' ? frame.message : 'Agent failed';
+        const code = (CHATGPT_ERROR_CODES as readonly unknown[]).includes(frame.code)
+          ? (frame.code as string)
+          : undefined;
         pending.reject(
-          new Error(typeof frame.message === 'string' ? frame.message : 'Agent failed'),
+          code === undefined ? new Error(message) : new ChatgptTurnError(message, code),
         );
+        break;
+      }
+      case 'consent': {
+        // The person withdrew consent on their computer (`gemies consent --revoke`): Gemies stops
+        // routing at once. A daemon can only withdraw consent, never grant it.
+        const connection = connections.get(agentId);
+        if (connection?.cli !== 'chatgpt' || frame.active !== false) return;
+        void setChatgptConsent(getDb(), {
+          ownerOxyUserId: connection.ownerOxyUserId,
+          agentId,
+          active: false,
+          version: CHATGPT_CONSENT_VERSION,
+          now: new Date(),
+        })
+          .then(() =>
+            signalAccount(connection.ownerOxyUserId, 'presence', { agentId, online: true }),
+          )
+          .catch((err: unknown) =>
+            log.general.warn({ err, agentId }, 'Could not record a ChatGPT consent withdrawal'),
+          );
         break;
       }
     }
@@ -930,6 +1036,16 @@ export function createExternalAgentRelay(
       publishCommand(agentId, { kind: 'approval', requestId, answer });
     },
 
+    pushConsent(agentId, consent) {
+      const local = connections.get(agentId);
+      if (local && local.ws.readyState === WebSocket.OPEN) {
+        send(local.ws, { type: 'consent', active: consent.active, version: consent.version });
+        return;
+      }
+      // The socket may be held by another instance: it sends the news on.
+      publishCommand(agentId, { kind: 'consent', ...consent });
+    },
+
     async isReachable(agentId) {
       if (connections.get(agentId)?.ws.readyState === WebSocket.OPEN) return true;
       if (!bus) return false;
@@ -987,6 +1103,11 @@ export function externalAgentRelayRoute(
 /** Connected to any instance (this one, or another through Redis). */
 export async function isExternalAgentReachable(agentId: string): Promise<boolean> {
   return (await current?.isReachable(agentId)) ?? false;
+}
+
+/** Tells a `chatgpt` daemon its consent changed in Settings (ADR 0047). */
+export function pushChatgptConsent(agentId: string, consent: ChatgptConsentState): void {
+  current?.pushConsent(agentId, consent);
 }
 
 /** Hands one turn to the agent's daemon, wherever it is connected, and resolves with the full answer. */

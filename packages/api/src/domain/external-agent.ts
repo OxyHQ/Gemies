@@ -5,14 +5,19 @@
  * daemon (`@gemies/cli`, `packages/cli`) mirrors the frame shapes below by hand, so keep them boring.
  */
 
-/** The coding-agent CLIs a daemon can drive. */
-export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode'] as const;
+/**
+ * The kinds of connection a daemon can serve: the coding-agent CLIs it drives, and `chatgpt` (ADR 0047),
+ * which is not a gemie: the person's own ChatGPT plan answering their own turns, behind
+ * `GEMIES_CHATGPT_RELAY_ENABLED`.
+ */
+export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
 export type ExternalAgentCli = (typeof EXTERNAL_AGENT_CLIS)[number];
 
 export const EXTERNAL_AGENT_CLI_LABELS: Record<ExternalAgentCli, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
+  chatgpt: 'ChatGPT (your computer)',
 };
 
 /**
@@ -23,6 +28,8 @@ export const EXTERNAL_AGENT_CLI_COLORS: Record<ExternalAgentCli, string> = {
   claude: 'orange',
   codex: 'graphite',
   opencode: 'teal',
+  // Never shown: a `chatgpt` link is not a gemie and has no agent row (ADR 0047).
+  chatgpt: 'graphite',
 };
 
 /**
@@ -301,6 +308,37 @@ export const PAIRING_CODE_GROUP_LENGTH = 4;
 /** An external agent that does not answer within this long has failed its turn. */
 export const EXTERNAL_TURN_TIMEOUT_MS = 10 * 60 * 1000;
 
+/**
+ * ChatGPT on the person's computer (ADR 0047). The model id the composer sends; it names no OpenAI
+ * model: the daemon picks one from the person's own plan.
+ */
+export const CHATGPT_COMPUTER_MODEL_ID = 'computer/chatgpt';
+export const CHATGPT_COMPUTER_LABEL = 'ChatGPT (your computer)';
+/** The wording of the consent the person accepted; a new wording is a new version. */
+export const CHATGPT_CONSENT_VERSION = '2026-12-03.1';
+/** The only origin a daemon accepts a ChatGPT turn from: the person's own one-to-one chat. */
+export const CHATGPT_TURN_ORIGIN = 'owner-dm';
+/** Why a daemon refused or failed a ChatGPT turn. */
+export const CHATGPT_ERROR_CODES = [
+  'consent_inactive',
+  'origin_refused',
+  'user_mismatch',
+  'signin_required',
+  'usage_limit',
+  'busy',
+  'upstream',
+] as const;
+export type ChatgptErrorCode = (typeof CHATGPT_ERROR_CODES)[number];
+
+/** A ChatGPT turn longer than this has failed. */
+export const CHATGPT_TURN_TIMEOUT_MS = 3 * 60 * 1000;
+
+/** What the server tells a daemon about the consent on its link. */
+export interface ChatgptConsentState {
+  readonly active: boolean;
+  readonly version: string;
+}
+
 /** Frames the server sends to the daemon. */
 export type ServerFrame =
   | {
@@ -308,6 +346,8 @@ export type ServerFrame =
       agentId: string;
       /** What this Gemies can do beyond the first protocol: `approvals` (ADR 0043 §5). */
       features?: string[];
+      /** Only for a `chatgpt` link (ADR 0047): whether the person's consent is active here. */
+      consent?: ChatgptConsentState;
     }
   | { type: 'auth-error'; reason: string }
   | {
@@ -337,6 +377,21 @@ export type ServerFrame =
   | { type: 'cancel'; turnId: string }
   /** The person's answer to an `approval-request`. */
   | ({ type: 'approval'; requestId: string } & ExternalApprovalAnswer)
+  /** A `chatgpt` link's consent changed in Settings (ADR 0047). */
+  | ({ type: 'consent' } & ChatgptConsentState)
+  /**
+   * One ChatGPT turn (ADR 0047): the person's own one-to-one chat, answered by their own plan. The
+   * daemon re-checks `origin` and `userId` itself and refuses anything else.
+   */
+  | {
+      type: 'chatgpt-turn';
+      turnId: string;
+      origin: typeof CHATGPT_TURN_ORIGIN;
+      /** The Oxy account of the link's owner. */
+      userId: string;
+      instructions?: string;
+      input: readonly ChatTurn[];
+    }
   | { type: 'revoked' };
 
 /**
@@ -350,7 +405,9 @@ export type DaemonFrame =
   | { type: 'auth'; agentId: string; credential?: string; token?: string }
   | { type: 'delta'; turnId: string; text: string }
   | { type: 'end'; turnId: string; text?: string }
-  | { type: 'error'; turnId: string; message: string }
+  | { type: 'error'; turnId: string; message: string; code?: string }
+  /** The person withdrew consent on the computer (ADR 0047). */
+  | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: unknown }
   | {
       type: 'approval-request';

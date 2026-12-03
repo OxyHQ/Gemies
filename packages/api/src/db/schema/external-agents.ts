@@ -64,6 +64,13 @@ export const externalAgentLinks = pgTable(
     hostName: text().notNull(),
     credentialHash: text(),
     machineId: text(),
+    /**
+     * Only a `chatgpt` link (ADR 0047): the wording of the consent to background use the person
+     * accepted, when, and when they withdrew it. Active when accepted and not withdrawn since.
+     */
+    consentVersion: text(),
+    consentAt: timestamptz(),
+    consentRevokedAt: timestamptz(),
     createdAt: createdAt(),
     lastConnectedAt: timestamptz(),
     revokedAt: timestamptz(),

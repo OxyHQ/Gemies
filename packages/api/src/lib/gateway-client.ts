@@ -24,6 +24,16 @@ export interface KeyConfig {
    * `lib/inference/user-runtime-bridge.ts`.
    */
   userRuntime?: { userId: string; runtimeId: string };
+  /**
+   * Set when this turn may be answered by the person's own ChatGPT (ADR 0047): the model is the one
+   * the turn would have used, wrapped so their computer answers first. `agentId` is `null` when
+   * their computer cannot take the turn (not connected, consent off): Gemies answers, and says so.
+   */
+  computerChatgpt?: {
+    userId: string;
+    agentId: string | null;
+    state: import('./inference/chatgpt-computer-model.js').ComputerTurnState;
+  };
 }
 
 // Plain (non-Document) interfaces for billing data returned by API or .lean()

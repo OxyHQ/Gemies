@@ -22,9 +22,16 @@ export function isPowerLevel(value: unknown): value is PowerLevel {
   return typeof value === 'string' && (POWER_LEVELS as readonly string[]).includes(value);
 }
 
-/** A model served by one of the person's own devices. */
+/**
+ * A model served by one of the person's own devices: `local/<runtime>/<model>`, or the ChatGPT on
+ * their computer that Gemies offers when its daemon is connected (`computer/chatgpt`, ADR 0047).
+ */
 export function isDeviceModelId(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('local/') && value.length > 'local/'.length;
+  return (
+    typeof value === 'string' &&
+    ((value.startsWith('local/') && value.length > 'local/'.length) ||
+      (value.startsWith('computer/') && value.length > 'computer/'.length))
+  );
 }
 
 export interface ModeSelection {

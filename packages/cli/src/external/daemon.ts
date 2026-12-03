@@ -4,9 +4,15 @@ import {
   type ApprovalDecision,
   type ApprovalServer,
 } from './approval-server.js';
+import {
+  createChatgptServing,
+  type ChatgptDaemonOptions,
+  type ChatgptServing,
+} from './chatgpt/serving.js';
 import { framePrompt } from './prompt.js';
 import { resolveSessionCwd } from './roots.js';
 import { listTerminalSessions, SESSION_ID } from './terminal-sessions.js';
+import type { DaemonStateEvent } from './status-file.js';
 import type { SessionStore } from './state.js';
 import type { DaemonFrame, ExternalCli, ExternalRuntime, ServerFrame } from './types.js';
 
@@ -41,6 +47,13 @@ export interface DaemonOptions {
   readonly approvalTimeoutMs?: number;
   /** Consecutive refused handshakes before giving up (a network failure never counts). */
   readonly maxAuthFailures?: number;
+  /** Told when the connection comes up or goes down, for the status file `gemies status` reads. */
+  readonly onState?: (event: DaemonStateEvent) => void;
+  /**
+   * Makes this a ChatGPT agent (Gemies ADR 0047): it serves only `chatgpt-turn` frames, through the
+   * person's own ChatGPT plan, and refuses a plain `turn`.
+   */
+  readonly chatgpt?: ChatgptDaemonOptions;
 }
 
 /** The person has this long to answer the CLI's question before it is denied. */
@@ -88,6 +101,17 @@ export function startDaemon(options: DaemonOptions): Daemon {
   /** One turn at a time per folder: two CLI runs in one directory would trample each other. */
   const queues = new Map<string, Promise<void>>();
 
+  /** The ChatGPT side, for an agent of that kind; sends on whichever socket is current. */
+  const chatgpt: ChatgptServing | undefined = options.chatgpt
+    ? createChatgptServing({
+        ...options.chatgpt,
+        log,
+        send: (frame) => {
+          if (socket) send(socket, frame);
+        },
+      })
+    : undefined;
+
   let finish!: (exit: DaemonExit) => void;
   const done = new Promise<DaemonExit>((resolve) => {
     finish = resolve;
@@ -98,6 +122,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
     stopped = true;
     clearTimeout(reconnectTimer);
     for (const controller of turns.values()) controller.abort();
+    chatgpt?.stop();
     denyApprovals();
     void approvalServer?.then((server) => server.close()).catch(() => undefined);
     socket?.close();
@@ -279,19 +304,57 @@ export function startDaemon(options: DaemonOptions): Daemon {
         case 'auth-ok':
           serverFeatures = new Set(Array.isArray(frame.features) ? frame.features : []);
           authenticated = true;
+          chatgpt?.authenticated(frame.consent);
           authFailures = 0;
           backoff = minBackoff;
           log('connected');
+          options.onState?.({ type: 'connected' });
           break;
         case 'auth-error':
           refused = true;
           log(`Gemies refused the connection: ${frame.reason}`);
+          options.onState?.({
+            type: 'error',
+            message: `Gemies refused the connection: ${frame.reason}`,
+          });
           // Neither heals by retrying: the agent is gone, or another credential replaced this one.
-          if (frame.reason === 'unknown_agent') exit({ reason: 'unknown-agent' });
-          if (frame.reason === 'invalid_credential') exit({ reason: 'credential-rejected' });
+          if (frame.reason === 'unknown_agent') {
+            options.onState?.({ type: 'revoked' });
+            exit({ reason: 'unknown-agent' });
+          }
+          if (frame.reason === 'invalid_credential') {
+            options.onState?.({ type: 'replaced' });
+            exit({ reason: 'credential-rejected' });
+          }
+          break;
+        case 'consent':
+          chatgpt?.serverConsent(frame.active === true);
+          break;
+        case 'chatgpt-turn':
+          if (!authenticated) return;
+          if (!chatgpt) {
+            send(ws, {
+              type: 'error',
+              turnId: frame.turnId,
+              message: 'This agent does not answer ChatGPT turns.',
+              code: 'origin_refused',
+            });
+            return;
+          }
+          chatgpt.turn(frame);
           break;
         case 'turn':
           if (!authenticated) return;
+          if (chatgpt) {
+            // A ChatGPT agent is not a coding agent: it has no folder and runs nothing for a `turn`.
+            send(ws, {
+              type: 'error',
+              turnId: frame.turnId,
+              message: 'This agent answers ChatGPT turns only.',
+              code: 'origin_refused',
+            });
+            return;
+          }
           {
             const key = frame.cwd ?? options.cwd;
             const next = (queues.get(key) ?? Promise.resolve()).then(() => runTurn(ws, frame));
@@ -303,6 +366,10 @@ export function startDaemon(options: DaemonOptions): Daemon {
           break;
         case 'list-sessions': {
           if (!authenticated) return;
+          if (chatgpt) {
+            send(ws, { type: 'sessions', requestId: frame.requestId, sessions: [], roots: [] });
+            break;
+          }
           const roots = [options.cwd, ...(options.allowedRoots?.() ?? [])];
           send(ws, {
             type: 'sessions',
@@ -322,9 +389,11 @@ export function startDaemon(options: DaemonOptions): Daemon {
         }
         case 'cancel':
           turns.get(frame.turnId)?.abort();
+          chatgpt?.cancel(frame.turnId);
           break;
         case 'revoked':
           log('this agent was removed in Gemies');
+          options.onState?.({ type: 'revoked' });
           exit({ reason: 'revoked' });
           break;
       }
@@ -336,9 +405,11 @@ export function startDaemon(options: DaemonOptions): Daemon {
       gone = true;
       if (socket === ws) socket = null;
       for (const controller of turns.values()) controller.abort();
+      chatgpt?.connectionLost();
       denyApprovals();
       if (stopped) return;
       log('disconnected');
+      options.onState?.({ type: 'disconnected' });
       // Only a refusal counts toward giving up. An unreachable Gemies (a machine just booted, a
       // network down) is retried for as long as it takes: the daemon is meant to run unattended.
       scheduleReconnect(refused && !authenticated);
@@ -350,7 +421,10 @@ export function startDaemon(options: DaemonOptions): Daemon {
     // Node 22 reports a connection that never opened with `error` alone, no `close`; without this
     // the daemon would wait for an event that never comes and never retry.
     ws.onerror = () => {
-      if (!opened) onGone();
+      if (!opened) {
+        options.onState?.({ type: 'error', message: `Could not reach Gemies at ${options.wsUrl}` });
+        onGone();
+      }
     };
   };
 
@@ -360,6 +434,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
       authFailures += 1;
       if (authFailures >= maxAuthFailures) {
         log('giving up: Gemies keeps refusing this connection');
+        options.onState?.({ type: 'error', message: 'Gemies keeps refusing this connection' });
         exit({ reason: 'auth-failed' });
         return;
       }

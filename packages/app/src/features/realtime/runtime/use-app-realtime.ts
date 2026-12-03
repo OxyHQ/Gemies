@@ -70,10 +70,15 @@ export function useAppRealtime(): void {
         ),
       ),
     );
-    queryClient.setQueryData<{ agentId: string; online: boolean }[]>(
+    queryClient.setQueryData<{ agents: { agentId: string; online: boolean }[] }>(
       queryKeys.agents.external,
       (current) =>
-        current?.map((agent) => (agent.agentId === agentId ? { ...agent, online } : agent)),
+        current && {
+          ...current,
+          agents: current.agents.map((agent) =>
+            agent.agentId === agentId ? { ...agent, online } : agent,
+          ),
+        },
     );
   });
 

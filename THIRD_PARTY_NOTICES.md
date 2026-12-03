@@ -53,9 +53,19 @@ The patch normaliser (`packages/api/src/lib/external-agents/file-changes.ts`, af
 `apps/web/src/lib/toolCallDiff.ts`) and the diff worker pool
 (`packages/app/src/features/chat/ui/diff/diff-worker-pool.web.ts`, after
 `apps/web/src/components/DiffWorkerPoolProvider.tsx`) are adapted from T3 Code
-(https://github.com/pingdotgg/t3code), licensed under the MIT License:
+(https://github.com/pingdotgg/t3code), licensed under the MIT License, given below.
 
-```
+Algorithms of the `chatgpt` connection of `@gemies/cli` (Sign in with ChatGPT loopback sign-in and its
+callback checks, token refresh and revocation policy, classification of token-sharing errors, and
+the daemon's service-health and status reporting) are ported to plain TypeScript from T3 Code
+(https://github.com/pingdotgg/t3code), files `apps/server/src/provider/CodexChatGptAuth.ts`,
+`apps/server/src/provider/CodexManagedErrors.ts`, `packages/shared/src/codexAuthHandoff.ts`,
+`apps/server/src/cloud/bootService.ts` and `apps/server/src/cli/service.ts`. No T3 Code package or
+dependency is vendored or installed.
+
+Both are under this license:
+
+```text
 MIT License
 
 Copyright (c) 2026 T3 Tools Inc.
