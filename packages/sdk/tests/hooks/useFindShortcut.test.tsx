@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isFindShortcut, useFindShortcut } from '../../src/hooks/useFindShortcut';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
@@ -45,7 +45,9 @@ describe('who answers it', () => {
     return renderer;
   };
 
+  beforeEach(() => vi.stubGlobal('navigator', { platform: 'Linux' }));
   afterEach(() => {
+    vi.unstubAllGlobals();
     for (const renderer of renderers) act(() => renderer.unmount());
     renderers = [];
   });

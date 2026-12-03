@@ -21,6 +21,7 @@ const harness = vi.hoisted(() => ({
   requests: [] as {
     messages: { id?: string; role: string; content: unknown }[];
     assistantMessageId?: string;
+    replyTo?: { messageId: string; segmentIndex?: number };
   }[],
   responses: [] as string[][],
 }));
@@ -146,6 +147,31 @@ describe('the ids a turn is sent and stored under', () => {
       assistantMessageId: reply2.id,
     });
     expect(new Set(api.messages.map((m) => m.id)).size).toBe(4);
+  });
+
+  it('keeps the optimistic quote but sends only the source selector to the service', async () => {
+    harness.responses.push(
+      [contentFrame('Two options'), stopFrame, done],
+      [contentFrame('Done'), stopFrame, done],
+    );
+    await mount();
+    await act(async () => {
+      await api.append({ role: 'user', content: 'Options?' });
+    });
+    const replyTo = {
+      messageId: api.messages[1]!.id,
+      segmentIndex: 1,
+      role: 'assistant' as const,
+      text: 'The second one',
+      authorName: 'Mira',
+    };
+    await act(async () => {
+      await api.append({ role: 'user', content: 'This one' }, { replyTo });
+    });
+    expect(harness.requests[0]!.replyTo).toBeUndefined();
+    expect(harness.requests[1]!.replyTo).toEqual({ messageId: replyTo.messageId, segmentIndex: 1 });
+    expect(api.messages[2]!.replyTo).toEqual(replyTo);
+    expect(harness.requests[1]!.messages.at(-1)).not.toHaveProperty('replyTo');
   });
 
   it('holds the turn unsaved until it completes, and then the server has it', async () => {

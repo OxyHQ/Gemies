@@ -555,6 +555,13 @@ const CHART_DRAWERS = [
 const exportedEntries = Object.values(
   JSON.parse(fs.readFileSync(path.join(SRC, '..', 'package.json'), 'utf8')).exports,
 )
+  .flatMap((entry) =>
+    typeof entry === 'string'
+      ? [entry]
+      : Object.entries(entry)
+          .filter(([condition]) => condition !== 'types')
+          .map(([, target]) => target),
+  )
   .filter((target) => target.startsWith('./src/'))
   .map((target) => target.slice('./src/'.length));
 if (!exportedEntries.includes('ask-lean.ts')) {

@@ -21,6 +21,8 @@ vi.mock('react-native', async () => ({
   Platform: { OS: 'web' },
   View: ({ children }: React.PropsWithChildren) => children ?? null,
 }));
+vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
+vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
 vi.mock('@oxy.so/bloom/composer-panel', () => ({
   ComposerPill: (props: typeof world.panel) => {
     world.panel = props;

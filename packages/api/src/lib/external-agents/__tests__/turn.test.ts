@@ -51,6 +51,44 @@ describe('runExternalAgentTurn', () => {
     expect(state.run.mock.calls[0][0]).toMatchObject({ agentId: 'a1', task: 'hello', history: [] });
   });
 
+  it('normalizes split markers once through the live stream and keeps the same bubbles in the final answer', async () => {
+    const raw = [
+      'First thought.\n[',
+      '[ne',
+      'xt]]\r',
+      '\nSecond thought.\n',
+      '[[next]]\n',
+      'Third.\n[[next]]\nFourth.',
+    ];
+    state.run.mockImplementation(async ({ onDelta }: { onDelta?: (text: string) => void }) => {
+      for (const fragment of raw) onDelta?.(fragment);
+      return { response: raw.join('') };
+    });
+    const seen: string[] = [];
+    const result = await runExternalAgentTurn({
+      agentId: 'a1',
+      task: 'hello',
+      replyLayout: 'bubbles',
+      onTextDelta: (t) => seen.push(t),
+    });
+    expect(state.run).toHaveBeenCalledTimes(1);
+    expect(state.run.mock.calls[0][0].task).toContain('[[next]]');
+    expect(result.response).toBe('First thought.\u2029Second thought.\u2029Third.\n\nFourth.');
+    expect(seen.join('')).toBe(result.response);
+    expect(seen[0]).toBe('First thought.');
+  });
+
+  it('keeps a final-only answer from a daemon with no streamed text observer', async () => {
+    state.run.mockResolvedValue({ response: 'First\n[[next]]\nSecond' });
+    expect(
+      (await runExternalAgentTurn({ agentId: 'a1', task: 'hello', replyLayout: 'bubbles' }))
+        .response,
+    ).toBe('First\u2029Second');
+    expect((await runExternalAgentTurn({ agentId: 'a1', task: 'hello' })).response).toBe(
+      'First\n[[next]]\nSecond',
+    );
+  });
+
   it('answers an offline agent with words the room can relay, never a throw', async () => {
     state.run.mockRejectedValue(new ExternalAgentOfflineError());
     const result = await runExternalAgentTurn({ agentId: 'a1', task: 'hello' });

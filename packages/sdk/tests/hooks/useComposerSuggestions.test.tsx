@@ -30,14 +30,19 @@ function key(name: string) {
 describe('useComposerSuggestions', () => {
   function mount(draft: string, onPick = vi.fn(), enabled = true) {
     let result!: ReturnType<typeof useComposerSuggestions<(typeof WELCOME)[number]>>;
-    function Probe() {
-      result = useComposerSuggestions({ draft, enabled, welcome: WELCOME, matches: [], onPick });
+    function Probe({ matches = [] }: { matches?: (typeof WELCOME)[number][] }) {
+      result = useComposerSuggestions({ draft, enabled, welcome: WELCOME, matches, onPick });
       return null;
     }
     act(() => {
       renderer = TestRenderer.create(<Probe />);
     });
-    return { current: () => result, onPick };
+    return {
+      current: () => result,
+      onPick,
+      updateMatches: (matches: (typeof WELCOME)[number][]) =>
+        act(() => renderer?.update(<Probe matches={matches} />)),
+    };
   }
 
   it('offers nothing where suggestions are not wanted', () => {
@@ -57,6 +62,27 @@ describe('useComposerSuggestions', () => {
     act(() => current().onKeyPress(enter));
     expect(enter.defaultPrevented).toBe(true);
     expect(onPick).toHaveBeenCalledWith(WELCOME[1]);
+  });
+
+  it('starts at the last visible suggestion when pressing Up on an untouched list', () => {
+    const { current, onPick } = mount('');
+    act(() => current().onKeyPress(key('ArrowUp')));
+    expect(current().selected).toBe(1);
+    act(() => current().onKeyPress(key('Enter')));
+    expect(onPick).toHaveBeenCalledWith(WELCOME[1]);
+  });
+
+  it('leaves Enter to the composer if updated matches remove the selected row', () => {
+    const { current, onPick, updateMatches } = mount('plan');
+    updateMatches(WELCOME);
+    act(() => current().onKeyPress(key('ArrowUp')));
+    expect(current().selected).toBe(1);
+    updateMatches(WELCOME.slice(0, 1));
+    expect(current().selected).toBe(-1);
+    const enter = key('Enter');
+    act(() => current().onKeyPress(enter));
+    expect(enter.defaultPrevented).toBe(false);
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it('leaves Enter to the composer while no row is selected', () => {

@@ -86,6 +86,12 @@ declare `awaitsResult: true` to be answered within the same turn on
 `POST /v1/chat/turns/:turnId/host-results` (needs `turnId` and a stream); its result may be an
 image the model sees. Both are specified in [Embedding an agent](./agent-embedding.md) §2.
 
+A chat client can send `replyLayout: "bubbles"` on a streamed text turn. The model can start
+a second or third bubble in the same generation. Each boundary arrives as a Unicode
+paragraph separator (U+2029) in `delta.content` and is preserved in the stored text.
+Render the next bubble when its first words arrive. The turn keeps one assistant message ID
+for reactions, regeneration and read-aloud.
+
 **A turn starts once (ADR 0049).** `turnId` is the client's id for the action; it is also accepted
 as `Idempotency-Key`, and the SDK sends both with the same value and reuses it for every replay of
 that request. The first request claims the turn and records a command receipt in one transaction.

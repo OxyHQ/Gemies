@@ -1,127 +1,77 @@
-import { useTranslation } from '@/shared/i18n/use-translation';
 import { useDialogControl } from '@oxy.so/bloom/dialog';
-import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal';
-import { useOxy } from '@oxy.so/services/ui/client';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccountsSection } from './accounts-section';
-import { BillingSection } from './billing-section';
-import { ConnectorsSection } from './connectors-section';
-import { ExternalAgentsSection } from './external-agents-section';
-import { GeneralSection } from './general-section';
-import { LocalModelsSection } from './local-models-section';
-import { MemorySection } from './memory-section';
-import { PersonalizationSection } from './personalization-section';
-import { ProactiveSection } from './proactive-section';
-import { SETTINGS_GROUPS } from './sections';
-import { SecuritySection } from './security-section';
-import { SkillsSection } from './skills-section';
-import { StorageSection } from './storage-section';
-import { UsageSection } from './usage-section';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AliaSettingsContext } from './settings-context';
-import { WritingStyleSection } from './writing-style-section';
 
-const CONTENT: Record<string, ReactNode> = {
-  general: <GeneralSection />,
-  storage: <StorageSection />,
-  personalization: <PersonalizationSection />,
-  'external-agents': <ExternalAgentsSection />,
-  connectors: <ConnectorsSection />,
-  accounts: <AccountsSection />,
-  'local-models': <LocalModelsSection />,
-  usage: <BillingSection />,
-  limits: <UsageSection />,
-  security: <SecuritySection />,
-  memory: <MemorySection />,
-  proactive: <ProactiveSection />,
-  'writing-style': <WritingStyleSection />,
-  skills: <SkillsSection />,
-};
+type SettingsDialogComponent = typeof import('./settings-dialog').default;
+
 export function AliaSettingsProvider({ children }: { children: ReactNode }) {
   const control = useDialogControl();
-  const { isAuthenticated } = useOxy();
-  const { t } = useTranslation();
+  const [SettingsDialog, setDialog] = useState<SettingsDialogComponent | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [request, setRequest] = useState<{ initialView: 'navigation' | 'page' } | null>(null);
   const [page, setPage] = useState('general');
-  const [request, setRequest] = useState({
-    sequence: 0,
-    initialView: 'navigation' as 'navigation' | 'page',
-  });
   const [params, setParams] = useState<Record<string, string>>({});
+  const wantsOpen = useRef(false);
+  const visible = useRef(false);
   const pending = useRef<(() => void) | null>(null);
-  const groups = useMemo(
-    () =>
-      SETTINGS_GROUPS.map((group) => ({
-        label: t(group.titleKey),
-        items: group.sections
-          .filter((section) => isAuthenticated || section.id === 'general')
-          .map((section) => ({
-            key: section.id,
-            page: section.id,
-            label: t(section.labelKey),
-            icon: section.icon,
-          })),
-      })).filter((group) => group.items.length),
-    [isAuthenticated, t],
-  );
-  const pages = useMemo(
-    () =>
-      Object.fromEntries(
-        groups.flatMap((group) =>
-          group.items.map((item) => [
-            item.key,
-            {
-              title: item.label,
-              content: CONTENT[item.key],
-            } satisfies SettingsModalPage,
-          ]),
-        ),
-      ),
-    [groups],
-  );
-  const open = useCallback(
-    (next?: string, nextParams: Record<string, string> = {}) => {
-      const target = next && next in pages ? next : 'general';
-      setPage(target);
-      setParams(nextParams);
-      setRequest((previous) => ({
-        sequence: previous.sequence + 1,
-        initialView: next ? 'page' : 'navigation',
-      }));
-    },
-    [pages],
-  );
-  useEffect(() => {
-    if (request.sequence > 0) control.open();
-  }, [request, control]);
-  const close = useCallback(() => control.close(), [control]);
+
+  const open = useCallback((next?: string, nextParams: Record<string, string> = {}) => {
+    wantsOpen.current = true;
+    setPage(next ?? 'general');
+    setParams(nextParams);
+    setRequest({ initialView: next ? 'page' : 'navigation' });
+    // Import on the opening gesture so the first click can show the panel as soon as it loads.
+    void import('./settings-dialog').then(
+      ({ default: Dialog }) => setDialog(() => Dialog),
+      (error: Error) => setLoadError(error),
+    );
+  }, []);
+  const close = useCallback(() => {
+    wantsOpen.current = false;
+    control.close();
+  }, [control]);
   const afterClose = useCallback(
     (action: () => void) => {
+      if (!visible.current) {
+        close();
+        action();
+        return;
+      }
       pending.current = action;
-      control.close();
+      close();
     },
-    [control],
+    [close],
   );
+  const onReadyToOpen = useCallback(() => {
+    if (request && wantsOpen.current) {
+      visible.current = true;
+      control.open();
+    }
+  }, [request, control]);
+  const onClose = useCallback(() => {
+    visible.current = false;
+    const action = pending.current;
+    pending.current = null;
+    action?.();
+  }, []);
   const value = useMemo(
     () => ({ open, close, afterClose, params }),
     [open, close, afterClose, params],
   );
+  if (loadError) throw loadError;
   return (
     <AliaSettingsContext.Provider value={value}>
       {children}
-      <SettingsModal
-        control={control}
-        groups={groups}
-        pages={pages}
-        page={page in pages ? page : 'general'}
-        onPageChange={setPage}
-        initialView={request.initialView}
-        labels={{ dialog: t('settings.title') }}
-        headerPresentation="floating"
-        onClose={() => {
-          const action = pending.current;
-          pending.current = null;
-          action?.();
-        }}
-      />
+      {request && SettingsDialog && (
+        <SettingsDialog
+          control={control}
+          page={page}
+          onPageChange={setPage}
+          initialView={request.initialView}
+          onReadyToOpen={onReadyToOpen}
+          onClose={onClose}
+        />
+      )}
     </AliaSettingsContext.Provider>
   );
 }

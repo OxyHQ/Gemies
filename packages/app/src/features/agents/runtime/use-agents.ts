@@ -188,7 +188,11 @@ export function useUpdateAgent() {
       if (updates.inboxWakesPerHour !== undefined || updates.scheduleInterval !== undefined) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.inbox(agent._id) });
       }
-      queryClient.setQueryData(queryKeys.agents.detail(agent._id), agent);
+      // Detail carries the reader's permissions. PATCH returns the updated record without them.
+      queryClient.setQueryData<Agent>(queryKeys.agents.detail(agent._id), (previous) => ({
+        ...agent,
+        viewer: agent.viewer ?? previous?.viewer,
+      }));
       // The chat reads the agent's profile from the SDK (`agentProfile`): the header's avatar and
       // the lead's name come from it, so an edit reaches them the way it reaches the sidebar's list.
       withStore(store, () => agentProfile.invalidate(api, agent._id));

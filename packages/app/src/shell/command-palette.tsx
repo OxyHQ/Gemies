@@ -37,9 +37,9 @@ export function CommandPalette() {
   const conversations = React.useMemo(() => {
     // At rest the palette is a shortlist of what you were just doing; once
     // there is a query it searches far wider.
-    return query.trim()
-      ? all.slice(0, SEARCHABLE_CONVERSATIONS)
-      : all.slice(0, RESTING_CONVERSATIONS);
+    return all
+      .filter((conversation) => conversation.kind !== 'gemies')
+      .slice(0, query.trim() ? SEARCHABLE_CONVERSATIONS : RESTING_CONVERSATIONS);
   }, [all, query]);
 
   const runCommand = React.useCallback((command: () => void) => {

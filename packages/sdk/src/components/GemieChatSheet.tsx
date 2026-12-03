@@ -259,7 +259,8 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     // The conversation's bar: back to the main screen, the participants, share and the menu.
     const share = useShareHandler(onShare);
     const conversationChrome = useCallback<NonNullable<GemieChatContentProps['chrome']>>(
-      ({ participants, conversationId }) => ({
+      ({ participants, conversationId, startVoice, voiceBusy }) => ({
+        voiceInHeader: startVoice !== undefined,
         header: (
           <View style={styles.header}>
             <GemieChatHeader
@@ -267,6 +268,8 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
               hasMessages
               onClear={closeConversation}
               onBack={closeConversation}
+              startVoice={startVoice}
+              voiceBusy={voiceBusy}
               onShare={
                 share && conversationId !== undefined ? () => share(conversationId) : undefined
               }

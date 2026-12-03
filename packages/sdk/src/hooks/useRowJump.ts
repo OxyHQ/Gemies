@@ -24,6 +24,7 @@ interface Options {
   /** Mount the row at this index (`useTimelineWindow.reveal`). */
   reveal: (index: number) => void;
   threadRef: RefObject<AiChatThreadHandle | null>;
+  listRef: RefObject<RowView | null>;
   /** Room to leave above the row, px: what floats over the top of the thread. */
   clearance: number;
 }
@@ -36,9 +37,8 @@ interface Options {
  * rather than remembered from its layout: a row's position changes whenever anything above it
  * does, and on web no layout event says so.
  */
-export function useRowJump({ target, ids, reveal, threadRef, clearance }: Options) {
+export function useRowJump({ target, ids, reveal, threadRef, listRef, clearance }: Options) {
   const rows = useRef(new Map<string, RowView>());
-  const listRef = useRef<RowView | null>(null);
   const waiting = useRef<string | null>(null);
   const latest = useRef({ ids, reveal });
   useLayoutEffect(() => {
@@ -75,5 +75,5 @@ export function useRowJump({ target, ids, reveal, threadRef, clearance }: Option
     });
   });
 
-  return { listRef, registerRow };
+  return registerRow;
 }

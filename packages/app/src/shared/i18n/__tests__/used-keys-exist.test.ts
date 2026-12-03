@@ -53,7 +53,7 @@ describe('the keys the app names', () => {
     expect(files.length).toBeGreaterThan(250);
     // 919 when the shows screens left (generated podcasts are Syra's); a floor, not the count.
     expect(used.length).toBeGreaterThan(800);
-    expect(used.map((use) => use.key)).toContain('models.localInvite.title');
+    expect(used.map((use) => use.key)).toContain('settings.localModels.enable');
   });
 
   it.each([

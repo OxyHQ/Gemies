@@ -1,3 +1,4 @@
+import { type SidebarSession, useSidebarField, useSidebarSession } from './sidebar-session';
 import {
   conversationsOutsideSpaces,
   agentsOutsideSpaces,
@@ -7,8 +8,13 @@ import {
 } from '@/features/spaces/model/space-rows';
 import { FolderRowsSkeleton } from '@/shared/ui/skeletons/folder-rows-skeleton';
 import { useSidebarSpaces } from '@/shell/use-sidebar-spaces';
-import { AliaRowMenu, GemieRowMenu, useGemieRowHandlers } from '@/shell/sidebar-gemie-menu';
-import { GroupPickerDialog } from '@/features/agents/ui/group-picker-dialog';
+import {
+  AliaRowMenu,
+  GemieRowMenu,
+  type GemieRowPin,
+  useGemieRowHandlers,
+} from '@/shell/sidebar-gemie-menu';
+import { PinnedGemies, type PinnedGemieItem } from '@/shell/pinned-gemies';
 import { InviteDialog } from '@/features/onboarding/ui/invite-dialog';
 import {
   ProjectEditDialog,
@@ -33,8 +39,8 @@ import {
 } from '@/shared/routing/agent-address';
 import type { Agent } from '@/shared/contracts/agents';
 import { formatRelativeTime } from '@/shared/format/relative-time';
-import { GemieAvatar, agentCharacterOf, readAgentCharacter } from '@gemies/sdk';
-import type { Conversation } from '@gemies/sdk/model';
+import { ALIA_AVATAR, GemieAvatar, readAgentCharacter } from '@gemies/sdk';
+import { ALIA_GEMIE_ID, type Conversation } from '@gemies/sdk/model';
 import {
   useConversationStore,
   useConversations,
@@ -43,6 +49,11 @@ import {
   useRenameConversation,
 } from '@gemies/sdk/runtime';
 import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
+import {
+  EMPTY_PINNED_GEMIES,
+  MAX_PINNED_GEMIES,
+  usePinnedGemiesStore,
+} from '@/features/agents/runtime/pinned-gemies-store';
 import { usePrefetchAgentThread } from '@/features/agents/runtime/use-agent-thread';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { flatConversations, selectedItemForPath, sidebarSections } from '@/shell/sidebar-history';
@@ -53,14 +64,20 @@ import {
   useAccountCollections,
 } from '@/features/projects/runtime/collections';
 import { useStore } from '@/features/chat/runtime/global-store';
-import { AgentAvatar } from '@oxy.so/bloom/agent-avatar';
+import { AgentAvatarSelection } from '@oxy.so/bloom/agent-avatar';
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
-import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
 import { AgentRowAvatar, reactAgentRow } from '@/shell/agent-row-avatar';
+import { groupRowIdentity } from '@/shell/sidebar-group-avatar';
 import { useHoverIntent } from '@/shell/hover-intent';
+import { sidebarCreateOptions } from '@/shell/sidebar-create-options';
+import {
+  type SidebarSelectionActions,
+  type SidebarSelectionDeleteTarget,
+  type SidebarSelectionPinTarget,
+  useSidebarSelectionBatch,
+} from '@/shell/sidebar-selection-actions';
 import {
   ConversationSidebar,
-  type ConversationSidebarCreateOption,
   type ConversationSidebarProps,
 } from '@oxy.so/bloom/conversation-sidebar';
 import { useNewAgentConversation } from '@/features/agents/runtime/use-new-agent-conversation';
@@ -82,6 +99,7 @@ import type {
 } from '@oxy.so/bloom/sidebar';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { confirm } from '@oxy.so/bloom/surfaces';
+import { toast } from '@oxy.so/bloom/toast';
 import { ProfileButton, useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { usePathname, useRouter } from 'expo-router';
 import { GemiesMark } from '@/shared/ui/gemies-mark';
@@ -97,9 +115,9 @@ import {
 } from 'react-native';
 import { Badge } from '@oxy.so/bloom/badge';
 import { Button } from '@oxy.so/bloom/button';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { Checkbox } from '@oxy.so/bloom/checkbox';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { DropdownMenu, DropdownMenuContent } from '@oxy.so/bloom/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import { type ActorActivityEntry, useRealtimeActivityStore } from '@gemies/sdk/realtime';
 
 const SUPPORT_URL = 'https://oxy.so/help';
@@ -114,8 +132,6 @@ const ALIA_KEY = 'gemie:alia';
 /** A conversation of several agents (a group chat), as opposed to a chat with Alia or with one agent. */
 const isGroupConversation = (conversation: Conversation): boolean =>
   (conversation.memberAgentIds?.length ?? 0) > 1;
-/** The look drawn for "New agent" in the create menu, as Bloom's own chat draws a new bot. */
-const NEW_AGENT_CHARACTER = { preset: 'blue_beret', color: 'violet' } as const;
 
 /**
  * Alia's sidebar is Bloom's `ConversationSidebar`, the one the multi-agent chat
@@ -130,6 +146,7 @@ const NEW_AGENT_CHARACTER = { preset: 'blue_beret', color: 'violet' } as const;
 const AGENT_ROW_AVATAR = 36;
 
 export interface AliaSidebarProps {
+  session?: SidebarSession;
   /** The drawer copy the shell shows below `lg` (the template's `mobile surface="plain"`). */
   mobile?: boolean;
   /**
@@ -140,103 +157,224 @@ export interface AliaSidebarProps {
   shell?: SidebarProps;
 }
 
-export const Sidebar = React.memo(function Sidebar({ mobile, shell }: AliaSidebarProps) {
-  const { props, dialogs } = useSidebarProps();
+export const Sidebar = React.memo(function Sidebar({
+  mobile,
+  shell,
+  session: provided,
+}: AliaSidebarProps) {
+  const session = useSidebarSession(provided);
+  const { props, dialogs } = useSidebarProps(session);
   return (
     <>
-      <SidebarView props={props} mobile={mobile} shell={shell} />
+      <SidebarView props={props} mobile={mobile} shell={shell} session={session} />
       {dialogs}
     </>
   );
 });
 
+type SidebarViewProps = ConversationSidebarProps & {
+  pinnedGemies?: Pick<React.ComponentProps<typeof PinnedGemies>, 'items' | 'onOpen'>;
+  sectionMenus?: ReadonlyMap<string, React.ReactNode>;
+  onSelectionActions?: SidebarSelectionActions;
+};
+
 /** The app's sidebar presentation, shared by its live data and isolated visual fixtures. */
 export function SidebarView({
-  props,
+  props: { pinnedGemies, sectionMenus, onSelectionActions, ...props },
   mobile,
   shell,
-}: AliaSidebarProps & { props: ConversationSidebarProps }) {
+  session: provided,
+}: AliaSidebarProps & { props: SidebarViewProps }) {
   const { t } = useTranslation();
-  const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
+  const session = useSidebarSession(provided);
+  const selectedKeys = useSidebarField(session, 'selectedKeys');
+  const { setSelectedKeys } = session.getState();
+  const selecting = selectedKeys.size > 0;
+  const setChecked = React.useCallback(
+    (key: string, checked: boolean) => {
+      setSelectedKeys((current) => {
+        if (current.has(key) === checked) return current;
+        const next = new Set(current);
+        if (checked) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    },
+    [setSelectedKeys],
+  );
+  const clearSelection = React.useCallback(() => setSelectedKeys(new Set()), [setSelectedKeys]);
   const selection = React.useMemo(() => {
     const sections = props.tree ? ('label' in props.tree ? [props.tree] : props.tree) : [];
-    let selected: SidebarTreeItem | undefined;
-    const find = (items: readonly SidebarTreeItem[] | undefined) => {
-      for (const item of items ?? []) {
-        if (item.key === selectedKey && item.contextMenu) selected = item;
-        find(item.items);
-      }
-    };
-    for (const section of sections) {
-      find(section.items);
-    }
-    const rows = (
+    const selectable = new Map<string, { label: string; menu: React.ReactNode }>();
+    const decorateRows = (
       items: readonly SidebarTreeItem[] | undefined,
+      compactChats: boolean,
     ): readonly SidebarTreeItem[] | undefined =>
-      items?.map((item) => ({
-        ...item,
-        ...(item.contextMenu
-          ? {
-              checked: item.key === selected?.key,
-              selecting: selected !== undefined,
-              onCheckedChange: (checked: boolean) => setSelectedKey(checked ? item.key : null),
-            }
-          : {}),
-        ...(item.items ? { items: rows(item.items) } : {}),
-      }));
-    return {
-      selected,
-      tree: sections.map((section) => ({
+      items?.map((item) => {
+        const children = item.items && { items: decorateRows(item.items, compactChats) };
+        if (item.disabled || (!item.contextMenu && !item.renderSelectionIndicator)) {
+          return children ? { ...item, ...children } : item;
+        }
+        selectable.set(item.key, { label: item.label, menu: item.contextMenu });
+        const onCheckedChange = (checked: boolean) => setChecked(item.key, checked);
+        const titleOnly = compactChats || (!item.leading && !item.description && !item.expandable);
+        return {
+          ...item,
+          ...children,
+          onLongPress: () => onCheckedChange(true),
+          ...(selecting || !titleOnly
+            ? { checked: selectedKeys.has(item.key), selecting, onCheckedChange }
+            : {}),
+          ...(!selecting && {
+            contextMenu: (
+              <>
+                <DropdownMenuItem onPress={() => onCheckedChange(true)}>
+                  {t(compactChats ? 'sidebar.selectChat' : 'sidebar.selectItem')}
+                </DropdownMenuItem>
+                {item.contextMenu}
+              </>
+            ),
+          }),
+        };
+      });
+    const tree = sections.map((section) => {
+      const key = section.key ?? section.label;
+      const menu = sectionMenus?.get(key);
+      const onCheckedChange = (checked: boolean) => setChecked(key, checked);
+      if (menu) selectable.set(key, { label: section.label, menu });
+      return {
         ...section,
-        items: rows(section.items),
-      })),
-    };
-  }, [props.tree, selectedKey]);
-  const selected = selection.selected;
+        items: decorateRows(section.items, key === 'chats'),
+        folders: section.folders?.map((folder) => ({
+          ...folder,
+          items: decorateRows(folder.items, false) ?? [],
+        })),
+        ...(menu && {
+          actions: (
+            <>
+              {selecting ? (
+                <Checkbox
+                  accessibilityLabel={section.label}
+                  checked={selectedKeys.has(key)}
+                  onCheckedChange={onCheckedChange}
+                />
+              ) : null}
+              <DropdownMenu>
+                <MoreTrigger label={t('spaces.options', { name: section.label })} />
+                <DropdownMenuContent minWidth={190}>
+                  {!selecting ? (
+                    <DropdownMenuItem onPress={() => onCheckedChange(true)}>
+                      {t('sidebar.selectItem')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {menu}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ),
+        }),
+      };
+    });
+    return { tree, selectable };
+  }, [props.tree, sectionMenus, selectedKeys, selecting, setChecked, t]);
+
+  const selected = [...selectedKeys].flatMap((key) => {
+    const item = selection.selectable.get(key);
+    return item ? [{ key, ...item }] : [];
+  });
+  const batch = useSidebarSelectionBatch(session, selected, onSelectionActions, (completed) =>
+    setSelectedKeys((current) => new Set([...current].filter((key) => !completed.has(key)))),
+  );
+  React.useEffect(() => {
+    // Optimistic mutations can hide a selected row until the server accepts it or rolls it back.
+    if (batch.pending || ![...selectedKeys].some((key) => !selection.selectable.has(key))) return;
+    setSelectedKeys(
+      (current) => new Set([...current].filter((key) => selection.selectable.has(key))),
+    );
+  }, [batch.pending, selection.selectable, selectedKeys, setSelectedKeys]);
+
+  const single = selected.length === 1 ? selected[0] : undefined;
+  const searching = Boolean(props.query?.trim());
+  const shortcuts =
+    !searching && pinnedGemies && pinnedGemies.items.length > 0 ? (
+      <PinnedGemies
+        {...pinnedGemies}
+        label={t('sidebar.pinnedGemies')}
+        selection={{ selectable: selection.selectable, selectedKeys, setChecked }}
+      />
+    ) : undefined;
+  const beforeTree = !searching ? (props.beforeTree ?? shortcuts) : undefined;
+  const selectionMenu =
+    selected.length > 1 ? (
+      <DropdownMenu>
+        <MoreTrigger size="sm" appearance="subtle" label={t('sidebar.selection.options')} />
+        <DropdownMenuContent>
+          {batch.canPin ? (
+            <DropdownMenuItem disabled={batch.pending} onPress={() => void batch.setPinned()}>
+              {t(batch.pin ? 'sidebar.selection.pinChats' : 'sidebar.selection.unpinChats')}
+            </DropdownMenuItem>
+          ) : null}
+          {batch.deleteCount > 0 ? (
+            <DropdownMenuItem
+              tone="danger"
+              disabled={batch.pending}
+              onPress={() => void batch.askDelete()}
+            >
+              {batch.deleteCount === selected.length
+                ? t('sidebar.selection.delete')
+                : t('sidebar.selection.deleteItems', { count: batch.deleteCount })}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem disabled={batch.pending} onPress={clearSelection}>
+            {t('sidebar.selection.clear')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : single?.menu && !batch.pending ? (
+      <DropdownMenu>
+        <MoreTrigger
+          size="sm"
+          appearance="subtle"
+          label={t('agents.options', { name: single.label })}
+        />
+        <DropdownMenuContent>{single.menu}</DropdownMenuContent>
+      </DropdownMenu>
+    ) : undefined;
   return (
     <ConversationSidebar
       {...props}
       {...(mobile ? { mobile: true, surface: 'plain' as const } : shell)}
       tree={selection.tree}
       onQueryChange={(query) => {
-        setSelectedKey(null);
+        clearSelection();
         props.onQueryChange?.(query);
       }}
-      header={
-        selected ? (
-          <PageHeader
-            title={selected.label}
-            sticky={false}
-            safeArea={false}
-            leading={
-              <Button
-                icon={RiCloseLine}
-                tone="neutral"
-                appearance="outline"
-                accessibilityLabel={t('common.cancel')}
-                onPress={() => setSelectedKey(null)}
-              />
+      contextualHeader={
+        selected.length > 0
+          ? {
+              title: single?.label ?? t('sidebar.selectionCount', { count: selected.length }),
+              leading: (
+                <Button
+                  icon={RiCloseLine}
+                  iconOnly
+                  size="sm"
+                  tone="neutral"
+                  appearance="subtle"
+                  accessibilityLabel={t('common.cancel')}
+                  disabled={batch.pending}
+                  onPress={clearSelection}
+                />
+              ),
+              actions: selectionMenu,
             }
-            actions={
-              <DropdownMenu
-                onOpenChange={(open) => {
-                  if (!open) setSelectedKey(null);
-                }}
-              >
-                <MoreTrigger label={t('agents.options', { name: selected.label })} />
-                <DropdownMenuContent>{selected.contextMenu}</DropdownMenuContent>
-              </DropdownMenu>
-            }
-          />
-        ) : (
-          props.header
-        )
+          : undefined
       }
+      beforeTree={beforeTree}
     />
   );
 }
 
-function useSidebarProps() {
+function useSidebarProps(session: SidebarSession) {
   const router = useRouter();
   const pathname = usePathname();
   const shell = useAiChatShell();
@@ -270,6 +408,36 @@ function useSidebarProps() {
   } = useMyAgents();
   const agentsError = agentsStatus === 'error';
   const { isAuthenticated, user } = useOxy();
+  const gemiePins = usePinnedGemiesStore();
+  const canManagePins = isAuthenticated && gemiePins.ready && gemiePins.accountId === user?.id;
+  const pinnedGemieIds = canManagePins ? gemiePins.pinnedIds : EMPTY_PINNED_GEMIES;
+  const { setGemiePinned, prunePinnedGemies } = gemiePins;
+
+  React.useEffect(() => {
+    if (!canManagePins || agentsStatus !== 'success' || !myAgents || pinnedGemieIds.length === 0) {
+      return;
+    }
+    const available = new Set([ALIA_GEMIE_ID, ...myAgents.map((agent) => agent._id)]);
+    if (pinnedGemieIds.some((id) => !available.has(id))) void prunePinnedGemies(available);
+  }, [agentsStatus, canManagePins, myAgents, pinnedGemieIds, prunePinnedGemies]);
+
+  const pinMenuFor = React.useCallback(
+    (agentId: string): GemieRowPin | undefined => {
+      if (!canManagePins) return undefined;
+      return {
+        pinned: pinnedGemieIds.includes(agentId),
+        full: pinnedGemieIds.length >= MAX_PINNED_GEMIES,
+        onChange: (pinned) => {
+          void setGemiePinned(agentId, pinned).then((result) => {
+            if (result === 'full')
+              toast.error(t('sidebar.gemiePinLimit', { count: MAX_PINNED_GEMIES }));
+            if (result === 'failed') toast.error(t('sidebar.gemiePinFailed'));
+          });
+        },
+      };
+    },
+    [canManagePins, pinnedGemieIds, setGemiePinned, t],
+  );
   const spacesUi = useSidebarSpaces({ enabled: isAuthenticated, agents: myAgents });
   const gemieHandlers = useGemieRowHandlers(spacesUi.move);
   const { signIn } = useAuth();
@@ -289,7 +457,9 @@ function useSidebarProps() {
     toggleFolder,
     addConversationToFolder,
     removeConversationFromFolder,
+    deleteCollection,
     pinnedIds,
+    setPinned,
     togglePin,
     favoriteIds,
     toggleFavorite,
@@ -297,13 +467,19 @@ function useSidebarProps() {
   // `run` is stable across renders; the action's view is not, and the
   // tree's rows (and their memoised menus) depend on this.
   const { run: deleteConversation } = useDeleteConversation();
+  const { run: deleteServerConversation } = useDeleteConversation({
+    remoteOnly: true,
+    reportFailure: false,
+  });
   const renameConversation = useRenameConversation();
   const [renaming, setRenaming] = React.useState<Conversation | null>(null);
   const [projectDialogOpen, setProjectDialogOpen] = React.useState(false);
   const [editingProject, setEditingProject] = React.useState<Project | null>(null);
   const [folderDialog, setFolderDialog] = React.useState<{ folder?: Folder } | null>(null);
   const [inviteOpen, setInviteOpen] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState('');
+  const searchQuery = useSidebarField(session, 'query');
+  const searchOpen = useSidebarField(session, 'searchOpen');
+  const { setQuery, setSearchOpen } = session.getState();
 
   const closeNav = shell?.closeNav;
   const go = React.useCallback(
@@ -315,13 +491,107 @@ function useSidebarProps() {
   );
 
   const conversations = React.useMemo(
-    () => [...listed].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+    () =>
+      listed
+        .filter((conversation) => conversation.kind !== 'gemies')
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
     [listed],
   );
 
-  // What the person's gemies say to each other (ADR 0042): theirs to read, never in the person's
-  // own list. Their first page is enough for the sidebar; each one is a pair, reopened every time.
-  const { conversations: betweenGemies } = useConversations({ kind: 'gemies' });
+  const leaveDeletedConversation = React.useCallback(
+    (id: string) => {
+      if (useStore.getState().chatId?.id === id) router.replace('/(app)');
+    },
+    [router],
+  );
+  const removeBatchConversation = React.useCallback(
+    async (id: string) => {
+      await deleteServerConversation(id);
+      leaveDeletedConversation(id);
+    },
+    [deleteServerConversation, leaveDeletedConversation],
+  );
+  const deleteGemie = gemieHandlers.deleteGemie;
+  const deleteSpace = spacesUi.deleteSidebarSpace;
+  const selectionTargets = React.useMemo(() => {
+    const targets = new Map<
+      string,
+      SidebarSelectionDeleteTarget & { pin?: SidebarSelectionPinTarget }
+    >();
+    if (!isAuthenticated || !user?.id) return targets;
+    const spaceRooms = new Set(spacesUi.spaces.map((space) => space.conversationId));
+    for (const conversation of conversationsOutsideSpaces(conversations)) {
+      if (spaceRooms.has(conversation.id)) continue;
+      targets.set(conversation.id, {
+        key: conversation.id,
+        label: conversation.title,
+        kind: 'chat',
+        run: () => removeBatchConversation(conversation.id),
+        pin: isGroupConversation(conversation)
+          ? undefined
+          : {
+              key: conversation.id,
+              pinned: pinnedIds.includes(conversation.id),
+              run: (pinned) => setPinned(conversation.id, pinned),
+            },
+      });
+    }
+    for (const agent of myAgents ?? []) {
+      // Third-party Gemies belong to their creator. External Gemies are removed by revoking
+      // their computer's link, which is a separate operation.
+      if (agent._id === ALIA_GEMIE_ID || agent.author !== user.id || agent.external) continue;
+      const key = `${AGENT_KEY}${agent._id}`;
+      targets.set(key, {
+        key,
+        label: agentDisplayName(agent),
+        kind: 'gemie',
+        run: () => deleteGemie(agent),
+      });
+    }
+    for (const space of spacesUi.spaces) {
+      const key = `${SPACE_KEY}${space.id}`;
+      targets.set(key, {
+        key,
+        label: space.name,
+        kind: 'space',
+        run: () => deleteSpace(space),
+      });
+    }
+    for (const collection of [...projects, ...folders]) {
+      const key = `${collection.kind}:${collection.id}`;
+      targets.set(key, {
+        key,
+        label: collection.name,
+        kind: collection.kind,
+        run: () => deleteCollection(collection.id),
+      });
+    }
+    return targets;
+  }, [
+    isAuthenticated,
+    user?.id,
+    conversations,
+    myAgents,
+    spacesUi.spaces,
+    projects,
+    folders,
+    removeBatchConversation,
+    deleteGemie,
+    deleteSpace,
+    deleteCollection,
+    pinnedIds,
+    setPinned,
+  ]);
+  const onSelectionActions = React.useCallback<SidebarSelectionActions>(
+    (keys) => {
+      const targets = keys.flatMap((key) => {
+        const target = selectionTargets.get(key);
+        return target ? [target] : [];
+      });
+      return { delete: targets, pin: targets.flatMap(({ pin }) => (pin ? [pin] : [])) };
+    },
+    [selectionTargets],
+  );
 
   const openConversation = React.useCallback(
     (id: string) => {
@@ -392,9 +662,9 @@ function useSidebarProps() {
       // Its pin, favourite and folder go with it on the server, which says so to every device.
       if (!deleted) return;
       // Deleting the open chat leaves nothing to show; start a new one.
-      if (chatId?.id === conv.id) router.replace('/(app)');
+      leaveDeletedConversation(conv.id);
     },
-    [t, deleteConversation, chatId, router],
+    [t, deleteConversation, leaveDeletedConversation],
   );
 
   const askDeleteProject = React.useCallback(
@@ -432,6 +702,11 @@ function useSidebarProps() {
     },
     [createFolder, updateFolder],
   );
+
+  const openAlia = React.useCallback(() => {
+    closeNav?.();
+    router.replace('/(app)');
+  }, [closeNav, router]);
 
   const openAgent = React.useCallback(
     (agent: NonNullable<typeof myAgents>[number]) => {
@@ -539,42 +814,45 @@ function useSidebarProps() {
 
   /** One agent as a contact row: the flat list and every space folder draw it the same way. */
   const agentRow = React.useCallback(
-    (agent: Agent): SidebarTreeItem => ({
-      // Handles may be unresolved or missing; the database id is stable and unique.
-      key: `${AGENT_KEY}${agent._id}`,
-      label: agentDisplayName(agent),
-      // The agent's own character, alive: it idles, follows the pointer and reacts when its row
-      // is pressed.
-      leading: (
-        <AgentRowAvatar
-          agentId={agent._id}
-          character={readAgentCharacter(agent.character, agent.color)}
-          size={AGENT_ROW_AVATAR}
-        />
-      ),
-      // The last line of the thread, under the name; before anything was said, the invitation.
-      description:
-        activity.ofAgent(agent._id, agentDisplayName(agent)) ??
-        (agent.external && !agent.external.online
-          ? t('sidebar.externalOffline')
-          : agent.lastMessage?.trim() || t('sidebar.noAgentMessages')),
-      // Ahead of the press: its thread and conversation, when there is a conversation to read.
-      onPrefetch: () =>
-        onHoverIntent(() =>
-          prefetchAgentThread(gemieThreadAddress(agent), Boolean(agent.lastMessage?.trim())),
+    (agent: Agent): SidebarTreeItem => {
+      const character = readAgentCharacter(agent.character, agent.color);
+      return {
+        // Handles may be unresolved or missing; the database id is stable and unique.
+        key: `${AGENT_KEY}${agent._id}`,
+        label: agentDisplayName(agent),
+        // The agent's own character, alive: it idles, follows the pointer and reacts when its row
+        // is pressed.
+        leading: (
+          <AgentRowAvatar agentId={agent._id} character={character} size={AGENT_ROW_AVATAR} />
         ),
-      // Its page, edit, computer, share, move to a space, pause and delete (`sidebar-gemie-menu.tsx`).
-      contextMenu: isAuthenticated ? (
-        <GemieRowMenu
-          agent={agent}
-          isOwner={user?.id === agent.author}
-          spaces={spacesUi.spaces}
-          handlers={gemieHandlers}
-        />
-      ) : undefined,
-      actions:
-        (agent.unreadCount ?? 0) > 0 ? <UnreadBadge count={agent.unreadCount ?? 0} /> : undefined,
-    }),
+        renderSelectionIndicator: (selection) => (
+          <AgentAvatarSelection character={character} size={AGENT_ROW_AVATAR} {...selection} />
+        ),
+        // The last line of the thread, under the name; before anything was said, the invitation.
+        description:
+          activity.ofAgent(agent._id, agentDisplayName(agent)) ??
+          (agent.external && !agent.external.online
+            ? t('sidebar.externalOffline')
+            : agent.lastMessage?.trim() || t('sidebar.noAgentMessages')),
+        // Ahead of the press: its thread and conversation, when there is a conversation to read.
+        onPrefetch: () =>
+          onHoverIntent(() =>
+            prefetchAgentThread(gemieThreadAddress(agent), Boolean(agent.lastMessage?.trim())),
+          ),
+        // Its page, edit, computer, share, move to a space, pause and delete (`sidebar-gemie-menu.tsx`).
+        contextMenu: isAuthenticated ? (
+          <GemieRowMenu
+            agent={agent}
+            isOwner={user?.id === agent.author}
+            spaces={spacesUi.spaces}
+            handlers={gemieHandlers}
+            pin={pinMenuFor(agent._id)}
+          />
+        ) : undefined,
+        actions:
+          (agent.unreadCount ?? 0) > 0 ? <UnreadBadge count={agent.unreadCount ?? 0} /> : undefined,
+      };
+    },
     [
       t,
       activity,
@@ -584,6 +862,7 @@ function useSidebarProps() {
       user?.id,
       spacesUi.spaces,
       gemieHandlers,
+      pinMenuFor,
     ],
   );
 
@@ -592,19 +871,7 @@ function useSidebarProps() {
     ({ space, members, room }: SpacePlan): SidebarTreeItem => ({
       key: space.conversationId,
       label: t('spaces.general'),
-      leading: (
-        <AvatarGroup
-          layout="conversation"
-          motion="always"
-          size={AGENT_ROW_AVATAR}
-          items={members.slice(0, 3).map((agent) => ({
-            id: agent._id,
-            name: agentDisplayName(agent),
-            kind: 'bot' as const,
-            character: readAgentCharacter(agent.character, agent.color),
-          }))}
-        />
-      ),
+      ...groupRowIdentity(members),
       description:
         activity.inConversation(space.conversationId) ??
         (room?.lastMessage?.trim() || t('sidebar.noAgentMessages')),
@@ -636,24 +903,11 @@ function useSidebarProps() {
     const groupRows = groupConversations.flatMap((conv) => {
       const members = (conv.memberAgentIds ?? []).flatMap((id) => {
         const agent = agentsById.get(id);
-        return agent === undefined
-          ? []
-          : [
-              {
-                id,
-                name: agentDisplayName(agent),
-                kind: 'bot' as const,
-                character: readAgentCharacter(agent.character, agent.color),
-              },
-            ];
+        return agent === undefined ? [] : [agent];
       });
-      const label = conv.title?.trim() || members.map((member) => member.name).join(', ');
-      if (
-        query &&
-        !`${label} ${members.map((member) => member.name).join(' ')}`
-          .toLowerCase()
-          .includes(query.toLowerCase())
-      )
+      const names = members.map(agentDisplayName);
+      const label = conv.title?.trim() || names.join(', ');
+      if (query && !`${label} ${names.join(' ')}`.toLowerCase().includes(query.toLowerCase()))
         return [];
       return [
         {
@@ -662,14 +916,7 @@ function useSidebarProps() {
           // Not a chat of Alia's: no pin glyph, no time chip; the avatars and the last line say it.
           icon: undefined,
           meta: undefined,
-          leading: (
-            <AvatarGroup
-              layout="conversation"
-              motion="always"
-              size={AGENT_ROW_AVATAR}
-              items={members.slice(0, 3)}
-            />
-          ),
+          ...groupRowIdentity(members),
           description:
             activity.inConversation(conv.id) ??
             (conv.lastMessage?.trim() || t('sidebar.noAgentMessages')),
@@ -688,54 +935,34 @@ function useSidebarProps() {
               key: ALIA_KEY,
               label: 'Alia',
               leading: <GemieAvatar size={AGENT_ROW_AVATAR} portrait />,
+              renderSelectionIndicator: (selection) => (
+                <AgentAvatarSelection
+                  character={ALIA_AVATAR}
+                  size={AGENT_ROW_AVATAR}
+                  {...selection}
+                />
+              ),
               description: t('gemies.aliaTagline'),
               // Her editor: identity locked, the person's own accounts on her (`sidebar-gemie-menu.tsx`).
-              contextMenu: isAuthenticated ? <AliaRowMenu /> : undefined,
+              contextMenu: isAuthenticated ? (
+                <AliaRowMenu pin={pinMenuFor(ALIA_GEMIE_ID)} />
+              ) : undefined,
             },
           ]
         : [];
     const rows = [...aliaRow, ...groupRows, ...agentRows];
     return rows.length ? { key: 'agents', label: t('sidebar.yourGemies'), items: rows } : undefined;
-  }, [isAuthenticated, myAgents, groupConversations, row, agentRow, searchQuery, t]);
-
-  /**
-   * Between gemies (ADR 0042): one row per pair of the person's gemies that talked, with both
-   * avatars and the last thing said. The person reads them from here, or from the card in the chat
-   * where it happened; pressing one opens it read-only (`/c/:id`).
-   */
-  const betweenGemiesSection = React.useMemo<SidebarTree | undefined>(() => {
-    if (!isAuthenticated || betweenGemies.length === 0) return undefined;
-    const query = searchQuery.trim().toLowerCase();
-    const rows = betweenGemies.flatMap((conv): SidebarTreeItem[] => {
-      const members = conv.members ?? [];
-      const label = members.map((member) => member.name).join(' · ') || conv.title;
-      if (query && !label.toLowerCase().includes(query)) return [];
-      return [
-        {
-          key: conv.id,
-          label,
-          leading: (
-            <AvatarGroup
-              layout="conversation"
-              motion="always"
-              size={AGENT_ROW_AVATAR}
-              items={members.map((member) => ({
-                id: member.id,
-                name: member.name,
-                kind: 'bot' as const,
-                character: agentCharacterOf(member),
-              }))}
-            />
-          ),
-          description: conv.lastMessage?.trim() || t('sidebar.noAgentMessages'),
-          onPrefetch: () => onHoverIntent(() => prefetchConversation(conv.id)),
-        },
-      ];
-    });
-    return rows.length
-      ? { key: 'between-gemies', label: t('sidebar.betweenGemies'), items: rows }
-      : undefined;
-  }, [isAuthenticated, betweenGemies, searchQuery, t, onHoverIntent, prefetchConversation]);
+  }, [
+    isAuthenticated,
+    myAgents,
+    groupConversations,
+    row,
+    agentRow,
+    activity,
+    searchQuery,
+    t,
+    pinMenuFor,
+  ]);
 
   // Alia's own chats: a section of title-only rows, the ones filed nowhere, pinned and favourites first.
   const chatSection = React.useMemo<SidebarTree | undefined>(() => {
@@ -783,12 +1010,9 @@ function useSidebarProps() {
       })),
     ];
     // Signed in, the tree stands even while empty: it holds "new project/folder".
-    const sectionsAbove = [
-      agentSection,
-      ...spaceSections,
-      betweenGemiesSection,
-      chatSection,
-    ].filter((s): s is SidebarTree => s !== undefined);
+    const sectionsAbove = [agentSection, ...spaceSections, chatSection].filter(
+      (s): s is SidebarTree => s !== undefined,
+    );
     if (!treeFolders.length && !isAuthenticated)
       return sectionsAbove.length ? sectionsAbove : undefined;
     const projectsTree: SidebarTree = {
@@ -807,7 +1031,6 @@ function useSidebarProps() {
     sections,
     agentSection,
     spaceSections,
-    betweenGemiesSection,
     chatSection,
     toggleProject,
     toggleFolder,
@@ -859,10 +1082,7 @@ function useSidebarProps() {
             label: t('sidebar.inviteFriends'),
             icon: RiGiftLine,
             accountIcon: 'gift-outline',
-            onPress: () => {
-              closeNav?.();
-              setInviteOpen(true);
-            },
+            onPress: () => setInviteOpen(true),
           },
         ]
       : []),
@@ -1011,64 +1231,64 @@ function useSidebarProps() {
   );
 
   const selectedAgentKey = selectedTreeItemForPath(pathname, myAgents);
+  const pinnedGemies = React.useMemo<PinnedGemieItem[]>(() => {
+    if (pinnedGemieIds.length === 0) return [];
+    const byId = new Map(myAgents?.map((agent) => [agent._id, agent]));
+    return pinnedGemieIds.flatMap((id): PinnedGemieItem[] => {
+      if (id === ALIA_GEMIE_ID) {
+        return [
+          {
+            id,
+            name: 'Alia',
+            character: ALIA_AVATAR,
+            isAlia: true,
+            selectionKey: ALIA_KEY,
+            selected: selectedAgentKey === ALIA_KEY,
+          },
+        ];
+      }
+      const agent = byId.get(id);
+      return agent
+        ? [
+            {
+              id,
+              name: agentDisplayName(agent),
+              character: readAgentCharacter(agent.character, agent.color),
+              selectionKey: `${AGENT_KEY}${id}`,
+              selected: selectedAgentKey === `${AGENT_KEY}${id}`,
+            },
+          ]
+        : [];
+    });
+  }, [myAgents, pinnedGemieIds, selectedAgentKey]);
+  const openPinnedGemie = React.useCallback(
+    (id: string) => {
+      if (id === ALIA_GEMIE_ID) return openAlia();
+      const agent = myAgents?.find((candidate) => candidate._id === id);
+      if (agent) openAgent(agent);
+    },
+    [myAgents, openAgent, openAlia],
+  );
 
   const newAgent = useNewAgentConversation();
-  const createOptions = React.useMemo<ConversationSidebarCreateOption[]>(
-    () => [
-      {
-        key: 'chat',
-        label: t('sidebar.create.chat'),
-        description: t('sidebar.create.chatHint'),
-        leading: <GemieAvatar size={32} portrait />,
-        onPress: () => {
+  const createOptions = React.useMemo(
+    () =>
+      sidebarCreateOptions(t, myAgents ?? [], {
+        chat: () => {
           closeNav?.();
           // A chat is always with a gemie (ADR 0034); this one is with Alia.
           router.replace('/(app)');
         },
-      },
-      {
-        key: 'agent',
-        label: t('sidebar.create.agent'),
-        description: t('sidebar.create.agentHint'),
-        leading: <AgentAvatar character={NEW_AGENT_CHARACTER} size={32} portrait />,
-        onPress: () => {
+        agent: () => {
           closeNav?.();
           newAgent();
         },
-      },
-      {
-        key: 'group',
-        label: t('sidebar.create.group'),
-        description: t('sidebar.create.groupHint'),
-        leading: (
-          <AvatarGroup
-            layout="conversation"
-            motion="always"
-            size={32}
-            items={(myAgents ?? []).slice(0, 3).map((agent) => ({
-              id: agent._id,
-              name: agentDisplayName(agent),
-              kind: 'bot' as const,
-              character: readAgentCharacter(agent.character, agent.color),
-            }))}
-          />
-        ),
-        onPress: () => {
+        group: () => {
           closeNav?.();
           useUIStore.getState().setGroupPickerOpen(true);
         },
-      },
-      {
-        key: 'space',
-        label: t('sidebar.create.space'),
-        description: t('sidebar.create.spaceHint'),
-        leading: <RiFolderLine size="xl" />,
-        onPress: () => {
-          closeNav?.();
-          spacesUi.openCreate();
-        },
-      },
-    ],
+        space: spacesUi.openCreate,
+      }),
     [t, closeNav, router, newAgent, myAgents, spacesUi.openCreate],
   );
 
@@ -1088,7 +1308,9 @@ function useSidebarProps() {
     activeId: undefined,
     onSelect: () => undefined,
     query: searchQuery,
-    onQueryChange: setSearchQuery,
+    onQueryChange: setQuery,
+    searchOpen,
+    onSearchOpenChange: setSearchOpen,
     // The store button is the agents' catalogue.
     onMarketplace: () => go('/(app)/agents'),
     labels: {
@@ -1105,6 +1327,9 @@ function useSidebarProps() {
     items,
     secondaryItems,
     selected: selectedItemForPath(pathname),
+    pinnedGemies: { items: pinnedGemies, onOpen: openPinnedGemie },
+    sectionMenus: spacesUi.sectionMenus,
+    onSelectionActions,
     tree,
     selectedTreeItem: selectedAgentKey ?? chatId?.id,
     onTreeItemPress: (item: { key: string }) => {
@@ -1116,10 +1341,7 @@ function useSidebarProps() {
         item.key.startsWith('folder:')
       )
         return;
-      if (item.key === ALIA_KEY) {
-        closeNav?.();
-        return router.replace('/(app)');
-      }
+      if (item.key === ALIA_KEY) return openAlia();
       if (!item.key.startsWith(AGENT_KEY)) return openConversation(item.key);
       const agent = myAgents?.find((candidate) => `${AGENT_KEY}${candidate._id}` === item.key);
       if (agent) {
@@ -1130,7 +1352,7 @@ function useSidebarProps() {
     footer,
     onScroll,
     onClose: closeNav,
-  };
+  } satisfies SidebarViewProps;
 
   const dialogs = (
     <>
@@ -1151,7 +1373,6 @@ function useSidebarProps() {
         onSave={saveProject}
       />
       <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />
-      <GroupPickerDialog />
       {spacesUi.dialogs}
     </>
   );

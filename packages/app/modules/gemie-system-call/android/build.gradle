@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.gemiesystemcall'
+version = '1.0'
+
+android {
+  namespace 'expo.modules.gemiesystemcall'
+}
+
+dependencies {
+  implementation 'androidx.core:core-telecom:1.0.1'
+}

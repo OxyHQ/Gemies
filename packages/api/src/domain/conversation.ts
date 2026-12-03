@@ -20,6 +20,14 @@
 export const MESSAGE_ROLES = ['user', 'assistant'] as const;
 export type MessageRole = (typeof MESSAGE_ROLES)[number];
 
+export interface MessageReply {
+  messageId: string;
+  segmentIndex?: number;
+  role: 'user' | 'assistant';
+  authorName?: string;
+  text: string;
+}
+
 /** Whether a role is one a conversation's message has. */
 export function isMessageRole(role: unknown): role is MessageRole {
   return (MESSAGE_ROLES as readonly unknown[]).includes(role);

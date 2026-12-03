@@ -1,3 +1,5 @@
+import { withMessageReply } from '../chat/message-reply.js';
+import type { MessageReply } from '../../domain/conversation.js';
 import type { Response } from 'express';
 import { writeContentChunk, writeStopChunk } from '../streaming-helpers.js';
 import { runDeepResearch, type ResearchProgress } from '../research/research-engine.js';
@@ -18,6 +20,7 @@ export interface DeepResearchContext {
   conversationId?: string;
   /** The turn's gemie, which a conversation this turn creates belongs to. */
   agentId: string;
+  replyTo?: MessageReply;
   assistantMessageId?: string;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -58,7 +61,9 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<Deep
   } = ctx;
   const { creditReservation } = ctx;
 
-  const userQuery = messages.filter((m: ChatMessage) => m.role === 'user').pop()?.content || '';
+  const modelMessages = withMessageReply(messages, ctx.replyTo);
+  const userQuery =
+    modelMessages.filter((m: ChatMessage) => m.role === 'user').pop()?.content || '';
   const queryText = typeof userQuery === 'string' ? userQuery : '';
 
   if (!queryText.trim()) return 'skipped';
@@ -68,7 +73,7 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<Deep
   try {
     const result = await runDeepResearch(
       queryText,
-      messages as Array<{ role: string; content: string }>,
+      modelMessages as Array<{ role: string; content: string }>,
       {
         userId,
         modelId,
@@ -155,6 +160,7 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<Deep
         messages,
         assistantResponse: result.report,
         assistantMessageId: ctx.assistantMessageId,
+        ...(ctx.replyTo && { replyTo: ctx.replyTo }),
         agentId: ctx.agentId,
         toolInvocations: [researchInvocation],
         ...(ctx.originApp === undefined ? {} : { originApp: ctx.originApp }),

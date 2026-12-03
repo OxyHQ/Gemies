@@ -29,6 +29,7 @@ vi.mock('@oxy.so/bloom/typography', async () => {
 });
 
 import { ComposerSuggestions } from '../../src/components/ComposerSuggestions';
+import { ComposerSuggestionsSurface } from '../../src/components/ComposerSuggestionsSurface';
 import { composerCompletions } from '../../src/lib/suggestions';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -52,13 +53,39 @@ describe('ComposerSuggestions', () => {
     });
     const r = renderer as TestRenderer.ReactTestRenderer;
     const [item] = all(r, 'ListItem');
-    expect(item!.props.active).toBe(true);
-    expect(item!.props.label).toBe('Trip to Lisbon');
+    expect(item?.props.density).toBe('compact');
+    expect(item?.props.active).toBe(true);
+    expect(item?.props.label).toBe('Trip to Lisbon');
     // The typed part: medium, in the theme's primary.
     const highlight = all(r, 'Text').find((node) => node.props.style?.fontWeight === 500);
     expect(highlight?.props.children).toBe('Lis');
-    act(() => item!.props.onPress());
-    expect(onPick).toHaveBeenCalledWith(rows[0]!.suggestion);
+    act(() => item?.props.onPress());
+    expect(onPick).toHaveBeenCalledWith(rows[0]?.suggestion);
+  });
+
+  it('keeps new-chat starters compact and gives long suggestions a single line', () => {
+    const longStarter = {
+      id: 'starter',
+      text: 'Help me organize a complete set of notes from a long project meeting',
+    };
+    const welcome = composerCompletions(
+      '',
+      [longStarter, { id: 'second', text: 'Plan my week' }],
+      [],
+    );
+    act(() => {
+      renderer = TestRenderer.create(
+        <ComposerSuggestions completions={welcome} selected={-1} onPick={vi.fn()} />,
+      );
+    });
+    const r = renderer as TestRenderer.ReactTestRenderer;
+    const items = all(r, 'ListItem');
+    expect(items.map((item) => [item.props.density, item.props.active])).toEqual([
+      ['compact', false],
+      ['compact', false],
+    ]);
+    expect(items[0]?.props.label).toBe(longStarter.text);
+    expect(all(r, 'Text').filter((node) => node.props.numberOfLines === 1)).toHaveLength(2);
   });
 
   it('draws nothing without completions', () => {
@@ -68,5 +95,37 @@ describe('ComposerSuggestions', () => {
       );
     });
     expect((renderer as TestRenderer.ReactTestRenderer).toJSON()).toBeNull();
+  });
+
+  it('resolves the current template by ID and ignores an outdated native or DOM pick', () => {
+    const onPick = vi.fn();
+    const first = { id: 'old', text: 'First suggestion' };
+    const template = { id: 'current', text: 'Plan a trip to [place]', template: true };
+    act(() => {
+      renderer = TestRenderer.create(
+        <ComposerSuggestions
+          completions={composerCompletions('', [first], [])}
+          selected={-1}
+          onPick={onPick}
+        />,
+      );
+    });
+    const view = renderer as TestRenderer.ReactTestRenderer;
+    act(() => {
+      view.update(
+        <ComposerSuggestions
+          completions={composerCompletions('', [template], [])}
+          selected={-1}
+          onPick={onPick}
+        />,
+      );
+    });
+    const surface = view.root.findByType(ComposerSuggestionsSurface);
+    act(() => {
+      surface.props.onPick(first.id);
+      surface.props.onPick(template.id);
+    });
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0]?.[0]).toBe(template);
   });
 });

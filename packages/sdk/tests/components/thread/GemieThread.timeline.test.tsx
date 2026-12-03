@@ -24,6 +24,9 @@ const thread = vi.hoisted(() => ({
   scrollToOffset: [] as number[],
 }));
 
+vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
+  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
+}));
 vi.mock('@oxy.so/bloom/agent-reply', () => ({ AgentReplyIdentity: () => null }));
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -156,11 +159,19 @@ vi.mock('@oxy.so/bloom/message-media', async () => ({
   StickerMessage: await stub('StickerMessage')(),
   VoiceMessage: await stub('VoiceMessage')(),
 }));
+vi.mock('@oxy.so/bloom/carousel', async () => ({
+  Carousel: await stub('Carousel')(),
+  CarouselItem: await stub('CarouselItem')(),
+}));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
+vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+  UnreadSeparator: await stub('UnreadSeparator')(),
+}));
 vi.mock('@oxy.so/bloom/button', async () => ({ Button: await stub('Button')() }));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
 vi.mock('@oxy.so/bloom/web-search', async () => ({ WebSearch: await stub('WebSearch')() }));
 vi.mock('@oxy.so/bloom/agent-thinking', async () => ({ AgentThinking: await stub('Thinking')() }));
+vi.mock('@oxy.so/bloom/chat-indicators', async () => ({ TypingDots: await stub('TypingDots')() }));
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({
   Box: await stub('Skeleton')(),
@@ -182,7 +193,11 @@ const api = vi.hoisted(() => ({ patch: async () => ({}) }));
 vi.mock('../../../src/runtime/api', () => ({ useGemieApi: () => api }));
 vi.mock('@oxy.so/services/ui/client', () => ({ useOxy: () => ({ user: { id: 'u1' } }) }));
 // Stable across renders, as the real hook's `t` is (see `use-translation.ts`).
-const translation = vi.hoisted(() => ({ t: (key: string) => key, locale: 'en-GB' }));
+const translation = vi.hoisted(() => ({
+  t: (key: string) => key,
+  locale: 'en-GB',
+  activity: (name: string | null) => (name ? `${name} is typing…` : 'Typing…'),
+}));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => translation }));
 // The thought scope reads the open conversation's read state through the conversation client.
 vi.mock('../../../src/runtime/conversations', () => ({ useConversationsClient: () => ({}) }));
@@ -772,7 +787,9 @@ describe('a jump to a row', () => {
   it('marks the current match, on that row alone', async () => {
     const r = open();
     await jump({ highlightedId: 'm181' });
-    const marked = rows(r).filter((row) => row.props.style !== undefined);
+    const marked = rows(r).filter((row) =>
+      [row.props.style].flat().some((style) => style?.outlineWidth === 2),
+    );
     expect(marked).toHaveLength(1);
     expect(marked[0].props.children.props.message.id).toBe('m181');
   });

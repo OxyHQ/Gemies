@@ -50,6 +50,7 @@ import { apiKeyUsage } from './schema/telemetry';
 import { oxyFileEvents } from './schema/oxy-files';
 import { chatTurnControls } from './schema/chat-turn-controls';
 import { externalAgentPairings, externalAgentToolCalls } from './schema/external-agents';
+import { mobileDeviceActions } from './schema/mobile-devices';
 import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
 import { externalTurnCheckpoints } from './schema/external-checkpoints';
 import { chatHostResults } from './schema/chat-host-results';
@@ -154,6 +155,13 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: 0,
     reason:
       '24-hour turn admission and early-Stop tombstones; no financial or conversation history.',
+  },
+  {
+    table: mobileDeviceActions,
+    column: mobileDeviceActions.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Expired requests to a mobile device. Results are removed as soon as the turn receives them.',
   },
   {
     table: chatHostResults,

@@ -16,20 +16,23 @@ import { Platform } from 'react-native';
  * A phone has no hover, and those rows are small targets under a long reply; a long press anywhere
  * on the turn is where people look for them. Web keeps the rows alone: there a right-click on a
  * reply is the browser's own menu, with the text selection in it, and taking that away to show
- * the same buttons again would be a loss.
+ * the same buttons again would be a loss. Touch web bubbles can opt into the platform’s
+ * long-press contextmenu event, alongside the visible More button.
  */
 const STRETCH = { alignSelf: 'stretch' } as const;
 
 export function TurnMenu({
   actions,
   label,
+  touchWeb = false,
   children,
 }: {
   actions: ReadonlyArray<AiChatTurnAction>;
   label: string;
+  touchWeb?: boolean;
   children: ReactNode;
 }) {
-  if (Platform.OS === 'web' || actions.length === 0) return <>{children}</>;
+  if ((Platform.OS === 'web' && !touchWeb) || actions.length === 0) return <>{children}</>;
   return (
     <ContextMenu>
       {/* Stretched: Bloom's trigger hugs its content by default, and a turn measures the column

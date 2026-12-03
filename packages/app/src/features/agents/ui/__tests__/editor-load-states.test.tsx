@@ -297,6 +297,13 @@ vi.mock('@/features/agents/ui/edit/locked-gemie-editor', async () => {
 vi.mock('@/features/agents/ui/edit/sections/agent-editor-sections', () => ({
   AgentEditorSections: () => null,
 }));
+vi.mock('@/features/agents/ui/edit/agent-context-surface', async () => {
+  const ReactModule = await import('react');
+  return {
+    AgentContextSurface: (props: Record<string, unknown>) =>
+      ReactModule.createElement('AgentContextSurface', props),
+  };
+});
 vi.mock('@/shared/platform/useColorScheme', () => ({
   useColorScheme: () => ({ colors: { mutedForeground: 'rgb(113 113 122)' } }),
 }));
@@ -326,9 +333,10 @@ function isHost(node: ReactTestInstance, name: string): boolean {
 }
 
 const { AgentEditorLoader } = await import('../edit/agent-editor-loader');
-const EditAgentScreen = () =>
+const EditAgentScreen = ({ mode }: { mode?: 'profile' | 'context' }) =>
   React.createElement(AgentEditorLoader, {
     agentId: 'agent-1',
+    mode,
     onBackToList: () => replace('/(app)/agents'),
   });
 const { useAgent } = await import('@/features/agents/runtime/use-agents');
@@ -389,18 +397,22 @@ let renderer: ReactTestRenderer | null = null;
  * The screen under a query client with the LIBRARY defaults — no `retry: false`
  * — because how many times the query retries is one of the things measured.
  */
-function screenElement(client: QueryClient): React.ReactElement {
-  return React.createElement(QueryClientProvider, { client }, React.createElement(EditAgentScreen));
+function screenElement(client: QueryClient, mode?: 'profile' | 'context'): React.ReactElement {
+  return React.createElement(
+    QueryClientProvider,
+    { client },
+    React.createElement(EditAgentScreen, { mode }),
+  );
 }
 
-async function renderScreen(): Promise<{
+async function renderScreen(mode?: 'profile' | 'context'): Promise<{
   renderer: ReactTestRenderer;
   client: QueryClient;
 }> {
   const client = new QueryClient();
   let next!: ReactTestRenderer;
   await act(async () => {
-    next = create(screenElement(client));
+    next = create(screenElement(client, mode));
   });
   renderer = next;
   return { renderer: next, client };
@@ -575,6 +587,17 @@ describe('when the route fails for any other reason', () => {
 });
 
 describe('an agent the caller may not change', () => {
+  it.each([false, true])('only supplies the Context draft when mayEdit is %s', async (mayEdit) => {
+    getRequest.mockResolvedValue({
+      data: { agent: { ...agentFixture(), viewer: { mayEdit, mayGrantAccounts: false } } },
+    });
+    const { renderer: tree } = await renderScreen('context');
+    await letTimePass(1);
+    const context = tree.root.find((node) => isHost(node, 'AgentContextSurface'));
+    expect(context.props.edit === undefined).toBe(!mayEdit);
+    expect(context.props.draft?.systemPrompt).toBe(mayEdit ? 'you are helpful' : undefined);
+  });
+
   it('opens the locked editor when they may manage their accounts on it (Alia)', async () => {
     getRequest.mockImplementation(async (url: string) =>
       url === AGENT_URL

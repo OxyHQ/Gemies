@@ -1,4 +1,5 @@
 import { agentDisplayName } from '@/features/agents/model/identity';
+import { MAX_PINNED_GEMIES } from '@/features/agents/runtime/pinned-gemies-store';
 import { ALIA_GEMIE_ID } from '@gemies/sdk/model';
 import { useAnswerShare } from '@/features/agents/runtime/use-agent-detail-actions';
 import { useSetAgentStatus } from '@/features/agents/runtime/use-agent-thread-actions';
@@ -55,7 +56,7 @@ export function isGemiePath(pathname: string, agent: Agent): boolean {
  */
 export function useGemieRowHandlers(
   move: (agent: Agent, spaceId: string | null) => void,
-): GemieRowHandlers {
+): GemieRowHandlers & { deleteGemie: (agent: Agent) => Promise<void> } {
   const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
@@ -99,6 +100,16 @@ export function useGemieRowHandlers(
   );
 
   const { mutateAsync: removeAgent } = deleteAgent;
+  const deleteGemie = React.useCallback(
+    async (agent: Agent) => {
+      await removeAgent(agent);
+      // Leave its screens and close its editor: they would show a gemie that is gone.
+      const ui = useUIStore.getState();
+      if (ui.rightPanel === 'editor' && ui.editedAgentId === agent._id) ui.setRightPanel(null);
+      if (isGemiePath(pathnameRef.current, agent)) router.replace('/(app)');
+    },
+    [removeAgent, router],
+  );
   const askDelete = React.useCallback(
     async (agent: Agent) => {
       const name = agentDisplayName(agent);
@@ -110,23 +121,39 @@ export function useGemieRowHandlers(
       });
       if (!ok) return;
       try {
-        await removeAgent(agent);
+        await deleteGemie(agent);
       } catch {
         toast.error(t('agents.deleteFailed'));
         return;
       }
-      // Leave its screens and close its editor: they would show a gemie that is gone.
-      const ui = useUIStore.getState();
-      if (ui.rightPanel === 'editor' && ui.editedAgentId === agent._id) ui.setRightPanel(null);
-      if (isGemiePath(pathnameRef.current, agent)) router.replace('/(app)');
       toast.success(t('agents.deleted', { name }));
     },
-    [removeAgent, router, t],
+    [deleteGemie, t],
   );
 
   return React.useMemo(
-    () => ({ openProfile, edit, openComputer, share, setPaused, askDelete, move }),
-    [openProfile, edit, openComputer, share, setPaused, askDelete, move],
+    () => ({ openProfile, edit, openComputer, share, setPaused, askDelete, deleteGemie, move }),
+    [openProfile, edit, openComputer, share, setPaused, askDelete, deleteGemie, move],
+  );
+}
+
+export interface GemieRowPin {
+  pinned: boolean;
+  full: boolean;
+  onChange: (pinned: boolean) => void;
+}
+
+function GemiePinMenuItem({ pin }: { pin?: GemieRowPin }) {
+  const { t } = useTranslation();
+  if (!pin) return null;
+  const disabled = !pin.pinned && pin.full;
+  const label = disabled
+    ? t('sidebar.gemiePinLimit', { count: MAX_PINNED_GEMIES })
+    : t(pin.pinned ? 'sidebar.unpinGemie' : 'sidebar.pinGemie');
+  return (
+    <DropdownMenuItem disabled={disabled} onPress={() => pin.onChange(!pin.pinned)}>
+      {label}
+    </DropdownMenuItem>
   );
 }
 
@@ -141,11 +168,13 @@ export const GemieRowMenu = React.memo(function GemieRowMenu({
   isOwner,
   spaces,
   handlers,
+  pin,
 }: {
   agent: Agent;
   isOwner: boolean;
   spaces: readonly Space[];
   handlers: GemieRowHandlers;
+  pin?: GemieRowPin;
 }) {
   const { t } = useTranslation();
   const hasPage = agentDetailsRoute(agent) !== null;
@@ -155,6 +184,7 @@ export const GemieRowMenu = React.memo(function GemieRowMenu({
   const paused = agent.status === 'idle';
   return (
     <>
+      <GemiePinMenuItem pin={pin} />
       {hasPage ? (
         <DropdownMenuItem onPress={() => handlers.openProfile(agent)}>
           {t('agents.viewProfile')}
@@ -210,11 +240,12 @@ export const GemieRowMenu = React.memo(function GemieRowMenu({
  * Alia's row's ⋯ menu: her editor, which opens with her identity locked and the person's own
  * connected accounts on her to manage (ADR 0035). She has no page, computer, space or delete here.
  */
-export const AliaRowMenu = React.memo(function AliaRowMenu() {
+export const AliaRowMenu = React.memo(function AliaRowMenu({ pin }: { pin?: GemieRowPin }) {
   const { t } = useTranslation();
   const openAgentEditor = useOpenAgentEditor();
   return (
     <>
+      <GemiePinMenuItem pin={pin} />
       <DropdownMenuItem onPress={() => openAgentEditor(ALIA_GEMIE_ID)}>
         {t('agents.edit')}
       </DropdownMenuItem>

@@ -50,6 +50,8 @@ export interface GemieUsageFrame {
 
 /** What the request carries that the host's own controls decide, read at send time. */
 export interface GemieTurnRequest {
+  /** Request tools for phones the account has explicitly paired with this gemie. */
+  pairedPhones?: boolean;
   deepResearch?: boolean;
   /**
    * `false` turns personalization off for this turn: Alia reads no memory of the person, recalls
@@ -167,6 +169,8 @@ export interface GemieRuntimeHost {
   openAutomation?: (automationId: string) => void;
   /** The URL of a site's cached icon for the work log's sources, or nothing for Bloom's quiet dot. */
   faviconUrl?: (url: string) => string | null | undefined;
+  /** Open the permanent one-to-one chat of the Gemie whose name or avatar was pressed. */
+  openDirectChat?: (author: { id: string; handle?: string }) => void;
   /** The runtime created or chose a conversation: show it. Omitted, the host shows nothing new. */
   openConversation?: (conversationId: string) => void;
   /** The open conversation is gone (deleted elsewhere, or a first send failed): leave it. */

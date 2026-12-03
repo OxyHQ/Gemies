@@ -32,6 +32,8 @@ const rea = vi.hoisted(() => ({
 }));
 
 const appState = vi.hoisted(() => ({
+  platform: 'web',
+  version: 31,
   current: 'active' as string,
   listener: null as null | ((state: string) => void),
 }));
@@ -84,7 +86,14 @@ vi.mock('react-native', async () => {
     ...(await import('../support/style-stubs')).reactNativeStyles,
     View: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) =>
       ReactModule.createElement('View', props, children),
-    Platform: { OS: 'web' },
+    Platform: {
+      get OS() {
+        return appState.platform;
+      },
+      get Version() {
+        return appState.version;
+      },
+    },
     AppState: {
       get currentState() {
         return appState.current;
@@ -158,11 +167,61 @@ function mount(props: React.ComponentProps<typeof AmbientField> = {}) {
 }
 
 beforeEach(() => {
+  appState.platform = 'web';
+  appState.version = 31;
   rea.reduce = false;
   rea.cancelled.clear();
   rea.values = [];
   appState.current = 'active';
   appState.listener = null;
+});
+
+describe('the Android field texture', () => {
+  it.each(['sheet', 'screen'] as const)('keeps the %s composition at screen scale', (layout) => {
+    const props = { layout, pointerX: { value: 1 } as never };
+    const full = mount(props);
+    appState.platform = 'android';
+    const small = mount(props);
+    const texture = small.renderer.root.find(
+      (node) =>
+        node.type === ('View' as never) && node.props.renderToHardwareTextureAndroid === true,
+    );
+    const { width, height, filter, transform, transformOrigin } = texture.props.style;
+    const upscale = transform[0].scale;
+    expect(upscale).toBeGreaterThan(1);
+    expect([width * upscale, height * upscale, filter[0].blur * upscale]).toEqual([1000, 800, 70]);
+    expect(transformOrigin).toEqual([0, 0, 0]);
+    // Compare the actual laid-out circles, their resting translations and their
+    // pointer reach with the full-resolution renderer.
+    function geometry(renderer: ReactTestRenderer, scale: number) {
+      return renderer.root.findAllByType('AnimatedView' as never).flatMap((node) => {
+        const [box, pose] = node.props.style;
+        if (typeof box.width === 'number') {
+          return [
+            box.left,
+            box.top,
+            box.width,
+            box.height,
+            pose.transform[0].translateX,
+            pose.transform[1].translateY,
+          ].map((n) => n * scale);
+        }
+        if (box.width === '100%' && !box.mixBlendMode) {
+          return [pose.transform[0].translateX * scale, pose.transform[1].translateY * scale];
+        }
+        return [];
+      });
+    }
+    expect(geometry(small.renderer, upscale)).toEqual(geometry(full.renderer, 1));
+  });
+
+  it('retains full resolution on Android releases without RenderEffect', () => {
+    appState.platform = 'android';
+    appState.version = 30;
+    expect(
+      mount().renderer.root.findAllByProps({ renderToHardwareTextureAndroid: true }),
+    ).toHaveLength(0);
+  });
 });
 
 describe('AmbientField is decoration', () => {

@@ -12,10 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const session = vi.hoisted(() => ({ ready: true }));
 const wire = vi.hoisted(() => ({
   gets: [] as string[],
+  params: [] as unknown[],
   /** What a GET answers; a promise holds it open. */
-  answer: (_path: string): unknown => ({}),
+  answer: (_path: string, _params?: unknown): unknown => ({}),
 }));
 
+vi.mock('@oxy.so/bloom/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@oxy.so/services/ui/client', () => ({
@@ -23,9 +25,10 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 }));
 vi.mock('../../src/runtime/api', () => {
   const api = {
-    get: async (path: string) => {
+    get: async (path: string, config?: { params?: unknown }) => {
       wire.gets.push(path);
-      return { status: 200, data: await wire.answer(path) };
+      wire.params.push(config?.params);
+      return { status: 200, data: await wire.answer(path, config?.params) };
     },
   };
   return { useGemieApi: () => api };
@@ -34,6 +37,7 @@ vi.mock('../../src/runtime/api', () => {
 import { useAgentFeatures, useAgentProfile } from '../../src/runtime/agents';
 import { useConversationCollections } from '../../src/runtime/collections';
 import { useConnections } from '../../src/runtime/connectors';
+import { useGemieExchange } from '../../src/runtime/conversations';
 import { retriesRead } from '../../src/runtime/data/read';
 import { retryThreadRead } from '../../src/runtime/data/threads';
 
@@ -75,6 +79,7 @@ beforeEach(() => {
   session.ready = true;
   show = true;
   wire.gets = [];
+  wire.params = [];
   wire.answer = (path) => (path.endsWith('/collections') ? snapshot(['a']) : {});
 });
 afterEach(() => {
@@ -161,6 +166,77 @@ describe('how long a read is fresh', () => {
     await rerender();
     await settle();
     expect(wire.gets).toEqual(['/v1/conversations/collections']);
+  });
+});
+
+describe('internal exchange summaries', () => {
+  const pair = {
+    id: 'pair',
+    title: 'Pepe · Mira',
+    kind: 'gemies' as const,
+    source: 'app',
+    agentId: null,
+    threadId: null,
+    spaceId: null,
+    lastMessage: null,
+    memberAgentIds: ['pepe', 'mira'],
+    app: null,
+    unreadCount: 0,
+    createdAt: '2026-11-27T10:00:00Z',
+    updatedAt: '2026-11-27T10:00:00Z',
+  };
+
+  it('reads one count per chain without fetching messages and refreshes that chain', async () => {
+    let first = 3;
+    wire.answer = (_path, params) => {
+      const chainId = (params as { chainId: string }).chainId;
+      return { ...pair, chainId, messageCount: chainId === 'one' ? first : 9 };
+    };
+    let one: ReturnType<typeof useGemieExchange> | undefined;
+    let two: ReturnType<typeof useGemieExchange> | undefined;
+    await mount(() => {
+      one = useGemieExchange('pair', 'one', true);
+      useGemieExchange('pair', 'one', true);
+      two = useGemieExchange('pair', 'two', true);
+    });
+    expect(wire.gets).toEqual(['/v1/conversations/pair', '/v1/conversations/pair']);
+    expect(wire.params).toEqual([
+      { summary: '1', chainId: 'one' },
+      { summary: '1', chainId: 'two' },
+    ]);
+    expect(one?.value?.messageCount).toBe(3);
+    expect(two?.value?.messageCount).toBe(9);
+    first = 4;
+    await act(async () => one?.refresh());
+    expect(one?.value?.messageCount).toBe(4);
+    expect(two?.value?.messageCount).toBe(9);
+  });
+
+  it('counts actual rows returned by older servers for legacy links without a chain id', async () => {
+    wire.answer = () => ({
+      ...pair,
+      messages: [
+        { id: 'a', role: 'assistant', content: 'Call' },
+        { id: 'b', role: 'assistant', content: 'Answer' },
+      ],
+    });
+    let summary: ReturnType<typeof useGemieExchange> | undefined;
+    await mount(() => {
+      summary = useGemieExchange('pair', undefined, true);
+    });
+    expect(summary?.value?.messageCount).toBe(2);
+    expect(summary?.value?.messages).toBeUndefined();
+  });
+
+  it('never substitutes a whole pair if the server ignores a requested chain', async () => {
+    wire.answer = () => ({ ...pair, messages: [] });
+    let exchange: ReturnType<typeof useGemieExchange> | undefined;
+    await mount(() => {
+      exchange = useGemieExchange('pair', 'one');
+    });
+    expect(wire.params).toEqual([{ chainId: 'one' }]);
+    expect(exchange?.value).toBeUndefined();
+    expect(exchange?.status).toBe('error');
   });
 });
 

@@ -1,7 +1,7 @@
 import type { Conversation } from '@gemies/sdk/model';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import type { Folder, Project } from '@/features/projects/runtime/collections';
-import { Button } from '@oxy.so/bloom/button';
+import { Button, type ButtonProps } from '@oxy.so/bloom/button';
 import { Dialog } from '@oxy.so/bloom/dialog';
 import {
   DropdownMenu,
@@ -27,12 +27,21 @@ import { View } from 'react-native';
 const NONE = '';
 
 /** The ⋯ button every sidebar menu opens from. */
-export function MoreTrigger({ label }: { label: string }) {
+export function MoreTrigger({
+  label,
+  size,
+  appearance = 'plain',
+}: {
+  label: string;
+  size?: ButtonProps['size'];
+  appearance?: ButtonProps['appearance'];
+}) {
   return (
     <DropdownMenuTrigger asChild label={label}>
       <Button
+        size={size}
         iconOnly
-        appearance="plain"
+        appearance={appearance}
         tone="neutral"
         leadingIcon={RiMoreFill}
         accessibilityLabel={label}

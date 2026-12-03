@@ -46,6 +46,7 @@ export async function serveExternalDirectTurn(input: {
   requestId: string;
   modelId: string;
   stream: boolean;
+  replyLayout?: 'bubbles';
   agentId: string;
   messages: readonly { role: string; content?: unknown }[];
   lifecycle: LifecycleContext;
@@ -241,6 +242,7 @@ export async function serveExternalDirectTurn(input: {
     agentId: input.agentId,
     task: input.reactionContext ? `${task}\n\n${input.reactionContext}` : task,
     history,
+    ...(input.replyLayout && { replyLayout: input.replyLayout }),
     ...(input.lifecycle.conversationId ? { threadKey: input.lifecycle.conversationId } : {}),
     ...(session ? { cwd: session.cwd } : {}),
     ...(session?.cliSessionId ? { resumeId: session.cliSessionId } : {}),

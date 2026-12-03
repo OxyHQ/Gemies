@@ -7,6 +7,10 @@ import { useWorkspacePanelChrome, WorkspacePanel } from '@/shell/workspace-panel
 import { AliaSettingsProvider } from '@/features/settings/ui/alia-settings';
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { Sidebar } from '@/shell/sidebar';
+import { createSidebarSession } from '@/shell/sidebar-session';
+import { ScheduledAgentWork } from '@/features/agents/runtime/use-my-agents';
+import { GroupPickerDialog } from '@/features/agents/ui/group-picker-dialog';
+import { useDeviceConnection } from '@/features/connections/runtime/use-device-connection';
 import { useNotificationSetup } from '@/features/notifications/runtime/use-notification-setup';
 import { useWelcomeSuggestions } from '@/features/chat/runtime/use-suggestions';
 import i18n from '@/shared/i18n';
@@ -23,6 +27,7 @@ import { AgentThemeScope } from '@/features/agents/ui/agent-theme-scope';
 import { LazyAgentEditorLoader } from '@/features/agents/ui/edit/lazy-agent-editor';
 import { usePreloadWhenIdle } from '@/shared/platform/preloadable';
 import { useSpacesOpenStore } from '@/features/spaces/runtime/spaces-open-store';
+import { usePinnedGemiesStore } from '@/features/agents/runtime/pinned-gemies-store';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import { AiChatContainer, AiChatShell } from '@oxy.so/bloom/ai-chat';
 import type { SidebarProps } from '@oxy.so/bloom/sidebar';
@@ -31,8 +36,7 @@ import { useOxy } from '@oxy.so/services/ui/client';
 import { Navigator, Stack, useRouter, type Href } from 'expo-router';
 import type React from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
-import { Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 
 /**
  * Where a screen that draws its own frame lives: the `(own-header)` route group. A chat composes
@@ -61,9 +65,9 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 export default function AppLayout() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const loadSpacesOpen = useSpacesOpenStore((state) => state.loadSpacesOpen);
+  const loadPinnedGemies = usePinnedGemiesStore((state) => state.loadPinnedGemies);
   const rightPanel = useUIStore((state) => state.rightPanel);
   const setRightPanel = useUIStore((state) => state.setRightPanel);
   const rightPanelWidth = useUIStore((state) => state.rightPanelWidth);
@@ -83,20 +87,22 @@ export default function AppLayout() {
   useNotificationSetup();
 
   // The device-local state of the signed-in account, rebound whenever it changes, so switching
-  // profiles never shows one account's state under another (#547). Folders, projects, pins and
-  // favourites are the account's and come from the server (`useAccountCollections`).
+  // profiles never shows one account's state under another (#547). Conversation folders, projects,
+  // pins and favourites come from the server (`useAccountCollections`).
   const { user, activeSessionId } = useOxy();
   const userId = user?.id ?? null;
+  useDeviceConnection(userId);
   // The agent editor is its own chunk; fetched once the page is idle, it opens without waiting.
   usePreloadWhenIdle(LazyAgentEditorLoader, userId !== null);
   useEffect(() => {
-    loadSpacesOpen(userId);
+    void loadSpacesOpen(userId);
+    void loadPinnedGemies(userId);
     // Composer drafts too: another account's half-written message and files
     // are not this one's (the SDK's `composer-draft-store`).
     useComposerDraftStore.getState().bindAccount(userId);
     // And the offline copy of the conversations (`offline-conversations.ts`).
     offlineConversations.bind(userId);
-  }, [userId, loadSpacesOpen]);
+  }, [userId, loadSpacesOpen, loadPinnedGemies]);
 
   // Everything else the previous account left in memory, on a sign-out or a
   // switch (`src/shell/account-lifecycle.ts`).
@@ -108,8 +114,14 @@ export default function AppLayout() {
    * out of the tab order and the screen-reader tree (#532).
    */
   // A function, so the shell hands the sidebar what it resolved and owns the collapse.
-  const sidebar = useCallback((shellProps: SidebarProps) => <Sidebar shell={shellProps} />, []);
-  const mobileSidebar = useMemo(() => <Sidebar mobile />, []);
+  const sidebar = useCallback(
+    (shellProps: SidebarProps) => <Sidebar key={userId} shell={shellProps} />,
+    [userId],
+  );
+  const mobileSidebar = useMemo(
+    () => <Sidebar key={userId} mobile session={createSidebarSession()} />,
+    [userId],
+  );
 
   /** Names the veil that closes the nav drawer, and the shell's own controls. */
   const shellLabels = useMemo(
@@ -174,6 +186,7 @@ export default function AppLayout() {
 
   const shell = (
     <AiChatShell
+      safeArea="header"
       // Bounded (the default), as the AI chat template declares it: every panel fills the height
       // and scrolls its own content, so the editor beside a chat stretches.
       sidebar={sidebar}
@@ -233,6 +246,7 @@ export default function AppLayout() {
       >
         {/* The account's realtime connection, inside the provider that holds it. */}
         <AppRealtime />
+        <ScheduledAgentWork />
         {/* Bloom's native portal: the settings modal, a tooltip and the media
           gallery draw themselves through it, and without a provider and an
           outlet they draw nothing at all — Settings did not open on Android
@@ -248,22 +262,14 @@ export default function AppLayout() {
               <ChatLabelsProvider>
                 {/* Hides the app from a screen reader while a portaled modal is up
               (TalkBack otherwise walks the chat behind Settings). */}
-                <OverlayInertBoundary>
-                  {Platform.OS === 'web' ? (
-                    shell
-                  ) : (
-                    // Android draws the app edge to edge and Bloom's shell takes no
-                    // safe area: without this its frame, the chat header's menu button
-                    // and the drawer all start under the status bar, where the system
-                    // takes the touch (the button did nothing to a tap on its top two
-                    // thirds). The strip above shows the root's background, which is
-                    // the shell's own surface colour. The chat keeps the bottom
-                    // inset itself (`conversation-screen.tsx`).
-                    <View style={{ flex: 1, paddingTop: insets.top }}>{shell}</View>
-                  )}
-                </OverlayInertBoundary>
-                <CommandPalette />
-                <KeyboardShortcutsDialog />
+                <OverlayInertBoundary>{shell}</OverlayInertBoundary>
+                <GroupPickerDialog />
+                {Platform.OS === 'web' && (
+                  <>
+                    <CommandPalette />
+                    <KeyboardShortcutsDialog />
+                  </>
+                )}
                 <PortalOutlet />
               </ChatLabelsProvider>
             </AliaSettingsProvider>

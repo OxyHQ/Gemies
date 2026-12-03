@@ -29,8 +29,12 @@ export interface GemieLead extends GemieParticipant {
 /** Who is in the conversation, as the header draws it: the lead, then whoever has joined. */
 export interface GemieChatParticipants {
   lead: GemieLead;
+  /** The sole actor of a direct conversation, including while its profile is loading. */
+  directGemieId?: string;
   /** The others in it: a group's other members, or the gemie the lead talks to. */
   joined: GemieParticipant[];
+  /** The header has no resolved Gemie profile to display. */
+  leadPending?: boolean;
   /**
    * The conversation they are in, so the header can say live what one of them is doing
    * ("Pepe is typing…") in place of their names. Absent before the first turn creates one.
@@ -45,7 +49,7 @@ export interface GemieChatParticipants {
  */
 export function groupParticipants(members: readonly GemieParticipant[]): GemieChatParticipants {
   const [first, ...rest] = members;
-  if (first === undefined) return { lead: ALIA_LEAD, joined: [] };
+  if (first === undefined) return { lead: ALIA_LEAD, joined: [], leadPending: true };
   return { lead: { ...first, isAlia: false, starters: [] }, joined: rest };
 }
 

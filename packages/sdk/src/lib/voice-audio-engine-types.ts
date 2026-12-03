@@ -26,6 +26,11 @@ export class VoiceAudioEngineError extends Error {
   }
 }
 
+export interface VoiceAudioEngineOptions {
+  /** CallKit owns the iOS audio session, or Telecom owns the Android communication route. */
+  systemAudioManaged?: boolean;
+}
+
 export interface VoiceAudioEngineHandlers {
   /** One captured frame (~40 ms), PCM16 24 kHz mono. */
   onCaptureFrame(pcm16: Uint8Array): void;
@@ -54,6 +59,8 @@ export interface VoiceAudioEngine {
    * the item that was playing was actually heard, or `null` when nothing was.
    */
   flush(): Promise<{ itemId: string; playedMs: number } | null>;
+  /** Silence just the local speaker while capture and the playback timeline keep running. */
+  setOutputMuted?(muted: boolean): void;
   /** Release the microphone and the player. Safe to call more than once. */
   stop(): void;
 }

@@ -71,6 +71,12 @@ bun run ios
 bun run android
 ```
 
+The Android build compiles the composer's suggestion list from `../sdk/bloom/Sources` into a
+Compose view. Gradle caches the matching `bloomc` and `bloom-native` binaries. A first build
+needs Internet access to build that pinned pair. To use a local compiler checkout, set both
+`BLOOMC` and `BLOOM_NATIVE` to its binaries. Subsequent builds reuse the compiler cache.
+
+
 ## API Config
 
 Configured in `packages/app/src/shared/platform/config.ts`.

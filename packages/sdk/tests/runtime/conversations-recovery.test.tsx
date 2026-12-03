@@ -252,6 +252,29 @@ describe('an account switch', () => {
 });
 
 describe('the rules a read keeps', () => {
+  it('keeps a sidebar preview accessible while its transcript is pending', async () => {
+    server.apiReady = false;
+    let state: ReturnType<typeof useConversation> | undefined;
+    await mount(() => {
+      state = useConversation('c1');
+    });
+    const { messages, ...row } = copy('c1');
+    act(() => withStore(store, () => Conversations.put({ ...row, lastMessage: 'kept offline' })));
+    expect(state).toMatchObject({ value: { title: row.title }, isLoading: true });
+    expect(state?.value?.messages).toBeUndefined();
+
+    let respond!: () => void;
+    server.respond = () =>
+      new Promise((resolve) => {
+        respond = () => resolve({ status: 200, body: { ...row, messages } });
+      });
+    server.apiReady = true;
+    await rerender();
+    expect(state?.isLoading).toBe(true);
+    await act(async () => respond());
+    expect(state).toMatchObject({ isLoading: false, value: { messages } });
+  });
+
   it('does not read a fresh list again when a screen opens it again', async () => {
     server.respond = () => page('a1');
     let show = true;

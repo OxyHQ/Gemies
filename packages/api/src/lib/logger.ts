@@ -55,9 +55,12 @@ function scrubDeep(value: unknown, depth: number): unknown {
   // edit application state from inside a logger.
   const copy: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value))
-    copy[key] = /authorization|cookie|password|secret|token|api[-_]?key/i.test(key)
-      ? '[REDACTED]'
-      : scrubDeep(entry, depth + 1);
+    copy[key] =
+      /authorization|cookie|password|secret|token|credential|x-gemies-device-key|api[-_]?key/i.test(
+        key,
+      )
+        ? '[REDACTED]'
+        : scrubDeep(entry, depth + 1);
   return copy;
 }
 
@@ -76,11 +79,14 @@ function scrubSerializedError(serialized: Record<string, unknown>): Record<strin
   if (typeof serialized !== 'object' || serialized === null) return serialized;
 
   for (const [key, value] of Object.entries(serialized)) {
-    serialized[key] = /authorization|cookie|password|secret|token|api[-_]?key/i.test(key)
-      ? '[REDACTED]'
-      : typeof value === 'string'
-        ? redactSecrets(value).redacted
-        : scrubDeep(value, 1);
+    serialized[key] =
+      /authorization|cookie|password|secret|token|credential|x-gemies-device-key|api[-_]?key/i.test(
+        key,
+      )
+        ? '[REDACTED]'
+        : typeof value === 'string'
+          ? redactSecrets(value).redacted
+          : scrubDeep(value, 1);
   }
   return serialized;
 }
@@ -96,6 +102,8 @@ const REDACT_PATHS = [
   'req.headers.cookie',
   'req.headers["x-oxy-requester-token"]',
   'req.headers["x-api-key"]',
+  'req.headers["x-gemies-device-key"]',
+  'req.body.credential',
 ];
 
 const isDev = process.env.NODE_ENV !== 'production';

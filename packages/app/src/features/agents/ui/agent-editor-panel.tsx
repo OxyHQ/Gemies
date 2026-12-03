@@ -27,6 +27,7 @@ import { View, StyleSheet } from 'react-native';
 export function AgentEditorPanel() {
   const router = useRouter();
   const agentId = useUIStore((s) => s.editedAgentId);
+  const mode = useUIStore((s) => s.agentEditorMode);
   const setRightPanel = useUIStore((s) => s.setRightPanel);
   // The creator draws its own header, with the close button, and fills the panel (a scroll area of
   // its own): the shell's bounded layout gives it the height, so the panel adds nothing.
@@ -34,6 +35,7 @@ export function AgentEditorPanel() {
     <View style={styles.fill} testID="agent-editor-panel">
       <AgentEditorSurface
         agentId={agentId ?? undefined}
+        mode={mode}
         onClose={() => setRightPanel(null)}
         onBackToList={() => {
           setRightPanel(null);

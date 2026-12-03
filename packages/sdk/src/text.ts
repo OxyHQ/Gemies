@@ -19,3 +19,5 @@ export { GemieChatSheet } from './components/GemieChatSheet';
 export type { GemieChatSheetProps, GemieChatSheetRef } from './components/GemieChatSheet';
 export { GemieChatScreen } from './components/GemieChatScreen';
 export type { GemieChatScreenProps } from './components/GemieChatScreen';
+
+export { GemieVoiceButton } from './components/GemieVoiceButton';

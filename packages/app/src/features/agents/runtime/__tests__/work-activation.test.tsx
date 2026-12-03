@@ -12,7 +12,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
   }),
 }));
 vi.mock('@gemies/sdk/runtime', () => import('@/shared/testing/sdk-runtime-data'));
-import { useMyAgents } from '../use-my-agents';
+import { ScheduledAgentWork, useMyAgents } from '../use-my-agents';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let renderer: ReactTestRenderer;
 let client: QueryClient;
@@ -28,7 +28,7 @@ async function settle() {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 }
-function Probe() {
+function AgentList() {
   useMyAgents();
   return null;
 }
@@ -38,8 +38,8 @@ async function mount() {
     renderer = create(
       <DataProvider store={new Store()}>
         <QueryClientProvider client={client}>
-          <Probe />
-          <Probe />
+          <ScheduledAgentWork />
+          <AgentList />
         </QueryClientProvider>
       </DataProvider>,
     );

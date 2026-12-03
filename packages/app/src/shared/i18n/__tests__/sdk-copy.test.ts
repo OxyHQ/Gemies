@@ -42,6 +42,16 @@ describe('the SDK’s English against the app’s catalogues', () => {
   });
 });
 
+describe('the Gemie call button through the app’s translator', () => {
+  it.each([
+    ['en', 'Start voice call'],
+    ['es', 'Iniciar llamada de voz'],
+  ] as const)('announces the call action in %s', (locale, label) => {
+    expect(keys).toContain('voice.call.start');
+    expect(translator(locale)('voice.call.start')).toBe(label);
+  });
+});
+
 describe('the activity rows in Spanish, through the app’s catalogue', () => {
   const t = translator('es');
 

@@ -120,6 +120,7 @@ import {
 import type { SkillRuntime } from './skills/runtime.js';
 import { CANVAS_TOOL, canvasTool } from './tools/canvas.js';
 import { buildAgentMemoryTool } from './agent/agent-memory-runtime.js';
+import { buildMobileDeviceTools } from './tools/mobile-device.js';
 import { createGetDeviceInfoTool } from './tools/device-info.js';
 import { createAutomationTool } from './tools/automation-create.js';
 import {
@@ -136,6 +137,8 @@ import { primaryToolNames } from './agent-primary-tools.js';
 // ---------------------------------------------------------------------------
 
 export interface ForUserOptions {
+  /** The signed-in person is chatting directly from their own app session. */
+  pairedPhones?: boolean;
   userId: string;
   approvalGate?: ActionApprovalGate;
   accessToken?: string;
@@ -674,6 +677,16 @@ export class ToolPipeline {
 
     // A device can only be described when the surface knows one.
     if (deviceInfo) aliaTools.getDeviceInfo = createGetDeviceInfoTool(deviceInfo);
+    if (
+      opts.pairedPhones &&
+      isDirectSession &&
+      !nested &&
+      personPresent &&
+      userId &&
+      requesterAccountId === userId
+    ) {
+      Object.assign(aliaTools, await buildMobileDeviceTools(getDb(), userId, agent._id));
+    }
 
     Object.assign(aliaTools, ownMemory);
     if (ownMemory.memory && actsForPerson) {

@@ -445,6 +445,13 @@ const SCENARIOS = [
       if (await openMenu()) {
         await settle(page);
         await shot('header-menu');
+        // Traverse the installed Bloom menu and return to its root without exporting anything.
+        await byText(page, 'Share').click();
+        const exportAction = byText(page, 'Export as Markdown');
+        await exportAction.waitFor({ state: 'visible' });
+        await page.keyboard.press('Escape');
+        await exportAction.waitFor({ state: 'hidden' });
+        await byText(page, 'Conversation').click();
         await tryClick(byText(page, 'Show panel'));
         await settle(page, 1200);
         await shot('panel-workspace');
@@ -452,6 +459,7 @@ const SCENARIOS = [
         await settle(page, 600);
       }
       if (await openMenu()) {
+        await byText(page, 'Conversation').click();
         await tryClick(byText(page, 'Usage and context'));
         await settle(page, 1500);
         await shot('panel-usage');

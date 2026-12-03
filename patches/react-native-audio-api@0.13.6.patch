@@ -1,0 +1,241 @@
+diff --git a/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp b/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
+index 76c51aa..9af1b0d 100644
+--- a/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
++++ b/android/src/main/cpp/audioapi/android/core/AudioPlayer.cpp
+@@ -30,6 +30,9 @@ AudioPlayer::AudioPlayer(
+ 
+ bool AudioPlayer::openAudioStream() {
+   AudioStreamBuilder builder;
++  if (auto context = context_.lock(); context && context->usesVoiceCommunication()) {
++    builder.setUsage(Usage::VoiceCommunication)->setContentType(ContentType::Speech);
++  }
+ 
+   builder.setSharingMode(SharingMode::Exclusive)
+       ->setFormat(AudioFormat::Float)
+diff --git a/common/cpp/audioapi/AudioAPIModuleInstaller.h b/common/cpp/audioapi/AudioAPIModuleInstaller.h
+index cd92726..ebe8dc0 100644
+--- a/common/cpp/audioapi/AudioAPIModuleInstaller.h
++++ b/common/cpp/audioapi/AudioAPIModuleInstaller.h
+@@ -88,8 +88,9 @@ class AudioAPIModuleInstaller {
+           auto runtimeRegistry = RuntimeRegistry{};
+ #endif
+ 
++          const bool voiceCommunication = count > 2 && args[2].isBool() && args[2].getBool();
+           auto audioContextHostObject = std::make_shared<AudioContextHostObject>(
+-              sampleRate, audioEventHandlerRegistry, runtimeRegistry, &runtime, jsCallInvoker);
++              sampleRate, audioEventHandlerRegistry, runtimeRegistry, &runtime, jsCallInvoker, voiceCommunication);
+ 
+           return jsi::Object::createFromHostObject(runtime, audioContextHostObject);
+         });
+diff --git a/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp b/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
+index c394980..c7c8b0a 100644
+--- a/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
++++ b/common/cpp/audioapi/HostObjects/AudioContextHostObject.cpp
+@@ -14,9 +14,10 @@ AudioContextHostObject::AudioContextHostObject(
+     const std::shared_ptr<IAudioEventHandlerRegistry> &audioEventHandlerRegistry,
+     const RuntimeRegistry &runtimeRegistry,
+     jsi::Runtime *runtime,
+-    const std::shared_ptr<react::CallInvoker> &callInvoker)
++    const std::shared_ptr<react::CallInvoker> &callInvoker,
++    bool voiceCommunication)
+     : BaseAudioContextHostObject(
+-          std::make_shared<AudioContext>(sampleRate, audioEventHandlerRegistry, runtimeRegistry),
++          std::make_shared<AudioContext>(sampleRate, audioEventHandlerRegistry, runtimeRegistry, voiceCommunication),
+           runtime,
+           callInvoker) {
+   addFunctions(
+diff --git a/common/cpp/audioapi/HostObjects/AudioContextHostObject.h b/common/cpp/audioapi/HostObjects/AudioContextHostObject.h
+index ce11461..ec0b5bf 100644
+--- a/common/cpp/audioapi/HostObjects/AudioContextHostObject.h
++++ b/common/cpp/audioapi/HostObjects/AudioContextHostObject.h
+@@ -19,7 +19,8 @@ class AudioContextHostObject : public BaseAudioContextHostObject {
+       const std::shared_ptr<IAudioEventHandlerRegistry> &audioEventHandlerRegistry,
+       const RuntimeRegistry &runtimeRegistry,
+       jsi::Runtime *runtime,
+-      const std::shared_ptr<react::CallInvoker> &callInvoker);
++      const std::shared_ptr<react::CallInvoker> &callInvoker,
++      bool voiceCommunication = false);
+ 
+   JSI_HOST_FUNCTION_DECL(close);
+   JSI_HOST_FUNCTION_DECL(resume);
+diff --git a/common/cpp/audioapi/core/AudioContext.cpp b/common/cpp/audioapi/core/AudioContext.cpp
+index 7bb0146..548ed3f 100644
+--- a/common/cpp/audioapi/core/AudioContext.cpp
++++ b/common/cpp/audioapi/core/AudioContext.cpp
+@@ -15,8 +15,10 @@ namespace audioapi {
+ AudioContext::AudioContext(
+     float sampleRate,
+     const std::shared_ptr<IAudioEventHandlerRegistry> &audioEventHandlerRegistry,
+-    const RuntimeRegistry &runtimeRegistry)
++    const RuntimeRegistry &runtimeRegistry,
++    bool voiceCommunication)
+     : BaseAudioContext(sampleRate, audioEventHandlerRegistry, runtimeRegistry),
++      voiceCommunication_(voiceCommunication),
+       isInitialized_(false) {}
+ 
+ AudioContext::~AudioContext() {
+diff --git a/common/cpp/audioapi/core/AudioContext.h b/common/cpp/audioapi/core/AudioContext.h
+index 365bec9..f48626a 100644
+--- a/common/cpp/audioapi/core/AudioContext.h
++++ b/common/cpp/audioapi/core/AudioContext.h
+@@ -21,7 +21,8 @@ class AudioContext : public BaseAudioContext {
+   explicit AudioContext(
+       float sampleRate,
+       const std::shared_ptr<IAudioEventHandlerRegistry> &audioEventHandlerRegistry,
+-      const RuntimeRegistry &runtimeRegistry);
++      const RuntimeRegistry &runtimeRegistry,
++      bool voiceCommunication = false);
+   ~AudioContext() override;
+   DELETE_COPY_AND_MOVE(AudioContext);
+ 
+@@ -29,6 +30,7 @@ class AudioContext : public BaseAudioContext {
+   bool resume();
+   bool suspend();
+   bool start();
++  bool usesVoiceCommunication() const { return voiceCommunication_; }
+ 
+   /// JS thread only — runs synchronously in `BaseAudioContextHostObject` construction.
+   void initialize() override;
+@@ -42,6 +44,7 @@ class AudioContext : public BaseAudioContext {
+ #else
+   std::shared_ptr<IOSAudioPlayer> audioPlayer_;
+ #endif
++  const bool voiceCommunication_;
+   std::atomic<bool> isInitialized_{false};
+   /// Audio I/O callback thread increments around each platform render callback;
+   /// control thread waits on suspend/close.
+diff --git a/lib/module/core/AudioContext.js b/lib/module/core/AudioContext.js
+index d4a6637..d764545 100644
+--- a/lib/module/core/AudioContext.js
++++ b/lib/module/core/AudioContext.js
+@@ -11,7 +11,7 @@ export default class AudioContext extends BaseAudioContext {
+       throw new NotSupportedError(`The provided sampleRate is not supported: ${options.sampleRate}`);
+     }
+     const audioRuntime = AudioAPIModule.createAudioRuntime();
+-    super(globalThis.createAudioContext(options?.sampleRate || AudioManager.getDevicePreferredSampleRate(), audioRuntime));
++    super(globalThis.createAudioContext(options?.sampleRate || AudioManager.getDevicePreferredSampleRate(), audioRuntime, options?.androidUsage === 'voiceCommunication'));
+   }
+   async close() {
+     return this.context.close();
+diff --git a/lib/typescript/types.d.ts b/lib/typescript/types.d.ts
+index 0530c26..05c5ffa 100644
+--- a/lib/typescript/types.d.ts
++++ b/lib/typescript/types.d.ts
+@@ -22,6 +22,7 @@ export type AudioWorkletRuntime = 'AudioRuntime' | 'UIRuntime';
+ export type OscillatorType = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'custom';
+ export interface AudioContextOptions {
+     sampleRate?: number;
++    androidUsage?: 'voiceCommunication';
+ }
+ export interface OfflineAudioContextOptions {
+     numberOfChannels: number;
+diff --git a/src/AudioAPIModule/globals.d.ts b/src/AudioAPIModule/globals.d.ts
+index 34e42f6..e7923c1 100644
+--- a/src/AudioAPIModule/globals.d.ts
++++ b/src/AudioAPIModule/globals.d.ts
+@@ -14,7 +14,8 @@ declare global {
+   var createAudioContext: (
+     sampleRate: number,
+     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-    audioWorkletRuntime: any
++    audioWorkletRuntime: any,
++    androidVoiceCommunication?: boolean
+   ) => IAudioContext;
+   var createOfflineAudioContext: (
+     numberOfChannels: number,
+diff --git a/src/core/AudioContext.ts b/src/core/AudioContext.ts
+index dd3fe69..2ccd7e8 100644
+--- a/src/core/AudioContext.ts
++++ b/src/core/AudioContext.ts
+@@ -24,7 +24,8 @@ export default class AudioContext extends BaseAudioContext {
+     super(
+       globalThis.createAudioContext(
+         options?.sampleRate || AudioManager.getDevicePreferredSampleRate(),
+-        audioRuntime
++        audioRuntime,
++        options?.androidUsage === 'voiceCommunication'
+       )
+     );
+   }
+diff --git a/src/types.ts b/src/types.ts
+index 9eba289..b795bcd 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -49,6 +49,8 @@ export type OscillatorType =
+ 
+ export interface AudioContextOptions {
+   sampleRate?: number;
++  /** Route a VoIP context through the communication device selected by Android Telecom. */
++  androidUsage?: 'voiceCommunication';
+ }
+ 
+ export interface OfflineAudioContextOptions {
+diff --git a/src/core/AudioBufferQueueSourceNode.ts b/src/core/AudioBufferQueueSourceNode.ts
+--- a/src/core/AudioBufferQueueSourceNode.ts
++++ b/src/core/AudioBufferQueueSourceNode.ts
+@@ -37,20 +37,20 @@
+     (this.node as IAudioBufferQueueSourceNode).clearBuffers();
+   }
+ 
+-  public override start(when: number = 0, offset: number = -1): void {
++  public override start(when: number = 0, offset?: number): void {
+     if (when < 0) {
+       throw new RangeError(
+         `when must be a finite non-negative number: ${when}`
+       );
+     }
+ 
+-    if (offset && offset < 0) {
++    if (offset !== undefined && (!Number.isFinite(offset) || offset < 0)) {
+       throw new RangeError(
+         `offset must be a finite non-negative number: ${offset}`
+       );
+     }
+ 
+-    (this.node as IAudioBufferQueueSourceNode).start(when, offset);
++    (this.node as IAudioBufferQueueSourceNode).start(when, offset ?? -1);
+   }
+ 
+   public override stop(when: number = 0): void {
+diff --git a/lib/commonjs/core/AudioBufferQueueSourceNode.js b/lib/commonjs/core/AudioBufferQueueSourceNode.js
+--- a/lib/commonjs/core/AudioBufferQueueSourceNode.js
++++ b/lib/commonjs/core/AudioBufferQueueSourceNode.js
+@@ -25,14 +25,14 @@
+   clearBuffers() {
+     this.node.clearBuffers();
+   }
+-  start(when = 0, offset = -1) {
++  start(when = 0, offset) {
+     if (when < 0) {
+       throw new _errors.RangeError(`when must be a finite non-negative number: ${when}`);
+     }
+-    if (offset && offset < 0) {
++    if (offset !== undefined && (!Number.isFinite(offset) || offset < 0)) {
+       throw new _errors.RangeError(`offset must be a finite non-negative number: ${offset}`);
+     }
+-    this.node.start(when, offset);
++    this.node.start(when, offset ?? -1);
+   }
+   stop(when = 0) {
+     if (when < 0) {
+diff --git a/lib/module/core/AudioBufferQueueSourceNode.js b/lib/module/core/AudioBufferQueueSourceNode.js
+--- a/lib/module/core/AudioBufferQueueSourceNode.js
++++ b/lib/module/core/AudioBufferQueueSourceNode.js
+@@ -20,14 +20,14 @@
+   clearBuffers() {
+     this.node.clearBuffers();
+   }
+-  start(when = 0, offset = -1) {
++  start(when = 0, offset) {
+     if (when < 0) {
+       throw new RangeError(`when must be a finite non-negative number: ${when}`);
+     }
+-    if (offset && offset < 0) {
++    if (offset !== undefined && (!Number.isFinite(offset) || offset < 0)) {
+       throw new RangeError(`offset must be a finite non-negative number: ${offset}`);
+     }
+-    this.node.start(when, offset);
++    this.node.start(when, offset ?? -1);
+   }
+   stop(when = 0) {
+     if (when < 0) {

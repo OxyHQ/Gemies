@@ -3,7 +3,7 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
 
 import { RiMenuLine } from '@oxy.so/bloom/icons/RiMenuLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { PageHeader, type PageHeaderProps } from '@oxy.so/bloom/page-header';
 import type React from 'react';
 
 /**
@@ -30,15 +30,23 @@ export interface PageHeaderOptions {
   headerRight?: (props: { canGoBack: boolean; tintColor?: string }) => React.ReactNode;
 }
 
-export interface ShellPageHeaderProps {
-  /** The heading: text, or a node (a conversation's participants). */
-  title?: React.ReactNode;
-  /** `center` for a conversation's participants, as Bloom's multi-agent chat sets it. */
-  titleAlign?: 'start' | 'center';
-  /** Draws the back capsule when set. */
-  onBack?: () => void;
-  /** The page's own actions, grouped by the page into `Button.Group` groups. */
-  actions?: React.ReactNode;
+export interface ShellPageHeaderProps
+  extends Pick<
+    PageHeaderProps,
+    | 'title'
+    | 'titleVisual'
+    | 'titleLayout'
+    | 'titleAppearance'
+    | 'onPressTitle'
+    | 'titleAccessibilityLabel'
+    | 'titleAlign'
+    | 'titleReveal'
+    | 'onBack'
+    | 'actions'
+    | 'testID'
+  > {
+  /** A chat returns to the navigation drawer with Bloom's Back control on compact screens. */
+  navigationButton?: 'menu' | 'back';
 }
 
 /**
@@ -49,24 +57,38 @@ export interface ShellPageHeaderProps {
  * below `xl`, the button that opens the panel drawer. From `xl` up it is the
  * page's title, back and actions alone.
  *
- * `inline`, not sticky, with no scrim and no safe area: it is a row at the top
- * of the layout's container, which already pads the top inset, and nothing
- * scrolls under it — so there is no edge to fade and no offset to read.
+ * The container's header slot clears the camera. This inline row leaves the backdrop
+ * visible behind its floating controls.
  */
-export function ShellPageHeader({ title, titleAlign, onBack, actions }: ShellPageHeaderProps) {
+export function ShellPageHeader({
+  navigationButton = 'menu',
+  onBack,
+  actions,
+  ...identity
+}: ShellPageHeaderProps) {
   const { t } = useTranslation();
   const shell = useAiChatShell();
-  const showMenu = shell !== null && shell.navCollapsed && shell.hasNav;
-  const showPanel = shell !== null && shell.compact && shell.hasPanel;
+  const showNav = shell?.navCollapsed && shell.hasNav;
+  const showPanel = shell?.compact && shell.hasPanel;
+  const backToNav = showNav && navigationButton === 'back';
+  const panel = showPanel ? (
+    <Button.Group accessibilityLabel={shell.labels.openPanel(shell.panelLabel)}>
+      <Button
+        iconOnly
+        leadingIcon={shell.panelIcon}
+        accessibilityLabel={shell.labels.openPanel(shell.panelLabel)}
+        onPress={shell.openPanel}
+      />
+    </Button.Group>
+  ) : null;
 
   return (
     <PageHeader
-      title={title}
-      titleAlign={titleAlign}
-      onBack={onBack}
-      backLabel={t('common.back')}
+      {...identity}
+      onBack={backToNav ? shell.openNav : onBack}
+      backLabel={backToNav ? shell.labels.openNavigation : t('common.back')}
       leading={
-        showMenu ? (
+        showNav && !backToNav ? (
           <Button.Group accessibilityLabel={shell.labels.openNavigation}>
             <Button
               iconOnly
@@ -77,24 +99,17 @@ export function ShellPageHeader({ title, titleAlign, onBack, actions }: ShellPag
           </Button.Group>
         ) : undefined
       }
-      actions={
+      actions={(state) => (
         <>
-          {actions}
-          {showPanel ? (
-            <Button.Group accessibilityLabel={shell.labels.openPanel(shell.panelLabel)}>
-              <Button
-                iconOnly
-                leadingIcon={shell.panelIcon}
-                accessibilityLabel={shell.labels.openPanel(shell.panelLabel)}
-                onPress={shell.openPanel}
-              />
-            </Button.Group>
-          ) : null}
+          {navigationButton === 'back' && !state.compact ? panel : null}
+          {typeof actions === 'function' ? actions(state) : actions}
+          {navigationButton === 'menu' ? panel : null}
         </>
-      }
+      )}
+      presentation="floating"
+      placement="inline"
       scrim="none"
       sticky={false}
-      safeArea={false}
     />
   );
 }

@@ -26,11 +26,14 @@ vi.mock('@oxy.so/bloom/message-media', async () => ({
   StickerMessage: await host('StickerMessage')(),
   VoiceMessage: await host('VoiceMessage')(),
 }));
+const fileSource = vi.hoisted(() => ({
+  resolve: (fileId: string): string | null => `https://cloud.oxy.so/stream/${fileId}?token=t`,
+}));
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ oxyServices: {} }),
   // Oxy answers the signed-in caller a URL for their private file.
   useFileDownloadUrl: (_oxy: unknown, fileId: string) => ({
-    url: `https://cloud.oxy.so/stream/${fileId}?token=t`,
+    url: fileSource.resolve(fileId),
     loading: false,
     error: null,
   }),
@@ -83,6 +86,29 @@ function render(content: unknown): ReactTestRenderer {
 }
 
 describe('a turn’s attachments', () => {
+  it('keeps the photo and sticker mounted while Oxy resolves their private files', () => {
+    const resolver = vi.spyOn(fileSource, 'resolve').mockReturnValue(null);
+    const content = [photo, sticker];
+    const tree = render(content);
+    try {
+      const image = tree.root.findByType('ImageMessage' as never);
+      const still = tree.root.findByType('StickerMessage' as never);
+      expect(image.props.source).toBe('');
+      expect(still.props.source).toBe('');
+      expect(image.props.onPress).toBeUndefined();
+      resolver.mockRestore();
+      act(() => tree.update(<TurnAttachments content={content as never} />));
+      expect(tree.root.findByType('ImageMessage' as never)).toBe(image);
+      expect(tree.root.findByType('StickerMessage' as never)).toBe(still);
+      expect(image.props.source).toBe('https://cloud.oxy.so/stream/photo-1?token=t');
+      expect(still.props.source).toBe('https://cloud.oxy.so/stream/sticker-1?token=t');
+      expect(image.props.onPress).toBeTypeOf('function');
+    } finally {
+      resolver.mockRestore();
+      act(() => tree.unmount());
+    }
+  });
+
   it('draws a channel’s sticker, voice note, document and photo as media, not as words', () => {
     const tree = render([sticker, voice, document, photo]);
     expect(tree.root.findByType('StickerMessage' as never).props).toMatchObject({

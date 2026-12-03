@@ -3,7 +3,12 @@ import { getTextFromContent } from '../lib/content-utils';
 import { splitTurnText } from './thread/diff-comments';
 import type { Message, SendOptions } from './types';
 import type { GemieAttachment } from '../types';
-import { useComposerDraft, useComposerDraftStore, type DraftTarget } from './composer-draft-store';
+import {
+  useComposerDraft,
+  useComposerDraftStore,
+  type DraftEdit,
+  type DraftTarget,
+} from './composer-draft-store';
 
 export interface TurnEditOptions {
   /** The composer the edit happens in: this chat's draft. */
@@ -17,6 +22,7 @@ export interface TurnEditOptions {
     text: string,
     options?: SendOptions,
     attachments?: GemieAttachment[],
+    editing?: DraftEdit,
   ) => Promise<boolean>;
 }
 
@@ -64,6 +70,7 @@ export function useTurnEdit({ target, messages, turnOptionsOf, onEditMessage }: 
       store.startEdit(store.address(target), {
         messageId,
         ...splitTurnText(getTextFromContent(message.content)),
+        replyTo: message.replyTo,
         mcpServerId: sentWith?.mcpServerId ?? current?.mcpServerId ?? null,
         skillNames: sentWith?.skillNames ?? current?.skillNames ?? [],
       });
@@ -85,8 +92,23 @@ export function useTurnEdit({ target, messages, turnOptionsOf, onEditMessage }: 
     ): Promise<boolean> => {
       if (editing === undefined || onEditMessage === undefined) return false;
       const address = useComposerDraftStore.getState().address(target);
-      const sent = await onEditMessage(editing.messageId, text, options, attachments);
-      if (!sent) useComposerDraftStore.getState().restore(address, { editing });
+      const sent = await onEditMessage(editing.messageId, text, options, attachments, editing);
+      if (!sent) {
+        const store = useComposerDraftStore.getState();
+        const current = store.drafts[target ?? ''];
+        // The thread restores its text, files and edit together. A custom host can simply
+        // return false. Restore that edit unless the person has already started another turn.
+        if (!current?.text && !current?.replyTo && !current?.editing) {
+          store.restoreFailed(address, {
+            text,
+            replyTo: options?.replyTo,
+            mcpServerId: options?.mcpServerId ?? null,
+            skillNames: options?.skillNames ?? [],
+            attachments,
+            editing,
+          });
+        }
+      }
       return sent;
     },
     [editing, onEditMessage, target],

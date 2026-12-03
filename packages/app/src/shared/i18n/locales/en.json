@@ -42,6 +42,42 @@
     "socialLoginSoon": "{{provider}} login will be available soon"
   },
   "settings": {
+    "devices": {
+      "title": "Devices",
+      "thisDevice": "This device",
+      "connect": "Connect this phone",
+      "connectInfo": "Choose which Gemies can use this phone while Gemies is open.",
+      "paired": "Connected devices",
+      "empty": "No devices connected",
+      "emptyInfo": "Open Gemies on your phone to connect it.",
+      "permissions": "Device permissions",
+      "agents": "Allowed Gemies",
+      "noAgents": "Create a Gemie to give it access.",
+      "details": "Device details",
+      "model": "Model",
+      "os": "Operating system",
+      "seen": "Last connected",
+      "added": "Connected on",
+      "disconnect": "Disconnect device",
+      "confirm": "Disconnect {{name}}?",
+      "confirmInfo": "Its Gemies will lose access to this device.",
+      "failed": "Couldn’t update device access. Try again.",
+      "loadFailed": "Couldn’t load devices.",
+      "grantFailed": "Permission is unavailable. You can check this app’s access in system settings.",
+      "openSettings": "Open system settings",
+      "remote": "Manage permissions on this device in its Gemies app.",
+      "foreground": "The phone receives requests while Gemies is open in the foreground.",
+      "contacts": "Contacts",
+      "contactsInfo": "Find a named contact and their phone numbers.",
+      "calls": "Phone calls",
+      "callsInfo": "Open the dialer with a number. You place the call.",
+      "location": "Location",
+      "locationInfo": "Share your current location on request.",
+      "calendar": "Calendar",
+      "calendarInfo": "Read events within a requested week.",
+      "messages": "Messages",
+      "messagesInfo": "Prepare a text in your messaging app. You send it."
+    },
     "title": "Settings",
     "subtitle": "Customize Alia's responses to your preferences",
     "quickAccess": "QUICK ACCESS",
@@ -430,7 +466,48 @@
     "newChat": "New Chat",
     "agents": "Gemies",
     "betweenGemies": "Between gemies",
+    "selectChat": "Select chat",
+    "selectItem": "Select",
+    "selectionCount": "{{count}} selected",
+    "selection": {
+      "options": "Selection options",
+      "clear": "Clear selection",
+      "pinChats": "Pin chats",
+      "unpinChats": "Unpin chats",
+      "pinned": { "one": "1 chat is pinned.", "other": "{{count}} chats are pinned." },
+      "unpinned": { "one": "1 chat is unpinned.", "other": "{{count}} chats are unpinned." },
+      "pinFailed": { "one": "Could not pin 1 chat.", "other": "Could not pin {{count}} chats." },
+      "unpinFailed": {
+        "one": "Could not unpin 1 chat.",
+        "other": "Could not unpin {{count}} chats."
+      },
+      "pinPartial": "Pinned {{completed}}. Could not pin {{failed}}.",
+      "unpinPartial": "Unpinned {{completed}}. Could not unpin {{failed}}.",
+      "delete": "Delete selection",
+      "deleteItems": { "one": "Delete 1 item", "other": "Delete {{count}} items" },
+      "deleteTitle": { "one": "Delete 1 item?", "other": "Delete {{count}} items?" },
+      "deleteEffect": {
+        "chat": "• Chat “{{label}}” and its messages",
+        "gemie": "• Gemie “{{label}}”, its memory and inbox",
+        "space": "• Space “{{label}}” and its General conversation. Remaining Gemies return to your list.",
+        "project": "• Project “{{label}}”. Its remaining chats return to Chats.",
+        "folder": "• Folder “{{label}}”. Its remaining chats return to Chats."
+      },
+      "deleteIrreversible": "This cannot be undone.",
+      "deleted": { "one": "Deleted 1 item.", "other": "Deleted {{count}} items." },
+      "deleteFailed": {
+        "one": "Could not delete 1 item.",
+        "other": "Could not delete {{count}} items."
+      },
+      "deletePartial": "Deleted {{deleted}}. Could not delete {{failed}}."
+    },
     "yourGemies": "Your Gemies",
+    "openConversation": "Open conversation",
+    "pinnedGemies": "Pinned Gemies",
+    "pinGemie": "Pin Gemie",
+    "unpinGemie": "Unpin Gemie",
+    "gemiePinLimit": "You can pin up to {{count}} Gemies",
+    "gemiePinFailed": "Couldn't save your pinned Gemies",
     "library": "Library",
     "automations": "Automations",
     "skills": "Skills",
@@ -606,10 +683,22 @@
     "copiedToClipboard": "Copied to clipboard",
     "thanksFeedback": "Thanks for your feedback!",
     "feedbackFailed": "Your feedback couldn't be saved.",
+    "selectMessage": "Select message",
+    "selectMessagePreview": "Select message: %{text}",
+    "copySelectedMessages": "Copy selected messages",
+    "cancelMessageSelection": "Cancel selection",
+    "selectedMessages": { "one": "%{count} selected", "other": "%{count} selected" },
+    "dateAndTime": "%{date} %{time}",
+    "newMessages": "New messages",
     "today": "Today",
     "yesterday": "Yesterday",
     "newStretch": "New conversation",
     "betweenGemiesNotice": "Conversation between Gemies. Read only.",
+    "betweenGemiesTitle": "Conversation between Gemies",
+    "gemiesExchangeWith": "%{caption} with %{partner}",
+    "gemiesPartnerCount": "%{count} Gemies",
+    "gemiesMessageCount": { "one": "%{count} message", "other": "%{count} messages" },
+    "betweenGemiesLoadFailed": "This conversation couldn't be loaded",
     "gemiesTalking": "%{from} is talking to %{to}…",
     "gemiesTalked": "%{from} talked to %{to}",
     "gemieWriting": "%{name} is writing…",
@@ -627,6 +716,7 @@
     "searchThreadEmpty": "Nothing matched.",
     "searchThreadFailed": "The search could not be run.",
     "searchThreadYou": "You",
+    "openDirectChatWith": "Open direct chat with {{name}}",
     "searchThreadAgent": "Gemie",
     "backToLatest": "Back to the latest",
     "actionApproval": {
@@ -683,7 +773,16 @@
     "blockFailed": "This part of the answer couldn't be shown.",
     "readAloud": "Read Aloud",
     "generateAudio": "Generate Audio",
+    "poll": {
+      "removeVote": "Remove my vote",
+      "voteFailed": "Couldn’t save your vote. Try again."
+    },
+    "contact": {
+      "call": "Call",
+      "email": "Email"
+    },
     "attachment": {
+      "file": "Attachment",
       "photo": "Photo",
       "sticker": "Sticker",
       "voice": "Voice note",
@@ -1232,9 +1331,12 @@
     "failedToReset": "Failed to reset password. Please try again."
   },
   "chatHeader": {
+    "conversationMenu": "Conversation",
+    "sharingMenu": "Share",
     "chatActions": "Chat actions",
     "inThisConversation": "In this conversation",
     "editNamed": "Edit {{name}}",
+    "contextNamed": "{{name}}’s context",
     "startGroup": "Start a group chat",
     "agentTerminal": "Gemie terminal",
     "export": "Export",
@@ -1290,6 +1392,26 @@
     "open": "Open"
   },
   "agents": {
+    "context": {
+      "title": "Context",
+      "close": "Close context",
+      "signIn": "Sign in to see this Gemie’s context.",
+      "external": "This Gemie’s context is managed by the agent running on its connected computer.",
+      "autoSave": "Changes to instructions and skills save automatically.",
+      "instructions": "Instructions",
+      "instructionsPlaceholder": "Describe how this Gemie should work and respond",
+      "privateInstructions": "Only people who manage this Gemie can see its instructions.",
+      "aliaInstructions": "Alia’s built-in instructions are managed by Oxy.",
+      "memory": "Memory",
+      "manageMemory": "Manage Alia’s memory",
+      "skills": {
+        "title": "Skills",
+        "private": "Changing the linked skills requires permission to manage this Gemie.",
+        "empty": "No skills available.",
+        "loadFailed": "Could not load your installed skills.",
+        "manage": "Browse and manage skills"
+      }
+    },
     "createViaChat": "I'd like to create a new Gemie. Can you help me?",
     "byAuthor": "by {{name}}",
     "viewAll": "View all",
@@ -1642,6 +1764,8 @@
       "memory": {
         "title": "What it remembers",
         "empty": "{{name}} does not remember anything about you.",
+        "unavailable": "You don’t have any accessible memories with this Gemie.",
+        "loadFailed": "Could not load this memory.",
         "edit": "Edit",
         "content": "What it remembers",
         "type": "Type",
@@ -1856,6 +1980,15 @@
       "transcription-rejected": "That recording could not be transcribed",
       "transcription-failed": "Dictation failed — try again"
     },
+    "call": {
+      "start": "Start voice call",
+      "dialing": "Calling…",
+      "audio": "Audio",
+      "minimize": "Minimize call",
+      "restore": "Return to call",
+      "muteOutput": "Mute call audio",
+      "unmuteOutput": "Unmute call audio"
+    },
     "controls": {
       "connecting": "Connecting…",
       "reconnecting": "Reconnecting…",
@@ -2052,6 +2185,26 @@
     }
   },
   "composer": {
+    "rich": {
+      "poll": "Poll",
+      "contact": "Contact",
+      "location": "Location",
+      "question": "Question",
+      "option": "Option {{count}}",
+      "removeOption": "Remove option {{count}}",
+      "addOption": "Add option",
+      "name": "Name",
+      "phone": "Phone number",
+      "email": "Email",
+      "contactHint": "Enter a phone number, an email address, or both.",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "title": "Place name (optional)",
+      "address": "Address (optional)",
+      "locationHint": "Enter latitude from −90 to 90 and longitude from −180 to 180.",
+      "openFailed": "Couldn’t open this form. Try again.",
+      "sendFailed": "Couldn’t send this message. Try again."
+    },
     "message": "Message",
     "addMenu": "Add to chat",
     "camera": "Camera",
@@ -2092,6 +2245,12 @@
     "placeholder": "Ask {{name}} anything",
     "editPlaceholder": "Edit your message",
     "editingMessage": "Editing message",
+    "replyingTo": "Replying to {{name}}",
+    "replyingToSelf": "Replying to yourself",
+    "insertEmoji": "Insert emoji",
+    "searchEmoji": "Search emoji",
+    "noEmojiFound": "No emojis found",
+    "cancelReply": "Cancel reply",
     "cancelEdit": "Cancel",
     "powerLevel": "Power"
   },
@@ -2395,14 +2554,6 @@
     "metaDescription": "Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.",
     "aliaTagline": "Oxy's assistant, one of your Gemies",
     "chatWith": "Chat with {{name}}"
-  },
-  "models": {
-    "localInvite": {
-      "title": "Models on your own computer",
-      "body": "If you run Ollama, LM Studio or similar, your Gemies can answer with it. Nothing is sent to your machine until you say yes.",
-      "accept": "Look for them",
-      "decline": "Not now"
-    }
   },
   "gemie": {
     "accounts": {

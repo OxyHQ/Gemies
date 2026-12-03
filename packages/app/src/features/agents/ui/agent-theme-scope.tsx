@@ -1,7 +1,9 @@
 import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
 import { activeAgentFor } from '@/features/agents/model/active-agent';
 import { useEditorFollowsAgent } from '@/features/agents/runtime/use-editor-follows-agent';
+import { readAgentCharacter } from '@gemies/sdk';
 import { useConversations } from '@gemies/sdk/runtime';
+import { usePrepareAgentPortraits } from '@oxy.so/bloom/agent-avatar';
 import { resolveProfileColor } from '@oxy.so/bloom/color-presets';
 import { BloomColorScope } from '@oxy.so/bloom/theme';
 import { usePathname } from 'expo-router';
@@ -22,6 +24,18 @@ import { Platform, StyleSheet, View } from 'react-native';
 export function AgentThemeScope({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { value: agents } = useMyAgents();
+  // The account list already arrives in recency order. Give the first visible
+  // rows a first frame before the native drawer opens, using Bloom's idle queue.
+  const recentCharacters = useMemo(
+    () =>
+      Platform.OS === 'web'
+        ? []
+        : (agents ?? [])
+            .slice(0, 4)
+            .map((agent) => readAgentCharacter(agent.character, agent.color)),
+    [agents],
+  );
+  usePrepareAgentPortraits(recentCharacters);
   const { conversations } = useConversations();
   const agent = useMemo(
     () => activeAgentFor({ pathname, agents: agents ?? [], conversations }),

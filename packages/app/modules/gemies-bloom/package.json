@@ -1,0 +1,13 @@
+{
+  "name": "gemies-bloom",
+  "version": "1.0.0",
+  "private": true,
+  "codegenConfig": {
+    "name": "BloomIslands",
+    "type": "modules",
+    "jsSrcsDir": "android/build/bloom/.bloom/build/native/bloom-islands/js",
+    "android": {
+      "javaPackageName": "so.oxy.bloom.islands"
+    }
+  }
+}

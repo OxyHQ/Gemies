@@ -1,27 +1,35 @@
+import { StrictMode } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import type { GemieSystemCallAdapter, VoiceSessionProps } from '../../src/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const room = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
   connect: vi.fn(),
+  setMuted: vi.fn(),
+  options: {} as { onAnswered?: () => void },
 }));
 
 vi.mock('../../src/hooks/useVoiceRoom', () => ({
-  useVoiceRoom: () => ({
-    room: null,
-    roomState: 'disconnected',
-    agentState: 'idle',
-    isMuted: false,
-    errorCode: null,
-    endedReason: null,
-    endingSoonMs: null,
-    callState: { kind: 'idle' },
-    messages: [],
-    isConnected: false,
-    connect: room.connect,
-    toggleMute: vi.fn(),
-    ...room.state,
-  }),
+  useVoiceRoom: (options: typeof room.options) => {
+    room.options = options;
+    return {
+      room: null,
+      roomState: 'disconnected',
+      agentState: 'idle',
+      isMuted: false,
+      errorCode: null,
+      endedReason: null,
+      endingSoonMs: null,
+      callState: { kind: 'idle' },
+      messages: [],
+      isConnected: false,
+      connect: room.connect,
+      toggleMute: vi.fn(),
+      setMuted: room.setMuted,
+      ...room.state,
+    };
+  },
 }));
 vi.mock('../../src/hooks/useAudioLevelMonitor', () => ({
   useAudioLevelMonitor: () => ({ captureLevel: { value: 0 }, playbackLevel: { value: 0 } }),
@@ -32,6 +40,7 @@ vi.mock('../../src/hooks/useAudioLevels', () => ({
 vi.mock('@oxy.so/bloom/toast', () => ({
   toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
+vi.mock('../../src/components/voice/GemieCallScreen', () => ({ GemieCallScreen: () => null }));
 vi.mock('../../src/components/voice/VoiceControls', () => ({ VoiceControls: () => null }));
 
 import { VoiceSession } from '../../src/components/voice/VoiceSession';
@@ -161,5 +170,165 @@ describe('VoiceSession', () => {
       kind: 'warning',
       text: DEFAULT_LABELS.voiceEndingSoon,
     });
+  });
+});
+
+describe('native outgoing Gemie calls', () => {
+  function prepare() {
+    const handle = {
+      ready: Promise.withResolvers<void>(),
+      answer: vi.fn(),
+      setMuted: vi.fn(),
+      end: vi.fn(),
+    };
+    const open = vi.fn<GemieSystemCallAdapter['open']>(() => ({
+      ...handle,
+      ready: handle.ready.promise,
+    }));
+    const onEnd = vi.fn();
+    const onNotice = vi.fn();
+    const onAnswered = vi.fn();
+    const onAudioActivated = vi.fn();
+    const participant = { id: 'pepe', name: 'Pepe', character: {} as never };
+    const props: VoiceSessionProps = {
+      agentId: 'pepe',
+      participant,
+      systemCalls: { open },
+      onEnd,
+      onAnswered,
+      onAudioActivated,
+      onStateChange: vi.fn(),
+      onNotice,
+    };
+    return { handle, open, props, onEnd, onNotice, onAnswered, onAudioActivated };
+  }
+
+  beforeEach(() => {
+    room.state = {};
+    room.connect.mockClear();
+    room.setMuted.mockClear();
+  });
+
+  it('opens just one OS call when React replays effects at mount', async () => {
+    const { handle, open, props } = prepare();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <StrictMode>
+          <VoiceSession {...props} />
+        </StrictMode>,
+      );
+    });
+    expect(open).toHaveBeenCalledOnce();
+    await act(async () => {
+      handle.ready.resolve();
+    });
+    expect(room.connect).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
+    expect(handle.end).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Alia on her inline voice session even if a host supplies a system-call adapter', async () => {
+    const { open, props } = prepare();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} agentId="alia" />);
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(room.connect).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
+  });
+
+  it('waits for OS audio, synchronizes mute and reports the real pickup before closing the OS call', async () => {
+    const { handle, open, props, onAudioActivated, onAnswered, onEnd } = prepare();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} />);
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0]![0]).toBe('Pepe');
+    expect(room.connect).not.toHaveBeenCalled();
+    const actions = open.mock.calls[0]![1];
+    act(() => actions.onMute(true));
+    expect(room.setMuted).toHaveBeenCalledWith(true);
+    expect(handle.setMuted).not.toHaveBeenCalled();
+    await act(async () => {
+      handle.ready.resolve();
+    });
+    expect(onAudioActivated).toHaveBeenCalledOnce();
+    expect(room.connect).toHaveBeenCalledOnce();
+    expect(room.setMuted).toHaveBeenLastCalledWith(true);
+    act(() => room.options.onAnswered?.());
+    expect(onAnswered).toHaveBeenCalledOnce();
+    expect(handle.answer).toHaveBeenCalledOnce();
+    room.state = { isMuted: true };
+    act(() => renderer.update(<VoiceSession {...props} />));
+    expect(handle.setMuted).not.toHaveBeenCalled();
+    room.state = { isMuted: false };
+    act(() => renderer.update(<VoiceSession {...props} />));
+    expect(handle.setMuted).toHaveBeenCalledWith(false);
+    act(() => actions.onEnd());
+    expect(onEnd).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
+    expect(handle.end).toHaveBeenCalledOnce();
+    act(() => actions.onEnd());
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it('uses the native ringback when the system owns the audio route', async () => {
+    const { open, props, handle, onAudioActivated } = prepare();
+    const playRingback = vi.fn();
+    open.mockReturnValue({ ...handle, ready: handle.ready.promise, playRingback });
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} />);
+    });
+    expect(playRingback).not.toHaveBeenCalled();
+    await act(async () => {
+      handle.ready.resolve();
+    });
+    expect(playRingback).toHaveBeenCalledOnce();
+    expect(onAudioActivated).not.toHaveBeenCalled();
+    act(() => room.options.onAnswered?.());
+    expect(handle.answer).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
+    expect(handle.end).toHaveBeenCalledOnce();
+  });
+
+  it('reports a failure to open the system call without opening the microphone', async () => {
+    const { handle, props, onNotice, onEnd, onAudioActivated } = prepare();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} />);
+    });
+    await act(async () => {
+      handle.ready.reject(new Error('OS rejected outgoing call'));
+    });
+    expect(room.connect).not.toHaveBeenCalled();
+    expect(onAudioActivated).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledOnce();
+    expect(onNotice).toHaveBeenCalledWith({
+      kind: 'error',
+      text: VOICE_ERROR_MESSAGES['voice-unavailable'],
+    });
+    act(() => renderer.unmount());
+    expect(handle.end).toHaveBeenCalledOnce();
+  });
+
+  it('cleans up immediately when cancelled while waiting for OS audio and ignores a late activation', async () => {
+    const { handle, open, props, onEnd, onAudioActivated } = prepare();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} />);
+    });
+    act(() => renderer.unmount());
+    expect(handle.end).toHaveBeenCalledOnce();
+    await act(async () => {
+      handle.ready.resolve();
+    });
+    expect(onAudioActivated).not.toHaveBeenCalled();
+    expect(room.connect).not.toHaveBeenCalled();
+    act(() => open.mock.calls[0]![1].onEnd());
+    expect(onEnd).not.toHaveBeenCalled();
   });
 });

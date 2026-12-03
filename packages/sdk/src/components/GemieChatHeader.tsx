@@ -5,34 +5,41 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
-import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiDeleteBin6Line } from '@oxy.so/bloom/icons/RiDeleteBin6Line';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
+import { GemieVoiceButton } from './GemieVoiceButton';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { memo, type ReactNode } from 'react';
 import { useLabels } from '../lib/labels';
+import { isGemieCall } from '../lib/alia-gemie';
 import type { GemieChatParticipants } from '../lib/participants';
-import { GemieParticipants } from './GemieParticipants';
+import { gemieParticipantsTitle } from './GemieParticipants';
 
 export interface GemieChatHeaderProps {
   /** The chat has messages: there is something to share and to clear. */
   hasMessages: boolean;
   /** Who is in the conversation (`GemieChatState.participants`): the bar's title. */
   participants: GemieChatParticipants;
+  /** The name of a named group. */
+  title?: string;
   /** Clears the conversation, from the menu. */
   onClear: () => void;
   /** Draws the back button at the start of the bar; omit where there is nowhere to go back to. */
   onBack?: () => void;
   /** Draws the share button, once there is a conversation; omit where the host cannot share. */
   onShare?: () => void;
+  /** Starts the chat's live call. Omitted for text-only conversations. */
+  startVoice?: () => void;
+  /** The call action is visible but cannot be used yet. */
+  voiceBusy?: boolean;
   /** More rows for the menu (`DropdownMenuItem`s), before Clear. */
   menu?: ReactNode;
   /** The host's own start content instead of the back button, e.g. a navigation drawer's menu. */
   leading?: ReactNode;
   /** The host's own actions, before share and the menu. */
   trailing?: ReactNode;
-  /** Pressing the participants. Omitted, every avatar in it waves. */
+  /** Opens the participants' profile from the identity. */
   onProfilePress?: () => void;
 }
 
@@ -45,9 +52,12 @@ export interface GemieChatHeaderProps {
 export const GemieChatHeader = memo(function GemieChatHeader({
   hasMessages,
   participants,
+  title,
   onClear,
   onBack,
   onShare,
+  startVoice,
+  voiceBusy,
   menu,
   leading,
   trailing,
@@ -57,28 +67,18 @@ export const GemieChatHeader = memo(function GemieChatHeader({
   // Share and the menu act on a conversation. With none there is nothing for them to do, and a
   // bar of dimmed buttons over the empty chat is chrome with no job: no bar at all, unless the
   // host brought content of its own (a back button to somewhere, a drawer's menu).
-  if (!hasMessages && !onBack && leading === undefined && trailing === undefined) return null;
+  const call = isGemieCall(participants.directGemieId) ? startVoice : undefined;
+  if (!hasMessages && !onBack && leading === undefined && trailing === undefined && !call)
+    return null;
   return (
     <PageHeader
-      leading={
-        leading ??
-        (onBack ? (
-          <Button.Group accessibilityLabel={labels.chatActions}>
-            <Button
-              iconOnly
-              leadingIcon={RiArrowLeftLine}
-              accessibilityLabel={labels.back}
-              onPress={onBack}
-            />
-          </Button.Group>
-        ) : undefined)
-      }
-      title={
-        hasMessages ? (
-          <GemieParticipants participants={participants} onPress={onProfilePress} />
-        ) : undefined
-      }
-      titleAlign="center"
+      {...gemieParticipantsTitle(hasMessages ? participants : null, {
+        title: hasMessages ? title : undefined,
+        onPress: onProfilePress,
+      })}
+      leading={leading}
+      onBack={leading != null ? null : (onBack ?? null)}
+      backLabel={labels.back}
       actions={
         <>
           {trailing}
@@ -108,6 +108,13 @@ export const GemieChatHeader = memo(function GemieChatHeader({
                 </DropdownMenuContent>
               </DropdownMenu>
             </Button.Group>
+          ) : null}
+          {call ? (
+            <GemieVoiceButton
+              agentId={participants.directGemieId}
+              onPress={call}
+              disabled={voiceBusy}
+            />
           ) : null}
         </>
       }

@@ -1,3 +1,4 @@
+import type { PollBallots } from '../../domain/chat-media.js';
 /**
  * The messages in a chat thread, on Postgres.
  *
@@ -25,15 +26,18 @@
  */
 
 import { lockMessageThread } from './messageLock.js';
+import { pollOf } from '../../lib/chat/media.js';
 import { hydrateReactionRows, mutateMessageReaction } from './reactionRepository.js';
 import { messageReactionStates, reactionEvents } from '../schema/message-reactions.js';
 import type { AvatarCharacter } from '@oxy.so/contracts';
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { turnContentText } from '@gemies/server/internal';
+import { gemieExchangeMessagePrefixes } from '../../lib/chat/gemies/policy.js';
 import type {
   AgentInfo,
   MessageContent,
   MessageRole,
+  MessageReply,
   MessageVote,
   ToolInvocation,
 } from '../../domain/conversation.js';
@@ -52,6 +56,8 @@ export interface MessageRow {
   readonly clientMessageId: string | null;
   readonly role: string;
   readonly content: unknown;
+  readonly replyTo?: MessageReply | null;
+  readonly pollBallots?: PollBallots | null;
   readonly vote: string | null;
   readonly reactions: unknown;
   readonly reactionRevision?: number;
@@ -84,6 +90,7 @@ export interface StoredMessage {
   readonly id?: string;
   readonly role: string;
   readonly content: MessageContent;
+  readonly replyTo?: MessageReply;
   readonly vote?: MessageVote;
   /** The emoji the person left on it. */
   readonly reactions?: string[];
@@ -109,6 +116,7 @@ export function toStoredMessage(row: MessageRow): StoredMessage {
     id: row.clientMessageId ?? row.id,
     reactionRevision: row.reactionRevision ?? 0,
     role: row.role,
+    ...(row.replyTo && { replyTo: row.replyTo }),
     content: row.content as MessageContent,
     ...(row.vote === null ? {} : { vote: row.vote as MessageVote }),
     ...(Array.isArray(row.reactions) && row.reactions.length > 0
@@ -141,6 +149,7 @@ export interface NewMessage {
   readonly clientMessageId?: string;
   readonly role: MessageRole;
   readonly content: MessageContent;
+  readonly replyTo?: MessageReply;
   readonly toolInvocations?: ToolInvocation[];
   readonly agentInfo?: AgentInfo;
   /**
@@ -167,6 +176,7 @@ function toInsert(message: NewMessage): typeof messages.$inferInsert {
     clientMessageId: message.clientMessageId ?? null,
     role: message.role,
     content: message.content,
+    replyTo: message.replyTo ?? null,
     toolInvocations: message.toolInvocations ?? null,
     agentInfoId: message.agentInfo?.id ?? null,
     agentInfoName: message.agentInfo?.name ?? null,
@@ -193,11 +203,12 @@ export async function listMessages(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
+  chainId?: string,
 ): Promise<MessageRow[]> {
   const rows = await db
     .select()
     .from(messages)
-    .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)))
+    .where(inConversation(oxyUserId, conversationId, chainId))
     .orderBy(sql`${messages.seq} asc nulls first`, asc(messages.createdAt));
   return hydrateReactionRows(db, oxyUserId, conversationId, rows);
 }
@@ -627,6 +638,34 @@ export async function findLastMessage(
   return row;
 }
 
+/** Only a public row id in this person's conversation may be quoted. */
+export async function findReplyTarget(
+  db: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  messageId: string,
+) {
+  const [target] = await db
+    .select({
+      role: messages.role,
+      content: messages.content,
+      authorName: messages.agentInfoName,
+    })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.oxyUserId, oxyUserId),
+        eq(messages.conversationId, conversationId),
+        or(
+          eq(messages.clientMessageId, messageId),
+          and(sql`${messages.clientMessageId} is null`, eq(messages.id, messageId)),
+        ),
+      ),
+    )
+    .limit(1);
+  return target;
+}
+
 /** The text-bearing content of one message of a thread, found by its client id. */
 export async function findClientMessageContent(
   db: Executor,
@@ -669,16 +708,34 @@ export async function findClientMessageRow(
   return row;
 }
 
-/** How many messages this user holds in a thread. */
+function inConversation(oxyUserId: string, conversationId: string, chainId?: string) {
+  const exchange =
+    chainId === undefined
+      ? undefined
+      : or(
+          ...gemieExchangeMessagePrefixes(chainId).map((prefix) => {
+            const pattern = `^${prefix.replace(/[^a-z0-9-]/gi, '\\$&')}[0-9]+$`;
+            return sql`${messages.clientMessageId} ~ ${pattern}`;
+          }),
+        );
+  return and(
+    eq(messages.oxyUserId, oxyUserId),
+    eq(messages.conversationId, conversationId),
+    exchange,
+  );
+}
+
+/** How many messages this user holds in a thread or in one Gemie exchange. */
 export async function countMessages(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
+  chainId?: string,
 ): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(messages)
-    .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)));
+    .where(inConversation(oxyUserId, conversationId, chainId));
   return row?.count ?? 0;
 }
 
@@ -900,7 +957,7 @@ export async function rewriteMessages(
         previous.agentInfoId === (effectiveRow.agentInfo?.id ?? null);
       const preserve = previous && row.retainFeedback !== false && sameActor;
       if (preserve && row.clientMessageId) retained.add(row.clientMessageId);
-      return toInsert({
+      const insert = toInsert({
         ...effectiveRow,
         conversationId,
         oxyUserId,
@@ -913,6 +970,7 @@ export async function rewriteMessages(
           : {}),
         ...(preserve
           ? {
+              ...(previous.replyTo && { replyTo: previous.replyTo }),
               ...(previous.vote === null ? {} : { vote: previous.vote as MessageVote }),
               ...(previous.interruptedAfterMs === null
                 ? {}
@@ -922,6 +980,16 @@ export async function rewriteMessages(
             }
           : { reactions: [], reactionRevision: 0 }),
       });
+      if (preserve && previous.pollBallots) {
+        const originalPoll = pollOf(previous.content);
+        if (
+          originalPoll &&
+          JSON.stringify(originalPoll) === JSON.stringify(pollOf(insert.content))
+        ) {
+          insert.pollBallots = previous.pollBallots;
+        }
+      }
+      return insert;
     });
     const states = await tx
       .select({ id: messageReactionStates.id, messageId: messageReactionStates.messageId })

@@ -11,6 +11,7 @@ import { GemiesWelcomeArt } from '@/shared/ui/gemies-welcome-art';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, View, type LayoutChangeEvent, type PointerEvent } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   runOnJS,
   useAnimatedStyle,
@@ -48,14 +49,39 @@ function Caret({ done }: { done: boolean }) {
   const blink = useSharedValue(1);
 
   useEffect(() => {
-    blink.value = withRepeat(withTiming(0, { duration: 520 }), -1, true);
-  }, [blink]);
+    blink.value = done
+      ? withTiming(0, { duration: 200 })
+      : withRepeat(withTiming(0, { duration: 520 }), -1, true);
+    return () => cancelAnimation(blink);
+  }, [blink, done]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: done ? withTiming(0, { duration: 200 }) : blink.value,
-  }));
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: blink.value }));
 
   return <Animated.View style={[styles.caret, wide && styles.wideCaret, animatedStyle]} />;
+}
+
+// Character updates belong to the title. The workspace, animated artwork and
+// sidebar stay mounted in place while it types.
+function TypedHeadline({ headline, wide }: { headline: string; wide: boolean }) {
+  const styles = useStyles();
+  const [typed, setTyped] = useState(0);
+  useEffect(() => {
+    if (!headline.length) return;
+    let length = 0;
+    const id = setInterval(() => {
+      length++;
+      setTyped(length);
+      if (length === headline.length) clearInterval(id);
+    }, TYPE_INTERVAL);
+    return () => clearInterval(id);
+  }, [headline]);
+
+  return (
+    <>
+      <Text style={[styles.headline, wide && styles.wideHeadline]}>{headline.slice(0, typed)}</Text>
+      <Caret done={typed >= headline.length} />
+    </>
+  );
 }
 
 /**
@@ -108,7 +134,6 @@ export function WelcomeIntro({
 
   const copy = INTRO_COPY[brand];
   const headline = t(`${copy}.headline`);
-  const [typed, setTyped] = useState(0);
   const [exiting, setExiting] = useState(false);
   const [bodyHeight, setBodyHeight] = useState(0);
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -133,22 +158,6 @@ export function WelcomeIntro({
     subtitleIn.value = withDelay(400, withTiming(1, { duration: 500, easing: EASE_OUT }));
     ctaIn.value = withDelay(700, withTiming(1, { duration: 400, easing: EASE_OUT }));
   }, [headlineIn, reveal, subtitleIn, ctaIn]);
-
-  // Reveal the headline one character at a time; the interval clears itself
-  // once the whole string is out.
-  useEffect(() => {
-    setTyped(0);
-    const id = setInterval(() => {
-      setTyped((n) => {
-        if (n >= headline.length) {
-          clearInterval(id);
-          return n;
-        }
-        return n + 1;
-      });
-    }, TYPE_INTERVAL);
-    return () => clearInterval(id);
-  }, [headline]);
 
   const startExit = () => {
     if (exiting) return;
@@ -282,12 +291,7 @@ export function WelcomeIntro({
             )}
           </Animated.View>
           <Animated.View accessibilityLabel={headline} style={[styles.headlineRow, headlineStyle]}>
-            {/* Typeface matches the chat greeting in the SDK's
-                GemieWelcomeMessage: the display face a title this size takes. */}
-            <Text style={[styles.headline, wide && styles.wideHeadline]}>
-              {headline.slice(0, typed)}
-            </Text>
-            <Caret done={typed >= headline.length} />
+            <TypedHeadline key={headline} headline={headline} wide={wide} />
           </Animated.View>
         </Animated.View>
 

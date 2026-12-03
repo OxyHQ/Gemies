@@ -43,6 +43,10 @@ export interface UseVoiceRoomOptions {
   accessToken?: string;
   /** Language spoken (BCP-47). Defaults to the platform's. */
   lang?: string;
+  /** The remote agent answered the initial call. */
+  onAnswered?: () => void;
+  /** A native call provider controls the device's audio session. */
+  systemAudioManaged?: boolean;
   /** Alia stored messages of the call: refresh the thread. */
   onMessagesSaved?: (conversationId: string, messageIds: readonly string[]) => void;
   /** Test seams: the device's audio and the socket. */
@@ -54,6 +58,7 @@ const IDLE: VoiceCallSnapshot = {
   state: { kind: 'idle' },
   messages: [],
   isMuted: false,
+  outputMuted: false,
   endingSoonMs: null,
   model: null,
 };
@@ -128,9 +133,12 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
       ...(current.agentId === undefined ? {} : { agentId: current.agentId }),
       voice: current.voicePreference ?? 'female',
       locale: current.lang ?? defaultSpeechLanguage(),
-      createEngine: current.createAudioEngine ?? createVoiceAudioEngine,
+      createEngine:
+        current.createAudioEngine ??
+        (() => createVoiceAudioEngine({ systemAudioManaged: current.systemAudioManaged })),
       openSocket: current.openSocket ?? openWebSocket,
       levels,
+      onAnswered: () => optionsRef.current.onAnswered?.(),
       onChange: (next) => {
         if (callRef.current !== call) return;
         if (next.state.kind === 'ended' || next.state.kind === 'error') binding?.dispose();
@@ -154,6 +162,8 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
     if (mountedRef.current) setSnapshot(IDLE);
   }, [levels]);
 
+  const setMuted = useCallback((muted: boolean) => callRef.current?.setMuted(muted), []);
+  const toggleOutputMuted = useCallback(() => callRef.current?.toggleOutputMuted(), []);
   const toggleMute = useCallback(() => {
     const call = callRef.current;
     if (call === null) return;
@@ -186,6 +196,9 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
     roomState,
     agentState: agentStateOf(state),
     isMuted: snapshot.isMuted,
+    outputMuted: snapshot.outputMuted,
+    toggleOutputMuted,
+    setMuted,
     /** Why the call failed, in English. */
     error: errorCode === null ? null : VOICE_ERROR_MESSAGES[errorCode],
     /** The same, as a code an app can translate. */
@@ -196,6 +209,8 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
     endingSoonMs: snapshot.endingSoonMs,
     /** The model serving the call (its name may be shown; the operator never is). */
     model: snapshot.model,
+    /** The first upstream session.ready supplies the model; a reconnect is the same call. */
+    isAnswered: snapshot.model !== null,
     /** The live transcript, both sides. The stored one is the conversation's. */
     messages: snapshot.messages as VoiceMessage[],
     currentSpeaker:

@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.15.0
+
+Gemie conversations support streaming replies across multiple bubbles, quoted
+replies, reactions, message selection, polls, contacts and locations. Linked
+agent conversations open from the conversation where they began. The composer
+also exposes direct-call controls for Gemies and a separate voice action for Alia.
+
+The welcome and search suggestions can render from the same Bloom-language
+view on web and Android. Hosts without the compiled view keep the existing
+list. Selection still returns the original suggestion, including templates.
+
 ## 10.14.0
 
 ### What a coding agent's turn changed, and the way back

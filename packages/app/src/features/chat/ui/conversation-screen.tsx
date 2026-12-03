@@ -2,14 +2,16 @@ import {
   type GemieChatChrome,
   type GemieChatState,
   GemieChatContent,
-  GemieParticipants,
+  gemieParticipantsTitle,
   type GemieParticipant,
   type GemieSuggestion,
+  GemieVoiceButton,
 } from '@gemies/sdk';
-import { ALIA_GEMIE_ID } from '@gemies/sdk/model';
+import { ALIA_GEMIE_ID, isGemieCall } from '@gemies/sdk/model';
 import { type GemieThreadAddress, useConversation } from '@gemies/sdk/runtime';
 import { ComposerPanelStatusTab } from '@oxy.so/bloom/composer-panel';
 import { useAuth } from '@oxy.so/services/ui/client';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellPageHeader } from '@/shared/ui/page-chrome';
@@ -22,7 +24,6 @@ import { useOpenAgentEditor } from '@/features/chat/runtime/use-open-agent-edito
 import { useModelStore } from '@/features/chat/runtime/model-store';
 import { useAppVoiceOptions } from '@/features/chat/runtime/use-app-voice-options';
 import { useCreditWarnings } from '@/features/chat/runtime/use-credit-warnings';
-import { useLocalModelsInvite } from '@/features/chat/runtime/use-local-models-invite';
 import {
   type Suggestion,
   useRecordSuggestionUsage,
@@ -101,6 +102,7 @@ export const ConversationScreen = ({
 }: ConversationScreenProps) => {
   const { t } = useTranslation();
   const { isAuthenticated, signIn } = useAuth();
+  const router = useRouter();
   const { isDarkColorScheme } = useColorScheme();
   const insets = useSafeAreaInsets();
   const isFocused = useScreenOnShow();
@@ -120,8 +122,6 @@ export const ConversationScreen = ({
   }, []);
   const ephemeral = useStore((s) => s.ghostMode);
 
-  // Toasts that belong to the chat.
-  useLocalModelsInvite(true);
   useCreditWarnings(true);
 
   // ── The power level ──
@@ -168,9 +168,9 @@ export const ConversationScreen = ({
     : undefined;
   // The breadcrumb names a chat that is filed nowhere "Chats", as the sidebar's own list does.
   const projectName = conversationId ? (filedIn ?? t('sidebar.chats')) : undefined;
-  const title = conversationDetails?.title || agentName;
-  // The header is the conversation's participants — its lead and the agents that joined — drawn
-  // by the SDK; the app draws no title of its own there.
+  const savedTitle = conversationDetails?.title?.trim();
+  const title = savedTitle || agentName;
+  const groupTitle = group === undefined ? undefined : savedTitle || undefined;
   // Pressing the participants opens the lead's editor: an agent's, or Alia's on her gemie's id (her
   // identity locked, her accounts the person's own: ADR 0035). A group has no one lead to open.
   const openAgentEditor = useOpenAgentEditor();
@@ -178,56 +178,76 @@ export const ConversationScreen = ({
     () => (group !== undefined ? undefined : () => openAgentEditor(agentId ?? ALIA_GEMIE_ID)),
     [agentId, group, openAgentEditor],
   );
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)');
+  }, [router]);
+  const openNotifications = useCallback(() => router.push('/(app)/notifications'), [router]);
   const chrome = useCallback(
     (chat: GemieChatState): GemieChatChrome => {
+      const showHeader =
+        chat.hasMessages ||
+        conversationId !== undefined ||
+        loading ||
+        (agentId !== undefined && chat.startVoice !== undefined);
+      const participants =
+        group?.length === 0 || (loading && agentId === undefined) ? undefined : chat.participants;
+      const headerTitle =
+        group === undefined
+          ? !participants || participants.leadPending
+            ? agentName
+            : undefined
+          : (groupTitle ?? (group.length === 0 ? t('sidebar.create.group') : undefined));
       // The menu is there from the first screen: starting a group, editing an agent and the panel
       // need no stored conversation; what needs one (search, share, export, clear, delete) is
       // left out of it until there is one.
-      const actions = (
+      const actions = (compact = false) => (
         <ConversationActions
           chat={chat}
           agentName={agentName}
           agentId={agentId}
           thread={thread}
+          contextAvailable={isAuthenticated}
+          compact={compact}
+          onOpenNotifications={compact && isAuthenticated ? openNotifications : undefined}
           // Only an ordinary chat is shared: an agent's thread is a view over several
           // conversations, and a temporary chat is never stored.
           shareable={!ephemeral && agentId === undefined && group === undefined}
         />
       );
       return {
-        // Once there is a conversation its header is Bloom's `PageHeader` as the multi-agent chat
-        // sets it: the participants centred, the actions beside them. (A container given its own
-        // header draws no breadcrumb row, so the actions travel in it.) The empty chat's mark is
-        // the greeting itself, so it keeps the container's row. An OPEN conversation has the header
-        // from its first frame, while its messages load: otherwise the container's breadcrumb shows
-        // for an instant and is replaced.
-        header:
-          chat.hasMessages || conversationId !== undefined || loading ? (
-            <ShellPageHeader
-              titleAlign="center"
-              // The lead's profile is read by the chat itself; until then the name the route knows.
-              title={
-                loading ? (
-                  agentName
-                ) : (
-                  <GemieParticipants participants={chat.participants} onPress={openAgent} />
-                )
-              }
-              actions={
-                <>
-                  {actions}
-                  <NotificationsBell />
-                </>
-              }
-            />
-          ) : undefined,
+        // An open conversation shows Bloom's header immediately, even while its messages load.
+        // A direct Gemie's call belongs here from the greeting. Alia keeps her voice control in the composer.
+        header: showHeader ? (
+          <ShellPageHeader
+            {...gemieParticipantsTitle(participants, { title: headerTitle, onPress: openAgent })}
+            navigationButton="back"
+            onBack={goBack}
+            testID="conversation-page-header"
+            actions={({ compact }) => (
+              <>
+                {compact ? null : <NotificationsBell />}
+                {actions(compact)}
+                {chat.startVoice ? (
+                  <GemieVoiceButton
+                    agentId={agentId}
+                    disabled={chat.voiceBusy}
+                    onPress={chat.startVoice}
+                    testID="conversation-start-voice"
+                  />
+                ) : null}
+              </>
+            )}
+          />
+        ) : undefined,
+        voiceInHeader: showHeader && chat.startVoice !== undefined,
         title: title || t('chat.newChat'),
         project: projectName,
         // The container's own row (the empty chat) carries the bell beside the actions.
         actions: (
           <>
             <NotificationsBell />
-            {actions}
+            {actions()}
           </>
         ),
       };
@@ -235,15 +255,19 @@ export const ConversationScreen = ({
     [
       title,
       t,
+      isAuthenticated,
       projectName,
       conversationId,
       loading,
       agentName,
       agentId,
       group,
+      groupTitle,
       thread,
       ephemeral,
       openAgent,
+      goBack,
+      openNotifications,
     ],
   );
 
@@ -256,7 +280,7 @@ export const ConversationScreen = ({
         conversationId={conversationId}
         agent={agent}
         // An agent's thread is drawn as chat bubbles; Alia's own chat keeps its plain replies.
-        bubbles={agentId !== undefined}
+        bubbles={isGemieCall(agentId)}
         // The files an agent changed: highlighted and splittable on the web, plain lines on native.
         fileDiffRenderer={fileDiffRenderer}
         loading={loading}

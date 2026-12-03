@@ -2,6 +2,7 @@ import {
   agentsOutsideSpaces,
   buildSpaceSections,
   planSpaces,
+  SPACE_KEY,
   type SpacePlan,
 } from '@/features/spaces/model/space-rows';
 import { useSpaceMutations, useSpaces } from '@/features/spaces/runtime/use-spaces';
@@ -12,7 +13,7 @@ import {
   type SpaceDialogState,
   type SpaceDialogValues,
 } from '@/features/spaces/ui/space-dialog';
-import { SpaceActions } from '@/shell/sidebar-space-menus';
+import { SpaceMenu } from '@/shell/sidebar-space-menus';
 import { useStore } from '@/features/chat/runtime/global-store';
 import type { Agent } from '@/shared/contracts/agents';
 import type { Space } from '@/shared/contracts/spaces';
@@ -42,6 +43,7 @@ export function useSidebarSpaces({
   const router = useRouter();
   const { value: data, isLoading, status, refresh } = useSpaces();
   const { createSpace, updateSpace, deleteSpace, moveAgent, removeAgent } = useSpaceMutations();
+  const { mutateAsync: removeSpace } = deleteSpace;
   const closedIds = useSpacesOpenStore((state) => state.closedIds);
   const setSpaceOpen = useSpacesOpenStore((state) => state.setSpaceOpen);
   const [dialog, setDialog] = React.useState<SpaceDialogState>(null);
@@ -56,6 +58,15 @@ export function useSidebarSpaces({
     [],
   );
 
+  const deleteSidebarSpace = React.useCallback(
+    async (space: Space) => {
+      await removeSpace(space.id);
+      // Its room goes with it: leave it if it is the open conversation.
+      if (useStore.getState().chatId?.id === space.conversationId) router.replace('/(app)');
+    },
+    [removeSpace, router],
+  );
+
   const askDelete = React.useCallback(
     async (space: Space) => {
       const ok = await confirm({
@@ -66,15 +77,12 @@ export function useSidebarSpaces({
       });
       if (!ok) return;
       try {
-        await deleteSpace.mutateAsync(space.id);
+        await deleteSidebarSpace(space);
       } catch {
         toast.error(t('spaces.deleteFailed'));
-        return;
       }
-      // Its room goes with it: leave it if it is the open conversation.
-      if (useStore.getState().chatId?.id === space.conversationId) router.replace('/(app)');
     },
-    [t, deleteSpace, router],
+    [t, deleteSidebarSpace],
   );
 
   /** Put an agent in a space, or (`null`) take it out of the one it is in. */
@@ -116,6 +124,23 @@ export function useSidebarSpaces({
     [createSpace, updateSpace, moveAgent],
   );
 
+  const sectionMenus = React.useMemo(
+    () =>
+      new Map(
+        spaces.map((space) => [
+          `${SPACE_KEY}${space.id}`,
+          <SpaceMenu
+            space={space}
+            onRename={rename}
+            onEditBrief={editBrief}
+            onAddAgent={addAgents}
+            onDelete={askDelete}
+          />,
+        ]),
+      ),
+    [spaces, rename, editBrief, addAgents, askDelete],
+  );
+
   /** One section per space; none when the person has no space (or a search finds none). */
   const buildSections = React.useCallback(
     ({
@@ -136,15 +161,6 @@ export function useSidebarSpaces({
             query,
             closedIds,
             onOpenChange: (spaceId, open) => void setSpaceOpen(spaceId, open),
-            sectionActions: (space) => (
-              <SpaceActions
-                space={space}
-                onRename={rename}
-                onEditBrief={editBrief}
-                onAddAgent={addAgents}
-                onDelete={askDelete}
-              />
-            ),
             agentRow,
             roomRow,
             addAgentsRow: (space) => ({
@@ -153,7 +169,7 @@ export function useSidebarSpaces({
               onPress: () => addAgents(space),
             }),
           }),
-    [spaces, agents, t, closedIds, setSpaceOpen, rename, editBrief, addAgents, askDelete],
+    [spaces, agents, t, closedIds, setSpaceOpen, addAgents],
   );
 
   const candidates = React.useMemo(() => agentsOutsideSpaces(agents ?? []), [agents]);
@@ -173,8 +189,10 @@ export function useSidebarSpaces({
     isError: status === 'error',
     retry: refresh,
     openCreate,
+    deleteSidebarSpace,
     /** Put an agent in a space, or (`null`) take it out of the one it is in: the gemie row's menu. */
     move,
+    sectionMenus,
     buildSections,
     dialogs,
   };

@@ -48,7 +48,7 @@ export const SPANISH_LABELS: GemieChatLabels = {
   addMenuGroup: 'Adjuntar',
   addPhotos: 'Fotos',
   addDocuments: 'Archivos',
-  startVoice: 'Iniciar llamada',
+  startVoice: 'Activar modo voz',
   voiceEndingSoon: 'Queda un minuto de llamada',
   composerMessage: 'Mensaje',
   composerAddMenu: 'Añadir al chat',

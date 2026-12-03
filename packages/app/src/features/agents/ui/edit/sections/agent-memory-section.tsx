@@ -109,7 +109,7 @@ function MemoryRow({
   name: string;
   memory: AgentMemory;
   divider: boolean;
-  onForget: (memory: AgentMemory) => void;
+  onForget?: (memory: AgentMemory) => void;
 }) {
   const { t } = useTranslation();
   const { edit } = useAgentMemoryMutations(agentId);
@@ -139,7 +139,7 @@ function MemoryRow({
   return (
     <AgentCreatorField label={t(`${K}.types.${memory.type}`)} multiline divider={divider}>
       <View style={styles.stack}>
-        {draft ? (
+        {draft && onForget ? (
           <>
             <Textarea
               accessibilityLabel={t(`${K}.content`)}
@@ -211,28 +211,30 @@ function MemoryRow({
             <MemoryFacts memory={memory} name={name} />
           </>
         )}
-        <View style={styles.row}>
-          <Button.Group size="sm" accessibilityLabel={memory.content}>
-            {draft ? (
-              <>
-                <Button onPress={handleSave} disabled={!dirty || edit.isPending}>
-                  {t('settings.saveButton')}
-                </Button>
-                <Button onPress={() => setDraft(null)} disabled={edit.isPending}>
-                  {t('common.cancel')}
-                </Button>
-              </>
-            ) : (
-              <Button onPress={() => setDraft(draftOf(memory))}>{t(`${K}.edit`)}</Button>
-            )}
-            <Button
-              iconOnly
-              leadingIcon={RiDeleteBinLine}
-              accessibilityLabel={`${t(`${K}.forget`)}: ${memory.content}`}
-              onPress={() => onForget(memory)}
-            />
-          </Button.Group>
-        </View>
+        {onForget && (
+          <View style={styles.row}>
+            <Button.Group size="sm" accessibilityLabel={memory.content}>
+              {draft ? (
+                <>
+                  <Button onPress={handleSave} disabled={!dirty || edit.isPending}>
+                    {t('settings.saveButton')}
+                  </Button>
+                  <Button onPress={() => setDraft(null)} disabled={edit.isPending}>
+                    {t('common.cancel')}
+                  </Button>
+                </>
+              ) : (
+                <Button onPress={() => setDraft(draftOf(memory))}>{t(`${K}.edit`)}</Button>
+              )}
+              <Button
+                iconOnly
+                leadingIcon={RiDeleteBinLine}
+                accessibilityLabel={`${t(`${K}.forget`)}: ${memory.content}`}
+                onPress={() => onForget(memory)}
+              />
+            </Button.Group>
+          </View>
+        )}
       </View>
     </AgentCreatorField>
   );
@@ -242,9 +244,20 @@ function MemoryRow({
  * What the agent remembers about the person: its own records, not Alia's memory. Each says where it
  * is from and how long it holds, and can be corrected or forgotten, one at a time or all at once.
  */
-export function AgentMemorySection({ agentId, name }: { agentId: string; name: string }) {
+export function AgentMemorySection({
+  agentId,
+  name,
+  title: heading,
+  readOnly = false,
+}: {
+  agentId: string;
+  name: string;
+  title?: string;
+  readOnly?: boolean;
+}) {
   const { t } = useTranslation();
-  const { data: memories, isPending } = useAgentMemories(agentId);
+  const title = heading ?? t(`${K}.title`);
+  const { data: memories, isPending, isError, refetch } = useAgentMemories(agentId);
   const { forget } = useAgentMemoryMutations(agentId);
 
   const handleForget = async (memory?: AgentMemory) => {
@@ -267,11 +280,24 @@ export function AgentMemorySection({ agentId, name }: { agentId: string; name: s
   };
 
   return (
-    <AgentCreatorSection title={t(`${K}.title`)}>
+    <AgentCreatorSection title={title}>
       {isPending ? (
         <SettingsSkeletonRows control="none" rows={2} />
+      ) : isError ? (
+        <AgentCreatorField label={title} divider={false}>
+          <View style={styles.stack}>
+            <Text variant="body-2-regular">{t(`${K}.loadFailed`)}</Text>
+            <Button size="sm" appearance="outline" tone="neutral" onPress={() => void refetch()}>
+              {t('agents.retry')}
+            </Button>
+          </View>
+        </AgentCreatorField>
+      ) : memories === null ? (
+        <AgentCreatorField label={title} divider={false}>
+          <Text variant="body-2-regular">{t(`${K}.unavailable`)}</Text>
+        </AgentCreatorField>
       ) : !memories?.length ? (
-        <AgentCreatorField label={t(`${K}.title`)} divider={false}>
+        <AgentCreatorField label={title} divider={false}>
           <Text variant="body-2-regular">{t(`${K}.empty`, { name })}</Text>
         </AgentCreatorField>
       ) : (
@@ -283,20 +309,22 @@ export function AgentMemorySection({ agentId, name }: { agentId: string; name: s
               name={name}
               memory={memory}
               divider={index > 0}
-              onForget={handleForget}
+              onForget={readOnly ? undefined : handleForget}
             />
           ))}
-          <AgentCreatorField label={t(`${K}.forgetAll`)}>
-            <Button
-              size="sm"
-              appearance="outline"
-              tone="danger"
-              leadingIcon={RiDeleteBinLine}
-              onPress={() => handleForget()}
-            >
-              {t(`${K}.forgetAllTitle`, { name })}
-            </Button>
-          </AgentCreatorField>
+          {readOnly ? null : (
+            <AgentCreatorField label={t(`${K}.forgetAll`)}>
+              <Button
+                size="sm"
+                appearance="outline"
+                tone="danger"
+                leadingIcon={RiDeleteBinLine}
+                onPress={() => handleForget()}
+              >
+                {t(`${K}.forgetAllTitle`, { name })}
+              </Button>
+            </AgentCreatorField>
+          )}
         </>
       )}
     </AgentCreatorSection>

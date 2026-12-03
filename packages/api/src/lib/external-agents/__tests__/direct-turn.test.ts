@@ -180,6 +180,14 @@ describe('serveExternalDirectTurn', () => {
     );
   });
 
+  it('requests bubble formatting only when the conversation opted in', async () => {
+    call([]);
+    await serve(fakeResponse(), { replyLayout: 'bubbles' });
+    expect(state.run.mock.lastCall?.[0].replyLayout).toBe('bubbles');
+    await serve(fakeResponse());
+    expect(state.run.mock.lastCall?.[0]).not.toHaveProperty('replyLayout');
+  });
+
   it('sends neither for a conversation that is not a session', async () => {
     call([]);
     await serve(fakeResponse());

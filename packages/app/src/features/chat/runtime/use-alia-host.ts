@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { GemieRuntimeHost, GemieUsageFrame } from '@gemies/sdk/runtime';
 import { resolveFaviconUrl } from '@clarity.surf/sdk';
 import { useHaptics } from '@oxy.so/bloom/hooks';
-import { usePathname, useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
 import { useCreditsFallbackStore } from '@/features/billing/runtime/credits-fallback-store';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
@@ -19,12 +19,13 @@ import {
 } from '@/features/chat/runtime/turn-checkpoints';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useModelStore } from '@/features/chat/runtime/model-store';
-import { refreshMyAgents } from '@/shared/api/account-data';
+import { heldMyAgents, refreshMyAgents } from '@/shared/api/account-data';
 import { useAgentRowPreview } from '@/features/chat/runtime/use-agent-row-preview';
 import type { UsageWarning } from '@/features/chat/runtime/use-credit-warnings';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import { USER_MEMORY_QUERY_KEY } from '@/features/memory/runtime/use-user-data';
 import { queryKeys } from '@/shared/api/query-keys';
+import { agentChatRoute } from '@/shared/routing/agent-address';
 import { collectDeviceInfo } from '@/shared/platform/device-info';
 
 /** Server tools that mutate the user's memory document (see packages/api `lib/tools/user-memory.ts`). */
@@ -49,6 +50,7 @@ const AGENT_WRITING_TOOLS = new Set(['createAgent', 'updateAgent']);
 export function useAliaHost(): GemieRuntimeHost {
   const router = useRouter();
   const pathname = usePathname();
+  const { threadId } = useGlobalSearchParams<{ threadId?: string }>();
   const queryClient = useQueryClient();
   const store = useDataStore();
   const previewAgentRow = useAgentRowPreview();
@@ -56,13 +58,14 @@ export function useAliaHost(): GemieRuntimeHost {
 
   // Read when a conversation is opened, not when the host is built: a pathname that changed
   // would otherwise rebuild the host (and re-subscribe every thread) on every navigation.
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
+  const routeRef = useRef({ pathname, threadId });
+  routeRef.current = { pathname, threadId };
 
   return useMemo<GemieRuntimeHost>(
     () => ({
       deviceInfo: collectDeviceInfo,
       turnRequest: () => ({
+        pairedPhones: true,
         deepResearch: useStore.getState().deepResearchMode,
       }),
       onTurnStart: () => useStore.getState().setBottomChatHeightHandler(true),
@@ -131,11 +134,17 @@ export function useAliaHost(): GemieRuntimeHost {
         return true;
       },
       faviconUrl: resolveFaviconUrl,
+      openDirectChat: ({ id, handle }) => {
+        const known = withStore(store, heldMyAgents)?.find((agent) => agent._id === id);
+        const target = agentChatRoute({ _id: id, handle: known?.handle ?? handle ?? null });
+        const route = routeRef.current;
+        if (route.pathname !== target || route.threadId !== undefined) router.push(target);
+      },
       // The new-chat screen is replaced by the conversation it started; any other screen
       // (a task described in words) keeps its place in the back stack.
       openConversation: (id) => {
         const target = { pathname: '/c/[id]', params: { id } } as const;
-        if (pathnameRef.current === '/') router.replace(target);
+        if (routeRef.current.pathname === '/') router.replace(target);
         else router.push(target);
       },
       closeConversation: () => router.replace('/(app)'),

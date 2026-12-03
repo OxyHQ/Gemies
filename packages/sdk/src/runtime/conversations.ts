@@ -26,6 +26,7 @@ import { useGemieRealtime, useRealtimeEvent } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { useGemieApi } from './api';
 import { useGemieRuntime } from './config';
+import { useAnswer } from './data/answer';
 import {
   type ConversationsClient,
   type ConversationsFilter,
@@ -36,6 +37,7 @@ import {
   clearConversation,
   conversation,
   conversationList,
+  gemieExchange,
   conversationsKey,
   createConversation,
   deleteConversation,
@@ -125,6 +127,16 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
   return { ...view, conversations };
 }
 
+/** Reads only one exchange, optionally without its messages. */
+export function useGemieExchange(id: string | undefined, chainId?: string, summary = false) {
+  const { canUsePrivateApi } = useOxy();
+  const client = useConversationsClient();
+  return useAnswer(
+    gemieExchange,
+    ...(canUsePrivateApi && id ? [client, id, chainId, summary] : [skip]),
+  );
+}
+
 /**
  * One conversation with its messages. A row the sidebar holds shows at once (without messages)
  * while the conversation is read. A rewritten thread (a realtime `reload`, an edit or a
@@ -157,7 +169,10 @@ export function useConversation(
   return {
     ...view,
     value,
-    isLoading: view.isLoading && value === undefined,
+    // The sidebar holds a title and preview before the transcript is read.
+    // They can also arrive while the session is still enabling private reads.
+    isLoading:
+      view.isLoading || (messages === undefined && !!row?.lastMessage && view.status === 'idle'),
   };
 }
 
@@ -225,14 +240,22 @@ export function useRenameConversation(): ActionView<[id: string, title: string],
   return useBoundAction(renameConversation, useConversationsClient());
 }
 
-/** Delete a conversation (`run(id)`). */
-export function useDeleteConversation(): ActionView<[id: string], string> {
+/** Delete a conversation (`run(id)`). Batch callers can require a server delete and report their own failures. */
+export function useDeleteConversation(options?: {
+  remoteOnly?: boolean;
+  reportFailure?: boolean;
+}): ActionView<[id: string], string> {
   const labels = useLabels();
-  return useBoundAction(
+  const failure = useFailureToast(labels.conversationDeleteFailed);
+  const view = useBoundAction(
     deleteConversation,
     useConversationsClient(),
-    useFailureToast(labels.conversationDeleteFailed),
+    options?.reportFailure === false ? undefined : failure,
   );
+  const execute = view.run;
+  const remoteOnly = options?.remoteOnly;
+  const run = useCallback((id: string) => execute(id, remoteOnly), [execute, remoteOnly]);
+  return { ...view, run };
 }
 
 /**

@@ -58,7 +58,8 @@ const ALLOWED: Record<string, readonly string[]> = {
   // notifications: an agent's own mailbox alert is a switch in its editor.
   // settings: its editor opens Settings › Connected accounts, where the accounts it may use are
   // connected (`useAliaSettings`).
-  agents: ['chat', 'notifications', 'settings'],
+  // skills: the context editor reads the person's installed shelf to link skills to a gemie.
+  agents: ['chat', 'notifications', 'settings', 'skills'],
   chat: ['billing', 'local-models', 'memory', 'notifications', 'projects', 'skills', 'voice'],
   // realtime: what the account's connection keeps live is those features' own (`useAppRealtime`).
   realtime: ['billing', 'chat', 'local-models', 'projects'],

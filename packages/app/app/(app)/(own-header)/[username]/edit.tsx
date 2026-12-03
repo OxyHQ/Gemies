@@ -18,7 +18,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
  * above it.
  */
 export default function EditAgentScreen() {
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, mode } = useLocalSearchParams<{ username: string; mode?: string }>();
   const handle = username?.replace(/^@+/, '') ?? '';
   const router = useRouter();
   const { data: agent, isError, error, refetch } = useAgentByHandle(handle);
@@ -29,6 +29,7 @@ export default function EditAgentScreen() {
       {agent !== undefined ? (
         <AgentEditorSurface
           agentId={agent._id}
+          mode={mode === 'context' ? 'context' : 'profile'}
           onClose={() => (router.canGoBack() ? router.back() : toList())}
           onBackToList={toList}
         />

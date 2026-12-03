@@ -10,7 +10,30 @@ This is the Alia → Bloom map that [#608](https://github.com/OxyHQ/Alia/issues/
 Definition of Done asks for. It describes the app as it is, not as it was
 planned; the planning audit it replaces is summarised in [History](#7-history).
 
-The app declares `@oxy.so/bloom` `^4.22.0` and resolves 4.22.0. Read the
+## Migrating the UI to the Bloom language
+
+The first shared view written in the Bloom language is the list of welcome and search
+suggestions above the composer. Its source is
+`packages/sdk/bloom/Sources/ComposerSuggestions/ComposerSuggestions.bloom`. The chat host
+supplies stable IDs, text ranges and the current keyboard selection. A pick returns the ID so
+the chat can either fill a template or send a message using the existing conversation state.
+
+The Android app compiles this view to Kotlin and mounts a Jetpack Compose view in the
+existing React Native screen. Gradle builds the registry in `packages/app/modules/gemies-bloom`.
+SDK clients with an older binary and larger accessibility text sizes can use the existing,
+intrinsically measured Bloom list. On the web, the app loads Bloom's DOM view when the
+suggestions are visible. The original list handles server rendering and offline chunk failures.
+Run `bun run --filter @gemies/sdk generate:bloom-dom` after editing the source.
+CI's `check:bloom-dom` compares the checked-in DOM output with a fresh compilation.
+
+For the remaining migration, move the timeline as a scrolling list so that streaming,
+reply jumps and selection share one owner. Move the composer with its keyboard and voice
+actions, then the sidebar and screen navigation. Keep calls, permissions, authentication
+and realtime events behind the existing host contracts while porting their screens.
+The iOS host continues to render its existing UI pending a working Swift backend.
+
+The adoption matrix below records the initial rollout against `@oxy.so/bloom` 4.22.0.
+The current version is pinned in `packages/app/package.json`. Read the
 contract from the installed package (`node_modules/@oxy.so/bloom/src/<family>/types.ts`),
 never from the `~/Oxy/Bloom` checkout, and reach it only through public
 subpaths — `packages/app/__tests__/bloom-boundaries.test.ts` fails on a deep
@@ -41,7 +64,7 @@ Paths are under `packages/app/`.
 | Non-chat pages (settings, agents, library, tasks…) | `src/shared/ui/page-chrome.tsx` | `AiChatContainer` with a `header` slot holding `page-header`'s `PageHeader` | composition |
 | Brand field behind the conversation | `packages/sdk/src/components/AmbientField.tsx`, passed from `GemieChatContent.tsx` | `AiChatContainer.background` | Bloom change — 3.3.0; the field itself is Alia's (§4) |
 | Timeline: follow, upward paging, anchor, window, restore, cursor jump | `packages/sdk/src/components/thread/GemieThread.tsx`, `src/hooks/useTimelineWindow.ts`, `src/runtime/thread/timeline.ts`, `src/hooks/useAtBottom.ts` | `ai-chat`: `AiChatThread` (`followThreshold`, `onStartReached`, `maintainStartPosition`, `AiChatThreadHandle`), `useAiChatChromeInsets`; `chat-screen`: `ChatDateHeader`, `ScrollToBottomButton`; `divider` | Bloom change — 3.3.0, partial ([gap 3](#gap-3)) |
-| Turns | `packages/sdk/src/components/thread/ThreadRow.tsx` | `AiChatUserMessage`, `AiChatAssistantMessage` (`animate={false}` for history) | direct reuse |
+| Turns | `GemieThread`, `ThreadRow`, `ChatBubble` | Alia uses `AiChatUserMessage` and `AiChatAssistantMessage`. Gemie messaging uses `MessageBubble` for outgoing content and `AgentReplyBubble` for replies. | composition |
 | Turn actions: copy, vote, read aloud, regenerate, edit; long press on native | `packages/sdk/src/components/thread/TurnMenu.tsx`, `src/hooks/useReadAloud.ts`, `src/runtime/use-turn-edit.ts`, `src/hooks/useTTS.ts` | `AiChatAssistantMessage.feedbackProps` (`onCopy` result, `actions`), `AiChatUserMessage.actions`; `context-menu` | Bloom change — 4.20.0 |
 | Reply text: Markdown, citations, references, rich fences | `packages/sdk/src/components/ReplyMarkdown.tsx`, `RichBlocks.tsx` | `markdown`: `Markdown` (`size="lg"`, streaming, Bloom's `CodeBlock` with copy) for the text; `card`, `item`, `admonition`, `rating` inside the blocks | composition (§4) |
 | Participants header and agents joining it | `packages/sdk/src/components/GemieParticipants.tsx`, `GemieParticipantsHeader.tsx` | `agent-reply`: `AgentProfile`; `avatar-flight`: `useAvatarJoin` (the join choreography `MultiAgentChat` uses too); `ai-chat`: `AiChatHeader` | direct reuse |
@@ -52,10 +75,10 @@ Paths are under `packages/app/`.
 | Thought panel and agent panel (steps, files, sources) | `packages/sdk/src/components/thought/`, `packages/app/src/features/chat/ui/workspace/agent-panel.tsx` | `agent-log` rows, `stat-bar`, `link-preview` | composition |
 | Right panel: canvas, agent terminal, gallery | `src/shell/workspace-panel.tsx` | `AiChatCodePanel` (`actions`, `browser`), `AiChatGalleryPanel` (`actions`, `onDownload`, `onMore`) | composition; Bloom change — 4.22.0 ([gap 7](#gap-7)) |
 | Credits, context and plan limits | `src/features/chat/ui/workspace/credits-limits.tsx`, `src/features/settings/ui/usage-section.tsx`, `src/features/billing/model/credits-limits.ts`, `src/features/chat/model/context-usage.ts` | `agent-limits-card`: `AgentLimitsCard` | composition |
-| Composer | `@gemies/sdk`'s `GemieComposer` (`packages/sdk/src/components/GemieComposer.tsx`, `ComposerDropZone.tsx`, `hooks/useAttachmentIntake.ts`, `lib/attachment-tiles.ts`), fed by the app's `src/features/chat/ui/composer/` (`use-alia-composer.ts`, `add-menu.tsx`, `power-level-options.ts`, `composer-suggestions.ts`, `use-composer-host.ts`) | `composer-panel`: `ComposerPanel` (`onStop`/`busy`, `providers` of `{id, name}`, nullable `effort`, `emptyAction`, `onKeyPress`, tiles with `progress`/`error` and `onAttachmentRetry`), `ComposerPanelStatusTab` | Bloom change — 3.3.0 (stop, identity, effort), 4.7.0 (`emptyAction` on the panel), 4.11.0 (`onKeyPress` on the panel), 4.20.0 (failed tiles) |
+| Composer | `GemieChatContent` selects the layout. `GemieComposer` supplies drafts, dictation, model choices and attachment intake. | Bloom’s `ComposerPill` for Alia and its `chat` layout with `ChatComposer.Bar` for direct and group Gemie chats | composition |
 | Code in the canvas, tool steps and agent sessions | `packages/sdk/src/components/canvas/CodeRenderer.tsx`, `components/thought/ToolStep.tsx`, `src/features/agents/ui/session/session-event-card.tsx` | `code`: `CodeBlock`, `Pre` | direct reuse |
 | Canvas renderers | `packages/sdk/src/components/canvas/` | `chart-cards`, `table`, `field`, `CodeBlock` | composition |
-| Dictation | `GemieComposer` (the SDK's `useDictation`: a recorded clip transcribed by `POST /v1/audio/transcriptions`, language from the host) | `ComposerPanel.listening` / `onListeningChange` | direct reuse |
+| Dictation | `GemieComposer` transcribes a recorded clip via `POST /v1/audio/transcriptions`. | `ComposerPill.voiceState` and `onVoiceStateChange` | composition |
 | Call | `packages/sdk/src/components/GemieChatContent.tsx` (the composer slot), `src/hooks/useChatVoice.ts`, `packages/app/src/features/chat/runtime/use-app-voice-options.ts` | none — `VoiceControls` from `@gemies/sdk` | not applicable (§2, `call-ui`) |
 | Error containment | `src/shell/error-boundary.tsx`, `packages/sdk/src/components/thread/MessageBlockBoundary.tsx` | `error-boundary`: `ErrorBoundary` | direct reuse |
 | Dialogs, confirms, toasts | throughout | `surfaces`, `dialog`, `toast`; the hosts are `OxyProvider`'s | direct reuse |
@@ -89,8 +112,8 @@ Every family #608 §2 names, against 4.20.0.
 | `ai-chat` + media | `AiChatGalleryPanel` | composition | Library images and the images generated in the chat. See [gap 7](#gap-7). |
 | `agent-chat` | no | not applicable | `AgentChatMessageData` is text only; adopting it would flatten tools, cards, plans and sources. |
 | `ai-profile-card` | no | not applicable | Its required `contributions` and `cells` are a contributions record Alia does not keep. The agent page draws the activity Alia does record with `activity-heatmap`. |
-| `call-ui` | no | not applicable | A call draws the SDK's `VoiceControls` (mute, end, the agent's state as text) in the composer's slot, over the ambient field. `CallControls` could draw the same two buttons, but `@gemies/sdk` does not depend on Bloom and its controls serve SDK consumers too; `CallScreen` would paint over the brand field (#608 §3.1); there are no inbound or group calls. |
-| `chat-composer` | no | not applicable | Emoji, reactions and voice notes are not Alia capabilities. |
+| `call-ui` | `CallScreen`, `CallMinimisedPill` | composition | Direct Gemie calls use the immersive screen and floating controls. Alia enters voice mode from the composer. |
+| `chat-composer` | `ChatComposer.Bar`, `ReactionPicker` | composition | The messaging bar for Gemies and the emoji picker on bubble actions. |
 | `message-media` | no | not applicable | Its blocks take their contrast from a chat bubble Alia does not draw; files are `item` rows (`file-card.tsx`). |
 | `chat-screen` | `ChatDateHeader`, `ScrollToBottomButton` | composition | Day lines inline in the thread; the jump to the latest in the composer's accessory. The messenger chrome has no counterpart. |
 | `chat-list` | no | not applicable | History is the `Sidebar` tree with its own search. |
@@ -170,8 +193,7 @@ Verified in the code on the integration branch.
   share/more, and the menu offers search, the panel, the agent terminal,
   usage, export Markdown, clear and delete. Ghost mode moved from the header
   to the composer's add menu.
-- **Warnings.** Low credits, the spending warning and the local-models invite
-  are Bloom toasts; the invite has no artwork (a toast has no image slot). The
+- **Warnings.** Low credits and unusual spending use Bloom toasts. Local models can be enabled in Settings. The
   "limit reached" banner is `UsageLimitDialog`.
 - **Composer.** Dictation is the panel's mic: it records and transcribes into
   the draft, with no separate cancel/send bar.

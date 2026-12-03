@@ -58,6 +58,11 @@ export const gemieMessageIdOf = (chainId: string, turn: number) =>
 export const gemieReplyIdOf = (chainId: string, turn: number) =>
   `${GROUP_REPLY_MESSAGE_ID_PREFIX}gemies-${chainId}-${turn}`;
 
+/** The stored ids that name an exchange, including both outgoing messages and replies. */
+export function gemieExchangeMessagePrefixes(chainId: string): readonly string[] {
+  return [gemieMessageIdOf(chainId, 0).slice(0, -1), gemieReplyIdOf(chainId, 0).slice(0, -1)];
+}
+
 // ── What each side is told ──
 
 const nameOf = (info: AgentInfo) =>

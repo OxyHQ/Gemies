@@ -23,7 +23,6 @@ const state = vi.hoisted(() => ({
   collections: null as any,
   sidebarProps: null as null | Record<string, any>,
   conversations: [] as any[],
-  betweenGemies: [] as any[],
   isLoading: false,
   isFetchingNextPage: false,
   agents: [] as any[],
@@ -40,6 +39,9 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   pathname: '/',
   deleteAgent: vi.fn(),
+  deleteServerConversation: vi.fn(),
+  deleteCollection: vi.fn(),
+  setPinned: vi.fn(),
   setStatus: vi.fn(),
   shareAgent: vi.fn(),
   openEditor: vi.fn(),
@@ -58,6 +60,17 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 vi.mock('@oxy.so/bloom/badge', () => ({ Badge: () => null }));
+vi.mock('@oxy.so/bloom/checkbox', async () => {
+  const { createElement } = await import('react');
+  return { Checkbox: (props: object) => createElement('Checkbox', props) };
+});
+vi.mock('@oxy.so/bloom/sidebar', async () => {
+  const { createElement } = await import('react');
+  return {
+    SidebarSection: ({ children, ...props }: React.PropsWithChildren<{ title: string }>) =>
+      createElement('SidebarSection', props, children),
+  };
+});
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
   const host =
@@ -101,6 +114,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 
 // The header's mark is an image (expo-image), which this renderer does not load.
 vi.mock('@/shared/ui/gemies-mark', () => ({ GemiesMark: () => null }));
+vi.mock('@/shell/pinned-gemies', () => ({ PinnedGemies: () => null }));
 
 vi.mock('@gemies/sdk', () => ({
   GemieAvatar: () => null,
@@ -112,6 +126,7 @@ vi.mock('@oxy.so/bloom/agent-avatar', () => ({ AgentAvatar: () => null }));
 vi.mock('@/features/onboarding/ui/invite-dialog', () => ({ InviteDialog: () => null }));
 vi.mock('@/features/agents/ui/group-picker-dialog', () => ({ GroupPickerDialog: () => null }));
 vi.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: () => null }));
+vi.mock('@oxy.so/bloom/avatar', () => ({ AvatarSelection: () => null }));
 vi.mock('@/features/agents/runtime/use-new-agent-conversation', () => ({
   useNewAgentConversation: () => () => undefined,
 }));
@@ -121,19 +136,18 @@ vi.mock('@/features/settings/ui/settings-context', () => ({
 }));
 
 vi.mock('@/shared/i18n/use-translation', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, params?: { label?: string }) =>
+      key.startsWith('sidebar.selection.deleteEffect.') ? `${key} ${params?.label}` : key,
+  }),
 }));
 // The conversation store is the SDK's own (the sidebar reads which row streams from it); the
 // hooks that talk to the API are stubbed.
 vi.mock('@gemies/sdk/runtime', async () => ({
   ...(await import('../../../../sdk/src/runtime/conversation-store')),
   ...(await import('@/shared/testing/sdk-runtime-data')),
-  useConversations: (filter?: { kind?: string }) => ({
-    conversations: state.isLoading
-      ? []
-      : filter?.kind === 'gemies'
-        ? state.betweenGemies
-        : state.conversations,
+  useConversations: () => ({
+    conversations: state.isLoading ? [] : state.conversations,
     list: state.isLoading ? undefined : { ids: [] },
     more: vi.fn(),
     hasMore: false,
@@ -143,7 +157,9 @@ vi.mock('@gemies/sdk/runtime', async () => ({
     refresh: vi.fn(),
   }),
   usePrefetchConversation: () => vi.fn(),
-  useDeleteConversation: () => ({ run: vi.fn() }),
+  useDeleteConversation: (options?: { remoteOnly?: boolean }) => ({
+    run: options?.remoteOnly ? state.deleteServerConversation : vi.fn(),
+  }),
   useRenameConversation: () => ({ run: vi.fn(async () => undefined) }),
   // A gemie row's hover reads its thread ahead (`usePrefetchAgentThread`).
   gemieThread: {
@@ -206,11 +222,27 @@ vi.mock('@/features/projects/runtime/collections', async () => {
         pinnedIds: s.pinned,
         favoriteIds: s.favorites,
         togglePin: (id: string) => set((x) => ({ pinned: flip(x.pinned, id) })),
+        setPinned: async (id: string, pinned: boolean) => {
+          await state.setPinned(id, pinned);
+          await set((x) => ({
+            pinned: pinned ? [...new Set([...x.pinned, id])] : x.pinned.filter((key) => key !== id),
+          }));
+        },
         toggleFavorite: (id: string) => set((x) => ({ favorites: flip(x.favorites, id) })),
         createFolder: make('folder'),
         createProject: make('project'),
         updateFolder: (id: string, u: object) => edit(id, (c) => ({ ...c, ...u })),
         updateProject: (id: string, u: object) => edit(id, (c) => ({ ...c, ...u })),
+        deleteCollection: async (id: string) => {
+          const { collections } = store.getState();
+          store.setState({ collections: collections.filter((c) => c.id !== id) });
+          try {
+            await state.deleteCollection(id);
+          } catch (error) {
+            store.setState({ collections });
+            throw error;
+          }
+        },
         deleteFolder: (id: string) =>
           set((x) => ({ collections: x.collections.filter((c) => c.id !== id) })),
         deleteProject: (id: string) =>
@@ -274,13 +306,6 @@ vi.mock('@oxy.so/bloom/icons/RiTimeLine', () => ({ RiTimeLine: () => null }));
 
 vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShell: () => null }));
 vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: vi.fn(async () => true) }));
-vi.mock('@oxy.so/bloom/page-header', async () => {
-  const ReactModule = await import('react');
-  return {
-    PageHeader: ({ leading, actions, ...props }: Record<string, React.ReactNode>) =>
-      ReactModule.createElement('PageHeader', props, leading, actions),
-  };
-});
 vi.mock('@oxy.so/bloom/conversation-sidebar', () => ({
   ConversationSidebar: (props: Record<string, any>) => {
     state.sidebarProps = props;
@@ -299,7 +324,13 @@ vi.mock('@oxy.so/bloom/conversation-sidebar', () => ({
     return React.createElement(
       'Sidebar',
       null,
-      props.header,
+      React.createElement(
+        'SidebarHeader',
+        { title: props.contextualHeader?.title ?? props.logo?.wordmark },
+        props.contextualHeader?.leading,
+        props.contextualHeader?.actions,
+      ),
+      props.beforeTree,
       trees.map((tree) => tree.actions),
       props.after,
       trees.flatMap((tree) => [
@@ -394,9 +425,13 @@ vi.mock('@oxy.so/bloom/typography', async () => {
 });
 
 import { Sidebar } from '../sidebar';
+import { createSidebarSession, type SidebarSession } from '../sidebar-session';
 import { useConversationStore } from '@gemies/sdk/runtime';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useSpacesOpenStore } from '@/features/spaces/runtime/spaces-open-store';
+import { usePinnedGemiesStore } from '@/features/agents/runtime/pinned-gemies-store';
+import { confirm } from '@oxy.so/bloom/surfaces';
+import { toast } from '@oxy.so/bloom/toast';
 
 const NOW = new Date().toISOString();
 
@@ -406,9 +441,9 @@ function chat(id: string): Record<string, unknown> {
 
 let renderer: ReactTestRenderer;
 
-async function mount() {
+async function mount(session?: SidebarSession) {
   await act(async () => {
-    renderer = create(<Sidebar />);
+    renderer = create(<Sidebar session={session} />);
   });
 }
 
@@ -462,7 +497,6 @@ beforeEach(async () => {
   state.storage.clear();
   state.sidebarProps = null;
   state.conversations = [chat('alpha'), chat('beta')];
-  state.betweenGemies = [];
   state.isLoading = false;
   state.isFetchingNextPage = false;
   state.agents = [];
@@ -473,10 +507,22 @@ beforeEach(async () => {
   useConversationStore.setState({ streamingConversationId: null });
   state.collections.setState({ collections: [], pinned: [], favorites: [] });
   await useSpacesOpenStore.getState().loadSpacesOpen('user-a');
+  await usePinnedGemiesStore.getState().loadPinnedGemies('user-a');
   state.replace.mockClear();
   state.push.mockClear();
+  vi.mocked(confirm).mockReset().mockResolvedValue(true);
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
   state.pathname = '/';
-  for (const spy of [state.deleteAgent, state.setStatus, state.shareAgent, state.openEditor]) {
+  for (const spy of [
+    state.deleteAgent,
+    state.deleteServerConversation,
+    state.deleteCollection,
+    state.setPinned,
+    state.setStatus,
+    state.shareAgent,
+    state.openEditor,
+  ]) {
     spy.mockReset();
   }
 });
@@ -587,11 +633,11 @@ describe('the sidebar list', () => {
       expect(collection().checked).toBe(true);
       expect(collection().open).toBe(true);
       expect(collection().items[0].selecting).toBe(true);
-      expect(renderer.root.findByType('PageHeader' as any).props.title).toBe('Work');
+      expect(renderer.root.findByType('SidebarHeader' as any).props.title).toBe('Work');
       await act(async () => collection().onOpenChange(false));
       expect(collection().open).toBe(false);
       expect(collection().checked).toBe(true);
-      const header = renderer.root.findByType('PageHeader' as any);
+      const header = renderer.root.findByType('SidebarHeader' as any);
       await act(async () =>
         menuItem(
           header,
@@ -650,6 +696,8 @@ describe('the sidebar list', () => {
       'agent:a2',
     ]);
     expect(agents.items[1]).toMatchObject({ label: 'Los tres', description: 'Hola a todos' });
+    const indicator = agents.items[1].renderSelectionIndicator({ checked: true, disabled: false });
+    expect(indicator.props).toMatchObject({ checked: true, shape: 'circle', size: 36 });
     expect(chatIds()).toEqual(['alpha']);
     act(() => {
       state.sidebarProps!.onTreeItemPress({ key: 'g1' });
@@ -858,32 +906,17 @@ describe('spaces in the sidebar', () => {
     expect(sections().map((s) => s.key)).toEqual(['agents', 'space:s1', 'chats', 'projects']);
   });
 
-  it('lists what the gemies said to each other in its own section, before Alia’s chats', async () => {
-    state.agents = [agent('a1', 'Pepe', 's1')];
-    state.spaces = [space({ memberAgentIds: ['a1'] })];
-    state.betweenGemies = [
-      {
-        ...chat('pair'),
-        kind: 'gemies',
-        lastMessage: 'It fits two.',
-        members: [
-          { id: 'a1', name: 'Pepe', handle: 'pepe' },
-          { id: 'lumen', name: 'Lumen', handle: 'lumen' },
-        ],
-      },
+  it('keeps internal Gemie chats out of the sidebar and search', async () => {
+    state.conversations = [
+      chat('alpha'),
+      { ...chat('pair'), title: 'Pepe · Lumen', kind: 'gemies', memberAgentIds: ['pepe', 'lumen'] },
     ];
     await mount();
-    expect(sections().map((s) => s.key)).toEqual([
-      'agents',
-      'space:s1',
-      'between-gemies',
-      'chats',
-      'projects',
-    ]);
-    const [row] = sections().find((s) => s.key === 'between-gemies').items;
-    expect(row).toMatchObject({ key: 'pair', label: 'Pepe · Lumen', description: 'It fits two.' });
-    await act(async () => state.sidebarProps!.onTreeItemPress({ key: 'pair' }));
-    expect(state.replace).toHaveBeenCalledWith('/(app)/c/pair');
+    expect(sections().map((s) => s.key)).toEqual(['agents', 'chats', 'projects']);
+    expect(keysOf(sections().find((s) => s.key === 'chats').items)).toEqual(['alpha']);
+
+    await act(async () => state.sidebarProps!.onQueryChange('Lumen'));
+    expect(sections().flatMap((section) => keysOf(section.items ?? []))).not.toContain('pair');
   });
 
   it('keeps the section closed on this account once the person closes it', async () => {
@@ -992,6 +1025,8 @@ describe("a gemie row's menu", () => {
     await mount();
     const { labels } = await openMenu();
     expect(labels).toEqual([
+      'sidebar.selectItem',
+      'sidebar.pinGemie',
       'agents.viewProfile',
       'agents.edit',
       'agents.computer.open',
@@ -1022,7 +1057,12 @@ describe("a gemie row's menu", () => {
     ];
     await mount();
     const { labels } = await openMenu();
-    expect(labels).toEqual(['agents.edit', 'agents.delete']);
+    expect(labels).toEqual([
+      'sidebar.selectItem',
+      'sidebar.pinGemie',
+      'agents.edit',
+      'agents.delete',
+    ]);
   });
 
   it('opens a gemie with no handle at its id', async () => {
@@ -1036,11 +1076,17 @@ describe("a gemie row's menu", () => {
     expect(state.push).toHaveBeenCalledWith('/agents/a1');
   });
 
-  it('offers only its page and share to someone who does not own it', async () => {
+  it('offers viewer actions and pinning to someone who does not own it', async () => {
     state.agents = [mine({ author: 'someone-else' })];
     await mount();
     const { labels } = await openMenu();
-    expect(labels).toEqual(['agents.viewProfile', 'agents.computer.open', 'agents.share']);
+    expect(labels).toEqual([
+      'sidebar.selectItem',
+      'sidebar.pinGemie',
+      'agents.viewProfile',
+      'agents.computer.open',
+      'agents.share',
+    ]);
   });
 
   it('opens the page, the editor and the computer, and shares and pauses the gemie', async () => {
@@ -1085,20 +1131,70 @@ describe("a gemie row's menu", () => {
   });
 });
 
+describe('pinned Gemie shortcuts', () => {
+  const gridProps = () => state.sidebarProps!.beforeTree.props;
+
+  it('pins a Gemie from its menu, opens its existing thread and unpins it', async () => {
+    state.agents = [agent('a1', 'Pepe')];
+    await mount();
+    expect(state.sidebarProps!.beforeTree).toBeUndefined();
+
+    await pressChatMenu('agent:a1', 'sidebar.pinGemie');
+    expect(state.storage.get('alia-pinned-gemies:user-a')).toBe('["a1"]');
+    expect(gridProps().items).toMatchObject([{ id: 'a1', name: 'Pepe' }]);
+    act(() => gridProps().onOpen('a1'));
+    expect(state.push).toHaveBeenCalledWith('/@pepe');
+
+    await pressChatMenu('agent:a1', 'sidebar.unpinGemie');
+    expect(state.sidebarProps!.beforeTree).toBeUndefined();
+    expect(state.collections.getState().pinned).toEqual([]);
+  });
+
+  it('opens Alia from the grid and hides shortcuts during a search', async () => {
+    await mount();
+    await pressChatMenu('gemie:alia', 'sidebar.pinGemie');
+    const grid = gridProps();
+    expect(grid.items).toMatchObject([{ name: 'Alia', isAlia: true, selected: true }]);
+    act(() => grid.onOpen(grid.items[0].id));
+    expect(state.replace).toHaveBeenCalledWith('/(app)');
+
+    await act(async () => state.sidebarProps!.onQueryChange('a title'));
+    expect(state.sidebarProps!.beforeTree).toBeUndefined();
+  });
+});
+
 describe('sidebar row selection', () => {
   const conversationRows = () => sections().find((section) => section.key === 'chats')!.items;
+  const selectionBar = () => renderer.root.findByType('SidebarHeader' as never);
+  const rowIn = (sectionKey: string, key: string) =>
+    sections()
+      .find((section) => section.key === sectionKey)
+      .items.find((item: { key: string }) => item.key === key);
+  const shelf = (id: string, kind: 'project' | 'folder') => ({
+    id,
+    kind,
+    name: 'Planning',
+    conversationIds: ['beta'],
+    isExpanded: true,
+  });
 
-  it('selects one row independently of navigation and exposes its existing menu in PageHeader', async () => {
+  it('selects chats independently of navigation and gives one selected chat its existing options', async () => {
     state.conversations = [chat('c1'), chat('c2')];
     await mount();
+    const initialHeader = selectionBar();
+    expect(initialHeader.props.title).toBe('Gemies');
     const first = conversationRows().find((item: { key: string }) => item.key === 'c1');
-    expect(first.checked).toBe(false);
+    expect(first.checked).toBeUndefined();
+    expect(first.onCheckedChange).toBeUndefined();
     expect(first.contextMenu).toBeDefined();
     expect(first.actions).toBeUndefined();
-    await act(async () => first.onCheckedChange(true));
+    await act(async () => first.onLongPress());
     expect(state.replace).not.toHaveBeenCalled();
     expect(conversationRows().every((item: { selecting: boolean }) => item.selecting)).toBe(true);
-    expect(renderer.root.findByType('PageHeader' as never).props.title).toBe('c1');
+    expect(selectionBar()).toBe(initialHeader);
+    expect(selectionBar().props.title).toBe('c1');
+    expect(state.sidebarProps!.contextualHeader?.title).toBe('c1');
+    expect(state.sidebarProps!.beforeTree).toBeUndefined();
 
     await act(async () =>
       conversationRows()
@@ -1109,8 +1205,14 @@ describe('sidebar row selection', () => {
       conversationRows()
         .filter((item: { checked: boolean }) => item.checked)
         .map((item: { key: string }) => item.key),
-    ).toEqual(['c2']);
-    const header = renderer.root.findByType('PageHeader' as never);
+    ).toEqual(['c1', 'c2']);
+    expect(selectionBar().props.title).toBe('sidebar.selectionCount');
+    expect(menuItem(selectionBar(), 'sidebar.selection.delete')).toBeTruthy();
+    expect(menuItem(selectionBar(), 'sidebar.selection.clear')).toBeTruthy();
+
+    await act(async () => conversationRows()[0].onCheckedChange(false));
+    expect(conversationRows()[1].checked).toBe(true);
+    const header = selectionBar();
     expect(header.props.title).toBe('c2');
     // The selected-row toolbar reuses the same rename/pin/move/delete menu, with its current row.
     expect(menuItem(header, 'sidebar.rename')).toBeTruthy();
@@ -1121,17 +1223,219 @@ describe('sidebar row selection', () => {
         .props.onPress(),
     );
     expect(conversationRows().some((item: { checked: boolean }) => item.checked)).toBe(false);
-    expect(renderer.root.findAllByType('PageHeader' as never)).toHaveLength(0);
+    expect(renderer.root.findByType('SidebarHeader' as never).props.title).toBe('Gemies');
+    expect(state.sidebarProps!.contextualHeader).toBeUndefined();
+  });
+
+  it('combines a Gemie, its pinned shortcut, a chat and a space without duplicating the Gemie', async () => {
+    state.agents = [agent('a1', 'Pepe'), agent('a2', 'Mira', 's1')];
+    state.spaces = [space({ memberAgentIds: ['a2'] })];
+    await mount();
+    await pressChatMenu('agent:a1', 'sidebar.pinGemie');
+    const gemie = () => sections()[0].items.find((row: { key: string }) => row.key === 'agent:a1');
+
+    await pressChatMenu('agent:a1', 'sidebar.selectItem');
+    expect(gemie().checked).toBe(true);
+    expect(selectionBar().props.title).toBe('Pepe');
+
+    const selectSpace = () => renderer.root.findByType('Checkbox' as never);
+    await act(async () => {
+      conversationRows()[0].onCheckedChange(true);
+      selectSpace().props.onCheckedChange(true);
+    });
+    expect(conversationRows()[0].checked).toBe(true);
+    expect(selectSpace().props.checked).toBe(true);
+    const grid = state.sidebarProps!.beforeTree.props;
+    const { selection, items } = grid;
+    const [{ selectionKey }] = items;
+    expect(selection.selectedKeys).toEqual(new Set(['agent:a1', 'alpha', 'space:s1']));
+    expect(selection.selectedKeys.has(selectionKey)).toBe(true);
+
+    await act(async () => selection.setChecked(selectionKey, false));
+    expect(gemie().checked).toBe(false);
+    expect(conversationRows()[0].checked).toBe(true);
+    expect(selectSpace().props.checked).toBe(true);
+    await act(async () => conversationRows()[0].onCheckedChange(false));
+    expect(selectionBar().props.title).toBe('Equipo');
+    expect(menuItem(selectionBar(), 'spaces.rename')).toBeTruthy();
+    expect(state.push).not.toHaveBeenCalled();
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it('confirms a mixed deletion once and uses each item’s own operation', async () => {
+    state.agents = [{ ...agent('a1', 'Pepe', 's1'), author: 'user-a' }];
+    state.spaces = [space({ memberAgentIds: ['a1'] })];
+    state.conversations = [chat('alpha'), chat('beta'), room()];
+    state.collections.setState({ collections: [shelf('p1', 'project')] });
+    useStore.setState({ chatId: { id: 'alpha', from: 'url' } });
+    await mount();
+
+    await act(async () => rowIn('chats', 'alpha').onLongPress());
+    await act(async () => {
+      rowIn('space:s1', 'agent:a1').onCheckedChange(true);
+      renderer.root.findByType('Checkbox' as never).props.onCheckedChange(true);
+      rowIn('projects', 'project:p1').onCheckedChange(true);
+    });
+    await act(async () => menuItem(selectionBar(), 'sidebar.selection.delete').props.onPress());
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destructive: true,
+        description: [
+          'sidebar.selection.deleteEffect.chat alpha',
+          'sidebar.selection.deleteEffect.gemie Pepe',
+          'sidebar.selection.deleteEffect.space Equipo',
+          'sidebar.selection.deleteEffect.project Planning',
+          '',
+          'sidebar.selection.deleteIrreversible',
+        ].join('\n'),
+      }),
+    );
+    expect(state.deleteServerConversation.mock.calls).toEqual([['alpha']]);
+    expect(state.deleteAgent).toHaveBeenCalledWith(expect.objectContaining({ _id: 'a1' }));
+    expect(state.mutations.deleteSpace.mutateAsync.mock.calls).toEqual([['s1']]);
+    expect(state.deleteCollection.mock.calls).toEqual([['p1']]);
+    expect(state.replace).toHaveBeenCalledOnce();
+    expect(state.replace).toHaveBeenCalledWith('/(app)');
+    expect(chatIds()).toContain('beta');
+    expect(toast.success).toHaveBeenCalledWith('sidebar.selection.deleted');
+    expect(selectionBar().props.title).toBe('Gemies');
+  });
+
+  it('clearly limits a mixed selection to real deletion targets and honours cancellation', async () => {
+    state.agents = [
+      { ...agent('hired', 'Hired'), author: 'another' },
+      { ...agent('external', 'External'), author: 'user-a', external: { online: true } },
+    ];
+    await mount();
+    await act(async () => rowIn('agents', 'gemie:alia').onLongPress());
+    await act(async () => {
+      rowIn('agents', 'agent:hired').onCheckedChange(true);
+      rowIn('agents', 'agent:external').onCheckedChange(true);
+    });
+    expect(menuItem(selectionBar(), 'sidebar.selection.clear')).toBeTruthy();
+    expect(selectionBar().findAllByType('MenuItem' as never)).toHaveLength(1);
+
+    await act(async () => rowIn('chats', 'alpha').onCheckedChange(true));
+    vi.mocked(confirm).mockResolvedValueOnce(false);
+    const pressDelete = () =>
+      act(async () => menuItem(selectionBar(), 'sidebar.selection.deleteItems').props.onPress());
+    await pressDelete();
+    expect(state.deleteServerConversation).not.toHaveBeenCalled();
+    expect(rowIn('chats', 'alpha').checked).toBe(true);
+    await pressDelete();
+
+    expect(state.deleteServerConversation.mock.calls).toEqual([['alpha']]);
+    expect(state.deleteAgent).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        description: [
+          'sidebar.selection.deleteEffect.chat alpha',
+          '',
+          'sidebar.selection.deleteIrreversible',
+        ].join('\n'),
+      }),
+    );
+    expect(
+      ['gemie:alia', 'agent:hired', 'agent:external'].every((key) => rowIn('agents', key).checked),
+    ).toBe(true);
+  });
+
+  it('keeps a failed folder selected after its optimistic removal is rolled back', async () => {
+    state.collections.setState({ collections: [shelf('f1', 'folder')] });
+    let refuse = () => {};
+    state.deleteCollection.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new Error('Could not delete the folder'));
+        }),
+    );
+    await mount();
+    await act(async () => rowIn('chats', 'alpha').onLongPress());
+    await act(async () => rowIn('projects', 'folder:f1').onCheckedChange(true));
+    await act(async () => menuItem(selectionBar(), 'sidebar.selection.delete').props.onPress());
+
+    expect(rowIn('projects', 'folder:f1')).toBeUndefined();
+    await act(async () => refuse());
+
+    expect(state.deleteServerConversation.mock.calls).toEqual([['alpha']]);
+    expect(state.deleteCollection.mock.calls).toEqual([['f1']]);
+    expect(rowIn('projects', 'folder:f1').checked).toBe(true);
+    expect(rowIn('chats', 'alpha').checked).toBe(false);
+    expect(selectionBar().props.title).toBe('Planning');
+    expect(toast.error).toHaveBeenCalledWith('sidebar.selection.deletePartial');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('sets the requested pin state without toggling chats that already have it', async () => {
+    state.collections.setState({ pinned: ['alpha'] });
+    await mount();
+    const selectBoth = async () => {
+      await act(async () => rowIn('chats', 'alpha').onLongPress());
+      await act(async () => rowIn('chats', 'beta').onCheckedChange(true));
+    };
+    await selectBoth();
+    await act(async () => menuItem(selectionBar(), 'sidebar.selection.pinChats').props.onPress());
+
+    expect(state.setPinned.mock.calls).toEqual([['beta', true]]);
+    expect(state.collections.getState().pinned).toEqual(['alpha', 'beta']);
+    expect(selectionBar().props.title).toBe('Gemies');
+
+    state.setPinned.mockClear();
+    state.setPinned.mockRejectedValueOnce(new Error('Could not unpin'));
+    await selectBoth();
+    await act(async () => menuItem(selectionBar(), 'sidebar.selection.unpinChats').props.onPress());
+
+    expect(state.setPinned.mock.calls).toEqual([
+      ['alpha', false],
+      ['beta', false],
+    ]);
+    expect(state.collections.getState().pinned).toEqual(['alpha']);
+    expect(rowIn('chats', 'alpha').checked).toBe(true);
+    expect(rowIn('chats', 'beta').checked).toBe(false);
+    expect(toast.error).toHaveBeenCalledWith('sidebar.selection.unpinPartial');
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('reopens the native drawer with its search and selection, isolated from another account', async () => {
+    const session = createSidebarSession();
+    state.conversations = [chat('match-a'), chat('match-b'), chat('other')];
+    await mount(session);
+    await act(async () => {
+      state.sidebarProps!.onSearchOpenChange(true);
+      state.sidebarProps!.onQueryChange('match');
+    });
+    await pressChatMenu('match-a', 'sidebar.selectChat');
+    await act(async () => rowIn('chats', 'match-b').onCheckedChange(true));
+    await act(async () => renderer.unmount());
+    await mount(session);
+    expect(state.sidebarProps).toMatchObject({ searchOpen: true, query: 'match' });
+    expect(chatIds()).toEqual(['match-a', 'match-b']);
+    expect(chatItems().every((item) => item.checked)).toBe(true);
+
+    await act(async () => renderer.unmount());
+    await mount(createSidebarSession());
+    expect(state.sidebarProps).toMatchObject({ searchOpen: false, query: '' });
+    expect(chatIds()).toContain('other');
+    expect(chatItems().some((item) => item.checked)).toBe(false);
   });
 
   it('leaves selection when the sidebar search changes', async () => {
     state.conversations = [chat('c1'), chat('c2')];
     await mount();
-    await act(async () => conversationRows()[0].onCheckedChange(true));
+    const first = conversationRows()[0];
+    let menu!: ReactTestRenderer;
+    await act(async () => {
+      menu = create(first.contextMenu);
+    });
+    await act(async () => menuItem(menu.root, 'sidebar.selectChat').props.onPress());
+    await act(async () => menu.unmount());
     await act(async () => state.sidebarProps!.onQueryChange('c2'));
     expect(conversationRows().map((item: { key: string }) => item.key)).toEqual(['c2']);
-    expect(conversationRows()[0].checked).toBe(false);
-    expect(conversationRows()[0].selecting).toBe(false);
-    expect(renderer.root.findAllByType('PageHeader' as never)).toHaveLength(0);
+    expect(conversationRows()[0].checked).toBeUndefined();
+    expect(conversationRows()[0].onCheckedChange).toBeUndefined();
+    expect(renderer.root.findByType('SidebarHeader' as never).props.title).toBe('Gemies');
+    expect(state.sidebarProps!.contextualHeader).toBeUndefined();
   });
 });

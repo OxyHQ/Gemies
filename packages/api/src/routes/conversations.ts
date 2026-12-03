@@ -1,4 +1,6 @@
 import { parseHeldReaction, parseReaction } from '../domain/message-reactions.js';
+import { InvalidChatMedia, normalizeChatMedia, pollOptionId } from '../lib/chat/media.js';
+import { setPollVote } from '../db/chat/pollRepository.js';
 import { ReactionMutationConflict } from '../db/chat/reactionRepository.js';
 import { applyConversationReaction } from '../lib/chat/reactions/mutation.js';
 import { publishConversationReaction } from '../lib/chat/reactions/bus.js';
@@ -29,6 +31,7 @@ import {
   upsertConversation,
 } from '../db/chat/conversationRepository.js';
 import {
+  countMessages,
   deleteMessages,
   listMessages,
   replaceMessages,
@@ -489,6 +492,10 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
     const userId = localAccountId;
 
     const conversationId = String(req.params.id);
+    const exchange = z.uuid().optional().safeParse(req.query.chainId);
+    if (!exchange.success) return res.status(400).json({ error: 'Invalid exchange id' });
+    const exchangeId = exchange.data;
+    const summaryOnly = req.query.summary === '1';
     // Before the reads, for the reason the list gives.
     const realtimeSeq = await accountEventHead(getDb(), userId);
     const conversation = await findConversation(getDb(), userId, conversationId);
@@ -498,13 +505,22 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
     }
 
     const [rows, [summary]] = await Promise.all([
-      listMessages(getDb(), userId, conversationId),
+      summaryOnly ? null : listMessages(getDb(), userId, conversationId, exchangeId),
       summarizeConversations(getDb(), userId, [conversation]),
     ]);
+    if (exchangeId !== undefined && summary.kind !== 'gemies') {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    const messageCount =
+      summaryOnly && summary.kind === 'gemies'
+        ? await countMessages(getDb(), userId, conversationId, exchangeId)
+        : undefined;
 
     res.json({
       ...summary,
-      messages: toClientMessages(rows),
+      ...(exchangeId === undefined ? {} : { chainId: exchangeId }),
+      ...(messageCount === undefined ? {} : { messageCount }),
+      ...(rows === null ? {} : { messages: toClientMessages(rows) }),
       realtimeSeq,
     });
   } catch (error: unknown) {
@@ -533,6 +549,7 @@ router.post('/', authenticateTokenOrApiKey, async (req: Request, res: Response) 
     }
 
     // Anything that is not recognisably a message is dropped, as before.
+    normalizeChatMedia(messages);
     const validMessages = messages.flatMap((message: unknown) => {
       const whitelisted = messageFromBody(message);
       return whitelisted === null ? [] : [whitelisted];
@@ -589,10 +606,37 @@ router.post('/', authenticateTokenOrApiKey, async (req: Request, res: Response) 
       updatedAt: conversation.updatedAt,
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidChatMedia) return res.status(400).json({ error: error.message });
     log.chat.error({ err: error }, 'Error saving conversation');
     res.status(500).json({ error: 'Failed to save conversation' });
   }
 });
+
+router.post(
+  '/:id/messages/:messageId/poll-vote',
+  authenticateToken,
+  async (req: Request<{ id: string; messageId: string }>, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const { id, messageId } = req.params;
+      const input = z.object({ optionId: pollOptionId.nullable() }).strict().safeParse(req.body);
+      if (!input.success)
+        return res.status(400).json({ error: 'Supply an option ID, or null to clear the vote.' });
+      if (await isGemieConversation(getDb(), userId, id))
+        return res.status(403).json(BETWEEN_GEMIES);
+      const result = await setPollVote(getDb(), userId, id, messageId, input.data.optionId);
+      if (result.status === 'missing') return res.status(404).json({ error: 'Poll not found' });
+      if (result.status === 'invalid')
+        return res.status(400).json({ error: 'Unknown poll option' });
+      if (result.changed) void publishConversation(userId, id, { reload: true });
+      return res.json({ messageId, poll: result.poll });
+    } catch (error) {
+      log.chat.error({ err: error }, 'Error voting on a conversation poll');
+      return res.status(500).json({ error: 'Failed to vote on poll' });
+    }
+  },
+);
 
 // React to a message with an emoji; the same emoji again takes it back.
 router.post(

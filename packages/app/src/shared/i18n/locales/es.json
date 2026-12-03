@@ -42,6 +42,42 @@
     "socialLoginSoon": "El inicio de sesión con {{provider}} estará disponible pronto"
   },
   "settings": {
+    "devices": {
+      "title": "Dispositivos",
+      "thisDevice": "Este dispositivo",
+      "connect": "Conectar este móvil",
+      "connectInfo": "Elige qué Gemies pueden usar este móvil mientras Gemies está abierto.",
+      "paired": "Dispositivos conectados",
+      "empty": "Aún no hay dispositivos conectados",
+      "emptyInfo": "Abre Gemies en tu móvil para conectarlo.",
+      "permissions": "Permisos del dispositivo",
+      "agents": "Gemies autorizados",
+      "noAgents": "Crea un Gemie para darle acceso.",
+      "details": "Información del dispositivo",
+      "model": "Modelo",
+      "os": "Sistema operativo",
+      "seen": "Última conexión",
+      "added": "Conectado el",
+      "disconnect": "Desconectar dispositivo",
+      "confirm": "¿Desconectar {{name}}?",
+      "confirmInfo": "Sus Gemies perderán el acceso a este dispositivo.",
+      "failed": "No se pudo actualizar el acceso al dispositivo. Vuelve a intentarlo.",
+      "loadFailed": "No se pudieron cargar los dispositivos.",
+      "grantFailed": "El permiso no está disponible. Puedes consultar el acceso de Gemies en los ajustes del sistema.",
+      "openSettings": "Abrir ajustes del sistema",
+      "remote": "Gestiona los permisos desde la app de Gemies de este dispositivo.",
+      "foreground": "El móvil recibe solicitudes mientras Gemies está abierto en primer plano.",
+      "contacts": "Contactos",
+      "contactsInfo": "Buscar un contacto por nombre y consultar sus teléfonos.",
+      "calls": "Llamadas",
+      "callsInfo": "Abrir el marcador con un número. Tú inicias la llamada.",
+      "location": "Ubicación",
+      "locationInfo": "Compartir tu ubicación actual cuando te la pidan.",
+      "calendar": "Calendario",
+      "calendarInfo": "Consultar los eventos de un intervalo de hasta una semana.",
+      "messages": "Mensajes",
+      "messagesInfo": "Preparar un SMS en tu aplicación de mensajes. Tú lo envías."
+    },
     "title": "Configuración",
     "subtitle": "Personaliza las respuestas de Alia según tus preferencias",
     "quickAccess": "ACCESO RÁPIDO",
@@ -430,7 +466,51 @@
     "newChat": "Nueva conversación",
     "agents": "Gemies",
     "betweenGemies": "Entre gemies",
+    "selectChat": "Seleccionar chat",
+    "selectItem": "Seleccionar",
+    "selectionCount": "{{count}} seleccionados",
+    "selection": {
+      "options": "Opciones de selección",
+      "clear": "Cancelar selección",
+      "pinChats": "Fijar chats",
+      "unpinChats": "Desfijar chats",
+      "pinned": { "one": "Hay 1 chat fijado.", "other": "Hay {{count}} chats fijados." },
+      "unpinned": { "one": "Se desfijó 1 chat.", "other": "Se desfijaron {{count}} chats." },
+      "pinFailed": {
+        "one": "No se pudo fijar 1 chat.",
+        "other": "No se pudieron fijar {{count}} chats."
+      },
+      "unpinFailed": {
+        "one": "No se pudo desfijar 1 chat.",
+        "other": "No se pudieron desfijar {{count}} chats."
+      },
+      "pinPartial": "Se fijaron {{completed}}. Falló al fijar {{failed}}.",
+      "unpinPartial": "Se desfijaron {{completed}}. Falló al desfijar {{failed}}.",
+      "delete": "Eliminar selección",
+      "deleteItems": { "one": "Eliminar 1 elemento", "other": "Eliminar {{count}} elementos" },
+      "deleteTitle": { "one": "¿Eliminar 1 elemento?", "other": "¿Eliminar {{count}} elementos?" },
+      "deleteEffect": {
+        "chat": "• Chat «{{label}}» y sus mensajes",
+        "gemie": "• Gemie «{{label}}», sus memorias y su bandeja de entrada",
+        "space": "• Espacio «{{label}}» y su conversación General. Los Gemies restantes vuelven a tu lista.",
+        "project": "• Proyecto «{{label}}». Sus chats restantes vuelven a Chats.",
+        "folder": "• Carpeta «{{label}}». Sus chats restantes vuelven a Chats."
+      },
+      "deleteIrreversible": "Esta acción no se puede deshacer.",
+      "deleted": { "one": "Se eliminó 1 elemento.", "other": "Se eliminaron {{count}} elementos." },
+      "deleteFailed": {
+        "one": "No se pudo eliminar 1 elemento.",
+        "other": "No se pudieron eliminar {{count}} elementos."
+      },
+      "deletePartial": "Se eliminaron {{deleted}}. Falló la eliminación de {{failed}}."
+    },
     "yourGemies": "Tus Gemies",
+    "openConversation": "Abrir conversación",
+    "pinnedGemies": "Gemies fijados",
+    "pinGemie": "Fijar Gemie",
+    "unpinGemie": "Desfijar Gemie",
+    "gemiePinLimit": "Puedes fijar hasta {{count}} Gemies",
+    "gemiePinFailed": "No se pudieron guardar tus Gemies fijados",
     "library": "Biblioteca",
     "automations": "Automatizaciones",
     "skills": "Habilidades",
@@ -608,8 +688,20 @@
     "feedbackFailed": "No se ha podido guardar tu opinión.",
     "today": "Hoy",
     "yesterday": "Ayer",
+    "selectMessage": "Seleccionar mensaje",
+    "selectMessagePreview": "Seleccionar mensaje: %{text}",
+    "copySelectedMessages": "Copiar mensajes seleccionados",
+    "cancelMessageSelection": "Cancelar selección",
+    "selectedMessages": { "one": "%{count} seleccionado", "other": "%{count} seleccionados" },
+    "dateAndTime": "%{date}, %{time}",
+    "newMessages": "Mensajes nuevos",
     "newStretch": "Conversación nueva",
     "betweenGemiesNotice": "Conversación entre Gemies. Solo lectura.",
+    "betweenGemiesTitle": "Conversación entre Gemies",
+    "gemiesExchangeWith": "%{caption} con %{partner}",
+    "gemiesPartnerCount": "%{count} Gemies",
+    "gemiesMessageCount": { "one": "%{count} mensaje", "other": "%{count} mensajes" },
+    "betweenGemiesLoadFailed": "No se pudo cargar esta conversación",
     "gemiesTalking": "%{from} está hablando con %{to}…",
     "gemiesTalked": "%{from} habló con %{to}",
     "gemieWriting": "%{name} está escribiendo…",
@@ -627,6 +719,7 @@
     "searchThreadEmpty": "No hay coincidencias.",
     "searchThreadFailed": "No se pudo buscar.",
     "searchThreadYou": "Tú",
+    "openDirectChatWith": "Abrir chat directo con {{name}}",
     "searchThreadAgent": "Gemie",
     "backToLatest": "Volver a lo último",
     "actionApproval": {
@@ -683,7 +776,16 @@
     "blockFailed": "Esta parte de la respuesta no se ha podido mostrar.",
     "readAloud": "Leer en voz alta",
     "generateAudio": "Generar audio",
+    "poll": {
+      "removeVote": "Retirar mi voto",
+      "voteFailed": "No se ha podido guardar tu voto. Inténtalo de nuevo."
+    },
+    "contact": {
+      "call": "Llamar",
+      "email": "Correo"
+    },
     "attachment": {
+      "file": "Archivo adjunto",
       "photo": "Foto",
       "sticker": "Sticker",
       "voice": "Nota de voz",
@@ -1232,9 +1334,12 @@
     "failedToReset": "Error al restablecer la contraseña. Por favor, intenta de nuevo."
   },
   "chatHeader": {
+    "conversationMenu": "Conversación",
+    "sharingMenu": "Compartir",
     "chatActions": "Acciones del chat",
     "inThisConversation": "En esta conversación",
     "editNamed": "Editar a {{name}}",
+    "contextNamed": "Contexto de {{name}}",
     "startGroup": "Iniciar un chat de grupo",
     "agentTerminal": "Terminal del Gemie",
     "export": "Exportar",
@@ -1290,6 +1395,26 @@
     "open": "Abrir"
   },
   "agents": {
+    "context": {
+      "title": "Contexto",
+      "close": "Cerrar contexto",
+      "signIn": "Inicia sesión para ver el contexto de este Gemie.",
+      "external": "El contexto de este Gemie se gestiona desde el agente que se ejecuta en su ordenador conectado.",
+      "autoSave": "Los cambios en las instrucciones y las habilidades se guardan automáticamente.",
+      "instructions": "Instrucciones",
+      "instructionsPlaceholder": "Describe cómo debe trabajar y responder este Gemie",
+      "privateInstructions": "Solo las personas que gestionan este Gemie pueden ver sus instrucciones.",
+      "aliaInstructions": "Oxy gestiona las instrucciones de Alia.",
+      "memory": "Memoria",
+      "manageMemory": "Gestionar la memoria de Alia",
+      "skills": {
+        "title": "Habilidades",
+        "private": "Cambiar las habilidades asignadas requiere permiso para gestionar este Gemie.",
+        "empty": "No hay habilidades disponibles.",
+        "loadFailed": "No se pudieron cargar tus habilidades instaladas.",
+        "manage": "Explorar y gestionar habilidades"
+      }
+    },
     "createViaChat": "Quiero crear un Gemie nuevo. ¿Me ayudas?",
     "byAuthor": "de {{name}}",
     "viewAll": "Ver todo",
@@ -1642,6 +1767,8 @@
       "memory": {
         "title": "Lo que recuerda",
         "empty": "{{name}} no recuerda nada de ti.",
+        "unavailable": "No tienes recuerdos accesibles con este Gemie.",
+        "loadFailed": "No se pudo cargar este recuerdo.",
         "edit": "Editar",
         "content": "Lo que recuerda",
         "type": "Tipo",
@@ -1856,6 +1983,15 @@
       "transcription-rejected": "No se pudo transcribir esa grabación",
       "transcription-failed": "Falló el dictado: inténtalo de nuevo"
     },
+    "call": {
+      "start": "Iniciar llamada de voz",
+      "dialing": "Llamando…",
+      "audio": "Audio",
+      "minimize": "Minimizar llamada",
+      "restore": "Volver a la llamada",
+      "muteOutput": "Silenciar el audio de la llamada",
+      "unmuteOutput": "Activar el audio de la llamada"
+    },
     "controls": {
       "connecting": "Conectando…",
       "reconnecting": "Reconectando…",
@@ -2052,6 +2188,26 @@
     }
   },
   "composer": {
+    "rich": {
+      "poll": "Encuesta",
+      "contact": "Contacto",
+      "location": "Ubicación",
+      "question": "Pregunta",
+      "option": "Opción {{count}}",
+      "removeOption": "Quitar la opción {{count}}",
+      "addOption": "Añadir opción",
+      "name": "Nombre",
+      "phone": "Número de teléfono",
+      "email": "Correo electrónico",
+      "contactHint": "Introduce un teléfono, un correo electrónico o ambos.",
+      "latitude": "Latitud",
+      "longitude": "Longitud",
+      "title": "Nombre del lugar (opcional)",
+      "address": "Dirección (opcional)",
+      "locationHint": "Introduce una latitud entre −90 y 90 y una longitud entre −180 y 180.",
+      "openFailed": "No se pudo abrir el formulario. Vuelve a intentarlo.",
+      "sendFailed": "No se pudo enviar el mensaje. Vuelve a intentarlo."
+    },
     "message": "Mensaje",
     "addMenu": "Añadir al chat",
     "camera": "Cámara",
@@ -2092,6 +2248,12 @@
     "placeholder": "Pregúntale lo que quieras a {{name}}",
     "editPlaceholder": "Edita tu mensaje",
     "editingMessage": "Editando mensaje",
+    "replyingTo": "Respondiendo a {{name}}",
+    "replyingToSelf": "Respondiendo a tu mensaje",
+    "insertEmoji": "Insertar emoji",
+    "searchEmoji": "Buscar emoji",
+    "noEmojiFound": "No se encontraron emojis",
+    "cancelReply": "Cancelar respuesta",
     "cancelEdit": "Cancelar",
     "powerLevel": "Potencia"
   },
@@ -2395,14 +2557,6 @@
     "metaDescription": "Crea tus Gemies y haz que trabajen juntos. Los Gemies son compañeros de IA a tu medida, y Alia es uno de ellos.",
     "aliaTagline": "La asistente de Oxy, uno de tus Gemies",
     "chatWith": "Hablar con {{name}}"
-  },
-  "models": {
-    "localInvite": {
-      "title": "Modelos en tu propio ordenador",
-      "body": "Si tienes Ollama, LM Studio o similar, tus Gemies pueden responder con ellos. No se toca tu máquina hasta que digas que sí.",
-      "accept": "Buscarlos",
-      "decline": "Ahora no"
-    }
   },
   "gemie": {
     "accounts": {

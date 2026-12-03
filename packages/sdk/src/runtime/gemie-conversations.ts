@@ -3,9 +3,8 @@
  *
  * A gemie writes to another with `sendMessage`: the message goes into the conversation the two of
  * them have for this person, and the call's result names it (`conversationId`, both gemies, the
- * chain it started). The person's chat draws that call as a card — "Pepe is talking to Lumen…" —
- * that follows the chain live over the conversation's `room` frames on the realtime socket and opens the
- * whole conversation, read-only. Pure: the card and its hook are `GemieConversationCard`.
+ * chain it started). The person's chat links to that read-only transcript and uses the
+ * conversation's `room` frames to show when a participant is replying.
  */
 
 import type { RoomEvent } from './room-events';
@@ -15,6 +14,12 @@ import type { Message, ToolInvocation } from './types';
 export const SEND_MESSAGE_TOOL = 'sendMessage';
 
 type Agent = NonNullable<Message['agentInfo']>;
+
+/** The transcript to open. Old links with only a conversation id show the whole pair. */
+export interface GemieExchangeAddress {
+  readonly conversationId: string;
+  readonly chainId?: string;
+}
 
 /** What a `sendMessage` call says about the conversation it wrote in. */
 export interface GemieConversationCall {
@@ -63,20 +68,23 @@ export function gemieConversationOf(call: ToolInvocation): GemieConversationCall
   };
 }
 
-/**
- * The conversation's row moved (the realtime `conversation` frame every stored message is): its
- * last line is the last thing either of them said — the first message included, which no turn
- * streams.
- */
-export function foldGemieConversationRow(
-  live: GemieConversationLive,
-  row: { readonly id: string; readonly lastMessage: string | null },
-  conversationId: string,
-): GemieConversationLive {
-  const line = row.lastMessage?.trim() ?? '';
-  return row.id !== conversationId || line === '' || line === live.lastLine
-    ? live
-    : { ...live, lastLine: line };
+/** One link per distinct exchange. A historic pair-wide link already includes all its chains. */
+export function distinctGemieExchanges(calls: readonly GemieConversationCall[]) {
+  const valid = calls.filter(
+    (call): call is GemieConversationCall & { conversationId: string } =>
+      call.conversationId !== null && call.error === null,
+  );
+  const wholePairs = new Set(
+    valid.filter((call) => call.chainId === null).map((call) => call.conversationId),
+  );
+  const seen = new Set<string>();
+  return valid.filter((call) => {
+    if (call.chainId !== null && wholePairs.has(call.conversationId)) return false;
+    const key = JSON.stringify([call.conversationId, call.chainId]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** What the card knows of the conversation while it watches it. */
@@ -85,8 +93,6 @@ export interface GemieConversationLive {
   readonly talking: boolean;
   /** Who is writing right now, if anybody. */
   readonly speaking: Agent | null;
-  /** The last thing either of them said while the card watched. */
-  readonly lastLine: string | null;
 }
 
 /**
@@ -105,15 +111,8 @@ export function foldGemieConversationEvent(
   switch (event.event) {
     case 'alia.agent_start':
       return { ...live, talking: true, speaking: agentOf(data.agent) };
-    case 'alia.agent_end': {
-      const content =
-        data.status === 'completed' && typeof data.content === 'string' ? data.content.trim() : '';
-      return content === ''
-        ? live.speaking === null
-          ? live
-          : { ...live, speaking: null }
-        : { ...live, speaking: null, lastLine: content };
-    }
+    case 'alia.agent_end':
+      return live.speaking === null ? live : { ...live, speaking: null };
     case 'group.idle':
       return { ...live, talking: false, speaking: null };
     default:

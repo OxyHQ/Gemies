@@ -23,6 +23,8 @@ vi.mock('react-native', async () => {
       ReactModule.createElement('View', props, children),
   };
 });
+vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
+vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
 vi.mock('@oxy.so/bloom/composer-panel', () => ({
   ComposerPill: (props: Record<string, unknown>) => {
     panel.props = props;

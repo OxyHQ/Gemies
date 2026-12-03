@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { ComposerPill } from '@oxy.so/bloom/composer-panel';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const panel = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
 const toastError = vi.hoisted(() => vi.fn());
 const loader = vi.hoisted(() => ({ phase: null as string | null }));
+const richFormModule = vi.hoisted(() => ({
+  loading: undefined as Promise<void> | undefined,
+  started: undefined as (() => void) | undefined,
+}));
 
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
@@ -27,6 +32,14 @@ vi.mock('react-native', async () => {
       ReactModule.createElement('View', props, children),
   };
 });
+vi.mock('../../src/components/RichMessageForm', async () => {
+  richFormModule.started?.();
+  await richFormModule.loading;
+  const { createElement } = await import('react');
+  return { default: (props: Record<string, unknown>) => createElement('RichMessageForm', props) };
+});
+vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
+vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
 vi.mock('@oxy.so/bloom/composer-panel', () => ({
   ComposerPill: (props: Record<string, unknown>) => {
     panel.props = props;
@@ -165,6 +178,42 @@ describe('the composer while a turn runs', () => {
     mount({ busy: true });
     expect(loader.phase).toBe('streaming');
     expect(panel.props).toMatchObject({ busy: true, surface: false, frosted: true });
+  });
+
+  it('lets Bloom place the emoji control and trace just the middle chat capsule', () => {
+    const send = vi.fn();
+    const stop = vi.fn();
+    mount({ layout: 'chat', value: 'Un mensaje más', busy: true, onSubmit: send, onStop: stop });
+    const props = panel.props as React.ComponentProps<typeof ComposerPill>;
+    expect(props).toMatchObject({ busy: false, disabled: false });
+    expect(props.onStop).toBeUndefined();
+    props.onSubmit?.('Un mensaje más');
+    expect(send).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+    expect(loader.phase).toBeNull();
+    const insert = vi.fn();
+    const button = props.renderEmojiPicker!(insert) as React.ReactElement<{
+      insertEmoji: typeof insert;
+    }>;
+    expect(button.props.insertEmoji).toBe(insert);
+    const surface = props.renderChatSurface!('draft', 23) as React.ReactElement;
+    expect(surface.props).toMatchObject({ phase: 'streaming', radius: 23, children: 'draft' });
+  });
+
+  it('gives a compact group prompt its own accessible name', () => {
+    mount({ layout: 'chat', placeholder: 'Message', inputLabel: 'Message the group' });
+    expect(panel.props).toMatchObject({
+      placeholder: 'Message',
+      compactPlaceholder: 'Message',
+      labels: { message: 'Message the group' },
+    });
+  });
+
+  it('keeps the Alia composer on its own prompt controls', () => {
+    mount({ layout: 'pill' });
+    expect(panel.props?.renderEmojiPicker).toBeUndefined();
+    expect(panel.props?.renderChatSurface).toBeUndefined();
+    expect(loader.phase).toBe('idle');
   });
 
   it('leaves the loader dark when idle', () => {
@@ -447,4 +496,135 @@ describe('a file that could not be read', () => {
       },
     ]);
   });
+});
+
+it.each(['chat', 'pill'] as const)(
+  'uses Bloom’s reply banner and keeps the placement of the %s layout',
+  (layout) => {
+    const onCancel = vi.fn();
+    mount({
+      value: 'Already typing',
+      layout,
+      replyTo: { messageId: 'm1', role: 'assistant', authorName: 'Mira', text: '' },
+      onCancelReply: onCancel,
+    });
+    const standalone = renderer?.root.findAllByType('ComposerBanner' as never) ?? [];
+    expect(standalone).toHaveLength(layout === 'chat' ? 0 : 1);
+    const banner =
+      layout === 'chat'
+        ? (panel.props?.replyPreview as React.ReactElement<{ onClose(): void }>)
+        : standalone[0];
+    expect(banner?.props).toMatchObject({
+      kind: 'reply',
+      title: 'Replying to Mira',
+      preview: 'Attachment',
+      closeLabel: 'Cancel reply',
+    });
+    expect(panel.props?.value).toBe('Already typing');
+    act(() => banner?.props.onClose());
+    expect(onCancel).toHaveBeenCalledOnce();
+  },
+);
+
+describe('rich message menu', () => {
+  const hostMenu = [{ label: 'Files', rows: [{ id: 'file', label: 'File', icon: () => null }] }];
+
+  it('preserves the host menu and text draft and adds card actions to chat', () => {
+    const onSelect = vi.fn();
+    const changeDraft = vi.fn();
+    mount({
+      layout: 'chat',
+      value: 'Working draft',
+      onValueChange: changeDraft,
+      onSendRichMessage: vi.fn(),
+      addMenu: hostMenu,
+      onAddMenuSelect: onSelect,
+      richMessageScope: 'c1',
+    });
+    const props = panel.props as React.ComponentProps<typeof ComposerPill>;
+    expect(props.addMenu?.[0]).toBe(hostMenu[0]);
+    expect(props.addMenu?.[1]?.rows.map((r) => r.label)).toEqual(['Poll', 'Contact', 'Location']);
+    props.onAddMenuSelect?.('file');
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('file');
+    expect(changeDraft).not.toHaveBeenCalled();
+    expect(props.value).toBe('Working draft');
+  });
+
+  it('discards a cold form request when its chat closes before the import finishes', async () => {
+    const props = {
+      layout: 'chat' as const,
+      value: 'Draft',
+      onValueChange: vi.fn(),
+      onSubmit: vi.fn(),
+      onSendRichMessage: vi.fn(),
+    };
+    const started = Promise.withResolvers<void>();
+    const loading = Promise.withResolvers<void>();
+    richFormModule.started = started.resolve;
+    richFormModule.loading = loading.promise;
+    const choose = (id: string) =>
+      (panel.props as React.ComponentProps<typeof ComposerPill>).onAddMenuSelect?.(id);
+    const forms = () => renderer!.root.findAllByType('RichMessageForm' as never);
+    try {
+      mount({ ...props, richMessageScope: 'old' });
+      act(() => choose('gemies-share-poll'));
+      await started.promise;
+      expect(forms()).toHaveLength(0);
+      act(() => renderer!.update(<GemieComposer {...props} richMessageScope="new" />));
+    } finally {
+      await act(async () => {
+        loading.resolve();
+        await vi.dynamicImportSettled();
+      });
+      richFormModule.loading = undefined;
+      richFormModule.started = undefined;
+    }
+    expect(forms()).toHaveLength(0);
+    await act(async () => choose('gemies-share-contact'));
+    expect(forms().map((entry) => entry.props.kind)).toEqual(['contact']);
+    expect(props.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('discards a form on navigation without an earlier completion dismissing the next form', async () => {
+    const props = {
+      layout: 'chat' as const,
+      value: 'Keep this text',
+      onValueChange: vi.fn(),
+      onSubmit: vi.fn(),
+      onSendRichMessage: vi.fn(),
+    };
+    mount({ ...props, richMessageScope: 'first' });
+    const choose = async (id: string) => {
+      await act(async () => {
+        (panel.props as React.ComponentProps<typeof ComposerPill>).onAddMenuSelect?.(id);
+      });
+    };
+    const forms = () => renderer!.root.findAllByType('RichMessageForm' as never);
+    await choose('gemies-share-poll');
+    const closeFirst = forms()[0]!.props.onClose;
+    act(() => renderer!.update(<GemieComposer {...props} richMessageScope="second" />));
+    expect(forms()).toHaveLength(0);
+    await choose('gemies-share-location');
+    act(() => {
+      closeFirst();
+    });
+    expect(forms()[0]?.props.kind).toBe('location');
+    act(() => {
+      forms()[0]!.props.onClose();
+    });
+    expect(forms()).toHaveLength(0);
+    expect(props.onValueChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['pill', 'chat'] as const)(
+    'keeps the host menu alone for %s without an eligible handler',
+    (layout) => {
+      mount({
+        layout,
+        addMenu: hostMenu,
+        onSendRichMessage: layout === 'pill' ? vi.fn() : undefined,
+      });
+      expect(panel.props?.addMenu).toBe(hostMenu);
+    },
+  );
 });

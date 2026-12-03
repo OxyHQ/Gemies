@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-native', async () => ({
+  ...(await import('../support/style-stubs')).reactNativeStyles,
+  View: 'View',
+}));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({ parseAvatarCharacter: (value: unknown) => value }));
-vi.mock('@oxy.so/bloom/agent-reply', () => ({ AgentProfile: () => null }));
+vi.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: () => null }));
+vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   useAvatarJoin: () => [],
   // Bloom's own: a merge into `route.to`, one per agent.

@@ -11,7 +11,7 @@ type PersistedLocalRuntimeState = Record<string, unknown> & {
  * `enabled: false` could only be persisted after the person turned discovery
  * off, so asking again would erase an opt-out. `true` was the automatic
  * default, and an absent value carries no decision, so both still need the new
- * consent prompt.
+ * opt-in from Settings.
  */
 export function migrateLocalRuntimeState(persisted: unknown): PersistedLocalRuntimeState {
   const state: PersistedLocalRuntimeState =

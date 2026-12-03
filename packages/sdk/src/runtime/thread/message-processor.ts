@@ -25,9 +25,9 @@ export interface ProcessedMessage {
 /** A tag that stands alone: `[NAME …]`, with or without the `ALIA_` prefix. */
 const tag = (rest: string) => new RegExp(String.raw`\[(?:ALIA_)?${rest}`, 'g');
 
-const REACT = tag(String.raw`REACT:[^[\]]+\]\s*`);
-const TGIMAGE = tag(String.raw`TGIMAGE[^[\]]*\]\s*`);
-const TGDOC = tag(String.raw`TGDOC[^[\]]*\]\s*`);
+const REACT = tag(String.raw`REACT:[^[\]]+\][^\S\u2029]*`);
+const TGIMAGE = tag(String.raw`TGIMAGE[^[\]]*\][^\S\u2029]*`);
+const TGDOC = tag(String.raw`TGDOC[^[\]]*\][^\S\u2029]*`);
 const IMAGE = tag(String.raw`IMAGE[^[\]]*\]`);
 const CREDIBILITY = tag(String.raw`CREDIBILITY[^[\]]*\]`);
 
@@ -51,7 +51,7 @@ function withoutBlocks(content: string, blockMarkers: RegExp): string {
       if (opened < 0) opened = marker.index;
     } else if (opened >= 0) {
       kept += content.slice(from, opened);
-      const space = /\s*/y;
+      const space = /[^\S\u2029]*/y;
       space.lastIndex = marker.index + marker[0].length;
       space.exec(content);
       from = space.lastIndex;
@@ -77,10 +77,18 @@ const withoutTitle = (content: string) => content.replace(TITLE_STRIP_RE, '').tr
  * - Preserves app-specific components ([COMPACTLIST], [BANNER], [COMPARISON], etc.)
  */
 function processForApp(content: string): ProcessedMessage {
+  const cleanedText = withoutTelegramTags(content).replace(TITLE_STRIP_RE, '');
+  // A trailing paragraph separator delivers a bubble before the next token arrives.
+  const boundary = cleanedText.lastIndexOf('\u2029');
+  const text =
+    boundary < 0
+      ? cleanedText.trim()
+      : cleanedText.slice(0, boundary + 1).trimStart() + cleanedText.slice(boundary + 1).trimEnd();
+
   // App-specific components like [COMPACTLIST], [BANNER], etc. are kept
   // They will be rendered by the Markdown component
   return {
-    text: withoutTitle(withoutTelegramTags(content)),
+    text,
     components: [], // Could extract components here if needed
   };
 }

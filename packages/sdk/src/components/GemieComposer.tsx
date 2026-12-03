@@ -1,4 +1,5 @@
 import {
+  useState,
   useCallback,
   useEffect,
   useId,
@@ -15,6 +16,7 @@ import {
   type ComposerPanelAttachment,
   type ComposerPanelPermissionOption,
 } from '@oxy.so/bloom/composer-panel';
+import { ComposerBanner } from '@oxy.so/bloom/chat-composer';
 import { ComposerLoader } from '@oxy.so/bloom/composer-loader';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
@@ -28,6 +30,14 @@ import type { TextInputHandle } from '../lib/text-input';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import type { AskedQuestion } from '../lib/questions';
 import type { VoiceErrorCode } from '../lib/speech-messages';
+import { replyPreview, replySenderName } from '../lib/message-reply';
+import type { ChatMessageMedia, MessageReply } from '../runtime/types';
+import type RichMessageFormView from './RichMessageForm';
+import type { SendRichMessage } from './RichMessageForm';
+import { loadRichMessageForm } from '../lib/deferred/rich-message-form';
+import { RiBarChartLine } from '@oxy.so/bloom/icons/RiBarChartLine';
+import { RiContactsBookLine } from '@oxy.so/bloom/icons/RiContactsBookLine';
+import { RiMapPinFill } from '@oxy.so/bloom/icons/RiMapPinFill';
 import type { DiffComment } from '../runtime/thread/diff-comments';
 import type { GemieAttachment, GemieSuggestion } from '../types';
 import {
@@ -35,6 +45,7 @@ import {
   useComposerDropTarget,
   useComposerPasteTarget,
 } from './ComposerDropZone';
+import { ComposerEmojiPicker } from './ComposerEmojiPicker';
 import { DiffCommentChips } from './diff/DiffCommentChips';
 import { ComposerSuggestions } from './ComposerSuggestions';
 import { QuestionCard } from './QuestionCard';
@@ -43,8 +54,8 @@ import type { QuestionCardHandle } from '../hooks/useQuestionKeyboard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 /**
- * Alia's composer: the ONE composer of the sheet, the screen and the Alia app, Bloom's
- * `ComposerPill` plus everything Alia puts around it.
+ * Shared draft, attachments and dictation for the SDK sheet and the app. Bloom renders
+ * Alia's prompt pill or a Gemie's messaging bar according to the conversation identity.
  *
  * Everything the pill draws is Bloom's: the prompt, the add menu, the mode selector (the
  * pill's permission picker, which is the host's power-level selector), the mic, send / stop, the
@@ -57,6 +68,13 @@ import { createTokenStyles } from '@oxy.so/bloom/theme';
  * A running turn is the stop control and the container's thinking line; the panel takes no
  * loader (Bloom's loader traces the pill, and would light the status tab too).
  */
+type RichMessageFormComponent = typeof RichMessageFormView;
+const richCommands = [
+  { kind: 'poll', id: 'gemies-share-poll', icon: RiBarChartLine },
+  { kind: 'contact', id: 'gemies-share-contact', icon: RiContactsBookLine },
+  { kind: 'location', id: 'gemies-share-location', icon: RiMapPinFill },
+] as const;
+
 const EMPTY_ADD_MENU: readonly ComposerPanelAddMenuGroup[] = [];
 /** `[]` hides the selector; Bloom's own four modes are not Alia's. */
 const NO_MODES: readonly ComposerPanelPermissionOption[] = [];
@@ -85,11 +103,15 @@ export interface GemieComposerQuestions {
 }
 
 export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion> {
+  /** Alia's prompt pill or the messaging bar used in direct and group Gemie chats. */
+  layout?: 'pill' | 'chat';
+  replyTo?: MessageReply;
+  onCancelReply?: () => void;
   value: string;
   onValueChange: (value: string) => void;
   /** Sends the draft. */
   onSubmit: () => void;
-  /** A turn is streaming: send becomes stop. */
+  /** A turn is streaming. The assistant prompt offers Stop; chat keeps accepting messages. */
   busy?: boolean;
   /** Request lifecycle sent to Bloom's decorative loader; request behavior remains controlled by `busy`. */
   loaderPhase?: ComposerLoaderPhase;
@@ -97,12 +119,18 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   disabled?: boolean;
   onStop?: () => void;
   placeholder?: string;
+  /** Accessible name of the text field when its visible prompt is abbreviated. */
+  inputLabel?: string;
   /** The mode selector (the power levels). Omit to hide it. */
   modes?: readonly ComposerPanelPermissionOption[];
   mode?: string;
   onModeChange?: (mode: string) => void;
   addMenu?: readonly ComposerPanelAddMenuGroup[];
   onAddMenuSelect?: (rowId: string) => void;
+  /** Sends the card as its own message, preserving the person's text draft. */
+  onSendRichMessage?: SendRichMessage;
+  /** Changing the conversation closes a form opened in its predecessor. */
+  richMessageScope?: string;
   /**
    * The draft's files. A composer given no `onAddAttachment` takes none: its surface sends
    * nothing but the text, so no paste, drop or tile may say otherwise.
@@ -144,6 +172,8 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   disableKeyboardAvoidance?: boolean;
   /** The field itself, for a host that moves focus into it. */
   inputRef?: RefObject<TextInputHandle | null>;
+  /** A live Gemie call is using the microphone. The text field stays available. */
+  dictationDisabled?: boolean;
   /** Dictation's language, a BCP-47 tag; omitted, the platform's own. */
   speechLanguage?: string;
   /** The Gemies API, which transcribes dictation; omitted, `EXPO_PUBLIC_GEMIES_API_URL` or production. */
@@ -155,6 +185,9 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
 }
 
 function GemieComposerBody<T extends GemieSuggestion>({
+  layout = 'pill',
+  replyTo,
+  onCancelReply,
   value,
   onValueChange,
   onSubmit,
@@ -163,11 +196,14 @@ function GemieComposerBody<T extends GemieSuggestion>({
   disabled = false,
   onStop,
   placeholder,
+  inputLabel,
   modes,
   mode,
   onModeChange,
   addMenu,
   onAddMenuSelect,
+  onSendRichMessage,
+  richMessageScope,
   attachments = NO_ATTACHMENTS,
   onAddAttachment,
   onRemoveAttachment,
@@ -185,15 +221,69 @@ function GemieComposerBody<T extends GemieSuggestion>({
   disableKeyboardAvoidance = false,
   inputRef,
   speechLanguage,
+  dictationDisabled = false,
   apiUrl,
   onError,
 }: Omit<GemieComposerProps<T>, 'labels'>) {
   const styles = useStyles();
   const labels = useLabels();
+  const [form, setForm] = useState<{ kind: ChatMessageMedia['type']; scope?: string } | null>(null);
+  const [RichMessageForm, setRichMessageForm] = useState<RichMessageFormComponent | null>(null);
+  const canShare = layout === 'chat' && onSendRichMessage !== undefined;
+  const shareMenu = useMemo(() => {
+    if (!canShare) return addMenu ?? EMPTY_ADD_MENU;
+    return [
+      ...(addMenu ?? EMPTY_ADD_MENU),
+      {
+        label: labels.share,
+        rows: richCommands.map(({ kind, id, icon }) => ({
+          id,
+          icon,
+          label: labels.t(`composer.rich.${kind}`),
+          disabled,
+        })),
+      },
+    ];
+  }, [canShare, addMenu, disabled, labels]);
+  const selectCommand = useCallback(
+    (id: string) => {
+      const rich = canShare ? richCommands.find((command) => command.id === id) : undefined;
+      if (!rich) onAddMenuSelect?.(id);
+      else if (!disabled) setForm({ kind: rich.kind, scope: richMessageScope });
+    },
+    [canShare, disabled, onAddMenuSelect, richMessageScope],
+  );
   const report = useCallback(
     (message: string) => (onError ? onError(message) : toast.error(message)),
     [onError],
   );
+  const formLoadFailed = labels.t('composer.rich.openFailed');
+  useEffect(() => {
+    if (!form) return;
+    if (!canShare || form.scope !== richMessageScope) {
+      setForm(null);
+      return;
+    }
+    if (RichMessageForm) return;
+
+    // Opening the dialog is a discrete menu action, including when its code arrives later.
+    // Commit the form as soon as the first import resolves, even on an otherwise idle chat.
+    let current = true;
+    void loadRichMessageForm().then(
+      ({ default: Form }) => {
+        if (current) setRichMessageForm(() => Form);
+      },
+      () => {
+        if (current) {
+          setForm(null);
+          report(formLoadFailed);
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [form, canShare, richMessageScope, RichMessageForm, formLoadFailed, report]);
   const ownFieldRef = useRef<TextInputHandle | null>(null);
   const fieldRef = inputRef ?? ownFieldRef;
   const questionRef = useRef<QuestionCardHandle>(null);
@@ -214,6 +304,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
 
   // The list's owner releases what a removed tile held (the draft store does).
   const takesFiles = onAddAttachment !== undefined;
+  const promptBusy = busy && layout !== 'chat';
   const addAttachment = useCallback(
     (attachment: GemieAttachment) => onAddAttachment?.(attachment),
     [onAddAttachment],
@@ -225,7 +316,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   const intake = useAttachmentIntake({ addAttachment, kinds: attachmentKinds });
   // A surface that takes no files still catches a drop or a pasted file, so
   // the browser does not open it in place of the page — and then does nothing.
-  const acceptsFiles = takesFiles && !disabled && !busy;
+  const acceptsFiles = takesFiles && !disabled && !promptBusy;
   useComposerPasteTarget({ elementId: hostId, enabled: acceptsFiles, onFiles: intake.accept });
   // Web only; on native there is no drag, and the hook attaches nothing.
   const isDragOver = useComposerDropTarget({
@@ -285,6 +376,16 @@ function GemieComposerBody<T extends GemieSuggestion>({
     ...(apiUrl === undefined ? {} : { apiUrl }),
     onText: insertDictation,
   });
+  const { state: dictationState, cancel: cancelDictation } = dictation;
+  useEffect(() => {
+    if (
+      dictationDisabled &&
+      (dictationState === 'requesting-permission' || dictationState === 'recording')
+    ) {
+      cancelDictation();
+    }
+  }, [dictationDisabled, dictationState, cancelDictation]);
+
   // Said once per failure: a host re-rendering with new labels is not a new failure.
   const sayVoiceError = useRef<(code: VoiceErrorCode, retry: (() => void) | null) => void>(
     () => undefined,
@@ -307,12 +408,12 @@ function GemieComposerBody<T extends GemieSuggestion>({
   const handleListeningChange = useCallback(
     async (next: boolean) => {
       if (next) {
-        if (!disabled && !busy && !dictation.isTranscribing) void dictation.start();
+        if (!disabled && !promptBusy && !dictation.isTranscribing) void dictation.start();
         return;
       }
       await dictation.stop();
     },
-    [disabled, busy, dictation],
+    [disabled, promptBusy, dictation],
   );
   const remainingSeconds =
     dictation.remainingMs === null ? null : Math.ceil(dictation.remainingMs / 1000);
@@ -324,7 +425,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   );
   const panelLabels = useMemo(
     () => ({
-      message: labels.composerMessage,
+      message: inputLabel ?? labels.composerMessage,
       addMenu: labels.composerAddMenu,
       permissions: labels.composerModes,
       permissionMode: labels.composerModes,
@@ -335,7 +436,77 @@ function GemieComposerBody<T extends GemieSuggestion>({
       // Bloom names the button "<retry> <file name>".
       retry: labels.composerRetry,
     }),
-    [labels],
+    [inputLabel, labels],
+  );
+
+  const replyBanner = replyTo ? (
+    <ComposerBanner
+      kind="reply"
+      title={
+        replyTo.role === 'user'
+          ? labels.t('composer.replyingToSelf')
+          : labels.t('composer.replyingTo', { name: replySenderName(replyTo, labels.t) })
+      }
+      preview={replyPreview(replyTo, labels.t)}
+      onClose={onCancelReply}
+      closeLabel={labels.t('composer.cancelReply')}
+      testID="gemie-composer-reply"
+    />
+  ) : null;
+
+  const phase = loaderPhase ?? (busy ? 'streaming' : 'idle');
+  const renderChatSurface = useCallback(
+    (content: ReactNode, radius: number) => (
+      <ComposerLoader phase={phase} radius={radius}>
+        {content}
+      </ComposerLoader>
+    ),
+    [phase],
+  );
+  const pill = (
+    <ComposerPill
+      layout={layout}
+      renderEmojiPicker={layout === 'chat' ? renderEmojiPicker : undefined}
+      renderChatSurface={layout === 'chat' ? renderChatSurface : undefined}
+      replyPreview={layout === 'chat' ? replyBanner : undefined}
+      value={value}
+      onValueChange={onValueChange}
+      onSubmit={() => onSubmit()}
+      inputRef={fieldRef}
+      busy={promptBusy}
+      onStop={layout === 'chat' ? undefined : onStop}
+      disabled={disabled || intake.isBusy || !hasContent}
+      placeholder={placeholder ?? labels.placeholder('Alia')}
+      compactPlaceholder={layout === 'chat' ? placeholder : undefined}
+      addMenu={shareMenu}
+      onAddMenuSelect={canShare ? selectCommand : onAddMenuSelect}
+      permissions={modes ?? NO_MODES}
+      permission={mode}
+      onPermissionChange={onModeChange}
+      showVoice={dictationDisabled ? false : undefined}
+      voiceState={
+        dictation.isTranscribing
+          ? 'transcribing'
+          : dictation.isRecording || dictation.state === 'requesting-permission'
+            ? 'recording'
+            : 'idle'
+      }
+      onVoiceStateChange={
+        dictationDisabled ? undefined : (next) => void handleListeningChange(next === 'recording')
+      }
+      attachments={tiles}
+      onRemoveAttachment={removeTile}
+      // Clears the tile's error and starts its progress again: `intake.retry`
+      // puts the item back to `reading` over the same `File`.
+      onAttachmentRetry={intake.retry}
+      status={status}
+      emptyAction={diffComments.length === 0 ? emptyAction : undefined}
+      onKeyPress={handleKeyPress}
+      labels={panelLabels}
+      // The loader paints the pill's surface behind its light; the controls go frosted over it.
+      surface={false}
+      frosted={busy}
+    />
   );
 
   const host = (
@@ -362,44 +533,8 @@ function GemieComposerBody<T extends GemieSuggestion>({
       ) : null}
       {followUp}
       <DiffCommentChips comments={diffComments} onRemove={removeComment} />
-      <ComposerLoader phase={loaderPhase ?? (busy ? 'streaming' : 'idle')}>
-        <ComposerPill
-          value={value}
-          onValueChange={onValueChange}
-          onSubmit={() => onSubmit()}
-          inputRef={fieldRef}
-          busy={busy}
-          onStop={onStop}
-          disabled={disabled || intake.isBusy || !hasContent}
-          placeholder={placeholder ?? labels.placeholder('Alia')}
-          addMenu={addMenu ?? EMPTY_ADD_MENU}
-          onAddMenuSelect={onAddMenuSelect}
-          permissions={modes ?? NO_MODES}
-          permission={mode}
-          onPermissionChange={onModeChange}
-          voiceState={
-            dictation.isTranscribing
-              ? 'transcribing'
-              : dictation.isRecording || dictation.state === 'requesting-permission'
-                ? 'recording'
-                : 'idle'
-          }
-          onVoiceStateChange={(next) => void handleListeningChange(next === 'recording')}
-          attachments={tiles}
-          onRemoveAttachment={removeTile}
-          // Clears the tile's error and starts its progress again: `intake.retry`
-          // puts the item back to `reading` over the same `File`.
-          onAttachmentRetry={intake.retry}
-          status={status}
-          // The pill counts words and files; comments alone are something to send too.
-          emptyAction={diffComments.length === 0 ? emptyAction : undefined}
-          onKeyPress={handleKeyPress}
-          labels={panelLabels}
-          // The loader paints the pill's surface behind its light; the controls go frosted over it.
-          surface={false}
-          frosted={busy}
-        />
-      </ComposerLoader>
+      {layout === 'pill' ? replyBanner : null}
+      {layout === 'chat' ? pill : <ComposerLoader phase={phase}>{pill}</ComposerLoader>}
       <ComposerDropOverlay visible={takesFiles && isDragOver} enabled={acceptsFiles} />
       {accessory ? (
         <View pointerEvents="box-none" style={styles.accessory}>
@@ -411,6 +546,19 @@ function GemieComposerBody<T extends GemieSuggestion>({
 
   return (
     <>
+      {canShare &&
+      form &&
+      form.scope === richMessageScope &&
+      RichMessageForm &&
+      onSendRichMessage ? (
+        <RichMessageForm
+          key={form.kind}
+          kind={form.kind}
+          disabled={disabled}
+          onSend={onSendRichMessage}
+          onClose={() => setForm((current) => (current === form ? null : current))}
+        />
+      ) : null}
       {suggestions ? (
         <ComposerSuggestions
           completions={suggestions.completions}
@@ -449,3 +597,7 @@ const useStyles = createTokenStyles((t) => ({
   },
   accessory: { position: 'absolute', right: 0, bottom: '100%', marginBottom: 8 },
 }));
+
+function renderEmojiPicker(insertEmoji: (emoji: string) => void) {
+  return <ComposerEmojiPicker insertEmoji={insertEmoji} />;
+}

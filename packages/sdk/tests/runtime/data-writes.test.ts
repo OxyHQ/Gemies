@@ -111,6 +111,26 @@ describe('a conversation write the server refuses', () => {
     expect(heldConversation(store, 'c1')?.title).toBe('Capitals');
   });
 
+  it('delete: a batch requires the server to accept the deletion', async () => {
+    const expired = Object.assign(new Error('Session expired'), { status: 401 });
+    const offline = new OfflineConversations(null);
+    const writeOffline = vi.spyOn(offline, 'write');
+    const batchClient = {
+      ...client,
+      offline,
+      api: { ...api, delete: vi.fn().mockRejectedValue(expired) },
+    };
+
+    const refused = read(() => deleteConversation(batchClient, 'c1', true)).catch(
+      (error: unknown) => error,
+    );
+    expect(listIds(store)).toEqual(['c2']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await refused).toBe(expired);
+    expect(listIds(store)).toEqual(['c1', 'c2']);
+    expect(writeOffline).not.toHaveBeenCalled();
+  });
+
   it('save: the messages show at once, and the held ones come back', async () => {
     const refuse = start(() =>
       saveConversation(client, {

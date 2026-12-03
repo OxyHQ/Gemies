@@ -334,9 +334,10 @@ a screen of the host's, so it is a link only where `runtime.openAutomation` says
 
 ## The composer
 
-The sheet, the screen and the Alia app share one composer, `GemieComposer`: Bloom's
-`ComposerPill` with files by paste and drop (read with real progress, retried, refused with a
-sentence), dictation, suggestions over the field and Alia's questions docked above it.
+The sheet and screen use `GemieComposer` for drafts, paste and drop, attachment progress,
+dictation and suggestions. Alia uses Bloom's `ComposerPill` and opens voice mode from the empty
+composer. Direct and group Gemie conversations use its `chat` layout, built on
+`ChatComposer.Bar`. A direct Gemie conversation offers its phone action in the header.
 `GemieChatSheet` and `GemieChatScreen` render it with photos, voice and suggestions, and
 `GemieChatSheet` focuses it once the sheet has presented. The conversation also owns the draft
 (per conversation and account), sending, rewriting a question already sent, the questions Alia

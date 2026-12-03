@@ -1,12 +1,8 @@
+import type { Translate } from '../../lib/copy';
+
 /**
- * Where a thread changes day, and which day it changed to.
- *
- * This is the DERIVED boundary, and the only one drawn from a timestamp: the
- * clock passed midnight, and nobody decided it. A thread's other boundary — "a
- * new conversation starts here" — is a seam between two conversations, read
- * from which one each message belongs to, so it is not computed here and never
- * from elapsed time. "N hours passed, draw a line" lies the day somebody comes
- * back a week later to continue the same idea.
+ * The transcript's local date labels. Bubble threads can also mark a pause
+ * during the same day. These labels do not set the boundaries of the Gemie's context.
  *
  * ## The timezone is the client's, and that is the whole difficulty
  *
@@ -39,6 +35,7 @@ export interface DaySeparator {
   /** The id of the message this separator sits directly above. */
   readonly messageId: string;
   readonly label: DaySeparatorLabel;
+  readonly time?: string;
 }
 
 /** The two fields a separator is derived from. */
@@ -60,61 +57,79 @@ function instant(value: string | undefined): Date | null {
 }
 
 /**
- * How many local days back `date` is from `now`.
- *
- * Counted between local CALENDAR days rather than by subtracting milliseconds:
- * a day is not 24 hours on the two days a year a timezone shifts, and an hour
- * of error on those days would relabel "yesterday" as a date.
- */
-function daysBefore(date: Date, now: Date): number {
-  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const startOfNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((startOfNow.getTime() - startOfDate.getTime()) / 86_400_000);
-}
-
-function labelFor(date: Date, now: Date, locale: string): DaySeparatorLabel {
-  const back = daysBefore(date, now);
-  if (back === 0) return { kind: 'today' };
-  if (back === 1) return { kind: 'yesterday' };
-  return {
-    kind: 'date',
-    text: new Intl.DateTimeFormat(locale, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      // Only when it is not this year. A year on every line is noise; a year on
-      // none of them is a thread that silently spans two.
-      ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-    }).format(date),
-  };
-}
-
-/**
  * The separators a message list needs, in order.
  *
- * One per CHANGE of local day, so two messages on the same day produce none and
- * a pair that straddles local midnight produces one. There is no separator above
- * the first message: it would say "today" on top of every conversation anyone is
- * currently having, which is a label for a boundary that is not there.
+ * One per change of local day. Bubble threads also date their first timestamped
+ * message and each new stretch of activity after a pause of at least one hour.
  */
 export function daySeparators(
   messages: readonly DatedMessage[],
   now: Date,
   locale: string,
+  showTime = false,
 ): DaySeparator[] {
   const separators: DaySeparator[] = [];
-  let previousKey: string | null = null;
+  const today = localDayKey(now);
+  const previousDate = new Date(now);
+  previousDate.setDate(previousDate.getDate() - 1);
+  const yesterday = localDayKey(previousDate);
+  let clock: Intl.DateTimeFormat | undefined;
+  const dateFormats = new Map<boolean, Intl.DateTimeFormat>();
+  function labelFor(date: Date, day: string): DaySeparatorLabel {
+    if (day === today) return { kind: 'today' };
+    if (day === yesterday) return { kind: 'yesterday' };
+    const includeYear = date.getFullYear() !== now.getFullYear();
+    let format = dateFormats.get(includeYear);
+    if (!format) {
+      format = new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        ...(includeYear ? { year: 'numeric' } : {}),
+      });
+      dateFormats.set(includeYear, format);
+    }
+    return { kind: 'date', text: format.format(date) };
+  }
+  let previousDay: string | undefined;
+  let previous: Date | null = null;
 
   for (const message of messages) {
     const date = instant(message.createdAt);
     if (date === null) continue;
+    const day = localDayKey(date);
 
-    const key = localDayKey(date);
-    if (previousKey !== null && key !== previousKey) {
-      separators.push({ messageId: message.id, label: labelFor(date, now, locale) });
+    const startsBlock =
+      previous === null
+        ? showTime
+        : day !== previousDay || (showTime && date.getTime() - previous.getTime() >= 3_600_000);
+    if (startsBlock) {
+      if (showTime) clock ??= new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+      separators.push({
+        messageId: message.id,
+        label: labelFor(date, day),
+        ...(clock ? { time: clock.format(date) } : {}),
+      });
     }
-    previousKey = key;
+    previous = date;
+    previousDay = day;
   }
 
   return separators;
+}
+
+/** The localized labels, indexed by the first dated message of each visible block. */
+export function threadDateLabels(
+  messages: readonly DatedMessage[],
+  now: Date,
+  locale: string,
+  t: Translate,
+  showTime = false,
+): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  for (const { messageId, label, time } of daySeparators(messages, now, locale, showTime)) {
+    const date = label.kind === 'date' ? label.text : t(`chat.${label.kind}`);
+    result.set(messageId, time === undefined ? date : t('chat.dateAndTime', { date, time }));
+  }
+  return result;
 }

@@ -69,6 +69,9 @@ export function useAccountCollections() {
       favoriteIds: favorites,
       togglePin: (id: string) => reported(actions.setPinned(id, !pinned.includes(id))),
       toggleFavorite: (id: string) => reported(actions.setFavorite(id, !favorites.includes(id))),
+      /** Rejects on failure so a batch can report which of its deletes were accepted. */
+      deleteCollection: actions.deleteCollection,
+      setPinned: actions.setPinned,
       createFolder: (name: string, icon?: string) =>
         reported(
           actions.createCollection('folder', {

@@ -170,6 +170,8 @@ function artifactOf(
 }
 
 export interface UseConversationStreamOptions {
+  /** A text chat that can display successive bubbles during the same streamed turn. */
+  replyLayout?: 'bubbles';
   /** The conversation the turns belong to; omitted, the server makes the turn's own. */
   conversationId?: string;
   /** The power level (or a device model) every turn is sent with. */
@@ -203,6 +205,7 @@ function messageWords(message: Message): string {
 
 export function useConversationStream({
   conversationId,
+  replyLayout,
   model,
   agentId,
   clientContext,
@@ -447,7 +450,10 @@ export function useConversationStream({
   }, [accountId, setMessagesAndRef, dropPendingUpdates, setComposerPhase]);
 
   const append = useCallback(
-    async (message: Omit<Message, 'id'>, options?: SendOptions): Promise<SendOutcome> => {
+    async (
+      message: Omit<Message, 'id'> & { id?: string },
+      options?: SendOptions,
+    ): Promise<SendOutcome> => {
       const turnGeneration = ++turnGenerationRef.current;
       setIsLoading(true);
       setComposerPhase('submitting');
@@ -570,8 +576,9 @@ export function useConversationStream({
        */
       const userMessage: Message = {
         ...message,
-        id: createRandomUuid(),
-        createdAt: new Date().toISOString(),
+        ...(options?.replyTo && { replyTo: options.replyTo }),
+        id: message.id ?? createRandomUuid(),
+        createdAt: message.createdAt ?? new Date().toISOString(),
         unsaved: true,
       };
       if (options !== undefined) {
@@ -822,7 +829,11 @@ export function useConversationStream({
          * when the callback was built would send the state the composer had
          * before the person touched it.
          */
-        const { deepResearch: deepResearchMode, personalization } = host.turnRequest?.() ?? {};
+        const {
+          deepResearch: deepResearchMode,
+          personalization,
+          pairedPhones,
+        } = host.turnRequest?.() ?? {};
 
         // The host's tools, and the outcomes of the actions it performed since the last request.
         const outcomes = hostOutcomesRef.current.pending();
@@ -847,10 +858,17 @@ export function useConversationStream({
           body: JSON.stringify({
             turnId: turnControl.id,
             messages: messagesToSend,
+            ...(options?.replyTo && {
+              replyTo: {
+                messageId: options.replyTo.messageId,
+                segmentIndex: options.replyTo.segmentIndex,
+              },
+            }),
             // The reply is stored under the id it is drawn under here, so a vote
             // or a read-aloud on it needs no reload to find it.
             assistantMessageId: assistantMessage.id,
             stream: true,
+            ...(replyLayout && !deepResearchMode && { replyLayout }),
             ...(conversationId && { conversationId }),
             // Only sent when OFF: absent is the server's default.
             ...(personalization === false && { personalization: false }),
@@ -860,6 +878,7 @@ export function useConversationStream({
             ...(options?.skillNames?.length ? { skillIds: options.skillNames } : {}),
             ...(agentId && { agentId }),
             ...(deepResearchMode && { deepResearch: true }),
+            ...(pairedPhones && { pairedPhones: true }),
             ...(options?.mcpServerId === undefined ? {} : { mcpServerId: options.mcpServerId }),
             ...(hostMember === undefined ? {} : { host: hostMember }),
           }),
@@ -1705,6 +1724,7 @@ export function useConversationStream({
       appAssertionHeaders,
       store,
       conversationId,
+      replyLayout,
       model,
       agentId,
       clientContext,

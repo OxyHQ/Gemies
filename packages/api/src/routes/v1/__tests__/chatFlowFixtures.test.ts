@@ -425,6 +425,7 @@ vi.mock('../../../db/chat/conversationRepository.js', () => ({
   upsertConversation: vi.fn(async () => ({})),
 }));
 vi.mock('../../../db/chat/messageRepository.js', () => ({
+  findReplyTarget: vi.fn(async () => undefined),
   messageExistsInConversation: vi.fn(async () => false),
   countMessages: vi.fn(async () => 0),
   countMessagesInConversation: vi.fn(async () => 0),
@@ -994,6 +995,71 @@ describe('fixture: app chat flow — streaming, direct user session, one server 
       'sse:[DONE]',
       'http:end',
     ]);
+  });
+
+  it.each([true, false])(
+    'answers a server-resolved quote and saves the original input (stream=%s)',
+    async (stream) => {
+      const { findReplyTarget } = await import('../../../db/chat/messageRepository.js');
+      const { saveConversation } = await import('../../../lib/conversation-saver.js');
+      vi.mocked(findReplyTarget).mockResolvedValueOnce({
+        role: 'assistant',
+        content: 'Monday\u2029Tuesday',
+        authorName: 'Mira',
+      });
+      H.state.generateContent = [{ type: 'text', text: 'Confirmed.' }];
+      const messages = [{ id: 'answer', role: 'user', content: 'That works' }];
+      await run(
+        recordingReq({
+          body: {
+            model: CHAT_MODEL,
+            messages,
+            stream,
+            conversationId: 'my-thread',
+            replyTo: { messageId: 'old', segmentIndex: 1, text: 'forged quote' },
+          },
+        }),
+        recordingRes(),
+      );
+      expect(findReplyTarget).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-ws13',
+        'my-thread',
+        'old',
+      );
+      const prompt = JSON.stringify(H.state.calls[0]?.prompt);
+      expect(prompt).toContain('Tuesday');
+      expect(prompt).not.toContain('Monday');
+      expect(prompt).not.toContain('forged quote');
+      expect(vi.mocked(saveConversation).mock.lastCall?.[0]).toMatchObject({
+        messages,
+        replyTo: {
+          messageId: 'old',
+          segmentIndex: 1,
+          role: 'assistant',
+          text: 'Tuesday',
+          authorName: 'Mira',
+        },
+      });
+    },
+  );
+
+  it('refuses an unavailable target before any inference', async () => {
+    const res = recordingRes();
+    await run(
+      recordingReq({
+        body: {
+          model: CHAT_MODEL,
+          stream: true,
+          conversationId: 'some-thread',
+          messages: [{ id: 'answer', role: 'user', content: 'Proceed' }],
+          replyTo: { messageId: 'not-in-this-thread' },
+        },
+      }),
+      res,
+    );
+    expect(res.jsonBody).toMatchObject({ error: { code: 'invalid_reply_target' } });
+    expect(H.state.calls).toHaveLength(0);
   });
 
   it("labels the conversation with the embedding app's host.app, and Alia's own with none", async () => {

@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '@oxy.so/services/ui/client';
 import type { GemieVoiceOptions, VoiceBlockReason } from '@gemies/sdk';
 import { queryKeys } from '@/shared/api/query-keys';
+import { systemCalls } from '@/features/voice/model/system-calls';
 import { VOICE_SOUNDS } from '@/features/voice/model/voice-sounds';
 import { useEntitlements } from '@/features/billing/runtime/use-billing';
 import { useCredits } from '@/features/billing/runtime/use-credits';
@@ -46,7 +47,7 @@ export function useAppVoiceOptions(): GemieVoiceOptions {
   }, [queryClient]);
 
   return useMemo(
-    () => ({ canStartVoice, onVoiceBlocked, onCallEnded, sounds: VOICE_SOUNDS }),
+    () => ({ canStartVoice, onVoiceBlocked, onCallEnded, systemCalls, sounds: VOICE_SOUNDS }),
     [canStartVoice, onVoiceBlocked, onCallEnded],
   );
 }

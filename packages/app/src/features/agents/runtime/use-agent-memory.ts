@@ -65,7 +65,8 @@ export function useAgentMemories(agentId: string) {
         );
         return response.data.memories ?? [];
       } catch (error) {
-        if (errorStatus(error) === 404) return null;
+        const status = errorStatus(error);
+        if (status === 403 || status === 404) return null;
         throw error;
       }
     },

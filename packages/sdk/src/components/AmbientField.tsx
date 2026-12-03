@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   AppState,
   Platform,
@@ -45,6 +45,9 @@ const BLOB_OPACITY_LIGHT = 0.55;
 const BLOB_OPACITY_DARK = 0.4;
 /** One blur over the whole field, not per blob. */
 const FIELD_BLUR = 70;
+// A 70dp Gaussian contains no detail at this scale. Keep Android's intermediate
+// texture small, then let the compositor expand it after blending and blurring.
+const ANDROID_FIELD_SCALE = 1 / 8;
 /** How long the intensity target takes to ramp, matching the voice overlay. */
 const INTENSITY_RAMP = 500;
 /** Exit: the field sinks and dims while whatever is behind it rises. */
@@ -187,13 +190,14 @@ function smooth(t: number) {
  */
 function Flourish({
   config,
-  index,
+  gradientId,
   color,
   vw,
   vh,
   vmax,
-  fieldWidth,
-  fieldHeight,
+  centerX,
+  centerY,
+  rasterScale,
   blobOpacity,
   blend,
   entrance,
@@ -203,13 +207,14 @@ function Flourish({
   pointerY,
 }: {
   config: FlourishConfig;
-  index: number;
+  gradientId: string;
   color: string;
   vw: number;
   vh: number;
   vmax: number;
-  fieldWidth: number;
-  fieldHeight: number;
+  centerX: number;
+  centerY: number;
+  rasterScale: number;
   blobOpacity: number;
   blend: 'multiply' | 'screen';
   entrance: boolean;
@@ -304,8 +309,8 @@ function Flourish({
 
   const parallaxStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: pointerX.value * config.px },
-      { translateY: pointerY.value * config.py },
+      { translateX: pointerX.value * config.px * rasterScale },
+      { translateY: pointerY.value * config.py * rasterScale },
     ],
   }));
 
@@ -338,15 +343,13 @@ function Flourish({
     };
   });
 
-  const gradientId = `ambient-flourish-${index}`;
-
   return (
     <Animated.View
       style={[
         {
           position: 'absolute',
-          left: fieldWidth / 2 - size / 2,
-          top: fieldHeight / 2 - size / 2,
+          left: centerX - size / 2,
+          top: centerY - size / 2,
           width: size,
           height: size,
         },
@@ -441,6 +444,7 @@ export const AmbientField = memo(function AmbientField({
   exiting = false,
   paused = false,
 }: AmbientFieldProps) {
+  const fieldId = `ambient-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [field, setField] = useState({ width: 0, height: 0 });
   const reduceMotion = usePrefersReducedMotion();
 
@@ -502,6 +506,10 @@ export const AmbientField = memo(function AmbientField({
   const vh = field.height / 100;
   const vmax = Math.max(field.width, field.height, sheet ? SHEET_LAYOUT.reference : 0) / 100;
   const shiftX = sheet ? field.width * SHEET_LAYOUT.shift : 0;
+  // RenderEffect is available from API 31. Earlier versions draw the gradients
+  // without a blur, so retain their full resolution.
+  const lowResolution = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+  const rasterScale = lowResolution ? ANDROID_FIELD_SCALE : 1;
 
   const fieldStyle = useAnimatedStyle(() => ({
     // On the way out the field keeps 45% of its opacity, sinking as it goes.
@@ -533,7 +541,7 @@ export const AmbientField = memo(function AmbientField({
           <Animated.View style={[{ position: 'absolute', inset: 0 }, restStyle]}>
             <Svg width={field.width} height={field.height}>
               <Defs>
-                <RadialGradient id="ambient-rest" cx="50%" cy="92%" rx="57%" ry="37%">
+                <RadialGradient id={`${fieldId}-rest`} cx="50%" cy="92%" rx="57%" ry="37%">
                   <Stop
                     offset="0%"
                     stopColor={REST_COLOR}
@@ -547,26 +555,43 @@ export const AmbientField = memo(function AmbientField({
                 y={0}
                 width={field.width}
                 height={field.height}
-                fill="url(#ambient-rest)"
+                fill={`url(#${fieldId}-rest)`}
               />
             </Svg>
           </Animated.View>
 
           <Animated.View
-            style={[{ position: 'absolute', inset: 0 }, blurStyle(FIELD_BLUR), fieldStyle]}
+            style={[styles.field, !lowResolution && blurStyle(FIELD_BLUR), fieldStyle]}
           >
-            <View style={{ position: 'absolute', inset: 0, transform: [{ translateX: shiftX }] }}>
+            <View
+              renderToHardwareTextureAndroid={lowResolution}
+              style={
+                lowResolution
+                  ? {
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      width: field.width * rasterScale,
+                      height: field.height * rasterScale,
+                      transformOrigin: [0, 0, 0],
+                      transform: [{ scale: 1 / rasterScale }],
+                      filter: [{ blur: FIELD_BLUR * rasterScale }],
+                    }
+                  : styles.field
+              }
+            >
               {FLOURISHES.map((config, index) => (
                 <Flourish
                   key={config.w}
                   config={config}
-                  index={index}
+                  gradientId={`${fieldId}-flourish-${index}`}
                   color={palette[index] as string}
-                  vw={vw}
-                  vh={vh}
-                  vmax={vmax}
-                  fieldWidth={field.width}
-                  fieldHeight={field.height}
+                  vw={vw * rasterScale}
+                  vh={vh * rasterScale}
+                  vmax={vmax * rasterScale}
+                  centerX={(field.width / 2 + shiftX) * rasterScale}
+                  centerY={(field.height / 2) * rasterScale}
+                  rasterScale={rasterScale}
                   blobOpacity={isDarkMode ? BLOB_OPACITY_DARK : BLOB_OPACITY_LIGHT}
                   blend={isDarkMode ? 'screen' : 'multiply'}
                   entrance={entrance}

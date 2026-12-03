@@ -7,6 +7,7 @@
  * the truth within one heartbeat.
  */
 
+import { canonicalGemieId, isDirectGemie } from '../lib/alia-gemie';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import type { ActivityState, RealtimeActivity } from './contract';
@@ -30,7 +31,7 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function keyOf(activity: RealtimeActivity): string {
   const place = activity.conversationId ?? `session:${activity.sessionId ?? ''}`;
-  return `${place}|${activity.actor.agentId ?? 'alia'}`;
+  return `${place}|${canonicalGemieId(activity.actor.agentId)}`;
 }
 
 function without(
@@ -81,16 +82,25 @@ export const useRealtimeActivityStore = create<RealtimeActivityStore>((set) => (
 }));
 
 /** Who is active in one conversation. Use with `useShallow`, so it re-renders on a change only. */
-export function selectConversationActivity(conversationId: string | null | undefined) {
+export function selectConversationActivity(
+  conversationId: string | null | undefined,
+  directGemieId?: string,
+) {
   return (s: RealtimeActivityStore): ActorActivityEntry[] =>
     conversationId
-      ? Object.values(s.entries).filter((entry) => entry.conversationId === conversationId)
+      ? Object.values(s.entries).filter(
+          (entry) =>
+            entry.conversationId === conversationId && isDirectGemie(entry.agentId, directGemieId),
+        )
       : [];
 }
 
 /** Who is doing what in one conversation right now: "Pepe is typing…", "Alia is thinking…". */
 export function useConversationActivity(
   conversationId: string | null | undefined,
+  directGemieId?: string,
 ): readonly ActorActivityEntry[] {
-  return useRealtimeActivityStore(useShallow(selectConversationActivity(conversationId)));
+  return useRealtimeActivityStore(
+    useShallow(selectConversationActivity(conversationId, directGemieId)),
+  );
 }

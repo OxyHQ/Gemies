@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { act, create } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import { BubblesProvider, useBubbles } from '../../../src/lib/bubbles';
+import { replyBubbleTexts } from '../../../src/lib/content-utils';
 
 /**
  * An agent's thread is drawn as chat bubbles: the person's in the agent's colour, every reply in a
@@ -16,15 +17,29 @@ const row = readFileSync(join(HERE, '../../../src/components/thread/ThreadRow.ts
   .replace(/^\s*\/\/.*$/gm, '');
 
 describe('the bubbles of an agent thread', () => {
+  it('only delivers complete bubbles while composing and preserves regular paragraphs and code', () => {
+    const text = 'Here is the patch.\n\n```js\n[[next]]\n```';
+    expect(replyBubbleTexts(text, true)).toEqual([]);
+    expect(replyBubbleTexts(text + '\u2029', true)).toEqual([text]);
+    expect(replyBubbleTexts(text + '\u2029Next', true)).toEqual([text]);
+    expect(replyBubbleTexts('A\u2029\u2029B\u2029C\u2029D', true)).toEqual(['A', 'B']);
+    expect(replyBubbleTexts(text)).toEqual([text]);
+    expect(replyBubbleTexts(text + '\u2029')).toEqual([text]);
+    expect(replyBubbleTexts(text + '\u2029Next')).toEqual([text, 'Next']);
+    expect(replyBubbleTexts('A\u2029\u2029B\u2029C\u2029D')).toEqual(['A', 'B', 'C\n\nD']);
+  });
+
   it("always draws the person's turn as a ChatBubble in a bubbles thread, never Bloom's larger default", () => {
     expect(row).toMatch(/bubbles \? \(\s*[\s\S]*?<ChatBubble\s+side="user"/);
     // No colour of its own: the theme is seeded by the agent's, and ChatBubble reads the theme's.
   });
 
-  it('puts the words of a reply in a bubble, and leaves the work log and the cards whole', () => {
-    expect(row).toMatch(
-      /\{bubbled \? \(\s*<ChatBubble\s+side="reply"\s+reactions=\{reactions\}\s+onReact=\{onReact\}\s+menu=\{moreActions\}\s+onReply=\{onReply\}\s*>\s*\{replyBody\}/,
-    );
+  it('renders continued bubbles under one identity and keeps turn actions on the last bubble', () => {
+    expect(row).toContain('bubbleTexts.map((body, index)');
+    expect(row).toContain('reactions={last ? reactions : undefined}');
+    expect(row).toContain('onReact={last ? onReact : undefined}');
+    expect(row).toContain('menu={last ? moreActions : undefined}');
+    expect(row).toContain('replyBody(body, last && composing && !deliverBubbles)');
     expect(row).toMatch(/const bubbled = useBubbles\(\) \|\| agent !== undefined;/);
   });
 
@@ -37,9 +52,9 @@ describe('the bubbles of an agent thread', () => {
     );
   });
 
-  it("never reacts on the person's own turn: a reaction is a vote on a reply, and the bubble has no react button", () => {
-    expect(row).not.toMatch(/questionReactions|onQuestionReact/);
-    expect(row).toMatch(/<ChatBubble\s+side="user"\s+menu=\{questionActions\}/);
+  it('uses the same emoji reaction action on saved incoming and outgoing bubbles', () => {
+    expect(row).toMatch(/side="user"[\s\S]*?reactions=\{reactions\}\s+onReact=\{onReact\}/);
+    expect(row).toContain('onReact={last ? onReact : undefined}');
   });
 
   it('shows nothing of the work in an agent\'s thread: no "Worked" line, task list or search trail', () => {

@@ -598,6 +598,20 @@ const idle: RoomDecision = { action: 'idle', agentId: null, reason: 'complete' }
 const v2 = { version: 2, phase: 'select', speakerId: '', pending: [] } as const;
 const v3 = { ...v2, version: 3 } as const;
 
+it('keeps Markdown indentation and bubble breaks from the room stream in its stored message', async () => {
+  const text = '    const n = 2;\u2029That is the answer.\n';
+  const select = vi.fn().mockResolvedValueOnce(clearance('a', text)).mockResolvedValue(quiet);
+  const h = harness({ script: () => text, select });
+  await h.drain(h.first(v3));
+  const deltas = h.events
+    .filter((event) => event.event === 'alia.agent_delta')
+    .map((event) => event.data.content)
+    .join('');
+  expect(deltas).toBe(text);
+  expect(h.rows.slice(1).map((row) => row.content)).toEqual([text]);
+  expect(h.events.find((event) => event.event === 'alia.agent_end')?.data.content).toBe(text);
+});
+
 const quiet: RoomDecision = { ...idle, contribution: null, soleAddressee: false };
 const clearance = (
   agentId: string,

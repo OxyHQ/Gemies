@@ -27,14 +27,19 @@ import type { Agent } from '@/shared/contracts/agents';
  * order would only disagree with the one the next fetch brings.
  */
 export function useMyAgents(): RecordView<Agent[]> {
-  const { user, canUsePrivateApi } = useOxy();
+  const { canUsePrivateApi } = useOxy();
+  return useAnswer(myAgents, ...(canUsePrivateApi ? [apiClient] : [skip]));
+}
 
-  const view = useAnswer(myAgents, ...(canUsePrivateApi ? [apiClient] : [skip]));
+/** A signed-in owner authorizes scheduled work once for the app, even while navigation is closed. */
+export function ScheduledAgentWork() {
+  const { user, canUsePrivateApi } = useOxy();
+  const { value: agents } = useMyAgents();
   // This handshake is memory only. Each agent retries independently, without
   // blocking the sidebar or requiring another list refresh after an outage.
   const eligible =
     canUsePrivateApi && user?.id
-      ? (view.value ?? []).filter(
+      ? (agents ?? []).filter(
           (agent) =>
             agent.ownerOxyAccountId === user.id &&
             agent.status === 'active' &&
@@ -56,7 +61,7 @@ export function useMyAgents(): RecordView<Agent[]> {
         query.state.status === 'error' && retryableActivation(query.state.error) ? 60_000 : false,
     })),
   });
-  return view;
+  return null;
 }
 
 function retryableActivation(error: unknown): boolean {

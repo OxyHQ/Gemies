@@ -66,14 +66,15 @@ describe('the same opener on every top-level page', () => {
   });
 
   /**
-   * A closed drawer stays mounted offscreen (#532). `AiChatShell` takes it out
-   * of the accessibility tree and the tab order itself (`inert` on web, Bloom
-   * 4.14.1), so the layout hands both sidebars over as they are.
+   * Bloom owns drawer visibility. Gemies holds a lightweight session per account
+   * so a native drawer can release its rows and reopen with its controls intact.
    */
   it('hands both sidebars straight to the shell', () => {
     const layout = page('_layout');
     expect(layout).toContain('sidebar={sidebar}');
     expect(layout).toContain('mobileSidebar={mobileSidebar}');
-    expect(layout).toMatch(/<Sidebar mobile \/>/);
+    expect(layout).toMatch(
+      /<Sidebar key=\{userId\} mobile session=\{createSidebarSession\(\)\} \/>/,
+    );
   });
 });

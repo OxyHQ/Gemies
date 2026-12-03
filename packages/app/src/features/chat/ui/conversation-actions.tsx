@@ -27,6 +27,11 @@ interface ConversationActionsProps {
   agentId?: string;
   /** The thread this is, when it is one: by the gemie's handle, or its id. */
   thread?: GemieThreadAddress;
+  /** A signed-in person can inspect their context with a participant. */
+  contextAvailable?: boolean;
+  compact?: boolean;
+  /** Open the account's notifications when the bell is folded into the compact menu. */
+  onOpenNotifications?: () => void;
   /** Whether the conversation can be shared: a temporary (ghost) chat is never stored, so it cannot. */
   shareable?: boolean;
 }
@@ -45,6 +50,9 @@ export function ConversationActions({
   agentName,
   agentId,
   thread,
+  contextAvailable = false,
+  compact = false,
+  onOpenNotifications,
   shareable = true,
 }: ConversationActionsProps) {
   const { t } = useTranslation();
@@ -161,28 +169,37 @@ export function ConversationActions({
   }, [terminalAgentId, pathname]);
 
   const openAgentEditor = useOpenAgentEditor();
+  const openAgentContext = useCallback(
+    (id: string) => openAgentEditor(id, 'context'),
+    [openAgentEditor],
+  );
   const startGroup = useCallback(() => useUIStore.getState().setGroupPickerOpen(true), []);
   // The agents taking part, as the header shows them, each opening its editor from the menu. Alia's
   // opens on her gemie's id (her identity locked, her accounts the person's own: ADR 0035).
-  const { lead, joined } = chat.participants;
+  const { lead, joined, leadPending } = chat.participants;
   const agents = useMemo(
     () =>
-      [{ ...lead, id: lead.isAlia ? ALIA_GEMIE_ID : lead.id }, ...joined].map(
-        ({ id, name, character }) => ({ id, name, character }),
-      ),
-    [lead, joined],
+      leadPending
+        ? []
+        : [{ ...lead, id: lead.isAlia ? ALIA_GEMIE_ID : lead.id }, ...joined].map(
+            ({ id, name, character }) => ({ id, name, character }),
+          ),
+    [lead, joined, leadPending],
   );
 
   // What needs a stored conversation is offered once there is one.
   const stored = conversationId !== undefined;
   return (
     <ChatHeaderActions
+      compact={compact}
+      onOpenNotifications={onOpenNotifications}
       onSearch={stored ? openSearch : undefined}
       // On screen is enough: a temporary chat's words can be found too.
       onFind={openFind}
       onJumpToTurn={openTurns}
       agents={agents}
       onEditAgent={openAgentEditor}
+      onOpenAgentContext={contextAvailable ? openAgentContext : undefined}
       onStartGroup={startGroup}
       onShare={stored && shareable ? handleShare : undefined}
       onStopSharing={stored && shareable ? handleStopSharing : undefined}

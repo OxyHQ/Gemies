@@ -1,0 +1,301 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java b/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
+index 591ddca..e31bf53 100644
+--- a/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
++++ b/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
+@@ -152,6 +152,14 @@ public abstract class ConnectivityReceiver {
+         // Add the connection type information
+         event.putString("type", requestedInterface != null ? requestedInterface : mConnectionType.label);
+ 
++        // The first default-network callback has not populated the cached state yet.
++        if (requestedInterface == null && mConnectionType == ConnectionType.UNKNOWN) {
++            event.putNull("isConnected");
++            event.putNull("isInternetReachable");
++            event.putNull("details");
++            return event;
++        }
++
+         // Add the connection state information
+         boolean isConnected =
+                 !mConnectionType.equals(ConnectionType.NONE)
+diff --git a/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java b/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
+index 252d1e7..83b51fa 100644
+--- a/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
++++ b/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
+@@ -99,6 +99,8 @@ public class NetworkCallbackConnectivityReceiver extends ConnectivityReceiver {
+                 connectionType = ConnectionType.WIFI;
+             } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                 connectionType = ConnectionType.VPN;
++            } else {
++                connectionType = ConnectionType.OTHER;
+             }
+ 
+             if (network != null) {
+diff --git a/android/src/main/java/com/reactnativecommunity/netinfo/types/ConnectionType.java b/android/src/main/java/com/reactnativecommunity/netinfo/types/ConnectionType.java
+index 4d8f8f5..5385bf8 100644
+--- a/android/src/main/java/com/reactnativecommunity/netinfo/types/ConnectionType.java
++++ b/android/src/main/java/com/reactnativecommunity/netinfo/types/ConnectionType.java
+@@ -13,6 +13,7 @@ public enum ConnectionType {
+     CELLULAR("cellular"),
+     ETHERNET("ethernet"),
+     NONE("none"),
++    OTHER("other"),
+     UNKNOWN("unknown"),
+     WIFI("wifi"),
+     WIMAX("wimax"),
+diff --git a/lib/commonjs/internal/internetReachability.js b/lib/commonjs/internal/internetReachability.js
+index 73daf20..9225ac7 100644
+--- a/lib/commonjs/internal/internetReachability.js
++++ b/lib/commonjs/internal/internetReachability.js
+@@ -50,8 +50,8 @@ class InternetReachability {
+         // Start a network request to check for internet
+         this._currentInternetReachabilityCheckHandler = this._checkInternetReachability();
+       } else {
+-        // If we don't expect a connection or don't run reachability check, just change the state to "false"
+-        this._setIsInternetReachable(false);
++        // Until the native link state is known, reachability is unknown too.
++        this._setIsInternetReachable(expectsConnection === null ? null : false);
+       }
+     });
+     _defineProperty(this, "_checkInternetReachability", () => {
+diff --git a/lib/commonjs/internal/state.js b/lib/commonjs/internal/state.js
+index 3509a35..e5ed7d1 100644
+--- a/lib/commonjs/internal/state.js
++++ b/lib/commonjs/internal/state.js
+@@ -25,8 +25,11 @@ class State {
+     _defineProperty(this, "_nativeEventSubscription", null);
+     _defineProperty(this, "_subscriptions", new Set());
+     _defineProperty(this, "_latestState", null);
++    _defineProperty(this, "_pendingRead", null);
++    _defineProperty(this, "_networkRevision", 0);
+     _defineProperty(this, "_internetReachability", void 0);
+     _defineProperty(this, "_handleNativeStateUpdate", state => {
++      this._networkRevision++;
+       // Update the internet reachability module
+       this._internetReachability.update(state);
+ 
+@@ -48,18 +51,23 @@ class State {
+       this._latestState = nextState;
+       this._subscriptions.forEach(handler => handler(nextState));
+     });
+-    _defineProperty(this, "_fetchCurrentState", async requestedInterface => {
+-      const state = await _nativeInterface.default.getCurrentState(requestedInterface);
+-
+-      // Update the internet reachability module
+-      this._internetReachability.update(state);
+-      // Convert and store the new state
+-      const convertedState = this._convertState(state);
+-      if (!requestedInterface) {
+-        this._latestState = convertedState;
+-        this._subscriptions.forEach(handler => handler(convertedState));
++    _defineProperty(this, "_fetchCurrentState", requestedInterface => {
++      if (requestedInterface) {
++        return _nativeInterface.default.getCurrentState(requestedInterface).then(this._convertState);
++      }
++      if (!this._pendingRead) {
++        const revision = this._networkRevision;
++        this._pendingRead = _nativeInterface.default.getCurrentState(requestedInterface).then(state => {
++          // A native event may have arrived since Android took this snapshot.
++          if (this._networkRevision === revision) {
++            this._handleNativeStateUpdate(state);
++          }
++          return this._latestState ?? this._convertState(state);
++        }).finally(() => {
++          this._pendingRead = null;
++        });
+       }
+-      return convertedState;
++      return this._pendingRead;
+     });
+     _defineProperty(this, "_convertState", input => {
+       if (typeof input.isInternetReachable === 'boolean') {
+@@ -87,14 +95,13 @@ class State {
+       // Send it the latest data we have
+       if (this._latestState) {
+         handler(this._latestState);
+-      } else {
+-        this.latest().then(handler);
+       }
+     });
+     _defineProperty(this, "remove", handler => {
+       this._subscriptions.delete(handler);
+     });
+     _defineProperty(this, "tearDown", () => {
++      this._networkRevision++;
+       if (this._internetReachability) {
+         this._internetReachability.tearDown();
+       }
+diff --git a/lib/module/internal/internetReachability.js b/lib/module/internal/internetReachability.js
+index 0cc0369..db1196e 100644
+--- a/lib/module/internal/internetReachability.js
++++ b/lib/module/internal/internetReachability.js
+@@ -44,8 +44,8 @@ export default class InternetReachability {
+         // Start a network request to check for internet
+         this._currentInternetReachabilityCheckHandler = this._checkInternetReachability();
+       } else {
+-        // If we don't expect a connection or don't run reachability check, just change the state to "false"
+-        this._setIsInternetReachable(false);
++        // Until the native link state is known, reachability is unknown too.
++        this._setIsInternetReachable(expectsConnection === null ? null : false);
+       }
+     });
+     _defineProperty(this, "_checkInternetReachability", () => {
+diff --git a/lib/module/internal/state.js b/lib/module/internal/state.js
+index 67dde82..8d4260b 100644
+--- a/lib/module/internal/state.js
++++ b/lib/module/internal/state.js
+@@ -18,8 +18,11 @@ export default class State {
+     _defineProperty(this, "_nativeEventSubscription", null);
+     _defineProperty(this, "_subscriptions", new Set());
+     _defineProperty(this, "_latestState", null);
++    _defineProperty(this, "_pendingRead", null);
++    _defineProperty(this, "_networkRevision", 0);
+     _defineProperty(this, "_internetReachability", void 0);
+     _defineProperty(this, "_handleNativeStateUpdate", state => {
++      this._networkRevision++;
+       // Update the internet reachability module
+       this._internetReachability.update(state);
+ 
+@@ -41,18 +44,23 @@ export default class State {
+       this._latestState = nextState;
+       this._subscriptions.forEach(handler => handler(nextState));
+     });
+-    _defineProperty(this, "_fetchCurrentState", async requestedInterface => {
+-      const state = await NativeInterface.getCurrentState(requestedInterface);
+-
+-      // Update the internet reachability module
+-      this._internetReachability.update(state);
+-      // Convert and store the new state
+-      const convertedState = this._convertState(state);
+-      if (!requestedInterface) {
+-        this._latestState = convertedState;
+-        this._subscriptions.forEach(handler => handler(convertedState));
++    _defineProperty(this, "_fetchCurrentState", requestedInterface => {
++      if (requestedInterface) {
++        return NativeInterface.getCurrentState(requestedInterface).then(this._convertState);
++      }
++      if (!this._pendingRead) {
++        const revision = this._networkRevision;
++        this._pendingRead = NativeInterface.getCurrentState(requestedInterface).then(state => {
++          // A native event may have arrived since Android took this snapshot.
++          if (this._networkRevision === revision) {
++            this._handleNativeStateUpdate(state);
++          }
++          return this._latestState ?? this._convertState(state);
++        }).finally(() => {
++          this._pendingRead = null;
++        });
+       }
+-      return convertedState;
++      return this._pendingRead;
+     });
+     _defineProperty(this, "_convertState", input => {
+       if (typeof input.isInternetReachable === 'boolean') {
+@@ -80,14 +88,13 @@ export default class State {
+       // Send it the latest data we have
+       if (this._latestState) {
+         handler(this._latestState);
+-      } else {
+-        this.latest().then(handler);
+       }
+     });
+     _defineProperty(this, "remove", handler => {
+       this._subscriptions.delete(handler);
+     });
+     _defineProperty(this, "tearDown", () => {
++      this._networkRevision++;
+       if (this._internetReachability) {
+         this._internetReachability.tearDown();
+       }
+diff --git a/src/internal/internetReachability.ts b/src/internal/internetReachability.ts
+index 7d396aa..b423b98 100644
+--- a/src/internal/internetReachability.ts
++++ b/src/internal/internetReachability.ts
+@@ -64,8 +64,8 @@ export default class InternetReachability {
+       this._currentInternetReachabilityCheckHandler =
+         this._checkInternetReachability();
+     } else {
+-      // If we don't expect a connection or don't run reachability check, just change the state to "false"
+-      this._setIsInternetReachable(false);
++      // Until the native link state is known, reachability is unknown too.
++      this._setIsInternetReachable(expectsConnection === null ? null : false);
+     }
+   };
+ 
+diff --git a/src/internal/state.ts b/src/internal/state.ts
+index bf419fb..4a09b80 100644
+--- a/src/internal/state.ts
++++ b/src/internal/state.ts
+@@ -17,6 +17,8 @@ export default class State {
+   private _nativeEventSubscription: NativeEventSubscription | null = null;
+   private _subscriptions = new Set<Types.NetInfoChangeHandler>();
+   private _latestState: Types.NetInfoState | null = null;
++  private _pendingRead: Promise<Types.NetInfoState> | null = null;
++  private _networkRevision = 0;
+   private _internetReachability: InternetReachability;
+ 
+   constructor(configuration: Types.NetInfoConfiguration) {
+@@ -39,6 +41,7 @@ export default class State {
+   private _handleNativeStateUpdate = (
+     state: PrivateTypes.NetInfoNativeModuleState,
+   ): void => {
++    this._networkRevision++;
+     // Update the internet reachability module
+     this._internetReachability.update(state);
+ 
+@@ -65,21 +68,27 @@ export default class State {
+     this._subscriptions.forEach((handler): void => handler(nextState));
+   };
+ 
+-  public _fetchCurrentState = async (
++  public _fetchCurrentState = (
+     requestedInterface?: string,
+   ): Promise<Types.NetInfoState> => {
+-    const state = await NativeInterface.getCurrentState(requestedInterface);
+-
+-    // Update the internet reachability module
+-    this._internetReachability.update(state);
+-    // Convert and store the new state
+-    const convertedState = this._convertState(state);
+-    if (!requestedInterface) {
+-      this._latestState = convertedState;
+-      this._subscriptions.forEach((handler): void => handler(convertedState));
++    if (requestedInterface) {
++      return NativeInterface.getCurrentState(requestedInterface).then(this._convertState);
+     }
+-
+-    return convertedState;
++    if (!this._pendingRead) {
++      const revision = this._networkRevision;
++      this._pendingRead = NativeInterface.getCurrentState(requestedInterface)
++        .then((state) => {
++          // A native event may have arrived since Android took this snapshot.
++          if (this._networkRevision === revision) {
++            this._handleNativeStateUpdate(state);
++          }
++          return this._latestState ?? this._convertState(state);
++        })
++        .finally(() => {
++          this._pendingRead = null;
++        });
++    }
++    return this._pendingRead;
+   };
+ 
+   private _convertState = (
+@@ -114,8 +123,6 @@ export default class State {
+     // Send it the latest data we have
+     if (this._latestState) {
+       handler(this._latestState);
+-    } else {
+-      this.latest().then(handler);
+     }
+   };
+ 
+@@ -124,6 +131,7 @@ export default class State {
+   };
+ 
+   public tearDown = (): void => {
++    this._networkRevision++;
+     if (this._internetReachability) {
+       this._internetReachability.tearDown();
+     }
