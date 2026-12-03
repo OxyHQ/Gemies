@@ -8,6 +8,7 @@ on:
       - packages/app/bloom/**
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
+      - packages/app/scripts/ios/simulator-smoke.sh
       - packages/app/react-native.config.js
       - packages/app/fixtures/ios/catalogue/**
       - packages/app/src/features/skills/ui/catalogue-shelf*.tsx
@@ -51,7 +52,8 @@ jobs:
           cd ios
           pod install
           grep -Eq '^  - BloomIsland \(' Podfile.lock
-      - name: Build and launch on an iPhone simulator
+      - name: Build Release for the iPhone simulator
+        id: release
         working-directory: packages/app
         run: |
           set -euo pipefail
@@ -67,20 +69,15 @@ jobs:
           xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
           xcrun simctl bootstatus "$device" -b
           xcodebuild build -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
-            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" 2>&1 \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/Gemies-xcodebuild.log" \
             | awk '/SwiftEmitModule |PhaseScriptExecution |error:|Undefined symbols|BUILD (SUCCEEDED|FAILED)/ { print; fflush() }'
-          xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
-          mkdir -p "$RUNNER_TEMP/GemiesLaunch"
-          launch=$(xcrun simctl launch "$device" ai.gemies.app)
-          pid=${launch##*: }
-          for observation in 1 2 3 4 5; do
-            sleep 2
-            kill -0 "$pid" || { echo "::error::Gemies exited during startup"; exit 1; }
-          done
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/GemiesLaunch/iphone.png"
           echo "IOS_PROBE_DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Launch the installed app
+        working-directory: packages/app
+        run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
       - name: Compare the installed skill catalogue and the compiled catalogue
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
         run: |
           command -v xcodegen || brew install xcodegen
@@ -90,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Gemies-catalogue-comparison
-          path: ${{ runner.temp }}/GemiesShelves.xcresult
+          path: ${{ runner.temp }}/ShelfProbe.xcresult
           if-no-files-found: ignore
           retention-days: 3
       - name: Save failed Xcode output
@@ -105,6 +102,6 @@ jobs:
         if: always()
         with:
           name: Gemies-iPhone
-          path: ${{ runner.temp }}/GemiesLaunch/iphone.png
+          path: ${{ runner.temp }}/GemiesLaunch
           if-no-files-found: ignore
           retention-days: 3
