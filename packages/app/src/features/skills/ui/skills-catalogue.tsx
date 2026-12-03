@@ -1,6 +1,7 @@
 import { Shelves } from './catalogue-shelf';
 import { catalogueShelves } from '../model/catalogue.bloom';
-import { BOOK_WIDTH } from './catalogue-shelf-fallback';
+import { BOOK_WIDTH, type ShelvesProps } from './catalogue-shelf-fallback';
+import type { ComponentType } from 'react';
 import {
   useInstallSkill,
   useInstalledSkills,
@@ -52,6 +53,7 @@ function matchesQuery(skill: Skill, query: string): boolean {
 }
 
 export interface SkillsCatalogueProps {
+  ShelvesView?: ComponentType<ShelvesProps>;
   /** Opens one skill's page, by its name. */
   onOpenSkill: (name: string) => void;
   /** Imports a skill from a file or a URL. */
@@ -65,7 +67,12 @@ export interface SkillsCatalogueProps {
  * actions on top, then the shelves. Where a press leads (a skill's page, import, create) is the
  * host's; the page itself is the same wherever it is drawn.
  */
-export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatalogueProps) {
+export function SkillsCatalogue({
+  onOpenSkill,
+  onImport,
+  onCreate,
+  ShelvesView = Shelves,
+}: SkillsCatalogueProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   /** What the catalogue is actually asked for: `search`, once typing has paused. */
@@ -185,7 +192,7 @@ export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatal
           </View>
         ) : (
           <View style={styles.shelves}>
-            <Shelves
+            <ShelvesView
               groups={groups}
               installedIds={installedIds}
               onPressSkill={openSkill}

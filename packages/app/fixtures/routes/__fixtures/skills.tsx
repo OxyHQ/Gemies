@@ -1,4 +1,5 @@
 import type { InstalledSkill, Skill } from '@/features/skills/runtime/use-skills';
+import { PreviewShelves } from '@/features/skills/ui/catalogue-shelf-preview';
 import { SkillsCatalogue } from '@/features/skills/ui/skills-catalogue';
 import apiClient from '@/shared/api/client';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -44,7 +45,7 @@ export default function SkillsFixture() {
   );
   const [ready, setReady] = useState(false);
   const [event, setEvent] = useState('');
-  const { launcher } = useLocalSearchParams<{ launcher?: string }>();
+  const { launcher, renderer } = useLocalSearchParams<{ launcher?: string; renderer?: string }>();
   const [open, setOpen] = useState(launcher !== '1');
   useEffect(() => {
     let installed: InstalledSkill[] = [];
@@ -114,6 +115,7 @@ export default function SkillsFixture() {
           )}
           {ready && open && (
             <SkillsCatalogue
+              ShelvesView={renderer === 'compiled' ? PreviewShelves : undefined}
               onOpenSkill={setEvent}
               onImport={() => setEvent('import')}
               onCreate={() => setEvent('create')}
