@@ -31,14 +31,27 @@ export const productCreditAdapterSchema = z
     'Individual offer mappings must be unique',
   );
 export type ProductCreditAdapter = z.infer<typeof productCreditAdapterSchema>;
+/**
+ * How product credits are funded. Code, not configuration: it used to be read from
+ * `ALIA_OXY_PRODUCT_CREDIT_ADAPTER`, which no deployment ever set.
+ *
+ * - `sharedOneCredits` is the rollout gate for Oxy One shared credits. It stays `false` until the
+ *   Oxy ledger and pack pricing (OxyHQ/oxy#2499) are live; turning them on is this one line.
+ * - `adapter` is the legacy per-product mapping. `null`: legacy free and individual funding only.
+ *
+ * Tests assign to it and restore it; nothing else writes it.
+ */
+export const productCreditSettings: {
+  sharedOneCredits: boolean;
+  adapter: ProductCreditAdapter | null;
+} = { sharedOneCredits: false, adapter: null };
+
 export function sharedOneCreditsEnabled(): boolean {
-  return process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER === 'shared_oxy_v1';
+  return productCreditSettings.sharedOneCredits;
 }
 
 export function configuredProductCreditAdapter(): ProductCreditAdapter | null {
-  const value = process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
-  if (sharedOneCreditsEnabled() || value === 'disabled') return null;
-  return value ? productCreditAdapterSchema.parse(JSON.parse(value)) : null;
+  return sharedOneCreditsEnabled() ? null : productCreditSettings.adapter;
 }
 export interface ProductCreditSnapshot {
   adapter: ProductCreditAdapter;

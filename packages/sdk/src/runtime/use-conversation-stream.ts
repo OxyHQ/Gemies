@@ -39,7 +39,7 @@ import {
 } from './approvals';
 import { type GemieHostTools, HostOutcomeQueue, hostRequest } from './host-tools';
 import { API_ROUTES } from './routes';
-import { createSseFrameReader } from './sse-frame-reader';
+import { createResumableFrameSource, TURN_RESET_EVENT } from './resumable-stream';
 import {
   type MemberTurnEvent,
   lockedFeatureOf,
@@ -949,34 +949,47 @@ export function useConversationStream({
         // The server has the outcomes this request carried: they are its calls' results now.
         hostOutcomesRef.current.delivered(outcomes);
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         /**
-         * Frame reassembly lives in `sse-frame-reader.ts`.
+         * Frame reassembly lives in `sse-frame-reader.ts` and the seam across a dropped connection
+         * in `resumable-stream.ts`, which reads the turn's frames, drops the ones already applied
+         * by their number, and resumes the turn from its last frame when the connection ends
+         * before the server said the turn was over.
          *
-         * It used to be loose variables here, and that is how the bug happened:
-         * `buffer` was declared outside the read loop and survived a chunk
-         * boundary, but the current event name was declared INSIDE it and reset
-         * on every `reader.read()`. A frame is `event: X\ndata: {…}\n\n`, so any
-         * frame split between those two lines lost its name, fell through to the
-         * OpenAI-shaped branch below, found no `choices[0]`, and was dropped in
-         * silence — most often for the largest payloads, which are the ones that
-         * do not fit in one read: `alia.title`, `alia.tool_result`,
-         * `alia.plan_preview`, `alia.agent_start`, `alia.host_action`.
-         *
-         * Two pieces of state that must both outlive a chunk are fields of one
-         * object now, and its test feeds a stream split at every byte offset —
-         * which is not something a test of this hook could do.
+         * Frame reassembly used to be loose variables here, and that is how the bug happened:
+         * `buffer` was declared outside the read loop and survived a chunk boundary, but the
+         * current event name was declared INSIDE it and reset on every `reader.read()`. A frame is
+         * `event: X\ndata: {…}\n\n`, so any frame split between those two lines lost its name,
+         * fell through to the OpenAI-shaped branch below, found no `choices[0]`, and was dropped in
+         * silence — most often for the largest payloads, which are the ones that do not fit in one
+         * read: `alia.title`, `alia.tool_result`, `alia.plan_preview`, `alia.agent_start`,
+         * `alia.host_action`. Its test feeds a stream split at every byte offset.
          */
-        const sse = createSseFrameReader();
+        const turnId = turnControl.id;
+        const client = linked.client;
+        const source = createResumableFrameSource({
+          response,
+          signal: controller.signal,
+          reconnect: async (cursor, signal) =>
+            client.requestAuthenticatedResponse({
+              method: 'GET',
+              url: API_ROUTES.chatTurnStream(turnId, {
+                cursor,
+                ...(conversationId && { conversationId }),
+                assistantMessageId: assistantMessage.id,
+              }),
+              headers: { ...(await appAssertionHeaders()), Accept: 'text/event-stream' },
+              signal,
+              ...(streamFetch ? { fetch: streamFetch } : {}),
+            }),
+        });
         let lastOutputAt = 0;
         /** The server closed the turn: `[DONE]`, or a chunk that carries a finish reason. */
         let sawTerminal = false;
 
         while (true) {
-          const { done, value } = await reader.read();
+          const next = await source.read();
 
-          if (done) {
+          if (next.done) {
             // Flush any remaining batched content before checking
             flushPendingUpdates();
 
@@ -1000,11 +1013,7 @@ export function useConversationStream({
             break;
           }
 
-          // `{ stream: true }`: a multi-byte character split across two reads
-          // decodes to U+FFFD without it.
-          const chunk = decoder.decode(value, { stream: true });
-
-          for (const frame of sse.push(chunk)) {
+          for (const frame of next.frames) {
             const data = frame.data;
             const currentEventType = frame.event;
 
@@ -1034,6 +1043,26 @@ export function useConversationStream({
                     // The room has no lead assistant. Only a selected member's start
                     // creates a reply; a quiet decision leaves just the person's message.
                     setMessages((prev) => prev.filter((m) => m.id !== assistantMessage.id));
+                    continue;
+                  }
+                  case TURN_RESET_EVENT: {
+                    // A snapshot follows (`resumable-stream.ts`): it carries the words, so the
+                    // ones this connection built are emptied first and the snapshot applies once.
+                    dropPendingUpdates();
+                    outputEvidence.realOutputChars = 0;
+                    replyText = '';
+                    const clearsReasoning = parsed.reasoning === true;
+                    setMessages((prev) => {
+                      const last = prev[prev.length - 1];
+                      if (last?.role !== 'assistant') return prev;
+                      const updated = [...prev];
+                      updated[updated.length - 1] = {
+                        ...last,
+                        content: '',
+                        ...(clearsReasoning ? { thinking: '' } : {}),
+                      };
+                      return updated;
+                    });
                     continue;
                   }
                   case 'alia.reasoning': {
@@ -1243,7 +1272,7 @@ export function useConversationStream({
                   flushPendingUpdates();
                   settleAssistant('cancelled');
                   abortThisTurn();
-                  reader.cancel().catch(() => {});
+                  source.cancel();
                   return 'aborted';
                 }
                 // An agent's feature gate refused the turn before anything was spent: the host
@@ -1252,7 +1281,7 @@ export function useConversationStream({
                 if (lockedFeature !== null) {
                   setIsLoading(false);
                   abortThisTurn();
-                  reader.cancel().catch(() => {});
+                  source.cancel();
                   host.onFeatureLocked?.(lockedFeature);
                   return settleError();
                 }
@@ -1298,7 +1327,7 @@ export function useConversationStream({
                 setError(new Error(msg));
                 setIsLoading(false);
                 abortThisTurn();
-                reader.cancel().catch(() => {});
+                source.cancel();
                 // A turn that failed after it started carries a run reference:
                 // its card says code and reference, never the server's English
                 // prose. A refusal without one (a gate, a bad request) keeps its
@@ -1473,7 +1502,7 @@ export function useConversationStream({
                 abortThisTurn();
 
                 // Break out of the streaming loop
-                reader.cancel().catch(() => {});
+                source.cancel();
                 return keepFailedTurn(true, errMsg);
               }
             } catch (frameError: unknown) {

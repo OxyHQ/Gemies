@@ -62,7 +62,10 @@ vi.mock('@oxy.so/services/ui/client', async () => ({
           requestAuthenticatedResponse: (config: { url: string }) =>
             config.url.endsWith('/cancel')
               ? Promise.resolve(Response.json({ state: 'cancelled' }))
-              : stream.fetch(config.url, config as never),
+              : config.url.includes('/stream?')
+                ? // A server that does not know the turn: a dropped stream cannot be resumed.
+                  Promise.resolve(new Response(null, { status: 404 }))
+                : stream.fetch(config.url, config as never),
         },
         dispose: () => {},
       }),

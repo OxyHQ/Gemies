@@ -31,8 +31,8 @@ import { publishConversation } from '../realtime/conversations.js';
 
 import { approvalIntentFingerprint, fingerprint } from './intent.js';
 
-const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
-const MAX_TTL_SECONDS = 7 * DEFAULT_TTL_SECONDS;
+/** A pending draft expires after 24 hours. */
+const APPROVAL_TTL_SECONDS = 24 * 60 * 60;
 export const APPROVAL_EXECUTION_TIMEOUT_MS = 75_000;
 
 type Origin = Pick<ActionApproval, 'oxyUserId' | 'agentId' | 'origin' | 'originId'> & {
@@ -94,10 +94,7 @@ interface ApprovalExecutor {
 export type ApprovalExecutors = ReadonlyMap<string, ApprovalExecutor>;
 
 function draftExpiry(): Date {
-  const ttl = Number(process.env.ACTION_APPROVAL_TTL_SECONDS);
-  const seconds =
-    Number.isFinite(ttl) && ttl >= 1 ? Math.min(ttl, MAX_TTL_SECONDS) : DEFAULT_TTL_SECONDS;
-  return new Date(Date.now() + seconds * 1000);
+  return new Date(Date.now() + APPROVAL_TTL_SECONDS * 1000);
 }
 
 function prettify(value: string): string {

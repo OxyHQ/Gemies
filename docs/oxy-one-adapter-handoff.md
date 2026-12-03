@@ -76,7 +76,8 @@ immutable price books. The metered-chat path reads a current request-scoped SDK
 grant snapshot and uses bundle funding only after legacy free/paid funds cannot
 cover admission. No credits are copied into an unrestricted balance.
 
-Configuration `ALIA_OXY_PRODUCT_CREDIT_ADAPTER` is absent by default. Its explicit
+Configuration was `ALIA_OXY_PRODUCT_CREDIT_ADAPTER` and is now `productCreditSettings` in
+`lib/product-credit-contract.ts` (a code constant, off by default). Its explicit
 schema contains productId, quotaKey, unit `alia_credit`, combination and an existing
 Alia planId. The approved draft mapping uses `pro`; no product identity is guessed.
 The mapped rolling window preserves any larger individual window. Daily refill

@@ -79,7 +79,7 @@ lists the link with `consent: { active, version, at } | null`.
 - A new CHECK value on `external_agent_links.cli` and three consent columns (migration 0190, renumbered after
   #194 and #204 landed;
   use `oxy-db-rebase-migrations` if another migration lands first).
-- The model id `computer/chatgpt` is a device model for the SDK (`isDeviceModelId`, `@gemies/sdk` 10.3.0):
+- The model id `computer/chatgpt` is a device model for the SDK (`isDeviceModelId`, `@gemies/sdk` 10.4.0):
   the composer keeps it while the daemon is connected and replaces it with `auto` when it is not.
 - `GET /local-runtimes` lists it only when it could answer, so the picker offers it only then.
 

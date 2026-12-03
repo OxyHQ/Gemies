@@ -1,10 +1,28 @@
 # @gemies/sdk
 
-## 10.3.0
+## 10.4.0
 
 `isDeviceModelId` also accepts `computer/<model>`, the ChatGPT on the person's own computer that
 Gemies lists with their device models when it is switched on and its daemon is connected: it is
 kept as the choice while connected and replaced by `auto` when it is not, like a `local/` model.
+
+## 10.3.0
+
+### Chat streams resume after a dropped connection
+
+When the connection that carries a turn drops (a network switch, a sleeping tab, a proxy closing an
+idle socket), `useConversationStream` no longer fails the turn. The server numbers every frame of a
+turn (the SSE `id:`) and keeps the newest ones; the client remembers the last number it applied and,
+on a stream that ends without `[DONE]` or fails mid-read, reconnects to
+`GET /v1/chat/turns/:turnId/stream` with exponential backoff and jitter and carries on. A frame it
+already has is dropped by its number, so a delta is applied once. When the server cannot replay what
+was missed (the cursor is older than its buffer, or the turn finished meanwhile) it sends one
+`alia.snapshot` of the turn instead, which the client applies idempotently over the reply it is
+drawing. The turn is failed only once the resume is refused or its attempts are spent, and then as a
+cut stream always was: `hasUsableStreamOutput` decides whether the person keeps an answer.
+
+A server that does not number its frames is read exactly as before. Nothing is added to the public
+API: the reconnect lives inside the hook.
 
 ## 10.2.0
 

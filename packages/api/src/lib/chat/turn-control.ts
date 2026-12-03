@@ -21,7 +21,10 @@ export async function turnIdentity(req: Request, id: unknown): Promise<TurnIdent
   ) {
     throw new TypeError('turnId must be a UUID v4');
   }
-  const conversationId = req.body?.conversationId ?? null;
+  // A POST names its conversation in the body, the resume GET in its query.
+  const conversationId =
+    req.body?.conversationId ??
+    (typeof req.query?.conversationId === 'string' ? req.query.conversationId : null);
   if (
     conversationId !== null &&
     (typeof conversationId !== 'string' || !conversationId || conversationId.length > 128)

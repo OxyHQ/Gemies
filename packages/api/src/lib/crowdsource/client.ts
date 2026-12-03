@@ -5,19 +5,17 @@
  */
 import { crowdSourceForOxyService, type CrowdSource } from '@crowdsource.you/core';
 
-import { crowdSourceConfig } from './config.js';
 import { log } from '../logger.js';
 import { oxy } from '../oxy.js';
 
 let client: CrowdSource | undefined;
 
 /** The client, or `undefined` where this process cannot authenticate as Alia. */
-export function getCrowdSourceClient(): CrowdSource | undefined {
+export function getCrowdSourceClient(options: { baseUrl?: string } = {}): CrowdSource | undefined {
   if (client) return client;
-  const config = crowdSourceConfig();
   client = crowdSourceForOxyService({
     oxy,
-    ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
+    ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
     // Adapted rather than passed: the library's logger takes `(message,
     // context)` and pino's takes `(context, message)`. Handing it `log.general`
     // directly compiles — both members are callable with two arguments — and

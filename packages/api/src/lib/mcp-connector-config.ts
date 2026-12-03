@@ -120,8 +120,7 @@ export function isRegistryEntryConfigured(
   entry: McpRegistryEntry,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  const gate = entry.oauth?.enabledBy;
-  if (gate && env[gate]?.trim().toLowerCase() !== 'true') return false;
+  if (entry.oauth?.approved === false) return false;
   return registryOAuthClient(entry, env) !== null;
 }
 

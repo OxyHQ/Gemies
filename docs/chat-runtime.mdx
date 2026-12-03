@@ -86,6 +86,47 @@ declare `awaitsResult: true` to be answered within the same turn on
 `POST /v1/chat/turns/:turnId/host-results` (needs `turnId` and a stream); its result may be an
 image the model sees. Both are specified in [Embedding an agent](./agent-embedding.md) §2.
 
+## Resuming a stream
+
+A chat turn is not the connection that carries it: when the connection drops (a network switch, a
+sleeping tab, a proxy closing an idle socket) the turn keeps running in the server and is stored when
+it ends. A request that sent a `turnId` and `stream: true` therefore makes the stream resumable
+(`lib/chat/turn-replay/`, `domain/chat-turn-replay.ts`):
+
+- **Numbered frames.** Every frame of the turn, including the terminator, carries a per-turn number
+  as its SSE `id:` (1, 2, 3, ...), assigned where the frame leaves the process, so every writer of the
+  turn is covered. Comments (`: keepalive`) are not events and have none. A client that ignores `id:`
+  reads the stream exactly as before.
+- **A bounded buffer.** The newest 512 frames, within 1 MiB, are kept in Redis (`REDIS_URL`, the
+  clients the room bus uses; a process-local map without it) and published on one channel per turn, so
+  any instance can resume a turn another runs. Past either bound the oldest frames are dropped in one
+  batch, folded into a **checkpoint**: the words, reasoning and tool calls so far, and the turn's other
+  frames (title, context, usage, host actions; the newest 64 within 256 KiB). A running turn's buffer
+  lives 5 minutes past its last frame, a finished one's 2.
+- **`GET /v1/chat/turns/:turnId/stream`** takes `?cursor=` (or `Last-Event-ID`), the number of the last
+  frame the client applied, plus `?conversationId=` and `?assistantMessageId=` as in the request. It
+  authorizes exactly as Stop does (same person, same surface, same conversation: another person's turn is
+  `turn_not_found`, as is an unknown one) and answers with the same SSE stream:
+  - running, cursor still buffered: the frames after it, then the live ones;
+  - running, cursor evicted: one `alia.snapshot` (`id:` = the number its state runs through), the
+    frames after it, then the live ones;
+  - finished: the stored reply as one `alia.snapshot` and `[DONE]`; a failed or stopped turn ends with its
+    typed error (`turn_cancelled` for a Stop) instead.
+
+  A turn with no buffer (a group room, or one whose buffer expired) is `404 turn_replay_unavailable`. Reconnects are
+  limited to 60 a minute per person.
+- **Across instances.** The resuming instance subscribes before it reads the buffer and skips by number,
+  so a frame is delivered once; a frame whose live message was lost (pub/sub is at-most-once) is read
+  from the buffer, and every 5 seconds the stream checks that the turn still has an owner (a crashed one
+  ends as `turn_interrupted`, retryable).
+- **The client** (`packages/sdk/src/runtime/resumable-stream.ts`) remembers the last number it applied,
+  drops anything at or below it, and on a connection that ends without `[DONE]` or fails reconnects with
+  exponential backoff and jitter (0.5 s doubling to 8 s, six attempts, spent only while the connection
+  delivers nothing). A snapshot is applied as a reset of the reply's words (and reasoning when it carries
+  any) followed by the frames it stands for, so applying one twice leaves the same message. The turn is
+  only failed once the resume is refused or exhausted, and then exactly as a cut stream always was
+  (`hasUsableStreamOutput` decides whether it kept an answer).
+
 **Steps per turn.** A turn's tool loop stops after 5 model steps and 15 tool calls
 (`CHAT_TURN_STEP_BOUNDS`, `lib/chat/model-config.ts`); a turn whose host declares a tool that
 awaits its result is an agent acting in the app and gets 16 steps and 32 tool calls
@@ -443,8 +484,7 @@ request of N bytes is at most N tokens.
   the resolved model's catalogue entry to the Kaana adapter
   (`inputLimits`) and `ToolPipeline.forUser` receives the same (`inputLimits`);
 - the **server's limit**: Oxy's 126_976 less a 4 KiB margin (122_880), the
-  binding constraint for any model with a window of ~128K or more;
-- optionally lowered (never raised) by `ALIA_INFERENCE_INPUT_BUDGET_BYTES`.
+  binding constraint for any model with a window of ~128K or more.
 
 A power level (`auto`, `instant`, …) has no catalogue entry — Oxy picks the
 model per request — so its budget is the server's limit. The tool definitions

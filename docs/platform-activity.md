@@ -14,10 +14,10 @@ paths, query strings, IPs, user IDs, credentials or socket IDs. A Cloudflare PoP
 is a network ingress location, not a visitor's physical location.
 
 Both services (`alia` and `alia-integrations`) start it with `startEcosystemTraffic`
-from `@oxy.so/core/server`, with `deployedOnly`. `OXY_ECOSYSTEM_ACTIVITY_ENABLED`
-is `true` or `false` (anything else fails at boot) and wins; unset, a process
-publishes only on an ECS task, never in a developer shell. Keep it `false` in
-local environments, even when using AWS storage.
+from `@oxy.so/core/server`, with `deployedOnly`: a process publishes only on an ECS
+task, never in a developer shell, even when using AWS storage. Neither service sets
+`OXY_ECOSYSTEM_ACTIVITY_ENABLED` (the library's own override); both deploy workflows
+remove it from the task definition.
 
 `AWS_REGION` (else `AWS_DEFAULT_REGION`) supplies the process location; once a
 process publishes, a missing region fails at boot. The ECS agent injects both

@@ -67,8 +67,10 @@ The `integrations` service is a separate process with its own manifest.
 
 ## Environment
 
-`packages/api/.env.example` is the full contract with per-variable notes. The minimum for a
-production API:
+The environment holds real secrets and per-environment endpoints, and nothing else
+(`packages/api/.env.example` is the full contract). Limits, timeouts, switches, rollout gates
+and canary ids are constants in the source, so a deploy changes them and a review sees them; do
+not add a variable for a tunable. The minimum for a production API:
 
 ```bash
 PORT=3001
@@ -348,8 +350,8 @@ provider-key writer to audit; Kaana owns that administrative trail.
 Alia uses `clarityForOxyService` from `@clarity.surf/sdk/server` (SDK 0.10 or
 later). The product SDK supplies Clarity's canonical audience and delegates
 minting, refresh and origin protection to the shared Oxy service transport.
-`CLARITY_API_URL` selects the endpoint; it does not select the audience or
-provide a credential. The client is disposed during graceful shutdown.
+The endpoint is a code constant (`lib/clarity-client.ts`); it does not select the
+audience or provide a credential. The client is disposed during graceful shutdown.
 Deploy the matching Clarity receiver before activating this producer.
 
 Oxy contracts 6 validates catalogue actor declarations directly. Alia no longer

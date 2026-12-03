@@ -194,7 +194,7 @@ export async function processChannelMessage(input: {
     await sendReply('Sorry, no AI models are available right now.');
     return;
   }
-  const appUrl = process.env.APP_URL || process.env.WEB_URL || 'https://alia.onl';
+  const appUrl = process.env.WEB_URL || 'https://alia.onl';
   /**
    * Out of credits: the person's own private message is answered on the platform-funded fallback
    * while today's budget holds (`lib/credits-fallback.ts`), with a note saying so. Not durable —

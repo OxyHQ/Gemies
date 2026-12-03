@@ -4,8 +4,7 @@
  *
  * ## One writer, NO reader, and both halves are deliberate
  *
- * `lib/agent/governance.ts` inserts a row for every R1 action taken while
- * `AUTONOMY_ROLLBACK_ENABLED` is on — which it is by default — and nothing in
+ * `lib/agent/governance.ts` inserts a row for every R1 action taken and nothing in
  * the package ever selects one. There is no rollback endpoint, no sweeper and no
  * expiry job; `db/expiryTargets.ts` has no entry for this table because
  * `expiresAt` bounds the rollback window, not the row's life, so the rows

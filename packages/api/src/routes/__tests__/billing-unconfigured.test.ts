@@ -58,6 +58,10 @@ vi.mock('../../lib/logger.js', () => ({
   },
 }));
 
+import {
+  productCreditAdapterSchema,
+  productCreditSettings,
+} from '../../lib/product-credit-contract.js';
 import { getOrCreateUserCredits } from '../../lib/user-credits-helpers.js';
 import router from '../billing.js';
 
@@ -125,8 +129,7 @@ describe('billing without STRIPE_SECRET_KEY', () => {
 });
 
 it('refuses legacy financial writes for an explicitly declared native annual plan before contacting a provider', async () => {
-  const previous = process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify({
+  productCreditSettings.adapter = productCreditAdapterSchema.parse({
     productId: 'alia',
     quotaKey: 'credits',
     unit: 'alia_credit',
@@ -148,7 +151,6 @@ it('refuses legacy financial writes for an explicitly declared native annual pla
     }
     expect(getOrCreateUserCredits).not.toHaveBeenCalled();
   } finally {
-    if (previous === undefined) delete process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
-    else process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = previous;
+    productCreditSettings.adapter = null;
   }
 });

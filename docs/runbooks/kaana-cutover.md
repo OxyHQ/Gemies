@@ -91,8 +91,9 @@ the bearer, hands it to the one-shot (whose API process never sees it) and
 signs it out when the run ends, whatever happened. The ordinary auth middleware
 validates it like any app's session; there is no canary-only authentication
 exception, no service acts for anyone, and no bearer is stored.
-The QA identity is the repository variable `ALIA_CANARY_OXY_USER_ID` (the
-account) and the repository secret `ALIA_CANARY_OXY_QA_KEY` (its key pair, JSON
+The QA identity is the account id pinned as `QA_USER_ID` in the three production
+canary workflows (a reviewed change to `main`, never a variable) and the
+repository secret `ALIA_CANARY_OXY_QA_KEY` (its key pair, JSON
 `{ publicKey, privateKey }`), writable by repository admins only. They are not
 in the `production` environment: the job runs in no environment, because an
 environment's OIDC subject is one the deploy role does not trust. While either
