@@ -5,7 +5,6 @@ import { BillingSection } from './billing-section';
 import { ConnectorsSection } from './connectors-section';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
 import { ExternalAgentsSection } from './external-agents-section';
-import { GeneralSection } from './general-section';
 import { LocalModelsSection } from './local-models-section';
 import { SecuritySection } from './security-section';
 import { SkillsSection } from './skills-section';
@@ -27,8 +26,8 @@ const ProactiveSection = lazy(() =>
   import('./settings-access-pages').then((pages) => ({ default: pages.ProactiveSection })),
 );
 
-const CONTENT: Record<SettingsPage, ReactNode> = {
-  general: <GeneralSection />,
+type AccountPage = Exclude<SettingsPage, 'general'>;
+const CONTENT: Record<AccountPage, ReactNode> = {
   devices: (
     <Suspense fallback={<SettingsRowsSkeleton />}>
       <DevicesSection />
@@ -61,6 +60,6 @@ const CONTENT: Record<SettingsPage, ReactNode> = {
   skills: <SkillsSection />,
 };
 
-export default function SettingsPageContent({ page }: { page: SettingsPage }) {
+export default function SettingsPageContent({ page }: { page: AccountPage }) {
   return CONTENT[page];
 }

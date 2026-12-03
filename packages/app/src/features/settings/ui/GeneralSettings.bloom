@@ -1,0 +1,73 @@
+public struct GeneralSettingChoice {
+  let value: String
+  let label: String
+}
+
+public struct GeneralSelectPreference {
+  let label: String
+  let value: String
+  let choices: [GeneralSettingChoice]
+}
+
+public struct GeneralSettings: View {
+  let plan: View?
+  let limitsLabel: String
+  let creditBalance: String?
+  let manageLimits: String
+  let onLimits: () -> Void
+  let appLabel: String
+  let languageLabel: String
+  let languageDescription: String
+  let languages: String
+  let onLanguage: () -> Void
+  let appearance: GeneralSelectPreference
+  let onAppearance: (String) -> Void
+  let accent: GeneralSelectPreference
+  let onAccent: (String) -> Void
+  let hapticsLabel: String
+  let hapticsDescription: String?
+  let hapticsControl: View
+  let logoutLabel: String
+  let logoutControl: View?
+
+  func preference(_ setting: GeneralSelectPreference, _ change: (String) -> Void) -> some View {
+    GroupedSectionItem(setting.label)
+      .wrapControl()
+      .trailing(SettingsSelect(setting.label, Binding(get: setting.value, set: change), setting.choices))
+  }
+
+  var body: some View {
+    VStack {
+      if let plan = plan {
+        plan
+        GroupedSection {
+          GroupedSectionItem(limitsLabel)
+            .description(creditBalance ?? "")
+            .wrapControl()
+            .trailing(Button(Text(manageLimits)).size(.sm).style(.outline).tint(.neutral).onPress { onLimits() })
+        }.separator(.line)
+      }
+      SettingsSection(appLabel) {
+        GroupedSection {
+          GroupedSectionItem(languageLabel)
+            .description(languageDescription)
+            .wrapControl()
+            .trailing(Button(Text(languages)).size(.sm).style(.outline).tint(.neutral).onPress { onLanguage() })
+          preference(appearance, onAppearance)
+          preference(accent, onAccent)
+          GroupedSectionItem(hapticsLabel)
+            .description(hapticsDescription ?? "")
+            .wrapControl()
+            .trailing(hapticsControl)
+        }.separator(.line)
+      }
+      if let control = logoutControl {
+        GroupedSection {
+          GroupedSectionItem(logoutLabel).wrapControl().trailing(control)
+        }.separator(.line)
+      }
+    }
+    .spacing("2xl")
+    .frame(width: .full)
+  }
+}
