@@ -18,7 +18,7 @@ def bloomPackage = providers.exec {
 def fonts = new File(file(bloomPackage).parentFile, 'src/fonts/assets')
 def bloom = tasks.register('generateBloomIslands', Exec) {
     inputs.files('../generate.mjs', '../toolchain.mjs', '../Package.bloom')
-    inputs.files(new File(fonts, 'InterVariable.ttf'), new File(fonts, 'Inter-OFL.txt'))
+    inputs.files(['InterVariable.ttf', 'Inter-OFL.txt', 'BlomusModernus-Regular.ttf', 'BlomusModernus-Bold.ttf'].collect { new File(fonts, it) })
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
     inputs.dir('../../../bloom/Sources')

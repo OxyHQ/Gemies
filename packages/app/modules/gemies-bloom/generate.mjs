@@ -35,8 +35,10 @@ run(backend, [
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
 ]);
 
-// The Compose runtime looks up its variable face by this filename in Android assets.
+// The Compose runtime resolves its UI face and both cuts of its display face from Android assets.
 const assets = path.join(stage, 'assets/fonts');
 mkdirSync(assets, { recursive: true });
 cpSync(path.join(fonts, 'InterVariable.ttf'), path.join(assets, 'Inter.ttf'));
-cpSync(path.join(fonts, 'Inter-OFL.txt'), path.join(assets, 'Inter-OFL.txt'));
+for (const filename of ['Inter-OFL.txt', 'BlomusModernus-Regular.ttf', 'BlomusModernus-Bold.ttf']) {
+  cpSync(path.join(fonts, filename), path.join(assets, filename));
+}

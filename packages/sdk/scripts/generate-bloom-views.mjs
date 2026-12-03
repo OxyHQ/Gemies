@@ -3,6 +3,7 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // The SDK ships each public symbol independently so views and shared logic can be
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
+  ['CallStage', 'GemieCallBody/CallStage', 'components/voice/CallStageDOM'],
   [
     'ComposerSuggestions',
     'ComposerSuggestions/ComposerSuggestions',

@@ -7,6 +7,7 @@ let package = Package(
   targets: [
     .module("ComposerSuggestions", native: .island),
     .module("SkillImport", native: .island),
-    .module("ExchangePresentation")
+    .module("ExchangePresentation"),
+    .module("GemieCallBody", native: .island),
   ]
 )
