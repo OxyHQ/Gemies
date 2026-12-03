@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { composeTurnText, type DiffComment } from '../../src/runtime/thread/diff-comments';
 import {
   findMatches,
   stepMatch,
@@ -27,6 +28,29 @@ describe('what a row shows', () => {
 
   it('is a question exactly as typed', () => {
     expect(visibleText(question('q', 'what is **this**?'))).toBe('what is **this**?');
+  });
+
+  const comment: DiffComment = {
+    id: 'k1',
+    path: 'src/deep/parser.ts',
+    range: { from: { side: 'new', line: 1 }, to: { side: 'new', line: 1 } },
+    lines: { side: 'new', start: 1, end: 1 },
+    snippet: '+const hidden = 1;',
+    text: 'Keep the old name',
+  };
+
+  it('is a question’s words and what its diff comments say, never the block that carries them', () => {
+    const asked = question('q', composeTurnText('Please fix', [comment]));
+    expect(visibleText(asked)).toBe('Please fix parser.ts Keep the old name');
+    expect(findMatches([asked], 'old name')).toEqual(['q']);
+    expect(findMatches([asked], 'diff_comment')).toEqual([]);
+    expect(findMatches([asked], 'hidden')).toEqual([]);
+  });
+
+  it('names a turn that was only comments by what they say', () => {
+    expect(threadTurns([question('q', composeTurnText('', [comment]))])).toEqual([
+      { id: 'q', preview: 'parser.ts Keep the old name' },
+    ]);
   });
 });
 

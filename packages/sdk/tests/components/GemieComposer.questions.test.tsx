@@ -43,6 +43,7 @@ vi.mock('../../src/components/QuestionCard', async () => {
   };
 });
 vi.mock('../../src/components/ComposerSuggestions', () => ({ ComposerSuggestions: () => null }));
+vi.mock('../../src/components/diff/DiffCommentChips', () => ({ DiffCommentChips: () => null }));
 vi.mock('../../src/components/ComposerDropZone', () => ({
   ComposerDropOverlay: () => null,
   useComposerDropTarget: () => false,

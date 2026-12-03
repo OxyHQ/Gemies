@@ -26,7 +26,7 @@ import { agentCharacterOf } from '../../lib/participants';
 import { gemieConversationOf } from '../../runtime/gemie-conversations';
 import { GemieConversationCard } from './GemieConversationCard';
 import { useBubbles } from '../../lib/bubbles';
-import { getTextFromContent, messageText } from '../../lib/content-utils';
+import { messageText, questionParts } from '../../lib/content-utils';
 import { hasAttachments, TurnAttachments } from './TurnAttachments';
 import { TurnDiffComments } from './TurnDiffComments';
 import { ANCHORS, useGemieFlights } from '../../lib/flights';
@@ -44,7 +44,6 @@ import {
   getToolPillLabel,
   isExternalStep,
   turnFileChanges,
-  splitTurnText,
 } from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
 import type { RowView } from '../../hooks/useRowJump';
@@ -152,9 +151,8 @@ export const ThreadRow = memo(function ThreadRow({
   const styles = useStyles();
   const { t } = useLabels();
   const isReply = message.role === 'assistant';
-  // The person's turn is their words and, apart from them, the diff comments it carried.
-  const question = isReply ? null : splitTurnText(getTextFromContent(message.content));
-  const text = messageText(question === null ? message : { content: question.text });
+  const question = isReply ? null : questionParts(message);
+  const text = question === null ? messageText(message) : question.text;
   const diffComments = question?.diffComments ?? [];
   const attached = !isReply && hasAttachments(message.content);
   const storedIn = message.unsaved === true ? undefined : conversationId;

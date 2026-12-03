@@ -21,6 +21,8 @@ Removing the chip (or the note under the line) takes it out. A message may be on
   comments.
 - **Composer.** `GemieComposer` takes `diffComments` and `onRemoveDiffComment`.
 - Read-only threads (a shared conversation, one between gemies) take no comments.
+- Find in the conversation and the list of turns read a sent comment as its card does (file name and
+  words), not as the block.
 - New words: `chat.diffComments.*` (en, es).
 
 ## 10.9.0

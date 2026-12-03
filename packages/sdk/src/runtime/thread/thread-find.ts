@@ -1,5 +1,6 @@
-import { messageText } from '../../lib/content-utils';
+import { messageText, questionParts } from '../../lib/content-utils';
 import type { Message } from '../types';
+import { fileChangeName } from './file-changes';
 
 /**
  * Finding words in the open thread, and the turns it can be jumped between, as data.
@@ -50,17 +51,23 @@ function withoutMarkdown(source: string): string {
 
 const visible = new WeakMap<Message, string>();
 
+/** A question's words, then what the cards of its diff comments say: each file and comment. */
+function questionWords(message: Message): string {
+  const { text, diffComments } = questionParts(message);
+  return [text, ...diffComments.flatMap((c) => [fileChangeName(c.path), c.text])].join(' ');
+}
+
 /**
- * The words a row shows: a question as typed, a reply without its Markdown. Remembered per message
- * object, which a streamed token replaces, so an open find re-reads only the reply being written.
+ * The words a row shows: a question as typed, with its diff comments, a reply without its Markdown.
+ * Remembered per message object, which a streamed token replaces, so an open find re-reads only the
+ * reply being written.
  */
 export function visibleText(message: Message): string {
   let text = visible.get(message);
   if (text === undefined) {
-    const words = messageText(message);
-    text = (message.role === 'assistant' ? withoutMarkdown(words) : words)
-      .replace(/\s+/g, ' ')
-      .trim();
+    const words =
+      message.role === 'assistant' ? withoutMarkdown(messageText(message)) : questionWords(message);
+    text = words.replace(/\s+/g, ' ').trim();
     visible.set(message, text);
   }
   return text;

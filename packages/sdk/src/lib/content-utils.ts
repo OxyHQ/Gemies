@@ -1,3 +1,4 @@
+import { splitTurnText } from '../runtime/thread/diff-comments';
 import { processMessage } from '../runtime/thread/message-processor';
 
 /** A single part of a multi-part chat message content array. */
@@ -30,6 +31,15 @@ export function getTextFromContent(content: MessageContent | null | undefined): 
  */
 export function messageText(message: { content: MessageContent | null | undefined }): string {
   return processMessage(message.content ? getTextFromContent(message.content) : '', 'app').text;
+}
+
+/**
+ * A person's turn as the thread draws it: their words and, apart from them, the diff comments it
+ * carried, which travel inside the message's text.
+ */
+export function questionParts(message: { content: MessageContent | null | undefined }) {
+  const { text, diffComments } = splitTurnText(getTextFromContent(message.content));
+  return { text: messageText({ content: text }), diffComments };
 }
 
 /**
