@@ -1,0 +1,50 @@
+/// Each control has its own accessible name and toggled state, separate from its short caption.
+struct CallActions: View {
+  let answered: Bool
+  let muted: Bool
+  let outputMuted: Bool
+  let audioCaption: String
+  let audioLabel: String
+  let endLabel: String
+  let muteCaption: String
+  let muteLabel: String
+  let onOutput: () -> Void
+  let onEnd: () -> Void
+  let onMute: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .lg) {
+      VStack(alignment: .center, spacing: "6") {
+        Button(Icon(outputMuted ? .volumeMute : .volumeUp).size("31"))
+          .style(.plain).tint(.neutral)
+          .pressed(outputMuted).label(audioLabel)
+          .frame(width: "76", height: "76")
+          .background(outputMuted ? "foreground" : "card").corner(.full)
+          .foreground(outputMuted ? "background" : "foreground")
+          .disabled(!answered).onPress { onOutput() }
+        Text(audioCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
+      }.grow()
+      VStack(alignment: .center, spacing: "6") {
+        Button(Icon(.phoneFill).size("31").rotation("135"))
+          .style(.plain).tint(.neutral).label(endLabel)
+          .frame(width: "76", height: "76")
+          .background(.error).corner(.full).foreground("onError")
+          .onPress { onEnd() }
+        Text(endLabel).font(.body2).weight(.medium).foreground(.muted).lines(1)
+      }.grow()
+      VStack(alignment: .center, spacing: "6") {
+        Button(Icon(muted ? .micOff : .mic).size("31"))
+          .style(.plain).tint(.neutral)
+          .pressed(muted).label(muteLabel)
+          .frame(width: "76", height: "76")
+          .background(muted ? "foreground" : "card").corner(.full)
+          .foreground(muted ? "background" : "foreground")
+          .disabled(!answered).onPress { onMute() }
+        Text(muteCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
+      }.grow()
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .frame(width: .full, maxWidth: "422")
+  }
+}
