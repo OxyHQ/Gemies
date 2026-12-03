@@ -26,9 +26,9 @@ import type { Agent } from '@/shared/contracts/agents';
  * keeps that true between loads; nothing else may sort it, because a second
  * order would only disagree with the one the next fetch brings.
  */
-export function useMyAgents(): RecordView<Agent[]> {
+export function useMyAgents(enabled = true): RecordView<Agent[]> {
   const { canUsePrivateApi } = useOxy();
-  return useAnswer(myAgents, ...(canUsePrivateApi ? [apiClient] : [skip]));
+  return useAnswer(myAgents, ...(enabled && canUsePrivateApi ? [apiClient] : [skip]));
 }
 
 /** A signed-in owner authorizes scheduled work once for the app, even while navigation is closed. */

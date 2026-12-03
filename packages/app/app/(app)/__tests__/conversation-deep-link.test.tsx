@@ -8,6 +8,7 @@ const route = vi.hoisted(() => ({
   status: 'idle' as 'idle' | 'success' | 'error',
   agents: undefined as [] | undefined,
   focused: true,
+  readAgents: vi.fn(),
 }));
 
 vi.mock('expo-router', () => ({
@@ -30,7 +31,10 @@ vi.mock('@gemies/sdk', () => ({
 }));
 vi.mock('@/shared/platform/use-screen-on-show', () => ({ useScreenOnShow: () => route.focused }));
 vi.mock('@/features/agents/runtime/use-my-agents', () => ({
-  useMyAgents: () => ({ value: route.agents, status: 'idle', isFetching: false }),
+  useMyAgents: (enabled: boolean) => {
+    route.readAgents(enabled);
+    return { value: route.agents, status: 'idle', isFetching: false };
+  },
 }));
 vi.mock('@/features/chat/ui/conversation-screen', () => ({ ConversationScreen: 'Conversation' }));
 vi.mock('@/shared/ui/page-chrome', () => ({ ShellPageHeader: 'ShellPageHeader' }));
@@ -106,12 +110,14 @@ describe('the conversation deep link', () => {
     route.conversation = { id: 'chat', kind: 'gemies', memberAgentIds: ['owner', 'peer'] };
     const page = openConversation();
     expect(page.root.findByType('BetweenGemies' as never).props.conversationId).toBe('chat');
+    expect(route.readAgents).toHaveBeenLastCalledWith(false);
     expect(page.root.findAllByType('Conversation' as never)).toHaveLength(0);
   });
 
   it('waits for group profiles and preserves the group when its former members are missing', () => {
     route.conversation = { id: 'chat', title: 'Team chat', memberAgentIds: ['missing'] };
     const page = openConversation();
+    expect(route.readAgents).toHaveBeenLastCalledWith(true);
     expect(page.root.findByType('ShellPageHeader' as never).props).toMatchObject({
       title: 'Team chat',
       navigationButton: 'back',

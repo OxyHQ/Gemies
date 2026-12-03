@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { selectedItemForPath } from '../sidebar-history';
+import { readChatPath } from '@/shared/routing/ConversationDestination.bloom';
 
 /**
  * Which primary sidebar row reads as selected. The rows are routes, so the
@@ -16,13 +16,13 @@ describe('selectedItemForPath', () => {
     ['/skills/create', undefined],
     ['/notifications', 'notifications'],
   ])('%s selects %s', (path, key) => {
-    expect(selectedItemForPath(path)).toBe(key);
+    expect(readChatPath(path).primaryItem).toBe(key);
   });
 
   it.each(['/', '/c/abc', '/settings/general', '/nate', '/agentsx'])(
     '%s selects no row',
     (path) => {
-      expect(selectedItemForPath(path)).toBeUndefined();
+      expect(readChatPath(path).primaryItem).toBeUndefined();
     },
   );
 });

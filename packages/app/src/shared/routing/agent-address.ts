@@ -16,6 +16,7 @@
  */
 
 import type { GemieThreadAddress } from '@gemies/sdk/runtime';
+import { readChatPath, type ChatPath } from './ConversationDestination.bloom';
 import type { Href } from 'expo-router';
 import type { Agent } from '@/shared/contracts/agents';
 
@@ -67,23 +68,22 @@ export function agentEditRoute(agent: AgentAddressFields, mode?: AgentEditorMode
   return (mode === 'context' ? `${path}?mode=context` : path) as Href;
 }
 
-/**
- * The gemie whose thread a path is, among `agents`: `/@pepe` by handle, `/agents/<id>` by id. The
- * reverse of {@link agentThreadHref}, beside it so the two spell the addresses one way.
- */
+/** Decode once after matching segments so an escaped slash stays part of a single ID. */
+export function conversationPath(pathname: string): ChatPath {
+  const path = readChatPath(pathname);
+  if (!path.segment.includes('%')) return path;
+  try {
+    return { ...path, segment: decodeURIComponent(path.segment) };
+  } catch {
+    return { ...path, kind: 'other', segment: '' };
+  }
+}
+
 export function gemieOfThreadPath<T extends AgentAddressFields>(
-  pathname: string,
+  path: ChatPath,
   agents: readonly T[] | undefined,
 ): T | undefined {
-  const handle = /^\/@([^/]+)$/.exec(pathname)?.[1];
-  if (handle !== undefined) {
-    const wanted = decodeURIComponent(handle);
-    return agents?.find((agent) => agentHandle(agent) === wanted);
-  }
-  const gemieId = /^\/agents\/([^/]+)$/.exec(pathname)?.[1];
-  if (gemieId !== undefined) {
-    const wanted = decodeURIComponent(gemieId);
-    return agents?.find((agent) => agent._id === wanted);
-  }
+  if (path.kind === 'handle') return agents?.find((agent) => agentHandle(agent) === path.segment);
+  if (path.kind === 'agent') return agents?.find((agent) => agent._id === path.segment);
   return undefined;
 }
