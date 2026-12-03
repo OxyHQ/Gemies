@@ -20,6 +20,7 @@ module.exports = withBloomLanguage(config, {
     'src/features/connections/ui/DeviceDetails.bloom',
     'src/features/connections/ui/DevicesOverview.bloom',
     'src/features/settings/ui/MemorySettings.bloom',
+    'src/features/settings/ui/PersonalizationSettings.bloom',
     'src/features/settings/ui/ProactiveSettings.bloom',
   ],
 });

@@ -1,3 +1,4 @@
+import './bloom-language-native-mocks';
 import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,11 +28,7 @@ const { hosts } = vi.hoisted(() => ({
 
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
-vi.mock('react-native', async () => ({
-  ...(await import('@/shared/testing/style-stubs')).reactNativeStyles,
-  ...(await hosts('View', 'Text')),
-}));
-vi.mock('@oxy.so/bloom/settings-modal', async () => hosts('SettingsPageActions'));
+vi.mock('@oxy.so/bloom/settings-modal/page-actions', async () => hosts('SettingsPageActions'));
 vi.mock('@oxy.so/bloom/grouped-section', async () => hosts('GroupedSection', 'GroupedSectionItem'));
 vi.mock('@oxy.so/bloom/settings-modal/rows', async () => hosts('SettingsSelect'));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: toastMock }));
@@ -52,14 +49,16 @@ vi.mock('@/features/memory/runtime/use-user-data', async () => {
   return { useUserData: () => ({ memory: useUserDataStore.getState().memory, loading: false }) };
 });
 vi.mock('@/features/settings/ui/personality-style-picker', () => ({
-  usePersonalityStyleRow: ({ selectedStyle }: { selectedStyle: string }) => ({
-    key: 'personality',
-    label: 'personality',
-    control: null,
-    selectedStyle,
+  usePersonalityStyleRow: (value: string) => ({
+    id: 'tone',
+    title: 'personality',
+    value,
+    description: '',
+    choices: [],
   }),
 }));
 
+const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
 const { PersonalizationSection } = await import('@/features/settings/ui/personalization-section');
 const { useUserDataStore } = await import('@/features/memory/runtime/user-data-store');
 
@@ -95,7 +94,11 @@ afterEach(() => {
 describe('PersonalizationSection', () => {
   it('renders only language, length, voice and personality, and saves just those', async () => {
     await act(async () => {
-      renderer = create(<PersonalizationSection />);
+      renderer = create(
+        <BloomThemeProvider mode="light">
+          <PersonalizationSection />
+        </BloomThemeProvider>,
+      );
     });
     const tree = renderer!;
     expect(all(tree, 'GroupedSectionItem').map((row) => row.props.title)).toEqual([
@@ -128,7 +131,11 @@ describe('PersonalizationSection', () => {
 
   it('offers the language of the person as the default, first, and saving it clears the choice', async () => {
     await act(async () => {
-      renderer = create(<PersonalizationSection />);
+      renderer = create(
+        <BloomThemeProvider mode="light">
+          <PersonalizationSection />
+        </BloomThemeProvider>,
+      );
     });
     const tree = renderer!;
     const select = all(tree, 'SettingsSelect').find(
@@ -157,7 +164,11 @@ describe('PersonalizationSection', () => {
 
   it('offers a response length, none by default, and leaves it out of the save when none is chosen', async () => {
     await act(async () => {
-      renderer = create(<PersonalizationSection />);
+      renderer = create(
+        <BloomThemeProvider mode="light">
+          <PersonalizationSection />
+        </BloomThemeProvider>,
+      );
     });
     const tree = renderer!;
     const select = all(tree, 'SettingsSelect').find(

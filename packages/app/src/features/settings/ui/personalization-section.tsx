@@ -1,10 +1,10 @@
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { PersonalizationSettings } from './settings-bloom-views';
 import { generateAPIUrl } from '@/shared/api/generate-api-url';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { useUserData } from '@/features/memory/runtime/use-user-data';
 import { useUserDataStore } from '@/features/memory/runtime/user-data-store';
-import { SettingsPageActions, type SettingsRowData } from '@oxy.so/bloom/settings-modal';
-import { SettingsSelect } from '@oxy.so/bloom/settings-modal/rows';
+import { SettingsPageActions } from '@oxy.so/bloom/settings-modal/page-actions';
 import { toast } from '@oxy.so/bloom/toast';
 import { useOxy } from '@oxy.so/services/ui/client';
 import { useEffect, useMemo, useState } from 'react';
@@ -126,81 +126,62 @@ export function PersonalizationSection() {
     [t, saving, dirty, language, tone, voice, length, memory],
   );
 
-  const personalityRow = usePersonalityStyleRow({
-    selectedStyle: tone,
-    onSelectStyle: setTone,
-  });
-
-  const rows: SettingsRowData[] = [
+  const personalityRow = usePersonalityStyleRow(tone);
+  const rows = [
     {
-      key: 'language',
-      label: t('settings.aliaLanguage.title'),
+      id: 'language',
+      title: t('settings.aliaLanguage.title'),
       description: t('settings.aliaLanguage.description'),
-      control: (
-        <SettingsSelect
-          label={t('settings.aliaLanguage.title')}
-          value={language}
-          onChange={setLanguage}
-          // The default is no language chosen: Alia answers in the language the person writes in,
-          // which is their own (nothing is added to the prompt). Picking one overrides that.
-          items={[{ value: '', label: t('settings.aliaLanguage.auto') }, ...LANGUAGES]}
-        />
-      ),
+      value: language,
+      choices: [{ value: '', label: t('settings.aliaLanguage.auto') }, ...LANGUAGES],
     },
     {
-      key: 'length',
-      label: t('settings.responseLength.title'),
+      id: 'length',
+      title: t('settings.responseLength.title'),
       description: t('settings.responseLength.description'),
-      control: (
-        <SettingsSelect
-          label={t('settings.responseLength.title')}
-          value={length}
-          onChange={(value) => setLength(value as ResponseLength | '')}
-          items={[
-            { value: '', label: t('settings.responseLength.auto') },
-            ...RESPONSE_LENGTHS.map((value) => ({
-              value,
-              label: t(`settings.responseLength.${value}`),
-            })),
-          ]}
-        />
-      ),
+      value: length,
+      choices: [
+        { value: '', label: t('settings.responseLength.auto') },
+        ...RESPONSE_LENGTHS.map((value) => ({
+          value,
+          label: t(`settings.responseLength.${value}`),
+        })),
+      ],
     },
     {
-      key: 'voice',
-      label: t('settings.voicePreference.title'),
+      id: 'voice',
+      title: t('settings.voicePreference.title'),
       description: t('settings.voicePreference.description'),
-      control: (
-        <SettingsSelect
-          label={t('settings.voicePreference.title')}
-          value={voice || 'female'}
-          onChange={setVoice}
-          items={[
-            { value: 'female', label: t('settings.voicePreference.female') },
-            { value: 'male', label: t('settings.voicePreference.male') },
-          ]}
-        />
-      ),
+      value: voice || 'female',
+      choices: [
+        { value: 'female', label: t('settings.voicePreference.female') },
+        { value: 'male', label: t('settings.voicePreference.male') },
+      ],
     },
     personalityRow,
   ];
 
+  function changePreference(id: string, value: string) {
+    switch (id) {
+      case 'language':
+        setLanguage(value);
+        break;
+      case 'length':
+        setLength(value as ResponseLength | '');
+        break;
+      case 'voice':
+        setVoice(value);
+        break;
+      case 'tone':
+        setTone(value);
+        break;
+    }
+  }
+
   return (
     <View style={styles.stack}>
       <SettingsPageActions label={t('settings.title')} actions={pageActions} />
-      <GroupedSection>
-        {rows.map((row) => (
-          <GroupedSectionItem
-            titleNumberOfLines={0}
-            descriptionLines={0}
-            wrapControl
-            key={row.key}
-            title={row.label}
-            description={row.description}
-            rightElement={<>{row.control}</>}
-          />
-        ))}
-      </GroupedSection>
+      {toElement(PersonalizationSettings({ rows, onChange: changePreference }))}
     </View>
   );
 }

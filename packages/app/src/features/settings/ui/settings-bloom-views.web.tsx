@@ -7,6 +7,7 @@ import {
 import type { DeviceDetailsProps } from '@/features/connections/ui/DeviceDetails.bloom';
 import type { DevicesOverviewProps } from '@/features/connections/ui/DevicesOverview.bloom';
 import type { MemorySettingsProps } from './MemorySettings.bloom';
+import type { PersonalizationSettingsProps } from './PersonalizationSettings.bloom';
 import type { ProactiveSettingsProps } from './ProactiveSettings.bloom';
 import type { ComposedView } from '@oxy.so/bloom-language';
 
@@ -45,4 +46,9 @@ export const MemorySettings = settingsView<MemorySettingsProps>(
 export const ProactiveSettings = settingsView<ProactiveSettingsProps>(
   (views) => views.ProactiveSettings,
   'switch',
+);
+
+export const PersonalizationSettings = settingsView<PersonalizationSettingsProps>(
+  (views) => views.PersonalizationSettings,
+  'value',
 );
