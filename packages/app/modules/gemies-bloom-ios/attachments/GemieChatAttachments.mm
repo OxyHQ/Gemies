@@ -11,6 +11,7 @@ RCT_EXPORT_MODULE()
   [GemieLocationBridge registerLocation];
   [GemiePollBridge registerPoll];
   [GemieContactBridge registerContact];
-  return @{@"locationVersion": @1, @"pollVersion": @1, @"contactVersion": @1};
+  return @{@"locationVersion": @1, @"pollVersion": @1, @"contactVersion": @1,
+           @"linkVersion": @([GemieLinkBridge registerLink] ? 1 : 0)};
 }
 @end

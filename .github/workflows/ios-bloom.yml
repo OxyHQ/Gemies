@@ -15,6 +15,7 @@ on:
       - packages/app/fixtures/routes/__fixtures/location.tsx
       - packages/app/fixtures/routes/__fixtures/poll.tsx
       - packages/app/fixtures/routes/__fixtures/contact.tsx
+      - packages/app/fixtures/routes/__fixtures/link.tsx
       - packages/sdk/src/components/thread/*Card.ios.tsx
       - packages/app/scripts/ios/simulator-smoke.sh
       - packages/app/react-native.config.js
@@ -60,13 +61,13 @@ jobs:
           git -C "$source" remote add origin https://github.com/OxyHQ/Bloom.git
           git -C "$source" -c protocol.version=2 fetch --quiet --filter=blob:none --no-tags origin \
             200277726153a05e70c2d27edd10dc30454279e9 a84d5d3fab19000c777b56c95eaa945a507401de \
-            cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968 fc3a54f27bf52442ee52ca92f0072dd175b2c60d
+            cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968 be7d990b9e980649c5304126858a84e20d6e55b9 fc3a54f27bf52442ee52ca92f0072dd175b2c60d
           git -C "$source" checkout --quiet --detach 200277726153a05e70c2d27edd10dc30454279e9
-          for commit in a84d5d3fab19000c777b56c95eaa945a507401de cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968; do
+          for commit in a84d5d3fab19000c777b56c95eaa945a507401de cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968 be7d990b9e980649c5304126858a84e20d6e55b9; do
             git -C "$source" -c user.name=CI -c user.email=ci@localhost merge --quiet --no-edit "$commit"
           done
           git -C "$source" -c user.name=CI -c user.email=ci@localhost cherry-pick fc3a54f27bf52442ee52ca92f0072dd175b2c60d
-          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = 3384e3a6f5a938f114ce6028026885fde476f282
+          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = d96697b9830f981e5d3c453251cc92966f3994b6
           (cd "$source" && bun install --frozen-lockfile && bun run build &&
             npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
           version=$(node -p 'require(process.argv[1]).version' "$source/package.json")

@@ -18,6 +18,8 @@ export interface NativeProps extends ViewProps {
   themeColors?: string;
   /** Measure ideal content height at the width assigned by Yoga, in logical points. */
   measureContent?: boolean;
+  /** Place the mounted Fabric children in the compiled view's indexed BloomHostedSlots. */
+  hostContentSlots?: boolean;
   onIslandContentSizeChange?: CodegenTypes.DirectEventHandler<
     Readonly<{ width: CodegenTypes.Float; height: CodegenTypes.Float }>
   >;
