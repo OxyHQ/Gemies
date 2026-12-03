@@ -1,0 +1,30 @@
+struct SkillSourceField: View {
+  let value: String
+  let placeholder: String
+  let pending: Bool
+  let onChange: (String) -> Void
+
+  var body: some View {
+    TextField(Binding(get: value, set: onChange), placeholder)
+      .autocapitalize(.none)
+      .autocorrect(false)
+      .disabled(pending)
+  }
+}
+
+public struct SkillImport: View {
+  let subtitle: String
+  let action: String
+  let importing: String
+  let placeholder: String
+  let pending: Bool
+  let onImport: (String) -> Void
+  @State var source = ""
+
+  var body: some View {
+    SkillImportBody(subtitle: subtitle, action: action, importing: importing,
+      pending: pending, hasSource: !source.trimmed().isEmpty,
+      field: { SkillSourceField(value: source, placeholder: placeholder, pending: pending, onChange: { text in source = text }) },
+      onImport: { onImport(source) })
+  }
+}

@@ -15,7 +15,10 @@ private class GemiesBloomCapabilities(context: ReactApplicationContext) : ReactC
     override fun getName() = "GemiesBloom"
 
     override fun getConstants(): Map<String, Any> =
-        mapOf("composerSuggestionsVersion" to if (IslandRegistry.islands.containsKey("ComposerSuggestions")) 1 else 0)
+        mapOf(
+            "composerSuggestionsVersion" to if (IslandRegistry.islands.containsKey("ComposerSuggestions")) 1 else 0,
+            "islandNames" to IslandRegistry.islands.keys.toList(),
+        )
 }
 
 class GemiesBloomPackage : BaseReactPackage() {

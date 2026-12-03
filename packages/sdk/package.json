@@ -15,6 +15,7 @@
     "./ask/text": "./src/ask-text.ts",
     "./avatar": "./src/avatar.ts",
     "./character": "./src/character.ts",
+    "./bloom-island": "./src/components/bloom-island.ts",
     "./bloom-web-views": "./src/bloom-web-views.ts",
     "./message-bubble-group-provider": "./src/components/thread/MessageBubbleGroup.tsx",
     "./composer-suggestions-provider": "./src/components/ComposerSuggestionsDOMProvider.ts",

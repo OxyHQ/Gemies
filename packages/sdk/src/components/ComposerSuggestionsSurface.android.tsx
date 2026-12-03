@@ -1,46 +1,10 @@
 import { mixColors, useSurfaceFill } from '@oxy.so/bloom/styles';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useCallback, useMemo } from 'react';
-import {
-  NativeModules,
-  requireNativeComponent,
-  StyleSheet,
-  UIManager,
-  useWindowDimensions,
-  type NativeSyntheticEvent,
-  type ViewProps,
-} from 'react-native';
+import { StyleSheet, useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { ComposerSuggestionsFallback } from './ComposerSuggestionsFallback';
 import type { ComposerSuggestionsSurfaceProps } from './ComposerSuggestionsSurface.types';
-
-interface Intent {
-  name: string;
-  payload: string;
-}
-
-interface IslandProps extends ViewProps {
-  island: string;
-  props: string;
-  themeScheme: 'light' | 'dark';
-  themeColors: string;
-  onIslandEvent: (event: NativeSyntheticEvent<Intent>) => void;
-}
-
-type IslandComponent = ReturnType<typeof requireNativeComponent<IslandProps>>;
-let registeredIsland: IslandComponent | null | undefined;
-
-function getIsland() {
-  // Only initialise the native module when there are suggestions to display.
-  // Another SDK consumer can have a host that registered different views.
-  if (registeredIsland === undefined) {
-    registeredIsland =
-      NativeModules.GemiesBloom?.composerSuggestionsVersion === 1 &&
-      UIManager.hasViewManagerConfig('BloomIsland')
-        ? requireNativeComponent<IslandProps>('BloomIsland')
-        : null;
-  }
-  return registeredIsland;
-}
+import { getGemiesBloomIsland, type IslandComponent, type IslandIntent } from './bloom-island';
 
 const COMPACT_ROW_HEIGHT = 30;
 
@@ -48,7 +12,7 @@ export function ComposerSuggestionsSurface(props: ComposerSuggestionsSurfaceProp
   const { fontScale } = useWindowDimensions();
   // The host reserves a fixed Yoga box. Once the scaled line and its vertical
   // padding may exceed it, use the intrinsically measured list.
-  const Island = fontScale <= 1.2 ? getIsland() : null;
+  const Island = fontScale <= 1.2 ? getGemiesBloomIsland('ComposerSuggestions') : null;
   return Island ? (
     <CompiledSuggestions {...props} Island={Island} />
   ) : (
@@ -75,7 +39,7 @@ function CompiledSuggestions({
   );
   const data = useMemo(() => JSON.stringify({ rows }), [rows]);
   const handleIntent = useCallback(
-    ({ nativeEvent }: NativeSyntheticEvent<Intent>) => {
+    ({ nativeEvent }: NativeSyntheticEvent<IslandIntent>) => {
       if (nativeEvent.name !== 'onPick') return;
       let id: unknown;
       try {

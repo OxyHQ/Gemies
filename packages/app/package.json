@@ -19,6 +19,8 @@
     "prebuild": "bun run generate-sitemap",
     "build": "bun run build:diffs && bun x expo export --platform web && oxy-web-pwa dist && bun run check:web-bundle",
     "test": "vitest run",
+    "generate:bloom-dom": "bun scripts/generate-bloom-views.mjs",
+    "check:bloom-dom": "bun scripts/generate-bloom-views.mjs --check",
     "generate:bloom-types": "bloom-lang-dts src",
     "typecheck": "bun run generate:bloom-types && expo customize tsconfig.json && tsc --noEmit",
     "build:production": "bun run build:diffs && NODE_ENV=production bun x expo export --platform web --clear && oxy-web-pwa dist && bun run check:web-bundle",
