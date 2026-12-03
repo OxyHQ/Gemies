@@ -73,6 +73,9 @@ it('uses one local HTTP preview only when the viewport can render it and keeps t
   expect(exchange?.rows[0]?.link).toEqual({ url, siteName: 'example.com', title: url });
   expect(exchange && Array.from(exchange.parts.values(), (part) => part.text)).toEqual([url]);
   expect(textExchange([message], new Map(), false)).toBeNull();
+  const outgoing = { ...message, role: 'user' as const, agentInfo: undefined };
+  expect(textExchange([outgoing], new Map())).toBeNull();
+  expect(textExchange([outgoing], new Map(), true)?.rows[0]?.link?.url).toBe(url);
   for (const content of [
     `Read ${url}`,
     `**${url}**`,

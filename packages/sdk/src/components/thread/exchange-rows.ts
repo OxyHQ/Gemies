@@ -77,7 +77,8 @@ export function textExchange(
       (mine || (agentInfo !== undefined && previous?.agentInfo?.id === agentInfo.id));
     if (agentInfo) authors.set(agentInfo.id, agentInfo);
     for (const [index, text] of texts.entries()) {
-      const link = linksEnabled && texts.length === 1 ? standaloneLink(text) : undefined;
+      const link = texts.length === 1 ? standaloneLink(text) : undefined;
+      if (link && !linksEnabled) return null;
       if (link) hasLinks = true;
       if (!link && !plainSegment(text, mine)) return null;
       const part = { messageId: id, index, text };
