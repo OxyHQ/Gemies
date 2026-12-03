@@ -66,10 +66,8 @@ vi.mock('@oxy.so/bloom/typography', () => ({
   ),
   Muted: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
-vi.mock('@oxy.so/bloom/settings-modal', () => ({
-  SettingsTextField: () => null,
-  SettingsValueField: () => null,
-}));
+vi.mock('@oxy.so/bloom/settings-modal/fields', () => ({ SettingsTextField: () => null }));
+vi.mock('@oxy.so/bloom/settings-modal/rows', () => ({ SettingsValueField: () => null }));
 
 const { useCreditPackSections } = await import('../use-credit-pack-sections');
 const { CreditPurchaseDialog } = await import('../credit-purchase-dialog');

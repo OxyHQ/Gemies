@@ -50,7 +50,7 @@ vi.mock('@/shared/i18n/use-translation', () => ({
     locale: 'en',
   }),
 }));
-vi.mock('@oxy.so/bloom/settings-modal', () => ({
+vi.mock('@oxy.so/bloom/settings-modal/pages', () => ({
   SettingsProfilePage: ({ sections }: { sections: unknown[] }) => {
     mocks.sections = sections;
     return null;
