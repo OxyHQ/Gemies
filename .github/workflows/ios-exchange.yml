@@ -1,0 +1,42 @@
+name: Gemies iOS conversation
+on:
+  pull_request:
+    paths:
+      - packages/app/fixtures/ios/exchange/**
+      - packages/app/modules/gemies-bloom-ios/**
+      - packages/app/modules/gemies-bloom/toolchain.mjs
+      - packages/sdk/bloom/Sources/ExchangePresentation/**
+      - packages/sdk/src/components/thread/CompiledExchange*
+      - packages/sdk/src/components/thread/ExchangeThread*
+      - .github/workflows/ios-exchange.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: exchange-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/modules/gemies-bloom-ios/build/toolchain
+          key: ios-bloom-${{ runner.arch }}-${{ hashFiles('packages/app/modules/gemies-bloom-ios/generate.mjs', 'packages/app/modules/gemies-bloom/toolchain.mjs') }}
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Run the production conversation reader on an iPhone
+        run: packages/app/fixtures/ios/exchange/test.sh
+      - name: Save iPhone test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gemies-exchange-iPhone
+          path: ${{ runner.temp }}/GemiesExchange.xcresult
+          if-no-files-found: ignore
+          retention-days: 3

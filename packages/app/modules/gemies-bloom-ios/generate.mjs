@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = '0ecc63b867b2a8c9e3783df391d37f1f586e5fd5';
+const revision = 'ed536cc76e565b35840c1b011cdf29c8c566c49c';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(root, '../../../sdk/bloom');
 const build = path.join(root, 'build');
@@ -50,7 +50,7 @@ if (!existsSync(output)) {
       'swiftui',
       source,
       '--module',
-      'ComposerSuggestions',
+      'ComposerSuggestions,ExchangePresentation',
       '--swift-package',
       stage,
     ]);

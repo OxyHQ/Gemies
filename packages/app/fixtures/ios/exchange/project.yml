@@ -1,0 +1,41 @@
+name: ExchangeCheck
+options:
+  deploymentTarget:
+    iOS: '16.4'
+packages:
+  Gemies:
+    path: Generated
+  BloomRuntime:
+    path: Generated/BloomRuntime
+targets:
+  ExchangeCheck:
+    type: application
+    platform: iOS
+    sources: [App, Native]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.exchange
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: '6.0'
+    dependencies:
+      - package: Gemies
+        product: ExchangePresentation
+      - package: BloomRuntime
+        product: BloomUI
+  ExchangeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.exchange.ui
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ExchangeCheck
+    dependencies: [{target: ExchangeCheck}]
+schemes:
+  ExchangeCheck:
+    build:
+      targets: {ExchangeCheck: all}
+    test:
+      targets: [ExchangeUITests]
