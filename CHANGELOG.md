@@ -4,6 +4,20 @@ All notable changes to Alia are documented here.
 
 ## [2026-12-03]
 
+### Changed
+
+- A gemie's memory of a person is typed records instead of files: type, importance, how long it
+  holds, who it came from, and a special category when it reveals one. A change supersedes what it
+  changes, recall ranks by relevance, importance and recency, and the person can view, correct and
+  forget each one. Existing files become long-term memories (migrations 0196 and 0197); the files
+  are kept as an archive until a later release. `GET /agents/:id/memory` now lists records, and
+  writing a file (`PUT`) is gone (`docs/memory-system.md`).
+
+### Added
+
+- A gemie follows up on what the person told it when the date it set arrives, as a budgeted
+  check-in; never about anything sensitive or inferred.
+
 ### Fixed
 
 - Every way a chat turn ends now settles once (ADR 0051): a hold whose process died is reconciled,

@@ -68,7 +68,6 @@ import {
   type AgentSessionRecord,
 } from '../../db/agents/agentSessionRepository.js';
 import type { EventStream } from './event-stream.js';
-import { buildAgentMemoryTool } from './agent-memory-runtime.js';
 import { RepeatDetector, repeatedToolCallKey } from './repeat-detector.js';
 import { getComputerClient, type ComputerClient } from '../computer/computer-client.js';
 import { buildComputerTools } from '../computer/computer-tools.js';
@@ -80,11 +79,6 @@ export interface AgentRuntimeContext {
    * view name the same machine.
    */
   computerActorId: string;
-  /**
-   * The agent's Oxy `bot` account: who the memory journal names as the writer of what the agent
-   * remembers. Not `session.agentId`, which is Alia's row id for the agent and not an account.
-   */
-  agentAccountId?: string;
   onComplete: (result: string) => void;
   onHireAgent?: (handle: string, task: string) => Promise<string>;
   /**
@@ -310,16 +304,6 @@ export function buildRuntimeTools(
       }),
       'internal',
     );
-  }
-
-  // ── memory — the agent's own files about this person ──
-
-  if (grants.allows('memory')) {
-    actions.memory = buildAgentMemoryTool({
-      oxyUserId: session.oxyUserId,
-      agentId: session.agentId,
-      actorOxyAccountId: ctx.agentAccountId ?? session.agentId,
-    });
   }
 
   // ── sendMessageToUser / scheduleFollowUp — the agent speaking first ──

@@ -319,6 +319,9 @@ export async function runAgentTurn(input: {
         ...(person.accessToken ? { accessToken: person.accessToken } : {}),
         isDirectSession: person.isDirectSession,
         ...(channel ? { personPresent: channel.personPresent } : {}),
+        // A channel's message from the person themselves; a room or a consultation may carry
+        // another gemie's words.
+        ...(channel?.personPresent ? { personSpeaking: !input.observation } : {}),
         actsForPerson: channel?.personPresent ?? true,
         requesterAccountId: channel?.personPresent === false ? null : person.oxyUserId,
         ...(channel?.sharedMemory ? { sharedChannelMemory: channel.sharedMemory } : {}),

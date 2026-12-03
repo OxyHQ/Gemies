@@ -156,8 +156,7 @@ import { ToolPipeline } from '../../lib/tool-pipeline.js';
 import { applyApprovalPolicy } from '../../lib/approvals/policy.js';
 import { declareToolEffect } from '../../lib/agent/tool-effects.js';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
-import { writeAgentMemory } from '../../db/agents/agentMemoryRepository.js';
-import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
+import { insertAgentMemory } from '../../db/agents/agentMemoryRepository.js';
 import {
   channelMemoryKey,
   findChannelBinding,
@@ -321,14 +320,13 @@ async function bind(
 }
 
 async function remember(oxyUserId: string, agentId: string, content: string) {
-  await writeAgentMemory(db, {
+  await insertAgentMemory(db, {
     oxyUserId,
     agentId,
     actorOxyAccountId: oxyUserId,
-    path: 'MEMORY.md',
+    type: 'long_term',
+    source: 'user_stated',
     content,
-    expectedHash: hashAgentMemory(''),
-    origin: 'person',
   });
 }
 
@@ -423,7 +421,7 @@ describe('processChannelMessage — the system bot', () => {
     },
   );
 
-  it('uses the bound gemie, its tools, remit and real MEMORY.md in the owner’s Discord DM', async () => {
+  it('uses the bound gemie, its tools, remit and real memory in the owner’s Discord DM', async () => {
     const userId = await account(100, 0);
     const botUser = linkedBotUser(userId);
     const sender = `bound-sender-${seq++}`;

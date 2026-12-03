@@ -184,9 +184,23 @@ let alerts = {
   alia: { enabled: true },
   agents: [{ agentId: 'agent-1', name: 'Scout', handle: 'scout', color: null, enabled: false }],
 };
-let documents: { path: string }[] = [];
-/** What the agent's file holds now, as `GET /agents/:id/memory?path=` answers. */
-let memoryFile = { content: '- likes tea\n', hash: 'h1' };
+/** What the agent remembers, as `GET /agents/:id/memory` answers. */
+let memories: Record<string, unknown>[] = [];
+const memory = (over: Record<string, unknown> = {}) => ({
+  id: 'm1',
+  type: 'preference',
+  content: 'Likes tea',
+  importance: 2,
+  source: 'user_stated',
+  confidence: 1,
+  sensitivity: null,
+  validUntil: null,
+  followUpAt: null,
+  lastUsedAt: null,
+  createdAt: '2026-10-06T00:00:00.000Z',
+  updatedAt: '2026-10-06T00:00:00.000Z',
+  ...over,
+});
 let telegramBot: { bot: unknown; available: boolean } = { bot: null, available: true };
 let channelBindings: unknown[] = [];
 
@@ -196,41 +210,25 @@ beforeEach(() => {
   subscriptions = [];
   items = [];
   lastHeartbeatAt = null;
-  documents = [];
+  memories = [];
   channelBindings = [];
-  memoryFile = { content: '- likes tea\n', hash: 'h1' };
 
   alerts = {
     alia: { enabled: true },
     agents: [{ agentId: 'agent-1', name: 'Scout', handle: 'scout', color: null, enabled: false }],
   };
-  api.get
-    .mockReset()
-    .mockImplementation(async (url: string, config?: { params?: { path?: string } }) => {
-      if (url === '/notifications/email-alerts') return { data: alerts };
-      if (url.endsWith('/action-approvals')) return { data: { enabled: false } };
-      if (url.endsWith('/telegram-bot')) return { data: telegramBot };
-      if (url.endsWith('/shared-bot-default')) return { data: { agentIds: [null] } };
-      if (url.endsWith('/channel-bindings')) return { data: { bindings: channelBindings } };
-      if (url.endsWith('/inbox'))
-        return { data: { items, heartbeat: { intervalMinutes: 60, lastHeartbeatAt } } };
-      if (url.endsWith('/subscriptions')) return { data: { subscriptions } };
-      if (url.endsWith('/memory'))
-        return config?.params?.path
-          ? {
-              data: { path: config.params.path, ...memoryFile, exists: true },
-            }
-          : {
-              data: {
-                documents: documents.map((d) => ({
-                  ...d,
-                  byteLength: 12,
-                  updatedAt: '2026-10-06T00:00:00.000Z',
-                })),
-              },
-            };
-      throw new Error(`unexpected GET ${url}`);
-    });
+  api.get.mockReset().mockImplementation(async (url: string) => {
+    if (url === '/notifications/email-alerts') return { data: alerts };
+    if (url.endsWith('/action-approvals')) return { data: { enabled: false } };
+    if (url.endsWith('/telegram-bot')) return { data: telegramBot };
+    if (url.endsWith('/shared-bot-default')) return { data: { agentIds: [null] } };
+    if (url.endsWith('/channel-bindings')) return { data: { bindings: channelBindings } };
+    if (url.endsWith('/inbox'))
+      return { data: { items, heartbeat: { intervalMinutes: 60, lastHeartbeatAt } } };
+    if (url.endsWith('/subscriptions')) return { data: { subscriptions } };
+    if (url.endsWith('/memory')) return { data: { memories } };
+    throw new Error(`unexpected GET ${url}`);
+  });
   api.patch.mockReset();
   api.put.mockReset().mockResolvedValue({ data: {} });
   api.post.mockReset().mockResolvedValue({ data: { subscription: subscription() } });
@@ -547,119 +545,98 @@ describe('the inbox', () => {
 });
 
 describe('what the agent remembers', () => {
+  const K = en.agents.editor.memory;
+  const button = (tree: ReactTestRenderer, label: string) =>
+    all(tree, 'Button').find((node) => node.props.children === label);
+
   it('says so when it remembers nothing', async () => {
     const tree = await render();
     expect(texts(tree)).toContain('Scout does not remember anything about you.');
   });
 
-  it('edits a file with the hash it read, and forgets it after confirming', async () => {
-    documents = [{ path: 'MEMORY.md' }];
+  it('shows where each memory is from, how long it holds and whether it is sensitive', async () => {
+    memories = [
+      memory(),
+      memory({
+        id: 'm2',
+        content: 'Has asthma',
+        source: 'inferred',
+        confidence: 0.6,
+        sensitivity: 'health',
+        validUntil: '2020-01-02T00:00:00.000Z',
+      }),
+    ];
     const tree = await render();
 
-    const textarea = all(tree, 'Textarea')[0]!;
-    expect(textarea.props.value).toBe('- likes tea\n');
-    await act(async () => textarea.props.onChangeText('- likes coffee\n'));
-    const save = all(tree, 'Button').find(
-      (button) => button.props.children === en.settings.saveButton,
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Likes tea', 'Has asthma']));
+    expect(texts(tree).some((text) => text.startsWith('You said this · Normal'))).toBe(true);
+    const sensitive = texts(tree).find((text) => text.startsWith('Scout inferred this (60% sure)'));
+    expect(sensitive).toContain('Ended ');
+    expect(sensitive).toContain('Sensitive (Health), never used for suggestions');
+  });
+
+  it('sends only what the person changed', async () => {
+    memories = [memory()];
+    const tree = await render();
+    await act(async () => button(tree, K.edit)?.props.onPress());
+    expect(button(tree, en.settings.saveButton)?.props.disabled).toBe(true);
+
+    await act(async () => all(tree, 'Textarea')[0]?.props.onChangeText('Likes coffee'));
+    await act(async () => select(tree, K.importanceLabel)?.props.onChange('3'));
+    await act(async () =>
+      all(tree, 'TextFieldInput')
+        .find((node) => node.props.label === K.validUntil)
+        ?.props.onChangeText('2027-01-31'),
     );
-    await act(async () => save?.props.onPress());
+    await act(async () => button(tree, en.settings.saveButton)?.props.onPress());
     await settle();
-    expect(api.put).toHaveBeenCalledWith('/agents/agent-1/memory', {
-      path: 'MEMORY.md',
-      content: '- likes coffee\n',
-      expectedHash: 'h1',
-    });
 
-    const forget = all(tree, 'Button').find(
-      (button) => button.props.accessibilityLabel === 'Forget MEMORY.md',
-    )!;
-    expect(forget.props.accessibilityLabel).toBe('Forget MEMORY.md');
-    await act(async () => forget.props.onPress());
-    await settle();
-    expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ destructive: true, title: 'Forget MEMORY.md' }),
+    expect(api.patch).toHaveBeenCalledWith('/agents/agent-1/memory/m1', {
+      content: 'Likes coffee',
+      importance: 3,
+      validUntil: '2027-01-31T23:59:59.000Z',
+    });
+  });
+
+  it('offers no follow-up on a sensitive memory, and refuses a date that is not one', async () => {
+    memories = [memory()];
+    const tree = await render();
+    await act(async () => button(tree, K.edit)?.props.onPress());
+    const field = (label: string) =>
+      all(tree, 'TextFieldInput').find((node) => node.props.label === label);
+    expect(field(K.followUpOn)).toBeDefined();
+    await act(async () => select(tree, K.sensitivityLabel)?.props.onChange('health'));
+    expect(field(K.followUpOn)).toBeUndefined();
+
+    await act(async () => field(K.validUntil)?.props.onChangeText('next week'));
+    await act(async () => button(tree, en.settings.saveButton)?.props.onPress());
+    expect(toast.error).toHaveBeenCalledWith(K.badDate);
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('forgets one memory, or everything, only after the person confirms', async () => {
+    memories = [memory()];
+    const tree = await render();
+    const one = all(tree, 'Button').find(
+      (node) => node.props.accessibilityLabel === 'Forget: Likes tea',
     );
-    expect(api.delete).toHaveBeenCalledWith('/agents/agent-1/memory', {
-      params: { path: 'MEMORY.md' },
-    });
-  });
-
-  it('keeps the edit through a conflicting save, shows the newest version, and saves over it', async () => {
-    documents = [{ path: 'MEMORY.md' }];
-    const tree = await render();
-    const button = (label: string) =>
-      all(tree, 'Button').find((node) => node.props.children === label);
-
-    await act(async () => all(tree, 'Textarea')[0]?.props.onChangeText('- likes coffee\n'));
-    // The agent wrote to the file meanwhile: the save names the old hash and loses.
-    memoryFile = { content: '- likes tea\n- lives in Madrid\n', hash: 'h2' };
-    api.put.mockRejectedValueOnce({ response: { status: 409 } });
-    await act(async () => button(en.settings.saveButton)?.props.onPress());
-    await settle();
-
-    expect(api.put).toHaveBeenLastCalledWith('/agents/agent-1/memory', {
-      path: 'MEMORY.md',
-      content: '- likes coffee\n',
-      expectedHash: 'h1',
-    });
-    expect(all(tree, 'Textarea')[0]?.props.value).toBe('- likes coffee\n');
-    const notice = String(all(tree, 'Admonition')[0]?.props.children);
-    expect(notice).toContain('This note changed while you were editing it.');
-    expect(notice).toContain('- lives in Madrid');
-    expect(toast.error).not.toHaveBeenCalled();
-
-    // Saving again lands on top of the version the person was shown.
-    api.put.mockImplementationOnce(async () => {
-      memoryFile = { content: '- likes coffee\n', hash: 'h3' };
-      return { data: {} };
-    });
-    await act(async () => button('Save mine over it')?.props.onPress());
-    await settle();
-    expect(api.put).toHaveBeenLastCalledWith('/agents/agent-1/memory', {
-      path: 'MEMORY.md',
-      content: '- likes coffee\n',
-      expectedHash: 'h2',
-    });
-    expect(all(tree, 'Admonition')).toHaveLength(0);
-    expect(all(tree, 'Textarea')[0]?.props.value).toBe('- likes coffee\n');
-    expect(button(en.settings.saveButton)?.props.disabled).toBe(true);
-  });
-
-  it('discards the edit for the newest version only when the person asks', async () => {
-    documents = [{ path: 'MEMORY.md' }];
-    const tree = await render();
-    const button = (label: string) =>
-      all(tree, 'Button').find((node) => node.props.children === label);
-
-    await act(async () => all(tree, 'Textarea')[0]?.props.onChangeText('- likes coffee\n'));
-    memoryFile = { content: '- likes tea\n- lives in Madrid\n', hash: 'h2' };
-    api.put.mockRejectedValueOnce({ response: { status: 409 } });
-    await act(async () => button(en.settings.saveButton)?.props.onPress());
-    await settle();
-    expect(all(tree, 'Textarea')[0]?.props.value).toBe('- likes coffee\n');
-
-    await act(async () => button('Discard mine')?.props.onPress());
-    expect(all(tree, 'Textarea')[0]?.props.value).toBe('- likes tea\n- lives in Madrid\n');
-    expect(all(tree, 'Admonition')).toHaveLength(0);
-    expect(button('Discard mine')).toBeUndefined();
-  });
-
-  it('forgets everything only after the person confirms', async () => {
-    documents = [{ path: 'MEMORY.md' }];
-    const tree = await render();
-    const forgetAll = all(tree, 'Button').find(
+    const everything = all(tree, 'Button').find(
       (node) =>
         node.props.tone === 'danger' && String(node.props.children).includes('forget everything'),
-    )!;
+    );
 
     confirm.mockResolvedValueOnce(false);
-    await act(async () => forgetAll.props.onPress());
+    await act(async () => one?.props.onPress());
     await settle();
     expect(api.delete).not.toHaveBeenCalled();
 
-    await act(async () => forgetAll.props.onPress());
+    await act(async () => one?.props.onPress());
     await settle();
-    expect(api.delete).toHaveBeenCalledWith('/agents/agent-1/memory', { params: {} });
+    expect(api.delete).toHaveBeenLastCalledWith('/agents/agent-1/memory/m1');
+
+    await act(async () => everything?.props.onPress());
+    await settle();
+    expect(api.delete).toHaveBeenLastCalledWith('/agents/agent-1/memory');
   });
 });
 

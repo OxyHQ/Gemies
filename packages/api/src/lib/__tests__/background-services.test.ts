@@ -51,6 +51,7 @@ const STOPPER_FOR: Readonly<Record<string, string>> = {
   startSkillRegistrySync: 'stopSkillRegistrySync',
   startConnectorCatalogue: 'stopConnectorCatalogue',
   startCreditPackSweep: 'stopCreditPackSweep',
+  startMemoryFollowUps: 'stopMemoryFollowUps',
 };
 
 const order: string[] = [];
@@ -91,6 +92,8 @@ const startConnectorCatalogue = tracedSync('startConnectorCatalogue');
 const stopConnectorCatalogue = traced('stopConnectorCatalogue');
 const startCreditPackSweep = tracedSync('startCreditPackSweep');
 const stopCreditPackSweep = tracedSync('stopCreditPackSweep');
+const startMemoryFollowUps = tracedSync('startMemoryFollowUps');
+const stopMemoryFollowUps = traced('stopMemoryFollowUps');
 const failOrphanedAudioJobs = vi.fn(() => {
   order.push('failOrphanedAudioJobs');
   return Promise.resolve(0);
@@ -144,6 +147,7 @@ vi.mock('../usage-limit/worker.js', () => ({
 }));
 vi.mock('../agent/run-reaper.js', () => ({ startAgentRunReaper, stopAgentRunReaper }));
 vi.mock('../credit-packs/sweep.js', () => ({ startCreditPackSweep, stopCreditPackSweep }));
+vi.mock('../agent/memory-follow-ups.js', () => ({ startMemoryFollowUps, stopMemoryFollowUps }));
 vi.mock('../../db/index.js', () => ({ getDb }));
 vi.mock('../logger.js', () => ({
   log: { general: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
@@ -193,6 +197,7 @@ describe('startBackgroundServices', () => {
     expect(startGemieWorker).toHaveBeenCalledTimes(1);
     expect(startSkillRegistrySync).toHaveBeenCalledTimes(1);
     expect(startConnectorCatalogue).toHaveBeenCalledTimes(1);
+    expect(startMemoryFollowUps).toHaveBeenCalledTimes(1);
   });
 
   it('returns synchronously — a starter may not stand between the process and /health/live', () => {
@@ -248,6 +253,7 @@ describe('startBackgroundServices', () => {
       'startUsageLimitResumeWorker',
       'startSkillRegistrySync',
       'startConnectorCatalogue',
+      'startMemoryFollowUps',
       'startWorker',
       'startAliaTaskWorker',
       'startRoomWorker',
@@ -305,6 +311,7 @@ describe('stopBackgroundServices', () => {
     expect(stopEffectWorker).toHaveBeenCalledTimes(1);
     expect(stopUsageLimitResumeWorker).toHaveBeenCalledTimes(1);
     expect(stopCreditPackSweep).toHaveBeenCalledTimes(1);
+    expect(stopMemoryFollowUps).toHaveBeenCalledTimes(1);
   });
 
   it('leaves nothing running that it started', async () => {
@@ -327,7 +334,7 @@ describe('stopBackgroundServices', () => {
     await settle();
     const started = [...order];
     // Vacuity floor: an empty `started` would make the loop below assert nothing.
-    expect(started.length).toBe(19);
+    expect(started.length).toBe(20);
 
     order.length = 0;
     await stopBackgroundServices();
@@ -404,6 +411,7 @@ describe('stopBackgroundServices', () => {
       // Stop re-enqueueing lapsed runs before the queue it enqueues into closes.
       'stopAgentRunReaper',
       'stopCreditPackSweep',
+      'stopMemoryFollowUps',
       'stopChannelReplyDispatcher',
       'stopEffectWorker',
       'stopUsageLimitResumeWorker',

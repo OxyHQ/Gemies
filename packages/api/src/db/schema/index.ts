@@ -7,6 +7,7 @@
 export * from './agents';
 export * from './agent-sessions';
 export * from './agent-runtime';
+export * from './agent-memories';
 export * from './agents-support';
 export * from './agency';
 export * from './billing';
