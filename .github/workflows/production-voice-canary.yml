@@ -55,7 +55,7 @@ jobs:
       QA_USER_ID: '01a1db5d-41f1-799c-b55b-f67afcde821c'
     steps:
       - uses: actions/checkout@v7
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}

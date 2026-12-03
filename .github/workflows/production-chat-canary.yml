@@ -60,7 +60,7 @@ jobs:
           cd "$RUNNER_TEMP/qa-session"
           echo '{"private":true,"type":"module"}' > package.json
           bun add --exact --ignore-scripts "@oxy.so/core@$core" "@oxy.so/protocol@$protocol"
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}
