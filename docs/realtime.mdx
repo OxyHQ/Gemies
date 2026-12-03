@@ -32,7 +32,7 @@ share it; every screen, hook and the app's own bindings listen on it. A host tha
 | Reconnect | Socket.IO's own, jittered (1 s doubling to 30 s, ±50 %). A handshake the server *refuses* — which Socket.IO does not retry — is retried at 5 s doubling to 60 s. |
 | Sharing | `acquireRealtime(apiUrl, account, token)`: one socket per API and account, refcounted; the last holder closes it. A sign-out or an account switch releases the old one. |
 | Room | The server joins every authenticated connection to `user:<oxyUserId>` on connect. Nothing the client sends chooses it. |
-| Topics | `rt:subscribe { topic }` for someone else's stream: `agent:<id>` (who may act as the gemie, or has a session with it) and `agent-session:<id>` (its owner). Re-subscribed after every reconnect. |
+| Topics | `rt:subscribe { topic }` for someone else's stream: `agent:<id>` (who may act as the gemie, or has a session with it) and `agent-session:<id>` (its owner). Re-subscribed after every reconnect. `step-output:<conversation>:<call>` is the person's own: the server joins the room `step-output:<account>:…` from the authenticated account, so a topic can never be another person's step. |
 | Fan-out | The Socket.IO Redis adapter (`socket.ts`): one emit reaches the connection on whichever ECS task holds it. |
 | Keepalive | Engine.IO pings every 25 s and gives up after 20 s more, inside the edge ALB's 60 s idle timeout and Cloudflare's 100 s. WebSocket transport only, so no sticky session is needed for it (the ALB keeps its stickiness for voice calls). |
 
@@ -65,6 +65,7 @@ socket event by name.
 | `presence` | `{ agentId, online }` | the external-agent relay |
 | `runtimes` | `{}` | a device offering or withdrawing its own models |
 | `agent.activity` | an agent run's detailed event, on its topic | `EventStream` |
+| `step.output` | `{ conversationId, toolCallId, text, truncated }`: the tail of a running command step's output, whole (a late follower is right again on the next frame), on `step-output:<conversation>:<call>`; coalesced to at most one frame per step every 250 ms, repeated every 2 s while the step runs | an external agent's 1:1 turn (`lib/external-agents/step-output.ts`) |
 
 ## Catch-up: the account log
 

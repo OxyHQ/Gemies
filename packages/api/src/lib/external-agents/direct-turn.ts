@@ -10,14 +10,15 @@ import { externalHistoryOf } from './history.js';
 import { runExternalAgentTurn } from './turn.js';
 import { type ApprovalStreamEvent, createTurnApprovals } from './turn-approvals.js';
 import type { ActorActivity } from '../realtime/activity.js';
+import { signalStepOutput } from '../realtime/publish.js';
+import { StepOutputs } from './step-output.js';
 
 /**
- * Serves a direct (1:1) chat turn with an external agent (ADR 0030): the same OpenAI-shaped stream
- * the app already renders, with the deltas coming from the person's daemon instead of a model.
- *
- * Nothing is charged — the caller leaves the credit reservation unsettled and the handler's release
- * point refunds it. Returns true when an answer was delivered and stored.
+ * The id an external agent's step is stored under: the CLI's own id with this prefix. The client
+ * recognises a work-log step by it (`@gemies/sdk` `EXTERNAL_STEP_PREFIX`), so it never changes.
  */
+export const EXTERNAL_STEP_PREFIX = 'ext_';
+
 /** A tool the CLI used, as the conversation keeps it (`saveConversation`'s tool invocations). */
 interface StoredToolInvocation {
   toolCallId: string;
@@ -27,6 +28,13 @@ interface StoredToolInvocation {
   result?: unknown;
 }
 
+/**
+ * Serves a direct (1:1) chat turn with an external agent (ADR 0030): the same OpenAI-shaped stream
+ * the app already renders, with the deltas coming from the person's daemon instead of a model.
+ *
+ * Nothing is charged — the caller leaves the credit reservation unsettled and the handler's release
+ * point refunds it. Returns true when an answer was delivered and stored.
+ */
 export async function serveExternalDirectTurn(input: {
   req: Request;
   res: Response;
@@ -66,21 +74,38 @@ export async function serveExternalDirectTurn(input: {
       })
     : undefined;
 
-  // What the CLI does on the way is shown the way any tool's work is: a call, then its result. Only
-  // what the daemon reported: a path or a command, and for an edit the patch of each file it changed
-  // (`file-changes.ts`). Never a command's output.
+  // What the CLI does on the way is shown the way any tool's work is: a call, then its result: what it
+  // acts on (a path, a command), how long it took, what a command printed (bounded, `StepOutputs`)
+  // and, for an edit, the patch of each file it changed (`file-changes.ts`). The conversation's own
+  // SSE carries the result; a person who opens a running command in the thread follows its output on
+  // the step's topic (`step.output`) instead, so a collapsed step costs nothing but its status.
   const toolInvocations: StoredToolInvocation[] = [];
+  const startedAt = new Map<string, number>();
+  const { userId, conversationId } = input.lifecycle;
+  const outputs = new StepOutputs({
+    ...(userId && conversationId
+      ? {
+          publish: (id, snapshot) =>
+            signalStepOutput(userId, conversationId, `${EXTERNAL_STEP_PREFIX}${id}`, snapshot),
+        }
+      : {}),
+  });
   let toolIndex = 0;
   const onActivity = (activity: ExternalActivity): void => {
     input.activity?.set('tool', activity.tool);
-    const toolCallId = `ext_${activity.id}`;
+    const toolCallId = `${EXTERNAL_STEP_PREFIX}${activity.id}`;
     let invocation = toolInvocations.find((t) => t.toolCallId === toolCallId);
     if (!invocation) {
+      const now = Date.now();
+      startedAt.set(activity.id, now);
       invocation = {
         toolCallId,
         toolName: activity.tool,
         state: 'call',
-        args: activity.summary ? { summary: activity.summary } : {},
+        args: {
+          ...(activity.summary ? { summary: activity.summary } : {}),
+          startedAt: new Date(now).toISOString(),
+        },
       };
       toolInvocations.push(invocation);
       if (input.stream && !res.writableEnded) {
@@ -106,11 +131,20 @@ export async function serveExternalDirectTurn(input: {
         );
       }
     }
+    if (activity.outputDelta) outputs.append(activity.id, activity.outputDelta);
+    if (activity.output) outputs.replace(activity.id, activity.output);
     if (activity.status === 'running') return;
+    const settled = outputs.settle(activity.id);
+    const began = startedAt.get(activity.id);
     const output = {
       status: activity.status,
       ...(activity.summary ? { summary: activity.summary } : {}),
       ...(activity.changes ? { changes: activity.changes } : {}),
+      ...(began === undefined ? {} : { durationMs: Math.max(0, Date.now() - began) }),
+      ...(activity.exitCode === undefined ? {} : { exitCode: activity.exitCode }),
+      ...(settled
+        ? { output: settled.text, ...(settled.truncated ? { outputTruncated: true } : {}) }
+        : {}),
     };
     invocation.state = 'result';
     invocation.result = output;
@@ -199,6 +233,7 @@ export async function serveExternalDirectTurn(input: {
   // However the turn ended (answered, stopped, failed, its daemon gone), no question stays open.
   await approvals?.close();
   sse.stopKeepAlive();
+  outputs.close();
 
   if (result.error !== undefined || result.response.trim() === '') {
     const reason = result.error ?? 'The external agent returned no answer';

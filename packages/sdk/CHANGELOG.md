@@ -1,5 +1,30 @@
 # @gemies/sdk
 
+## 10.5.0
+
+### A coding agent's work, as one row, with a command's output
+
+A turn in which a coding agent on the person's computer (Codex, Claude Code, OpenCode) used tools
+now draws ONE work row, "Worked for 12s · 5 steps", closed until pressed (`AgentWork`; the pure
+model is `buildAgentWork`, exported from `@gemies/sdk/model`). Open, each step is a line: its glyph,
+what it is (the command, the path), where it stands (running, done, failed, declined, stopped) and
+how long it took. Domain cards (weather, charts…) and a model's own tools draw as they did; only an
+external agent's steps (`ext_…` call ids) are grouped.
+
+A command's line opens to its output (`CommandOutput`): monospace, terminal escapes removed, tail
+following with "Jump to latest" once the reader scrolls up, "Earlier output not shown" when it was
+cut to its tail, and Copy. A running command's output is followed live on the new realtime topic
+`step-output:<conversation>:<call>` (`useStepOutput`, the `step.output` signal) **only while its line
+is open**; a closed line receives its status alone, and a finished command shows the output stored
+with it, so it reads the same after a reload.
+
+`useRealtimeTopic` takes the signal `type` it listens for (default `agent.activity`). Needs an API
+that carries command output (this release's `@alia/api`); against an older API the steps are drawn
+without output. New words: `work.*` (en, es).
+
+An edit step whose call carries the files it changed opens the diff viewer (10.2.0) on that step's
+files; the turn's "N files changed" chip stays, opening it on all of them.
+
 ## 10.4.0
 
 ### Richer answers to a coding CLI's permission questions

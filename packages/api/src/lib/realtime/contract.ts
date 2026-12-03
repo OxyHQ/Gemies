@@ -32,6 +32,8 @@ export const REALTIME_SIGNAL_TYPES = [
   'runtimes',
   /** An agent run's detailed activity, on its topic (`agent:<id>`, `agent-session:<id>`). */
   'agent.activity',
+  /** What a command step of an external agent has printed, on its topic (`step-output:<conversation>:<call>`). */
+  'step.output',
 ] as const;
 
 export type RealtimeSignalType = (typeof REALTIME_SIGNAL_TYPES)[number];
@@ -43,7 +45,7 @@ export interface RealtimeFrame {
   readonly data: unknown;
   /** The account log's number: present on durable events only. */
   readonly seq?: number;
-  /** The topic a topic-scoped signal belongs to (`agent:<id>`, `agent-session:<id>`). */
+  /** The topic a topic-scoped signal belongs to (`agent:<id>`, `agent-session:<id>`, `step-output:…`). */
   readonly topic?: string;
 }
 

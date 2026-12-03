@@ -44,7 +44,7 @@ prompt and a new gemie in the sidebar.
    kept no session for the conversation. Two places writing to one session at once is not prevented.
 5. **The CLI's work is shown, and its permissions asked, in the conversation.**
    - The daemon reports each tool the CLI uses as `activity` frames, started and finished, with a short
-     target (path, command, pattern) and never a command's output. The 1:1 turn writes them as tool
+     target (path, command, pattern) and never a file's contents (an edit's patch is below). The 1:1 turn writes them as tool
      calls and results, the frames every tool uses, and stores them beside the answer.
    - **The files an edit changed are shown as a diff.** The finishing `activity` of an edit may carry
      `diff` (the patch of the whole edit, in whatever form the CLI recorded it: a full `diff --git`
@@ -57,6 +57,15 @@ prompt and a new gemie in the sidebar.
      which a file keeps its counts and says its patch was left out. The server accepts this from any
      daemon and does nothing until one sends it: a daemon that predates it reports none and the chip
      simply does not show.
+   - **A command's output is carried too, bounded** (amendment 2026-12-03). An `activity` frame may
+     carry `outputDelta` (what the command printed since the last frame), `output` (its whole output,
+     once it ends) and `exitCode`. The server keeps the TAIL of each step's output (32 KiB, and 256 KiB
+     across a turn), stores it with the step's result (`output`, `outputTruncated`, `exitCode`,
+     `durationMs`) and coalesces it into `step.output` signals on the step's realtime topic
+     (`step-output:<conversation>:<call>`, `docs/realtime.mdx`). The conversation follows a step's
+     topic only while the person has the step open: a collapsed step costs the connection nothing but
+     its status, and a finished one reads from what was stored. The thread draws a turn's steps as one
+     work log (`AgentWork`, `@gemies/sdk`).
    - **Claude Code's permission questions are answered in the conversation.** The daemon runs an MCP
      server on the loopback, one path and one token per run, and names it `--permission-prompt-tool`.
      A question goes to Gemies as `approval-request` over the daemon's WebSocket (not an HTTP request
