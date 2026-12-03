@@ -1,6 +1,7 @@
 package ai.gemies.bloom
 
 import com.facebook.react.BaseReactPackage
+import com.facebook.react.ViewManagerOnDemandReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -8,6 +9,7 @@ import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.uimanager.ViewManager
 import so.oxy.bloom.islands.BloomIslandPackage
+import so.oxy.bloom.islands.BloomIslandViewManager
 import so.oxy.bloom.islands.IslandRegistry
 
 /** The SDK can run in other apps with different sets of compiled Bloom islands. */
@@ -18,14 +20,29 @@ private class GemiesBloomCapabilities(context: ReactApplicationContext) : ReactC
         mapOf("composerSuggestionsVersion" to if (IslandRegistry.islands.containsKey("ComposerSuggestions")) 1 else 0)
 }
 
-class GemiesBloomPackage : BaseReactPackage() {
+class GemiesBloomPackage : BaseReactPackage(), ViewManagerOnDemandReactPackage {
+    private companion object {
+        val hostFactories: Map<String, () -> ViewManager<in Nothing, in Nothing>> = mapOf(
+            BloomIslandViewManager.NAME to ::BloomIslandViewManager,
+            ExchangeHostManager.NAME to ::ExchangeHostManager,
+            ChatLocationManager.NAME to ::ChatLocationManager,
+            ChatPollManager.NAME to ::ChatPollManager,
+            ChatContactManager.NAME to ::ChatContactManager,
+        )
+    }
+
     private val islands = BloomIslandPackage()
 
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
         if (name == "GemiesBloom") GemiesBloomCapabilities(reactContext) else islands.getModule(name, reactContext)
 
+    override fun getViewManagerNames(reactContext: ReactApplicationContext): Collection<String> = hostFactories.keys
+
+    override fun createViewManager(reactContext: ReactApplicationContext, viewManagerName: String): ViewManager<in Nothing, in Nothing>? =
+        hostFactories[viewManagerName]?.invoke()
+
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<in Nothing, in Nothing>> =
-        islands.createViewManagers(reactContext) + listOf(ExchangeHostManager(), ChatLocationManager(), ChatPollManager(), ChatContactManager())
+        hostFactories.values.map { create -> create() }
 
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
         islands.getReactModuleInfoProvider().getReactModuleInfos() +
