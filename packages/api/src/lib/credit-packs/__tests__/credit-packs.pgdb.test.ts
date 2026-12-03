@@ -139,9 +139,12 @@ describe('placing a credit pack order', () => {
     expect(await orderCount(userId)).toBe(0);
   });
 
-  it('keeps the order when Oxy could not answer', async () => {
+  it.each([
+    [503, 'CHECKOUT_PROVIDER_UNAVAILABLE'],
+    [429, 'CHECKOUT_PROVIDER_RATE_LIMITED'],
+  ])('keeps the order when Oxy answers %s', async (status, code) => {
     const userId = buyer();
-    oxyState.refusal = refusal(503, 'CHECKOUT_PROVIDER_UNAVAILABLE');
+    oxyState.refusal = refusal(status, code);
     await expect(placeCreditPackOrder(userId, input())).rejects.toMatchObject({
       status: 503,
       code: 'checkout_unavailable',

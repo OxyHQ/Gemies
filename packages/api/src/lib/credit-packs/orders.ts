@@ -189,9 +189,15 @@ export async function placeCreditPackOrder(
     const refusal = oxyRefusal(error);
     const known =
       refusal && Object.hasOwn(REFUSALS, refusal.code) ? REFUSALS[refusal.code] : undefined;
-    // A refusal means Oxy holds no order; an outage may not, so that row stays.
-    if (created && refusal && (known || (refusal.status >= 400 && refusal.status < 500)))
-      await deletePendingCreditPackOrder(db, order.id);
+    // A refusal means Oxy holds no order, so the row goes. An outage or a rate limit can
+    // arrive after Oxy recorded one, so that row stays for the sweep to settle.
+    const refused =
+      known !== undefined ||
+      (refusal !== undefined &&
+        refusal.status >= 400 &&
+        refusal.status < 500 &&
+        refusal.status !== 429);
+    if (created && refused) await deletePendingCreditPackOrder(db, order.id);
     log.credits.warn({ err: error, orderId: order.id }, 'Credit pack checkout refused');
     throw new CreditPackRefusal(known?.[0] ?? 503, known?.[1] ?? 'checkout_unavailable');
   }
