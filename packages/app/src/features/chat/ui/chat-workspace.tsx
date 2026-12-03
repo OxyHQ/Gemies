@@ -1,8 +1,8 @@
 import { AiChatContainer } from '@oxy.so/bloom/ai-chat';
-import { useContext, type ReactNode } from 'react';
+import { useConnectionNoticeHeight } from '@oxy.so/bloom/connection-status';
+import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { NavigationOriginContext } from '@/shared/platform/navigation-origin';
 import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
 
 /**
@@ -11,7 +11,7 @@ import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
  * welcome and loading states around it.
  */
 export function KeyboardFrame({ children }: { children: ReactNode }) {
-  const origin = useContext(NavigationOriginContext);
+  const origin = useConnectionNoticeHeight();
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}

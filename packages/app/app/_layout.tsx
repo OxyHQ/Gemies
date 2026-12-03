@@ -14,7 +14,6 @@ import { Platform } from 'react-native';
 
 import { AppErrorBoundary } from '@/shell/error-boundary';
 import { BloomWebViews } from '@/shell/bloom-web-views';
-import { ConnectionFrame } from '@/shell/connection-frame';
 import { bindApiClient, releaseApiClient } from '@/shared/api/client';
 import { createAppQueryClient, followDataEnvironment } from '@/shared/api/query-client';
 import '@/shared/i18n';
@@ -93,22 +92,20 @@ function AppContent() {
           until a restart (#608, Android). Gate: one-keyboard-provider.test.ts */}
         {/* Web scrolls the document: native-stack's web scene is absolutely
           positioned, which would pin every page to one screen. */}
-        <ConnectionFrame>
-          {Platform.OS === 'web' ? (
-            <Slot />
-          ) : (
-            <Stack
-              screenOptions={{
-                contentStyle: {
-                  backgroundColor: colors.background,
-                },
-              }}
-            >
-              <Stack.Screen name="(app)" options={{ headerShown: false }} />
-              <Stack.Screen name="(biglayout)" options={{ headerShown: false }} />
-            </Stack>
-          )}
-        </ConnectionFrame>
+        {Platform.OS === 'web' ? (
+          <Slot />
+        ) : (
+          <Stack
+            screenOptions={{
+              contentStyle: {
+                backgroundColor: colors.background,
+              },
+            }}
+          >
+            <Stack.Screen name="(app)" options={{ headerShown: false }} />
+            <Stack.Screen name="(biglayout)" options={{ headerShown: false }} />
+          </Stack>
+        )}
         {/* Neither a <ToastOutlet /> nor a <SurfaceHost /> here, for the same
           reason: OxyProvider mounts both (its <SurfaceProvider> renders the
           host next to its children). A second outlet renders every toast
@@ -125,12 +122,14 @@ function AppContent() {
 }
 
 function RootLayout() {
+  const locale = useI18nStore((state) => state.locale);
   return (
     // The single Bloom root (theme, haptics, scroll restoration, tab-bar
     // minimize progress). It must sit ABOVE the error boundary: the boundary's
     // fallback screen reads useTheme(), so with the provider inside it any
     // caught error would crash the boundary itself.
     <BloomProvider
+      locale={locale}
       defaultMode="system"
       // Gemies green (#1dfc00), Bloom's `gemies` brand preset. It is the app's
       // default only: anyone keeps choosing their own colour in settings, and
