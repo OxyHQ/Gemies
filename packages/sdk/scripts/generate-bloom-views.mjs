@@ -27,6 +27,7 @@ const entries = [
   ],
   ['ChatPoll, ChatPollChoice', 'ChatAttachments/ChatPoll', 'components/thread/ChatPollDOM', false],
   ['ChatLocation', 'ChatAttachments/ChatLocation', 'components/thread/ChatLocationDOM'],
+  ['orderedSelection', 'ChatTimeline/MessageSelection', 'runtime/thread/ordered-selection'],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
     'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory, indexLiveTimeline',
