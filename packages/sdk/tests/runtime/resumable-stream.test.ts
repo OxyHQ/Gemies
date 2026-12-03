@@ -306,6 +306,35 @@ describe('a Stop or a detach', () => {
   });
 });
 
+describe('on a runtime with a thinner AbortSignal', () => {
+  it('reads and resumes without AbortSignal.any, which not every React Native has', async () => {
+    const any = vi.spyOn(AbortSignal, 'any').mockImplementation(() => {
+      throw new TypeError('AbortSignal.any is not a function');
+    });
+    const { source: s } = source(responseOf([word(1, 'a')]), [responseOf([word(2, 'b'), DONE(3)])]);
+    expect(contents(await readAll(s))).toEqual(['a', 'b']);
+    expect(any).not.toHaveBeenCalled();
+    any.mockRestore();
+  });
+
+  it('reads an abort that carries no reason as an AbortError, so a Stop stays a Stop', async () => {
+    const signal = Object.assign(new EventTarget(), { aborted: false, reason: undefined });
+    const s = createResumableFrameSource({
+      response: responseOf([word(1, 'a')]),
+      signal: signal as unknown as AbortSignal,
+      reconnect: vi.fn(),
+      baseDelayMs: 60_000,
+      maxDelayMs: 60_000,
+    });
+    await s.read();
+    const pending = s.read();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    signal.aborted = true;
+    signal.dispatchEvent(new Event('abort'));
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
 describe('a snapshot', () => {
   const snapshotFrame = (seq: number | null, snapshot: Record<string, unknown>) =>
     named(seq, 'alia.snapshot', {

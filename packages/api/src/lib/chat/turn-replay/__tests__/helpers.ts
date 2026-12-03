@@ -29,6 +29,7 @@ export function responseDouble() {
   const res = Object.assign(emitter, {
     headersSent: false,
     writableEnded: false,
+    destroyed: false,
     statusCode: 200,
     body: undefined as unknown,
     socket: { setNoDelay: () => undefined },

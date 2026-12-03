@@ -173,6 +173,11 @@ class ResumedStream {
       this.leave();
       return false;
     }
+    // The client left while this was being set up: its `close` has fired and will not again.
+    if (this.res.destroyed) {
+      this.leave();
+      return true;
+    }
     this.sse.openEarly();
     this.sse.startKeepAlive();
     this.res.on('close', () => this.leave());
@@ -186,6 +191,8 @@ class ResumedStream {
 
   /** Watch whether the turn still has an owner: the one thing a lost message could hide. */
   watch(describe: () => Promise<ChatTurnState>): void {
+    // Already ended (the turn was over when it was read) or left: there is nothing to watch.
+    if (this.over) return;
     this.timer = setInterval(() => {
       this.run(async () => {
         await this.advance();
@@ -202,7 +209,9 @@ class ResumedStream {
     this.timer.unref();
   }
 
+  /** The connection is done: nothing more is written, and nothing of it stays behind. */
   private leave(): void {
+    this.over = true;
     clearInterval(this.timer);
     this.timer = undefined;
     this.unsubscribe?.();

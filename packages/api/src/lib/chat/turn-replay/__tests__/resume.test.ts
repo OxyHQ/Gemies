@@ -276,6 +276,62 @@ describe('a running turn', () => {
   });
 });
 
+describe('a resumed connection leaves nothing behind', () => {
+  /** The shared store, counting the subscriptions still held. */
+  function counted() {
+    const store = createInMemoryTurnReplayStore();
+    const held = { count: 0 };
+    world.store = {
+      ...store,
+      subscribe: async (turnId: string, handler: (event: LiveEvent) => void) => {
+        const off = await store.subscribe(turnId, handler);
+        held.count++;
+        return () => {
+          held.count--;
+          off();
+        };
+      },
+    };
+    return held;
+  }
+
+  it('holds no subscription or timer for a client that left while it was being set up', async () => {
+    const held = counted();
+    const { res: ownerRes } = owner();
+    ownerRes.write(textFrame('a'));
+    await flush();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const client = responseDouble();
+    client.res.destroyed = true;
+    await resumeChatTurn(request(), client.res);
+    await flush();
+    expect(held.count).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(client.written).toEqual([]);
+  });
+
+  it('starts no owner check for a turn that had already ended when it was read', async () => {
+    const held = counted();
+    const { res: ownerRes, log } = owner();
+    ownerRes.write(textFrame('a'));
+    ownerRes.write(DONE);
+    await log.close(true);
+    world.state = 'finishing';
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const client = responseDouble();
+    // A real response emits `close` later, not inside `end()`: nothing may depend on it.
+    client.res.end = (() => {
+      client.res.writableEnded = true;
+      return client.res;
+    }) as typeof client.res.end;
+    await resumeChatTurn(request(), client.res);
+    await flush();
+    expect(client.res.writableEnded).toBe(true);
+    expect(held.count).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe('a finished turn', () => {
   const stored = (over: Record<string, unknown> = {}) => ({
     id: 'row-1',

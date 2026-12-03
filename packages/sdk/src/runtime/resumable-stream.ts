@@ -52,16 +52,20 @@ export function resumeDelayMs(
   return Math.round(step / 2 + (random() * step) / 2);
 }
 
+/** What an aborted wait rejects with: the signal's reason, or an `AbortError` where it carries none. */
+const abortReason = (signal: AbortSignal): unknown =>
+  signal.reason ?? Object.assign(new Error('The stream was aborted'), { name: 'AbortError' });
+
 function sleepUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (signal.aborted) return reject(signal.reason);
+    if (signal.aborted) return reject(abortReason(signal));
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
-      reject(signal.reason);
+      reject(abortReason(signal));
     };
     signal.addEventListener('abort', onAbort, { once: true });
   });
@@ -164,8 +168,13 @@ export function createResumableFrameSource(
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const random = options.random ?? Math.random;
   const sleep = options.sleep ?? sleepUnlessAborted;
+  // Ends with the turn's own signal or with `cancel()`. Linked by hand: this runs on every turn,
+  // and `AbortSignal.any` is not in every React Native this package supports.
   const lifetime = new AbortController();
-  const signal = AbortSignal.any([options.signal, lifetime.signal]);
+  const followTurn = () => lifetime.abort(options.signal.reason);
+  if (options.signal.aborted) followTurn();
+  else options.signal.addEventListener('abort', followTurn, { once: true });
+  const { signal } = lifetime;
 
   let reader = options.response.body?.getReader();
   let decoder = new TextDecoder();
