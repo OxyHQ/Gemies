@@ -10,7 +10,6 @@ import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
 import { ExternalAgentsSection } from './external-agents-section';
 import { GeneralSection } from './general-section';
 import { LocalModelsSection } from './local-models-section';
-import { PersonalizationSection } from './personalization-section';
 import { SETTINGS_GROUPS } from './sections';
 import { SecuritySection } from './security-section';
 import { SkillsSection } from './skills-section';
@@ -19,6 +18,9 @@ import { UsageSection } from './usage-section';
 import { WritingStyleSection } from './writing-style-section';
 
 // Load the language renderer on the first visit to one of these settings pages.
+const PersonalizationSection = lazy(() =>
+  import('./settings-access-pages').then((pages) => ({ default: pages.PersonalizationSection })),
+);
 const DevicesSection = lazy(() =>
   import('./settings-access-pages').then((pages) => ({ default: pages.DevicesSection })),
 );
@@ -37,7 +39,11 @@ const CONTENT: Record<string, ReactNode> = {
     </Suspense>
   ),
   storage: <StorageSection />,
-  personalization: <PersonalizationSection />,
+  personalization: (
+    <Suspense fallback={<SettingsRowsSkeleton control="value" />}>
+      <PersonalizationSection />
+    </Suspense>
+  ),
   'external-agents': <ExternalAgentsSection />,
   connectors: <ConnectorsSection />,
   accounts: <AccountsSection />,

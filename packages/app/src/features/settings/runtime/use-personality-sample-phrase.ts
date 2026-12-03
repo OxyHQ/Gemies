@@ -42,6 +42,11 @@ export function usePersonalitySamplePhrase() {
       const style = PERSONALITY_STYLE_MAP[styleId];
       if (!style) return;
 
+      // Changing styles also cancels an outstanding request when the new sample is cached.
+      abortRef.current?.abort();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setIsStreaming(false);
+
       // Return cached phrase if available
       const cached = cacheRef.current.get(styleId);
       if (cached) {
@@ -51,10 +56,6 @@ export function usePersonalitySamplePhrase() {
 
       // Show static greeting immediately as placeholder
       setPhrase(t(`settings.personalityStyle.styles.${style.id}.greeting`));
-
-      // Cancel any in-flight stream
-      if (abortRef.current) abortRef.current.abort();
-      if (debounceRef.current) clearTimeout(debounceRef.current);
 
       debounceRef.current = setTimeout(async () => {
         const controller = new AbortController();
@@ -145,7 +146,7 @@ export function usePersonalitySamplePhrase() {
             cacheRef.current.set(styleId, accumulated);
           }
         } catch (err: unknown) {
-          if (errorName(err) === 'AbortError') return;
+          if (controller.signal.aborted || errorName(err) === 'AbortError') return;
           setPhrase(t(`settings.personalityStyle.styles.${style.id}.greeting`));
         } finally {
           if (!controller.signal.aborted) {
