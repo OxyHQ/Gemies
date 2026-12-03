@@ -10,7 +10,7 @@ import { useAliaSettings } from './settings-context';
  * devices and Oxy apps stay signed in (`logoutAll` ends them all, and is not offered here).
  */
 export function LogoutButton() {
-  const { logout } = useOxy();
+  const { logout, activeSessionId } = useOxy();
   const { afterClose } = useAliaSettings();
   const { t } = useTranslation();
   return (
@@ -19,14 +19,16 @@ export function LogoutButton() {
       appearance="outline"
       tone="neutral"
       leadingIcon={RiLogoutCircleLine}
+      disabled={!activeSessionId}
       onPress={async () => {
+        if (!activeSessionId) return;
         const ok = await confirm({
           title: t('settings.general.logout'),
           description: t('settings.general.logoutConfirm'),
           confirmLabel: t('settings.general.logout'),
           destructive: true,
         });
-        if (ok) afterClose(() => void logout());
+        if (ok) afterClose(() => void logout(activeSessionId));
       }}
     >
       {t('settings.general.logout')}

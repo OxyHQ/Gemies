@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 /** Settings → General offers Log out: this device's session only, after a confirm. */
 
 const { oxy, confirmMock } = vi.hoisted(() => ({
-  oxy: { logout: vi.fn(), logoutAll: vi.fn() },
+  oxy: { activeSessionId: 'session-a', logout: vi.fn(), logoutAll: vi.fn() },
   confirmMock: vi.fn(),
 }));
 
@@ -30,6 +30,7 @@ let renderer: ReactTestRenderer | null = null;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+  oxy.activeSessionId = 'session-a';
   vi.clearAllMocks();
 });
 
@@ -45,7 +46,28 @@ describe('Log out', () => {
     confirmMock.mockResolvedValueOnce(true);
     await act(async () => press());
     expect(oxy.logout).toHaveBeenCalledTimes(1);
+    expect(oxy.logout).toHaveBeenCalledWith('session-a');
     expect(oxy.logoutAll).not.toHaveBeenCalled();
     expect(confirmMock.mock.calls[1]![0].description).toBe('settings.general.logoutConfirm');
+  });
+  it('ends the confirmed session if the active account changes while the dialog is open', async () => {
+    let answer!: (allow: boolean) => void;
+    confirmMock.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    act(() => {
+      renderer = create(<LogoutButton />);
+    });
+    const pending = renderer!.root.findByType('button').props.onPress();
+    oxy.activeSessionId = 'session-b';
+    act(() => {
+      renderer!.update(<LogoutButton />);
+    });
+    answer(true);
+    await act(async () => pending);
+    expect(oxy.logout).toHaveBeenCalledWith('session-a');
   });
 });
