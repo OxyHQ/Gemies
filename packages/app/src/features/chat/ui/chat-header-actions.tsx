@@ -10,8 +10,12 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { RiBookOpenLine } from '@oxy.so/bloom/icons/RiBookOpenLine';
 import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
@@ -199,14 +203,6 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
                 </DropdownMenuItem>
               ))
             : null}
-          {compact && onShare ? (
-            <DropdownMenuItem
-              onPress={() => void once(onShare)()}
-              leading={<RiShare2Line size="sm" />}
-            >
-              {t('chatHeader.share')}
-            </DropdownMenuItem>
-          ) : null}
           {onOpenNotifications ? (
             <DropdownMenuItem
               onPress={onOpenNotifications}
@@ -220,48 +216,75 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
               {t('chatHeader.startGroup')}
             </DropdownMenuItem>
           )}
-          {onSearch === undefined ? null : (
-            <DropdownMenuItem onPress={onSearch} leading={<RiSearchLine size="sm" />}>
-              {t('chatHeader.searchThread')}
-            </DropdownMenuItem>
-          )}
-          {onFind === undefined ? null : (
-            <DropdownMenuItem onPress={onFind} leading={<RiSearchLine size="sm" />}>
-              {t('chatHeader.findInConversation')}
-            </DropdownMenuItem>
-          )}
-          {onJumpToTurn === undefined ? null : (
-            <DropdownMenuItem onPress={onJumpToTurn} leading={<RiListUnordered size="sm" />}>
-              {t('chatHeader.jumpToTurn')}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onPress={togglePanel} leading={<RiSideBarLine size="sm" />}>
-            {panelOpen ? t('chatHeader.hidePanel') : t('chatHeader.showPanel')}
-          </DropdownMenuItem>
-          {onOpenTerminal === undefined ? null : (
-            <DropdownMenuItem onPress={onOpenTerminal} leading={<RiTerminalBoxLine size="sm" />}>
-              {t('chatHeader.agentTerminal')}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            onPress={() => useUIStore.getState().setRightPanel('credits')}
-            leading={<RiDashboardLine size="sm" />}
-          >
-            {t('chatHeader.usage')}
-          </DropdownMenuItem>
-          {onStopSharing === undefined ? null : (
-            <DropdownMenuItem
-              onPress={() => void once(onStopSharing)()}
-              leading={<RiEyeOffLine size="sm" />}
-            >
-              {t('chatHeader.stopSharing')}
-            </DropdownMenuItem>
-          )}
-          {onExport === undefined ? null : (
-            <DropdownMenuItem onPress={onExport} leading={<RiDownloadLine size="sm" />}>
-              {t('chat.exportMarkdown')}
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger leading={<RiChat3Line size="sm" />}>
+              {t('chatHeader.conversationMenu')}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent label={t('chatHeader.conversationMenu')}>
+              {onSearch === undefined ? null : (
+                <DropdownMenuItem onPress={onSearch} leading={<RiSearchLine size="sm" />}>
+                  {t('chatHeader.searchThread')}
+                </DropdownMenuItem>
+              )}
+              {onFind === undefined ? null : (
+                <DropdownMenuItem onPress={onFind} leading={<RiSearchLine size="sm" />}>
+                  {t('chatHeader.findInConversation')}
+                </DropdownMenuItem>
+              )}
+              {onJumpToTurn === undefined ? null : (
+                <DropdownMenuItem onPress={onJumpToTurn} leading={<RiListUnordered size="sm" />}>
+                  {t('chatHeader.jumpToTurn')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onPress={togglePanel} leading={<RiSideBarLine size="sm" />}>
+                {panelOpen ? t('chatHeader.hidePanel') : t('chatHeader.showPanel')}
+              </DropdownMenuItem>
+              {onOpenTerminal === undefined ? null : (
+                <DropdownMenuItem
+                  onPress={onOpenTerminal}
+                  leading={<RiTerminalBoxLine size="sm" />}
+                >
+                  {t('chatHeader.agentTerminal')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onPress={() => useUIStore.getState().setRightPanel('credits')}
+                leading={<RiDashboardLine size="sm" />}
+              >
+                {t('chatHeader.usage')}
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          {onShare || onStopSharing || onExport ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger leading={<RiShare2Line size="sm" />}>
+                {t('chatHeader.sharingMenu')}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent label={t('chatHeader.sharingMenu')}>
+                {onShare ? (
+                  <DropdownMenuItem
+                    onPress={() => void once(onShare)()}
+                    leading={<RiShare2Line size="sm" />}
+                  >
+                    {t('chatHeader.share')}
+                  </DropdownMenuItem>
+                ) : null}
+                {onStopSharing === undefined ? null : (
+                  <DropdownMenuItem
+                    onPress={() => void once(onStopSharing)()}
+                    leading={<RiEyeOffLine size="sm" />}
+                  >
+                    {t('chatHeader.stopSharing')}
+                  </DropdownMenuItem>
+                )}
+                {onExport === undefined ? null : (
+                  <DropdownMenuItem onPress={onExport} leading={<RiDownloadLine size="sm" />}>
+                    {t('chat.exportMarkdown')}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
           {onClear === undefined && onDelete === undefined ? null : <DropdownMenuSeparator />}
           {onClear === undefined ? null : (
             <DropdownMenuItem

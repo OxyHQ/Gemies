@@ -61,6 +61,9 @@ vi.mock('@oxy.so/bloom/dropdown-menu', async () => {
     DropdownMenuTrigger: host('Trigger'),
     DropdownMenuContent: host('Content'),
     DropdownMenuItem: host('MenuItem'),
+    DropdownMenuSub: host('Sub'),
+    DropdownMenuSubTrigger: host('SubTrigger'),
+    DropdownMenuSubContent: host('SubContent'),
     DropdownMenuSeparator: host('Separator'),
     DropdownMenuLabel: host('MenuLabel'),
   };
@@ -75,6 +78,7 @@ const surfaces = vi.hoisted(() => ({
 vi.mock('@oxy.so/bloom/surfaces', () => surfaces);
 for (const icon of [
   'RiBookOpenLine',
+  'RiChat3Line',
   'RiDeleteBinLine',
   'RiDeleteBin6Line',
   'RiTerminalBoxLine',
@@ -193,6 +197,47 @@ describe('ChatHeaderActions', () => {
     expect(onOpenNotifications).toHaveBeenCalledOnce();
   });
 
+  it('keeps browsing and sharing actions in their own named submenus', () => {
+    const r = render(
+      <ChatHeaderActions
+        compact
+        onSearch={vi.fn()}
+        onOpenTerminal={vi.fn()}
+        onShare={vi.fn()}
+        onStopSharing={vi.fn()}
+        onExport={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+    const groups = all(r, 'Sub').map((group) => ({
+      label: group.find((node) => node.type === 'SubTrigger').props.children,
+      actions: group.findAll((node) => node.type === 'MenuItem').map((item) => item.props.children),
+    }));
+    expect(groups).toEqual([
+      {
+        label: 'chatHeader.conversationMenu',
+        actions: [
+          'chatHeader.searchThread',
+          'chatHeader.showPanel',
+          'chatHeader.agentTerminal',
+          'chatHeader.usage',
+        ],
+      },
+      {
+        label: 'chatHeader.sharingMenu',
+        actions: ['chatHeader.share', 'chatHeader.stopSharing', 'chat.exportMarkdown'],
+      },
+    ]);
+    expect(labels(r)).toContain('chatHeader.clearConversation');
+  });
+
+  it('hides the sharing submenu when there is nothing to share, revoke or export', () => {
+    const r = render(<ChatHeaderActions />);
+    expect(all(r, 'SubTrigger').map((item) => item.props.children)).toEqual([
+      'chatHeader.conversationMenu',
+    ]);
+  });
+
   it('offers search, the panel, export and delete when the screen can do all of them', () => {
     const r = render(
       <ChatHeaderActions onSearch={vi.fn()} onExport={vi.fn()} onDelete={vi.fn()} />,
@@ -259,10 +304,10 @@ describe('ChatHeaderActions', () => {
     const r = render(
       <ChatHeaderActions onShare={vi.fn()} onStopSharing={vi.fn()} onExport={vi.fn()} />,
     );
-    // Sharing is the group's own button, as in the multi-agent chat; the menu keeps ending it.
     expect(labels(r)).toEqual([
       'chatHeader.showPanel',
       'chatHeader.usage',
+      'chatHeader.share',
       'chatHeader.stopSharing',
       'chat.exportMarkdown',
     ]);

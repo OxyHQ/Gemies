@@ -1331,6 +1331,8 @@
     "failedToReset": "Failed to reset password. Please try again."
   },
   "chatHeader": {
+    "conversationMenu": "Conversation",
+    "sharingMenu": "Share",
     "chatActions": "Chat actions",
     "inThisConversation": "In this conversation",
     "editNamed": "Edit {{name}}",
