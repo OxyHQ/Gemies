@@ -19,20 +19,19 @@ cents a day per person than lose the conversation.
 2. **The cheapest level, no tools.** The turn runs on `instant` whatever was requested (never
    `auto`, which climbs when tools are present), with `toolsEnabled: false` — the tool pipeline then
    offers only `getCurrentDate` — and web search, deep research, connectors, reasoning effort and
-   the client's own tools off. Output is capped (`CREDITS_FALLBACK_MAX_OUTPUT_TOKENS`) and the model
-   reads only the system message and the latest `CREDITS_FALLBACK_HISTORY_MESSAGES`; the
+   the client's own tools off. Output is capped at 2048 tokens and the model
+   reads only the system message and the latest 12 messages; the
    conversation is stored whole.
 3. **A separate daily budget, in credits.** `credit_fallback_usage` holds one row per
-   (account | device hash, UTC day). A turn holds `CREDITS_FALLBACK_TURN_HOLD_CREDITS` in a single
+   (account | device hash, UTC day). A turn holds 5 credits in a single
    guarded upsert on both rows or neither, then settles to its measured cost — system prompt
    included, which the person is never billed for but the platform pays — and refunds the rest. A
    turn that costs more than its hold is charged up to the cap, never past it. The person's own
    balance is never touched. The device is a keyed hash of the caller's address (`TOKEN_ENCRYPTION_KEY`,
    salted by the day); the address is never stored. The device cap is three times the account's, so
    a second account behind the same address does not open a second budget.
-4. **Spent means the old refusal.** An exhausted account or device budget, an unreadable budget, a
-   missing address-less identity or `CREDITS_FALLBACK_ENABLED=false` all return the existing 402 and
-   its dialog. Voice, automations, background and machine turns, group rooms and gemie-to-gemie
+4. **Spent means the old refusal.** An exhausted account or device budget, or an unreadable
+   budget all return the existing 402 and its dialog. Voice, automations, background and machine turns, group rooms and gemie-to-gemie
    chains never take the fallback: they have their own payer or are not a person reading a reply.
 5. **Attribution.** The reservation's `grantKind` is `platform_fallback`
    (`domain/credit-funding.ts`); the settlement log line records it with the credits spent, and the
@@ -46,16 +45,15 @@ cents a day per person than lose the conversation.
    `X-Gemies-Credits-Fallback` header and the same usage field. The app shows a non-blocking notice
    above the composer with an *Add credits* action, and hides it as soon as the balance is back.
 
-## Configuration
+## Limits and the kill switch
 
-| Variable | Default |
-| --- | --- |
-| `CREDITS_FALLBACK_ENABLED` | on; `false` is the kill switch |
-| `CREDITS_FALLBACK_DAILY_CREDITS` | 50 ($0.05) per account per UTC day |
-| `CREDITS_FALLBACK_DEVICE_DAILY_CREDITS` | 3 × the account budget |
-| `CREDITS_FALLBACK_TURN_HOLD_CREDITS` | 5 |
-| `CREDITS_FALLBACK_MAX_OUTPUT_TOKENS` | 2048 |
-| `CREDITS_FALLBACK_HISTORY_MESSAGES` | 12 |
+The limits live in `CREDITS_FALLBACK_LIMITS` (`lib/credits-fallback.ts`): 50 credits ($0.05) per
+account per UTC day, 150 per device hash (3×), a 5-credit hold per turn, 2048 output tokens and 12
+history messages. They are code, not environment: changing one is a reviewed change.
+
+There is no runtime switch. The repo has no settings or feature-flag table to hold one, and adding
+one for this feature is out of proportion; turning the fallback off means reverting the gate in
+`buildChatRequestContext`. The fallback is always on.
 
 ## Consequences
 

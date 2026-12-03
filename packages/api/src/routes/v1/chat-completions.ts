@@ -8,7 +8,7 @@ import { safeRefund } from '../../lib/credits-manager.js';
 import {
   boundFallbackHistory,
   CREDITS_FALLBACK_SIGNAL,
-  creditsFallbackConfig,
+  CREDITS_FALLBACK_LIMITS,
 } from '../../lib/credits-fallback.js';
 import { handleDeepResearch } from '../../lib/chat-modes/deep-research-handler.js';
 import { ToolPipeline } from '../../lib/tool-pipeline.js';
@@ -616,7 +616,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
     // Replace or inject system message. A turn Gemies pays for reads only the latest exchange.
     const rawMessages = ctx.creditsFallback
-      ? boundFallbackHistory(messages, creditsFallbackConfig().historyMessages)
+      ? boundFallbackHistory(messages, CREDITS_FALLBACK_LIMITS.historyMessages)
       : [...messages];
     if (rawMessages.length === 0 || rawMessages[0].role !== 'system') {
       // No system message, add ours at the start

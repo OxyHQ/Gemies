@@ -1116,7 +1116,7 @@ describe('out of credits: the platform-funded fallback', () => {
       modelId: 'instant',
     });
     expect(ctx?.body.max_tokens).toBeLessThanOrEqual(2048);
-    expect(fallbackBudget.reserve).toHaveBeenCalledWith('u1', null, expect.anything());
+    expect(fallbackBudget.reserve).toHaveBeenCalledWith('u1', null);
   });
 
   it('is the ordinary 402 once today’s budget is spent', async () => {
@@ -1163,17 +1163,5 @@ describe('out of credits: the platform-funded fallback', () => {
     expect(ctx).toBeNull();
     expect(captured.status).toBe(402);
     expect(fallbackBudget.reserve).not.toHaveBeenCalled();
-  });
-
-  it('is switched off by CREDITS_FALLBACK_ENABLED=false', async () => {
-    outOfCredits();
-    vi.stubEnv('CREDITS_FALLBACK_ENABLED', 'false');
-    try {
-      const { ctx, captured } = await run(KNOWN, { directUserId: 'u1' });
-      expect(ctx).toBeNull();
-      expect(captured.status).toBe(402);
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });

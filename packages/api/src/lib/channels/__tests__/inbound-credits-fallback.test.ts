@@ -68,7 +68,6 @@ const outOfCredits = {
 beforeEach(() => {
   vi.clearAllMocks();
   sent.length = 0;
-  vi.unstubAllEnvs();
 });
 
 describe('a channel message from a person who is out of credits', () => {
@@ -96,16 +95,6 @@ describe('a channel message from a person who is out of credits', () => {
     await deliver();
 
     expect(runAgentTurn).toHaveBeenCalledTimes(2);
-    expect(sent).toEqual([expect.stringMatching(/run out of credits/)]);
-  });
-
-  it('gets the out-of-credits text when the fallback is switched off', async () => {
-    vi.stubEnv('CREDITS_FALLBACK_ENABLED', 'false');
-    runAgentTurn.mockResolvedValue(outOfCredits);
-
-    await deliver();
-
-    expect(runAgentTurn).toHaveBeenCalledTimes(1);
     expect(sent).toEqual([expect.stringMatching(/run out of credits/)]);
   });
 

@@ -22,7 +22,7 @@ import {
   type ChannelTurnOrigin,
 } from '../tools/agent-turn.js';
 import { openChannelTurnCheckpoint } from './channel-turn-checkpoint.js';
-import { creditsFallbackConfig } from '../credits-fallback.js';
+import { CREDITS_FALLBACK_LIMITS } from '../credits-fallback.js';
 import { channelMessageAllowed, resolveSharedBotGemie } from './bindings.js';
 
 /** Give verified private senders personal context and bound guild channels shared context. */
@@ -201,17 +201,13 @@ export async function processChannelMessage(input: {
    * the turn above holds the checkpoint, and a spent budget ends here as it always did.
    */
   let fallbackNotice = '';
-  if (
-    outcome.failure === 'insufficient_credits' &&
-    personPresent &&
-    creditsFallbackConfig().enabled
-  ) {
+  if (outcome.failure === 'insufficient_credits' && personPresent) {
     const lighter = await runAgentTurn({
       agent,
       task: message.text,
       person,
       payerOxyUserId: oxyUserId,
-      history: history.slice(-creditsFallbackConfig().historyMessages),
+      history: history.slice(-CREDITS_FALLBACK_LIMITS.historyMessages),
       signal,
       channel: { personPresent, preferredModel: null },
       creditsFallback: true,

@@ -42,7 +42,7 @@ import { buildIdentityGuard } from '../identity-guard.js';
 import { isAliaMemoryTool } from './oxy-tool-names.js';
 import { SEND_MESSAGE_TOOL } from './send-message.js';
 import { resolveFallbackModel, resolveStoredModel, getAIModel } from '../chat-core.js';
-import { creditsFallbackConfig, reserveFallbackCredits } from '../credits-fallback.js';
+import { CREDITS_FALLBACK_LIMITS, reserveFallbackCredits } from '../credits-fallback.js';
 import { evolveAgentSoul } from '../agent/soul.js';
 import { finalizeCredits, refundReservation, type CreditReservation } from '../credits-manager.js';
 import { log } from '../logger.js';
@@ -219,7 +219,6 @@ export async function runAgentTurn(input: {
   creditsFallback?: true;
 }): Promise<AgentTurnResult> {
   const { agent, task, person, payerOxyUserId, observer, channel, creditsFallback } = input;
-  const fallbackConfig = creditsFallback ? creditsFallbackConfig() : null;
   const approvalGate =
     input.approval && !input.observation
       ? chatActionApprovalGate(agent, person.oxyUserId, task, input.approval)
@@ -389,12 +388,11 @@ export async function runAgentTurn(input: {
 
   /** Reserved after everything that can refuse without spending. */
   input.signal?.throwIfAborted();
-  const reservation: CreditReservation | null =
-    fallbackConfig !== null
-      ? await reserveFallbackCredits(payerOxyUserId, null, fallbackConfig)
-      : checkpoint
-        ? await checkpoint.reserve()
-        : await reserveBackgroundProductCredits(payerOxyUserId);
+  const reservation: CreditReservation | null = creditsFallback
+    ? await reserveFallbackCredits(payerOxyUserId, null)
+    : checkpoint
+      ? await checkpoint.reserve()
+      : await reserveBackgroundProductCredits(payerOxyUserId);
   if (!reservation) {
     log.credits.info({ agentId: agent._id, payerOxyUserId }, 'Agent turn refused: no credits');
     return failed('Not enough credits for this turn', 'insufficient_credits');
@@ -439,7 +437,7 @@ export async function runAgentTurn(input: {
         (input.observation ? `\n\n${input.observation.instructions}` : ''),
       maxOutputTokens: Math.min(
         AGENT_MAX_OUTPUT_TOKENS,
-        fallbackConfig?.maxOutputTokens ?? Infinity,
+        creditsFallback ? CREDITS_FALLBACK_LIMITS.maxOutputTokens : Infinity,
       ),
       abortSignal: signal,
     };

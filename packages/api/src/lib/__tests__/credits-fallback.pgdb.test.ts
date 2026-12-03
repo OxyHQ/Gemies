@@ -5,7 +5,8 @@ import { getOrCreateUserCredits, findUserCredits } from '../../db/billing/userCr
 import { creditFallbackUsage } from '../../db/schema/credit-fallback';
 import { userCredits } from '../../db/schema/billing';
 import {
-  creditsFallbackConfig,
+  CREDITS_FALLBACK_LIMITS,
+  type CreditsFallbackLimits,
   refundFallbackCredits,
   reserveFallbackCredits,
   settleFallbackCredits,
@@ -22,8 +23,8 @@ vi.mock('../models/catalogue.js', () => ({ findCatalogueModel: async () => null 
  * shares one database per run.
  */
 const NOW = new Date('2026-12-03T12:00:00Z');
-const config = (over: Partial<ReturnType<typeof creditsFallbackConfig>> = {}) => ({
-  ...creditsFallbackConfig({}),
+const config = (over: Partial<CreditsFallbackLimits> = {}): CreditsFallbackLimits => ({
+  ...CREDITS_FALLBACK_LIMITS,
   accountDailyCredits: 10,
   deviceDailyCredits: 15,
   turnHoldCredits: 5,
@@ -76,20 +77,63 @@ describe('the fallback budget', () => {
     expect(await used('device', 'dev-refund')).toBe(0);
   });
 
-  it('refuses once the account’s day is spent, and takes nothing from the device then', async () => {
+  it('refuses once the account’s day is spent, and a refused take leaves both rows untouched', async () => {
     expect(await reserveFallbackCredits('cf-cap', 'dev-cap', config(), NOW)).not.toBeNull();
     expect(await reserveFallbackCredits('cf-cap', 'dev-cap', config(), NOW)).not.toBeNull();
-    expect(await reserveFallbackCredits('cf-cap', 'dev-cap', config(), NOW)).toBeNull();
     expect(await used('account', 'cf-cap')).toBe(10);
     expect(await used('device', 'dev-cap')).toBe(10);
+
+    expect(await reserveFallbackCredits('cf-cap', 'dev-cap', config(), NOW)).toBeNull();
+
+    expect(await used('account', 'cf-cap')).toBe(10);
+    expect(await used('device', 'dev-cap')).toBe(10);
+  });
+
+  it('refuses a hold that no longer fits what is left of the account’s day', async () => {
+    const hold = await reserveFallbackCredits('cf-left', 'dev-left', config(), NOW);
+    await settleFallbackCredits(hold as never, 8);
+    expect(await used('account', 'cf-left')).toBe(8);
+
+    // 8 + 5 > 10: refused although the account has not reached the cap itself.
+    expect(await reserveFallbackCredits('cf-left', 'dev-left', config(), NOW)).toBeNull();
+
+    expect(await used('account', 'cf-left')).toBe(8);
+    expect(await used('device', 'dev-left')).toBe(8);
   });
 
   it('shares the device cap across accounts, so another account does not open another budget', async () => {
     for (const id of ['cf-farm-1', 'cf-farm-2', 'cf-farm-3'])
       expect(await reserveFallbackCredits(id, 'dev-farm', config(), NOW)).not.toBeNull();
+    expect(await used('device', 'dev-farm')).toBe(15);
+
     expect(await reserveFallbackCredits('cf-farm-4', 'dev-farm', config(), NOW)).toBeNull();
+
     // The refused account kept its own budget: the two are taken together or not at all.
     expect(await used('account', 'cf-farm-4')).toBe(0);
+    expect(await used('device', 'dev-farm')).toBe(15);
+  });
+
+  it('undoes the account take when only the device is spent', async () => {
+    // The account already holds 5 from another address; its own day has room.
+    expect(await reserveFallbackCredits('cf-roam', 'dev-roam-home', config(), NOW)).not.toBeNull();
+    for (const id of ['cf-full-1', 'cf-full-2', 'cf-full-3'])
+      expect(await reserveFallbackCredits(id, 'dev-full', config(), NOW)).not.toBeNull();
+    expect(await used('device', 'dev-full')).toBe(15);
+
+    expect(await reserveFallbackCredits('cf-roam', 'dev-full', config(), NOW)).toBeNull();
+
+    expect(await used('account', 'cf-roam')).toBe(5);
+    expect(await used('device', 'dev-full')).toBe(15);
+    expect(await used('device', 'dev-roam-home')).toBe(5);
+  });
+
+  it('never lets concurrent turns past the cap', async () => {
+    const holds = await Promise.all(
+      Array.from({ length: 6 }, () => reserveFallbackCredits('cf-race', 'dev-race', config(), NOW)),
+    );
+    expect(holds.filter((hold) => hold !== null)).toHaveLength(2);
+    expect(await used('account', 'cf-race')).toBe(10);
+    expect(await used('device', 'dev-race')).toBe(10);
   });
 
   it('starts a new day with a fresh budget', async () => {

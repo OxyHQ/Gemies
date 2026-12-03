@@ -30,7 +30,7 @@ import {
   type ResolvedModel,
 } from '../chat-core.js';
 import {
-  creditsFallbackConfig,
+  CREDITS_FALLBACK_LIMITS,
   deviceHashOf,
   fallbackDay,
   reserveFallbackCredits,
@@ -1089,9 +1089,7 @@ export async function buildChatRequestContext(
    * person reading a reply they can act on.
    */
   const admitCreditsFallback = async (): Promise<CreditReservation | null> => {
-    const config = creditsFallbackConfig();
     if (
-      !config.enabled ||
       localAccountId === undefined ||
       machineTurn !== null ||
       body.responseMode === 'voice' ||
@@ -1099,7 +1097,7 @@ export async function buildChatRequestContext(
     )
       return null;
     try {
-      return await reserveFallbackCredits(localAccountId, deviceHashOf(req, fallbackDay()), config);
+      return await reserveFallbackCredits(localAccountId, deviceHashOf(req, fallbackDay()));
     } catch (error) {
       // A budget that cannot be read is a budget that is not there: the person gets the refusal
       // they always got, never an unmetered turn.
@@ -1184,7 +1182,7 @@ export async function buildChatRequestContext(
       if (creditReservation) {
         body.max_tokens = Math.min(
           typeof body.max_tokens === 'number' ? body.max_tokens : Number.POSITIVE_INFINITY,
-          creditsFallbackConfig().maxOutputTokens,
+          CREDITS_FALLBACK_LIMITS.maxOutputTokens,
         );
       }
     }

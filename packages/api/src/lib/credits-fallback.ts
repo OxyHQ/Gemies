@@ -29,8 +29,7 @@ export interface FallbackHold {
   readonly deviceCap: number;
 }
 
-export interface CreditsFallbackConfig {
-  readonly enabled: boolean;
+export interface CreditsFallbackLimits {
   /** Credits per account per UTC day: 50 is $0.05. */
   readonly accountDailyCredits: number;
   /** Credits per caller-address hash per UTC day, shared by every account behind it. */
@@ -42,26 +41,17 @@ export interface CreditsFallbackConfig {
   readonly historyMessages: number;
 }
 
-function positiveInt(raw: string | undefined, fallback: number): number {
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-/** Read per call so the kill switch and the budget move without a redeploy of code. */
-export function creditsFallbackConfig(env: NodeJS.ProcessEnv = process.env): CreditsFallbackConfig {
-  const accountDailyCredits = positiveInt(env.CREDITS_FALLBACK_DAILY_CREDITS, 50);
-  return {
-    enabled: env.CREDITS_FALLBACK_ENABLED !== 'false',
-    accountDailyCredits,
-    deviceDailyCredits: positiveInt(
-      env.CREDITS_FALLBACK_DEVICE_DAILY_CREDITS,
-      accountDailyCredits * 3,
-    ),
-    turnHoldCredits: positiveInt(env.CREDITS_FALLBACK_TURN_HOLD_CREDITS, 5),
-    maxOutputTokens: positiveInt(env.CREDITS_FALLBACK_MAX_OUTPUT_TOKENS, 2048),
-    historyMessages: positiveInt(env.CREDITS_FALLBACK_HISTORY_MESSAGES, 12),
-  };
-}
+/**
+ * The fallback's budget and bounds. Code, not configuration: changing one is a reviewed change.
+ * The fallback is always on; there is no runtime switch (docs/adr/0048-credits-fallback.md).
+ */
+export const CREDITS_FALLBACK_LIMITS: CreditsFallbackLimits = Object.freeze({
+  accountDailyCredits: 50,
+  deviceDailyCredits: 150,
+  turnHoldCredits: 5,
+  maxOutputTokens: 2048,
+  historyMessages: 12,
+});
 
 /**
  * What a client is told about a fallback turn, as `alia_usage.fallback` and the `alia.credits_fallback`
@@ -108,16 +98,16 @@ const deviceKey = (hold: FallbackHold, deviceHash: string) =>
 export async function reserveFallbackCredits(
   userId: string,
   deviceHash: string | null,
-  config: CreditsFallbackConfig,
+  limits: CreditsFallbackLimits = CREDITS_FALLBACK_LIMITS,
   now: Date = new Date(),
 ): Promise<CreditReservation | null> {
   const hold: FallbackHold = {
     day: fallbackDay(now),
     deviceHash,
-    accountCap: config.accountDailyCredits,
-    deviceCap: config.deviceDailyCredits,
+    accountCap: limits.accountDailyCredits,
+    deviceCap: limits.deviceDailyCredits,
   };
-  const amount = config.turnHoldCredits;
+  const amount = limits.turnHoldCredits;
   const taken = await getDb()
     .transaction(async (tx) => {
       if (!(await takeFallbackBudget(tx, accountKey(hold, userId), amount, hold.accountCap)))

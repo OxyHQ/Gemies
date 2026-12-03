@@ -1,36 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   boundFallbackHistory,
-  creditsFallbackConfig,
+  CREDITS_FALLBACK_LIMITS,
   deviceHashOf,
   fallbackDay,
   fallbackUsageField,
 } from '../credits-fallback.js';
 
-describe('creditsFallbackConfig', () => {
-  it('is on by default with a $0.05 day, three times that per device', () => {
-    expect(creditsFallbackConfig({})).toMatchObject({
-      enabled: true,
+describe('CREDITS_FALLBACK_LIMITS', () => {
+  it('is a $0.05 day per account, three times that per device', () => {
+    expect(CREDITS_FALLBACK_LIMITS).toEqual({
       accountDailyCredits: 50,
       deviceDailyCredits: 150,
+      turnHoldCredits: 5,
+      maxOutputTokens: 2048,
+      historyMessages: 12,
     });
-  });
-
-  it('is switched off only by an explicit false, and follows the account budget', () => {
-    expect(creditsFallbackConfig({ CREDITS_FALLBACK_ENABLED: 'false' }).enabled).toBe(false);
-    expect(creditsFallbackConfig({ CREDITS_FALLBACK_DAILY_CREDITS: '20' })).toMatchObject({
-      accountDailyCredits: 20,
-      deviceDailyCredits: 60,
-    });
-  });
-
-  it('ignores a budget that is not a positive whole number', () => {
-    expect(
-      creditsFallbackConfig({ CREDITS_FALLBACK_DAILY_CREDITS: '-3' }).accountDailyCredits,
-    ).toBe(50);
-    expect(
-      creditsFallbackConfig({ CREDITS_FALLBACK_DAILY_CREDITS: 'lots' }).accountDailyCredits,
-    ).toBe(50);
+    expect(CREDITS_FALLBACK_LIMITS.deviceDailyCredits).toBe(
+      3 * CREDITS_FALLBACK_LIMITS.accountDailyCredits,
+    );
   });
 });
 
