@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,24 +15,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = '0ecc63b867b2a8c9e3783df391d37f1f586e5fd5';
+const revision = 'aa3ee78b3aaedb3b3c132a4eec5aee035ef18415';
 const root = path.dirname(fileURLToPath(import.meta.url));
-const source = path.resolve(root, '../../../sdk/bloom');
+const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
-const hash = createHash('sha256').update(revision);
+const hash = createHash('sha256')
+  .update(revision)
+  .update(readFileSync(fileURLToPath(import.meta.url)));
 const hostSpec = 'BloomIslandViewNativeComponent.ts';
-
-function hashInput(relative) {
-  hash
-    .update(relative)
-    .update('\0')
-    .update(readFileSync(path.join(source, relative)));
+// Package.bloom is the mobile app's adoption manifest. Only stage surfaces supported in this binary.
+const inputs = new Map([['Package.bloom', path.resolve(root, '../gemies-bloom/Package.bloom')]]);
+const surfaces = [
+  path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
+  path.resolve(root, '../../bloom/Sources/SkillImport'),
+];
+for (const directory of surfaces) {
+  const name = path.basename(directory);
+  const files = readdirSync(directory, { recursive: true })
+    .filter((file) => file.endsWith('.bloom'))
+    .sort();
+  for (const file of files)
+    inputs.set(path.join('Sources', name, file), path.join(directory, file));
 }
-hashInput('Package.bloom');
-const files = readdirSync(path.join(source, 'Sources'), { recursive: true })
-  .filter((name) => name.endsWith('.bloom'))
-  .sort();
-for (const name of files) hashInput(path.join('Sources', name));
+for (const [relative, source] of inputs)
+  hash.update(relative).update('\0').update(readFileSync(source));
 if (process.env.BLOOM_NATIVE) {
   const binary = statSync(process.env.BLOOM_NATIVE);
   hash.update(process.env.BLOOM_NATIVE).update(String(binary.mtimeMs)).update(String(binary.size));
@@ -44,18 +51,16 @@ if (!existsSync(output)) {
   const { backend } = await toolchain(path.join(build, 'toolchain'), revision);
   const stage = mkdtempSync(path.join(build, 'generate-'));
   try {
-    run(backend, [
-      'emit',
-      '--target',
-      'swiftui',
-      source,
-      '--module',
-      'ComposerSuggestions',
-      '--swift-package',
-      stage,
-    ]);
+    const source = path.join(stage, 'source');
+    const generated = path.join(stage, 'package');
+    for (const [relative, input] of inputs) {
+      const file = path.join(source, relative);
+      mkdirSync(path.dirname(file), { recursive: true });
+      copyFileSync(input, file);
+    }
+    run(backend, ['emit', '--target', 'swiftui', source, '--swift-package', generated]);
     try {
-      renameSync(stage, output);
+      renameSync(generated, output);
     } catch (error) {
       if (!existsSync(output)) throw error;
     }
@@ -64,7 +69,7 @@ if (!existsSync(output)) {
   }
 }
 if (
-  !readFileSync(path.resolve(source, '../src/components/native-specs', hostSpec)).equals(
+  !readFileSync(path.join(sdk, 'src/components/native-specs', hostSpec)).equals(
     readFileSync(path.join(output, 'ReactNative', 'specs', hostSpec)),
   )
 ) {

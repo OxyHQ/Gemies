@@ -4,6 +4,10 @@ on:
     paths:
       - packages/app/modules/gemies-bloom-ios/**
       - packages/app/modules/gemies-bloom/toolchain.mjs
+      - packages/app/modules/gemies-bloom/Package.bloom
+      - packages/app/bloom/**
+      - packages/app/src/features/skills/ui/skill-import-form.native.tsx
+      - packages/sdk/src/components/bloom-island.ts
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
