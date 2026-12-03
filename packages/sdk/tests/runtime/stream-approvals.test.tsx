@@ -12,6 +12,12 @@ const harness = vi.hoisted(() => ({
   responses: [] as string[][],
   /** What the stream does after its frames: end (the default), stay open, or break. */
   after: 'end' as 'end' | 'open' | 'break',
+  /**
+   * What each reconnect to the turn's stream is answered with, in order: its frames, or 404 (the
+   * default) for a turn the server cannot replay.
+   */
+  resumes: [] as string[][],
+  resumed: 0,
 }));
 
 vi.mock('@oxy.so/services/ui/client', () => ({
@@ -26,7 +32,15 @@ vi.mock('@oxy.so/services/ui/client', () => ({
         client: {
           getSessionEpoch: () => 0,
           addTokenChangeListener: () => () => {},
-          requestAuthenticatedResponse: async (config: { signal?: AbortSignal }) => {
+          requestAuthenticatedResponse: async (config: { url: string; signal?: AbortSignal }) => {
+            if (config.url.endsWith('/cancel')) return Response.json({ state: 'cancelled' });
+            if (config.url.includes('/stream?')) {
+              harness.resumed += 1;
+              const replay = harness.resumes.shift();
+              return replay === undefined
+                ? new Response(null, { status: 404 })
+                : new Response(new Blob(replay).stream(), { status: 200 });
+            }
             const frames = harness.responses.shift() ?? [];
             const encoder = new TextEncoder();
             const body = new ReadableStream<Uint8Array>({
@@ -111,6 +125,8 @@ const send = (text: string) =>
 beforeEach(() => {
   harness.responses.length = 0;
   harness.after = 'end';
+  harness.resumes.length = 0;
+  harness.resumed = 0;
 });
 
 /** Starts a turn without waiting for it: its stream stays open until the test ends it. */
@@ -237,12 +253,13 @@ describe('every end of a turn closes the questions it left open', () => {
     expect(api.approvals[0]?.outcome).toBe('cancel');
   });
 
-  it('closes them when the connection breaks', async () => {
+  it('closes them when the connection breaks and the turn cannot be resumed', async () => {
     harness.after = 'break';
     harness.responses.push([asks('r-1')]);
     await mount();
     await send('go');
-    expect(api.error).not.toBeNull();
+    await vi.waitFor(() => expect(api.error).not.toBeNull(), { timeout: 3000 });
+    expect(harness.resumed).toBe(1);
     expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'ended']]);
   });
 
@@ -255,5 +272,43 @@ describe('every end of a turn closes the questions it left open', () => {
     await send('second');
 
     expect(api.approvals).toEqual([]);
+  });
+});
+
+/**
+ * A dropped connection is not the end of a turn: it is resumed (`resumable-stream.ts`), and the
+ * agent is still waiting on its question while that happens.
+ */
+describe('a question across a resumed connection', () => {
+  const numbered = (seq: number, text: string) => `id: ${seq}\n${text}`;
+
+  it('stays open while the turn is resumed, is shown once, and ends as the replay says', async () => {
+    harness.after = 'break';
+    harness.responses.push([numbered(1, asks('r-1'))]);
+    // The replay repeats the question (its number is already applied) and carries on.
+    harness.resumes.push([
+      numbered(1, asks('r-1')),
+      numbered(2, asks('r-2')),
+      numbered(3, answered('r-1', 'allow')),
+      numbered(4, content('done')),
+      numbered(5, done),
+    ]);
+    await mount();
+    await begin();
+    // Cut, and not yet resumed: nothing is settled.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(harness.resumed).toBe(0);
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'pending']]);
+
+    await vi.waitFor(() => expect(api.isLoading).toBe(false), { timeout: 3000 });
+    expect(harness.resumed).toBe(1);
+    expect(api.error).toBeNull();
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([
+      ['r-1', 'allow'],
+      // Still waiting when the resumed turn completed: closed with it.
+      ['r-2', 'ended'],
+    ]);
   });
 });
