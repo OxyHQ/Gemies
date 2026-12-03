@@ -1,10 +1,10 @@
-import { ContactMessage } from '@oxy.so/bloom/message-media';
 import { toast } from '@oxy.so/bloom/toast';
 import { memo, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { contactDestinations, placeDestination } from '../../lib/chat-card-destinations';
 import { useLabels } from '../../lib/labels';
 import type { ChatMessageMedia, ChatPoll } from '../../runtime/types';
+import { ChatContactCard } from './ChatContactCard';
 import { ChatPollCard } from './ChatPollCard';
 import { ChatLocationCard } from './ChatLocationCard';
 
@@ -57,6 +57,37 @@ const MessagePoll = memo(function MessagePoll({
   );
 });
 
+function useOpenAttachment() {
+  const { t } = useLabels();
+  return (uri: string) => {
+    void Linking.openURL(uri).catch(() => toast.error(t('chat.attachment.unavailable')));
+  };
+}
+
+const MessageContact = memo(function MessageContact({
+  name,
+  phone,
+  email,
+  ...paint
+}: { name: string; phone?: string; email?: string } & Paint) {
+  const { t } = useLabels();
+  const detail = [phone, email].filter(Boolean).join(' · ');
+  const { call, email: mailto } = contactDestinations(phone, email);
+  const open = useOpenAttachment();
+  return (
+    <ChatContactCard
+      {...paint}
+      name={name}
+      detail={detail}
+      accessibilityLabel={[t('composer.rich.contact'), name, detail].filter(Boolean).join(' · ')}
+      callLabel={t('chat.contact.call')}
+      emailLabel={t('chat.contact.email')}
+      onCall={call ? () => open(call) : undefined}
+      onEmail={mailto ? () => open(mailto) : undefined}
+    />
+  );
+});
+
 export function TurnRichMedia({
   parts,
   messageId,
@@ -65,9 +96,7 @@ export function TurnRichMedia({
   ...paint
 }: { parts: ChatMessageMedia[] } & VoteProps & Paint) {
   const { t } = useLabels();
-  const open = (uri: string) => {
-    void Linking.openURL(uri).catch(() => toast.error(t('chat.attachment.unavailable')));
-  };
+  const open = useOpenAttachment();
   return (
     <View style={{ gap: 8 }}>
       {parts.map((part, i) => {
@@ -98,22 +127,16 @@ export function TurnRichMedia({
               />
             );
           }
-          case 'contact': {
-            const { call, email } = contactDestinations(part.phone, part.email);
+          case 'contact':
             return (
-              <ContactMessage
+              <MessageContact
                 key={i}
-                {...paint}
                 name={part.name}
-                detail={[part.phone, part.email].filter(Boolean).join(' · ')}
-                messageLabel={t('chat.contact.call')}
-                onMessage={call ? () => open(call) : undefined}
-                addLabel={t('chat.contact.email')}
-                onAdd={email ? () => open(email) : undefined}
-                testID="gemie-contact"
+                phone={part.phone}
+                email={part.email}
+                {...paint}
               />
             );
-          }
         }
       })}
     </View>
