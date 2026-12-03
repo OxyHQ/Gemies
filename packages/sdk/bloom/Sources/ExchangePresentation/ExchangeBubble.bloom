@@ -1,16 +1,16 @@
 /// A delivered segment in a read-only exchange. The scrolling host keeps its native viewport,
 /// the animated portrait and the platform's accessible controls, all in the same composition.
 public struct ExchangeRow: Codable, Identifiable {
-  let id: String
-  let text: String
-  let day: String
-  let author: String
-  let authorId: String
-  let mine: Bool
-  let continues: Bool
-  let canCopy: Bool
-  let quote: String
-  let quoteId: String
+  public let id: String
+  public let text: String
+  public let day: String
+  public let author: String
+  public let authorId: String
+  public let mine: Bool
+  public let continues: Bool
+  public let canCopy: Bool
+  public let quote: String
+  public let quoteId: String
 }
 
 public struct ExchangeBubble: View {

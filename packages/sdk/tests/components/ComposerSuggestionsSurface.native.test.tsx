@@ -1,11 +1,27 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ComposerSuggestionsSurface } from '../../src/components/ComposerSuggestionsSurface.android';
 
-const screen = vi.hoisted(() => ({ fontScale: 1.15 }));
+const screen = vi.hoisted(() => ({
+  fontScale: 1.15,
+  platform: 'android',
+  islands: ['ComposerSuggestions'] as string[],
+}));
 vi.mock('react-native', () => ({
-  NativeModules: { GemiesBloom: { composerSuggestionsVersion: 1 } },
+  Platform: {
+    get OS() {
+      return screen.platform;
+    },
+  },
+  NativeModules: {
+    GemiesBloom: { composerSuggestionsVersion: 1 },
+    BloomIslands: {
+      directEventVersion: 1,
+      get registeredIslands() {
+        return screen.islands;
+      },
+    },
+  },
   UIManager: { hasViewManagerConfig: (name: string) => name === 'BloomIsland' },
   requireNativeComponent: (name: string) => name,
   useWindowDimensions: () => screen,
@@ -26,10 +42,17 @@ const rows = [{ id: 'draft-"1"', before: 'Plan ', match: 'a trip', after: '', se
 let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
+  vi.resetModules();
   screen.fontScale = 1.15;
+  screen.platform = 'android';
+  screen.islands = ['ComposerSuggestions'];
 });
 
-it('passes the current rows and decodes only valid native selection events', () => {
+it.each(['android', 'ios'])('decodes selection from the compiled %s view', async (platform) => {
+  screen.platform = platform;
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
   const onPick = vi.fn();
   act(() => {
     renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={onPick} />);
@@ -46,8 +69,23 @@ it('passes the current rows and decodes only valid native selection events', () 
   expect(onPick.mock.calls).toEqual([[rows[0].id]]);
 });
 
-it('allows the list to measure larger accessibility text intrinsically', () => {
+it('allows the list to measure larger accessibility text intrinsically', async () => {
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
   screen.fontScale = 2;
+  act(() => {
+    renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={vi.fn()} />);
+  });
+  expect(renderer!.root.findAllByType('MeasuredList' as never)).toHaveLength(1);
+});
+
+it('keeps an iOS binary without this compiled module usable', async () => {
+  screen.platform = 'ios';
+  screen.islands = [];
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
   act(() => {
     renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={vi.fn()} />);
   });
