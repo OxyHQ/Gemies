@@ -1,5 +1,7 @@
 {
   "common": {
+    "offline": "Sin conexión a internet",
+    "backOnline": "Se ha restablecido la conexión",
     "or": "O",
     "error": "Error",
     "success": "Éxito",
