@@ -8,6 +8,9 @@ import bloom.gemies.devicedetails.DeviceInfoRow
 import bloom.gemies.devicedetails.DevicePermissionRow
 import bloom.gemies.devicesoverview.DevicesOverview
 import bloom.gemies.devicesoverview.PhoneRow
+import bloom.gemies.generalsettings.GeneralSettingChoice
+import bloom.gemies.generalsettings.GeneralSelectPreference
+import bloom.gemies.generalsettings.GeneralSettings
 import bloom.gemies.personalizationsettings.PersonalizationPreference
 import bloom.gemies.personalizationsettings.PersonalizationSettings
 import bloom.gemies.personalizationsettings.PreferenceChoice
@@ -28,6 +31,7 @@ internal object GemieSettingsPanels {
         register("DeviceDetails", ::details)
         register("ProactiveSettings", ::proactive)
         register("PersonalizationSettings", ::personalization)
+        register("GeneralSettings", ::general)
     }
 
     private fun register(name: String, decode: (JSONObject) -> Panel) {
@@ -126,5 +130,33 @@ private fun personalization(data: JSONObject): Panel {
         PersonalizationSettings(rows = rows, onChange = { id, value ->
             send("onChange", JSONObject().put("id", id).put("value", value).toString())
         })
+    }
+}
+
+private fun JSONObject.generalSelect() = GeneralSelectPreference(
+    label = getString("label"), value = getString("value"),
+    choices = getJSONArray("choices").mapRows { GeneralSettingChoice(it.getString("value"), it.getString("label")) },
+)
+
+private fun general(data: JSONObject): Panel {
+    val plan = data.optJSONObject("plan")?.slot()
+    val haptics = data.getJSONObject("hapticsControl").slot()
+    val logout = data.optJSONObject("logoutControl")?.slot()
+    val appearance = data.getJSONObject("appearance").generalSelect()
+    val accent = data.getJSONObject("accent").generalSelect()
+    return { send ->
+        GeneralSettings(
+            plan = plan, limitsLabel = data.getString("limitsLabel"),
+            creditBalance = if (data.isNull("creditBalance")) null else data.getString("creditBalance"),
+            manageLimits = data.getString("manageLimits"), onLimits = { send("onLimits", "null") },
+            appLabel = data.getString("appLabel"), languageLabel = data.getString("languageLabel"),
+            languageDescription = data.getString("languageDescription"), languages = data.getString("languages"),
+            onLanguage = { send("onLanguage", "null") },
+            appearance = appearance, onAppearance = { send("onAppearance", JSONObject.quote(it)) },
+            accent = accent, onAccent = { send("onAccent", JSONObject.quote(it)) },
+            hapticsLabel = data.getString("hapticsLabel"),
+            hapticsDescription = if (data.isNull("hapticsDescription")) null else data.getString("hapticsDescription"),
+            hapticsControl = haptics, logoutLabel = data.getString("logoutLabel"), logoutControl = logout,
+        )
     }
 }
