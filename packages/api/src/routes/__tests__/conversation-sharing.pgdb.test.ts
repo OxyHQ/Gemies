@@ -6,6 +6,7 @@
  * revokes it. And the conversation list narrows
  * to one agent.
  */
+import { randomUUID } from 'node:crypto';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -32,6 +33,8 @@ vi.mock('../../lib/agent-identity.js', () => ({
     color: 'teal',
     authorName: null,
   }),
+  attachAgentIdentities: async (known: Record<string, unknown>[]) =>
+    known.map((agent) => ({ ...agent, name: 'Sindi', handle: 'sindibot', color: 'teal' })),
   agentPromptName: (agent: { name: string | null }) => agent.name ?? 'Agent',
 }));
 
@@ -39,8 +42,10 @@ import { closePostgres, connectPostgres, type ApiDatabase } from '../../db/index
 import { EXPIRY_TARGETS } from '../../db/expiryTargets.js';
 import { agents } from '../../db/schema/agents.js';
 import { conversations, conversationShares, messages } from '../../db/schema/chat.js';
-import { createConversation } from '../../db/chat/conversationRepository.js';
-import { replaceMessages } from '../../db/chat/messageRepository.js';
+import { createConversation, deleteConversation } from '../../db/chat/conversationRepository.js';
+import { openGemieConversation } from '../../db/chat/gemieConversationRepository.js';
+import { insertMessages, replaceMessages } from '../../db/chat/messageRepository.js';
+import { gemieMessageIdOf, gemieReplyIdOf } from '../../lib/chat/gemies/policy.js';
 import { shareTokenHash } from '../../db/chat/conversationShareRepository.js';
 import conversationsRouter from '../conversations.js';
 import sharedRouter from '../shared.js';
@@ -355,5 +360,53 @@ describe('GET /conversations?agentId=', () => {
       'c-sindi',
     ]);
     expect((await list({ agentId: '' })).status).toBe(400);
+  });
+});
+
+describe('GET /conversations/:id for a Gemie exchange', () => {
+  it('counts and reads only the linked exchange, without crossing account or chat scope', async () => {
+    const { conversationId } = await openGemieConversation(db, {
+      oxyUserId: ALICE.id,
+      fromAgentId: ALIA_GEMIE_ID,
+      toAgentId: AGENT_ID,
+      title: 'Alia · Sindi',
+    });
+    try {
+      const chainId = randomUUID();
+      await insertMessages(
+        db,
+        [
+          { clientMessageId: gemieMessageIdOf(chainId, 0), content: 'Question in this exchange' },
+          { clientMessageId: gemieReplyIdOf(chainId, 1), content: 'Answer in this exchange' },
+          { clientMessageId: gemieMessageIdOf(randomUUID(), 0), content: 'Unrelated exchange' },
+        ].map((message, seq) => ({
+          ...message,
+          seq,
+          role: 'assistant',
+          conversationId,
+          oxyUserId: ALICE.id,
+        })),
+      );
+      const get = (query: Record<string, string>, user = ALICE, id = conversationId) =>
+        call(conversationsRouter, 'get', '/:id', { user, query, params: { id } });
+
+      const summary = await get({ chainId, summary: '1' });
+      expect(summary.status).toBe(200);
+      expect(summary.body).toMatchObject({ chainId, messageCount: 2 });
+      expect(summary.body).not.toHaveProperty('messages');
+
+      const transcript = await get({ chainId });
+      expect(transcript.status).toBe(200);
+      expect(transcript.body.messages).toMatchObject([
+        { content: 'Question in this exchange' },
+        { content: 'Answer in this exchange' },
+      ]);
+      expect((await get({ summary: '1' })).body.messageCount).toBe(3);
+      expect((await get({ chainId: chainId.slice(0, 8) })).status).toBe(400);
+      expect((await get({ chainId }, BOB)).status).toBe(404);
+      expect((await get({ chainId }, ALICE, 'c-sindi')).status).toBe(404);
+    } finally {
+      await deleteConversation(db, ALICE.id, conversationId);
+    }
   });
 });

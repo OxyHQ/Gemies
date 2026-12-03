@@ -197,6 +197,31 @@ try {
     assert.deepEqual(await navigation(), ['navigate:fixture-1', 'navigate:group']);
     if (touch)
       await page.getByRole('button', { name: 'Open navigation', exact: true }).last().click();
+    const chatRow = (key) =>
+      page.locator(`[data-testid="sidebar-tree-item-fixture-chat-${key}"]:visible`).last();
+    const travel = chatRow('travel');
+    const recipes = chatRow('recipes');
+    await travel.waitFor();
+    const first = await travel.boundingBox();
+    const second = await recipes.boundingBox();
+    const height = (item) => item.evaluate((el) => el.offsetHeight);
+    const chatHeight = await height(travel);
+    const contactHeight = await height(row(0));
+    assert.equal(await travel.getByRole('checkbox').count(), 0);
+    assert.ok(chatHeight < contactHeight, JSON.stringify({ chatHeight, contactHeight }));
+    assert.ok(second.y - first.y - first.height <= 3, JSON.stringify({ first, second }));
+    if (touch) await longPress(travel);
+    else {
+      await travel.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Select chat', exact: true }).click();
+    }
+    assert.equal(await travel.getByRole('checkbox').getAttribute('aria-checked'), 'true');
+    assert.equal(await height(travel), chatHeight);
+    assert.equal(await height(recipes), chatHeight);
+    assert.deepEqual(await navigation(), ['navigate:fixture-1', 'navigate:group']);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(await travel.getByRole('checkbox').count(), 0);
+    assert.equal(await height(travel), chatHeight);
     await page.waitForTimeout(600);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -220,6 +245,8 @@ try {
         'folder disclosure and grouped avatars',
         'folder/project context commands, selection and disclosure remain independent',
         'following touch opens the group exactly once',
+        'compact chat rows without resting checkboxes, independent of contacts',
+        'selecting a chat and cancelling without navigating or resizing rows',
         'no horizontal overflow',
         'no page errors',
       ],

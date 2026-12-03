@@ -52,13 +52,39 @@ describe('ComposerSuggestions', () => {
     });
     const r = renderer as TestRenderer.ReactTestRenderer;
     const [item] = all(r, 'ListItem');
-    expect(item!.props.active).toBe(true);
-    expect(item!.props.label).toBe('Trip to Lisbon');
+    expect(item?.props.density).toBe('compact');
+    expect(item?.props.active).toBe(true);
+    expect(item?.props.label).toBe('Trip to Lisbon');
     // The typed part: medium, in the theme's primary.
     const highlight = all(r, 'Text').find((node) => node.props.style?.fontWeight === 500);
     expect(highlight?.props.children).toBe('Lis');
-    act(() => item!.props.onPress());
-    expect(onPick).toHaveBeenCalledWith(rows[0]!.suggestion);
+    act(() => item?.props.onPress());
+    expect(onPick).toHaveBeenCalledWith(rows[0]?.suggestion);
+  });
+
+  it('keeps new-chat starters compact and gives long suggestions a single line', () => {
+    const longStarter = {
+      id: 'starter',
+      text: 'Help me organize a complete set of notes from a long project meeting',
+    };
+    const welcome = composerCompletions(
+      '',
+      [longStarter, { id: 'second', text: 'Plan my week' }],
+      [],
+    );
+    act(() => {
+      renderer = TestRenderer.create(
+        <ComposerSuggestions completions={welcome} selected={-1} onPick={vi.fn()} />,
+      );
+    });
+    const r = renderer as TestRenderer.ReactTestRenderer;
+    const items = all(r, 'ListItem');
+    expect(items.map((item) => [item.props.density, item.props.active])).toEqual([
+      ['compact', false],
+      ['compact', false],
+    ]);
+    expect(items[0]?.props.label).toBe(longStarter.text);
+    expect(all(r, 'Text').filter((node) => node.props.numberOfLines === 1)).toHaveLength(2);
   });
 
   it('draws nothing without completions', () => {

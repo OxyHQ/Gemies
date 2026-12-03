@@ -23,7 +23,7 @@ describe('the bubbles of an agent thread', () => {
 
   it('puts the words of a reply in a bubble, and leaves the work log and the cards whole', () => {
     expect(row).toMatch(
-      /\{bubbled \? \(\s*<ChatBubble\s+side="reply"\s+reactions=\{reactions\}\s+onReact=\{onReact\}\s+menu=\{moreActions\}\s+onReply=\{onReply\}\s*>\s*\{replyBody\}/,
+      /<ChatBubble\s+side="reply"\s+reactions=\{reactions\}\s+onReact=\{onReact\}\s+menu=\{moreActions\}\s+onReply=\{onReply\}\s*>\s*\{replyBody\}\s*<\/ChatBubble>/,
     );
     expect(row).toMatch(/const bubbled = useBubbles\(\) \|\| agent !== undefined;/);
   });

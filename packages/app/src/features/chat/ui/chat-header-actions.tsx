@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
+import { RiBookOpenLine } from '@oxy.so/bloom/icons/RiBookOpenLine';
 import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiDownloadLine } from '@oxy.so/bloom/icons/RiDownloadLine';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
@@ -49,6 +50,8 @@ export interface ChatHeaderActionsProps {
   agents?: readonly ChatHeaderAgent[];
   /** Open one participant's editor. */
   onEditAgent?: (agentId: string) => void;
+  /** Open this participant's context beside the chat, or on its own screen. */
+  onOpenAgentContext?: (agentId: string) => void;
   /** Open the group picker. Absent where the screen cannot start one. */
   onStartGroup?: () => void;
 }
@@ -87,6 +90,7 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
   onOpenTerminal,
   agents,
   onEditAgent,
+  onOpenAgentContext,
   onStartGroup,
 }: ChatHeaderActionsProps) {
   const { t } = useTranslation();
@@ -128,8 +132,18 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
     else
       setRightPanel(workspacePanelKind(null, canvasArtifacts) === 'gallery' ? 'gallery' : 'canvas');
   };
+  const onlyAgent = agents?.length === 1 ? agents[0] : undefined;
   return (
     <Button.Group accessibilityLabel={t('chatHeader.chatActions')}>
+      {onlyAgent && onOpenAgentContext ? (
+        <Button
+          iconOnly
+          leadingIcon={RiBookOpenLine}
+          title={t('agents.context.title')}
+          accessibilityLabel={t('chatHeader.contextNamed', { name: onlyAgent.name })}
+          onPress={() => onOpenAgentContext(onlyAgent.id)}
+        />
+      ) : null}
       {onShare === undefined ? null : (
         <Button
           iconOnly
@@ -161,6 +175,17 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
               ))}
             </>
           )}
+          {onlyAgent === undefined && onOpenAgentContext !== undefined
+            ? agents?.map((agent) => (
+                <DropdownMenuItem
+                  key={`context-${agent.id}`}
+                  onPress={() => onOpenAgentContext(agent.id)}
+                  leading={<AgentAvatar character={agent.character} size={20} />}
+                >
+                  {t('chatHeader.contextNamed', { name: agent.name })}
+                </DropdownMenuItem>
+              ))
+            : null}
           {onStartGroup === undefined ? null : (
             <DropdownMenuItem onPress={onStartGroup} leading={<RiGroupLine size="sm" />}>
               {t('chatHeader.startGroup')}

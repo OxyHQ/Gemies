@@ -21,6 +21,7 @@ import type { Agent } from '@/shared/contracts/agents';
 
 /** The fields a gemie is addressed by. */
 type AgentAddressFields = Pick<Agent, '_id' | 'handle'>;
+export type AgentEditorMode = 'profile' | 'context';
 
 /** The handle to SHOW, without the `@`. Empty when the gemie has none. */
 export function agentHandle(agent: Pick<Agent, 'handle'>): string {
@@ -60,11 +61,10 @@ export function agentDetailsRoute(agent: AgentAddressFields): `/@${string}/detai
 }
 
 /** The address of a gemie's editor screen (a phone's): `/@pepe/edit`, or `/agents/edit/<id>`. */
-export function agentEditRoute(agent: AgentAddressFields): Href {
+export function agentEditRoute(agent: AgentAddressFields, mode?: AgentEditorMode): Href {
   const handle = agentHandle(agent);
-  return (
-    handle === '' ? `/agents/edit/${encodeURIComponent(agent._id)}` : `/@${handle}/edit`
-  ) as Href;
+  const path = handle === '' ? `/agents/edit/${encodeURIComponent(agent._id)}` : `/@${handle}/edit`;
+  return (mode === 'context' ? `${path}?mode=context` : path) as Href;
 }
 
 /**

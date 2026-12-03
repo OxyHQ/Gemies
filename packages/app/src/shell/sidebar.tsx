@@ -33,7 +33,7 @@ import {
 } from '@/shared/routing/agent-address';
 import type { Agent } from '@/shared/contracts/agents';
 import { formatRelativeTime } from '@/shared/format/relative-time';
-import { GemieAvatar, agentCharacterOf, readAgentCharacter } from '@gemies/sdk';
+import { GemieAvatar, readAgentCharacter } from '@gemies/sdk';
 import type { Conversation } from '@gemies/sdk/model';
 import {
   useConversationStore,
@@ -99,7 +99,7 @@ import { Badge } from '@oxy.so/bloom/badge';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { DropdownMenu, DropdownMenuContent } from '@oxy.so/bloom/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import { type ActorActivityEntry, useRealtimeActivityStore } from '@gemies/sdk/realtime';
 
 const SUPPORT_URL = 'https://oxy.so/help';
@@ -172,26 +172,41 @@ export function SidebarView({
     }
     const rows = (
       items: readonly SidebarTreeItem[] | undefined,
+      compactChats: boolean,
     ): readonly SidebarTreeItem[] | undefined =>
-      items?.map((item) => ({
-        ...item,
-        ...(item.contextMenu
-          ? {
-              checked: item.key === selected?.key,
-              selecting: selected !== undefined,
-              onCheckedChange: (checked: boolean) => setSelectedKey(checked ? item.key : null),
-            }
-          : {}),
-        ...(item.items ? { items: rows(item.items) } : {}),
-      }));
+      items?.map((item) => {
+        const children = item.items ? { items: rows(item.items, compactChats) } : undefined;
+        if (!item.contextMenu) return { ...item, ...children };
+        if (compactChats && selected === undefined) {
+          const select = () => setSelectedKey(item.key);
+          return {
+            ...item,
+            ...children,
+            onLongPress: select,
+            contextMenu: (
+              <>
+                <DropdownMenuItem onPress={select}>{t('sidebar.selectChat')}</DropdownMenuItem>
+                {item.contextMenu}
+              </>
+            ),
+          };
+        }
+        return {
+          ...item,
+          ...children,
+          checked: item.key === selected?.key,
+          selecting: selected !== undefined,
+          onCheckedChange: (checked: boolean) => setSelectedKey(checked ? item.key : null),
+        };
+      });
     return {
       selected,
       tree: sections.map((section) => ({
         ...section,
-        items: rows(section.items),
+        items: rows(section.items, section.key === 'chats'),
       })),
     };
-  }, [props.tree, selectedKey]);
+  }, [props.tree, selectedKey, t]);
   const selected = selection.selected;
   return (
     <ConversationSidebar
@@ -315,13 +330,12 @@ function useSidebarProps() {
   );
 
   const conversations = React.useMemo(
-    () => [...listed].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+    () =>
+      listed
+        .filter((conversation) => conversation.kind !== 'gemies')
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
     [listed],
   );
-
-  // What the person's gemies say to each other (ADR 0042): theirs to read, never in the person's
-  // own list. Their first page is enough for the sidebar; each one is a pair, reopened every time.
-  const { conversations: betweenGemies } = useConversations({ kind: 'gemies' });
 
   const openConversation = React.useCallback(
     (id: string) => {
@@ -698,45 +712,6 @@ function useSidebarProps() {
     return rows.length ? { key: 'agents', label: t('sidebar.yourGemies'), items: rows } : undefined;
   }, [isAuthenticated, myAgents, groupConversations, row, agentRow, searchQuery, t]);
 
-  /**
-   * Between gemies (ADR 0042): one row per pair of the person's gemies that talked, with both
-   * avatars and the last thing said. The person reads them from here, or from the card in the chat
-   * where it happened; pressing one opens it read-only (`/c/:id`).
-   */
-  const betweenGemiesSection = React.useMemo<SidebarTree | undefined>(() => {
-    if (!isAuthenticated || betweenGemies.length === 0) return undefined;
-    const query = searchQuery.trim().toLowerCase();
-    const rows = betweenGemies.flatMap((conv): SidebarTreeItem[] => {
-      const members = conv.members ?? [];
-      const label = members.map((member) => member.name).join(' · ') || conv.title;
-      if (query && !label.toLowerCase().includes(query)) return [];
-      return [
-        {
-          key: conv.id,
-          label,
-          leading: (
-            <AvatarGroup
-              layout="conversation"
-              motion="always"
-              size={AGENT_ROW_AVATAR}
-              items={members.map((member) => ({
-                id: member.id,
-                name: member.name,
-                kind: 'bot' as const,
-                character: agentCharacterOf(member),
-              }))}
-            />
-          ),
-          description: conv.lastMessage?.trim() || t('sidebar.noAgentMessages'),
-          onPrefetch: () => onHoverIntent(() => prefetchConversation(conv.id)),
-        },
-      ];
-    });
-    return rows.length
-      ? { key: 'between-gemies', label: t('sidebar.betweenGemies'), items: rows }
-      : undefined;
-  }, [isAuthenticated, betweenGemies, searchQuery, t, onHoverIntent, prefetchConversation]);
-
   // Alia's own chats: a section of title-only rows, the ones filed nowhere, pinned and favourites first.
   const chatSection = React.useMemo<SidebarTree | undefined>(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -783,12 +758,9 @@ function useSidebarProps() {
       })),
     ];
     // Signed in, the tree stands even while empty: it holds "new project/folder".
-    const sectionsAbove = [
-      agentSection,
-      ...spaceSections,
-      betweenGemiesSection,
-      chatSection,
-    ].filter((s): s is SidebarTree => s !== undefined);
+    const sectionsAbove = [agentSection, ...spaceSections, chatSection].filter(
+      (s): s is SidebarTree => s !== undefined,
+    );
     if (!treeFolders.length && !isAuthenticated)
       return sectionsAbove.length ? sectionsAbove : undefined;
     const projectsTree: SidebarTree = {
@@ -807,7 +779,6 @@ function useSidebarProps() {
     sections,
     agentSection,
     spaceSections,
-    betweenGemiesSection,
     chatSection,
     toggleProject,
     toggleFolder,

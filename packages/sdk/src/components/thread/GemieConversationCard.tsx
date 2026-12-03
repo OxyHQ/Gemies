@@ -1,126 +1,109 @@
-import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
 import { AiChatMessageLine } from '@oxy.so/bloom/ai-chat';
-import { Card } from '@oxy.so/bloom/card';
+import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
 import { TypingDots } from '@oxy.so/bloom/chat-indicators';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
-import { ListItem } from '@oxy.so/bloom/list';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Text } from '@oxy.so/bloom/typography';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useOpenGemieConversation } from '../../lib/gemie-conversation-opener';
 import { useLabels } from '../../lib/labels';
 import { agentCharacterOf } from '../../lib/participants';
 import { useRealtimeEvent } from '../../realtime/react';
-import type { RoomEvent } from '../../runtime/room-events';
-import type { RealtimeData } from '../../realtime/contract';
+import { useGemieExchange } from '../../runtime/conversations';
 import {
   type GemieConversationCall,
   type GemieConversationLive,
   foldGemieConversationEvent,
-  foldGemieConversationRow,
 } from '../../runtime/gemie-conversations';
+import type { RoomEvent } from '../../runtime/room-events';
 
-/** The card's size for the two gemies' avatars together: a list row's leading box. */
-const STACK_SIZE = 36;
-
-/**
- * Follows a conversation between gemies while the card is on screen, over the account's realtime
- * `room` frames: whether they are still talking, who is writing, and the last thing said.
- * `talking` starts as `startedLive` — the call was made in this session, so the chain is running —
- * and the conversation's own events move it from there; a card read from history waits for an
- * event before it says anyone is talking.
- */
-function useGemieConversationLive(
-  conversationId: string | null,
-  chainId: string | null,
-  startedLive: boolean,
-): GemieConversationLive {
+/** Compact link from the turn that contacted another gemie to the account's read-only transcript. */
+export function GemieConversationCard({ call }: { call: GemieConversationCall }) {
+  const { t } = useLabels();
+  const styles = useStyles();
+  const open = useOpenGemieConversation();
+  const { conversationId, chainId, from, to } = call;
+  const { value: summary, refresh } = useGemieExchange(
+    open === null || conversationId === null ? undefined : conversationId,
+    chainId ?? undefined,
+    true,
+  );
   const [live, setLive] = useState<GemieConversationLive>({
-    talking: startedLive,
+    talking: false,
     speaking: null,
-    lastLine: null,
   });
   useRealtimeEvent('room', (frame) => {
-    if (conversationId === null) return;
+    if (open === null || conversationId === null) return;
     const event = frame.data as RoomEvent;
+    if (
+      event.conversationId !== conversationId ||
+      (chainId !== null && event.chainId !== chainId)
+    ) {
+      return;
+    }
     setLive((current) => foldGemieConversationEvent(current, event, conversationId, chainId));
+    if (event.event === 'alia.agent_end' || event.event === 'group.idle') void refresh();
   });
-  useRealtimeEvent('conversation', (frame) => {
-    if (conversationId === null) return;
-    const { conversation } = frame.data as RealtimeData['conversation'];
-    setLive((current) => foldGemieConversationRow(current, conversation, conversationId));
-  });
-  return live;
-}
 
-/**
- * The card a `sendMessage` call draws in the chat (ADR 0042): "Pepe is talking to Lumen…" while
- * the gemies talk, with who is writing and the last thing said, then "Pepe talked to Lumen".
- * Pressed, it opens their whole conversation, read-only. The result the gemie that wrote comes back
- * with is its own reply, under the card, when it has it.
- */
-export function GemieConversationCard({
-  call,
-  startedLive,
-}: {
-  call: GemieConversationCall;
-  /** Whether the call was made while this chat was open (its turn is the one streaming). */
-  startedLive: boolean;
-}) {
-  const { t } = useLabels();
-  const open = useOpenGemieConversation();
-  // Read once: the turn that made the call ends long before the conversation does.
-  const startedLiveRef = useRef(startedLive);
-  const live = useGemieConversationLive(
-    call.conversationId,
-    call.chainId,
-    startedLiveRef.current || call.writing,
-  );
-  const { from, to } = call;
-  if (from === null || to === null || call.error !== null) return null;
-
-  const names = { from: from.name, to: to.name };
-  const talking = call.writing || live.talking;
-  const title = talking ? t('chat.gemiesTalking', names) : t('chat.gemiesTalked', names);
-  const subtitle =
-    live.speaking !== null
-      ? t('chat.gemieWriting', { name: live.speaking.name })
-      : (live.lastLine ?? t('chat.gemiesOpen'));
-  const conversationId = call.conversationId;
-  const pressable = open !== null && conversationId !== null;
+  if (conversationId === null || call.error !== null || open === null) return null;
+  const members = from && to ? [from, to] : (summary?.members ?? []);
+  const names = members.map((member) => member.name).join(' · ');
+  const count = summary?.messageCount;
+  const detail =
+    count === undefined ? t('chat.gemiesOpen') : t('chat.gemiesMessageCount', { count });
+  const title = names || t('chat.betweenGemiesTitle');
+  const active = live.speaking === null ? '' : t('chat.gemieWriting', { name: live.speaking.name });
 
   return (
     <AiChatMessageLine block>
-      <Card>
-        <ListItem
-          leading={
-            <View pointerEvents="none">
-              <AvatarGroup
-                layout="conversation"
-                motion="always"
-                size={STACK_SIZE}
-                items={[from, to].map((agent) => ({
-                  id: agent.id,
-                  name: agent.name,
-                  kind: 'bot' as const,
-                  character: agentCharacterOf(agent),
-                }))}
-              />
-            </View>
-          }
-          title={title}
-          supporting={subtitle}
-          // The last thing said is a glimpse; the whole of it is one press away.
-          supportingLines={1}
-          trailing={talking ? <TypingDots /> : pressable ? <RiArrowRightSLine size="sm" /> : null}
-          {...(pressable
-            ? {
-                role: 'button' as const,
-                label: `${title}. ${t('chat.gemiesOpen')}`,
-                onPress: () => open(conversationId),
-              }
-            : {})}
-        />
-      </Card>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[title, detail, active].filter(Boolean).join('. ')}
+        accessibilityHint={count === undefined ? undefined : t('chat.gemiesOpen')}
+        onPress={() => open({ conversationId, ...(chainId === null ? {} : { chainId }) })}
+        style={({ pressed }) => [styles.exchange, pressed && styles.pressed]}
+        testID="gemie-conversation-link"
+      >
+        {members.length > 0 ? (
+          <View pointerEvents="none">
+            <AvatarGroup
+              layout="conversation"
+              size={24}
+              items={members.map((member) => ({
+                id: member.id,
+                name: member.name,
+                kind: 'bot' as const,
+                character: agentCharacterOf(member),
+              }))}
+            />
+          </View>
+        ) : null}
+        <Text numberOfLines={1} style={styles.names}>
+          {title}
+        </Text>
+        <Text style={styles.detail}>{detail}</Text>
+        {live.talking ? <TypingDots /> : <RiArrowRightSLine size="sm" />}
+      </Pressable>
     </AiChatMessageLine>
   );
 }
+
+const useStyles = createTokenStyles((t) => ({
+  exchange: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.border,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  pressed: { backgroundColor: t.popover },
+  names: { color: t.foreground, fontSize: 13, flexShrink: 1, minWidth: 0 },
+  detail: { color: t.mutedForeground, fontSize: 12 },
+}));

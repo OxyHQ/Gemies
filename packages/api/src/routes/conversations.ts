@@ -29,6 +29,7 @@ import {
   upsertConversation,
 } from '../db/chat/conversationRepository.js';
 import {
+  countMessages,
   deleteMessages,
   listMessages,
   replaceMessages,
@@ -489,6 +490,10 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
     const userId = localAccountId;
 
     const conversationId = String(req.params.id);
+    const exchange = z.uuid().optional().safeParse(req.query.chainId);
+    if (!exchange.success) return res.status(400).json({ error: 'Invalid exchange id' });
+    const exchangeId = exchange.data;
+    const summaryOnly = req.query.summary === '1';
     // Before the reads, for the reason the list gives.
     const realtimeSeq = await accountEventHead(getDb(), userId);
     const conversation = await findConversation(getDb(), userId, conversationId);
@@ -498,13 +503,22 @@ router.get('/:id', authenticateTokenOrApiKey, async (req: Request, res: Response
     }
 
     const [rows, [summary]] = await Promise.all([
-      listMessages(getDb(), userId, conversationId),
+      summaryOnly ? null : listMessages(getDb(), userId, conversationId, exchangeId),
       summarizeConversations(getDb(), userId, [conversation]),
     ]);
+    if (exchangeId !== undefined && summary.kind !== 'gemies') {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    const messageCount =
+      summaryOnly && summary.kind === 'gemies'
+        ? await countMessages(getDb(), userId, conversationId, exchangeId)
+        : undefined;
 
     res.json({
       ...summary,
-      messages: toClientMessages(rows),
+      ...(exchangeId === undefined ? {} : { chainId: exchangeId }),
+      ...(messageCount === undefined ? {} : { messageCount }),
+      ...(rows === null ? {} : { messages: toClientMessages(rows) }),
       realtimeSeq,
     });
   } catch (error: unknown) {

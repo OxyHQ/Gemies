@@ -30,6 +30,7 @@ export interface UseThreadRowsOptions {
   conversationId: string | undefined;
   /** The conversation's messages are still on their way. */
   conversationLoading: boolean;
+  showTime?: boolean;
 }
 
 /**
@@ -45,6 +46,7 @@ export function useThreadRows({
   history: historyMessages,
   conversationId,
   conversationLoading,
+  showTime,
 }: UseThreadRowsOptions) {
   const { t, locale } = useLabels();
   const history = historyMessages ?? NO_HISTORY;
@@ -89,6 +91,10 @@ export function useThreadRows({
   useEffect(() => {
     previousLive.current = { ids: liveShape.map((m) => m.id), loading: conversationLoading };
   }, [liveShape, conversationLoading]);
+  const firstArrivedReply = useMemo(
+    () => liveShape.find((message) => message.role === 'assistant' && arrived.has(message.id))?.id,
+    [arrived, liveShape],
+  );
 
   /**
    * Every turn's start and end, computed once for the whole thread: asked per row it is O(n²), and
@@ -96,21 +102,20 @@ export function useThreadRows({
    */
   const timings = useMemo(() => turnTimings(shape), [shape]);
 
-  /** The day each message starts, when it starts a new one: Bloom's inline date line above it. */
+  /** Bloom's inline date and time labels, in the reader's locale. */
   const dayLabels = useMemo(() => {
     const labels = new Map<string, string>();
-    for (const { messageId, label } of daySeparators(shape, new Date(), locale)) {
-      labels.set(
-        messageId,
+    for (const { messageId, label, time } of daySeparators(shape, new Date(), locale, showTime)) {
+      const date =
         label.kind === 'today'
           ? t('chat.today')
           : label.kind === 'yesterday'
             ? t('chat.yesterday')
-            : label.text,
-      );
+            : label.text;
+      labels.set(messageId, time === undefined ? date : t('chat.dateAndTime', { date, time }));
     }
     return labels;
-  }, [shape, locale, t]);
+  }, [shape, locale, showTime, t]);
 
   /**
    * Where one conversation of a thread ends and the next begins: the model was given a fresh
@@ -137,6 +142,7 @@ export function useThreadRows({
     history,
     ids,
     arrived,
+    firstArrivedReply,
     dayLabels,
     seamIds,
     lastReplyIndex,

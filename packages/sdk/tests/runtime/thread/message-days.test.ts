@@ -34,6 +34,28 @@ function message(id: string, createdAt?: string) {
 }
 
 describe('day separators', () => {
+  it('shows the local time after an hour of silence in a bubble thread', () => {
+    inTimezone('Europe/Madrid', () => {
+      const separators = daySeparators(
+        [
+          message('a', '2026-03-04T08:00:00Z'),
+          message('b', '2026-03-04T08:15:00Z'),
+          message('c', '2026-03-04T09:15:00Z'),
+          message('d'),
+          message('e', '2026-03-04T23:05:00Z'),
+        ],
+        new Date('2026-03-04T21:00:00Z'),
+        'es-ES',
+        true,
+      );
+
+      expect(separators).toEqual([
+        { messageId: 'c', label: { kind: 'today' }, time: '10:15' },
+        { messageId: 'e', label: { kind: 'date', text: 'jue, 5 mar' }, time: '0:05' },
+      ]);
+    });
+  });
+
   it('draws none between two messages on the same local day', () => {
     inTimezone('Europe/Madrid', () => {
       const separators = daySeparators(

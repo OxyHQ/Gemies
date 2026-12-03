@@ -53,7 +53,7 @@ function MemoryFileRow({
   onForget: (path: string) => void;
 }) {
   const { t } = useTranslation();
-  const { data: document, isPending, refetch } = useAgentMemoryDocument(agentId, path);
+  const { data: document, isPending, isError, refetch } = useAgentMemoryDocument(agentId, path);
   const { save } = useAgentMemoryMutations(agentId);
   const [edit, setEdit] = useState<MemoryEdit | null>(null);
 
@@ -90,8 +90,15 @@ function MemoryFileRow({
 
   return (
     <AgentCreatorField label={path} multiline divider={divider}>
-      {isPending || !document ? (
+      {isPending ? (
         <SettingsSkeletonRows control="none" rows={2} />
+      ) : isError || !document ? (
+        <View style={styles.stack}>
+          <Text variant="body-2-regular">{t(`${K}.loadFailed`)}</Text>
+          <Button size="sm" appearance="outline" tone="neutral" onPress={() => void refetch()}>
+            {t('agents.retry')}
+          </Button>
+        </View>
       ) : (
         <View style={styles.stack}>
           <Textarea
@@ -136,9 +143,18 @@ function MemoryFileRow({
  * What the agent remembers about the person: its own files, not Alia's memory. Editable, and
  * forgettable one file at a time or all at once.
  */
-export function AgentMemorySection({ agentId, name }: { agentId: string; name: string }) {
+export function AgentMemorySection({
+  agentId,
+  name,
+  title: heading,
+}: {
+  agentId: string;
+  name: string;
+  title?: string;
+}) {
   const { t } = useTranslation();
-  const { data: files, isPending } = useAgentMemoryFiles(agentId);
+  const title = heading ?? t(`${K}.title`);
+  const { data: files, isPending, isError, refetch } = useAgentMemoryFiles(agentId);
   const { forget } = useAgentMemoryMutations(agentId);
 
   const handleForget = async (path?: string) => {
@@ -162,11 +178,24 @@ export function AgentMemorySection({ agentId, name }: { agentId: string; name: s
   };
 
   return (
-    <AgentCreatorSection title={t(`${K}.title`)}>
+    <AgentCreatorSection title={title}>
       {isPending ? (
         <SettingsSkeletonRows control="none" rows={2} />
+      ) : isError ? (
+        <AgentCreatorField label={title} divider={false}>
+          <View style={styles.stack}>
+            <Text variant="body-2-regular">{t(`${K}.loadFailed`)}</Text>
+            <Button size="sm" appearance="outline" tone="neutral" onPress={() => void refetch()}>
+              {t('agents.retry')}
+            </Button>
+          </View>
+        </AgentCreatorField>
+      ) : files === null ? (
+        <AgentCreatorField label={title} divider={false}>
+          <Text variant="body-2-regular">{t(`${K}.unavailable`)}</Text>
+        </AgentCreatorField>
       ) : !files?.length ? (
-        <AgentCreatorField label={t(`${K}.title`)} divider={false}>
+        <AgentCreatorField label={title} divider={false}>
           <Text variant="body-2-regular">{t(`${K}.empty`, { name })}</Text>
         </AgentCreatorField>
       ) : (

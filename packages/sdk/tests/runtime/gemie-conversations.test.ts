@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   type GemieConversationLive,
   foldGemieConversationEvent,
-  foldGemieConversationRow,
   gemieConversationOf,
 } from '../../src/runtime/gemie-conversations';
 import type { RoomEvent } from '../../src/runtime/room-events';
@@ -57,7 +56,7 @@ describe('the call', () => {
 });
 
 describe('following the conversation live', () => {
-  const quiet: GemieConversationLive = { talking: false, speaking: null, lastLine: null };
+  const quiet: GemieConversationLive = { talking: false, speaking: null };
   const on = (event: string, data: Record<string, unknown>, chainId = 'k'): RoomEvent => ({
     conversationId: 'between',
     chainId,
@@ -69,16 +68,15 @@ describe('following the conversation live', () => {
 
   it('is talking from a gemie starting to write until the chain is idle', () => {
     const writing = fold([on('alia.agent_start', { consultId: 'r', agent: LUMEN })]);
-    expect(writing).toEqual({ talking: true, speaking: LUMEN, lastLine: null });
+    expect(writing).toEqual({ talking: true, speaking: LUMEN });
     const said = fold(
       [on('alia.agent_end', { consultId: 'r', status: 'completed', content: ' It fits two. ' })],
       writing,
     );
-    expect(said).toEqual({ talking: true, speaking: null, lastLine: 'It fits two.' });
+    expect(said).toEqual({ talking: true, speaking: null });
     expect(fold([on('group.idle', { reason: 'done' })], said)).toEqual({
       talking: false,
       speaking: null,
-      lastLine: 'It fits two.',
     });
   });
 
@@ -92,17 +90,5 @@ describe('following the conversation live', () => {
         'k',
       ),
     ).toBe(quiet);
-  });
-});
-
-describe('the conversation’s row', () => {
-  it('gives the card the last line of the conversation, the first message included', () => {
-    const quiet = { talking: true, speaking: null, lastLine: null };
-    expect(
-      foldGemieConversationRow(quiet, { id: 'between', lastMessage: 'Hola Lumen' }, 'between'),
-    ).toEqual({ talking: true, speaking: null, lastLine: 'Hola Lumen' });
-    expect(foldGemieConversationRow(quiet, { id: 'other', lastMessage: 'x' }, 'between')).toBe(
-      quiet,
-    );
   });
 });

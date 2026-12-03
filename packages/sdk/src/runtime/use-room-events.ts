@@ -27,6 +27,7 @@ export function useRoomEvents(
   ledger: RoomLedger,
   setMessages: (update: (prev: Message[]) => Message[]) => void,
   onFailure?: (failure: { chainId: string; reason: RoomFailureReason }) => void,
+  chainId?: string,
 ): void {
   const realtime = useGemieRealtime();
   const failureRef = useRef(onFailure);
@@ -37,7 +38,12 @@ export function useRoomEvents(
     const failedChains = new Set<string>();
     const unsubscribe = realtime.on('room', (frame) => {
       const event = frame.data as RoomEvent;
-      if (event?.conversationId !== conversationId) return;
+      if (
+        event?.conversationId !== conversationId ||
+        (chainId !== undefined && event.chainId !== chainId)
+      ) {
+        return;
+      }
       lastEventAt = Date.now();
       setMessages((prev) => applyRoomEvent(prev, ledger, conversationId, event));
       const reason =
@@ -63,6 +69,7 @@ export function useRoomEvents(
       setMessages((prev) =>
         applyRoomEvent(prev, ledger, conversationId, {
           conversationId,
+          chainId,
           event: 'group.idle',
           data: { reason: 'silent' },
         }),

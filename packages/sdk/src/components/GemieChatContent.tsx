@@ -442,7 +442,10 @@ function GemieConversationView({
   const view = useThreadView(threadAddress, conversationId);
   // A conversation between gemies a card in the thread opened (ADR 0042), read-only, drawn over the
   // chat (which stays mounted under it, so its scroll and the draft are as they were on the way back).
-  const [betweenGemies, setBetweenGemies] = useState<string | null>(null);
+  const [betweenGemies, setBetweenGemies] = useState<{
+    conversationId: string;
+    chainId?: string;
+  } | null>(null);
   const closeBetweenGemies = useCallback(() => setBetweenGemies(null), []);
   const agentActivity = useAgentActivity(agentRun?.turnId ?? null, agentRun?.agentId);
 
@@ -819,6 +822,11 @@ function GemieConversationView({
                 // streamed into is not below it in the thread.
                 messages={showsPast ? NO_MESSAGES : messages}
                 conversationId={conversationId}
+                participants={participants}
+                defaultAuthor={bubbles && group === undefined && profile ? lead : undefined}
+                autoFollow={betweenGemies === null}
+                showActivity={!showsPast}
+                isAtBottom={isAtBottom}
                 isLoading={isLoading}
                 conversationLoading={conversationLoading || loading}
                 history={view.history}
@@ -854,7 +862,7 @@ function GemieConversationView({
       </InertWhen>
       {betweenGemies === null ? null : (
         <View style={styles.betweenGemies}>
-          <GemieBetweenGemies conversationId={betweenGemies} onBack={closeBetweenGemies} />
+          <GemieBetweenGemies {...betweenGemies} onBack={closeBetweenGemies} />
         </View>
       )}
       {usageLimit === null ? null : renderUsageLimit?.({ error: usageLimit, dismiss: clearError })}

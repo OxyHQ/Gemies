@@ -26,6 +26,7 @@ import { useGemieRealtime, useRealtimeEvent } from '../realtime/react';
 import type { RealtimeData } from '../realtime/contract';
 import { useGemieApi } from './api';
 import { useGemieRuntime } from './config';
+import { useAnswer } from './data/answer';
 import {
   type ConversationsClient,
   type ConversationsFilter,
@@ -36,6 +37,7 @@ import {
   clearConversation,
   conversation,
   conversationList,
+  gemieExchange,
   conversationsKey,
   createConversation,
   deleteConversation,
@@ -123,6 +125,16 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     return offline?.rows ?? held;
   }, [rows, view.list, isAuthenticated, offline, accountId]);
   return { ...view, conversations };
+}
+
+/** Reads only one exchange, optionally without its messages. */
+export function useGemieExchange(id: string | undefined, chainId?: string, summary = false) {
+  const { canUsePrivateApi } = useOxy();
+  const client = useConversationsClient();
+  return useAnswer(
+    gemieExchange,
+    ...(canUsePrivateApi && id ? [client, id, chainId, summary] : [skip]),
+  );
 }
 
 /**

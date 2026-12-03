@@ -9,6 +9,7 @@ import { SidebarView } from '@/shell/sidebar';
 import { AiChatContainer, AiChatShell } from '@oxy.so/bloom/ai-chat';
 import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
 import { Button } from '@oxy.so/bloom/button';
+import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import type { ConversationSidebarProps } from '@oxy.so/bloom/conversation-sidebar';
 import { RiMenuLine } from '@oxy.so/bloom/icons/RiMenuLine';
 import { RiFolderLine } from '@oxy.so/bloom/icons/RiFolderLine';
@@ -149,6 +150,20 @@ export default function SidebarFixture() {
         key: 'agents',
         label: 'Your Gemies',
         items: rows.filter((row) => row.label.toLowerCase().includes(query.toLowerCase())),
+      },
+      {
+        key: 'chats',
+        label: 'Chats',
+        items: ['Travel plans', 'Recipe ideas']
+          .filter((title) => title.toLowerCase().includes(query.toLowerCase()))
+          .map((title) => ({
+            key: title === 'Travel plans' ? 'fixture-chat-travel' : 'fixture-chat-recipes',
+            label: title,
+            meta: '2h',
+            contextMenu: (
+              <DropdownMenuItem onPress={() => record(`rename:${title}`)}>Rename</DropdownMenuItem>
+            ),
+          })),
       },
       {
         key: 'spaces',

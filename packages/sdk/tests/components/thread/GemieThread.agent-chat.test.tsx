@@ -1,6 +1,8 @@
 import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
+import { BubblesProvider } from '../../../src/lib/bubbles';
+import { ALIA_LEAD } from '../../../src/lib/participants';
 
 /**
  * The chat timeline at scale: what a long thread costs to open, what one
@@ -24,7 +26,9 @@ const thread = vi.hoisted(() => ({
   scrollToOffset: [] as number[],
 }));
 
-vi.mock('@oxy.so/bloom/agent-reply', () => ({ AgentReplyIdentity: () => null }));
+vi.mock('@oxy.so/bloom/agent-reply', async () => ({
+  AgentReplyIdentity: await stub('AgentIdentity')(),
+}));
 vi.mock('react-native', async () => {
   const ReactModule = await import('react');
   const host =
@@ -281,8 +285,10 @@ it('draws the card of the conversation a gemie wrote in, and no generic step for
     writing: false,
     error: null,
   });
-  expect(cards[0]?.props.startedLive).toBe(false);
   expect(drawn(r)).toContain('I wrote to Sindi');
+  expect(drawn(r).indexOf('I wrote to Sindi')).toBeLessThan(
+    drawn(r).indexOf('GemieConversationCard'),
+  );
   expect(drawn(r)).not.toContain('Flats in Gracia');
 });
 
@@ -326,4 +332,50 @@ it('draws a scheduled reply in the direct conversation on arrival and after relo
   const reloaded = mount({ ...props, messages: structuredClone(requestedGreeting) });
   expect(buttons(reloaded)).toHaveLength(0);
   expect(drawn(reloaded)).toContain('¡Hola! Ya pasaron tres minutos.');
+});
+
+it('identifies both the direct Gemie and an explicitly named sender beside their message', () => {
+  act(() => {
+    renderer = create(
+      <BubblesProvider value>
+        <GemieThread
+          messages={requestedGreeting}
+          defaultAuthor={{ ...ALIA_LEAD, id: 'pepe', name: 'Pepe' }}
+          isLoading={false}
+          threadRef={{ current: null }}
+        />
+      </BubblesProvider>,
+    );
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const identities = r.root.findAll((node) => (node.type as unknown) === 'AgentIdentity');
+  expect(identities.map(({ props }) => props.name)).toEqual(['Pepe', 'Eusebio']);
+  expect(identities.every(({ props }) => props.character)).toBe(true);
+  expect(drawn(r).indexOf('Pepe')).toBeLessThan(drawn(r).indexOf('Listo, te saludaré'));
+});
+
+it('marks the first new reply while reading earlier messages and clears the divider at the end', () => {
+  const threadRef = { current: null };
+  const thread = (messages: Message[], isAtBottom: boolean) => (
+    <BubblesProvider value>
+      <GemieThread
+        messages={messages}
+        conversationId="c"
+        isLoading={false}
+        threadRef={threadRef}
+        isAtBottom={isAtBottom}
+      />
+    </BubblesProvider>
+  );
+  act(() => {
+    renderer = create(thread(requestedGreeting.slice(0, 2), false));
+  });
+  const r = renderer as unknown as ReactTestRenderer;
+  const marker = 'chat.newMessages';
+  expect(drawn(r)).not.toContain(marker);
+  act(() => r.update(thread(requestedGreeting, false)));
+  expect(drawn(r)).toContain(marker);
+  expect(drawn(r).indexOf(marker)).toBeLessThan(drawn(r).indexOf('¡Hola!'));
+  act(() => r.update(thread(requestedGreeting, true)));
+  expect(drawn(r)).not.toContain(marker);
 });

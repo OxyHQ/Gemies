@@ -21,7 +21,7 @@ import { type LayoutChangeEvent, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { ReadAloudState } from '../../hooks/useReadAloud';
 import type { Vote } from '../../hooks/useMessageVote';
-import { agentCharacterOf } from '../../lib/participants';
+import { type GemieParticipant, participantOf } from '../../lib/participants';
 import { gemieConversationOf } from '../../runtime/gemie-conversations';
 import { GemieConversationCard } from './GemieConversationCard';
 import { useBubbles } from '../../lib/bubbles';
@@ -99,6 +99,8 @@ export interface ThreadRowProps {
   onRegenerate?: (assistantMessageId: string) => void;
   /** Given only to a question that may be edited. */
   onStartEdit?: (userMessageId: string) => void;
+  /** Author of unlabelled replies in a one-to-one chat. Groups use each message's author. */
+  defaultAuthor?: GemieParticipant;
   /** The turn's timing for its work summary, as epoch ms, or `null` for a turn the server has not stamped. */
   workStartedAt: number | null;
   workEndedAt: number | null;
@@ -126,6 +128,7 @@ export const ThreadRow = memo(function ThreadRow({
   readAloudBlocked,
   onRegenerate,
   onStartEdit,
+  defaultAuthor,
   workStartedAt,
   workEndedAt,
 }: ThreadRowProps) {
@@ -173,7 +176,17 @@ export const ThreadRow = memo(function ThreadRow({
               {bubbles ? (
                 // An agent's thread: the person's turn is a bubble in the theme's primary, never Bloom's
                 // larger default.
-                <ChatBubble side="user" menu={questionActions} onReply={onQuestionReply}>
+                <ChatBubble
+                  side="user"
+                  menu={questionActions}
+                  onReply={onQuestionReply}
+                  reactions={actions.reactionsOf(
+                    message.id,
+                    message.reactions,
+                    storedIn,
+                    message.reactionRevision,
+                  )}
+                >
                   {(foreground) => (
                     <>
                       <TurnAttachments
@@ -217,6 +230,7 @@ export const ThreadRow = memo(function ThreadRow({
         readAloudState={readAloudState}
         readAloudBlocked={readAloudBlocked}
         onRegenerate={onRegenerate}
+        defaultAuthor={defaultAuthor}
         workStartedAt={workStartedAt}
         workEndedAt={workEndedAt}
       />
@@ -236,6 +250,7 @@ interface ReplyTurnProps {
   readAloudState: ReadAloudState;
   readAloudBlocked: boolean;
   onRegenerate?: (assistantMessageId: string) => void;
+  defaultAuthor?: GemieParticipant;
   workStartedAt: number | null;
   workEndedAt: number | null;
 }
@@ -252,6 +267,7 @@ function ReplyTurn({
   readAloudState,
   readAloudBlocked,
   onRegenerate,
+  defaultAuthor,
   workStartedAt,
   workEndedAt,
 }: ReplyTurnProps) {
@@ -266,6 +282,7 @@ function ReplyTurn({
   const { readOnly = false } = actions;
   /** In an agent's thread every reply is a bubble, and so is any reply under another gemie's name. */
   const bubbled = useBubbles() || agent !== undefined;
+  const author = agent === undefined ? defaultAuthor : participantOf(agent);
 
   // A host's own drawing of a catalogue tool's result, before any generic card: keyed by the
   // tool's canonical name (`oxy_<app>__<tool>`), never by anything the model wrote.
@@ -402,7 +419,7 @@ function ReplyTurn({
     message.reactionRevision,
   );
   const onReact =
-    readOnly || message.isStreaming || text.length === 0
+    readOnly || storedIn === undefined || message.isStreaming || text.length === 0
       ? undefined
       : (emoji: string) =>
           actions.react(message.id, emoji, message.reactions, storedIn, message.reactionRevision);
@@ -425,6 +442,22 @@ function ReplyTurn({
   /** Its avatar is the source of the flight into the header while it is answering, and the landing of a group's first one. */
   const agentLive = agent !== undefined && message.isStreaming === true;
   const agentAnchor = agent ? ANCHORS.reply(agent.id) : undefined;
+  const replyIdentity = author ? (
+    <View style={styles.replyIdentity}>
+      <AgentReplyIdentity
+        character={author.character}
+        name={author.name}
+        thinking={message.isStreaming === true && text.length === 0}
+        workingKey={author.id}
+        avatarRef={agentLive && agentAnchor && flights ? flights.anchor(agentAnchor) : undefined}
+        avatarHidden={
+          agentLive && agentAnchor && flights
+            ? flights.isLeaving(agentAnchor) || flights.isLanding(agentAnchor)
+            : false
+        }
+      />
+    </View>
+  ) : null;
 
   const replyBody =
     message.source === 'voice' ? (
@@ -466,22 +499,6 @@ function ReplyTurn({
           indicator's until its first token arrives. */}
       {showsContent && (
         <View style={styles.reply}>
-          {agent && agentAnchor ? (
-            <View style={styles.replyIdentity}>
-              <AgentReplyIdentity
-                character={agentCharacterOf(agent)}
-                name={agent.name}
-                thinking={agentLive && text.length === 0}
-                workingKey={agent.id}
-                avatarRef={agentLive && flights ? flights.anchor(agentAnchor) : undefined}
-                avatarHidden={
-                  agentLive && flights
-                    ? flights.isLeaving(agentAnchor) || flights.isLanding(agentAnchor)
-                    : false
-                }
-              />
-            </View>
-          ) : null}
           {/* Bloom's reply: its reveal and its own feedback row (like / dislike / copy), then read
               aloud and regenerate. Copy confirms only what the clipboard did. */}
           <TurnMenu actions={menuActions} label={t('chat.turnActions')}>
@@ -558,14 +575,6 @@ function ReplyTurn({
                   <ToolResultCard card={card} />
                 </MessageBlockBoundary>
               ))}
-              {gemieConversations.map(({ key, conversation }) => (
-                <MessageBlockBoundary key={key}>
-                  <GemieConversationCard
-                    call={conversation}
-                    startedLive={message.isStreaming === true}
-                  />
-                </MessageBlockBoundary>
-              ))}
               {questions.length === 0 ? null : (
                 <MessageBlockBoundary>
                   <AskedQuestions questions={questions} />
@@ -579,20 +588,28 @@ function ReplyTurn({
                 <Text style={styles.muted}>{t('chat.taskUnfinished', { name: agent.name })}</Text>
               ) : null}
               {bubbled ? (
-                // Only the words are the bubble: the work log and the cards stay above it, whole.
-                // Its turn actions are the icons beside it, so Bloom's own row under it is off.
-                <ChatBubble
-                  side="reply"
-                  reactions={reactions}
-                  onReact={onReact}
-                  menu={moreActions}
-                  onReply={onReply}
-                >
-                  {replyBody}
-                </ChatBubble>
+                <View style={styles.replyMessage}>
+                  {replyIdentity}
+                  {(text.length > 0 || message.source === 'voice') && (
+                    <ChatBubble
+                      side="reply"
+                      reactions={reactions}
+                      onReact={onReact}
+                      menu={moreActions}
+                      onReply={onReply}
+                    >
+                      {replyBody}
+                    </ChatBubble>
+                  )}
+                </View>
               ) : (
                 replyBody
               )}
+              {gemieConversations.map(({ key, conversation }) => (
+                <MessageBlockBoundary key={key}>
+                  <GemieConversationCard call={conversation} />
+                </MessageBlockBoundary>
+              ))}
             </AiChatAssistantMessage>
           </TurnMenu>
         </View>
@@ -604,7 +621,8 @@ function ReplyTurn({
 const useStyles = createTokenStyles((t) => ({
   question: { marginTop: 8, width: '100%', flexDirection: 'column', alignItems: 'flex-end' },
   reply: { width: '100%', flexDirection: 'column' },
-  replyIdentity: { marginBottom: 2 },
+  replyMessage: { marginTop: 4 },
+  replyIdentity: { marginBottom: 2, alignSelf: 'flex-start' },
   canvas: { borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16 },
   muted: { fontSize: 14, color: t.mutedForeground, lineHeight: 20 },
   voiceReply: { fontSize: 16, lineHeight: 28, color: t.foreground },

@@ -27,6 +27,7 @@ export function ComposerSuggestions<T extends GemieSuggestion>({
         return (
           <ListItem
             key={suggestion.id}
+            density="compact"
             active={index === selected}
             role="button"
             label={text}

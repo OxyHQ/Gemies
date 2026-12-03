@@ -1,12 +1,6 @@
 /**
- * Where a thread changes day, and which day it changed to.
- *
- * This is the DERIVED boundary, and the only one drawn from a timestamp: the
- * clock passed midnight, and nobody decided it. A thread's other boundary — "a
- * new conversation starts here" — is a seam between two conversations, read
- * from which one each message belongs to, so it is not computed here and never
- * from elapsed time. "N hours passed, draw a line" lies the day somebody comes
- * back a week later to continue the same idea.
+ * The transcript's local date labels. Bubble threads can also mark a pause
+ * during the same day. These labels do not set the boundaries of the Gemie's context.
  *
  * ## The timezone is the client's, and that is the whole difficulty
  *
@@ -39,6 +33,7 @@ export interface DaySeparator {
   /** The id of the message this separator sits directly above. */
   readonly messageId: string;
   readonly label: DaySeparatorLabel;
+  readonly time?: string;
 }
 
 /** The two fields a separator is derived from. */
@@ -92,28 +87,35 @@ function labelFor(date: Date, now: Date, locale: string): DaySeparatorLabel {
 /**
  * The separators a message list needs, in order.
  *
- * One per CHANGE of local day, so two messages on the same day produce none and
- * a pair that straddles local midnight produces one. There is no separator above
- * the first message: it would say "today" on top of every conversation anyone is
- * currently having, which is a label for a boundary that is not there.
+ * One per change of local day. Bubble threads also show the local time when
+ * a new stretch of activity follows a pause of at least an hour.
  */
 export function daySeparators(
   messages: readonly DatedMessage[],
   now: Date,
   locale: string,
+  showTime = false,
 ): DaySeparator[] {
   const separators: DaySeparator[] = [];
-  let previousKey: string | null = null;
+  const clock = showTime ? new Intl.DateTimeFormat(locale, { timeStyle: 'short' }) : null;
+  let previous: Date | null = null;
 
   for (const message of messages) {
     const date = instant(message.createdAt);
     if (date === null) continue;
 
-    const key = localDayKey(date);
-    if (previousKey !== null && key !== previousKey) {
-      separators.push({ messageId: message.id, label: labelFor(date, now, locale) });
+    if (
+      previous !== null &&
+      (localDayKey(date) !== localDayKey(previous) ||
+        (showTime && date.getTime() - previous.getTime() >= 3_600_000))
+    ) {
+      separators.push({
+        messageId: message.id,
+        label: labelFor(date, now, locale),
+        ...(clock ? { time: clock.format(date) } : {}),
+      });
     }
-    previousKey = key;
+    previous = date;
   }
 
   return separators;

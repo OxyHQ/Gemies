@@ -23,6 +23,7 @@ import { createRandomUuid } from '../random-uuid';
 import { API_ROUTES } from '../routes';
 import type { Conversation, Message } from '../types';
 import { rereadOn } from '../../realtime/reread';
+import { answerSource } from './answer';
 import { gemieRead } from './read';
 
 const PAGE_SIZE = 20;
@@ -316,8 +317,47 @@ export const conversation = source(ConversationMessages, {
     messagesRecord(await fetchConversation(client, id, signal)),
 });
 
+export interface GemieExchange extends Conversation {
+  /** Confirmed count from the collapsed read. */
+  messageCount?: number;
+}
+
+/** Latest count for a collapsed exchange, or its transcript when the reader opens it. */
+export const gemieExchange = answerSource<
+  [ConversationsClient, string, string | undefined, boolean],
+  GemieExchange
+>('gemies.exchange', {
+  ...gemieRead,
+  key: (_client, id, chainId, summary) => JSON.stringify([id, chainId, summary]),
+  stale: FIVE_MINUTES,
+  retry: 0,
+  load: async ({ signal }, client, id, chainId, summary) => {
+    const { data } = await client.api.get<
+      ApiConversation & { messageCount?: number; chainId?: string }
+    >(API_ROUTES.conversations.get(id), {
+      signal,
+      params: {
+        ...(summary ? { summary: '1' } : {}),
+        ...(chainId === undefined ? {} : { chainId }),
+      },
+    });
+    // An old server ignores the chain filter. Never substitute an unrelated pair transcript.
+    if (data.kind !== 'gemies' || (chainId !== undefined && data.chainId !== chainId)) {
+      throw new ConversationNotFoundError(id);
+    }
+    if (typeof data.realtimeSeq === 'number') client.realtime?.noteSnapshot(data.realtimeSeq);
+    const { messages, realtimeSeq: _seq, chainId: _chain, ...row } = data;
+    const transcript = Array.isArray(messages)
+      ? normalizeConversationMessages(messages)
+      : undefined;
+    if (!summary) return { ...row, messages: transcript ?? [] };
+    const count = row.messageCount ?? transcript?.length;
+    return { ...row, ...(count === undefined ? {} : { messageCount: count }) };
+  },
+});
+
 // A client too far behind the account's log reads its lists and conversations again.
-rereadOn('reset', conversationList, conversation);
+rereadOn('reset', conversationList, conversation, gemieExchange);
 
 // ── Placement ───────────────────────────────────────────────────────
 

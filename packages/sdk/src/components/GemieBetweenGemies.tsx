@@ -9,7 +9,10 @@ import { View } from 'react-native';
 import { BubblesProvider } from '../lib/bubbles';
 import { useLabels } from '../lib/labels';
 import { type GemieChatParticipants, participantOf } from '../lib/participants';
-import { useConversation } from '../runtime/conversations';
+import { useConversation, useGemieExchange } from '../runtime/conversations';
+import type { GemieExchangeAddress } from '../runtime/gemie-conversations';
+import { useRealtimeEvent } from '../realtime/react';
+import type { RoomEvent } from '../runtime/room-events';
 import { createRoomLedger } from '../runtime/room-events';
 import type { Message } from '../runtime/types';
 import { useRoomEvents } from '../runtime/use-room-events';
@@ -17,9 +20,7 @@ import { GemieParticipants } from './GemieParticipants';
 import { GemieThread } from './thread/GemieThread';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
-export interface GemieBetweenGemiesProps {
-  /** A conversation between gemies (`kind: 'gemies'`, ADR 0042). */
-  conversationId: string;
+export interface GemieBetweenGemiesProps extends GemieExchangeAddress {
   /** Back to wherever it was opened from. */
   onBack: () => void;
 }
@@ -50,15 +51,31 @@ function membersOf(members: readonly Agent[] | undefined, messages: readonly Mes
  */
 export function GemieBetweenGemies(props: GemieBetweenGemiesProps) {
   // Keyed, so another conversation starts with nothing of this one's: its messages, its ledger.
-  return <ConversationBetweenGemies key={props.conversationId} {...props} />;
+  return (
+    <ConversationBetweenGemies
+      key={JSON.stringify([props.conversationId, props.chainId])}
+      {...props}
+    />
+  );
 }
 
-function ConversationBetweenGemies({ conversationId, onBack }: GemieBetweenGemiesProps) {
+function ConversationBetweenGemies({ conversationId, chainId, onBack }: GemieBetweenGemiesProps) {
   const styles = useStyles();
   const { t, back } = useLabels();
   const threadRef = useRef<AiChatThreadHandle | null>(null);
-  const { value: data, isLoading, isFetching, refresh } = useConversation(conversationId);
+  const pair = useConversation(chainId === undefined ? conversationId : undefined);
+  const exchange = useGemieExchange(chainId === undefined ? undefined : conversationId, chainId);
+  const {
+    value: data,
+    status,
+    isLoading,
+    isFetching,
+    refresh,
+  } = chainId === undefined ? pair : exchange;
+  const read = data?.messages;
+  const loading = read === undefined && (isLoading || isFetching || status === 'idle');
   const [messages, setMessages] = useState<Message[]>([]);
+  const failed = messages.length === 0 && read === undefined && status === 'error' && !isFetching;
   // Which live reply each room event draws, for as long as this conversation is open.
   const [ledger] = useState(createRoomLedger);
 
@@ -66,57 +83,92 @@ function ConversationBetweenGemies({ conversationId, onBack }: GemieBetweenGemie
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  const read = data?.messages;
   useEffect(() => {
-    if (read) setMessages(read);
+    if (!read) return;
+    const stored = new Set(read.map(({ id }) => id));
+    setMessages((current) => [
+      ...read,
+      // The snapshot can predate a reply that already finished on the socket.
+      ...current.filter((message) => !stored.has(message.id)),
+    ]);
   }, [read]);
-  useRoomEvents(conversationId, ledger, setMessages);
+  useRoomEvents(conversationId, ledger, setMessages, undefined, chainId);
+  useRealtimeEvent('room', (frame) => {
+    if (chainId === undefined) return;
+    const event = frame.data as RoomEvent;
+    if (event.conversationId !== conversationId || event.chainId !== chainId) return;
+    if (event.event === 'alia.agent_start' || event.event === 'group.idle') void refresh();
+  });
 
   const participants = useMemo<GemieChatParticipants | null>(() => {
     const [first, ...rest] = membersOf(data?.members, messages).map(participantOf);
     return first === undefined
       ? null
-      : { lead: { ...first, isAlia: false, starters: [] }, joined: rest };
-  }, [data?.members, messages]);
+      : {
+          lead: { ...first, isAlia: false, starters: [] },
+          joined: rest,
+          ...(chainId === undefined ? { conversationId } : {}),
+        };
+  }, [chainId, conversationId, data?.members, messages]);
 
   return (
-    <View style={styles.screen} testID="gemie-conversation">
-      <PageHeader
-        leading={
-          <Button.Group accessibilityLabel={back}>
-            <Button
-              iconOnly
-              leadingIcon={RiArrowLeftLine}
-              accessibilityLabel={back}
-              onPress={onBack}
+    <AgentAvatarProvider>
+      <View style={styles.screen} testID="gemie-conversation">
+        <PageHeader
+          leading={
+            <Button.Group accessibilityLabel={back}>
+              <Button
+                iconOnly
+                leadingIcon={RiArrowLeftLine}
+                accessibilityLabel={back}
+                onPress={onBack}
+              />
+            </Button.Group>
+          }
+          title={
+            participants ? (
+              <GemieParticipants participants={participants} />
+            ) : (
+              t('chat.betweenGemiesTitle')
+            )
+          }
+          titleAlign="center"
+          scrim="none"
+          sticky={false}
+          safeArea={false}
+        />
+        <Text style={styles.footnote}>{t('chat.betweenGemiesNotice')}</Text>
+        {failed ? (
+          <View style={styles.failure} testID="gemie-conversation-error">
+            <Text accessibilityRole="alert">{t('chat.betweenGemiesLoadFailed')}</Text>
+            <Button onPress={() => void refresh()}>{t('chat.retry')}</Button>
+          </View>
+        ) : (
+          <BubblesProvider value>
+            <GemieThread
+              messages={messages}
+              conversationId={conversationId}
+              isLoading={false}
+              conversationLoading={loading}
+              threadRef={threadRef}
+              readOnly
             />
-          </Button.Group>
-        }
-        title={participants ? <GemieParticipants participants={participants} /> : undefined}
-        titleAlign="center"
-        scrim="none"
-        sticky={false}
-        safeArea={false}
-      />
-      <Text style={styles.footnote}>{t('chat.betweenGemiesNotice')}</Text>
-      <AgentAvatarProvider>
-        <BubblesProvider value>
-          <GemieThread
-            messages={messages}
-            conversationId={conversationId}
-            isLoading={false}
-            conversationLoading={isLoading || (isFetching && read === undefined)}
-            threadRef={threadRef}
-            readOnly
-          />
-        </BubblesProvider>
-      </AgentAvatarProvider>
-    </View>
+          </BubblesProvider>
+        )}
+      </View>
+    </AgentAvatarProvider>
   );
 }
 
 const useStyles = createTokenStyles((t) => ({
   screen: { flexGrow: 1, flexShrink: 1, flexBasis: '0%', backgroundColor: t.background },
+  failure: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 16,
+  },
   footnote: {
     paddingHorizontal: 16,
     paddingBottom: 8,

@@ -72,6 +72,7 @@ const surfaces = vi.hoisted(() => ({
 }));
 vi.mock('@oxy.so/bloom/surfaces', () => surfaces);
 for (const icon of [
+  'RiBookOpenLine',
   'RiDeleteBinLine',
   'RiDeleteBin6Line',
   'RiTerminalBoxLine',
@@ -120,6 +121,41 @@ const all = (r: ReactTestRenderer, name: string): ReactTestInstance[] =>
 describe('ChatHeaderActions', () => {
   const labels = (r: ReactTestRenderer) =>
     all(r, 'MenuItem').map((item) => item.props.children as string);
+
+  it('opens Context for the one participant from a header button', () => {
+    const openContext = vi.fn();
+    const r = render(
+      <ChatHeaderActions
+        agents={[{ id: 'agent-1', name: 'Pixel', character: {} as never }]}
+        onOpenAgentContext={openContext}
+      />,
+    );
+    const button = all(r, 'Button').find(
+      (node) => node.props.accessibilityLabel === 'chatHeader.contextNamed',
+    );
+    expect(button).toBeDefined();
+    act(() => button?.props.onPress());
+    expect(openContext).toHaveBeenCalledWith('agent-1');
+  });
+
+  it('opens Context for the selected participant in a group', () => {
+    const openContext = vi.fn();
+    const r = render(
+      <ChatHeaderActions
+        agents={[
+          { id: 'agent-1', name: 'Pixel', character: {} as never },
+          { id: 'agent-2', name: 'Koa', character: {} as never },
+        ]}
+        onOpenAgentContext={openContext}
+      />,
+    );
+    const choices = all(r, 'MenuItem').filter(
+      (node) => node.props.children === 'chatHeader.contextNamed',
+    );
+    expect(choices).toHaveLength(2);
+    act(() => choices[1].props.onPress());
+    expect(openContext).toHaveBeenCalledWith('agent-2');
+  });
 
   it('offers search, the panel, export and delete when the screen can do all of them', () => {
     const r = render(

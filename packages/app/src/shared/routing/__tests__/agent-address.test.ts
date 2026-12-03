@@ -41,6 +41,11 @@ describe('a gemie’s addresses', () => {
     expect(agentHandle({ handle: '   ' })).toBe('');
   });
 
+  it('opens Context through the editor route on mobile', () => {
+    expect(agentEditRoute(pepe, 'context')).toBe('/@pepe/edit?mode=context');
+    expect(agentEditRoute(local, 'context')).toBe('/agents/edit/local%201?mode=context');
+  });
+
   it('are by id for a gemie with no handle, which has a thread and an editor but no page', () => {
     expect(gemieThreadAddress(local)).toEqual({ gemieId: 'local 1' });
     expect(gemieThreadAddress(pepe)).toEqual({ handle: 'pepe' });

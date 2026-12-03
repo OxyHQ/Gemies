@@ -15,9 +15,9 @@ export function useEditorFollowsAgent(agentId: string | undefined): void {
   useEffect(() => {
     if (previous.current === agentId) return;
     previous.current = agentId;
-    const { rightPanel, openAgentEditor, setRightPanel } = useUIStore.getState();
+    const { rightPanel, agentEditorMode, openAgentEditor, setRightPanel } = useUIStore.getState();
     if (rightPanel !== 'editor') return;
     if (agentId === undefined) setRightPanel(null);
-    else openAgentEditor(agentId);
+    else openAgentEditor(agentId, agentEditorMode);
   }, [agentId]);
 }

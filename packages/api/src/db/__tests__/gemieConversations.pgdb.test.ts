@@ -11,7 +11,12 @@ import {
 } from '../chat/conversationRepository';
 import { isGemieConversation, openGemieConversation } from '../chat/gemieConversationRepository';
 import { listGroupMembers } from '../chat/conversationMemberRepository';
-import { insertMessages, listMessages, toStoredMessage } from '../chat/messageRepository';
+import {
+  countMessages,
+  insertMessages,
+  listMessages,
+  toStoredMessage,
+} from '../chat/messageRepository';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
 import type { AgentInfo } from '../../domain/conversation';
 import type { RoomEvent } from '../../lib/chat/room/bus';
@@ -232,6 +237,7 @@ describe('a chain of several turns, on Postgres', () => {
       LUMEN.id,
     ]);
     expect(new Set(between.map((m) => m.id)).size).toBe(6);
+
     // The person's chat holds what Pepe told them, as Pepe's own reply.
     const chat = (await listMessages(db, USER, 'chat')).map(toStoredMessage);
     expect(chat.map((m) => [m.role, m.content, m.agentInfo?.id])).toEqual([
@@ -246,6 +252,19 @@ describe('a chain of several turns, on Postgres', () => {
       );
     expect(row?.lastMessage).toBe('About "Follow-up 2": yes.');
     expect(events.filter((e) => e.event === 'group.idle')).toHaveLength(2);
+    await real.storeReply({
+      userId: USER,
+      conversationId,
+      clientMessageId: gemieMessageIdOf('pg-chain-other', 0),
+      content: 'A separate discussion between the same Gemies.',
+      agentInfo: PEPE,
+    });
+    expect(await countMessages(db, USER, conversationId)).toBe(7);
+    expect(await countMessages(db, USER, conversationId, 'pg-chain')).toBe(6);
+    expect(await countMessages(db, `${USER}-other`, conversationId, 'pg-chain')).toBe(0);
+    expect((await listMessages(db, USER, conversationId, 'pg-chain')).map(toStoredMessage)).toEqual(
+      between,
+    );
   });
 });
 

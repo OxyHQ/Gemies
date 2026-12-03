@@ -26,6 +26,8 @@ interface ConversationActionsProps {
   agentId?: string;
   /** The thread this is, when it is one: by the gemie's handle, or its id. */
   thread?: GemieThreadAddress;
+  /** A signed-in person can inspect their context with a participant. */
+  contextAvailable?: boolean;
   /** Whether the conversation can be shared: a temporary (ghost) chat is never stored, so it cannot. */
   shareable?: boolean;
 }
@@ -44,6 +46,7 @@ export function ConversationActions({
   agentName,
   agentId,
   thread,
+  contextAvailable = false,
   shareable = true,
 }: ConversationActionsProps) {
   const { t } = useTranslation();
@@ -160,6 +163,10 @@ export function ConversationActions({
   }, [terminalAgentId, pathname]);
 
   const openAgentEditor = useOpenAgentEditor();
+  const openAgentContext = useCallback(
+    (id: string) => openAgentEditor(id, 'context'),
+    [openAgentEditor],
+  );
   const startGroup = useCallback(() => useUIStore.getState().setGroupPickerOpen(true), []);
   // The agents taking part, as the header shows them, each opening its editor from the menu. Alia's
   // opens on her gemie's id (her identity locked, her accounts the person's own: ADR 0035).
@@ -179,6 +186,7 @@ export function ConversationActions({
       onSearch={stored ? openSearch : undefined}
       agents={agents}
       onEditAgent={openAgentEditor}
+      onOpenAgentContext={contextAvailable ? openAgentContext : undefined}
       onStartGroup={startGroup}
       onShare={stored && shareable ? handleShare : undefined}
       onStopSharing={stored && shareable ? handleStopSharing : undefined}

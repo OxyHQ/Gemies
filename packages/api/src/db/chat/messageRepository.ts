@@ -30,6 +30,7 @@ import { messageReactionStates, reactionEvents } from '../schema/message-reactio
 import type { AvatarCharacter } from '@oxy.so/contracts';
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { turnContentText } from '@gemies/server/internal';
+import { gemieExchangeMessagePrefixes } from '../../lib/chat/gemies/policy.js';
 import type {
   AgentInfo,
   MessageContent,
@@ -193,11 +194,12 @@ export async function listMessages(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
+  chainId?: string,
 ): Promise<MessageRow[]> {
   const rows = await db
     .select()
     .from(messages)
-    .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)))
+    .where(inConversation(oxyUserId, conversationId, chainId))
     .orderBy(sql`${messages.seq} asc nulls first`, asc(messages.createdAt));
   return hydrateReactionRows(db, oxyUserId, conversationId, rows);
 }
@@ -641,16 +643,34 @@ export async function findClientMessageContent(
   return row;
 }
 
-/** How many messages this user holds in a thread. */
+function inConversation(oxyUserId: string, conversationId: string, chainId?: string) {
+  const exchange =
+    chainId === undefined
+      ? undefined
+      : or(
+          ...gemieExchangeMessagePrefixes(chainId).map((prefix) => {
+            const pattern = `^${prefix.replace(/[^a-z0-9-]/gi, '\\$&')}[0-9]+$`;
+            return sql`${messages.clientMessageId} ~ ${pattern}`;
+          }),
+        );
+  return and(
+    eq(messages.oxyUserId, oxyUserId),
+    eq(messages.conversationId, conversationId),
+    exchange,
+  );
+}
+
+/** How many messages this user holds in a thread or in one Gemie exchange. */
 export async function countMessages(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
+  chainId?: string,
 ): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(messages)
-    .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)));
+    .where(inConversation(oxyUserId, conversationId, chainId));
   return row?.count ?? 0;
 }
 

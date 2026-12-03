@@ -27,7 +27,7 @@ export interface AgentMemoryDocument {
   exists: boolean;
 }
 
-/** `null` when the agent is not one the caller may address (404). */
+/** `null` when the agent is not one the caller may address. */
 export function useAgentMemoryFiles(agentId: string) {
   const { isAuthenticated } = useOxy();
   return useQuery({
@@ -39,7 +39,8 @@ export function useAgentMemoryFiles(agentId: string) {
         );
         return response.data.documents ?? [];
       } catch (error) {
-        if (errorStatus(error) === 404) return null;
+        const status = errorStatus(error);
+        if (status === 403 || status === 404) return null;
         throw error;
       }
     },

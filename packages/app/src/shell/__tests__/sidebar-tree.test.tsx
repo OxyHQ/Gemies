@@ -23,7 +23,6 @@ const state = vi.hoisted(() => ({
   collections: null as any,
   sidebarProps: null as null | Record<string, any>,
   conversations: [] as any[],
-  betweenGemies: [] as any[],
   isLoading: false,
   isFetchingNextPage: false,
   agents: [] as any[],
@@ -128,12 +127,8 @@ vi.mock('@/shared/i18n/use-translation', () => ({
 vi.mock('@gemies/sdk/runtime', async () => ({
   ...(await import('../../../../sdk/src/runtime/conversation-store')),
   ...(await import('@/shared/testing/sdk-runtime-data')),
-  useConversations: (filter?: { kind?: string }) => ({
-    conversations: state.isLoading
-      ? []
-      : filter?.kind === 'gemies'
-        ? state.betweenGemies
-        : state.conversations,
+  useConversations: () => ({
+    conversations: state.isLoading ? [] : state.conversations,
     list: state.isLoading ? undefined : { ids: [] },
     more: vi.fn(),
     hasMore: false,
@@ -462,7 +457,6 @@ beforeEach(async () => {
   state.storage.clear();
   state.sidebarProps = null;
   state.conversations = [chat('alpha'), chat('beta')];
-  state.betweenGemies = [];
   state.isLoading = false;
   state.isFetchingNextPage = false;
   state.agents = [];
@@ -858,32 +852,17 @@ describe('spaces in the sidebar', () => {
     expect(sections().map((s) => s.key)).toEqual(['agents', 'space:s1', 'chats', 'projects']);
   });
 
-  it('lists what the gemies said to each other in its own section, before Alia’s chats', async () => {
-    state.agents = [agent('a1', 'Pepe', 's1')];
-    state.spaces = [space({ memberAgentIds: ['a1'] })];
-    state.betweenGemies = [
-      {
-        ...chat('pair'),
-        kind: 'gemies',
-        lastMessage: 'It fits two.',
-        members: [
-          { id: 'a1', name: 'Pepe', handle: 'pepe' },
-          { id: 'lumen', name: 'Lumen', handle: 'lumen' },
-        ],
-      },
+  it('keeps internal Gemie chats out of the sidebar and search', async () => {
+    state.conversations = [
+      chat('alpha'),
+      { ...chat('pair'), title: 'Pepe · Lumen', kind: 'gemies', memberAgentIds: ['pepe', 'lumen'] },
     ];
     await mount();
-    expect(sections().map((s) => s.key)).toEqual([
-      'agents',
-      'space:s1',
-      'between-gemies',
-      'chats',
-      'projects',
-    ]);
-    const [row] = sections().find((s) => s.key === 'between-gemies').items;
-    expect(row).toMatchObject({ key: 'pair', label: 'Pepe · Lumen', description: 'It fits two.' });
-    await act(async () => state.sidebarProps!.onTreeItemPress({ key: 'pair' }));
-    expect(state.replace).toHaveBeenCalledWith('/(app)/c/pair');
+    expect(sections().map((s) => s.key)).toEqual(['agents', 'chats', 'projects']);
+    expect(keysOf(sections().find((s) => s.key === 'chats').items)).toEqual(['alpha']);
+
+    await act(async () => state.sidebarProps!.onQueryChange('Lumen'));
+    expect(sections().flatMap((section) => keysOf(section.items ?? []))).not.toContain('pair');
   });
 
   it('keeps the section closed on this account once the person closes it', async () => {
@@ -1092,10 +1071,11 @@ describe('sidebar row selection', () => {
     state.conversations = [chat('c1'), chat('c2')];
     await mount();
     const first = conversationRows().find((item: { key: string }) => item.key === 'c1');
-    expect(first.checked).toBe(false);
+    expect(first.checked).toBeUndefined();
+    expect(first.onCheckedChange).toBeUndefined();
     expect(first.contextMenu).toBeDefined();
     expect(first.actions).toBeUndefined();
-    await act(async () => first.onCheckedChange(true));
+    await act(async () => first.onLongPress());
     expect(state.replace).not.toHaveBeenCalled();
     expect(conversationRows().every((item: { selecting: boolean }) => item.selecting)).toBe(true);
     expect(renderer.root.findByType('PageHeader' as never).props.title).toBe('c1');
@@ -1127,11 +1107,17 @@ describe('sidebar row selection', () => {
   it('leaves selection when the sidebar search changes', async () => {
     state.conversations = [chat('c1'), chat('c2')];
     await mount();
-    await act(async () => conversationRows()[0].onCheckedChange(true));
+    const first = conversationRows()[0];
+    let menu!: ReactTestRenderer;
+    await act(async () => {
+      menu = create(first.contextMenu);
+    });
+    await act(async () => menuItem(menu.root, 'sidebar.selectChat').props.onPress());
+    await act(async () => menu.unmount());
     await act(async () => state.sidebarProps!.onQueryChange('c2'));
     expect(conversationRows().map((item: { key: string }) => item.key)).toEqual(['c2']);
-    expect(conversationRows()[0].checked).toBe(false);
-    expect(conversationRows()[0].selecting).toBe(false);
+    expect(conversationRows()[0].checked).toBeUndefined();
+    expect(conversationRows()[0].onCheckedChange).toBeUndefined();
     expect(renderer.root.findAllByType('PageHeader' as never)).toHaveLength(0);
   });
 });

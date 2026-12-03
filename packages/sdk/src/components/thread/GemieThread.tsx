@@ -6,7 +6,17 @@ import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
 import { Divider } from '@oxy.so/bloom/divider';
 import { ThreadSkeleton } from './ThreadSkeleton';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
-import { Fragment, memo, type ReactNode, type RefObject, useCallback, useMemo } from 'react';
+import {
+  Fragment,
+  memo,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -28,6 +38,8 @@ import { copyText } from '../../lib/clipboard';
 import { messageText } from '../../lib/content-utils';
 import { useBubbles } from '../../lib/bubbles';
 import { useLabels } from '../../lib/labels';
+import type { GemieChatParticipants, GemieParticipant } from '../../lib/participants';
+import { useConversationActivity } from '../../realtime/activity';
 import type { AgentActivityState } from '../../runtime/thread/agent-activity';
 import type { FailedTurn } from '../../runtime/turn-failure';
 import type { Message } from '../../runtime/types';
@@ -37,6 +49,7 @@ import type { AgentState } from '../../types';
 import { AgentResultCard } from './AgentResultCard';
 import { AgentTaskCard } from './AgentTaskCard';
 import { type ApprovalsProps, ApprovalCards } from './ApprovalCard';
+import { GemieWorking } from './GemieWorking';
 import { NewConversationOffer } from './NewConversationOffer';
 import { type ThreadActions, ThreadRow } from './ThreadRow';
 
@@ -65,6 +78,11 @@ export interface GemieThreadProps {
   isLoading: boolean;
   /** The conversation's messages are still on their way. */
   conversationLoading?: boolean;
+  participants?: GemieChatParticipants;
+  defaultAuthor?: GemieParticipant;
+  showActivity?: boolean;
+  autoFollow?: boolean;
+  isAtBottom?: boolean;
   history?: ThreadHistory;
   /**
    * The message a jump was aimed at, by cursor, or `null` at the present. A window is half before
@@ -140,6 +158,11 @@ export const GemieThread = memo(function GemieThread({
   conversationId,
   isLoading,
   conversationLoading = false,
+  participants,
+  defaultAuthor,
+  showActivity = true,
+  autoFollow = true,
+  isAtBottom = true,
   history: historyProps,
   focusCursor,
   failedTurn = null,
@@ -162,17 +185,52 @@ export const GemieThread = memo(function GemieThread({
   const callActive = call !== undefined;
   const voiceThinking = call?.agentState === 'thinking';
   const { messages: pastMessages, loading: loadingHistory = false, loadMore } = historyProps ?? {};
+  const bubbles = useBubbles();
+  const working = useConversationActivity(showActivity && !readOnly ? conversationId : undefined);
 
   useFailedTurnToast(failedTurn, onRetryTurn);
   useAgentRunFailureToast(agentActivity, failedTurn);
 
-  const { rows, live, history, ids, arrived, dayLabels, seamIds, lastReplyIndex, timingOf } =
-    useThreadRows({
-      messages,
-      history: pastMessages,
-      conversationId,
-      conversationLoading,
-    });
+  const {
+    rows,
+    live,
+    history,
+    ids,
+    arrived,
+    firstArrivedReply,
+    dayLabels,
+    seamIds,
+    lastReplyIndex,
+    timingOf,
+  } = useThreadRows({
+    messages,
+    history: pastMessages,
+    conversationId,
+    conversationLoading,
+    showTime: bubbles,
+  });
+
+  // Mark replies that actually arrive while the reader is above the latest messages.
+  const [newReplies, setNewReplies] = useState<{ conversationId: string; first: string } | null>(
+    null,
+  );
+  const lastArrival = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const arrival = firstArrivedReply !== lastArrival.current ? firstArrivedReply : undefined;
+    lastArrival.current = firstArrivedReply;
+    if (!bubbles || readOnly || !conversationId || conversationLoading || isAtBottom) {
+      setNewReplies(null);
+      return;
+    }
+    if (arrival === undefined) return;
+    setNewReplies((current) =>
+      current?.conversationId === conversationId && ids.includes(current.first)
+        ? current
+        : { conversationId, first: arrival },
+    );
+  }, [firstArrivedReply, bubbles, readOnly, conversationId, conversationLoading, ids, isAtBottom]);
+  const firstNewReply =
+    newReplies?.conversationId === conversationId ? newReplies?.first : undefined;
 
   // ── The thought panel: this conversation as it reads it, and opening it on a turn ──
   const thoughtScope = useThoughtScope({
@@ -184,7 +242,6 @@ export const GemieThread = memo(function GemieThread({
   });
   const lastLive = isLoading ? live[live.length - 1] : undefined;
   // An agent's thread reads as a chat, so its tools never open the thought panel on their own.
-  const bubbles = useBubbles();
   const runningTurnId =
     !bubbles && lastLive?.role === 'assistant' && (lastLive.toolInvocations?.length ?? 0) > 0
       ? lastLive.id
@@ -311,6 +368,9 @@ export const GemieThread = memo(function GemieThread({
       <Fragment key={message.id || `row-${index}`}>
         {seamIds.has(message.id) ? <Divider spacing={16}>{t('chat.newStretch')}</Divider> : null}
         {dayLabel === undefined ? null : <ChatDateHeader label={dayLabel} placement="inline" />}
+        {firstNewReply === message.id ? (
+          <Divider spacing={16}>{t('chat.newMessages')}</Divider>
+        ) : null}
         <ThreadRow
           message={message}
           // Only a message that arrived while this conversation was open animates in; none of the
@@ -323,6 +383,7 @@ export const GemieThread = memo(function GemieThread({
           conversationId={conversationOf(index)}
           onLayout={index === focusIndex ? handleFocusLayout : undefined}
           actions={actions}
+          defaultAuthor={defaultAuthor}
           readAloudState={readAloud.stateOf(message.id)}
           readAloudBlocked={readAloud.blocked}
           onRegenerate={canRegenerate(message, index) ? onRegenerate : undefined}
@@ -360,6 +421,7 @@ export const GemieThread = memo(function GemieThread({
     <View style={styles.thread}>
       <AiChatThread
         ref={threadRef}
+        autoFollow={autoFollow}
         followAnimated={false}
         followThreshold={AT_BOTTOM_THRESHOLD}
         onStartReached={timeline.onStartReached}
@@ -420,14 +482,19 @@ export const GemieThread = memo(function GemieThread({
 
           {/* Waiting indicator for a call: the agent is thinking but there is no reply to hold it
               yet (right after the person spoke). */}
-          {voiceThinking && !isLoading && messages[messages.length - 1]?.role !== 'assistant' ? (
+          <GemieWorking activity={working} participants={participants} messages={live} />
+
+          {working.length === 0 &&
+          voiceThinking &&
+          !isLoading &&
+          messages[messages.length - 1]?.role !== 'assistant' ? (
             <AgentThinking variant="wave" label={t('chat.thinking')} showTimer={false} />
           ) : null}
 
           {/* Bloom's `AgentChat`: while a turn is busy and its reply has no word yet, AgentThinking
               sits under the transcript, in its column. A turn already running tools shows their
               own working line. */}
-          {isLoading && isSilent(messages[messages.length - 1]) ? (
+          {working.length === 0 && isLoading && isSilent(messages[messages.length - 1]) ? (
             <AgentThinking variant="wave" label={t('chat.thinking')} />
           ) : null}
         </View>

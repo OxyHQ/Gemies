@@ -186,6 +186,7 @@ export const ConversationScreen = ({
           agentName={agentName}
           agentId={agentId}
           thread={thread}
+          contextAvailable={isAuthenticated}
           // Only an ordinary chat is shared: an agent's thread is a view over several
           // conversations, and a temporary chat is never stored.
           shareable={!ephemeral && agentId === undefined && group === undefined}
@@ -232,6 +233,7 @@ export const ConversationScreen = ({
     [
       title,
       t,
+      isAuthenticated,
       projectName,
       conversationId,
       loading,

@@ -15,6 +15,8 @@ import es from '@/shared/i18n/locales/es.json';
  * (OxyHQ/Alia) is a different product and keeps its name.
  */
 const ALIA_THE_GEMIE = new Set([
+  'agents.context.aliaInstructions',
+  'agents.context.manageMemory',
   'agents.editor.channelBindings.aliaDefault',
   'agents.capabilityFamily.memory.description',
   'agents.editor.work.computerAlia',
