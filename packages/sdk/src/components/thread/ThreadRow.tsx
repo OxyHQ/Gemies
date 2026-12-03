@@ -26,8 +26,9 @@ import { agentCharacterOf } from '../../lib/participants';
 import { gemieConversationOf } from '../../runtime/gemie-conversations';
 import { GemieConversationCard } from './GemieConversationCard';
 import { useBubbles } from '../../lib/bubbles';
-import { messageText } from '../../lib/content-utils';
+import { messageText, questionParts } from '../../lib/content-utils';
 import { hasAttachments, TurnAttachments } from './TurnAttachments';
+import { TurnDiffComments } from './TurnDiffComments';
 import { ANCHORS, useGemieFlights } from '../../lib/flights';
 import { useLabels } from '../../lib/labels';
 import { canvasResultOf } from '../../lib/canvas-result';
@@ -149,8 +150,10 @@ export const ThreadRow = memo(function ThreadRow({
 }: ThreadRowProps) {
   const styles = useStyles();
   const { t } = useLabels();
-  const text = messageText(message);
   const isReply = message.role === 'assistant';
+  const question = isReply ? null : questionParts(message);
+  const text = question === null ? messageText(message) : question.text;
+  const diffComments = question?.diffComments ?? [];
   const attached = !isReply && hasAttachments(message.content);
   const storedIn = message.unsaved === true ? undefined : conversationId;
   const hasText = text.length > 0;
@@ -189,7 +192,7 @@ export const ThreadRow = memo(function ThreadRow({
     const questionActions = [copyAction, editAction].filter(isPresent);
     return (
       <Animated.View ref={rowRef} onLayout={onLayout} style={rowStyle}>
-        {text.length === 0 && !attached ? null : (
+        {text.length === 0 && !attached && diffComments.length === 0 ? null : (
           // Bloom's user turn, with the breathing room above it the thread has always had.
           <View style={styles.question}>
             <TurnMenu actions={questionActions} label={t('chat.turnActions')}>
@@ -204,6 +207,7 @@ export const ThreadRow = memo(function ThreadRow({
                         tone="outgoing"
                         onColor={foreground}
                       />
+                      <TurnDiffComments comments={diffComments} color={foreground} />
                       {text.length > 0 ? (
                         <Text variant="body-regular" selectable style={{ color: foreground }}>
                           {text}
@@ -216,6 +220,7 @@ export const ThreadRow = memo(function ThreadRow({
                 <AiChatUserMessage animate={isNew} actions={questionActions}>
                   {/* Bloom's user turn sits on a neutral surface, not the accent. */}
                   <TurnAttachments content={message.content} tone="incoming" />
+                  {diffComments.length > 0 ? <TurnDiffComments comments={diffComments} /> : null}
                   {text}
                 </AiChatUserMessage>
               )}

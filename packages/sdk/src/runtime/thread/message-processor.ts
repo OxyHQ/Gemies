@@ -16,25 +16,71 @@ export interface ProcessedMessage {
   metadata?: Record<string, any>;
 }
 
+/*
+ * A message is text anyone can write, and it is processed as the thread draws it, so every pattern
+ * here reads it once: a tag's name and attributes never hold another `[`, which makes many unclosed
+ * tags cost no more than one.
+ */
+
+/** A tag that stands alone: `[NAME …]`, with or without the `ALIA_` prefix. */
+const tag = (rest: string) => new RegExp(String.raw`\[(?:ALIA_)?${rest}`, 'g');
+
+const REACT = tag(String.raw`REACT:[^[\]]+\]\s*`);
+const TGIMAGE = tag(String.raw`TGIMAGE[^[\]]*\]\s*`);
+const TGDOC = tag(String.raw`TGDOC[^[\]]*\]\s*`);
+const IMAGE = tag(String.raw`IMAGE[^[\]]*\]`);
+const CREDIBILITY = tag(String.raw`CREDIBILITY[^[\]]*\]`);
+
+/** The tags that open and close a `[NAME …]…[/NAME]` block. */
+const markers = (name: string) =>
+  new RegExp(String.raw`\[(?:ALIA_)?${name}[^[\]]*\]|\[\/(?:ALIA_)?${name}\]`, 'g');
+
+const TGLINKS = markers('TGLINKS');
+const VISUAL_BLOCKS = ['COMPACTLIST', 'BANNER', 'COMPARISON', 'TIMELINE'].map(markers);
+
+/**
+ * `content` without its blocks of one kind and the space after each: from an opening tag to the
+ * first closing one. A tag with no partner stays as written.
+ */
+function withoutBlocks(content: string, blockMarkers: RegExp): string {
+  let kept = '';
+  let from = 0;
+  let opened = -1;
+  for (const marker of content.matchAll(blockMarkers)) {
+    if (!marker[0].startsWith('[/')) {
+      if (opened < 0) opened = marker.index;
+    } else if (opened >= 0) {
+      kept += content.slice(from, opened);
+      const space = /\s*/y;
+      space.lastIndex = marker.index + marker[0].length;
+      space.exec(content);
+      from = space.lastIndex;
+      opened = -1;
+    }
+  }
+  return kept + content.slice(from);
+}
+
+/** Without the tags only Telegram acts on. */
+const withoutTelegramTags = (content: string) =>
+  withoutBlocks(content.replace(REACT, '').replace(TGIMAGE, ''), TGLINKS).replace(TGDOC, '');
+
+/** Without the visual components only the app draws. */
+const withoutAppComponents = (content: string) =>
+  VISUAL_BLOCKS.reduce(withoutBlocks, content).replace(IMAGE, '').replace(CREDIBILITY, '');
+
+const withoutTitle = (content: string) => content.replace(TITLE_STRIP_RE, '').trim();
+
 /**
  * Process a message for the Web/Mobile App
  * - Removes Telegram-specific tags ([REACT], [TGIMAGE], [TGLINKS], [TGDOC])
  * - Preserves app-specific components ([COMPACTLIST], [BANNER], [COMPARISON], etc.)
  */
 function processForApp(content: string): ProcessedMessage {
-  // Remove Telegram-specific tags and title tags
-  const cleanedText = content
-    .replace(/\[(?:ALIA_)?REACT:[^\]]+\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGIMAGE[^\]]*\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGLINKS[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TGLINKS\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TGDOC[^\]]*\]\s*/g, '')
-    .replace(TITLE_STRIP_RE, '')
-    .trim();
-
   // App-specific components like [COMPACTLIST], [BANNER], etc. are kept
   // They will be rendered by the Markdown component
   return {
-    text: cleanedText,
+    text: withoutTitle(withoutTelegramTags(content)),
     components: [], // Could extract components here if needed
   };
 }
@@ -45,21 +91,10 @@ function processForApp(content: string): ProcessedMessage {
  * - Preserves Telegram-specific tags for bot processing
  */
 function processForTelegram(content: string): ProcessedMessage {
-  // Remove app-specific visual components (not supported in Telegram)
-  const cleanedText = content
-    .replace(/\[(?:ALIA_)?COMPACTLIST[^\]]*\][\s\S]*?\[\/(?:ALIA_)?COMPACTLIST\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?BANNER[^\]]*\][\s\S]*?\[\/(?:ALIA_)?BANNER\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?COMPARISON[^\]]*\][\s\S]*?\[\/(?:ALIA_)?COMPARISON\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?TIMELINE[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TIMELINE\]\s*/g, '')
-    .replace(/\[(?:ALIA_)?IMAGE[^\]]*\]/g, '')
-    .replace(/\[(?:ALIA_)?CREDIBILITY[^\]]*\]/g, '')
-    .replace(TITLE_STRIP_RE, '')
-    .trim();
-
   // Telegram tags like [REACT], [TGIMAGE], etc. are kept
   // They will be processed by the Telegram bot
   return {
-    text: cleanedText,
+    text: withoutTitle(withoutAppComponents(content)),
   };
 }
 
@@ -74,20 +109,6 @@ export function processMessage(content: string, platform: Platform): ProcessedMe
       return processForTelegram(content);
     default:
       // Fallback: remove all special tags
-      return {
-        text: content
-          .replace(/\[(?:ALIA_)?REACT:[^\]]+\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?TGIMAGE[^\]]*\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?TGLINKS[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TGLINKS\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?TGDOC[^\]]*\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?COMPACTLIST[^\]]*\][\s\S]*?\[\/(?:ALIA_)?COMPACTLIST\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?BANNER[^\]]*\][\s\S]*?\[\/(?:ALIA_)?BANNER\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?COMPARISON[^\]]*\][\s\S]*?\[\/(?:ALIA_)?COMPARISON\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?TIMELINE[^\]]*\][\s\S]*?\[\/(?:ALIA_)?TIMELINE\]\s*/g, '')
-          .replace(/\[(?:ALIA_)?IMAGE[^\]]*\]/g, '')
-          .replace(/\[(?:ALIA_)?CREDIBILITY[^\]]*\]/g, '')
-          .replace(TITLE_STRIP_RE, '')
-          .trim(),
-      };
+      return { text: withoutTitle(withoutAppComponents(withoutTelegramTags(content))) };
   }
 }

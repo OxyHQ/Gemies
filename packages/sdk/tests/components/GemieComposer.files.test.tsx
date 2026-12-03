@@ -46,6 +46,8 @@ vi.mock('@oxy.so/bloom/typography', async () => {
       ReactModule.createElement('Text', props, children),
   };
 });
+vi.mock('@oxy.so/bloom/chip', () => ({ Chip: () => null }));
+vi.mock('@oxy.so/bloom/icons/RiChat3Line', () => ({ RiChat3Line: () => null }));
 vi.mock('@oxy.so/bloom/list', () => ({ ListItem: () => null }));
 vi.mock('@oxy.so/bloom/questionnaire', () => ({ Questionnaire: () => null }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { error: toastError } }));
@@ -175,6 +177,27 @@ describe('the composer while a turn runs', () => {
     mount({ busy: true, loaderPhase: 'error' });
     expect(loader.phase).toBe('error');
     expect(panel.props).toMatchObject({ busy: true, frosted: true });
+  });
+});
+
+describe('a draft of diff comments alone', () => {
+  const comment = {
+    id: 'k1',
+    path: 'src/a.ts',
+    range: { from: { side: 'new', line: 1 }, to: { side: 'new', line: 1 } },
+    lines: { side: 'new', start: 1, end: 1 },
+    snippet: '+b',
+    text: 'Why?',
+  } as const;
+  const emptyAction = 'voice';
+
+  it('is something to send: send is live and takes the empty draft’s place', () => {
+    mount({ emptyAction });
+    expect(panel.props).toMatchObject({ disabled: true, emptyAction });
+
+    act(() => renderer?.unmount());
+    mount({ emptyAction, diffComments: [comment] });
+    expect(panel.props).toMatchObject({ disabled: false, emptyAction: undefined });
   });
 });
 

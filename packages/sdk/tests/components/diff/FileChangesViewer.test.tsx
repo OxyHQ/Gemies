@@ -37,7 +37,7 @@ const { hosts, slotted, copy } = vi.hoisted(() => ({
 
 vi.mock('react-native', async () => ({
   ...(await import('../../support/style-stubs')).reactNativeStyles,
-  ...(await hosts('View', 'ScrollView')),
+  ...(await hosts('View', 'ScrollView', 'Pressable')),
 }));
 vi.mock('../../../src/lib/labels', () => ({
   useLabels: () => ({
@@ -79,6 +79,8 @@ vi.mock('@oxy.so/bloom/segmented-control', async () =>
   hosts('SegmentedControl', 'SegmentedControlItem', 'SegmentedControlItemText'),
 );
 vi.mock('@oxy.so/bloom/typography', async () => hosts('Text', 'Muted'));
+vi.mock('@oxy.so/bloom/textarea', async () => hosts('Textarea'));
+vi.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiArrowDownSLine', () => ({ RiArrowDownSLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({ RiArrowRightSLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiCollapseDiagonalLine', () => ({
@@ -356,12 +358,15 @@ describe('the host’s renderer', () => {
 
   it('is handed the file’s patch, its path, the theme and the toggles', () => {
     viewer(both);
+    // Nothing takes comments here, so no line is selectable and nothing is annotated.
     expect(seen.at(-1)).toEqual({
       patch: small.patch,
       path: 'src/a.ts',
       layout: 'unified',
       wrap: false,
       appearance: 'light',
+      annotations: [],
+      selection: null,
     });
   });
 

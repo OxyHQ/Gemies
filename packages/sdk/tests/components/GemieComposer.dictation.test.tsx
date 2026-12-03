@@ -39,6 +39,8 @@ vi.mock('@oxy.so/bloom/typography', async () => {
       ReactModule.createElement('Text', props, children),
   };
 });
+vi.mock('@oxy.so/bloom/chip', () => ({ Chip: () => null }));
+vi.mock('@oxy.so/bloom/icons/RiChat3Line', () => ({ RiChat3Line: () => null }));
 vi.mock('@oxy.so/bloom/list', () => ({ ListItem: () => null }));
 vi.mock('@oxy.so/bloom/questionnaire', () => ({ Questionnaire: () => null }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { error: toastError } }));

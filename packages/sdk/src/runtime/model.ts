@@ -17,6 +17,7 @@ export * from './thread/agent-work';
 export * from './thread/automation-labels';
 export * from './thread/command-output';
 export * from './thread/conversation-export';
+export * from './thread/diff-comments';
 export * from './thread/file-changes';
 export * from './thread/message-days';
 export * from './thread/message-processor';

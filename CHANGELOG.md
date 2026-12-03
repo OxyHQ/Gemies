@@ -16,6 +16,10 @@ All notable changes to Alia are documented here.
 - Moving around a long conversation: find in the conversation (⌘F / Ctrl+F or the chat menu), a
   list of turns to jump to, and a line over the composer while a follow-up is queued or on its way
   to a waiting agent. Shared conversations' replies can be copied. `@gemies/sdk` 10.9.0.
+- Comments on diff lines: in the diff viewer of the files an agent changed, comment on a line or a
+  run of lines; the comment becomes a chip over the composer and goes with the next message
+  (`@gemies/sdk` 10.10.0). On the web the highlighted viewer draws them in place; elsewhere the plain
+  lines do.
 - ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
   `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
   on the person's computer and answers their own one-to-one chat turns with their own plan, with

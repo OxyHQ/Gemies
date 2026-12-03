@@ -67,6 +67,7 @@ import {
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
 import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
+import { DiffCommentsProvider, type DiffCommentsDraft } from './diff/diff-comments-context';
 import { type GemieFileDiffRenderer, GemieFileDiffRendererProvider } from './diff/diff-renderer';
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
@@ -529,6 +530,12 @@ function GemieConversationView({
     },
     [composer],
   );
+  // The diff viewers in the thread write their comments into this chat's draft.
+  const { diffComments, addDiffComment, removeDiffComment } = composer;
+  const diffCommentsDraft = useMemo<DiffCommentsDraft>(
+    () => ({ comments: diffComments, add: addDiffComment, remove: removeDiffComment }),
+    [diffComments, addDiffComment, removeDiffComment],
+  );
   // Without a call handed down (a text-only entry), the chat is text-only whatever `voice` says. A
   // group is too: a call has one gemie, and a group's turns are its members' (the server refuses it).
   const VoiceCall = useContext(VoiceCallContext);
@@ -888,6 +895,8 @@ function GemieConversationView({
             : { modes, mode: model ?? 'auto', onModeChange: onModelChange })}
           addMenu={menu.groups}
           onAddMenuSelect={menu.onSelect}
+          diffComments={diffComments}
+          onRemoveDiffComment={removeDiffComment}
           attachments={composer.photos}
           onAddAttachment={composer.addAttachment}
           onRemoveAttachment={composer.removeAttachment}
@@ -919,32 +928,34 @@ function GemieConversationView({
         >
           <BubblesProvider value={bubbles || group !== undefined}>
             <GemieConversationOpenerProvider value={setBetweenGemies}>
-              <GemieThread
-                // Nothing live under a window: it is a view of the past, and the conversation being
-                // streamed into is not below it in the thread.
-                messages={showsPast ? NO_MESSAGES : messages}
-                conversationId={conversationId}
-                isLoading={isLoading}
-                conversationLoading={conversationLoading || loading}
-                history={view.history}
-                focusCursor={view.focusCursor}
-                jumpTo={navigation.jump}
-                highlightedId={navigation.highlightedId}
-                failedTurn={failedTurn}
-                onRetryTurn={retryFailedTurn}
-                onRegenerate={composer.regenerate}
-                onStartEdit={edit.start}
-                newConversationOffer={newConversationOffer}
-                approvals={approvals}
-                actionApprovals={showsPast ? undefined : actionApprovals}
-                agentActivity={agentRun === null ? null : agentActivity}
-                call={voice.isActive ? { agentState: voice.agentState } : undefined}
-                empty={welcome}
-                threadRef={threadRef}
-                onScroll={onScroll}
-                onReply={quoteIntoComposer}
-                onReactionChange={thread.applyReaction}
-              />
+              <DiffCommentsProvider value={diffCommentsDraft}>
+                <GemieThread
+                  // Nothing live under a window: it is a view of the past, and the conversation being
+                  // streamed into is not below it in the thread.
+                  messages={showsPast ? NO_MESSAGES : messages}
+                  conversationId={conversationId}
+                  isLoading={isLoading}
+                  conversationLoading={conversationLoading || loading}
+                  history={view.history}
+                  focusCursor={view.focusCursor}
+                  jumpTo={navigation.jump}
+                  highlightedId={navigation.highlightedId}
+                  failedTurn={failedTurn}
+                  onRetryTurn={retryFailedTurn}
+                  onRegenerate={composer.regenerate}
+                  onStartEdit={edit.start}
+                  newConversationOffer={newConversationOffer}
+                  approvals={approvals}
+                  actionApprovals={showsPast ? undefined : actionApprovals}
+                  agentActivity={agentRun === null ? null : agentActivity}
+                  call={voice.isActive ? { agentState: voice.agentState } : undefined}
+                  empty={welcome}
+                  threadRef={threadRef}
+                  onScroll={onScroll}
+                  onReply={quoteIntoComposer}
+                  onReactionChange={thread.applyReaction}
+                />
+              </DiffCommentsProvider>
             </GemieConversationOpenerProvider>
           </BubblesProvider>
           {!showsPast ? null : (

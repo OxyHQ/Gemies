@@ -9,8 +9,9 @@ import { View } from 'react-native';
 import { copyText } from '../../lib/clipboard';
 import { useLabels } from '../../lib/labels';
 import { type CallFileChange, patchLines } from '../../runtime/thread/file-changes';
+import { AnnotatedPatch } from './AnnotatedPatch';
+import type { DiffCommentsDraft } from './diff-comments-context';
 import type { DiffLayout, GemieFileDiffRenderer } from './diff-renderer';
-import { PatchLines } from './PatchLines';
 
 const MARK = { add: 'A', update: 'M', delete: 'D', rename: 'R' } as const;
 
@@ -40,6 +41,8 @@ export interface FileChangeSectionProps {
   wrap: boolean;
   /** The host's drawing of a patch; the SDK's plain lines when it brought none. */
   renderer: GemieFileDiffRenderer | null;
+  /** The comments of the message being written; `null` where nothing takes them. */
+  draft: DiffCommentsDraft | null;
 }
 
 /**
@@ -54,6 +57,7 @@ export function FileChangeSection({
   layout,
   wrap,
   renderer,
+  draft,
 }: FileChangeSectionProps) {
   const { t } = useLabels();
   const { isDark, colors } = useTheme();
@@ -110,6 +114,7 @@ export function FileChangeSection({
             layout={layout}
             wrap={wrap}
             renderer={renderer}
+            draft={draft}
             appearance={isDark ? 'dark' : 'light'}
           />
         </View>
@@ -124,12 +129,14 @@ function ChangeBody({
   layout,
   wrap,
   renderer,
+  draft,
   appearance,
 }: {
   change: CallFileChange;
   layout: DiffLayout;
   wrap: boolean;
   renderer: GemieFileDiffRenderer | null;
+  draft: DiffCommentsDraft | null;
   appearance: 'light' | 'dark';
 }) {
   const { t } = useLabels();
@@ -147,15 +154,15 @@ function ChangeBody({
   if (change.additions === 0 && change.deletions === 0 && patchLines(change.patch).length === 0) {
     return say('chat.fileChanges.noContent');
   }
-  if (renderer === null) return <PatchLines patch={change.patch} wrap={wrap} />;
-  const { PatchView } = renderer;
   return (
-    <PatchView
+    <AnnotatedPatch
       patch={change.patch}
       path={change.path}
-      layout={renderer.layouts.includes(layout) ? layout : 'unified'}
+      layout={layout}
       wrap={wrap}
       appearance={appearance}
+      renderer={renderer}
+      draft={draft}
     />
   );
 }
