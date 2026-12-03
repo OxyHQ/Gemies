@@ -12,6 +12,8 @@ on:
       - packages/app/fixtures/ios/**
       - packages/app/fixtures/routes/__fixtures/devices.tsx
       - packages/app/fixtures/routes/__fixtures/memory.tsx
+      - packages/app/fixtures/routes/__fixtures/personalization.tsx
+      - packages/app/src/features/settings/ui/[Pp]ersonalization*
       - packages/app/src/features/settings/ui/[Pp]roactive*
       - packages/app/src/shared/ui/hosted-settings-panel.native.tsx
       - packages/app/scripts/ios/simulator-smoke.sh
@@ -80,7 +82,7 @@ jobs:
       - name: Launch the installed app
         working-directory: packages/app
         run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
-      - name: Exercise device and email alert preferences in the installed app
+      - name: Exercise device, alert, and personalization preferences in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
         run: |
