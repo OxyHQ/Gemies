@@ -3,13 +3,13 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useCallback, useMemo } from 'react';
 import {
   NativeModules,
-  requireNativeComponent,
+  Platform,
   StyleSheet,
   UIManager,
   useWindowDimensions,
   type NativeSyntheticEvent,
-  type ViewProps,
 } from 'react-native';
+import { getBloomIslandHost } from './BloomIslandHost';
 import { ComposerSuggestionsFallback } from './ComposerSuggestionsFallback';
 import type { ComposerSuggestionsSurfaceProps } from './ComposerSuggestionsSurface.types';
 
@@ -18,26 +18,20 @@ interface Intent {
   payload: string;
 }
 
-interface IslandProps extends ViewProps {
-  island: string;
-  props: string;
-  themeScheme: 'light' | 'dark';
-  themeColors: string;
-  onIslandEvent: (event: NativeSyntheticEvent<Intent>) => void;
-}
-
-type IslandComponent = ReturnType<typeof requireNativeComponent<IslandProps>>;
+type IslandComponent = ReturnType<typeof getBloomIslandHost>;
 let registeredIsland: IslandComponent | null | undefined;
 
 function getIsland() {
   // Only initialise the native module when there are suggestions to display.
   // Another SDK consumer can have a host that registered different views.
   if (registeredIsland === undefined) {
+    const supported =
+      Platform.OS === 'ios'
+        ? NativeModules.BloomIslands?.directEventVersion === 1 &&
+          NativeModules.BloomIslands.registeredIslands?.includes('ComposerSuggestions')
+        : NativeModules.GemiesBloom?.composerSuggestionsVersion === 1;
     registeredIsland =
-      NativeModules.GemiesBloom?.composerSuggestionsVersion === 1 &&
-      UIManager.hasViewManagerConfig('BloomIsland')
-        ? requireNativeComponent<IslandProps>('BloomIsland')
-        : null;
+      supported && UIManager.hasViewManagerConfig('BloomIsland') ? getBloomIslandHost() : null;
   }
   return registeredIsland;
 }
