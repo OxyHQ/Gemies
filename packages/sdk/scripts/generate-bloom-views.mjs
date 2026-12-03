@@ -20,6 +20,7 @@ const entries = [
     'MessageBubbleGroup/MessageBubbleGroup',
     'components/thread/MessageBubbleGroupDOM',
   ],
+  ['ChatLocation', 'ChatAttachments/ChatLocation', 'components/thread/ChatLocationDOM'],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
     'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory',
@@ -33,11 +34,18 @@ for (const [name, source, destination] of entries) {
   const build = await Bun.build({
     entrypoints: [entry],
     target: 'browser',
-    external: ['@oxy.so/bloom-language/dom', '@oxy.so/bloom-language/dom/react'],
     plugins: [
       {
         name: 'gemies-bloom',
         setup(builder) {
+          // Share the runtime. Glyph modules contain every icon, so tree-shake them here.
+          builder.onResolve(
+            { filter: /^@oxy\.so\/bloom-language\/dom(?:\/react)?$/ },
+            ({ path }) => ({
+              path,
+              external: true,
+            }),
+          );
           builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
             contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
             loader: 'js',
