@@ -69,7 +69,9 @@ internal class ChatLocationHost(react: ThemedReactContext) : GemieComposeHost(re
 }
 
 internal class ChatLocationManager : SimpleViewManager<ChatLocationHost>() {
-    override fun getName() = "GemiesChatLocation"
+    companion object { const val NAME = "GemiesChatLocation" }
+
+    override fun getName() = NAME
     override fun createViewInstance(react: ThemedReactContext) = ChatLocationHost(react)
     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
         mutableMapOf("topPlaceOpen" to mapOf("registrationName" to "onPlaceOpen"),
