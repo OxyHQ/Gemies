@@ -128,7 +128,7 @@ The person's power level still governs the inference a tool runs during the call
   call refuses to open (`realtime-rejected`) rather than cut it.
 - **Memory per actor:** an Alia call has the person's Nilo memory
   tools (`oxy_nilo_memories__*`) and recalls on demand; an agent's call has
-  `agent_memory_documents` and its `memory` tool.
+  `agent_memories` and its `memory` tool.
 - **Tools:** `ToolPipeline.forUser` with the person on the socket as
   `requesterAccountId`, so an agent's `oxy_*` tools reach its owner's apps only when
   the owner is the one talking (ADR 0015). Serialized with

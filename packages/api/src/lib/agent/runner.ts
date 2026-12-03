@@ -72,7 +72,6 @@ import { buildContextMessages, buildSystemPrompt } from './run-context.js';
 import { owedAnswerRequest } from '../chat/tool-synthesis.js';
 import { estimateMessageTokens, estimateTokenCount } from '../token-counter.js';
 import { holdRunLease, type RunLease } from './run-lease.js';
-import { runtimeGemieAccountId } from '../gemie-oxy-actor.js';
 
 export { buildSystemPrompt } from './run-context.js';
 
@@ -419,7 +418,6 @@ async function driveAgentSession(
     runtime: {
       session,
       computerActorId: resolveComputerActor({ agent, oxyUserId: session.oxyUserId }),
-      agentAccountId: runtimeGemieAccountId(agent),
       onComplete,
       onHireAgent,
       // A child run (delegated, orchestrated) reports to its parent, not to
@@ -453,8 +451,9 @@ async function driveAgentSession(
   // boundary holds even for custom / archetype agent prompts. The runner picks
   // a model per step, so no single model name is passed here.
   // The agent's OWN name. It used to be told it was Alia, above its own prompt.
-  const grantsMemory = readCapabilityGrants(agent.capabilityGrants).allows('memory');
-  const memorySection = grantsMemory
+  const keepsOwnMemory =
+    agent.memoryStore === 'gemie' && readCapabilityGrants(agent.capabilityGrants).allows('memory');
+  const memorySection = keepsOwnMemory
     ? await agentMemoryPromptSection(session.oxyUserId, agent._id)
     : '';
   const deliveryPrompt = requestedReply

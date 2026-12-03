@@ -91,6 +91,7 @@ export const API_ROUTES = {
     threads: (id: string) => `/agents/${id}/threads`,
     threadById: (threadId: string) => `/agents/threads/${threadId}`,
     memory: (id: string) => `/agents/${id}/memory`,
+    memoryRecord: (id: string, memoryId: string) => `/agents/${id}/memory/${memoryId}`,
     /** What the agent subscribes to, and what is waiting in its inbox (ADR 0026). */
     subscriptions: (id: string) => `/agents/${id}/subscriptions`,
     subscription: (id: string, subscriptionId: string) =>

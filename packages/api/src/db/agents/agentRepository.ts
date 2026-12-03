@@ -70,6 +70,7 @@ import {
   agentMemoryJournal,
   agentSubscriptions,
 } from '../schema/agent-runtime';
+import { agentMemories } from '../schema/agent-memories';
 import { agentKnowledge, agents, agentSkills } from '../schema/agents';
 import { agentIdentityColumns, readStoredIdentity } from './storedIdentity';
 import { conversations } from '../schema/chat';
@@ -1086,6 +1087,7 @@ export async function updateAgent(
 export async function deleteAgent(db: Executor, id: string): Promise<number> {
   await db.delete(agentSubscriptions).where(eq(agentSubscriptions.agentId, id));
   await db.delete(agentInboxItems).where(eq(agentInboxItems.agentId, id));
+  await db.delete(agentMemories).where(eq(agentMemories.agentId, id));
   await db.delete(agentMemoryDocuments).where(eq(agentMemoryDocuments.agentId, id));
   await db.delete(agentMemoryJournal).where(eq(agentMemoryJournal.agentId, id));
   await db

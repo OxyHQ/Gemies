@@ -205,7 +205,7 @@ export const FIXED_FAMILY_TOOLS: Readonly<Record<FixedCapabilityFamily, readonly
    * separate family would let it recall the whole thread anyway.
    */
   memory: [
-    // The agent's OWN MEMORY.md and topic files about this person
+    // The agent's OWN records about this person
     // (`lib/agent/agent-memory-runtime.ts`). Memory is per actor: Alia's memory of
     // the person is Nilo's `memories` (`oxy_nilo_memories__*`, declared for `alia`
     // only in the catalog), so it is in no agent family.

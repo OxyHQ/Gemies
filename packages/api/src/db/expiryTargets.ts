@@ -40,6 +40,7 @@
  */
 
 import type { ExpirySweepTarget } from '@oxy.so/db/expiry';
+import { agentMemories } from './schema/agent-memories';
 import { moderationEvents, moderationOutboxes } from './schema/moderation';
 import { conversationShares } from './schema/chat';
 import { audioJobs, notifications } from './schema/notifications';
@@ -57,11 +58,23 @@ import { commandReceipts } from './schema/command-receipts';
 import { usageLimitWaits } from './schema/usage-limit-waits';
 import { effectOutbox } from './schema/effect-outbox';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
+import { AGENT_MEMORY_SHORT_TERM_RETENTION_SECONDS } from '../domain/agent-memory.js';
 import { EXTERNAL_CHECKPOINT_RETENTION_SECONDS } from '../domain/external-agent.js';
 
 const DAY = 24 * 60 * 60;
 
 export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
+  {
+    table: agentMemories,
+    /**
+     * Generated from `valid_until` for `short_term` records only, so no other memory is ever
+     * swept. Recall hides an expired record at once; this removes it later.
+     */
+    column: agentMemories.purgeAt,
+    retentionSeconds: AGENT_MEMORY_SHORT_TERM_RETENTION_SECONDS,
+    reason:
+      'Short-term memories (docs/memory-system.md): the person can still see and renew an expired one for a month.',
+  },
   {
     table: usageLimitWaits,
     /** `expires_at` is a day past the limit's reset, so retention is ZERO. */

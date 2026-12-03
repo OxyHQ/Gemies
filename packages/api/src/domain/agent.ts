@@ -54,7 +54,7 @@ export type AgentAccess = (typeof AGENT_ACCESS)[number];
  *  - `nilo`: in the person's Nilo `memories` database, through the `nilo-memories` catalogue
  *    (`oxy_nilo_memories__*`), with the answer settings and learned writing style in
  *    `user_memories`. Alia's.
- *  - `gemie` (the default): in its own `agent_memory_documents`, per gemie and person (the
+ *  - `gemie` (the default): in its own `agent_memories` records, per gemie and person (the
  *    `memory` tool and `searchThread`, under the `memory` grant).
  */
 export const AGENT_MEMORY_STORES = ['nilo', 'gemie'] as const;
