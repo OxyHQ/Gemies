@@ -6,6 +6,8 @@ const screen = vi.hoisted(() => ({
   fontScale: 1.15,
   platform: 'android',
   measureVersion: 0,
+  intrinsicVersion: 0,
+  slotVersion: 0,
   islands: ['ComposerSuggestions'] as string[],
 }));
 vi.mock('react-native', () => ({
@@ -25,6 +27,12 @@ vi.mock('react-native', () => ({
       directEventVersion: 1,
       get islandContentSizeVersion() {
         return screen.measureVersion;
+      },
+      get intrinsicHeightVersion() {
+        return screen.intrinsicVersion;
+      },
+      get hostContentSlotsVersion() {
+        return screen.slotVersion;
       },
       get registeredIslands() {
         return screen.islands;
@@ -59,6 +67,8 @@ afterEach(() => {
   vi.resetModules();
   screen.fontScale = 1.15;
   screen.measureVersion = 0;
+  screen.intrinsicVersion = 0;
+  screen.slotVersion = 0;
   screen.platform = 'android';
   screen.islands = ['ComposerSuggestions'];
 });
@@ -133,3 +143,17 @@ it.each(['ios', 'android'])(
     expect(getGemiesBloomIsland('NotInstalled', { measureContent: true })).toBeNull();
   },
 );
+
+it('requires both intrinsically sized layout and content slots for an iPhone link', async () => {
+  screen.platform = 'ios';
+  screen.measureVersion = 1;
+  const { getGemiesBloomHost } = await import('../../src/components/bloom-island');
+  const options = { sizeToContent: true, hostContentSlots: true };
+  expect(getGemiesBloomHost(options)).toBeNull();
+  screen.slotVersion = 1;
+  expect(getGemiesBloomHost(options)).toBeNull();
+  screen.intrinsicVersion = 1;
+  expect(getGemiesBloomHost(options)).toBeTruthy();
+  screen.slotVersion = 0;
+  expect(getGemiesBloomHost(options)).toBeNull();
+});
