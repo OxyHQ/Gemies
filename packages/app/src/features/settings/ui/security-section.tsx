@@ -5,14 +5,14 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { Button } from '@oxy.so/bloom/button';
 import { RiDownload2Line } from '@oxy.so/bloom/icons/RiDownload2Line';
+import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal/pages';
 import {
-  SettingsGeneralPage,
   SettingsSection,
-  SettingsTextField,
   SettingsValueField,
-  type SettingsRowData,
-} from '@oxy.so/bloom/settings-modal';
-import { SettingsSelect } from '@oxy.so/bloom/settings-modal/rows';
+  SettingsSelect,
+} from '@oxy.so/bloom/settings-modal/rows';
+import { SettingsTextField } from '@oxy.so/bloom/settings-modal/fields';
+import type { SettingsRowData } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
