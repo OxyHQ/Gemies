@@ -1,4 +1,7 @@
 import { useConversationActionApprovals } from '../runtime/action-approvals';
+import { optionOfKind } from '../runtime/approvals';
+import { useApprovalActions } from '../runtime/use-approval-actions';
+import { ApprovalBar } from './ApprovalBar';
 /**
  * The conversation: header, thread and composer, with its voice call. The one screen of the
  * bottom sheet, `GemieChatScreen` and the Alia app — they are frames around this.
@@ -422,7 +425,7 @@ function GemieConversationView({
     suggestedNewConversation,
     dismissSuggestedNewConversation,
     agentRun,
-    approvals,
+    approvals: approvalEntries,
     settleApproval,
     failedTurn,
     retryFailedTurn,
@@ -664,20 +667,43 @@ function GemieConversationView({
   );
 
   // A coding CLI's question to its own user (ADR 0043 §5): the host carries the answer to Gemies.
+  // The thread's card and the composer's bar answer through the same actions.
   const decideApproval = runtime.host.onApprovalDecision;
-  const approvalCards = useMemo(
-    () => ({
-      entries: approvals,
-      agentName: lead.name,
-      onDecide:
-        decideApproval === undefined
-          ? undefined
-          : (entry: (typeof approvals)[number], decision: 'allow' | 'deny') =>
-              decideApproval(entry.requestId, entry.agentId, decision),
-      onSettled: settleApproval,
-    }),
-    [approvals, lead.name, decideApproval, settleApproval],
-  );
+  const stopTurn = useCallback(() => void stop(), [stop]);
+  const approvals = useApprovalActions({
+    entries: approvalEntries,
+    agentName: lead.name,
+    onDecide:
+      decideApproval === undefined
+        ? undefined
+        : (entry, decision, details) =>
+            decideApproval(entry.requestId, entry.agentId, decision, details),
+    onSettled: settleApproval,
+    onStopTurn: stopTurn,
+    grants: {
+      agentId,
+      conversationId,
+      list: runtime.host.listApprovalGrants,
+      revoke: runtime.host.revokeApprovalGrant,
+    },
+  });
+  // While a question waits, a reply typed in the composer is the answer: it declines the request
+  // and the words go to the agent. The composer says so, and sends instead of stopping.
+  const decliningOption =
+    approvals.canAnswer && approvals.pending !== undefined
+      ? optionOfKind(approvals.pending, 'deny')
+      : undefined;
+  const replyDeclines = decliningOption !== undefined && composer.text.trim() !== '';
+  const submitReply = useCallback(async () => {
+    const entry = approvals.pending;
+    const words = composer.text.trim();
+    if (!entry || !decliningOption || words === '') return;
+    const sent = await approvals.decide(entry, 'deny', {
+      optionId: decliningOption.id,
+      feedback: words,
+    });
+    if (sent) composer.setText('');
+  }, [approvals, composer, decliningOption]);
 
   // ── The chrome ──
   const latestMessages = useRef(messages);
@@ -760,8 +786,14 @@ function GemieConversationView({
           }}
           value={composer.text}
           onValueChange={composer.setText}
-          onSubmit={() => void composer.submit(composer.text)}
-          busy={isLoading}
+          onSubmit={() => void (replyDeclines ? submitReply() : composer.submit(composer.text))}
+          // Stop gives way to send while a reply would decline the question the agent waits on.
+          busy={isLoading && !replyDeclines}
+          approval={
+            approvals.pending === undefined ? undefined : (
+              <ApprovalBar approvals={approvals} isFocused={isFocused} />
+            )
+          }
           loaderPhase={composerPhase}
           disabled={closed || loading}
           onStop={stop}
@@ -778,9 +810,11 @@ function GemieConversationView({
               ? t('usageLimit.inputDisabledPlaceholder')
               : editing !== undefined
                 ? t('composer.editPlaceholder')
-                : group === undefined
-                  ? labels.placeholder(lead.name)
-                  : t('chat.groupPlaceholder')
+                : approvals.pending !== undefined && decliningOption !== undefined
+                  ? t('chat.approval.replyPlaceholder', { agent: lead.name })
+                  : group === undefined
+                    ? labels.placeholder(lead.name)
+                    : t('chat.groupPlaceholder')
           }
           status={status}
           // The mode selector is the power level: how much power this turn gets.
@@ -835,7 +869,7 @@ function GemieConversationView({
                 onRegenerate={composer.regenerate}
                 onStartEdit={edit.start}
                 newConversationOffer={newConversationOffer}
-                approvals={approvalCards}
+                approvals={approvals}
                 actionApprovals={showsPast ? undefined : actionApprovals}
                 agentActivity={agentRun === null ? null : agentActivity}
                 call={voice.isActive ? { agentState: voice.agentState } : undefined}

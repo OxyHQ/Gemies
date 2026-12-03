@@ -134,6 +134,65 @@ export interface ExternalActivity {
 }
 
 /**
+ * What the person can answer a permission question with (ADR 0043 §5):
+ *
+ *   `allow`          this once.
+ *   `allow_session`  this tool on this target for the rest of the conversation's session, so the
+ *                    same question is not asked again (`ExternalApprovalGrant`).
+ *   `deny`           no; may carry a short `feedback` the agent is told.
+ *   `cancel`         no, and the person is stopping the turn.
+ *
+ * The daemon only ever understands `allow` and `deny` on the wire (`ExternalApprovalAnswer`): the
+ * richer decisions are Gemies' own, so a daemon that predates them still gets the right yes or no.
+ */
+export const EXTERNAL_APPROVAL_DECISIONS = ['allow', 'allow_session', 'deny', 'cancel'] as const;
+export type ExternalApprovalDecision = (typeof EXTERNAL_APPROVAL_DECISIONS)[number];
+
+/** What a question ended as: an answer, or that nobody answered it in time (`expired`) or at all (`ended`). */
+export type ExternalApprovalOutcome = ExternalApprovalDecision | 'expired' | 'ended';
+
+/**
+ * The longest feedback a person can send back with a denial. Generous: it is what they typed in the
+ * composer, and a reply refused for its length is one they have to cut by hand.
+ */
+export const EXTERNAL_APPROVAL_FEEDBACK_MAX = 4000;
+/** The most options one request can offer, and the longest id and label of each. */
+export const EXTERNAL_APPROVAL_OPTIONS_MAX = 8;
+export const EXTERNAL_APPROVAL_OPTION_ID_MAX = 80;
+export const EXTERNAL_APPROVAL_OPTION_LABEL_MAX = 80;
+/** The longest summary a request carries. */
+export const EXTERNAL_APPROVAL_SUMMARY_MAX = 200;
+/**
+ * Where the daemon cuts a summary (`claudeTarget` in `@gemies/cli`): one this long, or ending in
+ * `…`, is not the whole target.
+ */
+export const EXTERNAL_APPROVAL_DAEMON_SUMMARY_MAX = 160;
+/**
+ * The tools whose request is named completely by the one path or URL in its summary, so a session
+ * allowance on the summary covers that and nothing else. A command is not among them: the daemon
+ * collapses its whitespace, newlines included, before sending it, so two different commands can
+ * arrive as the same summary.
+ */
+export const EXTERNAL_APPROVAL_SESSION_TOOLS: readonly string[] = [
+  'Edit',
+  'MultiEdit',
+  'Write',
+  'Read',
+  'WebFetch',
+];
+
+/**
+ * One way to answer a question. `kind` is what choosing it means; `id` and `label` are the agent's
+ * own when it supplied the option, and pass through to the person and back unchanged. `label` is
+ * absent on a built-in option, which the app names in the person's language.
+ */
+export interface ExternalApprovalOption {
+  readonly id: string;
+  readonly kind: ExternalApprovalDecision;
+  readonly label?: string;
+}
+
+/**
  * The CLI asked to use a tool, or the question was closed (ADR 0043 §5). The turn waits on the
  * person until they answer in the conversation or `expiresAt` passes; then it is denied.
  */
@@ -144,6 +203,8 @@ export type ExternalApprovalEvent =
       readonly tool: string;
       readonly summary?: string;
       readonly expiresAt: string;
+      /** The agent's own options, as it offered them; absent when it offered none. */
+      readonly options?: readonly ExternalApprovalOption[];
     }
   | {
       readonly kind: 'resolved';
@@ -151,9 +212,34 @@ export type ExternalApprovalEvent =
       readonly decision: 'allow' | 'deny' | 'expired';
     };
 
-/** What the person can answer a permission question with. */
-export const EXTERNAL_APPROVAL_DECISIONS = ['allow', 'deny'] as const;
-export type ExternalApprovalDecision = (typeof EXTERNAL_APPROVAL_DECISIONS)[number];
+/**
+ * The answer as the daemon receives it. `decision` is the yes or no every daemon understands;
+ * `outcome` repeats it exactly when the person's choice was more than that (`allow_session`,
+ * `cancel`), and `optionId` and `feedback` are the agent's option and the person's words. A daemon
+ * that reads only `decision` still does the right thing.
+ */
+export interface ExternalApprovalAnswer {
+  readonly decision: 'allow' | 'deny';
+  readonly outcome?: ExternalApprovalDecision;
+  readonly optionId?: string;
+  readonly feedback?: string;
+}
+
+/**
+ * What a session allowance covers: one tool, on exactly the path or URL the person saw. Never a
+ * prefix.
+ */
+export interface ExternalApprovalGrantScope {
+  readonly tool: string;
+  readonly target: string;
+}
+
+/** Where a stored question stands: waiting, answered, timed out, or closed with the turn it belonged to. */
+export const EXTERNAL_APPROVAL_STATUSES = ['pending', 'decided', 'expired', 'ended'] as const;
+export type ExternalApprovalStatus = (typeof EXTERNAL_APPROVAL_STATUSES)[number];
+
+/** How long a session allowance lasts: a working session, not forever. */
+export const EXTERNAL_APPROVAL_GRANT_TTL_MS = 8 * 60 * 60 * 1000;
 
 /** A request id as the daemon makes it. */
 export const EXTERNAL_APPROVAL_REQUEST_ID =
@@ -271,7 +357,7 @@ export type ServerFrame =
   | { type: 'list-sessions'; requestId: string }
   | { type: 'cancel'; turnId: string }
   /** The person's answer to an `approval-request`. */
-  | { type: 'approval'; requestId: string; decision: 'allow' | 'deny' }
+  | ({ type: 'approval'; requestId: string } & ExternalApprovalAnswer)
   /** A `chatgpt` link's consent changed in Settings (ADR 0047). */
   | ({ type: 'consent' } & ChatgptConsentState)
   /**

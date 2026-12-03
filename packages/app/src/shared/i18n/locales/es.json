@@ -644,13 +644,29 @@
       "decisionFailed": "Tu decisión no se pudo guardar. Inténtalo de nuevo."
     },
     "approval": {
-      "allow": "Permitir",
-      "deny": "Denegar",
+      "bar": {
+        "more": "%{count} más esperando",
+        "replyHint": "Responde abajo para rechazar y decirle a %{agent} por qué.",
+        "title": "%{agent} espera para ejecutar %{tool}"
+      },
+      "grant": "Permitido en esta sesión — %{tool}",
+      "option": {
+        "allow": "Aprobar",
+        "allow_session": "Permitir siempre en esta sesión",
+        "cancel": "Detener",
+        "deny": "Rechazar"
+      },
+      "replyPlaceholder": "Rechaza y dile a %{agent} por qué…",
       "resolved": {
-        "allow": "%{tool}: permitido",
-        "deny": "%{tool}: denegado",
+        "allow": "%{tool}: aprobado",
+        "allow_session": "%{tool}: permitido en esta sesión",
+        "auto": "%{tool}: permitido, como indicaste para esta sesión",
+        "cancel": "%{tool}: detenido",
+        "deny": "%{tool}: rechazado",
+        "ended": "%{tool}: cerrado con el turno",
         "expired": "%{tool}: sin respuesta a tiempo"
       },
+      "revoke": "Revocar",
       "sendFailed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
       "title": "%{agent} quiere ejecutar %{tool}"
     },

@@ -7,6 +7,9 @@
  *   GET    /agents/external               the person's external agents, with live presence
  *   DELETE /agents/external/:agentId      revoke: the link dies and the daemon is cut off
  *   PUT    /agents/external/:agentId/consent   a `chatgpt` link's consent to background use (ADR 0047)
+ *   POST   /agents/external/:agentId/approvals/:requestId     answer a CLI's permission question
+ *   GET    /agents/external/:agentId/approval-grants          what was allowed for a session
+ *   DELETE /agents/external/:agentId/approval-grants/:grantId take one allowance back
  *
  * The code is the authorisation (ADR 0038). The signed-in person mints it, so it is bound to them on
  * our side; `redeem` takes no session at all, because the machine that runs it has none and must
@@ -42,12 +45,19 @@ import {
   EXTERNAL_AGENT_CLI_LABELS,
   EXTERNAL_AGENT_CLIS,
   EXTERNAL_APPROVAL_DECISIONS,
+  EXTERNAL_APPROVAL_FEEDBACK_MAX,
+  EXTERNAL_APPROVAL_OPTION_ID_MAX,
   EXTERNAL_APPROVAL_REQUEST_ID,
   EXTERNAL_CLI_SESSION_ID,
   EXTERNAL_PAIRING_TTL_MS,
   EXTERNAL_SESSION_CWD_MAX,
   type ExternalAgentCli,
 } from '../../domain/external-agent.js';
+import {
+  listApprovalGrants,
+  revokeAgentApprovalGrants,
+  revokeApprovalGrant,
+} from '../../db/agents/externalApprovalRepository.js';
 import { authenticateToken } from '../../middleware/auth.js';
 import { log } from '../../lib/logger.js';
 import { checkWindowLimit } from '../../lib/sliding-window-limiter.js';
@@ -55,6 +65,7 @@ import {
   generateExternalAgentCredential,
   hashExternalAgentCredential,
 } from '../../lib/external-agents/credential.js';
+import { decideExternalApproval } from '../../lib/external-agents/decide-approval.js';
 import { buildInvitePrompt, inviteLocaleOf } from '../../lib/external-agents/invite-prompt.js';
 import {
   generatePairingCode,
@@ -516,12 +527,21 @@ router.get(
   }),
 );
 
-const approvalSchema = z.object({ decision: z.enum(EXTERNAL_APPROVAL_DECISIONS) }).strict();
+const approvalSchema = z
+  .object({
+    decision: z.enum(EXTERNAL_APPROVAL_DECISIONS),
+    /** The agent's own option, when the question offered some; passed through as it was given. */
+    optionId: z.string().min(1).max(EXTERNAL_APPROVAL_OPTION_ID_MAX).optional(),
+    /** Words for the agent, with a denial. */
+    feedback: z.string().max(EXTERNAL_APPROVAL_FEEDBACK_MAX).optional(),
+  })
+  .strict();
 
 /**
  * The person's answer to a permission question the agent's CLI asked in a conversation (ADR 0043
- * §5). Only the agent's owner answers; the request id is the daemon's, which ignores one it never
- * asked, so an answer cannot make a CLI do what it did not ask to do.
+ * §5). Only the question's owner answers, and only with an answer it offered; the same answer sent
+ * twice is one answer (204 both times), a different one is refused (409), and a question that is no
+ * longer open reads as not found, which the app shows as timed out.
  */
 router.post(
   '/external/:agentId/approvals/:requestId',
@@ -538,9 +558,61 @@ router.post(
     if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
       return res.status(404).json({ error: 'Not found' });
     }
-    if (!(await isExternalAgentReachable(agentId)))
+    const outcome = await decideExternalApproval(
+      { agentId, requestId, ownerOxyUserId: req.user.id, answer: parsed.data },
+      { db: getDb(), reachable: isExternalAgentReachable, answer: answerExternalApproval },
+    );
+    if (outcome.status === 204) return res.status(204).end();
+    if (outcome.status === 404) return res.status(404).json({ error: 'Not found' });
+    return res.status(outcome.status).json({ error: outcome.error });
+  }),
+);
+
+const grantsQuerySchema = z.object({ conversationId: z.string().min(1).max(100) });
+
+/** What the person allowed for the rest of a conversation's session with this agent. */
+router.get(
+  '/external/:agentId/approval-grants',
+  authenticateToken,
+  route(async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+    const query = grantsQuerySchema.safeParse(req.query);
+    if (!query.success) return res.status(400).json({ error: 'invalid_request' });
+    const agentId = String(req.params.agentId);
+    const link = await findExternalLink(getDb(), agentId);
+    if (link === undefined || link.ownerOxyUserId !== req.user.id) {
       return res.status(404).json({ error: 'Not found' });
-    answerExternalApproval(agentId, requestId, parsed.data.decision);
+    }
+    const grants = await listApprovalGrants(getDb(), {
+      agentId,
+      ownerOxyUserId: req.user.id,
+      conversationId: query.data.conversationId,
+      now: new Date(),
+    });
+    res.json({
+      grants: grants.map((g) => ({
+        id: g.id,
+        tool: g.tool,
+        target: g.target,
+        createdAt: g.createdAt.toISOString(),
+        expiresAt: g.expiresAt.toISOString(),
+      })),
+    });
+  }),
+);
+
+/** Takes one session allowance back: the next such question asks again. */
+router.delete(
+  '/external/:agentId/approval-grants/:grantId',
+  authenticateToken,
+  route(async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+    const revoked = await revokeApprovalGrant(getDb(), {
+      id: String(req.params.grantId),
+      agentId: String(req.params.agentId),
+      ownerOxyUserId: req.user.id,
+    });
+    if (!revoked) return res.status(404).json({ error: 'Not found' });
     res.status(204).end();
   }),
 );
@@ -589,6 +661,10 @@ router.delete(
     disconnectExternalAgent(agentId, { reason: 'revoked' });
     // A ChatGPT connection has no agent row to delete (ADR 0047).
     if (link?.cli === 'chatgpt') return res.status(204).end();
+    // What it was allowed for a session ends with it.
+    await revokeAgentApprovalGrants(getDb(), agentId).catch((err: unknown) => {
+      log.general.error({ err, agentId }, 'Could not end the session allowances of a revoked link');
+    });
     // The agent goes too: without its link it would answer as an ordinary agent, with Alia's model.
     // It has no Oxy account to leave behind (ADR 0036).
     await deleteAgent(getDb(), agentId).catch((err: unknown) => {

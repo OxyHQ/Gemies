@@ -76,10 +76,10 @@ lists the link with `consent: { active, version, at } | null`.
   partner form.** Every safeguard here (own turns only, explicit consent, revocable, no tokens to us) is
   there to keep that case as close to "your own program" as possible.
 - The first version has no tools and no images through ChatGPT.
-- A new CHECK value on `external_agent_links.cli` and three consent columns (migration 0190, renumbered after
-  #194 and #204 landed;
+- A new CHECK value on `external_agent_links.cli` and three consent columns (migration 0191, renumbered after
+  #194, #204 and #202 landed;
   use `oxy-db-rebase-migrations` if another migration lands first).
-- The model id `computer/chatgpt` is a device model for the SDK (`isDeviceModelId`, `@gemies/sdk` 10.4.0):
+- The model id `computer/chatgpt` is a device model for the SDK (`isDeviceModelId`, `@gemies/sdk` 10.5.0):
   the composer keeps it while the daemon is connected and replaces it with `auto` when it is not.
 - `GET /local-runtimes` lists it only when it could answer, so the picker offers it only then.
 

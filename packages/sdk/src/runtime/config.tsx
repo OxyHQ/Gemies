@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { GEMIES_API_URL } from '../lib/origins';
+import type { ApprovalDecision, ApprovalDetails, ApprovalGrant } from './approvals';
 import type { AgentRun } from './types';
 import { GemieRealtimeProvider } from '../realtime/react';
 
@@ -123,13 +124,24 @@ export interface GemieRuntimeHost {
   /**
    * The person answered a coding CLI that asked for permission to run something on their own
    * computer (`alia.cli_permission_request`, ADR 0043). The host carries the answer to Gemies; the
-   * promise rejects when it could not be sent. Omitted, the request is shown with no way to answer.
+   * promise rejects when it could not be sent, and with `ApprovalExpiredError` when the question is
+   * no longer open. `details` carries the agent's own option when the person picked one, and the
+   * words that go to the agent with a denial. Omitted, the request is shown with no way to answer.
    */
-  onApprovalDecision?: (
+  onApprovalDecision?(
     requestId: string,
     agentId: string,
-    decision: 'allow' | 'deny',
-  ) => Promise<void>;
+    decision: ApprovalDecision,
+    details?: ApprovalDetails,
+  ): Promise<void>;
+  /**
+   * What the person allowed for the rest of this conversation's session with a coding CLI
+   * ("always allow this session"). Read after such an answer, and shown in the thread with a way
+   * to take each one back. Omitted, nothing is listed.
+   */
+  listApprovalGrants?(agentId: string, conversationId: string): Promise<readonly ApprovalGrant[]>;
+  /** Takes one allowance back: the next such question is asked again. */
+  revokeApprovalGrant?(agentId: string, grantId: string): Promise<void>;
   /** The agent's row in the host's list, ahead of the server: your line, then her answer. */
   onTurnPreview?: (agentId: string | null | undefined, text: string) => void;
   /**

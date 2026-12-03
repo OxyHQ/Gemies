@@ -7,16 +7,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * such instead of as a failure to retry.
  */
 
-const state = vi.hoisted(() => ({ post: vi.fn() }));
+const state = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn(), delete: vi.fn() }));
 
-vi.mock('@/shared/api/client', () => ({ default: { post: state.post } }));
+vi.mock('@/shared/api/client', () => ({
+  default: { post: state.post, get: state.get, delete: state.delete },
+}));
 // The SDK's runtime pulls in React Native; only its error class matters here.
 vi.mock('@gemies/sdk/runtime', () => ({
   ApprovalExpiredError: class ApprovalExpiredError extends Error {},
 }));
 
 import { ApprovalExpiredError } from '@gemies/sdk/runtime';
-import { decideApproval } from '@/features/chat/runtime/decide-approval';
+import {
+  decideApproval,
+  listApprovalGrants,
+  revokeApprovalGrant,
+} from '@/features/chat/runtime/decide-approval';
 
 const status = (code: number) =>
   new AxiosError('failed', 'ERR_BAD_REQUEST', undefined, undefined, {
@@ -29,6 +35,8 @@ const status = (code: number) =>
 
 beforeEach(() => {
   state.post.mockReset();
+  state.get.mockReset();
+  state.delete.mockReset();
 });
 
 describe('decideApproval', () => {
@@ -49,9 +57,35 @@ describe('decideApproval', () => {
     expect(state.post).toHaveBeenCalledWith(expect.any(String), { decision: 'deny' });
   });
 
-  it('says the question is no longer open on a 404', async () => {
-    state.post.mockRejectedValue(status(404));
-    await expect(decideApproval('r-1', 'a-1', 'allow')).rejects.toBeInstanceOf(
+  it('sends the richer answers with what goes with them, and nothing that was not given', async () => {
+    state.post.mockResolvedValue({ status: 204 });
+    await decideApproval('r-1', 'a-1', 'allow_session', { optionId: 'allow_session' });
+    expect(state.post).toHaveBeenLastCalledWith(expect.any(String), {
+      decision: 'allow_session',
+      optionId: 'allow_session',
+    });
+    await decideApproval('r-1', 'a-1', 'deny', { optionId: 'no', feedback: 'use bun' });
+    expect(state.post).toHaveBeenLastCalledWith(expect.any(String), {
+      decision: 'deny',
+      optionId: 'no',
+      feedback: 'use bun',
+    });
+    await decideApproval('r-1', 'a-1', 'cancel');
+    expect(state.post).toHaveBeenLastCalledWith(expect.any(String), { decision: 'cancel' });
+  });
+
+  it('says the question is no longer open on a 404, or answered otherwise elsewhere on a 409', async () => {
+    for (const code of [404, 409]) {
+      state.post.mockRejectedValue(status(code));
+      await expect(decideApproval('r-1', 'a-1', 'allow')).rejects.toBeInstanceOf(
+        ApprovalExpiredError,
+      );
+    }
+  });
+
+  it('does not take a refused answer for one that timed out', async () => {
+    state.post.mockRejectedValue(status(400));
+    await expect(decideApproval('r-1', 'a-1', 'allow')).rejects.not.toBeInstanceOf(
       ApprovalExpiredError,
     );
   });
@@ -63,5 +97,29 @@ describe('decideApproval', () => {
     );
     state.post.mockRejectedValue(new Error('network'));
     await expect(decideApproval('r-1', 'a-1', 'allow')).rejects.toThrow('network');
+  });
+});
+
+describe('what was allowed for the session', () => {
+  it('reads a conversation’s allowances from the agent’s own list', async () => {
+    const grants = [
+      { id: 'g1', tool: 'Edit', target: '/w/a.ts', expiresAt: '2026-12-03T18:00:00Z' },
+    ];
+    state.get.mockResolvedValue({ data: { grants } });
+    expect(await listApprovalGrants('agent 1', 'c-1')).toEqual(grants);
+    expect(state.get).toHaveBeenCalledExactlyOnceWith(
+      '/agents/external/agent%201/approval-grants',
+      {
+        params: { conversationId: 'c-1' },
+      },
+    );
+  });
+
+  it('takes one back by its id', async () => {
+    state.delete.mockResolvedValue({ status: 204 });
+    await revokeApprovalGrant('agent 1', 'g/1');
+    expect(state.delete).toHaveBeenCalledExactlyOnceWith(
+      '/agents/external/agent%201/approval-grants/g%2F1',
+    );
   });
 });

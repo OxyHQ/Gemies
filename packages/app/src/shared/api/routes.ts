@@ -71,6 +71,11 @@ export const API_ROUTES = {
       /** The person's answer to a coding CLI's question during a turn (ADR 0043 §5). */
       approval: (agentId: string, requestId: string) =>
         `/agents/external/${encodeURIComponent(agentId)}/approvals/${encodeURIComponent(requestId)}`,
+      /** What the person allowed for a conversation's session with it, and taking one back. */
+      approvalGrants: (agentId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/approval-grants`,
+      approvalGrant: (agentId: string, grantId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/approval-grants/${encodeURIComponent(grantId)}`,
     },
     get: (id: string) => `/agents/${id}`,
     create: '/agents',

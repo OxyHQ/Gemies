@@ -68,7 +68,7 @@ no account.
   resolved. A session begun in a terminal can be continued (`GET …/terminal-sessions`). The tools the
   CLI uses show in the conversation as steps (`activity`), the files an edit changed as a diff viewer
   (a standard patch per file made by `lib/external-agents/file-changes.ts`), and Claude Code's permission questions are
-  answered there (`approval-request` → card → `POST …/approvals/:requestId`); Codex keeps its sandbox.
+  answered there (`approval-request` → card and composer bar → `POST …/approvals/:requestId`, with approve, allow for the session, decline with feedback, or stop; ADR 0043 §5); Codex keeps its sandbox.
 - **Its tools over MCP (ADR 0039).** `POST /mcp/agents/:id`, opened by that credential, serves
   what `ToolPipeline.forUser` builds for its owner from its grants (connected accounts, the web…),
   without Oxy apps, hosted inference or a memory of Gemies'. The daemon hands it to each run of

@@ -1,111 +1,79 @@
+import { Button } from '@oxy.so/bloom/button';
 import { Notification } from '@oxy.so/bloom/notification';
 import { Muted } from '@oxy.so/bloom/typography';
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLabels } from '../../lib/labels';
 import {
-  ApprovalExpiredError,
-  type ApprovalDecision,
+  approvalOptionLabel,
+  orderedApprovalOptions,
   type ApprovalEntry,
-  type ApprovalOutcome,
+  type ApprovalGrant,
 } from '../../runtime/approvals';
-
-export interface ApprovalsProps {
-  readonly entries: readonly ApprovalEntry[];
-  /** Who is asking: the agent's name, as the thread names it. */
-  readonly agentName: string;
-  /**
-   * Carries the person's answer to Gemies. Rejects with `ApprovalExpiredError` when the question is
-   * no longer open. Omitted, a question is shown with no way to answer it.
-   */
-  readonly onDecide?: (entry: ApprovalEntry, decision: ApprovalDecision) => Promise<void>;
-  /** The answer is known here (the person's own, or the question closed): show it now. */
-  readonly onSettled: (requestId: string, outcome: ApprovalOutcome) => void;
-}
+import type { ApprovalActions } from '../../runtime/use-approval-actions';
 
 /**
  * A coding CLI asking its own user for permission to run something on their computer, in the
- * conversation (Gemies ADR 0043 §5): who is asking, what for, and the two answers. The CLI waits
- * for the person; once answered the card shrinks to one line saying how it ended.
+ * conversation (Gemies ADR 0043 §5): who is asking, what for, and the answers it offers. The CLI
+ * waits for the person; once answered the card shrinks to one line saying how it ended.
  *
- * This is the CLI's prompt to the person who runs it, not a permission Gemies or Oxy asks for.
+ * This is the CLI's prompt to the person who runs it, not a permission Gemies or Oxy asks for. The
+ * composer shows the same question in a compact bar; both answer through the same actions, so a
+ * question answered in one is answered in both.
  */
 export const ApprovalCards = React.memo(function ApprovalCards({
-  entries,
-  agentName,
-  onDecide,
-  onSettled,
-}: ApprovalsProps) {
+  approvals,
+}: {
+  approvals: ApprovalActions;
+}) {
   return (
     <>
-      {entries.map((entry) => (
-        <ApprovalCard
-          key={entry.requestId}
-          entry={entry}
-          agentName={agentName}
-          onDecide={onDecide}
-          onSettled={onSettled}
-        />
+      {approvals.entries.map((entry) => (
+        <ApprovalCard key={entry.requestId} entry={entry} approvals={approvals} />
+      ))}
+      {approvals.grants.map((grant) => (
+        <ApprovalGrantRow key={grant.id} grant={grant} approvals={approvals} />
       ))}
     </>
   );
 });
 
-function ApprovalCard({
-  entry,
-  agentName,
-  onDecide,
-  onSettled,
-}: {
-  entry: ApprovalEntry;
-  agentName: string;
-  onDecide: ApprovalsProps['onDecide'];
-  onSettled: ApprovalsProps['onSettled'];
-}) {
+function ApprovalCard({ entry, approvals }: { entry: ApprovalEntry; approvals: ApprovalActions }) {
   const { t } = useLabels();
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const decide = useCallback(
-    (decision: ApprovalDecision) => {
-      if (sending || !onDecide) return;
-      setSending(true);
-      setFailed(false);
-      onDecide(entry, decision).then(
-        () => onSettled(entry.requestId, decision),
-        (error: unknown) => {
-          setSending(false);
-          if (error instanceof ApprovalExpiredError) onSettled(entry.requestId, 'expired');
-          else setFailed(true);
-        },
-      );
-    },
-    [sending, onDecide, entry, onSettled],
-  );
 
   if (entry.outcome !== 'pending') {
+    const line = t(
+      entry.auto ? 'chat.approval.resolved.auto' : `chat.approval.resolved.${entry.outcome}`,
+      { tool: entry.tool },
+    );
     return (
       <View style={styles.resolved} accessibilityRole="text">
-        <Muted>{t(`chat.approval.resolved.${entry.outcome}`, { tool: entry.tool })}</Muted>
+        <Muted>{entry.feedback ? `${line} · “${entry.feedback}”` : line}</Muted>
       </View>
     );
   }
 
-  const description = [entry.summary, failed ? t('chat.approval.sendFailed') : undefined]
+  const description = [
+    entry.summary,
+    approvals.failed.has(entry.requestId) ? t('chat.approval.sendFailed') : undefined,
+  ]
     .filter(Boolean)
     .join('\n');
+  const sending = approvals.sending.has(entry.requestId);
   return (
     <Notification
       status="warning"
-      title={t('chat.approval.title', { agent: agentName, tool: entry.tool })}
+      title={t('chat.approval.title', { agent: approvals.agentName, tool: entry.tool })}
       description={description === '' ? undefined : description}
       // While an answer is on its way there is nothing to press: a second tap must not send another.
       actions={
-        onDecide && !sending
-          ? [
-              { label: t('chat.approval.deny'), onPress: () => decide('deny') },
-              { label: t('chat.approval.allow'), onPress: () => decide('allow') },
-            ]
+        approvals.canAnswer && !sending
+          ? orderedApprovalOptions(entry.options).map((option) => ({
+              label: approvalOptionLabel(option, t),
+              onPress: () => void approvals.decide(entry, option.kind, { optionId: option.id }),
+              ...(option.kind === 'allow' ? {} : { appearance: 'subtle' as const }),
+              ...(option.kind === 'cancel' ? { tone: 'danger' as const } : {}),
+            }))
           : undefined
       }
       dismissible={false}
@@ -113,6 +81,40 @@ function ApprovalCard({
   );
 }
 
+/** What the person allowed for the session, with the way to take it back. */
+function ApprovalGrantRow({
+  grant,
+  approvals,
+}: {
+  grant: ApprovalGrant;
+  approvals: ApprovalActions;
+}) {
+  const { t } = useLabels();
+  return (
+    <View style={styles.grant}>
+      <Muted style={styles.grantText} numberOfLines={1}>
+        {`${t('chat.approval.grant', { tool: grant.tool })}: ${grant.target}`}
+      </Muted>
+      <Button
+        size="xs"
+        appearance="plain"
+        tone="neutral"
+        onPress={() => void approvals.revokeGrant(grant.id)}
+      >
+        {t('chat.approval.revoke')}
+      </Button>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   resolved: { paddingHorizontal: 16, paddingVertical: 4 },
+  grant: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 2,
+  },
+  grantText: { flexShrink: 1 },
 });

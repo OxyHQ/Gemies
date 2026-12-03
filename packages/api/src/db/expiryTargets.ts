@@ -49,6 +49,7 @@ import { apiKeyUsage } from './schema/telemetry';
 import { oxyFileEvents } from './schema/oxy-files';
 import { chatTurnControls } from './schema/chat-turn-controls';
 import { externalAgentPairings, externalAgentToolCalls } from './schema/external-agents';
+import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
 import { chatHostResults } from './schema/chat-host-results';
 import { accountEvents } from './schema/realtime';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
@@ -79,6 +80,20 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: 90 * DAY,
     reason:
       "An external agent's tool calls (name, risk, outcome, duration; no arguments or results): the audit of its MCP lane for a quarter.",
+  },
+  {
+    table: externalApprovalRequests,
+    column: externalApprovalRequests.createdAt,
+    retentionSeconds: 30 * DAY,
+    reason:
+      "A CLI's permission questions (tool, command or path, the person's answer and words): kept a month for the conversation's record, then gone.",
+  },
+  {
+    table: externalApprovalGrants,
+    column: externalApprovalGrants.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Session allowances past their own deadline; one that is read already refuses an expired row, this removes it.',
   },
   {
     table: chatTurnControls,

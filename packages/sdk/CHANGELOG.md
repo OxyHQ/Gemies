@@ -1,10 +1,45 @@
 # @gemies/sdk
 
-## 10.4.0
+## 10.5.0
 
 `isDeviceModelId` also accepts `computer/<model>`, the ChatGPT on the person's own computer that
 Gemies lists with their device models when it is switched on and its daemon is connected: it is
 kept as the choice while connected and replaced by `auto` when it is not, like a `local/` model.
+
+## 10.4.0
+
+### Richer answers to a coding CLI's permission questions
+
+A coding CLI (ADR 0043 §5) asks to run something on the person's computer and the turn waits. The
+question now offers more than allow and deny, and shows in two places that answer together.
+
+- **Decisions.** `ApprovalDecision` is `allow`, `allow_session` (this tool on this exact path or
+  URL, for the rest of the conversation's session; offered only where the server can scope it, so
+  not for shell commands today), `deny` and `cancel` (deny, and stop the turn).
+  A denial can carry `feedback`, words the agent is told. When the agent supplies its own options
+  (`ApprovalOption`), their ids and labels are shown and sent back unchanged (`optionId`); the
+  built-in ones are named in English and Spanish (`chat.approval.option.*`). Every question can be
+  declined.
+- **In the thread and above the composer.** The timeline's card lists the answers; the composer docks
+  a compact `ApprovalBar` (who is waiting, what they would run, the answers), and on web `Y` approves,
+  `A` allows for the session and `N` declines, once per press, only on the chat on screen and except
+  while typing. Both answer through
+  one `useApprovalActions`, so an answer is sent once however many places show the question.
+- **A reply declines.** While a question waits, text typed in the composer and sent declines it and
+  goes to the agent as the feedback. The field's placeholder and the bar say so; Stop gives way to
+  send while there are words to send, and comes back when there are none.
+- **Nothing stays open.** When a turn ends — answered, stopped, failed, the connection lost — every
+  question still waiting is settled (`ended`, or `cancel` when the person stopped it), so no card
+  stays pressable for a request nobody waits on. A question answered by the person's earlier
+  "allow for this session" reads as such (`auto`).
+- **Host.** `onApprovalDecision(requestId, agentId, decision, details?)` takes the wider decision
+  and `{ optionId, feedback }`; it rejects with `ApprovalExpiredError` for a question no longer open
+  (a 404, or a 409 for one answered differently elsewhere). New optional `listApprovalGrants` and
+  `revokeApprovalGrant` let the thread list what was allowed for the session and take each back;
+  without them nothing is listed. A host written against 10.3 keeps compiling and carries the wider
+  decisions to Gemies as they are; it forwards no `details` until it takes them.
+- `chat.approval.allow` and `chat.approval.deny` are gone (use `chat.approval.option.allow` and
+  `chat.approval.option.deny`); `stillPending` is gone, since a new turn starts with none.
 
 ## 10.3.0
 

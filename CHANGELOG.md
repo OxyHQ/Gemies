@@ -10,11 +10,11 @@ All notable changes to Alia are documented here.
   `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
   on the person's computer and answers their own one-to-one chat turns with their own plan, with
   explicit, revocable consent; Settings gets the "ChatGPT (your computer)" card; `computer/chatgpt`
-  is offered in the model picker only while it can answer. Migration 0190.
+  is offered in the model picker only while it can answer. Migration 0191.
 - `@gemies/cli` 1.7.0: `gemies consent`, `gemies logs`, a status file the service writes (`connect`
   and `status` read it, not the log), the exact `enable-linger` command and a linger check in
   `status`, old Codea 3.x pairings listed with their fix. `THIRD_PARTY_NOTICES.md` ships with it.
-- `@gemies/sdk` 10.4.0: `computer/<model>` is a device model.
+- `@gemies/sdk` 10.5.0: `computer/<model>` is a device model.
 
 ### Changed
 

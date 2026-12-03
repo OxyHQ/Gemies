@@ -8,7 +8,11 @@ import { useMemo, useRef } from 'react';
 import { useCreditsFallbackStore } from '@/features/billing/runtime/credits-fallback-store';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
 import { parseContextUsage } from '@/features/chat/model/context-usage';
-import { decideApproval } from '@/features/chat/runtime/decide-approval';
+import {
+  decideApproval,
+  listApprovalGrants,
+  revokeApprovalGrant,
+} from '@/features/chat/runtime/decide-approval';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useModelStore } from '@/features/chat/runtime/model-store';
 import { refreshMyAgents } from '@/shared/api/account-data';
@@ -108,6 +112,8 @@ export function useAliaHost(): GemieRuntimeHost {
         useUIStore.getState().openAgentPanel(turnId, agentId, conversationId),
       // A coding CLI asked its user for permission mid-turn; the answer goes to Gemies.
       onApprovalDecision: decideApproval,
+      listApprovalGrants,
+      revokeApprovalGrant,
       onTurnPreview: previewAgentRow,
       // The work of a turn is read in the right panel. A running turn's first tool opens it only
       // while nothing else is open: a reader who has the canvas up keeps it.

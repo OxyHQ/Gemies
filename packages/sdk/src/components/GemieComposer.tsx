@@ -106,6 +106,11 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   suggestions?: GemieComposerSuggestions<T>;
   /** What Alia is waiting on, docked above the composer. */
   questions?: GemieComposerQuestions;
+  /**
+   * A coding CLI's permission question (`ApprovalBar`), docked above the composer beside the
+   * questions: where the person is about to type the reply that declines it.
+   */
+  approval?: ReactNode;
   /** The tab on the card's top edge (`ComposerPanelStatusTab`). */
   status?: ReactNode;
   /** Drawn where send would be while there is nothing to send (voice mode). */
@@ -151,6 +156,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   attachmentKinds,
   suggestions,
   questions,
+  approval,
   status,
   emptyAction,
   accessory,
@@ -301,6 +307,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
           {labels.dictationRemaining(remainingSeconds)}
         </Text>
       ) : null}
+      {approval}
       {questions && questions.items.length > 0 ? (
         // Beside the loader, not through the pill's `question` slot: the light traces the box it
         // wraps, so a question inside it would be ringed too.

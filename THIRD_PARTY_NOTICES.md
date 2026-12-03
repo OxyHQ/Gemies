@@ -42,6 +42,13 @@ uses these libraries, none of them modified, and adapts code from T3 Code:
 
 ## T3 Code
 
+The approval decision model of a coding CLI's permission questions (`packages/sdk/src/runtime/approvals.ts`,
+`packages/sdk/src/components/ApprovalBar.tsx`, `packages/api/src/lib/external-agents/approvals.ts`) adapts
+the design of T3 Code's approval prompts: the decisions approve, decline, cancel and "always allow this
+session"; an agent's own option ids and labels passed through unchanged while built-in labels are
+translated; every request can be declined; and the layout of the decline and approve actions beside the
+secondary ones. The same license applies; no T3 Code source is vendored for it.
+
 The patch normaliser (`packages/api/src/lib/external-agents/file-changes.ts`, after
 `apps/web/src/lib/toolCallDiff.ts`) and the diff worker pool
 (`packages/app/src/features/chat/ui/diff/diff-worker-pool.web.ts`, after
