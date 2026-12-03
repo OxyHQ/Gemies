@@ -12,6 +12,10 @@ import { GemieRuntimeProvider } from '../../../sdk/src/runtime/config';
 import type { Message } from '../../../sdk/src/runtime/types';
 import { ExchangeThread } from '../../../sdk/src/components/thread/ExchangeThread';
 import { GemieThread } from '../../../sdk/src/components/thread/GemieThread';
+import {
+  GemieExchangeFrame,
+  GemieExchangeTranscript,
+} from '../../../sdk/src/components/GemieBetweenGemies';
 import { useMessageSelection } from '../../../sdk/src/components/thread/MessageSelection';
 import { MessageSelectionContext } from '../../../sdk/src/components/thread/message-selection-context';
 
@@ -38,13 +42,39 @@ const messages: Message[] = Array.from({ length: 1000 }, (_, index) => ({
 }));
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const offline = 'http://127.0.0.1:1';
-type Renderer = 'Fabric' | 'Compose';
+type Renderer = 'Fabric' | 'Compose' | 'Exchange';
 
 function History({ renderer, id }: { renderer: Renderer; id: number }) {
   const ref = useRef<AiChatThreadHandle | null>(null);
   const conversationId = `profile-local-${id}`;
   const selection = useMessageSelection(conversationId, messages);
   const [author, setAuthor] = useState('');
+  const [pageStart, setPageStart] = useState(998);
+  if (renderer === 'Exchange') {
+    return (
+      <GemieExchangeFrame>
+        <Text>Loaded {messages.length - pageStart} local messages</Text>
+        {author ? <Text>Local author {author}</Text> : null}
+        <GemieExchangeTranscript
+          title="Local gemies"
+          conversationId={conversationId}
+          onBack={() => undefined}
+          onOpenDirectChat={({ id }) => setAuthor(id)}
+          messages={messages.slice(pageStart)}
+          history={{
+            messages: [],
+            loading: false,
+            ...(pageStart
+              ? {
+                  before: String(pageStart),
+                  loadMore: () => setPageStart((value) => Math.max(0, value - 50)),
+                }
+              : {}),
+          }}
+        />
+      </GemieExchangeFrame>
+    );
+  }
   const Thread = renderer === 'Fabric' ? GemieThread : ExchangeThread;
   return (
     <MessageSelectionContext.Provider value={selection}>
@@ -70,7 +100,7 @@ function Trial() {
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', marginTop: 12 }}>
-        {(['Fabric', 'Compose'] as const).map((name) => (
+        {(['Fabric', 'Compose', 'Exchange'] as const).map((name) => (
           <Button
             key={name}
             title={name}

@@ -59,6 +59,8 @@ class ExchangeViewportTest {
         val selected = mutableStateOf(setOf<String>())
         val authors = mutableListOf<String>()
         val copied = mutableListOf<String>()
+        val requested = mutableListOf<String>()
+        val boundary = mutableStateOf<String?>("first-page")
         var lineHeightPx = 0f
         compose.setContent {
             CompositionLocalProvider(
@@ -80,6 +82,8 @@ class ExchangeViewportTest {
                     onPosition = {},
                     avatar = { Box(Modifier.size(20.dp)) },
                     modifier = Modifier.size(340.dp, 420.dp),
+                    oldestPageKey = boundary.value,
+                    onOlder = { requested.add(it) },
                 )
             }
         }
@@ -118,6 +122,13 @@ class ExchangeViewportTest {
         compose.onNodeWithContentDescription("Select Message 3").assertIsOn()
         compose.onNodeWithContentDescription("Select Message 4").performClick()
         compose.runOnIdle { assertEquals(setOf("id-3"), selected.value) }
+        list.performScrollToIndex(data.value.lastIndex)
+        compose.runOnIdle { assertEquals(listOf("first-page"), requested) }
+        compose.runOnIdle { boundary.value = null }
+        compose.runOnIdle { boundary.value = "first-page" }
+        compose.runOnIdle { assertEquals(listOf("first-page"), requested) }
+        compose.runOnIdle { boundary.value = "prior-page" }
+        compose.runOnIdle { assertEquals(listOf("first-page", "prior-page"), requested) }
     }
 
     @Test

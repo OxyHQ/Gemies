@@ -79,6 +79,7 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
     var suppliedRows by mutableStateOf<ReadableArray?>(null)
     var selected by mutableStateOf(emptySet<String>())
     var labels by mutableStateOf(ExchangeLabels("", "", "", ""))
+    var oldestPageKey by mutableStateOf<String?>(null)
     var canOpenAuthor by mutableStateOf(false)
     var still by mutableStateOf(false)
     var dark by mutableStateOf(false)
@@ -206,12 +207,18 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
                         }
                     }
             }
-        val authors = portraits
-        // Showing the row requires the character's real first frame, including on a clean install.
-        if (authors.values.any { it.still == null }) return
+        // Parsing the first frame of a newly paged author must not tear down the
+        // previous LazyListState or temporarily replace an existing portrait.
+        val pendingAuthors = portraits
+        val lastReady = remember { arrayOfNulls<Pair<List<ExchangeRow>, Map<String, Portrait>>>(1) }
+        val names =
+            remember(rows) { rows.mapNotNull { it.authorId.takeIf(String::isNotEmpty) }.toSet() }
+        val ready = names.all { pendingAuthors[it]?.still != null }
+        val display = if (ready) rows to pendingAuthors else lastReady[0] ?: return
+        if (ready) SideEffect { lastReady[0] = display }
         BloomThemeProvider(dark = dark, colors = colors) {
             ExchangeViewport(
-                rows,
+                display.first,
                 selected,
                 labels,
                 initial,
@@ -220,8 +227,10 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
                 onCopy = { emit("copy", it) },
                 onSelect = { emit("select", it) },
                 onPosition = { emit("position", it.id, it) },
-                avatar = { PortraitArt(authors[it]) },
+                avatar = { PortraitArt(display.second[it]) },
                 modifier = Modifier.fillMaxSize(),
+                oldestPageKey = oldestPageKey,
+                onOlder = { emit("older", it) },
             )
         }
     }
@@ -274,6 +283,11 @@ internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
                     value.getString("select").orEmpty(),
                     value.getString("preview").orEmpty(),
                 )
+    }
+
+    @ReactProp(name = "oldestPageKey")
+    fun oldestPageKey(view: ExchangeHost, value: String?) {
+        view.oldestPageKey = value
     }
 
     @ReactProp(name = "canOpenAuthor")

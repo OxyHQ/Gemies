@@ -6,7 +6,15 @@ import {
 import { Screen, useScreenContext } from '@oxy.so/bloom/screen';
 import { usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
 import { useColorTokens, useTheme } from '@oxy.so/bloom/theme';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   findNodeHandle,
   type NativeSyntheticEvent,
@@ -39,17 +47,26 @@ interface HostProps extends ViewProps {
   dark: boolean;
   themeColors: string;
   initialPosition?: Position;
+  oldestPageKey?: string;
   onExchangeIntent: (event: NativeSyntheticEvent<Intent>) => void;
 }
 
-// The development build compares the two renderers on an actual exchange before promoting it.
 type ExchangeHostComponent = ReturnType<typeof requireNativeComponent<HostProps>>;
 const Viewport = UIManager.hasViewManagerConfig('GemiesExchangeViewport')
   ? requireNativeComponent<HostProps>('GemiesExchangeViewport')
   : null;
 
-export function CompiledExchangePreview(props: GemieThreadProps) {
-  if (!Viewport || !props.readOnly) return <GemieThread {...props} />;
+export function NativeExchangeThread(props: GemieThreadProps) {
+  if (
+    !Viewport ||
+    typeof loadNativeAvatarRest !== 'function' ||
+    !props.readOnly ||
+    props.history?.messages.length ||
+    props.focusCursor ||
+    props.jumpTo ||
+    props.highlightedId
+  )
+    return <GemieThread {...props} />;
   return <CompiledExchange key={props.conversationId} {...props} Viewport={Viewport} />;
 }
 
@@ -57,7 +74,8 @@ function CompiledExchange({
   Viewport,
   ...props
 }: GemieThreadProps & { Viewport: ExchangeHostComponent }) {
-  const { messages, onOpenDirectChat } = props;
+  const { messages, onOpenDirectChat, history } = props;
+  const boundary = history?.loadMore && !history.loading ? history.before : undefined;
   const screen = useScreenContext();
   const { t, locale } = useLabels();
   const { isDark } = useTheme();
@@ -80,6 +98,9 @@ function CompiledExchange({
   // A descriptor belongs to a recipe, independent of how many segments its author sent.
   const empty = messages.length === 0;
   const eligible = data !== null;
+  useEffect(() => {
+    if (!eligible) setFallback(true);
+  }, [eligible]);
   const recipes = useMemo(
     () =>
       JSON.stringify(
@@ -115,6 +136,7 @@ function CompiledExchange({
       current = false;
     };
   }, [recipes, motion, fallback, eligible, empty]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pending loads belong to the current recipes, renderer and motion setting.
   useEffect(
     () => () => {
       for (const job of jobs.values()) job.abort();
@@ -132,6 +154,11 @@ function CompiledExchange({
       ),
     [descriptors],
   );
+  const ready = descriptors?.recipes === recipes && data !== null;
+  const lastReadyRows = useRef<readonly ExchangeRowData[]>([]);
+  useLayoutEffect(() => {
+    if (ready) lastReadyRows.current = data.rows;
+  }, [data, ready]);
   const labels = useMemo(
     () => ({
       actions: t('chat.moreActions'),
@@ -157,6 +184,10 @@ function CompiledExchange({
   const intent = useCallback(
     ({ nativeEvent: event }: NativeSyntheticEvent<Intent>) => {
       const { id, name } = event;
+      if (name === 'older') {
+        if (boundary && id === boundary) history?.loadMore?.();
+        return;
+      }
       const part = data?.parts.get(id);
       if (
         part &&
@@ -210,7 +241,7 @@ function CompiledExchange({
       };
       void descriptor.loadLoop(job.signal).then(deliver, () => deliver(null));
     },
-    [data, descriptors, jobs, motion, openAuthor, selection, t],
+    [boundary, data, descriptors, history, jobs, motion, openAuthor, selection, t],
   );
 
   if (!selection || fallback || data === null) {
@@ -218,18 +249,20 @@ function CompiledExchange({
     return (
       <GemieThread
         {...props}
-        focusCursor={saved && !saved.atEnd ? saved.messageId : props.focusCursor}
+        jumpTo={saved && !saved.atEnd ? { id: saved.messageId, request: 1 } : props.jumpTo}
       />
     );
   }
   if (!data.rows.length) return <GemieThread {...props} />;
-  if (descriptors?.recipes !== recipes)
-    return <GemieThread {...props} messages={[]} conversationLoading />;
+  // A newly paged author may still be loading their genuine first frame. The
+  // prior viewport stays mounted and keeps its scroll state until that author is ready.
+  const visibleRows = ready ? data.rows : lastReadyRows.current;
+  if (!visibleRows.length) return <GemieThread {...props} messages={[]} conversationLoading />;
   const viewport = (
     <Viewport
       ref={view}
       style={{ flex: 1 }}
-      rows={data.rows}
+      rows={visibleRows}
       portraits={portraits}
       selectedIds={selectedIds}
       labels={labels}
@@ -238,6 +271,7 @@ function CompiledExchange({
       dark={isDark}
       themeColors={themeColors}
       initialPosition={position.current}
+      oldestPageKey={boundary}
       onExchangeIntent={intent}
     />
   );

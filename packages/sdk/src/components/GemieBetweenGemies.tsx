@@ -5,14 +5,16 @@ import type { AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Text } from '@oxy.so/bloom/typography';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { IDLE_INTENSITY } from '../hooks/useAmbientWave';
 import { BubblesProvider } from '../lib/bubbles';
 import { useLabels } from '../lib/labels';
 import { type GemieChatParticipants, participantOf } from '../lib/participants';
 import type { GemieRuntimeHost } from '../runtime/config';
-import { useConversation, useGemieExchange } from '../runtime/conversations';
+import { useGemieExchange } from '../runtime/conversations';
+import { mergeExchangeHead } from '../runtime/message-history';
+import { useOxy } from '@oxy.so/services/ui/client';
 import type { GemieExchangeAddress } from '../runtime/gemie-conversations';
 import { useRealtimeEvent } from '../realtime/react';
 import type { RoomEvent } from '../runtime/room-events';
@@ -23,6 +25,7 @@ import { AmbientField } from './AmbientField';
 import { GemieConversationFrame } from './GemieConversationFrame';
 import { gemieParticipantsTitle } from './GemieParticipants';
 import { ExchangeThread } from './thread/ExchangeThread';
+import type { GemieThreadProps } from './thread/GemieThread';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 
 export interface GemieBetweenGemiesProps extends GemieExchangeAddress {
@@ -83,10 +86,11 @@ export function GemieExchangeFrame({
  * own (a route to the conversation), where it is the whole page.
  */
 export function GemieBetweenGemies({ surface = true, ...props }: GemieBetweenGemiesProps) {
-  // Switching exchanges starts a new ledger while the standalone frame is retained.
+  const { user } = useOxy();
+  // Switching accounts or exchanges starts a new ledger while the standalone frame is retained.
   const transcript = (
     <ConversationBetweenGemies
-      key={JSON.stringify([props.conversationId, props.chainId])}
+      key={JSON.stringify([user?.id, props.conversationId, props.chainId])}
       {...props}
     />
   );
@@ -99,15 +103,31 @@ function ConversationBetweenGemies({
   onBack,
   onOpenDirectChat,
 }: GemieBetweenGemiesProps) {
-  const pair = useConversation(chainId === undefined ? conversationId : undefined);
-  const exchange = useGemieExchange(chainId === undefined ? undefined : conversationId, chainId);
   const {
     value: data,
     status,
     isLoading,
     isFetching,
     refresh,
-  } = chainId === undefined ? pair : exchange;
+  } = useGemieExchange(conversationId, chainId, false, null);
+  const confirmed = useRef(new Set<string>());
+  const previousHead = useRef<string[]>([]);
+  const requested = useRef<string | undefined>(undefined);
+  const [pageRequest, setPageRequest] = useState<string>();
+  const [olderCursor, setOlderCursor] = useState<string | null>();
+  const page = useGemieExchange(
+    pageRequest ? conversationId : undefined,
+    chainId,
+    false,
+    pageRequest,
+  );
+  const next = olderCursor === undefined ? data?.nextCursor : olderCursor;
+  const pageFailed = !!pageRequest && page.status === 'error' && !page.isFetching;
+  const loadOlder = useCallback(() => {
+    if (!next || requested.current) return;
+    requested.current = next;
+    setPageRequest(next);
+  }, [next]);
   const read = data?.messages;
   const loading = read === undefined && (isLoading || isFetching || status === 'idle');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -121,18 +141,47 @@ function ConversationBetweenGemies({
   }, [refresh]);
   useEffect(() => {
     if (!read) return;
-    const stored = new Set(read.map(({ id }) => id));
-    setMessages((current) => [
-      ...read,
-      // The snapshot can predate a reply that already finished on the socket.
-      ...current.filter((message) => !stored.has(message.id)),
-    ]);
+    const ids = read.map(({ id }) => id);
+    const listed = new Set(ids);
+    const previous = confirmed.current;
+    const restart =
+      previousHead.current.length > 0 && !previousHead.current.some((id) => listed.has(id));
+    if (restart) {
+      // A whole head window changed while the exchange was away. Page again from
+      // the new snapshot; retaining an old prefix would silently leave a gap.
+      requested.current = undefined;
+      setPageRequest(undefined);
+      setOlderCursor(undefined);
+      confirmed.current = new Set();
+    }
+    previousHead.current = ids;
+    for (const id of ids) confirmed.current.add(id);
+    setMessages((current) =>
+      mergeExchangeHead(restart ? current.filter((row) => !previous.has(row.id)) : current, read),
+    );
   }, [read]);
+  useEffect(() => {
+    const earlier = page.value?.messages;
+    if (!pageRequest || requested.current !== pageRequest || !earlier) return;
+    requested.current = undefined;
+    for (const row of earlier) confirmed.current.add(row.id);
+    setMessages((current) => {
+      const seen = new Set(current.map(({ id }) => id));
+      return [...earlier.filter(({ id }) => !seen.has(id)), ...current];
+    });
+    setOlderCursor(
+      page.value?.nextCursor === pageRequest ? null : (page.value?.nextCursor ?? null),
+    );
+    setPageRequest(undefined);
+  }, [pageRequest, page.value]);
   useRoomEvents(conversationId, ledger, setMessages, undefined, chainId);
   useRealtimeEvent('room', (frame) => {
-    if (chainId === undefined) return;
     const event = frame.data as RoomEvent;
-    if (event.conversationId !== conversationId || event.chainId !== chainId) return;
+    if (
+      event.conversationId !== conversationId ||
+      (chainId !== undefined && event.chainId !== chainId)
+    )
+      return;
     if (event.event === 'alia.agent_start' || event.event === 'group.idle') void refresh();
   });
 
@@ -156,6 +205,13 @@ function ConversationBetweenGemies({
       onBack={onBack}
       onOpenDirectChat={onOpenDirectChat}
       loading={loading}
+      history={{
+        messages: [],
+        before: next ?? undefined,
+        loading: !!pageRequest && !pageFailed,
+        ...(next && !pageFailed ? { loadMore: loadOlder } : {}),
+      }}
+      onRetryHistory={pageFailed ? () => void page.refresh() : undefined}
       onRetry={failed ? () => void refresh() : undefined}
     />
   );
@@ -170,6 +226,8 @@ interface GemieExchangeTranscriptProps {
   onOpenDirectChat?: GemieRuntimeHost['openDirectChat'];
   loading?: boolean;
   onRetry?: () => void;
+  history?: GemieThreadProps['history'];
+  onRetryHistory?: () => void;
   testID?: string;
 }
 
@@ -183,6 +241,8 @@ export function GemieExchangeTranscript({
   onOpenDirectChat,
   loading = false,
   onRetry,
+  history,
+  onRetryHistory,
   testID = 'gemie-conversation',
 }: GemieExchangeTranscriptProps) {
   const styles = useStyles();
@@ -213,6 +273,7 @@ export function GemieExchangeTranscript({
             />
           )}
           <Text style={styles.footnote}>{t('chat.betweenGemiesNotice')}</Text>
+          {onRetryHistory ? <Button onPress={onRetryHistory}>{t('chat.retry')}</Button> : null}
           {onRetry !== undefined ? (
             <View style={styles.failure} testID="gemie-conversation-error">
               <Text accessibilityRole="alert">{t('chat.betweenGemiesLoadFailed')}</Text>
@@ -221,6 +282,7 @@ export function GemieExchangeTranscript({
           ) : (
             <BubblesProvider value>
               <ExchangeThread
+                history={history}
                 messages={messages}
                 conversationId={conversationId}
                 isLoading={false}

@@ -321,32 +321,38 @@ export const conversation = source(ConversationMessages, {
 export interface GemieExchange extends Conversation {
   /** Confirmed count from the collapsed read. */
   messageCount?: number;
+  /** Start of the available page, or null at the beginning of the exchange. */
+  nextCursor?: string | null;
 }
 
 export function gemieExchangeKey(
   id: string,
   chainId: string | undefined,
   summary: boolean,
+  before?: string | null,
 ): string {
-  return JSON.stringify([id, chainId, summary]);
+  return JSON.stringify(
+    before === undefined ? [id, chainId, summary] : [id, chainId, summary, before],
+  );
 }
 
 /** Latest count for a collapsed exchange, or its transcript when the reader opens it. */
 export const gemieExchange = answerSource<
-  [ConversationsClient, string, string | undefined, boolean],
+  [ConversationsClient, string, string | undefined, boolean, string | null | undefined],
   GemieExchange
 >('gemies.exchange', {
   ...gemieRead,
-  key: (_client, id, chainId, summary) => gemieExchangeKey(id, chainId, summary),
+  key: (_client, id, chainId, summary, before) => gemieExchangeKey(id, chainId, summary, before),
   stale: FIVE_MINUTES,
   retry: 0,
-  load: async ({ signal }, client, id, chainId, summary) => {
+  load: async ({ signal }, client, id, chainId, summary, before) => {
     const { data } = await client.api.get<
-      ApiConversation & { messageCount?: number; chainId?: string }
+      ApiConversation & { messageCount?: number; chainId?: string; nextCursor?: string | null }
     >(API_ROUTES.conversations.get(id), {
       signal,
       params: {
         ...(summary ? { summary: '1' } : {}),
+        ...(before === undefined ? {} : { exchangeLimit: 50, ...(before && { before }) }),
         ...(chainId === undefined ? {} : { chainId }),
       },
     });
