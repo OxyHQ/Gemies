@@ -113,7 +113,9 @@ internal class ChatPollHost(react: ThemedReactContext) : GemieComposeHost(react)
 }
 
 internal class ChatPollManager : SimpleViewManager<ChatPollHost>() {
-    override fun getName() = "GemiesChatPoll"
+    companion object { const val NAME = "GemiesChatPoll" }
+
+    override fun getName() = NAME
     override fun createViewInstance(context: ThemedReactContext) = ChatPollHost(context)
     override fun getExportedCustomDirectEventTypeConstants() = mapOf(
         "topPollVote" to mapOf("registrationName" to "onPollVote"),

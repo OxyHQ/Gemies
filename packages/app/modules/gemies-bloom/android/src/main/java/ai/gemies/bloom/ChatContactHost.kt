@@ -101,7 +101,9 @@ internal class ChatContactHost(react: ThemedReactContext) : GemieComposeHost(rea
 }
 
 internal class ChatContactManager : SimpleViewManager<ChatContactHost>() {
-    override fun getName() = "GemiesChatContact"
+    companion object { const val NAME = "GemiesChatContact" }
+
+    override fun getName() = NAME
     override fun createViewInstance(react: ThemedReactContext) = ChatContactHost(react)
     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
         mutableMapOf("topContactPress" to mapOf("registrationName" to "onContactPress"),

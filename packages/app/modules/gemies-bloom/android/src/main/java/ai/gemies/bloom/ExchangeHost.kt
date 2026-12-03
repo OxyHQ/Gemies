@@ -208,7 +208,9 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
 }
 
 internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
-    override fun getName() = "GemiesExchangeViewport"
+    companion object { const val NAME = "GemiesExchangeViewport" }
+
+    override fun getName() = NAME
 
     override fun createViewInstance(react: ThemedReactContext) = ExchangeHost(react)
 
