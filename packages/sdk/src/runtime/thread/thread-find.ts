@@ -1,6 +1,8 @@
 import { messageText, questionParts } from '../../lib/content-utils';
 import type { Message } from '../types';
 import { fileChangeName } from './file-changes';
+import { matchingMessages, threadTurnPreviews } from './thread-find.generated';
+export { stepMatch, type ThreadTurn } from './thread-find.generated';
 
 /**
  * Finding words in the open thread, and the turns it can be jumped between, as data.
@@ -8,17 +10,6 @@ import { fileChangeName } from './file-changes';
  * Both read only the rows already loaded, which includes those above the mounted window
  * (`timeline.ts`) but not history the thread has not paged in yet.
  */
-
-/** A turn of the thread, as the jump list names it: the person's message that opened it. */
-export interface ThreadTurn {
-  /** The id of the person's message, which is the row a jump lands on. */
-  id: string;
-  /** Its first words, on one line. Empty for a turn that was only attachments. */
-  preview: string;
-}
-
-/** How much of a question the jump list shows. */
-const PREVIEW_LENGTH = 120;
 
 const FENCE = /^[ \t]*(```|~~~).*$/;
 const BLOCK_TAG =
@@ -81,22 +72,32 @@ function fold(text: string): string {
     .toLowerCase();
 }
 
-/** The ids of the messages whose visible words contain `query`, in reading order. */
-export function findMatches(rows: readonly Message[], query: string): string[] {
+// A streamed token replaces its message. Unchanged messages keep their folded text,
+// even when a new transcript array arrives or the user types a different query.
+const folded = new WeakMap<Message, string>();
+function searchableText(message: Message): string {
+  const cached = folded.get(message);
+  if (cached !== undefined) return cached;
+  const text = fold(visibleText(message));
+  folded.set(message, text);
+  return text;
+}
+
+// Setting the query, rendering the count, and stepping to the next match use the same
+// result. Keep only the last query per immutable transcript and let it go with the rows.
+const lastSearch = new WeakMap<readonly Message[], { query: string; ids: readonly string[] }>();
+const noMatches: readonly string[] = [];
+
+export function findMatches(rows: readonly Message[], query: string): readonly string[] {
   const wanted = fold(query.replace(/\s+/g, ' ').trim());
-  if (wanted === '') return [];
-  return rows.filter((row) => fold(visibleText(row)).includes(wanted)).map((row) => row.id);
+  if (wanted === '') return noMatches;
+  const cached = lastSearch.get(rows);
+  if (cached?.query === wanted) return cached.ids;
+  const ids = matchingMessages(rows, wanted, (index) => searchableText(rows[index]!));
+  lastSearch.set(rows, { query: wanted, ids });
+  return ids;
 }
 
-/** The index `delta` steps from `index` among `count` matches, wrapping at both ends. */
-export function stepMatch(index: number, delta: 1 | -1, count: number): number {
-  if (count === 0) return -1;
-  return (index + delta + count) % count;
-}
-
-/** The thread's turns, one per message of the person's, in reading order. */
-export function threadTurns(rows: readonly Message[]): ThreadTurn[] {
-  return rows
-    .filter((row) => row.role === 'user')
-    .map((row) => ({ id: row.id, preview: visibleText(row).slice(0, PREVIEW_LENGTH) }));
+export function threadTurns(rows: readonly Message[]) {
+  return threadTurnPreviews(rows, (index) => visibleText(rows[index]!));
 }

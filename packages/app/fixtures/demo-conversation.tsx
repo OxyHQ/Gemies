@@ -398,7 +398,9 @@ function DemoThread({
   const { listRef, openReply, targetProps, navigating } = useReplyTarget(threadRef);
   const { isDark } = useTheme();
   const silent = useSharedValue(0);
+  const ambientPaused = voice.isActive && lead.id !== ALIA_GEMIE_ID;
   const wave = useAmbientWave({
+    paused: ambientPaused,
     isGenerating: busy,
     isTTSPlaying: false,
     ttsWaveAmplitude: silent,
@@ -523,7 +525,7 @@ function DemoThread({
             agentState={wave.agentState}
             intensity={wave.intensity}
             isDarkMode={isDark}
-            paused={voice.isActive && lead.id !== ALIA_GEMIE_ID}
+            paused={ambientPaused}
           />
         }
         readOnlyContent={

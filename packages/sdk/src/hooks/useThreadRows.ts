@@ -10,6 +10,7 @@ import {
 } from '../runtime/model';
 import { indexThreadHistory } from '../runtime/thread/chat-timeline.generated';
 import { seamsAtLiveRow } from '../runtime/thread/thread-history';
+import { liveTimeline } from '../runtime/thread/live-timeline';
 import { useTimelineShape } from './useTimelineWindow';
 
 /** The history of a conversation that has none, as ONE array: a fresh `[]` per render would break every memo. */
@@ -33,7 +34,7 @@ function isGemieReply(message: Message): boolean {
 
 export interface UseThreadRowsOptions {
   /** The conversation being streamed into. */
-  messages: readonly Message[];
+  messages: Message[];
   /** Everything said in the thread before it, oldest first. Empty where nothing is behind it. */
   history: readonly ThreadMessage[] | undefined;
   /** The conversation being streamed into: where the seam between the history and the live rows falls. */
@@ -70,13 +71,8 @@ export function useThreadRows({
     [historyMessages, directGemieId],
   );
 
-  const live = useMemo(
-    () =>
-      messages.filter(
-        (m) => (m.role === 'user' || m.role === 'assistant') && belongsInThread(m, directGemieId),
-      ),
-    [messages, directGemieId],
-  );
+  const projected = useMemo(() => liveTimeline(messages, directGemieId), [messages, directGemieId]);
+  const { live, streaming } = projected;
 
   /**
    * Everything on screen, in reading order: the history first, the conversation being streamed
@@ -88,7 +84,7 @@ export function useThreadRows({
     [history, live],
   );
 
-  const liveShape = useTimelineShape(live);
+  const liveShape = useTimelineShape(projected.shape);
   const shape = useMemo<readonly Message[]>(
     () => (history.length === 0 ? liveShape : [...history, ...liveShape]),
     [history, liveShape],
@@ -158,6 +154,7 @@ export function useThreadRows({
   return {
     rows,
     live,
+    streaming,
     history,
     ids,
     arrived,

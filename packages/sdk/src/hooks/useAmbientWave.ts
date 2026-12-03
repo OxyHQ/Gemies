@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useAppForeground } from '@oxy.so/bloom/hooks';
 import {
   useSharedValue,
   useDerivedValue,
@@ -24,6 +25,8 @@ export interface AmbientWaveVoice {
 }
 
 export interface UseAmbientWaveOptions {
+  /** Another route or the full-screen call is drawing its own field. */
+  paused?: boolean;
   /** Live voice-call amplitude + state (present only while a call is being set up / active). */
   voice?: AmbientWaveVoice;
   /** Whether TTS ("read aloud") is currently playing. */
@@ -65,13 +68,20 @@ export function useAmbientWave({
   isTTSPlaying,
   ttsWaveAmplitude,
   isGenerating,
+  paused = false,
 }: UseAmbientWaveOptions): UseAmbientWaveResult {
-  // ── Idle breath: subtle 0.04↔0.09 swell (~7s), started once on mount ──
+  const foreground = useAppForeground();
+  const running = foreground && !paused;
+  // Keep the resting level when nobody is drawing it, then resume from that value.
   const idleBreath = useSharedValue(0.04);
   useAnimatedReaction(
-    () => true,
-    (_current, previous) => {
-      if (previous !== null) return; // fire only on the initial run
+    () => running,
+    (visible, previous) => {
+      if (visible === previous) return;
+      if (!visible) {
+        cancelAnimation(idleBreath);
+        return;
+      }
       idleBreath.value = withRepeat(
         withSequence(
           withTiming(0.09, { duration: 3500, easing: Easing.inOut(Easing.sin) }),
@@ -80,7 +90,7 @@ export function useAmbientWave({
         -1,
       );
     },
-    [],
+    [running],
   );
 
   // ── STT metering smoothing (floor 0.08, fast attack / slow decay, →0 on stop) ──
@@ -95,12 +105,16 @@ export function useAmbientWave({
   // travel takes about three times as long. Tuning the constant moves both, by
   // different amounts. They are shared because one number should tune one
   // feel, not because the two are interchangeable.
-  const sttIsRecording = useDictationStore((s) => s.isRecording);
-  const sttMetering = useDictationStore((s) => s.metering);
+  const sttIsRecording = useDictationStore((s) => running && s.isRecording);
+  const sttMetering = useDictationStore((s) => (running ? s.metering : 0));
   const stt = useSharedValue(0);
   useAnimatedReaction(
     () => (sttIsRecording ? Math.max(0.08, sttMetering) : -1),
     (target) => {
+      if (!running) {
+        stt.value = 0;
+        return;
+      }
       if (target < 0) {
         stt.value = withTiming(0, { duration: 300 });
         return;
@@ -108,13 +122,13 @@ export function useAmbientWave({
       const duration = target > stt.value ? LEVEL_ATTACK_MS : LEVEL_RELEASE_MS;
       stt.value = withTiming(target, { duration, easing: Easing.bezier(0.33, 1, 0.68, 1) });
     },
-    [sttIsRecording, sttMetering],
+    [running, sttIsRecording, sttMetering],
   );
 
   // ── Thinking/generating motion (text chat, no voice) — gentle oscillation ──
   const thinkingAmp = useSharedValue(0);
   useAnimatedReaction(
-    () => isGenerating ?? false,
+    () => running && (isGenerating ?? false),
     (generating, previous) => {
       if (generating === previous) return;
       if (generating) {
@@ -127,24 +141,26 @@ export function useAmbientWave({
         );
       } else {
         cancelAnimation(thinkingAmp);
-        thinkingAmp.value = withTiming(0, { duration: 300 });
+        thinkingAmp.value = running ? withTiming(0, { duration: 300 }) : 0;
       }
     },
-    [isGenerating],
+    [running, isGenerating],
   );
 
   // ── Combined amplitude — pure reads only (ticks on web) ──
   const voiceAmplitude = voice?.waveAmplitude;
   const waveAmplitude = useDerivedValue(
     () =>
-      Math.max(
-        idleBreath.value,
-        voiceAmplitude ? voiceAmplitude.value : 0,
-        ttsWaveAmplitude.value,
-        stt.value,
-        thinkingAmp.value,
-      ),
-    [voiceAmplitude, ttsWaveAmplitude],
+      running
+        ? Math.max(
+            idleBreath.value,
+            voiceAmplitude ? voiceAmplitude.value : 0,
+            ttsWaveAmplitude.value,
+            stt.value,
+            thinkingAmp.value,
+          )
+        : 0,
+    [running, voiceAmplitude, ttsWaveAmplitude],
   );
 
   // ── Mode → palette state + overlay intensity (plain derived) ──

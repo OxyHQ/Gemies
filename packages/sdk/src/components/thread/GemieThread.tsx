@@ -222,6 +222,7 @@ export const GemieThread = memo(function GemieThread({
   const {
     rows,
     live,
+    streaming,
     history,
     ids,
     arrived,
@@ -247,7 +248,7 @@ export const GemieThread = memo(function GemieThread({
   }, [arrived, presentedArrivals]);
   const working = useStreamWriting(
     activity,
-    activityVisible ? live : NO_ACTIVITY_MESSAGES,
+    activityVisible ? streaming : NO_ACTIVITY_MESSAGES,
     participants,
     defaultAuthor,
     conversationId,

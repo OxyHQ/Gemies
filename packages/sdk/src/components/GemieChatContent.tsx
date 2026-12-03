@@ -604,7 +604,11 @@ function GemieConversationView({
     isLoading,
   );
   const { state: voiceState } = voice;
+  const inVoice = VoiceCall !== null && voice.enabled && voice.isActive;
+  const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
+  const ambientPaused = !isFocused || inGemieCall;
   const wave = useAmbientWave({
+    paused: ambientPaused,
     voice: voiceState
       ? {
           isActive: voice.isActive,
@@ -619,8 +623,6 @@ function GemieConversationView({
   });
   // The welcome and a call are the field's moments, so they get the intro's full strength; a
   // conversation being read keeps the hook's subtle one, so the text stays easy to read.
-  const inVoice = VoiceCall !== null && voice.enabled && voice.isActive;
-  const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
   const ambientIntensity = voice.isActive || composer.firstTurn ? 1 : wave.intensity;
   const background = useMemo(
     () => (
@@ -631,18 +633,10 @@ function GemieConversationView({
         intensity={ambientIntensity}
         isDarkMode={isDarkMode}
         // A screen kept mounted under another does not keep animating back there.
-        paused={!isFocused || inGemieCall}
+        paused={ambientPaused}
       />
     ),
-    [
-      layout,
-      wave.waveAmplitude,
-      wave.agentState,
-      ambientIntensity,
-      isDarkMode,
-      isFocused,
-      inGemieCall,
-    ],
+    [layout, wave.waveAmplitude, wave.agentState, ambientIntensity, isDarkMode, ambientPaused],
   );
 
   // ── The greeting of an empty chat ──

@@ -28,8 +28,10 @@ export function useTimelineShape<
   T extends Pick<Message, 'id' | 'role' | 'createdAt' | 'agentInfo'>,
 >(list: readonly T[]): readonly T[] {
   const shape = useRef(list);
-  if (!sameTimelineShape(shape.current, list)) shape.current = list;
-  return shape.current;
+  return useMemo(() => {
+    if (!sameTimelineShape(shape.current, list)) shape.current = list;
+    return shape.current;
+  }, [list]);
 }
 
 interface Options {

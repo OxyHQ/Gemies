@@ -1,3 +1,4 @@
+import { appendStreamBatch } from './thread/live-timeline';
 /**
  * A group conversation is a room (ADR 0025): its members keep talking after the request that
  * started the round has ended, and the server pushes what they do over the socket as `group:event`.
@@ -216,11 +217,7 @@ export function applyRoomEvent(
       if (id === undefined || typeof data.content !== 'string' || data.content === '') {
         return messages;
       }
-      const words = data.content;
-      return replace(messages, id, (m) => ({
-        ...m,
-        content: (typeof m.content === 'string' ? m.content : '') + words,
-      }));
+      return appendStreamBatch(messages, new Map([[id, data.content]]));
     }
     case 'alia.agent_tool': {
       if (consultId === undefined || ledger.ended.has(consultId) || !isLive(ledger, consultId)) {

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../bloom/', import.meta.url));
 const entry = fileURLToPath(import.meta.url);
+const sources = fileURLToPath(new URL('../bloom/Sources/', import.meta.url));
 
 process.chdir(root);
 
@@ -20,9 +21,14 @@ const entries = [
     'MessageBubbleGroup/MessageBubbleGroup',
     'components/thread/MessageBubbleGroupDOM',
   ],
+  [
+    'matchingMessages, stepMatch, threadTurnPreviews',
+    'ChatTimeline/ThreadFind',
+    'runtime/thread/thread-find',
+  ],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
-    'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory',
+    'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory, indexLiveTimeline',
     'ChatTimeline/ChatTimeline',
     'runtime/thread/chat-timeline',
   ],
@@ -38,6 +44,14 @@ for (const [name, source, destination] of entries) {
       {
         name: 'gemies-bloom',
         setup(builder) {
+          // Share the Unicode tables imported by app modules. Leave the standard library's
+          // internal re-exports to the bundler so unused helpers disappear from other entries.
+          builder.onResolve(
+            { filter: /^@oxy\.so\/bloom-language\/text$/ },
+            ({ path, importer }) => {
+              if (importer.startsWith(sources)) return { path, external: true };
+            },
+          );
           builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
             contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
             loader: 'js',
