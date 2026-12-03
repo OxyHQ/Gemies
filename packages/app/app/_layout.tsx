@@ -1,6 +1,5 @@
 import '../global.css';
 import { useNavigationTheme } from '@oxy.so/bloom/theme';
-import { ConnectionStatusToasts } from '@oxy.so/bloom/connection-status';
 import { ImageResolverProvider } from '@oxy.so/bloom/image-resolver';
 import { AgentAvatarProvider } from '@oxy.so/bloom/agent-avatar';
 import { BloomProvider } from '@oxy.so/bloom/provider';
@@ -14,6 +13,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { AppErrorBoundary } from '@/shell/error-boundary';
+import { ConnectionFrame } from '@/shell/connection-frame';
 import { bindApiClient, releaseApiClient } from '@/shared/api/client';
 import { createAppQueryClient, followDataEnvironment } from '@/shared/api/query-client';
 import '@/shared/i18n';
@@ -92,27 +92,28 @@ function AppContent() {
           until a restart (#608, Android). Gate: one-keyboard-provider.test.ts */}
         {/* Web scrolls the document: native-stack's web scene is absolutely
           positioned, which would pin every page to one screen. */}
-        {Platform.OS === 'web' ? (
-          <Slot />
-        ) : (
-          <Stack
-            screenOptions={{
-              contentStyle: {
-                backgroundColor: colors.background,
-              },
-            }}
-          >
-            <Stack.Screen name="(app)" options={{ headerShown: false }} />
-            <Stack.Screen name="(biglayout)" options={{ headerShown: false }} />
-          </Stack>
-        )}
+        <ConnectionFrame>
+          {Platform.OS === 'web' ? (
+            <Slot />
+          ) : (
+            <Stack
+              screenOptions={{
+                contentStyle: {
+                  backgroundColor: colors.background,
+                },
+              }}
+            >
+              <Stack.Screen name="(app)" options={{ headerShown: false }} />
+              <Stack.Screen name="(biglayout)" options={{ headerShown: false }} />
+            </Stack>
+          )}
+        </ConnectionFrame>
         {/* Neither a <ToastOutlet /> nor a <SurfaceHost /> here, for the same
           reason: OxyProvider mounts both (its <SurfaceProvider> renders the
           host next to its children). A second outlet renders every toast
           twice, and a second host renders every surface twice — two stacked
           panels over two backdrops, whose enter/exit animations then run
           independently and visibly desync. */}
-        <ConnectionStatusToasts />
         {/* The bar's icons follow Alia's resolved theme, not the OS's: with a
           theme picked in the app they can differ, and Android draws the app
           edge to edge, so light icons would vanish on a light surface. */}

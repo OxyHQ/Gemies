@@ -1,8 +1,9 @@
 import { AiChatContainer } from '@oxy.so/bloom/ai-chat';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NavigationOriginContext } from '@/shared/platform/navigation-origin';
 import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
 
 /**
@@ -12,16 +13,14 @@ import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
  */
 export function KeyboardFrame({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const origin = useContext(NavigationOriginContext);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      // It measures itself against its parent, as if it began at the top of the screen, but the
-      // app layout puts the shell below the status bar. Without that much offset the composer
-      // stops a status bar short, behind the keyboard (seen on the Android emulator,
-      // docs/native-validation.mdx). `automaticOffset` measures instead, but asynchronously, and
-      // it lost the race to the first layout on a fresh launch.
-      keyboardVerticalOffset={insets.top}
+      // The controller expects a window coordinate. Include chrome above the navigator
+      // as well as the safe area still consumed by the conversation's own shell.
+      keyboardVerticalOffset={origin + insets.top}
     >
       {children}
     </KeyboardAvoidingView>
