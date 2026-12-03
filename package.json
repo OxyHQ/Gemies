@@ -61,14 +61,14 @@
   "dependencies": {
     "@oxy.so/bloom": "24.3.0",
     "@oxy.so/bloom-data": "0.1.2",
-    "@oxy.so/core": "7.73.0",
+    "@oxy.so/core": "7.74.1",
     "@oxy.so/services": "15.2.0",
     "zustand": "^5.1.0"
   },
   "overrides": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.88.1",
     "react-native-svg": "15.16.0",
     "react-native-worklets": "0.13.0",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -87,8 +87,8 @@
     "expo-modules-core": "58.0.30",
     "expo-modules-jsi": "58.0.22",
     "react-native-safe-area-context": "5.10.1",
-    "@oxy.so/core": "7.73.0",
-    "@oxy.so/contracts": "7.15.0",
+    "@oxy.so/core": "7.74.1",
+    "@oxy.so/contracts": "7.17.0",
     "@oxy.so/protocol": "1.11.1",
     "@oxy.so/services": "15.2.0",
     "@oxy.so/mcp": "1.4.3"
