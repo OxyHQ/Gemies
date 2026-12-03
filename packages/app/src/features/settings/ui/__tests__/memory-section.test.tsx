@@ -47,7 +47,9 @@ vi.mock('@/shared/api/client', () => ({
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
 const { MemorySection } = await import('@/features/settings/ui/memory-section');
 const { useUserDataStore } = await import('@/features/memory/runtime/user-data-store');
-const { advanceAccountEpoch, commitAccountProjection } = await import('@/shared/state/account-epoch');
+const { advanceAccountEpoch, commitAccountProjection } = await import(
+  '@/shared/state/account-epoch'
+);
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
