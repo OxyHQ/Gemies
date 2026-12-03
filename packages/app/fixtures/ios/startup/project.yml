@@ -1,0 +1,27 @@
+name: StartupProbe
+options:
+  deploymentTarget: { iOS: '17.0' }
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  StartupProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.startupprobe
+  StartupProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.startupprobe.ui
+        TEST_TARGET_NAME: StartupProbe
+    dependencies: [{target: StartupProbe}]
+schemes:
+  StartupProbe:
+    build: {targets: {StartupProbe: all}}
+    test: {targets: [StartupProbeUITests]}
