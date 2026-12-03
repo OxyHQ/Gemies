@@ -6,12 +6,19 @@
  * tools beside the answer; a turn that fails writes no result for a call it never finished.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ExternalActivity, ExternalApprovalEvent } from '../../../domain/external-agent.js';
+import type { ExternalActivity } from '../../../domain/external-agent.js';
+import type { ApprovalStreamEvent, TurnApprovalsInput } from '../turn-approvals.js';
 
 const state = vi.hoisted(() => ({
   session: undefined as { cwd: string; cliSessionId: string | null } | undefined,
   run: vi.fn(),
   save: vi.fn(),
+  /** What `createTurnApprovals` was given, and what the tracker it made was asked to do. */
+  approvals: {
+    created: [] as TurnApprovalsInput[],
+    onApproval: vi.fn(),
+    close: vi.fn(async () => {}),
+  },
 }));
 
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
@@ -20,6 +27,12 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
 }));
 vi.mock('../turn.js', () => ({ runExternalAgentTurn: state.run }));
 vi.mock('../../chat-lifecycle.js', () => ({ saveConversationResult: state.save }));
+vi.mock('../turn-approvals.js', () => ({
+  createTurnApprovals: (input: TurnApprovalsInput) => {
+    state.approvals.created.push(input);
+    return { onApproval: state.approvals.onApproval, close: state.approvals.close };
+  },
+}));
 
 import { serveExternalDirectTurn } from '../direct-turn.js';
 
@@ -89,6 +102,7 @@ const frames = (res: ReturnType<typeof fakeResponse>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   state.session = undefined;
+  state.approvals.created.length = 0;
 });
 
 describe('serveExternalDirectTurn', () => {
@@ -216,22 +230,41 @@ describe('serveExternalDirectTurn', () => {
 
 describe('serveExternalDirectTurn: permission questions (ADR 0043 §5)', () => {
   const REQUEST = '11111111-2222-4333-8444-555555555555';
-  const withApprovals = (events: ExternalApprovalEvent[]) =>
-    state.run.mockImplementation(
-      async (input: { onApproval?: (e: ExternalApprovalEvent) => void }) => {
-        for (const e of events) input.onApproval?.(e);
-        return { response: 'all done', tokensUsed: 0, creditsCharged: 0 };
-      },
-    );
+  const expiresAt = '2026-11-26T12:00:00.000Z';
 
-  it('writes the question and its closing as the two events the conversation turns into a card', async () => {
-    const expiresAt = '2026-11-26T12:00:00.000Z';
-    withApprovals([
-      { kind: 'request', requestId: REQUEST, tool: 'Bash', summary: 'bun test', expiresAt },
-      { kind: 'resolved', requestId: REQUEST, decision: 'allow' },
-    ]);
+  it('keeps the questions of this turn, in this conversation, for this person', async () => {
+    call([]);
+    await serve(fakeResponse());
+    expect(state.approvals.created).toHaveLength(1);
+    expect(state.approvals.created[0]).toMatchObject({
+      agentId: 'agent-1',
+      ownerOxyUserId: 'u1',
+      conversationId: 'conv-1',
+      turnId: 'req-1',
+    });
+    expect(state.run).toHaveBeenCalledWith(
+      expect.objectContaining({ onApproval: state.approvals.onApproval }),
+    );
+  });
+
+  it('writes a question with the answers it offers, and its closing, as the two events the conversation turns into a card', async () => {
+    call([]);
     const res = fakeResponse();
     await serve(res);
+    const { emit } = state.approvals.created[0] as TurnApprovalsInput;
+    const options = [
+      { id: 'allow', kind: 'allow' },
+      { id: 'deny', kind: 'deny' },
+    ] as const;
+    emit({
+      kind: 'request',
+      requestId: REQUEST,
+      tool: 'Bash',
+      summary: 'bun test',
+      expiresAt,
+      options,
+    } satisfies ApprovalStreamEvent);
+    emit({ kind: 'resolved', requestId: REQUEST, outcome: 'allow_session', auto: true });
     expect(frames(res).filter((f) => f.event?.startsWith('alia.cli_permission'))).toEqual([
       {
         event: 'alia.cli_permission_request',
@@ -242,22 +275,52 @@ describe('serveExternalDirectTurn: permission questions (ADR 0043 §5)', () => {
           tool: 'Bash',
           summary: 'bun test',
           expiresAt,
+          options,
         },
       },
       {
         event: 'alia.cli_permission_resolved',
-        data: { eventVersion: 1, requestId: REQUEST, decision: 'allow' },
+        data: { eventVersion: 1, requestId: REQUEST, decision: 'allow_session', auto: true },
       },
     ]);
   });
 
-  it('writes nothing when the response is not a stream, or has ended', async () => {
-    withApprovals([
-      { kind: 'request', requestId: REQUEST, tool: 'Bash', expiresAt: '2026-11-26T12:00:00.000Z' },
-    ]);
+  it('closes what is left open however the turn ended, before it says so', async () => {
+    const order: string[] = [];
+    state.approvals.close.mockImplementation(async () => {
+      order.push('closed');
+    });
+    sse.writeError.mockImplementation(() => order.push('error written'));
+    state.run.mockResolvedValue({
+      response: '',
+      tokensUsed: 0,
+      creditsCharged: 0,
+      error: 'That agent is offline: its computer is not connected to Alia right now.',
+    });
+    await serve(fakeResponse());
+    expect(order).toEqual(['closed', 'error written']);
+
+    order.length = 0;
+    call([]);
+    await serve(fakeResponse());
+    expect(state.approvals.close).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps nothing when the response is not a stream, or has ended', async () => {
+    call([]);
+    await serve(fakeResponse(), { stream: false });
+    expect(state.approvals.created).toHaveLength(0);
+
     const res = fakeResponse();
-    await serve(res, { stream: false });
-    expect(frames(res).some((f) => f.event?.startsWith('alia.cli_permission'))).toBe(false);
+    await serve(res);
+    res.writableEnded = true;
+    const before = res.writes.length;
+    (state.approvals.created[0] as TurnApprovalsInput).emit({
+      kind: 'resolved',
+      requestId: REQUEST,
+      outcome: 'ended',
+    });
+    expect(res.writes).toHaveLength(before);
   });
 });
 

@@ -38,6 +38,10 @@ const world = vi.hoisted(() => ({
   suggested: null as null | string,
   /** Every conversation the chat asked to create, by what it named. */
   created: [] as Record<string, unknown>[],
+  /** The questions a coding CLI is asking, as the stream holds them. */
+  approvals: [] as Record<string, unknown>[],
+  settleApproval: vi.fn(),
+  stopped: vi.fn(),
 }));
 
 vi.mock('react-native', async () => ({
@@ -183,10 +187,12 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     error: world.error,
     clearError: world.clearError,
     setMessages: () => {},
-    stop: () => {},
+    stop: world.stopped,
     suggestedNewConversation: world.suggested,
     dismissSuggestedNewConversation: () => {},
     agentRun: null,
+    approvals: world.approvals,
+    settleApproval: world.settleApproval,
     failedTurn: null,
     retryFailedTurn: async () => 'sent',
     clearFailedTurn: () => {},
@@ -219,6 +225,7 @@ import { withVoiceCall } from '../../src/components/voice/withVoiceCall';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { UsageLimitError } from '../../src/runtime/usage-limit-error';
 import { useVoiceCallRequests } from '../../src/lib/voice-call-request';
+import { GemieRuntimeProvider } from '../../src/runtime/config';
 
 /** The chat as the root entry exports it: with the (mocked) call handed down. */
 const GemieChatContent = withVoiceCall(TextChatContent, 'GemieChatContent');
@@ -258,6 +265,9 @@ beforeEach(() => {
   world.call = null;
   world.suggested = null;
   world.created = [];
+  world.approvals = [];
+  world.settleApproval.mockReset();
+  world.stopped.mockReset();
   world.clearError.mockClear();
   useVoiceCallRequests.getState().clear();
   useComposerDraftStore.setState({ account: 'u1', drafts: {} });
@@ -543,5 +553,140 @@ describe('the next stretch of a thread', () => {
     expect(states.at(-1)?.openSearch).toBeTypeOf('function');
     update({ chrome });
     expect(states.at(-1)?.openSearch).toBeUndefined();
+  });
+});
+
+describe('a reply while the agent waits on a permission question (ADR 0043 §5)', () => {
+  const ask = (extra: Record<string, unknown> = {}) => ({
+    requestId: 'r-1',
+    agentId: 'a-1',
+    tool: 'Bash',
+    summary: 'bun test',
+    expiresAt: '2026-11-26T12:00:00.000Z',
+    options: [
+      { id: 'allow', kind: 'allow' },
+      { id: 'deny', kind: 'deny' },
+      { id: 'cancel', kind: 'cancel' },
+    ],
+    outcome: 'pending',
+    ...extra,
+  });
+  const decide = vi.fn(async () => {});
+
+  function mountAsking(host: Record<string, unknown> = { onApprovalDecision: decide }) {
+    act(() => {
+      renderer = TestRenderer.create(
+        <GemieRuntimeProvider apiUrl="http://api.test" host={host}>
+          {tree()}
+        </GemieRuntimeProvider>,
+      );
+    });
+  }
+
+  beforeEach(() => {
+    decide.mockClear();
+    world.approvals = [ask()];
+    world.isLoading = true;
+  });
+
+  it('docks the question above the composer, and the thread shows it too', () => {
+    mountAsking();
+    expect(composer().approval).toBeDefined();
+    const thread = renderer?.root.findByType('Thread' as never);
+    expect(thread?.props.approvals.entries).toHaveLength(1);
+  });
+
+  it('shows no bar once nothing waits', () => {
+    world.approvals = [ask({ outcome: 'ended' })];
+    mountAsking();
+    expect(composer().approval).toBeUndefined();
+  });
+
+  it('says that writing a reply declines, in the field itself', () => {
+    mountAsking();
+    expect(composer().placeholder).toBe('Decline and tell Alia why…');
+  });
+
+  it('keeps Stop while there is nothing to reply, and offers send once there is', () => {
+    mountAsking();
+    expect(composer().busy).toBe(true);
+    act(() => composer().onValueChange('use bun, not npm'));
+    expect(composer().busy).toBe(false);
+  });
+
+  it('declines the question with the reply as feedback, and empties the field once it is sent', async () => {
+    mountAsking();
+    act(() => composer().onValueChange('  use bun, not npm  '));
+
+    await act(async () => composer().onSubmit());
+
+    expect(decide).toHaveBeenCalledExactlyOnceWith('r-1', 'a-1', 'deny', {
+      optionId: 'deny',
+      feedback: 'use bun, not npm',
+    });
+    expect(world.settleApproval).toHaveBeenCalledWith('r-1', 'deny', 'use bun, not npm');
+    // The reply answered the question; it is not also a new message.
+    expect(world.appended).toEqual([]);
+    expect(draftOf()?.text ?? '').toBe('');
+  });
+
+  it('keeps the words when the answer could not be sent', async () => {
+    decide.mockRejectedValueOnce(new Error('network'));
+    mountAsking();
+    act(() => composer().onValueChange('use bun'));
+
+    await act(async () => composer().onSubmit());
+
+    expect(world.settleApproval).not.toHaveBeenCalled();
+    expect(draftOf()?.text).toBe('use bun');
+  });
+
+  it('does nothing for an empty reply', async () => {
+    mountAsking();
+    await act(async () => composer().onSubmit());
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('is an ordinary turn when nothing is asked, or the host cannot carry an answer', async () => {
+    world.approvals = [];
+    world.isLoading = false;
+    mountAsking();
+    act(() => composer().onValueChange('hello'));
+    await act(async () => composer().onSubmit());
+    expect(world.appended).toHaveLength(1);
+    act(() => renderer?.unmount());
+
+    world.approvals = [ask()];
+    world.isLoading = true;
+    mountAsking({});
+    act(() => composer().onValueChange('hello'));
+    expect(composer().busy).toBe(true);
+    expect(composer().placeholder).not.toBe('Decline and tell Alia why…');
+  });
+
+  it('cannot be a reply when the question offers no decline, only a stop', async () => {
+    world.approvals = [ask({ options: [{ id: 'cancel', kind: 'cancel' }] })];
+    mountAsking();
+    act(() => composer().onValueChange('wait'));
+    expect(composer().busy).toBe(true);
+    await act(async () => composer().onSubmit());
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('stops the turn when the answer is a cancel', async () => {
+    mountAsking();
+    const bar = composer().approval as React.ReactElement<{
+      approvals: {
+        decide: (entry: unknown, decision: string, details: unknown) => Promise<boolean>;
+        pending: unknown;
+      };
+    }>;
+    await act(async () => {
+      await bar.props.approvals.decide(bar.props.approvals.pending, 'cancel', {
+        optionId: 'cancel',
+      });
+    });
+    expect(decide).toHaveBeenCalledWith('r-1', 'a-1', 'cancel', { optionId: 'cancel' });
+    expect(world.stopped).toHaveBeenCalledTimes(1);
   });
 });

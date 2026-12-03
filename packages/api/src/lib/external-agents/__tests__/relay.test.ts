@@ -356,7 +356,7 @@ describe('external agent relay', () => {
     send({ type: 'approval-resolved', turnId, requestId, decision: 'whatever' });
     await waitFor(() => events.length === 2);
 
-    answerExternalApproval('agent-1', requestId, 'allow');
+    answerExternalApproval('agent-1', requestId, { decision: 'allow' });
     await waitFor(() => frames.some((f) => f.type === 'approval'));
     expect(frames.find((f) => f.type === 'approval')).toEqual({
       type: 'approval',
@@ -372,6 +372,59 @@ describe('external agent relay', () => {
     ]);
   });
 
+  it("passes the agent's own options through and tells the daemon what the person chose", async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const events: unknown[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      onApproval: (e) => events.push(e),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const requestId = '11111111-2222-4333-8444-555555555555';
+    ws.send(
+      JSON.stringify({
+        type: 'approval-request',
+        turnId,
+        requestId,
+        tool: 'Bash',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        options: [
+          { id: 'opt-1', kind: 'allow', label: 'Run it' },
+          { id: 'opt-2', kind: 'nonsense', label: 'Dropped' },
+          { id: 'opt-3', kind: 'deny' },
+        ],
+      }),
+    );
+    await waitFor(() => events.length === 1);
+    expect(events[0]).toMatchObject({
+      options: [
+        { id: 'opt-1', kind: 'allow', label: 'Run it' },
+        { id: 'opt-3', kind: 'deny' },
+      ],
+    });
+
+    answerExternalApproval('agent-1', requestId, {
+      decision: 'deny',
+      outcome: 'cancel',
+      optionId: 'opt-3',
+      feedback: 'Not in this repo',
+    });
+    await waitFor(() => frames.some((f) => f.type === 'approval'));
+    expect(frames.find((f) => f.type === 'approval')).toEqual({
+      type: 'approval',
+      requestId,
+      decision: 'deny',
+      outcome: 'cancel',
+      optionId: 'opt-3',
+      feedback: 'Not in this repo',
+    });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+  });
   it('fails a turn when the daemon reports an error', async () => {
     const { ws, frames } = await connect();
     await waitFor(() => frames.length > 0);

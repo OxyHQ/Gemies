@@ -11,6 +11,10 @@ import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashExternalAgentCredential } from '../../../lib/external-agents/credential.js';
 import { resetLocalWindows } from '../../../lib/sliding-window-limiter.js';
+import {
+  approvalStore,
+  fakeRepository,
+} from '../../../lib/external-agents/__tests__/approval-repository.fake.js';
 
 const state = vi.hoisted(() => ({
   userId: 'owner-1',
@@ -30,6 +34,9 @@ const state = vi.hoisted(() => ({
   folders: vi.fn(),
   listTerminal: vi.fn(),
   answerApproval: vi.fn(),
+  listGrants: vi.fn(),
+  revokeGrant: vi.fn(),
+  revokeAgentGrants: vi.fn(),
 }));
 
 vi.mock('../../../middleware/auth.js', () => ({
@@ -59,6 +66,13 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
     { agentId: 'a1', cli: 'codex', hostName: 'laptop', createdAt: 'x', lastConnectedAt: null },
     { agentId: 'a2', cli: 'claude', hostName: 'desk', createdAt: 'y', lastConnectedAt: null },
   ]),
+}));
+vi.mock('../../../db/agents/externalApprovalRepository.js', async () => ({
+  ...(await import('../../../lib/external-agents/__tests__/approval-repository.fake.js'))
+    .fakeRepository,
+  listApprovalGrants: state.listGrants,
+  revokeApprovalGrant: state.revokeGrant,
+  revokeAgentApprovalGrants: state.revokeAgentGrants,
 }));
 vi.mock('../../../lib/external-agents/relay.js', () => ({
   isExternalAgentReachable: async (id: string) => state.online.has(id),
@@ -102,6 +116,8 @@ beforeEach(() => {
   state.createAgent.mockResolvedValue({ _id: 'agent-1' });
   state.revoke.mockResolvedValue(true);
   state.deleteAgent.mockResolvedValue(1);
+  state.revokeAgentGrants.mockResolvedValue(undefined);
+  approvalStore.reset();
 });
 
 const post = (path: string, body: unknown) =>
@@ -302,6 +318,8 @@ describe('GET and DELETE /agents/external', () => {
     expect(state.revoke).toHaveBeenCalledWith(expect.anything(), 'owner-1', 'agent-1');
     expect(state.disconnect).toHaveBeenCalledWith('agent-1', { reason: 'revoked' });
     expect(state.deleteAgent).toHaveBeenCalledWith(expect.anything(), 'agent-1');
+    // What it was allowed for a session ends with its link.
+    expect(state.revokeAgentGrants).toHaveBeenCalledWith(expect.anything(), 'agent-1');
 
     state.revoke.mockResolvedValue(false);
     state.disconnect.mockClear();
@@ -441,17 +459,70 @@ describe('POST /agents/external/:agentId/approvals/:requestId (ADR 0043 §5)', (
   const REQUEST = '11111111-2222-4333-8444-555555555555';
   const answer = (body: unknown, requestId = REQUEST, agentId = 'agent-1') =>
     post(`/${agentId}/approvals/${requestId}`, body);
+  const ask = (extra: Record<string, unknown> = {}) =>
+    fakeRepository.recordApprovalRequest(
+      {},
+      {
+        agentId: 'agent-1',
+        requestId: REQUEST,
+        ownerOxyUserId: 'owner-1',
+        conversationId: 'conv-1',
+        turnId: 'turn-1',
+        tool: 'Edit',
+        summary: '/w/a.ts',
+        expiresAt: new Date(Date.now() + 60_000),
+        ...extra,
+      },
+    );
 
-  it('hands the owner’s answer to the daemon that asked', async () => {
+  it('hands the owner’s answer to the daemon that asked, as a plain yes or no', async () => {
     state.online.add('agent-1');
+    await ask();
     expect((await answer({ decision: 'allow' })).status).toBe(204);
-    expect(state.answerApproval).toHaveBeenCalledWith('agent-1', REQUEST, 'allow');
-    expect((await answer({ decision: 'deny' })).status).toBe(204);
-    expect(state.answerApproval).toHaveBeenLastCalledWith('agent-1', REQUEST, 'deny');
+    expect(state.answerApproval).toHaveBeenCalledWith('agent-1', REQUEST, { decision: 'allow' });
+  });
+
+  it('carries a denial’s words and an allowance for the session', async () => {
+    state.online.add('agent-1');
+    await ask();
+    expect((await answer({ decision: 'deny', feedback: 'use bun' })).status).toBe(204);
+    expect(state.answerApproval).toHaveBeenLastCalledWith('agent-1', REQUEST, {
+      decision: 'deny',
+      feedback: 'use bun',
+    });
+    approvalStore.reset();
+    await ask();
+    expect((await answer({ decision: 'allow_session' })).status).toBe(204);
+    expect(state.answerApproval).toHaveBeenLastCalledWith('agent-1', REQUEST, {
+      decision: 'allow',
+      outcome: 'allow_session',
+    });
+    expect([...approvalStore.grants.values()]).toHaveLength(1);
+  });
+
+  it('answers the same answer twice once, and refuses a different one', async () => {
+    state.online.add('agent-1');
+    await ask();
+    expect((await answer({ decision: 'allow' })).status).toBe(204);
+    expect((await answer({ decision: 'allow' })).status).toBe(204);
+    expect(state.answerApproval).toHaveBeenCalledTimes(1);
+    const refused = await answer({ decision: 'deny' });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: 'already_answered' });
+  });
+
+  it('refuses an answer the question did not offer', async () => {
+    state.online.add('agent-1');
+    await ask({ options: [{ id: 'go', kind: 'allow' }] });
+    const refused = await answer({ decision: 'allow', optionId: 'unknown' });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: 'decision_not_offered' });
+    expect(state.answerApproval).not.toHaveBeenCalled();
   });
 
   it('answers for nobody else’s agent, and for none whose computer is gone', async () => {
     state.online.add('agent-1');
+    await ask();
     state.findLink.mockResolvedValue({ agentId: 'agent-1', ownerOxyUserId: 'someone-else' });
     expect((await answer({ decision: 'allow' })).status).toBe(404);
     state.findLink.mockResolvedValue(undefined);
@@ -462,17 +533,99 @@ describe('POST /agents/external/:agentId/approvals/:requestId (ADR 0043 §5)', (
     expect(state.answerApproval).not.toHaveBeenCalled();
   });
 
-  it('refuses a decision other than allow or deny, extra fields, and an id that is not a request id', async () => {
+  it('does not know a question nobody asked', async () => {
     state.online.add('agent-1');
+    expect((await answer({ decision: 'allow' })).status).toBe(404);
+    expect(state.answerApproval).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown decision, extra fields, and an id that is not a request id', async () => {
+    state.online.add('agent-1');
+    await ask();
     for (const body of [
       { decision: 'maybe' },
       { decision: 'allow', extra: 1 },
       {},
       { decision: 'expired' },
+      { decision: 'deny', feedback: 'x'.repeat(4001) },
+      { decision: 'allow', optionId: '' },
     ]) {
       expect((await answer(body)).status).toBe(400);
     }
     expect((await answer({ decision: 'allow' }, 'not-a-request-id')).status).toBe(400);
     expect(state.answerApproval).not.toHaveBeenCalled();
+  });
+});
+
+describe('session allowances: GET and DELETE …/approval-grants (ADR 0043 §5)', () => {
+  const list = (query = '?conversationId=conv-1') =>
+    fetch(`${base}/agents/external/agent-1/approval-grants${query}`);
+
+  it('lists the person’s allowances for a conversation', async () => {
+    state.listGrants.mockResolvedValue([
+      {
+        id: 'g1',
+        tool: 'Bash',
+        target: 'bun test',
+        createdAt: new Date('2026-12-03T10:00:00.000Z'),
+        expiresAt: new Date('2026-12-03T18:00:00.000Z'),
+      },
+      {
+        id: 'g2',
+        tool: 'Read',
+        target: '/w/b.ts',
+        createdAt: new Date('2026-12-03T10:01:00.000Z'),
+        expiresAt: new Date('2026-12-03T18:01:00.000Z'),
+      },
+    ]);
+    const response = await list();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      grants: [
+        {
+          id: 'g1',
+          tool: 'Bash',
+          target: 'bun test',
+          createdAt: '2026-12-03T10:00:00.000Z',
+          expiresAt: '2026-12-03T18:00:00.000Z',
+        },
+        {
+          id: 'g2',
+          tool: 'Read',
+          target: '/w/b.ts',
+          createdAt: '2026-12-03T10:01:00.000Z',
+          expiresAt: '2026-12-03T18:01:00.000Z',
+        },
+      ],
+    });
+    expect(state.listGrants).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        agentId: 'agent-1',
+        ownerOxyUserId: 'owner-1',
+        conversationId: 'conv-1',
+      }),
+    );
+  });
+
+  it('needs a conversation, and an agent that is the caller’s', async () => {
+    expect((await list('')).status).toBe(400);
+    state.findLink.mockResolvedValue({ agentId: 'agent-1', ownerOxyUserId: 'someone-else' });
+    expect((await list()).status).toBe(404);
+    expect(state.listGrants).not.toHaveBeenCalled();
+  });
+
+  it('revokes one allowance, only the caller’s', async () => {
+    state.revokeGrant.mockResolvedValue(true);
+    const revoke = () =>
+      fetch(`${base}/agents/external/agent-1/approval-grants/g1`, { method: 'DELETE' });
+    expect((await revoke()).status).toBe(204);
+    expect(state.revokeGrant).toHaveBeenCalledWith(expect.anything(), {
+      id: 'g1',
+      agentId: 'agent-1',
+      ownerOxyUserId: 'owner-1',
+    });
+    state.revokeGrant.mockResolvedValue(false);
+    expect((await revoke()).status).toBe(404);
   });
 });

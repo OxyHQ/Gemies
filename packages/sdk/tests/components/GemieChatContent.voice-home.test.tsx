@@ -167,6 +167,8 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     stop: () => {},
     suggestedNewConversation: null,
     dismissSuggestedNewConversation: () => {},
+    approvals: [],
+    settleApproval: () => {},
     failedTurn: null,
     retryFailedTurn: async () => 'sent',
     clearFailedTurn: () => {},

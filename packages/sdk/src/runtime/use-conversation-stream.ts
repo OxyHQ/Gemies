@@ -33,7 +33,7 @@ import {
   type ApprovalOutcome,
   parseApprovalRequest,
   parseApprovalResolved,
-  stillPending,
+  settlePending,
   withApprovalOutcome,
   withApprovalRequest,
 } from './approvals';
@@ -447,8 +447,8 @@ export function useConversationStream({
       // A new send answers the old failure, whether it is the retry or a fresh
       // message: either way the card comes down.
       setFailedTurn(null);
-      // The last turn's answered questions are history; one still waiting stays.
-      setApprovals(stillPending);
+      // The last turn's questions are history: it is over, and none of them is waiting on anyone.
+      setApprovals([]);
       retryRef.current = null;
 
       // Everything the send is about to change, so a turn that produces no real
@@ -1237,7 +1237,9 @@ export function useConversationStream({
                     const resolved = parseApprovalResolved(parsed);
                     if (resolved) {
                       setApprovals((prev) =>
-                        withApprovalOutcome(prev, resolved.requestId, resolved.outcome),
+                        withApprovalOutcome(prev, resolved.requestId, resolved.outcome, {
+                          auto: resolved.auto,
+                        }),
                       );
                     }
                     continue;
@@ -1608,6 +1610,13 @@ export function useConversationStream({
         // Settle only this turn's message ids, including when a new send has already
         // started in the same conversation. Error paths may have settled them first.
         settleAssistant(controller?.signal.aborted === true ? 'cancelled' : 'completed');
+        // However the turn ended — answered, stopped, failed, the connection lost — the agent is no
+        // longer waiting on any question it asked: none stays pressable. A newer turn's own
+        // questions are not this one's to close.
+        if (turnGenerationRef.current === turnGeneration) {
+          const outcome = controller?.signal.aborted === true ? 'cancel' : 'ended';
+          setApprovals((prev) => settlePending(prev, outcome));
+        }
         // Retain this control while its ACK drains so repeated Stop remains deduplicated.
         // Local transport cleanup is required even after the thread has been replaced.
         if (turnControl) await turnControl.finish();
@@ -1718,9 +1727,14 @@ export function useConversationStream({
   }, [isLoading, setComposerPhase]);
 
   /** The person's own answer, shown at once; the stream's `alia.cli_permission_resolved` repeats it. */
-  const settleApproval = useCallback((requestId: string, outcome: ApprovalOutcome) => {
-    setApprovals((prev) => withApprovalOutcome(prev, requestId, outcome));
-  }, []);
+  const settleApproval = useCallback(
+    (requestId: string, outcome: ApprovalOutcome, feedback?: string) => {
+      setApprovals((prev) =>
+        withApprovalOutcome(prev, requestId, outcome, feedback ? { feedback } : {}),
+      );
+    },
+    [],
+  );
 
   /** Put the offer away. It wrote nothing, so there is nothing else to undo. */
   const dismissSuggestedNewConversation = useCallback(() => {

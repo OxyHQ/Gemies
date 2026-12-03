@@ -23,6 +23,7 @@ import {
 } from '../../db/agents/externalAgentRepository.js';
 import {
   EXTERNAL_APPROVAL_REQUEST_ID,
+  EXTERNAL_APPROVAL_SUMMARY_MAX,
   EXTERNAL_CLI_SESSION_ID,
   EXTERNAL_ROOTS_MAX,
   EXTERNAL_SESSION_CWD_MAX,
@@ -30,7 +31,7 @@ import {
   EXTERNAL_TURN_TIMEOUT_MS,
   type ChatTurn,
   type ExternalActivity,
-  type ExternalApprovalDecision,
+  type ExternalApprovalAnswer,
   type ExternalApprovalEvent,
   type ExternalComputerListing,
   type TerminalSessionInfo,
@@ -38,6 +39,7 @@ import {
   type ServerFrame,
 } from '../../domain/external-agent.js';
 import { log } from '../logger.js';
+import { sanitizeAnswer, sanitizeApprovalOptions } from './approvals.js';
 import { signalAccount } from '../realtime/publish.js';
 import { authenticateSocketToken } from '../socket-session-auth.js';
 import { externalAgentCredentialMatches } from './credential.js';
@@ -136,7 +138,7 @@ type Command =
       timeoutMs?: number;
     }
   | { kind: 'list-sessions'; requestId: string }
-  | { kind: 'approval'; requestId: string; decision: ExternalApprovalDecision }
+  | { kind: 'approval'; requestId: string; answer: ExternalApprovalAnswer }
   | { kind: 'cancel'; turnId: string }
   /** The link was revoked, or its credential replaced, on another instance: drop the socket held here. */
   | { kind: 'revoke' }
@@ -157,7 +159,7 @@ export interface ExternalAgentRelay {
   /** Runs one turn on whichever instance holds the agent's socket. */
   runTurn(input: ExternalTurnInput): Promise<{ response: string }>;
   /** The person's answer to a permission question, to the daemon that asked, wherever it is connected. */
-  answerApproval(agentId: string, requestId: string, decision: ExternalApprovalDecision): void;
+  answerApproval(agentId: string, requestId: string, answer: ExternalApprovalAnswer): void;
   /** The sessions the agent's CLI has on its computer, wherever the daemon is connected. */
   listSessions(agentId: string): Promise<ExternalComputerListing>;
   /** True when it is connected to any instance. */
@@ -170,9 +172,6 @@ export interface ExternalAgentRelay {
  * What a daemon says its CLI has. It is the person's own computer, but the answer is data from the
  * wire: every entry is checked, the rest dropped, and the list capped, before anything reads it.
  */
-const isDecision = (value: unknown): value is ExternalApprovalDecision =>
-  value === 'allow' || value === 'deny';
-
 /** A permission question or its closing, from the wire: checked and shortened before anyone reads it. */
 export function sanitizeApproval(frame: {
   type: 'approval-request' | 'approval-resolved';
@@ -189,12 +188,16 @@ export function sanitizeApproval(frame: {
   const { tool, summary, expiresAt } = frame;
   if (typeof tool !== 'string' || tool === '') return null;
   if (typeof expiresAt !== 'string' || Number.isNaN(Date.parse(expiresAt))) return null;
+  const options = sanitizeApprovalOptions(frame.options);
   return {
     kind: 'request',
     requestId,
     tool: tool.slice(0, 120),
-    ...(typeof summary === 'string' && summary !== '' ? { summary: summary.slice(0, 200) } : {}),
+    ...(typeof summary === 'string' && summary !== ''
+      ? { summary: summary.slice(0, EXTERNAL_APPROVAL_SUMMARY_MAX) }
+      : {}),
     expiresAt: new Date(expiresAt).toISOString(),
+    ...(options ? { options } : {}),
   };
 }
 
@@ -477,12 +480,10 @@ export function createExternalAgentRelay(
       return;
     }
     if (command.kind === 'approval') {
-      if (typeof command.requestId === 'string' && isDecision(command.decision)) {
-        send(connection.ws, {
-          type: 'approval',
-          requestId: command.requestId,
-          decision: command.decision,
-        });
+      // Another instance published it: checked again here, as anything off the bus is.
+      const answer = sanitizeAnswer(command.answer);
+      if (typeof command.requestId === 'string' && answer) {
+        send(connection.ws, { type: 'approval', requestId: command.requestId, ...answer });
       }
       return;
     }
@@ -910,14 +911,14 @@ export function createExternalAgentRelay(
       return Promise.reject(new ExternalAgentOfflineError());
     },
 
-    answerApproval(agentId, requestId, decision) {
+    answerApproval(agentId, requestId, answer) {
       const local = connections.get(agentId);
       if (local && local.ws.readyState === WebSocket.OPEN) {
-        send(local.ws, { type: 'approval', requestId, decision });
+        send(local.ws, { type: 'approval', requestId, ...answer });
         return;
       }
       // The socket may be held by another instance: it sends the answer on.
-      publishCommand(agentId, { kind: 'approval', requestId, decision });
+      publishCommand(agentId, { kind: 'approval', requestId, answer });
     },
 
     async isReachable(agentId) {
@@ -988,9 +989,9 @@ export function runExternalTurn(input: ExternalTurnInput): Promise<{ response: s
 export function answerExternalApproval(
   agentId: string,
   requestId: string,
-  decision: ExternalApprovalDecision,
+  answer: ExternalApprovalAnswer,
 ): void {
-  current?.answerApproval(agentId, requestId, decision);
+  current?.answerApproval(agentId, requestId, answer);
 }
 
 /**
