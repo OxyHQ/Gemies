@@ -1,5 +1,25 @@
 # @gemies/sdk
 
+## 10.9.0
+
+### Find, jump to a turn, and where a follow-up is
+
+- **Find in the conversation.** `GemieChatState.openFind` (⌘F on a Mac, Ctrl+F elsewhere on web)
+  opens a bar that searches the words the loaded messages show, whatever their case or accents,
+  starting on the newest match. Enter goes to the one above, Shift+Enter below, Escape closes. The
+  current match is outlined and scrolled to, above the mounted window too. History not paged in yet
+  is not searched, and the bar says so; `openSearch` still searches a whole thread on the server.
+  While a chat on screen offers find, the browser's own does not open (it cannot see unmounted rows).
+- **Jump to a turn.** `GemieChatState.openTurns` lists the questions, newest first, and a thread of
+  six turns or more has a button for it at its edge.
+- **Where a follow-up is.** A line over the composer says when a new conversation's first message is
+  waiting to be sent, and when a reply to a waiting agent is on its way. `GemieComposer` takes it as
+  `followUp`, and `ApprovalActions` gained `steering`.
+- A shared (`readOnly`) conversation's replies can be copied.
+- The thread's search and the new panels open under the floating header rather than behind it.
+- New words: `chat.find.*`, `chat.followUp.*`, `chat.turns.*` (en, es). A host with its own `t`
+  adds them.
+
 ## 10.8.0
 
 ### A plan to keep, and a question answered by keyboard

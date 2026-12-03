@@ -363,6 +363,17 @@ inventory of that (see `docs/app-architecture.mdx`), and
 `packages/sdk/tests/components/thread/one-thread.test.tsx` holds that the sheet and the app
 draw the same rows and that nothing else imports Bloom's thread.
 
+**Moving around a long thread** is the SDK's. Find (`GemieChatState.openFind`, ⌘F or Ctrl+F on
+web) searches the words the loaded messages show, marks one match at a time and scrolls to it; the
+list of turns (`openTurns`, and a button at the edge of a thread with six or more) jumps to a
+question. Both read every loaded row, mounted or not, and say or offer what to do about history
+not paged in yet; searching all of an agent's thread on the server is still `openSearch`. The
+thread has no `scrollToIndex`, so `useRowJump` mounts the target (`useTimelineWindow.reveal`),
+measures it against the list and scrolls to that offset. A line over the composer says when a
+message is not in an answered turn yet: a new conversation's first message waiting to be sent, or
+a reply on its way to an agent that is waiting on a permission question. There is no queue of
+follow-ups: while a reply streams, a new message stays in the composer.
+
 **The work of a turn** has two halves with a seam between them. The thread selects a turn
 (`useThoughtStore`: message, tab and the conversation it belongs to) and tells the host
 (`showThought('pressed' | 'automatic')`); the host decides where `ThoughtPanel` is drawn (the app:

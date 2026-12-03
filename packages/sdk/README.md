@@ -304,6 +304,10 @@ history with the scroll that goes with it; and the card of an agent's run. What 
 around it, never in it (`tests/components/thread/one-thread.test.tsx` mounts it both ways and
 holds the rows equal, and fails if anything else imports Bloom's thread).
 
+Every chat can be moved around in: `state.openFind` finds words in the loaded messages (⌘F or
+Ctrl+F on web, taken only while a chat offers it) and `state.openTurns` lists the turns to jump to.
+A host draws the two where it draws its other chat actions.
+
 An agent's permanent thread is `threadHandle`: the conversations behind the open one are paged in
 above it, the thread can be searched (`state.openSearch`), and a hit opens the stretch around it.
 Those routes (`/agents/thread/:handle/…`) answer Alia's own origins only, as `/conversations` did

@@ -13,6 +13,9 @@ All notable changes to Alia are documented here.
   `/billing/credit-price`, own-Stripe pack checkout) is removed.
 - `@gemies/sdk` 10.8.0: the plan card collapses, copies its plan and downloads it as Markdown, and
   the question card can be answered, navigated and dismissed from the keyboard on web.
+- Moving around a long conversation: find in the conversation (⌘F / Ctrl+F or the chat menu), a
+  list of turns to jump to, and a line over the composer while a follow-up is queued or on its way
+  to a waiting agent. Shared conversations' replies can be copied. `@gemies/sdk` 10.9.0.
 - ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
   `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
   on the person's computer and answers their own one-to-one chat turns with their own plan, with

@@ -26,6 +26,8 @@ export interface ApprovalActions {
   readonly canAnswer: boolean;
   /** Questions whose answer is on its way: nothing is offered for them until it arrives. */
   readonly sending: ReadonlySet<string>;
+  /** Those of `sending` whose answer carries words for the agent: a reply steering the turn. */
+  readonly steering: ReadonlySet<string>;
   /** Questions whose answer could not be sent: offered again, with a line saying so. */
   readonly failed: ReadonlySet<string>;
   /** The oldest question still waiting: the one the bar and the shortcuts are about. */
@@ -81,6 +83,7 @@ export function useApprovalActions({
   grants: source,
 }: UseApprovalActionsInput): ApprovalActions {
   const [sending, setSending] = useState<ReadonlySet<string>>(() => new Set());
+  const [steering, setSteering] = useState<ReadonlySet<string>>(() => new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   // The guard is a ref: two presses in one frame both see the same render's state.
   const inFlight = useRef(new Set<string>());
@@ -91,6 +94,7 @@ export function useApprovalActions({
       if (!onDecide || entry.outcome !== 'pending' || inFlight.current.has(id)) return false;
       inFlight.current.add(id);
       setSending((s) => mark(s, id, true));
+      if (details?.feedback) setSteering((s) => mark(s, id, true));
       setFailed((f) => mark(f, id, false));
       try {
         await onDecide(entry, decision, details);
@@ -104,6 +108,7 @@ export function useApprovalActions({
       } finally {
         inFlight.current.delete(id);
         setSending((s) => mark(s, id, false));
+        setSteering((s) => mark(s, id, false));
       }
     },
     [onDecide, onSettled, onStopTurn],
@@ -151,12 +156,13 @@ export function useApprovalActions({
       agentName,
       canAnswer: onDecide !== undefined,
       sending,
+      steering,
       failed,
       pending,
       grants,
       revokeGrant,
       decide,
     }),
-    [entries, agentName, onDecide, sending, failed, pending, grants, revokeGrant, decide],
+    [entries, agentName, onDecide, sending, steering, failed, pending, grants, revokeGrant, decide],
   );
 }

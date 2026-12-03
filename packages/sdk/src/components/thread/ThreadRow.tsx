@@ -6,6 +6,7 @@ import {
   AiChatUserMessage,
   type AiChatTurnAction,
 } from '@oxy.so/bloom/ai-chat';
+import { Button } from '@oxy.so/bloom/button';
 import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiFileCopyLine } from '@oxy.so/bloom/icons/RiFileCopyLine';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
@@ -16,7 +17,7 @@ import { RiVolumeUpLine } from '@oxy.so/bloom/icons/RiVolumeUpLine';
 import { TaskList } from '@oxy.so/bloom/task-list';
 import { Text } from '@oxy.so/bloom/typography';
 import { WebSearch } from '@oxy.so/bloom/web-search';
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { ReadAloudState } from '../../hooks/useReadAloud';
@@ -44,6 +45,7 @@ import {
   turnFileChanges,
 } from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
+import type { RowView } from '../../hooks/useRowJump';
 import { PlanPreviewCard } from '../PlanPreviewCard';
 import { AskedQuestions } from '../QuestionCard';
 import { CanvasComponent } from '../canvas/CanvasComponent';
@@ -100,6 +102,10 @@ export interface ThreadRowProps {
   conversationId: string | undefined;
   /** Where this row ended up, for the one row a jump is aimed at. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Hands the thread the row's view, which a jump measures. Stable across renders. */
+  registerRow?: (messageId: string, view: RowView | null) => void;
+  /** The row is the find bar's current match. */
+  highlighted?: boolean;
   actions: ThreadActions;
   /** This reply's read-aloud, as a primitive so only its own row re-renders. */
   readAloudState: ReadAloudState;
@@ -131,6 +137,8 @@ export const ThreadRow = memo(function ThreadRow({
   isLoading,
   conversationId,
   onLayout,
+  registerRow,
+  highlighted = false,
   actions,
   readAloudState,
   readAloudBlocked,
@@ -146,6 +154,11 @@ export const ThreadRow = memo(function ThreadRow({
   const attached = !isReply && hasAttachments(message.content);
   const storedIn = message.unsaved === true ? undefined : conversationId;
   const hasText = text.length > 0;
+  const rowRef = useCallback(
+    (view: RowView | null) => registerRow?.(message.id, view),
+    [registerRow, message.id],
+  );
+  const rowStyle = highlighted ? styles.highlighted : undefined;
 
   const copyAction: AiChatTurnAction | null = hasText
     ? {
@@ -175,7 +188,7 @@ export const ThreadRow = memo(function ThreadRow({
           };
     const questionActions = [copyAction, editAction].filter(isPresent);
     return (
-      <Animated.View onLayout={onLayout}>
+      <Animated.View ref={rowRef} onLayout={onLayout} style={rowStyle}>
         {text.length === 0 && !attached ? null : (
           // Bloom's user turn, with the breathing room above it the thread has always had.
           <View style={styles.question}>
@@ -214,7 +227,7 @@ export const ThreadRow = memo(function ThreadRow({
   }
 
   return (
-    <Animated.View onLayout={onLayout}>
+    <Animated.View ref={rowRef} onLayout={onLayout} style={rowStyle}>
       <ReplyTurn
         message={message}
         text={text}
@@ -411,13 +424,12 @@ function ReplyTurn({
     icon: RiThumbDownLine,
     onPress: () => actions.vote(message.id, 'down', storedIn),
   };
-  const menuActions: AiChatTurnAction[] = hasFeedback
-    ? [readAloudAction, copyAction, regenerateAction, likeAction, dislikeAction].filter(isPresent)
-    : [];
-  /** In a bubble: "react" is the emoji bar, "more" is the rest of what the turn offers, the votes included. */
+  /** A shared conversation is read, not judged: a finished reply still offers its words. */
+  const copyOnly = readOnly && !message.isStreaming ? copyAction : null;
+  /** The long-press menu, and a bubble's "more" (where "react" is the emoji bar beside it). */
   const moreActions = hasFeedback
     ? [readAloudAction, copyAction, regenerateAction, likeAction, dislikeAction].filter(isPresent)
-    : [];
+    : [copyOnly].filter(isPresent);
   const reactions = actions.reactionsOf(
     message.id,
     message.reactions,
@@ -509,7 +521,7 @@ function ReplyTurn({
           ) : null}
           {/* Bloom's reply: its reveal and its own feedback row (like / dislike / copy), then read
               aloud and regenerate. Copy confirms only what the clipboard did. */}
-          <TurnMenu actions={menuActions} label={t('chat.turnActions')}>
+          <TurnMenu actions={moreActions} label={t('chat.turnActions')}>
             <AiChatAssistantMessage
               animate={isNew}
               feedback={hasFeedback && !bubbled}
@@ -628,6 +640,20 @@ function ReplyTurn({
               ) : (
                 replyBody
               )}
+              {/* Bloom's feedback row always votes, so a reader of a shared one gets copy alone. */}
+              {bubbled || copyOnly === null ? null : (
+                <View style={styles.copyOnly}>
+                  <Button
+                    iconOnly
+                    size="sm"
+                    appearance="plain"
+                    tone="neutral"
+                    leadingIcon={RiFileCopyLine}
+                    accessibilityLabel={copyOnly.label}
+                    onPress={copyOnly.onPress}
+                  />
+                </View>
+              )}
             </AiChatAssistantMessage>
           </TurnMenu>
         </View>
@@ -637,8 +663,17 @@ function ReplyTurn({
 }
 
 const useStyles = createTokenStyles((t) => ({
+  // An outline takes no room, so marking a match moves nothing the reader is looking at.
+  highlighted: {
+    borderRadius: 16,
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: t.primary,
+    outlineOffset: 4,
+  },
   question: { marginTop: 8, width: '100%', flexDirection: 'column', alignItems: 'flex-end' },
   reply: { width: '100%', flexDirection: 'column' },
+  copyOnly: { alignSelf: 'flex-start' },
   replyIdentity: { marginBottom: 2 },
   canvas: { borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16 },
   muted: { fontSize: 14, color: t.mutedForeground, lineHeight: 20 },

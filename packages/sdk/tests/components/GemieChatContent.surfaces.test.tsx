@@ -133,6 +133,15 @@ vi.mock('../../src/components/thread/GemieThread', () => ({
   GemieThread: (props: Record<string, unknown>) => React.createElement('Thread', props),
 }));
 vi.mock('../../src/components/thread/ThreadSearch', () => ({ ThreadSearch: () => null }));
+vi.mock('../../src/components/thread/ThreadFindBar', () => ({
+  ThreadFindBar: (props: Record<string, unknown>) => React.createElement('FindBar', props),
+}));
+vi.mock('../../src/components/thread/ThreadTurns', () => ({
+  LONG_THREAD_TURNS: 6,
+  ThreadTurnList: (props: Record<string, unknown>) => React.createElement('TurnList', props),
+  ThreadTurnsButton: (props: Record<string, unknown>) => React.createElement('TurnsButton', props),
+}));
+vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
 vi.mock('../../src/components/GemieComposer', () => ({
   GemieComposer: (props: Record<string, any>) => {
@@ -225,6 +234,7 @@ import { withVoiceCall } from '../../src/components/voice/withVoiceCall';
 import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { UsageLimitError } from '../../src/runtime/usage-limit-error';
 import { useVoiceCallRequests } from '../../src/lib/voice-call-request';
+import { useConversationStore } from '../../src/runtime/conversation-store';
 import { GemieRuntimeProvider } from '../../src/runtime/config';
 
 /** The chat as the root entry exports it: with the (mocked) call handed down. */
@@ -556,6 +566,109 @@ describe('the next stretch of a thread', () => {
   });
 });
 
+describe('moving around a long thread', () => {
+  /** `count` turns: a question and its answer each. */
+  const turns = (count: number) =>
+    Array.from({ length: count }, (_, i) => [
+      { id: `u${i}`, role: 'user', content: `question ${i}` },
+      { id: `a${i}`, role: 'assistant', content: i === 1 ? 'a **bold** word' : `answer ${i}` },
+    ]).flat();
+  const states: GemieChatState[] = [];
+  const chrome = (state: GemieChatState) => {
+    states.push(state);
+    return {};
+  };
+  const thread = () => renderer?.root.findByType('Thread' as never).props as Record<string, any>;
+  const all = (type: string) => renderer?.root.findAllByType(type as never) ?? [];
+
+  beforeEach(() => {
+    states.length = 0;
+  });
+
+  it('offers neither find nor the list of turns on an empty chat', () => {
+    mount({ chrome });
+    expect(states.at(-1)?.openFind).toBeUndefined();
+    expect(states.at(-1)?.openTurns).toBeUndefined();
+  });
+
+  it('marks the match find is on and asks the thread to show it', () => {
+    world.messages = turns(3);
+    mount({ chrome });
+    act(() => states.at(-1)?.openFind?.());
+
+    const bar = () => all('FindBar')[0]?.props.find;
+    expect(bar().total).toBe(0);
+    expect(thread().jumpTo).toBeNull();
+
+    act(() => bar().setQuery('bold word'));
+    expect(bar().total).toBe(1);
+    expect(thread().highlightedId).toBe('a1');
+    expect(thread().jumpTo).toEqual({ id: 'a1', request: 1 });
+
+    act(() => bar().close());
+    expect(all('FindBar')).toHaveLength(0);
+    expect(thread().highlightedId).toBeNull();
+  });
+
+  it('jumps to the turn picked from the list, and closes it', () => {
+    world.messages = turns(3);
+    mount({ chrome });
+    act(() => states.at(-1)?.openTurns?.());
+
+    const list = all('TurnList')[0]?.props as Record<string, any>;
+    expect(list.turns.map((turn: { id: string }) => turn.id)).toEqual(['u0', 'u1', 'u2']);
+    act(() => list.onJump('u1'));
+
+    expect(thread().jumpTo).toEqual({ id: 'u1', request: 1 });
+    expect(all('TurnList')).toHaveLength(0);
+  });
+
+  it('draws the way to the list on a long thread only', () => {
+    world.messages = turns(5);
+    mount();
+    expect(all('TurnsButton')).toHaveLength(0);
+    world.messages = turns(6);
+    update();
+    expect(all('TurnsButton')).toHaveLength(1);
+  });
+});
+
+describe('a message that is not in an answered turn yet', () => {
+  afterEach(() => useConversationStore.getState().clearPendingInitialMessage());
+
+  const pending = (conversationId: string) => ({
+    conversationId,
+    content: 'hi',
+    text: 'hi',
+    attachments: [],
+    mcpServerId: null,
+    skillNames: [],
+  });
+
+  it('says nothing when nothing waits, even while a reply streams', () => {
+    world.isLoading = true;
+    mount();
+    expect(composer().followUp).toBeUndefined();
+  });
+
+  it('is not about a first message waiting for another conversation', () => {
+    useConversationStore.getState().setPendingInitialMessage(pending('other'));
+    mount();
+    expect(composer().followUp).toBeUndefined();
+  });
+
+  it('says a first message is queued until its thread takes it', () => {
+    // A thread that already has messages does not send it, so it stays queued to be seen.
+    world.messages = [{ id: 'm1', role: 'user', content: 'earlier' }];
+    useConversationStore.getState().setPendingInitialMessage(pending('c1'));
+    mount();
+    expect(composer().followUp.props.state).toBe('queued');
+
+    act(() => useConversationStore.getState().clearPendingInitialMessage());
+    expect(composer().followUp).toBeUndefined();
+  });
+});
+
 describe('a reply while the agent waits on a permission question (ADR 0043 §5)', () => {
   const ask = (extra: Record<string, unknown> = {}) => ({
     requestId: 'r-1',
@@ -612,6 +725,20 @@ describe('a reply while the agent waits on a permission question (ADR 0043 §5)'
     expect(composer().busy).toBe(true);
     act(() => composer().onValueChange('use bun, not npm'));
     expect(composer().busy).toBe(false);
+  });
+
+  it('says the reply is on its way into the turn while it is being sent, and only then', async () => {
+    let arrive: () => void = () => {};
+    decide.mockImplementationOnce(() => new Promise<void>((resolve) => (arrive = resolve)));
+    mountAsking();
+    expect(composer().followUp).toBeUndefined();
+
+    act(() => composer().onValueChange('use bun, not npm'));
+    await act(async () => composer().onSubmit());
+    expect(composer().followUp.props.state).toBe('steering');
+
+    await act(async () => arrive());
+    expect(composer().followUp).toBeUndefined();
   });
 
   it('declines the question with the reply as feedback, and empties the field once it is sent', async () => {

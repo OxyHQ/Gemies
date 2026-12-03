@@ -25,6 +25,7 @@ vi.mock('@/features/notifications/ui/notifications-bell', () => ({
 vi.mock('@oxy.so/bloom/icons/RiEditLine', () => ({ RiEditLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSideBarLine', () => ({ RiSideBarLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiDashboardLine', () => ({ RiDashboardLine: () => null }));
+vi.mock('@oxy.so/bloom/icons/RiListUnordered', () => ({ RiListUnordered: () => null }));
 vi.mock('@/features/chat/runtime/ui-store', () => {
   const useUIStore = (select: (state: Record<string, unknown>) => unknown) => select(ui);
   useUIStore.getState = () => ui;
@@ -132,6 +133,20 @@ describe('ChatHeaderActions', () => {
       'chat.exportMarkdown',
       'chat.deleteConversation',
     ]);
+  });
+
+  it('offers find and the list of turns once there is something to move around in', () => {
+    const onFind = vi.fn();
+    const onJumpToTurn = vi.fn();
+    const r = render(<ChatHeaderActions onFind={onFind} onJumpToTurn={onJumpToTurn} />);
+    expect(labels(r).slice(0, 2)).toEqual([
+      'chatHeader.findInConversation',
+      'chatHeader.jumpToTurn',
+    ]);
+    act(() => all(r, 'MenuItem')[0].props.onPress());
+    act(() => all(r, 'MenuItem')[1].props.onPress());
+    expect(onFind).toHaveBeenCalledOnce();
+    expect(onJumpToTurn).toHaveBeenCalledOnce();
   });
 
   it('offers no search without a thread and no delete where it cannot delete', () => {

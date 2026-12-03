@@ -51,7 +51,7 @@ export function ConversationActions({
   const store = useStore();
   const router = useRouter();
   const pathname = usePathname();
-  const { conversationId, getMessages, clearMessages, openSearch } = chat;
+  const { conversationId, getMessages, clearMessages, openSearch, openFind, openTurns } = chat;
 
   /**
    * Export the conversation as a Markdown document. The title is read from the account's store at
@@ -178,6 +178,9 @@ export function ConversationActions({
   return (
     <ChatHeaderActions
       onSearch={stored ? openSearch : undefined}
+      // On screen is enough: a temporary chat's words can be found too.
+      onFind={openFind}
+      onJumpToTurn={openTurns}
       agents={agents}
       onEditAgent={openAgentEditor}
       onStartGroup={startGroup}

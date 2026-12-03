@@ -31,6 +31,7 @@ vi.mock('react-native', async () => {
   };
 });
 
+vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatChromeInsets: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: () => null }));
 
 vi.mock('@oxy.so/bloom/typography', async () => {
