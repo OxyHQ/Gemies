@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <permission android:name="so.oxy.permission.IDENTITY" tools:node="remove" />
+  <permission android:name="so.oxy.permission.DEVICE_SESSION" tools:node="remove" />
   <application>
     <meta-data android:name="expo.modules.updates.ENABLED" android:value="false" tools:replace="android:value" />
   </application>
