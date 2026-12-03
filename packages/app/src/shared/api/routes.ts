@@ -76,6 +76,11 @@ export const API_ROUTES = {
         `/agents/external/${encodeURIComponent(agentId)}/approval-grants`,
       approvalGrant: (agentId: string, grantId: string) =>
         `/agents/external/${encodeURIComponent(agentId)}/approval-grants/${encodeURIComponent(grantId)}`,
+      /** What each write turn of a conversation changed, and going back to before one (ADR 0052). */
+      checkpoints: (agentId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/checkpoints`,
+      checkpointRevert: (agentId: string, checkpointId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/checkpoints/${encodeURIComponent(checkpointId)}/revert`,
     },
     get: (id: string) => `/agents/${id}`,
     create: '/agents',

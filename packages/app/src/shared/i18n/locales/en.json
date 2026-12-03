@@ -847,6 +847,44 @@
         "other": "Show {{count}} more lines"
       }
     },
+    "checkpoints": {
+      "loadFailed": "Could not load the changes of this conversation",
+      "moreFiles": {
+        "one": "1 more file is not listed",
+        "other": "{{count}} more files are not listed"
+      },
+      "refused": {
+        "already_reverted": "This turn was already reverted",
+        "busy": "The agent is working in that folder. Try when it finishes",
+        "conflict": "Some of these files changed since. Nothing was reverted",
+        "failed": "The revert did not finish. Check the files in the folder",
+        "folder": "This computer no longer allows that folder",
+        "head_moved": "The branch moved since this turn (a commit or a switch), so it cannot be reverted",
+        "ignore_rules_changed": "This turn changed .gitignore, so it cannot be reverted safely",
+        "missing": "That computer no longer has this checkpoint",
+        "offline": "The computer is not connected. Nothing was reverted",
+        "session_not_rewindable": "This session was started in a terminal, and its conversation cannot be taken back",
+        "shared_checkout": "Another agent was writing in the same folder, so these changes cannot be told apart",
+        "unsupported": "A nested repository changed, which cannot be reverted"
+      },
+      "revert": "Revert to before this turn",
+      "revertCancel": "Cancel",
+      "revertConfirm": "Revert",
+      "revertDescription": "Files changed by this turn and any later one go back to how they were before it. The agent starts a new session. Your branch and commits are not touched.",
+      "revertTitle": "Revert these changes?",
+      "reverted": "This turn was reverted",
+      "revertedFiles": {
+        "one": "1 file restored",
+        "other": "{{count}} files restored"
+      },
+      "scope": "Changes shown",
+      "scopeConversation": "Whole conversation",
+      "scopeTurn": "This turn"
+    },
+    "fileTree": {
+      "label": "Changed files",
+      "open": "Show the changes to {{path}}"
+    },
     "find": {
       "count": "{{current}} of {{total}}",
       "loadedOnly": "Only the messages loaded here are searched.",

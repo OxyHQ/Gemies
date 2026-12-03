@@ -13,6 +13,10 @@ import {
   listApprovalGrants,
   revokeApprovalGrant,
 } from '@/features/chat/runtime/decide-approval';
+import {
+  listTurnCheckpoints,
+  revertTurnCheckpoint,
+} from '@/features/chat/runtime/turn-checkpoints';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useModelStore } from '@/features/chat/runtime/model-store';
 import { refreshMyAgents } from '@/shared/api/account-data';
@@ -114,6 +118,9 @@ export function useAliaHost(): GemieRuntimeHost {
       onApprovalDecision: decideApproval,
       listApprovalGrants,
       revokeApprovalGrant,
+      // What a coding CLI's turns changed on their computer, and going back to before one.
+      listTurnCheckpoints,
+      revertTurnCheckpoint,
       onTurnPreview: previewAgentRow,
       // The work of a turn is read in the right panel. A running turn's first tool opens it only
       // while nothing else is open: a reader who has the canvas up keeps it.

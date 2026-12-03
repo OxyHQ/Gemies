@@ -38,6 +38,10 @@ vi.mock('@/shared/platform/device-info', () => ({ collectDeviceInfo: () => ({}) 
 vi.mock('@/shared/api/account-data', () => ({
   refreshMyAgents: () => invalidated.push('my-agents'),
 }));
+vi.mock('@/features/chat/runtime/turn-checkpoints', () => ({
+  listTurnCheckpoints: vi.fn(),
+  revertTurnCheckpoint: vi.fn(),
+}));
 vi.mock('@/features/chat/runtime/decide-approval', () => ({
   decideApproval: vi.fn(),
   listApprovalGrants: vi.fn(),

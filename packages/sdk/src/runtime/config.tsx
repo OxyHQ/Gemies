@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { GEMIES_API_URL } from '../lib/origins';
 import type { ApprovalDecision, ApprovalDetails, ApprovalGrant } from './approvals';
+import type { TurnCheckpointList, TurnRevertAnswer } from './thread/checkpoints';
 import type { AgentRun } from './types';
 import { GemieRealtimeProvider } from '../realtime/react';
 
@@ -142,6 +143,17 @@ export interface GemieRuntimeHost {
   listApprovalGrants?(agentId: string, conversationId: string): Promise<readonly ApprovalGrant[]>;
   /** Takes one allowance back: the next such question is asked again. */
   revokeApprovalGrant?(agentId: string, grantId: string): Promise<void>;
+  /**
+   * A coding agent's checkpoints in a conversation: what each write turn changed, for the "whole
+   * conversation" view of its changes. Omitted, a turn's changes are shown from the thread alone.
+   */
+  listTurnCheckpoints?(agentId: string, conversationId: string): Promise<TurnCheckpointList>;
+  /**
+   * Puts the agent's folder back to how it was before a turn, the later ones with it. Offered only
+   * where Gemies says reverting is available. Answers why when it is refused; throws when the
+   * request itself failed.
+   */
+  revertTurnCheckpoint?(agentId: string, checkpointId: string): Promise<TurnRevertAnswer>;
   /** The agent's row in the host's list, ahead of the server: your line, then her answer. */
   onTurnPreview?: (agentId: string | null | undefined, text: string) => void;
   /**

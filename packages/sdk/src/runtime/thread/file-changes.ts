@@ -63,20 +63,39 @@ function fileChange(value: unknown): FileChange | null {
   };
 }
 
+/** A list of changes as the server sent it, each keyed under `key`; none for anything else. */
+export function fileChangesFrom(changes: unknown, key: string): CallFileChange[] {
+  if (!Array.isArray(changes)) return [];
+  return changes.flatMap((entry, index) => {
+    const change = fileChange(entry);
+    return change === null ? [] : [{ ...change, key: `${key}:${index}` }];
+  });
+}
+
 /** The files a finished call changed, in the order it reported them; none for any other call. */
 export function fileChangesOf(call: ToolInvocation): CallFileChange[] {
   if (call.state !== 'result') return [];
   const changes = (call.result as { changes?: unknown } | undefined)?.changes;
-  if (!Array.isArray(changes)) return [];
-  return changes.flatMap((entry, index) => {
-    const change = fileChange(entry);
-    return change === null ? [] : [{ ...change, key: `${call.toolCallId}:${index}` }];
-  });
+  return fileChangesFrom(changes, call.toolCallId);
 }
 
-/** Every file the calls of a turn changed, call by call. */
+/**
+ * The step a turn's checkpoint is stored as (the API's `external_turn_checkpoints`): what the whole
+ * turn changed, whatever made the change.
+ */
+export const CHECKPOINT_STEP_PREFIX = 'ext_checkpoint_';
+
+export function isCheckpointCall(call: Pick<ToolInvocation, 'toolCallId'>): boolean {
+  return call.toolCallId.startsWith(CHECKPOINT_STEP_PREFIX);
+}
+
+/**
+ * Every file a turn changed. A turn with a checkpoint says it with that, once; its edit calls would
+ * name the same files again. Otherwise the calls say it, call by call.
+ */
 export function turnFileChanges(calls: readonly ToolInvocation[]): CallFileChange[] {
-  return calls.flatMap(fileChangesOf);
+  const checkpoints = calls.filter(isCheckpointCall);
+  return (checkpoints.length > 0 ? checkpoints : calls).flatMap(fileChangesOf);
 }
 
 /** What "N files changed +X −Y" says of a list of changes. */

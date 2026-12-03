@@ -46,6 +46,15 @@ All notable changes to Alia are documented here.
   them) and `ObservabilityExportFailures`.
 - `@gemies/sdk` 10.11.0: error rows end in `Ref <id>`, a refused request's included.
 - `@gemies/cli` tests replay what Claude Code, Codex and OpenCode print through their adapters.
+- Per-turn checkpoints for coding agents (ADR 0052). The daemon snapshots the agent's folder around
+  every write turn on hidden git refs, never on the person's branch, and the conversation shows what
+  the turn changed with a file tree, and the whole conversation's changes beside it. Reverting to
+  before a turn restores only the files those turns changed, and refuses when anything else changed
+  them, the folder was shared, the branch moved or the CLI's conversation cannot be rolled back. The
+  revert ships off (`CHECKPOINT_REVERT_ENABLED`). Migration 0195.
+- `@gemies/cli` 1.9.0: checkpoints and revert.
+- `@gemies/sdk` 10.14.0: a turn's checkpoint in the diff viewer, a changed-files tree, and the
+  `listTurnCheckpoints` / `revertTurnCheckpoint` host callbacks.
 - ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
   `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
   on the person's computer and answers their own one-to-one chat turns with their own plan, with

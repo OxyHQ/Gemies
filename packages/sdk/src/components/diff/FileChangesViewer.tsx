@@ -10,7 +10,7 @@ import {
 } from '@oxy.so/bloom/segmented-control';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Muted } from '@oxy.so/bloom/typography';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLabels } from '../../lib/labels';
 import { type DiffComment, diffCommentsOn } from '../../runtime/thread/diff-comments';
@@ -18,6 +18,7 @@ import { type CallFileChange, fileChangeTotals } from '../../runtime/thread/file
 import { useDiffCommentsDraft } from './diff-comments-context';
 import { type DiffLayout, useFileDiffRenderer } from './diff-renderer';
 import { FileChangeSection } from './FileChangeSection';
+import { FileTree } from './FileTree';
 
 /**
  * How many changed lines open on their own, file by file in order. A turn that changed a handful
@@ -51,6 +52,8 @@ export interface FileChangesViewerProps {
   changes: readonly CallFileChange[];
   open: boolean;
   onClose: () => void;
+  /** What stands above the files: a turn's checkpoint puts its controls here. */
+  header?: ReactNode;
 }
 
 /**
@@ -59,17 +62,37 @@ export interface FileChangesViewerProps {
  * every file at once. Where a composer is listening (`DiffCommentsProvider`), the lines take
  * comments that go with the next message.
  */
-export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerProps) {
+export function FileChangesViewer({ changes, open, onClose, header }: FileChangesViewerProps) {
   const { t } = useLabels();
   const styles = useStyles();
   const renderer = useFileDiffRenderer();
   const draft = useDiffCommentsDraft();
   const totals = useMemo(() => fileChangeTotals(changes), [changes]);
   const [opened, setOpened] = useState(() => initiallyOpen(changes, draft?.comments));
+  // Another list (a turn's, then the conversation's) opens as a first one does. Told by the
+  // sections' keys: the thread hands in a new array of the same changes on every render.
+  const listed = changes.map((change) => change.key).join('\n');
+  const [shown, setShown] = useState(listed);
+  if (shown !== listed) {
+    setShown(listed);
+    setOpened(initiallyOpen(changes, draft?.comments));
+  }
+  const sections = useRef(new Map<string, unknown>());
   const [layout, setLayout] = useState<DiffLayout>('unified');
   const [wrap, setWrap] = useState(false);
   const allOpen = changes.every((change) => opened.has(change.key));
   const canSplit = renderer?.layouts.includes('split') === true;
+
+  const manyFiles = totals.files > 1;
+  /** From the tree: that file's diffs alone, brought into view where the page can scroll to them. */
+  const showFile = (path: string) => {
+    const keys = changes.filter((change) => change.path === path).map((change) => change.key);
+    setOpened(new Set(keys));
+    const node = sections.current.get(keys[0] ?? '') as
+      | { scrollIntoView?: (options: { block: 'start'; behavior: 'smooth' }) => void }
+      | undefined;
+    node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  };
 
   const toggle = (key: string) =>
     setOpened((current) => {
@@ -91,6 +114,8 @@ export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerP
         deletions: totals.deletions,
       })}
     >
+      {header}
+      {manyFiles ? <FileTree changes={changes} onSelect={showFile} /> : null}
       <View style={styles.toolbar}>
         {canSplit ? (
           <SegmentedControl
@@ -123,16 +148,23 @@ export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerP
       {draft === null ? null : <Muted style={styles.hint}>{t('chat.diffComments.hint')}</Muted>}
       <View>
         {changes.map((change) => (
-          <FileChangeSection
+          <View
             key={change.key}
-            change={change}
-            expanded={opened.has(change.key)}
-            onToggle={() => toggle(change.key)}
-            layout={layout}
-            wrap={wrap}
-            renderer={renderer}
-            draft={draft}
-          />
+            ref={(node) => {
+              if (node) sections.current.set(change.key, node);
+              else sections.current.delete(change.key);
+            }}
+          >
+            <FileChangeSection
+              change={change}
+              expanded={opened.has(change.key)}
+              onToggle={() => toggle(change.key)}
+              layout={layout}
+              wrap={wrap}
+              renderer={renderer}
+              draft={draft}
+            />
+          </View>
         ))}
       </View>
     </Dialog>

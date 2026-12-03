@@ -15,6 +15,13 @@
 
 export { GemieRuntimeProvider, useGemieRuntime } from './config';
 export { ApprovalExpiredError } from './approvals';
+export { turnRevertRefusalOf } from './thread/checkpoints';
+export type {
+  TurnCheckpoint,
+  TurnCheckpointList,
+  TurnRevertAnswer,
+  TurnRevertRefusal,
+} from './thread/checkpoints';
 export type {
   ApprovalDecision,
   ApprovalDetails,

@@ -43,6 +43,7 @@ import {
   formatElapsed,
   getToolPillLabel,
   isExternalStep,
+  messageCheckpoint,
   turnFileChanges,
 } from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
@@ -362,6 +363,8 @@ function ReplyTurn({
   });
   // The files an external agent edited this turn, whose patches its edit calls carry.
   const fileChanges = turnFileChanges(toolInvocations);
+  // Its checkpoint, where it is the person's own stored conversation (ADR 0052).
+  const checkpoint = readOnly || storedIn === undefined ? null : messageCheckpoint(toolInvocations);
   /** The template swaps the steps for the reply once the turn is done. */
   const turnWorking = isLoading && isLastReply && message.isStreaming === true;
   // What a coding agent on the person's computer did: one row, whoever's turn it is.
@@ -607,7 +610,14 @@ function ReplyTurn({
               ))}
               {fileChanges.length === 0 ? null : (
                 <MessageBlockBoundary>
-                  <FileChangesCard changes={fileChanges} />
+                  <FileChangesCard
+                    changes={fileChanges}
+                    checkpoint={
+                      checkpoint === null || storedIn === undefined
+                        ? undefined
+                        : { ...checkpoint, conversationId: storedIn }
+                    }
+                  />
                 </MessageBlockBoundary>
               )}
               {gemieConversations.map(({ key, conversation }) => (

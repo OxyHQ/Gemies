@@ -1,6 +1,6 @@
 import { toolCallStatus } from '../../lib/tool-call-status';
 import type { ToolInvocation } from '../types';
-import { type CallFileChange, fileChangesOf } from './file-changes';
+import { type CallFileChange, fileChangesOf, isCheckpointCall } from './file-changes';
 
 /**
  * What a coding agent did in a turn, as one work log: the tool calls of an external agent
@@ -151,7 +151,10 @@ export function buildAgentWork(
   calls: readonly ToolInvocation[] | undefined,
   live: boolean,
 ): AgentWork | null {
-  const steps = (calls ?? []).filter(isExternalStep).map((call) => agentStepOf(call, live));
+  // A turn's checkpoint is not something the agent did: the thread draws it as the turn's changes.
+  const steps = (calls ?? [])
+    .filter((call) => isExternalStep(call) && !isCheckpointCall(call))
+    .map((call) => agentStepOf(call, live));
   if (steps.length === 0) return null;
   const first = steps.find((step) => step.startedAt !== undefined);
   const ends = steps.flatMap((step) =>
