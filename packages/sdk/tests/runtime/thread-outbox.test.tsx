@@ -40,6 +40,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
           }) => ({
             ok: true,
             status: 200,
+            headers: new Headers(),
             body: new ReadableStream<Uint8Array>({
               start(stream) {
                 world.requests.push({ body: JSON.parse(body), stream });

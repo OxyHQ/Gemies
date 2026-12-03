@@ -50,13 +50,47 @@ import { oxyFileEvents } from './schema/oxy-files';
 import { chatTurnControls } from './schema/chat-turn-controls';
 import { externalAgentPairings, externalAgentToolCalls } from './schema/external-agents';
 import { mobileDeviceActions } from './schema/mobile-devices';
+import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
+import { externalTurnCheckpoints } from './schema/external-checkpoints';
 import { chatHostResults } from './schema/chat-host-results';
 import { accountEvents } from './schema/realtime';
+import { commandReceipts } from './schema/command-receipts';
+import { usageLimitWaits } from './schema/usage-limit-waits';
+import { effectOutbox } from './schema/effect-outbox';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
+import { EXTERNAL_CHECKPOINT_RETENTION_SECONDS } from '../domain/external-agent.js';
 
 const DAY = 24 * 60 * 60;
 
 export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
+  {
+    table: usageLimitWaits,
+    /** `expires_at` is a day past the limit's reset, so retention is ZERO. */
+    column: usageLimitWaits.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Turns waiting out a usage limit (ADR 0051): a day after the reset the wait is neither shown nor resumed; the conversation keeps what was said.',
+  },
+  {
+    table: commandReceipts,
+    /** `expires_at` IS the deadline (24 hours from the command), so retention is ZERO. */
+    column: commandReceipts.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Idempotent command receipts (ADR 0049): a retry only needs its receipt for as long as a client can still retry; the state the command changed lives in its own tables.',
+  },
+  {
+    table: effectOutbox,
+    /**
+     * `expires_at` is moved by the row's own state: a finished effect keeps one day, an unfinished one
+     * thirty, a dead letter ninety. An UNFINISHED row can therefore be swept, and that is deliberate:
+     * thirty days of failed attempts is not going to succeed on the thirty-first.
+     */
+    column: effectOutbox.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Transactional effect outbox (ADR 0049): finished rows are a log, and stuck or dead-lettered ones are kept long enough to be read.',
+  },
   {
     table: accountEvents,
     /**
@@ -80,6 +114,27 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: 90 * DAY,
     reason:
       "An external agent's tool calls (name, risk, outcome, duration; no arguments or results): the audit of its MCP lane for a quarter.",
+  },
+  {
+    table: externalApprovalRequests,
+    column: externalApprovalRequests.createdAt,
+    retentionSeconds: 30 * DAY,
+    reason:
+      "A CLI's permission questions (tool, command or path, the person's answer and words): kept a month for the conversation's record, then gone.",
+  },
+  {
+    table: externalApprovalGrants,
+    column: externalApprovalGrants.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Session allowances past their own deadline; one that is read already refuses an expired row, this removes it.',
+  },
+  {
+    table: externalTurnCheckpoints,
+    column: externalTurnCheckpoints.createdAt,
+    retentionSeconds: EXTERNAL_CHECKPOINT_RETENTION_SECONDS,
+    reason:
+      "What an external agent's turns changed (ADR 0052): a diff and a revert point for a month, as long as the daemon keeps the refs; the conversation keeps its own copy of the diff.",
   },
   {
     table: chatTurnControls,

@@ -31,14 +31,22 @@ export const productCreditAdapterSchema = z
     'Individual offer mappings must be unique',
   );
 export type ProductCreditAdapter = z.infer<typeof productCreditAdapterSchema>;
+/**
+ * The shared-credit adapter uses the Oxy ledger and pack pricing deployed in OxyHQ/oxy#2499.
+ * The legacy adapter holds per-product offer mappings for tests and inactive deployments.
+ * Tests choose their funding mode explicitly.
+ */
+export const productCreditSettings: {
+  sharedOneCredits: boolean;
+  adapter: ProductCreditAdapter | null;
+} = { sharedOneCredits: true, adapter: null };
+
 export function sharedOneCreditsEnabled(): boolean {
-  return process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER === 'shared_oxy_v1';
+  return productCreditSettings.sharedOneCredits;
 }
 
 export function configuredProductCreditAdapter(): ProductCreditAdapter | null {
-  const value = process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
-  if (sharedOneCreditsEnabled() || value === 'disabled') return null;
-  return value ? productCreditAdapterSchema.parse(JSON.parse(value)) : null;
+  return sharedOneCreditsEnabled() ? null : productCreditSettings.adapter;
 }
 export interface ProductCreditSnapshot {
   adapter: ProductCreditAdapter;

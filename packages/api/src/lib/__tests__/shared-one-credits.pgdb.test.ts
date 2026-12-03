@@ -6,6 +6,7 @@ import { closePostgres, connectPostgres, getDb } from '../../db';
 import { userCredits } from '../../db/schema/billing';
 import { creditOperations } from '../../db/schema/credit-operations';
 import { createCreditPriceBook } from '../credit-price-snapshot';
+import { productCreditSettings } from '../product-credit-contract';
 import {
   finalizeFixedCredits,
   refundReservation,
@@ -22,12 +23,12 @@ beforeAll(() => {
 });
 afterAll(closePostgres);
 afterEach(() => {
-  vi.unstubAllEnvs();
+  productCreditSettings.sharedOneCredits = false;
   vi.resetAllMocks();
 });
 
 async function fixture() {
-  vi.stubEnv('ALIA_OXY_PRODUCT_CREDIT_ADAPTER', 'shared_oxy_v1');
+  productCreditSettings.sharedOneCredits = true;
   authority.actingFor.mockReturnValue({ request: authority.request, dispose: authority.dispose });
   const userId = `one-fixture-${randomUUID()}`;
   await getOrCreateUserCredits(getDb(), userId);
@@ -87,6 +88,18 @@ it('reserves the Oxy pool before legacy funds, and recovers the same Oxy operati
     { creditsFree: 100, creditsPaid: 50 },
   ]);
   expect(authority.actingFor).toHaveBeenCalledWith({ accountId: userId });
+});
+
+it('uses standalone credits when the shared ledger reports no available allowance', async () => {
+  const { userId, terms } = await fixture();
+  authority.request.mockResolvedValue({ status: 'unavailable' });
+
+  const reservation = await reserveCredits(userId, 8, terms);
+
+  expect(reservation).toMatchObject({ grantKind: 'free_allowance' });
+  expect(await getDb().select().from(userCredits).where(eq(userCredits.id, userId))).toMatchObject([
+    { creditsFree: 92, creditsPaid: 50 },
+  ]);
 });
 
 it('preserves local balances when Oxy cannot answer whether it reserved credits', async () => {

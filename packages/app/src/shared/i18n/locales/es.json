@@ -284,6 +284,28 @@
           "notAllowed": "Esa carpeta no está permitida en ese ordenador. Elige una de abajo o ejecuta `gemies allow <carpeta>` allí.",
           "allowed": "Permitidas en ese ordenador"
         }
+      },
+      "chatgpt": {
+        "title": "ChatGPT (tu ordenador)",
+        "description": "Tu propio plan de ChatGPT responde a tus propios chats mientras el daemon de Gemies funciona en tu ordenador. No se comparte nada con nadie más.",
+        "createLabel": "Conectar ChatGPT",
+        "createHint": "Crea un código de un solo uso y copia un comando para ejecutar en una terminal de tu ordenador. Inicias sesión en ChatGPT allí, nunca aquí.",
+        "create": "Crear código",
+        "copy": "Copiar comando",
+        "copied": "Copiado. Ejecútalo en una terminal de tu ordenador.",
+        "createFailed": "No se pudo crear el código. Inténtalo de nuevo en un minuto.",
+        "commandLabel": "Comando para ejecutar en tu ordenador",
+        "connected": "Conectado",
+        "offline": "Desconectado: el daemon de Gemies no está funcionando en ese ordenador",
+        "consentLabel": "Responder mis chats con ChatGPT",
+        "consentOn": "Activado: mientras el daemon funciona, tus propios chats pueden responderse con tu plan de ChatGPT cuando eliges ChatGPT (tu ordenador). Desactívalo cuando quieras.",
+        "consentOff": "Desactivado: el daemon rechaza los turnos de ChatGPT y Gemies responde con sus modelos habituales.",
+        "consentFailed": "No se pudo cambiar este ajuste. Inténtalo de nuevo en un minuto.",
+        "disconnect": "Desconectar",
+        "disconnectTitle": "¿Desconectar ChatGPT?",
+        "disconnectConfirm": "Ese ordenador dejará de responder tus chats con ChatGPT. Puedes volver a conectarlo con un código nuevo.",
+        "disconnected": "ChatGPT desconectado.",
+        "disconnectFailed": "No se pudo desconectar ChatGPT."
       }
     },
     "assistant": {
@@ -715,13 +737,29 @@
       "decisionFailed": "Tu decisión no se pudo guardar. Inténtalo de nuevo."
     },
     "approval": {
-      "allow": "Permitir",
-      "deny": "Denegar",
+      "bar": {
+        "more": "%{count} más esperando",
+        "replyHint": "Responde abajo para rechazar y decirle a %{agent} por qué.",
+        "title": "%{agent} espera para ejecutar %{tool}"
+      },
+      "grant": "Permitido en esta sesión — %{tool}",
+      "option": {
+        "allow": "Aprobar",
+        "allow_session": "Permitir siempre en esta sesión",
+        "cancel": "Detener",
+        "deny": "Rechazar"
+      },
+      "replyPlaceholder": "Rechaza y dile a %{agent} por qué…",
       "resolved": {
-        "allow": "%{tool}: permitido",
-        "deny": "%{tool}: denegado",
+        "allow": "%{tool}: aprobado",
+        "allow_session": "%{tool}: permitido en esta sesión",
+        "auto": "%{tool}: permitido, como indicaste para esta sesión",
+        "cancel": "%{tool}: detenido",
+        "deny": "%{tool}: rechazado",
+        "ended": "%{tool}: cerrado con el turno",
         "expired": "%{tool}: sin respuesta a tiempo"
       },
+      "revoke": "Revocar",
       "sendFailed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
       "title": "%{agent} quiere ejecutar %{tool}"
     },
@@ -850,7 +888,153 @@
     "taskUnfinished": "%{name} no ha podido terminar esta tarea.",
     "shareFailed": "No se pudo crear el enlace para compartir.",
     "sharedFailed": "No se pudo cargar esta conversación.",
-    "sharedGone": "Esta conversación compartida ya no está disponible."
+    "sharedGone": "Esta conversación compartida ya no está disponible.",
+    "diffComments": {
+      "add": "Añadir al mensaje",
+      "cancel": "Cancelar",
+      "chip": "{{file}}, {{lines}}",
+      "comment": {
+        "current": "Comentar la línea {{line}}",
+        "removed": "Comentar la línea eliminada {{line}}"
+      },
+      "current": {
+        "line": "Línea {{line}}",
+        "lines": "Líneas {{start}}–{{end}}"
+      },
+      "field": "{{lines}}: tu comentario",
+      "hint": "Selecciona números de línea para comentarlas. Los comentarios se envían con tu próximo mensaje.",
+      "placeholder": "Añade un comentario…",
+      "remove": "Quitar el comentario, {{lines}}",
+      "removeFrom": "Quitar el comentario de {{file}}, {{lines}}",
+      "removed": {
+        "line": "Línea eliminada {{line}}",
+        "lines": "Líneas eliminadas {{start}}–{{end}}"
+      }
+    },
+    "fileChanges": {
+      "title": "Cambios",
+      "summary": {
+        "one": "1 archivo cambiado, +{{additions}} −{{deletions}}",
+        "other": "{{count}} archivos cambiados, +{{additions}} −{{deletions}}"
+      },
+      "chip": {
+        "one": "1 archivo cambiado",
+        "other": "{{count}} archivos cambiados"
+      },
+      "open": {
+        "one": "Revisar 1 archivo cambiado, +{{additions}} −{{deletions}}",
+        "other": "Revisar {{count}} archivos cambiados, +{{additions}} −{{deletions}}"
+      },
+      "stats": "{{additions}} líneas añadidas, {{deletions}} líneas eliminadas",
+      "operation": {
+        "add": "Añadido",
+        "update": "Modificado",
+        "delete": "Eliminado",
+        "rename": "Renombrado"
+      },
+      "renamedFrom": "Renombrado desde {{path}}",
+      "copyPath": "Copiar ruta",
+      "layout": "Disposición",
+      "unified": "Unificada",
+      "split": "Dividida",
+      "wrap": "Ajustar líneas",
+      "collapseAll": "Contraer todo",
+      "expandAll": "Expandir todo",
+      "binary": "Archivo binario, sin vista previa",
+      "tooLarge": "Demasiado grande para mostrarlo aquí",
+      "unrecorded": "El agente no registró qué cambió en este archivo",
+      "noContent": "Sin cambios en el contenido",
+      "showMore": {
+        "one": "Mostrar 1 línea más",
+        "other": "Mostrar {{count}} líneas más"
+      }
+    },
+    "checkpoints": {
+      "loadFailed": "No se pudieron cargar los cambios de esta conversación",
+      "moreFiles": {
+        "one": "Hay 1 archivo más sin listar",
+        "other": "Hay {{count}} archivos más sin listar"
+      },
+      "refused": {
+        "already_reverted": "Este turno ya se revirtió",
+        "busy": "El agente está trabajando en esa carpeta. Prueba cuando termine",
+        "conflict": "Algunos de estos archivos han cambiado desde entonces. No se revirtió nada",
+        "failed": "La reversión no terminó. Revisa los archivos de la carpeta",
+        "folder": "Este equipo ya no permite esa carpeta",
+        "head_moved": "La rama se movió desde este turno (un commit o un cambio de rama), así que no se puede revertir",
+        "ignore_rules_changed": "Este turno cambió .gitignore, así que no se puede revertir con seguridad",
+        "missing": "Ese equipo ya no tiene este punto de control",
+        "offline": "El equipo no está conectado. No se revirtió nada",
+        "session_not_rewindable": "Esta sesión empezó en una terminal y su conversación no se puede deshacer",
+        "shared_checkout": "Otro agente escribía en la misma carpeta, así que estos cambios no se pueden separar",
+        "unsupported": "Cambió un repositorio anidado, que no se puede revertir"
+      },
+      "revert": "Volver a antes de este turno",
+      "revertCancel": "Cancelar",
+      "revertConfirm": "Revertir",
+      "revertDescription": "Los archivos que cambiaron este turno y los siguientes vuelven a como estaban antes. El agente empieza una sesión nueva. Tu rama y tus commits no se tocan.",
+      "revertTitle": "¿Revertir estos cambios?",
+      "reverted": "Este turno se revirtió",
+      "revertedFiles": {
+        "one": "1 archivo restaurado",
+        "other": "{{count}} archivos restaurados"
+      },
+      "scope": "Cambios mostrados",
+      "scopeConversation": "Toda la conversación",
+      "scopeTurn": "Este turno"
+    },
+    "fileTree": {
+      "label": "Archivos modificados",
+      "open": "Ver los cambios de {{path}}"
+    },
+    "find": {
+      "count": "{{current}} de {{total}}",
+      "loadedOnly": "Solo se busca en los mensajes cargados aquí.",
+      "newer": "Coincidencia siguiente",
+      "none": "Sin coincidencias",
+      "older": "Coincidencia anterior",
+      "placeholder": "Buscar en la conversación"
+    },
+    "followUp": {
+      "queued": "Esperando para enviar tu mensaje…",
+      "steering": "Enviando tu respuesta a {{agent}}…"
+    },
+    "turns": {
+      "attachment": "Adjunto",
+      "loadEarlier": "Cargar mensajes anteriores",
+      "title": "Ir a un turno"
+    }
+  },
+  "creditPacks": {
+    "buyTitle": "Comprar créditos",
+    "buyDescription": "Compra única, IVA incluido. Los créditos no caducan.",
+    "packName": "{{count}} créditos",
+    "priceWithVat": "{{price}} IVA incluido",
+    "customCredits": "Otra cantidad",
+    "customRange": "Entre {{min}} y {{max}} créditos",
+    "continue": "Continuar",
+    "reviewTitle": "Comprar {{count}} créditos",
+    "terms": "Los créditos no caducan, no son transferibles y no tienen valor en efectivo.",
+    "country": "País de facturación",
+    "consent": "Solicito el acceso inmediato a los créditos y reconozco que perderé mi derecho de desistimiento de 14 días en cuanto los créditos se añadan a mi cuenta",
+    "seller": "Vendido por Oxy Platforms, Inc., 2810 N Church St, STE 91894, Wilmington, DE 19802, USA. El pago lo procesa Peable, con Stripe.",
+    "acceptBeforeTerms": "Al pagar, aceptas los ",
+    "termsLink": "Términos y condiciones",
+    "acceptBeforePrivacy": " (incluido el anexo E, créditos de Gemies) y la ",
+    "privacyLink": "Política de privacidad",
+    "acceptAfter": ".",
+    "pay": "Pagar {{price}}",
+    "unavailable": "La compra de créditos aún no está disponible.",
+    "countryUnavailable": "Las compras aún no están disponibles en tu país.",
+    "notInApp": "La compra de créditos no está disponible en la app.",
+    "consentRequired": "Marca la casilla para continuar.",
+    "emailRequired": "Añade un correo a tu cuenta de Oxy antes de comprar.",
+    "reviewChanged": "La oferta ha cambiado. Recarga la página y revísala de nuevo.",
+    "orderPending": "Pago pendiente",
+    "orderFulfilled": "Añadidos",
+    "orderRefunded": "No se vende en tu país: reembolsado",
+    "orderClosed": "Sin pagar",
+    "recentOrders": "Compras de créditos recientes"
   },
   "credits": {
     "title": "Créditos",
@@ -1087,6 +1271,10 @@
     "paymentReview": "El pago necesita revisión en Peable. No vuelvas a enviar fondos.",
     "reviewPayment": "Revisar el pago en Peable"
   },
+  "creditsFallback": {
+    "notice": "Estás en un modelo más ligero hasta que se recarguen o añadas créditos. Las herramientas están en pausa.",
+    "addCredits": "Añadir créditos"
+  },
   "usageLimit": {
     "outOfCreditsTitle": "Sin créditos",
     "outOfCreditsDescription": "Agrega más créditos o mejora tu plan para seguir chateando con tus Gemies.",
@@ -1114,7 +1302,10 @@
     "spendingHighToday": "Estás gastando más de lo habitual hoy.",
     "windowTitle": "Límite de uso alcanzado",
     "windowDescription": "Has usado lo que tu plan permite en 5 horas. Se libera en {{time}}, o mejora tu plan para tener más.",
-    "windowFreed": "Tu límite de uso se ha liberado. Puedes continuar."
+    "windowFreed": "Tu límite de uso se ha liberado. Puedes continuar.",
+    "providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las {{time}}.",
+    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las {{time}}.",
+    "providerTitle": "Límite de uso alcanzado"
   },
   "forgotPassword": {
     "title": "Restablecer contraseña",
@@ -1171,7 +1362,9 @@
     "sharingStopped": "Ya no se comparte",
     "sharingStoppedDescription": "El enlace ya no abre esta conversación.",
     "notShared": "Esta conversación no tiene enlace para compartir.",
-    "stopSharingFailed": "No se pudo dejar de compartir. Inténtalo de nuevo."
+    "stopSharingFailed": "No se pudo dejar de compartir. Inténtalo de nuevo.",
+    "findInConversation": "Buscar en la conversación",
+    "jumpToTurn": "Ir a un turno"
   },
   "welcome": {
     "greetingNamed": "Hola {{name}}, ¿qué tienes en mente?",
@@ -2521,5 +2714,35 @@
         "community": "Comunidad"
       }
     }
+  },
+  "work": {
+    "copy": "Copiar salida",
+    "declined": "Rechazado",
+    "exitCode": "Código de salida {{code}}",
+    "failed": "Falló",
+    "failedCount": {
+      "one": "1 con error",
+      "other": "{{count}} con error"
+    },
+    "interrupted": "Detenido",
+    "jumpToLatest": "Ir a lo último",
+    "noOutput": "Sin salida",
+    "outputTruncated": "No se muestra la salida anterior",
+    "steps": {
+      "one": "1 paso",
+      "other": "{{count}} pasos"
+    },
+    "waitingOutput": "Aún sin salida",
+    "worked": "Trabajó · {{steps}}",
+    "workedFor": "Trabajó durante {{elapsed}} · {{steps}}",
+    "working": "Trabajando · {{steps}}",
+    "workingFor": "Trabajando durante {{elapsed}} · {{steps}}"
+  },
+  "planCard": {
+    "collapse": "Contraer el plan",
+    "copy": "Copiar el plan",
+    "download": "Descargar el plan en Markdown",
+    "downloadFailed": "No se pudo descargar el plan",
+    "expand": "Desplegar el plan"
   }
 }

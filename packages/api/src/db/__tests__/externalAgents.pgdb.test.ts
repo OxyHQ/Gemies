@@ -2,13 +2,17 @@ import { uuidv7 } from '@oxy.so/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  chatgptConsentOf,
   createExternalLink,
   createPairing,
+  findChatgptLinkOf,
   findExternalLink,
   listExternalLinks,
   redeemPairing,
   replaceExternalLinkCredential,
+  revokeChatgptLinksOf,
   revokeExternalLink,
+  setChatgptConsent,
 } from '../agents/externalAgentRepository';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 import { externalAgentPairings } from '../schema/external-agents';
@@ -155,5 +159,102 @@ describe('external agent links', () => {
   it('keeps pairing rows unreachable once swept (the table exists and is sweepable)', async () => {
     const rows = await db.select().from(externalAgentPairings).limit(1);
     expect(Array.isArray(rows)).toBe(true);
+  });
+});
+
+/** Migration 0187 (ADR 0047): the `chatgpt` kind and the consent on its link. */
+describe('ChatGPT links', () => {
+  const connect = async (owner: string, consent = true) => {
+    const agentId = `gpt-${uuidv7()}`;
+    await createExternalLink(db, {
+      agentId,
+      ownerOxyUserId: owner,
+      cli: 'chatgpt',
+      hostName: 'laptop',
+      credentialHash: 'cred',
+      ...(consent ? { consentVersion: 'v1', consentAt: new Date('2026-12-03T10:00:00Z') } : {}),
+    });
+    return agentId;
+  };
+
+  it('is a kind the table accepts, with its consent, and still refuses an unknown one', async () => {
+    const owner = `owner-${uuidv7()}`;
+    const agentId = await connect(owner);
+    const link = await findChatgptLinkOf(db, owner);
+    expect(link).toMatchObject({ agentId, cli: 'chatgpt', consentVersion: 'v1' });
+    expect(chatgptConsentOf(link as NonNullable<typeof link>)).toMatchObject({
+      active: true,
+      version: 'v1',
+    });
+    await expect(
+      db.execute(
+        sql`INSERT INTO external_agent_links (agent_id, owner_oxy_user_id, cli, host_name)
+            VALUES (${`bad-${uuidv7()}`}, 'o', 'gemini', 'h')`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('never finds a coding link, or another person’s', async () => {
+    const owner = `owner-${uuidv7()}`;
+    await createExternalLink(db, {
+      agentId: `ext-${uuidv7()}`,
+      ownerOxyUserId: owner,
+      cli: 'codex',
+      hostName: 'laptop',
+      credentialHash: 'c',
+    });
+    expect(await findChatgptLinkOf(db, owner)).toBeUndefined();
+    await connect(`someone-${uuidv7()}`);
+    expect(await findChatgptLinkOf(db, owner)).toBeUndefined();
+  });
+
+  it('withdraws and records consent for the owner only, and never on a coding link', async () => {
+    const owner = `owner-${uuidv7()}`;
+    const agentId = await connect(owner);
+    const at = new Date('2026-12-04T10:00:00Z');
+    const withdraw = { ownerOxyUserId: owner, agentId, active: false, version: 'v2', now: at };
+
+    expect(await setChatgptConsent(db, { ...withdraw, ownerOxyUserId: 'other' })).toBeUndefined();
+    expect(await setChatgptConsent(db, withdraw)).toMatchObject({ active: false, version: 'v1' });
+    const withdrawn = await findChatgptLinkOf(db, owner);
+    expect(chatgptConsentOf(withdrawn as NonNullable<typeof withdrawn>)?.active).toBe(false);
+
+    // Accepting again records the wording shown now, and when.
+    expect(
+      await setChatgptConsent(db, {
+        ...withdraw,
+        active: true,
+        now: new Date('2026-12-05T10:00:00Z'),
+      }),
+    ).toMatchObject({ active: true, version: 'v2' });
+    const renewed = await findChatgptLinkOf(db, owner);
+    expect(renewed).toMatchObject({ consentVersion: 'v2', consentRevokedAt: null });
+
+    const coding = `ext-${uuidv7()}`;
+    await createExternalLink(db, {
+      agentId: coding,
+      ownerOxyUserId: owner,
+      cli: 'codex',
+      hostName: 'h',
+      credentialHash: 'c',
+    });
+    expect(await setChatgptConsent(db, { ...withdraw, agentId: coding })).toBeUndefined();
+  });
+
+  it('has no consent until it is accepted', async () => {
+    const owner = `owner-${uuidv7()}`;
+    await connect(owner, false);
+    const link = await findChatgptLinkOf(db, owner);
+    expect(chatgptConsentOf(link as NonNullable<typeof link>)).toBeNull();
+  });
+
+  it('replaces the previous computer: connecting again revokes the earlier link', async () => {
+    const owner = `owner-${uuidv7()}`;
+    const first = await connect(owner);
+    expect(await revokeChatgptLinksOf(db, owner)).toEqual([first]);
+    expect(await findChatgptLinkOf(db, owner)).toBeUndefined();
+    expect(await revokeChatgptLinksOf(db, owner)).toEqual([]);
+    const second = await connect(owner);
+    expect((await findChatgptLinkOf(db, owner))?.agentId).toBe(second);
   });
 });

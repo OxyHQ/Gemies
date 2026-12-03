@@ -24,7 +24,7 @@
  * `runBootGuards` refuses to start the process without `DATABASE_URL` before
  * `listen` is reached, so the Postgres pool is connected by the time this runs.
  * Everything below either reads Postgres or is self-gating on its own
- * dependency: `REDIS_URL` for the two queues and `CROWDSOURCE_ENABLED` for the
+ * dependency: `REDIS_URL` for the two queues and `CROWDSOURCE_WEBHOOK_SECRET` for the
  * dispatcher. `db/__tests__/bootWiring.test.ts` asserts that nothing gates the
  * call in `src/index.ts`.
  *
@@ -44,6 +44,8 @@ import {
   stopChannelReplyDispatcher,
 } from './channels/reply-dispatcher.js';
 import { startAgentRunReaper, stopAgentRunReaper } from './agent/run-reaper.js';
+import { startEffectWorker, stopEffectWorker } from './effects/worker.js';
+import { startUsageLimitResumeWorker, stopUsageLimitResumeWorker } from './usage-limit/worker.js';
 import { initTaskQueue, shutdownTaskQueue, startWorker } from './task-queue.js';
 import {
   initAliaTaskQueue,
@@ -59,6 +61,7 @@ import {
   stopConnectorCatalogue,
 } from './connector-catalogue/scheduler.js';
 import { startTriggerEngine, stopTriggerEngine } from './trigger-engine.js';
+import { startCreditPackSweep, stopCreditPackSweep } from './credit-packs/sweep.js';
 
 /**
  * Start everything, without blocking the caller.
@@ -108,6 +111,16 @@ export function startBackgroundServices(): void {
    */
   startAgentRunReaper();
   startChannelReplyDispatcher();
+  // Settle credit-pack orders whose buyer never came back. Not leader-gated: each due order is
+  // claimed by one process, and the grant is a one-time status transition.
+  startCreditPackSweep();
+  // Run the side effects a finished turn queued in the outbox (ADR 0049). Not leader-gated: rows are
+  // claimed with SKIP LOCKED under a lease. Always started, so rows written before the flag was
+  // turned off still drain.
+  startEffectWorker();
+  // Answer turns whose usage limit reset (ADR 0051). Row leases, not leader-gated; starts nothing
+  // while its code switch is off.
+  startUsageLimitResumeWorker();
   // Keep the shared skill catalogue in step with the repositories it is synced
   // from. Leader-gated, because it writes rows every account reads.
   startSkillRegistrySync();
@@ -145,7 +158,10 @@ export async function stopBackgroundServices(): Promise<void> {
   log.general.info('Moderation outbox dispatcher stopped');
 
   stopAgentRunReaper();
+  stopCreditPackSweep();
   await stopChannelReplyDispatcher();
+  await stopEffectWorker();
+  await stopUsageLimitResumeWorker();
 
   // Close task queue (drains in-flight jobs)
   await shutdownTaskQueue();

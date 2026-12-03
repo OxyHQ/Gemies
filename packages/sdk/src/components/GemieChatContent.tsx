@@ -1,6 +1,9 @@
 import { MessageSelectionHeader, useMessageSelection } from './thread/MessageSelection';
 import { MessageSelectionContext } from './thread/message-selection-context';
 import { useConversationActionApprovals } from '../runtime/action-approvals';
+import { optionOfKind } from '../runtime/approvals';
+import { useApprovalActions } from '../runtime/use-approval-actions';
+import { ApprovalBar } from './ApprovalBar';
 /**
  * The conversation: header, thread and composer, with its voice call. The one screen of the
  * bottom sheet, `GemieChatScreen` and the Alia app — they are frames around this.
@@ -47,9 +50,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
 import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
+import { useFindShortcut } from '../hooks/useFindShortcut';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
 import { useAttachMenu } from '../hooks/useAttachMenu';
 import { usePendingQuestions } from '../hooks/usePendingQuestions';
+import { useThreadNavigation } from '../hooks/useThreadNavigation';
 import { useThreadView } from '../hooks/useThreadView';
 import { useTTS } from '../hooks/useTTS';
 import { BubblesProvider } from '../lib/bubbles';
@@ -65,12 +70,15 @@ import {
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
 import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
+import { DiffCommentsProvider, type DiffCommentsDraft } from './diff/diff-comments-context';
+import { type GemieFileDiffRenderer, GemieFileDiffRendererProvider } from './diff/diff-renderer';
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
 import { GEMIE_FEATURES, featureOffer, useAgentFeatures, useAgentProfile } from '../runtime/agents';
 import { type GemieRuntimeHost, GemieRuntimeProvider, useGemieRuntime } from '../runtime/config';
 import { type GemieHostTools, APP_SLUG } from '../runtime/host-tools';
+import { useConversationStore } from '../runtime/conversation-store';
 import { useCreateConversation } from '../runtime/conversations';
 import { usePollVote } from '../runtime/use-poll-vote';
 import { useRefreshGemieThread } from '../runtime/use-gemie-thread';
@@ -87,9 +95,12 @@ import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
 import { GemieBetweenGemies } from './GemieBetweenGemies';
 import { GemieConversationFrame } from './GemieConversationFrame';
+import { FollowUpStatus } from './thread/FollowUpStatus';
 import { GemieThread } from './thread/GemieThread';
+import { ThreadFindBar } from './thread/ThreadFindBar';
 import { ThreadSearch } from './thread/ThreadSearch';
 import { GemieVoiceButton } from './GemieVoiceButton';
+import { LONG_THREAD_TURNS, ThreadTurnList, ThreadTurnsButton } from './thread/ThreadTurns';
 import { VoiceCallContext } from './voice/VoiceCallContext';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
@@ -120,6 +131,10 @@ export interface GemieChatState {
   voiceBusy?: boolean;
   /** Search what was said in the agent's thread. Present only on a thread (`threadHandle`, `gemieThread`). */
   openSearch: (() => void) | undefined;
+  /** Find words in the conversation on screen (⌘F / Ctrl+F on web). Present once there is something to find. */
+  openFind: (() => void) | undefined;
+  /** The list of the conversation's turns, each a jump to it. Present once there is a turn. */
+  openTurns: (() => void) | undefined;
   /** The conversation as it stands now, for an export. Read when called, not when rendered. */
   getMessages: () => readonly Message[];
 }
@@ -198,6 +213,11 @@ export interface GemieChatContentProps {
    * `@gemies/sdk/ask/lean` comes without them, so a host on it passes its own here.
    */
   chartCards?: GemieChartCards;
+  /**
+   * How the patch of a file an agent changed is drawn, over the SDK's plain lines. The app brings
+   * syntax highlighting and a split layout on the web; the SDK depends on neither.
+   */
+  fileDiffRenderer?: GemieFileDiffRenderer;
   /**
    * The lead's feature gate refused something (`attachments.documents`…): the host shows its own
    * upsell. Also called for a locked row of the attach menu.
@@ -334,6 +354,7 @@ type ConversationViewProps = Omit<
   | 'apiUrl'
   | 'toolRenderers'
   | 'chartCards'
+  | 'fileDiffRenderer'
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
@@ -432,7 +453,7 @@ function GemieConversationView({
     suggestedNewConversation,
     dismissSuggestedNewConversation,
     agentRun,
-    approvals,
+    approvals: approvalEntries,
     settleApproval,
     failedTurn,
     retryFailedTurn,
@@ -533,6 +554,12 @@ function GemieConversationView({
     presentedProgress,
   });
 
+  // The diff viewers in the thread write their comments into this chat's draft.
+  const { diffComments, addDiffComment, removeDiffComment } = composer;
+  const diffCommentsDraft = useMemo<DiffCommentsDraft>(
+    () => ({ comments: diffComments, add: addDiffComment, remove: removeDiffComment }),
+    [diffComments, addDiffComment, removeDiffComment],
+  );
   // Without a call handed down (a text-only entry), the chat is text-only whatever `voice` says. A
   // group is too: a call has one gemie, and a group's turns are its members' (the server refuses it).
   const VoiceCall = useContext(VoiceCallContext);
@@ -692,20 +719,86 @@ function GemieConversationView({
   );
 
   // A coding CLI's question to its own user (ADR 0043 §5): the host carries the answer to Gemies.
+  // The thread's card and the composer's bar answer through the same actions.
   const decideApproval = runtime.host.onApprovalDecision;
-  const approvalCards = useMemo(
-    () => ({
-      entries: approvals,
-      agentName: lead.name,
-      onDecide:
-        decideApproval === undefined
-          ? undefined
-          : (entry: (typeof approvals)[number], decision: 'allow' | 'deny') =>
-              decideApproval(entry.requestId, entry.agentId, decision),
-      onSettled: settleApproval,
-    }),
-    [approvals, lead.name, decideApproval, settleApproval],
+  const stopTurn = useCallback(() => void stop(), [stop]);
+  const approvals = useApprovalActions({
+    entries: approvalEntries,
+    agentName: lead.name,
+    onDecide:
+      decideApproval === undefined
+        ? undefined
+        : (entry, decision, details) =>
+            decideApproval(entry.requestId, entry.agentId, decision, details),
+    onSettled: settleApproval,
+    onStopTurn: stopTurn,
+    grants: {
+      agentId,
+      conversationId,
+      list: runtime.host.listApprovalGrants,
+      revoke: runtime.host.revokeApprovalGrant,
+    },
+  });
+  // While a question waits, a reply typed in the composer is the answer: it declines the request
+  // and the words go to the agent. The composer says so, and sends instead of stopping.
+  const decliningOption =
+    approvals.canAnswer && approvals.pending !== undefined
+      ? optionOfKind(approvals.pending, 'deny')
+      : undefined;
+  const replyDeclines = decliningOption !== undefined && composer.text.trim() !== '';
+  const submitReply = useCallback(async () => {
+    const entry = approvals.pending;
+    const words = composer.text.trim();
+    if (!entry || !decliningOption || words === '') return;
+    const sent = await approvals.decide(entry, 'deny', {
+      optionId: decliningOption.id,
+      feedback: words,
+    });
+    if (sent) composer.setText('');
+  }, [approvals, composer, decliningOption]);
+
+  // ── Moving around a long thread: find, and the list of turns ──
+  const showsPast = view.jumped;
+  const pastMessages = view.history?.messages;
+  /** What the thread draws, oldest first: the history behind it, then the conversation. */
+  const threadRows = useMemo<Message[]>(
+    () => [
+      ...(pastMessages ?? []),
+      // Nothing live under a window: it is a view of the past.
+      ...(showsPast ? [] : messages.filter((m) => m.role === 'user' || m.role === 'assistant')),
+    ],
+    [pastMessages, showsPast, messages],
   );
+  const navigation = useThreadNavigation(threadRows, conversationId);
+  const { openFind, openTurns, close: closeNavigation } = navigation;
+  const { closeSearch, openSearch: openThreadSearch } = view;
+  // One thing over the thread at a time.
+  const findInThread = useCallback(() => {
+    closeSearch();
+    openFind();
+  }, [closeSearch, openFind]);
+  const listTurns = useCallback(() => {
+    closeSearch();
+    openTurns();
+  }, [closeSearch, openTurns]);
+  const searchThread = useCallback(() => {
+    closeNavigation();
+    openThreadSearch();
+  }, [closeNavigation, openThreadSearch]);
+  const turnCount = useMemo(
+    () => threadRows.reduce((count, m) => (m.role === 'user' ? count + 1 : count), 0),
+    [threadRows],
+  );
+  const canFind = threadRows.length > 0;
+  const canList = turnCount > 0;
+  useFindShortcut(canFind && isFocused && betweenGemies === null ? findInThread : undefined);
+
+  // A message not yet in a turn being answered: said above the composer while that is so.
+  const queued = useConversationStore(
+    (s) =>
+      conversationId !== undefined && s.pendingInitialMessage?.conversationId === conversationId,
+  );
+  const followUp = approvals.steering.size > 0 ? 'steering' : queued ? 'queued' : undefined;
 
   // ── The chrome ──
   const latestMessages = useRef(messages);
@@ -740,7 +833,9 @@ function GemieConversationView({
       participants,
       startVoice,
       voiceBusy,
-      openSearch: threadAddress === undefined ? undefined : view.openSearch,
+      openSearch: threadAddress === undefined ? undefined : searchThread,
+      openFind: canFind ? findInThread : undefined,
+      openTurns: canList ? listTurns : undefined,
       getMessages: () => latestMessages.current,
     }),
     [
@@ -753,7 +848,11 @@ function GemieConversationView({
       startVoice,
       voiceBusy,
       threadAddress,
-      view.openSearch,
+      searchThread,
+      canFind,
+      findInThread,
+      canList,
+      listTurns,
     ],
   );
   const frame = useMemo(() => chrome?.(state) ?? {}, [chrome, state]);
@@ -815,13 +914,25 @@ function GemieConversationView({
             items: asked.questions,
             onSubmit: (message) => void composer.sendTurn(message, undefined, composer.turnOptions),
             onDismiss: asked.dismiss,
+            autoFocus: isFocused,
           }}
           replyTo={editing ? undefined : composer.replyTo}
           onCancelReply={composer.cancelReply}
           value={composer.text}
           onValueChange={composer.setText}
-          onSubmit={() => void composer.submit(composer.text)}
-          busy={isLoading}
+          onSubmit={() => void (replyDeclines ? submitReply() : composer.submit(composer.text))}
+          // Stop gives way to send while a reply would decline the question the agent waits on.
+          busy={isLoading && !replyDeclines}
+          followUp={
+            followUp === undefined ? undefined : (
+              <FollowUpStatus state={followUp} agent={lead.name} />
+            )
+          }
+          approval={
+            approvals.pending === undefined ? undefined : (
+              <ApprovalBar approvals={approvals} isFocused={isFocused} />
+            )
+          }
           loaderPhase={composerPhase}
           disabled={closed || loading}
           onStop={stop}
@@ -838,9 +949,11 @@ function GemieConversationView({
               ? t('usageLimit.inputDisabledPlaceholder')
               : editing !== undefined
                 ? t('composer.editPlaceholder')
-                : group === undefined
-                  ? labels.placeholder(lead.name)
-                  : labels.composerMessage
+                : approvals.pending !== undefined && decliningOption !== undefined
+                  ? t('chat.approval.replyPlaceholder', { agent: lead.name })
+                  : group === undefined
+                    ? labels.placeholder(lead.name)
+                    : labels.composerMessage
           }
           inputLabel={group && !closed && !editing ? t('chat.groupPlaceholder') : undefined}
           status={status}
@@ -850,6 +963,8 @@ function GemieConversationView({
             : { modes, mode: model ?? 'auto', onModeChange: onModelChange })}
           addMenu={menu.groups}
           onAddMenuSelect={menu.onSelect}
+          diffComments={diffComments}
+          onRemoveDiffComment={removeDiffComment}
           attachments={composer.photos}
           onAddAttachment={composer.addAttachment}
           onRemoveAttachment={composer.removeAttachment}
@@ -861,7 +976,6 @@ function GemieConversationView({
     </>
   );
 
-  const showsPast = view.jumped;
   const selection = useMessageSelection(
     JSON.stringify([composer.address.account, agentId, conversationId, showsPast]),
     showsPast ? NO_MESSAGES : messages,
@@ -908,38 +1022,42 @@ function GemieConversationView({
           >
             <BubblesProvider value={usesBubbles}>
               <GemieConversationOpenerProvider value={setBetweenGemies}>
-                <GemieThread
-                  // Nothing live under a window: it is a view of the past, and the conversation being
-                  // streamed into is not below it in the thread.
-                  messages={showsPast ? NO_MESSAGES : messages}
-                  conversationId={conversationId}
-                  participants={participants}
-                  defaultAuthor={
-                    usesBubbles && group === undefined && !leadPending ? lead : undefined
-                  }
-                  autoFollow={betweenGemies === null}
-                  showActivity={!showsPast}
-                  isAtBottom={isAtBottom}
-                  isLoading={isLoading}
-                  conversationLoading={loadingHistory}
-                  history={view.history}
-                  focusCursor={view.focusCursor}
-                  failedTurn={failedTurn}
-                  onRetryTurn={retryFailedTurn}
-                  onRegenerate={composer.regenerate}
-                  onStartEdit={edit.start}
-                  newConversationOffer={newConversationOffer}
-                  approvals={approvalCards}
-                  actionApprovals={showsPast ? undefined : actionApprovals}
-                  agentActivity={visibleRun === null ? null : agentActivity}
-                  call={voice.isActive ? { agentState: voice.agentState } : undefined}
-                  empty={welcome}
-                  threadRef={threadRef}
-                  onScroll={onScroll}
-                  onReplyTarget={composer.startReply}
-                  onVotePoll={votePoll}
-                  onReactionChange={thread.applyReaction}
-                />
+                <DiffCommentsProvider value={diffCommentsDraft}>
+                  <GemieThread
+                    // Nothing live under a window: it is a view of the past, and the conversation being
+                    // streamed into is not below it in the thread.
+                    messages={showsPast ? NO_MESSAGES : messages}
+                    conversationId={conversationId}
+                    participants={participants}
+                    defaultAuthor={
+                      usesBubbles && group === undefined && !leadPending ? lead : undefined
+                    }
+                    autoFollow={betweenGemies === null}
+                    showActivity={!showsPast}
+                    isAtBottom={isAtBottom}
+                    isLoading={isLoading}
+                    conversationLoading={loadingHistory}
+                    history={view.history}
+                    focusCursor={view.focusCursor}
+                    jumpTo={navigation.jump}
+                    highlightedId={navigation.highlightedId}
+                    failedTurn={failedTurn}
+                    onRetryTurn={retryFailedTurn}
+                    onRegenerate={composer.regenerate}
+                    onStartEdit={edit.start}
+                    newConversationOffer={newConversationOffer}
+                    approvals={approvals}
+                    actionApprovals={showsPast ? undefined : actionApprovals}
+                    agentActivity={visibleRun === null ? null : agentActivity}
+                    call={voice.isActive ? { agentState: voice.agentState } : undefined}
+                    empty={welcome}
+                    threadRef={threadRef}
+                    onScroll={onScroll}
+                    onReplyTarget={composer.startReply}
+                    onVotePoll={votePoll}
+                    onReactionChange={thread.applyReaction}
+                  />
+                </DiffCommentsProvider>
               </GemieConversationOpenerProvider>
             </BubblesProvider>
             {!showsPast ? null : (
@@ -952,6 +1070,20 @@ function GemieConversationView({
             {!view.searchOpen || threadAddress === undefined ? null : (
               <ThreadSearch thread={threadAddress} onJump={view.jump} onClose={view.closeSearch} />
             )}
+            {navigation.panel === 'find' ? (
+              <ThreadFindBar find={navigation} partial={view.history?.loadMore !== undefined} />
+            ) : null}
+            {navigation.panel === 'turns' ? (
+              <ThreadTurnList
+                turns={navigation.turns}
+                onJump={navigation.jumpToTurn}
+                onLoadEarlier={view.history?.loadMore}
+                onClose={navigation.close}
+              />
+            ) : null}
+            {navigation.panel === null && !view.searchOpen && turnCount >= LONG_THREAD_TURNS ? (
+              <ThreadTurnsButton onPress={listTurns} />
+            ) : null}
           </AiChatContainer>
         </MessageSelectionContext.Provider>
         {sharedFlights ? null : <AvatarFlightLayer flights={ownFlights} />}
@@ -976,6 +1108,7 @@ export function GemieChatContent({
   app,
   toolRenderers,
   chartCards,
+  fileDiffRenderer,
   onFeatureLocked,
   ...props
 }: GemieChatContentProps) {
@@ -1019,13 +1152,15 @@ export function GemieChatContent({
     <GemieChatLabelsProvider labels={labels}>
       <GemieRuntimeProvider apiUrl={apiUrl ?? parent.apiUrl} host={host} app={chatApp}>
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
-          {chartCards === undefined ? (
-            <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-          ) : (
-            <GemieChartCardsProvider value={chartCards}>
+          <GemieFileDiffRendererProvider value={fileDiffRenderer ?? null}>
+            {chartCards === undefined ? (
               <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-            </GemieChartCardsProvider>
-          )}
+            ) : (
+              <GemieChartCardsProvider value={chartCards}>
+                <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+              </GemieChartCardsProvider>
+            )}
+          </GemieFileDiffRendererProvider>
         </GemieToolRenderersProvider>
       </GemieRuntimeProvider>
     </GemieChatLabelsProvider>

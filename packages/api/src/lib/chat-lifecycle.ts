@@ -6,6 +6,7 @@ import {
   generateConversationTitle,
   generateTitle,
 } from './conversation-saver.js';
+import type { ComputerTurnState } from './inference/chatgpt-computer-model.js';
 import { finalizeCredits, type CreditReservation, type CreditUsage } from './credits-manager.js';
 import { servedModelId } from './models/power-levels.js';
 import { detectCreditAnomaly, type CreditWarning } from './credit-anomaly.js';
@@ -13,6 +14,8 @@ import { recordUsage } from '../middleware/api-key-rate-limit.js';
 import { runAfterChatHooks } from './hooks/index.js';
 import { runAutonomyAfterChat, type AutonomyRuntimeContext } from './autonomy/runtime.js';
 import { sendNotification } from './notification-service.js';
+import { effectOutboxEnabled } from './effects/config.js';
+import { queueCreditSettlement, queueDisconnectNotification } from './effects/turn-finish.js';
 import { log } from './logger.js';
 import type { ChatMessage } from './message-converter.js';
 import { getDb } from '../db/index.js';
@@ -236,7 +239,11 @@ export async function finalizeChatCredits(
    * streaming and non-streaming paths both finalize, and only one of them
    * remembered.
    */
-  settlement: { creditsSettled: boolean },
+  settlement: {
+    creditsSettled: boolean;
+    /** The model the turn ran on, which says whether the person's own computer answered it. */
+    resolved?: { keyConfig: { computerChatgpt?: { state: ComputerTurnState } } } | null;
+  },
   /**
    * The `<publisher>/<model>@<revision>` Oxy said ran, when it said one. A
    * power-level turn is priced by it — the level itself has no price.
@@ -244,26 +251,42 @@ export async function finalizeChatCredits(
   servedReference: string | null = null,
 ): Promise<{
   creditsCharged: number;
-  creditsRemaining: number;
+  /** Null when the settlement was queued (the effect outbox switch): the balance is not known yet. */
+  creditsRemaining: number | null;
   creditWarning: CreditWarning | null;
 }> {
   const { creditReservation, tokenUsage, userId } = ctx;
   const modelId = servedModelId(ctx.modelId, servedReference);
   let creditsCharged = 0;
-  let creditsRemaining = 0;
+  let creditsRemaining: number | null = 0;
   let creditWarning: CreditWarning | null = null;
 
   if (!creditReservation || !userId) {
     return { creditsCharged, creditsRemaining, creditWarning };
   }
 
+  // The person's own ChatGPT answered (ADR 0047): nothing is charged. The reservation stays
+  // unsettled, so the handler's release point refunds it, as for an external agent's turn.
+  const computer = settlement.resolved?.keyConfig.computerChatgpt?.state;
+  if (computer?.answeredByComputer === true && !computer.fellBack) {
+    return { creditsCharged, creditsRemaining, creditWarning };
+  }
+
   try {
-    const creditResult = await finalizeCredits(creditReservation, tokenUsage, modelId);
-    // Only once the charge returned. A finalize that threw leaves the
-    // reservation unsettled, and therefore refunded rather than kept.
-    settlement.creditsSettled = true;
-    creditsCharged = creditResult.creditsCharged;
-    creditsRemaining = creditResult.creditsRemaining;
+    if (effectOutboxEnabled() && creditReservation.operationId !== undefined) {
+      // The settlement is durable once this returns, so the release point must not refund on top of
+      // it; a queue that failed to write throws and leaves the hold to be refunded as before.
+      creditsCharged = await queueCreditSettlement(creditReservation, tokenUsage, modelId);
+      creditsRemaining = null;
+      settlement.creditsSettled = true;
+    } else {
+      const creditResult = await finalizeCredits(creditReservation, tokenUsage, modelId);
+      // Only once the charge returned. A finalize that threw leaves the
+      // reservation unsettled, and therefore refunded rather than kept.
+      settlement.creditsSettled = true;
+      creditsCharged = creditResult.creditsCharged;
+      creditsRemaining = creditResult.creditsRemaining;
+    }
 
     // Record usage with credits info
     recordUsage(req, 200, tokenUsage.totalTokens, undefined, creditsCharged).catch((err) =>
@@ -359,8 +382,22 @@ export function notifyDisconnectedClient(
   userId: string,
   conversationId: string,
   assistantResponse: string,
+  /** The turn this answers, so a queued notification is written once however often it is retried. */
+  turnKey: string,
 ): void {
   if (assistantResponse.length === 0) return;
+
+  if (effectOutboxEnabled()) {
+    queueDisconnectNotification({ turnKey, userId, conversationId, assistantResponse }).catch(
+      // The type only: the failed insert's message carries the reply's text.
+      (error: unknown) =>
+        log.v1.warn(
+          { errorType: error instanceof Error ? error.name : typeof error },
+          'Failed to queue disconnect notification',
+        ),
+    );
+    return;
+  }
 
   sendNotification({
     userId,

@@ -6,7 +6,6 @@ import {
   saveUserCorrection,
   type RecallResult,
 } from './context-graph.js';
-import { autonomyFlags } from './flags.js';
 
 export interface AutonomyRuntimeContext {
   classification: IntentClassification;
@@ -39,8 +38,6 @@ function extractCorrection(text: string): string | null {
 }
 
 export function buildAutonomyPromptFragment(context: AutonomyRuntimeContext): string {
-  if (!autonomyFlags.runtimeEnabled) return '';
-
   const sourceLine = context.recall.rankedSources
     .slice(0, 4)
     .map((s) => `${s.sourceKey}(${s.score.toFixed(2)})`)
@@ -62,7 +59,7 @@ export async function runAutonomyBeforeChat(params: {
   userId?: string;
   messages: Array<{ role: string; content?: unknown }>;
 }): Promise<AutonomyRuntimeContext | null> {
-  if (!autonomyFlags.runtimeEnabled || !params.userId) return null;
+  if (!params.userId) return null;
 
   const classification = classifyIntent(params.messages);
   const recall = await recallContextForIntent({
@@ -81,7 +78,7 @@ export async function runAutonomyAfterChat(params: {
   assistantResponse: string;
   latencyMs: number;
 }): Promise<void> {
-  if (!autonomyFlags.runtimeEnabled || !params.userId || !params.runtimeContext) return;
+  if (!params.userId || !params.runtimeContext) return;
 
   const latestUserText = extractLatestUserText(params.messages);
   const correction = extractCorrection(latestUserText);

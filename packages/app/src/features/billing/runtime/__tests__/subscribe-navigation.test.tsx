@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   checkout: vi.fn(),
   openURL: vi.fn(),
   error: vi.fn(),
+  info: vi.fn(),
+  platform: { OS: 'web' },
 }));
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => mocks.session,
@@ -15,6 +17,7 @@ vi.mock('react-native', async () => ({
   ...(await import('@/shared/testing/style-stubs')).reactNativeStyles,
   View: ({ children }: { children: ReactNode }) => <>{children}</>,
   useWindowDimensions: () => ({ width: 390 }),
+  Platform: mocks.platform,
 }));
 vi.mock('expo-linking', () => ({ openURL: (...args: unknown[]) => mocks.openURL(...args) }));
 vi.mock('expo-router', () => ({ useRouter: () => ({}), useLocalSearchParams: () => ({}) }));
@@ -41,7 +44,11 @@ vi.mock('@oxy.so/bloom/screen', () => ({
 }));
 vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: vi.fn() }));
 vi.mock('@oxy.so/bloom/toast', () => ({
-  toast: { error: (...args: unknown[]) => mocks.error(...args), success: vi.fn() },
+  toast: {
+    error: (...args: unknown[]) => mocks.error(...args),
+    info: (...args: unknown[]) => mocks.info(...args),
+    success: vi.fn(),
+  },
 }));
 vi.mock('@/features/billing/ui/subscribe-shared', () => ({
   BillingToggle: () => null,
@@ -73,6 +80,8 @@ beforeEach(() => {
   mocks.checkout.mockReset();
   mocks.openURL.mockReset();
   mocks.error.mockReset();
+  mocks.info.mockReset();
+  mocks.platform.OS = 'web';
 });
 afterEach(() => {
   if (renderer) act(() => renderer?.unmount());
@@ -120,4 +129,17 @@ it('retains a safe review link and never opens a payment when reconciliation is 
     .find((button) => button.props.children === 'subscribe.reviewPayment');
   act(() => review!.props.onClick());
   expect(mocks.openURL).toHaveBeenCalledWith('https://peable.to');
+});
+
+it.each(['ios', 'android'])('a %s store build starts no checkout and says why', async (os) => {
+  mocks.platform.OS = os;
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  await act(async () => {
+    await renderer!.root.findByType('button').props.onClick();
+  });
+  expect(mocks.checkout).not.toHaveBeenCalled();
+  expect(mocks.openURL).not.toHaveBeenCalled();
+  expect(mocks.info).toHaveBeenCalledWith('creditPacks.notInApp');
 });

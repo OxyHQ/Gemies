@@ -1,3 +1,4 @@
+import { CREDIT_ROUNDING_SCALE, creditsForPricedUsd } from '@oxy.so/contracts';
 import { randomUUID } from 'node:crypto';
 import { sharedOneCreditsEnabled } from './product-credit-contract';
 import {
@@ -10,12 +11,13 @@ import {
   settleProductCreditAllocation,
   type ProductCreditSnapshot,
 } from './product-credit-allocations';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   creditOperations,
   creditOperationRequests,
   creditPriceBooks,
   creditPriceBookModels,
+  creditReconciliations,
 } from '../db/schema/credit-operations.js';
 import {
   CREDITS_CONFIG,
@@ -35,6 +37,11 @@ import { log } from './logger.js';
 import { findCatalogueModel } from './models/catalogue.js';
 import { fundingSourceOf, type CreditFundingSource } from '../domain/credit-funding.js';
 import { publishCreditsChanged } from './realtime/account.js';
+import {
+  refundFallbackCredits,
+  settleFallbackCredits,
+  type FallbackHold,
+} from './credits-fallback.js';
 
 /**
  * Credits Manager
@@ -76,6 +83,12 @@ export interface CreditReservation {
    * two things it deliberately does not.
    */
   grantKind: CreditFundingSource;
+  /**
+   * Set on a turn Gemies funds because the person's credits ran out
+   * (`lib/credits-fallback.ts`). Such a reservation holds none of the person's balance, so every
+   * settle and refund below answers it from the fallback budget and never from the balance.
+   */
+  fallback?: FallbackHold;
   /** Server-created admission identity and immutable pricing, absent for legacy callers. */
   operationId?: string;
   productAllocationId?: string;
@@ -86,12 +99,12 @@ export interface CreditReservation {
 /** Credits for a USD cost, rounded up and floored at the per-request minimum. */
 export function creditsForCost(usd: number, book?: CreditPriceBook): number {
   const config = book?.config ?? CREDITS_CONFIG;
-  if (!Number.isFinite(usd) || usd <= 0) return config.MIN_CREDITS_PER_REQUEST;
-  // Rounded to 1e-9 first so float noise (0.1 + 0.2) never adds a credit.
-  const exact =
-    Math.round((usd / config.USD_PER_CREDIT) * (book?.roundingScale ?? 1e9)) /
-    (book?.roundingScale ?? 1e9);
-  return Math.max(Math.ceil(exact), config.MIN_CREDITS_PER_REQUEST);
+  return creditsForPricedUsd(
+    usd,
+    config.USD_PER_CREDIT,
+    config.MIN_CREDITS_PER_REQUEST,
+    book?.roundingScale ?? CREDIT_ROUNDING_SCALE,
+  );
 }
 
 /** The base-rate charge for a token count nothing prices. */
@@ -172,6 +185,12 @@ export async function reserveCredits(
     productCreditSnapshot?: ProductCreditSnapshot;
     /** Atomically persist a durable job and its hold. Network preflight must precede this transaction. */
     executor?: Executor;
+    /**
+     * The hold belongs to a request that settles it before returning. If the process dies first,
+     * credit reconciliation resolves it after this long; committed with the hold, so there is no
+     * window in which a hold exists that nothing will ever settle.
+     */
+    recoverAfterMs?: number;
   },
 ): Promise<CreditReservation | null> {
   try {
@@ -262,6 +281,13 @@ export async function reserveCredits(
                 .returning({ id: creditOperations.id });
               if (operation === undefined) throw new Error('Missing server admission identity');
               operationId = operation.id;
+              if (admission.recoverAfterMs !== undefined) {
+                await tx.insert(creditReconciliations).values({
+                  operationId: operation.id,
+                  systemPromptTokens: 0,
+                  nextAttemptAt: sql`now() + ${admission.recoverAfterMs} * interval '1 millisecond'`,
+                });
+              }
             }
             return balance;
           });
@@ -313,6 +339,22 @@ export async function reserveCredits(
 }
 
 /**
+ * Settle a turn the platform funded: the fallback budget moves, the person's balance does not, and
+ * they are charged nothing. What they still hold is reported so their usage frame stays true.
+ */
+async function settleFallbackReservation(
+  reservation: CreditReservation,
+  actualCredits: number,
+): Promise<{ creditsCharged: number; creditsRemaining: number }> {
+  await settleFallbackCredits(reservation, actualCredits);
+  const balance = await findUserCredits(getDb(), reservation.userId);
+  return {
+    creditsCharged: 0,
+    creditsRemaining: (balance?.creditsFree ?? 0) + (balance?.creditsPaid ?? 0),
+  };
+}
+
+/**
  * Shared credit adjustment logic used by both finalizeCredits and finalizeFixedCredits.
  * Handles refund-if-over or charge-if-under relative to the initial reservation.
  */
@@ -322,6 +364,7 @@ async function _adjustReservation(
   label: string,
   executor: Executor = getDb(),
 ): Promise<{ creditsCharged: number; creditsRemaining: number }> {
+  if (reservation.fallback) return settleFallbackReservation(reservation, actualCreditsNeeded);
   const creditAdjustment = reservation.creditsReserved - actualCreditsNeeded;
   log.credits.info(
     {
@@ -412,7 +455,12 @@ async function settleCredits(
   try {
     if (reservation.operationId !== undefined)
       return await settleTrackedReservation(reservation, usage, modelId);
-    const actualCreditsNeeded = await calculateCredits(usage, modelId);
+    // The system prompt is Gemies' own cost, never the person's — except on a fallback turn, where
+    // Gemies is the one paying and the budget must see all of it.
+    const actualCreditsNeeded = await calculateCredits(
+      reservation.fallback ? { ...usage, systemPromptTokens: 0 } : usage,
+      modelId,
+    );
     log.credits.info(
       {
         totalTokens: usage.totalTokens,
@@ -654,6 +702,10 @@ function refundBucket(reservation: CreditReservation): 'free' | 'paid' {
  */
 export async function refundReservation(reservation: CreditReservation): Promise<void> {
   try {
+    if (reservation.fallback) {
+      await refundFallbackCredits(reservation);
+      return;
+    }
     if (reservation.operationId !== undefined) {
       await refundTrackedReservation(reservation);
       void publishCreditsChanged(reservation.userId);

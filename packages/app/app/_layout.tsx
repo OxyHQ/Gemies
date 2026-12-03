@@ -32,7 +32,7 @@ export const unstable_settings = {
 
 preventNativeSplashAutoHide();
 
-const OXY_API_URL = process.env.EXPO_PUBLIC_OXY_API_URL || 'https://api.oxy.so';
+const OXY_API_URL = 'https://api.oxy.so';
 const OXY_CLIENT_ID =
   process.env.EXPO_PUBLIC_OXY_CLIENT_ID ??
   'oxy_dk_f69446329297cf395ee13c39c78678c4602e2cd989b112de';

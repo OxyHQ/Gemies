@@ -8,6 +8,7 @@
  */
 
 import { log } from '../logger.js';
+import { observabilityExportFailed } from './metrics.js';
 
 export interface Alert {
   id: string;
@@ -69,8 +70,9 @@ function emit(
   for (const handler of alertHandlers) {
     try {
       handler(alert);
-    } catch {
-      /* don't let handler errors break alerting */
+    } catch (error) {
+      // A handler is where an alert leaves the process; one that throws loses it, not the others.
+      observabilityExportFailed('alert_handler', error);
     }
   }
 }

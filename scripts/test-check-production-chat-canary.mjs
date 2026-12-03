@@ -14,9 +14,11 @@ const sources = {
   build: readFileSync(new URL('../packages/api/build.ts', import.meta.url), 'utf8'),
 };
 assert.deepEqual(checkProductionChatCanary(sources), []);
+const pinnedAccount = /QA_USER_ID: '[0-9a-f-]{36}'/.exec(sources.workflow)?.[0];
+assert.ok(pinnedAccount, 'fixture missing: the pinned QA account');
 const mutations = [
   ['workflow', "if: github.ref == 'refs/heads/main'", 'if: true'],
-  ['workflow', 'QA_USER_ID: ${{ vars.ALIA_CANARY_OXY_USER_ID }}', 'QA_USER_ID: ${{ inputs.user }}'],
+  ['workflow', pinnedAccount, 'QA_USER_ID: ${{ inputs.user }}'],
   [
     'workflow',
     '{name:"ALIA_CANARY_OXY_USER_ID",value:$user}',

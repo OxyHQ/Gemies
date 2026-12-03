@@ -5,9 +5,18 @@ import { resolveFaviconUrl } from '@clarity.surf/sdk';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
+import { useCreditsFallbackStore } from '@/features/billing/runtime/credits-fallback-store';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
 import { parseContextUsage } from '@/features/chat/model/context-usage';
-import { decideApproval } from '@/features/chat/runtime/decide-approval';
+import {
+  decideApproval,
+  listApprovalGrants,
+  revokeApprovalGrant,
+} from '@/features/chat/runtime/decide-approval';
+import {
+  listTurnCheckpoints,
+  revertTurnCheckpoint,
+} from '@/features/chat/runtime/turn-checkpoints';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useModelStore } from '@/features/chat/runtime/model-store';
 import { heldMyAgents, refreshMyAgents } from '@/shared/api/account-data';
@@ -61,7 +70,11 @@ export function useAliaHost(): GemieRuntimeHost {
       }),
       onTurnStart: () => useStore.getState().setBottomChatHeightHandler(true),
       onOutput: () => haptic(),
+      onCreditsFallback: () => useCreditsFallbackStore.getState().setActive(true),
       onUsage: (usage: GemieUsageFrame) => {
+        // A turn's usage frame is the last word on how it was served: one without the fallback
+        // ends the notice.
+        useCreditsFallbackStore.getState().setActive(usage.fallback !== undefined);
         queryClient.setQueriesData<CreditsInfo>({ queryKey: queryKeys.credits.info }, (old) =>
           old ? { ...old, credits: usage.credits_remaining ?? old.credits } : old,
         );
@@ -106,6 +119,11 @@ export function useAliaHost(): GemieRuntimeHost {
         useUIStore.getState().openAgentPanel(turnId, agentId, conversationId),
       // A coding CLI asked its user for permission mid-turn; the answer goes to Gemies.
       onApprovalDecision: decideApproval,
+      listApprovalGrants,
+      revokeApprovalGrant,
+      // What a coding CLI's turns changed on their computer, and going back to before one.
+      listTurnCheckpoints,
+      revertTurnCheckpoint,
       onTurnPreview: previewAgentRow,
       // The work of a turn is read in the right panel. A running turn's first tool opens it only
       // while nothing else is open: a reader who has the canvas up keeps it.

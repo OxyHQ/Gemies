@@ -8,7 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * them from one turn to the next. The harness is `stream-host.test.tsx`'s.
  */
 
-const harness = vi.hoisted(() => ({ responses: [] as string[][] }));
+const harness = vi.hoisted(() => ({
+  responses: [] as string[][],
+  /** What the stream does after its frames: end (the default), stay open, or break. */
+  after: 'end' as 'end' | 'open' | 'break',
+  /**
+   * What each reconnect to the turn's stream is answered with, in order: its frames, or 404 (the
+   * default) for a turn the server cannot replay.
+   */
+  resumes: [] as string[][],
+  resumed: 0,
+}));
 
 vi.mock('@oxy.so/services/ui/client', () => ({
   useAppAssertion: () => ({
@@ -22,16 +32,35 @@ vi.mock('@oxy.so/services/ui/client', () => ({
         client: {
           getSessionEpoch: () => 0,
           addTokenChangeListener: () => () => {},
-          requestAuthenticatedResponse: async () => {
+          requestAuthenticatedResponse: async (config: { url: string; signal?: AbortSignal }) => {
+            if (config.url.endsWith('/cancel')) return Response.json({ state: 'cancelled' });
+            if (config.url.includes('/stream?')) {
+              harness.resumed += 1;
+              const replay = harness.resumes.shift();
+              return replay === undefined
+                ? new Response(null, { status: 404 })
+                : new Response(new Blob(replay).stream(), { status: 200 });
+            }
             const frames = harness.responses.shift() ?? [];
             const encoder = new TextEncoder();
             const body = new ReadableStream<Uint8Array>({
               start(controller) {
+                // A real fetch rejects with AbortError when its signal fires; so does this.
+                config.signal?.addEventListener('abort', () => {
+                  try {
+                    controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+                  } catch {
+                    /* already closed */
+                  }
+                });
                 for (const frame of frames) controller.enqueue(encoder.encode(frame));
-                controller.close();
+                if (harness.after === 'end') controller.close();
+                // Errored a tick later: an error discards what is still queued.
+                if (harness.after === 'break')
+                  setTimeout(() => controller.error(new Error('connection lost')), 5);
               },
             });
-            return { ok: true, status: 200, body };
+            return { ok: true, status: 200, headers: new Headers(), body };
           },
         },
         dispose: () => {},
@@ -95,7 +124,18 @@ const send = (text: string) =>
 
 beforeEach(() => {
   harness.responses.length = 0;
+  harness.after = 'end';
+  harness.resumes.length = 0;
+  harness.resumed = 0;
 });
+
+/** Starts a turn without waiting for it: its stream stays open until the test ends it. */
+async function begin(text = 'go') {
+  await act(async () => {
+    void api.append({ role: 'user', content: text });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 
 afterEach(async () => {
   if (renderer !== null) {
@@ -105,10 +145,14 @@ afterEach(async () => {
 });
 
 describe('approvals in the stream', () => {
-  it('holds a question the CLI asked, waiting, with what it acts on', async () => {
-    harness.responses.push([content('working'), asks('r-1'), done]);
+  it('holds a question the CLI asked, waiting, with what it acts on and the answers it offers', async () => {
+    harness.after = 'open';
+    harness.responses.push([
+      content('working'),
+      asks('r-1', { options: [{ id: 'go', kind: 'allow', label: 'Run it' }] }),
+    ]);
     await mount();
-    await send('run the tests');
+    await begin('run the tests');
 
     expect(api.approvals).toEqual([
       expect.objectContaining({
@@ -117,29 +161,41 @@ describe('approvals in the stream', () => {
         tool: 'Bash',
         summary: 'bun test',
         outcome: 'pending',
+        options: [
+          { id: 'go', kind: 'allow', label: 'Run it' },
+          { id: 'deny', kind: 'deny' },
+        ],
       }),
     ]);
+    await act(async () => api.detach());
   });
 
   it('settles it when the stream says it was answered, or ran out of time', async () => {
     harness.responses.push([
       asks('r-1'),
       asks('r-2'),
+      asks('r-3'),
       answered('r-1', 'allow'),
       answered('r-2', 'expired'),
+      frame(
+        { eventVersion: 1, requestId: 'r-3', decision: 'allow_session', auto: true },
+        'alia.cli_permission_resolved',
+      ),
       content('done'),
       done,
     ]);
     await mount();
     await send('go');
 
-    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([
-      ['r-1', 'allow'],
-      ['r-2', 'expired'],
+    expect(api.approvals.map((a) => [a.requestId, a.outcome, a.auto])).toEqual([
+      ['r-1', 'allow', undefined],
+      ['r-2', 'expired', undefined],
+      ['r-3', 'allow_session', true],
     ]);
   });
 
   it('shows the same question once, and ignores frames that are not one', async () => {
+    harness.after = 'open';
     harness.responses.push([
       asks('r-1'),
       asks('r-1'),
@@ -147,24 +203,67 @@ describe('approvals in the stream', () => {
       asks('r-late', { expiresAt: 'whenever' }),
       answered('r-unknown', 'allow'),
       frame({ requestId: 'r-1', decision: 'maybe' }, 'alia.cli_permission_resolved'),
+    ]);
+    await mount();
+    await begin();
+
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'pending']]);
+    await act(async () => api.detach());
+  });
+
+  it('takes the person’s own answer at once, with what they told the agent', async () => {
+    harness.after = 'open';
+    harness.responses.push([asks('r-1')]);
+    await mount();
+    await begin();
+    await act(async () => api.settleApproval('r-1', 'deny', 'use bun'));
+
+    expect(api.approvals[0]).toMatchObject({ outcome: 'deny', feedback: 'use bun' });
+    await act(async () => api.detach());
+  });
+});
+
+describe('every end of a turn closes the questions it left open', () => {
+  it('closes them when the turn completes', async () => {
+    harness.responses.push([
+      asks('r-1'),
+      asks('r-2'),
+      answered('r-1', 'deny'),
+      content('ok'),
       done,
     ]);
     await mount();
     await send('go');
-
-    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'pending']]);
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([
+      ['r-1', 'deny'],
+      ['r-2', 'ended'],
+    ]);
   });
 
-  it('takes the person’s own answer at once', async () => {
-    harness.responses.push([asks('r-1'), done]);
+  it('closes them as stopped when the person leaves the turn', async () => {
+    harness.after = 'open';
+    harness.responses.push([asks('r-1')]);
+    await mount();
+    await begin();
+    expect(api.approvals[0]?.outcome).toBe('pending');
+    await act(async () => {
+      api.detach();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(api.approvals[0]?.outcome).toBe('cancel');
+  });
+
+  it('closes them when the connection breaks and the turn cannot be resumed', async () => {
+    harness.after = 'break';
+    harness.responses.push([asks('r-1')]);
     await mount();
     await send('go');
-    await act(async () => api.settleApproval('r-1', 'deny'));
-
-    expect(api.approvals[0].outcome).toBe('deny');
+    await vi.waitFor(() => expect(api.error).not.toBeNull(), { timeout: 3000 });
+    expect(harness.resumed).toBe(1);
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'ended']]);
   });
 
-  it('keeps a question still waiting into the next turn, and drops the answered ones', async () => {
+  it('starts the next turn with none of the last one’s questions', async () => {
     harness.responses.push([asks('r-1'), asks('r-2'), answered('r-1', 'allow'), done]);
     harness.responses.push([content('next'), done]);
     await mount();
@@ -172,6 +271,44 @@ describe('approvals in the stream', () => {
     expect(api.approvals).toHaveLength(2);
     await send('second');
 
-    expect(api.approvals.map((a) => a.requestId)).toEqual(['r-2']);
+    expect(api.approvals).toEqual([]);
+  });
+});
+
+/**
+ * A dropped connection is not the end of a turn: it is resumed (`resumable-stream.ts`), and the
+ * agent is still waiting on its question while that happens.
+ */
+describe('a question across a resumed connection', () => {
+  const numbered = (seq: number, text: string) => `id: ${seq}\n${text}`;
+
+  it('stays open while the turn is resumed, is shown once, and ends as the replay says', async () => {
+    harness.after = 'break';
+    harness.responses.push([numbered(1, asks('r-1'))]);
+    // The replay repeats the question (its number is already applied) and carries on.
+    harness.resumes.push([
+      numbered(1, asks('r-1')),
+      numbered(2, asks('r-2')),
+      numbered(3, answered('r-1', 'allow')),
+      numbered(4, content('done')),
+      numbered(5, done),
+    ]);
+    await mount();
+    await begin();
+    // Cut, and not yet resumed: nothing is settled.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(harness.resumed).toBe(0);
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([['r-1', 'pending']]);
+
+    await vi.waitFor(() => expect(api.isLoading).toBe(false), { timeout: 3000 });
+    expect(harness.resumed).toBe(1);
+    expect(api.error).toBeNull();
+    expect(api.approvals.map((a) => [a.requestId, a.outcome])).toEqual([
+      ['r-1', 'allow'],
+      // Still waiting when the resumed turn completed: closed with it.
+      ['r-2', 'ended'],
+    ]);
   });
 });

@@ -96,6 +96,8 @@ recalled or written for this turn; [Embedding an agent](./agent-embedding.md) §
 `stream_options.include_usage`.
 
 **`POST /v1/chat/turns/:turnId/cancel`** stops a turn ([explicit Stop](./explicit-chat-stop.md)).
+**`GET /v1/chat/turns/:turnId/stream?cursor=N&conversationId=…&assistantMessageId=…`** picks a
+dropped chat stream up after frame `N` ([Resuming a stream](./chat-runtime.mdx#resuming-a-stream)).
 **`POST /v1/chat/turns/:turnId/host-results`** answers an awaited host action of that turn,
 `{ toolCallId, outcome, detail?, result? }` (`result` may be an image,
 `{ type: "image", mediaType, data, text? }`), under the same authentication and authority
@@ -338,7 +340,7 @@ Routes mounted in `packages/api/src/routes/v1.ts`:
 | `GET /v1/models`, `GET /v1/models/:modelId` | `:28` | none — mounted ahead of the auth middleware |
 | `GET /v1/me` | `:68` | Oxy session or service token |
 | `POST /v1/chat/completions` | `:127` | Oxy session or service token |
-| `POST /v1/chat/turns/:turnId/cancel`, `POST /v1/chat/turns/:turnId/host-results` | `routes/v1.ts` | a person's session (or app-only credential for cancel), bound to the turn's authority |
+| `POST /v1/chat/turns/:turnId/cancel`, `GET /v1/chat/turns/:turnId/stream`, `POST /v1/chat/turns/:turnId/host-results` | `routes/v1.ts` | a person's session (or app-only credential for cancel), bound to the turn's authority |
 | `/v1/responses` | `:130` | Oxy session or service token |
 | `/v1/audio` | `:136` | Oxy session or service token |
 | `/v1/images` | `:139` | Oxy session or service token |

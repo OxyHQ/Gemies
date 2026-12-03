@@ -1,6 +1,6 @@
 import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as runtimeConfig from '../../../src/runtime/config';
 import { BubblesProvider } from '../../../src/lib/bubbles';
 import { ALIA_LEAD } from '../../../src/lib/participants';
@@ -147,6 +147,9 @@ vi.mock('../../../src/hooks/useFailedTurnToast', () => ({
 vi.mock('../../../src/components/thread/MessageBlockBoundary', async () => ({
   MessageBlockBoundary: await stub('Boundary')(),
 }));
+vi.mock('../../../src/components/thread/AgentWork', async () => ({
+  AgentWork: await stub('AgentWork')(),
+}));
 vi.mock('../../../src/components/thread/GemieConversationCard', async () => ({
   GemieConversationCard: await stub('GemieConversationCard')(),
 }));
@@ -155,6 +158,9 @@ vi.mock('../../../src/components/thread/ToolResultCard', async () => ({
 }));
 vi.mock('../../../src/components/thread/ActionApprovalCard', async () => ({
   ActionApprovalCard: await stub('ActionApproval')(),
+}));
+vi.mock('../../../src/components/diff/FileChangesCard', async () => ({
+  FileChangesCard: await stub('FileChanges')(),
 }));
 vi.mock('../../../src/components/thread/ApprovalCard', async () => ({
   ApprovalCards: await stub('Approvals')(),
@@ -201,7 +207,10 @@ vi.mock('@oxy.so/bloom/skeleton', async () => ({
   Box: await stub('Skeleton')(),
   Region: await stub('SkeletonRegion')(),
 }));
-vi.mock('@oxy.so/bloom/typography', async () => ({ Text: await stub('Text')() }));
+vi.mock('@oxy.so/bloom/typography', async () => ({
+  Muted: await stub('Muted')(),
+  Text: await stub('Text')(),
+}));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { success: () => {}, error: () => {} } }));
 vi.mock('../../../src/lib/work-log', () => ({
   isWebInvocation: () => false,
@@ -254,6 +263,8 @@ vi.mock('@oxy.so/bloom/button', async () => ({ Button: await stub('Button')() })
 
 const { GemieThread } = await import('../../../src/components/thread/GemieThread');
 const { ThreadRow } = await import('../../../src/components/thread/ThreadRow');
+const { TurnDiffComments } = await import('../../../src/components/thread/TurnDiffComments');
+const { composeTurnText } = await import('../../../src/runtime/thread/diff-comments');
 type Props = React.ComponentProps<typeof GemieThread>;
 type Message = Props['messages'][number];
 
@@ -859,4 +870,143 @@ it('marks the first new reply while reading earlier messages and clears the divi
   expect(drawn(r).indexOf(marker)).toBeLessThan(drawn(r).indexOf('¡Hola!'));
   act(() => r.update(thread(requestedGreeting, true)));
   expect(drawn(r)).not.toContain(marker);
+});
+
+const EDIT_PATCH =
+  'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n';
+const edit = (toolCallId: string, changes: unknown) => ({
+  toolCallId,
+  toolName: 'Edit',
+  state: 'result' as const,
+  result: { status: 'done', summary: 'src/a.ts', changes },
+});
+const codeChange: Message[] = [
+  { id: 'u', role: 'user', content: 'Fix the bug' },
+  {
+    id: 'a',
+    role: 'assistant',
+    content: 'Fixed it.',
+    toolInvocations: [
+      edit('ext_1', [
+        {
+          path: 'src/a.ts',
+          operation: 'update',
+          binary: false,
+          additions: 1,
+          deletions: 1,
+          patch: EDIT_PATCH,
+        },
+      ]),
+      edit('ext_2', [
+        { path: 'src/new.ts', operation: 'add', binary: false, additions: 3, deletions: 0 },
+      ]),
+      { toolCallId: 'ext_3', toolName: 'Read', state: 'result', result: { status: 'done' } },
+    ],
+  },
+];
+
+it('draws the files an agent changed in a turn as one card, in the agent’s own conversation', () => {
+  const r = mount({ messages: codeChange, bubbles: true } as Partial<Props>);
+  const cards = r.root.findAll((node) => (node.type as unknown) === 'FileChanges');
+  expect(cards).toHaveLength(1);
+  const changes = cards[0]?.props.changes as Array<{ key: string; path: string }>;
+  expect(changes.map((c) => [c.key, c.path])).toEqual([
+    ['ext_1:0', 'src/a.ts'],
+    ['ext_2:0', 'src/new.ts'],
+  ]);
+});
+
+it('draws no such card for a turn that changed no file', () => {
+  const r = mount({});
+  expect(r.root.findAll((node) => (node.type as unknown) === 'FileChanges')).toHaveLength(0);
+});
+
+describe('a coding agent’s work in its reply', () => {
+  const codea = { id: 'codea', name: 'Codea', handle: 'codea' };
+  const replyWith = (toolInvocations: NonNullable<Message['toolInvocations']>): Message[] => [
+    { id: 'u1', role: 'user', content: 'Fix the bug' },
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Fixed.',
+      agentInfo: codea,
+      toolInvocations,
+    },
+  ];
+  const step = (id: string, tool: string) => ({
+    toolCallId: `ext_${id}`,
+    toolName: tool,
+    state: 'result' as const,
+    args: { summary: 'bun test' },
+    result: { status: 'done', durationMs: 5 },
+  });
+  const works = (r: ReactTestRenderer) =>
+    r.root.findAll((node) => (node.type as unknown) === 'AgentWork');
+
+  it('is one work row for all its steps, in this conversation, and the steps appear nowhere else', () => {
+    const r = mount({
+      messages: replyWith([step('a', 'Read'), step('b', 'Bash')]),
+      conversationId: 'conv-9',
+    });
+    expect(works(r)).toHaveLength(1);
+    expect(works(r)[0]?.props.conversationId).toBe('conv-9');
+    expect(works(r)[0]?.props.work.steps.map((s: { id: string }) => s.id)).toEqual([
+      'ext_a',
+      'ext_b',
+    ]);
+  });
+
+  it('is not drawn for tools of the turn’s own model', () => {
+    const r = mount({
+      messages: replyWith([
+        { toolCallId: 'call_1', toolName: 'webSearch', state: 'result', args: {}, result: {} },
+      ]),
+    });
+    expect(works(r)).toHaveLength(0);
+  });
+});
+
+describe('a turn that carried diff comments', () => {
+  const content = composeTurnText('Please fix this', [
+    {
+      id: 'k1',
+      path: 'src/a.ts',
+      range: { from: { side: 'new', line: 1 }, to: { side: 'new', line: 1 } },
+      lines: { side: 'new', start: 1, end: 1 },
+      snippet: '+b',
+      text: 'Keep the old name',
+    },
+  ]);
+
+  const messages: Message[] = [{ id: 'u1', role: 'user', content }];
+  const carried = [{ path: 'src/a.ts', text: 'Keep the old name' }];
+
+  it('draws the words and a card for each comment, never the block that carries it', () => {
+    const r = mount({ messages });
+    expect(r.root.findByType(TurnDiffComments).props.comments).toMatchObject(carried);
+    expect(drawn(r)).toContain('Please fix this');
+    expect(drawn(r)).toContain('Keep the old name');
+    expect(drawn(r)).not.toContain('<diff_comment');
+  });
+
+  it('draws them the same inside a bubble, in its own colour', () => {
+    mount({ messages });
+    act(() =>
+      renderer?.update(
+        <BubblesProvider value>
+          <GemieThread messages={messages} isLoading={false} threadRef={{ current: null }} />
+        </BubblesProvider>,
+      ),
+    );
+    // The bubble hands its foreground to what it draws; the stub leaves that to be asked for.
+    const bubble = renderer?.root.find((node) => (node.type as unknown) === 'ChatBubble');
+    const children = (
+      bubble?.props.children('white') as React.ReactElement<{ children: React.ReactNode[] }>
+    ).props.children as React.ReactElement<Record<string, unknown>>[];
+    const comments = children.find((child) => child?.type === TurnDiffComments);
+    const words = children.find((child) => child?.props?.children === 'Please fix this');
+    expect(comments?.type).toBe(TurnDiffComments);
+    expect(comments?.props).toMatchObject({ color: 'white', comments: carried });
+    expect(words?.props.children).toBe('Please fix this');
+  });
 });

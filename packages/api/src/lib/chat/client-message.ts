@@ -22,7 +22,7 @@
  */
 
 import type { MessageRow } from '../../db/chat/messageRepository.js';
-import { pollForViewer, storedMedia } from '../../domain/chat-media.js';
+import { pollForViewer, storedMedia } from './media.js';
 import {
   type AgentInfo,
   isMessageRole,
@@ -36,7 +36,15 @@ import { clientToolResult } from '../tools/result-truncation.js';
  * The content parts a thread draws: words, an image, an attachment (`file`), and a run's typed
  * failure (`failure`, `domain/conversation.ts`).
  */
-const CLIENT_PART_TYPES: ReadonlySet<string> = new Set(['text', 'image_url', 'file', 'failure', 'contact', 'location', 'poll']);
+const CLIENT_PART_TYPES: ReadonlySet<string> = new Set([
+  'text',
+  'image_url',
+  'file',
+  'failure',
+  'contact',
+  'location',
+  'poll',
+]);
 
 /** One tool call as the thread draws it. */
 export interface ClientToolInvocation {
@@ -73,18 +81,22 @@ export function clientContent(
 ): string | MessageContentPart[] {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
-  return content.filter(
-    (part): part is MessageContentPart =>
-      part !== null &&
-      typeof part === 'object' &&
-      typeof (part as { type?: unknown }).type === 'string' &&
-      partTypes.has((part as { type: string }).type),
-  ).flatMap((part): MessageContentPart[] => {
-    if (part.type !== 'contact' && part.type !== 'location' && part.type !== 'poll') return [part];
-    const media = storedMedia(part);
-    if (media?.type === 'poll' && viewer) return [pollForViewer(media, viewer.pollBallots, viewer.oxyUserId)];
-    return media ? [media] : [];
-  });
+  return content
+    .filter(
+      (part): part is MessageContentPart =>
+        part !== null &&
+        typeof part === 'object' &&
+        typeof (part as { type?: unknown }).type === 'string' &&
+        partTypes.has((part as { type: string }).type),
+    )
+    .flatMap((part): MessageContentPart[] => {
+      if (part.type !== 'contact' && part.type !== 'location' && part.type !== 'poll')
+        return [part];
+      const media = storedMedia(part);
+      if (media?.type === 'poll' && viewer)
+        return [pollForViewer(media, viewer.pollBallots, viewer.oxyUserId)];
+      return media ? [media] : [];
+    });
 }
 
 /** One stored tool call as the thread draws it; `null` for an entry that is not a call. */

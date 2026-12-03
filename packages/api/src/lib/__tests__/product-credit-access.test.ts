@@ -12,6 +12,7 @@ vi.mock('../credit-price-snapshot', () => ({
   createCreditPriceBook: () => ({ id: 'synthetic-fixed' }),
 }));
 import { OxyApiError } from '@oxy.so/core';
+import { productCreditAdapterSchema, productCreditSettings } from '../product-credit-contract';
 import {
   ProductCreditAuthorityUnavailableError,
   readConfiguredProductCreditSnapshotForService,
@@ -26,7 +27,7 @@ const adapter = {
   planId: 'pro',
 };
 afterEach(() => {
-  delete process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER;
+  productCreditSettings.adapter = null;
   vi.resetAllMocks();
 });
 it('retains legacy free and individual funding when unconfigured without an authority call', async () => {
@@ -35,7 +36,7 @@ it('retains legacy free and individual funding when unconfigured without an auth
   expect(state.service).not.toHaveBeenCalled();
 });
 it('uses only exact service subject/product and never impersonates a user session', async () => {
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+  productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
   state.service.mockResolvedValue({ synthetic: true });
   await readConfiguredProductCreditSnapshotForService('account-a');
   expect(state.service).toHaveBeenCalledWith({
@@ -51,7 +52,7 @@ const oxyRefusal = (status: number) =>
 it.each([403, 404])(
   'an account Oxy answers %i for (no offline consent, no grant) keeps legacy sources',
   async (status) => {
-    process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+    productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
     state.service.mockRejectedValue(oxyRefusal(status));
     state.reserve.mockResolvedValue(null);
     expect(await reserveBackgroundProductCredits('account-b', 3)).toBeNull();
@@ -72,7 +73,7 @@ it.each([
   ],
   ['an unreadable answer', () => new Error('Product grant response attribution differs')],
 ])('%s is an outage: typed, never legacy funding, and asked again next time', async (_, fault) => {
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+  productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
   state.service.mockRejectedValueOnce(fault());
   await expect(reserveBackgroundProductCredits('account-c', 3)).rejects.toBeInstanceOf(
     ProductCreditAuthorityUnavailableError,
@@ -88,7 +89,7 @@ it.each([
 });
 
 it('a user-present job refuses on an outage rather than falling back', async () => {
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+  productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
   state.user.mockRejectedValue(oxyRefusal(502));
   await expect(reserveUserProductCredits('account-d', 5, 'bearer-d')).rejects.toBeInstanceOf(
     ProductCreditAuthorityUnavailableError,
@@ -97,7 +98,7 @@ it('a user-present job refuses on an outage rather than falling back', async () 
 });
 
 it('a user-present job with no grant (403) keeps legacy sources', async () => {
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+  productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
   state.user.mockRejectedValue(oxyRefusal(403));
   state.reserve.mockResolvedValue({ reservationId: 'r-2' });
   await reserveUserProductCredits('account-e', 5, 'bearer-e');
@@ -109,7 +110,7 @@ it('a user-present job with no grant (403) keeps legacy sources', async () => {
 });
 
 it('attaches a fresh exact-subject service read to admitted bundle operations', async () => {
-  process.env.ALIA_OXY_PRODUCT_CREDIT_ADAPTER = JSON.stringify(adapter);
+  productCreditSettings.adapter = productCreditAdapterSchema.parse(adapter);
   state.service.mockResolvedValue({ synthetic: true });
   state.reserve.mockResolvedValue({ productAllocationId: 'grant-a' });
   const held = await reserveBackgroundProductCredits('account-a');

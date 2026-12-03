@@ -313,6 +313,8 @@ const FROZEN_ROUTES: readonly string[] = [
   'GET /v1/conversations/:id',
   'GET /v1/audio/jobs/:jobId',
   'GET /v1/chat/completions',
+  // Picks a dropped chat stream up from its last frame; the same turn authority as Stop.
+  'GET /v1/chat/turns/:turnId/stream',
   'GET /v1/me',
   'GET /v1/models',
   // ADR 0012: a model id is `publisher/model`, two path segments, so
@@ -364,7 +366,7 @@ describe('the compatibility surface gains no route (#139 ws6, ADR 0004)', () => 
     // removal is what the compatibility window gates and an unrecorded removal
     // is the other way this list stops describing the surface.
     expect(v1.map((e) => e.signature)).toEqual([...FROZEN_ROUTES].sort());
-    expect(FROZEN_ROUTES).toHaveLength(44);
+    expect(FROZEN_ROUTES).toHaveLength(45);
     expect(new Set(FROZEN_ROUTES).size).toBe(FROZEN_ROUTES.length);
   });
 
@@ -429,6 +431,7 @@ const FROZEN_CHAINS: Readonly<Record<string, readonly string[]>> = {
   'POST /v1/chat/turns/:turnId/cancel': AUTHENTICATED,
   'POST /v1/chat/turns/:turnId/host-results': AUTHENTICATED,
   'GET /v1/chat/completions': AUTHENTICATED,
+  'GET /v1/chat/turns/:turnId/stream': AUTHENTICATED,
   'POST /v1/responses': AUTHENTICATED,
   'POST /v1/audio/speech': AUTHENTICATED,
   'POST /v1/audio/transcriptions': AUTHENTICATED,

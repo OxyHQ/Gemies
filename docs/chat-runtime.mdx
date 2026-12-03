@@ -92,6 +92,72 @@ paragraph separator (U+2029) in `delta.content` and is preserved in the stored t
 Render the next bubble when its first words arrive. The turn keeps one assistant message ID
 for reactions, regeneration and read-aloud.
 
+**A turn starts once (ADR 0049).** `turnId` is the client's id for the action; it is also accepted
+as `Idempotency-Key`, and the SDK sends both with the same value and reuses it for every replay of
+that request. The first request claims the turn and records a command receipt in one transaction.
+A request that finds the receipt (a replay after a token refresh, a dropped response, a retry
+through another instance) runs nothing and answers `200` with `Idempotency-Replayed: true` and a
+`chat.turn.receipt` body: the original `request_id`, `conversation_id`, `assistant_message_id` and
+the turn's `state` now. A turn the store refused (already started, stopped before it arrived) is
+answered with the same `409` again. The same id sent with a different body is `422
+idempotency_key_reuse`; a malformed `Idempotency-Key` is `400 invalid_turn`. Receipts last 24 hours.
+A receipt carries no stream: the SDK answers a replay by resuming the turn (below) from its first
+frame, and offers no Retry if that stream cannot be followed.
+
+## Resuming a stream
+
+A chat turn is not the connection that carries it: when the connection drops (a network switch, a
+sleeping tab, a proxy closing an idle socket) the turn keeps running in the server and is stored when
+it ends. A request that sent a `turnId` and `stream: true` therefore makes the stream resumable
+(`lib/chat/turn-replay/`, `domain/chat-turn-replay.ts`):
+
+- **Numbered frames.** Every frame of the turn, including the terminator, carries a per-turn number
+  as its SSE `id:` (1, 2, 3, ...), assigned where the frame leaves the process, so every writer of the
+  turn is covered. Comments (`: keepalive`) are not events and have none. A client that ignores `id:`
+  reads the stream exactly as before.
+- **A bounded buffer.** The newest 512 frames, within 1 MiB, are kept in Redis (`REDIS_URL`, the
+  clients the room bus uses; a process-local map without it) and published on one channel per turn, so
+  any instance can resume a turn another runs. Past either bound the oldest frames are dropped in one
+  batch, folded into a **checkpoint**: the words, reasoning and tool calls so far, and the turn's other
+  frames (title, context, usage, host actions; the newest 64 within 256 KiB). A running turn's buffer
+  lives 5 minutes past its last frame, a finished one's 2.
+- **`GET /v1/chat/turns/:turnId/stream`** takes `?cursor=` (or `Last-Event-ID`), the number of the last
+  frame the client applied, plus `?conversationId=` and `?assistantMessageId=` as in the request. It
+  authorizes exactly as Stop does (same person, same surface, same conversation: another person's turn is
+  `turn_not_found`, as is an unknown one) and answers with the same SSE stream:
+  - running, cursor still buffered: the frames after it, then the live ones;
+  - running, cursor evicted: one `alia.snapshot` (`id:` = the number its state runs through), the
+    frames after it, then the live ones;
+  - finished: the stored reply as one `alia.snapshot` and `[DONE]`; a failed or stopped turn ends with its
+    typed error (`turn_cancelled` for a Stop) instead.
+
+  A turn with no buffer (a group room, or one whose buffer expired) is `404 turn_replay_unavailable`. Reconnects are
+  limited to 60 a minute per person.
+- **Across instances.** The resuming instance subscribes before it reads the buffer and skips by number,
+  so a frame is delivered once; a frame whose live message was lost (pub/sub is at-most-once) is read
+  from the buffer, and every 5 seconds the stream checks that the turn still has an owner (a crashed one
+  ends as `turn_interrupted`, retryable).
+- **The client** (`packages/sdk/src/runtime/resumable-stream.ts`) remembers the last number it applied,
+  drops anything at or below it, and on a connection that ends without `[DONE]` or fails reconnects with
+  exponential backoff and jitter (0.5 s doubling to 8 s, six attempts, spent only while the connection
+  delivers nothing). A snapshot is applied as a reset of the reply's words (and reasoning when it carries
+  any) followed by the frames it stands for, so applying one twice leaves the same message. The turn is
+  only failed once the resume is refused or exhausted, and then exactly as a cut stream always was
+  (`hasUsableStreamOutput` decides whether it kept an answer).
+
+## Slow readers
+
+A stream is bounded per connection ([ADR 0050](./adr/0050-slow-consumers-of-chat-streams.md),
+`lib/chat/stream-delivery/`; code defaults, no environment variables):
+
+- Deltas that only append words are written at most once every 50 ms while they keep arriving; the
+  first after a quiet moment goes out at once. This happens before frames are numbered.
+- While a socket accepts nothing, its frames are held and adjacent deltas merged under the newest
+  `id:`. Past 1024 held frames, 4 MiB, or 30 seconds without the socket accepting anything, the
+  connection is closed. The turn runs on.
+- A cut loses nothing a cursor counts: everything unsent is dropped together, and a resume from the
+  last frame received gets what followed (or a snapshot). Other connections are not delayed.
+
 **Steps per turn.** A turn's tool loop stops after 5 model steps and 15 tool calls
 (`CHAT_TURN_STEP_BOUNDS`, `lib/chat/model-config.ts`); a turn whose host declares a tool that
 awaits its result is an agent acting in the app and gets 16 steps and 32 tool calls
@@ -303,6 +369,17 @@ inventory of that (see `docs/app-architecture.mdx`), and
 `packages/sdk/tests/components/thread/one-thread.test.tsx` holds that the sheet and the app
 draw the same rows and that nothing else imports Bloom's thread.
 
+**Moving around a long thread** is the SDK's. Find (`GemieChatState.openFind`, ⌘F or Ctrl+F on
+web) searches the words the loaded messages show, marks one match at a time and scrolls to it; the
+list of turns (`openTurns`, and a button at the edge of a thread with six or more) jumps to a
+question. Both read every loaded row, mounted or not, and say or offer what to do about history
+not paged in yet; searching all of an agent's thread on the server is still `openSearch`. The
+thread has no `scrollToIndex`, so `useRowJump` mounts the target (`useTimelineWindow.reveal`),
+measures it against the list and scrolls to that offset. A line over the composer says when a
+message is not in an answered turn yet: a new conversation's first message waiting to be sent, or
+a reply on its way to an agent that is waiting on a permission question. There is no queue of
+follow-ups: while a reply streams, a new message stays in the composer.
+
 **The work of a turn** has two halves with a seam between them. The thread selects a turn
 (`useThoughtStore`: message, tab and the conversation it belongs to) and tells the host
 (`showThought('pressed' | 'automatic')`); the host decides where `ThoughtPanel` is drawn (the app:
@@ -449,8 +526,7 @@ request of N bytes is at most N tokens.
   the resolved model's catalogue entry to the Kaana adapter
   (`inputLimits`) and `ToolPipeline.forUser` receives the same (`inputLimits`);
 - the **server's limit**: Oxy's 126_976 less a 4 KiB margin (122_880), the
-  binding constraint for any model with a window of ~128K or more;
-- optionally lowered (never raised) by `ALIA_INFERENCE_INPUT_BUDGET_BYTES`.
+  binding constraint for any model with a window of ~128K or more.
 
 A power level (`auto`, `instant`, …) has no catalogue entry — Oxy picks the
 model per request — so its budget is the server's limit. The tool definitions
@@ -590,6 +666,13 @@ upstream rate limit, billing refusal or credential failure is not the caller's
 limit, plan or session. Nothing is persisted, no title is written, and the
 reservation is refunded by the handler's single release point.
 
+A usage limit with a known reset time ([ADR 0051](./adr/0051-turn-settlement-and-usage-limit-recovery.md))
+adds `resetsAt` (ISO 8601), `autoResume`, `suggestedAction: "wait"` and `details.limitType` to the
+envelope: `usage_window` on the plan window's `rate_limit_error`, `provider_usage` when the
+inference edge says when its limit resets (`type` stays `server_error`). The reset time is stored per
+conversation; `autoResume: true` means the server kept the message and will answer it, which happens
+only while `USAGE_LIMIT_AUTO_RESUME_ENABLED` is on (off).
+
 Before output, the route used to answer with an ordinary assistant message —
 "all models are currently busy" (or Spanish, sniffed from the message) — ending
 in `finish_reason: "stop"`, flagged only by `alia_meta.synthetic`. Every client
@@ -625,6 +708,12 @@ keeping partial output when there was some. `@gemies/sdk` raises an
 `AliaChatError` with `code` and `retryable`. Alia does not re-send the failed
 step itself: Kaana owns retries, and the AI SDK cannot resume a multi-step run
 at the step that failed.
+
+Every error body and stream error frame, a refusal's included, also carries
+`traceId`: the id the request's logs are written under, which for a chat turn is
+the run id ([Observability](./observability.md)). `reference` still appears only
+on a turn that failed, and is what clients tell the two apart by; the SDK puts
+`Ref <id>` under both.
 
 Streaming error events retain Oxy's exact error code, retryability, retry delay
 and request ID through the AI SDK adapter. The product maps the typed code

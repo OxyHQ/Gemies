@@ -133,16 +133,6 @@ export const SERVER_REQUEST_INPUT_LIMIT_BYTES =
   OXY_CONTROLLED_COMPLETION_INPUT_CEILING_BYTES - REQUEST_INPUT_SAFETY_MARGIN_BYTES;
 
 /**
- * Overrides the budget, in bytes. Only LOWER values take effect: a budget above
- * what the model and the server allow would only move the refusal elsewhere,
- * so it is ignored.
- */
-export const REQUEST_INPUT_BUDGET_ENV = 'ALIA_INFERENCE_INPUT_BUDGET_BYTES';
-
-/** Below this an override would refuse ordinary turns; it is ignored. */
-const MIN_REQUEST_INPUT_BUDGET_BYTES = 16_384;
-
-/**
  * What the catalogue says about the model a turn runs on. Both are in tokens
  * and either may be unknown: a power level (Oxy picks the model per request)
  * and a local model carry neither.
@@ -179,34 +169,16 @@ export function modelInputBudgetBytes(model: ModelInputLimits | null | undefined
 /**
  * The request input budget for a turn, in bytes: the smaller of what the
  * server accepts ({@link SERVER_REQUEST_INPUT_LIMIT_BYTES}) and what the model's
- * window allows ({@link modelInputBudgetBytes}), lowered further by
- * `ALIA_INFERENCE_INPUT_BUDGET_BYTES` when that is set.
+ * window allows ({@link modelInputBudgetBytes}).
  *
  * With no model information (a power level, a local model, a background call
  * with no turn) the server's limit is the budget.
  */
-export function requestInputBudgetBytes(
-  model?: ModelInputLimits | null,
-  env: NodeJS.ProcessEnv = process.env,
-): number {
-  const derived = Math.min(
+export function requestInputBudgetBytes(model?: ModelInputLimits | null): number {
+  return Math.min(
     SERVER_REQUEST_INPUT_LIMIT_BYTES,
     modelInputBudgetBytes(model) ?? SERVER_REQUEST_INPUT_LIMIT_BYTES,
   );
-  const raw = env[REQUEST_INPUT_BUDGET_ENV];
-  if (raw === undefined || raw.trim() === '') return derived;
-  const value = Number(raw);
-  if (Number.isInteger(value) && value >= MIN_REQUEST_INPUT_BUDGET_BYTES && value <= derived)
-    return value;
-  log.providers.warn(
-    {
-      env: REQUEST_INPUT_BUDGET_ENV,
-      min: MIN_REQUEST_INPUT_BUDGET_BYTES,
-      max: derived,
-    },
-    'Ignoring an out-of-range request input budget override; using the derived budget',
-  );
-  return derived;
 }
 
 /**

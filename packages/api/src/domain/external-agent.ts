@@ -5,14 +5,19 @@
  * daemon (`@gemies/cli`, `packages/cli`) mirrors the frame shapes below by hand, so keep them boring.
  */
 
-/** The coding-agent CLIs a daemon can drive. */
-export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode'] as const;
+/**
+ * The kinds of connection a daemon can serve: the coding-agent CLIs it drives, and `chatgpt` (ADR 0047),
+ * which is not a gemie: the person's own ChatGPT plan answering their own turns, behind
+ * `GEMIES_CHATGPT_RELAY_ENABLED`.
+ */
+export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
 export type ExternalAgentCli = (typeof EXTERNAL_AGENT_CLIS)[number];
 
 export const EXTERNAL_AGENT_CLI_LABELS: Record<ExternalAgentCli, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
+  chatgpt: 'ChatGPT (your computer)',
 };
 
 /**
@@ -23,6 +28,8 @@ export const EXTERNAL_AGENT_CLI_COLORS: Record<ExternalAgentCli, string> = {
   claude: 'orange',
   codex: 'graphite',
   opencode: 'teal',
+  // Never shown: a `chatgpt` link is not a gemie and has no agent row (ADR 0047).
+  chatgpt: 'graphite',
 };
 
 /**
@@ -44,14 +51,169 @@ export interface ChatTurn {
 /** How many earlier messages a direct chat turn carries to the daemon. */
 export const EXTERNAL_HISTORY_TURNS = 20;
 
+/** What an edit did to one file. */
+export const EXTERNAL_FILE_OPERATIONS = ['add', 'update', 'delete', 'rename'] as const;
+export type ExternalFileOperation = (typeof EXTERNAL_FILE_OPERATIONS)[number];
+
+/**
+ * One file an agent changed, as a daemon reports it (`activity.changes`, ADR 0043 §5). Each CLI
+ * records an edit its own way, so a daemon forwards what its CLI recorded and the server turns it
+ * into a standard patch (`lib/external-agents/file-changes.ts`): the patch of the whole edit goes
+ * in `activity.diff`, and what each file was and became, when the CLI recorded it, goes here.
+ */
+export interface ExternalFileChangeReport {
+  /** The file's path, relative to the agent's folder when the daemon can say so. */
+  readonly path: string;
+  /** Where a renamed file was. */
+  readonly oldPath?: string;
+  readonly operation: ExternalFileOperation;
+  /** The file's text before the edit, when the CLI recorded it. */
+  readonly before?: string;
+  /** The file's text after the edit, when the CLI recorded it. */
+  readonly after?: string;
+  /** The CLI said the file is not text. */
+  readonly binary?: boolean;
+  /** The daemon left this file's patch out of the report because it was too large. */
+  readonly truncated?: boolean;
+  /** Its lines added and removed, which a file reported without its patch cannot be counted for. */
+  readonly additions?: number;
+  readonly deletions?: number;
+}
+
+/**
+ * What a daemon's `activity` frame may carry about the files an edit changed, beyond the tool's
+ * title and summary: the edit as its CLI recorded it, in whichever form that CLI uses (a full
+ * `diff --git` patch, bare `@@` hunks, a multi-file patch with `Index:` lines, or a file's raw
+ * contents). The server reads it as `unknown`; this is the shape it accepts.
+ */
+export interface ExternalFileChangesReport {
+  /** The edit's patch or contents, in the CLI's own form. */
+  readonly diff?: string;
+  readonly changes?: readonly ExternalFileChangeReport[];
+}
+
+/** The most files one activity reports changes for. */
+export const EXTERNAL_FILE_CHANGES_MAX = 100;
+
+/**
+ * The most characters of one file's patch the conversation keeps. A larger edit keeps its stats and
+ * says it was `truncated`; a cut patch would not parse.
+ */
+export const EXTERNAL_FILE_PATCH_MAX_CHARS = 120_000;
+
+/** The most characters of patches one activity carries, over all its files. */
+export const EXTERNAL_FILE_PATCHES_MAX_CHARS = 400_000;
+
+/** The most characters of one reported text (a diff, or a file before or after) read at all. */
+export const EXTERNAL_FILE_REPORT_MAX_CHARS = 1_000_000;
+
+/**
+ * One file an agent changed, as the conversation keeps it and the clients draw it: a standard
+ * unified patch (one `diff --git` section), whatever the CLI recorded.
+ */
+export interface ExternalFileChange {
+  /** Relative to the agent's folder when the daemon said so. */
+  readonly path: string;
+  readonly oldPath?: string;
+  readonly operation: ExternalFileOperation;
+  /** Not text (an image, a binary): the patch only says the file changed. */
+  readonly binary: boolean;
+  /** Absent when nothing was recorded to build one from, or the patch was too large to keep. */
+  readonly patch?: string;
+  readonly additions: number;
+  readonly deletions: number;
+  /** The patch was left out because it was too large (the stats are still the file's). */
+  readonly truncated?: boolean;
+}
+
+/**
+ * Output a step keeps, in characters: the tail of what the command printed (what a person reads is
+ * the end, where the error is). Per step, so one noisy command cannot crowd out the rest.
+ */
+export const EXTERNAL_STEP_OUTPUT_CHARS = 32 * 1024;
+/** Output a whole turn keeps across its steps, so a turn's stored row stays bounded. */
+export const EXTERNAL_TURN_OUTPUT_CHARS = 256 * 1024;
+/** The most one daemon frame may carry of a step's output; a bigger one is cut to its tail. */
+export const EXTERNAL_OUTPUT_FRAME_CHARS = 64 * 1024;
+
 /** One tool the CLI is using, as the daemon reports it and the conversation shows it (ADR 0043 §5). */
 export interface ExternalActivity {
   /** The CLI's own id for the call: the same id reports it starting and then finishing. */
   readonly id: string;
   readonly tool: string;
-  /** What it acts on (a path, a command, a pattern). Never a file's contents or an output. */
+  /** What it acts on (a path, a command, a pattern). Never a file's contents. */
   readonly summary?: string;
   readonly status: 'running' | 'done' | 'error';
+  /** The files an edit changed, as patches; only on the call that finishes. */
+  readonly changes?: readonly ExternalFileChange[];
+  /**
+   * What a command printed since the daemon last reported (an append). A daemon that streams a
+   * command's output sends it on `running` frames; the server coalesces and bounds it.
+   */
+  readonly outputDelta?: string;
+  /** The command's whole output, from a daemon that reports it once the command ends. */
+  readonly output?: string;
+  /** The command's exit code, once it ends. */
+  readonly exitCode?: number;
+}
+
+/**
+ * What the person can answer a permission question with (ADR 0043 §5):
+ *
+ *   `allow`          this once.
+ *   `allow_session`  this tool on this target for the rest of the conversation's session, so the
+ *                    same question is not asked again (`ExternalApprovalGrant`).
+ *   `deny`           no; may carry a short `feedback` the agent is told.
+ *   `cancel`         no, and the person is stopping the turn.
+ *
+ * The daemon only ever understands `allow` and `deny` on the wire (`ExternalApprovalAnswer`): the
+ * richer decisions are Gemies' own, so a daemon that predates them still gets the right yes or no.
+ */
+export const EXTERNAL_APPROVAL_DECISIONS = ['allow', 'allow_session', 'deny', 'cancel'] as const;
+export type ExternalApprovalDecision = (typeof EXTERNAL_APPROVAL_DECISIONS)[number];
+
+/** What a question ended as: an answer, or that nobody answered it in time (`expired`) or at all (`ended`). */
+export type ExternalApprovalOutcome = ExternalApprovalDecision | 'expired' | 'ended';
+
+/**
+ * The longest feedback a person can send back with a denial. Generous: it is what they typed in the
+ * composer, and a reply refused for its length is one they have to cut by hand.
+ */
+export const EXTERNAL_APPROVAL_FEEDBACK_MAX = 4000;
+/** The most options one request can offer, and the longest id and label of each. */
+export const EXTERNAL_APPROVAL_OPTIONS_MAX = 8;
+export const EXTERNAL_APPROVAL_OPTION_ID_MAX = 80;
+export const EXTERNAL_APPROVAL_OPTION_LABEL_MAX = 80;
+/** The longest summary a request carries. */
+export const EXTERNAL_APPROVAL_SUMMARY_MAX = 200;
+/**
+ * Where the daemon cuts a summary (`claudeTarget` in `@gemies/cli`): one this long, or ending in
+ * `…`, is not the whole target.
+ */
+export const EXTERNAL_APPROVAL_DAEMON_SUMMARY_MAX = 160;
+/**
+ * The tools whose request is named completely by the one path or URL in its summary, so a session
+ * allowance on the summary covers that and nothing else. A command is not among them: the daemon
+ * collapses its whitespace, newlines included, before sending it, so two different commands can
+ * arrive as the same summary.
+ */
+export const EXTERNAL_APPROVAL_SESSION_TOOLS: readonly string[] = [
+  'Edit',
+  'MultiEdit',
+  'Write',
+  'Read',
+  'WebFetch',
+];
+
+/**
+ * One way to answer a question. `kind` is what choosing it means; `id` and `label` are the agent's
+ * own when it supplied the option, and pass through to the person and back unchanged. `label` is
+ * absent on a built-in option, which the app names in the person's language.
+ */
+export interface ExternalApprovalOption {
+  readonly id: string;
+  readonly kind: ExternalApprovalDecision;
+  readonly label?: string;
 }
 
 /**
@@ -65,6 +227,8 @@ export type ExternalApprovalEvent =
       readonly tool: string;
       readonly summary?: string;
       readonly expiresAt: string;
+      /** The agent's own options, as it offered them; absent when it offered none. */
+      readonly options?: readonly ExternalApprovalOption[];
     }
   | {
       readonly kind: 'resolved';
@@ -72,9 +236,34 @@ export type ExternalApprovalEvent =
       readonly decision: 'allow' | 'deny' | 'expired';
     };
 
-/** What the person can answer a permission question with. */
-export const EXTERNAL_APPROVAL_DECISIONS = ['allow', 'deny'] as const;
-export type ExternalApprovalDecision = (typeof EXTERNAL_APPROVAL_DECISIONS)[number];
+/**
+ * The answer as the daemon receives it. `decision` is the yes or no every daemon understands;
+ * `outcome` repeats it exactly when the person's choice was more than that (`allow_session`,
+ * `cancel`), and `optionId` and `feedback` are the agent's option and the person's words. A daemon
+ * that reads only `decision` still does the right thing.
+ */
+export interface ExternalApprovalAnswer {
+  readonly decision: 'allow' | 'deny';
+  readonly outcome?: ExternalApprovalDecision;
+  readonly optionId?: string;
+  readonly feedback?: string;
+}
+
+/**
+ * What a session allowance covers: one tool, on exactly the path or URL the person saw. Never a
+ * prefix.
+ */
+export interface ExternalApprovalGrantScope {
+  readonly tool: string;
+  readonly target: string;
+}
+
+/** Where a stored question stands: waiting, answered, timed out, or closed with the turn it belonged to. */
+export const EXTERNAL_APPROVAL_STATUSES = ['pending', 'decided', 'expired', 'ended'] as const;
+export type ExternalApprovalStatus = (typeof EXTERNAL_APPROVAL_STATUSES)[number];
+
+/** How long a session allowance lasts: a working session, not forever. */
+export const EXTERNAL_APPROVAL_GRANT_TTL_MS = 8 * 60 * 60 * 1000;
 
 /** A request id as the daemon makes it. */
 export const EXTERNAL_APPROVAL_REQUEST_ID =
@@ -124,6 +313,107 @@ export const PAIRING_CODE_GROUP_LENGTH = 4;
 /** An external agent that does not answer within this long has failed its turn. */
 export const EXTERNAL_TURN_TIMEOUT_MS = 10 * 60 * 1000;
 
+/**
+ * ChatGPT on the person's computer (ADR 0047). The model id the composer sends; it names no OpenAI
+ * model: the daemon picks one from the person's own plan.
+ */
+export const CHATGPT_COMPUTER_MODEL_ID = 'computer/chatgpt';
+export const CHATGPT_COMPUTER_LABEL = 'ChatGPT (your computer)';
+/** The wording of the consent the person accepted; a new wording is a new version. */
+export const CHATGPT_CONSENT_VERSION = '2026-12-03.1';
+/** The only origin a daemon accepts a ChatGPT turn from: the person's own one-to-one chat. */
+export const CHATGPT_TURN_ORIGIN = 'owner-dm';
+/** Why a daemon refused or failed a ChatGPT turn. */
+export const CHATGPT_ERROR_CODES = [
+  'consent_inactive',
+  'origin_refused',
+  'user_mismatch',
+  'signin_required',
+  'usage_limit',
+  'busy',
+  'upstream',
+] as const;
+export type ChatgptErrorCode = (typeof CHATGPT_ERROR_CODES)[number];
+
+/** A ChatGPT turn longer than this has failed. */
+export const CHATGPT_TURN_TIMEOUT_MS = 3 * 60 * 1000;
+
+/** What the server tells a daemon about the consent on its link. */
+export interface ChatgptConsentState {
+  readonly active: boolean;
+  readonly version: string;
+}
+
+/*
+ * Per-turn checkpoints of an external agent's folder (ADR 0052).
+ *
+ * The snapshots themselves are hidden git refs on the person's computer, taken by the daemon
+ * (`packages/cli/src/checkpoints`, which mirrors these shapes by hand). Gemies keeps what each write
+ * turn changed, and asks the daemon to put the folder back.
+ */
+
+/** The tool name of the step a conversation keeps for a turn's checkpoint. */
+export const EXTERNAL_CHECKPOINT_TOOL = 'Checkpoint';
+
+/** A checkpoint id as the daemon makes it. */
+export const EXTERNAL_CHECKPOINT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** How long a checkpoint is kept, here and as refs on the computer. */
+export const EXTERNAL_CHECKPOINT_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+
+/** The most checkpoints of one conversation a list returns, newest ones. */
+export const EXTERNAL_CHECKPOINTS_LISTED_MAX = 50;
+
+/** The most patch characters one list carries; older turns past it keep their stats only. */
+export const EXTERNAL_CHECKPOINTS_PATCH_MAX_CHARS = 2_000_000;
+
+/**
+ * Why a revert is refused, before anything is touched; `failed` is the one that may have stopped
+ * part way. The daemon says all but `already_reverted`.
+ */
+export const EXTERNAL_REVERT_REFUSALS = [
+  'busy',
+  'conflict',
+  'head_moved',
+  'ignore_rules_changed',
+  'session_not_rewindable',
+  'shared_checkout',
+  'missing',
+  'unsupported',
+  'folder',
+  'failed',
+] as const;
+export type ExternalRevertRefusal = (typeof EXTERNAL_REVERT_REFUSALS)[number];
+
+/** What one write turn changed, as the relay read it from the daemon. */
+export interface ExternalCheckpoint {
+  readonly id: string;
+  readonly changes: readonly ExternalFileChange[];
+  /** How many files changed; more than `changes` lists when there were too many. */
+  readonly files: number;
+  /** Another write turn ran in the same folder meanwhile. */
+  readonly shared: boolean;
+  /** The CLI's conversation can be started again without this turn. */
+  readonly rewindable: boolean;
+}
+
+export interface ExternalRevertRequest {
+  readonly conversationId: string;
+  /** The session's folder, as its turns were sent it; absent, where the agent was paired. */
+  readonly cwd?: string;
+  /** The turn to go back to before, then every later one, oldest first. */
+  readonly checkpointIds: readonly string[];
+}
+
+export type ExternalRevertResult =
+  | { readonly ok: true; readonly paths: readonly string[] }
+  | {
+      readonly ok: false;
+      readonly reason: ExternalRevertRefusal;
+      readonly paths?: readonly string[];
+    };
+
 /** Frames the server sends to the daemon. */
 export type ServerFrame =
   | {
@@ -131,6 +421,8 @@ export type ServerFrame =
       agentId: string;
       /** What this Gemies can do beyond the first protocol: `approvals` (ADR 0043 §5). */
       features?: string[];
+      /** Only for a `chatgpt` link (ADR 0047): whether the person's consent is active here. */
+      consent?: ChatgptConsentState;
     }
   | { type: 'auth-error'; reason: string }
   | {
@@ -159,7 +451,24 @@ export type ServerFrame =
   | { type: 'list-sessions'; requestId: string }
   | { type: 'cancel'; turnId: string }
   /** The person's answer to an `approval-request`. */
-  | { type: 'approval'; requestId: string; decision: 'allow' | 'deny' }
+  | ({ type: 'approval'; requestId: string } & ExternalApprovalAnswer)
+  /** Put the folder back to before a turn of a conversation, and its later ones (ADR 0052). */
+  | ({ type: 'revert'; requestId: string } & ExternalRevertRequest)
+  /** A `chatgpt` link's consent changed in Settings (ADR 0047). */
+  | ({ type: 'consent' } & ChatgptConsentState)
+  /**
+   * One ChatGPT turn (ADR 0047): the person's own one-to-one chat, answered by their own plan. The
+   * daemon re-checks `origin` and `userId` itself and refuses anything else.
+   */
+  | {
+      type: 'chatgpt-turn';
+      turnId: string;
+      origin: typeof CHATGPT_TURN_ORIGIN;
+      /** The Oxy account of the link's owner. */
+      userId: string;
+      instructions?: string;
+      input: readonly ChatTurn[];
+    }
   | { type: 'revoked' };
 
 /**
@@ -173,8 +482,13 @@ export type DaemonFrame =
   | { type: 'auth'; agentId: string; credential?: string; token?: string }
   | { type: 'delta'; turnId: string; text: string }
   | { type: 'end'; turnId: string; text?: string }
-  | { type: 'error'; turnId: string; message: string }
+  | { type: 'error'; turnId: string; message: string; code?: string }
+  /** The person withdrew consent on the computer (ADR 0047). */
+  | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: unknown }
+  /** What a write turn changed, before its `end` or `error` (ADR 0052). */
+  | { type: 'checkpoint'; turnId: string; checkpoint: unknown }
+  | { type: 'reverted'; requestId: string; ok: unknown; reason?: unknown; paths?: unknown }
   | {
       type: 'approval-request';
       turnId: string;

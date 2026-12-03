@@ -32,7 +32,9 @@ import { useMessageVote } from '../../hooks/useMessageVote';
 import { useMessageReactions } from '../../hooks/useMessageReactions';
 import { useOpenThought } from '../../hooks/useOpenThought';
 import { useReadAloud } from '../../hooks/useReadAloud';
+import { FIND_BAR_CLEARANCE, useRowJump } from '../../hooks/useRowJump';
 import { useThoughtScope } from '../../hooks/useThoughtScope';
+import type { ThreadJumpTarget } from '../../hooks/useThreadNavigation';
 import { useThreadRows } from '../../hooks/useThreadRows';
 import { useTimelineWindow } from '../../hooks/useTimelineWindow';
 import { useAgentRunFailureToast } from '../../hooks/useAgentRunFailureToast';
@@ -52,7 +54,8 @@ import type { ThreadHistory } from '../../runtime/thread/thread-history';
 import type { AgentState } from '../../types';
 import { AgentResultCard } from './AgentResultCard';
 import { AgentTaskCard } from './AgentTaskCard';
-import { type ApprovalsProps, ApprovalCards } from './ApprovalCard';
+import type { ApprovalActions } from '../../runtime/use-approval-actions';
+import { ApprovalCards } from './ApprovalCard';
 import { GemieWorking, useStreamWriting } from './GemieWorking';
 import { NewConversationOffer } from './NewConversationOffer';
 import { continuesMessageAuthor, type ThreadActions, ThreadRow } from './ThreadRow';
@@ -95,6 +98,10 @@ export interface GemieThreadProps {
    * any list — leaves the reader twenty messages past the thing they searched for.
    */
   focusCursor?: string | null;
+  /** A row to bring into view: a match of the find bar, or a turn picked from the list. */
+  jumpTo?: ThreadJumpTarget | null;
+  /** The message marked as the find bar's current match. */
+  highlightedId?: string | null;
   /**
    * The turn that got no answer. It is told with a toast and a Retry, and the person's message
    * stays in the thread.
@@ -113,7 +120,7 @@ export interface GemieThreadProps {
    * A coding CLI asking its own user for permission to run something on their computer, while the
    * turn waits (ADR 0043 §5). Drawn after the turns, where the person is looking.
    */
-  approvals?: ApprovalsProps;
+  approvals?: ApprovalActions;
   actionApprovals?: ConversationActionApprovals;
   /** The run an agent is on for this conversation: in progress, or the card it leaves. */
   agentActivity?: AgentActivityState | null;
@@ -175,6 +182,8 @@ export const GemieThread = memo(function GemieThread({
   isAtBottom = true,
   history: historyProps,
   focusCursor,
+  jumpTo,
+  highlightedId,
   failedTurn = null,
   onRetryTurn,
   onRegenerate,
@@ -348,12 +357,23 @@ export const GemieThread = memo(function GemieThread({
     onLoadHistory: loadMore,
     onScroll,
   });
-
+  // While a match is marked the find bar floats over the top: the list holds that room open, so
+  // even the first row can be brought out from under it.
+  const clearance = highlightedId == null ? 0 : FIND_BAR_CLEARANCE;
   const { listRef, openReply, targetProps, navigating } = useReplyTarget(
     threadRef,
     timeline.revealMessage,
     conversationId,
   );
+  const registerRow = useRowJump({
+    listRef,
+    clearance,
+    target: jumpTo,
+    ids,
+    reveal: timeline.reveal,
+    threadRef,
+  });
+
   const messageIds = useMemo(() => new Set(ids), [ids]);
 
   const actions = useMemo<ThreadActions>(
@@ -446,6 +466,8 @@ export const GemieThread = memo(function GemieThread({
           isLoading={isLastReply ? isLoading : false}
           conversationId={conversationOf(index)}
           onLayout={index === focusIndex ? handleFocusLayout : undefined}
+          registerRow={registerRow}
+          highlighted={message.id === highlightedId}
           actions={actions}
           defaultAuthor={defaultAuthor}
           continuesAuthor={continuesAuthor}
@@ -509,7 +531,7 @@ export const GemieThread = memo(function GemieThread({
           <View
             ref={listRef}
             collapsable={false}
-            style={styles.list}
+            style={clearance === 0 ? styles.list : [styles.list, { paddingTop: clearance }]}
             onLayout={timeline.onListLayout}
           >
             {/* The slot the history loader shows in, held open for as long as there is history to
@@ -544,7 +566,7 @@ export const GemieThread = memo(function GemieThread({
             ) : null}
 
             {approvals === undefined || approvals.entries.length === 0 ? null : (
-              <ApprovalCards {...approvals} />
+              <ApprovalCards approvals={approvals} />
             )}
 
             {/* The agent's offer to start the next stretch fresh. Last in the list on purpose: it

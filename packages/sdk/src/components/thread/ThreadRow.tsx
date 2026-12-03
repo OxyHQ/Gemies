@@ -6,6 +6,7 @@ import {
   AiChatUserMessage,
   type AiChatTurnAction,
 } from '@oxy.so/bloom/ai-chat';
+import { Button } from '@oxy.so/bloom/button';
 import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiFileCopyLine } from '@oxy.so/bloom/icons/RiFileCopyLine';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
@@ -16,7 +17,15 @@ import { RiVolumeUpLine } from '@oxy.so/bloom/icons/RiVolumeUpLine';
 import { TaskList } from '@oxy.so/bloom/task-list';
 import { Text } from '@oxy.so/bloom/typography';
 import { WebSearch } from '@oxy.so/bloom/web-search';
-import { memo, type ReactNode, type ComponentRef, type Ref, useRef, useLayoutEffect } from 'react';
+import {
+  memo,
+  useCallback,
+  type ReactNode,
+  type ComponentRef,
+  type Ref,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { ReadAloudState } from '../../hooks/useReadAloud';
@@ -26,13 +35,19 @@ import { distinctGemieExchanges, gemieConversationOf } from '../../runtime/gemie
 import { GemieConversationCard, GemieConversationGroup } from './GemieConversationCard';
 import { useBubbles } from '../../lib/bubbles';
 import { ALIA_GEMIE_ID, canonicalGemieId } from '../../lib/alia-gemie';
-import { getAttachmentsFromContent, messageText, replyBubbleTexts } from '../../lib/content-utils';
+import {
+  getAttachmentsFromContent,
+  messageText,
+  questionParts,
+  replyBubbleTexts,
+} from '../../lib/content-utils';
 import { replyPreview, replySenderName } from '../../lib/message-reply';
 import type { MessageReply } from '../../runtime/types';
 import { chatMediaParts, chatMediaText } from '../../runtime/message-media';
 import { TurnRichMedia, type PollVote } from './TurnRichMedia';
 import { TurnAttachments } from './TurnAttachments';
 import { LinkPreviewMessage, type LinkPreviewMessageProps } from '@oxy.so/bloom/message-media';
+import { TurnDiffComments } from './TurnDiffComments';
 import { ANCHORS, useGemieFlights } from '../../lib/flights';
 import { useLabels } from '../../lib/labels';
 import { canvasResultOf } from '../../lib/canvas-result';
@@ -40,13 +55,25 @@ import { askedQuestions, isQuestionInvocation } from '../../lib/questions';
 import { parseCatalogueTool, useToolRenderers } from '../../lib/tool-renderers';
 import { isWebInvocation, taskListLog, webSearchLog } from '../../lib/work-log';
 import { type GemieRuntimeHost, useGemieRuntime } from '../../runtime/config';
-import { type Message, cardOf, formatElapsed, getToolPillLabel } from '../../runtime/model';
+import {
+  type Message,
+  buildAgentWork,
+  cardOf,
+  formatElapsed,
+  getToolPillLabel,
+  isExternalStep,
+  messageCheckpoint,
+  turnFileChanges,
+} from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
+import type { RowView } from '../../hooks/useRowJump';
 import { PlanPreviewCard } from '../PlanPreviewCard';
 import { AskedQuestions } from '../QuestionCard';
 import { CanvasComponent } from '../canvas/CanvasComponent';
 import { ReplyMarkdown } from '../ReplyMarkdown';
+import { AgentWork } from './AgentWork';
 import { MessageBlockBoundary } from './MessageBlockBoundary';
+import { FileChangesCard } from '../diff/FileChangesCard';
 import { ToolResultCard } from './ToolResultCard';
 import { MessageRail, ThreadCarousel } from './ThreadCarousel';
 import { threadReadingColumn } from './thread-reading-layout';
@@ -113,6 +140,10 @@ export interface ThreadRowProps {
   conversationId: string | undefined;
   /** Where this row ended up, for the one row a jump is aimed at. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Hands the thread the row's view, which a jump measures. Stable across renders. */
+  registerRow?: (messageId: string, view: RowView | null) => void;
+  /** The row is the find bar's current match. */
+  highlighted?: boolean;
   actions: ThreadActions;
   /** False for messages from an earlier conversation in a Gemie's history. */
   canReply?: boolean;
@@ -184,6 +215,8 @@ export const ThreadRow = memo(function ThreadRow({
   isLoading,
   conversationId,
   onLayout,
+  registerRow,
+  highlighted = false,
   actions,
   canReply = true,
   canOpenReply = true,
@@ -202,8 +235,10 @@ export const ThreadRow = memo(function ThreadRow({
 }: ThreadRowProps) {
   const styles = useStyles();
   const { t } = useLabels();
-  const text = messageText(message);
   const isReply = message.role === 'assistant';
+  const question = isReply ? null : questionParts(message);
+  const text = question === null ? messageText(message) : question.text;
+  const diffComments = question?.diffComments ?? [];
   const attachments = isReply ? [] : getAttachmentsFromContent(message.content);
   const parts = chatMediaParts(message.content);
   const cardText = parts.map(chatMediaText).join('\n');
@@ -227,6 +262,11 @@ export const ThreadRow = memo(function ThreadRow({
       ? (emoji: string) =>
           actions.react(message.id, emoji, message.reactions, storedIn, message.reactionRevision)
       : undefined;
+  const rowRef = useCallback(
+    (view: RowView | null) => registerRow?.(message.id, view),
+    [registerRow, message.id],
+  );
+  const rowStyle = highlighted ? styles.highlighted : undefined;
 
   const copyAction: AiChatTurnAction | null = copyText
     ? {
@@ -277,14 +317,18 @@ export const ThreadRow = memo(function ThreadRow({
     const questionActions = [copyAction, editAction].filter(isPresent);
     return (
       <Animated.View
-        style={threadReadingColumn}
+        style={[threadReadingColumn, rowStyle]}
         onLayout={onLayout}
-        ref={bubbles ? undefined : targetRef}
-        collapsable={targetRef && !bubbles ? false : undefined}
+        ref={rowRef}
+        collapsable={false}
       >
-        {text.length === 0 && !attached && !messageMedia ? null : (
+        {text.length === 0 && !attached && !messageMedia && diffComments.length === 0 ? null : (
           // Bloom's user turn, with the breathing room above it the thread has always had.
-          <View style={[styles.question, !bubbles && styles.plainQuestion]}>
+          <View
+            ref={bubbles ? undefined : targetRef}
+            collapsable={targetRef && !bubbles ? false : undefined}
+            style={[styles.question, !bubbles && styles.plainQuestion]}
+          >
             <TurnMenu
               actions={bubbles && selection ? [] : questionActions}
               label={t('chat.turnActions')}
@@ -301,7 +345,7 @@ export const ThreadRow = memo(function ThreadRow({
                       ? { messageId: message.id, index: 0, text: copyText }
                       : undefined
                   }
-                  plainText={attached ? undefined : text}
+                  plainText={attached || diffComments.length > 0 ? undefined : text}
                   menu={questionActions}
                   onReply={onQuestionReply}
                   bubbleRef={targetRef}
@@ -341,6 +385,7 @@ export const ThreadRow = memo(function ThreadRow({
                         tone="outgoing"
                         onColor={foreground}
                       />
+                      <TurnDiffComments comments={diffComments} color={foreground} />
                       {text.length > 0 ? (
                         <Text
                           fitLines
@@ -367,6 +412,7 @@ export const ThreadRow = memo(function ThreadRow({
                   {/* Bloom's user turn sits on a neutral surface, not the accent. */}
                   {parts.length ? <TurnRichMedia parts={parts} tone="incoming" /> : null}
                   <TurnAttachments content={message.content} tone="incoming" />
+                  {diffComments.length > 0 ? <TurnDiffComments comments={diffComments} /> : null}
                   {text}
                 </AiChatUserMessage>
               )}
@@ -378,7 +424,7 @@ export const ThreadRow = memo(function ThreadRow({
   }
 
   return (
-    <Animated.View onLayout={onLayout}>
+    <Animated.View ref={rowRef} onLayout={onLayout} style={rowStyle}>
       <ReplyTurn
         linkPreview={linkPreview}
         parts={parts}
@@ -390,6 +436,7 @@ export const ThreadRow = memo(function ThreadRow({
         isLastReply={isLastReply}
         isLoading={isLoading}
         storedIn={storedIn}
+        conversationId={conversationId}
         actions={actions}
         copyAction={copyAction}
         readAloudState={readAloudState}
@@ -422,6 +469,8 @@ interface ReplyTurnProps {
   isLastReply: boolean;
   isLoading: boolean;
   storedIn: string | undefined;
+  /** The conversation the turn is in, saved or not: a running step's output is followed under it. */
+  conversationId: string | undefined;
   actions: ThreadActions;
   copyAction: AiChatTurnAction | null;
   readAloudState: ReadAloudState;
@@ -451,6 +500,7 @@ function ReplyTurn({
   isLastReply,
   isLoading,
   storedIn,
+  conversationId,
   actions,
   copyAction,
   readAloudState,
@@ -540,8 +590,13 @@ function ReplyTurn({
 
   // The calls the work summary lists: every one that did not draw its own card. Read on each
   // render — the list changes per streamed tool event and the row is memoised on `message`.
+  // An external agent's steps are not in it: they are their own work log, whatever draws the turn.
   const workInvocations = toolInvocations.filter(
-    (call) => cardOf(call) === null && !isQuestionInvocation(call) && !renderedCalls.has(call),
+    (call) =>
+      cardOf(call) === null &&
+      !isQuestionInvocation(call) &&
+      !renderedCalls.has(call) &&
+      !isExternalStep(call),
   );
   const questions = toolInvocations.flatMap((call) => askedQuestions(call) ?? []);
   const toolCards = toolInvocations.flatMap((call, index) => {
@@ -549,8 +604,14 @@ function ReplyTurn({
     const card = cardOf(call);
     return card === null ? [] : [{ key: call.toolCallId || `tool-${message.id}-${index}`, card }];
   });
+  // The files an external agent edited this turn, whose patches its edit calls carry.
+  const fileChanges = turnFileChanges(toolInvocations);
+  // Its checkpoint, where it is the person's own stored conversation (ADR 0052).
+  const checkpoint = readOnly || storedIn === undefined ? null : messageCheckpoint(toolInvocations);
   /** The template swaps the steps for the reply once the turn is done. */
   const turnWorking = isLoading && isLastReply && message.isStreaming === true;
+  // What a coding agent on the person's computer did: one row, whoever's turn it is.
+  const agentWork = buildAgentWork(toolInvocations, turnWorking);
 
   // Where the turn went — searches, page visits, research — as a `WebSearch` trail with its
   // sources, and everything else it did as a `TaskList`. Both are driven by `revealed` from the
@@ -614,11 +675,12 @@ function ReplyTurn({
     icon: RiThumbDownLine,
     onPress: () => actions.vote(message.id, 'down', storedIn),
   };
+  /** A shared conversation is read, not judged: a finished reply still offers its words. */
+  const copyOnly = (readOnly || parts.length > 0) && !message.isStreaming ? copyAction : null;
+  /** The long-press menu, and a bubble's "more" (where "react" is the emoji bar beside it). */
   const moreActions = hasFeedback
     ? [readAloudAction, copyAction, regenerateAction, likeAction, dislikeAction].filter(isPresent)
-    : parts.length && !message.isStreaming && copyAction
-      ? [copyAction]
-      : [];
+    : [copyOnly].filter(isPresent);
   const { openThought } = actions;
   const viewDetails = openThought && (() => openThought(message.id, 'steps'));
   /** A reply under a gemie's name is drawn from its first frame: its identity shows who is writing. */
@@ -627,7 +689,9 @@ function ReplyTurn({
     agent !== undefined ||
     text.length > 0 ||
     hasWorkLog ||
+    agentWork !== null ||
     toolCards.length > 0 ||
+    fileChanges.length > 0 ||
     rendered.length > 0 ||
     gemieConversations.length > 0 ||
     inlineCanvases.length > 0 ||
@@ -789,6 +853,11 @@ function ReplyTurn({
                     onPress={viewDetails}
                   />
                 )}
+                {agentWork === null ? null : (
+                  <MessageBlockBoundary>
+                    <AgentWork work={agentWork} conversationId={conversationId} />
+                  </MessageBlockBoundary>
+                )}
                 {taskLog === null ? null : (
                   <TaskList
                     tasks={taskLog.tasks}
@@ -824,6 +893,18 @@ function ReplyTurn({
                         <ToolResultCard card={card} />
                       </MessageBlockBoundary>
                     ))}
+                {fileChanges.length === 0 ? null : (
+                  <MessageBlockBoundary>
+                    <FileChangesCard
+                      changes={fileChanges}
+                      checkpoint={
+                        checkpoint === null || storedIn === undefined
+                          ? undefined
+                          : { ...checkpoint, conversationId: storedIn }
+                      }
+                    />
+                  </MessageBlockBoundary>
+                )}
                 {questions.length === 0 ? null : (
                   <MessageBlockBoundary>
                     <AskedQuestions questions={questions} />
@@ -909,6 +990,20 @@ function ReplyTurn({
                     )}
                   </MessageBlockBoundary>
                 ) : null}
+                {/* Bloom's feedback row always votes, so a reader of a shared one gets copy alone. */}
+                {bubbled || copyOnly === null ? null : (
+                  <View style={styles.copyOnly}>
+                    <Button
+                      iconOnly
+                      size="sm"
+                      appearance="plain"
+                      tone="neutral"
+                      leadingIcon={RiFileCopyLine}
+                      accessibilityLabel={copyOnly.label}
+                      onPress={copyOnly.onPress}
+                    />
+                  </View>
+                )}
               </AiChatAssistantMessage>
             </TurnMenu>
           </View>
@@ -954,6 +1049,15 @@ const useStyles = createTokenStyles((t) => ({
   reply: { width: '100%', flexDirection: 'column' },
   replyMessage: { marginTop: 16 },
   replyIdentity: { alignSelf: 'flex-start' },
+  // An outline takes no room, so marking a match moves nothing the reader is looking at.
+  highlighted: {
+    borderRadius: 16,
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: t.primary,
+    outlineOffset: 4,
+  },
+  copyOnly: { alignSelf: 'flex-start' },
   canvas: { borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16 },
   muted: { fontSize: 14, color: t.mutedForeground, lineHeight: 20 },
   voiceReply: { fontSize: 16, lineHeight: 28, color: t.foreground },

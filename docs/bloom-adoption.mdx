@@ -32,7 +32,8 @@ actions, then the sidebar and screen navigation. Keep calls, permissions, authen
 and realtime events behind the existing host contracts while porting their screens.
 The iOS host continues to render its existing UI pending a working Swift backend.
 
-The app declares `@oxy.so/bloom` `^4.22.0` and resolves 4.22.0. Read the
+The adoption matrix below records the initial rollout against `@oxy.so/bloom` 4.22.0.
+The current version is pinned in `packages/app/package.json`. Read the
 contract from the installed package (`node_modules/@oxy.so/bloom/src/<family>/types.ts`),
 never from the `~/Oxy/Bloom` checkout, and reach it only through public
 subpaths — `packages/app/__tests__/bloom-boundaries.test.ts` fails on a deep
@@ -171,7 +172,7 @@ mounts the real panels and fails on any control without a handler.
 | "Meet Alia" and the greeting | `src/features/chat/ui/welcome-intro.tsx`, and the SDK's `GemieWelcomeMessage` | The signed-out intro (#608 §3.2) with `GemieAvatar` from the SDK (Bloom's SVG character; there is nothing to host), and the "Hi {name}" over an empty chat. The template has no empty state. |
 | Citations, references and rich blocks | `packages/sdk/src/components/ReplyMarkdown.tsx`, `RichBlocks.tsx` | The text itself is Bloom's `Markdown`; what Alia adds on top is hers: `[n]` markers linked to the turn's sources (an inline marker reaches `onCitationPress` through `onLinkPress`), the references section as a list of sources, and Alia's fences (banner, timeline, comparison, compact list, credibility). The SDK's own renderer on `react-native-markdown-display` (`AliaMarkdown`) was deleted in SDK 20. |
 | Failed turn, new-conversation offer | `src/features/chat/ui/failed-turn-card.tsx`, `new-conversation-offer.tsx` | Alia's actions (retry; start a new chat) on Bloom's `Notification`. |
-| Plan preview, agent task and result cards | `PlanPreviewCard` from `@gemies/sdk`; `src/features/chat/ui/cards/` | Approve or reject a plan; an agent run's state and result, on `AgentProgress`, `AgentThinking`, `Card`, `Accordion`. |
+| Plan preview, agent task and result cards | `PlanPreviewCard` from `@gemies/sdk`; `src/features/chat/ui/cards/` | Show a plan, to fold away, copy or download (nothing waits on it); an agent run's state and result, on `AgentProgress`, `AgentThinking`, `Card`, `Accordion`. |
 | Thread search | `src/features/chat/ui/thread-search.tsx` | Searches the server's history of the thread and jumps by cursor; built on `search`, `card`, `item`. |
 | Composer additions | `ComposerDropZone.tsx`, `useAttachmentIntake.ts` in `packages/sdk`; `composer-suggestions.ts`, `add-menu.tsx`, `power-level-options.ts` in the app's `src/features/chat/ui/composer/` | Suggestions driven through `onKeyPress`; web drag-and-drop (react-native-web forwards no drag events); the reads behind the tiles; the add menu's rows and the power levels. |
 | Canvas renderers | `packages/sdk/src/components/canvas/` | Chart, table, code, form and Markdown artifacts, each drawn with the Bloom family that fits. |

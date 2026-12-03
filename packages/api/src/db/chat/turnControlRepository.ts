@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import type { ApiDatabase } from '../index';
+import type { ApiDatabase, Executor } from '../index';
 import { chatTurnControls } from '../schema/chat-turn-controls';
 import { CHAT_TURN_RETENTION_MS, type ChatTurnState } from '../../domain/chat-turn-control';
 
@@ -30,8 +30,10 @@ export function turnControlRepository(db: ApiDatabase) {
   async function admitOrCancel(
     identity: TurnIdentity,
     owner: string | null,
+    executor: Executor = db,
   ): Promise<ChatTurnState> {
-    return db.transaction(async (tx) => {
+    // Given a transaction, this is a savepoint inside it: the caller's receipt commits with the claim.
+    return executor.transaction(async (tx) => {
       // A wedged control store must not leave an active model running indefinitely.
       await tx.execute(sql`SET LOCAL statement_timeout = '1500ms'`);
       await tx.execute(sql`SET LOCAL lock_timeout = '1000ms'`);
@@ -70,8 +72,37 @@ export function turnControlRepository(db: ApiDatabase) {
   }
 
   return {
-    claim: (identity: TurnIdentity, owner: string) => admitOrCancel(identity, owner),
+    claim: (identity: TurnIdentity, owner: string, executor?: Executor) =>
+      admitOrCancel(identity, owner, executor),
     cancel: (identity: TurnIdentity) => admitOrCancel(identity, null),
+    /**
+     * Where a turn stands, for the person who owns it. A turn that is not theirs, or not there, is
+     * `turn_not_found` either way: nothing tells another person a turn exists. A running turn past
+     * its deadline has lost its owner (a crash) and reads as `failed`.
+     */
+    async describe(identity: TurnIdentity): Promise<ChatTurnState> {
+      const [row] = await db
+        .select({
+          authorityKey: chatTurnControls.authorityKey,
+          conversationId: chatTurnControls.conversationId,
+          state: chatTurnControls.state,
+          expired: sql<boolean>`${chatTurnControls.expiresAt} <= now()`,
+          pastDeadline: sql<boolean>`${chatTurnControls.deadline} <= now()`,
+        })
+        .from(chatTurnControls)
+        .where(eq(chatTurnControls.id, identity.id))
+        .limit(1);
+      if (
+        !row ||
+        row.expired ||
+        row.authorityKey !== identity.authorityKey ||
+        row.conversationId !== identity.conversationId
+      ) {
+        throw new TurnControlError('turn_not_found');
+      }
+      const unsettled = row.state === 'running' || row.state === 'finishing';
+      return unsettled && row.pastDeadline ? 'failed' : row.state;
+    },
     async readActive(ids: string[]) {
       if (!ids.length) return [];
       return db.transaction(async (tx) => {
@@ -103,6 +134,30 @@ export function turnControlRepository(db: ApiDatabase) {
         .returning({ id: chatTurnControls.id });
       if (!rows.length) throw new TurnControlError('turn_cancelled');
     },
+    /**
+     * Give a running turn longer than the request's own deadline: an external agent answers from
+     * the person's computer and may take minutes (ADR 0030). Without it the observer reads the
+     * turn as ownerless at 80 s and cuts it, and `beginFinish` refuses its answer.
+     */
+    async extend(identity: TurnIdentity, owner: string, ms: number): Promise<void> {
+      await db
+        .update(chatTurnControls)
+        .set({ deadline: sql`now() + ${ms} * interval '1 millisecond'` })
+        .where(
+          and(
+            eq(chatTurnControls.id, identity.id),
+            eq(chatTurnControls.authorityKey, identity.authorityKey),
+            eq(chatTurnControls.owner, owner),
+            eq(chatTurnControls.state, 'running'),
+          ),
+        );
+    },
+    /**
+     * The one terminal write of a turn its owner finished. It applies once: a stopped turn stays
+     * `cancelled` and a finished one keeps its outcome. A turn that completed without a commit
+     * point (a group room answers and stores through its own members) leaves `running` here too,
+     * never waiting out its deadline to read as failed.
+     */
     async finish(identity: TurnIdentity, owner: string, success: boolean): Promise<void> {
       await db
         .update(chatTurnControls)
@@ -112,9 +167,7 @@ export function turnControlRepository(db: ApiDatabase) {
             eq(chatTurnControls.id, identity.id),
             eq(chatTurnControls.authorityKey, identity.authorityKey),
             eq(chatTurnControls.owner, owner),
-            success
-              ? eq(chatTurnControls.state, 'finishing')
-              : sql`${chatTurnControls.state} IN ('running', 'finishing')`,
+            sql`${chatTurnControls.state} IN ('running', 'finishing')`,
           ),
         );
     },

@@ -36,7 +36,13 @@ vi.mock('@oxy.so/services/ui/client', async () => ({
                 controller.close();
               },
             });
-            return { ok: reply.status < 400, status: reply.status, statusText: '', body };
+            return {
+              ok: reply.status < 400,
+              status: reply.status,
+              statusText: '',
+              headers: new Headers(),
+              body,
+            };
           },
         },
         dispose: () => {},

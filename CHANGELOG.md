@@ -2,6 +2,77 @@
 
 All notable changes to Alia are documented here.
 
+## [2026-12-03]
+
+### Fixed
+
+- Every way a chat turn ends now settles once (ADR 0051): a hold whose process died is reconciled,
+  a group or external-agent turn gets its terminal control state, an external agent is no longer cut
+  at 80 s, a Stop on it ends as stopped, a failed deep research is a failed turn refunded once, and
+  abandoned agent chat sessions are failed.
+- The usage-window refusal keeps its `details` on the stream, so the app shows the usage-limit
+  dialog for it.
+
+### Added
+
+- Usage limits with a reset time are stored and told to the client (`resetsAt`), including a model
+  provider's. Automatic resume after the reset is built behind a code default, off. Migration for
+  `usage_limit_waits`; `@gemies/sdk` 10.13.0.
+
+### Added
+
+- Credit packs sold by Oxy through Peable, in euros with VAT included, on the web only, on sale
+  since the billing catalogue's `purchasesEnabled` and `euConsumerChargesEnabled` were switched
+  on. `/billing/credit-packs`, migration 0193 (`docs/credit-purchases.md`).
+- The legacy US dollar Stripe credit checkout (`/billing/checkout/custom-credits`,
+  `/billing/credit-price`, own-Stripe pack checkout) is removed.
+- `@gemies/sdk` 10.8.0: the plan card collapses, copies its plan and downloads it as Markdown, and
+  the question card can be answered, navigated and dismissed from the keyboard on web.
+- Moving around a long conversation: find in the conversation (⌘F / Ctrl+F or the chat menu), a
+  list of turns to jump to, and a line over the composer while a follow-up is queued or on its way
+  to a waiting agent. Shared conversations' replies can be copied. `@gemies/sdk` 10.9.0.
+- Comments on diff lines: in the diff viewer of the files an agent changed, comment on a line or a
+  run of lines; the comment becomes a chip over the composer and goes with the next message
+  (`@gemies/sdk` 10.10.0). On the web the highlighted viewer draws them in place; elsewhere the plain
+  lines do.
+- `@gemies/cli` 1.8.0: a finished edit sends the files it changed (`diff`, `changes`), so the
+  "N files changed" chip shows for real agents (ADR 0043 §5). Claude Code sends its recorded patch
+  and the file's text; Codex only paths and kinds, which is all `codex exec --json` records.
+  Computers already paired update with `npx @gemies/cli@latest connect`.
+- Every API request has a trace id (a chat turn's is its run id): `X-Request-Id` on the response,
+  `traceId` on every error body and stream error frame, `traceId` on every log line, and one
+  `trace.span` line per request and per chat turn. See `docs/observability.md`.
+- Metrics for event-loop lag, heap and resident memory, heap spikes (with the spans suspected of
+  them) and `ObservabilityExportFailures`.
+- `@gemies/sdk` 10.11.0: error rows end in `Ref <id>`, a refused request's included.
+- `@gemies/cli` tests replay what Claude Code, Codex and OpenCode print through their adapters.
+- Per-turn checkpoints for coding agents (ADR 0052). The daemon snapshots the agent's folder around
+  every write turn on hidden git refs, never on the person's branch, and the conversation shows what
+  the turn changed with a file tree, and the whole conversation's changes beside it. Reverting to
+  before a turn restores only the files those turns changed, and refuses when anything else changed
+  them, the folder was shared, the branch moved or the CLI's conversation cannot be rolled back. The
+  revert ships off (`CHECKPOINT_REVERT_ENABLED`). Migration 0195.
+- `@gemies/cli` 1.9.0: checkpoints and revert.
+- `@gemies/sdk` 10.14.0: a turn's checkpoint in the diff viewer, a changed-files tree, and the
+  `listTurnCheckpoints` / `revertTurnCheckpoint` host callbacks.
+- ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
+  `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
+  on the person's computer and answers their own one-to-one chat turns with their own plan, with
+  explicit, revocable consent; Settings gets the "ChatGPT (your computer)" card; `computer/chatgpt`
+  is offered in the model picker only while it can answer. Migration 0191.
+- `@gemies/cli` 1.7.0: `gemies consent`, `gemies logs`, a status file the service writes (`connect`
+  and `status` read it, not the log), the exact `enable-linger` command and a linger check in
+  `status`, old Codea 3.x pairings listed with their fix. `THIRD_PARTY_NOTICES.md` ships with it.
+- `@gemies/sdk` 10.6.0: `computer/<model>` is a device model.
+
+### Changed
+
+- Chat streams are protected from slow readers (ADR 0050): token deltas are coalesced in a 50 ms
+  window, and a connection that stops reading is bounded (1024 frames, 4 MiB, 30 s stalled) and then
+  closed, to be resumed from its cursor. On by default; no environment variables.
+- `@gemies/cli`: new Codex, Claude and OpenCode pairings are read-only unless `--write` is passed.
+  Agents already paired keep their access.
+
 ## [2026-03-07]
 
 ### Added

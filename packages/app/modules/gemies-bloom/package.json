@@ -5,6 +5,8 @@
   "codegenConfig": {
     "name": "BloomIslands",
     "type": "modules",
-    "android": { "javaPackageName": "so.oxy.bloom.islands" }
+    "android": {
+      "javaPackageName": "so.oxy.bloom.islands"
+    }
   }
 }

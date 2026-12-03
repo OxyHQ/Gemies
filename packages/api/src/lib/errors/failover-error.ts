@@ -84,7 +84,7 @@ const TIMEOUT_ERROR_CODES = new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNRESET
  * `context_length_exceeded` then falls to the HTTP-400 rule and is reported as
  * `INVALID_REQUEST`. Bounded, and cycle-safe.
  */
-function findOxyInferenceError(err: unknown): OxyInferenceError | KaanaError | undefined {
+export function findInferenceError(err: unknown): OxyInferenceError | KaanaError | undefined {
   const seen = new Set<unknown>();
   let current: unknown = err;
   for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
@@ -307,7 +307,7 @@ export function classifyError(err: unknown): FailoverReason {
   if (err instanceof AliaError) {
     return err.reason;
   }
-  const oxyError = findOxyInferenceError(err);
+  const oxyError = findInferenceError(err);
   if (oxyError !== undefined) {
     // A permission refusal the EDGE returns (401/403) is about the caller. The
     // same code arriving inside the stream (the edge's 502) is the upstream
@@ -545,7 +545,7 @@ export function toAliaError(
   const originalMessage = getErrorMessage(err) || String(err);
   const status = getStatusCode(err);
   const retryAfterHeader = getRetryAfterHeader(err);
-  const oxyError = findOxyInferenceError(err);
+  const oxyError = findInferenceError(err);
 
   // Build internal message with provider context (for server logs only)
   const providerPrefix = context?.provider

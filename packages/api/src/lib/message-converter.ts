@@ -11,7 +11,7 @@
  */
 
 import { messageFailureOf } from '../domain/conversation.js';
-import { modelMediaText } from '../domain/chat-media.js';
+import { modelMediaText } from './chat/media.js';
 import type { ModelMessage } from 'ai';
 import { turnContentText } from '@gemies/server/internal';
 import type { ResolvedFiles } from './files/person-files.js';

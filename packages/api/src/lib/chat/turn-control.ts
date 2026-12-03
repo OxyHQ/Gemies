@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { getOxyActor } from '@oxy.so/core/server';
 import { appSurfaceOf } from '../app-surface';
 import { getDb } from '../../db';
+import { CommandKeyReuseError } from '../../db/coordination/commandReceiptRepository';
 import {
   turnControlRepository,
   TurnControlError,
@@ -21,7 +22,10 @@ export async function turnIdentity(req: Request, id: unknown): Promise<TurnIdent
   ) {
     throw new TypeError('turnId must be a UUID v4');
   }
-  const conversationId = req.body?.conversationId ?? null;
+  // A POST names its conversation in the body, the resume GET in its query.
+  const conversationId =
+    req.body?.conversationId ??
+    (typeof req.query?.conversationId === 'string' ? req.query.conversationId : null);
   if (
     conversationId !== null &&
     (typeof conversationId !== 'string' || !conversationId || conversationId.length > 128)
@@ -51,19 +55,23 @@ export function answerTurnControlError(res: Response, error: unknown): void {
   const code =
     error instanceof TurnControlError
       ? error.code
-      : error instanceof TypeError
-        ? 'invalid_turn'
-        : 'turn_control_unavailable';
+      : error instanceof CommandKeyReuseError
+        ? 'idempotency_key_reuse'
+        : error instanceof TypeError
+          ? 'invalid_turn'
+          : 'turn_control_unavailable';
   const status =
     code === 'invalid_turn'
       ? 400
-      : code === 'turn_not_found'
-        ? 404
-        : code === 'turn_control_unavailable'
-          ? 503
-          : code === 'turn_control_unsupported'
-            ? 403
-            : 409;
+      : code === 'idempotency_key_reuse'
+        ? 422
+        : code === 'turn_not_found'
+          ? 404
+          : code === 'turn_control_unavailable'
+            ? 503
+            : code === 'turn_control_unsupported'
+              ? 403
+              : 409;
   res.status(status).json({ error: { code, message: code, type: 'invalid_request_error' } });
 }
 

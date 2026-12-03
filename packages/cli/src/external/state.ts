@@ -1,6 +1,8 @@
 import { chmodSync } from 'node:fs';
+import { dirname } from 'node:path';
 import Conf from 'conf';
 import { DEFAULT_API_BASE_URL, RETIRED_API_BASE_URL } from '../utils/config.js';
+import type { LocalConsent } from './chatgpt/consent.js';
 import type { ExternalCli } from './types.js';
 
 export interface PairedAgent {
@@ -19,6 +21,14 @@ export interface PairedAgent {
   readonly cwd?: string;
   /** Whether its CLI may edit files there (`--read-only` turns it off). */
   readonly write?: boolean;
+  /** The Oxy user id of the person who owns it; a `chatgpt` agent answers only their turns (ADR 0047). */
+  readonly ownerUserId?: string;
+  /** What only a `chatgpt` agent has: this computer's consent, and the model the person chose. */
+  readonly chatgpt?: {
+    readonly consent?: LocalConsent;
+    /** `--model`: wins over the first model the plan lists. */
+    readonly model?: string;
+  };
 }
 
 interface Schema {
@@ -60,6 +70,11 @@ if (agents.some((agent) => agent.apiBaseUrl === RETIRED_API_BASE_URL)) {
         : agent,
     ),
   );
+}
+
+/** The folder beside the agent state: where the ChatGPT sign-in and its tokens live (0600 files). */
+export function stateDir(): string {
+  return dirname(store.path);
 }
 
 export function pairedAgents(apiBaseUrl: string): PairedAgent[] {

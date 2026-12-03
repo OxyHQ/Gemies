@@ -39,6 +39,7 @@ import { emptyResponseError, toOpenAIFinishReason } from './finish-reason.js';
 import { servedModelId } from '../models/power-levels.js';
 import { withoutToolMarkup } from './tool-markup.js';
 import { clientToolResult } from '../tools/result-truncation.js';
+import { fallbackUsageField } from '../credits-fallback.js';
 
 export interface NonStreamingParams {
   isParked?: () => boolean;
@@ -231,6 +232,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
         credits_charged: creditsCharged,
         credits_remaining: creditsRemaining,
         credit_warning: creditWarning,
+        ...fallbackUsageField(creditReservation),
       },
     }),
   );

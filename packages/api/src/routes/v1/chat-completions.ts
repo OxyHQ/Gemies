@@ -7,6 +7,11 @@ import { wakeActionApprovals } from '../../lib/approvals/worker.js';
 import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import { safeRefund } from '../../lib/credits-manager.js';
+import {
+  boundFallbackHistory,
+  CREDITS_FALLBACK_SIGNAL,
+  CREDITS_FALLBACK_LIMITS,
+} from '../../lib/credits-fallback.js';
 import { handleDeepResearch } from '../../lib/chat-modes/deep-research-handler.js';
 import { ToolPipeline } from '../../lib/tool-pipeline.js';
 import { isAttachmentFeature } from '../../domain/agent-features.js';
@@ -19,7 +24,7 @@ import { recordToolResults } from '../../db/chat/messageRepository.js';
 import { listGroupMembers } from '../../db/chat/conversationMemberRepository.js';
 import { isGemieConversation } from '../../db/chat/gemieConversationRepository.js';
 import { serveGroupTurn } from '../../lib/chat/group-turn-http.js';
-import { InvalidChatMedia, normalizeChatMedia } from '../../domain/chat-media.js';
+import { InvalidChatMedia, normalizeChatMedia } from '../../lib/chat/media.js';
 import { conversationReactionContext } from '../../lib/chat/reaction-context.js';
 import { holdConversationActivity } from '../../lib/chat/activity.js';
 import { getDb } from '../../db/index.js';
@@ -31,6 +36,11 @@ import { recordEvent } from '../../lib/observability/index.js';
 import { recordInferenceCorrelation } from '../../lib/observability/inference-correlation.js';
 import { AliaError, AliaErrorCode } from '../../lib/errors/error-codes.js';
 import { SSEWriter } from '../../lib/chat/sse-writer.js';
+import {
+  coalesceDeltas,
+  type DeltaCoalescer,
+} from '../../lib/chat/stream-delivery/delta-coalescer.js';
+import { guardSlowConsumer } from '../../lib/chat/stream-delivery/subscriber-outbox.js';
 import { buildChatRequestContext } from '../../lib/chat/request-context.js';
 import { ASK_USER_QUESTION_TOOL } from '../../lib/tools/ask-user-question.js';
 import { runProviderLoop, type ChatLoopState } from '../../lib/chat/provider-loop.js';
@@ -41,21 +51,36 @@ import {
   TurnControlError,
 } from '../../lib/chat/turn-control.js';
 import type { TurnIdentity } from '../../db/chat/turnControlRepository.js';
+import { TurnEventLog } from '../../lib/chat/turn-replay/log.js';
+import { getTurnReplayStore } from '../../lib/chat/turn-replay/store.js';
 import { hostResultWaiter } from '../../lib/chat/host-results.js';
+import { admitChatTurn, answerReplayedTurn } from '../../lib/chat/turn-receipt.js';
 import {
   recordChatInferenceAttempt,
   requestCreditReconciliation,
   retireTerminalCreditReconciliation,
 } from '../../lib/credit-reconciliation.js';
 import { isExternalAgent } from '../../lib/external-agents/turn.js';
+import { EXTERNAL_TURN_TIMEOUT_MS } from '../../domain/external-agent.js';
 import { serveExternalDirectTurn } from '../../lib/external-agents/direct-turn.js';
 import {
   AgentTurnCoordinator,
   type CoordinatedAgentTurn,
 } from '../../lib/agent/agent-turn-coordinator.js';
 import { turnOwnerId } from '../../lib/chat/turn-owner.js';
+import { PROVIDER_USAGE_LIMIT_TYPE } from '../../domain/usage-limit.js';
+import { providerUsageResetsAt } from '../../lib/usage-limit/classify.js';
+import {
+  noteUsageLimit,
+  releaseUsageLimitWait,
+  type LimitedTurn,
+  type ResumableTurnShape,
+  type UsageLimitNotice,
+} from '../../lib/usage-limit/record.js';
 import { startActorActivity, type ActorActivity } from '../../lib/realtime/activity.js';
 import { agentPromptName } from '../../lib/agent-identity.js';
+import { startSpan } from '../../lib/observability/spans.js';
+import { chatRunId, traceOf } from '../../lib/observability/trace-context.js';
 
 const router = Router();
 
@@ -65,7 +90,9 @@ const router = Router();
  */
 export const handleChatCompletions = async (req: Request, res: Response) => {
   const requestStartTime = Date.now();
-  const requestId = `chatcmpl-${crypto.randomUUID()}`;
+  // The run id, and the id this request is already traced by (`lib/observability/trace-context.ts`).
+  const requestId = chatRunId(res);
+  const turnSpan = startSpan('chat.turn', () => requestId);
   const sse = new SSEWriter(res);
   let coordinatedTurn: CoordinatedAgentTurn | null = null;
   let controlIdentity: TurnIdentity | undefined;
@@ -74,6 +101,9 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     | ReturnType<ReturnType<typeof chatTurnControl>['observer']['observe']>
     | undefined;
   let completed = false;
+  /** Numbers and buffers a streaming turn's frames so a dropped connection can resume it. */
+  let replayLog: TurnEventLog | undefined;
+  let deltas: DeltaCoalescer | undefined;
 
   // Retry-mutable state shared with the provider loop, the global-timeout timer,
   // the outer catch, and the failed-turn response.
@@ -120,24 +150,56 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
    * limit. The message is the code's fixed product text — never the upstream's
    * words, which can name the serving operator or carry its SQL. Nothing is
    * persisted and the reservation is refunded by the release point below.
+   *
+   * A usage limit with a reset time (ADR 0051) says so on the same envelope:
+   * `details.limitType`, `resetsAt`, `autoResume` and the seconds to wait.
    */
-  const failTurn = (failure: AliaError): void => {
+  const failTurn = (failure: AliaError, limit?: UsageLimitNotice): void => {
     if (res.writableEnded) return;
+    const retryAfter = limit
+      ? Math.max(1, Math.ceil((Date.parse(limit.resetsAt) - Date.now()) / 1000))
+      : failure.retryAfter;
     const envelope = {
       message: failure.userMessage,
       type: 'server_error',
       param: null,
       code: failure.code,
-      retryable: failure.retryable,
-      ...(failure.retryAfter === undefined ? {} : { retryAfter: failure.retryAfter }),
+      retryable: limit ? true : failure.retryable,
+      ...(retryAfter === undefined ? {} : { retryAfter }),
+      ...(limit
+        ? {
+            ...limit,
+            suggestedAction: 'wait',
+            details: { limitType: PROVIDER_USAGE_LIMIT_TYPE },
+          }
+        : {}),
       reference: requestId,
     };
     if (res.headersSent) {
       sse.writeError(envelope);
       return;
     }
-    if (failure.retryAfter !== undefined) res.setHeader('Retry-After', String(failure.retryAfter));
-    res.status(failure.retryable ? 503 : 500).json({ error: envelope });
+    if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
+    res.status(envelope.retryable ? 503 : 500).json({ error: envelope });
+  };
+
+  /** The turn once its context is built: what a usage limit it meets is recorded from. */
+  let limited: Omit<LimitedTurn, 'source' | 'resetsAt' | 'shape'> | undefined;
+  /** The provider's usage limit behind `error`, recorded; `shape` only when nothing was produced. */
+  const noteProviderLimit = async (
+    error: unknown,
+    shape?: ResumableTurnShape,
+  ): Promise<UsageLimitNotice | undefined> => {
+    const resetsAt = providerUsageResetsAt(error);
+    if (resetsAt === null) return undefined;
+    // A caller that is not a person in their own session is told the time; nothing is stored.
+    if (limited === undefined) return { resetsAt: resetsAt.toISOString(), autoResume: false };
+    return noteUsageLimit({
+      ...limited,
+      source: 'provider',
+      resetsAt,
+      ...(shape ? { shape } : {}),
+    });
   };
 
   // Global request timeout guard — send a proper error BEFORE DO's gateway timeout (~120s)
@@ -187,9 +249,19 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       normalizeChatMedia(req.body?.messages ?? req.body?.input);
     } catch (error) {
       if (!(error instanceof InvalidChatMedia)) throw error;
-      res.status(400).json({ error: { message: error.message, type: 'invalid_request_error', param: 'messages', code: 'invalid_chat_media' } });
+      res.status(400).json({
+        error: {
+          message: error.message,
+          type: 'invalid_request_error',
+          param: 'messages',
+          code: 'invalid_chat_media',
+        },
+      });
       return;
     }
+    // A stream is written through three layers, attached from the socket outwards (ADR 0050):
+    // this connection's budget, then the replay log, then delta coalescing.
+    if (req.body?.stream === true) guardSlowConsumer(res);
     if (req.user?.id && typeof req.body?.conversationId === 'string') {
       releaseActivity = await holdConversationActivity(
         req.user.id,
@@ -203,9 +275,24 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       try {
         controlIdentity = await turnIdentity(req, req.body.turnId);
         const control = chatTurnControl();
-        await control.repository.claim(controlIdentity, requestId);
+        // The claim and the command receipt commit together; a duplicate runs nothing.
+        const admission = await admitChatTurn(req, control.repository, controlIdentity, requestId);
+        if (admission.replayed) {
+          // Not this request's turn: it neither owns nor finalizes the one the receipt names.
+          controlIdentity = undefined;
+          answerReplayedTurn(res, admission.answer);
+          return;
+        }
         observation = control.observer.observe(controlIdentity, requestId, providerAbort);
         state.inferenceAttemptKeys = new Set();
+        if (req.body.stream === true) {
+          replayLog = new TurnEventLog(
+            getTurnReplayStore(),
+            controlIdentity.id,
+            controlIdentity.authorityKey,
+          );
+          replayLog.attach(res);
+        }
       } catch (error) {
         // A rejected duplicate never owns or finalizes the existing turn.
         controlIdentity = undefined;
@@ -242,6 +329,13 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         });
         return;
       }
+    }
+
+    if (req.body?.stream === true) deltas = coalesceDeltas(res);
+
+    // This is the conversation's newest turn: one waiting out a usage limit there is not answered.
+    if (req.user?.id && !req.serviceApp && typeof req.body?.conversationId === 'string') {
+      await releaseUsageLimitWait(req.user.id, req.body.conversationId);
     }
 
     /**
@@ -360,9 +454,25 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       kaana: null,
     });
 
+    // The person is out of credits and Gemies is answering on a lighter model: told before the
+    // first token, so the app can say so while the answer streams (`alia.credits_fallback`).
+    if (ctx.creditsFallback) {
+      if (body.stream) {
+        sse.ensureHeaders();
+        res.write(
+          `event: alia.credits_fallback\ndata: ${JSON.stringify({
+            eventVersion: 1,
+            ...CREDITS_FALLBACK_SIGNAL,
+          })}\n\n`,
+        );
+      } else {
+        res.setHeader('X-Gemies-Credits-Fallback', CREDITS_FALLBACK_SIGNAL.reason);
+      }
+    }
+
     // ── Deep Research Mode ──
     if (deepResearch && req.user?.id) {
-      const handled = await handleDeepResearch({
+      const research = await handleDeepResearch({
         res,
         requestId,
         modelId: state.modelId,
@@ -388,10 +498,20 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
             }
           : undefined,
       });
-      if (handled) {
-        completed = !providerAbort.signal.aborted;
+      if (research !== 'skipped') {
+        completed = research === 'completed' && !providerAbort.signal.aborted;
         return;
       }
+    }
+
+    if (isDirectUserSession && req.user?.id) {
+      limited = {
+        oxyUserId: req.user.id,
+        conversationId,
+        agentId: linkedAgent._id,
+        assistantMessageId,
+        messages,
+      };
     }
 
     // The turn's attachments: the gates of a gemie it writes to apply to them (`sendMessage`).
@@ -485,6 +605,14 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       (await isExternalAgent(linkedAgent._id))
     ) {
       clearTimeout(globalTimer);
+      if (controlIdentity) {
+        // Its own deadline, not the hosted request's 80 s, plus time to store the answer.
+        await chatTurnControl().repository.extend(
+          controlIdentity,
+          requestId,
+          EXTERNAL_TURN_TIMEOUT_MS + 60_000,
+        );
+      }
       let externalFailure: string | undefined;
       const answered = await serveExternalDirectTurn({
         onFailure: (message) => {
@@ -638,8 +766,11 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     });
     const systemMessage = systemPrompt.text + reactionContext;
 
-    // Replace or inject system message
-    const rawMessages = [...withMessageReply(messages, replyTo)];
+    // Replace or inject system message. A turn Gemies pays for reads only the latest exchange.
+    const quotedMessages = withMessageReply(messages, replyTo);
+    const rawMessages = ctx.creditsFallback
+      ? boundFallbackHistory(quotedMessages, CREDITS_FALLBACK_LIMITS.historyMessages)
+      : [...quotedMessages];
     if (rawMessages.length === 0 || rawMessages[0].role !== 'system') {
       // No system message, add ours at the start
       rawMessages.unshift({ role: 'system', content: systemMessage });
@@ -786,7 +917,21 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       'Inference failed before any output, answering with a typed error',
     );
     clearTimeout(globalTimer);
-    failTurn(loopResult.error);
+    failTurn(
+      loopResult.error,
+      await noteProviderLimit(loopResult.error, {
+        stream: body.stream === true,
+        deepResearch: false,
+        voice: responseMode === 'voice',
+        personalization,
+        boundToRequest:
+          host !== undefined ||
+          Boolean(mcpServerId) ||
+          (Array.isArray(body.skillIds) && body.skillIds.length > 0) ||
+          Array.isArray(body.tools) ||
+          ctx.creditsFallback,
+      }),
+    );
     await coordinatedTurn?.fail(new Error('All inference attempts were exhausted'));
     return; // Handled — do not fall to outer catch
   } catch (e: unknown) {
@@ -835,8 +980,13 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         if (res.headersSent) sse.writeError(error);
         else res.status(409).json({ error });
       }
-    } else failTurn(aliaError);
+    } else {
+      // Output may already be out: the reset time is told, and the turn is not run again.
+      failTurn(aliaError, await noteProviderLimit(e));
+    }
   } finally {
+    // Whatever path ended the request, nothing keeps writing to its response.
+    sse.stopKeepAlive();
     activity?.end();
     await releaseActivity?.().catch(() =>
       log.v1.warn({ requestId }, 'Conversation activity cleanup failed'),
@@ -860,6 +1010,9 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           log.v1.warn({ err, requestId }, 'Turn control finalization failed');
         });
     }
+    deltas?.flush();
+    // Never rejects (a failed write is logged and dropped), so it runs beside the settlement below.
+    void replayLog?.close(completed);
     /**
      * The one place a reservation is released.
      *
@@ -888,6 +1041,12 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         },
       );
     }
+    // The turn's own span: a stream answers 200 whether or not the turn it carries failed.
+    const errorCode = traceOf(res)?.errorCode;
+    turnSpan.end({
+      outcome: completed ? 'completed' : errorCode === undefined ? 'incomplete' : 'failed',
+      ...(errorCode === undefined ? {} : { errorCode }),
+    });
   }
 };
 

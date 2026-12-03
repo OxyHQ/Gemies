@@ -1,10 +1,5 @@
 import { assert, describe, expect, it } from 'vitest';
-import {
-  normalizeChatMedia,
-  InvalidChatMedia,
-  pollForViewer,
-  pollOf,
-} from '../../domain/chat-media.js';
+import { normalizeChatMedia, InvalidChatMedia, pollForViewer, pollOf } from '../chat/media.js';
 import { convertToAISDKMessages } from '../message-converter.js';
 import { lastUserText, memberMessages } from '../chat/room/transcript.js';
 

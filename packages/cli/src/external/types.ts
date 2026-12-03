@@ -3,16 +3,26 @@
  * OxyHQ/Gemies' `packages/api/src/domain/external-agent.ts`; the two are kept boring on purpose.
  */
 
+import type { CheckpointReport, RevertResult } from '../checkpoints/types.js';
 import type { RunApprovals } from './approval-server.js';
+import type { ChatgptErrorCode } from './chatgpt/errors.js';
 import type { GemieTools } from './gemie-tools.js';
 import type { TerminalSession } from './terminal-sessions.js';
 
-export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode'] as const;
+export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
 export type ExternalCli = (typeof EXTERNAL_CLIS)[number];
 
 export function isExternalCli(value: unknown): value is ExternalCli {
   return typeof value === 'string' && (EXTERNAL_CLIS as readonly string[]).includes(value);
 }
+
+/**
+ * `chatgpt` is not a coding agent (Gemies ADR 0047): it answers the person's own chat turns with
+ * their own ChatGPT plan, has no folder, no tools and no installed binary, and is never picked by
+ * scanning for installed CLIs.
+ */
+export const CODING_CLIS = ['claude', 'codex', 'opencode'] as const;
+export type CodingCli = (typeof CODING_CLIS)[number];
 
 export interface ChatTurn {
   readonly role: 'user' | 'assistant';
@@ -25,8 +35,24 @@ export type ServerFrame =
       agentId: string;
       /** What this Gemies can do beyond the first protocol; absent on one that predates them. */
       features?: string[];
+      /** For a `chatgpt` link: whether the person's consent is on in Gemies (ADR 0047). */
+      consent?: { active: boolean; version: string };
     }
   | { type: 'auth-error'; reason: string }
+  /** The person turned consent on or off in Gemies (a `chatgpt` link, ADR 0047). */
+  | { type: 'consent'; active: boolean; version: string }
+  /**
+   * A turn for the person's own ChatGPT plan (ADR 0047). `origin` and `userId` are re-checked here:
+   * only `owner-dm` for the paired owner is ever answered. Text only: no tools, no folder.
+   */
+  | {
+      type: 'chatgpt-turn';
+      turnId: string;
+      origin: string;
+      userId: string;
+      instructions?: string;
+      input: readonly ChatTurn[];
+    }
   | {
       type: 'turn';
       turnId: string;
@@ -48,6 +74,18 @@ export type ServerFrame =
   /** Asks which sessions the CLI already has here, in the folders this computer allows. */
   | { type: 'list-sessions'; requestId: string }
   | { type: 'cancel'; turnId: string }
+  /**
+   * Put the conversation's folder back to how it was before the first of these turns, the later
+   * ones with it, and start its CLI session again without them (Gemies ADR 0052).
+   */
+  | {
+      type: 'revert';
+      requestId: string;
+      conversationId: string;
+      /** The folder the session works in, honoured as a turn's is; absent, where it was paired. */
+      cwd?: string;
+      checkpointIds: readonly string[];
+    }
   /** The person's answer to an `approval-request` (Gemies ADR 0043 §5). */
   | { type: 'approval'; requestId: string; decision: 'allow' | 'deny' }
   | { type: 'revoked' };
@@ -57,8 +95,13 @@ export type DaemonFrame =
   | { type: 'auth'; agentId: string; credential: string }
   | { type: 'delta'; turnId: string; text: string }
   | { type: 'end'; turnId: string; text?: string }
-  | { type: 'error'; turnId: string; message: string }
+  | { type: 'error'; turnId: string; message: string; code?: ChatgptErrorCode }
+  /** This computer's consent was taken back (`gemies consent --revoke`): Gemies stops routing here. */
+  | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: ActivityEvent }
+  /** What a write turn changed, sent before its `end` or `error` (Gemies ADR 0052). */
+  | { type: 'checkpoint'; turnId: string; checkpoint: CheckpointReport }
+  | ({ type: 'reverted'; requestId: string } & RevertResult)
   /** The CLI asks permission to use a tool; the turn waits for the person's `approval`. */
   /** The question was answered, or ran out of time: the conversation can close its card. */
   | {
@@ -83,7 +126,24 @@ export type DaemonFrame =
       roots: readonly string[];
     };
 
-/** One tool a CLI is using (Gemies ADR 0043 §5): never a file's contents or a command's output. */
+/**
+ * One file an edit changed, as the CLI recorded it. Mirrors `ExternalFileChangeReport` in the API's
+ * `domain/external-agent.ts`.
+ */
+export interface ActivityFileChange {
+  readonly path: string;
+  /** Where a renamed file was. No CLI read in `activity.ts` records a rename today. */
+  readonly oldPath?: string;
+  readonly operation: 'add' | 'update' | 'delete' | 'rename';
+  /** The file's text before and after the edit, when the CLI recorded it. */
+  readonly before?: string;
+  readonly after?: string;
+}
+
+/**
+ * One tool a CLI is using (Gemies ADR 0043 §5): never a command's output, and a file's contents only
+ * as the record of an edit, on the report that finishes it (`diff`, `changes`).
+ */
 export interface ActivityEvent {
   /** The CLI's own id for the call: the same id reports it starting and then finishing. */
   readonly id: string;
@@ -91,6 +151,9 @@ export interface ActivityEvent {
   /** What it acts on: a path, a command, a pattern. Short. */
   readonly summary?: string;
   readonly status: 'running' | 'done' | 'error';
+  /** The edit's patch, in the CLI's own form. */
+  readonly diff?: string;
+  readonly changes?: readonly ActivityFileChange[];
 }
 
 export interface RuntimeRun {

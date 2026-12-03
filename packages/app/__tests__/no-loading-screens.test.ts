@@ -36,6 +36,7 @@ const ACTION_SPINNERS = new Map<string, string>([
   ['src/shell/sidebar-menus.tsx', 'the chat that is being answered right now (StreamingIndicator)'],
   ['../sdk/src/components/voice/VoiceControls.tsx', 'a call connecting: the action itself'],
   ['../sdk/src/components/thought/ToolStep.tsx', 'a tool call that is running'],
+  ['../sdk/src/components/thread/AgentWork.tsx', 'a coding agent’s step that is running'],
 ]);
 
 function sourceFiles(dir: string): string[] {

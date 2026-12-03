@@ -1,7 +1,7 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { ApiDatabase } from '../index.js';
 import { conversations, messages } from '../schema/chat.js';
-import { pollForViewer, pollOf } from '../../domain/chat-media.js';
+import { pollForViewer, pollOf } from '../../lib/chat/media.js';
 import { lockMessageThread } from './messageLock.js';
 
 /** A person's choice replaces their previous choice. Retrying the same vote changes nothing. */

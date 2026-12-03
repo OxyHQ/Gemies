@@ -66,6 +66,8 @@ export const API_ROUTES = {
       list: '/agents/external',
       pair: '/agents/external/pair',
       remove: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}`,
+      /** Background use of the person's ChatGPT plan, on or off (ADR 0047). */
+      consent: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}/consent`,
       /** Opens a session with it: the conversation and the folder it works in (ADR 0043). */
       sessions: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}/sessions`,
       /** The folders its sessions worked in most recently. */
@@ -76,6 +78,16 @@ export const API_ROUTES = {
       /** The person's answer to a coding CLI's question during a turn (ADR 0043 §5). */
       approval: (agentId: string, requestId: string) =>
         `/agents/external/${encodeURIComponent(agentId)}/approvals/${encodeURIComponent(requestId)}`,
+      /** What the person allowed for a conversation's session with it, and taking one back. */
+      approvalGrants: (agentId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/approval-grants`,
+      approvalGrant: (agentId: string, grantId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/approval-grants/${encodeURIComponent(grantId)}`,
+      /** What each write turn of a conversation changed, and going back to before one (ADR 0052). */
+      checkpoints: (agentId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/checkpoints`,
+      checkpointRevert: (agentId: string, checkpointId: string) =>
+        `/agents/external/${encodeURIComponent(agentId)}/checkpoints/${encodeURIComponent(checkpointId)}/revert`,
     },
     get: (id: string) => `/agents/${id}`,
     create: '/agents',

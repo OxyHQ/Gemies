@@ -1,0 +1,498 @@
+[
+  {
+    "name": "an Edit, its recorded patch",
+    "cli": "claude",
+    "events": [
+      {
+        "type": "assistant",
+        "message": {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "t",
+              "name": "Edit",
+              "input": {
+                "file_path": "/work/app/a.go",
+                "old_string": "return",
+                "new_string": "return 1"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "t",
+              "content": "ok"
+            }
+          ]
+        },
+        "tool_use_result": {
+          "filePath": "/work/app/a.go",
+          "oldString": "return",
+          "newString": "return 1",
+          "originalFile": "func a() {\n\treturn\n}\n",
+          "structuredPatch": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [" func a() {", "-  return", "+  return 1", " }"]
+            }
+          ],
+          "userModified": false,
+          "replaceAll": false
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "t",
+        "tool": "Edit",
+        "summary": "/work/app/a.go",
+        "status": "running"
+      },
+      {
+        "id": "t",
+        "tool": "Edit",
+        "summary": "/work/app/a.go",
+        "status": "done",
+        "diff": "@@ -1,3 +1,3 @@\n func a() {\n-  return\n+  return 1\n }\n",
+        "changes": [
+          {
+            "path": "/work/app/a.go",
+            "operation": "update",
+            "before": "func a() {\n\treturn\n}\n"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "a.go",
+        "operation": "update",
+        "additions": 1,
+        "deletions": 1,
+        "patch": true
+      }
+    ]
+  },
+  {
+    "name": "an Edit with two hunks and no final newline",
+    "cli": "claude",
+    "events": [
+      {
+        "type": "assistant",
+        "message": {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "t",
+              "name": "Edit",
+              "input": {
+                "file_path": "/work/app/b.txt",
+                "old_string": "x",
+                "new_string": "y",
+                "replace_all": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "t",
+              "content": "ok"
+            }
+          ]
+        },
+        "tool_use_result": {
+          "filePath": "/work/app/b.txt",
+          "originalFile": null,
+          "structuredPatch": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": ["-x", "+y"]
+            },
+            {
+              "oldStart": 9,
+              "oldLines": 1,
+              "newStart": 9,
+              "newLines": 1,
+              "lines": ["-x", "+y", "\\ No newline at end of file"]
+            }
+          ]
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "t",
+        "tool": "Edit",
+        "summary": "/work/app/b.txt",
+        "status": "running"
+      },
+      {
+        "id": "t",
+        "tool": "Edit",
+        "summary": "/work/app/b.txt",
+        "status": "done",
+        "diff": "@@ -1,1 +1,1 @@\n-x\n+y\n@@ -9,1 +9,1 @@\n-x\n+y\n\\ No newline at end of file\n",
+        "changes": [
+          {
+            "path": "/work/app/b.txt",
+            "operation": "update"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "b.txt",
+        "operation": "update",
+        "additions": 2,
+        "deletions": 2,
+        "patch": true
+      }
+    ]
+  },
+  {
+    "name": "a Write that creates a file",
+    "cli": "claude",
+    "events": [
+      {
+        "type": "assistant",
+        "message": {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "t",
+              "name": "Write",
+              "input": {
+                "file_path": "/work/app/n.txt",
+                "content": "x\ny"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "t",
+              "content": "ok"
+            }
+          ]
+        },
+        "tool_use_result": {
+          "type": "create",
+          "filePath": "/work/app/n.txt",
+          "content": "x\ny",
+          "structuredPatch": [],
+          "originalFile": null,
+          "userModified": false
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "t",
+        "tool": "Write",
+        "summary": "/work/app/n.txt",
+        "status": "running"
+      },
+      {
+        "id": "t",
+        "tool": "Write",
+        "summary": "/work/app/n.txt",
+        "status": "done",
+        "changes": [
+          {
+            "path": "/work/app/n.txt",
+            "operation": "add",
+            "after": "x\ny"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "n.txt",
+        "operation": "add",
+        "additions": 2,
+        "deletions": 0,
+        "patch": true
+      }
+    ]
+  },
+  {
+    "name": "a Write over a file",
+    "cli": "claude",
+    "events": [
+      {
+        "type": "assistant",
+        "message": {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "t",
+              "name": "Write",
+              "input": {
+                "file_path": "/work/app/a.txt",
+                "content": "done"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "t",
+              "content": "ok"
+            }
+          ]
+        },
+        "tool_use_result": {
+          "type": "update",
+          "filePath": "/work/app/a.txt",
+          "content": "done",
+          "originalFile": "alpha\nbeta\n",
+          "structuredPatch": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": ["-alpha", "-beta", "+done", "\\ No newline at end of file"]
+            }
+          ],
+          "userModified": false
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "t",
+        "tool": "Write",
+        "summary": "/work/app/a.txt",
+        "status": "running"
+      },
+      {
+        "id": "t",
+        "tool": "Write",
+        "summary": "/work/app/a.txt",
+        "status": "done",
+        "diff": "@@ -1,2 +1,1 @@\n-alpha\n-beta\n+done\n\\ No newline at end of file\n",
+        "changes": [
+          {
+            "path": "/work/app/a.txt",
+            "operation": "update",
+            "before": "alpha\nbeta\n",
+            "after": "done"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "a.txt",
+        "operation": "update",
+        "additions": 1,
+        "deletions": 2,
+        "patch": true
+      }
+    ]
+  },
+  {
+    "name": "a NotebookEdit, the notebook before and after",
+    "cli": "claude",
+    "events": [
+      {
+        "type": "assistant",
+        "message": {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "t",
+              "name": "NotebookEdit",
+              "input": {
+                "notebook_path": "/work/app/nb.ipynb",
+                "cell_id": "c1",
+                "new_source": "print(2)"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "t",
+              "content": "ok"
+            }
+          ]
+        },
+        "tool_use_result": {
+          "new_source": "print(2)",
+          "old_source": "print(1)",
+          "error": "",
+          "notebook_path": "/work/app/nb.ipynb",
+          "original_file": "{\n \"source\": \"print(1)\"\n}",
+          "updated_file": "{\n \"source\": \"print(2)\"\n}"
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "t",
+        "tool": "NotebookEdit",
+        "status": "running"
+      },
+      {
+        "id": "t",
+        "tool": "NotebookEdit",
+        "status": "done",
+        "changes": [
+          {
+            "path": "/work/app/nb.ipynb",
+            "operation": "update",
+            "before": "{\n \"source\": \"print(1)\"\n}",
+            "after": "{\n \"source\": \"print(2)\"\n}"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "nb.ipynb",
+        "operation": "update",
+        "additions": 1,
+        "deletions": 1,
+        "patch": true
+      }
+    ]
+  },
+  {
+    "name": "a Codex file change: paths and kinds, no contents",
+    "cli": "codex",
+    "events": [
+      {
+        "type": "item.started",
+        "item": {
+          "id": "f",
+          "type": "file_change",
+          "status": "in_progress",
+          "changes": [
+            {
+              "path": "/work/app/a.ts",
+              "kind": "update"
+            },
+            {
+              "path": "/work/app/n.ts",
+              "kind": "add"
+            },
+            {
+              "path": "/work/app/d.ts",
+              "kind": "delete"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "f",
+          "type": "file_change",
+          "status": "completed",
+          "changes": [
+            {
+              "path": "/work/app/a.ts",
+              "kind": "update"
+            },
+            {
+              "path": "/work/app/n.ts",
+              "kind": "add"
+            },
+            {
+              "path": "/work/app/d.ts",
+              "kind": "delete"
+            }
+          ]
+        }
+      }
+    ],
+    "frames": [
+      {
+        "id": "f",
+        "tool": "Edit",
+        "summary": "/work/app/a.ts, /work/app/n.ts, /work/app/d.ts",
+        "status": "running"
+      },
+      {
+        "id": "f",
+        "tool": "Edit",
+        "summary": "/work/app/a.ts, /work/app/n.ts, /work/app/d.ts",
+        "status": "done",
+        "changes": [
+          {
+            "path": "/work/app/a.ts",
+            "operation": "update"
+          },
+          {
+            "path": "/work/app/n.ts",
+            "operation": "add"
+          },
+          {
+            "path": "/work/app/d.ts",
+            "operation": "delete"
+          }
+        ]
+      }
+    ],
+    "shown": [
+      {
+        "path": "a.ts",
+        "operation": "update",
+        "additions": 0,
+        "deletions": 0,
+        "patch": false
+      },
+      {
+        "path": "n.ts",
+        "operation": "add",
+        "additions": 0,
+        "deletions": 0,
+        "patch": false
+      },
+      {
+        "path": "d.ts",
+        "operation": "delete",
+        "additions": 0,
+        "deletions": 0,
+        "patch": false
+      }
+    ]
+  }
+]

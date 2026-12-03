@@ -14,7 +14,8 @@ export async function verifyMessageRunSelection(page, chat, { touch }) {
   if (!touch) await question.hover();
   await question
     .locator('xpath=ancestor::*[.//*[@aria-label="More message actions"]][1]')
-    .getByRole('button', { name: 'More message actions', exact: true }).click();
+    .getByRole('button', { name: 'More message actions', exact: true })
+    .click();
   await page.getByRole('menuitem', { name: 'Select message', exact: true }).click();
   const questionCheck = chat.getByTestId('gemie-select-question-0');
   const linkCheck = chat.getByTestId('gemie-select-shared-homepage-0');
@@ -28,7 +29,10 @@ export async function verifyMessageRunSelection(page, chat, { touch }) {
       surface.evaluate((node) => {
         for (let element = node; element; element = element.parentElement) {
           const style = getComputedStyle(element);
-          if (parseFloat(style.borderTopLeftRadius) > 0 && parseFloat(style.paddingInlineStart) > 0) {
+          if (
+            parseFloat(style.borderTopLeftRadius) > 0 &&
+            parseFloat(style.paddingInlineStart) > 0
+          ) {
             return element.getBoundingClientRect().toJSON();
           }
         }

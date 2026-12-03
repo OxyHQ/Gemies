@@ -12,6 +12,7 @@
 
 import pino from 'pino';
 import { redactSecrets } from './agent/secret-scanner.js';
+import { currentTraceId } from './observability/trace-context.js';
 
 /**
  * The second chokepoint for credential material, and the only one that can see
@@ -114,6 +115,11 @@ const isDev = process.env.NODE_ENV !== 'production';
  */
 const rootLogger = pino({
   level: process.env.LOG_LEVEL || (isDev ? 'debug' : 'info'),
+  // Every line written while serving a request carries that request's id.
+  mixin: () => {
+    const traceId = currentTraceId();
+    return traceId === undefined ? {} : { traceId };
+  },
   redact: {
     paths: REDACT_PATHS,
     censor: '[REDACTED]',

@@ -1,3 +1,4 @@
+import type { PollBallots } from '../../domain/chat-media.js';
 /**
  * The messages in a chat thread, on Postgres.
  *
@@ -25,7 +26,7 @@
  */
 
 import { lockMessageThread } from './messageLock.js';
-import { pollOf, type PollBallots } from '../../domain/chat-media.js';
+import { pollOf } from '../../lib/chat/media.js';
 import { hydrateReactionRows, mutateMessageReaction } from './reactionRepository.js';
 import { messageReactionStates, reactionEvents } from '../schema/message-reactions.js';
 import type { AvatarCharacter } from '@oxy.so/contracts';
@@ -620,9 +621,16 @@ export async function findLastMessage(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
-): Promise<{ seq: number | null; role: string; content: unknown } | undefined> {
+): Promise<
+  { seq: number | null; role: string; content: unknown; clientMessageId: string | null } | undefined
+> {
   const [row] = await db
-    .select({ seq: messages.seq, role: messages.role, content: messages.content })
+    .select({
+      seq: messages.seq,
+      role: messages.role,
+      content: messages.content,
+      clientMessageId: messages.clientMessageId,
+    })
     .from(messages)
     .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)))
     .orderBy(sql`${messages.seq} desc nulls last`, desc(messages.createdAt))
@@ -667,6 +675,27 @@ export async function findClientMessageContent(
 ): Promise<{ content: unknown } | undefined> {
   const [row] = await db
     .select({ content: messages.content })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.oxyUserId, oxyUserId),
+        eq(messages.conversationId, conversationId),
+        eq(messages.clientMessageId, clientMessageId),
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
+/** One message of a thread, found by its client id, as the row is stored. */
+export async function findClientMessageRow(
+  db: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  clientMessageId: string,
+): Promise<MessageRow | undefined> {
+  const [row] = await db
+    .select()
     .from(messages)
     .where(
       and(
@@ -953,7 +982,10 @@ export async function rewriteMessages(
       });
       if (preserve && previous.pollBallots) {
         const originalPoll = pollOf(previous.content);
-        if (originalPoll && JSON.stringify(originalPoll) === JSON.stringify(pollOf(insert.content))) {
+        if (
+          originalPoll &&
+          JSON.stringify(originalPoll) === JSON.stringify(pollOf(insert.content))
+        ) {
           insert.pollBallots = previous.pollBallots;
         }
       }

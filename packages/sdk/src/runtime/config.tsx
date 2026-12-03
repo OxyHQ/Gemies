@@ -1,5 +1,7 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { GEMIES_API_URL } from '../lib/origins';
+import type { ApprovalDecision, ApprovalDetails, ApprovalGrant } from './approvals';
+import type { TurnCheckpointList, TurnRevertAnswer } from './thread/checkpoints';
 import type { AgentRun } from './types';
 import { GemieRealtimeProvider } from '../realtime/react';
 
@@ -22,9 +24,20 @@ export interface GemieArtifact {
   timestamp: number;
 }
 
+/**
+ * A turn answered on a lighter model because the person's credits ran out (`alia.credits_fallback`):
+ * why, and that the turn's tools are paused. Gemies pays for it; the person is charged nothing.
+ */
+export interface GemieCreditsFallback {
+  reason: 'credits';
+  tools: 'paused';
+}
+
 /** The usage frame a stream ends with: the balance left and, sometimes, a spending warning. */
 export interface GemieUsageFrame {
   credits_remaining?: number;
+  /** Present when Gemies funded the turn because the person's credits ran out. */
+  fallback?: GemieCreditsFallback;
   credit_warning?: {
     level?: string;
     daysRemaining?: unknown;
@@ -88,6 +101,11 @@ export interface GemieRuntimeHost {
   onOutput?: () => void;
   /** The stream's usage frame: credits left and the spending warning. */
   onUsage?: (usage: GemieUsageFrame) => void;
+  /**
+   * The turn about to stream is on the credits fallback: a lighter model with tools paused. Sent
+   * before the first token, so the host can say so while the answer arrives.
+   */
+  onCreditsFallback?: (fallback: GemieCreditsFallback) => void;
   /** A tool finished; `name` is the tool, `output` its structural result. */
   onToolResult?: (result: {
     toolCallId: string;
@@ -109,13 +127,35 @@ export interface GemieRuntimeHost {
   /**
    * The person answered a coding CLI that asked for permission to run something on their own
    * computer (`alia.cli_permission_request`, ADR 0043). The host carries the answer to Gemies; the
-   * promise rejects when it could not be sent. Omitted, the request is shown with no way to answer.
+   * promise rejects when it could not be sent, and with `ApprovalExpiredError` when the question is
+   * no longer open. `details` carries the agent's own option when the person picked one, and the
+   * words that go to the agent with a denial. Omitted, the request is shown with no way to answer.
    */
-  onApprovalDecision?: (
+  onApprovalDecision?(
     requestId: string,
     agentId: string,
-    decision: 'allow' | 'deny',
-  ) => Promise<void>;
+    decision: ApprovalDecision,
+    details?: ApprovalDetails,
+  ): Promise<void>;
+  /**
+   * What the person allowed for the rest of this conversation's session with a coding CLI
+   * ("always allow this session"). Read after such an answer, and shown in the thread with a way
+   * to take each one back. Omitted, nothing is listed.
+   */
+  listApprovalGrants?(agentId: string, conversationId: string): Promise<readonly ApprovalGrant[]>;
+  /** Takes one allowance back: the next such question is asked again. */
+  revokeApprovalGrant?(agentId: string, grantId: string): Promise<void>;
+  /**
+   * A coding agent's checkpoints in a conversation: what each write turn changed, for the "whole
+   * conversation" view of its changes. Omitted, a turn's changes are shown from the thread alone.
+   */
+  listTurnCheckpoints?(agentId: string, conversationId: string): Promise<TurnCheckpointList>;
+  /**
+   * Puts the agent's folder back to how it was before a turn, the later ones with it. Offered only
+   * where Gemies says reverting is available. Answers why when it is refused; throws when the
+   * request itself failed.
+   */
+  revertTurnCheckpoint?(agentId: string, checkpointId: string): Promise<TurnRevertAnswer>;
   /** The agent's row in the host's list, ahead of the server: your line, then her answer. */
   onTurnPreview?: (agentId: string | null | undefined, text: string) => void;
   /**

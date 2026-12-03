@@ -1,0 +1,6 @@
+[0m
+> build · recorded-model
+[0m✗ [0mRead missing.txt failed
+[91m[1mError: [0mFile not found: /workspace/missing.txt
+[0m→ [0mRead notes.txt 
+> build · recorded-model

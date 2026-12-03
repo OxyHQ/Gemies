@@ -18,6 +18,7 @@ import {
   requestCreditReconciliation,
   runCreditReconciliation,
 } from '../credit-reconciliation';
+import { queueCreditSettlement } from '../effects/turn-finish';
 
 let server: Server;
 let client: Kaana;
@@ -299,5 +300,66 @@ describe('interrupted credit reconciliation', () => {
       reconcileChatCreditOperation(unknown.operationId, client, AbortSignal.timeout(2000)),
     ).rejects.toThrow('unresolved');
     expect((await operation(unknown)).status).toBe('admitted');
+  });
+});
+
+describe('a chat hold whose request never settled it', () => {
+  async function chatAdmission(recoverAfterMs: number): Promise<TrackedReservation> {
+    const userId = `crash-${randomUUID()}`;
+    await getOrCreateUserCredits(getDb(), userId);
+    await getDb()
+      .update(userCredits)
+      .set({ creditsFree: 100, creditsPaid: 0 })
+      .where(eq(userCredits.id, userId));
+    const reservation = await reserveCredits(userId, 1, {
+      priceBook: createCreditPriceBook([]),
+      requestedModel: 'auto',
+      aliaRequestId: randomUUID(),
+      recoverAfterMs,
+    });
+    if (!reservation?.operationId) throw new Error('Missing operation');
+    return { ...reservation, operationId: reservation.operationId };
+  }
+  const schedule = async (held: TrackedReservation) =>
+    (
+      await getDb()
+        .select()
+        .from(creditReconciliations)
+        .where(eq(creditReconciliations.operationId, held.operationId))
+    )[0];
+
+  it('is scheduled with the hold itself, so a crash before dispatch refunds it once', async () => {
+    const held = await chatAdmission(15 * 60_000);
+    const scheduled = await schedule(held);
+    expect(scheduled?.nextAttemptAt?.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+    // Not due yet: the live request still owns it.
+    await runCreditReconciliation();
+    expect((await operation(held)).status).toBe('admitted');
+
+    await requestCreditReconciliation(held);
+    await runCreditReconciliation();
+    await runCreditReconciliation();
+    expect((await operation(held)).status).toBe('refunded');
+    expect((await findUserCredits(getDb(), held.userId))?.creditsFree).toBe(100);
+    expect((await schedule(held))?.nextAttemptAt).toBeNull();
+  });
+
+  it('records the prompt cost a dispatch brings to the already scheduled recovery', async () => {
+    const held = await chatAdmission(15 * 60_000);
+    await recordChatInferenceAttempt(held, randomUUID(), 'prepared', 120);
+    const scheduled = await schedule(held);
+    expect(scheduled?.systemPromptTokens).toBe(120);
+    expect(scheduled?.nextAttemptAt?.getTime()).toBeLessThan(Date.now() + 3 * 60_000);
+  });
+
+  it('hands the settlement to the effect outbox, which the recovery then leaves alone', async () => {
+    const held = await chatAdmission(15 * 60_000);
+    await queueCreditSettlement(
+      held,
+      { promptTokens: 10, completionTokens: 10, totalTokens: 20 },
+      'fixture/model',
+    );
+    expect((await schedule(held))?.nextAttemptAt).toBeNull();
+    expect((await operation(held)).status).toBe('admitted');
   });
 });

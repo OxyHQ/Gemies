@@ -53,7 +53,9 @@ export function GemieCallScreen({
   const [minimised, setMinimised] = useState(false);
   const setPanelBackdrop = useContext(CallBackdropContext);
   const backdrop = useMemo(
-    () => <AmbientField waveAmplitude={waveAmplitude} agentState={agentState} isDarkMode={isDark} />,
+    () => (
+      <AmbientField waveAmplitude={waveAmplitude} agentState={agentState} isDarkMode={isDark} />
+    ),
     [waveAmplitude, agentState, isDark],
   );
   useLayoutEffect(() => {

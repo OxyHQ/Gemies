@@ -17,6 +17,7 @@ import { accountEventHead, accountEventsSince } from '../../db/realtime/accountE
 import { ACCOUNT_EVENT_REPLAY_LIMIT } from '../../domain/account-events.js';
 import { loadAgentForActor } from '../agent-account.js';
 import { log } from '../logger.js';
+import { stepOutputRoom } from './publish.js';
 import {
   REALTIME_SUBSCRIBE,
   REALTIME_SYNC,
@@ -32,12 +33,18 @@ const ID_MAX = 256;
 /** A topic a client may follow, parsed; `null` for anything else. */
 export function parseTopic(
   value: unknown,
-): { kind: 'agent' | 'agent-session'; id: string; room: string } | null {
+  userId: string,
+): { kind: 'agent' | 'agent-session' | 'step-output'; id: string; room: string } | null {
   if (typeof value !== 'string') return null;
-  const match = /^(agent|agent-session):(.+)$/.exec(value);
+  const match = /^(agent|agent-session|step-output):(.+)$/.exec(value);
   if (!match) return null;
   const [, kind, id] = match;
   if (!id || id.length > ID_MAX) return null;
+  // A step's output is the account's own: its room is scoped to the account that subscribed, so
+  // there is nothing to check and nothing a client could name to follow another person's step.
+  if (kind === 'step-output') {
+    return { kind, id, room: stepOutputRoom(userId, id) };
+  }
   return { kind: kind as 'agent' | 'agent-session', id, room: value };
 }
 
@@ -114,6 +121,7 @@ export function attachRealtimeHandlers(
       typeof request === 'object' && request !== null
         ? (request as { topic?: unknown }).topic
         : undefined,
+      userId,
     );
     if (!topic) {
       reply({ ok: false });
@@ -121,9 +129,11 @@ export function attachRealtimeHandlers(
     }
     try {
       const allowed =
-        topic.kind === 'agent'
-          ? await mayFollowAgent(userId, accessToken, topic.id)
-          : await mayFollowSession(userId, topic.id);
+        topic.kind === 'step-output'
+          ? true
+          : topic.kind === 'agent'
+            ? await mayFollowAgent(userId, accessToken, topic.id)
+            : await mayFollowSession(userId, topic.id);
       if (!allowed) {
         reply({ ok: false });
         return;
@@ -141,6 +151,7 @@ export function attachRealtimeHandlers(
       typeof request === 'object' && request !== null
         ? (request as { topic?: unknown }).topic
         : undefined,
+      userId,
     );
     if (!topic) return;
     Promise.resolve(socket.leave(topic.room)).catch((err: unknown) =>

@@ -28,13 +28,17 @@ export * from './telemetry';
 export * from './usage';
 export * from './voice';
 
+export * from './credit-fallback';
 export * from './credit-operations';
+export * from './credit-packs';
 
 export * from './product-credit-allocations';
 export * from './oxy-files';
 export * from './chat-turn-controls';
 export * from './chat-host-results';
 export * from './external-agents';
+export * from './external-approvals';
+export * from './external-checkpoints';
 export * from './spaces';
 
 export * from './agent-work';
@@ -46,3 +50,6 @@ export * from './channel-bindings';
 export * from './channel-replies';
 export * from './action-approvals';
 export * from './mobile-devices';
+export * from './command-receipts';
+export * from './effect-outbox';
+export * from './usage-limit-waits';

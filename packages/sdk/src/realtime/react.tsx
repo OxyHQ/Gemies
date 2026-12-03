@@ -21,7 +21,7 @@ import {
 import { useRealtimeActivityStore } from './activity';
 import { attachRealtimeStore } from './store';
 import { acquireRealtime, type RealtimeConnection, type RealtimeListener } from './connection';
-import type { RealtimeActivity, RealtimeFrame, RealtimeType } from './contract';
+import type { RealtimeActivity, RealtimeFrame, RealtimeSignalType, RealtimeType } from './contract';
 
 interface RealtimeHold {
   readonly apiUrl: string;
@@ -158,12 +158,15 @@ export function useRealtimeReset(handler: () => void): void {
 }
 
 /**
- * Follow a topic (`agent:<id>`, `agent-session:<id>`) while mounted, and hear its frames. The
- * server checks the person may; a refused topic simply never speaks.
+ * Follow a topic (`agent:<id>`, `agent-session:<id>`, `step-output:<conversation>:<call>`) while
+ * mounted, and hear its frames of one `type` (an agent run's detail by default). The server checks
+ * the person may; a refused topic simply never speaks. A `null` topic follows nothing: that is how
+ * a caller says "not now", and the subscription is released.
  */
 export function useRealtimeTopic(
   topic: string | null,
   handler: (frame: RealtimeFrame) => void,
+  type: RealtimeSignalType = 'agent.activity',
 ): void {
   const connection = useGemieRealtime();
   const ref = useRef(handler);
@@ -171,14 +174,14 @@ export function useRealtimeTopic(
   useEffect(() => {
     if (!connection || !topic) return;
     const release = connection.follow(topic);
-    const off = connection.on('agent.activity', (frame) => {
+    const off = connection.on(type, (frame) => {
       if (frame.topic === topic) ref.current(frame);
     });
     return () => {
       off();
       release();
     };
-  }, [connection, topic]);
+  }, [connection, topic, type]);
 }
 
 /**

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The chat timeline at scale: what a long thread costs to open, what one
@@ -120,6 +120,9 @@ vi.mock('../../../src/hooks/useFailedTurnToast', () => ({
 vi.mock('../../../src/components/thread/MessageBlockBoundary', async () => ({
   MessageBlockBoundary: await stub('Boundary')(),
 }));
+vi.mock('../../../src/components/thread/AgentWork', async () => ({
+  AgentWork: await stub('AgentWork')(),
+}));
 vi.mock('../../../src/components/thread/GemieConversationCard', async () => ({
   GemieConversationCard: await stub('GemieConversationCard')(),
 }));
@@ -128,6 +131,9 @@ vi.mock('../../../src/components/thread/ToolResultCard', async () => ({
 }));
 vi.mock('../../../src/components/thread/ActionApprovalCard', async () => ({
   ActionApprovalCard: await stub('ActionApproval')(),
+}));
+vi.mock('../../../src/components/diff/FileChangesCard', async () => ({
+  FileChangesCard: await stub('FileChanges')(),
 }));
 vi.mock('../../../src/components/thread/ApprovalCard', async () => ({
   ApprovalCards: await stub('Approvals')(),
@@ -695,5 +701,96 @@ describe('returning to a conversation', () => {
     await layout(r);
     expect(thread.scrollToOffset).toEqual([]);
     expect(thread.scrollToEnd).toEqual([{ animated: false }]);
+  });
+});
+
+describe('a jump to a row', () => {
+  const messages = fixture(200);
+  /** Where each row sits in the list, as its view measures it. */
+  const OFFSET_PER_ROW = 100;
+  const measured: unknown[] = [];
+
+  /** A view of a row answers where its message is; the list's is only what rows measure against. */
+  const createNodeMock = (element: React.ReactElement) => {
+    const { children, style } = element.props as {
+      children?: React.ReactElement<{ message?: Message }>;
+      style?: { position?: string };
+    };
+    if ((element.type as unknown) === 'View' && style?.position === 'relative') {
+      return { list: true };
+    }
+    const id = children?.props?.message?.id;
+    return {
+      measureLayout: (list: unknown, onSuccess: (x: number, y: number) => void) => {
+        measured.push(list);
+        onSuccess(0, Number(id?.slice(1)) * OFFSET_PER_ROW);
+      },
+    };
+  };
+  const view = (props: Partial<TestProps>) => <GemieThread {...toProps({ messages, ...props })} />;
+  function open(props: Partial<TestProps> = {}): ReactTestRenderer {
+    act(() => {
+      renderer = create(view(props), { createNodeMock });
+    });
+    return renderer as unknown as ReactTestRenderer;
+  }
+  async function jump(props: Partial<TestProps>): Promise<void> {
+    act(() => renderer?.update(view(props)));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+
+  beforeEach(() => {
+    measured.length = 0;
+  });
+
+  it('mounts a row above the window, measures it against the list and scrolls there', async () => {
+    const r = open();
+    expect(rows(r)).toHaveLength(40);
+
+    await jump({ jumpTo: { id: 'm21', request: 1 } });
+
+    // The row and a few above it, and everything after.
+    expect(rows(r)).toHaveLength(200 - (21 - 5));
+    expect(measured).toEqual([{ list: true }]);
+    expect(thread.scrollToOffset).toEqual([21 * OFFSET_PER_ROW]);
+  });
+
+  it('scrolls again only when asked again, not when the rows change', async () => {
+    open();
+    await jump({ jumpTo: { id: 'm181', request: 1 } });
+    await jump({ jumpTo: { id: 'm181', request: 1 }, messages: withToken(messages, ' more') });
+    expect(thread.scrollToOffset).toEqual([18_100]);
+
+    await jump({ jumpTo: { id: 'm181', request: 2 } });
+    expect(thread.scrollToOffset).toEqual([18_100, 18_100]);
+  });
+
+  it('does nothing for a message the thread does not hold', async () => {
+    const r = open();
+    await jump({ jumpTo: { id: 'gone', request: 1 } });
+    expect(rows(r)).toHaveLength(40);
+    expect(thread.scrollToOffset).toEqual([]);
+  });
+
+  it('keeps the find bar’s room clear above a match, even on the first row', async () => {
+    const r = open();
+    await jump({ jumpTo: { id: 'm181', request: 1 }, highlightedId: 'm181' });
+    expect(thread.scrollToOffset).toEqual([18_100 - 104]);
+    const padded = all(r, 'View').filter((node) => Array.isArray(node.props.style));
+    expect(padded.map((node) => node.props.style[1])).toContainEqual({ paddingTop: 104 });
+
+    thread.scrollToOffset = [];
+    await jump({ jumpTo: { id: 'm1', request: 2 }, highlightedId: 'm1' });
+    expect(thread.scrollToOffset).toEqual([0]);
+  });
+
+  it('marks the current match, on that row alone', async () => {
+    const r = open();
+    await jump({ highlightedId: 'm181' });
+    const marked = rows(r).filter((row) =>
+      [row.props.style].flat().some((style) => style?.outlineWidth === 2),
+    );
+    expect(marked).toHaveLength(1);
+    expect(marked[0].props.children.props.message.id).toBe('m181');
   });
 });

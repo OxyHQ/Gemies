@@ -1,5 +1,5 @@
 import { findReplyTarget } from '../../db/chat/messageRepository.js';
-import { modelMediaText } from '../../domain/chat-media.js';
+import { modelMediaText } from './media.js';
 import type { Executor } from '../../db/index.js';
 import { isMessageRole, usableMessageId, type MessageReply } from '../../domain/conversation.js';
 import type { ChatMessage } from '../message-converter.js';

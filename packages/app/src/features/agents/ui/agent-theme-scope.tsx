@@ -30,7 +30,9 @@ export function AgentThemeScope({ children }: { children: ReactNode }) {
     () =>
       Platform.OS === 'web'
         ? []
-        : (agents ?? []).slice(0, 4).map((agent) => readAgentCharacter(agent.character, agent.color)),
+        : (agents ?? [])
+            .slice(0, 4)
+            .map((agent) => readAgentCharacter(agent.character, agent.color)),
     [agents],
   );
   usePrepareAgentPortraits(recentCharacters);

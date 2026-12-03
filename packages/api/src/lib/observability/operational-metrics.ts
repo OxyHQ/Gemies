@@ -15,7 +15,7 @@ import { channelInbound } from '../../db/schema/bots.js';
 import type { EmfPublisher, MetricDefinition } from '@oxy.so/telemetry/metrics';
 import type { ApiDatabase } from '../../db/index.js';
 import { CHANNEL_INBOUND_LEASE_MS } from '../../db/integrations/channelInboundRepository.js';
-import { log } from '../logger.js';
+import { observabilityExportFailed } from './metrics.js';
 
 const gauge = (name: string, dimensionSets?: readonly (readonly string[])[]): MetricDefinition => ({
   name,
@@ -118,7 +118,9 @@ export async function databaseGauges(
   const settled = await Promise.allSettled(reads.map(([, value]) => value));
   return reads.flatMap(([metric], index) => {
     const result = settled[index];
-    return result?.status === 'fulfilled' ? [{ metric, value: result.value }] : [];
+    if (result?.status === 'fulfilled') return [{ metric, value: result.value }];
+    observabilityExportFailed('gauge', result?.reason);
+    return [];
   });
 }
 
@@ -145,8 +147,9 @@ export interface MetricsSources {
 }
 
 /**
- * Read every gauge and record it. A queue that cannot be counted (Redis down) is left out; the rest
- * still publishes, because a monitor that dies when Redis does cannot say that Redis died.
+ * Read every gauge and record it. A queue that cannot be counted (Redis down) is left out and
+ * counted as a lost export; the rest still publishes, because a monitor that dies when Redis does
+ * cannot say that Redis died.
  */
 export async function publishOperationalGauges(
   publisher: EmfPublisher,
@@ -157,7 +160,10 @@ export async function publishOperationalGauges(
     Promise.all(
       sources.queues.map(async ({ queue, counts }) => ({
         queue,
-        counts: await counts().catch(() => null),
+        counts: await counts().catch((error: unknown) => {
+          observabilityExportFailed('gauge', error);
+          return null;
+        }),
       })),
     ),
   ]);
@@ -174,7 +180,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 /**
  * Publish the gauges every minute while `isLeader()` says this task is the trigger-engine leader
  * (the predicate is consulted per tick, so leadership moving moves the publishing with it). A
- * failed read is logged, never thrown.
+ * failed read is counted and logged, never thrown.
  */
 export function startOperationalGauges(
   publisher: EmfPublisher | null,
@@ -185,7 +191,7 @@ export function startOperationalGauges(
   timer = setInterval(() => {
     if (!isLeader()) return;
     publishOperationalGauges(publisher, sources).catch((error: unknown) => {
-      log.general.error({ err: error }, 'Could not publish the operational gauges');
+      observabilityExportFailed('gauge', error);
     });
   }, GAUGE_INTERVAL_MS);
   timer.unref();

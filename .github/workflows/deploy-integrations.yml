@@ -267,6 +267,9 @@ jobs:
           # Registered task-role identity is the only own process credential.
           # Explicitly remove inherited legacy bindings from the running revision;
           # this does not delete SSM parameters or external provider credentials.
+          # `APP_URL` is read by nothing in this service, and the activity flag is unset-equivalent on an
+          # ECS task (`deployedOnly`, docs/platform-activity.md).
+          TASK_CONFIGURATION_REMOVALS_JSON: '["APP_URL","OXY_ECOSYSTEM_ACTIVITY_ENABLED"]'
           TASK_SECRET_REMOVALS_JSON: '["OXY_SERVICE_API_KEY","OXY_SERVICE_API_SECRET","SERVICE_SECRET","INTEGRATIONS_SECRET","DISCORD_BOT_SECRET","SLACK_BOT_SECRET","WHATSAPP_BOT_SECRET","WHATSAPP_GATEWAY_SECRET","SIGNAL_BOT_SECRET"]'
         run: |
           STATUS=$(aws ecs describe-services --cluster "$CLUSTER" --services "$APP" --query 'services[0].status' --output text 2>/dev/null || echo NONE)

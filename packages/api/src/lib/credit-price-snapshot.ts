@@ -1,15 +1,21 @@
+import {
+  CREDIT_FORMULA_VERSION,
+  CREDIT_MINIMUM_PER_REQUEST,
+  CREDIT_ROUNDING_SCALE,
+  CREDIT_USD_PER_UNIT,
+} from '@oxy.so/contracts';
 import type { CREDIT_PRICE_BOOK_SOURCES } from '../domain/credit-operation.js';
 import { createHash } from 'node:crypto';
 import { listCatalogueModels, type CatalogueModel, type ModelPricing } from './models/catalogue.js';
 
 /** Existing offer and arithmetic; changes require a new formula version. */
 export const CREDITS_CONFIG = Object.freeze({
-  USD_PER_CREDIT: 0.001,
+  USD_PER_CREDIT: CREDIT_USD_PER_UNIT,
   TOKENS_PER_CREDIT: 1000,
-  MIN_CREDITS_PER_REQUEST: 1,
+  MIN_CREDITS_PER_REQUEST: CREDIT_MINIMUM_PER_REQUEST,
   INITIAL_RESERVATION: 1,
 });
-export const CREDIT_FORMULA_VERSION = 'catalogue-usd-ceil-1e9-system-input-excluded-v1' as const;
+export { CREDIT_FORMULA_VERSION };
 interface CreditFormulaConfig {
   readonly USD_PER_CREDIT: number;
   readonly TOKENS_PER_CREDIT: number;
@@ -48,10 +54,10 @@ export function createCreditPriceBook(
     source,
     formulaVersion: CREDIT_FORMULA_VERSION,
     fallbackRule: 'unpriced-or-unknown-model-base-rate' as const,
-    roundingScale: 1e9,
+    roundingScale: CREDIT_ROUNDING_SCALE,
     config: CREDITS_CONFIG,
     models: Object.freeze(prices),
-  };
+  } satisfies Omit<CreditPriceBook, 'id' | 'capturedAt'>;
   return Object.freeze({
     id: createHash('sha256').update(JSON.stringify(terms)).digest('hex'),
     capturedAt: new Date().toISOString(),

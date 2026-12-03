@@ -1,6 +1,9 @@
 /**
- * Seed CreditPackage collection with default credit purchase packages.
- * Uses $setOnInsert for idempotency — re-running never overwrites admin edits.
+ * Seed `credit_packages` with the default credit packs: euro cents, tax included.
+ * Insert-only, so re-running never overwrites an edited row.
+ *
+ * What a purchase charges is not read from here: the packs on sale are Oxy's
+ * billing catalogue (`lib/credit-packs/`), which carries these ids and prices.
  */
 
 import { isUniqueViolation } from '@oxy.so/db';
@@ -22,32 +25,32 @@ const SEED_PACKAGES: CreditPackageSeed[] = [
     packageId: 'credits_1000',
     name: '1,000 Credits',
     credits: 1000,
-    price: 500,
-    currency: 'usd',
+    price: 499,
+    currency: 'eur',
     sortOrder: 0,
   },
   {
     packageId: 'credits_5000',
     name: '5,000 Credits',
     credits: 5000,
-    price: 2000,
-    currency: 'usd',
+    price: 1999,
+    currency: 'eur',
     sortOrder: 1,
   },
   {
     packageId: 'credits_10000',
     name: '10,000 Credits',
     credits: 10000,
-    price: 3500,
-    currency: 'usd',
+    price: 3499,
+    currency: 'eur',
     sortOrder: 2,
   },
   {
     packageId: 'credits_50000',
     name: '50,000 Credits',
     credits: 50000,
-    price: 15000,
-    currency: 'usd',
+    price: 14999,
+    currency: 'eur',
     sortOrder: 3,
   },
 ];

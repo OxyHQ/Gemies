@@ -266,7 +266,13 @@ const harness = vi.hoisted(() => ({
   edit: null as null | ReturnType<typeof import('../../../src/runtime/index').useTurnEdit>,
 }));
 
-function Harness({ callActive = false }: { callActive?: boolean }) {
+function Harness({
+  callActive = false,
+  readOnly = false,
+}: {
+  callActive?: boolean;
+  readOnly?: boolean;
+}) {
   const api = useConversationThread({ conversationId: 'c1' });
   const edit = useTurnEdit({
     target: 'c1',
@@ -284,12 +290,15 @@ function Harness({ callActive = false }: { callActive?: boolean }) {
       onRegenerate={(id) => void api.regenerateMessage(id, { mcpServerId: null, skillNames: [] })}
       onStartEdit={edit.start}
       call={callActive ? { agentState: 'idle' } : undefined}
+      readOnly={readOnly}
     />
   );
 }
 
 let renderer: ReactTestRenderer | null = null;
-async function mount(props: { callActive?: boolean } = {}): Promise<ReactTestRenderer> {
+async function mount(
+  props: { callActive?: boolean; readOnly?: boolean } = {},
+): Promise<ReactTestRenderer> {
   const client = new Store();
   await act(async () => {
     renderer = create(
@@ -471,6 +480,20 @@ describe('a reply', () => {
     expect(toasts.error).toEqual(['chat.readAloudFailed']);
     expect(audio.activeMessageId).toBeNull();
     expect(buttons(r, 'chat.readAloud')).toHaveLength(2);
+  });
+});
+
+describe('a conversation somebody shared', () => {
+  it('still offers each reply’s words to copy, and nothing to vote on or play', async () => {
+    const r = await mount({ readOnly: true });
+    // Two questions and two replies.
+    const copies = buttons(r, 'chat.copy');
+    expect(copies).toHaveLength(4);
+    await press(copies[3]);
+
+    expect(clipboard.written).toEqual(['second answer']);
+    expect(buttons(r, 'chat.like')).toHaveLength(0);
+    expect(buttons(r, 'chat.readAloud')).toHaveLength(0);
   });
 });
 

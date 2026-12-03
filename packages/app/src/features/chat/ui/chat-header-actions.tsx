@@ -19,6 +19,7 @@ import { RiDownloadLine } from '@oxy.so/bloom/icons/RiDownloadLine';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
+import { RiListUnordered } from '@oxy.so/bloom/icons/RiListUnordered';
 import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
 import { RiSideBarLine } from '@oxy.so/bloom/icons/RiSideBarLine';
@@ -34,6 +35,10 @@ export interface ChatHeaderActionsProps {
   onOpenNotifications?: () => void;
   /** Search what was said in this thread. Absent where there is no thread. */
   onSearch?: () => void;
+  /** Find words in the conversation on screen. Absent while there is nothing to find. */
+  onFind?: () => void;
+  /** List the conversation's turns, to jump to one. Absent while there is none. */
+  onJumpToTurn?: () => void;
   /** Share a read-only link to the conversation. Absent where it cannot be shared. */
   onShare?: () => Promise<unknown>;
   /** End the conversation's share link. Offered wherever sharing is. */
@@ -88,6 +93,8 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
   compact = false,
   onOpenNotifications,
   onSearch,
+  onFind,
+  onJumpToTurn,
   onShare,
   onStopSharing,
   onExport,
@@ -218,6 +225,16 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
               {t('chatHeader.searchThread')}
             </DropdownMenuItem>
           )}
+          {onFind === undefined ? null : (
+            <DropdownMenuItem onPress={onFind} leading={<RiSearchLine size="sm" />}>
+              {t('chatHeader.findInConversation')}
+            </DropdownMenuItem>
+          )}
+          {onJumpToTurn === undefined ? null : (
+            <DropdownMenuItem onPress={onJumpToTurn} leading={<RiListUnordered size="sm" />}>
+              {t('chatHeader.jumpToTurn')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onPress={togglePanel} leading={<RiSideBarLine size="sm" />}>
             {panelOpen ? t('chatHeader.hidePanel') : t('chatHeader.showPanel')}
           </DropdownMenuItem>
@@ -256,15 +273,13 @@ export const ChatHeaderActions = React.memo(function ChatHeaderActions({
             </DropdownMenuItem>
           )}
           {onDelete === undefined ? null : (
-            <>
-              <DropdownMenuItem
-                tone="danger"
-                onPress={onDelete}
-                leading={<RiDeleteBinLine size="sm" />}
-              >
-                {t('chat.deleteConversation')}
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem
+              tone="danger"
+              onPress={onDelete}
+              leading={<RiDeleteBinLine size="sm" />}
+            >
+              {t('chat.deleteConversation')}
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

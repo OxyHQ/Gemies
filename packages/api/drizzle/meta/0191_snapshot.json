@@ -1,6 +1,6 @@
 {
-  "id": "df434bde-011b-43e2-a95c-860c0a6d72f0",
-  "prevId": "da795ddf-7301-45c2-bec5-965999bd4492",
+  "id": "34279601-9257-411e-8248-a5266187c3cc",
+  "prevId": "0e6e9f26-0a76-4d5c-b570-fd0e552405e6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6758,18 +6758,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reply_to": {
-          "name": "reply_to",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poll_ballots": {
-          "name": "poll_ballots",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "vote": {
           "name": "vote",
           "type": "text",
@@ -12888,6 +12876,62 @@
       },
       "isRLSEnabled": false
     },
+    "public.credit_fallback_usage": {
+      "name": "credit_fallback_usage",
+      "schema": "",
+      "columns": {
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_used": {
+          "name": "credits_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "credit_fallback_usage_scope_subject_day_pk": {
+          "name": "credit_fallback_usage_scope_subject_day_pk",
+          "columns": [
+            "scope",
+            "subject",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "credit_fallback_usage_scope_check": {
+          "name": "credit_fallback_usage_scope_check",
+          "value": "\"credit_fallback_usage\".\"scope\" in ('account', 'device')"
+        },
+        "credit_fallback_usage_used_check": {
+          "name": "credit_fallback_usage_used_check",
+          "value": "\"credit_fallback_usage\".\"credits_used\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.credit_operation_attempts": {
       "name": "credit_operation_attempts",
       "schema": "",
@@ -13213,7 +13257,7 @@
       "checkConstraints": {
         "credit_operations_funding_check": {
           "name": "credit_operations_funding_check",
-          "value": "\"credit_operations\".\"grant_kind\" IN ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance') AND \"credit_operations\".\"initial_free_credits\" >= 0 AND \"credit_operations\".\"initial_paid_credits\" >= 0"
+          "value": "\"credit_operations\".\"grant_kind\" IN ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance', 'platform_fallback') AND \"credit_operations\".\"initial_free_credits\" >= 0 AND \"credit_operations\".\"initial_paid_credits\" >= 0"
         },
         "credit_operation_product_source": {
           "name": "credit_operation_product_source",
@@ -13233,7 +13277,7 @@
         },
         "credit_operations_grant_kind_check": {
           "name": "credit_operations_grant_kind_check",
-          "value": "\"credit_operations\".\"grant_kind\" in ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance')"
+          "value": "\"credit_operations\".\"grant_kind\" in ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance', 'platform_fallback')"
         },
         "credit_operations_charge_check": {
           "name": "credit_operations_charge_check",
@@ -14179,6 +14223,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "consent_version": {
+          "name": "consent_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_at": {
+          "name": "consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_revoked_at": {
+          "name": "consent_revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -14238,7 +14300,7 @@
       "checkConstraints": {
         "external_agent_links_cli_check": {
           "name": "external_agent_links_cli_check",
-          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode')"
+          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode', 'chatgpt')"
         }
       },
       "isRLSEnabled": false
@@ -14521,6 +14583,295 @@
         "external_agent_tool_calls_outcome_check": {
           "name": "external_agent_tool_calls_outcome_check",
           "value": "\"external_agent_tool_calls\".\"outcome\" in ('ok', 'error', 'blocked')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.external_approval_grants": {
+      "name": "external_approval_grants",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_oxy_user_id": {
+          "name": "owner_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "external_approval_grants_scope_key": {
+          "name": "external_approval_grants_scope_key",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tool",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_approval_grants_conversation_idx": {
+          "name": "external_approval_grants_conversation_idx",
+          "columns": [
+            {
+              "expression": "conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_approval_grants_expiry_idx": {
+          "name": "external_approval_grants_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.external_approval_requests": {
+      "name": "external_approval_requests",
+      "schema": "",
+      "columns": {
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_oxy_user_id": {
+          "name": "owner_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "options": {
+          "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "feedback": {
+          "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "external_approval_requests_turn_idx": {
+          "name": "external_approval_requests_turn_idx",
+          "columns": [
+            {
+              "expression": "turn_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_approval_requests_created_idx": {
+          "name": "external_approval_requests_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "external_approval_requests_agent_id_request_id_pk": {
+          "name": "external_approval_requests_agent_id_request_id_pk",
+          "columns": [
+            "agent_id",
+            "request_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "external_approval_requests_status_check": {
+          "name": "external_approval_requests_status_check",
+          "value": "\"external_approval_requests\".\"status\" in ('pending', 'decided', 'expired', 'ended')"
+        },
+        "external_approval_requests_decision_check": {
+          "name": "external_approval_requests_decision_check",
+          "value": "\"external_approval_requests\".\"decision\" in ('allow', 'allow_session', 'deny', 'cancel')"
+        },
+        "external_approval_requests_decided_check": {
+          "name": "external_approval_requests_decided_check",
+          "value": "(\"external_approval_requests\".\"status\" = 'decided') = (\"external_approval_requests\".\"decision\" IS NOT NULL AND \"external_approval_requests\".\"decided_at\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -16604,235 +16955,6 @@
           "value": "\n      (\"action_approvals\".\"status\" in ('executed', 'failed', 'rejected', 'expired')) = (\"action_approvals\".\"finished_at\" is not null)\n    "
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.mobile_device_actions": {
-      "name": "mobile_device_actions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "capability": {
-          "name": "capability",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "input": {
-          "name": "input",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "claimed_at": {
-          "name": "claimed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ok": {
-          "name": "ok",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result": {
-          "name": "result",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "mobile_device_actions_queue_idx": {
-          "name": "mobile_device_actions_queue_idx",
-          "columns": [
-            {
-              "expression": "device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "claimed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mobile_device_actions_expiry_idx": {
-          "name": "mobile_device_actions_expiry_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mobile_device_actions_device_id_mobile_devices_id_fk": {
-          "name": "mobile_device_actions_device_id_mobile_devices_id_fk",
-          "tableFrom": "mobile_device_actions",
-          "tableTo": "mobile_devices",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mobile_device_action_capability": {
-          "name": "mobile_device_action_capability",
-          "value": "\"mobile_device_actions\".\"capability\" in ('contacts', 'calls', 'location', 'messages', 'calendar')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.mobile_devices": {
-      "name": "mobile_devices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_hash": {
-          "name": "key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "os": {
-          "name": "os",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent_ids": {
-          "name": "agent_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "capabilities": {
-          "name": "capabilities",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        }
-      },
-      "indexes": {
-        "mobile_devices_owner_idx": {
-          "name": "mobile_devices_owner_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

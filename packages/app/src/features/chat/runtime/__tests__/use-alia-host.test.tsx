@@ -42,9 +42,21 @@ vi.mock('@/shared/api/account-data', () => ({
   refreshMyAgents: () => invalidated.push('my-agents'),
   heldMyAgents: () => [{ _id: 'mira', handle: 'mira' }],
 }));
-vi.mock('@/features/chat/runtime/decide-approval', () => ({ decideApproval: vi.fn() }));
+vi.mock('@/features/chat/runtime/turn-checkpoints', () => ({
+  listTurnCheckpoints: vi.fn(),
+  revertTurnCheckpoint: vi.fn(),
+}));
+vi.mock('@/features/chat/runtime/decide-approval', () => ({
+  decideApproval: vi.fn(),
+  listApprovalGrants: vi.fn(),
+  revokeApprovalGrant: vi.fn(),
+}));
 
-import { decideApproval } from '@/features/chat/runtime/decide-approval';
+import {
+  decideApproval,
+  listApprovalGrants,
+  revokeApprovalGrant,
+} from '@/features/chat/runtime/decide-approval';
 import { useAliaHost } from '@/features/chat/runtime/use-alia-host';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -65,8 +77,10 @@ const finish = (name: string) =>
   host().onToolResult?.({ toolCallId: 't1', name, output: {} } as never);
 
 describe('a coding CLI asking its user for permission', () => {
-  it('carries the person’s answer to Gemies', () => {
+  it('carries the person’s answer to Gemies, and reads and takes back what they allowed', () => {
     expect(host().onApprovalDecision).toBe(decideApproval);
+    expect(host().listApprovalGrants).toBe(listApprovalGrants);
+    expect(host().revokeApprovalGrant).toBe(revokeApprovalGrant);
   });
 });
 

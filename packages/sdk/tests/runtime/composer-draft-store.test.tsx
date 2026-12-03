@@ -96,6 +96,7 @@ describe('one draft per composer', () => {
       messageId: 'm3',
       text: 'earlier',
       replyTo: first,
+      diffComments: [],
       mcpServerId: null,
       skillNames: [],
     });
@@ -164,6 +165,7 @@ describe('one draft per composer', () => {
     expect(draftOf('c1')).toEqual({
       text: 'sent',
       attachments: [picture('sent'), picture('later')],
+      diffComments: [],
       mcpServerId: 'm1',
       skillNames: ['s'],
     });
@@ -177,6 +179,7 @@ describe('one draft per composer', () => {
     store().startEdit(address, {
       messageId: 'u1',
       text: 'first',
+      diffComments: [],
       mcpServerId: 'm1',
       skillNames: ['a'],
     });
@@ -184,6 +187,7 @@ describe('one draft per composer', () => {
     store().startEdit(address, {
       messageId: 'u2',
       text: 'second',
+      diffComments: [],
       mcpServerId: null,
       skillNames: [],
     });
@@ -200,6 +204,7 @@ describe('one draft per composer', () => {
     expect(draftOf('c1')).toEqual({
       text: 'half a thought',
       attachments: [],
+      diffComments: [],
       mcpServerId: 'm0',
       skillNames: [],
     });
@@ -210,6 +215,7 @@ describe('one draft per composer', () => {
     store().startEdit(address, {
       messageId: 'u1',
       text: 'first',
+      diffComments: [],
       mcpServerId: null,
       skillNames: [],
     });

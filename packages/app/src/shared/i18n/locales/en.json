@@ -303,6 +303,28 @@
           "notAllowed": "That folder is not allowed on that computer. Pick one below, or run `gemies allow <folder>` there.",
           "allowed": "Allowed on that computer"
         }
+      },
+      "chatgpt": {
+        "title": "ChatGPT (your computer)",
+        "description": "Your own ChatGPT plan answers your own chats while the Gemies daemon runs on your computer. Nothing is shared with anyone else.",
+        "createLabel": "Connect ChatGPT",
+        "createHint": "Creates a single-use code and copies one command to run in a terminal on your computer. You sign in to ChatGPT there, never here.",
+        "create": "Create code",
+        "copy": "Copy command",
+        "copied": "Copied. Run it in a terminal on your computer.",
+        "createFailed": "Couldn't create the code. Try again in a minute.",
+        "commandLabel": "Command to run on your computer",
+        "connected": "Connected",
+        "offline": "Offline: the Gemies daemon isn't running on that computer",
+        "consentLabel": "Answer my chats with ChatGPT",
+        "consentOn": "On: while the daemon runs, your own chats can be answered with your ChatGPT plan when you pick ChatGPT (your computer). Turn it off at any time.",
+        "consentOff": "Off: the daemon refuses ChatGPT turns, and Gemies answers with its usual models.",
+        "consentFailed": "Couldn't change this setting. Try again in a minute.",
+        "disconnect": "Disconnect",
+        "disconnectTitle": "Disconnect ChatGPT?",
+        "disconnectConfirm": "That computer stops answering your chats with ChatGPT. You can connect it again with a new code.",
+        "disconnected": "ChatGPT disconnected.",
+        "disconnectFailed": "Couldn't disconnect ChatGPT."
       }
     },
     "assistant": {
@@ -712,13 +734,29 @@
       "decisionFailed": "Your decision couldn’t be saved. Try again."
     },
     "approval": {
-      "allow": "Allow",
-      "deny": "Deny",
+      "bar": {
+        "more": "%{count} more waiting",
+        "replyHint": "Reply below to decline and tell %{agent} why.",
+        "title": "%{agent} is waiting to run %{tool}"
+      },
+      "grant": "Allowed for this session — %{tool}",
+      "option": {
+        "allow": "Approve",
+        "allow_session": "Always allow this session",
+        "cancel": "Stop",
+        "deny": "Decline"
+      },
+      "replyPlaceholder": "Decline and tell %{agent} why…",
       "resolved": {
-        "allow": "%{tool}: allowed",
-        "deny": "%{tool}: denied",
+        "allow": "%{tool}: approved",
+        "allow_session": "%{tool}: allowed for this session",
+        "auto": "%{tool}: allowed, as you did for this session",
+        "cancel": "%{tool}: stopped",
+        "deny": "%{tool}: declined",
+        "ended": "%{tool}: closed with the turn",
         "expired": "%{tool}: timed out"
       },
+      "revoke": "Revoke",
       "sendFailed": "Your answer couldn't be sent. Try again.",
       "title": "%{agent} wants to run %{tool}"
     },
@@ -847,7 +885,153 @@
     "taskUnfinished": "%{name} couldn't finish this task.",
     "shareFailed": "Couldn't create the share link.",
     "sharedFailed": "Couldn't load this conversation.",
-    "sharedGone": "This shared conversation is no longer available."
+    "sharedGone": "This shared conversation is no longer available.",
+    "diffComments": {
+      "add": "Add to message",
+      "cancel": "Cancel",
+      "chip": "{{file}}, {{lines}}",
+      "comment": {
+        "current": "Comment on line {{line}}",
+        "removed": "Comment on removed line {{line}}"
+      },
+      "current": {
+        "line": "Line {{line}}",
+        "lines": "Lines {{start}}–{{end}}"
+      },
+      "field": "{{lines}}: your comment",
+      "hint": "Select line numbers to comment on them. Comments are sent with your next message.",
+      "placeholder": "Add a comment…",
+      "remove": "Remove comment, {{lines}}",
+      "removeFrom": "Remove comment on {{file}}, {{lines}}",
+      "removed": {
+        "line": "Removed line {{line}}",
+        "lines": "Removed lines {{start}}–{{end}}"
+      }
+    },
+    "fileChanges": {
+      "title": "Changes",
+      "summary": {
+        "one": "1 file changed, +{{additions}} −{{deletions}}",
+        "other": "{{count}} files changed, +{{additions}} −{{deletions}}"
+      },
+      "chip": {
+        "one": "1 file changed",
+        "other": "{{count}} files changed"
+      },
+      "open": {
+        "one": "Review 1 changed file, +{{additions}} −{{deletions}}",
+        "other": "Review {{count}} changed files, +{{additions}} −{{deletions}}"
+      },
+      "stats": "{{additions}} lines added, {{deletions}} lines removed",
+      "operation": {
+        "add": "Added",
+        "update": "Modified",
+        "delete": "Deleted",
+        "rename": "Renamed"
+      },
+      "renamedFrom": "Renamed from {{path}}",
+      "copyPath": "Copy path",
+      "layout": "Layout",
+      "unified": "Unified",
+      "split": "Split",
+      "wrap": "Wrap lines",
+      "collapseAll": "Collapse all",
+      "expandAll": "Expand all",
+      "binary": "Binary file, no preview",
+      "tooLarge": "Too large to show here",
+      "unrecorded": "The agent did not record what changed in this file",
+      "noContent": "No changes to the contents",
+      "showMore": {
+        "one": "Show 1 more line",
+        "other": "Show {{count}} more lines"
+      }
+    },
+    "checkpoints": {
+      "loadFailed": "Could not load the changes of this conversation",
+      "moreFiles": {
+        "one": "1 more file is not listed",
+        "other": "{{count}} more files are not listed"
+      },
+      "refused": {
+        "already_reverted": "This turn was already reverted",
+        "busy": "The agent is working in that folder. Try when it finishes",
+        "conflict": "Some of these files changed since. Nothing was reverted",
+        "failed": "The revert did not finish. Check the files in the folder",
+        "folder": "This computer no longer allows that folder",
+        "head_moved": "The branch moved since this turn (a commit or a switch), so it cannot be reverted",
+        "ignore_rules_changed": "This turn changed .gitignore, so it cannot be reverted safely",
+        "missing": "That computer no longer has this checkpoint",
+        "offline": "The computer is not connected. Nothing was reverted",
+        "session_not_rewindable": "This session was started in a terminal, and its conversation cannot be taken back",
+        "shared_checkout": "Another agent was writing in the same folder, so these changes cannot be told apart",
+        "unsupported": "A nested repository changed, which cannot be reverted"
+      },
+      "revert": "Revert to before this turn",
+      "revertCancel": "Cancel",
+      "revertConfirm": "Revert",
+      "revertDescription": "Files changed by this turn and any later one go back to how they were before it. The agent starts a new session. Your branch and commits are not touched.",
+      "revertTitle": "Revert these changes?",
+      "reverted": "This turn was reverted",
+      "revertedFiles": {
+        "one": "1 file restored",
+        "other": "{{count}} files restored"
+      },
+      "scope": "Changes shown",
+      "scopeConversation": "Whole conversation",
+      "scopeTurn": "This turn"
+    },
+    "fileTree": {
+      "label": "Changed files",
+      "open": "Show the changes to {{path}}"
+    },
+    "find": {
+      "count": "{{current}} of {{total}}",
+      "loadedOnly": "Only the messages loaded here are searched.",
+      "newer": "Next match",
+      "none": "No matches",
+      "older": "Previous match",
+      "placeholder": "Find in conversation"
+    },
+    "followUp": {
+      "queued": "Waiting to send your message…",
+      "steering": "Sending your reply to {{agent}}…"
+    },
+    "turns": {
+      "attachment": "Attachment",
+      "loadEarlier": "Load earlier messages",
+      "title": "Jump to a turn"
+    }
+  },
+  "creditPacks": {
+    "buyTitle": "Buy credits",
+    "buyDescription": "One-time purchase, VAT included. Credits never expire.",
+    "packName": "{{count}} credits",
+    "priceWithVat": "{{price}} including VAT",
+    "customCredits": "Custom amount",
+    "customRange": "Between {{min}} and {{max}} credits",
+    "continue": "Continue",
+    "reviewTitle": "Buy {{count}} credits",
+    "terms": "Credits do not expire, cannot be transferred and have no cash value.",
+    "country": "Billing country",
+    "consent": "I request immediate access to the credits and I acknowledge that I lose my 14-day right of withdrawal once the credits are added to my account.",
+    "seller": "Sold by Oxy Platforms, Inc., 2810 N Church St, STE 91894, Wilmington, DE 19802, USA. Payment is processed by Peable, with Stripe.",
+    "acceptBeforeTerms": "By paying you accept the ",
+    "termsLink": "Terms and Conditions",
+    "acceptBeforePrivacy": " (including Annex E, Gemies credits) and the ",
+    "privacyLink": "Privacy Policy",
+    "acceptAfter": ".",
+    "pay": "Pay {{price}}",
+    "unavailable": "Credit purchases are not available yet.",
+    "countryUnavailable": "Purchases are unavailable in your country yet.",
+    "notInApp": "Buying credits is not available in the app.",
+    "consentRequired": "Check the box to continue.",
+    "emailRequired": "Add an email address to your Oxy account before buying.",
+    "reviewChanged": "The offer changed. Reload the page and review it again.",
+    "orderPending": "Payment pending",
+    "orderFulfilled": "Added",
+    "orderRefunded": "Not sold in your country: refunded",
+    "orderClosed": "Not paid",
+    "recentOrders": "Recent credit purchases"
   },
   "credits": {
     "title": "Credits",
@@ -1084,6 +1268,10 @@
     "paymentReview": "Payment needs review in Peable. Do not send funds again.",
     "reviewPayment": "Review payment in Peable"
   },
+  "creditsFallback": {
+    "notice": "You're on a lighter model until credits refresh or you add more. Tools are paused.",
+    "addCredits": "Add credits"
+  },
   "usageLimit": {
     "outOfCreditsTitle": "Out of credits",
     "outOfCreditsDescription": "Add more credits or upgrade your plan to continue chatting with your Gemies.",
@@ -1111,7 +1299,10 @@
     "spendingHighToday": "Spending more than usual today.",
     "windowTitle": "Usage limit reached",
     "windowDescription": "You've used what your plan allows in 5 hours. It frees up in {{time}}, or upgrade for more.",
-    "windowFreed": "Your usage limit has freed up. You can continue."
+    "windowFreed": "Your usage limit has freed up. You can continue.",
+    "providerDescription": "The model reached its usage limit. It resets at {{time}}.",
+    "autoResumeDescription": "Your message is saved. It will be answered automatically after {{time}}.",
+    "providerTitle": "Usage limit reached"
   },
   "forgotPassword": {
     "title": "Reset password",
@@ -1168,7 +1359,9 @@
     "sharingStopped": "Sharing stopped",
     "sharingStoppedDescription": "The link no longer opens this conversation.",
     "notShared": "This conversation has no share link.",
-    "stopSharingFailed": "Couldn't stop sharing. Try again."
+    "stopSharingFailed": "Couldn't stop sharing. Try again.",
+    "findInConversation": "Find in conversation",
+    "jumpToTurn": "Jump to a turn"
   },
   "welcome": {
     "greetingNamed": "Hi {{name}}, what's on your mind?",
@@ -2518,5 +2711,35 @@
         "community": "Community"
       }
     }
+  },
+  "work": {
+    "copy": "Copy output",
+    "declined": "Declined",
+    "exitCode": "Exit code {{code}}",
+    "failed": "Failed",
+    "failedCount": {
+      "one": "1 failed",
+      "other": "{{count}} failed"
+    },
+    "interrupted": "Stopped",
+    "jumpToLatest": "Jump to latest",
+    "noOutput": "No output",
+    "outputTruncated": "Earlier output not shown",
+    "steps": {
+      "one": "1 step",
+      "other": "{{count}} steps"
+    },
+    "waitingOutput": "No output yet",
+    "worked": "Worked · {{steps}}",
+    "workedFor": "Worked for {{elapsed}} · {{steps}}",
+    "working": "Working · {{steps}}",
+    "workingFor": "Working for {{elapsed}} · {{steps}}"
+  },
+  "planCard": {
+    "collapse": "Collapse plan",
+    "copy": "Copy plan",
+    "download": "Download plan as Markdown",
+    "downloadFailed": "Couldn't download the plan",
+    "expand": "Expand plan"
   }
 }

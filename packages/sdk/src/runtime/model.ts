@@ -14,8 +14,13 @@ export { isChatMessageMedia, chatMediaParts } from './message-media';
 export { englishCopy } from '../lib/copy';
 export type { Translate } from '../lib/copy';
 export * from './thread/agent-activity';
+export * from './thread/agent-work';
 export * from './thread/automation-labels';
+export * from './thread/checkpoints';
+export * from './thread/command-output';
 export * from './thread/conversation-export';
+export * from './thread/diff-comments';
+export * from './thread/file-changes';
 export * from './thread/message-days';
 export * from './thread/message-processor';
 export * from './thread/task-utils';
@@ -38,5 +43,5 @@ export type {
   SendOptions,
   ToolInvocation,
 } from './types';
-export { UsageLimitError } from './usage-limit-error';
+export { PROVIDER_USAGE_LIMIT_TYPE, UsageLimitError } from './usage-limit-error';
 export type { UsageLimitDetails, UsageLimitType } from './usage-limit-error';

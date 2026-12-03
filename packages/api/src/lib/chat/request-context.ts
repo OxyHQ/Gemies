@@ -23,7 +23,18 @@ import { captureCreditPriceBook } from '../credit-price-snapshot.js';
 import { admitMachineTurn } from './machine-turn.js';
 import { MAX_TOOLS_PER_INFERENCE_REQUEST } from '../inference/tool-limit.js';
 import type { Request, Response } from 'express';
-import { resolveModel, resolveDefaultModel, type ResolvedModel } from '../chat-core.js';
+import {
+  resolveModel,
+  resolveDefaultModel,
+  resolveFallbackModel,
+  type ResolvedModel,
+} from '../chat-core.js';
+import {
+  CREDITS_FALLBACK_LIMITS,
+  deviceHashOf,
+  fallbackDay,
+  reserveFallbackCredits,
+} from '../credits-fallback.js';
 import { isReasoningEffort, REASONING_EFFORTS, type ReasoningEffort } from '../models/catalogue.js';
 import { ModelNotFoundError } from '../models/errors.js';
 import {
@@ -48,6 +59,15 @@ import type { UserMemoryProfile } from '../../db/memory/userMemoryRepository.js'
 import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import { reserveCredits, refundReservation, type CreditReservation } from '../credits-manager.js';
 import { isExternalAgent } from '../external-agents/turn.js';
+import { chatgptComputerOf } from '../external-agents/chatgpt.js';
+import { chatgptRelayEnabled } from '../external-agents/chatgpt-config.js';
+import { newComputerTurnState } from '../inference/chatgpt-computer-model.js';
+import {
+  chatgptComputerUserOf,
+  chatgptTurnShape,
+  gemieMayUseComputer,
+  selectedChatgptComputer,
+} from './chatgpt-routing.js';
 import type { Entitlements } from '../plan-access.js';
 import {
   buildTurnSkills,
@@ -74,6 +94,8 @@ import { FilePartError, filePartsOf, type ResolvedFiles } from '../files/person-
 import { turnFeatureUsesOf, type GatedPart } from '../agent-features.js';
 import { appSurfaceOf } from '../app-surface.js';
 import { usableMessageId } from '../../domain/conversation.js';
+import { CHAT_HOLD_RECOVERY_MS } from '../../domain/credit-operation.js';
+import { noteUsageLimit } from '../usage-limit/record.js';
 import type { OpenAITool } from '../tool-converter.js';
 import type { SSEWriter } from './sse-writer.js';
 
@@ -211,6 +233,12 @@ export interface ChatRequestContext {
   inferenceServiceToken: string | undefined;
   /** Initial values for the handler's retry-mutable state. */
   creditReservation: CreditReservation | null;
+  /**
+   * The person ran out of credits and Gemies is funding this turn on the cheapest model with tools
+   * paused (`lib/credits-fallback.ts`). Already reflected in `resolved`, `toolsEnabled`, `webSearch`
+   * and `deepResearch`; carried so the route can bound the history and tell the client.
+   */
+  creditsFallback: boolean;
   resolved: ResolvedModel;
   /** The model this turn runs on: `publisher/model`, or the local runtime id. */
   modelId: string;
@@ -401,7 +429,7 @@ export async function buildChatRequestContext(
     });
     return null;
   }
-  const toolsEnabled = body.tool_choice !== 'none';
+  let toolsEnabled = body.tool_choice !== 'none';
 
   /**
    * The `file` parts, by id, refused here when malformed: before the stream
@@ -667,6 +695,21 @@ export async function buildChatRequestContext(
    */
   const localRuntime: UserRuntimeSelection | null = parseUserRuntimeModel(body.model);
   /**
+   * The person's own ChatGPT on their computer (ADR 0047). `computerUserId` is set only for their
+   * own interactive turn with the switch on and the model selected (`chatgpt-routing.ts`); the
+   * turn is otherwise a normal hosted one. It is a hosted turn FIRST — reserved, gated and
+   * recorded like any — whose model hop tries their computer, so a computer that cannot answer
+   * costs the turn nothing but the one-line notice. `computerSelected` is a stale or foreign
+   * selection (a channel, a service caller): answered by `auto`, never by their computer.
+   */
+  const computerSelected = chatgptRelayEnabled() && selectedChatgptComputer(body.model);
+  const computerUserId =
+    localRuntime === null && computerSelected
+      ? chatgptComputerUserOf(chatgptTurnShape(req, body, deepResearch === true))
+      : null;
+  const computer = computerUserId === null ? null : await chatgptComputerOf(computerUserId);
+  if (computerUserId !== null) toolsEnabled = false;
+  /**
    * The resolution a local turn uses in place of `resolveModel`.
    *
    * Built inside the gate below rather than in the prefetch, because that is
@@ -780,6 +823,22 @@ export async function buildChatRequestContext(
   let resolved: ResolvedModel;
   if (localResolved !== null) {
     resolved = localResolved;
+  } else if (computerSelected) {
+    const auto = resolveDefaultModel();
+    resolved =
+      computerUserId === null
+        ? auto
+        : {
+            ...auto,
+            keyConfig: {
+              ...auto.keyConfig,
+              computerChatgpt: {
+                userId: computerUserId,
+                agentId: computer?.agentId ?? null,
+                state: newComputerTurnState(),
+              },
+            },
+          };
   } else {
     try {
       resolved =
@@ -812,7 +871,7 @@ export async function buildChatRequestContext(
   // A local turn is named by the full `local/<runtime>/<model>` the person
   // picked; `resolved.modelId` is only the runtime's own tag.
   const modelId = localRuntime === null ? resolved.modelId : String(body.model);
-  const requestedModel = typeof body.model === 'string' ? body.model : modelId;
+  const requestedModel = typeof body.model === 'string' && !computerSelected ? body.model : modelId;
 
   /**
    * The effort level: `low` | `medium` | `high`, and only one the model
@@ -992,6 +1051,7 @@ export async function buildChatRequestContext(
             requestedModel,
             aliaRequestId,
             productCreditSnapshot,
+            recoverAfterMs: CHAT_HOLD_RECOVERY_MS,
           });
           if (reservation?.productAllocationId && readSnapshot)
             reservation.refreshProductCreditSnapshot = readSnapshot;
@@ -1064,10 +1124,35 @@ export async function buildChatRequestContext(
     turnAgent.agent.identity.source === 'local' &&
     (await isExternalAgent(turnAgent.agent._id));
 
+  /**
+   * The fallback turn this out-of-credits request may run as, or `null` to refuse it.
+   *
+   * Only the person's own interactive turn qualifies: their session, or a channel that verified it
+   * is them. Voice is spoken and unattended, a machine turn has its own payer, and neither is a
+   * person reading a reply they can act on.
+   */
+  const admitCreditsFallback = async (): Promise<CreditReservation | null> => {
+    if (
+      localAccountId === undefined ||
+      machineTurn !== null ||
+      body.responseMode === 'voice' ||
+      !(isDirectUserSession || req.channelContext?.kind === 'gemie_bot')
+    )
+      return null;
+    try {
+      return await reserveFallbackCredits(localAccountId, deviceHashOf(req, fallbackDay()));
+    } catch (error) {
+      // A budget that cannot be read is a budget that is not there: the person gets the refusal
+      // they always got, never an unmetered turn.
+      log.v1.error({ err: error }, 'Error reserving fallback credits');
+      return null;
+    }
+  };
+
   // Validate credit reservation
   // Only return 402 if reserveCredits explicitly returned null (insufficient credits),
   // not if there was a DB error (original behavior: continue without credits on error)
-  const creditReservation = creditResult.reservation;
+  let creditReservation = creditResult.reservation;
   try {
     /**
      * A local turn arrives here with no reservation and no error, which is
@@ -1084,7 +1169,32 @@ export async function buildChatRequestContext(
     if (!externalTurn && creditResult.window?.exhausted) {
       clearTimeout(globalTimer);
       const window = creditResult.window;
+      // When it resets is kept for the conversation, and may answer it then (ADR 0051).
+      const notice =
+        isDirectUserSession && req.user?.id && window.resetsAt && turnAgent.kind === 'agent'
+          ? await noteUsageLimit({
+              oxyUserId: req.user.id,
+              conversationId,
+              agentId: turnAgent.agent._id,
+              assistantMessageId,
+              messages,
+              source: 'plan_window',
+              resetsAt: window.resetsAt,
+              shape: {
+                stream: body.stream === true,
+                deepResearch: deepResearch === true,
+                voice: body.responseMode === 'voice',
+                personalization,
+                boundToRequest:
+                  host !== undefined ||
+                  Boolean(body.mcpServerId) ||
+                  (Array.isArray(body.skillIds) && body.skillIds.length > 0) ||
+                  Array.isArray(body.tools),
+              },
+            })
+          : undefined;
       const windowError = {
+        ...notice,
         message: `You've reached your ${window.hours}-hour usage limit. It frees up as your earlier messages age out.`,
         type: 'rate_limit_error',
         param: null,
@@ -1122,6 +1232,27 @@ export async function buildChatRequestContext(
         res.status(503).json({ error: unavailable });
       }
       return null;
+    }
+
+    if (
+      !externalTurn &&
+      paidHere &&
+      !creditReservation &&
+      !creditResult.error &&
+      localRuntime === null
+    ) {
+      /**
+       * Out of credits. The person's own interactive turn is answered on the platform-funded
+       * fallback while today's budget holds (`lib/credits-fallback.ts`); a voice call, a machine, a
+       * contact on someone's connected account and a spent budget are refused as ever.
+       */
+      creditReservation = await admitCreditsFallback();
+      if (creditReservation) {
+        body.max_tokens = Math.min(
+          typeof body.max_tokens === 'number' ? body.max_tokens : Number.POSITIVE_INFINITY,
+          CREDITS_FALLBACK_LIMITS.maxOutputTokens,
+        );
+      }
     }
 
     if (
@@ -1224,6 +1355,19 @@ export async function buildChatRequestContext(
     /** The gemie this turn is for: the one it named, or Alia's (`lib/chat/turn-inputs.ts`). */
     const linkedAgent = turnAgent.agent;
 
+    // Another person's gemie is never answered by this person's computer (ADR 0047).
+    if (
+      computerUserId !== null &&
+      !gemieMayUseComputer({
+        requestedAgentId,
+        agentOwnerId: linkedAgent.ownerOxyAccountId,
+        userId: computerUserId,
+      })
+    ) {
+      resolved = resolveDefaultModel();
+      toolsEnabled = body.tool_choice !== 'none';
+    }
+
     // The caller's already verified machine bearer reaches only Oxy inference,
     // which revalidates it and derives the application's payer. Never fall back
     // to Alia's process credential for this lane. An agent turn has no payer of
@@ -1248,24 +1392,34 @@ export async function buildChatRequestContext(
         })
       : null;
 
-    log.v1.info({ provider: resolved.provider, modelId }, 'Using provider');
+    /** The fallback runs on the cheapest level whatever was asked, resolved only once it is admitted. */
+    const creditsFallback = creditReservation?.fallback !== undefined;
+    const fallbackModel = creditsFallback ? resolveFallbackModel() : null;
+
+    log.v1.info(
+      {
+        provider: (fallbackModel ?? resolved).provider,
+        modelId: fallbackModel?.modelId ?? modelId,
+      },
+      'Using provider',
+    );
 
     return {
       body,
       messages,
       conversationId,
       assistantMessageId,
-      reasoningEffort,
+      reasoningEffort: creditsFallback ? null : reasoningEffort,
       responseMode: body.responseMode === 'voice' ? 'voice' : null,
       host,
       personalization,
-      toolsEnabled,
+      toolsEnabled: toolsEnabled && !creditsFallback,
       files: admitted.files,
       earlierFilesInWords: req.channelContext !== undefined,
       featureUses,
-      deepResearch,
-      webSearch,
-      mcpServerId,
+      deepResearch: creditsFallback ? false : deepResearch,
+      webSearch: webSearch && !creditsFallback,
+      mcpServerId: creditsFallback ? null : mcpServerId,
       includeUsage,
       isDirectUserSession,
       personPresent: isDirectUserSession || req.channelContext?.kind === 'gemie_bot',
@@ -1281,8 +1435,9 @@ export async function buildChatRequestContext(
       surfaceApplicationId,
       inferenceServiceToken,
       creditReservation,
-      resolved,
-      modelId,
+      creditsFallback,
+      resolved: fallbackModel ?? resolved,
+      modelId: fallbackModel?.modelId ?? modelId,
       autonomyRuntime,
     };
   } catch (error) {

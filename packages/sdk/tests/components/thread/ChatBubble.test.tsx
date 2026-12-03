@@ -24,8 +24,12 @@ const { hosts, input } = vi.hoisted(() => ({
 
 vi.mock('@oxy.so/bloom/checkbox', async () => await hosts('Checkbox'));
 vi.mock('@oxy.so/bloom/icons/RiCheckboxCircleFill', () => ({ RiCheckboxCircleFill: () => null }));
-vi.mock('@oxy.so/bloom/icons/RiCheckboxBlankCircleLine', () => ({ RiCheckboxBlankCircleLine: () => null }));
-vi.mock('../../../src/components/thread/TurnMenu', () => ({ TurnMenu: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('@oxy.so/bloom/icons/RiCheckboxBlankCircleLine', () => ({
+  RiCheckboxBlankCircleLine: () => null,
+}));
+vi.mock('../../../src/components/thread/TurnMenu', () => ({
+  TurnMenu: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock(
   '../../../src/components/thread/ReplyTargetMarker',
   async () => await hosts('ReplyTargetMarker'),
@@ -33,7 +37,11 @@ vi.mock(
 vi.mock('react-native', async () => ({
   ...(await import('../../support/style-stubs')).reactNativeStyles,
   ...(await hosts('View', 'Pressable', 'Text')),
-  Platform: { get OS() { return input.platform; } },
+  Platform: {
+    get OS() {
+      return input.platform;
+    },
+  },
 }));
 vi.mock('@oxy.so/bloom/dropdown-menu', async () => {
   const items = await hosts('DropdownMenu', 'DropdownMenuTrigger', 'DropdownMenuContent');
@@ -61,7 +69,10 @@ vi.mock('@oxy.so/bloom/chat-composer', async () => {
   const ReactModule = await import('react');
   return {
     ...(await hosts('MessageContextMenu')),
-    ReactionPicker: ({trigger, ...props}: Record<string, unknown> & {trigger?: React.ReactNode}) =>
+    ReactionPicker: ({
+      trigger,
+      ...props
+    }: Record<string, unknown> & { trigger?: React.ReactNode }) =>
       ReactModule.createElement('ReactionPicker', props, trigger),
   };
 });
@@ -88,7 +99,10 @@ vi.mock('../../../src/components/icons/RiMoreDots', () => ({ RiMoreDots: () => n
 vi.mock('../../../src/components/icons/RiReplyLine', () => ({ RiReplyLine: () => null }));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => ({ t: (key: string) => key }) }));
 
-import { MessageSelectionContext, selectionKey } from '../../../src/components/thread/message-selection-context';
+import {
+  MessageSelectionContext,
+  selectionKey,
+} from '../../../src/components/thread/message-selection-context';
 import { ChatBubble } from '../../../src/components/thread/ChatBubble';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -149,16 +163,28 @@ describe('ChatBubble', () => {
     const toggle = vi.fn();
     let renderer!: ReturnType<typeof create>;
     const mountSelected = (checked: boolean) => (
-      <MessageSelectionContext.Provider value={{
-        parts: new Map([[checked ? selectionKey(part) : 'different', part]]), toggle, clear: vi.fn(),
-      }}>
-        <ChatBubble side="reply" selectionPart={part} onReact={vi.fn()}>{'Words'}</ChatBubble>
+      <MessageSelectionContext.Provider
+        value={{
+          parts: new Map([[checked ? selectionKey(part) : 'different', part]]),
+          toggle,
+          clear: vi.fn(),
+        }}
+      >
+        <ChatBubble side="reply" selectionPart={part} onReact={vi.fn()}>
+          {'Words'}
+        </ChatBubble>
       </MessageSelectionContext.Provider>
     );
-    act(() => { renderer = create(mountSelected(false)); });
+    act(() => {
+      renderer = create(mountSelected(false));
+    });
     const overlay = () => renderer.root.find((n) => is(n, 'Checkbox'));
     expect(overlay().props.checked).toBe(false);
-    expect(renderer.root.findAll((n) => is(n, 'View') && n.props.inert && n.props.pointerEvents === 'none')).toHaveLength(1);
+    expect(
+      renderer.root.findAll(
+        (n) => is(n, 'View') && n.props.inert && n.props.pointerEvents === 'none',
+      ),
+    ).toHaveLength(1);
     act(() => overlay().props.onCheckedChange(true));
     expect(toggle).toHaveBeenCalledWith(part);
     act(() => renderer.update(mountSelected(true)));
@@ -226,7 +252,9 @@ describe('ChatBubble', () => {
     'fits a %s bubble with reactions %s to the available turn width',
     (side, reactions, name) => {
       const root = mount(side, { reactions: [...reactions] });
-      const column = root.find((node) => is(node, 'View') && typeof node.props.onLayout === 'function');
+      const column = root.find(
+        (node) => is(node, 'View') && typeof node.props.onLayout === 'function',
+      );
       for (const width of [360, 810]) {
         act(() => column.props.onLayout({ nativeEvent: { layout: { width } } }));
         expect(root.find((node) => is(node, name)).props.lineFitWidth).toBe(width);
@@ -314,15 +342,26 @@ describe('ChatBubble', () => {
   it.each(['web', 'android'])('groups touch actions into one accessible menu on %s', (platform) => {
     input.touch = true;
     input.platform = platform;
-    const onReact = vi.fn(), onReply = vi.fn(), copy = vi.fn(), toggle = vi.fn();
+    const onReact = vi.fn(),
+      onReply = vi.fn(),
+      copy = vi.fn(),
+      toggle = vi.fn();
     const part = { messageId: 'turn', index: 0, text: 'Hello' };
     let renderer: ReturnType<typeof create> | undefined;
     try {
       act(() => {
         renderer = create(
           <MessageSelectionContext.Provider value={{ parts: new Map(), toggle, clear: vi.fn() }}>
-            <ChatBubble side="reply" onReply={onReply} onReact={onReact} selectionPart={part}
-              reactions={['❤️']} menu={[action('copy', copy)]}>Hello</ChatBubble>
+            <ChatBubble
+              side="reply"
+              onReply={onReply}
+              onReact={onReact}
+              selectionPart={part}
+              reactions={['❤️']}
+              menu={[action('copy', copy)]}
+            >
+              Hello
+            </ChatBubble>
           </MessageSelectionContext.Provider>,
         );
       });
@@ -337,7 +376,9 @@ describe('ChatBubble', () => {
       expect(menu.label).toBe('chat.turnActions');
       expect(menu.selectedReaction).toBe('❤️');
       expect(menu.items.map((item: { label: string }) => item.label)).toEqual([
-        'chat.replyToMessage', 'copy', 'chat.selectMessage',
+        'chat.replyToMessage',
+        'copy',
+        'chat.selectMessage',
       ]);
       act(() => {
         menu.onSelect('reply');

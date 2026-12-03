@@ -124,7 +124,13 @@ export function ChatBubble({
   const touchActions =
     touch && onReply
       ? [
-          { key: 'reply', label: t('chat.replyToMessage'), icon: RiReplyLine, onPress: onReply, disabled: false },
+          {
+            key: 'reply',
+            label: t('chat.replyToMessage'),
+            icon: RiReplyLine,
+            onPress: onReply,
+            disabled: false,
+          },
           ...actions,
         ]
       : actions;

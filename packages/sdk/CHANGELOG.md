@@ -1,5 +1,239 @@
 # @gemies/sdk
 
+## 10.15.0
+
+Gemie conversations support streaming replies across multiple bubbles, quoted
+replies, reactions, message selection, polls, contacts and locations. Linked
+agent conversations open from the conversation where they began. The composer
+also exposes direct-call controls for Gemies and a separate voice action for Alia.
+
+The welcome and search suggestions can render from the same Bloom-language
+view on web and Android. Hosts without the compiled view keep the existing
+list. Selection still returns the original suggestion, including templates.
+
+## 10.14.0
+
+### What a coding agent's turn changed, and the way back
+
+A turn that carries a checkpoint (Gemies ADR 0052) shows its changes once, in the "N files changed"
+chip, and not as a step of the work log. The diff viewer now draws a tree of the changed files above
+the diffs, and pressing a file opens its diff. From a checkpointed turn the viewer also offers the
+whole conversation's changes and, where Gemies allows it, reverting to before the turn, after asking.
+
+Two optional host callbacks carry what the SDK cannot ask `/v1` for: `listTurnCheckpoints` and
+`revertTurnCheckpoint`. Without them a turn's diffs still show, from the thread alone. New copy under
+`chat.checkpoints.*` and `chat.fileTree.*`.
+
+## 10.13.0
+
+### A usage limit says when it resets
+
+`UsageLimitDetails` carries `resetsAt` (ISO 8601) and `autoResume`. A model provider's usage limit
+(`details.limitType: 'provider_usage'`, exported as `PROVIDER_USAGE_LIMIT_TYPE`) is now raised as a
+`UsageLimitError` of type `rate_limit` instead of a failed turn. When `autoResume` is true the
+server has kept the message and answers it after the reset, so the send ends `sent` and the message
+stays in the thread rather than going back to the composer. The plan window's `details` and
+`suggestedAction` now also arrive on the open stream.
+
+## 10.11.0
+
+### Error rows name the request
+
+Every error body and stream error frame of the API now carries `traceId`, the id its logs are
+written under (for a chat turn, the same value as the run `reference`). The line under a failed
+turn ends in `Ref <id>` for a refused request too, after the server's message, and for a request
+that failed outside the turn (`Something went wrong! · Ref req_…`). A turn that failed still reads
+`CODE · Ref <reference>`. `failureDetail` (`@gemies/sdk/model`) takes `message` and `traceId`.
+
+## 10.10.0
+
+### Comments on diff lines go with the next message
+
+In the diff viewer, a line number picks its line (a second one, or a drag on the highlighted view,
+covers a run) and takes a comment. The comment shows under its last line and as a chip over the
+composer, and the next message sent carries it: file, lines, the excerpt of the diff and the words.
+Removing the chip (or the note under the line) takes it out. A message may be only comments.
+
+- **How it travels.** No new API: each comment is a `<diff_comment …>` block after the person's
+  words in the message text (`composeTurnText` / `splitTurnText`, exported from
+  `@gemies/sdk/model`). The thread draws a sent comment as a card, not as the block; editing a turn,
+  or a send that fails, gives the comments back as chips. Surfaces that read the raw text of a
+  message see the block.
+- **Draft.** Comments live in the composer draft (`ComposerDraft.diffComments`), per account and
+  conversation, in memory like the rest of it. `EditedTurn` now needs `diffComments`.
+- **Renderers.** `GemiePatchViewProps` gains `annotations` (what to draw under which line),
+  `selection` and `onSelectLines`. A host renderer that ignores them draws as before and takes no
+  comments.
+- **Composer.** `GemieComposer` takes `diffComments` and `onRemoveDiffComment`.
+- Read-only threads (a shared conversation, one between gemies) take no comments.
+- Find in the conversation and the list of turns read a sent comment as its card does (file name and
+  words), not as the block.
+- `processMessage` reads a message once: text full of unclosed `[TAG` markers no longer takes
+  quadratic time. A tag whose attributes hold a `[` is now left as written.
+- New words: `chat.diffComments.*` (en, es).
+
+## 10.9.0
+
+### Find, jump to a turn, and where a follow-up is
+
+- **Find in the conversation.** `GemieChatState.openFind` (⌘F on a Mac, Ctrl+F elsewhere on web)
+  opens a bar that searches the words the loaded messages show, whatever their case or accents,
+  starting on the newest match. Enter goes to the one above, Shift+Enter below, Escape closes. The
+  current match is outlined and scrolled to, above the mounted window too. History not paged in yet
+  is not searched, and the bar says so; `openSearch` still searches a whole thread on the server.
+  While a chat on screen offers find, the browser's own does not open (it cannot see unmounted rows).
+- **Jump to a turn.** `GemieChatState.openTurns` lists the questions, newest first, and a thread of
+  six turns or more has a button for it at its edge.
+- **Where a follow-up is.** A line over the composer says when a new conversation's first message is
+  waiting to be sent, and when a reply to a waiting agent is on its way. `GemieComposer` takes it as
+  `followUp`, and `ApprovalActions` gained `steering`.
+- A shared (`readOnly`) conversation's replies can be copied.
+- The thread's search and the new panels open under the floating header rather than behind it.
+- New words: `chat.find.*`, `chat.followUp.*`, `chat.turns.*` (en, es). A host with its own `t`
+  adds them.
+
+## 10.8.0
+
+### A plan to keep, and a question answered by keyboard
+
+The plan card (`PlanPreviewCard`) folds away and back (remembered while the card is mounted), copies
+its plan as Markdown, and downloads it as a `.md` file (the share sheet on a phone). New words:
+`planCard.*` (en, es). `deliverMarkdownFile` is now exported from `@gemies/sdk/runtime`, for a host
+that hands a Markdown document of its own to the person.
+
+On web the question card (`QuestionCard`) is a full keyboard flow:
+
+- It takes the focus when it appears and nothing else holds it. From an empty composer, ↑ moves into
+  it.
+- ↑ and ↓ (and Home, End) move between the answers. Enter, Space and the digits pick, as before.
+- ⌘/Ctrl+Enter is Next, or Done on the last question.
+- Escape dismisses it, as its corner button does. In a free-text field with something typed, the
+  first Escape only leaves the field.
+- A held key counts once. After a keyboard answer or dismissal the focus returns to the composer;
+  after a tap or a click it is left alone.
+
+Touch and pointer behave as before. `QuestionCard` takes `autoFocus`, `onReturnFocus` and a `ref`
+(`QuestionCardHandle`), and `GemieComposerQuestions` takes `autoFocus`; `GemieChatContent` sets it
+while its chat is on screen.
+
+## 10.7.0
+
+### A turn is sent once
+
+Every chat turn request now carries an `Idempotency-Key` equal to the turn's own id, the id the
+server already names the turn by. A request that reaches the API twice (a replay after a token
+refresh, a dropped response, a retry through another instance) starts the turn once. When the server
+answers the second one from its receipt (`Idempotency-Replayed: true`), the SDK resumes the first
+request's stream (`GET /v1/chat/turns/:turnId/stream`, 10.3.0) from its beginning. If that stream
+cannot be followed to its end, the person's message is kept and no Retry is offered, since it would
+send the message again. Requires the API of ADR 0049, which lists the header in CORS and answers
+the replay.
+
+## 10.6.0
+
+`isDeviceModelId` also accepts `computer/<model>`, the ChatGPT on the person's own computer that
+Gemies lists with their device models when it is switched on and its daemon is connected: it is
+kept as the choice while connected and replaced by `auto` when it is not, like a `local/` model.
+
+## 10.5.0
+
+### A coding agent's work, as one row, with a command's output
+
+A turn in which a coding agent on the person's computer (Codex, Claude Code, OpenCode) used tools
+now draws ONE work row, "Worked for 12s · 5 steps", closed until pressed (`AgentWork`; the pure
+model is `buildAgentWork`, exported from `@gemies/sdk/model`). Open, each step is a line: its glyph,
+what it is (the command, the path), where it stands (running, done, failed, declined, stopped) and
+how long it took. Domain cards (weather, charts…) and a model's own tools draw as they did; only an
+external agent's steps (`ext_…` call ids) are grouped.
+
+A command's line opens to its output (`CommandOutput`): monospace, terminal escapes removed, tail
+following with "Jump to latest" once the reader scrolls up, "Earlier output not shown" when it was
+cut to its tail, and Copy. A running command's output is followed live on the new realtime topic
+`step-output:<conversation>:<call>` (`useStepOutput`, the `step.output` signal) **only while its line
+is open**; a closed line receives its status alone, and a finished command shows the output stored
+with it, so it reads the same after a reload.
+
+`useRealtimeTopic` takes the signal `type` it listens for (default `agent.activity`). Needs an API
+that carries command output (this release's `@alia/api`); against an older API the steps are drawn
+without output. New words: `work.*` (en, es).
+
+An edit step whose call carries the files it changed opens the diff viewer (10.2.0) on that step's
+files; the turn's "N files changed" chip stays, opening it on all of them.
+
+## 10.4.0
+
+### Richer answers to a coding CLI's permission questions
+
+A coding CLI (ADR 0043 §5) asks to run something on the person's computer and the turn waits. The
+question now offers more than allow and deny, and shows in two places that answer together.
+
+- **Decisions.** `ApprovalDecision` is `allow`, `allow_session` (this tool on this exact path or
+  URL, for the rest of the conversation's session; offered only where the server can scope it, so
+  not for shell commands today), `deny` and `cancel` (deny, and stop the turn).
+  A denial can carry `feedback`, words the agent is told. When the agent supplies its own options
+  (`ApprovalOption`), their ids and labels are shown and sent back unchanged (`optionId`); the
+  built-in ones are named in English and Spanish (`chat.approval.option.*`). Every question can be
+  declined.
+- **In the thread and above the composer.** The timeline's card lists the answers; the composer docks
+  a compact `ApprovalBar` (who is waiting, what they would run, the answers), and on web `Y` approves,
+  `A` allows for the session and `N` declines, once per press, only on the chat on screen and except
+  while typing. Both answer through
+  one `useApprovalActions`, so an answer is sent once however many places show the question.
+- **A reply declines.** While a question waits, text typed in the composer and sent declines it and
+  goes to the agent as the feedback. The field's placeholder and the bar say so; Stop gives way to
+  send while there are words to send, and comes back when there are none.
+- **Nothing stays open.** When a turn ends — answered, stopped, failed, the connection lost — every
+  question still waiting is settled (`ended`, or `cancel` when the person stopped it), so no card
+  stays pressable for a request nobody waits on. A question answered by the person's earlier
+  "allow for this session" reads as such (`auto`).
+- **Host.** `onApprovalDecision(requestId, agentId, decision, details?)` takes the wider decision
+  and `{ optionId, feedback }`; it rejects with `ApprovalExpiredError` for a question no longer open
+  (a 404, or a 409 for one answered differently elsewhere). New optional `listApprovalGrants` and
+  `revokeApprovalGrant` let the thread list what was allowed for the session and take each back;
+  without them nothing is listed. A host written against 10.3 keeps compiling and carries the wider
+  decisions to Gemies as they are; it forwards no `details` until it takes them.
+- `chat.approval.allow` and `chat.approval.deny` are gone (use `chat.approval.option.allow` and
+  `chat.approval.option.deny`); `stillPending` is gone, since a new turn starts with none.
+
+## 10.3.0
+
+### Chat streams resume after a dropped connection
+
+When the connection that carries a turn drops (a network switch, a sleeping tab, a proxy closing an
+idle socket), `useConversationStream` no longer fails the turn. The server numbers every frame of a
+turn (the SSE `id:`) and keeps the newest ones; the client remembers the last number it applied and,
+on a stream that ends without `[DONE]` or fails mid-read, reconnects to
+`GET /v1/chat/turns/:turnId/stream` with exponential backoff and jitter and carries on. A frame it
+already has is dropped by its number, so a delta is applied once. When the server cannot replay what
+was missed (the cursor is older than its buffer, or the turn finished meanwhile) it sends one
+`alia.snapshot` of the turn instead, which the client applies idempotently over the reply it is
+drawing. The turn is failed only once the resume is refused or its attempts are spent, and then as a
+cut stream always was: `hasUsableStreamOutput` decides whether the person keeps an answer.
+
+A server that does not number its frames is read exactly as before. Nothing is added to the public
+API: the reconnect lives inside the hook.
+
+## 10.2.0
+
+### The files an agent changed, as a diff
+
+A turn in which an external agent (Claude Code, Codex, OpenCode) edited files now ends with a
+"N files changed +X −Y" chip under it, and the chip opens a viewer: one section per file with its
+`+`/`−` counts, folding on its own and all at once, copying its path, with a choice of unified or
+split layout where the host's renderer has both, and line wrapping. The patches come from the edit
+call's tool result (`changes`, one standard `diff --git` patch per file, made by the server from
+whatever each CLI recorded). A file with no patch says why: binary, too large to keep, or never
+recorded by the agent.
+
+The SDK draws a patch itself, as numbered monospace lines with the added and removed ones tinted,
+on every platform, a page of 400 lines at a time. A host that wants more passes `fileDiffRenderer`
+to `GemieChatContent` (`{ PatchView, layouts }`, typed `GemieFileDiffRenderer`): the Gemies web app
+brings `@pierre/diffs`, with syntax highlighting in a worker pool and a split layout, which the SDK
+does not depend on. `PatchLines` is exported as the fallback for a host's own renderer while it loads.
+
+`@gemies/sdk/model` carries the data side: `fileChangesOf`, `turnFileChanges`, `fileChangeTotals`
+and `patchLines`.
+
 ## 10.1.0
 
 ### `@gemies/sdk/ask/lean`

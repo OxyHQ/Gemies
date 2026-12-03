@@ -66,12 +66,22 @@ no account.
   Settings starts a conversation with the agent in a folder (`external_agent_sessions`); the daemon
   works only inside the folder it was paired in or one allowed locally with `gemies allow`, symlinks
   resolved. A session begun in a terminal can be continued (`GET …/terminal-sessions`). The tools the
-  CLI uses show in the conversation as steps (`activity`), and Claude Code's permission questions are
-  answered there (`approval-request` → card → `POST …/approvals/:requestId`); Codex keeps its sandbox.
+  CLI uses show in the conversation as one work log of steps (`activity`; a command's output, bounded,
+  streams while its step is open — ADR 0043 §5), the files an edit changed as a diff viewer
+  (a standard patch per file made by `lib/external-agents/file-changes.ts`, from what the CLI recorded:
+  Claude Code's patch and texts, Codex's paths and kinds only) whose lines take comments for the next
+  message (ADR 0043 §5), and Claude Code's permission questions are
+  answered there (`approval-request` → card and composer bar → `POST …/approvals/:requestId`, with approve, allow for the session, decline with feedback, or stop; ADR 0043 §5); Codex keeps its sandbox.
 - **Its tools over MCP (ADR 0039).** `POST /mcp/agents/:id`, opened by that credential, serves
   what `ToolPipeline.forUser` builds for its owner from its grants (connected accounts, the web…),
   without Oxy apps, hosted inference or a memory of Gemies'. The daemon hands it to each run of
   the CLI as the MCP server `gemies`; its editor shows the connected accounts it may use.
+
+- **ChatGPT on your computer is a connection, not a gemie (ADR 0047).** `gemies connect <code> --cli
+  chatgpt` signs in with ChatGPT on that computer and serves the person's OWN one-to-one chat turns
+  with their own plan. The link has no `agents` row, so no room, task or `agent-turn` can name it.
+  Behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default); consent to background use is recorded on the
+  link and toggled in Settings; a turn it cannot answer falls back to the Gemies model with a notice.
 
 ### An app's agent is an ordinary agent (ADR 0020)
 
@@ -645,7 +655,7 @@ nested: it can write to nobody, so A can write to B and B cannot start a chain o
 When Alia is either side, her turn only reads: the base identity, the person's Oxy apps at
 `read_only`, no connector that acts and never her memory.
 
-Each chain is bounded — `GEMIE_CHAIN_MAX_MESSAGES` (8) and `GEMIE_CHAIN_MAX_TOKENS` (120 000) — and
+Each chain is bounded — 8 messages and 120 000 tokens (`DEFAULT_GEMIE_CHAIN_BOUNDS`) — and
 once another exchange would not fit, the gemie that wrote is told to tell the person what it has.
 
 `lib/__tests__/capability-grants.test.ts` is what says the vocabulary is wired:

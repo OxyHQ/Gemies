@@ -4,6 +4,7 @@ import type {
   ChatTurn,
   ExternalActivity,
   ExternalApprovalEvent,
+  ExternalCheckpoint,
 } from '../../domain/external-agent.js';
 import { createReplyBubbleNormalizer, REPLY_BUBBLE_INSTRUCTIONS } from '../chat/reply-bubbles.js';
 import { log } from '../logger.js';
@@ -38,6 +39,7 @@ export async function runExternalAgentTurn(input: {
   onTextDelta?: (text: string) => void;
   onActivity?: (activity: ExternalActivity) => void;
   onApproval?: (event: ExternalApprovalEvent) => void;
+  onCheckpoint?: (checkpoint: ExternalCheckpoint) => void;
   timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<ExternalTurnResult> {
@@ -61,6 +63,7 @@ export async function runExternalAgentTurn(input: {
       ...(input.onTextDelta ? { onDelta: live ? write : input.onTextDelta } : {}),
       ...(input.onActivity ? { onActivity: input.onActivity } : {}),
       ...(input.onApproval ? { onApproval: input.onApproval } : {}),
+      ...(input.onCheckpoint ? { onCheckpoint: input.onCheckpoint } : {}),
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
       ...(input.signal ? { signal: input.signal } : {}),
     });

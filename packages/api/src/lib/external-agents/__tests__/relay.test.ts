@@ -20,6 +20,10 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   markExternalLinkConnected: async () => undefined,
 }));
 
+import {
+  EXTERNAL_OUTPUT_FRAME_CHARS,
+  type ExternalActivity,
+} from '../../../domain/external-agent.js';
 import { hashExternalAgentCredential } from '../credential.js';
 import {
   disconnectExternalAgent,
@@ -101,7 +105,11 @@ describe('external agent relay', () => {
   it('opens a live link with its own credential and reports presence', async () => {
     const { frames } = await connect();
     await waitFor(() => frames.length > 0);
-    expect(frames[0]).toEqual({ type: 'auth-ok', agentId: 'agent-1', features: ['approvals'] });
+    expect(frames[0]).toEqual({
+      type: 'auth-ok',
+      agentId: 'agent-1',
+      features: ['approvals', 'checkpoints'],
+    });
     expect(await isExternalAgentReachable('agent-1')).toBe(true);
   });
 
@@ -144,7 +152,7 @@ describe('external agent relay', () => {
     expect(await firstFrame({ token: 'tok-nate', agentId: 'legacy' })).toEqual({
       type: 'auth-ok',
       agentId: 'legacy',
-      features: ['approvals'],
+      features: ['approvals', 'checkpoints'],
     });
   });
 
@@ -273,6 +281,90 @@ describe('external agent relay', () => {
     ]);
   });
 
+  it('carries the patch of the files an edit changed, normalised, on the call that finishes', async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const seen: ExternalActivity[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      cwd: '/work/app',
+      onActivity: (a) => seen.push(a),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const send = (activity: unknown) =>
+      ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
+    const edit = {
+      id: 'e',
+      tool: 'Edit',
+      summary: 'a.ts',
+      diff: '@@ -1,2 +1,2 @@\n a\n-b\n+c\n',
+      changes: [{ path: '/work/app/src/a.ts', operation: 'update' }],
+    };
+    // A call still running has no final patch; the one that finishes does.
+    send({ ...edit, status: 'running' });
+    send({ ...edit, status: 'done' });
+    send({ id: 'f', tool: 'Edit', status: 'done', changes: 'not a list' });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+    expect(seen).toEqual([
+      { id: 'e', tool: 'Edit', summary: 'a.ts', status: 'running' },
+      {
+        id: 'e',
+        tool: 'Edit',
+        summary: 'a.ts',
+        status: 'done',
+        changes: [
+          {
+            path: 'src/a.ts',
+            operation: 'update',
+            binary: false,
+            additions: 1,
+            deletions: 1,
+            patch:
+              'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n',
+          },
+        ],
+      },
+      { id: 'f', tool: 'Edit', status: 'done' },
+    ]);
+  });
+
+  it('carries a command’s output and exit code, bounded, and drops what is not text or a number', async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const seen: unknown[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      onActivity: (a) => seen.push(a),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const send = (activity: unknown) =>
+      ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
+    send({ id: 'a', tool: 'Bash', status: 'running', outputDelta: 'PASS\n' });
+    send({
+      id: 'a',
+      tool: 'Bash',
+      status: 'error',
+      output: `${'x'.repeat(EXTERNAL_OUTPUT_FRAME_CHARS)}END`,
+      exitCode: 1,
+    });
+    send({ id: 'b', tool: 'Bash', status: 'done', outputDelta: 42, output: '', exitCode: 1.5 });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+    expect(seen[0]).toEqual({ id: 'a', tool: 'Bash', status: 'running', outputDelta: 'PASS\n' });
+    const last = seen[1] as { output: string; exitCode: number };
+    expect(last.output).toHaveLength(EXTERNAL_OUTPUT_FRAME_CHARS);
+    expect(last.output.endsWith('END')).toBe(true);
+    expect(last.exitCode).toBe(1);
+    expect(seen[2]).toEqual({ id: 'b', tool: 'Bash', status: 'done' });
+  });
+
   it('surfaces a permission question and its closing, validated, and carries the answer to the daemon', async () => {
     const { ws, frames } = await connect();
     await waitFor(() => frames.length > 0);
@@ -304,7 +396,7 @@ describe('external agent relay', () => {
     send({ type: 'approval-resolved', turnId, requestId, decision: 'whatever' });
     await waitFor(() => events.length === 2);
 
-    answerExternalApproval('agent-1', requestId, 'allow');
+    answerExternalApproval('agent-1', requestId, { decision: 'allow' });
     await waitFor(() => frames.some((f) => f.type === 'approval'));
     expect(frames.find((f) => f.type === 'approval')).toEqual({
       type: 'approval',
@@ -320,6 +412,59 @@ describe('external agent relay', () => {
     ]);
   });
 
+  it("passes the agent's own options through and tells the daemon what the person chose", async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const events: unknown[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      onApproval: (e) => events.push(e),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const requestId = '11111111-2222-4333-8444-555555555555';
+    ws.send(
+      JSON.stringify({
+        type: 'approval-request',
+        turnId,
+        requestId,
+        tool: 'Bash',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        options: [
+          { id: 'opt-1', kind: 'allow', label: 'Run it' },
+          { id: 'opt-2', kind: 'nonsense', label: 'Dropped' },
+          { id: 'opt-3', kind: 'deny' },
+        ],
+      }),
+    );
+    await waitFor(() => events.length === 1);
+    expect(events[0]).toMatchObject({
+      options: [
+        { id: 'opt-1', kind: 'allow', label: 'Run it' },
+        { id: 'opt-3', kind: 'deny' },
+      ],
+    });
+
+    answerExternalApproval('agent-1', requestId, {
+      decision: 'deny',
+      outcome: 'cancel',
+      optionId: 'opt-3',
+      feedback: 'Not in this repo',
+    });
+    await waitFor(() => frames.some((f) => f.type === 'approval'));
+    expect(frames.find((f) => f.type === 'approval')).toEqual({
+      type: 'approval',
+      requestId,
+      decision: 'deny',
+      outcome: 'cancel',
+      optionId: 'opt-3',
+      feedback: 'Not in this repo',
+    });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+  });
   it('fails a turn when the daemon reports an error', async () => {
     const { ws, frames } = await connect();
     await waitFor(() => frames.length > 0);

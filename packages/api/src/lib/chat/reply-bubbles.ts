@@ -168,15 +168,15 @@ function keepToolMarkup(budget: BubbleBudget) {
 }
 
 /** Converts reply markup before any SSE, room publishing, or transcript storage consumes text. */
-export function replyBubbleTransform(
+export function replyBubbleTransform<Tools extends ToolSet = ToolSet>(
   options: { preserveToolMarkup?: boolean } = {},
-): StreamTextTransform<ToolSet> {
+): StreamTextTransform<Tools> {
   const budget: BubbleBudget = { breaks: 0, hasText: false };
   const normalizer = options.preserveToolMarkup ? keepToolMarkup : createReplyBubbleNormalizer;
   return () => {
     type Delta = Extract<TextStreamPart<ToolSet>, { type: 'text-delta' }>;
     let active: { delta: Delta; text: ReturnType<typeof normalizer> } | undefined;
-    const finish = (controller: TransformStreamDefaultController<TextStreamPart<ToolSet>>) => {
+    const finish = (controller: TransformStreamDefaultController<TextStreamPart<Tools>>) => {
       if (!active) return;
       const text = active.text.finish();
       if (text) controller.enqueue({ ...active.delta, text });

@@ -13,14 +13,6 @@ import apiClient from '@/shared/api/client';
 import { queryKeys } from '@/shared/api/query-keys';
 import { useAuthQuery } from '@/shared/api/create-query';
 
-export interface CreditPackage {
-  id: string;
-  name: string;
-  credits: number;
-  price: number;
-  currency: string;
-}
-
 interface PlanFeatureItem {
   label: string;
   description?: string;
@@ -86,27 +78,6 @@ export interface Transaction {
   description?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-// ======================
-// Credit Packages
-// ======================
-
-async function fetchPackages(): Promise<CreditPackage[]> {
-  const response = await apiClient.get('/billing/packages');
-  return response.data.packages;
-}
-
-export function useCreditPackages() {
-  const { isAuthenticated } = useOxy();
-
-  return useQuery({
-    queryKey: queryKeys.billing.packages,
-    queryFn: fetchPackages,
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    retry: 2,
-    enabled: isAuthenticated,
-  });
 }
 
 // ======================
@@ -206,63 +177,6 @@ export function useTransactions(limit: number = 20, offset: number = 0) {
 // ======================
 // Checkout
 // ======================
-
-export function useCreateCheckout() {
-  return useMutation({
-    mutationFn: async ({
-      packageId,
-      successUrl,
-      cancelUrl,
-    }: {
-      packageId: string;
-      successUrl: string;
-      cancelUrl: string;
-    }) => {
-      const response = await apiClient.post('/billing/checkout/credits', {
-        packageId,
-        successUrl,
-        cancelUrl,
-      });
-      return response.data;
-    },
-  });
-}
-
-export function useCreateCustomCheckout() {
-  return useMutation({
-    mutationFn: async ({
-      credits,
-      successUrl,
-      cancelUrl,
-    }: {
-      credits: number;
-      successUrl: string;
-      cancelUrl: string;
-    }) => {
-      const response = await apiClient.post('/billing/checkout/custom-credits', {
-        credits,
-        successUrl,
-        cancelUrl,
-      });
-      return response.data;
-    },
-  });
-}
-
-export interface CreditPriceInfo {
-  pricePerCreditCents: number;
-  minCredits: number;
-  maxCredits: number;
-}
-
-export function useCreditPrice() {
-  return useAuthQuery<CreditPriceInfo>(
-    queryKeys.credits.price,
-    '/billing/credit-price',
-    undefined,
-    { staleTime: 600_000 },
-  );
-}
 
 interface ProductCheckoutConfig {
   productId: string | null;

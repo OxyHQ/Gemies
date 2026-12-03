@@ -21,7 +21,13 @@ import {
   stopCreditReconciliation,
 } from './lib/credit-reconciliation.js';
 import { isTriggerLeader } from './lib/trigger-engine.js';
-import { operationalMetrics, stopOperationalMetrics } from './lib/observability/metrics.js';
+import {
+  observabilityExportFailed,
+  operationalMetrics,
+  stopOperationalMetrics,
+} from './lib/observability/metrics.js';
+import { traceRequests } from './lib/observability/request-trace.js';
+import { startRuntimeMonitor, stopRuntimeMonitor } from './lib/observability/runtime-monitor.js';
 import {
   startOperationalGauges,
   stopOperationalGauges,
@@ -52,6 +58,7 @@ import mcpRouter from './routes/mcp.js';
 import externalAgentToolsRouter from './routes/external-agent-tools.js';
 import toolsProxyRouter from './routes/tools-proxy.js';
 import billingRouter from './routes/billing.js';
+import creditPacksRouter from './routes/credit-packs.js';
 import organizationRouter from './routes/organization.js';
 import catalogueRouter from './routes/catalogue.js';
 import localRuntimesRouter from './routes/local-runtimes.js';
@@ -106,6 +113,8 @@ const app = express();
 // hostname, behind Cloudflare too; a forged X-Forwarded-For is never believed.
 // Set before any middleware so everything after it sees the same address.
 app.set('trust proxy', oxyTrustProxy);
+// First of all middleware: every request gets its id and span, and every error body carries the id.
+app.use(traceRequests());
 // Local dev default only — ECS injects PORT explicitly (oxy-infra
 // terraform-uswest2/app-services-realtime.tf sets it to 3001). 4150 is the main
 // API's slot in Alia's 4150-4159 block of the per-app port map, so several Oxy
@@ -130,6 +139,7 @@ const activity = startEcosystemTraffic({
   baseURL: process.env.OXY_API_URL || 'https://api.oxy.so',
   workloadCredentials: createAwsWorkloadCredentialProvider(),
   deployedOnly: true,
+  onError: (error) => observabilityExportFailed('activity', error),
 });
 app.use(activity.observeHttp);
 
@@ -182,6 +192,9 @@ app.use(
       'X-Signature',
       'X-Session-Id',
       'X-Device-Info',
+      // The client's id for one action, reused on every retry of it (ADR 0049). Unlisted, a
+      // browser's preflight refuses every SDK turn that carries it.
+      'Idempotency-Key',
       ...OXY_TELEMETRY_REQUEST_HEADERS,
       // The Oxy-signed app assertion the SDK sends beside the session
       // (ADR 0045, lib/app-surface.ts). Unlisted, a browser's preflight
@@ -190,8 +203,9 @@ app.use(
     ],
     // A deprecation header a browser client cannot read is not a signal. Without
     // this, `Deprecation`, `Sunset` and `Link` are stripped from every
-    // cross-origin response before the SDK ever sees them.
-    exposedHeaders: ['Deprecation', 'Sunset', 'Link'],
+    // cross-origin response before the SDK ever sees them. `Idempotency-Replayed` is how the SDK
+    // learns a request was answered from a receipt (ADR 0049), and is no use to it unread.
+    exposedHeaders: ['Deprecation', 'Sunset', 'Link', 'Idempotency-Replayed'],
     // Without it a browser keeps a preflight for 5 s, so every bearer request to /v1 went out
     // twice. Two hours is Chrome's ceiling; the internal routes send the same (createOxyCors).
     maxAge: 7200,
@@ -359,6 +373,7 @@ app.use('/channel-bots', channelBotsRouter);
 app.use('/mcp/agents', externalAgentToolsRouter);
 app.use('/mcp', mcpRouter);
 app.use('/tools', toolsProxyRouter);
+app.use('/billing/credit-packs', creditPacksRouter);
 app.use('/billing', billingRouter);
 app.use('/organization', organizationRouter);
 // Outside `/v1` on purpose: ADR 0004 keeps that surface frozen at the routes it
@@ -494,6 +509,7 @@ server.listen(PORT, '0.0.0.0', () => {
    * The predicate is consulted per tick, so leadership changing mid-process
    * moves the sweep with it.
    */
+  startRuntimeMonitor(operationalMetrics);
   startExpirySweeper(isTriggerLeader);
   startCreditReconciliation(isTriggerLeader);
 
@@ -615,6 +631,7 @@ const shutdown = async (signal: string) => {
     stopSpeechClipSweeper();
     stopOxyFileSync();
     stopOperationalGauges();
+    stopRuntimeMonitor();
     stopOperationalMetrics();
 
     // Close the Postgres pool last: it is the store every ported route reads, so

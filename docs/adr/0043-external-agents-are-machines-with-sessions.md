@@ -44,8 +44,49 @@ prompt and a new gemie in the sidebar.
    kept no session for the conversation. Two places writing to one session at once is not prevented.
 5. **The CLI's work is shown, and its permissions asked, in the conversation.**
    - The daemon reports each tool the CLI uses as `activity` frames, started and finished, with a short
-     target (path, command, pattern) and never contents or output. The 1:1 turn writes them as tool
-     calls and results, the frames every tool uses, and stores them beside the answer.
+     target (path, command, pattern). A file's contents travel only as the record of an edit, on the
+     report that finishes it (below). The 1:1 turn writes them as tool calls and results, the frames
+     every tool uses, and stores them beside the answer.
+   - **The files an edit changed are shown as a diff.** The finishing `activity` of an edit may carry
+     `diff` (the patch of the whole edit, in whatever form the CLI recorded it: a full `diff --git`
+     patch, bare `@@` hunks, a multi-file patch with `Index:` lines, or an added or deleted file's
+     raw contents) and `changes` (`path`, `oldPath`, `operation`, and the file's text `before` and
+     `after` when the CLI recorded it). The server turns them into one standard `diff --git` patch
+     per file with its `+`/`-` counts (`lib/external-agents/file-changes.ts`) and stores them in the
+     tool result's `changes`, which the conversation draws as a "N files changed" chip opening the
+     diff viewer. Bounded: 100 files, 120 000 characters a patch and 400 000 an activity, beyond
+     which a file keeps its counts and says its patch was left out. The server accepts this from any
+     daemon and does nothing until one sends it: a daemon that predates it reports none and the chip
+     simply does not show.
+   - **What `@gemies/cli` sends (1.8.0)** is what each CLI's event stream records, never read from
+     disk or worked out by the daemon, so the CLIs differ:
+     - Claude Code (`Edit`, `Write`, `NotebookEdit`) records its patch (sent as bare `@@` hunks,
+       with leading tabs written as spaces, as Claude Code records them) and the file's text before
+       and, for `Write`, after; a notebook records only before and after. An `Edit` that created a
+       file is recorded like an edit of an empty one, so it reads as `update`. A text over the
+       1 000 000 characters the server reads is not sent.
+     - Codex (`exec --json`) records only each file's path and kind: the chip lists the files, with
+       no patch and no counts. A moved file is an `update` at its old path. A failed or declined
+       change reports none, since its list is what was proposed.
+     - OpenCode is run as `opencode run`, which prints only its answer: no activity at all.
+     There is no switch: the daemon sending these fields is what turns the chip on. The texts reach
+     Gemies, which keeps only the patch it makes of them.
+   - **A change takes comments, which are the next message's own text** (amendment 2026-12-03).
+     In the diff viewer a person comments on a line or a run of lines. Until sent, the comments are
+     part of the composer's draft, in memory. Sent, each is a `<diff_comment>` block after the
+     person's words (file, line numbers, the excerpt of the diff, the comment), so whatever answers,
+     an external agent or a gemie, reads them with no new API, store or message part, and the
+     conversation reads the blocks back to draw them as cards and to give them back as chips on an
+     edit or a failed send (`packages/sdk/src/runtime/thread/diff-comments.ts`).
+   - **A command's output is carried too, bounded** (amendment 2026-12-03). An `activity` frame may
+     carry `outputDelta` (what the command printed since the last frame), `output` (its whole output,
+     once it ends) and `exitCode`. The server keeps the TAIL of each step's output (32 KiB, and 256 KiB
+     across a turn), stores it with the step's result (`output`, `outputTruncated`, `exitCode`,
+     `durationMs`) and coalesces it into `step.output` signals on the step's realtime topic
+     (`step-output:<conversation>:<call>`, `docs/realtime.mdx`). The conversation follows a step's
+     topic only while the person has the step open: a collapsed step costs the connection nothing but
+     its status, and a finished one reads from what was stored. The thread draws a turn's steps as one
+     work log (`AgentWork`, `@gemies/sdk`).
    - **Claude Code's permission questions are answered in the conversation.** The daemon runs an MCP
      server on the loopback, one path and one token per run, and names it `--permission-prompt-tool`.
      A question goes to Gemies as `approval-request` over the daemon's WebSocket (not an HTTP request
@@ -57,6 +98,30 @@ prompt and a new gemie in the sidebar.
      not the retired `alia.approval_*` of ADR 0020 §3, which stays in force: no agent of Gemies asks
      the person for approval through this event. Gemies action approvals use [ADR 0044](./0044-action-approvals.md). This is the third-party CLI's own question to its own
      user about their own computer: not an Oxy grant, consent or "reauthorise".
+   - **The answers (amended 2026-12-03).** A question offers `allow` (once), `allow_session` (this
+     tool on this exact path or URL, for the rest of the conversation's session), `deny` (with
+     optional `feedback` words for the agent) and `cancel` (deny and stop the turn). When the agent
+     supplies its own options, their ids and labels pass through unchanged and come back as
+     `optionId`; built-in labels are translated by the app. Every question can be declined, and
+     `allow_session` is only offered where it can be scoped safely: a conversation, a tool whose
+     request one path or URL names completely (`Edit`, `MultiEdit`, `Write`, `Read`, `WebFetch`),
+     and a summary that arrived exactly. **Never a shell command today:** the daemon cuts its summary
+     at 160 characters and collapses whitespace, newlines included, so different commands arrive
+     alike and an allowance for one would let another through unasked. Allowing commands needs the
+     daemon to send an exact identity of what it asks. The daemon is told only `allow` or `deny` in `decision`; what the
+     person chose, their option and their words ride beside it (`outcome`, `optionId`, `feedback`),
+     which a daemon that predates them ignores, so an old daemon still gets the right yes or no.
+   - **Questions are kept, answers are checked, and nothing stays open.** Each question is a row
+     (`external_approval_requests`) from the moment it is asked, so an answer is validated against
+     the options it offered, the same answer sent twice is one answer (a different one is `409`), and
+     a question that is no longer open answers `404`. A turn that ends, however it ends, closes what
+     it left waiting and says so on the stream (`alia.cli_permission_resolved`, `ended`), and the app
+     closes any card still waiting when the stream ends. A session allowance
+     (`external_approval_grants`) is scoped to the agent, the conversation, the tool and the target,
+     ends after 8 hours or when its agent's link is revoked, is listed
+     (`GET …/approval-grants?conversationId=`) and revoked (`DELETE …/approval-grants/:id`), and a
+     question it covers is answered without asking, shown as such. While a question waits, a reply
+     typed in the composer declines it and is sent as the feedback.
    - **Codex has no such hook** in `codex exec`; it keeps `sandbox_mode` (ADR 0031). `codex app-server`
      would be the way in.
 6. **The daemon is Gemies'.** It is `@gemies/cli`, binary `gemies` (`connect`, `status`, `disconnect`,

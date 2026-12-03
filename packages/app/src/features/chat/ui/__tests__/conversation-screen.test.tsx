@@ -16,6 +16,7 @@ const world = vi.hoisted(() => ({
   globalLevel: 'high',
   setGlobalLevel: vi.fn(),
   ghostMode: false,
+  creditsFallback: false,
   authenticated: true,
   signIn: vi.fn(() => Promise.resolve()),
   title: undefined as string | undefined,
@@ -100,6 +101,12 @@ vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 34, left: 0, right: 0 }),
 }));
+vi.mock('@/features/billing/runtime/credits-fallback', () => ({
+  useCreditsFallbackNotice: () => world.creditsFallback,
+}));
+vi.mock('@/features/billing/ui/credits-fallback-banner', () => ({
+  CreditsFallbackBanner: () => React.createElement('CreditsFallbackBanner'),
+}));
 vi.mock('@/features/billing/ui/usage-limit-dialog', () => ({
   UsageLimitDialog: (props: object) => React.createElement('UsageLimitDialog', props),
 }));
@@ -174,6 +181,10 @@ vi.mock('@/shared/platform/useColorScheme', () => ({
   useColorScheme: () => ({ isDarkColorScheme: true }),
 }));
 vi.mock('@/shared/platform/use-screen-on-show', () => ({ useScreenOnShow: () => true }));
+// The web's drawing of a patch needs the DOM and web workers: only its hand-over is under test here.
+vi.mock('@/features/chat/ui/diff/file-diff-renderer', () => ({
+  fileDiffRenderer: { layouts: ['unified', 'split'] },
+}));
 
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 
@@ -198,6 +209,7 @@ beforeEach(() => {
   world.props = null;
   world.globalLevel = 'high';
   world.ghostMode = false;
+  world.creditsFallback = false;
   world.authenticated = true;
   world.title = undefined;
   world.devices = [];
@@ -225,6 +237,11 @@ describe('the conversation the screen names', () => {
       agent: { id: 'a1' },
       threadHandle: 'pepe',
     });
+  });
+
+  it('hands the SDK the app’s drawing of the files an agent changed', () => {
+    mount({ conversationId: 'c1', agentId: 'a1' });
+    expect(content().fileDiffRenderer).toEqual({ layouts: ['unified', 'split'] });
   });
 
   it('passes a thread addressed by its gemie’s id as the SDK’s gemie thread', () => {
@@ -504,6 +521,19 @@ describe('the breadcrumb', () => {
     world.folders = [];
     mount({ conversationId: 'c1' });
     expect(content().chrome({}).project).toBe('sidebar.chats');
+  });
+
+  it('puts the credits notice over the composer, in place of the project tab, while a turn runs on the fallback', () => {
+    world.projects = [{ name: 'Trips', conversationIds: ['c1'] }];
+    world.creditsFallback = true;
+    mount({ conversationId: 'c1' });
+    expect((content().composerStatus as { type: { name: string } }).type.name).toBe(
+      'CreditsFallbackBanner',
+    );
+
+    world.creditsFallback = false;
+    mount({ conversationId: 'c1' });
+    expect(content().composerStatus).toMatchObject({ props: { project: 'Trips' } });
   });
 
   it('puts no tab on the composer for a chat filed nowhere: "Chats" is the breadcrumb’s word, not a project', () => {

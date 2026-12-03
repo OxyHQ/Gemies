@@ -13,9 +13,13 @@ cpSync(path.join(root, 'Package.bloom'), path.join(stage, 'Package.bloom'));
 const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
-writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'gemies-bloom-host', private: true }));
+writeFileSync(
+  path.join(stage, 'package.json'),
+  JSON.stringify({ name: 'gemies-bloom-host', private: true }),
+);
 run(compiler, ['build', 'android', '--generate'], {
-  cwd: stage, env: { ...process.env, BLOOM_NATIVE: backend },
+  cwd: stage,
+  env: { ...process.env, BLOOM_NATIVE: backend },
 });
 
 // The Compose runtime looks up its variable face by this filename in Android assets.

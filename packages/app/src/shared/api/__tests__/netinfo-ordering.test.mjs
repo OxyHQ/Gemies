@@ -8,7 +8,9 @@ const bridge = vi.hoisted(() => ({
   getCurrentState: vi.fn(),
   eventEmitter: { addListener: vi.fn() },
 }));
-vi.mock('@react-native-community/netinfo/src/internal/nativeInterface', () => ({ default: bridge }));
+vi.mock('@react-native-community/netinfo/src/internal/nativeInterface', () => ({
+  default: bridge,
+}));
 
 const wifi = { type: 'wifi', isConnected: true, isInternetReachable: true, details: {} };
 const none = { type: 'none', isConnected: false, isInternetReachable: false, details: null };

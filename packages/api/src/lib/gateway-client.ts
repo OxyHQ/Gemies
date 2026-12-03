@@ -24,6 +24,16 @@ export interface KeyConfig {
    * `lib/inference/user-runtime-bridge.ts`.
    */
   userRuntime?: { userId: string; runtimeId: string };
+  /**
+   * Set when this turn may be answered by the person's own ChatGPT (ADR 0047): the model is the one
+   * the turn would have used, wrapped so their computer answers first. `agentId` is `null` when
+   * their computer cannot take the turn (not connected, consent off): Gemies answers, and says so.
+   */
+  computerChatgpt?: {
+    userId: string;
+    agentId: string | null;
+    state: import('./inference/chatgpt-computer-model.js').ComputerTurnState;
+  };
 }
 
 // Plain (non-Document) interfaces for billing data returned by API or .lean()
@@ -45,18 +55,6 @@ export interface PlanData {
   stripeProductId?: string;
   stripeMonthlyPriceId?: string;
   stripeAnnualPriceId?: string;
-  description?: string;
-}
-
-export interface CreditPackageData {
-  packageId: string;
-  name: string;
-  credits: number;
-  price: number;
-  currency: string;
-  stripePriceId?: string;
-  sortOrder: number;
-  isActive: boolean;
   description?: string;
 }
 
@@ -90,18 +88,6 @@ export async function getPlans(filter?: PlanFilter): Promise<PlanData[]> {
   const { getDb } = await import('../db/index.js');
   const { selectPlans } = await import('../db/billing/planRepository.js');
   return selectPlans(getDb(), filter ?? {}) as unknown as Promise<PlanData[]>;
-}
-
-/**
- * Get credit packages.
- */
-export async function getCreditPackages(active?: boolean): Promise<CreditPackageData[]> {
-  const { getDb } = await import('../db/index.js');
-  const { selectCreditPackages } = await import('../db/billing/creditPackageRepository.js');
-  return selectCreditPackages(
-    getDb(),
-    active === undefined ? {} : { isActive: active },
-  ) as unknown as CreditPackageData[];
 }
 
 /**

@@ -18,6 +18,20 @@ export const API_ROUTES = {
   },
   /** The answer to an awaited host action, read by the turn that is waiting for it. */
   hostResults: (turnId: string) => `/v1/chat/turns/${encodeURIComponent(turnId)}/host-results`,
+  /**
+   * A dropped chat stream, picked up after the frame numbered `cursor` (`runtime/resumable-stream.ts`).
+   * The conversation and reply name what the turn was streaming, so a turn that finished meanwhile
+   * is answered with its stored reply.
+   */
+  chatTurnStream: (
+    turnId: string,
+    resume: { cursor: number; conversationId?: string; assistantMessageId: string },
+  ) => {
+    const query = new URLSearchParams({ cursor: String(resume.cursor) });
+    if (resume.conversationId) query.set('conversationId', resume.conversationId);
+    query.set('assistantMessageId', resume.assistantMessageId);
+    return `/v1/chat/turns/${encodeURIComponent(turnId)}/stream?${query}`;
+  },
   /** The person's folders and projects (`runtime/collections.ts`). */
   collections: {
     list: '/v1/conversations/collections',

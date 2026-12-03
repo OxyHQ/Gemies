@@ -67,9 +67,8 @@ pending → expired
 Only the owner can approve or reject through an interactive Oxy session.
 Every transition is a conditional update. A decision after the deadline
 returns `expired`. Repeated or conflicting decisions return the existing
-state. Pending drafts expire in 24 hours by default.
-`ACTION_APPROVAL_TTL_SECONDS` accepts a positive number of seconds with a
-seven-day maximum. The worker sweeps pending expirations every minute.
+state. Pending drafts expire in 24 hours (a code constant, not configuration).
+The worker sweeps pending expirations every minute.
 
 ## Execution and continuation
 

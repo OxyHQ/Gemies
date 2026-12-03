@@ -33,13 +33,13 @@ import {
   type ApprovalOutcome,
   parseApprovalRequest,
   parseApprovalResolved,
-  stillPending,
+  settlePending,
   withApprovalOutcome,
   withApprovalRequest,
 } from './approvals';
 import { type GemieHostTools, HostOutcomeQueue, hostRequest } from './host-tools';
 import { API_ROUTES } from './routes';
-import { createSseFrameReader } from './sse-frame-reader';
+import { createResumableFrameSource, TURN_RESET_EVENT } from './resumable-stream';
 import {
   type MemberTurnEvent,
   lockedFeatureOf,
@@ -47,9 +47,9 @@ import {
   parseHostAction,
 } from './stream-events';
 import { hasUsableStreamOutput, type StreamOutputEvidence } from './stream-outcome';
-import { failureDetail, readGemieMeta, type FailedTurn } from './turn-failure';
+import { failureDetail, readGemieMeta, traceIdOf, type FailedTurn } from './turn-failure';
 import type { AgentRun, Message, SendOptions, ToolInvocation } from './types';
-import { UsageLimitError } from './usage-limit-error';
+import { PROVIDER_USAGE_LIMIT_TYPE, UsageLimitError, usageResetOf } from './usage-limit-error';
 import { useGemieRealtime } from '../realtime/react';
 
 export type { ToolInvocation };
@@ -66,7 +66,8 @@ export type { FailedTurn };
  *  - `failed`: the turn was rolled back to what the list was before the send,
  *    so the caller hands the text back to the composer. Only the usage-limit
  *    errors end this way now: they open a dialog of their own, and a retry
- *    would be the wrong offer next to "upgrade" or "wait".
+ *    would be the wrong offer next to "upgrade" or "wait". A limit the server
+ *    will answer after by itself (`autoResume`) is `sent` instead.
  *  - `aborted`: the person stopped it; partial output is theirs to keep.
  */
 export type SendOutcome = 'sent' | 'errored' | 'failed' | 'aborted';
@@ -80,6 +81,8 @@ interface ThrownErrorBody {
   /** Alia's run id, on a turn that failed after the stream began. */
   reference?: string;
   suggestedAction?: 'wait' | 'upgrade';
+  resetsAt?: string;
+  autoResume?: boolean;
 }
 
 /** Structured `error` object the server may embed in a non-OK response / SSE error event. */
@@ -92,6 +95,11 @@ interface StreamErrorObject {
   type?: string;
   /** Alia's run id, on a turn that failed (before any output or part-way). */
   reference?: string;
+  /** The id of the request that produced this error, a refusal's included. */
+  traceId?: string;
+  /** A usage limit's reset time, and whether the server answers the message then. */
+  resetsAt?: string;
+  autoResume?: boolean;
   details?: {
     limitType?: string;
     current?: number;
@@ -453,8 +461,8 @@ export function useConversationStream({
       // A new send answers the old failure, whether it is the retry or a fresh
       // message: either way the card comes down.
       setFailedTurn(null);
-      // The last turn's answered questions are history; one still waiting stays.
-      setApprovals(stillPending);
+      // The last turn's questions are history: it is over, and none of them is waiting on anyone.
+      setApprovals([]);
       retryRef.current = null;
 
       // Everything the send is about to change, so a turn that produces no real
@@ -493,6 +501,18 @@ export function useConversationStream({
       };
 
       /**
+       * A usage limit's end. When the server keeps the message and answers it after the reset,
+       * the person's turn stays in the thread; handing it back to the composer would send it twice.
+       */
+      const settleUsageLimit = (error: unknown): SendOutcome => {
+        const autoResume = (error as Partial<UsageLimitError>).details?.autoResume === true;
+        if (!autoResume || hasUsableStreamOutput(outputEvidence)) return settleError();
+        dropPendingUpdates();
+        setMessagesAndRef((prev) => prev.filter((m) => m.id !== assistantMessage.id));
+        return 'sent';
+      };
+
+      /**
        * The server's stand-in for an answer it could not get, if one arrived.
        *
        * Its content is NEVER appended: "all models are busy" rendered under
@@ -500,6 +520,8 @@ export function useConversationStream({
        * read as. The flag is remembered here and answered when the stream ends.
        */
       let syntheticTail: { retryable: boolean; detail?: string } | null = null;
+      /** The id of a refused request, for the error row of the failure thrown from its body. */
+      let refusedTraceId: string | undefined;
       /** The reply's text as the model produced it: what the host previews when the turn settles. */
       let replyText = '';
       // A room can deliberately remain quiet. Only its server frame establishes this,
@@ -828,6 +850,9 @@ export function useConversationStream({
             ...appAssertion,
             Accept: 'text/event-stream',
             'Content-Type': 'application/json',
+            // This action's id, the one the turn is named by: a request that reaches the server
+            // twice (a replay after a token refresh, a network retry) starts the turn once.
+            'Idempotency-Key': turnControl.id,
             ...(deviceInfo === undefined ? {} : { 'X-Device-Info': JSON.stringify(deviceInfo) }),
           },
           body: JSON.stringify({
@@ -880,14 +905,21 @@ export function useConversationStream({
             return rollback();
           }
 
-          // Detect usage limit errors (429 rate limit, 402 insufficient credits, 403 model access)
-          if (response.status === 429 || response.status === 402 || response.status === 403) {
-            const errObj =
-              errorData?.error && typeof errorData.error === 'object' ? errorData.error : null;
+          // Detect usage limit errors (429 rate limit, 402 insufficient credits, 403 model access,
+          // and a provider's limit, which fails the turn with 503 and says when it resets)
+          const errObj =
+            errorData?.error && typeof errorData.error === 'object' ? errorData.error : null;
+          const providerLimit = errObj?.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
+          if (
+            providerLimit ||
+            response.status === 429 ||
+            response.status === 402 ||
+            response.status === 403
+          ) {
             const isModelAccess = response.status === 403 && errObj?.code === 'MODEL_NOT_IN_PLAN';
             const isCredits = response.status === 402 || errObj?.code === 'INSUFFICIENT_CREDITS';
 
-            if (isModelAccess || isCredits || response.status === 429) {
+            if (providerLimit || isModelAccess || isCredits || response.status === 429) {
               throw new UsageLimitError({
                 type: isModelAccess ? 'model_access' : isCredits ? 'credits' : 'rate_limit',
                 code:
@@ -912,6 +944,7 @@ export function useConversationStream({
                 current: errObj?.details?.current,
                 limit: errObj?.details?.limit,
                 tier: errObj?.details?.tier,
+                ...usageResetOf(errObj),
               });
             }
           }
@@ -940,6 +973,7 @@ export function useConversationStream({
               failureDetail({
                 code: typeof failed.code === 'string' ? failed.code : undefined,
                 reference: typeof failed.reference === 'string' ? failed.reference : undefined,
+                traceId: traceIdOf(errorData),
               }),
             );
           }
@@ -958,46 +992,76 @@ export function useConversationStream({
           } else {
             errorMessage = response.statusText || errorMessage;
           }
+          refusedTraceId = traceIdOf(errorData);
           throw new Error(errorMessage);
         }
 
-        if (!response.body) {
+        // The server already has this very turn: this request reached it twice, and it ran nothing
+        // again (ADR 0049). The answer is the first request's, so it is read by resuming that turn
+        // rather than from this response, which carries only its receipt.
+        const replayed = response.headers.get('Idempotency-Replayed') === 'true';
+        if (replayed) {
+          await response.body?.cancel();
+        } else if (!response.body) {
           throw new Error('No response received from server');
         }
         setComposerPhase('streaming');
         // The server has the outcomes this request carried: they are its calls' results now.
         hostOutcomesRef.current.delivered(outcomes);
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         /**
-         * Frame reassembly lives in `sse-frame-reader.ts`.
+         * Frame reassembly lives in `sse-frame-reader.ts` and the seam across a dropped connection
+         * in `resumable-stream.ts`, which reads the turn's frames, drops the ones already applied
+         * by their number, and resumes the turn from its last frame when the connection ends
+         * before the server said the turn was over.
          *
-         * It used to be loose variables here, and that is how the bug happened:
-         * `buffer` was declared outside the read loop and survived a chunk
-         * boundary, but the current event name was declared INSIDE it and reset
-         * on every `reader.read()`. A frame is `event: X\ndata: {…}\n\n`, so any
-         * frame split between those two lines lost its name, fell through to the
-         * OpenAI-shaped branch below, found no `choices[0]`, and was dropped in
-         * silence — most often for the largest payloads, which are the ones that
-         * do not fit in one read: `alia.title`, `alia.tool_result`,
-         * `alia.plan_preview`, `alia.agent_start`, `alia.host_action`.
-         *
-         * Two pieces of state that must both outlive a chunk are fields of one
-         * object now, and its test feeds a stream split at every byte offset —
-         * which is not something a test of this hook could do.
+         * Frame reassembly used to be loose variables here, and that is how the bug happened:
+         * `buffer` was declared outside the read loop and survived a chunk boundary, but the
+         * current event name was declared INSIDE it and reset on every `reader.read()`. A frame is
+         * `event: X\ndata: {…}\n\n`, so any frame split between those two lines lost its name,
+         * fell through to the OpenAI-shaped branch below, found no `choices[0]`, and was dropped in
+         * silence — most often for the largest payloads, which are the ones that do not fit in one
+         * read: `alia.title`, `alia.tool_result`, `alia.plan_preview`, `alia.agent_start`,
+         * `alia.host_action`. Its test feeds a stream split at every byte offset.
          */
-        const sse = createSseFrameReader();
+        const turnId = turnControl.id;
+        const client = linked.client;
+        const source = createResumableFrameSource({
+          response: replayed ? null : response,
+          signal: controller.signal,
+          reconnect: async (cursor, signal) =>
+            client.requestAuthenticatedResponse({
+              method: 'GET',
+              url: API_ROUTES.chatTurnStream(turnId, {
+                cursor,
+                ...(conversationId && { conversationId }),
+                assistantMessageId: assistantMessage.id,
+              }),
+              headers: { ...(await appAssertionHeaders()), Accept: 'text/event-stream' },
+              signal,
+              ...(streamFetch ? { fetch: streamFetch } : {}),
+            }),
+        });
         let lastOutputAt = 0;
         /** The server closed the turn: `[DONE]`, or a chunk that carries a finish reason. */
         let sawTerminal = false;
 
         while (true) {
-          const { done, value } = await reader.read();
+          const next = await source.read();
 
-          if (done) {
+          if (next.done) {
             // Flush any remaining batched content before checking
             flushPendingUpdates();
+
+            // A turn the server already had, whose stream cannot be followed to its end (a group
+            // room has none to resume). The message did reach the server, so it is kept and offered
+            // no Retry, which would send it a second time.
+            if (replayed && !sawTerminal) {
+              setError(
+                new Error('This message was already received; its answer will appear here.'),
+              );
+              return keepFailedTurn(false);
+            }
 
             // The server answered with a stand-in, or with nothing usable at
             // all: the turn stays, with the error under it. (With real output
@@ -1019,11 +1083,7 @@ export function useConversationStream({
             break;
           }
 
-          // `{ stream: true }`: a multi-byte character split across two reads
-          // decodes to U+FFFD without it.
-          const chunk = decoder.decode(value, { stream: true });
-
-          for (const frame of sse.push(chunk)) {
+          for (const frame of next.frames) {
             const data = frame.data;
             const currentEventType = frame.event;
 
@@ -1053,6 +1113,26 @@ export function useConversationStream({
                     // The room has no lead assistant. Only a selected member's start
                     // creates a reply; a quiet decision leaves just the person's message.
                     setMessages((prev) => prev.filter((m) => m.id !== assistantMessage.id));
+                    continue;
+                  }
+                  case TURN_RESET_EVENT: {
+                    // A snapshot follows (`resumable-stream.ts`): it carries the words, so the
+                    // ones this connection built are emptied first and the snapshot applies once.
+                    dropPendingUpdates();
+                    outputEvidence.realOutputChars = 0;
+                    replyText = '';
+                    const clearsReasoning = parsed.reasoning === true;
+                    setMessages((prev) => {
+                      const last = prev[prev.length - 1];
+                      if (last?.role !== 'assistant') return prev;
+                      const updated = [...prev];
+                      updated[updated.length - 1] = {
+                        ...last,
+                        content: '',
+                        ...(clearsReasoning ? { thinking: '' } : {}),
+                      };
+                      return updated;
+                    });
                     continue;
                   }
                   case 'alia.reasoning': {
@@ -1227,9 +1307,15 @@ export function useConversationStream({
                     const resolved = parseApprovalResolved(parsed);
                     if (resolved) {
                       setApprovals((prev) =>
-                        withApprovalOutcome(prev, resolved.requestId, resolved.outcome),
+                        withApprovalOutcome(prev, resolved.requestId, resolved.outcome, {
+                          auto: resolved.auto,
+                        }),
                       );
                     }
+                    continue;
+                  }
+                  case 'alia.credits_fallback': {
+                    host.onCreditsFallback?.({ reason: 'credits', tools: 'paused' });
                     continue;
                   }
                   case 'alia.agent_turn': {
@@ -1258,7 +1344,7 @@ export function useConversationStream({
                   flushPendingUpdates();
                   settleAssistant('cancelled');
                   abortThisTurn();
-                  reader.cancel().catch(() => {});
+                  source.cancel();
                   return 'aborted';
                 }
                 // An agent's feature gate refused the turn before anything was spent: the host
@@ -1267,17 +1353,19 @@ export function useConversationStream({
                 if (lockedFeature !== null) {
                   setIsLoading(false);
                   abortThisTurn();
-                  reader.cancel().catch(() => {});
+                  source.cancel();
                   host.onFeatureLocked?.(lockedFeature);
                   return settleError();
                 }
-                // Check for usage limit errors (rate limit, credits, model access)
+                // Check for usage limit errors (rate limit, credits, model access, a provider's)
+                const providerLimit = err.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
                 if (
+                  providerLimit ||
                   errorCode(err) === 'MODEL_NOT_IN_PLAN' ||
                   errorCode(err) === 'INSUFFICIENT_CREDITS' ||
                   err.type === 'rate_limit_error'
                 ) {
-                  const isRateLimit = err.type === 'rate_limit_error';
+                  const isRateLimit = providerLimit || err.type === 'rate_limit_error';
                   throw new UsageLimitError({
                     type:
                       errorCode(err) === 'MODEL_NOT_IN_PLAN'
@@ -1304,6 +1392,7 @@ export function useConversationStream({
                     current:
                       typeof err.details?.current === 'number' ? err.details.current : undefined,
                     limit: typeof err.details?.limit === 'number' ? err.details.limit : undefined,
+                    ...usageResetOf(err),
                   });
                 }
 
@@ -1313,19 +1402,21 @@ export function useConversationStream({
                 setError(new Error(msg));
                 setIsLoading(false);
                 abortThisTurn();
-                reader.cancel().catch(() => {});
+                source.cancel();
                 // A turn that failed after it started carries a run reference:
                 // its card says code and reference, never the server's English
                 // prose. A refusal without one (a gate, a bad request) keeps its
-                // message, which is the only thing that says what to change.
-                const detail =
-                  typeof err.reference === 'string'
-                    ? failureDetail({
-                        code: typeof err.code === 'string' ? err.code : undefined,
-                        reference: err.reference,
-                      })
-                    : getErrorMessage(err) || undefined;
-                return keepFailedTurn(err.retryable !== false, detail);
+                // message, which is the only thing that says what to change, with
+                // the request's id after it.
+                return keepFailedTurn(
+                  err.retryable !== false,
+                  failureDetail({
+                    code: typeof err.code === 'string' ? err.code : undefined,
+                    reference: typeof err.reference === 'string' ? err.reference : undefined,
+                    message: getErrorMessage(err) || undefined,
+                    traceId: traceIdOf(parsed),
+                  }),
+                );
               }
 
               // Handle usage/credits info (comes at the end of stream).
@@ -1488,7 +1579,7 @@ export function useConversationStream({
                 abortThisTurn();
 
                 // Break out of the streaming loop
-                reader.cancel().catch(() => {});
+                source.cancel();
                 return keepFailedTurn(true, errMsg);
               }
             } catch (frameError: unknown) {
@@ -1532,7 +1623,7 @@ export function useConversationStream({
         if (e instanceof UsageLimitError || errorName(e) === 'UsageLimitError') {
           setError(e instanceof Error ? e : new Error(getErrorMessage(e)));
           setComposerPhase('error');
-          return settleError();
+          return settleUsageLimit(e);
         }
 
         // A streaming fetch may throw a non-Error object (e.g. the response body)
@@ -1562,10 +1653,11 @@ export function useConversationStream({
               retryable: errBody?.retryable ?? !isCredits,
               retryAfterSeconds: errBody?.retryAfter,
               suggestedAction: errBody?.suggestedAction || (isCredits ? 'upgrade' : 'wait'),
+              ...usageResetOf(errBody),
             });
             setError(usageError);
             setComposerPhase('error');
-            return settleError();
+            return settleUsageLimit(usageError);
           }
         }
 
@@ -1580,7 +1672,10 @@ export function useConversationStream({
               );
         setError(finalError);
         setComposerPhase('error');
-        return keepFailedTurn(true, finalError.message);
+        return keepFailedTurn(
+          true,
+          failureDetail({ message: finalError.message, traceId: refusedTraceId }),
+        );
       } finally {
         // Batches belong to the current turn. An older finally must not flush or clear
         // the next turn's shared timer, even when its controller ref has been cleared.
@@ -1594,6 +1689,13 @@ export function useConversationStream({
         // Settle only this turn's message ids, including when a new send has already
         // started in the same conversation. Error paths may have settled them first.
         settleAssistant(controller?.signal.aborted === true ? 'cancelled' : 'completed');
+        // However the turn ended — answered, stopped, failed, the connection lost — the agent is no
+        // longer waiting on any question it asked: none stays pressable. A newer turn's own
+        // questions are not this one's to close.
+        if (turnGenerationRef.current === turnGeneration) {
+          const outcome = controller?.signal.aborted === true ? 'cancel' : 'ended';
+          setApprovals((prev) => settlePending(prev, outcome));
+        }
         // Retain this control while its ACK drains so repeated Stop remains deduplicated.
         // Local transport cleanup is required even after the thread has been replaced.
         if (turnControl) await turnControl.finish();
@@ -1705,9 +1807,14 @@ export function useConversationStream({
   }, [isLoading, setComposerPhase]);
 
   /** The person's own answer, shown at once; the stream's `alia.cli_permission_resolved` repeats it. */
-  const settleApproval = useCallback((requestId: string, outcome: ApprovalOutcome) => {
-    setApprovals((prev) => withApprovalOutcome(prev, requestId, outcome));
-  }, []);
+  const settleApproval = useCallback(
+    (requestId: string, outcome: ApprovalOutcome, feedback?: string) => {
+      setApprovals((prev) =>
+        withApprovalOutcome(prev, requestId, outcome, feedback ? { feedback } : {}),
+      );
+    },
+    [],
+  );
 
   /** Put the offer away. It wrote nothing, so there is nothing else to undo. */
   const dismissSuggestedNewConversation = useCallback(() => {

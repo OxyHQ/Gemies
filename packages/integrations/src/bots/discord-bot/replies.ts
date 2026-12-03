@@ -32,7 +32,7 @@ discordReplyRouter.post(
     const parsed = reply.safeParse(req.body);
     if (!channel.success || !parsed.success) return res.sendStatus(400);
     const token = process.env.DISCORD_BOT_TOKEN;
-    if (!token || process.env.DISCORD_BOT_ENABLED === 'false') return res.sendStatus(503);
+    if (!token) return res.sendStatus(503);
     const controller = new AbortController();
     const disconnect = () => controller.abort();
     res.once('close', disconnect);

@@ -94,7 +94,8 @@ async function verifyBubbleFitsText(text) {
     }
     if (!bubble) throw new Error('Missing message bubble');
     const style = getComputedStyle(bubble);
-    const available = bubble.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const available =
+      bubble.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const lines = new Map();
     const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -136,22 +137,36 @@ async function verifyChatComposerLayout(conversation) {
   }
   assert.equal(field.height, left.height, 'Touch targets fit within the resting row');
   assert.ok(left.x + left.width < field.x && field.x + field.width < right.x);
-  assert.ok(Math.abs(bottom(left) - bottom(field)) <= 1 && Math.abs(bottom(right) - bottom(field)) <= 1);
+  assert.ok(
+    Math.abs(bottom(left) - bottom(field)) <= 1 && Math.abs(bottom(right) - bottom(field)) <= 1,
+  );
   await draft.fill('Primera línea\nSegunda línea\nTercera línea');
   const send = capsule.getByRole('button', { name: 'Send message' });
   await send.waitFor();
   assert.equal(await mic.count(), 0);
-  await capsule.evaluate((el) => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await bar.evaluate((el) => Promise.all(el.getAnimations({ subtree: true })
-    .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-    .map((animation) => animation.finished.catch(() => {}))));
+  await capsule.evaluate(
+    (el) => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await bar.evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => {})),
+    ),
+  );
   const [multiline, attachment, action, smile] = await Promise.all(
     [capsule, clip, send, emoji].map((el) => el.boundingBox()),
   );
   assert.ok(multiline && attachment && action && smile);
-  assert.ok(multiline.height > field.height && Math.abs(bottom(attachment) - bottom(multiline)) <= 1);
+  assert.ok(
+    multiline.height > field.height && Math.abs(bottom(attachment) - bottom(multiline)) <= 1,
+  );
   assert.ok(action.x >= smile.x + smile.width && bottom(action) <= bottom(multiline));
-  assert.ok(Math.abs(center(action) - center(smile)) <= 1, 'The emoji and send icons share a center');
+  assert.ok(
+    Math.abs(center(action) - center(smile)) <= 1,
+    'The emoji and send icons share a center',
+  );
   await draft.fill('');
   await mic.waitFor();
 }
@@ -220,7 +235,10 @@ async function verifyDemoPlayback(context, origin) {
     assert.equal(await play.count(), 0);
     await draft.fill('Keep this draft while the example runs');
     await firstThought.waitFor();
-    assert.equal(await thread.getByRole('button', { name: 'Stop generating', exact: true }).count(), 0);
+    assert.equal(
+      await thread.getByRole('button', { name: 'Stop generating', exact: true }).count(),
+      0,
+    );
     assert.equal(await draft.inputValue(), 'Keep this draft while the example runs');
     const send = thread.getByRole('button', { name: 'Send message', exact: true });
     for (const message of ['One more thing', 'Please also check the group chat']) {
@@ -238,8 +256,10 @@ async function verifyDemoPlayback(context, origin) {
     const lastReply = thread.getByText('Ya puedes probarlo.', { exact: true });
     await draft.fill('A draft before choosing Reply');
     await lastReply.hover();
-    await lastReply.locator('xpath=ancestor::*[.//*[@aria-label="Reply to message"]][1]')
-      .getByRole('button', { name: 'Reply to message', exact: true }).click();
+    await lastReply
+      .locator('xpath=ancestor::*[.//*[@aria-label="Reply to message"]][1]')
+      .getByRole('button', { name: 'Reply to message', exact: true })
+      .click();
     const banner = thread.getByTestId('gemie-composer-reply');
     await banner.getByText('Ya puedes probarlo.', { exact: true }).waitFor();
     assert.ok(await draft.evaluate((field) => field === document.activeElement));
@@ -333,7 +353,8 @@ try {
     assert.ok(await cover.evaluate((image) => image.naturalWidth > 0));
     const containingBubble = linkCard.locator('xpath=ancestor::*[@data-bloom-message-bubble][1]');
     const [cardBounds, bubbleBounds] = await Promise.all([
-      linkCard.boundingBox(), containingBubble.boundingBox(),
+      linkCard.boundingBox(),
+      containingBubble.boundingBox(),
     ]);
     assert.ok(cardBounds && bubbleBounds);
     assert.ok(cardBounds.x >= bubbleBounds.x - 1);
@@ -407,23 +428,31 @@ try {
       const viewport = page.viewportSize();
       assert.equal(callBounds.width, viewport.width);
       assert.equal(callBounds.height, viewport.height);
-      const windowFill = await page.getByTestId('gemie-call-window').evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      );
+      const windowFill = await page
+        .getByTestId('gemie-call-window')
+        .evaluate((element) => getComputedStyle(element).backgroundColor);
       assert.notEqual(windowFill, 'rgba(0, 0, 0, 0)', 'The detached call window owns its canvas');
     } else {
       for (const edge of ['x', 'y', 'width', 'height']) {
         assert.ok(Math.abs(callBounds[edge] - conversationBounds[edge]) <= 1, edge);
       }
       await page.getByRole('button', { name: 'Search chats', exact: true }).click({ trial: true });
-      assert.ok(await call.evaluate((element) => Boolean(element.closest('[data-bloom-panel-content]'))));
-      assert.ok(await chatHeader.evaluate((element) => {
-        const covered = element.closest('[inert]');
-        return covered != null && getComputedStyle(covered).opacity === '0';
-      }), 'The covered chat is kept mounted out of sight');
+      assert.ok(
+        await call.evaluate((element) => Boolean(element.closest('[data-bloom-panel-content]'))),
+      );
+      assert.ok(
+        await chatHeader.evaluate((element) => {
+          const covered = element.closest('[inert]');
+          return covered != null && getComputedStyle(covered).opacity === '0';
+        }),
+        'The covered chat is kept mounted out of sight',
+      );
     }
-    assert.equal(await call.evaluate((element) => getComputedStyle(element).backgroundColor),
-      'rgba(0, 0, 0, 0)', 'The call draws its waves on the host surface');
+    assert.equal(
+      await call.evaluate((element) => getComputedStyle(element).backgroundColor),
+      'rgba(0, 0, 0, 0)',
+      'The call draws its waves on the host surface',
+    );
     assert.ok(await mute.isDisabled());
     assert.ok(await audioOutputButton.isDisabled());
     assert.match(await call.getByTestId('gemie-call-screen-status').innerText(), /calling/i);
@@ -1102,7 +1131,7 @@ try {
     ]);
     assert.deepEqual(await navigation(), navigationBeforeDelete);
 
-    await verifyConversationCarousel(context, server.origin, {touch, direct: !touch});
+    await verifyConversationCarousel(context, server.origin, { touch, direct: !touch });
     await verifyComposerSuggestions(context, server.origin, touch);
     await verifyRichMessages(context, server.origin);
     if (touch) {

@@ -1,6 +1,7 @@
 import {
   type Message,
   TAIL,
+  FOCUS_MARGIN,
   TOP,
   type TimelineAnchor,
   type TimelinePosition,
@@ -79,7 +80,7 @@ function awaitingRows(pending: { current: PendingScroll | null }, ids: readonly 
 /** The state before the first key: nothing mounted yet, so nothing to remember. */
 const MOUNTING = Symbol('mounting');
 
-const nextFrame = (run: () => void): void => {
+export const nextFrame = (run: () => void): void => {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
   else setTimeout(run, 0);
 };
@@ -217,6 +218,21 @@ export function useTimelineWindow({
     loadHistory?.();
   }, [setAnchor]);
 
+  /**
+   * Mount the row at `index` for a jump to it, with a few rows above, and keep it mounted. A
+   * scroll still waiting (a restore) gives way to it.
+   */
+  const reveal = useCallback(
+    (index: number) => {
+      pending.current = null;
+      atBottom.current = false;
+      const { ids: rows, start: first } = latest.current;
+      const wanted = Math.max(0, index - FOCUS_MARGIN);
+      if (wanted < first) setAnchor(pinAnchor(rows, wanted));
+    },
+    [setAnchor],
+  );
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -261,6 +277,7 @@ export function useTimelineWindow({
     /** Index of the first mounted row. */
     start,
     revealMessage,
+    reveal,
     /** For `AiChatThread`: absent when there is nothing above to reveal or load. */
     onStartReached: start > 0 || onLoadHistory !== undefined ? handleStartReached : undefined,
     onScroll: handleScroll,

@@ -13,6 +13,7 @@ import {
   useComposerDraftStore,
   useDraftAddress,
 } from '../runtime/composer-draft-store';
+import { composeTurnText, type DiffComment } from '../runtime/thread/diff-comments';
 import type { ChatMessageMedia, MessageReply, SendOptions } from '../runtime/types';
 import type { ConversationThread } from '../runtime/use-conversation-thread';
 import { useTurnEdit } from '../runtime/use-turn-edit';
@@ -78,7 +79,7 @@ function dataUrlAttachment(url: string, index: number): GemieAttachment {
 
 /**
  * Everything the person does with the composer: the draft they are writing (kept per conversation,
- * shared with every other surface), sending it, rewriting a question already sent, answering
+ * shared with every other surface) with its files and diff comments, sending it, rewriting a question already sent, answering
  * Alia's questions, picking a suggestion, asking for a reply again.
  *
  * Sending is the one path every turn takes. The draft is cleared at once and handed back if the
@@ -121,6 +122,7 @@ export function useChatComposer({
   const draft = useComposerDraft(target);
   const address = useDraftAddress(target);
   const photos = draft.attachments;
+  const diffComments = draft.diffComments;
   /** What a send carries beyond the text: the connector and skills chosen for this turn. */
   const turnOptions = useMemo<SendOptions>(
     () => ({ mcpServerId: draft.mcpServerId, skillNames: draft.skillNames }),
@@ -137,6 +139,14 @@ export function useChatComposer({
   );
   const removeAttachment = useCallback(
     (id: string) => useComposerDraftStore.getState().removeAttachment(address, id),
+    [address],
+  );
+  const addDiffComment = useCallback(
+    (comment: DiffComment) => useComposerDraftStore.getState().addDiffComment(address, comment),
+    [address],
+  );
+  const removeDiffComment = useCallback(
+    (id: string) => useComposerDraftStore.getState().removeDiffComment(address, id),
     [address],
   );
   const edit = useTurnEdit({ target, messages, turnOptionsOf, onEditMessage: editMessage });
@@ -240,7 +250,7 @@ export function useChatComposer({
 
   const submit = useCallback(
     async (value: string) => {
-      const text = value.trim();
+      const text = composeTurnText(value.trim(), diffComments);
       if (
         (!text && photos.length === 0) ||
         (isLoading && (!thread.queueMessages || editing !== undefined)) ||
@@ -276,6 +286,7 @@ export function useChatComposer({
       draft,
       photos,
       thread.queueMessages,
+      diffComments,
       isLoading,
       closed,
       editing,
@@ -375,6 +386,9 @@ export function useChatComposer({
     photos,
     addAttachment,
     removeAttachment,
+    diffComments,
+    addDiffComment,
+    removeDiffComment,
     address,
     turnOptions,
     edit,

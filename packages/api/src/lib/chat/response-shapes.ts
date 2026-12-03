@@ -22,7 +22,8 @@ interface AliaUsage {
   system_prompt_tokens: number;
   billable_tokens: number;
   credits_charged: number;
-  credits_remaining: number;
+  /** Null when the settlement was queued: the balance follows in the credits-changed event. */
+  credits_remaining: number | null;
   credit_warning?: CreditWarning | null;
 }
 

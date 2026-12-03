@@ -21,7 +21,9 @@ import { dispatchAgentWork } from './work.js';
  */
 
 import { getDb } from '../../db/index.js';
+import { CHAT_HOLD_RECOVERY_MS } from '../../domain/credit-operation.js';
 import {
+  failAbandonedChatSessions,
   failExhaustedAgentSessionRun,
   listLapsedAgentSessionRuns,
   RUNNER_MAX_ATTEMPTS,
@@ -101,6 +103,10 @@ async function sweep(): Promise<void> {
     void wakeActionApprovals();
     await reapAgentRuns().catch((err: unknown) =>
       log.agents.error({ err }, '[AgentRun] Reap error'),
+    );
+    // Chat turns have no worker to resume: a request that died leaves its session `running`.
+    await failAbandonedChatSessions(getDb(), CHAT_HOLD_RECOVERY_MS).catch((err: unknown) =>
+      log.agents.error({ err }, '[AgentSession] Abandoned chat turn error'),
     );
     // Sessions queued and never picked up: the same "nothing will ever settle
     // this" event, so the same sweep. A single conditional UPDATE, safe on every

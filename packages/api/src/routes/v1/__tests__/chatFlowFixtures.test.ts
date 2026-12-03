@@ -1469,6 +1469,7 @@ describe('fixture: what a failure surfaces to the user', () => {
         code: 'PROVIDER_UNAVAILABLE',
         retryable: true,
         reference: expect.stringMatching(/^chatcmpl-[0-9a-f-]{36}$/),
+        traceId: expect.stringMatching(/^chatcmpl-[0-9a-f-]{36}$/),
       },
     });
 
@@ -1602,6 +1603,7 @@ describe('fixture: what a failure surfaces to the user', () => {
         retryable: true,
         retryAfter: 4,
         reference: expect.stringMatching(/^chatcmpl-[0-9a-f-]{36}$/),
+        traceId: expect.stringMatching(/^chatcmpl-[0-9a-f-]{36}$/),
       },
     });
 

@@ -67,8 +67,10 @@ The `integrations` service is a separate process with its own manifest.
 
 ## Environment
 
-`packages/api/.env.example` is the full contract with per-variable notes. The minimum for a
-production API:
+The environment holds real secrets and per-environment endpoints, and nothing else
+(`packages/api/.env.example` is the full contract). Limits, timeouts, switches, rollout gates
+and canary ids are constants in the source, so a deploy changes them and a review sees them; do
+not add a variable for a tunable. The minimum for a production API:
 
 ```bash
 PORT=3001
@@ -326,6 +328,25 @@ healthy and still receives traffic. Moving the target group to `/health/ready` i
   that positive marker with the existing capability-loading and Kaana-inference failure
   chokepoints. It creates no synthetic inference: silence is unknown, never success.
 
+### The effect outbox (`EFFECT_OUTBOX_ENABLED`, off by default)
+
+ADR 0049. Command receipts are always on: a retried turn start or `POST /agents` with the same
+client id returns the original result. The transactional effect outbox is not. It is a code default,
+`EFFECT_OUTBOX_ENABLED` in `packages/api/src/lib/effects/config.ts` (not an environment variable),
+and it is `false`: a finished turn settles its credits and sends its notification inline, as before.
+To turn it on, change that constant in a PR and let it deploy:
+
+1. The image carrying migration `0192` must already be live; every task runs the worker,
+   which is harmless with no rows.
+2. After the flip, watch `Effect outbox batch complete` and `Effect dead-lettered` in the logs;
+   `effect_outbox` rows with `status = 'done'` are the proof. With it on,
+   `alia_usage.credits_remaining` is `null`: the balance arrives in the credits-changed event once
+   the worker settles.
+3. A `dead_letter` row is an effect that will not happen without a person: read its `last_error`,
+   fix the cause, and set `status = 'pending', attempts = 0, available_at = now()` to run it again.
+
+Flipping it back is safe at any time: the worker keeps draining rows already written.
+
 ### Auditing a change to plan configuration
 
 Alia keeps no model configuration: models come from Oxy's catalogue and
@@ -348,8 +369,8 @@ provider-key writer to audit; Kaana owns that administrative trail.
 Alia uses `clarityForOxyService` from `@clarity.surf/sdk/server` (SDK 0.10 or
 later). The product SDK supplies Clarity's canonical audience and delegates
 minting, refresh and origin protection to the shared Oxy service transport.
-`CLARITY_API_URL` selects the endpoint; it does not select the audience or
-provide a credential. The client is disposed during graceful shutdown.
+The endpoint is a code constant (`lib/clarity-client.ts`); it does not select the
+audience or provide a credential. The client is disposed during graceful shutdown.
 Deploy the matching Clarity receiver before activating this producer.
 
 Oxy contracts 6 validates catalogue actor declarations directly. Alia no longer

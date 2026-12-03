@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { getTextFromContent } from '../lib/content-utils';
+import { splitTurnText } from './thread/diff-comments';
 import type { Message, SendOptions } from './types';
 import type { GemieAttachment } from '../types';
 import {
@@ -34,8 +35,9 @@ export interface TurnEditOptions {
  * chat's draft now (`composer-draft-store.ts`), like the text it is made of:
  * per account and per conversation, and gone when the draft is.
  *
- * - `start` loads the question's words and the connector and skills it was sent
- *   with into the composer, keeping aside what the composer held. A question
+ * - `start` loads the question's words, the diff comments it carried and the
+ *   connector and skills it was sent with into the composer, keeping aside what
+ *   the composer held. A question
  *   this screen did not send has no record of its options, so the composer's
  *   own choice stays.
  * - `cancel` gives the composer back what it held.
@@ -67,7 +69,7 @@ export function useTurnEdit({ target, messages, turnOptionsOf, onEditMessage }: 
       const sentWith = turnOptionsOf?.(messageId);
       store.startEdit(store.address(target), {
         messageId,
-        text: getTextFromContent(message.content),
+        ...splitTurnText(getTextFromContent(message.content)),
         replyTo: message.replyTo,
         mcpServerId: sentWith?.mcpServerId ?? current?.mcpServerId ?? null,
         skillNames: sentWith?.skillNames ?? current?.skillNames ?? [],

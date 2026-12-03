@@ -4,12 +4,7 @@ import type { Response } from 'express';
 import { writeContentChunk, writeStopChunk } from '../streaming-helpers.js';
 import { runDeepResearch, type ResearchProgress } from '../research/research-engine.js';
 import { saveConversation, generateConversationTitle } from '../conversation-saver.js';
-import {
-  finalizeCredits,
-  refundReservation,
-  type CreditReservation,
-  type CreditUsage,
-} from '../credits-manager.js';
+import { finalizeCredits, type CreditReservation, type CreditUsage } from '../credits-manager.js';
 import { estimateMessageTokens } from '../token-counter.js';
 import { runAutonomyAfterChat, type AutonomyRuntimeContext } from '../autonomy/runtime.js';
 import { sanitizeMessage } from '../errors/index.js';
@@ -41,10 +36,18 @@ export interface DeepResearchContext {
 }
 
 /**
- * Handles deep research mode — multi-query web search with source tracking and citations.
- * Returns true if handled (caller should return), false if skipped (e.g. empty query).
+ * `skipped` (an empty query) leaves the turn to the ordinary path; the others ended the stream.
+ * `failed` did so with an error frame and nothing delivered.
  */
-export async function handleDeepResearch(ctx: DeepResearchContext): Promise<boolean> {
+export type DeepResearchOutcome = 'skipped' | 'completed' | 'failed';
+
+/**
+ * Handles deep research mode — multi-query web search with source tracking and citations.
+ *
+ * A failure releases nothing here: the route's single release point refunds the hold, so a hold is
+ * given back once.
+ */
+export async function handleDeepResearch(ctx: DeepResearchContext): Promise<DeepResearchOutcome> {
   const {
     res,
     requestId,
@@ -63,7 +66,7 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<bool
     modelMessages.filter((m: ChatMessage) => m.role === 'user').pop()?.content || '';
   const queryText = typeof userQuery === 'string' ? userQuery : '';
 
-  if (!queryText.trim()) return false;
+  if (!queryText.trim()) return 'skipped';
 
   log.v1.info({ conversationId, autoDetected: false }, 'Deep research mode activated');
 
@@ -174,6 +177,8 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<bool
     // Controlled research has durable receipts for every helper call. Its route
     // schedules authoritative reconciliation, including on successful completion.
     // Legacy clients retain their existing research pricing behavior.
+    // The report is already delivered: a settlement that fails leaves the hold to the route's
+    // release point and does not turn the answer into a failed turn.
     if (creditReservation && !ctx.onInferenceAttempt) {
       const promptTokenEstimate = messages.reduce(
         (sum: number, m: ChatMessage) =>
@@ -181,13 +186,17 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<bool
         0,
       );
       const completionTokens = Math.ceil(result.report.length / 4);
-      await finalizeCredits(creditReservation, {
-        promptTokens: promptTokenEstimate,
-        completionTokens,
-        totalTokens: promptTokenEstimate + completionTokens,
-        systemPromptTokens: 0,
-      } as CreditUsage);
-      if (ctx.settlement) ctx.settlement.creditsSettled = true;
+      try {
+        await finalizeCredits(creditReservation, {
+          promptTokens: promptTokenEstimate,
+          completionTokens,
+          totalTokens: promptTokenEstimate + completionTokens,
+          systemPromptTokens: 0,
+        } as CreditUsage);
+        if (ctx.settlement) ctx.settlement.creditsSettled = true;
+      } catch (error) {
+        log.v1.error({ err: error }, 'Error settling deep research');
+      }
     }
 
     runAutonomyAfterChat({
@@ -199,17 +208,11 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<bool
     }).catch((err) => log.v1.warn({ err }, 'Autonomy after-chat learn failed'));
 
     clearTimeout(globalTimer);
-    return true;
+    return 'completed';
   } catch (err: unknown) {
-    // The route reconciles controlled cancellations from the durable intents.
-    // Do not race it with the legacy research-error refund.
+    // A controlled turn's cancellation and failure are the route's to write (turn control, replay).
     if (ctx.onInferenceAttempt) throw ctx.signal?.aborted ? ctx.signal.reason : err;
     log.v1.error({ err }, 'Deep research failed');
-    if (creditReservation) {
-      refundReservation(creditReservation).catch((err2: unknown) =>
-        log.v1.error({ err: err2 }, 'refundReservation failed after deep research error'),
-      );
-    }
     if (!res.writableEnded) {
       res.write(
         `data: ${JSON.stringify({
@@ -225,6 +228,6 @@ export async function handleDeepResearch(ctx: DeepResearchContext): Promise<bool
       res.end();
     }
     clearTimeout(globalTimer);
-    return true;
+    return 'failed';
   }
 }

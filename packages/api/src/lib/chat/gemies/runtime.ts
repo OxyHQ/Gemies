@@ -12,7 +12,7 @@ import {
   abandonGemieChain,
   processGemieStep,
 } from './engine.js';
-import { gemieChainBounds } from './policy.js';
+import { DEFAULT_GEMIE_CHAIN_BOUNDS } from './policy.js';
 import { enqueueGemieStep } from './queue.js';
 import { outreachMessageIdOf } from '../../agent/agent-outreach.js';
 
@@ -64,7 +64,7 @@ export function gemieRuntime(): GemieRuntime {
       return outcome.posted ? { messageId: outcome.messageId } : null;
     },
     toldIdOf: (key) => outreachMessageIdOf('result', key),
-    bounds: gemieChainBounds(),
+    bounds: DEFAULT_GEMIE_CHAIN_BOUNDS,
   };
   runtime = {
     deps,

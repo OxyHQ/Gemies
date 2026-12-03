@@ -1,3 +1,4 @@
+import { splitTurnText } from '../runtime/thread/diff-comments';
 import { processMessage } from '../runtime/thread/message-processor';
 
 /** A single part of a multi-part chat message content array. */
@@ -41,6 +42,15 @@ export function replyBubbleTexts(text: string, composing = false): string[] {
   // Extra tool steps may add boundaries. The third bubble holds the rest and only lands at the end.
   if (composing) return parts.slice(0, 2);
   return parts.length <= 3 ? parts : [parts[0]!, parts[1]!, parts.slice(2).join('\n\n')];
+}
+
+/**
+ * A person's turn as the thread draws it: their words and, apart from them, the diff comments it
+ * carried, which travel inside the message's text.
+ */
+export function questionParts(message: { content: MessageContent | null | undefined }) {
+  const { text, diffComments } = splitTurnText(getTextFromContent(message.content));
+  return { text: messageText({ content: text }), diffComments };
 }
 
 /**

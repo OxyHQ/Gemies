@@ -40,6 +40,8 @@ An ADR records a decision that is **in force now**, the context that forced it, 
 | [0040](./0040-realtime-over-one-socket.md) | Realtime over one socket: an account log, typed frames, the turn on SSE | Accepted | 2026-11-13 |
 | [0041](./0041-voice-turns-are-delegated-to-the-turn-pipeline.md) | Voice turns are delegated to the turn pipeline; the voice is a Kaana catalogue default | Accepted | 2026-11-14 |
 | [0043](./0043-external-agents-are-machines-with-sessions.md) | A computer is paired once; a coding CLI's gemie holds its sessions | Accepted | 2026-11-26 |
+| [0047](./0047-chatgpt-on-your-computer.md) | ChatGPT on your computer: a person's own ChatGPT plan answers their own turns | Proposed (behind `GEMIES_CHATGPT_RELAY_ENABLED`) | 2026-12-03 |
+| [0048](./0048-credits-fallback.md) | A person out of credits keeps chatting on a lighter model, funded by the platform | Accepted | 2026-12-03 |
 
 Companion document: [the compatibility window and sunset criteria](../migration/compatibility-window.md), which binds ADR 0002, ADR 0003 and ADR 0004 to measurable removal gates — for paths (a) and (c); path (b) left the window under ADR 0010.
 
@@ -106,3 +108,7 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 
 - [0033 — Durable autonomous work](./0033-durable-autonomous-work.md).
 - [0045 — Inbox events wake gemies](./0045-inbox-events-wake-gemies.md).
+- [0049 — Commands are idempotent, and a turn's side effects go through a transactional outbox](./0049-idempotent-commands-and-effect-outbox.md).
+- [0050 — A slow reader of a chat stream is bounded, and cut rather than thinned](./0050-slow-consumers-of-chat-streams.md).
+- [0051 — Every turn is settled once, and a usage limit is a wait with a reset time](./0051-turn-settlement-and-usage-limit-recovery.md).
+- [0052 — A coding agent's write turns are checkpointed on hidden git refs, and can be reverted](./0052-external-agent-checkpoints.md).

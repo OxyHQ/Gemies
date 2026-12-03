@@ -42,12 +42,15 @@ const STOPPER_FOR: Readonly<Record<string, string>> = {
   failOrphanedAudioJobs: '',
   startAgentRunReaper: 'stopAgentRunReaper',
   startChannelReplyDispatcher: 'stopChannelReplyDispatcher',
+  startEffectWorker: 'stopEffectWorker',
+  startUsageLimitResumeWorker: 'stopUsageLimitResumeWorker',
   startWorker: 'shutdownTaskQueue',
   startAliaTaskWorker: 'shutdownAliaTaskQueue',
   startRoomWorker: 'shutdownRoomQueue',
   startGemieWorker: 'shutdownGemieQueue',
   startSkillRegistrySync: 'stopSkillRegistrySync',
   startConnectorCatalogue: 'stopConnectorCatalogue',
+  startCreditPackSweep: 'stopCreditPackSweep',
 };
 
 const order: string[] = [];
@@ -86,6 +89,8 @@ const startSkillRegistrySync = tracedSync('startSkillRegistrySync');
 const stopSkillRegistrySync = traced('stopSkillRegistrySync');
 const startConnectorCatalogue = tracedSync('startConnectorCatalogue');
 const stopConnectorCatalogue = traced('stopConnectorCatalogue');
+const startCreditPackSweep = tracedSync('startCreditPackSweep');
+const stopCreditPackSweep = tracedSync('stopCreditPackSweep');
 const failOrphanedAudioJobs = vi.fn(() => {
   order.push('failOrphanedAudioJobs');
   return Promise.resolve(0);
@@ -94,6 +99,10 @@ const startAgentRunReaper = tracedSync('startAgentRunReaper');
 const stopAgentRunReaper = tracedSync('stopAgentRunReaper');
 const startChannelReplyDispatcher = tracedSync('startChannelReplyDispatcher');
 const stopChannelReplyDispatcher = traced('stopChannelReplyDispatcher');
+const startEffectWorker = tracedSync('startEffectWorker');
+const stopEffectWorker = traced('stopEffectWorker');
+const startUsageLimitResumeWorker = tracedSync('startUsageLimitResumeWorker');
+const stopUsageLimitResumeWorker = traced('stopUsageLimitResumeWorker');
 
 /** A sentinel, so the audio-job cleanup can be asserted to receive the handle `getDb()` returned. */
 const DB_HANDLE = Symbol('db') as unknown as ReturnType<typeof getDbSignature>;
@@ -128,7 +137,13 @@ vi.mock('../channels/reply-dispatcher.js', () => ({
   startChannelReplyDispatcher,
   stopChannelReplyDispatcher,
 }));
+vi.mock('../effects/worker.js', () => ({ startEffectWorker, stopEffectWorker }));
+vi.mock('../usage-limit/worker.js', () => ({
+  startUsageLimitResumeWorker,
+  stopUsageLimitResumeWorker,
+}));
 vi.mock('../agent/run-reaper.js', () => ({ startAgentRunReaper, stopAgentRunReaper }));
+vi.mock('../credit-packs/sweep.js', () => ({ startCreditPackSweep, stopCreditPackSweep }));
 vi.mock('../../db/index.js', () => ({ getDb }));
 vi.mock('../logger.js', () => ({
   log: { general: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
@@ -169,6 +184,9 @@ describe('startBackgroundServices', () => {
     expect(failOrphanedAudioJobs).toHaveBeenCalledTimes(1);
     expect(startAgentRunReaper).toHaveBeenCalledTimes(1);
     expect(startChannelReplyDispatcher).toHaveBeenCalledTimes(1);
+    expect(startEffectWorker).toHaveBeenCalledTimes(1);
+    expect(startUsageLimitResumeWorker).toHaveBeenCalledTimes(1);
+    expect(startCreditPackSweep).toHaveBeenCalledTimes(1);
     expect(initRoomQueue).toHaveBeenCalledTimes(1);
     expect(startRoomWorker).toHaveBeenCalledTimes(1);
     expect(initGemieQueue).toHaveBeenCalledTimes(1);
@@ -225,6 +243,9 @@ describe('startBackgroundServices', () => {
       'failOrphanedAudioJobs',
       'startAgentRunReaper',
       'startChannelReplyDispatcher',
+      'startCreditPackSweep',
+      'startEffectWorker',
+      'startUsageLimitResumeWorker',
       'startSkillRegistrySync',
       'startConnectorCatalogue',
       'startWorker',
@@ -281,6 +302,9 @@ describe('stopBackgroundServices', () => {
     expect(stopSkillRegistrySync).toHaveBeenCalledTimes(1);
     expect(stopConnectorCatalogue).toHaveBeenCalledTimes(1);
     expect(stopChannelReplyDispatcher).toHaveBeenCalledTimes(1);
+    expect(stopEffectWorker).toHaveBeenCalledTimes(1);
+    expect(stopUsageLimitResumeWorker).toHaveBeenCalledTimes(1);
+    expect(stopCreditPackSweep).toHaveBeenCalledTimes(1);
   });
 
   it('leaves nothing running that it started', async () => {
@@ -303,7 +327,7 @@ describe('stopBackgroundServices', () => {
     await settle();
     const started = [...order];
     // Vacuity floor: an empty `started` would make the loop below assert nothing.
-    expect(started.length).toBe(16);
+    expect(started.length).toBe(19);
 
     order.length = 0;
     await stopBackgroundServices();
@@ -379,7 +403,10 @@ describe('stopBackgroundServices', () => {
       'reactions.stop',
       // Stop re-enqueueing lapsed runs before the queue it enqueues into closes.
       'stopAgentRunReaper',
+      'stopCreditPackSweep',
       'stopChannelReplyDispatcher',
+      'stopEffectWorker',
+      'stopUsageLimitResumeWorker',
       'shutdownTaskQueue',
       'shutdownAliaTaskQueue',
       'shutdownRoomQueue',

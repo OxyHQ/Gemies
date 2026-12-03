@@ -15,6 +15,7 @@ import { useDocumentUpload } from './oxy-files';
 import { useGemieRuntime } from './config';
 import { type DraftEdit, releaseAttachments, useComposerDraftStore } from './composer-draft-store';
 import { useConversationStore } from './conversation-store';
+import { splitTurnText } from './thread/diff-comments';
 import {
   useClearConversation,
   useConversation,
@@ -270,7 +271,10 @@ export function useConversationThread({
   const lastUserText = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const message = messages[i];
-      if (message?.role === 'user') return getTextFromContent(message.content);
+      // The sidebar row reads the person's words, not the blocks of their diff comments.
+      if (message?.role === 'user') {
+        return splitTurnText(getTextFromContent(message.content)).text;
+      }
     }
     return '';
   }, [messages]);
@@ -377,7 +381,7 @@ export function useConversationThread({
         useComposerDraftStore.getState().restoreFailed(
           { ...newChatDraft, target: conversationId },
           {
-            text: pending.text,
+            ...splitTurnText(pending.text),
             attachments: pending.attachments,
             mcpServerId: pending.mcpServerId,
             skillNames: pending.skillNames,
@@ -389,7 +393,7 @@ export function useConversationThread({
       }
       await deleteConversation(conversationId).catch(() => {});
       useComposerDraftStore.getState().restoreFailed(newChatDraft, {
-        text: pending.text,
+        ...splitTurnText(pending.text),
         attachments: pending.attachments,
         mcpServerId: pending.mcpServerId,
         skillNames: pending.skillNames,
@@ -553,7 +557,7 @@ export function useConversationThread({
       // and the composer stays clear because the text is already on screen.
       if (outcome === 'failed') {
         useComposerDraftStore.getState().restoreFailed(draft, {
-          text: content,
+          ...splitTurnText(content),
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],
@@ -687,7 +691,9 @@ export function useConversationThread({
       if (outcome === 'failed') {
         setMessages(beforeEdit);
         useComposerDraftStore.getState().restoreFailed(draft, {
-          text: typeof newContent === 'string' ? newContent : getTextFromContent(content),
+          ...splitTurnText(
+            typeof newContent === 'string' ? newContent : getTextFromContent(content),
+          ),
           attachments: attachments ?? [],
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],

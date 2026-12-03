@@ -20,7 +20,8 @@ export function demoLinkPreview(text: string): ThreadRowProps['linkPreview'] {
         url: url.href,
         siteName,
         title: 'Gemies',
-        description: 'Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.',
+        description:
+          'Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.',
         image: require('../public/og-image.jpg'),
       };
     }

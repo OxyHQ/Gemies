@@ -47,7 +47,7 @@ const stream = vi.hoisted(() => ({
         harness.releaseResponse = resolve;
       });
     }
-    return { ok: true, status: 200, body };
+    return { ok: true, status: 200, headers: new Headers(), body };
   },
 }));
 
@@ -71,6 +71,10 @@ vi.mock('@oxy.so/services/ui/client', async () => ({
                 });
               }
               return Promise.resolve(Response.json({ state: 'cancelled' }));
+            }
+            // A server that does not know the turn: a dropped stream cannot be resumed.
+            if (config.url.includes('/stream?')) {
+              return Promise.resolve(new Response(null, { status: 404 }));
             }
             return stream.fetch(config.url, config as never);
           },
@@ -129,6 +133,18 @@ async function close() {
   await act(async () => {
     harness.controller?.close();
     await new Promise((resolve) => setTimeout(resolve, 80));
+  });
+}
+
+/**
+ * The connection ends before the server said the turn was over. The client asks to resume it
+ * (`resumable-stream.ts`); this server does not know the turn, so after the first backoff the
+ * stream is over, as it always was.
+ */
+async function drop() {
+  await act(async () => {
+    harness.controller?.close();
+    await new Promise((resolve) => setTimeout(resolve, 700));
   });
 }
 
@@ -221,7 +237,7 @@ describe('the assistant message’s lifecycle stamp', () => {
     await mount();
     const { outcome } = await begin();
     await deliver(contentFrame('Half an answ'));
-    await close();
+    await drop();
 
     expect(await outcome).toBe('sent');
     expect(reply()).toMatchObject({
@@ -265,7 +281,7 @@ describe('the assistant message’s lifecycle stamp', () => {
     const { outcome } = await begin();
     await deliver(contentFrame('Real output'));
     await deliver(contentFrame('all models are busy', { synthetic: true, retryable: true }));
-    await close();
+    await drop();
 
     expect(await outcome).toBe('sent');
     expect(reply()).toMatchObject({
@@ -421,7 +437,7 @@ describe('natural group participation', () => {
     await mount();
     const { outcome } = await begin();
     await deliver(groupFrame);
-    await close();
+    await drop();
     expect(await outcome).toBe('errored');
     expect(api.messages).toHaveLength(1);
     expect(api.failedTurn).toMatchObject({ partial: false, retryable: true });

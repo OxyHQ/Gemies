@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { GemieAttachment } from '../types';
 import type { MessageReply } from './types';
+import type { DiffComment } from './thread/diff-comments';
 
 /**
- * What a composer is holding before it is sent: the text, the attachments and
- * the turn's own choices (connector, skills). One record per account and
- * composer, and the only place any of it lives.
+ * What a composer is holding before it is sent: the text, the attachments, the
+ * comments on diff lines and the turn's own choices (connector, skills). One
+ * record per account and composer, and the only place any of it lives.
  *
  * ## Why this replaced three owners
  *
@@ -64,6 +65,8 @@ export interface ComposerDraft {
   attachments: GemieAttachment[];
   /** The bubble this turn answers, independent of its typed text. */
   replyTo?: MessageReply;
+  /** The comments on diff lines the next message carries (`composeTurnText`). */
+  diffComments: DiffComment[];
   /** The connector chosen for the next turn. */
   mcpServerId: string | null;
   /** The skills chosen for the next turn. */
@@ -81,7 +84,7 @@ export type DraftTurn = Pick<ComposerDraft, 'mcpServerId' | 'skillNames'>;
 /** What the composer held before an edit took it over, for a cancel to give back. */
 export type DraftBeforeEdit = Pick<
   ComposerDraft,
-  'text' | 'replyTo' | 'mcpServerId' | 'skillNames'
+  'text' | 'replyTo' | 'diffComments' | 'mcpServerId' | 'skillNames'
 >;
 
 export interface DraftEdit {
@@ -90,16 +93,21 @@ export interface DraftEdit {
   before: DraftBeforeEdit;
 }
 
-/** The turn an edit loads into the composer: its words and the options it was sent with. */
+/**
+ * The turn an edit loads into the composer: its words, the comments it carried and the options it
+ * was sent with.
+ */
 export interface EditedTurn extends DraftTurn {
   replyTo?: MessageReply;
   messageId: string;
   text: string;
+  diffComments: DiffComment[];
 }
 
 const EMPTY_DRAFT: ComposerDraft = Object.freeze({
   text: '',
   attachments: [],
+  diffComments: [],
   mcpServerId: null,
   skillNames: [],
 }) as ComposerDraft;
@@ -124,6 +132,12 @@ export function releaseAttachments(attachments: readonly GemieAttachment[]): voi
 
 const keyOf = (target: DraftTarget) => target ?? '';
 
+/** What comes back to a draft, ahead of what was added to it since. */
+function inFront<T extends { id: string }>(returning: readonly T[] = [], current: T[]): T[] {
+  const ids = new Set(returning.map((item) => item.id));
+  return [...returning, ...current.filter((item) => !ids.has(item.id))];
+}
+
 interface DraftStoreState {
   /** The account whose drafts these are; `null` while signed out. */
   account: string | null;
@@ -140,12 +154,14 @@ interface DraftStoreState {
   addAttachment: (address: DraftAddress, attachment: GemieAttachment) => void;
   /** Takes the tile away and releases its URL. */
   removeAttachment: (address: DraftAddress, id: string) => void;
+  addDiffComment: (address: DraftAddress, comment: DiffComment) => void;
+  removeDiffComment: (address: DraftAddress, id: string) => void;
   /** Change the turn's connector and skills, from what the draft holds now. */
   updateTurn: (address: DraftAddress, change: (turn: DraftTurn) => DraftTurn) => void;
   /**
    * Put a draft back — a send that failed, or text another screen hands to a
-   * composer. The fields given replace the draft's; attachments given are put
-   * back in front of any added since, which are kept.
+   * composer. The fields given replace the draft's; attachments and diff comments
+   * given are put back in front of any added since, which are kept.
    */
   restore: (address: DraftAddress, draft: Partial<ComposerDraft>) => void;
   /** A later draft takes precedence over an earlier send's rollback. */
@@ -192,7 +208,6 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
       address,
       (draft) => {
         const returning = restored.attachments ?? [];
-        const ids = new Set(returning.map((a) => a.id));
         if (failed && (draft.text || draft.replyTo || draft.editing)) {
           // The field already belongs to a newer turn. Its text, quote and files stay together.
           const keptUris = new Set(draft.attachments.map((a) => a.uri));
@@ -202,7 +217,8 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
         return {
           ...draft,
           ...restored,
-          attachments: [...returning, ...draft.attachments.filter((a) => !ids.has(a.id))],
+          attachments: inFront(returning, draft.attachments),
+          diffComments: inFront(restored.diffComments, draft.diffComments),
         };
       },
       () => releaseAttachments(restored.attachments ?? []),
@@ -251,6 +267,15 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
         return { ...draft, attachments: draft.attachments.filter((a) => a.id !== id) };
       }),
 
+    addDiffComment: (address, comment) =>
+      write(address, (draft) => ({ ...draft, diffComments: [...draft.diffComments, comment] })),
+
+    removeDiffComment: (address, id) =>
+      write(address, (draft) => ({
+        ...draft,
+        diffComments: draft.diffComments.filter((comment) => comment.id !== id),
+      })),
+
     updateTurn: (address, change) =>
       write(address, (draft) => ({
         ...draft,
@@ -267,6 +292,7 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
         ...draft,
         text: turn.text,
         replyTo: turn.replyTo,
+        diffComments: turn.diffComments,
         mcpServerId: turn.mcpServerId,
         skillNames: turn.skillNames,
         editing: {
@@ -274,6 +300,7 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
           before: draft.editing?.before ?? {
             text: draft.text,
             replyTo: draft.replyTo,
+            diffComments: draft.diffComments,
             mcpServerId: draft.mcpServerId,
             skillNames: draft.skillNames,
           },

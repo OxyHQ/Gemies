@@ -57,7 +57,6 @@ VITE_API_URL=https://api.gemies.ai
 
 # Native (Expo)
 EXPO_PUBLIC_OXY_CLIENT_ID=oxy_dk_...
-EXPO_PUBLIC_OXY_API_URL=https://api.oxy.so
 ```
 
 ## Don't

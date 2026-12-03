@@ -353,6 +353,8 @@ describe('the customer charge and the upstream cost share no reader (#139 ws12)'
 
   const CHARGE_WRITERS = [
     `${API_SRC}/lib/credit-anomaly.ts`,
+    // A paid credit pack: the transaction and the `credits_paid` movement, once per order.
+    `${API_SRC}/lib/credit-packs/orders.ts`,
     `${API_SRC}/lib/credits-manager.ts`,
     // The comp grant. It writes a charge-shaped record — a `subscription_payment`
     // transaction and a `credits_paid` movement — through the SAME dedup lock a
@@ -735,6 +737,7 @@ describe('a cost record says which balance funded it (#139 ws12)', () => {
       'paid_balance',
       'product_allowance',
       'shared_product_allowance',
+      'platform_fallback',
     ]);
 
     // I10 restates the historical zero-table gate for the one durable

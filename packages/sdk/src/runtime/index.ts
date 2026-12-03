@@ -15,13 +15,29 @@
 
 export { GemieRuntimeProvider, useGemieRuntime } from './config';
 export { ApprovalExpiredError } from './approvals';
-export type { ApprovalDecision, ApprovalEntry, ApprovalRequest } from './approvals';
+export { turnRevertRefusalOf } from './thread/checkpoints';
+export type {
+  TurnCheckpoint,
+  TurnCheckpointList,
+  TurnRevertAnswer,
+  TurnRevertRefusal,
+} from './thread/checkpoints';
+export type {
+  ApprovalDecision,
+  ApprovalDetails,
+  ApprovalEntry,
+  ApprovalGrant,
+  ApprovalOption,
+  ApprovalOutcome,
+  ApprovalRequest,
+} from './approvals';
 export type {
   GemieArtifact,
   GemieRuntimeConfig,
   GemieRuntimeHost,
   GemieRuntimeProviderProps,
   GemieTurnRequest,
+  GemieCreditsFallback,
   GemieUsageFrame,
   OfflineConversationStore,
   SpeechPreferences,
@@ -90,6 +106,7 @@ export {
   useSharedConversation,
 } from './sharing';
 export { gemiesSharedConversationUrl } from '../lib/origins';
+export { deliverMarkdownFile } from './markdown-file';
 export type {
   GemieConversationShare,
   GemieSharedAgent,

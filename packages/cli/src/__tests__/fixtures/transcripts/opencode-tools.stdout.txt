@@ -1,0 +1,1 @@
+`notes.txt` contains the single line "hello from the note," and `missing.txt` does not exist.

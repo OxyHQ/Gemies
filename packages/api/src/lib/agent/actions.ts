@@ -62,7 +62,6 @@ import { getErrorMessage } from '../errors/index.js';
 import { analyzeThreat, formatThreatSummary } from './threat-detector.js';
 import { classifyActionRisk, createRollbackRecord } from './governance.js';
 import { isOxyAppTool, resolveToolEffect, declareToolEffect } from './tool-effects.js';
-import { autonomyFlags } from '../autonomy/flags.js';
 import { getDb } from '../../db/index.js';
 import {
   updateAgentSession,
@@ -554,7 +553,7 @@ export async function applyRuntimePolicy(
 
       // Only a write that CAN be undone opens a window; a delegation has no
       // inverse to offer, and a record promising one would lie.
-      if (risk.riskLevel === 'R1' && risk.reversible && autonomyFlags.rollbackEnabled) {
+      if (risk.riskLevel === 'R1' && risk.reversible) {
         await createRollbackRecord({
           userId,
           sessionId: session._id,

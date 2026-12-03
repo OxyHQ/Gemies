@@ -35,8 +35,13 @@ export async function verifyComposerEmojiPicker(conversation) {
   const strip = categories.locator('[data-bloom-tabs-strip]');
   const overflows = await strip.evaluate((node) => node.scrollWidth > node.clientWidth + 2);
   if (overflows) {
-    assert.match(await categories.evaluate((node) => getComputedStyle(node.parentElement).maskImage), /linear-gradient.*calc/);
-    await strip.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+    assert.match(
+      await categories.evaluate((node) => getComputedStyle(node.parentElement).maskImage),
+      /linear-gradient.*calc/,
+    );
+    await strip.evaluate((node) => {
+      node.scrollLeft = node.scrollWidth;
+    });
     await page.waitForFunction(() => {
       const tabs = document.querySelector('[data-testid="gemie-composer-emoji-picker-categories"]');
       const mask = getComputedStyle(tabs.parentElement).maskImage;
@@ -47,7 +52,10 @@ export async function verifyComposerEmojiPicker(conversation) {
   await search.press('Escape');
   await picker.waitFor({ state: 'hidden' });
   const caret = 'uno❤️💙'.length;
-  assert.deepEqual(await draft.evaluate((node) => [node.selectionStart, node.selectionEnd]), [caret, caret]);
+  assert.deepEqual(await draft.evaluate((node) => [node.selectionStart, node.selectionEnd]), [
+    caret,
+    caret,
+  ]);
   await trigger.click();
   await picker.waitFor();
   await page.mouse.click(3, 3);

@@ -64,6 +64,7 @@ import type { ToolRouting } from '../tool-budget.js';
 import { recordChatInferenceAttempt } from '../credit-reconciliation.js';
 import type { ActorActivity } from '../realtime/activity.js';
 import { publishConversation } from '../realtime/conversations.js';
+import { fallbackUsageField } from '../credits-fallback.js';
 
 /** Terminal model-response errors that need no route-level substitution. */
 const TERMINAL_STREAM_ERRORS: Set<FailoverReason> = new Set([
@@ -582,6 +583,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
               credits_charged: creditsCharged,
               credits_remaining: creditsRemaining,
               credit_warning: creditWarning,
+              ...fallbackUsageField(state.creditReservation),
             },
           };
           res.write(`data: ${JSON.stringify(usageChunk)}\n\n`);
@@ -618,7 +620,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
 
         // If the client disconnected before the stream finished, send a push notification
         if (observation.cancelled && req.user?.id && body.conversationId) {
-          notifyDisconnectedClient(req.user.id, body.conversationId, assistantResponse);
+          notifyDisconnectedClient(req.user.id, body.conversationId, assistantResponse, requestId);
         }
 
         return { status: 'completed' }; // Success - exit the route handler

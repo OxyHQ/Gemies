@@ -75,6 +75,12 @@ vi.mock('@oxy.so/core', async () => {
 vi.mock('../../chat-core.js', () => ({
   resolveModel: (...args: unknown[]) => resolveModel(...args),
   resolveDefaultModel: (...args: unknown[]) => resolveDefaultModel(...args),
+  resolveFallbackModel: () => level('instant'),
+}));
+const fallbackBudget = vi.hoisted(() => ({ reserve: vi.fn() }));
+vi.mock('../../credits-fallback.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  reserveFallbackCredits: (...args: unknown[]) => fallbackBudget.reserve(...args),
 }));
 
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
@@ -142,6 +148,13 @@ vi.mock('../../logger.js', () => {
   const channel = () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() });
   return { log: new Proxy({}, { get: channel }) };
 });
+
+/** The person's own ChatGPT computer (ADR 0047): connected, or not. */
+const computer = vi.hoisted(() => ({ link: null as { agentId: string } | null }));
+vi.mock('../../external-agents/chatgpt.js', () => ({
+  chatgptComputerOf: async () => computer.link,
+  runChatgptComputerTurn: async () => '',
+}));
 
 const { buildChatRequestContext } = await import('../request-context.js');
 const { ModelNotFoundError } = await import('../../models/errors.js');
@@ -299,6 +312,7 @@ beforeEach(() => {
   resolveDefaultModel.mockReturnValue(level(DEFAULT));
   findMcpServerForUser.mockResolvedValue(null);
   reserveCredits.mockResolvedValue({ reservationId: 'reservation-1' });
+  fallbackBudget.reserve.mockResolvedValue(null);
   findAgentById.mockResolvedValue(null);
   external.agents.clear();
   oxy.mode = 'denies';
@@ -1080,5 +1094,185 @@ describe('host tools that await their result', () => {
     expect(captured.status).toBe(400);
     expect(captured.body?.error).toMatchObject({ param: 'host', code: 'invalid_host' });
     expect(reserveCredits).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The person's own ChatGPT (ADR 0047): the routing matrix on the real boundary. A turn is handed
+ * to their computer's model hop iff the switch is on, they selected `computer/chatgpt`, it is their
+ * OWN interactive turn and the gemie is theirs. Everything else is a normal Kaana turn, and
+ * the computer is never asked about.
+ */
+describe('the person’s own ChatGPT computer', () => {
+  const COMPUTER = 'computer/chatgpt';
+  const own = { directUserId: 'user-1' };
+  const onFlag = (value: 'true' | 'false') => vi.stubEnv('GEMIES_CHATGPT_RELAY_ENABLED', value);
+
+  beforeEach(() => {
+    onFlag('true');
+    computer.link = { agentId: 'gpt-1' };
+  });
+
+  it('routes their own interactive turn, reserving credits like any hosted turn', async () => {
+    const { ctx } = await run(COMPUTER, own);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({
+      userId: 'user-1',
+      agentId: 'gpt-1',
+      state: { answeredByComputer: false, fellBack: false },
+    });
+    // The hosted model it falls back to, so the turn is reserved and recorded as that model.
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+    expect(ctx?.requestedModel).toBe(DEFAULT);
+    expect(reserveCredits).toHaveBeenCalledTimes(1);
+    // Text only: no tool runs through it.
+    expect(ctx?.toolsEnabled).toBe(false);
+  });
+
+  it('is a plain hosted turn when the switch is off: the model is unknown, as before', async () => {
+    onFlag('false');
+    const { ctx, captured } = await run(COMPUTER, own);
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(400);
+    expect(captured.body?.error).toMatchObject({ code: 'model_not_found' });
+  });
+
+  it('answers with the notice path, not the computer, when it is offline or consent is off', async () => {
+    computer.link = null;
+    const { ctx } = await run(COMPUTER, own);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({ agentId: null });
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+  });
+
+  it.each([
+    [
+      'a verified channel turn (a shared bot’s reply)',
+      {
+        serviceApp: { appId: 'gemies-integrations', scopes: [] },
+        channel: { kind: 'bot' as const, accountId: 'user-1', platform: 'discord' },
+      },
+    ],
+    [
+      'a service acting for the person',
+      {
+        directUserId: 'user-1',
+        serviceApp: { appId: 'product', scopes: ['alia:chat'] },
+        delegatedScopes: ['alia:chat'],
+      },
+    ],
+    ['a machine credential', { machine: true }],
+    ['an anonymous caller', {}],
+    ['deep research', { ...own, body: { deepResearch: true } }],
+    ['a voice turn', { ...own, body: { responseMode: 'voice' } }],
+  ] as const)('never routes %s', async (_case, options) => {
+    const { ctx } = await run(COMPUTER, options as Parameters<typeof run>[1]);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+    expect(ctx?.toolsEnabled).not.toBe(false);
+  });
+
+  it('never routes another person’s gemie, and routes one the person owns', async () => {
+    const agent = (ownerOxyAccountId: string) => ({
+      _id: 'agent-1',
+      identity: { source: 'oxy', oxyAccountId: 'oxy-bot-1' },
+      ownerOxyAccountId,
+      isPublished: true,
+      access: 'public',
+      status: 'active',
+      systemPrompt: 'p',
+      featureGates: {},
+    });
+    findAgentById.mockResolvedValue(agent('someone-else'));
+    const theirs = await run(COMPUTER, { ...own, agentId: 'agent-1' });
+    expect(theirs.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    expect(theirs.ctx?.toolsEnabled).toBe(true);
+
+    findAgentById.mockResolvedValue(agent('user-1'));
+    const mine = await run(COMPUTER, { ...own, agentId: 'agent-1' });
+    expect(mine.ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({ userId: 'user-1' });
+  });
+
+  it('is not routed unless asked for: a power level or a catalogue model never reaches it', async () => {
+    const level = await run('high', own);
+    expect(level.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    const known = await run(KNOWN, own);
+    expect(known.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    const none = await run(undefined, own);
+    expect(none.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+  });
+});
+
+describe('out of credits: the platform-funded fallback', () => {
+  const hold = { userId: 'u1', creditsReserved: 5, fallback: { day: '2026-12-03' } };
+  const outOfCredits = () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockResolvedValue(hold);
+  };
+
+  it('answers a person’s own turn on the cheapest level, with tools paused, instead of a 402', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      directUserId: 'u1',
+      body: { deepResearch: true, webSearch: true, reasoningEffort: undefined, max_tokens: 99_999 },
+    });
+    expect(captured.status).toBeNull();
+    expect(ctx).toMatchObject({
+      creditsFallback: true,
+      creditReservation: hold,
+      toolsEnabled: false,
+      webSearch: false,
+      deepResearch: false,
+      mcpServerId: null,
+      reasoningEffort: null,
+      resolved: { modelId: 'instant', powerLevel: 'instant' },
+      modelId: 'instant',
+    });
+    expect(ctx?.body.max_tokens).toBeLessThanOrEqual(2048);
+    expect(fallbackBudget.reserve).toHaveBeenCalledWith('u1', null);
+  });
+
+  it('is the ordinary 402 once today’s budget is spent', async () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockResolvedValue(null);
+    const { ctx, captured } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(captured.body?.error).toMatchObject({ code: 'INSUFFICIENT_CREDITS' });
+  });
+
+  it('is the ordinary 402 when the budget cannot be read: never an unmetered turn', async () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockRejectedValue(new Error('db down'));
+    const { ctx, captured } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+  });
+
+  it('is never taken by a turn that did not run out: its own reservation stands', async () => {
+    const { ctx } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx?.creditsFallback).toBe(false);
+    expect(ctx?.toolsEnabled).toBe(true);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 402 for a spoken turn', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      directUserId: 'u1',
+      body: { responseMode: 'voice' },
+    });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 402 for a contact writing to someone’s connected account', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      serviceApp: { appId: 'gemies-integrations', scopes: [] },
+      channel: { kind: 'account', accountId: 'owner-1', platform: 'discord' },
+    });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
   });
 });

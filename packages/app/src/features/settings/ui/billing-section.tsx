@@ -1,23 +1,22 @@
 import { useDisplayPrice } from '@oxy.so/services/ui/client';
 import {
   useCancelSubscription,
-  useCreateCheckout,
-  useCreateCustomCheckout,
   useCreatePortalSession,
-  useCreditPackages,
-  useCreditPrice,
   useSubscription,
   useSubscriptionPolling,
   useTransactions,
 } from '@/features/billing/runtime/use-billing';
 import { useCredits } from '@/features/billing/runtime/use-credits';
+import { formatMoney } from '@/features/billing/model/credit-packs';
+import { creditsSoldHere } from '@/features/billing/runtime/use-credit-packs';
+import { useCreditPackSections } from '@/features/billing/ui/use-credit-pack-sections';
+import { useI18nStore } from '@/shared/i18n/i18n-store';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { Button } from '@oxy.so/bloom/button';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import {
   SettingsGeneralPage,
   SettingsProfilePage,
-  SettingsTextField,
   SettingsValueField,
   type SettingsPageSection,
 } from '@oxy.so/bloom/settings-modal';
@@ -25,14 +24,9 @@ import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { toast } from '@oxy.so/bloom/toast';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { errorMessage as getErrorMessage } from '@/shared/api/error-utils';
-
-/** `$12.00` from integer cents. */
-function dollars(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
 
 interface BillingSectionProps {
   success?: boolean;
@@ -44,13 +38,10 @@ export function BillingSection({ success }: BillingSectionProps) {
   const { data: creditsInfo, isLoading, refetch } = useCredits();
   const { data: subscription, refetch: refetchSubscription } = useSubscription();
   const { data: transactionsData, refetch: refetchTransactions } = useTransactions(10, 0);
-  const { data: packages = [] } = useCreditPackages();
-  const { data: creditPrice } = useCreditPrice();
+  const creditPacks = useCreditPackSections();
+  const locale = useI18nStore((s) => s.locale);
   const cancelSubscriptionMutation = useCancelSubscription();
   const createPortalMutation = useCreatePortalSession();
-  const createCheckoutMutation = useCreateCheckout();
-  const createCustomCheckoutMutation = useCreateCustomCheckout();
-  const [customCredits, setCustomCredits] = useState('');
   const { t } = useTranslation();
 
   const toastShown = useRef(false);
@@ -115,48 +106,6 @@ export function BillingSection({ success }: BillingSectionProps) {
 
   const isSubscribed = subscription && subscription.status === 'active';
   const freeCredits = creditsInfo ? creditsInfo.freeCredits : 0;
-
-  const handlePurchaseCredits = async (packageId: string) => {
-    try {
-      const { url } = await createCheckoutMutation.mutateAsync({
-        packageId,
-        successUrl: Linking.createURL('/settings/usage?success=true'),
-        cancelUrl: Linking.createURL('/settings/usage'),
-      });
-      if (url) {
-        await Linking.openURL(url);
-      }
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error) || t('billing.failedCheckout'));
-    }
-  };
-
-  const parsedCustomCredits = parseInt(customCredits, 10) || 0;
-  const customPriceCents = creditPrice
-    ? Math.round(parsedCustomCredits * creditPrice.pricePerCreditCents)
-    : 0;
-  const canBuyCustom =
-    creditPrice &&
-    parsedCustomCredits >= creditPrice.minCredits &&
-    parsedCustomCredits <= creditPrice.maxCredits &&
-    customPriceCents >= 50;
-
-  const handleCustomPurchase = async () => {
-    if (!canBuyCustom) return;
-    try {
-      const { url } = await createCustomCheckoutMutation.mutateAsync({
-        credits: parsedCustomCredits,
-        successUrl: Linking.createURL('/settings/usage?success=true'),
-        cancelUrl: Linking.createURL('/settings/usage'),
-      });
-      if (url) {
-        await Linking.openURL(url);
-        setCustomCredits('');
-      }
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error) || t('billing.failedCheckout'));
-    }
-  };
 
   if (isLoading) {
     // The page's own geometry, shimmering: the plan card, then a card of rows.
@@ -227,7 +176,7 @@ export function BillingSection({ success }: BillingSectionProps) {
         }
       : {
           badge: t('settings.account.currentPlan'),
-          title: `${t('settings.account.billing.freePlan')} ${dollars(0)}${t('credits.perMonth')}`,
+          title: t('settings.account.billing.freePlan'),
           description:
             creditsInfo.dailyRefresh > 0
               ? t('billing.creditsEvery24h', { count: creditsInfo.dailyRefresh })
@@ -341,95 +290,33 @@ export function BillingSection({ success }: BillingSectionProps) {
     });
   }
 
-  if (packages.length > 0) {
+  sections.push(...creditPacks.sections);
+
+  if (creditsSoldHere()) {
     sections.push({
-      key: 'buy',
-      label: t('credits.buyCredits'),
-      description: t('credits.buyCreditsDescription'),
+      key: 'payment',
+      label: t('billing.paymentMethods'),
       rows: [
-        ...packages.map((pkg) => ({
-          key: pkg.id,
-          label: pkg.name,
-          description: t('credits.perThousand', {
-            price: dollars((pkg.price / pkg.credits) * 1000),
-          }),
+        {
+          key: 'portal',
+          label: t('billing.managePaymentMethods'),
           control: (
             <Button
               size="sm"
+              leadingIcon={RiExternalLinkLine}
               appearance="outline"
               tone="neutral"
-              disabled={createCheckoutMutation.isPending}
-              onPress={() => handlePurchaseCredits(pkg.id)}
+              disabled={createPortalMutation.isPending}
+              loading={createPortalMutation.isPending}
+              onPress={handleManagePayment}
             >
-              {dollars(pkg.price)}
-            </Button>
-          ),
-        })),
-        {
-          key: 'custom',
-          label: t('billing.customAmount'),
-          description:
-            parsedCustomCredits > 0
-              ? t('settings.account.billing.customCredits', {
-                  count: parsedCustomCredits.toLocaleString(),
-                })
-              : undefined,
-          control: (
-            <SettingsTextField
-              label={t('billing.customAmountPlaceholder')}
-              value={customCredits}
-              onCommit={(text) => setCustomCredits(text.replace(/[^0-9]/g, ''))}
-              placeholder={t('billing.customAmountPlaceholder')}
-              keyboardType="numeric"
-              autoComplete="off"
-              showSavedToast={false}
-            />
-          ),
-        },
-        {
-          key: 'custom-buy',
-          label: t('billing.buy'),
-          description: customPriceCents > 0 ? dollars(customPriceCents) : undefined,
-          control: (
-            <Button
-              size="sm"
-              appearance="outline"
-              tone="neutral"
-              onPress={handleCustomPurchase}
-              disabled={!canBuyCustom || createCustomCheckoutMutation.isPending}
-              loading={createCustomCheckoutMutation.isPending}
-            >
-              {customPriceCents > 0 ? dollars(customPriceCents) : t('billing.buy')}
+              {t('settings.account.manage')}
             </Button>
           ),
         },
       ],
     });
   }
-
-  sections.push({
-    key: 'payment',
-    label: t('billing.paymentMethods'),
-    rows: [
-      {
-        key: 'portal',
-        label: t('billing.managePaymentMethods'),
-        control: (
-          <Button
-            size="sm"
-            leadingIcon={RiExternalLinkLine}
-            appearance="outline"
-            tone="neutral"
-            disabled={createPortalMutation.isPending}
-            loading={createPortalMutation.isPending}
-            onPress={handleManagePayment}
-          >
-            {t('settings.account.manage')}
-          </Button>
-        ),
-      },
-    ],
-  });
 
   if (transactionsData && transactionsData.transactions.length > 0) {
     sections.push({
@@ -438,7 +325,7 @@ export function BillingSection({ success }: BillingSectionProps) {
       rows: transactionsData.transactions.map((transaction) => ({
         key: transaction._id,
         label: transaction.description || transaction.type,
-        description: `${new Date(transaction.createdAt).toLocaleDateString()} · ${dollars(transaction.amount)}`,
+        description: `${new Date(transaction.createdAt).toLocaleDateString(locale)} · ${formatMoney(transaction.amount, transaction.currency, locale)}`,
         control: (
           <SettingsValueField>{`+${transaction.credits.toLocaleString()}`}</SettingsValueField>
         ),
@@ -446,7 +333,12 @@ export function BillingSection({ success }: BillingSectionProps) {
     });
   }
 
-  return <SettingsGeneralPage plan={plan} sections={sections} />;
+  return (
+    <>
+      <SettingsGeneralPage plan={plan} sections={sections} />
+      {creditPacks.dialog}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

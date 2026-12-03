@@ -19,12 +19,14 @@ import type { RunCommand } from './service.js';
 
 export interface DaemonHome {
   readonly dataDir: string;
-  /** What `gemies serve` writes: one line per event, read back by `connect` and `status`. */
+  /** What `gemies serve` writes: one line per event, shown by `gemies logs` and `status`. */
   readonly log: string;
   /** What the service manager catches before the daemon's own log is open. */
   readonly errorLog: string;
   /** The running daemon's pid: one daemon per machine. */
   readonly pidFile: string;
+  /** What the running daemon says about itself (`external/status-file.ts`). */
+  readonly statusFile: string;
   /** The stable copy of the CLI the service runs. */
   readonly runtimeDir: string;
 }
@@ -44,6 +46,7 @@ export function daemonHome(
     log: join(dataDir, 'daemon.log'),
     errorLog: join(dataDir, 'daemon.err.log'),
     pidFile: join(dataDir, 'daemon.pid'),
+    statusFile: join(dataDir, 'status.json'),
     runtimeDir: join(dataDir, 'runtime'),
   };
 }

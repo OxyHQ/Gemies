@@ -4,7 +4,7 @@
  */
 
 import { quotedContext } from '../message-reply.js';
-import { modelMediaText } from '../../../domain/chat-media.js';
+import { modelMediaText } from '../media.js';
 import type { MessageReply } from '../../../domain/conversation.js';
 import type { AgentTurnMessage } from '../../tools/agent-turn.js';
 
@@ -34,7 +34,7 @@ export function textOf(content: unknown): string {
       (part as { type?: unknown }).type === 'text' &&
       typeof (part as { text?: unknown }).text === 'string'
         ? [(part as { text: string }).text]
-        : modelMediaText(part) ?? [],
+        : (modelMediaText(part) ?? []),
     )
     .join('\n');
 }
