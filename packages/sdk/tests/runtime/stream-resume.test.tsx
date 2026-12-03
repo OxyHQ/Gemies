@@ -45,6 +45,7 @@ vi.mock('@oxy.so/services/ui/client', async () => ({
             return {
               ok: true,
               status: 200,
+              headers: new Headers(),
               body: new ReadableStream<Uint8Array>({
                 start(controller) {
                   harness.controller = controller;

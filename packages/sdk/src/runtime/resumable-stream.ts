@@ -72,8 +72,12 @@ function sleepUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export interface ResumableFrameSourceOptions {
-  /** The turn's first response, already known to be `ok` with a body. */
-  response: Response;
+  /**
+   * The turn's first response, already known to be `ok` with a body; or null when the server said it
+   * already has this turn (ADR 0049) and there is no first stream: reading starts by resuming it
+   * from its first frame.
+   */
+  response: Response | null;
   /** Open the turn's stream again, after the frame numbered `cursor`. */
   reconnect(cursor: number, signal: AbortSignal): Promise<Response>;
   /** The turn's own signal: a Stop or a detach ends the stream, never a resume. */
@@ -176,7 +180,7 @@ export function createResumableFrameSource(
   else options.signal.addEventListener('abort', followTurn, { once: true });
   const { signal } = lifetime;
 
-  let reader = options.response.body?.getReader();
+  let reader = options.response?.body?.getReader();
   let decoder = new TextDecoder();
   let frames = createSseFrameReader();
   /** The number of the newest frame passed on. */
@@ -277,17 +281,20 @@ export function createResumableFrameSource(
       while (true) {
         failure = undefined;
         try {
-          if (!reader) return { done: true };
-          const { done, value } = await reader.read();
-          if (!done) {
-            const accepted = accept(frames.push(decoder.decode(value, { stream: true })));
-            if (accepted.length > 0) {
-              attempts = 0;
-              return { done: false, frames: accepted };
+          if (reader) {
+            const { done, value } = await reader.read();
+            if (!done) {
+              const accepted = accept(frames.push(decoder.decode(value, { stream: true })));
+              if (accepted.length > 0) {
+                attempts = 0;
+                return { done: false, frames: accepted };
+              }
+              continue;
             }
-            continue;
+            if (sawTerminal) return { done: true };
+          } else if (options.response !== null) {
+            return { done: true };
           }
-          if (sawTerminal) return { done: true };
         } catch (error) {
           if (signal.aborted) throw error;
           failure = error;

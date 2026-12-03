@@ -74,14 +74,14 @@ the effect after the commit, retrying until it lands or is given up on.
    `credits_charged`, priced from the hold's own captured price book, but `credits_remaining` is
    `null` because the balance is not known until the worker settles. The person's surfaces get it
    from the credits-changed event. The inline path stays until the flag has flipped in production.
-6. **Migration `0189`**: `command_receipts`, `effect_outbox`, additive (`deploy-phase=pre`).
+6. **Migration `0191`**: `command_receipts`, `effect_outbox`, additive (`deploy-phase=pre`).
 
 ## Consequences
 
-- A retried turn start no longer errors; the client is told what the first request started. The
-  stream is not replayed from a receipt. The SDK keeps the message and offers no Retry, since Retry
-  would send it again, and the answer reaches it through the account's own updates. Following a
-  running stream from where it was cut is the resumable-streams work, not this.
+- A retried turn start no longer errors; the client is told what the first request started. A
+  receipt carries no stream, so the SDK resumes the original turn through
+  `GET /v1/chat/turns/:turnId/stream` from its first frame. When there is nothing to resume (a group
+  room, an expired buffer) it keeps the message and offers no Retry, since Retry would send it again.
 - The conversation is still saved in its own transactions, ahead of the effect rows. Folding the
   save into the transaction that enqueues the effects is the next step; until then a crash between
   the two leaves a saved answer and a hold settled by credit reconciliation, as today.

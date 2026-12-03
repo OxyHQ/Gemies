@@ -7,10 +7,11 @@
 Every chat turn request now carries an `Idempotency-Key` equal to the turn's own id, the id the
 server already names the turn by. A request that reaches the API twice (a replay after a token
 refresh, a dropped response, a retry through another instance) starts the turn once. When the server
-answers the second one from its receipt (`Idempotency-Replayed: true`) there is no stream to read:
-the person's message is kept, no Retry is offered (it would send the message again), and the answer
-arrives through the account's own updates. Requires the API of ADR 0049, which lists the header in
-CORS and answers the replay; against an older API the header is ignored.
+answers the second one from its receipt (`Idempotency-Replayed: true`), the SDK resumes the first
+request's stream (`GET /v1/chat/turns/:turnId/stream`, 10.3.0) from its beginning. If that stream
+cannot be followed to its end, the person's message is kept and no Retry is offered, since it would
+send the message again. Requires the API of ADR 0049, which lists the header in CORS and answers
+the replay.
 
 ## 10.6.0
 

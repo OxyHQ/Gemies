@@ -21,18 +21,42 @@ import { useConversationStream } from '../../src/runtime/use-conversation-stream
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+interface Seen {
+  turnId?: string;
+  key?: string | string[];
+  /** The URLs of the resume requests the client made. */
+  resumes: string[];
+}
+
+/** The server's answer to a turn it already has: a receipt, no stream. */
+const receipt = (turnId: string, res: import('node:http').ServerResponse) => {
+  res.writeHead(200, { 'content-type': 'application/json', 'idempotency-replayed': 'true' });
+  res.end(
+    JSON.stringify({
+      object: 'chat.turn.receipt',
+      id: turnId,
+      status: 'accepted',
+      replayed: true,
+      turn: { state: 'running' },
+    }),
+  );
+};
+
 /** A client and a server on a real socket, so the header on the wire is what is asserted. */
 async function withTurnServer<T>(
   answer: (turnId: string, res: import('node:http').ServerResponse) => void,
-  run: (ctx: {
-    api: () => ReturnType<typeof useConversationStream>;
-    seen: { turnId?: string; key?: string | string[] };
-  }) => Promise<T>,
+  run: (ctx: { api: () => ReturnType<typeof useConversationStream>; seen: Seen }) => Promise<T>,
+  resume: (res: import('node:http').ServerResponse) => void = (res) => res.writeHead(404).end(),
 ): Promise<T> {
-  const seen: { turnId?: string; key?: string | string[] } = {};
+  const seen: Seen = { resumes: [] };
   const server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
+    if (req.method === 'GET') {
+      seen.resumes.push(req.url ?? '');
+      resume(res);
+      return;
+    }
     seen.turnId = JSON.parse(body).turnId;
     seen.key = req.headers['idempotency-key'];
     answer(seen.turnId as string, res);
@@ -95,33 +119,46 @@ it('names the turn request with the turn id as its Idempotency-Key', async () =>
   );
 });
 
-it('keeps the message and offers no Retry when the server says it already has this turn', async () => {
+it('resumes the first request’s stream when the server says it already has this turn', async () => {
   await withTurnServer(
-    (turnId, res) => {
-      res.writeHead(200, { 'content-type': 'application/json', 'idempotency-replayed': 'true' });
-      res.end(
-        JSON.stringify({
-          object: 'chat.turn.receipt',
-          id: turnId,
-          status: 'accepted',
-          replayed: true,
-          turn: { state: 'running' },
-        }),
-      );
-    },
-    async ({ api }) => {
+    receipt,
+    async ({ api, seen }) => {
       let outcome = '';
       await act(async () => {
         outcome = await api().append({ role: 'user', content: 'hello' });
       });
-      // Retry would send the message a second time, so the failed turn is not retryable.
-      expect(api().failedTurn).toMatchObject({ retryable: false });
-      expect(api().messages.find((message) => message.role === 'user')).toMatchObject({
-        content: 'hello',
+      expect(outcome).toBe('sent');
+      // From the first frame: this client applied none of them.
+      expect(seen.resumes).toHaveLength(1);
+      expect(seen.resumes[0]).toContain(`/v1/chat/turns/${seen.turnId}/stream`);
+      expect(seen.resumes[0]).toContain('cursor=0');
+      expect(api().messages.find((message) => message.role === 'assistant')).toMatchObject({
+        content: 'the original answer',
       });
-      // No empty assistant bubble is left drawn under a stream that will never come.
-      expect(api().messages.filter((message) => message.role === 'assistant')).toHaveLength(0);
-      expect(outcome).not.toBe('sent');
+      expect(api().failedTurn).toBeNull();
+    },
+    (res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(
+        `id: 1\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'the original answer' }, finish_reason: 'stop' }] })}\n\nid: 2\ndata: [DONE]\n\n`,
+      );
     },
   );
+});
+
+it('keeps the message and offers no Retry when there is no stream to resume', async () => {
+  await withTurnServer(receipt, async ({ api }) => {
+    let outcome = '';
+    await act(async () => {
+      outcome = await api().append({ role: 'user', content: 'hello' });
+    });
+    // Retry would send the message a second time, so the failed turn is not retryable.
+    expect(api().failedTurn).toMatchObject({ retryable: false });
+    expect(api().messages.find((message) => message.role === 'user')).toMatchObject({
+      content: 'hello',
+    });
+    // No empty assistant bubble is left drawn under a stream that will never come.
+    expect(api().messages.filter((message) => message.role === 'assistant')).toHaveLength(0);
+    expect(outcome).not.toBe('sent');
+  });
 });

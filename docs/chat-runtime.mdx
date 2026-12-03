@@ -95,7 +95,8 @@ through another instance) runs nothing and answers `200` with `Idempotency-Repla
 the turn's `state` now. A turn the store refused (already started, stopped before it arrived) is
 answered with the same `409` again. The same id sent with a different body is `422
 idempotency_key_reuse`; a malformed `Idempotency-Key` is `400 invalid_turn`. Receipts last 24 hours.
-The stream is not replayed from a receipt.
+A receipt carries no stream: the SDK answers a replay by resuming the turn (below) from its first
+frame, and offers no Retry if that stream cannot be followed.
 
 ## Resuming a stream
 

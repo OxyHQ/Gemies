@@ -336,7 +336,7 @@ client id returns the original result. The transactional effect outbox is not. I
 and it is `false`: a finished turn settles its credits and sends its notification inline, as before.
 To turn it on, change that constant in a PR and let it deploy:
 
-1. The image carrying migration `effect_outbox` must already be live; every task runs the worker,
+1. The image carrying migration `0191` must already be live; every task runs the worker,
    which is harmless with no rows.
 2. After the flip, watch `Effect outbox batch complete` and `Effect dead-lettered` in the logs;
    `effect_outbox` rows with `status = 'done'` are the proof. With it on,
