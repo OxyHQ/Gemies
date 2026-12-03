@@ -868,6 +868,18 @@ describe('spaces in the sidebar', () => {
     expect(spaceSections()).toEqual([]);
   });
 
+  it('shows a cached room only under its space when the space record arrives first', async () => {
+    state.spaces = [space()];
+    state.agents = [agent('a1', 'Pepe', 's1')];
+    state.conversations = [chat('alpha'), room({ spaceId: null })];
+    await mount();
+    expect(spaceSection().items[0]).toMatchObject({ key: 'room1', description: 'Listo' });
+    expect(keysOf(sections().find((section) => section.key === 'agents')!.items)).not.toContain(
+      'room1',
+    );
+    expect(chatIds()).toEqual(['alpha']);
+  });
+
   it('draws one section per space: its room first, then its agents, which leave the flat list', async () => {
     state.agents = [agent('a1', 'Pepe', 's1'), agent('a2', 'Ana', 's1'), agent('a3', 'Luis')];
     state.spaces = [space()];

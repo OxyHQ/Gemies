@@ -18,6 +18,52 @@ public func conversationDestination(
   return .direct
 }
 
+public struct SidebarConversationRecord {
+  public let id: String
+  public let address: ConversationAddress
+  public let inSpace: Bool
+  public let updatedAt: Double
+}
+
+public struct SidebarConversations {
+  public let chats: [Int]
+  public let groups: [Int]
+  public let rooms: [Int]
+}
+
+/// Space membership can arrive ahead of the conversation list after an offline restart.
+/// Keep the room with its space as soon as either record identifies it.
+public func indexSidebarConversations(
+  _ rows: [SidebarConversationRecord], _ roomIDs: [String]
+) -> SidebarConversations {
+  let knownRooms = Set(roomIDs)
+  var chats = [Int]()
+  var groups = [Int]()
+  var rooms = [Int]()
+  // The SDK normally supplies newest first. Sort only a cache or a live list received out of order.
+  var ordered = true
+  var previous: Double? = nil
+  for (index, row) in rows.enumerated() {
+    let destination = conversationDestination(row.address)
+    if destination != .exchange {
+      if row.inSpace || knownRooms.contains(row.id) { rooms.append(index) }
+      else {
+        if let previous = previous, row.updatedAt > previous { ordered = false }
+        previous = row.updatedAt
+        if destination == .group { groups.append(index) }
+        else { chats.append(index) }
+      }
+    }
+  }
+  if ordered { return SidebarConversations(chats: chats, groups: groups, rooms: rooms) }
+  let newest: (Int, Int) -> Bool = { a, b in
+    let left = rows[a].updatedAt
+    let right = rows[b].updatedAt
+    return left == right ? a < b : left > right
+  }
+  return SidebarConversations(chats: chats.sorted(by: newest), groups: groups.sorted(by: newest), rooms: rooms)
+}
+
 /// Navigation hosts escape one dynamic segment before building the path. The @ that
 /// introduces a public handle is part of the route itself.
 public enum ChatLink: String { case handle, agent, saved, publicProfile, editHandle, editAgent }
