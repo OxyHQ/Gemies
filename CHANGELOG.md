@@ -20,6 +20,10 @@ All notable changes to Alia are documented here.
   run of lines; the comment becomes a chip over the composer and goes with the next message
   (`@gemies/sdk` 10.10.0). On the web the highlighted viewer draws them in place; elsewhere the plain
   lines do.
+- `@gemies/cli` 1.8.0: a finished edit sends the files it changed (`diff`, `changes`), so the
+  "N files changed" chip shows for real agents (ADR 0043 §5). Claude Code sends its recorded patch
+  and the file's text; Codex only paths and kinds, which is all `codex exec --json` records.
+  Computers already paired update with `npx @gemies/cli@latest connect`.
 - ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
   `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
   on the person's computer and answers their own one-to-one chat turns with their own plan, with

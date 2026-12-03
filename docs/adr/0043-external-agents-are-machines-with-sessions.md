@@ -44,8 +44,9 @@ prompt and a new gemie in the sidebar.
    kept no session for the conversation. Two places writing to one session at once is not prevented.
 5. **The CLI's work is shown, and its permissions asked, in the conversation.**
    - The daemon reports each tool the CLI uses as `activity` frames, started and finished, with a short
-     target (path, command, pattern) and never a file's contents (an edit's patch is below). The 1:1 turn writes them as tool
-     calls and results, the frames every tool uses, and stores them beside the answer.
+     target (path, command, pattern). A file's contents travel only as the record of an edit, on the
+     report that finishes it (below). The 1:1 turn writes them as tool calls and results, the frames
+     every tool uses, and stores them beside the answer.
    - **The files an edit changed are shown as a diff.** The finishing `activity` of an edit may carry
      `diff` (the patch of the whole edit, in whatever form the CLI recorded it: a full `diff --git`
      patch, bare `@@` hunks, a multi-file patch with `Index:` lines, or an added or deleted file's
@@ -57,6 +58,19 @@ prompt and a new gemie in the sidebar.
      which a file keeps its counts and says its patch was left out. The server accepts this from any
      daemon and does nothing until one sends it: a daemon that predates it reports none and the chip
      simply does not show.
+   - **What `@gemies/cli` sends (1.8.0)** is what each CLI's event stream records, never read from
+     disk or worked out by the daemon, so the CLIs differ:
+     - Claude Code (`Edit`, `Write`, `NotebookEdit`) records its patch (sent as bare `@@` hunks,
+       with leading tabs written as spaces, as Claude Code records them) and the file's text before
+       and, for `Write`, after; a notebook records only before and after. An `Edit` that created a
+       file is recorded like an edit of an empty one, so it reads as `update`. A text over the
+       1 000 000 characters the server reads is not sent.
+     - Codex (`exec --json`) records only each file's path and kind: the chip lists the files, with
+       no patch and no counts. A moved file is an `update` at its old path. A failed or declined
+       change reports none, since its list is what was proposed.
+     - OpenCode is run as `opencode run`, which prints only its answer: no activity at all.
+     There is no switch: the daemon sending these fields is what turns the chip on. The texts reach
+     Gemies, which keeps only the patch it makes of them.
    - **A change takes comments, which are the next message's own text** (amendment 2026-12-03).
      In the diff viewer a person comments on a line or a run of lines. Until sent, the comments are
      part of the composer's draft, in memory. Sent, each is a `<diff_comment>` block after the
