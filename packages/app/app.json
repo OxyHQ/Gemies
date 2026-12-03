@@ -38,6 +38,7 @@
     },
     "plugins": [
       "expo-router",
+      "./scripts/native-build/with-bundle-inputs.cjs",
       "expo-localization",
       [
         "expo-audio",
