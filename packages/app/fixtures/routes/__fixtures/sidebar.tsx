@@ -26,7 +26,8 @@ import { Dialog } from '@oxy.so/bloom/dialog';
 import { RiFolderLine } from '@oxy.so/bloom/icons/RiFolderLine';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import type { SidebarTreeItem } from '@oxy.so/bloom/sidebar';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const DATE = '2026-11-16T12:00:00.000Z';
@@ -491,17 +492,20 @@ export default function SidebarFixture() {
       navOpen={navOpen}
       onNavOpenChange={setNavOpen}
     >
-      <DemoConversation
-        agents={agents}
-        activeId={activeId}
-        group={activeGroup?.members}
-        onOpenDirectChat={openDirectChat}
-        groupTitle={activeGroup?.name}
-        onOpenProfile={(name) =>
-          router.push(`/__fixtures/agent-context?name=${encodeURIComponent(name)}` as Href)
-        }
-        onOpenNavigation={() => setNavOpen(true)}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
+      <KeyboardFrame>
+        <DemoConversation
+          agents={agents}
+          activeId={activeId}
+          group={activeGroup?.members}
+          onOpenDirectChat={openDirectChat}
+          groupTitle={activeGroup?.name}
+          onOpenProfile={(name) =>
+            router.push(`/__fixtures/agent-context?name=${encodeURIComponent(name)}` as Href)
+          }
+          onOpenNavigation={() => setNavOpen(true)}
+        />
+      </KeyboardFrame>
       <Dialog
         open={tool === 'marketplace'}
         title={t('sidebar.agents')}
