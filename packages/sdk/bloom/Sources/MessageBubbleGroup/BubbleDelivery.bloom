@@ -1,0 +1,13 @@
+/// Complete a bubble when the model sends a paragraph separator. The last, still open
+/// segment belongs to the typing indicator. Excess boundaries stay inside the third bubble.
+public func deliveredBubbleTexts(_ text: String, _ composing: Bool) -> [String] {
+  let boundary = "\u{2029}"
+  guard let last = text.utf16.lastIndex(of: boundary) else {
+    return composing || text.trimmed().isEmpty ? [] : [text]
+  }
+  let ready = composing ? text.utf16.prefix(last) : text
+  let visible = ready.components(separatedBy: boundary).filter { !$0.trimmed().isEmpty }
+  if composing { return visible.prefix(2) }
+  if visible.count <= 3 { return visible }
+  return [visible[0], visible[1], visible.dropFirst(2).joined(separator: "\n\n")]
+}

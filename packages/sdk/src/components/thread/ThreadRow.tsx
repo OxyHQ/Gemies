@@ -78,6 +78,7 @@ import { ToolResultCard } from './ToolResultCard';
 import { MessageRail, ThreadCarousel } from './ThreadCarousel';
 import { threadReadingColumn } from './thread-reading-layout';
 import { ChatBubble } from './ChatBubble';
+import { MessageBubbleGroup } from './MessageBubbleGroup';
 import { GemieBubbleArrival } from './GemieBubbleArrival';
 import { useMessageSelectionContext } from './message-selection-context';
 import { TurnMenu } from './TurnMenu';
@@ -920,60 +921,69 @@ function ReplyTurn({
                 {bubbled ? (
                   <View style={showIdentity && !continuesAuthor && styles.replyMessage}>
                     {showIdentity ? replyIdentity : null}
-                    {bubbleTexts.map((body, index) => {
-                      const last = index === bubbleTexts.length - 1;
-                      const key = `${message.id}-bubble-${index}`;
-                      const visibleText = [body, last ? cardText : ''].filter(Boolean).join('\n');
-                      const bubble = (
-                        <ChatBubble
-                          key={key}
-                          side="reply"
-                          media={last ? messageMedia : undefined}
-                          selectionPart={
-                            !composing && (visibleText || messageMedia)
-                              ? { messageId: message.id, index, text: visibleText }
-                              : undefined
-                          }
-                          plainText={deliverBubbles && !richBody ? body : undefined}
-                          reactions={last ? reactions : undefined}
-                          onReact={last ? onReact : undefined}
-                          menu={last ? moreActions : undefined}
-                          onReply={
-                            quote && visibleText
-                              ? () =>
-                                  quote(
-                                    {
-                                      messageId: message.id,
-                                      role: 'assistant',
-                                      ...(bubbleTexts.length > 1 ? { segmentIndex: index } : {}),
-                                      ...(author?.name ? { authorName: author.name } : {}),
-                                      text: quoteExcerpt(visibleText),
-                                    },
-                                    visibleText,
-                                  )
-                              : undefined
-                          }
-                          continuesAuthor={index > 0 || continuesAuthor}
-                          followsAuthor
-                          bubbleRef={targetSegment === index ? targetRef : undefined}
-                          highlightTarget={targetSegment === index && highlightTarget}
-                        >
-                          {body ? replyBody(body, last && composing && !deliverBubbles) : null}
-                          {last ? richBody : null}
-                        </ChatBubble>
-                      );
-                      return deliverBubbles ? (
-                        <GemieBubbleArrival
-                          key={key}
-                          testID={`gemie-bubble-arrival-${message.id}-${index}`}
-                          order={index - firstArrival}
-                        >
-                          {bubble}
-                        </GemieBubbleArrival>
-                      ) : (
-                        bubble
-                      );
-                    })}
+                    {bubbleTexts.length > 0 ? (
+                      <MessageBubbleGroup messageId={message.id} count={bubbleTexts.length}>
+                        {(index) => {
+                          const body = bubbleTexts[index];
+                          const last = index === bubbleTexts.length - 1;
+                          const key = `${message.id}-bubble-${index}`;
+                          const visibleText = [body, last ? cardText : '']
+                            .filter(Boolean)
+                            .join('\n');
+                          const bubble = (
+                            <ChatBubble
+                              key={key}
+                              side="reply"
+                              media={last ? messageMedia : undefined}
+                              selectionPart={
+                                !composing && (visibleText || messageMedia)
+                                  ? { messageId: message.id, index, text: visibleText }
+                                  : undefined
+                              }
+                              plainText={deliverBubbles && !richBody ? body : undefined}
+                              reactions={last ? reactions : undefined}
+                              onReact={last ? onReact : undefined}
+                              menu={last ? moreActions : undefined}
+                              onReply={
+                                quote && visibleText
+                                  ? () =>
+                                      quote(
+                                        {
+                                          messageId: message.id,
+                                          role: 'assistant',
+                                          ...(bubbleTexts.length > 1
+                                            ? { segmentIndex: index }
+                                            : {}),
+                                          ...(author?.name ? { authorName: author.name } : {}),
+                                          text: quoteExcerpt(visibleText),
+                                        },
+                                        visibleText,
+                                      )
+                                  : undefined
+                              }
+                              continuesAuthor={index > 0 || continuesAuthor}
+                              followsAuthor
+                              bubbleRef={targetSegment === index ? targetRef : undefined}
+                              highlightTarget={targetSegment === index && highlightTarget}
+                            >
+                              {body ? replyBody(body, last && composing && !deliverBubbles) : null}
+                              {last ? richBody : null}
+                            </ChatBubble>
+                          );
+                          return deliverBubbles ? (
+                            <GemieBubbleArrival
+                              key={key}
+                              testID={`gemie-bubble-arrival-${message.id}-${index}`}
+                              order={index - firstArrival}
+                            >
+                              {bubble}
+                            </GemieBubbleArrival>
+                          ) : (
+                            bubble
+                          );
+                        }}
+                      </MessageBubbleGroup>
+                    ) : null}
                   </View>
                 ) : (
                   <>

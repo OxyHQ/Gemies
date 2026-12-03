@@ -1,4 +1,6 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type PropsWithChildren } from 'react';
+
+import { ThreadBubbleGroups } from '../components/thread/MessageBubbleGroup';
 
 /**
  * Whether a thread draws its turns as chat bubbles, as an agent's thread does.
@@ -9,7 +11,13 @@ import { createContext, useContext } from 'react';
  */
 const BubblesContext = createContext(false);
 
-export const BubblesProvider = BubblesContext.Provider;
+export function BubblesProvider({ value, children }: PropsWithChildren<{ value: boolean }>) {
+  return (
+    <BubblesContext.Provider value={value}>
+      <ThreadBubbleGroups enabled={value}>{children}</ThreadBubbleGroups>
+    </BubblesContext.Provider>
+  );
+}
 
 export function useBubbles(): boolean {
   return useContext(BubblesContext);

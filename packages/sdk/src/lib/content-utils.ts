@@ -1,3 +1,4 @@
+import { deliveredBubbleTexts } from './bubble-delivery.generated';
 import { splitTurnText } from '../runtime/thread/diff-comments';
 import { processMessage } from '../runtime/thread/message-processor';
 
@@ -35,13 +36,7 @@ export function messageText(message: { content: MessageContent | null | undefine
 
 /** U+2029 delivers a bubble. While composing, the open bubble belongs to the typing indicator. */
 export function replyBubbleTexts(text: string, composing = false): string[] {
-  const lastBoundary = text.lastIndexOf('\u2029');
-  if (lastBoundary < 0) return !composing && text.trim() ? [text] : [];
-  const ready = composing ? text.slice(0, lastBoundary) : text;
-  const parts = ready.split('\u2029').filter((part) => part.trim().length > 0);
-  // Extra tool steps may add boundaries. The third bubble holds the rest and only lands at the end.
-  if (composing) return parts.slice(0, 2);
-  return parts.length <= 3 ? parts : [parts[0]!, parts[1]!, parts.slice(2).join('\n\n')];
+  return deliveredBubbleTexts(text, composing);
 }
 
 /**
