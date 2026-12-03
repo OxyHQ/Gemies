@@ -124,7 +124,7 @@ describe('ChatGPT link on the relay', () => {
     expect(frames[0]).toEqual({
       type: 'auth-ok',
       agentId: 'gpt-1',
-      features: ['approvals'],
+      features: ['approvals', 'checkpoints'],
       consent: { active: true, version: CHATGPT_CONSENT_VERSION },
     });
   });

@@ -261,6 +261,16 @@ function build(
     ...base,
     ...(oldPath !== undefined && oldPath !== path ? { oldPath } : {}),
   };
+  if (report?.truncated === true && section === null) {
+    return {
+      change: {
+        ...change,
+        additions: report.additions ?? 0,
+        deletions: report.deletions ?? 0,
+        truncated: true,
+      },
+    };
+  }
   if (options.omitPatches) return { change: { ...change, truncated: true } };
   if (!known) return { change };
 
@@ -332,6 +342,9 @@ export function normalizeFileChanges(
 const isOperation = (value: unknown): value is ExternalFileOperation =>
   typeof value === 'string' && (EXTERNAL_FILE_OPERATIONS as readonly string[]).includes(value);
 
+const lineCount = (value: unknown): number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+
 /**
  * What a daemon's `activity` frame says about the files an edit changed, read defensively (the frame
  * is untrusted JSON) and normalised. `undefined` when the frame reports none.
@@ -358,7 +371,8 @@ export function sanitizeFileChanges(
   const reports: ExternalFileChangeReport[] = [];
   for (const entry of listed.slice(0, EXTERNAL_FILE_CHANGES_MAX)) {
     if (entry === null || typeof entry !== 'object') continue;
-    const { path, oldPath, operation, before, after, binary } = entry as Record<string, unknown>;
+    const record = entry as Record<string, unknown>;
+    const { path, oldPath, operation, before, after, binary, truncated } = record;
     if (typeof path !== 'string' || path === '' || path.length > PATH_MAX_CHARS) continue;
     if (path.includes('\0')) continue;
     const old =
@@ -377,6 +391,13 @@ export function sanitizeFileChanges(
       ...(beforeText !== undefined ? { before: beforeText } : {}),
       ...(afterText !== undefined ? { after: afterText } : {}),
       ...(binary === true ? { binary: true } : {}),
+      ...(truncated === true
+        ? {
+            truncated: true,
+            additions: lineCount(record.additions),
+            deletions: lineCount(record.deletions),
+          }
+        : {}),
     });
   }
   const diffText = text(diff);

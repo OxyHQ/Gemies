@@ -23,6 +23,7 @@ import {
   markExternalLinkConnected,
   setChatgptConsent,
 } from '../../db/agents/externalAgentRepository.js';
+import { insertExternalCheckpoint } from '../../db/agents/externalCheckpointRepository.js';
 import {
   CHATGPT_CONSENT_VERSION,
   CHATGPT_ERROR_CODES,
@@ -45,6 +46,12 @@ import {
   type TerminalSessionInfo,
   type DaemonFrame,
   type ServerFrame,
+  EXTERNAL_CHECKPOINT_ID,
+  EXTERNAL_REVERT_REFUSALS,
+  type ExternalCheckpoint,
+  type ExternalRevertRefusal,
+  type ExternalRevertRequest,
+  type ExternalRevertResult,
 } from '../../domain/external-agent.js';
 import { log } from '../logger.js';
 import { sanitizeAnswer, sanitizeApprovalOptions } from './approvals.js';
@@ -63,8 +70,14 @@ const AUTH_TIMEOUT_MS = 5_000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 /** How long an instance waits for the one that holds the socket to take a turn it published. */
 const REMOTE_ACK_TIMEOUT_MS = 4_000;
-/** What this Gemies tells a daemon it can carry, beyond the first protocol (ADR 0043 §5). */
-const SERVER_FEATURES = ['approvals'];
+/** What this Gemies tells a daemon it can carry, beyond the first protocol (ADR 0043 §5, 0052). */
+const SERVER_FEATURES = ['approvals', 'checkpoints'];
+/** How long a daemon has to put a folder back; inside the 60 s a request can wait. */
+const REVERT_TIMEOUT_MS = 45_000;
+/** The most turns a connection remembers sending, for the checkpoints that name them. */
+const SENT_TURNS_MAX = 100;
+/** The most paths a daemon's answer to a revert carries. */
+const REVERT_PATHS_MAX = 100;
 /** How long a daemon has to list the sessions its CLI has on disk. */
 const LIST_SESSIONS_TIMEOUT_MS = 10_000;
 
@@ -93,6 +106,8 @@ export interface ExternalTurnInput {
   onActivity?: (activity: ExternalActivity) => void;
   /** Called when the CLI asks the person for permission, and when that question closes. */
   onApproval?: (event: ExternalApprovalEvent) => void;
+  /** Called with what a write turn changed, before it ends (ADR 0052). */
+  onCheckpoint?: (checkpoint: ExternalCheckpoint) => void;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -124,6 +139,12 @@ interface Connection {
   readonly credentialHash: string | null;
   /** The account that owns the link: who hears this agent come online and go offline. */
   readonly ownerOxyUserId: string;
+  /**
+   * The conversation turns this socket was sent, by turn id. A checkpoint is kept only for one of
+   * them, so a daemon says what changed and never which conversation it changed it in. A stopped
+   * turn stays: its checkpoint arrives after nothing waits for it.
+   */
+  readonly sentTurns: Map<string, { conversationId: string; cwd?: string }>;
 }
 
 interface PendingTurn {
@@ -131,6 +152,7 @@ interface PendingTurn {
   readonly onDelta?: (text: string) => void;
   readonly onActivity?: (activity: ExternalActivity) => void;
   readonly onApproval?: (event: ExternalApprovalEvent) => void;
+  readonly onCheckpoint?: (checkpoint: ExternalCheckpoint) => void;
   /** The folder the turn works in, when the app named one: paths in its edits are shown relative to it. */
   readonly cwd?: string;
   readonly resolve: (result: { response: string }) => void;
@@ -154,6 +176,8 @@ type TurnEvent =
   | { type: 'delta'; text: string }
   | { type: 'activity'; activity: ExternalActivity }
   | { type: 'approval'; event: ExternalApprovalEvent }
+  | { type: 'checkpoint'; checkpoint: ExternalCheckpoint }
+  | { type: 'reverted'; result: ExternalRevertResult }
   | { type: 'end'; text: string }
   | { type: 'error'; message: string; offline?: boolean; code?: string }
   | { type: 'sessions'; sessions: TerminalSessionInfo[]; roots: string[] };
@@ -171,6 +195,7 @@ type Command =
       timeoutMs?: number;
     }
   | { kind: 'list-sessions'; requestId: string }
+  | { kind: 'revert'; requestId: string; request: ExternalRevertRequest }
   | ({ kind: 'consent' } & ChatgptConsentState)
   | { kind: 'approval'; requestId: string; answer: ExternalApprovalAnswer }
   | { kind: 'cancel'; turnId: string }
@@ -196,6 +221,8 @@ export interface ExternalAgentRelay {
   answerApproval(agentId: string, requestId: string, answer: ExternalApprovalAnswer): void;
   /** The sessions the agent's CLI has on its computer, wherever the daemon is connected. */
   listSessions(agentId: string): Promise<ExternalComputerListing>;
+  /** Asks the agent's computer to put a folder back, wherever the daemon is connected (ADR 0052). */
+  revert(agentId: string, request: ExternalRevertRequest): Promise<ExternalRevertResult>;
   /** True when it is connected to any instance. */
   isReachable(agentId: string): Promise<boolean>;
   /** Tells a `chatgpt` daemon its consent changed in Settings, wherever it is connected. */
@@ -234,6 +261,48 @@ export function sanitizeApproval(frame: {
       : {}),
     expiresAt: new Date(expiresAt).toISOString(),
     ...(options ? { options } : {}),
+  };
+}
+
+/**
+ * A write turn's checkpoint as a daemon reported it, read defensively. A claim that is missing
+ * counts against reverting: shared unless it says not, rewindable only when it says so.
+ */
+export function sanitizeCheckpoint(
+  raw: unknown,
+  options: { cwd?: string } = {},
+): ExternalCheckpoint | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const { id, files, shared, rewindable } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || !EXTERNAL_CHECKPOINT_ID.test(id)) return null;
+  const changes = sanitizeFileChanges(raw, options);
+  if (!changes) return null;
+  return {
+    id,
+    changes,
+    files:
+      typeof files === 'number' && Number.isInteger(files) && files > changes.length
+        ? Math.min(files, 1_000_000)
+        : changes.length,
+    shared: shared !== false,
+    rewindable: rewindable === true,
+  };
+}
+
+/** A daemon's answer to a revert, read defensively. */
+export function sanitizeRevertResult(raw: unknown): ExternalRevertResult {
+  const { ok, reason, paths } = (raw ?? {}) as Record<string, unknown>;
+  const named = Array.isArray(paths)
+    ? paths
+        .filter((p): p is string => typeof p === 'string' && p !== '' && p.length <= 1024)
+        .slice(0, REVERT_PATHS_MAX)
+    : [];
+  if (ok === true) return { ok: true, paths: named };
+  const known = (EXTERNAL_REVERT_REFUSALS as readonly unknown[]).includes(reason);
+  return {
+    ok: false,
+    reason: known ? (reason as ExternalRevertRefusal) : 'failed',
+    ...(named.length > 0 ? { paths: named } : {}),
   };
 }
 
@@ -325,12 +394,15 @@ export function createExternalAgentRelay(
     remoteAckTimeoutMs?: number;
     /** `null` for one instance; defaults to the process's Redis bus. */
     bus?: ClusterBus | null;
+    /** Where a turn's checkpoint is kept; defaults to the database. */
+    recordCheckpoint?: typeof insertExternalCheckpoint;
   } = {},
 ): ExternalAgentRelay {
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
   const authTimeoutMs = options.authTimeoutMs ?? AUTH_TIMEOUT_MS;
   const remoteAckTimeoutMs = options.remoteAckTimeoutMs ?? REMOTE_ACK_TIMEOUT_MS;
   const bus = options.bus === undefined ? getClusterBus() : options.bus;
+  const recordCheckpoint = options.recordCheckpoint ?? insertExternalCheckpoint;
 
   const server = new WebSocketServer({ noServer: true });
   const connections = new Map<string, Connection>();
@@ -340,6 +412,15 @@ export function createExternalAgentRelay(
     {
       agentId: string;
       resolve: (listing: ExternalComputerListing) => void;
+      reject: (error: Error) => void;
+      timer: NodeJS.Timeout;
+    }
+  >();
+  const pendingReverts = new Map<
+    string,
+    {
+      agentId: string;
+      resolve: (result: ExternalRevertResult) => void;
       reject: (error: Error) => void;
       timer: NodeJS.Timeout;
     }
@@ -383,6 +464,34 @@ export function createExternalAgentRelay(
     }
   };
 
+  const failRevertsOf = (agentId: string, error: Error): void => {
+    for (const [requestId, pending] of pendingReverts) {
+      if (pending.agentId !== agentId) continue;
+      clearTimeout(pending.timer);
+      pendingReverts.delete(requestId);
+      pending.reject(error);
+    }
+  };
+
+  const revertLocal = (
+    agentId: string,
+    request: ExternalRevertRequest,
+  ): Promise<ExternalRevertResult> =>
+    new Promise((resolve, reject) => {
+      const connection = connections.get(agentId);
+      if (!connection || connection.ws.readyState !== WebSocket.OPEN) {
+        reject(new ExternalAgentOfflineError());
+        return;
+      }
+      const requestId = randomUUID();
+      const timer = setTimeout(() => {
+        pendingReverts.delete(requestId);
+        reject(new Error('The external agent did not answer the revert in time'));
+      }, REVERT_TIMEOUT_MS);
+      pendingReverts.set(requestId, { agentId, resolve, reject, timer });
+      send(connection.ws, { type: 'revert', requestId, ...request });
+    });
+
   const listLocalSessions = (agentId: string): Promise<ExternalComputerListing> =>
     new Promise((resolve, reject) => {
       const connection = connections.get(agentId);
@@ -401,6 +510,7 @@ export function createExternalAgentRelay(
 
   const failTurnsOf = (agentId: string, error: Error): void => {
     failListsOf(agentId, error);
+    failRevertsOf(agentId, error);
     for (const [turnId, pending] of pendingTurns) {
       if (pending.agentId !== agentId) continue;
       settle(turnId, pending);
@@ -457,6 +567,7 @@ export function createExternalAgentRelay(
         ...(input.onDelta ? { onDelta: input.onDelta } : {}),
         ...(input.onActivity ? { onActivity: input.onActivity } : {}),
         ...(input.onApproval ? { onApproval: input.onApproval } : {}),
+        ...(input.onCheckpoint ? { onCheckpoint: input.onCheckpoint } : {}),
         ...(input.cwd ? { cwd: input.cwd } : {}),
         resolve,
         reject,
@@ -475,6 +586,16 @@ export function createExternalAgentRelay(
           input: input.chatgpt.input,
         });
         return;
+      }
+      if (input.threadKey) {
+        connection.sentTurns.set(turnId, {
+          conversationId: input.threadKey,
+          ...(input.cwd ? { cwd: input.cwd } : {}),
+        });
+        const oldest = connection.sentTurns.keys().next().value;
+        if (connection.sentTurns.size > SENT_TURNS_MAX && oldest !== undefined) {
+          connection.sentTurns.delete(oldest);
+        }
       }
       send(connection.ws, {
         type: 'turn',
@@ -547,6 +668,19 @@ export function createExternalAgentRelay(
         );
       return;
     }
+    if (command.kind === 'revert' && typeof command.requestId === 'string') {
+      const { requestId } = command;
+      revertLocal(agentId, command.request)
+        .then((result) => publishEvent(requestId, { type: 'reverted', result }))
+        .catch((err: unknown) =>
+          publishEvent(requestId, {
+            type: 'error',
+            message: err instanceof Error ? err.message : 'The external agent failed',
+            ...(err instanceof ExternalAgentOfflineError ? { offline: true } : {}),
+          }),
+        );
+      return;
+    }
     if (command.kind === 'approval') {
       // Another instance published it: checked again here, as anything off the bus is.
       const answer = sanitizeAnswer(command.answer);
@@ -577,6 +711,8 @@ export function createExternalAgentRelay(
       onDelta: (text) => publishEvent(command.turnId, { type: 'delta', text }),
       onActivity: (activity) => publishEvent(command.turnId, { type: 'activity', activity }),
       onApproval: (event) => publishEvent(command.turnId, { type: 'approval', event }),
+      onCheckpoint: (checkpoint) =>
+        publishEvent(command.turnId, { type: 'checkpoint', checkpoint }),
     })
       .then(({ response }) => publishEvent(command.turnId, { type: 'end', text: response }))
       .catch((err: unknown) =>
@@ -666,6 +802,8 @@ export function createExternalAgentRelay(
             input.onActivity?.(event.activity);
           } else if (event.type === 'approval') {
             input.onApproval?.(event.event);
+          } else if (event.type === 'checkpoint') {
+            input.onCheckpoint?.(event.checkpoint);
           } else if (event.type === 'delta') {
             text += event.text;
             input.onDelta?.(event.text);
@@ -775,6 +913,63 @@ export function createExternalAgentRelay(
     });
   };
 
+  const revertRemote = async (
+    cluster: ClusterBus,
+    agentId: string,
+    request: ExternalRevertRequest,
+  ): Promise<ExternalRevertResult> => {
+    if (!(await cluster.hasPresence(agentId))) throw new ExternalAgentOfflineError();
+    const requestId = randomUUID();
+    return new Promise<ExternalRevertResult>((resolve, reject) => {
+      let done = false;
+      let unsubscribe: (() => void) | undefined;
+      const finish = (fn: () => void): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        unsubscribe?.();
+        fn();
+      };
+      // The holder enforces the daemon's deadline; this guards against a holder that vanished.
+      const timer = setTimeout(
+        () => finish(() => reject(new ExternalAgentOfflineError())),
+        REVERT_TIMEOUT_MS + remoteAckTimeoutMs,
+      );
+      cluster
+        .subscribe(`${EVT_PREFIX}${requestId}`, (payload) => {
+          let event: TurnEvent;
+          try {
+            event = JSON.parse(payload) as TurnEvent;
+          } catch {
+            return;
+          }
+          if (event.type === 'reverted') {
+            finish(() => resolve(sanitizeRevertResult(event.result)));
+          } else if (event.type === 'error') {
+            finish(() =>
+              reject(
+                event.offline
+                  ? new ExternalAgentOfflineError(event.message)
+                  : new Error(event.message),
+              ),
+            );
+          }
+        })
+        .then((stop) => {
+          if (done) {
+            stop();
+            return;
+          }
+          unsubscribe = stop;
+          return cluster.publish(
+            `${CMD_PREFIX}${agentId}`,
+            JSON.stringify({ kind: 'revert', requestId, request } satisfies Command),
+          );
+        })
+        .catch(() => finish(() => reject(new ExternalAgentOfflineError())));
+    });
+  };
+
   // ---- the WebSocket --------------------------------------------------------------------------
 
   const authenticate = async (
@@ -805,6 +1000,7 @@ export function createExternalAgentRelay(
         cli: link.cli,
         credentialHash: link.credentialHash,
         ownerOxyUserId: link.ownerOxyUserId,
+        sentTurns: new Map(),
       });
       announce(frame.agentId);
       // Its owner's surfaces show it online now (`presence`, `docs/realtime.mdx`).
@@ -877,7 +1073,39 @@ export function createExternalAgentRelay(
         if (event) pending?.onApproval?.(event);
         break;
       }
+      case 'checkpoint': {
+        const connection = connections.get(agentId);
+        const sent = connection?.sentTurns.get(frame.turnId);
+        if (!connection || !sent) return;
+        connection.sentTurns.delete(frame.turnId);
+        const checkpoint = sanitizeCheckpoint(
+          frame.checkpoint,
+          sent.cwd === undefined ? {} : { cwd: sent.cwd },
+        );
+        if (!checkpoint) return;
+        // Kept whether or not anything still waits for the turn: a stopped one changed files too.
+        void recordCheckpoint(getDb(), {
+          agentId,
+          ownerOxyUserId: connection.ownerOxyUserId,
+          conversationId: sent.conversationId,
+          ...checkpoint,
+        }).catch((err: unknown) =>
+          log.general.error({ err, agentId }, 'Could not keep an external agent checkpoint'),
+        );
+        ownedPending(agentId, frame.turnId)?.onCheckpoint?.(checkpoint);
+        break;
+      }
+      case 'reverted': {
+        const pending =
+          typeof frame.requestId === 'string' ? pendingReverts.get(frame.requestId) : undefined;
+        if (!pending || pending.agentId !== agentId) return;
+        clearTimeout(pending.timer);
+        pendingReverts.delete(frame.requestId);
+        pending.resolve(sanitizeRevertResult(frame));
+        break;
+      }
       case 'end': {
+        connections.get(agentId)?.sentTurns.delete(frame.turnId);
         const pending = ownedPending(agentId, frame.turnId);
         if (!pending) return;
         settle(frame.turnId, pending);
@@ -901,6 +1129,7 @@ export function createExternalAgentRelay(
         break;
       }
       case 'error': {
+        connections.get(agentId)?.sentTurns.delete(frame.turnId);
         const pending = ownedPending(agentId, frame.turnId);
         if (!pending) return;
         settle(frame.turnId, pending);
@@ -1026,6 +1255,13 @@ export function createExternalAgentRelay(
       return Promise.reject(new ExternalAgentOfflineError());
     },
 
+    revert(agentId, request) {
+      const local = connections.get(agentId);
+      if (local && local.ws.readyState === WebSocket.OPEN) return revertLocal(agentId, request);
+      if (bus) return revertRemote(bus, agentId, request);
+      return Promise.reject(new ExternalAgentOfflineError());
+    },
+
     answerApproval(agentId, requestId, answer) {
       const local = connections.get(agentId);
       if (local && local.ws.readyState === WebSocket.OPEN) {
@@ -1082,6 +1318,9 @@ export function createExternalAgentRelay(
       for (const agentId of new Set([...pendingLists.values()].map((p) => p.agentId))) {
         failListsOf(agentId, new Error('Server shutting down'));
       }
+      for (const agentId of new Set([...pendingReverts.values()].map((p) => p.agentId))) {
+        failRevertsOf(agentId, new Error('Server shutting down'));
+      }
       server.close();
     },
   };
@@ -1130,6 +1369,16 @@ export function answerExternalApproval(
  */
 export function listExternalAgentSessions(agentId: string): Promise<ExternalComputerListing> {
   return current ? current.listSessions(agentId) : Promise.reject(new ExternalAgentOfflineError());
+}
+
+/** Puts an agent's folder back to before a turn (ADR 0052). */
+export function revertExternalCheckpoints(
+  agentId: string,
+  request: ExternalRevertRequest,
+): Promise<ExternalRevertResult> {
+  return current
+    ? current.revert(agentId, request)
+    : Promise.reject(new ExternalAgentOfflineError());
 }
 
 /** Cuts the agent's daemon off: it was revoked, or reconnected with a new credential. */

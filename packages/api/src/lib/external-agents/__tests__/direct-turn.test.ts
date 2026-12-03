@@ -134,6 +134,38 @@ describe('serveExternalDirectTurn', () => {
     expect(state.approvals.close).toHaveBeenCalled();
   });
 
+  it('keeps what a turn changed as one more step, naming its checkpoint', async () => {
+    const changes = [
+      { path: 'a.txt', operation: 'update', binary: false, additions: 1, deletions: 1 },
+    ];
+    state.run.mockImplementation(async (input: { onCheckpoint?: (c: unknown) => void }) => {
+      input.onCheckpoint?.({ id: 'ckpt-1', files: 3, changes, shared: false, rewindable: true });
+      return { response: 'done', tokensUsed: 0, creditsCharged: 0 };
+    });
+    const res = fakeResponse();
+    const { activity } = await serve(res);
+
+    const output = {
+      status: 'done',
+      checkpointId: 'ckpt-1',
+      agentId: 'agent-1',
+      files: 3,
+      changes,
+    };
+    expect(state.save).toHaveBeenCalledWith(expect.anything(), 'done', [
+      {
+        toolCallId: `${EXTERNAL_STEP_PREFIX}checkpoint_ckpt-1`,
+        toolName: 'Checkpoint',
+        state: 'result',
+        args: {},
+        result: output,
+      },
+    ]);
+    expect(frames(res).find((f) => f.event === 'alia.tool_result')?.data.output).toEqual(output);
+    // Not a tool the CLI is using: nobody is shown one.
+    expect(activity.set).not.toHaveBeenCalled();
+  });
+
   it('hands the session’s folder and terminal session to the turn', async () => {
     state.session = { cwd: '/home/ana/app', cliSessionId: 'terminal-session-1' };
     call([]);
