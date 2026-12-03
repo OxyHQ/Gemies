@@ -1,7 +1,7 @@
-// The Android app adopts these SDK surfaces while its navigation and native modules stay in the host.
+// Mobile app surfaces compiled from the SDK and the app.
 let package = Package(
   name: "Gemies",
-  platforms: [.android(26)],
+  platforms: [.iOS(17), .android(26)],
   adopt: Expo(entry: "expo-router/entry"),
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [.module("ComposerSuggestions", native: .island), .module("SkillImport", native: .island), .module("SkillCatalogue")]
