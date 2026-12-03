@@ -110,7 +110,24 @@ export type DaemonFrame =
       roots: readonly string[];
     };
 
-/** One tool a CLI is using (Gemies ADR 0043 §5): never a file's contents or a command's output. */
+/**
+ * One file an edit changed, as the CLI recorded it. Mirrors `ExternalFileChangeReport` in the API's
+ * `domain/external-agent.ts`.
+ */
+export interface ActivityFileChange {
+  readonly path: string;
+  /** Where a renamed file was. No CLI read in `activity.ts` records a rename today. */
+  readonly oldPath?: string;
+  readonly operation: 'add' | 'update' | 'delete' | 'rename';
+  /** The file's text before and after the edit, when the CLI recorded it. */
+  readonly before?: string;
+  readonly after?: string;
+}
+
+/**
+ * One tool a CLI is using (Gemies ADR 0043 §5): never a command's output, and a file's contents only
+ * as the record of an edit, on the report that finishes it (`diff`, `changes`).
+ */
 export interface ActivityEvent {
   /** The CLI's own id for the call: the same id reports it starting and then finishing. */
   readonly id: string;
@@ -118,6 +135,9 @@ export interface ActivityEvent {
   /** What it acts on: a path, a command, a pattern. Short. */
   readonly summary?: string;
   readonly status: 'running' | 'done' | 'error';
+  /** The edit's patch, in the CLI's own form. */
+  readonly diff?: string;
+  readonly changes?: readonly ActivityFileChange[];
 }
 
 export interface RuntimeRun {

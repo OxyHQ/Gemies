@@ -33,6 +33,16 @@ on the Gemies side (`GEMIES_CHATGPT_RELAY_ENABLED`) and does not appear in Setti
 - `gemies disconnect` signs this computer out of ChatGPT and deletes the stored tokens. To remove the
   app on the ChatGPT side too, disconnect it in ChatGPT Settings.
 
+## What the conversation shows
+
+Each tool Claude Code or Codex uses appears as a step with its name and target. A command's output
+is not sent. An edit also sends what the CLI recorded of the files it changed, which Gemies shows as
+a diff: from Claude Code the patch and the file's text, from Codex only the paths and whether each
+file was added, updated or deleted. OpenCode reports no steps.
+
+**Changed in 1.8.0:** before it, steps carried no file contents. A paired computer gets the new
+version by running `npx @gemies/cli@latest connect`.
+
 ## Access, status and logs
 
 **Changed in 1.7.0: new coding-agent pairings are read-only by default.** `gemies connect <code> --cli
