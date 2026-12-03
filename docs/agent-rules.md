@@ -61,7 +61,7 @@ comprobable; aquí está el texto completo. Antes de tocar un área lee su doc
   right panel, layout, rutas, callbacks de host) por props y slots; no copies un componente de
   conversación a `packages/app`. `one-thread.test.tsx` lo comprueba.
 - **Memoria por actor.** Un turno de agente nunca recibe la memoria de Alia ni
-  sus herramientas (`saveUserMemory`…); el agente usa `agent_memory_documents`.
+  sus herramientas (`saveUserMemory`…); el agente usa `agent_memories`.
 - **Un fallo de inferencia es un error tipado** (`failTurn`), antes o después de
   emitir texto; jamás un mensaje de relleno con `finish_reason: "stop"` —
   `chat-runtime.mdx`.

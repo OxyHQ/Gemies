@@ -743,6 +743,13 @@ describe('a host tool that awaits its result', () => {
 });
 
 describe('personalization off for one turn', () => {
+  it('builds no memory of records for Alia in a background run either', async () => {
+    const names = await namesFor(null, { isDirectSession: false, runtime: runtimeDouble() });
+
+    expect(names).toContain('plan');
+    expect(names).not.toContain('memory');
+  });
+
   it('offers Alia no memory tool of her own: they were retired for Nilo’s', async () => {
     const on = await namesFor(null);
     for (const name of [

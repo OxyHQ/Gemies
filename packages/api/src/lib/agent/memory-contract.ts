@@ -3,6 +3,10 @@
  * 0a17fa5759e7b77ce4c3a0326109ca342da9c260. Apache-2.0.
  * Modified for database-backed Alia memory.
  */
+/*
+ * The files of a space's shared notes (ADR 0028), and the bound on what any memory puts in a
+ * prompt. A gemie's own memory of a person is records, not files (`memory-records.ts`).
+ */
 import { createHash } from 'node:crypto';
 
 export const AGENT_MEMORY_INDEX = 'MEMORY.md';

@@ -88,6 +88,12 @@ hour. If the failure continues after 24 hours, Alia posts one notice and the
 event remains recoverable through hourly probes. The inbox insert and Alia's
 conversation append use the same per-email delivery key across retries.
 
+## Following up on a memory
+
+A gemie's memory record may carry `follow_up_at`. When it is due, the gemie offers help with it
+as a budgeted `check_in`; never for sensitive or inferred records. See
+[memory](./memory-system.md#follow-ups).
+
 ## Nothing accepted is lost
 
 The platforms that tell Alia about something do not tell her twice, so what is accepted is stored first

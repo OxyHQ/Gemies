@@ -175,7 +175,12 @@ export const GemieWorking = memo(function GemieWorking({
               ) : null}
             </View>
             <Text style={styles.label} accessibilityLiveRegion="polite" aria-live="polite">
-              {writing ? label.replace(/\s*(?:…|\.\.\.)\s*$/, '') : label}
+              {writing
+                ? label
+                    .trimEnd()
+                    .replace(/(?:…|\.{3})$/, '')
+                    .trimEnd()
+                : label}
             </Text>
             {writing ? <TypingDots size={4} testID="gemie-writing-dots" /> : null}
           </View>

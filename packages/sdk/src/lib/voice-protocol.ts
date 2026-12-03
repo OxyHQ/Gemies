@@ -318,7 +318,9 @@ export function encodeAssistantAudioFrame(itemId: string, pcm: Uint8Array): Uint
 
 /** `https://api.gemies.ai` → `wss://api.gemies.ai/v1/voice/session`. */
 export function voiceSessionUrl(apiUrl: string): string {
-  const base = apiUrl.replace(/\/+$/, '');
+  let end = apiUrl.length;
+  while (end > 0 && apiUrl[end - 1] === '/') end--;
+  const base = apiUrl.slice(0, end);
   const ws = base.startsWith('https://')
     ? `wss://${base.slice('https://'.length)}`
     : base.startsWith('http://')

@@ -1,7 +1,4 @@
-import type {
-  AgentMemoryDocument,
-  AgentMemoryFile,
-} from '@/features/agents/runtime/use-agent-memory';
+import type { AgentMemory } from '@/features/agents/runtime/use-agent-memory';
 import { AgentContextPanel } from '@/features/agents/ui/edit/agent-context';
 import { AgentMemorySection } from '@/features/agents/ui/edit/sections/agent-memory-section';
 import { AgentSkillsSection } from '@/features/agents/ui/edit/sections/agent-skills-section';
@@ -44,27 +41,31 @@ const SKILLS: Agent['skills'] = [
     color: null,
   },
 ];
-const MEMORIES: Record<string, string> = {
-  'MEMORY.md':
-    'Las revisiones de producto son los jueves. En el resumen, las decisiones van antes de los detalles.',
-  'memory/release.md': 'La demo de diciembre se revisa primero en móvil y después en escritorio.',
-};
+const MEMORIES = [
+  'Las revisiones de producto son los jueves. En el resumen, las decisiones van antes de los detalles.',
+  'La demo de diciembre se revisa primero en móvil y después en escritorio.',
+];
 
 function previewQueries(): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false } },
   });
-  const files: AgentMemoryFile[] = [];
-  for (const [path, content] of Object.entries(MEMORIES)) {
-    const data: AgentMemoryDocument = { path, content, hash: 'fixture-only', exists: true };
-    client.setQueryData(queryKeys.agents.memoryFile(AGENT_ID, path), data);
-    files.push({
-      path,
-      byteLength: new TextEncoder().encode(content).length,
-      updatedAt: '2026-12-03T00:00:00Z',
-    });
-  }
-  client.setQueryData(queryKeys.agents.memory(AGENT_ID), files);
+  const stamp = '2026-12-03T00:00:00Z';
+  const memories: AgentMemory[] = MEMORIES.map((content, index) => ({
+    id: 'preview-' + index,
+    type: 'preference',
+    content,
+    importance: 2,
+    source: 'user_stated',
+    confidence: 1,
+    sensitivity: null,
+    validUntil: null,
+    followUpAt: null,
+    lastUsedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  }));
+  client.setQueryData(queryKeys.agents.memory(AGENT_ID), memories);
   client.setQueryData(queryKeys.skills.installed, SKILLS);
   return client;
 }

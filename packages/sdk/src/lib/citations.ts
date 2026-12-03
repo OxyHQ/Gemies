@@ -128,10 +128,10 @@ export interface ReferenceEntry {
  * written in Spanish by the model itself, splits the same way.
  */
 const REFERENCES_HEADING_RE =
-  /(?:^|\n)(?:---\s*\n+)?#{1,3}\s*(?:References|Referencias|Sources|Fuentes)\s*:?\s*(?:\n|$)/i;
+  /^#{1,3}\s*(?:References|Referencias|Sources|Fuentes)[^\S\n]*(?::[^\S\n]*)?$/im;
 
 /** `[n] [Title](url)` (new) or `[n] Title` + a URL line (legacy). */
-const REFERENCE_LINE_RE = /^\s*\[(\d{1,3})\]\s*(.*)$/;
+const REFERENCE_LINE_RE = /^\[(\d{1,3})\]/;
 // The title may carry escaped brackets (`React \[Wikipedia\]`), which the
 // API writes for a title that contains them.
 const MARKDOWN_LINK_RE = /^\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/;
@@ -151,7 +151,8 @@ export function splitReferences(
   const match = REFERENCES_HEADING_RE.exec(text);
   if (!match) return { body: text, references: null };
 
-  const body = text.slice(0, match.index).replace(/\s+$/, '');
+  let body = text.slice(0, match.index).trimEnd();
+  if (body === '---' || body.endsWith('\n---')) body = body.slice(0, -3).trimEnd();
   const section = text.slice(match.index + match[0].length);
   const byId = new Map(sources.map((s) => [s.id, s]));
 
@@ -177,13 +178,14 @@ export function splitReferences(
   };
 
   for (const line of section.split('\n')) {
-    const m = REFERENCE_LINE_RE.exec(line);
+    const trimmed = line.trim();
+    const m = REFERENCE_LINE_RE.exec(trimmed);
     if (m) {
       flush();
-      current = { id: Number(m[1]), rest: m[2] ?? '' };
-    } else if (current && line.trim().length > 0) {
+      current = { id: Number(m[1]), rest: trimmed.slice(m[0].length).trimStart() };
+    } else if (current && trimmed.length > 0) {
       // A legacy entry's URL sits on the indented line after the title.
-      current.rest += ` ${line.trim()}`;
+      current.rest += ` ${trimmed}`;
     }
   }
   flush();

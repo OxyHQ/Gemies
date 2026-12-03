@@ -1,18 +1,23 @@
 import {
-  useAgentMemoryDocument,
-  useAgentMemoryFiles,
+  AGENT_MEMORY_SENSITIVITIES,
+  AGENT_MEMORY_TYPES,
+  useAgentMemories,
   useAgentMemoryMutations,
-  type AgentMemoryFile,
+  type AgentMemory,
+  type AgentMemoryEdit,
+  type AgentMemorySensitivity,
+  type AgentMemoryType,
 } from '@/features/agents/runtime/use-agent-memory';
+import { EditorSelect } from '@/features/agents/ui/edit/sections/editor-select';
 import { errorStatus } from '@/shared/api/error-utils';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { SettingsSkeletonRows } from '@/shared/ui/skeletons';
-import { Admonition } from '@oxy.so/bloom/admonition';
 import { AgentCreatorField, AgentCreatorSection } from '@oxy.so/bloom/agent-creator';
 import { Button } from '@oxy.so/bloom/button';
 
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { confirm } from '@oxy.so/bloom/surfaces';
+import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
@@ -22,129 +27,222 @@ import { View, StyleSheet } from 'react-native';
 /** This section's own strings. */
 const K = 'agents.editor.memory';
 
-/** The files an agent keeps, the index first. */
-function sortFiles(files: AgentMemoryFile[]): AgentMemoryFile[] {
-  return [...files].sort((a, b) =>
-    a.path === 'MEMORY.md' ? -1 : b.path === 'MEMORY.md' ? 1 : a.path.localeCompare(b.path),
-  );
+const NOT_SENSITIVE = 'none';
+
+/** A stored instant as the `YYYY-MM-DD` the date fields hold. */
+const dayOf = (value: string | null) => value?.slice(0, 10) ?? '';
+
+/** The person's unsaved correction of one memory. */
+interface Draft {
+  content: string;
+  type: AgentMemoryType;
+  importance: number;
+  sensitivity: AgentMemorySensitivity | null;
+  validUntil: string;
+  followUpAt: string;
 }
 
-/** The person's unsaved edit and the version of the file (its hash) it was started from. */
-interface MemoryEdit {
-  draft: string;
-  baseHash: string;
+const draftOf = (memory: AgentMemory): Draft => ({
+  content: memory.content,
+  type: memory.type,
+  importance: memory.importance,
+  sensitivity: memory.sensitivity,
+  validUntil: dayOf(memory.validUntil),
+  followUpAt: dayOf(memory.followUpAt),
+});
+
+/** What the draft changes, or null when a date in it is not one. */
+function changesOf(memory: AgentMemory, draft: Draft): AgentMemoryEdit | null {
+  const before = draftOf(memory);
+  const changes: AgentMemoryEdit = {};
+  if (draft.content !== before.content) changes.content = draft.content;
+  if (draft.type !== before.type) changes.type = draft.type;
+  if (draft.importance !== before.importance) changes.importance = draft.importance;
+  if (draft.sensitivity !== before.sensitivity) changes.sensitivity = draft.sensitivity;
+  // True through the whole of its last day; followed up on mid-morning.
+  for (const [field, time] of [
+    ['validUntil', '23:59:59'],
+    ['followUpAt', '10:00:00'],
+  ] as const) {
+    if (draft[field] === before[field]) continue;
+    if (draft[field] === '') {
+      changes[field] = null;
+      continue;
+    }
+    const date = new Date(`${draft[field]}T${time}Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft[field]) || Number.isNaN(date.getTime())) return null;
+    changes[field] = date.toISOString();
+  }
+  return changes;
 }
 
-/**
- * One file: read, edit in place, save with the hash the edit started from, or forget. A clean
- * file follows what the agent holds; an edit is the person's until they save or discard it, so
- * neither a refetch nor a conflicting save ever replaces it. When the file changed under the
- * edit, the newest version is shown beside it: the person saves theirs over it or discards it.
- */
-function MemoryFileRow({
+/** Where a memory is from, how long it holds and whether it is special, in one line each. */
+function MemoryFacts({ memory, name }: { memory: AgentMemory; name: string }) {
+  const { t, locale } = useTranslation();
+  const date = (value: string) => new Date(value).toLocaleDateString(locale);
+  const ended = memory.validUntil !== null && new Date(memory.validUntil) <= new Date();
+  const facts = [
+    memory.source === 'user_stated'
+      ? t(`${K}.stated`)
+      : t(`${K}.inferred`, { name, percent: Math.round(memory.confidence * 100) }),
+    t(`${K}.importance.${memory.importance}`),
+    memory.validUntil
+      ? t(ended ? `${K}.ended` : `${K}.until`, { date: date(memory.validUntil) })
+      : t(`${K}.noEnd`),
+    ...(memory.sensitivity
+      ? [t(`${K}.sensitive`, { category: t(`${K}.categories.${memory.sensitivity}`) })]
+      : []),
+    ...(memory.followUpAt ? [t(`${K}.followUp`, { date: date(memory.followUpAt) })] : []),
+  ];
+  return <Text variant="caption-1-regular">{facts.join(' · ')}</Text>;
+}
+
+/** One memory: read, correct or forget it. */
+function MemoryRow({
   agentId,
-  path,
+  name,
+  memory,
   divider,
   onForget,
 }: {
   agentId: string;
-  path: string;
+  name: string;
+  memory: AgentMemory;
   divider: boolean;
-  onForget?: (path: string) => void;
+  onForget?: (memory: AgentMemory) => void;
 }) {
   const { t } = useTranslation();
-  const { data: document, isPending, isError, refetch } = useAgentMemoryDocument(agentId, path);
-  const { save } = useAgentMemoryMutations(agentId);
-  const [edit, setEdit] = useState<MemoryEdit | null>(null);
+  const { edit } = useAgentMemoryMutations(agentId);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const change = (patch: Partial<Draft>) =>
+    setDraft((current) => (current ? { ...current, ...patch } : current));
 
-  const dirty = document !== undefined && edit !== null && edit.draft !== document.content;
-  // The agent (or another device) wrote to the file after the edit began.
-  const conflict = dirty && edit.baseHash !== document.hash;
-
-  const handleChange = (text: string) => {
-    if (!document) return;
-    // Back to what the file holds: clean again, following the file.
-    if (text === document.content) setEdit(null);
-    else setEdit((current) => ({ draft: text, baseHash: current?.baseHash ?? document.hash }));
-  };
+  const changes = draft ? changesOf(memory, draft) : {};
+  const dirty = changes === null || Object.keys(changes).length > 0;
 
   const handleSave = async () => {
-    if (!document || !edit) return;
+    if (!changes) {
+      toast.error(t(`${K}.badDate`));
+      return;
+    }
     try {
-      // Without a conflict this is the hash the edit started from; with one, the newest
-      // version the person is looking at, so their save lands on top of it knowingly.
-      await save.mutateAsync({ path, content: edit.draft, expectedHash: document.hash });
-      await refetch();
-      setEdit(null);
+      await edit.mutateAsync({ id: memory.id, changes });
+      setDraft(null);
       toast.success(t('settings.saveSuccess'));
     } catch (error) {
-      // 409: the file changed meanwhile. Fetch its newest version; the edit stays and the
-      // conflict notice shows both.
-      if (errorStatus(error) === 409) {
-        await refetch();
-        return;
-      }
-      toast.error(t('settings.saveFailed'));
+      toast.error(
+        errorStatus(error) === 404 ? t(`${K}.changedMeanwhile`) : t('settings.saveFailed'),
+      );
     }
   };
 
   return (
-    <AgentCreatorField label={path} multiline divider={divider}>
-      {isPending ? (
-        <SettingsSkeletonRows control="none" rows={2} />
-      ) : isError || !document ? (
-        <View style={styles.stack}>
-          <Text variant="body-2-regular">{t(`${K}.loadFailed`)}</Text>
-          <Button size="sm" appearance="outline" tone="neutral" onPress={() => void refetch()}>
-            {t('agents.retry')}
-          </Button>
-        </View>
-      ) : (
-        <View style={styles.stack}>
-          <Textarea
-            accessibilityLabel={path}
-            size="sm"
-            value={edit?.draft ?? document.content}
-            editable={onForget !== undefined}
-            onChangeText={onForget !== undefined ? handleChange : undefined}
-            autoResize
-            rows={3}
-            maxRows={12}
-          />
-          {conflict ? (
-            <Admonition type="warning" size="sm">
-              {[t(`${K}.changedMeanwhile`), document.content].join('\n\n')}
-            </Admonition>
-          ) : null}
-          {onForget ? (
-            <View style={styles.row}>
-              <Button.Group size="sm" accessibilityLabel={path}>
-                <Button onPress={handleSave} disabled={!dirty || save.isPending}>
-                  {conflict ? t(`${K}.saveMineOverIt`) : t('settings.saveButton')}
-                </Button>
-                {conflict ? (
-                  <Button onPress={() => setEdit(null)} disabled={save.isPending}>
-                    {t(`${K}.discardMine`)}
+    <AgentCreatorField label={t(`${K}.types.${memory.type}`)} multiline divider={divider}>
+      <View style={styles.stack}>
+        {draft && onForget ? (
+          <>
+            <Textarea
+              accessibilityLabel={t(`${K}.content`)}
+              size="sm"
+              value={draft.content}
+              onChangeText={(content) => change({ content })}
+              autoResize
+              rows={2}
+              maxRows={8}
+            />
+            <EditorSelect
+              label={t(`${K}.type`)}
+              value={draft.type}
+              items={AGENT_MEMORY_TYPES.map((type) => ({
+                value: type,
+                label: t(`${K}.types.${type}`),
+              }))}
+              onChange={(type) => change({ type: type as AgentMemoryType })}
+            />
+            <EditorSelect
+              label={t(`${K}.importanceLabel`)}
+              value={String(draft.importance)}
+              items={[1, 2, 3].map((level) => ({
+                value: String(level),
+                label: t(`${K}.importance.${level}`),
+              }))}
+              onChange={(level) => change({ importance: Number(level) })}
+            />
+            <EditorSelect
+              label={t(`${K}.sensitivityLabel`)}
+              value={draft.sensitivity ?? NOT_SENSITIVE}
+              items={[NOT_SENSITIVE, ...AGENT_MEMORY_SENSITIVITIES].map((category) => ({
+                value: category,
+                label: t(`${K}.categories.${category}`),
+              }))}
+              onChange={(category) =>
+                change({
+                  sensitivity:
+                    category === NOT_SENSITIVE ? null : (category as AgentMemorySensitivity),
+                })
+              }
+            />
+            <TextFieldInput
+              label={t(`${K}.validUntil`)}
+              size="sm"
+              placeholder={t(`${K}.datePlaceholder`)}
+              value={draft.validUntil}
+              onChangeText={(validUntil) => change({ validUntil })}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {/* Never offered where the server would refuse it. */}
+            {draft.sensitivity === null &&
+            (memory.source === 'user_stated' || draft.content !== memory.content) ? (
+              <TextFieldInput
+                label={t(`${K}.followUpOn`)}
+                size="sm"
+                placeholder={t(`${K}.datePlaceholder`)}
+                value={draft.followUpAt}
+                onChangeText={(followUpAt) => change({ followUpAt })}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Text variant="body-2-regular">{memory.content}</Text>
+            <MemoryFacts memory={memory} name={name} />
+          </>
+        )}
+        {onForget && (
+          <View style={styles.row}>
+            <Button.Group size="sm" accessibilityLabel={memory.content}>
+              {draft ? (
+                <>
+                  <Button onPress={handleSave} disabled={!dirty || edit.isPending}>
+                    {t('settings.saveButton')}
                   </Button>
-                ) : null}
-                <Button
-                  iconOnly
-                  leadingIcon={RiDeleteBinLine}
-                  accessibilityLabel={`${t(`${K}.forget`)} ${path}`}
-                  onPress={() => onForget(path)}
-                />
-              </Button.Group>
-            </View>
-          ) : null}
-        </View>
-      )}
+                  <Button onPress={() => setDraft(null)} disabled={edit.isPending}>
+                    {t('common.cancel')}
+                  </Button>
+                </>
+              ) : (
+                <Button onPress={() => setDraft(draftOf(memory))}>{t(`${K}.edit`)}</Button>
+              )}
+              <Button
+                iconOnly
+                leadingIcon={RiDeleteBinLine}
+                accessibilityLabel={`${t(`${K}.forget`)}: ${memory.content}`}
+                onPress={() => onForget(memory)}
+              />
+            </Button.Group>
+          </View>
+        )}
+      </View>
     </AgentCreatorField>
   );
 }
 
 /**
- * What the agent remembers about the person: its own files, not Alia's memory. Editable, and
- * forgettable one file at a time or all at once.
+ * What the agent remembers about the person: its own records, not Alia's memory. Each says where it
+ * is from and how long it holds, and can be corrected or forgotten, one at a time or all at once.
  */
 export function AgentMemorySection({
   agentId,
@@ -159,23 +257,22 @@ export function AgentMemorySection({
 }) {
   const { t } = useTranslation();
   const title = heading ?? t(`${K}.title`);
-  const { data: files, isPending, isError, refetch } = useAgentMemoryFiles(agentId);
+  const { data: memories, isPending, isError, refetch } = useAgentMemories(agentId);
   const { forget } = useAgentMemoryMutations(agentId);
 
-  const handleForget = async (path?: string) => {
+  const handleForget = async (memory?: AgentMemory) => {
     const ok = await confirm({
-      title:
-        path === undefined
-          ? t(`${K}.forgetAllTitle`, { name })
-          : t(`${K}.forgetFileTitle`, { path }),
-      description: t(`${K}.forgetDescription`, { name }),
+      title: memory ? t(`${K}.forgetOneTitle`) : t(`${K}.forgetAllTitle`, { name }),
+      description: memory
+        ? `${memory.content}\n\n${t(`${K}.forgetDescription`, { name })}`
+        : t(`${K}.forgetDescription`, { name }),
       confirmLabel: t(`${K}.forget`),
       cancelLabel: t('common.cancel'),
       destructive: true,
     });
     if (!ok) return;
     try {
-      await forget.mutateAsync(path);
+      await forget.mutateAsync(memory?.id);
       toast.success(t(`${K}.forgotten`));
     } catch {
       toast.error(t(`${K}.forgetFailed`));
@@ -195,21 +292,22 @@ export function AgentMemorySection({
             </Button>
           </View>
         </AgentCreatorField>
-      ) : files === null ? (
+      ) : memories === null ? (
         <AgentCreatorField label={title} divider={false}>
           <Text variant="body-2-regular">{t(`${K}.unavailable`)}</Text>
         </AgentCreatorField>
-      ) : !files?.length ? (
+      ) : !memories?.length ? (
         <AgentCreatorField label={title} divider={false}>
           <Text variant="body-2-regular">{t(`${K}.empty`, { name })}</Text>
         </AgentCreatorField>
       ) : (
         <>
-          {sortFiles(files).map((file, index) => (
-            <MemoryFileRow
-              key={file.path}
+          {memories.map((memory, index) => (
+            <MemoryRow
+              key={memory.id}
               agentId={agentId}
-              path={file.path}
+              name={name}
+              memory={memory}
               divider={index > 0}
               onForget={readOnly ? undefined : handleForget}
             />

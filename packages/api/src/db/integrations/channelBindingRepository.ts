@@ -1,6 +1,8 @@
 import { and, eq, gt, like, lte, sql } from 'drizzle-orm';
 import type { ApiDatabase } from '../index.js';
+import { agentMemories } from '../schema/agent-memories.js';
 import { agentMemoryDocuments, agentMemoryJournal } from '../schema/agent-runtime.js';
+import { CHANNEL_MEMORY_KEY_PREFIX } from '../../domain/agent-memory.js';
 import { findActiveOwnedSharedBotGemie, seedSharedBotDefault } from './botRepository.js';
 import { channelBindingCodes, channelBindings } from '../schema/channel-bindings.js';
 
@@ -76,7 +78,7 @@ export async function redeemChannelBindingCode(
 }
 
 function memoryKeyPrefix(bindingId: string) {
-  return `channel-binding:${bindingId}:`;
+  return `${CHANNEL_MEMORY_KEY_PREFIX}${bindingId}:`;
 }
 
 export function channelMemoryKey(bindingId: string, chatId: string) {
@@ -100,6 +102,9 @@ export async function removeChannelBinding(
       .returning({ id: channelBindings.id });
     if (!removed) return false;
     const prefix = `${memoryKeyPrefix(removed.id)}%`;
+    await tx
+      .delete(agentMemories)
+      .where(and(eq(agentMemories.agentId, input.agentId), like(agentMemories.oxyUserId, prefix)));
     await tx
       .delete(agentMemoryDocuments)
       .where(

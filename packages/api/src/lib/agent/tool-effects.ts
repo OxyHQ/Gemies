@@ -104,7 +104,7 @@ export async function resolveToolEffect(
 }
 
 export function memoryEffect({ action }: Args): ToolEffect {
-  if (action === 'read' || action === 'list') return 'read';
+  if (action === 'recall') return 'read';
   return action === 'forget' ? 'internal' : 'reversible';
 }
 

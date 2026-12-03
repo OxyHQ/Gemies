@@ -8,6 +8,6 @@ export function contactDestinations(phone?: string, email?: string) {
   const number = phone?.replace(/[ ()\-.]/g, '');
   return {
     call: number && /^\+?\d+$/.test(number) ? 'tel:' + number : undefined,
-    email: email ? 'mailto:' + encodeURIComponent(email).replace('%40', '@') : undefined,
+    email: email ? 'mailto:' + encodeURIComponent(email).replace(/%40/g, '@') : undefined,
   };
 }

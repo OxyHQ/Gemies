@@ -13,6 +13,7 @@ import {
   agentMemoryJournal,
   agentSubscriptions,
 } from '../schema/agent-runtime';
+import { agentMemories } from '../schema/agent-memories';
 import { TEST_CHARACTER } from './support/agent-character';
 
 /**
@@ -61,6 +62,14 @@ async function givenState(agentId: string) {
     dedupeKey: `inbox:${uuidv7()}`,
     summary: { subject: 'hola' },
   });
+  await db.insert(agentMemories).values({
+    agentId,
+    oxyUserId: OWNER,
+    actorOxyAccountId: 'bot',
+    type: 'long_term',
+    source: 'user_stated',
+    content: 'likes tea',
+  });
   const [document] = await db
     .insert(agentMemoryDocuments)
     .values({
@@ -88,6 +97,7 @@ const rowsOf = async (agentId: string) => ({
   ).length,
   inbox: (await db.select().from(agentInboxItems).where(eq(agentInboxItems.agentId, agentId)))
     .length,
+  records: (await db.select().from(agentMemories).where(eq(agentMemories.agentId, agentId))).length,
   memory: (
     await db.select().from(agentMemoryDocuments).where(eq(agentMemoryDocuments.agentId, agentId))
   ).length,
@@ -130,11 +140,23 @@ describe('deleteAgent', () => {
   it('removes the agent’s inbox, subscriptions, memory and journal, and the agent', async () => {
     const id = await newAgent();
     await givenState(id);
-    expect(await rowsOf(id)).toEqual({ subscriptions: 1, inbox: 1, memory: 1, journal: 1 });
+    expect(await rowsOf(id)).toEqual({
+      subscriptions: 1,
+      inbox: 1,
+      records: 1,
+      memory: 1,
+      journal: 1,
+    });
 
     expect(await deleteAgent(db, id)).toBe(1);
 
-    expect(await rowsOf(id)).toEqual({ subscriptions: 0, inbox: 0, memory: 0, journal: 0 });
+    expect(await rowsOf(id)).toEqual({
+      subscriptions: 0,
+      inbox: 0,
+      records: 0,
+      memory: 0,
+      journal: 0,
+    });
     expect(await findAgentById(db, id)).toBeNull();
   });
 
@@ -146,7 +168,13 @@ describe('deleteAgent', () => {
 
     await deleteAgent(db, doomed);
 
-    expect(await rowsOf(kept)).toEqual({ subscriptions: 1, inbox: 1, memory: 1, journal: 1 });
+    expect(await rowsOf(kept)).toEqual({
+      subscriptions: 1,
+      inbox: 1,
+      records: 1,
+      memory: 1,
+      journal: 1,
+    });
     expect(await findAgentById(db, kept)).not.toBeNull();
   });
 

@@ -171,6 +171,13 @@ export interface ForUserOptions {
    * contact writing to a connected account are not the person.
    */
   personPresent?: boolean;
+  /**
+   * The message this turn answers is the person's own words. Only then may a memory be recorded
+   * as said by them, a special category be stored or a memory be forgotten
+   * (`agent-memory-runtime.ts`). Defaults to a present person's own conversation: not nested in
+   * another turn, not an autonomous run.
+   */
+  personSpeaking?: boolean;
   /** Names a public channel's own memory namespace. It carries no person's authority. */
   sharedChannelMemory?: { readonly key: string; readonly bindingId: string };
   /**
@@ -510,6 +517,7 @@ export class ToolPipeline {
       priorToolCalls = [],
       inputLimits,
     } = opts;
+    const personSpeaking = opts.personSpeaking ?? (personPresent && !nested && !runtime);
 
     /**
      * The other agents in this agent's SPACE (ADR 0028), or null when it is in none. A member's reach is
@@ -548,6 +556,30 @@ export class ToolPipeline {
       return unrouted({ getCurrentDate: copyToolEffects(getCurrentDateTool) }, toolNameMapping);
     }
 
+    /**
+     * A gemie's memory belongs to its actor and its subject. Shared channel turns receive only
+     * their channel namespace. Nilo is supplied separately through Alia's Oxy tools.
+     *
+     * The person's words are what the turn answers only in their own conversation: not in a run
+     * in the background, a turn one gemie asks of another, or a stage of an automation.
+     */
+    const memoryActor = gemieOxyAccountId(agent);
+    const ownMemory: ToolSet =
+      (actsForPerson || sharedChannelMemory) &&
+      grants.allows('memory') &&
+      agent.memoryStore === 'gemie' &&
+      memoryActor !== null
+        ? {
+            memory: buildAgentMemoryTool({
+              oxyUserId: sharedChannelMemory?.key ?? userId,
+              agentId: agent._id,
+              actorOxyAccountId: memoryActor,
+              channelBindingId: sharedChannelMemory?.bindingId,
+              personPresent: personSpeaking,
+            }),
+          }
+        : {};
+
     if (toolScope === 'automation_run_scope') {
       if (!runtime || oxyRunScope === undefined) {
         throw new Error('A structured automation stage requires a runtime and its exact run scope');
@@ -571,6 +603,7 @@ export class ToolPipeline {
       const tools: ToolSet = {
         getCurrentDate: copyToolEffects(getCurrentDateTool),
         ...buildRuntimeTools(runtime, grants, { withoutDelegation: true, withoutComputer: true }),
+        ...ownMemory,
         ...oxyServiceTools,
         // A member of a space woken on its own (a heartbeat, a follow-up) may keep the space's shared
         // notes: what it learned is for its teammates too, and they are its own space's, not an authority
@@ -655,22 +688,9 @@ export class ToolPipeline {
       Object.assign(aliaTools, await buildMobileDeviceTools(getDb(), userId, agent._id));
     }
 
-    // A gemie's memory belongs to its actor and its subject. Shared channel turns receive
-    // only their channel namespace. Nilo is supplied separately through Alia's Oxy tools.
-    const memoryActor = gemieOxyAccountId(agent);
-    if (
-      (actsForPerson || sharedChannelMemory) &&
-      grants.allows('memory') &&
-      agent.memoryStore === 'gemie' &&
-      memoryActor !== null
-    ) {
-      aliaTools.memory = buildAgentMemoryTool({
-        oxyUserId: sharedChannelMemory?.key ?? userId,
-        agentId: agent._id,
-        actorOxyAccountId: memoryActor,
-        channelBindingId: sharedChannelMemory?.bindingId,
-      });
-      if (actsForPerson) aliaTools.searchThread = createSearchThreadTool(userId, agent._id);
+    Object.assign(aliaTools, ownMemory);
+    if (ownMemory.memory && actsForPerson) {
+      aliaTools.searchThread = createSearchThreadTool(userId, agent._id);
     }
 
     // 3. Tools bound to the person whose authority this turn holds.
