@@ -8,7 +8,6 @@
 RCT_EXPORT_MODULE()
 + (BOOL)requiresMainQueueSetup { return YES; }
 - (NSDictionary *)constantsToExport {
-  [GemieDeviceSettings registerPanels];
-  return @{@"panelVersion": @1};
+  return @{@"panelVersion": @1, @"registeredPanels": [GemieDeviceSettings registerPanels]};
 }
 @end

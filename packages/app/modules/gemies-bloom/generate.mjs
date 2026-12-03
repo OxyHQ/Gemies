@@ -14,12 +14,14 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
-const memory = path.join(sources, 'MemorySettings');
-mkdirSync(memory, { recursive: true });
-cpSync(
-  path.resolve(root, '../../src/features/settings/ui/MemorySettings.bloom'),
-  path.join(memory, 'MemorySettings.bloom'),
-);
+for (const name of ['MemorySettings', 'ProactiveSettings']) {
+  const target = path.join(sources, name);
+  mkdirSync(target, { recursive: true });
+  cpSync(
+    path.resolve(root, `../../src/features/settings/ui/${name}.bloom`),
+    path.join(target, `${name}.bloom`),
+  );
+}
 for (const name of ['DevicesOverview', 'DeviceDetails']) {
   const target = path.join(sources, name);
   mkdirSync(target, { recursive: true });
