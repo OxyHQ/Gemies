@@ -32,6 +32,7 @@ import {
   EXTERNAL_APPROVAL_REQUEST_ID,
   EXTERNAL_APPROVAL_SUMMARY_MAX,
   EXTERNAL_CLI_SESSION_ID,
+  EXTERNAL_OUTPUT_FRAME_CHARS,
   EXTERNAL_ROOTS_MAX,
   EXTERNAL_SESSION_CWD_MAX,
   EXTERNAL_TERMINAL_SESSIONS_MAX,
@@ -250,12 +251,20 @@ export function sanitizeActivity(
   if (typeof tool !== 'string' || tool === '') return null;
   if (status !== 'running' && status !== 'done' && status !== 'error') return null;
   const changes = status === 'running' ? undefined : sanitizeFileChanges(raw, options);
+  const { outputDelta, output, exitCode } = raw as Record<string, unknown>;
   return {
     id,
     tool: tool.slice(0, 80),
     ...(typeof summary === 'string' && summary !== '' ? { summary: summary.slice(0, 200) } : {}),
     status,
     ...(changes ? { changes } : {}),
+    ...(typeof outputDelta === 'string' && outputDelta !== ''
+      ? { outputDelta: outputDelta.slice(-EXTERNAL_OUTPUT_FRAME_CHARS) }
+      : {}),
+    ...(typeof output === 'string' && output !== ''
+      ? { output: output.slice(-EXTERNAL_OUTPUT_FRAME_CHARS) }
+      : {}),
+    ...(typeof exitCode === 'number' && Number.isInteger(exitCode) ? { exitCode } : {}),
   };
 }
 

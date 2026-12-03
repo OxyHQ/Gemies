@@ -12,10 +12,15 @@ import type { Message } from '../runtime/types';
 export const REALTIME_EVENT = 'rt';
 /** Client → server: catch up from a cursor. */
 export const REALTIME_SYNC = 'rt:sync';
-/** Client → server: follow a topic (`agent:<id>`, `agent-session:<id>`). */
+/** Client → server: follow a topic (`agent:<id>`, `agent-session:<id>`, `step-output:<conversation>:<call>`). */
 export const REALTIME_SUBSCRIBE = 'rt:subscribe';
 /** Client → server: stop following a topic. */
 export const REALTIME_UNSUBSCRIBE = 'rt:unsubscribe';
+
+/** What a client names to follow one command step's output (the API's `stepOutputTopic`). */
+export function stepOutputTopic(conversationId: string, toolCallId: string): string {
+  return `step-output:${conversationId}:${toolCallId}`;
+}
 
 /** Durable: numbered per account, replayed to a client that reconnects. */
 export const REALTIME_DURABLE_TYPES = [
@@ -36,6 +41,7 @@ export const REALTIME_SIGNAL_TYPES = [
   'presence',
   'runtimes',
   'agent.activity',
+  'step.output',
 ] as const;
 
 export type RealtimeDurableType = (typeof REALTIME_DURABLE_TYPES)[number];
@@ -149,6 +155,17 @@ export interface RealtimeData {
   'agent.activity': Record<string, unknown> & {
     readonly sessionId: string;
     readonly agentId: string;
+  };
+  /**
+   * What a command step has printed, on `step-output:<conversation>:<call>`: the TAIL of its
+   * output so far, whole (a late follower is right again on the next frame), never a diff.
+   */
+  'step.output': {
+    readonly conversationId: string;
+    readonly toolCallId: string;
+    readonly text: string;
+    /** Output before `text` was dropped. */
+    readonly truncated: boolean;
   };
 }
 

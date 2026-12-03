@@ -2449,5 +2449,28 @@
         "community": "Comunidad"
       }
     }
+  },
+  "work": {
+    "copy": "Copiar salida",
+    "declined": "Rechazado",
+    "exitCode": "Código de salida {{code}}",
+    "failed": "Falló",
+    "failedCount": {
+      "one": "1 con error",
+      "other": "{{count}} con error"
+    },
+    "interrupted": "Detenido",
+    "jumpToLatest": "Ir a lo último",
+    "noOutput": "Sin salida",
+    "outputTruncated": "No se muestra la salida anterior",
+    "steps": {
+      "one": "1 paso",
+      "other": "{{count}} pasos"
+    },
+    "waitingOutput": "Aún sin salida",
+    "worked": "Trabajó · {{steps}}",
+    "workedFor": "Trabajó durante {{elapsed}} · {{steps}}",
+    "working": "Trabajando · {{steps}}",
+    "workingFor": "Trabajando durante {{elapsed}} · {{steps}}"
   }
 }

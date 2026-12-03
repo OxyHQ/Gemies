@@ -2449,5 +2449,28 @@
         "community": "Community"
       }
     }
+  },
+  "work": {
+    "copy": "Copy output",
+    "declined": "Declined",
+    "exitCode": "Exit code {{code}}",
+    "failed": "Failed",
+    "failedCount": {
+      "one": "1 failed",
+      "other": "{{count}} failed"
+    },
+    "interrupted": "Stopped",
+    "jumpToLatest": "Jump to latest",
+    "noOutput": "No output",
+    "outputTruncated": "Earlier output not shown",
+    "steps": {
+      "one": "1 step",
+      "other": "{{count}} steps"
+    },
+    "waitingOutput": "No output yet",
+    "worked": "Worked · {{steps}}",
+    "workedFor": "Worked for {{elapsed}} · {{steps}}",
+    "working": "Working · {{steps}}",
+    "workingFor": "Working for {{elapsed}} · {{steps}}"
   }
 }

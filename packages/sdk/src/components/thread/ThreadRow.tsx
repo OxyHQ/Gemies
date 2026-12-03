@@ -36,9 +36,11 @@ import { isWebInvocation, taskListLog, webSearchLog } from '../../lib/work-log';
 import { useGemieRuntime } from '../../runtime/config';
 import {
   type Message,
+  buildAgentWork,
   cardOf,
   formatElapsed,
   getToolPillLabel,
+  isExternalStep,
   turnFileChanges,
 } from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
@@ -46,6 +48,7 @@ import { PlanPreviewCard } from '../PlanPreviewCard';
 import { AskedQuestions } from '../QuestionCard';
 import { CanvasComponent } from '../canvas/CanvasComponent';
 import { ReplyMarkdown } from '../ReplyMarkdown';
+import { AgentWork } from './AgentWork';
 import { MessageBlockBoundary } from './MessageBlockBoundary';
 import { FileChangesCard } from '../diff/FileChangesCard';
 import { ToolResultCard } from './ToolResultCard';
@@ -219,6 +222,7 @@ export const ThreadRow = memo(function ThreadRow({
         isLastReply={isLastReply}
         isLoading={isLoading}
         storedIn={storedIn}
+        conversationId={conversationId}
         actions={actions}
         copyAction={copyAction}
         readAloudState={readAloudState}
@@ -238,6 +242,8 @@ interface ReplyTurnProps {
   isLastReply: boolean;
   isLoading: boolean;
   storedIn: string | undefined;
+  /** The conversation the turn is in, saved or not: a running step's output is followed under it. */
+  conversationId: string | undefined;
   actions: ThreadActions;
   copyAction: AiChatTurnAction | null;
   readAloudState: ReadAloudState;
@@ -254,6 +260,7 @@ function ReplyTurn({
   isLastReply,
   isLoading,
   storedIn,
+  conversationId,
   actions,
   copyAction,
   readAloudState,
@@ -321,8 +328,13 @@ function ReplyTurn({
 
   // The calls the work summary lists: every one that did not draw its own card. Read on each
   // render — the list changes per streamed tool event and the row is memoised on `message`.
+  // An external agent's steps are not in it: they are their own work log, whatever draws the turn.
   const workInvocations = toolInvocations.filter(
-    (call) => cardOf(call) === null && !isQuestionInvocation(call) && !renderedCalls.has(call),
+    (call) =>
+      cardOf(call) === null &&
+      !isQuestionInvocation(call) &&
+      !renderedCalls.has(call) &&
+      !isExternalStep(call),
   );
   const questions = toolInvocations.flatMap((call) => askedQuestions(call) ?? []);
   const toolCards = toolInvocations.flatMap((call, index) => {
@@ -334,6 +346,8 @@ function ReplyTurn({
   const fileChanges = turnFileChanges(toolInvocations);
   /** The template swaps the steps for the reply once the turn is done. */
   const turnWorking = isLoading && isLastReply && message.isStreaming === true;
+  // What a coding agent on the person's computer did: one row, whoever's turn it is.
+  const agentWork = buildAgentWork(toolInvocations, turnWorking);
 
   // Where the turn went — searches, page visits, research — as a `WebSearch` trail with its
   // sources, and everything else it did as a `TaskList`. Both are driven by `revealed` from the
@@ -426,6 +440,7 @@ function ReplyTurn({
     agent !== undefined ||
     text.length > 0 ||
     hasWorkLog ||
+    agentWork !== null ||
     toolCards.length > 0 ||
     fileChanges.length > 0 ||
     rendered.length > 0 ||
@@ -534,6 +549,11 @@ function ReplyTurn({
                   hint={t('thought.viewDetails')}
                   onPress={viewDetails}
                 />
+              )}
+              {agentWork === null ? null : (
+                <MessageBlockBoundary>
+                  <AgentWork work={agentWork} conversationId={conversationId} />
+                </MessageBlockBoundary>
               )}
               {taskLog === null ? null : (
                 <TaskList

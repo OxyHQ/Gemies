@@ -14,7 +14,7 @@ All notable changes to Alia are documented here.
 - `@gemies/cli` 1.7.0: `gemies consent`, `gemies logs`, a status file the service writes (`connect`
   and `status` read it, not the log), the exact `enable-linger` command and a linger check in
   `status`, old Codea 3.x pairings listed with their fix. `THIRD_PARTY_NOTICES.md` ships with it.
-- `@gemies/sdk` 10.5.0: `computer/<model>` is a device model.
+- `@gemies/sdk` 10.6.0: `computer/<model>` is a device model.
 
 ### Changed
 

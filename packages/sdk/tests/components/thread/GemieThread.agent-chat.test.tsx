@@ -1,6 +1,6 @@
 import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The chat timeline at scale: what a long thread costs to open, what one
@@ -116,6 +116,9 @@ vi.mock('../../../src/hooks/useFailedTurnToast', () => ({
 }));
 vi.mock('../../../src/components/thread/MessageBlockBoundary', async () => ({
   MessageBlockBoundary: await stub('Boundary')(),
+}));
+vi.mock('../../../src/components/thread/AgentWork', async () => ({
+  AgentWork: await stub('AgentWork')(),
 }));
 vi.mock('../../../src/components/thread/GemieConversationCard', async () => ({
   GemieConversationCard: await stub('GemieConversationCard')(),
@@ -378,4 +381,49 @@ it('draws the files an agent changed in a turn as one card, in the agent’s own
 it('draws no such card for a turn that changed no file', () => {
   const r = mount({});
   expect(r.root.findAll((node) => (node.type as unknown) === 'FileChanges')).toHaveLength(0);
+});
+
+describe('a coding agent’s work in its reply', () => {
+  const codea = { id: 'codea', name: 'Codea', handle: 'codea' };
+  const replyWith = (toolInvocations: NonNullable<Message['toolInvocations']>): Message[] => [
+    { id: 'u1', role: 'user', content: 'Fix the bug' },
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Fixed.',
+      agentInfo: codea,
+      toolInvocations,
+    },
+  ];
+  const step = (id: string, tool: string) => ({
+    toolCallId: `ext_${id}`,
+    toolName: tool,
+    state: 'result' as const,
+    args: { summary: 'bun test' },
+    result: { status: 'done', durationMs: 5 },
+  });
+  const works = (r: ReactTestRenderer) =>
+    r.root.findAll((node) => (node.type as unknown) === 'AgentWork');
+
+  it('is one work row for all its steps, in this conversation, and the steps appear nowhere else', () => {
+    const r = mount({
+      messages: replyWith([step('a', 'Read'), step('b', 'Bash')]),
+      conversationId: 'conv-9',
+    });
+    expect(works(r)).toHaveLength(1);
+    expect(works(r)[0]?.props.conversationId).toBe('conv-9');
+    expect(works(r)[0]?.props.work.steps.map((s: { id: string }) => s.id)).toEqual([
+      'ext_a',
+      'ext_b',
+    ]);
+  });
+
+  it('is not drawn for tools of the turn’s own model', () => {
+    const r = mount({
+      messages: replyWith([
+        { toolCallId: 'call_1', toolName: 'webSearch', state: 'result', args: {}, result: {} },
+      ]),
+    });
+    expect(works(r)).toHaveLength(0);
+  });
 });
