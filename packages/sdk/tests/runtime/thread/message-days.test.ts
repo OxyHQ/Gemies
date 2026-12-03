@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { englishCopy, spanishCopy } from '../../../src/lib/copy';
-import { daySeparators, threadDateLabels } from '../../../src/runtime/thread/message-days';
+import {
+  daySeparators,
+  indexDatePage,
+  threadDateLabels,
+  threadDateReader,
+} from '../../../src/runtime/thread/message-days';
 
 /**
  * Whether the line lands where the READER's midnight is.
@@ -35,6 +40,31 @@ function message(id: string, createdAt?: string) {
 }
 
 describe('day separators', () => {
+  it('keeps the same labels at every possible join between history and live messages', () => {
+    inTimezone('Europe/Madrid', () => {
+      const rows = [
+        message('without-time'),
+        message('first', '2026-10-24T21:59:00Z'),
+        message('midnight', '2026-10-24T22:01:00Z'),
+        message('pending'),
+        message('invalid', 'invalid'),
+        message('before-clocks-change', '2026-10-25T00:20:00Z'),
+        message('after-clocks-change', '2026-10-25T01:20:00Z'),
+        message('same-block', '2026-10-25T01:21:00Z'),
+      ];
+      const now = new Date('2026-10-25T12:00:00Z');
+      for (const showTime of [false, true]) {
+        const read = threadDateReader(now, 'en-US', showTime);
+        const want = threadDateLabels(rows, now, 'en-US', englishCopy, showTime);
+        for (let split = 0; split <= rows.length; split++) {
+          const history = indexDatePage(rows.slice(0, split), read, englishCopy);
+          const live = indexDatePage(rows.slice(split), read, englishCopy, history.lastDate);
+          expect(new Map([...history.labels, ...live.labels])).toEqual(want);
+        }
+      }
+    });
+  });
+
   it('shows the local time after an hour of silence in a bubble thread', () => {
     inTimezone('Europe/Madrid', () => {
       const separators = daySeparators(

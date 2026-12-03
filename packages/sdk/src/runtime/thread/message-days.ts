@@ -1,4 +1,5 @@
 import type { Translate } from '../../lib/copy';
+import { visitDateBreaks } from './date-breaks.generated';
 
 /**
  * The transcript's local date labels. Bubble threads can also mark a pause
@@ -49,39 +50,28 @@ function localDayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-/** The instant a value names, or `null` if it names none. */
-function instant(value: string | undefined): Date | null {
-  if (value === undefined) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 /**
  * The separators a message list needs, in order.
  *
  * One per change of local day. Bubble threads also date their first timestamped
  * message and each new stretch of activity after a pause of at least one hour.
  */
-export function daySeparators(
-  messages: readonly DatedMessage[],
-  now: Date,
-  locale: string,
-  showTime = false,
-): DaySeparator[] {
-  const separators: DaySeparator[] = [];
+export function threadDateReader(now: Date, locale: string, showTime = false, timeZone?: string) {
   const today = localDayKey(now);
   const previousDate = new Date(now);
   previousDate.setDate(previousDate.getDate() - 1);
   const yesterday = localDayKey(previousDate);
   let clock: Intl.DateTimeFormat | undefined;
   const dateFormats = new Map<boolean, Intl.DateTimeFormat>();
-  function labelFor(date: Date, day: string): DaySeparatorLabel {
+  function labelFor(date: Date): DaySeparatorLabel {
+    const day = localDayKey(date);
     if (day === today) return { kind: 'today' };
     if (day === yesterday) return { kind: 'yesterday' };
     const includeYear = date.getFullYear() !== now.getFullYear();
     let format = dateFormats.get(includeYear);
     if (!format) {
       format = new Intl.DateTimeFormat(locale, {
+        timeZone,
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -91,31 +81,40 @@ export function daySeparators(
     }
     return { kind: 'date', text: format.format(date) };
   }
-  let previousDay: string | undefined;
-  let previous: Date | null = null;
+  return (
+    messages: readonly DatedMessage[],
+    after: Date | undefined,
+    visit: (separator: DaySeparator) => void,
+  ) =>
+    visitDateBreaks(messages, showTime, after, (messageId, date) => {
+      if (showTime) clock ??= new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+      visit({ messageId, label: labelFor(date), ...(clock ? { time: clock.format(date) } : {}) });
+    });
+}
 
-  for (const message of messages) {
-    const date = instant(message.createdAt);
-    if (date === null) continue;
-    const day = localDayKey(date);
-
-    const startsBlock =
-      previous === null
-        ? showTime
-        : day !== previousDay || (showTime && date.getTime() - previous.getTime() >= 3_600_000);
-    if (startsBlock) {
-      if (showTime) clock ??= new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
-      separators.push({
-        messageId: message.id,
-        label: labelFor(date, day),
-        ...(clock ? { time: clock.format(date) } : {}),
-      });
-    }
-    previous = date;
-    previousDay = day;
-  }
-
+export function daySeparators(
+  messages: readonly DatedMessage[],
+  now: Date,
+  locale: string,
+  showTime = false,
+): DaySeparator[] {
+  const separators: DaySeparator[] = [];
+  threadDateReader(now, locale, showTime)(messages, undefined, (item) => separators.push(item));
   return separators;
+}
+
+export function indexDatePage(
+  messages: readonly DatedMessage[],
+  read: ReturnType<typeof threadDateReader>,
+  t: Translate,
+  previous?: Date,
+) {
+  const labels = new Map<string, string>();
+  const lastDate = read(messages, previous, ({ messageId, label, time }) => {
+    const date = label.kind === 'date' ? label.text : t(`chat.${label.kind}`);
+    labels.set(messageId, time === undefined ? date : t('chat.dateAndTime', { date, time }));
+  });
+  return { labels, lastDate };
 }
 
 /** The localized labels, indexed by the first dated message of each visible block. */
@@ -126,10 +125,5 @@ export function threadDateLabels(
   t: Translate,
   showTime = false,
 ): ReadonlyMap<string, string> {
-  const result = new Map<string, string>();
-  for (const { messageId, label, time } of daySeparators(messages, now, locale, showTime)) {
-    const date = label.kind === 'date' ? label.text : t(`chat.${label.kind}`);
-    result.set(messageId, time === undefined ? date : t('chat.dateAndTime', { date, time }));
-  }
-  return result;
+  return indexDatePage(messages, threadDateReader(now, locale, showTime), t).labels;
 }
