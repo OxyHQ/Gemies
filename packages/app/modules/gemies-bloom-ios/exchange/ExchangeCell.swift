@@ -94,10 +94,11 @@ private struct ExchangeText: UIViewRepresentable {
     required init?(coder: NSCoder) { fatalError("Created in code") }
     func update(text: String, color: UIColor) {
       let metrics = UIFontMetrics(forTextStyle: .body)
-      let size = metrics.scaledValue(for: 14, compatibleWith: traitCollection)
+      let body = BloomTextStyle.step(.body)
+      let size = metrics.scaledValue(for: body.size, compatibleWith: traitCollection)
       guard signature != text || fontSize != size || paint != color else { return }
-      let font = UIFont(name: "Inter", size: size) ?? UIFont.systemFont(ofSize: size)
-      let line = metrics.scaledValue(for: 20, compatibleWith: traitCollection)
+      let font = UIFont(name: body.family, size: size) ?? UIFont.systemFont(ofSize: size)
+      let line = metrics.scaledValue(for: body.lineHeight ?? body.size, compatibleWith: traitCollection)
       let style = NSMutableParagraphStyle()
       style.lineBreakMode = .byWordWrapping
       style.minimumLineHeight = line

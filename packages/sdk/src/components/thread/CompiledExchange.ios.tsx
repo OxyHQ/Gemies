@@ -1,5 +1,13 @@
 import type { NativeVectorLoop } from '@oxy.so/bloom/agent-avatar';
-import { forwardRef, useCallback, useId, useImperativeHandle, useMemo } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { NativeModules, type NativeSyntheticEvent } from 'react-native';
 import { getBloomIslandHost } from '../BloomIslandHost';
 import {
@@ -30,6 +38,13 @@ const Viewport = forwardRef<ExchangeViewportHandle, ExchangeViewportProps>(
     ref,
   ) => {
     const viewportId = useId();
+    // The reading position and selection delivered on the first paint are the initial snapshot.
+    // Subsequent taps update only the visible controls, regardless of transcript length.
+    const [initial] = useState(() => ({ selectedIds, initialPosition }));
+    const syncSelection = useCallback(() => {
+      NativeModules.GemieExchange.setSelection(viewportId, selectedIds);
+    }, [viewportId, selectedIds]);
+    useLayoutEffect(syncSelection, [syncSelection]);
     const data = useMemo(
       () =>
         JSON.stringify({
@@ -37,23 +52,12 @@ const Viewport = forwardRef<ExchangeViewportHandle, ExchangeViewportProps>(
           rows,
           portraits,
           labels,
-          selectedIds,
+          ...initial,
           canOpenAuthor,
           reducedMotion,
-          initialPosition,
           oldestPageKey,
         }),
-      [
-        viewportId,
-        rows,
-        portraits,
-        labels,
-        selectedIds,
-        canOpenAuthor,
-        reducedMotion,
-        initialPosition,
-        oldestPageKey,
-      ],
+      [viewportId, rows, portraits, labels, initial, canOpenAuthor, reducedMotion, oldestPageKey],
     );
     useImperativeHandle(
       ref,
@@ -70,6 +74,10 @@ const Viewport = forwardRef<ExchangeViewportHandle, ExchangeViewportProps>(
     );
     const intent = useCallback(
       ({ nativeEvent }: NativeSyntheticEvent<{ name: string; payload: string }>) => {
+        if (nativeEvent.name === 'ready') {
+          syncSelection();
+          return;
+        }
         let value: ExchangeIntent;
         try {
           value = JSON.parse(nativeEvent.payload) as ExchangeIntent;
@@ -80,7 +88,7 @@ const Viewport = forwardRef<ExchangeViewportHandle, ExchangeViewportProps>(
           onExchangeIntent({ nativeEvent: { ...value, name: nativeEvent.name } });
         }
       },
-      [onExchangeIntent],
+      [onExchangeIntent, syncSelection],
     );
     return (
       <Island

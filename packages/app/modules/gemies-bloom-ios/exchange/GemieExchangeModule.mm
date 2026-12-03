@@ -14,6 +14,10 @@ RCT_EXPORT_MODULE()
   return @{@"viewportVersion": @1};
 }
 
+RCT_EXPORT_METHOD(setSelection:(NSString *)viewport ids:(NSArray<NSString *> *)ids) {
+  [GemieExchangeBridge setSelectionIn:viewport ids:ids];
+}
+
 RCT_EXPORT_METHOD(registerAvatarLoop:(NSString *)viewport key:(NSString *)key tracks:(nullable NSString *)tracks) {
   [GemieExchangeBridge deliverTo:viewport key:key json:tracks];
 }

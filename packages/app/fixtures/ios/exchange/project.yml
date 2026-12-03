@@ -12,11 +12,14 @@ targets:
     type: application
     platform: iOS
     sources: [App, Native]
+    info:
+      path: Info.plist
+      properties:
+        UIAppFonts: [InterVariable.ttf]
+        UILaunchScreen: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.exchange
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: '6.0'
     dependencies:
       - package: Gemies

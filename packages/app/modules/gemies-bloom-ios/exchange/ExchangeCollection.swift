@@ -8,12 +8,13 @@ import ExchangePresentation
 /// existing coordinates, including when the newest message is taller than the screen.
 struct ExchangeCollection: UIViewControllerRepresentable {
   let snapshot: ExchangeSnapshot
+  let selected: Set<String>
   let reader: ExchangeReader
   let palette: BloomPalette
   let scheme: ColorScheme
   func makeUIViewController(context: Context) -> ExchangeController { ExchangeController() }
   func updateUIViewController(_ controller: ExchangeController, context: Context) {
-    controller.update(snapshot, reader: reader, palette: palette, scheme: scheme)
+    controller.update(snapshot, selected: selected, reader: reader, palette: palette, scheme: scheme)
   }
 }
 
@@ -25,6 +26,7 @@ struct ExchangeCollection: UIViewControllerRepresentable {
   private weak var reader: ExchangeReader?
   private var palette = BloomPalette.unresolved
   private var scheme = ColorScheme.light
+  private var selected: Set<String> = []
   private var rows: [String: ExchangeRow] = [:]
   private var width: CGFloat = 0
   private var oldestRequested: String?
@@ -58,7 +60,8 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     cell.contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
     cell.backgroundColor = .clear
     let rail = min(max(collection.bounds.width, 1), 768)
-    let selecting = !snapshot.selectedIds.isEmpty
+    let selecting = !selected.isEmpty
+    let checked = selected.contains(id)
     let inner = rail - 32 - (selecting ? 32 : 0)
     let maxBubble = max(25, min(inner * 0.8, inner - (selecting ? 0 : 52)))
     let slot = snapshot.portraits[row.authorId].flatMap { reader.slot($0.key) }
@@ -66,7 +69,7 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     let scheme = self.scheme
     cell.contentConfiguration = UIHostingConfiguration {
       ExchangeCell(row: row, maxBubble: maxBubble, selecting: selecting,
-        selected: snapshot.selectedIds.contains(id), canOpenAuthor: snapshot.canOpenAuthor,
+        selected: checked, canOpenAuthor: snapshot.canOpenAuthor,
         reducedMotion: snapshot.reducedMotion, labels: snapshot.labels, slot: slot, reader: reader)
         .frame(width: rail)
         .frame(maxWidth: .infinity)
@@ -75,16 +78,27 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     }.margins(.all, 0)
   }
 
-  func update(_ next: ExchangeSnapshot, reader: ExchangeReader, palette: BloomPalette, scheme: ColorScheme) {
+  func update(_ next: ExchangeSnapshot, selected: Set<String>, reader: ExchangeReader, palette: BloomPalette, scheme: ColorScheme) {
     loadViewIfNeeded()
     let old = snapshot
     let colors = [Tokens.Color.foreground, .onPrimary, .primary, .muted, .popover, .surface].map { palette.rgba($0) }
-    let presentationChanged = colors != colorSignature || self.scheme != scheme || old?.selectedIds != next.selectedIds ||
+    let previousSelection = self.selected
+    let presentationChanged = colors != colorSignature || self.scheme != scheme || previousSelection.isEmpty != selected.isEmpty ||
       old?.labels != next.labels || old?.canOpenAuthor != next.canOpenAuthor || old?.reducedMotion != next.reducedMotion
+    self.selected = selected
     self.palette = palette
     self.scheme = scheme
     self.reader = reader
     colorSignature = colors
+    if old === next {
+      // Selection and theme updates do not build or diff the full transcript.
+      for index in collection.indexPathsForVisibleItems {
+        guard let id = source.itemIdentifier(for: index), let cell = collection.cellForItem(at: index),
+              presentationChanged || previousSelection.contains(id) != selected.contains(id) else { continue }
+        configure(cell, id: id)
+      }
+      return
+    }
     let position = readingPosition()
     let oldRows = rows
     rows = Dictionary(next.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -97,7 +111,7 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     let changed = collection.indexPathsForVisibleItems.compactMap { index -> String? in
       guard let id = source.itemIdentifier(for: index), let row = rows[id] else { return nil }
       let oldPortrait = old?.portraits[row.authorId]?.key
-      return presentationChanged || oldRows[id] != row || oldPortrait != next.portraits[row.authorId]?.key ? id : nil
+      return presentationChanged || previousSelection.contains(id) != selected.contains(id) || oldRows[id] != row || oldPortrait != next.portraits[row.authorId]?.key ? id : nil
     }
     guard differentIDs || !changed.isEmpty else { requestOlderIfNeeded(); return }
     revision += 1
@@ -109,7 +123,7 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     if old == nil {
       pendingAnchor = next.initialPosition
     } else if differentIDs, ids.first != previousOrder.first, let position {
-      let follows = position.atEnd && next.selectedIds.isEmpty && !collection.isTracking && !collection.isDecelerating
+      let follows = position.atEnd && selected.isEmpty && !collection.isTracking && !collection.isDecelerating
       pendingAnchor = ExchangePosition(id: follows ? ids.first ?? position.id : position.id,
                                       offset: follows ? 0 : position.offset, atEnd: follows)
     }

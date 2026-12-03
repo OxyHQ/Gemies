@@ -64,6 +64,6 @@ private struct ReaderCheck: View {
       }
     }
     .onChange(of: start) { _ in payload = Self.makePayload(start: start, selected: selected, paging: Self.paging) }
-    .onChange(of: selected) { _ in payload = Self.makePayload(start: start, selected: selected, paging: Self.paging) }
+    .onChange(of: selected) { ids in GemieExchangeBridge.setSelection(in: "fixture", ids: ids) }
   }
 }

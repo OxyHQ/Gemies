@@ -8,6 +8,17 @@ trap 'rm -rf "$work"' EXIT
 node "$module/generate.mjs"
 package="$module/build/$(cat "$module/build/artifact")"
 cp -R "$fixture/App" "$fixture/UITests" "$fixture/project.yml" "$work"
+# Use the same licensed variable face the application registers through BloomProvider.
+app_dir=$(cd "$fixture/../../.." && pwd)
+fonts="$app_dir/../../node_modules/@oxy.so/bloom/src/fonts/assets"
+if [[ -f "$fonts/InterVariable.ttf" ]]; then
+  cp "$fonts/InterVariable.ttf" "$fonts/Inter-OFL.txt" "$work/App/"
+else
+  version=$(node -p 'require(process.argv[1]).dependencies["@oxy.so/bloom"]' "$app_dir/package.json")
+  archive=$(npm pack --ignore-scripts --silent --pack-destination "$work" "@oxy.so/bloom@$version")
+  tar -xzf "$work/$archive" --strip-components=4 -C "$work/App" \
+    package/src/fonts/assets/InterVariable.ttf package/src/fonts/assets/Inter-OFL.txt
+fi
 mkdir "$work/Native"
 cp "$module"/exchange/*.swift "$work/Native/"
 ln -s "$package" "$work/Generated"

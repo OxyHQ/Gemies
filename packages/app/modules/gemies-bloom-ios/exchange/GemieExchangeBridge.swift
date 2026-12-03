@@ -17,7 +17,7 @@ struct ExchangePortrait: Decodable, Sendable {
   let firstFrame: BloomVectorPortrait
   let canLoop: Bool
 }
-struct ExchangeSnapshot: Decodable, Sendable {
+final class ExchangeSnapshot: Decodable, Sendable {
   let viewportId: String
   let rows: [ExchangeRow]
   let portraits: [String: ExchangePortrait]
@@ -41,6 +41,10 @@ public final class GemieExchangeBridge: NSObject {
     hosts.setObject(reader, forKey: id as NSString)
   }
 
+  @objc(setSelectionIn:ids:) public static func setSelection(in id: String, ids: [String]) {
+    hosts.object(forKey: id as NSString)?.select(Set(ids))
+  }
+
   @objc(deliverTo:key:json:) public static func deliver(to id: String, key: String, json: String?) {
     hosts.object(forKey: id as NSString)?.deliver(key: key, json: json)
   }
@@ -58,7 +62,7 @@ private struct ExchangeSurface: View {
     Group {
       #if os(iOS)
       if let snapshot = reader.snapshot {
-        ExchangeCollection(snapshot: snapshot, reader: reader, palette: palette, scheme: scheme)
+        ExchangeCollection(snapshot: snapshot, selected: reader.selected, reader: reader, palette: palette, scheme: scheme)
       }
       #endif
     }.task(id: payload) {
@@ -76,17 +80,28 @@ private struct ExchangeSurface: View {
 
 @MainActor final class ExchangeReader: ObservableObject {
   @Published private(set) var snapshot: ExchangeSnapshot?
+  @Published private(set) var selected: Set<String> = []
+
+  func select(_ ids: Set<String>) {
+    if selected != ids { selected = ids }
+  }
+
   var emit: (String, String) -> Void = { _, _ in }
   private var slots: [String: PortraitSlot] = [:]
 
   func accept(_ value: ExchangeSnapshot) {
-    GemieExchangeBridge.attach(self, id: value.viewportId)
+    let first = snapshot?.viewportId != value.viewportId
+    if first {
+      GemieExchangeBridge.attach(self, id: value.viewportId)
+      select(value.selectedIds)
+    }
     let retained = Set(value.portraits.values.map(\.key))
     for key in slots.keys where !retained.contains(key) { slots.removeValue(forKey: key) }
     for portrait in value.portraits.values where slots[portrait.key] == nil {
       slots[portrait.key] = PortraitSlot(portrait)
     }
     snapshot = value
+    if first { send("ready", id: value.viewportId) }
   }
 
   func slot(_ key: String) -> PortraitSlot? { slots[key] }
