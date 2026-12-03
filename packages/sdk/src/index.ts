@@ -31,6 +31,12 @@ export { ANCHORS, leadToProfile } from './lib/flights';
 export { parseCatalogueTool, toolRendererKey } from './lib/catalogue-tool';
 export type { GemieToolRenderers, GemieToolResult } from './lib/tool-renderers';
 export type { GemieChartCards } from './components/charts/chart-cards';
+export type {
+  DiffLayout,
+  GemieFileDiffRenderer,
+  GemiePatchViewProps,
+} from './components/diff/diff-renderer';
+export { PatchLines } from './components/diff/PatchLines';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProvider';
 export type {
   GemieAsk,

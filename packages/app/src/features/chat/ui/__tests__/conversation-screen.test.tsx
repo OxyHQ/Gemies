@@ -150,6 +150,10 @@ vi.mock('@/shared/platform/useColorScheme', () => ({
   useColorScheme: () => ({ isDarkColorScheme: true }),
 }));
 vi.mock('@/shared/platform/use-screen-on-show', () => ({ useScreenOnShow: () => true }));
+// The web's drawing of a patch needs the DOM and web workers: only its hand-over is under test here.
+vi.mock('@/features/chat/ui/diff/file-diff-renderer', () => ({
+  fileDiffRenderer: { layouts: ['unified', 'split'] },
+}));
 
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 
@@ -190,6 +194,11 @@ describe('the conversation the screen names', () => {
       agent: { id: 'a1' },
       threadHandle: 'pepe',
     });
+  });
+
+  it('hands the SDK the app’s drawing of the files an agent changed', () => {
+    mount({ conversationId: 'c1', agentId: 'a1' });
+    expect(content().fileDiffRenderer).toEqual({ layouts: ['unified', 'split'] });
   });
 
   it('passes a thread addressed by its gemie’s id as the SDK’s gemie thread', () => {

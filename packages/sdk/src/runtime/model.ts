@@ -15,6 +15,7 @@ export type { Translate } from '../lib/copy';
 export * from './thread/agent-activity';
 export * from './thread/automation-labels';
 export * from './thread/conversation-export';
+export * from './thread/file-changes';
 export * from './thread/message-days';
 export * from './thread/message-processor';
 export * from './thread/task-utils';

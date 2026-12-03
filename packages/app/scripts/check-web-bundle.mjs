@@ -8,6 +8,14 @@
  *
  *     node scripts/check-web-bundle.mjs [dist]
  *
+ * ## The diffs viewer
+ *
+ * `@pierre/diffs` and its highlighter stay out of the Metro export: loaded through Metro, even
+ * lazily, its grammars share modules and Metro hoists those into `__common.js`, which every page
+ * loads first (+500 KB gzip, measured). The viewer is its own bundle (`bun run build:diffs`, from
+ * `diffs-viewer/entry.tsx`), which `public/` carries into the export. The check below fails if a
+ * chunk imports the library, or the export lacks the viewer or its worker.
+ *
  * ## Skia
  *
  * `@shopify/react-native-skia` contributes zero bytes to the web export:
@@ -29,6 +37,8 @@ const dist = resolve(process.argv[2] ?? join(HERE, '../dist'));
 const jsDir = join(dist, '_expo/static/js/web');
 
 const SKIA_MARKERS = /canvaskit|CanvasKitInit|react-native-skia|LoadSkiaWeb/;
+/** Theme names and the pool the library registers: strings no other module of the app writes. */
+const DIFFS_MARKERS = /pierre-dark|pierre-light|WorkerPoolManager/;
 
 let chunks;
 try {
@@ -90,4 +100,40 @@ if (existsSync(stray)) {
   process.exit(1);
 }
 
-console.log(`check-web-bundle: ${chunks.length} chunks, no Skia, no stray wasm in the export.`);
+const diffsImporters = chunks.filter((f) =>
+  DIFFS_MARKERS.test(readFileSync(join(jsDir, f), 'utf8')),
+);
+if (diffsImporters.length > 0) {
+  console.error(
+    [
+      'check-web-bundle: @pierre/diffs reached the Metro bundle.',
+      '',
+      `  ${diffsImporters.join('\n  ')}`,
+      '',
+      'Its grammars are hoisted into __common.js, which every page loads first. Draw a patch',
+      'through the viewer bundle (diffs-viewer/entry.tsx, loaded by',
+      'src/features/chat/ui/diff/load-diffs-viewer.ts) and import nothing of the library',
+      'from the app.',
+    ].join('\n'),
+  );
+  process.exit(1);
+}
+const published = join(dist, 'diffs');
+const versions = existsSync(published) ? readdirSync(published) : [];
+const complete = versions.filter(
+  (v) => existsSync(join(published, v, 'viewer.js')) && existsSync(join(published, v, 'worker.js')),
+);
+if (complete.length !== 1) {
+  console.error(
+    [
+      `check-web-bundle: expected one diffs build (public/diffs/<version>/{viewer,worker}.js) in the export, found ${complete.length}.`,
+      '',
+      'Run `bun run build:diffs` before `expo export`; the `build` and `build:production` scripts do.',
+    ].join('\n'),
+  );
+  process.exit(1);
+}
+
+console.log(
+  `check-web-bundle: ${chunks.length} chunks, no Skia, no stray wasm, no diffs library, diffs ${complete[0]} published.`,
+);

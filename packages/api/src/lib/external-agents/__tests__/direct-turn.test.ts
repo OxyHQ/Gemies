@@ -164,6 +164,37 @@ describe('serveExternalDirectTurn', () => {
     expect(activity.set).toHaveBeenCalledWith('tool', 'Read');
   });
 
+  it('carries the patch of each file an edit changed in the result, streamed and kept', async () => {
+    const changes = [
+      {
+        path: 'src/a.ts',
+        operation: 'update' as const,
+        binary: false,
+        additions: 1,
+        deletions: 1,
+        patch:
+          'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-b\n+c\n',
+      },
+    ];
+    call([
+      { id: 'e', tool: 'Edit', summary: 'src/a.ts', status: 'running' },
+      { id: 'e', tool: 'Edit', summary: 'src/a.ts', status: 'done', changes },
+    ]);
+    const res = fakeResponse();
+    await serve(res);
+    const results = frames(res).filter((f) => f.event === 'alia.tool_result');
+    expect(results).toHaveLength(1);
+    expect(results[0]?.data.output).toEqual({ status: 'done', summary: 'src/a.ts', changes });
+    expect(state.save).toHaveBeenCalledWith(expect.anything(), 'all done', [
+      expect.objectContaining({
+        toolCallId: 'ext_e',
+        state: 'result',
+        args: { summary: 'src/a.ts' },
+        result: { status: 'done', summary: 'src/a.ts', changes },
+      }),
+    ]);
+  });
+
   it('saves a turn with no tools as it always did', async () => {
     call([]);
     await serve(fakeResponse());

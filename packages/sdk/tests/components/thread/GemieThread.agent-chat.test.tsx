@@ -126,6 +126,9 @@ vi.mock('../../../src/components/thread/ToolResultCard', async () => ({
 vi.mock('../../../src/components/thread/ActionApprovalCard', async () => ({
   ActionApprovalCard: await stub('ActionApproval')(),
 }));
+vi.mock('../../../src/components/diff/FileChangesCard', async () => ({
+  FileChangesCard: await stub('FileChanges')(),
+}));
 vi.mock('../../../src/components/thread/ApprovalCard', async () => ({
   ApprovalCards: await stub('Approvals')(),
 }));
@@ -326,4 +329,53 @@ it('draws a scheduled reply in the direct conversation on arrival and after relo
   const reloaded = mount({ ...props, messages: structuredClone(requestedGreeting) });
   expect(buttons(reloaded)).toHaveLength(0);
   expect(drawn(reloaded)).toContain('¡Hola! Ya pasaron tres minutos.');
+});
+
+const EDIT_PATCH =
+  'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n';
+const edit = (toolCallId: string, changes: unknown) => ({
+  toolCallId,
+  toolName: 'Edit',
+  state: 'result' as const,
+  result: { status: 'done', summary: 'src/a.ts', changes },
+});
+const codeChange: Message[] = [
+  { id: 'u', role: 'user', content: 'Fix the bug' },
+  {
+    id: 'a',
+    role: 'assistant',
+    content: 'Fixed it.',
+    toolInvocations: [
+      edit('ext_1', [
+        {
+          path: 'src/a.ts',
+          operation: 'update',
+          binary: false,
+          additions: 1,
+          deletions: 1,
+          patch: EDIT_PATCH,
+        },
+      ]),
+      edit('ext_2', [
+        { path: 'src/new.ts', operation: 'add', binary: false, additions: 3, deletions: 0 },
+      ]),
+      { toolCallId: 'ext_3', toolName: 'Read', state: 'result', result: { status: 'done' } },
+    ],
+  },
+];
+
+it('draws the files an agent changed in a turn as one card, in the agent’s own conversation', () => {
+  const r = mount({ messages: codeChange, bubbles: true } as Partial<Props>);
+  const cards = r.root.findAll((node) => (node.type as unknown) === 'FileChanges');
+  expect(cards).toHaveLength(1);
+  const changes = cards[0]?.props.changes as Array<{ key: string; path: string }>;
+  expect(changes.map((c) => [c.key, c.path])).toEqual([
+    ['ext_1:0', 'src/a.ts'],
+    ['ext_2:0', 'src/new.ts'],
+  ]);
+});
+
+it('draws no such card for a turn that changed no file', () => {
+  const r = mount({});
+  expect(r.root.findAll((node) => (node.type as unknown) === 'FileChanges')).toHaveLength(0);
 });
