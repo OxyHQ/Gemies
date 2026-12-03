@@ -1,5 +1,6 @@
 import {
   getGemiesBloomHost,
+  getGemiesBloomIsland,
   type IslandComponent,
   type IslandIntent,
 } from '@gemies/sdk/bloom-island';
@@ -25,13 +26,10 @@ type PutSlot = (
   height?: number,
 ) => SlotSize & { index: number };
 
-function installed(): IslandComponent | null {
-  const version =
-    Platform.OS === 'ios'
-      ? NativeModules.BloomIslands?.hostContentSlotsVersion
-      : NativeModules.GemiesBloom?.hostContentSlotsVersion;
-  if (version !== 1 || NativeModules.GemieDevicePanels?.panelVersion !== 1) return null;
-  return getGemiesBloomHost({ measureContent: true });
+function installed(name: string): IslandComponent | null {
+  const options = { measureContent: true, hostContentSlots: true };
+  if (Platform.OS === 'android') return getGemiesBloomIsland(name, options);
+  return NativeModules.GemieDevicePanels?.panelVersion === 1 ? getGemiesBloomHost(options) : null;
 }
 
 function overview(props: DevicesOverviewProps, slot: PutSlot) {
@@ -69,7 +67,7 @@ function details(props: DeviceDetailsProps, slot: PutSlot) {
 }
 
 export function DevicesOverviewSurface(props: DevicesOverviewProps) {
-  const Island = installed();
+  const Island = installed('DevicesOverview');
   if (!Island) {
     const fallback =
       require('./device-settings-fallback') as typeof import('./device-settings-fallback');
@@ -95,7 +93,7 @@ export function DevicesOverviewSurface(props: DevicesOverviewProps) {
 }
 
 export function DeviceDetailsSurface(props: DeviceDetailsProps) {
-  const Island = installed();
+  const Island = installed('DeviceDetails');
   if (!Island) {
     const fallback =
       require('./device-settings-fallback') as typeof import('./device-settings-fallback');

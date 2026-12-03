@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-const REVISION = 'b9c61be1f22476b68699866c947251962cda09c1';
+const REVISION = '1ecae504832ccdbeb748b62623df7169a315ec1a';
 const RUST = '1.100.1';
 const RUSTUP = '1.29.3';
 const HOSTS = {

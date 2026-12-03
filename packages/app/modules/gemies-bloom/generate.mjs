@@ -20,6 +20,14 @@ cpSync(
   path.resolve(root, '../../src/features/settings/ui/MemorySettings.bloom'),
   path.join(memory, 'MemorySettings.bloom'),
 );
+for (const name of ['DevicesOverview', 'DeviceDetails']) {
+  const target = path.join(sources, name);
+  mkdirSync(target, { recursive: true });
+  cpSync(
+    path.resolve(root, `../../src/features/connections/ui/${name}.bloom`),
+    path.join(target, `${name}.bloom`),
+  );
+}
 writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify({ name: 'gemies-bloom-host', private: true }),
@@ -28,6 +36,18 @@ run(compiler, ['build', 'android', '--generate'], {
   cwd: stage,
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
+// These typed layouts accept Fabric views and have their own adapters on both platforms.
+run(backend, [
+  'emit',
+  '--target',
+  'kotlin-compose',
+  '--library',
+  '--module',
+  'DevicesOverview,DeviceDetails',
+  stage,
+  '--out',
+  path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
+]);
 
 // The Compose runtime looks up its variable face by this filename in Android assets.
 const assets = path.join(stage, 'assets/fonts');
