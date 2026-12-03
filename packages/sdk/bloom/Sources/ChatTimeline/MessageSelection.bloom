@@ -1,0 +1,26 @@
+public struct SelectedBubble {
+  let messageId: String
+  let index: Int
+  let text: String
+}
+
+struct PositionedBubble {
+  let position: Int
+  let bubble: SelectedBubble
+}
+
+/// Copy in reading order across loaded history, including separate bubbles in one reply.
+/// A message removed while selection is open no longer contributes to the copy.
+public func orderedSelection(
+  _ bubbles: [SelectedBubble], _ positionOf: (String) -> Int?
+) -> [SelectedBubble] {
+  var positioned = [PositionedBubble]()
+  for bubble in bubbles {
+    if let position = positionOf(bubble.messageId) {
+      positioned.append(PositionedBubble(position: position, bubble: bubble))
+    }
+  }
+  return positioned.sorted { a, b in
+    a.position == b.position ? a.bubble.index < b.bubble.index : a.position < b.position
+  }.map { $0.bubble }
+}

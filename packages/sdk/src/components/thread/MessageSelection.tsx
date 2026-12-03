@@ -4,6 +4,7 @@ import { BackHandler, Platform } from 'react-native';
 import { copyText } from '../../lib/clipboard';
 import { useLabels } from '../../lib/labels';
 import type { Message } from '../../runtime/types';
+import { orderedSelection } from '../../runtime/thread/ordered-selection.generated';
 import { useTimelineShape } from '../../hooks/useTimelineWindow';
 
 import { type BubblePart, type Selection, selectionKey } from './message-selection-context';
@@ -38,19 +39,18 @@ export function useMessageSelection(
     [scope],
   );
 
-  // Read the order from the whole current transcript, including previously loaded pages.
-  // Scrolling a bubble out of the window or selecting in reverse never changes copy order.
-  const ordered = useMemo(() => {
-    if (!parts.size) return [];
-    const positions = new Map([...earlier, ...live].map((message, index) => [message.id, index]));
-    return [...parts.values()]
-      .flatMap((part) => {
-        const position = positions.get(part.messageId);
-        return position === undefined ? [] : [{ position, part }];
-      })
-      .sort((a, b) => a.position - b.position || a.part.index - b.part.index)
-      .map(({ part }) => part);
-  }, [live, earlier, parts]);
+  // Reuse the transcript index across taps and text deltas. A live copy of a
+  // paged message determines its position when history and live rows overlap.
+  const positions = useMemo(() => {
+    const byId = new Map<string, number>();
+    earlier.forEach((row, index) => byId.set(row.id, index));
+    live.forEach((row, index) => byId.set(row.id, earlier.length + index));
+    return byId;
+  }, [earlier, live]);
+  const ordered = useMemo(
+    () => orderedSelection([...parts.values()], (id) => positions.get(id)),
+    [parts, positions],
+  );
   useEffect(() => {
     if (state.scope === scope && ordered.length === parts.size) return;
     setState({ scope, parts: new Map(ordered.map((part) => [selectionKey(part), part])) });

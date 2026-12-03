@@ -1,10 +1,7 @@
 import { createContext, useContext } from 'react';
+import type { SelectedBubble } from '../../runtime/thread/ordered-selection.generated';
 
-export interface BubblePart {
-  messageId: string;
-  index: number;
-  text: string;
-}
+export type BubblePart = SelectedBubble;
 
 export const selectionKey = ({ messageId, index }: BubblePart) =>
   JSON.stringify([messageId, index]);
