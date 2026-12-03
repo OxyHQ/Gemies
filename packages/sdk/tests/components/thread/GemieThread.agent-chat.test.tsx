@@ -368,8 +368,7 @@ it('draws the files an agent changed in a turn as one card, in the agent’s own
   const r = mount({ messages: codeChange, bubbles: true } as Partial<Props>);
   const cards = r.root.findAll((node) => (node.type as unknown) === 'FileChanges');
   expect(cards).toHaveLength(1);
-  const changes = (cards[0] as { props: { changes: Array<{ key: string; path: string }> } }).props
-    .changes;
+  const changes = cards[0]?.props.changes as Array<{ key: string; path: string }>;
   expect(changes.map((c) => [c.key, c.path])).toEqual([
     ['ext_1:0', 'src/a.ts'],
     ['ext_2:0', 'src/new.ts'],
