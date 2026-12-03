@@ -369,6 +369,10 @@ function createMockRes() {
     _flushed: () => flushed,
   };
 
+  // The route wraps `write` and `end` for a stream, so what reaches the wire is read from the spies themselves.
+  res.wire = res.write;
+  res.ended = res.end;
+
   // Make status() chainable
   res.status.mockReturnThis();
 
@@ -377,7 +381,7 @@ function createMockRes() {
 
 /** The SSE data frames a response wrote that are flagged `alia_meta.synthetic`. */
 function syntheticChunks(res: any): Record<string, any>[] {
-  return res.write.mock.calls
+  return res.wire.mock.calls
     .map((c: any[]) => String(c[0]))
     .filter((frame: string) => frame.startsWith('data: ') && !frame.includes('[DONE]'))
     .map((frame: string) => {
@@ -451,13 +455,13 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     expect(res.setHeader).toHaveBeenCalledWith('X-Accel-Buffering', 'no');
 
     // Keep-alive comment was written
-    expect(res.write).toHaveBeenCalledWith(': keep-alive\n\n');
+    expect(res.wire).toHaveBeenCalledWith(': keep-alive\n\n');
 
     // flushHeaders was called
     expect(res.flushHeaders).toHaveBeenCalled();
 
     // Verify keep-alive was the FIRST write (before any data chunks)
-    const firstWriteCall = res.write.mock.calls[0][0];
+    const firstWriteCall = res.wire.mock.calls[0][0];
     expect(firstWriteCall).toBe(': keep-alive\n\n');
 
     // streamText was called (provider call happened after headers)
@@ -473,7 +477,7 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     await handler(req, res, vi.fn());
 
     // No keep-alive comment
-    const keepAliveWrites = res.write.mock.calls.filter(
+    const keepAliveWrites = res.wire.mock.calls.filter(
       (call: any[]) => call[0] === ': keep-alive\n\n',
     );
     expect(keepAliveWrites).toHaveLength(0);
@@ -557,7 +561,7 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     await handlerPromise;
 
     // Handler completed (didn't hang waiting for getUserById)
-    expect(res.write).toHaveBeenCalled();
+    expect(res.wire).toHaveBeenCalled();
     expect(mockStreamText).toHaveBeenCalled();
   });
 
@@ -612,15 +616,15 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     await handler(req, res, vi.fn());
 
     // Early SSE keep-alive was sent
-    expect(res.write).toHaveBeenCalledWith(': keep-alive\n\n');
+    expect(res.wire).toHaveBeenCalledWith(': keep-alive\n\n');
 
     // The turn ends with the typed error frame and [DONE] — never a stand-in
     // answer, never a stop chunk (not a JSON 503 either: the stream is open).
-    const allWrites = res.write.mock.calls.map((c: any[]) => c[0]).join('');
+    const allWrites = res.wire.mock.calls.map((c: any[]) => c[0]).join('');
     expect(allWrites).not.toContain('all models are currently busy');
     expect(allWrites).not.toContain('"finish_reason":"stop"');
     expect(syntheticChunks(res)).toEqual([]);
-    const frames: string[] = res.write.mock.calls.map((c: unknown[]) => String(c[0]));
+    const frames: string[] = res.wire.mock.calls.map((c: unknown[]) => String(c[0]));
     const errorFrame = frames.find((frame: string) => frame.startsWith('data: {"error"'));
     expect(errorFrame).toBeDefined();
     expect(JSON.parse(String(errorFrame).slice(6))).toEqual({
@@ -637,10 +641,30 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     expect(frames.slice(-1)).toEqual(['data: [DONE]\n\n']);
 
     // res.end was called
-    expect(res.end).toHaveBeenCalled();
+    expect(res.ended).toHaveBeenCalled();
 
     // res.status(503) was NOT called (headers already sent via SSE)
     expect(res.status).not.toHaveBeenCalledWith(503);
+  });
+
+  it('writes a burst of text deltas as merged frames, with every word', async () => {
+    mockStreamText.mockReturnValue(
+      createMockStream([
+        { type: 'text-delta', text: 'One' },
+        { type: 'text-delta', text: ' two' },
+        { type: 'text-delta', text: ' three' },
+        { type: 'finish', finishReason: 'stop' },
+      ]),
+    );
+    const res = createMockRes();
+
+    await handler(createMockReq(), res, vi.fn());
+
+    const words = res.wire.mock.calls
+      .map((c: unknown[]) => /"delta":\{"content":"([^"]*)"\}/.exec(String(c[0]))?.[1])
+      .filter(Boolean);
+    expect(words).toEqual(['One', ' two three']);
+    expect(String(res.wire.mock.calls.at(-1)?.[0])).toBe('data: [DONE]\n\n');
   });
 
   it('does not re-set SSE headers on subsequent chunks when earlySSE is active', async () => {
@@ -658,7 +682,7 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
     expect(contentTypeSetCalls).toHaveLength(1);
 
     // The streaming data was still written correctly
-    const dataWrites = res.write.mock.calls
+    const dataWrites = res.wire.mock.calls
       .map((c: any[]) => c[0])
       .filter((w: string) => w.startsWith('data: '));
     expect(dataWrites.length).toBeGreaterThan(0);
@@ -773,7 +797,7 @@ describe('a turn that produced nothing costs nothing - /v1/chat/completions', ()
     // Name the path: the timeout's own error frame, not the exhausted-providers
     // stand-in, which already refunded and would satisfy the assertion below on
     // its own. The stream was open, so the timeout ends it as a failure.
-    const written = res.write.mock.calls.map((c: any[]) => String(c[0])).join('');
+    const written = res.wire.mock.calls.map((c: any[]) => String(c[0])).join('');
     expect(written).toContain('"code":"TIMEOUT"');
     expect(written).toContain('"retryable":true');
     expect(written).not.toContain('"finish_reason":"stop"');

@@ -139,6 +139,19 @@ it ends. A request that sent a `turnId` and `stream: true` therefore makes the s
   only failed once the resume is refused or exhausted, and then exactly as a cut stream always was
   (`hasUsableStreamOutput` decides whether it kept an answer).
 
+## Slow readers
+
+A stream is bounded per connection ([ADR 0050](./adr/0050-slow-consumers-of-chat-streams.md),
+`lib/chat/stream-delivery/`; code defaults, no environment variables):
+
+- Deltas that only append words are written at most once every 50 ms while they keep arriving; the
+  first after a quiet moment goes out at once. This happens before frames are numbered.
+- While a socket accepts nothing, its frames are held and adjacent deltas merged under the newest
+  `id:`. Past 1024 held frames, 4 MiB, or 30 seconds without the socket accepting anything, the
+  connection is closed. The turn runs on.
+- A cut loses nothing a cursor counts: everything unsent is dropped together, and a resume from the
+  last frame received gets what followed (or a snapshot). Other connections are not delayed.
+
 **Steps per turn.** A turn's tool loop stops after 5 model steps and 15 tool calls
 (`CHAT_TURN_STEP_BOUNDS`, `lib/chat/model-config.ts`); a turn whose host declares a tool that
 awaits its result is an agent acting in the app and gets 16 steps and 32 tool calls

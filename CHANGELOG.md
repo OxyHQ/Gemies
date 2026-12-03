@@ -18,6 +18,9 @@ All notable changes to Alia are documented here.
 
 ### Changed
 
+- Chat streams are protected from slow readers (ADR 0050): token deltas are coalesced in a 50 ms
+  window, and a connection that stops reading is bounded (1024 frames, 4 MiB, 30 s stalled) and then
+  closed, to be resumed from its cursor. On by default; no environment variables.
 - `@gemies/cli`: new Codex, Claude and OpenCode pairings are read-only unless `--write` is passed.
   Agents already paired keep their access.
 

@@ -109,3 +109,4 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0033 — Durable autonomous work](./0033-durable-autonomous-work.md).
 - [0045 — Inbox events wake gemies](./0045-inbox-events-wake-gemies.md).
 - [0049 — Commands are idempotent, and a turn's side effects go through a transactional outbox](./0049-idempotent-commands-and-effect-outbox.md).
+- [0050 — A slow reader of a chat stream is bounded, and cut rather than thinned](./0050-slow-consumers-of-chat-streams.md).
