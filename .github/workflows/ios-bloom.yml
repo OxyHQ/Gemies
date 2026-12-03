@@ -106,6 +106,13 @@ jobs:
       - name: Launch the installed app
         working-directory: packages/app
         run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Gemies-iPhone
+          path: ${{ runner.temp }}/GemiesLaunch
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Exercise chat media controls in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
@@ -126,12 +133,5 @@ jobs:
         with:
           name: Gemies-Xcode-log
           path: ${{ runner.temp }}/Gemies-xcodebuild.log
-          if-no-files-found: ignore
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: Gemies-iPhone
-          path: ${{ runner.temp }}/GemiesLaunch
           if-no-files-found: ignore
           retention-days: 3
