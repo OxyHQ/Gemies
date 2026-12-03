@@ -90,6 +90,18 @@ it('reserves the Oxy pool before legacy funds, and recovers the same Oxy operati
   expect(authority.actingFor).toHaveBeenCalledWith({ accountId: userId });
 });
 
+it('uses standalone credits when the shared ledger reports no available allowance', async () => {
+  const { userId, terms } = await fixture();
+  authority.request.mockResolvedValue({ status: 'unavailable' });
+
+  const reservation = await reserveCredits(userId, 8, terms);
+
+  expect(reservation).toMatchObject({ grantKind: 'free_allowance' });
+  expect(await getDb().select().from(userCredits).where(eq(userCredits.id, userId))).toMatchObject([
+    { creditsFree: 92, creditsPaid: 50 },
+  ]);
+});
+
 it('preserves local balances when Oxy cannot answer whether it reserved credits', async () => {
   const { userId, terms } = await fixture();
   authority.request.mockRejectedValue(new Error('timeout'));

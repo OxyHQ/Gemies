@@ -84,7 +84,7 @@
     "expo-modules-jsi": "58.0.19",
     "react-native-safe-area-context": "5.10.1",
     "@oxy.so/core": "7.73.0",
-    "@oxy.so/contracts": "7.14.0",
+    "@oxy.so/contracts": "7.15.0",
     "@oxy.so/protocol": "1.11.1",
     "@oxy.so/services": "15.2.0",
     "@oxy.so/mcp": "1.4.3"

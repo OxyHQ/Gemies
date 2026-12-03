@@ -27,6 +27,7 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
+    setupFiles: ['./src/__tests__/setup-credit-funding.ts'],
     globalSetup: [fileURLToPath(new URL('./vitest.pg.globalSetup.ts', import.meta.url))],
     include: ['src/**/*.pgdb.test.ts'],
     /**

@@ -32,19 +32,14 @@ export const productCreditAdapterSchema = z
   );
 export type ProductCreditAdapter = z.infer<typeof productCreditAdapterSchema>;
 /**
- * How product credits are funded. Code, not configuration: it used to be read from
- * `ALIA_OXY_PRODUCT_CREDIT_ADAPTER`, which no deployment ever set.
- *
- * - `sharedOneCredits` is the rollout gate for Oxy One shared credits. It stays `false` until the
- *   Oxy ledger and pack pricing (OxyHQ/oxy#2499) are live; turning them on is this one line.
- * - `adapter` is the legacy per-product mapping. `null`: legacy free and individual funding only.
- *
- * Tests assign to it and restore it; nothing else writes it.
+ * The shared-credit adapter uses the Oxy ledger and pack pricing deployed in OxyHQ/oxy#2499.
+ * The legacy adapter holds per-product offer mappings for tests and inactive deployments.
+ * Tests choose their funding mode explicitly.
  */
 export const productCreditSettings: {
   sharedOneCredits: boolean;
   adapter: ProductCreditAdapter | null;
-} = { sharedOneCredits: false, adapter: null };
+} = { sharedOneCredits: true, adapter: null };
 
 export function sharedOneCreditsEnabled(): boolean {
   return productCreditSettings.sharedOneCredits;
