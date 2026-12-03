@@ -1,13 +1,19 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
+import { getGemiesBloomIsland } from '../../src/components/bloom-island';
 import { ComposerSuggestionsSurface } from '../../src/components/ComposerSuggestionsSurface.android';
 
 const screen = vi.hoisted(() => ({ fontScale: 1.15 }));
+const registerView = vi.hoisted(() => vi.fn((name: string) => name));
+const capabilities = vi.hoisted(() => ({
+  composerSuggestionsVersion: 1,
+  islandNames: undefined as string[] | undefined,
+}));
 vi.mock('react-native', () => ({
-  NativeModules: { GemiesBloom: { composerSuggestionsVersion: 1 } },
+  NativeModules: { GemiesBloom: capabilities },
   UIManager: { hasViewManagerConfig: (name: string) => name === 'BloomIsland' },
-  requireNativeComponent: (name: string) => name,
+  requireNativeComponent: registerView,
   useWindowDimensions: () => screen,
   StyleSheet: { create: (styles: unknown) => styles },
 }));
@@ -27,6 +33,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   screen.fontScale = 1.15;
+  capabilities.islandNames = undefined;
 });
 
 it('passes the current rows and decodes only valid native selection events', () => {
@@ -52,4 +59,14 @@ it('allows the list to measure larger accessibility text intrinsically', () => {
     renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={vi.fn()} />);
   });
   expect(renderer!.root.findAllByType('MeasuredList' as never)).toHaveLength(1);
+});
+
+it('keeps installed hosts compatible as the app gains compiled views', () => {
+  const installed = getGemiesBloomIsland('ComposerSuggestions');
+  expect(installed).toBeTruthy();
+  expect(getGemiesBloomIsland('SkillImport')).toBeNull();
+  capabilities.islandNames = ['ComposerSuggestions', 'SkillImport'];
+  expect(getGemiesBloomIsland('SkillImport')).toBe(installed);
+  expect(getGemiesBloomIsland('Missing')).toBeNull();
+  expect(registerView.mock.calls).toEqual([['BloomIsland']]);
 });

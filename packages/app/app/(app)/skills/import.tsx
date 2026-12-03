@@ -1,13 +1,9 @@
 import { useImportSkill } from '@/features/skills/runtime/use-skills';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { Button } from '@oxy.so/bloom/button';
-import { RiDownloadLine } from '@oxy.so/bloom/icons/RiDownloadLine';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
+import { SkillImportForm } from '@/features/skills/ui/skill-import-form';
 import { toast } from '@oxy.so/bloom/toast';
-import { Muted } from '@oxy.so/bloom/typography';
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View, StyleSheet } from 'react-native';
+import { useRef } from 'react';
 
 /**
  * Importing a skill from a public repository.
@@ -21,11 +17,12 @@ import { ScrollView, View, StyleSheet } from 'react-native';
 export default function ImportSkillScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const [source, setSource] = useState('');
+  const submitting = useRef(false);
   const importSkill = useImportSkill();
 
-  const handleImport = async () => {
-    if (!source.trim()) return;
+  const handleImport = async (source: string) => {
+    if (submitting.current || !source.trim()) return;
+    submitting.current = true;
     try {
       const result = await importSkill.mutateAsync({ source: source.trim() });
       toast.success(t('skills.imported', { count: result.skills.length }));
@@ -37,56 +34,22 @@ export default function ImportSkillScreen() {
       const message = (error as { response?: { data?: { error?: { message?: string } } } }).response
         ?.data?.error?.message;
       toast.error(message ?? t('skills.importFailed'));
+    } finally {
+      submitting.current = false;
     }
   };
 
   return (
     <>
       <Stack.Screen options={{ title: t('skills.importTitle'), headerBackVisible: true }} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
-        <Muted>{t('skills.importSubtitle')}</Muted>
-
-        <TextFieldInput
-          label={t('skills.importPlaceholder')}
-          value={source}
-          onChangeText={setSource}
-          placeholder={t('skills.importPlaceholder')}
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={!importSkill.isPending}
-        />
-
-        <View style={styles.row}>
-          <Button
-            tone="action"
-            leadingIcon={RiDownloadLine}
-            loading={importSkill.isPending}
-            disabled={importSkill.isPending || !source.trim()}
-            onPress={() => void handleImport()}
-          >
-            {t('skills.import')}
-          </Button>
-        </View>
-
-        {importSkill.isPending ? <Muted>{t('skills.importing')}</Muted> : null}
-      </ScrollView>
+      <SkillImportForm
+        subtitle={t('skills.importSubtitle')}
+        placeholder={t('skills.importPlaceholder')}
+        action={t('skills.import')}
+        importing={t('skills.importing')}
+        pending={importSkill.isPending}
+        onImport={handleImport}
+      />
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    width: '100%',
-    maxWidth: 768,
-    gap: 16,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 48,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});

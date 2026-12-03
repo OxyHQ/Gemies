@@ -21,6 +21,7 @@ def bloom = tasks.register('generateBloomIslands', Exec) {
     inputs.files(new File(fonts, 'InterVariable.ttf'), new File(fonts, 'Inter-OFL.txt'))
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
+    inputs.dir('../../../bloom/Sources')
     outputs.dir(new File(generated, 'android/src/main/kotlin'))
     outputs.dir(new File(generated, 'js'))
     outputs.dir(new File(stage, 'assets'))
@@ -53,6 +54,7 @@ tasks.named('generateCodegenSchemaFromJavaScript') { dependsOn(bloom) }
 dependencies {
     implementation('com.facebook.react:react-android')
     implementation('androidx.compose.foundation:foundation:1.12.1')
+    implementation('androidx.activity:activity-compose:1.11.0')
     androidTestImplementation('androidx.compose.ui:ui-test-junit4:1.12.1')
     androidTestImplementation('androidx.test.espresso:espresso-core:3.7.0')
     implementation('org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2')

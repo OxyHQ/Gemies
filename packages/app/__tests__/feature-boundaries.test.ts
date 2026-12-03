@@ -42,7 +42,18 @@ import { APP_ROOT } from '@/shared/testing/app-root';
 /** Feature → the features it may import. Anything not here imports only `shared/`. */
 const ALLOWED: Record<string, readonly string[]> = {
   // memory: the account lifecycle resets its store (`src/shell/account-lifecycle.ts`).
-  shell: ['agents', 'chat', 'library', 'memory', 'onboarding', 'projects', 'settings', 'spaces'],
+  // skills: the shell shares the compiled web payload with the chat and skill-import routes.
+  shell: [
+    'agents',
+    'chat',
+    'library',
+    'memory',
+    'onboarding',
+    'projects',
+    'settings',
+    'skills',
+    'spaces',
+  ],
   // spaces: the dialogs and rows name agents (`agentDisplayName`).
   spaces: ['agents'],
   settings: [
