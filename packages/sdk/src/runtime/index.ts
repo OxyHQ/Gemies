@@ -22,6 +22,7 @@ export type {
   GemieRuntimeHost,
   GemieRuntimeProviderProps,
   GemieTurnRequest,
+  GemieCreditsFallback,
   GemieUsageFrame,
   OfflineConversationStore,
   SpeechPreferences,

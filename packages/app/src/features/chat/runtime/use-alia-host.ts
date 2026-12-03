@@ -5,6 +5,7 @@ import { resolveFaviconUrl } from '@clarity.surf/sdk';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { usePathname, useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
+import { useCreditsFallbackStore } from '@/features/billing/runtime/credits-fallback-store';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
 import { parseContextUsage } from '@/features/chat/model/context-usage';
 import { decideApproval } from '@/features/chat/runtime/decide-approval';
@@ -58,7 +59,11 @@ export function useAliaHost(): GemieRuntimeHost {
       }),
       onTurnStart: () => useStore.getState().setBottomChatHeightHandler(true),
       onOutput: () => haptic(),
+      onCreditsFallback: () => useCreditsFallbackStore.getState().setActive(true),
       onUsage: (usage: GemieUsageFrame) => {
+        // A turn's usage frame is the last word on how it was served: one without the fallback
+        // ends the notice.
+        useCreditsFallbackStore.getState().setActive(usage.fallback !== undefined);
         queryClient.setQueriesData<CreditsInfo>({ queryKey: queryKeys.credits.info }, (old) =>
           old ? { ...old, credits: usage.credits_remaining ?? old.credits } : old,
         );

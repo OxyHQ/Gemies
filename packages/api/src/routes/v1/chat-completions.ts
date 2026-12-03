@@ -5,6 +5,11 @@ import { wakeActionApprovals } from '../../lib/approvals/worker.js';
 import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import { safeRefund } from '../../lib/credits-manager.js';
+import {
+  boundFallbackHistory,
+  CREDITS_FALLBACK_SIGNAL,
+  CREDITS_FALLBACK_LIMITS,
+} from '../../lib/credits-fallback.js';
 import { handleDeepResearch } from '../../lib/chat-modes/deep-research-handler.js';
 import { ToolPipeline } from '../../lib/tool-pipeline.js';
 import { isAttachmentFeature } from '../../domain/agent-features.js';
@@ -319,6 +324,22 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       kaana: null,
     });
 
+    // The person is out of credits and Gemies is answering on a lighter model: told before the
+    // first token, so the app can say so while the answer streams (`alia.credits_fallback`).
+    if (ctx.creditsFallback) {
+      if (body.stream) {
+        sse.ensureHeaders();
+        res.write(
+          `event: alia.credits_fallback\ndata: ${JSON.stringify({
+            eventVersion: 1,
+            ...CREDITS_FALLBACK_SIGNAL,
+          })}\n\n`,
+        );
+      } else {
+        res.setHeader('X-Gemies-Credits-Fallback', CREDITS_FALLBACK_SIGNAL.reason);
+      }
+    }
+
     // ── Deep Research Mode ──
     if (deepResearch && req.user?.id) {
       const handled = await handleDeepResearch({
@@ -593,8 +614,10 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     });
     const systemMessage = systemPrompt.text + reactionContext;
 
-    // Replace or inject system message
-    const rawMessages = [...messages];
+    // Replace or inject system message. A turn Gemies pays for reads only the latest exchange.
+    const rawMessages = ctx.creditsFallback
+      ? boundFallbackHistory(messages, CREDITS_FALLBACK_LIMITS.historyMessages)
+      : [...messages];
     if (rawMessages.length === 0 || rawMessages[0].role !== 'system') {
       // No system message, add ours at the start
       rawMessages.unshift({ role: 'system', content: systemMessage });

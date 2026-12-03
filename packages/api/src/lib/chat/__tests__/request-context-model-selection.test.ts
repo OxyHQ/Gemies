@@ -75,6 +75,12 @@ vi.mock('@oxy.so/core', async () => {
 vi.mock('../../chat-core.js', () => ({
   resolveModel: (...args: unknown[]) => resolveModel(...args),
   resolveDefaultModel: (...args: unknown[]) => resolveDefaultModel(...args),
+  resolveFallbackModel: () => level('instant'),
+}));
+const fallbackBudget = vi.hoisted(() => ({ reserve: vi.fn() }));
+vi.mock('../../credits-fallback.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  reserveFallbackCredits: (...args: unknown[]) => fallbackBudget.reserve(...args),
 }));
 
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
@@ -299,6 +305,7 @@ beforeEach(() => {
   resolveDefaultModel.mockReturnValue(level(DEFAULT));
   findMcpServerForUser.mockResolvedValue(null);
   reserveCredits.mockResolvedValue({ reservationId: 'reservation-1' });
+  fallbackBudget.reserve.mockResolvedValue(null);
   findAgentById.mockResolvedValue(null);
   external.agents.clear();
   oxy.mode = 'denies';
@@ -1080,5 +1087,81 @@ describe('host tools that await their result', () => {
     expect(captured.status).toBe(400);
     expect(captured.body?.error).toMatchObject({ param: 'host', code: 'invalid_host' });
     expect(reserveCredits).not.toHaveBeenCalled();
+  });
+});
+
+describe('out of credits: the platform-funded fallback', () => {
+  const hold = { userId: 'u1', creditsReserved: 5, fallback: { day: '2026-12-03' } };
+  const outOfCredits = () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockResolvedValue(hold);
+  };
+
+  it('answers a person’s own turn on the cheapest level, with tools paused, instead of a 402', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      directUserId: 'u1',
+      body: { deepResearch: true, webSearch: true, reasoningEffort: undefined, max_tokens: 99_999 },
+    });
+    expect(captured.status).toBeNull();
+    expect(ctx).toMatchObject({
+      creditsFallback: true,
+      creditReservation: hold,
+      toolsEnabled: false,
+      webSearch: false,
+      deepResearch: false,
+      mcpServerId: null,
+      reasoningEffort: null,
+      resolved: { modelId: 'instant', powerLevel: 'instant' },
+      modelId: 'instant',
+    });
+    expect(ctx?.body.max_tokens).toBeLessThanOrEqual(2048);
+    expect(fallbackBudget.reserve).toHaveBeenCalledWith('u1', null);
+  });
+
+  it('is the ordinary 402 once today’s budget is spent', async () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockResolvedValue(null);
+    const { ctx, captured } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(captured.body?.error).toMatchObject({ code: 'INSUFFICIENT_CREDITS' });
+  });
+
+  it('is the ordinary 402 when the budget cannot be read: never an unmetered turn', async () => {
+    reserveCredits.mockResolvedValue(null);
+    fallbackBudget.reserve.mockRejectedValue(new Error('db down'));
+    const { ctx, captured } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+  });
+
+  it('is never taken by a turn that did not run out: its own reservation stands', async () => {
+    const { ctx } = await run(KNOWN, { directUserId: 'u1' });
+    expect(ctx?.creditsFallback).toBe(false);
+    expect(ctx?.toolsEnabled).toBe(true);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 402 for a spoken turn', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      directUserId: 'u1',
+      body: { responseMode: 'voice' },
+    });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 402 for a contact writing to someone’s connected account', async () => {
+    outOfCredits();
+    const { ctx, captured } = await run(KNOWN, {
+      serviceApp: { appId: 'gemies-integrations', scopes: [] },
+      channel: { kind: 'account', accountId: 'owner-1', platform: 'discord' },
+    });
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(402);
+    expect(fallbackBudget.reserve).not.toHaveBeenCalled();
   });
 });
