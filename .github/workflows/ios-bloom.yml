@@ -9,8 +9,11 @@ on:
       - packages/app/src/features/skills/ui/skill-import-form.native.tsx
       - packages/sdk/src/components/bloom-island.ts
       - packages/sdk/src/components/thread/*ChatLocation*
+      - packages/sdk/src/components/thread/*ChatPoll*
+      - packages/sdk/src/components/thread/chat-poll-presentation.ts
       - packages/app/fixtures/ios/**
       - packages/app/fixtures/routes/__fixtures/location.tsx
+      - packages/app/fixtures/routes/__fixtures/poll.tsx
       - packages/app/scripts/ios/simulator-smoke.sh
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
@@ -77,7 +80,7 @@ jobs:
       - name: Launch the installed app
         working-directory: packages/app
         run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
-      - name: Exercise the chat location card in the installed app
+      - name: Exercise the chat location card and poll in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
         run: |
@@ -99,7 +102,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: chat-location-iPhone
+          name: chat-attachments-iPhone
           path: ${{ runner.temp }}/LocationProbe.xcresult
           if-no-files-found: ignore
           retention-days: 3
