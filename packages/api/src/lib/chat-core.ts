@@ -7,9 +7,12 @@
  */
 
 import { createOpenAI } from '@ai-sdk/openai';
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 
 import { USER_RUNTIME_PROVIDER, userRuntimeFetch } from './inference/user-runtime-bridge.js';
 import { kaanaLanguageModel } from './inference/kaana-language-model.js';
+import { chatgptComputerModel } from './inference/chatgpt-computer-model.js';
+import { runChatgptComputerTurn } from './external-agents/chatgpt.js';
 import type { AliaInferenceSurface } from './inference/product-seam.js';
 import { assertUnreservedModelIdentifier } from './reserved-namespace.js';
 import {
@@ -175,7 +178,7 @@ export function getAIModel(
   oxyUserId?: string,
   serviceToken?: string,
   options: AIModelOptions = {},
-) {
+): LanguageModelV3 {
   if (resolved.provider === USER_RUNTIME_PROVIDER) {
     const binding = resolved.keyConfig.userRuntime;
     if (!binding) throw new Error('A user-runtime route arrived without a device binding');
@@ -185,6 +188,30 @@ export function getAIModel(
       fetch: userRuntimeFetch(binding),
     });
     return runtime.chat(resolved.modelId);
+  }
+
+  // The person's own ChatGPT answers first when this turn may go to it (ADR 0047); the Gemies model
+  // the turn would have used answers when it cannot.
+  const computer = resolved.keyConfig.computerChatgpt;
+  if (computer !== undefined) {
+    const { agentId, userId, state } = computer;
+    const { computerChatgpt: _routed, ...keyConfig } = resolved.keyConfig;
+    return chatgptComputerModel({
+      state,
+      fallback: getAIModel({ ...resolved, keyConfig }, surface, oxyUserId, serviceToken, options),
+      run:
+        agentId === null
+          ? null
+          : (turn) =>
+              runChatgptComputerTurn({
+                agentId,
+                userId,
+                ...(turn.instructions ? { instructions: turn.instructions } : {}),
+                input: turn.input,
+                onDelta: turn.onDelta,
+                ...(turn.signal ? { signal: turn.signal } : {}),
+              }),
+    });
   }
 
   const target = resolved.oxyInferenceTarget;

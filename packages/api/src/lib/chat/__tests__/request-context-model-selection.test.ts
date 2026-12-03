@@ -143,6 +143,13 @@ vi.mock('../../logger.js', () => {
   return { log: new Proxy({}, { get: channel }) };
 });
 
+/** The person's own ChatGPT computer (ADR 0047): connected, or not. */
+const computer = vi.hoisted(() => ({ link: null as { agentId: string } | null }));
+vi.mock('../../external-agents/chatgpt.js', () => ({
+  chatgptComputerOf: async () => computer.link,
+  runChatgptComputerTurn: async () => '',
+}));
+
 const { buildChatRequestContext } = await import('../request-context.js');
 const { ModelNotFoundError } = await import('../../models/errors.js');
 
@@ -1080,5 +1087,109 @@ describe('host tools that await their result', () => {
     expect(captured.status).toBe(400);
     expect(captured.body?.error).toMatchObject({ param: 'host', code: 'invalid_host' });
     expect(reserveCredits).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The person's own ChatGPT (ADR 0047): the routing matrix on the real boundary. A turn is handed
+ * to their computer's model hop iff the switch is on, they selected `computer/chatgpt`, it is their
+ * OWN interactive turn and the gemie is theirs. Everything else is a normal Kaana turn, and
+ * the computer is never asked about.
+ */
+describe('the person’s own ChatGPT computer', () => {
+  const COMPUTER = 'computer/chatgpt';
+  const own = { directUserId: 'user-1' };
+  const onFlag = (value: 'true' | 'false') => vi.stubEnv('GEMIES_CHATGPT_RELAY_ENABLED', value);
+
+  beforeEach(() => {
+    onFlag('true');
+    computer.link = { agentId: 'gpt-1' };
+  });
+
+  it('routes their own interactive turn, reserving credits like any hosted turn', async () => {
+    const { ctx } = await run(COMPUTER, own);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({
+      userId: 'user-1',
+      agentId: 'gpt-1',
+      state: { answeredByComputer: false, fellBack: false },
+    });
+    // The hosted model it falls back to, so the turn is reserved and recorded as that model.
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+    expect(ctx?.requestedModel).toBe(DEFAULT);
+    expect(reserveCredits).toHaveBeenCalledTimes(1);
+    // Text only: no tool runs through it.
+    expect(ctx?.toolsEnabled).toBe(false);
+  });
+
+  it('is a plain hosted turn when the switch is off: the model is unknown, as before', async () => {
+    onFlag('false');
+    const { ctx, captured } = await run(COMPUTER, own);
+    expect(ctx).toBeNull();
+    expect(captured.status).toBe(400);
+    expect(captured.body?.error).toMatchObject({ code: 'model_not_found' });
+  });
+
+  it('answers with the notice path, not the computer, when it is offline or consent is off', async () => {
+    computer.link = null;
+    const { ctx } = await run(COMPUTER, own);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({ agentId: null });
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+  });
+
+  it.each([
+    [
+      'a verified channel turn (a shared bot’s reply)',
+      {
+        serviceApp: { appId: 'gemies-integrations', scopes: [] },
+        channel: { kind: 'bot' as const, accountId: 'user-1', platform: 'discord' },
+      },
+    ],
+    [
+      'a service acting for the person',
+      {
+        directUserId: 'user-1',
+        serviceApp: { appId: 'product', scopes: ['alia:chat'] },
+        delegatedScopes: ['alia:chat'],
+      },
+    ],
+    ['a machine credential', { machine: true }],
+    ['an anonymous caller', {}],
+    ['deep research', { ...own, body: { deepResearch: true } }],
+    ['a voice turn', { ...own, body: { responseMode: 'voice' } }],
+  ] as const)('never routes %s', async (_case, options) => {
+    const { ctx } = await run(COMPUTER, options as Parameters<typeof run>[1]);
+    expect(ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    expect(ctx?.resolved.modelId).toBe(DEFAULT);
+    expect(ctx?.toolsEnabled).not.toBe(false);
+  });
+
+  it('never routes another person’s gemie, and routes one the person owns', async () => {
+    const agent = (ownerOxyAccountId: string) => ({
+      _id: 'agent-1',
+      identity: { source: 'oxy', oxyAccountId: 'oxy-bot-1' },
+      ownerOxyAccountId,
+      isPublished: true,
+      access: 'public',
+      status: 'active',
+      systemPrompt: 'p',
+      featureGates: {},
+    });
+    findAgentById.mockResolvedValue(agent('someone-else'));
+    const theirs = await run(COMPUTER, { ...own, agentId: 'agent-1' });
+    expect(theirs.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    expect(theirs.ctx?.toolsEnabled).toBe(true);
+
+    findAgentById.mockResolvedValue(agent('user-1'));
+    const mine = await run(COMPUTER, { ...own, agentId: 'agent-1' });
+    expect(mine.ctx?.resolved.keyConfig.computerChatgpt).toMatchObject({ userId: 'user-1' });
+  });
+
+  it('is not routed unless asked for: a power level or a catalogue model never reaches it', async () => {
+    const level = await run('high', own);
+    expect(level.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    const known = await run(KNOWN, own);
+    expect(known.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
+    const none = await run(undefined, own);
+    expect(none.ctx?.resolved.keyConfig.computerChatgpt).toBeUndefined();
   });
 });

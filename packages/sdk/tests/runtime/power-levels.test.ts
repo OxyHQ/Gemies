@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isPowerLevel, POWER_LEVELS, resolveModeSelection } from '../../src/runtime/power-levels';
+import {
+  isDeviceModelId,
+  isPowerLevel,
+  POWER_LEVELS,
+  resolveModeSelection,
+} from '../../src/runtime/power-levels';
 
 describe('power levels', () => {
   it("are Oxy's seven slugs, Auto first, none a model id", () => {
@@ -45,5 +50,13 @@ describe('power levels', () => {
   it('keeps a device model while the devices are still being listed', () => {
     const device = 'local/ollama/llama3.1:8b';
     expect(resolveModeSelection(device, undefined).send).toBe(device);
+  });
+
+  it("treats the ChatGPT on the person's computer as a device model", () => {
+    const chatgpt = 'computer/chatgpt';
+    expect(isDeviceModelId(chatgpt)).toBe(true);
+    expect(isDeviceModelId('computer/')).toBe(false);
+    expect(resolveModeSelection(chatgpt, [chatgpt]).send).toBe(chatgpt);
+    expect(resolveModeSelection(chatgpt, []).send).toBe('auto');
   });
 });

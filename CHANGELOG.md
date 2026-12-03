@@ -2,6 +2,25 @@
 
 All notable changes to Alia are documented here.
 
+## [2026-12-03]
+
+### Added
+
+- ChatGPT on your computer (ADR 0047), behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default): a new
+  `chatgpt` kind of external connection. `gemies connect <code> --cli chatgpt` signs in with ChatGPT
+  on the person's computer and answers their own one-to-one chat turns with their own plan, with
+  explicit, revocable consent; Settings gets the "ChatGPT (your computer)" card; `computer/chatgpt`
+  is offered in the model picker only while it can answer. Migration 0189.
+- `@gemies/cli` 1.7.0: `gemies consent`, `gemies logs`, a status file the service writes (`connect`
+  and `status` read it, not the log), the exact `enable-linger` command and a linger check in
+  `status`, old Codea 3.x pairings listed with their fix. `THIRD_PARTY_NOTICES.md` ships with it.
+- `@gemies/sdk` 10.3.0: `computer/<model>` is a device model.
+
+### Changed
+
+- `@gemies/cli`: new Codex, Claude and OpenCode pairings are read-only unless `--write` is passed.
+  Agents already paired keep their access.
+
 ## [2026-03-07]
 
 ### Added

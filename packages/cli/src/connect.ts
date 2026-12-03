@@ -5,20 +5,21 @@
  *   gemies connect AB12-CD34-EF56-GH78 --cli codex     pair this machine and keep it connected
  *   gemies connect                                     reinstall the service for what is paired here
  *   gemies status                                      the service, the agents, the last log lines
+ *   gemies logs [--follow] [-n <lines>]                the daemon's own log
  *   gemies disconnect [--forget]                       stop and remove the service
  *
  * No sign-in of any kind. The pairing code, minted in Gemies by the signed-in person, is the whole
  * authorisation: redeeming it returns a credential for that one agent, kept on this machine (0600).
  *
  * Then it installs the daemon as a per-user service (`external/service.ts`) and returns once the
- * service reports the agent connected. From there the agent is autonomous: the service starts at
+ * service's status file (`external/status-file.ts`) reports the agent connected. From there the agent is autonomous: the service starts at
  * login, restarts on failure and outlives the session that ran this, so nobody has to reconnect it.
  *
  * Outbound only: the daemon dials Gemies over WebSocket and drives the installed CLI under the
  * person's own login to it. Nothing listens on this machine.
  */
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { hostname, homedir } from 'node:os';
+import { hostname, homedir, userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import chalk from 'chalk';
 import { config, DEFAULT_API_BASE_URL } from './utils/config.js';
@@ -27,12 +28,18 @@ import {
   claimDaemonSlot,
   daemonHome,
   daemonLogger,
-  logSince,
-  logSize,
   releaseDaemonSlot,
   stableEntry,
 } from './external/daemon-home.js';
 import { gemieToolsUrl } from './external/gemie-tools.js';
+import { DEFAULT_LOG_LINES, followFile, sizeOf, tailLines } from './external/logs.js';
+import {
+  accessLines,
+  changesAccess,
+  conflictingFlags,
+  pairedRecord,
+  reconnectHint,
+} from './external/pairing.js';
 import { runProcess } from './external/process.js';
 import {
   NEW_CODE_HINT,
@@ -42,7 +49,13 @@ import {
 } from './external/redeem.js';
 import { runtimeFor } from './external/registry.js';
 import { expandHome } from './external/roots.js';
-import { serviceManagerFor, type RunCommand, type ServiceManager } from './external/service.js';
+import {
+  probeLinger,
+  serviceManagerFor,
+  type RunCommand,
+  type ServiceManager,
+} from './external/service.js';
+import { statusLines } from './external/status-report.js';
 import {
   allowedRoots,
   allowRoot,
@@ -54,13 +67,30 @@ import {
   sessionStore,
   type PairedAgent,
 } from './external/state.js';
-import { EXTERNAL_CLIS, isExternalCli, type ExternalCli } from './external/types.js';
+import {
+  createStatusReporter,
+  describeError,
+  liveStatus,
+  waitForOnline,
+} from './external/status-file.js';
+import {
+  chatgptAgents,
+  chatgptDaemonOptions,
+  consentCommand,
+  pairChatgpt,
+  signOutChatgpt,
+} from './external/chatgpt/setup.js';
+import { CODING_CLIS, EXTERNAL_CLIS, isExternalCli, type ExternalCli } from './external/types.js';
 
 export interface ConnectOptions {
   cli?: string;
   agent?: string;
   cwd?: string;
-  /** Commander turns `--read-only` into `readOnly`. */
+  /** `--model`: the ChatGPT model to use with `--cli chatgpt` (default: the first its plan lists). */
+  model?: string;
+  /** `--write`: let a coding CLI edit files in its folder. Without it a new pairing is read-only. */
+  write?: boolean;
+  /** Commander turns `--read-only` into `readOnly`: kept for scripts, the default now. */
   readOnly?: boolean;
 }
 
@@ -100,9 +130,10 @@ async function chooseClis(requested: string | undefined): Promise<ExternalCli[] 
     return [requested];
   }
   const found: ExternalCli[] = [];
-  for (const cli of EXTERNAL_CLIS) if (await installed(cli)) found.push(cli);
+  // ChatGPT is never found by scanning: it has no binary, and signing in is something to ask for.
+  for (const cli of CODING_CLIS) if (await installed(cli)) found.push(cli);
   if (found.length === 0) {
-    console.error(chalk.red(`No supported CLI found (${EXTERNAL_CLIS.join(', ')}).`));
+    console.error(chalk.red(`No supported CLI found (${CODING_CLIS.join(', ')}).`));
     return null;
   }
   return found;
@@ -135,20 +166,9 @@ function serviceEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return kept;
 }
 
-function describeAgent(agent: PairedAgent): string {
-  const where = agent.cwd ?? homedir();
-  return `${agent.name}: works in ${where}${agent.write === false ? ' (read-only)' : ', may edit files there'}`;
-}
-
-/** Waits until the service has logged every agent connected, or the deadline passes. */
-async function waitForConnected(log: string, offset: number, names: string[]): Promise<string[]> {
-  const deadline = Date.now() + CONNECT_WAIT_MS;
-  for (;;) {
-    const written = logSince(log, offset);
-    const missing = names.filter((name) => !written.includes(`Connected: ${name}`));
-    if (missing.length === 0 || Date.now() > deadline) return missing;
-    await new Promise((r) => setTimeout(r, 500));
-  }
+/** An agent and, for a coding CLI, the folder it works in and what it may do there. */
+function describeAgent(agent: PairedAgent): string[] {
+  return [agent.name, ...accessLines(agent).map((line) => `  ${line}`)];
 }
 
 export async function connect(
@@ -158,9 +178,25 @@ export async function connect(
 ): Promise<void> {
   const apiBaseUrl = apiBase();
   const cwd = resolve(options.cwd ?? process.cwd());
-  const write = options.readOnly !== true;
+  if (conflictingFlags(options)) {
+    console.error(chalk.red('--write and --read-only contradict each other: pass one.'));
+    process.exit(1);
+  }
 
-  if (code !== undefined) {
+  if (options.cli === 'chatgpt') {
+    // Not a coding CLI: no binary, no folder. It signs in with ChatGPT and asks consent instead.
+    const paired = await pairChatgpt({
+      apiBaseUrl,
+      ...(code !== undefined ? { code } : {}),
+      hostName: hostname().slice(0, 80) || 'this computer',
+      ...(options.model ? { model: options.model } : {}),
+    });
+    if (!paired.ok) {
+      console.error(chalk.red(paired.message));
+      process.exit(1);
+    }
+    console.log(chalk.green(`Paired: ${paired.agent.name}`));
+  } else if (code !== undefined) {
     const clis = await chooseClis(options.cli);
     if (clis === null) process.exit(1);
     const hostName = hostname().slice(0, 80) || 'this computer';
@@ -173,15 +209,26 @@ export async function connect(
       console.error(chalk.red(redeemed));
       process.exit(1);
     }
+    const already = pairedAgents(apiBaseUrl);
     for (const agent of Array.isArray(redeemed) ? redeemed : [redeemed]) {
-      rememberAgent({ ...agent, cwd, write });
+      // A new pairing is read-only unless `--write`; an agent reconnected here keeps what it had.
+      const existing = already.find((a) => a.agentId === agent.agentId);
+      const record = pairedRecord({ agent, existing, flags: options, cwd });
+      rememberAgent(record);
       console.log(chalk.green(`Paired: ${agent.name}`));
     }
-  } else if (options.cwd !== undefined || options.readOnly !== undefined) {
-    // Without a code, the options move the agents already paired here.
+  } else if (options.cwd !== undefined || changesAccess(options)) {
+    // Without a code, the options move the agents already paired here, and only what was asked.
     for (const agent of pairedAgents(apiBaseUrl)) {
       if (options.agent === undefined || agent.agentId === options.agent) {
-        rememberAgent({ ...agent, cwd, write });
+        rememberAgent(
+          pairedRecord({
+            agent,
+            existing: agent,
+            flags: options,
+            ...(options.cwd !== undefined ? { cwd } : {}),
+          }),
+        );
       }
     }
   }
@@ -190,11 +237,7 @@ export async function connect(
   // Paired by Codea 3.x, with the person's Oxy session: Gemies issues it a credential once it is
   // reconnected with a code made for it.
   for (const agent of agents.filter((a) => !connectable(a))) {
-    console.error(
-      chalk.yellow(
-        `${agent.name} needs reconnecting once: in Gemies, Settings → Connect external Gemie → Reconnect, then paste the text it gives you into your agent.`,
-      ),
-    );
+    console.error(chalk.yellow(reconnectHint(agent)));
   }
   const serving = agents.filter(connectable);
   if (serving.length === 0) {
@@ -206,7 +249,8 @@ export async function connect(
 
   const home = daemonHome();
   const service = await manager();
-  const offset = logSize(home.log);
+  // A status file older than this is the previous daemon's, never this one's.
+  const installStartedAt = Date.now();
   let notes: string[];
   try {
     const script = await stableEntry({
@@ -229,28 +273,41 @@ export async function connect(
 
   const { what, where } = service.describe();
   console.log(
-    chalk.gray(`Installed ${what} (${where}): it starts at login and restarts if it fails.`),
+    chalk.gray(`Installed ${what} — ${where}. It starts at login and restarts if it fails.`),
   );
   for (const note of notes) console.log(chalk.gray(note));
-  for (const agent of serving) console.log(chalk.gray(describeAgent(agent)));
+  for (const agent of serving) {
+    for (const line of describeAgent(agent)) console.log(chalk.gray(line));
+  }
   console.log(
     chalk.gray(
-      `Logs: ${home.log}. Check it with \`gemies status\`; remove it with \`gemies disconnect\`.`,
+      'Check it with `gemies status`, read its log with `gemies logs`, remove it with `gemies disconnect`.',
     ),
   );
 
-  const missing = await waitForConnected(
-    home.log,
-    offset,
-    serving.map((agent) => agent.name),
-  );
-  for (const agent of serving) {
-    if (!missing.includes(agent.name)) console.log(chalk.green(`Connected: ${agent.name}`));
-  }
-  if (missing.length > 0) {
+  const waited = await waitForOnline({
+    path: home.statusFile,
+    agentIds: serving.map((agent) => agent.agentId),
+    since: installStartedAt,
+    timeoutMs: CONNECT_WAIT_MS,
+  });
+  const nameOf = (agentId: string) => serving.find((a) => a.agentId === agentId)?.name ?? agentId;
+  for (const agentId of waited.online) console.log(chalk.green(`Connected: ${nameOf(agentId)}`));
+  if (waited.missing.length > 0) {
+    const now = Date.now();
+    const why = waited.missing.map(({ agentId, status }) => {
+      const reason = status?.gone
+        ? status.gone === 'revoked'
+          ? 'was removed in Gemies'
+          : 'was reconnected with a newer code'
+        : status?.lastError
+          ? `last error: ${describeError(status.lastError, now)}`
+          : 'the service has not reported it yet';
+      return `  ${nameOf(agentId)}: ${reason}`;
+    });
     console.error(
       chalk.yellow(
-        `The service is installed but has not connected ${missing.join(', ')} yet; it keeps trying. Last lines of ${home.log}:\n${logSince(home.log, offset).trim().split('\n').slice(-8).join('\n')}`,
+        `The service is installed but ${waited.missing.length === 1 ? 'an agent is' : 'agents are'} not connected yet; it keeps trying.\n${why.join('\n')}\nSee \`gemies logs\` for the details.`,
       ),
     );
     process.exit(1);
@@ -262,7 +319,7 @@ export async function connect(
  * the service is stopped. Exits 0 when nothing is left to serve (revoked agents), and non-zero when
  * Gemies keeps refusing, so the service manager restarts it.
  */
-export async function serve(): Promise<void> {
+export async function serve(version = 'unknown'): Promise<void> {
   const home = daemonHome();
   const log = daemonLogger(home.log);
   if (!claimDaemonSlot(home.pidFile)) {
@@ -279,7 +336,21 @@ export async function serve(): Promise<void> {
 
   const wsUrl = `${apiBaseUrl.replace(/^http/, 'ws')}/ws/external-agent`;
   const daemons: Daemon[] = [];
+  // What `gemies connect` and `gemies status` read instead of the log.
+  const reporter = createStatusReporter({ path: home.statusFile, version });
   log(`Serving ${agents.length} agent(s) from ${apiBaseUrl}`);
+  for (const agent of agents) {
+    reporter.track({ agentId: agent.agentId, name: agent.name, cli: agent.cli });
+  }
+  reporter.start();
+  if (process.platform === 'linux') {
+    // Whether it will outlive the login session: written where `gemies status` and tools can read it.
+    void probeLinger(run, userInfo().uid).then((linger) => {
+      if (linger !== 'yes') {
+        reporter.setLingerProblem(linger === 'no' ? 'linger-disabled' : 'linger-unavailable');
+      }
+    });
+  }
   for (const agent of agents) {
     let announced = false;
     const daemon = startDaemon({
@@ -293,7 +364,16 @@ export async function serve(): Promise<void> {
       cwd: agent.cwd ?? homedir(),
       write: agent.write !== false,
       credential: agent.credential,
-      toolsUrl: gemieToolsUrl(apiBaseUrl, agent.agentId),
+      // A ChatGPT agent has no tools in Gemies: it answers text only.
+      ...(agent.cli === 'chatgpt'
+        ? {
+            chatgpt: {
+              ...chatgptDaemonOptions(agent, apiBaseUrl, (m) => log(`[${agent.name}] ${m}`)),
+              onStatus: (chatgpt) => reporter.chatgpt(agent.agentId, chatgpt),
+            },
+          }
+        : { toolsUrl: gemieToolsUrl(apiBaseUrl, agent.agentId) }),
+      onState: (event) => reporter.event(agent.agentId, event),
       log: (message) => {
         if (message === 'connected') {
           // Every reconnect is logged; `connect` waits for the first one after it installed.
@@ -309,6 +389,8 @@ export async function serve(): Promise<void> {
     void daemon.done.then((exit) => {
       if (exit.reason === 'revoked' || exit.reason === 'unknown-agent') {
         forgetAgent(agent.agentId, agent.credential);
+        // Removed in Gemies: the ChatGPT sign-in goes with it (revoked at OpenAI when reachable).
+        if (agent.cli === 'chatgpt') void signOutChatgpt(log);
         log(`${agent.name} was removed in Gemies; this machine forgot it.`);
       } else if (exit.reason === 'credential-rejected') {
         forgetAgent(agent.agentId, agent.credential);
@@ -324,6 +406,7 @@ export async function serve(): Promise<void> {
   process.once('SIGTERM', stopAll);
 
   const exits = await Promise.all(daemons.map((daemon) => daemon.done));
+  reporter.stop();
   releaseDaemonSlot(home.pidFile);
   if (exits.some((exit) => exit.reason === 'auth-failed')) {
     log('Gemies kept refusing a connection; exiting so the service restarts this daemon.');
@@ -337,21 +420,56 @@ export async function status(): Promise<void> {
   const service = await manager();
   const state = await service.state();
   const { what, where } = service.describe();
-  console.log(
-    `${state.installed ? 'Installed' : 'Not installed'}: ${what} (${where}) — ${state.detail}`,
-  );
-  const agents = pairedAgents(apiBase());
-  if (agents.length === 0) console.log('No agent is paired on this machine.');
-  for (const agent of agents) {
-    console.log(`  ${describeAgent(agent)}${connectable(agent) ? '' : ' (needs reconnecting)'}`);
-  }
-  const tail = logSince(home.log, Math.max(0, logSize(home.log) - 4000))
-    .trim()
-    .split('\n')
-    .slice(-10)
-    .join('\n');
-  if (tail) console.log(chalk.gray(`\nLast lines of ${home.log}:\n${tail}`));
+  const lines = statusLines({
+    manager: `${state.installed ? 'Installed' : 'Not installed'}: ${what} (${where}) — ${state.detail}`,
+    live: liveStatus(home.statusFile),
+    agents: pairedAgents(apiBase()),
+    // Only systemd can tell more; the others are healthy when installed and running.
+    problems: state.installed
+      ? ((await service.problems?.()) ?? (state.running ? [] : (['service-stopped'] as const)))
+      : [],
+    lingerChecked: state.installed && service.problems !== undefined,
+  });
+  for (const line of lines) console.log(line);
+  const tail = tailLines(home.log, 10).join('\n');
+  if (tail)
+    console.log(chalk.gray(`\nLast lines of ${home.log} (all of it: \`gemies logs\`):\n${tail}`));
   if (state.installed) console.log(chalk.gray('\nRemove it with `gemies disconnect`.'));
+}
+
+/**
+ * `gemies logs` — the tail of the daemon's own log, and of the service's error log when it caught
+ * anything. Works with no service installed: it says where it looked. With `--follow` it keeps
+ * printing what the daemon writes until interrupted.
+ */
+export async function logs(options: { follow?: boolean; lines?: number }): Promise<void> {
+  const home = daemonHome();
+  const count = options.lines ?? DEFAULT_LOG_LINES;
+  const main = tailLines(home.log, count);
+  const errors = tailLines(home.errorLog, count);
+  if (main.length === 0 && errors.length === 0 && !options.follow) {
+    console.log(
+      `No log yet. Looked in:\n  ${home.log}\n  ${home.errorLog}\nThe daemon writes it once \`gemies connect\` has installed the service.`,
+    );
+    return;
+  }
+  if (errors.length > 0) {
+    console.log(chalk.gray(`== ${home.errorLog} (what the service itself caught) ==`));
+    console.log(errors.join('\n'));
+    console.log(chalk.gray(`== ${home.log} ==`));
+  }
+  if (main.length > 0) console.log(main.join('\n'));
+  else if (options.follow) console.log(chalk.gray(`Waiting for ${home.log} …`));
+  if (!options.follow) return;
+  const controller = new AbortController();
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => controller.abort());
+  await followFile({
+    path: home.log,
+    offset: sizeOf(home.log),
+    write: (text) => process.stdout.write(text),
+    signal: controller.signal,
+  });
 }
 
 /** `gemies disconnect` — stop and remove the service; with `--forget`, the agents' credentials too. */
@@ -360,6 +478,9 @@ export async function disconnect(options: { forget?: boolean }): Promise<void> {
   const { what } = service.describe();
   await service.uninstall();
   console.log(`Stopped and removed ${what}. Nothing of Gemies runs in the background now.`);
+  // The ChatGPT sign-in is a credential at rest: `disconnect` removes it, and says how to finish.
+  const hadChatgpt = chatgptAgents(apiBase()).length > 0;
+  await signOutChatgpt();
   if (options.forget) {
     forgetAllAgents();
     console.log(
@@ -367,6 +488,9 @@ export async function disconnect(options: { forget?: boolean }): Promise<void> {
     );
   } else {
     console.log('The agents stay paired here: `gemies connect` installs the service again.');
+    if (hadChatgpt) {
+      console.log('ChatGPT needs signing in again first: `gemies connect --cli chatgpt`.');
+    }
   }
 }
 
@@ -403,4 +527,10 @@ export function allow(folder: string | undefined, options: { remove?: boolean })
       ? chalk.green(`Sessions opened from Gemies may now work in ${real} and everything under it.`)
       : `${real} was already allowed.`,
   );
+}
+
+/** `gemies consent [--revoke|--grant]` — ChatGPT's consent on this computer (Gemies ADR 0047). */
+export async function consent(options: { revoke?: boolean; grant?: boolean }): Promise<void> {
+  const code = await consentCommand(apiBase(), options);
+  if (code !== 0) process.exit(code);
 }

@@ -63,6 +63,9 @@ interface ExternalLinkMachine {
   credentialHash: string;
   /** The pairing the link came from: its gemies share one machine (ADR 0043). */
   machineId?: string;
+  /** A `chatgpt` link only (ADR 0047): the consent the person accepted when they connected it. */
+  consentVersion?: string;
+  consentAt?: Date;
 }
 
 export async function createExternalLink(db: Executor, input: ExternalLinkMachine): Promise<void> {
@@ -123,6 +126,94 @@ export async function listExternalLinks(db: ApiDatabase, ownerOxyUserId: string)
       ),
     )
     .orderBy(desc(externalAgentLinks.createdAt));
+}
+
+/** The consent on a `chatgpt` link (ADR 0047), as the daemon, the card and the router read it. */
+export interface ChatgptConsent {
+  readonly active: boolean;
+  readonly version: string;
+  readonly at: Date;
+}
+
+/** Accepted and not withdrawn since; `null` for a link that never recorded one. */
+export function chatgptConsentOf(link: {
+  consentVersion: string | null;
+  consentAt: Date | null;
+  consentRevokedAt: Date | null;
+}): ChatgptConsent | null {
+  if (link.consentVersion === null || link.consentAt === null) return null;
+  return {
+    active: link.consentRevokedAt === null || link.consentRevokedAt < link.consentAt,
+    version: link.consentVersion,
+    at: link.consentRevokedAt ?? link.consentAt,
+  };
+}
+
+/** The person's live `chatgpt` link, if they have one (a person has at most one). */
+export async function findChatgptLinkOf(db: ApiDatabase, ownerOxyUserId: string) {
+  const [row] = await db
+    .select()
+    .from(externalAgentLinks)
+    .where(
+      and(
+        eq(externalAgentLinks.ownerOxyUserId, ownerOxyUserId),
+        eq(externalAgentLinks.cli, 'chatgpt'),
+        isNull(externalAgentLinks.revokedAt),
+      ),
+    )
+    .orderBy(desc(externalAgentLinks.createdAt))
+    .limit(1);
+  return row;
+}
+
+/**
+ * Revokes every live `chatgpt` link of this person, so connecting again replaces the previous
+ * computer instead of leaving two. Returns the ids revoked, whose daemons are cut off.
+ */
+export async function revokeChatgptLinksOf(
+  db: Executor,
+  ownerOxyUserId: string,
+): Promise<string[]> {
+  const rows = await db
+    .update(externalAgentLinks)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(externalAgentLinks.ownerOxyUserId, ownerOxyUserId),
+        eq(externalAgentLinks.cli, 'chatgpt'),
+        isNull(externalAgentLinks.revokedAt),
+      ),
+    )
+    .returning({ agentId: externalAgentLinks.agentId });
+  return rows.map((row) => row.agentId);
+}
+
+/**
+ * Records, or withdraws, the person's consent to background use on their `chatgpt` link. Returns the
+ * consent as it now stands, or `undefined` when the owner has no live `chatgpt` link with this id.
+ */
+export async function setChatgptConsent(
+  db: ApiDatabase,
+  input: { ownerOxyUserId: string; agentId: string; active: boolean; version: string; now: Date },
+): Promise<ChatgptConsent | undefined> {
+  const [row] = await db
+    .update(externalAgentLinks)
+    .set(
+      input.active
+        ? { consentVersion: input.version, consentAt: input.now, consentRevokedAt: null }
+        : { consentRevokedAt: input.now },
+    )
+    .where(
+      and(
+        eq(externalAgentLinks.agentId, input.agentId),
+        eq(externalAgentLinks.ownerOxyUserId, input.ownerOxyUserId),
+        eq(externalAgentLinks.cli, 'chatgpt'),
+        isNull(externalAgentLinks.revokedAt),
+      ),
+    )
+    .returning();
+  if (row === undefined) return undefined;
+  return chatgptConsentOf(row) ?? { active: false, version: input.version, at: input.now };
 }
 
 export async function markExternalLinkConnected(db: ApiDatabase, agentId: string): Promise<void> {

@@ -1,6 +1,6 @@
 {
   "name": "@gemies/cli",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Gemies on your computer: connect Claude Code, Codex or OpenCode to Gemies",
   "license": "Apache-2.0",
   "repository": {
@@ -12,13 +12,14 @@
   "main": "dist/index.js",
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "bin": {
     "gemies": "./dist/index.js"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm --clean",
+    "build": "tsup src/index.ts --format esm --clean && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('../../THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md')\"",
     "dev": "bun src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

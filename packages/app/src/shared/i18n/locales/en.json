@@ -267,6 +267,28 @@
           "notAllowed": "That folder is not allowed on that computer. Pick one below, or run `gemies allow <folder>` there.",
           "allowed": "Allowed on that computer"
         }
+      },
+      "chatgpt": {
+        "title": "ChatGPT (your computer)",
+        "description": "Your own ChatGPT plan answers your own chats while the Gemies daemon runs on your computer. Nothing is shared with anyone else.",
+        "createLabel": "Connect ChatGPT",
+        "createHint": "Creates a single-use code and copies one command to run in a terminal on your computer. You sign in to ChatGPT there, never here.",
+        "create": "Create code",
+        "copy": "Copy command",
+        "copied": "Copied. Run it in a terminal on your computer.",
+        "createFailed": "Couldn't create the code. Try again in a minute.",
+        "commandLabel": "Command to run on your computer",
+        "connected": "Connected",
+        "offline": "Offline: the Gemies daemon isn't running on that computer",
+        "consentLabel": "Answer my chats with ChatGPT",
+        "consentOn": "On: while the daemon runs, your own chats can be answered with your ChatGPT plan when you pick ChatGPT (your computer). Turn it off at any time.",
+        "consentOff": "Off: the daemon refuses ChatGPT turns, and Gemies answers with its usual models.",
+        "consentFailed": "Couldn't change this setting. Try again in a minute.",
+        "disconnect": "Disconnect",
+        "disconnectTitle": "Disconnect ChatGPT?",
+        "disconnectConfirm": "That computer stops answering your chats with ChatGPT. You can connect it again with a new code.",
+        "disconnected": "ChatGPT disconnected.",
+        "disconnectFailed": "Couldn't disconnect ChatGPT."
       }
     },
     "assistant": {

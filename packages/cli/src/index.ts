@@ -2,11 +2,20 @@
 // Serve a coding-agent CLI to Gemies as one of the person's gemies (Gemies ADR 0030, 0038, 0043).
 // No sign-in: the pairing code is the authorisation. The daemon runs as a per-user service.
 import { createRequire } from 'node:module';
-import { Command } from 'commander';
-import { allow, connect, disconnect, serve, status } from './connect.js';
+import { Command, InvalidArgumentError } from 'commander';
+import { DEFAULT_LOG_LINES } from './external/logs.js';
+import { allow, connect, consent, disconnect, logs, serve, status } from './connect.js';
 
 const require = createRequire(import.meta.url);
 const { version: VERSION } = require('../package.json') as { version: string };
+
+function parseLines(value: string): number {
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1) {
+    throw new InvalidArgumentError('Give a whole number of lines, 1 or more.');
+  }
+  return count;
+}
 
 const program = new Command();
 
@@ -22,13 +31,24 @@ program
   )
   .option(
     '--cli <cli>',
-    'Serve only this CLI (claude, codex or opencode). Without it, every one installed here is paired',
+    'Serve only this CLI (claude, codex, opencode, or chatgpt). Without it, every coding CLI installed here is paired; chatgpt is never picked for you',
   )
-  .option('--agent <id>', 'With --cwd or --read-only and no code: change only this paired agent')
+  .option(
+    '--model <id>',
+    'With --cli chatgpt: the ChatGPT model to use (default: the first one your plan lists)',
+  )
+  .option(
+    '--agent <id>',
+    'With --cwd, --write or --read-only and no code: change only this paired agent',
+  )
   .option('--cwd <dir>', 'Working directory the agent runs in (default: the current one)')
   .option(
+    '--write',
+    'Let a coding agent (Claude Code, Codex, OpenCode) edit files in the working directory. Without it a new pairing is read-only; an agent already paired keeps what it had',
+  )
+  .option(
     '--read-only',
-    'Do not let the agent change anything (default: it may edit files in the working directory)',
+    'Do not let the agent change anything (the default for a new pairing; kept so older scripts still work)',
   )
   .action(async (code: string | undefined, options) => {
     await connect(code, options, VERSION);
@@ -42,11 +62,31 @@ program
   });
 
 program
+  .command('logs')
+  .description("Show the end of the daemon's log (works with no service installed)")
+  .option('-f, --follow', 'Keep printing new lines until interrupted')
+  .option('-n, --lines <count>', 'How many lines to show', parseLines, DEFAULT_LOG_LINES)
+  .action(async (options: { follow?: boolean; lines: number }) => {
+    await logs(options);
+  });
+
+program
   .command('disconnect')
   .description('Stop and remove the background service')
   .option('--forget', 'Also forget the agents paired on this machine and their credentials')
   .action(async (options) => {
     await disconnect(options);
+  });
+
+program
+  .command('consent')
+  .description(
+    'Whether your own ChatGPT plan may answer your own Gemies turns on this computer. With --revoke it stops at once; with --grant it asks again',
+  )
+  .option('--revoke', 'Stop ChatGPT answering your Gemies turns here (also tells Gemies)')
+  .option('--grant', 'Say yes again after a revoke or a change of the consent text')
+  .action(async (options: { revoke?: boolean; grant?: boolean }) => {
+    await consent(options);
   });
 
 program
@@ -64,7 +104,7 @@ program
   .command('serve', { hidden: true })
   .description('Serve every agent paired on this machine (run by the background service)')
   .action(async () => {
-    await serve();
+    await serve(VERSION);
   });
 
 program.parse();

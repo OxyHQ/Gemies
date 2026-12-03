@@ -73,6 +73,12 @@ no account.
   without Oxy apps, hosted inference or a memory of Gemies'. The daemon hands it to each run of
   the CLI as the MCP server `gemies`; its editor shows the connected accounts it may use.
 
+- **ChatGPT on your computer is a connection, not a gemie (ADR 0047).** `gemies connect <code> --cli
+  chatgpt` signs in with ChatGPT on that computer and serves the person's OWN one-to-one chat turns
+  with their own plan. The link has no `agents` row, so no room, task or `agent-turn` can name it.
+  Behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default); consent to background use is recorded on the
+  link and toggled in Settings; a turn it cannot answer falls back to the Gemies model with a notice.
+
 ### An app's agent is an ordinary agent (ADR 0020)
 
 There is no product-agent lane. An app's agent — Homiio's Sindi, Clarity's

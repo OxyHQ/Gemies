@@ -10,7 +10,7 @@
  *  - Anything else (a Linux without a user systemd, as WSL without `systemd=true`): a detached
  *    process, which survives the session but not a restart, and says so.
  *
- * Every manager runs the same command, `<node> <codea> serve`, which serves every agent paired on
+ * Every manager runs the same command, `<node> <gemies> serve`, which serves every agent paired on
  * this machine and writes its own log. Nothing here asks the person anything: they pasted one text.
  */
 import { spawn } from 'node:child_process';
@@ -35,7 +35,7 @@ export interface ServiceSpec {
   /**
    * The environment the daemon needs from the person's: the PATH its agent CLIs (`claude`, `codex`,
    * `opencode`) are found on, and the XDG folders when they are set, so the service reads the same
-   * pairing and writes the same log as the `codea` that installed it.
+   * pairing and writes the same log as the `gemies` that installed it.
    */
   readonly env: Readonly<Record<string, string>>;
   /** Where the service's own output goes when the daemon cannot write its log. */
@@ -74,6 +74,48 @@ export interface ServiceManager {
   /** Stops and removes it; nothing left behind. */
   uninstall(): Promise<void>;
   state(): Promise<ServiceState>;
+  /**
+   * Linux user systemd only: what keeps the service from running reliably (no user manager, no
+   * lingering, not enabled, not running). Empty when it is healthy.
+   */
+  problems?(): Promise<ServiceProblem[]>;
+}
+
+export type ServiceProblem =
+  | 'user-manager-unavailable'
+  | 'linger-unavailable'
+  | 'linger-disabled'
+  | 'service-disabled'
+  | 'service-stopped';
+
+/** What a person runs once so a user service keeps running while they are logged out. */
+export const ENABLE_LINGER_COMMAND = 'sudo loginctl enable-linger "$(id -un)"';
+
+/** The sentence `gemies status` shows for a problem, with the command that fixes it. */
+export function formatServiceProblem(problem: ServiceProblem): string {
+  switch (problem) {
+    case 'user-manager-unavailable':
+      return "Gemies cannot reach the systemd user manager. Run `systemctl --user status` in a login session of the user that runs Gemies, and install your distribution's systemd user-session support if it is missing. Do not run Gemies with sudo.";
+    case 'linger-unavailable':
+      return 'Gemies cannot tell whether this user may run services after logging out. Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.';
+    case 'linger-disabled':
+      return `Lingering is off, so the service stops when your last login session ends and does not start at boot. Run \`${ENABLE_LINGER_COMMAND}\` once, then \`gemies connect\`.`;
+    case 'service-disabled':
+      return 'The service is not enabled to start automatically. Run `gemies connect` to repair it.';
+    case 'service-stopped':
+      return 'The service is not running. Read `gemies logs`, then run `gemies connect` to start it again.';
+  }
+}
+
+/** Whether lingering is on for this user: `yes`, `no`, or `unknown` when logind cannot say. */
+export async function probeLinger(run: RunCommand, uid: number): Promise<'yes' | 'no' | 'unknown'> {
+  const shown = await run('loginctl', ['show-user', String(uid), '--property=Linger']).catch(
+    () => null,
+  );
+  if (shown === null || shown.code !== 0) return 'unknown';
+  // `Linger=yes`; older loginctl without `--value` prints the property name too.
+  const value = shown.stdout.trim().replace(/^Linger=/, '');
+  return value === 'yes' ? 'yes' : value === 'no' ? 'no' : 'unknown';
 }
 
 export const SYSTEMD_UNIT = 'codea.service';
@@ -185,12 +227,12 @@ function systemdManager(run: RunCommand, managerEnvironment: string): ServiceMan
   const configHome =
     /^XDG_CONFIG_HOME=(.+)$/m.exec(managerEnvironment)?.[1] || join(homedir(), '.config');
   const unitPath = join(configHome, 'systemd', 'user', SYSTEMD_UNIT);
-  const user = userInfo().username;
+  const { username: user, uid } = userInfo();
   return {
     kind: 'systemd',
     describe: () => ({
       kind: 'systemd',
-      what: `systemd user service ${SYSTEMD_UNIT}`,
+      what: 'the Gemies background service (systemd user unit)',
       where: unitPath,
     }),
     async install(spec) {
@@ -199,14 +241,29 @@ function systemdManager(run: RunCommand, managerEnvironment: string): ServiceMan
       await must(run, 'systemctl', ['--user', 'enable', SYSTEMD_UNIT]);
       await must(run, 'systemctl', ['--user', 'restart', SYSTEMD_UNIT]);
       // Without lingering, a user's services stop at logout and wait for a login after a reboot.
-      const linger = await run('loginctl', ['show-user', user, '--property=Linger']);
-      if (linger.stdout.trim() === 'Linger=yes') return [];
+      if ((await probeLinger(run, uid)) === 'yes') return [];
       const enabled = await run('loginctl', ['enable-linger', user]);
       return enabled.code === 0
         ? ['Lingering is on, so it also runs after a restart before you log in.']
         : [
-            `It starts when you log in. To keep it running while you are logged out and right after a restart, run once: sudo loginctl enable-linger ${user}`,
+            `It starts when you log in. To keep it running while you are logged out and right after a restart, run once: ${ENABLE_LINGER_COMMAND}`,
           ];
+    },
+    async problems() {
+      const found: ServiceProblem[] = [];
+      const manager = await run('systemctl', ['--user', 'show-environment']).catch(() => null);
+      const reachable = manager !== null && manager.code === 0;
+      if (!reachable) found.push('user-manager-unavailable');
+      const linger = await probeLinger(run, uid);
+      if (linger !== 'yes') found.push(linger === 'no' ? 'linger-disabled' : 'linger-unavailable');
+      if (reachable) {
+        const enabled = await run('systemctl', ['--user', 'is-enabled', SYSTEMD_UNIT]);
+        if (enabled.code !== 0 || enabled.stdout.trim() !== 'enabled')
+          found.push('service-disabled');
+        const active = await run('systemctl', ['--user', 'is-active', SYSTEMD_UNIT]);
+        if (active.code !== 0 || active.stdout.trim() !== 'active') found.push('service-stopped');
+      }
+      return found;
     },
     async uninstall() {
       await run('systemctl', ['--user', 'disable', '--now', SYSTEMD_UNIT]);
@@ -227,7 +284,11 @@ function launchdManager(run: RunCommand): ServiceManager {
   const domain = `gui/${userInfo().uid}`;
   return {
     kind: 'launchd',
-    describe: () => ({ kind: 'launchd', what: `launchd agent ${LAUNCHD_LABEL}`, where: plistPath }),
+    describe: () => ({
+      kind: 'launchd',
+      what: 'the Gemies background service (launchd agent)',
+      where: plistPath,
+    }),
     async install(spec) {
       writeFile(plistPath, launchdPlist(spec));
       // A previous version may be loaded; bootout of nothing fails, which is fine.
@@ -260,7 +321,7 @@ function schtasksManager(run: RunCommand, env: NodeJS.ProcessEnv, dataDir: strin
     kind: 'schtasks',
     describe: () => ({
       kind: 'schtasks',
-      what: `Scheduled Task "${WINDOWS_TASK}" (at logon)`,
+      what: 'the Gemies background service (Scheduled Task, at logon)',
       where: `Task Scheduler › ${WINDOWS_TASK}`,
     }),
     async install(spec) {
@@ -308,7 +369,11 @@ function detachedManager(pidFile: string, errorLog: string): ServiceManager {
   };
   return {
     kind: 'detached',
-    describe: () => ({ kind: 'detached', what: 'a background process', where: pidFile }),
+    describe: () => ({
+      kind: 'detached',
+      what: 'the Gemies background process',
+      where: pidFile,
+    }),
     async install(spec) {
       const running = pid();
       if (running !== null) process.kill(running, 'SIGTERM');

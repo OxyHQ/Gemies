@@ -5,6 +5,7 @@ import {
   generateConversationTitle,
   generateTitle,
 } from './conversation-saver.js';
+import type { ComputerTurnState } from './inference/chatgpt-computer-model.js';
 import { finalizeCredits, type CreditReservation, type CreditUsage } from './credits-manager.js';
 import { servedModelId } from './models/power-levels.js';
 import { detectCreditAnomaly, type CreditWarning } from './credit-anomaly.js';
@@ -233,7 +234,11 @@ export async function finalizeChatCredits(
    * streaming and non-streaming paths both finalize, and only one of them
    * remembered.
    */
-  settlement: { creditsSettled: boolean },
+  settlement: {
+    creditsSettled: boolean;
+    /** The model the turn ran on, which says whether the person's own computer answered it. */
+    resolved?: { keyConfig: { computerChatgpt?: { state: ComputerTurnState } } } | null;
+  },
   /**
    * The `<publisher>/<model>@<revision>` Oxy said ran, when it said one. A
    * power-level turn is priced by it — the level itself has no price.
@@ -251,6 +256,13 @@ export async function finalizeChatCredits(
   let creditWarning: CreditWarning | null = null;
 
   if (!creditReservation || !userId) {
+    return { creditsCharged, creditsRemaining, creditWarning };
+  }
+
+  // The person's own ChatGPT answered (ADR 0047): nothing is charged. The reservation stays
+  // unsettled, so the handler's release point refunds it, as for an external agent's turn.
+  const computer = settlement.resolved?.keyConfig.computerChatgpt?.state;
+  if (computer?.answeredByComputer === true && !computer.fellBack) {
     return { creditsCharged, creditsRemaining, creditWarning };
   }
 

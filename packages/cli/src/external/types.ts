@@ -4,15 +4,24 @@
  */
 
 import type { RunApprovals } from './approval-server.js';
+import type { ChatgptErrorCode } from './chatgpt/errors.js';
 import type { GemieTools } from './gemie-tools.js';
 import type { TerminalSession } from './terminal-sessions.js';
 
-export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode'] as const;
+export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
 export type ExternalCli = (typeof EXTERNAL_CLIS)[number];
 
 export function isExternalCli(value: unknown): value is ExternalCli {
   return typeof value === 'string' && (EXTERNAL_CLIS as readonly string[]).includes(value);
 }
+
+/**
+ * `chatgpt` is not a coding agent (Gemies ADR 0047): it answers the person's own chat turns with
+ * their own ChatGPT plan, has no folder, no tools and no installed binary, and is never picked by
+ * scanning for installed CLIs.
+ */
+export const CODING_CLIS = ['claude', 'codex', 'opencode'] as const;
+export type CodingCli = (typeof CODING_CLIS)[number];
 
 export interface ChatTurn {
   readonly role: 'user' | 'assistant';
@@ -25,8 +34,24 @@ export type ServerFrame =
       agentId: string;
       /** What this Gemies can do beyond the first protocol; absent on one that predates them. */
       features?: string[];
+      /** For a `chatgpt` link: whether the person's consent is on in Gemies (ADR 0047). */
+      consent?: { active: boolean; version: string };
     }
   | { type: 'auth-error'; reason: string }
+  /** The person turned consent on or off in Gemies (a `chatgpt` link, ADR 0047). */
+  | { type: 'consent'; active: boolean; version: string }
+  /**
+   * A turn for the person's own ChatGPT plan (ADR 0047). `origin` and `userId` are re-checked here:
+   * only `owner-dm` for the paired owner is ever answered. Text only: no tools, no folder.
+   */
+  | {
+      type: 'chatgpt-turn';
+      turnId: string;
+      origin: string;
+      userId: string;
+      instructions?: string;
+      input: readonly ChatTurn[];
+    }
   | {
       type: 'turn';
       turnId: string;
@@ -57,7 +82,9 @@ export type DaemonFrame =
   | { type: 'auth'; agentId: string; credential: string }
   | { type: 'delta'; turnId: string; text: string }
   | { type: 'end'; turnId: string; text?: string }
-  | { type: 'error'; turnId: string; message: string }
+  | { type: 'error'; turnId: string; message: string; code?: ChatgptErrorCode }
+  /** This computer's consent was taken back (`gemies consent --revoke`): Gemies stops routing here. */
+  | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: ActivityEvent }
   /** The CLI asks permission to use a tool; the turn waits for the person's `approval`. */
   /** The question was answered, or ran out of time: the conversation can close its card. */

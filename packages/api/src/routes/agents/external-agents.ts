@@ -6,6 +6,7 @@
  *   POST   /agents/external/redeem        the daemon trades the code for its agent's credential
  *   GET    /agents/external               the person's external agents, with live presence
  *   DELETE /agents/external/:agentId      revoke: the link dies and the daemon is cut off
+ *   PUT    /agents/external/:agentId/consent   a `chatgpt` link's consent to background use (ADR 0047)
  *
  * The code is the authorisation (ADR 0038). The signed-in person mints it, so it is bound to them on
  * our side; `redeem` takes no session at all, because the machine that runs it has none and must
@@ -22,6 +23,7 @@ import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { createAgent, deleteAgent, findAgentById } from '../../db/agents/agentRepository.js';
 import {
+  chatgptConsentOf,
   createExternalLink,
   createPairing,
   findExternalLink,
@@ -30,9 +32,12 @@ import {
   recentExternalFolders,
   redeemPairing,
   replaceExternalLinkCredential,
+  revokeChatgptLinksOf,
   revokeExternalLink,
+  setChatgptConsent,
 } from '../../db/agents/externalAgentRepository.js';
 import {
+  CHATGPT_CONSENT_VERSION,
   EXTERNAL_AGENT_CLI_COLORS,
   EXTERNAL_AGENT_CLI_LABELS,
   EXTERNAL_AGENT_CLIS,
@@ -62,7 +67,9 @@ import {
   ExternalAgentOfflineError,
   isExternalAgentReachable,
   listExternalAgentSessions,
+  pushChatgptConsent,
 } from '../../lib/external-agents/relay.js';
+import { chatgptRelayEnabled } from '../../lib/external-agents/chatgpt-config.js';
 import { publishGemieChanged } from '../../lib/realtime/account.js';
 
 const router = Router();
@@ -77,6 +84,8 @@ const pairSchema = z
     locale: z.string().max(35).optional(),
     /** Reconnect this external agent (a new machine, a lost credential) instead of adding one. */
     agentId: z.string().min(1).max(64).optional(),
+    /** `chatgpt`: the person's own ChatGPT plan on their computer (ADR 0047), when it is switched on. */
+    kind: z.literal('chatgpt').optional(),
   })
   .strict();
 
@@ -90,10 +99,18 @@ const redeemSchema = z
     cli: z.enum(EXTERNAL_AGENT_CLIS).optional(),
     clis: z.array(z.enum(EXTERNAL_AGENT_CLIS)).min(1).max(EXTERNAL_AGENT_CLIS.length).optional(),
     hostName: z.string().trim().min(1).max(80),
+    /** `chatgpt` only: the consent to background use the person accepted on their computer. */
+    consent: z
+      .object({ version: z.string().min(1).max(40) })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((body) => (body.cli === undefined) !== (body.clis === undefined))
-  .refine((body) => body.clis === undefined || new Set(body.clis).size === body.clis.length);
+  .refine((body) => body.clis === undefined || new Set(body.clis).size === body.clis.length)
+  // ChatGPT is its own connection (ADR 0047): never part of a machine of coding CLIs.
+  .refine((body) => body.clis === undefined || !body.clis.includes('chatgpt'))
+  .refine((body) => body.consent === undefined || body.cli === 'chatgpt');
 
 /** Five codes a minute per account is far more than a person pairing machines needs. */
 const PAIRINGS_PER_MINUTE = 5;
@@ -120,7 +137,11 @@ router.post(
     const parsed = pairSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
     const userId = req.user.id;
-    const { agentId } = parsed.data;
+    const { agentId, kind } = parsed.data;
+    // Off means off: no code is minted for a kind that is not switched on (ADR 0047).
+    if (kind === 'chatgpt' && (!chatgptRelayEnabled() || agentId !== undefined)) {
+      return res.status(404).json({ error: 'Not found' });
+    }
     if (agentId !== undefined) {
       // Only a live external agent of the caller's can be reconnected; anything else is not found.
       const link = await findExternalLink(getDb(), agentId);
@@ -142,7 +163,10 @@ router.post(
     res.status(201).json({
       code,
       expiresAt: expiresAt.toISOString(),
-      prompt: buildInvitePrompt({ code, locale: inviteLocaleOf(parsed.data.locale) }),
+      prompt:
+        kind === 'chatgpt'
+          ? `npx -y @gemies/cli@latest connect ${code} --cli chatgpt`
+          : buildInvitePrompt({ code, locale: inviteLocaleOf(parsed.data.locale) }),
     });
   }),
 );
@@ -229,6 +253,64 @@ async function redeem(input: {
   });
 }
 
+/**
+ * ChatGPT on the person's computer (ADR 0047): the code makes a link and nothing else. There is no
+ * gemie, no agent row: the link is only the credential, the consent and the presence. Connecting
+ * again replaces the previous computer. Refused before the code is consumed when the kind is off,
+ * or when the consent the daemon asked for is not the wording this Gemies knows.
+ */
+async function redeemChatgpt(
+  res: Response,
+  ip: string,
+  input: { code: string; hostName: string; consent?: { version: string } },
+): Promise<unknown> {
+  if (!chatgptRelayEnabled()) return res.status(404).json({ error: 'Not found' });
+  if (input.consent === undefined) return res.status(400).json({ error: 'consent_required' });
+  if (input.consent.version !== CHATGPT_CONSENT_VERSION) {
+    return res.status(400).json({ error: 'consent_version_unsupported' });
+  }
+  const credential = generateExternalAgentCredential();
+  const credentialHash = hashExternalAgentCredential(credential);
+  const agentId = randomUUID();
+  const now = new Date();
+  const made = await getDb().transaction(async (tx) => {
+    const pairing = await redeemPairing(tx, {
+      codeHash: hashPairingCode(input.code),
+      now,
+    });
+    // A code to reconnect a coding agent is not this.
+    if (pairing === null || pairing.agentId !== null) return null;
+    const replaced = await revokeChatgptLinksOf(tx, pairing.ownerOxyUserId);
+    await createExternalLink(tx, {
+      agentId,
+      ownerOxyUserId: pairing.ownerOxyUserId,
+      cli: 'chatgpt',
+      hostName: input.hostName,
+      credentialHash,
+      consentVersion: CHATGPT_CONSENT_VERSION,
+      consentAt: now,
+    });
+    return { ownerOxyUserId: pairing.ownerOxyUserId, replaced };
+  });
+  if (made === null) {
+    log.general.warn({ ip }, 'ChatGPT connection code refused: unknown, used or expired');
+    return res.status(400).json({ error: 'invalid_or_expired_code' });
+  }
+  for (const previous of made.replaced) disconnectExternalAgent(previous, { reason: 'revoked' });
+  log.general.info(
+    { agentId, hostName: input.hostName, userId: made.ownerOxyUserId, ip },
+    'ChatGPT on a computer connected',
+  );
+  return res.status(201).json({
+    agentId,
+    name: EXTERNAL_AGENT_CLI_LABELS.chatgpt,
+    cli: 'chatgpt',
+    credential,
+    ownerUserId: made.ownerOxyUserId,
+    consent: { active: true, version: CHATGPT_CONSENT_VERSION },
+  });
+}
+
 router.post(
   '/external/redeem',
   route(async (req, res) => {
@@ -242,6 +324,13 @@ router.post(
       return res.status(400).json({ error: 'invalid_request' });
     }
     const { hostName } = parsed.data;
+    if (parsed.data.cli === 'chatgpt') {
+      return redeemChatgpt(res, ip, {
+        code: parsed.data.code,
+        hostName,
+        ...(parsed.data.consent ? { consent: parsed.data.consent } : {}),
+      });
+    }
     const requested = parsed.data.clis ?? (parsed.data.cli === undefined ? [] : [parsed.data.cli]);
     // One credential per agent, shown once; only its hash is stored.
     const credentials = requested.map((cli) => {
@@ -306,19 +395,34 @@ router.get(
   authenticateToken,
   route(async (req, res) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
-    const links = await listExternalLinks(getDb(), req.user.id);
-    const agents = await Promise.all(
-      links.map(async (link) => ({
-        agentId: link.agentId,
-        cli: link.cli,
-        hostName: link.hostName,
-        machineId: link.machineId,
-        online: await isExternalAgentReachable(link.agentId),
-        createdAt: link.createdAt,
-        lastConnectedAt: link.lastConnectedAt,
-      })),
+    const enabled = chatgptRelayEnabled();
+    const links = (await listExternalLinks(getDb(), req.user.id)).filter(
+      // With ChatGPT switched off its connection does not exist for the person (ADR 0047).
+      (link) => link.cli !== 'chatgpt' || enabled,
     );
-    res.json({ agents });
+    const agents = await Promise.all(
+      links.map(async (link) => {
+        const consent = link.cli === 'chatgpt' ? chatgptConsentOf(link) : null;
+        return {
+          agentId: link.agentId,
+          cli: link.cli,
+          hostName: link.hostName,
+          machineId: link.machineId,
+          online: await isExternalAgentReachable(link.agentId),
+          createdAt: link.createdAt,
+          lastConnectedAt: link.lastConnectedAt,
+          ...(link.cli === 'chatgpt'
+            ? {
+                consent:
+                  consent === null
+                    ? null
+                    : { active: consent.active, version: consent.version, at: consent.at },
+              }
+            : {}),
+        };
+      }),
+    );
+    res.json({ agents, chatgptRelay: { enabled } });
   }),
 );
 
@@ -348,7 +452,7 @@ router.post(
     if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id) {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
       return res.status(404).json({ error: 'Not found' });
     }
     const session = await openExternalSession(getDb(), {
@@ -374,7 +478,7 @@ router.get(
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id) {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
       return res.status(404).json({ error: 'Not found' });
     }
     const folders = await recentExternalFolders(getDb(), {
@@ -398,7 +502,7 @@ router.get(
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id) {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
       return res.status(404).json({ error: 'Not found' });
     }
     try {
@@ -431,7 +535,7 @@ router.post(
     }
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id) {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
       return res.status(404).json({ error: 'Not found' });
     }
     if (!(await isExternalAgentReachable(agentId)))
@@ -441,15 +545,50 @@ router.post(
   }),
 );
 
+const consentSchema = z.object({ active: z.boolean() }).strict();
+
+/**
+ * The person turns background use of their ChatGPT on or off (ADR 0047). Off, the daemon is told at
+ * once and refuses every ChatGPT turn, and nothing is routed; on, Gemies records the wording they
+ * accept now. A person who withdrew consent on their computer re-accepts it there: the daemon
+ * keeps refusing until its own consent is active too.
+ */
+router.put(
+  '/external/:agentId/consent',
+  authenticateToken,
+  route(async (req, res) => {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+    const parsed = consentSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
+    if (!chatgptRelayEnabled()) return res.status(404).json({ error: 'Not found' });
+    const agentId = String(req.params.agentId);
+    const consent = await setChatgptConsent(getDb(), {
+      ownerOxyUserId: req.user.id,
+      agentId,
+      active: parsed.data.active,
+      version: CHATGPT_CONSENT_VERSION,
+      now: new Date(),
+    });
+    if (consent === undefined) return res.status(404).json({ error: 'Not found' });
+    pushChatgptConsent(agentId, { active: consent.active, version: consent.version });
+    res.json({
+      consent: { active: consent.active, version: consent.version, at: consent.at },
+    });
+  }),
+);
+
 router.delete(
   '/external/:agentId',
   authenticateToken,
   route(async (req, res) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const agentId = String(req.params.agentId);
+    const link = await findExternalLink(getDb(), agentId);
     const revoked = await revokeExternalLink(getDb(), req.user.id, agentId);
     if (!revoked) return res.status(404).json({ error: 'Not found' });
     disconnectExternalAgent(agentId, { reason: 'revoked' });
+    // A ChatGPT connection has no agent row to delete (ADR 0047).
+    if (link?.cli === 'chatgpt') return res.status(204).end();
     // The agent goes too: without its link it would answer as an ordinary agent, with Alia's model.
     // It has no Oxy account to leave behind (ADR 0036).
     await deleteAgent(getDb(), agentId).catch((err: unknown) => {

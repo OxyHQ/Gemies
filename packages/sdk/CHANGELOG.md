@@ -1,5 +1,11 @@
 # @gemies/sdk
 
+## 10.3.0
+
+`isDeviceModelId` also accepts `computer/<model>`, the ChatGPT on the person's own computer that
+Gemies lists with their device models when it is switched on and its daemon is connected: it is
+kept as the choice while connected and replaced by `auto` when it is not, like a `local/` model.
+
 ## 10.1.0
 
 ### `@gemies/sdk/ask/lean`

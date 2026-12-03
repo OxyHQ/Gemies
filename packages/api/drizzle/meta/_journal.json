@@ -1324,6 +1324,13 @@
       "when": 1796259273038,
       "tag": "0188_shared_one_credit_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796259828557,
+      "tag": "0189_chatgpt_on_your_computer",
+      "breakpoints": true
     }
   ]
 }

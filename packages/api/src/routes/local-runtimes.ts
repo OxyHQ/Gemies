@@ -22,6 +22,8 @@ import { Router, type Request, type Response } from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import { formatUserRuntimeModel, listUserRuntimes } from '../lib/inference/user-runtime-bridge.js';
 import { log } from '../lib/logger.js';
+import { chatgptComputerOf } from '../lib/external-agents/chatgpt.js';
+import { CHATGPT_COMPUTER_LABEL, CHATGPT_COMPUTER_MODEL_ID } from '../domain/external-agent.js';
 
 const router = Router();
 
@@ -33,17 +35,31 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
   }
   try {
     const runtimes = await listUserRuntimes(userId);
+    // The person's own ChatGPT is offered only with the switch on, their daemon connected and
+    // their consent active (ADR 0047); anything less lists nothing.
+    const computer = await chatgptComputerOf(userId);
     res.json({
-      runtimes: runtimes.map((runtime) => ({
-        id: runtime.id,
-        label: runtime.label,
-        // The id the picker must send back, spelled by the module that parses
-        // it — so the two halves cannot drift into disagreeing.
-        models: runtime.models.map((model) => ({
-          id: formatUserRuntimeModel(runtime.id, model),
-          name: model,
+      runtimes: [
+        ...runtimes.map((runtime) => ({
+          id: runtime.id,
+          label: runtime.label,
+          // The id the picker must send back, spelled by the module that parses
+          // it — so the two halves cannot drift into disagreeing.
+          models: runtime.models.map((model) => ({
+            id: formatUserRuntimeModel(runtime.id, model),
+            name: model,
+          })),
         })),
-      })),
+        ...(computer === null
+          ? []
+          : [
+              {
+                id: 'chatgpt',
+                label: CHATGPT_COMPUTER_LABEL,
+                models: [{ id: CHATGPT_COMPUTER_MODEL_ID, name: CHATGPT_COMPUTER_LABEL }],
+              },
+            ]),
+      ],
     });
   } catch (error: unknown) {
     log.models.error({ err: error }, 'Failed to list local runtimes');

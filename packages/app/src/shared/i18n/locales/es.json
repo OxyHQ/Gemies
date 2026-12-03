@@ -248,6 +248,28 @@
           "notAllowed": "Esa carpeta no está permitida en ese ordenador. Elige una de abajo o ejecuta `gemies allow <carpeta>` allí.",
           "allowed": "Permitidas en ese ordenador"
         }
+      },
+      "chatgpt": {
+        "title": "ChatGPT (tu ordenador)",
+        "description": "Tu propio plan de ChatGPT responde a tus propios chats mientras el daemon de Gemies funciona en tu ordenador. No se comparte nada con nadie más.",
+        "createLabel": "Conectar ChatGPT",
+        "createHint": "Crea un código de un solo uso y copia un comando para ejecutar en una terminal de tu ordenador. Inicias sesión en ChatGPT allí, nunca aquí.",
+        "create": "Crear código",
+        "copy": "Copiar comando",
+        "copied": "Copiado. Ejecútalo en una terminal de tu ordenador.",
+        "createFailed": "No se pudo crear el código. Inténtalo de nuevo en un minuto.",
+        "commandLabel": "Comando para ejecutar en tu ordenador",
+        "connected": "Conectado",
+        "offline": "Desconectado: el daemon de Gemies no está funcionando en ese ordenador",
+        "consentLabel": "Responder mis chats con ChatGPT",
+        "consentOn": "Activado: mientras el daemon funciona, tus propios chats pueden responderse con tu plan de ChatGPT cuando eliges ChatGPT (tu ordenador). Desactívalo cuando quieras.",
+        "consentOff": "Desactivado: el daemon rechaza los turnos de ChatGPT y Gemies responde con sus modelos habituales.",
+        "consentFailed": "No se pudo cambiar este ajuste. Inténtalo de nuevo en un minuto.",
+        "disconnect": "Desconectar",
+        "disconnectTitle": "¿Desconectar ChatGPT?",
+        "disconnectConfirm": "Ese ordenador dejará de responder tus chats con ChatGPT. Puedes volver a conectarlo con un código nuevo.",
+        "disconnected": "ChatGPT desconectado.",
+        "disconnectFailed": "No se pudo desconectar ChatGPT."
       }
     },
     "assistant": {
