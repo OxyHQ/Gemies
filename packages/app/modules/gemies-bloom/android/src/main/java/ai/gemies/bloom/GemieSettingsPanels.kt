@@ -8,6 +8,9 @@ import bloom.gemies.devicedetails.DeviceInfoRow
 import bloom.gemies.devicedetails.DevicePermissionRow
 import bloom.gemies.devicesoverview.DevicesOverview
 import bloom.gemies.devicesoverview.PhoneRow
+import bloom.gemies.personalizationsettings.PersonalizationPreference
+import bloom.gemies.personalizationsettings.PersonalizationSettings
+import bloom.gemies.personalizationsettings.PreferenceChoice
 import bloom.gemies.proactivesettings.ProactiveSettings
 import org.json.JSONArray
 import org.json.JSONException
@@ -24,6 +27,7 @@ internal object GemieSettingsPanels {
         register("DevicesOverview", ::overview)
         register("DeviceDetails", ::details)
         register("ProactiveSettings", ::proactive)
+        register("PersonalizationSettings", ::personalization)
     }
 
     private fun register(name: String, decode: (JSONObject) -> Panel) {
@@ -103,5 +107,24 @@ private fun proactive(data: JSONObject): Panel {
             limitsLabel = data.optString("limitsLabel"), limitsDescription = data.optString("limitsDescription"),
             enabled = data.optBoolean("enabled"), onChange = { enabled -> send("onChange", enabled.toString()) },
         )
+    }
+}
+
+private fun personalization(data: JSONObject): Panel {
+    val rows = data.getJSONArray("rows").mapRows { row ->
+        PersonalizationPreference(
+            id = row.getString("id"),
+            title = row.getString("title"),
+            description = row.getString("description"),
+            value = row.getString("value"),
+            choices = row.getJSONArray("choices").mapRows { item ->
+                PreferenceChoice(value = item.getString("value"), label = item.getString("label"))
+            },
+        )
+    }
+    return { send ->
+        PersonalizationSettings(rows = rows, onChange = { id, value ->
+            send("onChange", JSONObject().put("id", id).put("value", value).toString())
+        })
     }
 }
