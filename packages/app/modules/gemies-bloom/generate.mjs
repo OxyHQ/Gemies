@@ -14,7 +14,7 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
-for (const name of ['MemorySettings', 'ProactiveSettings']) {
+for (const name of ['MemorySettings', 'ProactiveSettings', 'PersonalizationSettings']) {
   const target = path.join(sources, name);
   mkdirSync(target, { recursive: true });
   cpSync(
