@@ -97,7 +97,7 @@ private struct ExchangeText: UIViewRepresentable {
       let body = BloomTextStyle.step(.body)
       let size = metrics.scaledValue(for: body.size, compatibleWith: traitCollection)
       guard signature != text || fontSize != size || paint != color else { return }
-      let font = UIFont(name: body.family, size: size) ?? UIFont.systemFont(ofSize: size)
+      let font = UIFont(name: body.postScriptName, size: size) ?? UIFont.systemFont(ofSize: size)
       let line = metrics.scaledValue(for: body.lineHeight ?? body.size, compatibleWith: traitCollection)
       let style = NSMutableParagraphStyle()
       style.lineBreakMode = .byWordWrapping
