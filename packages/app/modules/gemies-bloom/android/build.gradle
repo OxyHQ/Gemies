@@ -17,7 +17,7 @@ def bloomPackage = providers.exec {
 }.standardOutput.asText.get().trim()
 def fonts = new File(file(bloomPackage).parentFile, 'src/fonts/assets')
 def bloom = tasks.register('generateBloomIslands', Exec) {
-    inputs.files('../generate.mjs', '../toolchain.mjs', '../Package.bloom')
+    inputs.files('../generate.mjs', '../toolchain.mjs', '../Package.bloom', '../../../package.json')
     inputs.files(['InterVariable.ttf', 'Inter-OFL.txt', 'BlomusModernus-Regular.ttf', 'BlomusModernus-Bold.ttf'].collect { new File(fonts, it) })
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
@@ -55,6 +55,7 @@ tasks.named('generateCodegenSchemaFromJavaScript') { dependsOn(bloom) }
 
 dependencies {
     implementation project(':oxy.so_bloom')
+    implementation project(':oxy.so-bloom-lens-engine')
     implementation('com.facebook.react:react-android')
     implementation('androidx.activity:activity-compose:1.11.0')
     implementation('androidx.compose.foundation:foundation:1.12.1')
