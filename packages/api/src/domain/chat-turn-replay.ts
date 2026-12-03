@@ -87,8 +87,3 @@ export interface TurnReplayMeta {
   /** The error envelope the turn ended with, when it ended in one. */
   readonly error?: Record<string, unknown>;
 }
-
-/** The kill switch for the whole feature: `CHAT_TURN_REPLAY=off`. On otherwise. */
-export function turnReplayEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.CHAT_TURN_REPLAY?.trim().toLowerCase() !== 'off';
-}

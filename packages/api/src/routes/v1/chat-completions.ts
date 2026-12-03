@@ -43,7 +43,6 @@ import {
   TurnControlError,
 } from '../../lib/chat/turn-control.js';
 import type { TurnIdentity } from '../../db/chat/turnControlRepository.js';
-import { turnReplayEnabled } from '../../domain/chat-turn-replay.js';
 import { TurnEventLog } from '../../lib/chat/turn-replay/log.js';
 import { getTurnReplayStore } from '../../lib/chat/turn-replay/store.js';
 import { hostResultWaiter } from '../../lib/chat/host-results.js';
@@ -206,7 +205,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         await control.repository.claim(controlIdentity, requestId);
         observation = control.observer.observe(controlIdentity, requestId, providerAbort);
         state.inferenceAttemptKeys = new Set();
-        if (req.body.stream === true && turnReplayEnabled()) {
+        if (req.body.stream === true) {
           replayLog = new TurnEventLog(
             getTurnReplayStore(),
             controlIdentity.id,

@@ -113,7 +113,7 @@ it ends. A request that sent a `turnId` and `stream: true` therefore makes the s
   - finished: the stored reply as one `alia.snapshot` and `[DONE]`; a failed or stopped turn ends with its
     typed error (`turn_cancelled` for a Stop) instead.
 
-  A turn with no buffer (a group room, the feature off) is `404 turn_replay_unavailable`. Reconnects are
+  A turn with no buffer (a group room, or one whose buffer expired) is `404 turn_replay_unavailable`. Reconnects are
   limited to 60 a minute per person.
 - **Across instances.** The resuming instance subscribes before it reads the buffer and skips by number,
   so a frame is delivered once; a frame whose live message was lost (pub/sub is at-most-once) is read
@@ -126,9 +126,6 @@ it ends. A request that sent a `turnId` and `stream: true` therefore makes the s
   any) followed by the frames it stands for, so applying one twice leaves the same message. The turn is
   only failed once the resume is refused or exhausted, and then exactly as a cut stream always was
   (`hasUsableStreamOutput` decides whether it kept an answer).
-
-`CHAT_TURN_REPLAY=off` stops new turns from recording frames (a kill switch; on by default). Frames
-already numbered are unaffected, and a turn without a buffer answers a resume as above.
 
 **Steps per turn.** A turn's tool loop stops after 5 model steps and 15 tool calls
 (`CHAT_TURN_STEP_BOUNDS`, `lib/chat/model-config.ts`); a turn whose host declares a tool that
