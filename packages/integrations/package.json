@@ -18,7 +18,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@oxy.so/bloom": "24.3.0",
-    "@oxy.so/core": "7.73.0",
+    "@oxy.so/core": "7.74.1",
     "@oxy.so/db": "^1.5.0",
     "@oxy.so/telemetry": "^2.2.0",
     "@whiskeysockets/baileys": "~6.7.23",
