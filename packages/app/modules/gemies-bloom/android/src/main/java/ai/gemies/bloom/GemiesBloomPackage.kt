@@ -17,6 +17,7 @@ private class GemiesBloomCapabilities(context: ReactApplicationContext) : ReactC
     override fun getConstants(): Map<String, Any> =
         mapOf(
             "composerSuggestionsVersion" to if (IslandRegistry.islands.containsKey("ComposerSuggestions")) 1 else 0,
+            "catalogueShelfVersion" to 2,
             "islandNames" to IslandRegistry.islands.keys.toList(),
         )
 }
@@ -28,7 +29,7 @@ class GemiesBloomPackage : BaseReactPackage() {
         if (name == "GemiesBloom") GemiesBloomCapabilities(reactContext) else islands.getModule(name, reactContext)
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<in Nothing, in Nothing>> =
-        islands.createViewManagers(reactContext)
+        islands.createViewManagers(reactContext) + SkillShelfManager()
 
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
         islands.getReactModuleInfoProvider().getReactModuleInfos() +

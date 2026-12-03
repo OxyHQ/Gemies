@@ -1,4 +1,4 @@
-import { SkillImportSource } from '@/features/skills/ui/skill-import-source';
+import { SkillWebViewsSource } from '@/features/skills/ui/skill-web-views-source';
 import { ComposerSuggestionsDOMProvider } from '@gemies/sdk/composer-suggestions-provider';
 import {
   createBubbleGroupSource,
@@ -10,10 +10,10 @@ const views = createBubbleGroupSource(() => import('./compiled/bloom-web-views.w
 
 export function BloomWebViews({ children }: PropsWithChildren) {
   return (
-    <SkillImportSource.Provider value={views.load}>
+    <SkillWebViewsSource.Provider value={views.load}>
       <ComposerSuggestionsDOMProvider value={views.load}>
         <MessageBubbleGroupDOMProvider value={views}>{children}</MessageBubbleGroupDOMProvider>
       </ComposerSuggestionsDOMProvider>
-    </SkillImportSource.Provider>
+    </SkillWebViewsSource.Provider>
   );
 }
