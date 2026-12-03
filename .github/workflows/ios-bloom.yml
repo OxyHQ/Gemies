@@ -5,6 +5,7 @@ on:
       - packages/app/modules/gemies-bloom-ios/**
       - packages/app/modules/gemies-bloom/toolchain.mjs
       - packages/app/scripts/ios/simulator-smoke.sh
+      - packages/app/fixtures/ios/startup/**
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
@@ -65,6 +66,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/Gemies-xcodebuild.log" \
             | awk '/SwiftEmitModule |PhaseScriptExecution |error:|Undefined symbols|BUILD (SUCCEEDED|FAILED)/ { print; fflush() }'
+          command -v xcodegen || brew install xcodegen
           scripts/ios/simulator-smoke.sh "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
       - name: Save failed Xcode output
         if: failure()

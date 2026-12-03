@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Start the installed release as a normal user and retain simulator diagnostics on failure.
 set -euo pipefail
+project=$(cd "$(dirname "$0")/../../fixtures/ios/startup" && pwd)
 device=$1
 product=$2
 evidence=$3
 mkdir -p "$evidence"
+evidence=$(cd "$evidence" && pwd)
+work=
 bundle=$(/usr/libexec/PlistBuddy -c 'Print:CFBundleIdentifier' "$product/Info.plist")
 diagnose() {
   result=$?
@@ -21,11 +24,12 @@ diagnose() {
     tail -40 "$evidence/stderr.log" 2>/dev/null || true
     rg --max-count 8 --max-columns 650 -i 'fatal|abort|uncaught|library not loaded|javascript exception' "$evidence/system.log" || true
   fi
+  if [[ -n "$work" ]]; then rm -rf "$work"; fi
   return "$result"
 }
 trap diagnose EXIT
 xcrun simctl install "$device" "$product"
-launch=$(xcrun simctl launch --stdout="$evidence/stdout.log" --stderr="$evidence/stderr.log" "$device" "$bundle")
+launch=$(xcrun simctl launch --stdout="$evidence/stdout.log" --stderr="$evidence/stderr.log" "$device" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US)
 pid=${launch##*: }
 for observation in 1 2 3 4 5; do
   sleep 2
@@ -35,3 +39,17 @@ for observation in 1 2 3 4 5; do
   fi
 done
 xcrun simctl io "$device" screenshot "$evidence/iphone.png"
+# The native process can survive a JS render failure. Inspect the original
+# Release bundle's visible welcome action on this fresh, signed-out simulator.
+work=$(mktemp -d "${TMPDIR:-/tmp}/gemies-home.XXXXXXXX")
+cp -R "$project/App" "$project/UITests" "$project/project.yml" "$work/"
+cd "$work"
+xcodegen generate --quiet
+if ! xcodebuild test -quiet -scheme StartupProbe -project StartupProbe.xcodeproj \
+    -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+    -resultBundlePath "$evidence/Startup.xcresult"; then
+  if [[ -d "$evidence/Startup.xcresult" ]]; then
+    xcrun xcresulttool get test-results tests --path "$evidence/Startup.xcresult" --compact
+  fi
+  exit 1
+fi
