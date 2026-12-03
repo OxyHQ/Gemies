@@ -1,10 +1,11 @@
-import { ContactMessage, PollMessage } from '@oxy.so/bloom/message-media';
+import { ContactMessage } from '@oxy.so/bloom/message-media';
 import { toast } from '@oxy.so/bloom/toast';
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { contactDestinations, placeDestination } from '../../lib/chat-card-destinations';
 import { useLabels } from '../../lib/labels';
 import type { ChatMessageMedia, ChatPoll } from '../../runtime/types';
+import { ChatPollCard } from './ChatPollCard';
 import { ChatLocationCard } from './ChatLocationCard';
 
 type Paint = { tone: 'incoming' | 'outgoing'; onColor?: string };
@@ -14,21 +15,26 @@ export type PollVote = (
   conversationId?: string,
 ) => void | Promise<void>;
 
-function MessagePoll({
+type VoteProps = { messageId?: string; conversationId?: string; onVote?: PollVote };
+
+// Streaming writes elsewhere in the thread should preserve focus in a ballot.
+const MessagePoll = memo(function MessagePoll({
   poll,
-  vote,
+  onVote,
+  messageId,
+  conversationId,
   ...paint
-}: { poll: ChatPoll; vote?: (choice: string | null) => void | Promise<void> } & Paint) {
+}: { poll: ChatPoll } & VoteProps & Paint) {
   const { t } = useLabels();
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
   const voted = poll.options.some((o) => o.selected);
   const commit = async (choice: string | null) => {
-    if (!vote || lock.current) return;
+    if (!messageId || !onVote || lock.current) return;
     lock.current = true;
     setSaving(true);
     try {
-      await vote(choice);
+      await onVote(messageId, choice, conversationId);
     } catch {
       toast.error(t('chat.poll.voteFailed'));
     } finally {
@@ -37,35 +43,27 @@ function MessagePoll({
     }
   };
   return (
-    <PollMessage
+    <ChatPollCard
       {...paint}
       question={poll.question}
-      options={poll.options.map((option) => ({ ...option, selected: option.selected === true }))}
+      options={poll.options}
       busy={saving}
-      voted={voted}
-      showResults={!vote}
-      onVote={
-        vote && !saving
-          ? ([id]) => {
-              if (id) void commit(id);
-            }
-          : undefined
-      }
-      onViewResults={voted && vote ? () => void commit(null) : undefined}
-      viewResultsLabel={t('chat.poll.removeVote')}
-      testID="gemie-poll"
+      results={voted || !onVote}
+      onVote={onVote ? commit : undefined}
+      undoLabel={voted && onVote ? t('chat.poll.removeVote') : ''}
+      hint={t('chat.poll.hint')}
+      formatCount={(count) => t('chat.poll.count', { count })}
     />
   );
-}
+});
 
 export function TurnRichMedia({
   parts,
+  messageId,
+  conversationId,
   onVote,
   ...paint
-}: {
-  parts: ChatMessageMedia[];
-  onVote?: (choice: string | null) => void | Promise<void>;
-} & Paint) {
+}: { parts: ChatMessageMedia[] } & VoteProps & Paint) {
   const { t } = useLabels();
   const open = (uri: string) => {
     void Linking.openURL(uri).catch(() => toast.error(t('chat.attachment.unavailable')));
@@ -75,7 +73,16 @@ export function TurnRichMedia({
       {parts.map((part, i) => {
         switch (part.type) {
           case 'poll':
-            return <MessagePoll key={i} poll={part} vote={onVote} {...paint} />;
+            return (
+              <MessagePoll
+                key={i}
+                poll={part}
+                messageId={messageId}
+                conversationId={conversationId}
+                onVote={onVote}
+                {...paint}
+              />
+            );
           case 'location': {
             const label = t('composer.rich.location');
             const title = part.title ?? label;
