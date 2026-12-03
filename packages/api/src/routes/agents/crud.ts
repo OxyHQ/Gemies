@@ -9,7 +9,24 @@ import { Router } from 'express';
 import { authenticateToken, optionalAuth } from '../../middleware/auth.js';
 import { getDb } from '../../db/index.js';
 import {
+  CommandKeyReuseError,
+  commitWithReceipt,
+  readCommandReceipt,
+  type CommandKey,
+} from '../../db/coordination/commandReceiptRepository.js';
+import {
+  COMMAND_ID_HEADER,
+  InvalidCommandIdError,
+  COMMAND_REPLAY_HEADER,
+  parseCommandId,
+  type CommandReceipt,
+  type CommandReceiptKind,
+} from '../../domain/command-receipts.js';
+import { createHash } from 'node:crypto';
+import {
   createAgent,
+  type AgentRecord,
+  type CreateAgentInput,
   deleteAgent,
   findAgentById,
   withoutInternalAgentBindings,
@@ -517,6 +534,38 @@ const createAgentSchema = z
   })
   .strict();
 
+/**
+ * The command a request is, when the client named it with an `Idempotency-Key`; null when it did
+ * not, and the route behaves exactly as before. A malformed key is refused rather than ignored: a
+ * client that believes its retries are safe and is not is the worse failure.
+ */
+function commandKeyOf(req: Request, kind: CommandReceiptKind): CommandKey | null {
+  const header = req.header(COMMAND_ID_HEADER);
+  if (header === undefined) return null;
+  const commandId = parseCommandId(header);
+  if (commandId === null || !req.user?.id) throw new InvalidCommandIdError();
+  return {
+    scope: `user:${req.user.id}`,
+    commandId,
+    kind,
+    fingerprint: createHash('sha256')
+      .update(JSON.stringify(req.body ?? null))
+      .digest('hex'),
+  };
+}
+
+/** The original answer to a gemie creation this request repeats: the gemie it made. */
+async function answerReplayedAgent(res: Response, receipt: CommandReceipt): Promise<void> {
+  res.setHeader(COMMAND_REPLAY_HEADER, 'true');
+  const agentId = typeof receipt.result.agentId === 'string' ? receipt.result.agentId : null;
+  const agent = agentId === null ? null : await findAgentById(getDb(), agentId);
+  if (!agent) {
+    res.status(410).json({ error: 'The gemie this request created no longer exists' });
+    return;
+  }
+  res.status(201).json({ agent: await attachAgentIdentity(withoutInternalAgentBindings(agent)) });
+}
+
 // POST /agents - create agent
 router.post('/', authenticateToken, async (req: Request, res: Response) => {
   try {
@@ -525,6 +574,18 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
     }
 
     const data = createAgentSchema.parse(req.body);
+
+    /**
+     * A retry of the same action (the client reuses its `Idempotency-Key`) answers with the gemie the
+     * first attempt made instead of making another. Looked up before anything else runs, so a replay
+     * calls nobody; the write below is what guarantees it when two attempts race (ADR 0049).
+     */
+    const command = commandKeyOf(req, 'agent.create');
+    if (command) {
+      const earlier = await readCommandReceipt(getDb(), command);
+      if (earlier) return answerReplayedAgent(res, earlier);
+    }
+
     const modelRefusal = await refuseUnknownModel(data.modelId);
     if (modelRefusal) return res.status(400).json(modelRefusal);
 
@@ -562,7 +623,7 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       }
     }
 
-    const agent = await createAgent(getDb(), {
+    const agentInput: CreateAgentInput = {
       identity: { source: 'oxy', oxyAccountId: data.oxyAccountId },
       ownerOxyAccountId: verdict.ownerAccountId,
       character,
@@ -588,7 +649,19 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       ...(data.modelId !== undefined && { modelId: data.modelId }),
       ...(data.archetype !== undefined && { archetype: data.archetype }),
       ...(data.archetypeConfig !== undefined && { archetypeConfig: data.archetypeConfig }),
-    });
+    };
+    let agent: AgentRecord;
+    if (command) {
+      const outcome = await commitWithReceipt(getDb(), command, async (tx) => {
+        const created = await createAgent(tx, agentInput);
+        return { status: 'accepted', result: { agentId: created._id }, value: created };
+      });
+      // Two attempts raced and the other committed first: answer with its gemie, run nothing more.
+      if (outcome.replayed) return answerReplayedAgent(res, outcome.receipt);
+      agent = outcome.value;
+    } else {
+      agent = await createAgent(getDb(), agentInput);
+    }
 
     if (agent.ownerOxyAccountId === req.user.id) {
       await establishAgentWork(agent._id, req.user.id).catch((err) =>
@@ -600,6 +673,15 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Invalid input', details: error.issues });
+    }
+    if (error instanceof InvalidCommandIdError) {
+      return res.status(400).json({ error: 'Invalid Idempotency-Key' });
+    }
+    if (error instanceof CommandKeyReuseError) {
+      // The same key for a different request: neither run it nor answer it with the other's result.
+      return res
+        .status(422)
+        .json({ error: 'Idempotency-Key was already used for another request' });
     }
     log.agents.error({ err: error }, 'Error creating agent');
     res.status(500).json({ error: 'Failed to create agent' });

@@ -817,6 +817,9 @@ export function useConversationStream({
             ...appAssertion,
             Accept: 'text/event-stream',
             'Content-Type': 'application/json',
+            // This action's id, the one the turn is named by: a request that reaches the server
+            // twice (a replay after a token refresh, a network retry) starts the turn once.
+            'Idempotency-Key': turnControl.id,
             ...(deviceInfo === undefined ? {} : { 'X-Device-Info': JSON.stringify(deviceInfo) }),
           },
           body: JSON.stringify({
@@ -942,7 +945,13 @@ export function useConversationStream({
           throw new Error(errorMessage);
         }
 
-        if (!response.body) {
+        // The server already has this very turn: this request reached it twice, and it ran nothing
+        // again (ADR 0049). The answer is the first request's, so it is read by resuming that turn
+        // rather than from this response, which carries only its receipt.
+        const replayed = response.headers.get('Idempotency-Replayed') === 'true';
+        if (replayed) {
+          await response.body?.cancel();
+        } else if (!response.body) {
           throw new Error('No response received from server');
         }
         setComposerPhase('streaming');
@@ -967,7 +976,7 @@ export function useConversationStream({
         const turnId = turnControl.id;
         const client = linked.client;
         const source = createResumableFrameSource({
-          response,
+          response: replayed ? null : response,
           signal: controller.signal,
           reconnect: async (cursor, signal) =>
             client.requestAuthenticatedResponse({
@@ -992,6 +1001,16 @@ export function useConversationStream({
           if (next.done) {
             // Flush any remaining batched content before checking
             flushPendingUpdates();
+
+            // A turn the server already had, whose stream cannot be followed to its end (a group
+            // room has none to resume). The message did reach the server, so it is kept and offered
+            // no Retry, which would send it a second time.
+            if (replayed && !sawTerminal) {
+              setError(
+                new Error('This message was already received; its answer will appear here.'),
+              );
+              return keepFailedTurn(false);
+            }
 
             // The server answered with a stand-in, or with nothing usable at
             // all: the turn stays, with the error under it. (With real output

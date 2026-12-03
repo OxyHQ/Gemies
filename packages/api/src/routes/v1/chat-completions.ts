@@ -46,6 +46,7 @@ import type { TurnIdentity } from '../../db/chat/turnControlRepository.js';
 import { TurnEventLog } from '../../lib/chat/turn-replay/log.js';
 import { getTurnReplayStore } from '../../lib/chat/turn-replay/store.js';
 import { hostResultWaiter } from '../../lib/chat/host-results.js';
+import { admitChatTurn, answerReplayedTurn } from '../../lib/chat/turn-receipt.js';
 import {
   recordChatInferenceAttempt,
   requestCreditReconciliation,
@@ -202,7 +203,14 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       try {
         controlIdentity = await turnIdentity(req, req.body.turnId);
         const control = chatTurnControl();
-        await control.repository.claim(controlIdentity, requestId);
+        // The claim and the command receipt commit together; a duplicate runs nothing.
+        const admission = await admitChatTurn(req, control.repository, controlIdentity, requestId);
+        if (admission.replayed) {
+          // Not this request's turn: it neither owns nor finalizes the one the receipt names.
+          controlIdentity = undefined;
+          answerReplayedTurn(res, admission.answer);
+          return;
+        }
         observation = control.observer.observe(controlIdentity, requestId, providerAbort);
         state.inferenceAttemptKeys = new Set();
         if (req.body.stream === true) {

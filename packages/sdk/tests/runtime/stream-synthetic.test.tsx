@@ -42,7 +42,13 @@ const stream = vi.hoisted(() => ({
       },
     });
     const status = harness.statuses.shift() ?? 200;
-    return { ok: status >= 200 && status < 300, status, statusText: '', body };
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      statusText: '',
+      headers: new Headers(),
+      body,
+    };
   },
 }));
 

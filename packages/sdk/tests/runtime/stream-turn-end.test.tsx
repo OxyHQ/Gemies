@@ -46,7 +46,7 @@ const stream = vi.hoisted(() => ({
         /* already closed */
       }
     });
-    return { ok: true, status: 200, body };
+    return { ok: true, status: 200, headers: new Headers(), body };
   },
 }));
 

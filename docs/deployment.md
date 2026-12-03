@@ -328,6 +328,25 @@ healthy and still receives traffic. Moving the target group to `/health/ready` i
   that positive marker with the existing capability-loading and Kaana-inference failure
   chokepoints. It creates no synthetic inference: silence is unknown, never success.
 
+### The effect outbox (`EFFECT_OUTBOX_ENABLED`, off by default)
+
+ADR 0049. Command receipts are always on: a retried turn start or `POST /agents` with the same
+client id returns the original result. The transactional effect outbox is not. It is a code default,
+`EFFECT_OUTBOX_ENABLED` in `packages/api/src/lib/effects/config.ts` (not an environment variable),
+and it is `false`: a finished turn settles its credits and sends its notification inline, as before.
+To turn it on, change that constant in a PR and let it deploy:
+
+1. The image carrying migration `0192` must already be live; every task runs the worker,
+   which is harmless with no rows.
+2. After the flip, watch `Effect outbox batch complete` and `Effect dead-lettered` in the logs;
+   `effect_outbox` rows with `status = 'done'` are the proof. With it on,
+   `alia_usage.credits_remaining` is `null`: the balance arrives in the credits-changed event once
+   the worker settles.
+3. A `dead_letter` row is an effect that will not happen without a person: read its `last_error`,
+   fix the cause, and set `status = 'pending', attempts = 0, available_at = now()` to run it again.
+
+Flipping it back is safe at any time: the worker keeps draining rows already written.
+
 ### Auditing a change to plan configuration
 
 Alia keeps no model configuration: models come from Oxy's catalogue and
