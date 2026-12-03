@@ -660,6 +660,13 @@ upstream rate limit, billing refusal or credential failure is not the caller's
 limit, plan or session. Nothing is persisted, no title is written, and the
 reservation is refunded by the handler's single release point.
 
+A usage limit with a known reset time ([ADR 0051](./adr/0051-turn-settlement-and-usage-limit-recovery.md))
+adds `resetsAt` (ISO 8601), `autoResume`, `suggestedAction: "wait"` and `details.limitType` to the
+envelope: `usage_window` on the plan window's `rate_limit_error`, `provider_usage` when the
+inference edge says when its limit resets (`type` stays `server_error`). The reset time is stored per
+conversation; `autoResume: true` means the server kept the message and will answer it, which happens
+only while `USAGE_LIMIT_AUTO_RESUME_ENABLED` is on (off).
+
 Before output, the route used to answer with an ordinary assistant message —
 "all models are currently busy" (or Spanish, sniffed from the message) — ending
 in `finish_reason: "stop"`, flagged only by `alia_meta.synthetic`. Every client

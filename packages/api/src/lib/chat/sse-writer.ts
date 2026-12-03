@@ -55,7 +55,9 @@ export class SSEWriter {
    * started sets all of them: whether sending it again is worth it, when, and
    * the run id. `traceId`, the id support traces any error by, is on every one
    * of a traced response; `reference` stays the mark of a turn that failed,
-   * which is how clients tell it from a refusal whose message to show.
+   * which is how clients tell it from a refusal whose message to show. A usage
+   * limit also carries `details`, `suggestedAction`, `resetsAt` and
+   * `autoResume`, written only when given too.
    */
   writeError(errorPayload: Record<string, unknown>): void {
     const openAIError = {
@@ -72,6 +74,17 @@ export class SSEWriter {
           : {}),
         ...(typeof errorPayload.reference === 'string'
           ? { reference: errorPayload.reference }
+          : {}),
+        // What a limit to wait out says about itself; the client's usage-limit dialog reads these.
+        ...(typeof errorPayload.suggestedAction === 'string'
+          ? { suggestedAction: errorPayload.suggestedAction }
+          : {}),
+        ...(errorPayload.details && typeof errorPayload.details === 'object'
+          ? { details: errorPayload.details }
+          : {}),
+        ...(typeof errorPayload.resetsAt === 'string' ? { resetsAt: errorPayload.resetsAt } : {}),
+        ...(typeof errorPayload.autoResume === 'boolean'
+          ? { autoResume: errorPayload.autoResume }
           : {}),
         ...(typeof errorPayload.traceId === 'string' ? { traceId: errorPayload.traceId } : {}),
       }),

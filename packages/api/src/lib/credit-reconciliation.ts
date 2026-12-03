@@ -63,9 +63,11 @@ export async function recordChatInferenceAttempt(
         systemPromptTokens,
         nextAttemptAt: sql`now() + interval '2 minutes'`,
       })
+      // The admission already scheduled the hold (`recoverAfterMs`); a dispatch brings that
+      // forward and records what the prompt costs.
       .onConflictDoUpdate({
         target: creditReconciliations.operationId,
-        set: { nextAttemptAt: sql`now() + interval '2 minutes'` },
+        set: { systemPromptTokens, nextAttemptAt: sql`now() + interval '2 minutes'` },
       });
   });
 }

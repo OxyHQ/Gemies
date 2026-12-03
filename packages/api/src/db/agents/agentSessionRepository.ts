@@ -1051,3 +1051,33 @@ export async function failExhaustedAgentSessionRun(
     .returning();
   return row ? { id: row.id, creditReservation: toCreditReservation(row) } : null;
 }
+
+/**
+ * Fail the chat turns whose request died: `running` with a chat lease that lapsed long ago. The
+ * next admission of that agent does the same for one person; this settles the ones nobody sends to
+ * again. One conditional UPDATE, safe on every instance. The grace outlives the longest request
+ * (an external agent's turn), which does not renew its two-minute lease and settles itself.
+ */
+export async function failAbandonedChatSessions(
+  db: Executor,
+  graceMs: number,
+  now: Date = new Date(),
+): Promise<number> {
+  const rows = await db
+    .update(agentSessions)
+    .set({
+      status: 'failed',
+      result: 'The chat request owning this turn ended before settlement',
+      chatLeaseExpiresAt: null,
+      statsCompletedAt: now,
+    })
+    .where(
+      and(
+        eq(agentSessions.status, 'running'),
+        noParkedApproval(),
+        lt(agentSessions.chatLeaseExpiresAt, new Date(now.getTime() - graceMs)),
+      ),
+    )
+    .returning({ id: agentSessions.id });
+  return rows.length;
+}

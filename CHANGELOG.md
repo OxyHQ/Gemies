@@ -4,6 +4,21 @@ All notable changes to Alia are documented here.
 
 ## [2026-12-03]
 
+### Fixed
+
+- Every way a chat turn ends now settles once (ADR 0051): a hold whose process died is reconciled,
+  a group or external-agent turn gets its terminal control state, an external agent is no longer cut
+  at 80 s, a Stop on it ends as stopped, a failed deep research is a failed turn refunded once, and
+  abandoned agent chat sessions are failed.
+- The usage-window refusal keeps its `details` on the stream, so the app shows the usage-limit
+  dialog for it.
+
+### Added
+
+- Usage limits with a reset time are stored and told to the client (`resetsAt`), including a model
+  provider's. Automatic resume after the reset is built behind a code default, off. Migration for
+  `usage_limit_waits`; `@gemies/sdk` 10.13.0.
+
 ### Added
 
 - Credit packs sold by Oxy through Peable, in euros with VAT included, on the web only, on sale

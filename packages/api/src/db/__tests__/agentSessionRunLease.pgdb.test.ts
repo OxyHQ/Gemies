@@ -7,6 +7,7 @@ import { createAgent } from '../agents/agentRepository';
 import {
   claimAgentSessionRun,
   createAgentSession,
+  failAbandonedChatSessions,
   failExhaustedAgentSessionRun,
   listLapsedAgentSessionRuns,
   releaseAgentSessionRunLease,
@@ -162,5 +163,24 @@ describe('holding and losing a run', () => {
     expect([first, second].filter(Boolean)).toHaveLength(1);
     const [row] = await db.select().from(agentSessions).where(eq(agentSessions.id, session._id));
     expect(row?.status).toBe('failed');
+  });
+});
+
+describe('a chat turn whose request died', () => {
+  it('is failed once its lease lapsed past the grace, and only then', async () => {
+    const abandoned = await seedSession({
+      status: 'running',
+      chatLeaseExpiresAt: later(-20 * 60_000),
+    });
+    const justLapsed = await seedSession({ status: 'running', chatLeaseExpiresAt: later(-1000) });
+    const background = await seedSession({ status: 'running' });
+    const status = async (id: string) =>
+      (await db.select().from(agentSessions).where(eq(agentSessions.id, id)))[0]?.status;
+
+    await failAbandonedChatSessions(db, 15 * 60_000);
+    expect(await status(abandoned._id)).toBe('failed');
+    expect(await status(justLapsed._id)).toBe('running');
+    expect(await status(background._id)).toBe('running');
+    expect(await failAbandonedChatSessions(db, 15 * 60_000)).toBe(0);
   });
 });

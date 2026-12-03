@@ -58,12 +58,22 @@ import {
   retireTerminalCreditReconciliation,
 } from '../../lib/credit-reconciliation.js';
 import { isExternalAgent } from '../../lib/external-agents/turn.js';
+import { EXTERNAL_TURN_TIMEOUT_MS } from '../../domain/external-agent.js';
 import { serveExternalDirectTurn } from '../../lib/external-agents/direct-turn.js';
 import {
   AgentTurnCoordinator,
   type CoordinatedAgentTurn,
 } from '../../lib/agent/agent-turn-coordinator.js';
 import { turnOwnerId } from '../../lib/chat/turn-owner.js';
+import { PROVIDER_USAGE_LIMIT_TYPE } from '../../domain/usage-limit.js';
+import { providerUsageResetsAt } from '../../lib/usage-limit/classify.js';
+import {
+  noteUsageLimit,
+  releaseUsageLimitWait,
+  type LimitedTurn,
+  type ResumableTurnShape,
+  type UsageLimitNotice,
+} from '../../lib/usage-limit/record.js';
 import { startActorActivity, type ActorActivity } from '../../lib/realtime/activity.js';
 import { agentPromptName } from '../../lib/agent-identity.js';
 import { startSpan } from '../../lib/observability/spans.js';
@@ -137,24 +147,56 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
    * limit. The message is the code's fixed product text — never the upstream's
    * words, which can name the serving operator or carry its SQL. Nothing is
    * persisted and the reservation is refunded by the release point below.
+   *
+   * A usage limit with a reset time (ADR 0051) says so on the same envelope:
+   * `details.limitType`, `resetsAt`, `autoResume` and the seconds to wait.
    */
-  const failTurn = (failure: AliaError): void => {
+  const failTurn = (failure: AliaError, limit?: UsageLimitNotice): void => {
     if (res.writableEnded) return;
+    const retryAfter = limit
+      ? Math.max(1, Math.ceil((Date.parse(limit.resetsAt) - Date.now()) / 1000))
+      : failure.retryAfter;
     const envelope = {
       message: failure.userMessage,
       type: 'server_error',
       param: null,
       code: failure.code,
-      retryable: failure.retryable,
-      ...(failure.retryAfter === undefined ? {} : { retryAfter: failure.retryAfter }),
+      retryable: limit ? true : failure.retryable,
+      ...(retryAfter === undefined ? {} : { retryAfter }),
+      ...(limit
+        ? {
+            ...limit,
+            suggestedAction: 'wait',
+            details: { limitType: PROVIDER_USAGE_LIMIT_TYPE },
+          }
+        : {}),
       reference: requestId,
     };
     if (res.headersSent) {
       sse.writeError(envelope);
       return;
     }
-    if (failure.retryAfter !== undefined) res.setHeader('Retry-After', String(failure.retryAfter));
-    res.status(failure.retryable ? 503 : 500).json({ error: envelope });
+    if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
+    res.status(envelope.retryable ? 503 : 500).json({ error: envelope });
+  };
+
+  /** The turn once its context is built: what a usage limit it meets is recorded from. */
+  let limited: Omit<LimitedTurn, 'source' | 'resetsAt' | 'shape'> | undefined;
+  /** The provider's usage limit behind `error`, recorded; `shape` only when nothing was produced. */
+  const noteProviderLimit = async (
+    error: unknown,
+    shape?: ResumableTurnShape,
+  ): Promise<UsageLimitNotice | undefined> => {
+    const resetsAt = providerUsageResetsAt(error);
+    if (resetsAt === null) return undefined;
+    // A caller that is not a person in their own session is told the time; nothing is stored.
+    if (limited === undefined) return { resetsAt: resetsAt.toISOString(), autoResume: false };
+    return noteUsageLimit({
+      ...limited,
+      source: 'provider',
+      resetsAt,
+      ...(shape ? { shape } : {}),
+    });
   };
 
   // Global request timeout guard — send a proper error BEFORE DO's gateway timeout (~120s)
@@ -243,6 +285,11 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     }
 
     if (req.body?.stream === true) deltas = coalesceDeltas(res);
+
+    // This is the conversation's newest turn: one waiting out a usage limit there is not answered.
+    if (req.user?.id && !req.serviceApp && typeof req.body?.conversationId === 'string') {
+      await releaseUsageLimitWait(req.user.id, req.body.conversationId);
+    }
 
     /**
      * A GROUP conversation is answered by its members, not by Alia, in a room that outlives this
@@ -377,7 +424,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
     // ── Deep Research Mode ──
     if (deepResearch && req.user?.id) {
-      const handled = await handleDeepResearch({
+      const research = await handleDeepResearch({
         res,
         requestId,
         modelId: state.modelId,
@@ -402,10 +449,20 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
             }
           : undefined,
       });
-      if (handled) {
-        completed = !providerAbort.signal.aborted;
+      if (research !== 'skipped') {
+        completed = research === 'completed' && !providerAbort.signal.aborted;
         return;
       }
+    }
+
+    if (isDirectUserSession && req.user?.id) {
+      limited = {
+        oxyUserId: req.user.id,
+        conversationId,
+        agentId: linkedAgent._id,
+        assistantMessageId,
+        messages,
+      };
     }
 
     // The turn's attachments: the gates of a gemie it writes to apply to them (`sendMessage`).
@@ -499,6 +556,14 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       (await isExternalAgent(linkedAgent._id))
     ) {
       clearTimeout(globalTimer);
+      if (controlIdentity) {
+        // Its own deadline, not the hosted request's 80 s, plus time to store the answer.
+        await chatTurnControl().repository.extend(
+          controlIdentity,
+          requestId,
+          EXTERNAL_TURN_TIMEOUT_MS + 60_000,
+        );
+      }
       let externalFailure: string | undefined;
       const answered = await serveExternalDirectTurn({
         onFailure: (message) => {
@@ -798,7 +863,21 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
       'Inference failed before any output, answering with a typed error',
     );
     clearTimeout(globalTimer);
-    failTurn(loopResult.error);
+    failTurn(
+      loopResult.error,
+      await noteProviderLimit(loopResult.error, {
+        stream: body.stream === true,
+        deepResearch: false,
+        voice: responseMode === 'voice',
+        personalization,
+        boundToRequest:
+          host !== undefined ||
+          Boolean(mcpServerId) ||
+          (Array.isArray(body.skillIds) && body.skillIds.length > 0) ||
+          Array.isArray(body.tools) ||
+          ctx.creditsFallback,
+      }),
+    );
     await coordinatedTurn?.fail(new Error('All inference attempts were exhausted'));
     return; // Handled — do not fall to outer catch
   } catch (e: unknown) {
@@ -847,8 +926,13 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         if (res.headersSent) sse.writeError(error);
         else res.status(409).json({ error });
       }
-    } else failTurn(aliaError);
+    } else {
+      // Output may already be out: the reset time is told, and the turn is not run again.
+      failTurn(aliaError, await noteProviderLimit(e));
+    }
   } finally {
+    // Whatever path ended the request, nothing keeps writing to its response.
+    sse.stopKeepAlive();
     activity?.end();
     await releaseActivity?.().catch(() =>
       log.v1.warn({ requestId }, 'Conversation activity cleanup failed'),

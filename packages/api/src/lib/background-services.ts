@@ -45,6 +45,7 @@ import {
 } from './channels/reply-dispatcher.js';
 import { startAgentRunReaper, stopAgentRunReaper } from './agent/run-reaper.js';
 import { startEffectWorker, stopEffectWorker } from './effects/worker.js';
+import { startUsageLimitResumeWorker, stopUsageLimitResumeWorker } from './usage-limit/worker.js';
 import { initTaskQueue, shutdownTaskQueue, startWorker } from './task-queue.js';
 import {
   initAliaTaskQueue,
@@ -117,6 +118,9 @@ export function startBackgroundServices(): void {
   // claimed with SKIP LOCKED under a lease. Always started, so rows written before the flag was
   // turned off still drain.
   startEffectWorker();
+  // Answer turns whose usage limit reset (ADR 0051). Row leases, not leader-gated; starts nothing
+  // while its code switch is off.
+  startUsageLimitResumeWorker();
   // Keep the shared skill catalogue in step with the repositories it is synced
   // from. Leader-gated, because it writes rows every account reads.
   startSkillRegistrySync();
@@ -157,6 +161,7 @@ export async function stopBackgroundServices(): Promise<void> {
   stopCreditPackSweep();
   await stopChannelReplyDispatcher();
   await stopEffectWorker();
+  await stopUsageLimitResumeWorker();
 
   // Close task queue (drains in-flight jobs)
   await shutdownTaskQueue();

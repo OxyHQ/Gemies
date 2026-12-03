@@ -118,6 +118,22 @@ afterEach(() => {
 });
 
 describe('serveExternalDirectTurn', () => {
+  it('ends a stopped turn as stopped, not as the agent failing, and stores nothing', async () => {
+    const stop = new AbortController();
+    const reason = new Error('turn_cancelled');
+    state.run.mockImplementation(async () => {
+      stop.abort(reason);
+      return { response: '', tokensUsed: 0, creditsCharged: 0, error: 'Aborted' };
+    });
+    const onFailure = vi.fn();
+    await expect(serve(fakeResponse(), { signal: stop.signal, onFailure })).rejects.toBe(reason);
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(sse.writeError).not.toHaveBeenCalled();
+    expect(state.save).not.toHaveBeenCalled();
+    expect(sse.stopKeepAlive).toHaveBeenCalled();
+    expect(state.approvals.close).toHaveBeenCalled();
+  });
+
   it('hands the session’s folder and terminal session to the turn', async () => {
     state.session = { cwd: '/home/ana/app', cliSessionId: 'terminal-session-1' };
     call([]);

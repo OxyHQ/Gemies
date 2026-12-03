@@ -134,6 +134,30 @@ export function turnControlRepository(db: ApiDatabase) {
         .returning({ id: chatTurnControls.id });
       if (!rows.length) throw new TurnControlError('turn_cancelled');
     },
+    /**
+     * Give a running turn longer than the request's own deadline: an external agent answers from
+     * the person's computer and may take minutes (ADR 0030). Without it the observer reads the
+     * turn as ownerless at 80 s and cuts it, and `beginFinish` refuses its answer.
+     */
+    async extend(identity: TurnIdentity, owner: string, ms: number): Promise<void> {
+      await db
+        .update(chatTurnControls)
+        .set({ deadline: sql`now() + ${ms} * interval '1 millisecond'` })
+        .where(
+          and(
+            eq(chatTurnControls.id, identity.id),
+            eq(chatTurnControls.authorityKey, identity.authorityKey),
+            eq(chatTurnControls.owner, owner),
+            eq(chatTurnControls.state, 'running'),
+          ),
+        );
+    },
+    /**
+     * The one terminal write of a turn its owner finished. It applies once: a stopped turn stays
+     * `cancelled` and a finished one keeps its outcome. A turn that completed without a commit
+     * point (a group room answers and stores through its own members) leaves `running` here too,
+     * never waiting out its deadline to read as failed.
+     */
     async finish(identity: TurnIdentity, owner: string, success: boolean): Promise<void> {
       await db
         .update(chatTurnControls)
@@ -143,9 +167,7 @@ export function turnControlRepository(db: ApiDatabase) {
             eq(chatTurnControls.id, identity.id),
             eq(chatTurnControls.authorityKey, identity.authorityKey),
             eq(chatTurnControls.owner, owner),
-            success
-              ? eq(chatTurnControls.state, 'finishing')
-              : sql`${chatTurnControls.state} IN ('running', 'finishing')`,
+            sql`${chatTurnControls.state} IN ('running', 'finishing')`,
           ),
         );
     },

@@ -11,6 +11,23 @@ export interface UsageLimitDetails {
   current?: number;
   limit?: number;
   tier?: string;
+  /** When the limit resets, ISO 8601, when the server knows. */
+  resetsAt?: string;
+  /** The server keeps the message and answers it by itself once the limit resets. */
+  autoResume?: boolean;
+}
+
+/** `details.limitType` of a usage limit of the model's provider, not of the person's plan. */
+export const PROVIDER_USAGE_LIMIT_TYPE = 'provider_usage';
+
+/** The two fields a refusal says about its reset, read off whatever carried them. */
+export function usageResetOf(
+  error: { resetsAt?: unknown; autoResume?: unknown } | null | undefined,
+): Pick<UsageLimitDetails, 'resetsAt' | 'autoResume'> {
+  return {
+    ...(typeof error?.resetsAt === 'string' ? { resetsAt: error.resetsAt } : {}),
+    ...(error?.autoResume === true ? { autoResume: true } : {}),
+  };
 }
 
 export class UsageLimitError extends Error {
