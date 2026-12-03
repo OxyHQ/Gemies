@@ -323,7 +323,7 @@ router.get(
       // never sent to servers, so the short-lived auth token does not leak into
       // access logs, proxies, or the Referer header on the next navigation. The
       // channel-auth screen reads it from `window.location.hash` client-side.
-      const appUrl = process.env.APP_URL || process.env.WEB_URL || 'http://localhost:4150';
+      const appUrl = process.env.WEB_URL || 'http://localhost:4150';
       const fragment = `token=${encodeURIComponent(token)}&channel=${encodeURIComponent(platform)}`;
       res.redirect(`${appUrl}/channel-auth#${fragment}`);
     } catch (error: unknown) {
