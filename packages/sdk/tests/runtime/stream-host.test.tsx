@@ -47,7 +47,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
                 controller.close();
               },
             });
-            return { ok: true, status: 200, body };
+            return { ok: true, status: 200, headers: new Headers(), body };
           },
         },
         dispose: () => {},

@@ -614,7 +614,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
 
         // If the client disconnected before the stream finished, send a push notification
         if (observation.cancelled && req.user?.id && body.conversationId) {
-          notifyDisconnectedClient(req.user.id, body.conversationId, assistantResponse);
+          notifyDisconnectedClient(req.user.id, body.conversationId, assistantResponse, requestId);
         }
 
         return { status: 'completed' }; // Success - exit the route handler

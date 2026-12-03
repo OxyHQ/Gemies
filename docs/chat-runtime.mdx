@@ -86,6 +86,17 @@ declare `awaitsResult: true` to be answered within the same turn on
 `POST /v1/chat/turns/:turnId/host-results` (needs `turnId` and a stream); its result may be an
 image the model sees. Both are specified in [Embedding an agent](./agent-embedding.md) §2.
 
+**A turn starts once (ADR 0049).** `turnId` is the client's id for the action; it is also accepted
+as `Idempotency-Key`, and the SDK sends both with the same value and reuses it for every replay of
+that request. The first request claims the turn and records a command receipt in one transaction.
+A request that finds the receipt (a replay after a token refresh, a dropped response, a retry
+through another instance) runs nothing and answers `200` with `Idempotency-Replayed: true` and a
+`chat.turn.receipt` body: the original `request_id`, `conversation_id`, `assistant_message_id` and
+the turn's `state` now. A turn the store refused (already started, stopped before it arrived) is
+answered with the same `409` again. The same id sent with a different body is `422
+idempotency_key_reuse`; a malformed `Idempotency-Key` is `400 invalid_turn`. Receipts last 24 hours.
+The stream is not replayed from a receipt.
+
 ## Resuming a stream
 
 A chat turn is not the connection that carries it: when the connection drops (a network switch, a

@@ -52,11 +52,33 @@ import { externalAgentPairings, externalAgentToolCalls } from './schema/external
 import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
 import { chatHostResults } from './schema/chat-host-results';
 import { accountEvents } from './schema/realtime';
+import { commandReceipts } from './schema/command-receipts';
+import { effectOutbox } from './schema/effect-outbox';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
 
 const DAY = 24 * 60 * 60;
 
 export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
+  {
+    table: commandReceipts,
+    /** `expires_at` IS the deadline (24 hours from the command), so retention is ZERO. */
+    column: commandReceipts.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Idempotent command receipts (ADR 0049): a retry only needs its receipt for as long as a client can still retry; the state the command changed lives in its own tables.',
+  },
+  {
+    table: effectOutbox,
+    /**
+     * `expires_at` is moved by the row's own state: a finished effect keeps one day, an unfinished one
+     * thirty, a dead letter ninety. An UNFINISHED row can therefore be swept, and that is deliberate:
+     * thirty days of failed attempts is not going to succeed on the thirty-first.
+     */
+    column: effectOutbox.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Transactional effect outbox (ADR 0049): finished rows are a log, and stuck or dead-lettered ones are kept long enough to be read.',
+  },
   {
     table: accountEvents,
     /**

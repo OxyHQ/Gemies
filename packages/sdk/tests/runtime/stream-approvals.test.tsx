@@ -60,7 +60,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
                   setTimeout(() => controller.error(new Error('connection lost')), 5);
               },
             });
-            return { ok: true, status: 200, body };
+            return { ok: true, status: 200, headers: new Headers(), body };
           },
         },
         dispose: () => {},

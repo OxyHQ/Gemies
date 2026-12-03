@@ -1345,6 +1345,13 @@
       "when": 1796266587607,
       "tag": "0191_chatgpt_on_your_computer",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1796272566479,
+      "tag": "0192_idempotent_commands_and_effect_outbox",
+      "breakpoints": true
     }
   ]
 }

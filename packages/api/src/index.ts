@@ -181,6 +181,9 @@ app.use(
       'X-Signature',
       'X-Session-Id',
       'X-Device-Info',
+      // The client's id for one action, reused on every retry of it (ADR 0049). Unlisted, a
+      // browser's preflight refuses every SDK turn that carries it.
+      'Idempotency-Key',
       ...OXY_TELEMETRY_REQUEST_HEADERS,
       // The Oxy-signed app assertion the SDK sends beside the session
       // (ADR 0045, lib/app-surface.ts). Unlisted, a browser's preflight
@@ -189,8 +192,9 @@ app.use(
     ],
     // A deprecation header a browser client cannot read is not a signal. Without
     // this, `Deprecation`, `Sunset` and `Link` are stripped from every
-    // cross-origin response before the SDK ever sees them.
-    exposedHeaders: ['Deprecation', 'Sunset', 'Link'],
+    // cross-origin response before the SDK ever sees them. `Idempotency-Replayed` is how the SDK
+    // learns a request was answered from a receipt (ADR 0049), and is no use to it unread.
+    exposedHeaders: ['Deprecation', 'Sunset', 'Link', 'Idempotency-Replayed'],
     // Without it a browser keeps a preflight for 5 s, so every bearer request to /v1 went out
     // twice. Two hours is Chrome's ceiling; the internal routes send the same (createOxyCors).
     maxAge: 7200,

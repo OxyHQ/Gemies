@@ -47,7 +47,7 @@ const stream = vi.hoisted(() => ({
         harness.releaseResponse = resolve;
       });
     }
-    return { ok: true, status: 200, body };
+    return { ok: true, status: 200, headers: new Headers(), body };
   },
 }));
 

@@ -44,6 +44,7 @@ import {
   stopChannelReplyDispatcher,
 } from './channels/reply-dispatcher.js';
 import { startAgentRunReaper, stopAgentRunReaper } from './agent/run-reaper.js';
+import { startEffectWorker, stopEffectWorker } from './effects/worker.js';
 import { initTaskQueue, shutdownTaskQueue, startWorker } from './task-queue.js';
 import {
   initAliaTaskQueue,
@@ -108,6 +109,10 @@ export function startBackgroundServices(): void {
    */
   startAgentRunReaper();
   startChannelReplyDispatcher();
+  // Run the side effects a finished turn queued in the outbox (ADR 0049). Not leader-gated: rows are
+  // claimed with SKIP LOCKED under a lease. Always started, so rows written before the flag was
+  // turned off still drain.
+  startEffectWorker();
   // Keep the shared skill catalogue in step with the repositories it is synced
   // from. Leader-gated, because it writes rows every account reads.
   startSkillRegistrySync();
@@ -146,6 +151,7 @@ export async function stopBackgroundServices(): Promise<void> {
 
   stopAgentRunReaper();
   await stopChannelReplyDispatcher();
+  await stopEffectWorker();
 
   // Close task queue (drains in-flight jobs)
   await shutdownTaskQueue();

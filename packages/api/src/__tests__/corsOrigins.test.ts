@@ -184,6 +184,27 @@ describe('the internal-routes CORS middleware', () => {
     ).toContain('x-oxy-app-assertion');
   });
 
+  it("admits the SDK's Idempotency-Key header through preflight", async () => {
+    // @gemies/sdk names every turn request with it (ADR 0049); a preflight that did not list it
+    // would refuse every turn a browser sends.
+    const response = await fetch(`${base}${MOUNTS.shipped}/catalogue`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://alia.onl',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'authorization,content-type,idempotency-key',
+      },
+    });
+    await response.arrayBuffer();
+    expect(
+      response.headers
+        .get('access-control-allow-headers')
+        ?.toLowerCase()
+        .split(',')
+        .map((header) => header.trim()),
+    ).toContain('idempotency-key');
+  });
+
   it('allows Mention, on both of its web hosts, to read the catalogue over GET and preflight', async () => {
     for (const origin of ['https://mention.earth', 'https://mention.org']) {
       expect(await ask(MOUNTS.shipped, origin)).toEqual({

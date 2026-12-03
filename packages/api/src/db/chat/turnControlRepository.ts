@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import type { ApiDatabase } from '../index';
+import type { ApiDatabase, Executor } from '../index';
 import { chatTurnControls } from '../schema/chat-turn-controls';
 import { CHAT_TURN_RETENTION_MS, type ChatTurnState } from '../../domain/chat-turn-control';
 
@@ -30,8 +30,10 @@ export function turnControlRepository(db: ApiDatabase) {
   async function admitOrCancel(
     identity: TurnIdentity,
     owner: string | null,
+    executor: Executor = db,
   ): Promise<ChatTurnState> {
-    return db.transaction(async (tx) => {
+    // Given a transaction, this is a savepoint inside it: the caller's receipt commits with the claim.
+    return executor.transaction(async (tx) => {
       // A wedged control store must not leave an active model running indefinitely.
       await tx.execute(sql`SET LOCAL statement_timeout = '1500ms'`);
       await tx.execute(sql`SET LOCAL lock_timeout = '1000ms'`);
@@ -70,7 +72,8 @@ export function turnControlRepository(db: ApiDatabase) {
   }
 
   return {
-    claim: (identity: TurnIdentity, owner: string) => admitOrCancel(identity, owner),
+    claim: (identity: TurnIdentity, owner: string, executor?: Executor) =>
+      admitOrCancel(identity, owner, executor),
     cancel: (identity: TurnIdentity) => admitOrCancel(identity, null),
     /**
      * Where a turn stands, for the person who owns it. A turn that is not theirs, or not there, is

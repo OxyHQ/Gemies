@@ -13,6 +13,8 @@ import { recordUsage } from '../middleware/api-key-rate-limit.js';
 import { runAfterChatHooks } from './hooks/index.js';
 import { runAutonomyAfterChat, type AutonomyRuntimeContext } from './autonomy/runtime.js';
 import { sendNotification } from './notification-service.js';
+import { effectOutboxEnabled } from './effects/config.js';
+import { queueCreditSettlement, queueDisconnectNotification } from './effects/turn-finish.js';
 import { log } from './logger.js';
 import type { ChatMessage } from './message-converter.js';
 import { getDb } from '../db/index.js';
@@ -246,13 +248,14 @@ export async function finalizeChatCredits(
   servedReference: string | null = null,
 ): Promise<{
   creditsCharged: number;
-  creditsRemaining: number;
+  /** Null when the settlement was queued (`EFFECT_OUTBOX_ENABLED`): the balance is not known yet. */
+  creditsRemaining: number | null;
   creditWarning: CreditWarning | null;
 }> {
   const { creditReservation, tokenUsage, userId } = ctx;
   const modelId = servedModelId(ctx.modelId, servedReference);
   let creditsCharged = 0;
-  let creditsRemaining = 0;
+  let creditsRemaining: number | null = 0;
   let creditWarning: CreditWarning | null = null;
 
   if (!creditReservation || !userId) {
@@ -267,12 +270,20 @@ export async function finalizeChatCredits(
   }
 
   try {
-    const creditResult = await finalizeCredits(creditReservation, tokenUsage, modelId);
-    // Only once the charge returned. A finalize that threw leaves the
-    // reservation unsettled, and therefore refunded rather than kept.
-    settlement.creditsSettled = true;
-    creditsCharged = creditResult.creditsCharged;
-    creditsRemaining = creditResult.creditsRemaining;
+    if (effectOutboxEnabled() && creditReservation.operationId !== undefined) {
+      // The settlement is durable once this returns, so the release point must not refund on top of
+      // it; a queue that failed to write throws and leaves the hold to be refunded as before.
+      creditsCharged = await queueCreditSettlement(creditReservation, tokenUsage, modelId);
+      creditsRemaining = null;
+      settlement.creditsSettled = true;
+    } else {
+      const creditResult = await finalizeCredits(creditReservation, tokenUsage, modelId);
+      // Only once the charge returned. A finalize that threw leaves the
+      // reservation unsettled, and therefore refunded rather than kept.
+      settlement.creditsSettled = true;
+      creditsCharged = creditResult.creditsCharged;
+      creditsRemaining = creditResult.creditsRemaining;
+    }
 
     // Record usage with credits info
     recordUsage(req, 200, tokenUsage.totalTokens, undefined, creditsCharged).catch((err) =>
@@ -368,8 +379,17 @@ export function notifyDisconnectedClient(
   userId: string,
   conversationId: string,
   assistantResponse: string,
+  /** The turn this answers, so a queued notification is written once however often it is retried. */
+  turnKey: string,
 ): void {
   if (assistantResponse.length === 0) return;
+
+  if (effectOutboxEnabled()) {
+    queueDisconnectNotification({ turnKey, userId, conversationId, assistantResponse }).catch(
+      (err) => log.v1.warn({ err }, 'Failed to queue disconnect notification'),
+    );
+    return;
+  }
 
   sendNotification({
     userId,

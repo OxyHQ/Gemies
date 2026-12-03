@@ -152,6 +152,9 @@ export function createInternalCors(webUrl: string | undefined): RequestHandler {
       'X-Signature',
       'X-Session-Id',
       'X-Device-Info',
+      // The client's id for one action, reused on every retry of it (ADR 0049). Unlisted, a
+      // browser's preflight refuses every SDK turn that carries it.
+      'Idempotency-Key',
       'X-Oxy-User-Id',
       'X-Workspace-Id',
       ...OXY_TELEMETRY_REQUEST_HEADERS,

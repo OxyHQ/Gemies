@@ -817,6 +817,9 @@ export function useConversationStream({
             ...appAssertion,
             Accept: 'text/event-stream',
             'Content-Type': 'application/json',
+            // This action's id, the one the turn is named by: a request that reaches the server
+            // twice (a replay after a token refresh, a network retry) starts the turn once.
+            'Idempotency-Key': turnControl.id,
             ...(deviceInfo === undefined ? {} : { 'X-Device-Info': JSON.stringify(deviceInfo) }),
           },
           body: JSON.stringify({
@@ -940,6 +943,16 @@ export function useConversationStream({
             errorMessage = response.statusText || errorMessage;
           }
           throw new Error(errorMessage);
+        }
+
+        // The server already has this very turn: this request reached it twice, and it ran nothing
+        // again. There is no stream to read here. The answer is stored when the first request
+        // finishes and arrives through the account's own updates, so the turn is kept as it is and
+        // offered no Retry, which would send the message a second time.
+        if (response.headers.get('Idempotency-Replayed') === 'true') {
+          await response.body?.cancel();
+          setError(new Error('This message was already received; its answer will appear here.'));
+          return keepFailedTurn(false);
         }
 
         if (!response.body) {
