@@ -128,12 +128,17 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
 }
 
 /** Reads only one exchange, optionally without its messages. */
-export function useGemieExchange(id: string | undefined, chainId?: string, summary = false) {
+export function useGemieExchange(
+  id: string | undefined,
+  chainId?: string,
+  summary = false,
+  before?: string | null,
+) {
   const { canUsePrivateApi } = useOxy();
   const client = useConversationsClient();
   return useAnswer(
     gemieExchange,
-    ...(canUsePrivateApi && id ? [client, id, chainId, summary] : [skip]),
+    ...(canUsePrivateApi && id ? [client, id, chainId, summary, before] : [skip]),
   );
 }
 

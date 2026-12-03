@@ -181,6 +181,17 @@ public final class ExchangeProbe extends Instrumentation {
     click(waitForText(LATEST, 10000));
     waitForText("Selected 1 messages", 10000);
     click(waitForText("Close history", 10000));
+    waitForText(READY, 10000);
+    click(waitForText("Exchange", 10000));
+    waitForText("Loaded 52 local messages", 15000);
+    waitForText(LATEST, 10000);
+    boolean[] mounted = {false};
+    runOnMainSync(() -> mounted[0] = isNativeViewport(activity.getWindow().getDecorView()));
+    if (!mounted[0])
+      throw new AssertionError("The real exchange did not mount its native viewport");
+    click(waitForText("Pepe", 10000));
+    waitForText("Local author profile-pepe", 10000);
+    click(waitForText("Close history", 10000));
   }
 
   private static long gcCount() {

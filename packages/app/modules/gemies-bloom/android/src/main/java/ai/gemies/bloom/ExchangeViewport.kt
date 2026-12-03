@@ -57,6 +57,8 @@ internal fun ExchangeViewport(
     onPosition: (ReadingPosition) -> Unit,
     avatar: @Composable (String) -> Unit,
     modifier: Modifier = Modifier,
+    oldestPageKey: String? = null,
+    onOlder: (String) -> Unit = {},
 ) {
     if (rows.isEmpty()) return
     // Index zero is the bottom of the newest bubble, including when that bubble is taller
@@ -85,6 +87,22 @@ internal fun ExchangeViewport(
                     )
             }
             .collect { if (it != null) report(it) }
+    }
+    val loadOlder by rememberUpdatedState(onOlder)
+    var lastBoundary by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state, oldestPageKey) {
+        if (oldestPageKey == null || lastBoundary == oldestPageKey) return@LaunchedEffect
+        snapshotFlow {
+                val layout = state.layoutInfo
+                val last = layout.visibleItemsInfo.lastOrNull()?.index
+                last != null && last >= layout.totalItemsCount - 4
+            }
+            .collect { nearStart ->
+                if (nearStart && lastBoundary != oldestPageKey) {
+                    lastBoundary = oldestPageKey
+                    loadOlder(oldestPageKey)
+                }
+            }
     }
     val newest = newestFirst.first().id
     var previousNewest by remember { mutableStateOf(newest) }
