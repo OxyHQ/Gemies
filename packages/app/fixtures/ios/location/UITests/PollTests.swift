@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class PollTests: XCTestCase {
@@ -6,7 +7,7 @@ final class PollTests: XCTestCase {
   private func open(_ renderer: String, narrow: Bool = false) {
     continueAfterFailure = false
     app.terminate()
-    app.launchArguments = narrow ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityExtraLarge"] : []
+    app.launchArguments = narrow ? ["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraLarge.rawValue] : []
     app.launch()
     app.open(URL(string: "gemies://__fixtures/poll?renderer=\(renderer)&narrow=\(narrow ? 1 : 0)")!)
     let first = app.descendants(matching: .any)["gemie-poll-option-river"].firstMatch
