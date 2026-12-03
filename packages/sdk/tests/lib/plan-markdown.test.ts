@@ -17,6 +17,13 @@ describe('planMarkdown', () => {
       '# Plan\n\n1. Search\n   listings\n   a\n   - b\n',
     );
   });
+
+  it('takes Windows line breaks and long runs of spaces from a model', () => {
+    const spaces = ' '.repeat(100_000);
+    expect(
+      planMarkdown('Plan', [{ action: `a${spaces}b`, description: `c\r\n${spaces}\r\nd` }]),
+    ).toBe(`# Plan\n\n1. a${spaces}b\n   c\n   d\n`);
+  });
 });
 
 describe('the plan card’s words', () => {
