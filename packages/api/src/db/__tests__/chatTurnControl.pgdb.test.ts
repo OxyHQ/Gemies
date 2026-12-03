@@ -76,6 +76,40 @@ describe('durable turn cancellation', () => {
     expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBeGreaterThan(86_399_000);
     expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBeLessThanOrEqual(86_401_000);
   });
+  it('describes a turn to its own principal only, and reads a running turn past its deadline as failed', async () => {
+    const repo = turnControlRepository(getDb());
+    const turn = { ...identity(), conversationId: randomUUID() };
+    await repo.claim(turn, 'owner');
+    expect(await repo.describe(turn)).toBe('running');
+    // Another principal, another conversation and an unknown turn are one answer: nothing is leaked.
+    for (const other of [
+      { ...turn, authorityKey: 'another-principal' },
+      { ...turn, conversationId: 'another-conversation' },
+      { ...turn, conversationId: null },
+      { ...turn, id: randomUUID() },
+    ]) {
+      await expect(repo.describe(other)).rejects.toMatchObject({ code: 'turn_not_found' });
+    }
+    await repo.beginFinish(turn, 'owner');
+    expect(await repo.describe(turn)).toBe('finishing');
+    await repo.finish(turn, 'owner', true);
+    expect(await repo.describe(turn)).toBe('completed');
+
+    // An owner that crashed leaves `running` behind; its deadline says the turn is over.
+    const lost = identity();
+    await repo.claim(lost, 'owner');
+    await getDb()
+      .update(chatTurnControls)
+      .set({ deadline: sql`now() - interval '1 second'` })
+      .where(eq(chatTurnControls.id, lost.id));
+    expect(await repo.describe(lost)).toBe('failed');
+
+    await getDb()
+      .update(chatTurnControls)
+      .set({ expiresAt: sql`now() - interval '1 second'` })
+      .where(eq(chatTurnControls.id, lost.id));
+    await expect(repo.describe(lost)).rejects.toMatchObject({ code: 'turn_not_found' });
+  });
   it('runs real Bun HTTP disconnect and explicit cross-replica Stop semantics', async () => {
     const fixture = fileURLToPath(
       new URL('../../lib/chat/__fixtures__/turn-control-bun.ts', import.meta.url),

@@ -43,6 +43,9 @@ import {
   TurnControlError,
 } from '../../lib/chat/turn-control.js';
 import type { TurnIdentity } from '../../db/chat/turnControlRepository.js';
+import { turnReplayEnabled } from '../../domain/chat-turn-replay.js';
+import { TurnEventLog } from '../../lib/chat/turn-replay/log.js';
+import { getTurnReplayStore } from '../../lib/chat/turn-replay/store.js';
 import { hostResultWaiter } from '../../lib/chat/host-results.js';
 import {
   recordChatInferenceAttempt,
@@ -76,6 +79,8 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
     | ReturnType<ReturnType<typeof chatTurnControl>['observer']['observe']>
     | undefined;
   let completed = false;
+  /** Numbers and buffers a streaming turn's frames so a dropped connection can resume it. */
+  let replayLog: TurnEventLog | undefined;
 
   // Retry-mutable state shared with the provider loop, the global-timeout timer,
   // the outer catch, and the failed-turn response.
@@ -201,6 +206,14 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         await control.repository.claim(controlIdentity, requestId);
         observation = control.observer.observe(controlIdentity, requestId, providerAbort);
         state.inferenceAttemptKeys = new Set();
+        if (req.body.stream === true && turnReplayEnabled()) {
+          replayLog = new TurnEventLog(
+            getTurnReplayStore(),
+            controlIdentity.id,
+            controlIdentity.authorityKey,
+          );
+          replayLog.attach(res);
+        }
       } catch (error) {
         // A rejected duplicate never owns or finalizes the existing turn.
         controlIdentity = undefined;
@@ -837,6 +850,8 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           log.v1.warn({ err, requestId }, 'Turn control finalization failed');
         });
     }
+    // Never rejects (a failed write is logged and dropped), so it runs beside the settlement below.
+    void replayLog?.close(completed);
     /**
      * The one place a reservation is released.
      *

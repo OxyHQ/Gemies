@@ -641,6 +641,27 @@ export async function findClientMessageContent(
   return row;
 }
 
+/** One message of a thread, found by its client id, as the row is stored. */
+export async function findClientMessageRow(
+  db: Executor,
+  oxyUserId: string,
+  conversationId: string,
+  clientMessageId: string,
+): Promise<MessageRow | undefined> {
+  const [row] = await db
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.oxyUserId, oxyUserId),
+        eq(messages.conversationId, conversationId),
+        eq(messages.clientMessageId, clientMessageId),
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
 /** How many messages this user holds in a thread. */
 export async function countMessages(
   db: Executor,
