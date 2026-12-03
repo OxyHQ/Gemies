@@ -22,7 +22,7 @@ import { useRoomEvents } from '../runtime/use-room-events';
 import { AmbientField } from './AmbientField';
 import { GemieConversationFrame } from './GemieConversationFrame';
 import { gemieParticipantsTitle } from './GemieParticipants';
-import { GemieThread } from './thread/GemieThread';
+import { ExchangeThread } from './thread/ExchangeThread';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 
 export interface GemieBetweenGemiesProps extends GemieExchangeAddress {
@@ -220,7 +220,7 @@ export function GemieExchangeTranscript({
             </View>
           ) : (
             <BubblesProvider value>
-              <GemieThread
+              <ExchangeThread
                 messages={messages}
                 conversationId={conversationId}
                 isLoading={false}

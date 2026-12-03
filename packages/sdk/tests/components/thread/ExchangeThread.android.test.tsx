@@ -1,0 +1,127 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { Message } from '../../../src/runtime/types';
+
+const mocks = vi.hoisted(() => ({
+  select: vi.fn(),
+  copy: vi.fn(),
+  open: vi.fn(),
+  descriptor: vi.fn(),
+  command: vi.fn(),
+  t: (key: string) => key,
+  selection: new Map(),
+}));
+vi.hoisted(() => vi.stubGlobal('__DEV__', true));
+vi.mock('react-native', () => ({
+  requireNativeComponent: () => 'NativeExchangeHost',
+  findNodeHandle: () => 7,
+  UIManager: {
+    hasViewManagerConfig: () => true,
+    dispatchViewManagerCommand: mocks.command,
+    getViewManagerConfig: () => ({ Commands: { registerAvatarLoop: 1 } }),
+  },
+}));
+vi.mock('@oxy.so/bloom/agent-avatar', () => ({ loadNativeAvatarRest: mocks.descriptor }));
+vi.mock('@oxy.so/bloom/message-bubble', () => ({ standaloneEmojiText: () => undefined }));
+vi.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => false }));
+vi.mock('@oxy.so/bloom/theme', () => ({
+  useTheme: () => ({ isDark: true }),
+  useColorTokens: () => ({}),
+}));
+vi.mock('../../../src/lib/participants', () => ({
+  agentCharacterOf: () => ({ preset: 'blue_beret' }),
+}));
+vi.mock('../../../src/lib/clipboard', () => ({ copyText: mocks.copy }));
+vi.mock('../../../src/lib/labels', () => ({ useLabels: () => ({ t: mocks.t, locale: 'en' }) }));
+vi.mock('../../../src/runtime/config', () => ({
+  useGemieRuntime: () => ({ host: { openDirectChat: mocks.open } }),
+}));
+vi.mock('../../../src/components/thread/message-selection-context', async (original) => ({
+  ...(await original<object>()),
+  useMessageSelectionContext: () => ({ parts: mocks.selection, toggle: mocks.select }),
+}));
+vi.mock('../../../src/components/thread/GemieThread', () => ({
+  GemieThread: (props: object) => createElement('FullThread', props),
+}));
+import { ExchangeThread } from '../../../src/components/thread/ExchangeThread.android';
+
+const message: Message = {
+  role: 'assistant',
+  id: 'turn-4',
+  content: 'Hello there.',
+  agentInfo: { name: 'Mira', handle: 'mira', id: 'mira-id' },
+};
+const props = {
+  isLoading: false,
+  messages: [message],
+  conversationId: 'exchange',
+  readOnly: true,
+  threadRef: { current: null },
+};
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+beforeEach(() => vi.clearAllMocks());
+it('routes native intents by stable segment and author, delivers a requested loop, and retains the reading anchor on rich replies', async () => {
+  const loadLoop = vi.fn(async () => ({ length: 3 }));
+  mocks.descriptor.mockResolvedValue({
+    key: 'rest',
+    firstFrame: { length: 1 },
+    canLoop: true,
+    loadLoop,
+  });
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(createElement(ExchangeThread, props), { createNodeMock: () => ({}) });
+  });
+  const native = tree.root.findByType('NativeExchangeHost' as never);
+  expect(native.props.rows[0].author).toBe('Mira');
+  expect(native.props.portraits['mira-id']).toEqual({
+    key: 'rest',
+    firstFrame: { length: 1 },
+    canLoop: true,
+  });
+  expect(loadLoop).not.toHaveBeenCalled();
+  const key = '["turn-4",0]';
+  const send = (name: string, id: string, extra?: object) =>
+    native.props.onExchangeIntent({ nativeEvent: { name, id, ...extra } });
+  await act(async () => {
+    send('author', 'mira-id');
+    send('copy', key);
+    send('select', key);
+    send('position', key, { offset: 34, atEnd: false });
+    send('needLoop', 'rest');
+  });
+  expect(mocks.open).toHaveBeenCalledWith({ id: 'mira-id', handle: 'mira' });
+  expect(mocks.copy).toHaveBeenCalledWith('Hello there.', mocks.t);
+  expect(mocks.select).toHaveBeenCalledWith({
+    messageId: 'turn-4',
+    index: 0,
+    text: 'Hello there.',
+  });
+  expect(mocks.command).toHaveBeenCalledWith(7, 1, [{ key: 'rest', tracks: { length: 3 } }]);
+  await act(async () => {
+    tree.update(
+      createElement(ExchangeThread, {
+        ...props,
+        messages: [...props.messages, { ...message, id: 'rich-reply', content: '**Bold reply**' }],
+      }),
+    );
+  });
+  expect(tree.root.findByType('FullThread' as never).props.focusCursor).toBe('turn-4');
+  await act(async () => tree.unmount());
+});
+it('preserves live facial motion for a procedural character', async () => {
+  mocks.descriptor.mockResolvedValue({
+    key: 'procedural',
+    firstFrame: {},
+    canLoop: false,
+    loadLoop: vi.fn(),
+  });
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(createElement(ExchangeThread, props));
+  });
+  expect(tree.root.findAllByType('NativeExchangeHost' as never)).toHaveLength(0);
+  expect(tree.root.findByType('FullThread' as never).props.messages).toBe(props.messages);
+  await act(async () => tree.unmount());
+});
