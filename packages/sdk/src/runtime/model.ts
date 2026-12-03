@@ -38,5 +38,5 @@ export type {
   SendOptions,
   ToolInvocation,
 } from './types';
-export { UsageLimitError } from './usage-limit-error';
+export { PROVIDER_USAGE_LIMIT_TYPE, UsageLimitError } from './usage-limit-error';
 export type { UsageLimitDetails, UsageLimitType } from './usage-limit-error';

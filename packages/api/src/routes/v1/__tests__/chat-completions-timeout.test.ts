@@ -169,7 +169,8 @@ vi.mock('../../../lib/hooks/index.js', () => ({
 }));
 
 vi.mock('../../../lib/errors/index.js', () => ({
-  toAliaError: vi.fn((_e: any) => ({
+  toAliaError: vi.fn((e: any) => ({
+    cause: e,
     code: 'INTERNAL_ERROR',
     userMessage: 'Something went wrong',
     retryable: true,
@@ -242,9 +243,57 @@ vi.mock('../../../lib/autonomy/runtime.js', () => ({
   buildAutonomyPromptFragment: vi.fn().mockResolvedValue(''),
 }));
 
+// Turn control is observed here, not exercised: `chatTurnControl.pgdb.test.ts` owns its rules.
+const control = vi.hoisted(() => ({
+  finish: vi.fn(async () => undefined),
+  beginFinish: vi.fn(async () => undefined),
+  controller: undefined as AbortController | undefined,
+}));
+vi.mock('../../../lib/chat/turn-control.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/chat/turn-control.js')>()),
+  turnIdentity: vi.fn(async (_req: unknown, id: string) => ({
+    id,
+    authorityKey: 'authority',
+    conversationId: 'conversation-1',
+  })),
+  chatTurnControl: () => ({
+    repository: { finish: control.finish },
+    observer: {
+      observe: (_identity: unknown, _owner: string, controller: AbortController) => {
+        control.controller = controller;
+        return { beginFinish: control.beginFinish, stop: vi.fn() };
+      },
+    },
+  }),
+}));
+vi.mock('../../../lib/chat/turn-receipt.js', () => ({
+  admitChatTurn: vi.fn(async () => ({ replayed: false })),
+  answerReplayedTurn: vi.fn(),
+}));
+
+const usageLimit = vi.hoisted(() => ({
+  note: vi.fn(async (turn: { resetsAt: Date }) => ({
+    resetsAt: turn.resetsAt.toISOString(),
+    autoResume: false,
+  })),
+  release: vi.fn(async () => undefined),
+}));
+vi.mock('../../../lib/usage-limit/record.js', () => ({
+  noteUsageLimit: usageLimit.note,
+  releaseUsageLimitWait: usageLimit.release,
+}));
+const planWindow = vi.hoisted(() => ({ read: vi.fn(async () => null as unknown) }));
+vi.mock('../../../lib/usage-window.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/usage-window.js')>()),
+  readUsageWindow: planWindow.read,
+}));
+
 // ── Import router after mocks are set up ───────────────────────────────────
 
 import chatCompletionsRouter from '../chat-completions.js';
+import { KaanaError } from '@kaana.ai/sdk';
+import { TurnControlError } from '../../../db/chat/turnControlRepository.js';
+import { getUserEntitlements } from '../../../lib/plan-access.js';
 import { ModelNotFoundError } from '../../../lib/models/errors.js';
 import { NoModelAvailableError } from '../../../lib/models/selection.js';
 
@@ -1229,5 +1278,176 @@ describe('deadlines - /v1/chat/completions', () => {
     await handler(createMockReq({ body: body(false) }), res, vi.fn());
 
     expect(res.json.mock.calls[0][0].choices[0].finish_reason).toBe('tool_calls');
+  });
+});
+
+/**
+ * Every way a chat turn can end, through the real handler: the hold is charged or given back once,
+ * turn control gets one terminal write, the stream is closed once.
+ */
+describe('every terminal path settles once - /v1/chat/completions', () => {
+  let handler: (req: any, res: any, next: any) => Promise<void>;
+  const TURN_ID = '0b8f2a52-6a53-4f10-9a49-3a1f0a8f3f10';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    handler = getHandler();
+    control.controller = undefined;
+    planWindow.read.mockResolvedValue(null);
+    vi.mocked(getUserEntitlements).mockResolvedValue({ tier: 'free', features: {} } as never);
+    mockResolveModel.mockResolvedValue(VALID_RESOLVED_MODEL);
+    mockReserveCredits.mockResolvedValue({ ...VALID_RESERVATION });
+    mockStreamText.mockReturnValue(
+      createMockStream([
+        { type: 'text-delta', text: 'Hello' },
+        { type: 'finish', finishReason: 'stop' },
+      ]),
+    );
+  });
+
+  const turnReq = (overrides: Record<string, any> = {}) =>
+    createMockReq({
+      accessToken: 'token',
+      header: () => undefined,
+      body: {
+        turnId: TURN_ID,
+        conversationId: 'conversation-1',
+        messages: [{ id: 'message-1', role: 'user', content: 'Hello' }],
+        model: 'acme/chat-1',
+        stream: true,
+      },
+      ...overrides,
+    });
+
+  function expectSettled(res: any, outcome: { charged: boolean; completed: boolean }) {
+    expect(mockFinalizeCredits).toHaveBeenCalledTimes(outcome.charged ? 1 : 0);
+    expect(mockRefundReservation).toHaveBeenCalledTimes(outcome.charged ? 0 : 1);
+    expect(control.finish).toHaveBeenCalledTimes(1);
+    expect(control.finish).toHaveBeenCalledWith(
+      expect.objectContaining({ id: TURN_ID }),
+      expect.any(String),
+      outcome.completed,
+    );
+    expect(res.ended).toHaveBeenCalledTimes(1);
+    expect(res._written.filter((frame: string) => frame.includes('[DONE]'))).toHaveLength(1);
+  }
+
+  const errorOf = (res: any) =>
+    res._written
+      .map((frame: string) => /^(?:id: \d+\n)?data: (\{.*)/s.exec(frame)?.[1])
+      .map((data: string | undefined) => (data ? JSON.parse(data).error : undefined))
+      .find(Boolean);
+
+  it('success: charges, completes', async () => {
+    const res = createMockRes();
+    await handler(turnReq(), res, vi.fn());
+    expectSettled(res, { charged: true, completed: true });
+    expect(usageLimit.release).toHaveBeenCalledWith('user-123', 'conversation-1');
+    expect(usageLimit.note).not.toHaveBeenCalled();
+  });
+
+  it('client disconnect: the turn still finishes and is charged', async () => {
+    const res = createMockRes();
+    mockStreamText.mockReturnValue({
+      fullStream: (async function* () {
+        // The socket closes under the turn: its `close` listener fires.
+        for (const [event, listener] of res.on.mock.calls) if (event === 'close') listener();
+        yield { type: 'text-delta', text: 'Hello' };
+        yield { type: 'finish', finishReason: 'stop' };
+      })(),
+    });
+    await handler(turnReq(), res, vi.fn());
+    expectSettled(res, { charged: true, completed: true });
+  });
+
+  it('user cancel: gives the hold back and says the turn was stopped', async () => {
+    mockStreamText.mockReturnValue({
+      fullStream: (async function* () {
+        yield { type: 'text-delta', text: 'Hel' };
+        control.controller?.abort(new TurnControlError('turn_cancelled'));
+        yield { type: 'finish', finishReason: 'stop' };
+      })(),
+    });
+    const res = createMockRes();
+    await handler(turnReq(), res, vi.fn());
+    expectSettled(res, { charged: false, completed: false });
+    expect(errorOf(res)).toMatchObject({ code: 'turn_cancelled' });
+  });
+
+  it.each([
+    ['before any output', []],
+    ['after partial output', [{ type: 'text-delta', text: 'Hel' }]],
+  ])('provider error %s: gives the hold back', async (_name, before) => {
+    mockStreamText.mockReturnValue(
+      createMockStream([...before, { type: 'error', error: new Error('upstream failed') }]),
+    );
+    const res = createMockRes();
+    await handler(turnReq(), res, vi.fn());
+    expectSettled(res, { charged: false, completed: false });
+    expect(usageLimit.note).not.toHaveBeenCalled();
+  });
+
+  it('provider usage limit: settles, and stores and sends the reset time', async () => {
+    const limit = new KaanaError({
+      code: 'quota_exceeded',
+      message: 'quota',
+      retryable: false,
+      retryAfterMs: 3_600_000,
+    } as never);
+    mockStreamText.mockReturnValue(createMockStream([{ type: 'error', error: limit }]));
+    const res = createMockRes();
+    const before = Date.now();
+    await handler(turnReq(), res, vi.fn());
+
+    expectSettled(res, { charged: false, completed: false });
+    expect(usageLimit.note).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oxyUserId: 'user-123',
+        conversationId: 'conversation-1',
+        source: 'provider',
+        shape: expect.objectContaining({ stream: true, boundToRequest: false }),
+      }),
+    );
+    const error = errorOf(res);
+    expect(error).toMatchObject({
+      type: 'server_error',
+      retryable: true,
+      autoResume: false,
+      details: { limitType: 'provider_usage' },
+    });
+    expect(Date.parse(error.resetsAt)).toBeGreaterThanOrEqual(before + 3_600_000);
+    expect(error.retryAfter).toBeGreaterThan(3_590);
+  });
+
+  it('plan usage window: reserves nothing, stores and sends the reset time', async () => {
+    const resetsAt = new Date(Date.now() + 3_600_000);
+    vi.mocked(getUserEntitlements).mockResolvedValue({ planId: 'free' } as never);
+    planWindow.read.mockResolvedValue({
+      hours: 5,
+      used: 150,
+      limit: 150,
+      resetsAt,
+      exhausted: true,
+    });
+    const res = createMockRes();
+    await handler(turnReq(), res, vi.fn());
+
+    expect(mockReserveCredits).not.toHaveBeenCalled();
+    expect(mockFinalizeCredits).not.toHaveBeenCalled();
+    expect(mockRefundReservation).not.toHaveBeenCalled();
+    expect(control.finish).toHaveBeenCalledTimes(1);
+    expect(control.finish).toHaveBeenCalledWith(expect.anything(), expect.any(String), false);
+    expect(res.ended).toHaveBeenCalledTimes(1);
+    expect(usageLimit.note).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'plan_window', resetsAt }),
+    );
+    expect(errorOf(res)).toMatchObject({
+      type: 'rate_limit_error',
+      code: 'USAGE_WINDOW_EXCEEDED',
+      resetsAt: resetsAt.toISOString(),
+      autoResume: false,
+      suggestedAction: 'wait',
+      details: { limitType: 'usage_window', current: 150, limit: 150 },
+    });
   });
 });

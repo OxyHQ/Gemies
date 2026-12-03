@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.13.0
+
+### A usage limit says when it resets
+
+`UsageLimitDetails` carries `resetsAt` (ISO 8601) and `autoResume`. A model provider's usage limit
+(`details.limitType: 'provider_usage'`, exported as `PROVIDER_USAGE_LIMIT_TYPE`) is now raised as a
+`UsageLimitError` of type `rate_limit` instead of a failed turn. When `autoResume` is true the
+server has kept the message and answers it after the reset, so the send ends `sent` and the message
+stays in the thread rather than going back to the composer. The plan window's `details` and
+`suggestedAction` now also arrive on the open stream.
+
 ## 10.11.0
 
 ### Error rows name the request

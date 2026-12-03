@@ -234,6 +234,8 @@ export async function serveExternalDirectTurn(input: {
   await approvals?.close();
   sse.stopKeepAlive();
   outputs.close();
+  // A Stop is not the agent failing: the route ends the stream as stopped, as for any other turn.
+  input.signal.throwIfAborted();
 
   if (result.error !== undefined || result.response.trim() === '') {
     const reason = result.error ?? 'The external agent returned no answer';

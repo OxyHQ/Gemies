@@ -7,7 +7,7 @@ import { RiBankCardLine } from '@oxy.so/bloom/icons/RiBankCardLine';
 import { RiFlashlightLine } from '@oxy.so/bloom/icons/RiFlashlightLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
-import type { UsageLimitError } from '@gemies/sdk/model';
+import { PROVIDER_USAGE_LIMIT_TYPE, type UsageLimitError } from '@gemies/sdk/model';
 import { useTranslation } from '@/shared/i18n/use-translation';
 
 interface UsageLimitDialogProps {
@@ -21,9 +21,22 @@ function formatCountdown(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** The clock time of a reset, with its day when that is not today. */
+function formatResetTime(resetsAt: string | undefined, locale: string): string | null {
+  const at = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt);
+  if (!Number.isFinite(at)) return null;
+  const date = new Date(at);
+  const today = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString(locale, {
+    ...(today ? {} : { weekday: 'short' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function UsageLimitDialog({ error, onDismiss }: UsageLimitDialogProps) {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
@@ -62,11 +75,18 @@ export function UsageLimitDialog({ error, onDismiss }: UsageLimitDialogProps) {
 
   /** The plan's rolling usage window: wait it out, or move to a bigger plan. */
   const isWindow = error?.details.limitType === 'usage_window';
+  /** The model provider's own limit: no plan of ours lifts it, only the reset. */
+  const isProvider = error.details.limitType === PROVIDER_USAGE_LIMIT_TYPE;
+  const resetTime = formatResetTime(error.details.resetsAt, locale);
+  /** The server kept the message and answers it after the reset. */
+  const autoResumeAt = error.details.autoResume ? resetTime : null;
 
   // Title
   let title: string;
   if (isWindow) {
     title = t('usageLimit.windowTitle');
+  } else if (isProvider) {
+    title = t('usageLimit.providerTitle');
   } else if (isModelAccess) {
     title = t('usageLimit.modelLockedTitle');
   } else if (isCredits) {
@@ -79,7 +99,11 @@ export function UsageLimitDialog({ error, onDismiss }: UsageLimitDialogProps) {
 
   // Description
   let description: string;
-  if (isWindow) {
+  if (autoResumeAt !== null) {
+    description = t('usageLimit.autoResumeDescription', { time: autoResumeAt });
+  } else if (isProvider && resetTime !== null) {
+    description = t('usageLimit.providerDescription', { time: resetTime });
+  } else if (isWindow) {
     description =
       countdown > 0
         ? t('usageLimit.windowDescription', { time: formatCountdown(countdown) })
@@ -106,21 +130,31 @@ export function UsageLimitDialog({ error, onDismiss }: UsageLimitDialogProps) {
     disabled: true,
   };
   const upgrade: DialogAction = { label: t('usageLimit.upgradePlan'), onPress: handleUpgrade };
-  const actions: DialogAction[] = isWindow
-    ? [upgrade, countdown > 0 ? waiting : { label: t('usageLimit.tryAgain'), color: 'cancel' }]
-    : isModelAccess
-      ? [upgrade, { label: t('usageLimit.gotIt'), color: 'cancel' }]
-      : isCredits
-        ? [
-            upgrade,
-            { label: t('usageLimit.buyCredits'), color: 'cancel', onPress: handleBuyCredits },
-          ]
-        : showUpgrade
+  const gotIt: DialogAction = { label: t('usageLimit.gotIt'), color: 'cancel' };
+  const actions: DialogAction[] = isProvider
+    ? [gotIt]
+    : isWindow
+      ? [
+          upgrade,
+          autoResumeAt !== null
+            ? gotIt
+            : countdown > 0
+              ? waiting
+              : { label: t('usageLimit.tryAgain'), color: 'cancel' },
+        ]
+      : isModelAccess
+        ? [upgrade, gotIt]
+        : isCredits
           ? [
               upgrade,
-              countdown > 0 ? waiting : { label: t('usageLimit.tryAgain'), color: 'cancel' },
+              { label: t('usageLimit.buyCredits'), color: 'cancel', onPress: handleBuyCredits },
             ]
-          : [countdown > 0 ? waiting : { label: t('usageLimit.gotIt'), color: 'cancel' }];
+          : showUpgrade
+            ? [
+                upgrade,
+                countdown > 0 ? waiting : { label: t('usageLimit.tryAgain'), color: 'cancel' },
+              ]
+            : [countdown > 0 ? waiting : gotIt];
 
   // What stands between the person and the next reply: the plan, the credits,
   // the plan's limit, or only a moment's wait.

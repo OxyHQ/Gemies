@@ -11,12 +11,13 @@ import {
   settleProductCreditAllocation,
   type ProductCreditSnapshot,
 } from './product-credit-allocations';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   creditOperations,
   creditOperationRequests,
   creditPriceBooks,
   creditPriceBookModels,
+  creditReconciliations,
 } from '../db/schema/credit-operations.js';
 import {
   CREDITS_CONFIG,
@@ -184,6 +185,12 @@ export async function reserveCredits(
     productCreditSnapshot?: ProductCreditSnapshot;
     /** Atomically persist a durable job and its hold. Network preflight must precede this transaction. */
     executor?: Executor;
+    /**
+     * The hold belongs to a request that settles it before returning. If the process dies first,
+     * credit reconciliation resolves it after this long; committed with the hold, so there is no
+     * window in which a hold exists that nothing will ever settle.
+     */
+    recoverAfterMs?: number;
   },
 ): Promise<CreditReservation | null> {
   try {
@@ -274,6 +281,13 @@ export async function reserveCredits(
                 .returning({ id: creditOperations.id });
               if (operation === undefined) throw new Error('Missing server admission identity');
               operationId = operation.id;
+              if (admission.recoverAfterMs !== undefined) {
+                await tx.insert(creditReconciliations).values({
+                  operationId: operation.id,
+                  systemPromptTokens: 0,
+                  nextAttemptAt: sql`now() + ${admission.recoverAfterMs} * interval '1 millisecond'`,
+                });
+              }
             }
             return balance;
           });

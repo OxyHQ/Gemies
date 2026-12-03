@@ -1162,7 +1162,10 @@
     "spendingHighToday": "Spending more than usual today.",
     "windowTitle": "Usage limit reached",
     "windowDescription": "You've used what your plan allows in 5 hours. It frees up in {{time}}, or upgrade for more.",
-    "windowFreed": "Your usage limit has freed up. You can continue."
+    "windowFreed": "Your usage limit has freed up. You can continue.",
+    "providerDescription": "The model reached its usage limit. It resets at {{time}}.",
+    "autoResumeDescription": "Your message is saved. It will be answered automatically after {{time}}.",
+    "providerTitle": "Usage limit reached"
   },
   "forgotPassword": {
     "title": "Reset password",

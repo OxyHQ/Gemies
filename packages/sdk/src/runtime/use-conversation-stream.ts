@@ -49,7 +49,7 @@ import {
 import { hasUsableStreamOutput, type StreamOutputEvidence } from './stream-outcome';
 import { failureDetail, readGemieMeta, traceIdOf, type FailedTurn } from './turn-failure';
 import type { AgentRun, Message, SendOptions, ToolInvocation } from './types';
-import { UsageLimitError } from './usage-limit-error';
+import { PROVIDER_USAGE_LIMIT_TYPE, UsageLimitError, usageResetOf } from './usage-limit-error';
 import { useGemieRealtime } from '../realtime/react';
 
 export type { ToolInvocation };
@@ -66,7 +66,8 @@ export type { FailedTurn };
  *  - `failed`: the turn was rolled back to what the list was before the send,
  *    so the caller hands the text back to the composer. Only the usage-limit
  *    errors end this way now: they open a dialog of their own, and a retry
- *    would be the wrong offer next to "upgrade" or "wait".
+ *    would be the wrong offer next to "upgrade" or "wait". A limit the server
+ *    will answer after by itself (`autoResume`) is `sent` instead.
  *  - `aborted`: the person stopped it; partial output is theirs to keep.
  */
 export type SendOutcome = 'sent' | 'errored' | 'failed' | 'aborted';
@@ -80,6 +81,8 @@ interface ThrownErrorBody {
   /** Alia's run id, on a turn that failed after the stream began. */
   reference?: string;
   suggestedAction?: 'wait' | 'upgrade';
+  resetsAt?: string;
+  autoResume?: boolean;
 }
 
 /** Structured `error` object the server may embed in a non-OK response / SSE error event. */
@@ -94,6 +97,9 @@ interface StreamErrorObject {
   reference?: string;
   /** The id of the request that produced this error, a refusal's included. */
   traceId?: string;
+  /** A usage limit's reset time, and whether the server answers the message then. */
+  resetsAt?: string;
+  autoResume?: boolean;
   details?: {
     limitType?: string;
     current?: number;
@@ -489,6 +495,18 @@ export function useConversationStream({
       };
 
       /**
+       * A usage limit's end. When the server keeps the message and answers it after the reset,
+       * the person's turn stays in the thread; handing it back to the composer would send it twice.
+       */
+      const settleUsageLimit = (error: unknown): SendOutcome => {
+        const autoResume = (error as Partial<UsageLimitError>).details?.autoResume === true;
+        if (!autoResume || hasUsableStreamOutput(outputEvidence)) return settleError();
+        dropPendingUpdates();
+        setMessagesAndRef((prev) => prev.filter((m) => m.id !== assistantMessage.id));
+        return 'sent';
+      };
+
+      /**
        * The server's stand-in for an answer it could not get, if one arrived.
        *
        * Its content is NEVER appended: "all models are busy" rendered under
@@ -868,14 +886,21 @@ export function useConversationStream({
             return rollback();
           }
 
-          // Detect usage limit errors (429 rate limit, 402 insufficient credits, 403 model access)
-          if (response.status === 429 || response.status === 402 || response.status === 403) {
-            const errObj =
-              errorData?.error && typeof errorData.error === 'object' ? errorData.error : null;
+          // Detect usage limit errors (429 rate limit, 402 insufficient credits, 403 model access,
+          // and a provider's limit, which fails the turn with 503 and says when it resets)
+          const errObj =
+            errorData?.error && typeof errorData.error === 'object' ? errorData.error : null;
+          const providerLimit = errObj?.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
+          if (
+            providerLimit ||
+            response.status === 429 ||
+            response.status === 402 ||
+            response.status === 403
+          ) {
             const isModelAccess = response.status === 403 && errObj?.code === 'MODEL_NOT_IN_PLAN';
             const isCredits = response.status === 402 || errObj?.code === 'INSUFFICIENT_CREDITS';
 
-            if (isModelAccess || isCredits || response.status === 429) {
+            if (providerLimit || isModelAccess || isCredits || response.status === 429) {
               throw new UsageLimitError({
                 type: isModelAccess ? 'model_access' : isCredits ? 'credits' : 'rate_limit',
                 code:
@@ -900,6 +925,7 @@ export function useConversationStream({
                 current: errObj?.details?.current,
                 limit: errObj?.details?.limit,
                 tier: errObj?.details?.tier,
+                ...usageResetOf(errObj),
               });
             }
           }
@@ -1312,13 +1338,15 @@ export function useConversationStream({
                   host.onFeatureLocked?.(lockedFeature);
                   return settleError();
                 }
-                // Check for usage limit errors (rate limit, credits, model access)
+                // Check for usage limit errors (rate limit, credits, model access, a provider's)
+                const providerLimit = err.details?.limitType === PROVIDER_USAGE_LIMIT_TYPE;
                 if (
+                  providerLimit ||
                   errorCode(err) === 'MODEL_NOT_IN_PLAN' ||
                   errorCode(err) === 'INSUFFICIENT_CREDITS' ||
                   err.type === 'rate_limit_error'
                 ) {
-                  const isRateLimit = err.type === 'rate_limit_error';
+                  const isRateLimit = providerLimit || err.type === 'rate_limit_error';
                   throw new UsageLimitError({
                     type:
                       errorCode(err) === 'MODEL_NOT_IN_PLAN'
@@ -1345,6 +1373,7 @@ export function useConversationStream({
                     current:
                       typeof err.details?.current === 'number' ? err.details.current : undefined,
                     limit: typeof err.details?.limit === 'number' ? err.details.limit : undefined,
+                    ...usageResetOf(err),
                   });
                 }
 
@@ -1575,7 +1604,7 @@ export function useConversationStream({
         if (e instanceof UsageLimitError || errorName(e) === 'UsageLimitError') {
           setError(e instanceof Error ? e : new Error(getErrorMessage(e)));
           setComposerPhase('error');
-          return settleError();
+          return settleUsageLimit(e);
         }
 
         // A streaming fetch may throw a non-Error object (e.g. the response body)
@@ -1605,10 +1634,11 @@ export function useConversationStream({
               retryable: errBody?.retryable ?? !isCredits,
               retryAfterSeconds: errBody?.retryAfter,
               suggestedAction: errBody?.suggestedAction || (isCredits ? 'upgrade' : 'wait'),
+              ...usageResetOf(errBody),
             });
             setError(usageError);
             setComposerPhase('error');
-            return settleError();
+            return settleUsageLimit(usageError);
           }
         }
 

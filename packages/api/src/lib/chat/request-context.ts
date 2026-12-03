@@ -94,6 +94,8 @@ import { FilePartError, filePartsOf, type ResolvedFiles } from '../files/person-
 import { turnFeatureUsesOf, type GatedPart } from '../agent-features.js';
 import { appSurfaceOf } from '../app-surface.js';
 import { usableMessageId } from '../../domain/conversation.js';
+import { CHAT_HOLD_RECOVERY_MS } from '../../domain/credit-operation.js';
+import { noteUsageLimit } from '../usage-limit/record.js';
 import type { OpenAITool } from '../tool-converter.js';
 import type { SSEWriter } from './sse-writer.js';
 
@@ -1049,6 +1051,7 @@ export async function buildChatRequestContext(
             requestedModel,
             aliaRequestId,
             productCreditSnapshot,
+            recoverAfterMs: CHAT_HOLD_RECOVERY_MS,
           });
           if (reservation?.productAllocationId && readSnapshot)
             reservation.refreshProductCreditSnapshot = readSnapshot;
@@ -1166,7 +1169,32 @@ export async function buildChatRequestContext(
     if (!externalTurn && creditResult.window?.exhausted) {
       clearTimeout(globalTimer);
       const window = creditResult.window;
+      // When it resets is kept for the conversation, and may answer it then (ADR 0051).
+      const notice =
+        isDirectUserSession && req.user?.id && window.resetsAt && turnAgent.kind === 'agent'
+          ? await noteUsageLimit({
+              oxyUserId: req.user.id,
+              conversationId,
+              agentId: turnAgent.agent._id,
+              assistantMessageId,
+              messages,
+              source: 'plan_window',
+              resetsAt: window.resetsAt,
+              shape: {
+                stream: body.stream === true,
+                deepResearch: deepResearch === true,
+                voice: body.responseMode === 'voice',
+                personalization,
+                boundToRequest:
+                  host !== undefined ||
+                  Boolean(body.mcpServerId) ||
+                  (Array.isArray(body.skillIds) && body.skillIds.length > 0) ||
+                  Array.isArray(body.tools),
+              },
+            })
+          : undefined;
       const windowError = {
+        ...notice,
         message: `You've reached your ${window.hours}-hour usage limit. It frees up as your earlier messages age out.`,
         type: 'rate_limit_error',
         param: null,

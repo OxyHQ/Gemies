@@ -53,12 +53,21 @@ import { externalApprovalGrants, externalApprovalRequests } from './schema/exter
 import { chatHostResults } from './schema/chat-host-results';
 import { accountEvents } from './schema/realtime';
 import { commandReceipts } from './schema/command-receipts';
+import { usageLimitWaits } from './schema/usage-limit-waits';
 import { effectOutbox } from './schema/effect-outbox';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
 
 const DAY = 24 * 60 * 60;
 
 export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
+  {
+    table: usageLimitWaits,
+    /** `expires_at` is a day past the limit's reset, so retention is ZERO. */
+    column: usageLimitWaits.expiresAt,
+    retentionSeconds: 0,
+    reason:
+      'Turns waiting out a usage limit (ADR 0051): a day after the reset the wait is neither shown nor resumed; the conversation keeps what was said.',
+  },
   {
     table: commandReceipts,
     /** `expires_at` IS the deadline (24 hours from the command), so retention is ZERO. */

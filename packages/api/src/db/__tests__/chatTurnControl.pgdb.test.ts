@@ -110,6 +110,39 @@ describe('durable turn cancellation', () => {
       .where(eq(chatTurnControls.id, lost.id));
     await expect(repo.describe(lost)).rejects.toMatchObject({ code: 'turn_not_found' });
   });
+  it('settles a completed turn that had no commit point, once, and never over a Stop', async () => {
+    const repo = turnControlRepository(getDb());
+    const state = async (id: string) =>
+      (await getDb().select().from(chatTurnControls).where(eq(chatTurnControls.id, id)))[0]?.state;
+    // A group room answers through its members and never calls `beginFinish`.
+    const group = identity();
+    await repo.claim(group, 'owner');
+    await repo.finish(group, 'owner', true);
+    expect(await state(group.id)).toBe('completed');
+    await repo.finish(group, 'owner', false);
+    expect(await state(group.id)).toBe('completed');
+
+    const stopped = identity();
+    await repo.claim(stopped, 'owner');
+    await repo.cancel(stopped);
+    await repo.finish(stopped, 'owner', true);
+    await repo.finish(stopped, 'owner', false);
+    expect(await state(stopped.id)).toBe('cancelled');
+  });
+  it('lets only its owner extend a running turn past the request deadline', async () => {
+    const repo = turnControlRepository(getDb());
+    const turn = identity();
+    await repo.claim(turn, 'owner');
+    await getDb()
+      .update(chatTurnControls)
+      .set({ deadline: sql`now() + interval '50 milliseconds'` })
+      .where(eq(chatTurnControls.id, turn.id));
+    await repo.extend(turn, 'someone-else', 600_000);
+    await repo.extend(turn, 'owner', 600_000);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(await repo.readActive([turn.id])).toHaveLength(1);
+    await repo.beginFinish(turn, 'owner');
+  });
   it('runs real Bun HTTP disconnect and explicit cross-replica Stop semantics', async () => {
     const fixture = fileURLToPath(
       new URL('../../lib/chat/__fixtures__/turn-control-bun.ts', import.meta.url),

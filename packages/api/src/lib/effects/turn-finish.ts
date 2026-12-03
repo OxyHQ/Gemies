@@ -6,7 +6,12 @@
  * instance that finished the turn restarting, so it is written as rows and run by the worker.
  */
 
+import { sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
+import {
+  creditOperationAttempts,
+  creditReconciliations,
+} from '../../db/schema/credit-operations.js';
 import { enqueueEffect } from '../../db/coordination/effectOutboxRepository.js';
 import { calculateCredits, type CreditReservation, type CreditUsage } from '../credits-manager.js';
 import { wakeEffectWorker } from './worker.js';
@@ -40,6 +45,16 @@ export async function queueCreditSettlement(
       dedupeKey: creditSettleKey(operationId),
       payload: { userId: reservation.userId, operationId, usage, modelId },
     });
+    // The effect row owns this settlement now. A hold with no recorded dispatch would be refunded
+    // by its crash recovery if the worker ran late, so that schedule ends here.
+    await tx.execute(sql`
+      update ${creditReconciliations} set next_attempt_at = null
+      where ${creditReconciliations.operationId} = ${operationId}
+        and not exists (
+          select 1 from ${creditOperationAttempts}
+          where ${creditOperationAttempts.operationId} = ${operationId}
+        )
+    `);
   });
   wakeEffectWorker();
   return credits;

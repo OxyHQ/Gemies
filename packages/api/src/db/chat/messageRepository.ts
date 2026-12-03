@@ -610,9 +610,16 @@ export async function findLastMessage(
   db: Executor,
   oxyUserId: string,
   conversationId: string,
-): Promise<{ seq: number | null; role: string; content: unknown } | undefined> {
+): Promise<
+  { seq: number | null; role: string; content: unknown; clientMessageId: string | null } | undefined
+> {
   const [row] = await db
-    .select({ seq: messages.seq, role: messages.role, content: messages.content })
+    .select({
+      seq: messages.seq,
+      role: messages.role,
+      content: messages.content,
+      clientMessageId: messages.clientMessageId,
+    })
     .from(messages)
     .where(and(eq(messages.oxyUserId, oxyUserId), eq(messages.conversationId, conversationId)))
     .orderBy(sql`${messages.seq} desc nulls last`, desc(messages.createdAt))

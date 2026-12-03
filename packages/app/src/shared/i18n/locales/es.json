@@ -1162,7 +1162,10 @@
     "spendingHighToday": "Estás gastando más de lo habitual hoy.",
     "windowTitle": "Límite de uso alcanzado",
     "windowDescription": "Has usado lo que tu plan permite en 5 horas. Se libera en {{time}}, o mejora tu plan para tener más.",
-    "windowFreed": "Tu límite de uso se ha liberado. Puedes continuar."
+    "windowFreed": "Tu límite de uso se ha liberado. Puedes continuar.",
+    "providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las {{time}}.",
+    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las {{time}}.",
+    "providerTitle": "Límite de uso alcanzado"
   },
   "forgotPassword": {
     "title": "Restablecer contraseña",
