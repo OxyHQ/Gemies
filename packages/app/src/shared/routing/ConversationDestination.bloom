@@ -1,0 +1,44 @@
+/// The stored membership decides where a conversation opens, including cached records
+/// from before the API returned a kind. Only the group destination needs the agent list.
+public struct ConversationAddress {
+  let kind: String? = nil
+  let memberAgentIds: [String]? = nil
+}
+
+public enum ConversationDestination: String {
+  case direct, group, exchange, loading
+}
+
+public func conversationDestination(
+  _ conversation: ConversationAddress?, _ waitForRecord: Bool = false
+) -> ConversationDestination {
+  guard let conversation = conversation else { return waitForRecord ? .loading : .direct }
+  if conversation.kind == "gemies" { return .exchange }
+  if (conversation.memberAgentIds?.count ?? 0) > 0 { return .group }
+  return .direct
+}
+
+public enum ChatPathKind: String { case home, handle, agent, conversation, other }
+
+public struct ChatPath {
+  let kind: ChatPathKind
+  let segment: String
+  let primaryItem: String?
+}
+
+/// URL escapes belong to the segment, so split the path before the host decodes it.
+public func readChatPath(_ pathname: String) -> ChatPath {
+  if pathname == "/" { return ChatPath(kind: .home, segment: "", primaryItem: nil) }
+  guard pathname.hasPrefix("/") else { return ChatPath(kind: .other, segment: "", primaryItem: nil) }
+  let parts = pathname.components(separatedBy: "/").dropFirst()
+  let first = parts.first ?? ""
+  let primary: String? = (first == "agents" || first == "tasks" || first == "notifications") ? first : nil
+  if parts.count == 1 && first.hasPrefix("@") && first != "@" {
+    return ChatPath(kind: .handle, segment: first[1...], primaryItem: primary)
+  }
+  if parts.count == 2 && !parts[1].isEmpty {
+    if first == "agents" { return ChatPath(kind: .agent, segment: parts[1], primaryItem: primary) }
+    if first == "c" { return ChatPath(kind: .conversation, segment: parts[1], primaryItem: nil) }
+  }
+  return ChatPath(kind: .other, segment: "", primaryItem: primary)
+}

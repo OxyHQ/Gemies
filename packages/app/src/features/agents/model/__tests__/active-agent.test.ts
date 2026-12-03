@@ -30,6 +30,24 @@ describe('activeAgentFor', () => {
     ).toBe(undefined);
   });
 
+  it('keeps the identity scoped to the actual destination, including encoded links', () => {
+    const person = { id: 'c/1', agentId: 'a1' };
+    expect(activeAgentFor({ pathname: '/c/c%2F1', agents: AGENTS, conversations: [person] })).toBe(
+      pepe,
+    );
+    for (const chat of [
+      { ...person, kind: 'gemies' },
+      { ...person, memberAgentIds: ['a2'] },
+    ]) {
+      expect(
+        activeAgentFor({ pathname: '/c/c%2F1', agents: AGENTS, conversations: [chat] }),
+      ).toBeUndefined();
+    }
+    for (const pathname of ['/@%ZZ', '/agents/%E0%A4%A', '/c/c%2F1/unknown']) {
+      expect(activeAgentFor({ pathname, agents: AGENTS, conversations: [person] })).toBeUndefined();
+    }
+  });
+
   it('is nothing on any other page, so the app keeps its own theme', () => {
     expect(activeAgentFor({ pathname: '/', agents: AGENTS, conversations: CONVERSATIONS })).toBe(
       undefined,

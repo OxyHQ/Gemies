@@ -705,6 +705,30 @@ describe('the sidebar list', () => {
     expect(state.replace).toHaveBeenCalledWith('/(app)/c/g1');
   });
 
+  it('keeps the last group member under Your Gemies and highlights the open URL', async () => {
+    state.pathname = '/c/group%201';
+    state.agents = [agent('a1', 'Pepe')];
+    state.conversations = [chat('older'), { ...chat('group 1'), memberAgentIds: ['a1'] }];
+    useStore.setState({ chatId: { id: 'older', from: 'url' } });
+    await mount();
+
+    expect(
+      sections()
+        .find((section) => section.key === 'agents')
+        ?.items.map((item: { key: string }) => item.key),
+    ).toContain('group 1');
+    expect(chatIds()).toEqual(['older']);
+    expect(state.sidebarProps!.selectedTreeItem).toBe('group 1');
+  });
+
+  it('highlights the direct Gemie for a saved conversation opened by ID', async () => {
+    state.pathname = '/c/stretch';
+    state.agents = [agent('a1', 'Pepe')];
+    state.conversations = [{ ...chat('stretch'), agentId: 'a1' }];
+    await mount();
+    expect(state.sidebarProps!.selectedTreeItem).toBe('agent:a1');
+  });
+
   it('lists the agents as contacts in the flat list, each opening its thread by handle', async () => {
     state.agents = [
       {
@@ -1267,7 +1291,7 @@ describe('sidebar row selection', () => {
     state.spaces = [space({ memberAgentIds: ['a1'] })];
     state.conversations = [chat('alpha'), chat('beta'), room()];
     state.collections.setState({ collections: [shelf('p1', 'project')] });
-    useStore.setState({ chatId: { id: 'alpha', from: 'url' } });
+    state.pathname = '/c/alpha';
     await mount();
 
     await act(async () => rowIn('chats', 'alpha').onLongPress());
