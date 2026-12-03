@@ -787,6 +787,28 @@
     "shareFailed": "Couldn't create the share link.",
     "sharedFailed": "Couldn't load this conversation.",
     "sharedGone": "This shared conversation is no longer available.",
+    "diffComments": {
+      "add": "Add to message",
+      "cancel": "Cancel",
+      "chip": "{{file}}, {{lines}}",
+      "comment": {
+        "current": "Comment on line {{line}}",
+        "removed": "Comment on removed line {{line}}"
+      },
+      "current": {
+        "line": "Line {{line}}",
+        "lines": "Lines {{start}}–{{end}}"
+      },
+      "field": "{{lines}}: your comment",
+      "hint": "Select line numbers to comment on them. Comments are sent with your next message.",
+      "placeholder": "Add a comment…",
+      "remove": "Remove comment, {{lines}}",
+      "removeFrom": "Remove comment on {{file}}, {{lines}}",
+      "removed": {
+        "line": "Removed line {{line}}",
+        "lines": "Removed lines {{start}}–{{end}}"
+      }
+    },
     "fileChanges": {
       "title": "Changes",
       "summary": {

@@ -28,12 +28,14 @@ import type { TextInputHandle } from '../lib/text-input';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import type { AskedQuestion } from '../lib/questions';
 import type { VoiceErrorCode } from '../lib/speech-messages';
+import type { DiffComment } from '../runtime/thread/diff-comments';
 import type { GemieAttachment, GemieSuggestion } from '../types';
 import {
   ComposerDropOverlay,
   useComposerDropTarget,
   useComposerPasteTarget,
 } from './ComposerDropZone';
+import { DiffCommentChips } from './diff/DiffCommentChips';
 import { ComposerSuggestions } from './ComposerSuggestions';
 import { QuestionCard } from './QuestionCard';
 import type { ShortcutKeyEvent } from '../hooks/useApprovalShortcuts';
@@ -48,8 +50,8 @@ import { createTokenStyles } from '@oxy.so/bloom/theme';
  * pill's permission picker, which is the host's power-level selector), the mic, send / stop, the
  * attachment tiles and the status tab. What this adds is what every Alia surface needs the same
  * way: files arriving by paste and drop (read with real progress, retried, refused with a
- * sentence), dictation, the suggestions over the field, and the questions Alia asked docked
- * above it. What differs per surface is a prop: the add menu and the modes are the host's,
+ * sentence), dictation, the suggestions over the field, the questions Alia asked docked
+ * above it, and the diff comments the next message carries. What differs per surface is a prop: the add menu and the modes are the host's,
  * and a host that offers no way to attach files gets no paste or drop either.
  *
  * A running turn is the stop control and the container's thinking line; the panel takes no
@@ -59,6 +61,7 @@ const EMPTY_ADD_MENU: readonly ComposerPanelAddMenuGroup[] = [];
 /** `[]` hides the selector; Bloom's own four modes are not Alia's. */
 const NO_MODES: readonly ComposerPanelPermissionOption[] = [];
 const NO_ATTACHMENTS: readonly GemieAttachment[] = [];
+const NO_DIFF_COMMENTS: readonly DiffComment[] = [];
 
 /** The rows over the field, as `useComposerSuggestions` hands them back. */
 export interface GemieComposerSuggestions<T extends GemieSuggestion = GemieSuggestion> {
@@ -109,6 +112,12 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   onRemoveAttachment?: (id: string) => void;
   /** The kinds of file the host's send carries; others are refused with a sentence. Default both. */
   attachmentKinds?: readonly IntakeKind[];
+  /**
+   * The comments on diff lines the draft holds, drawn as chips over the field. A draft with one has
+   * something to send, with or without words.
+   */
+  diffComments?: readonly DiffComment[];
+  onRemoveDiffComment?: (id: string) => void;
   /** The suggestions drawn over the field. Their keys are the host's `onKeyPress`. */
   suggestions?: GemieComposerSuggestions<T>;
   /** What Alia is waiting on, docked above the composer. */
@@ -163,6 +172,8 @@ function GemieComposerBody<T extends GemieSuggestion>({
   onAddAttachment,
   onRemoveAttachment,
   attachmentKinds,
+  diffComments = NO_DIFF_COMMENTS,
+  onRemoveDiffComment,
   suggestions,
   questions,
   approval,
@@ -306,7 +317,11 @@ function GemieComposerBody<T extends GemieSuggestion>({
   const remainingSeconds =
     dictation.remainingMs === null ? null : Math.ceil(dictation.remainingMs / 1000);
 
-  const hasContent = value.trim() !== '' || attachments.length > 0;
+  const hasContent = value.trim() !== '' || attachments.length > 0 || diffComments.length > 0;
+  const removeComment = useCallback(
+    (id: string) => onRemoveDiffComment?.(id),
+    [onRemoveDiffComment],
+  );
   const panelLabels = useMemo(
     () => ({
       message: labels.composerMessage,
@@ -346,6 +361,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
         />
       ) : null}
       {followUp}
+      <DiffCommentChips comments={diffComments} onRemove={removeComment} />
       <ComposerLoader phase={loaderPhase ?? (busy ? 'streaming' : 'idle')}>
         <ComposerPill
           value={value}
@@ -375,7 +391,8 @@ function GemieComposerBody<T extends GemieSuggestion>({
           // puts the item back to `reading` over the same `File`.
           onAttachmentRetry={intake.retry}
           status={status}
-          emptyAction={emptyAction}
+          // The pill counts words and files; comments alone are something to send too.
+          emptyAction={diffComments.length === 0 ? emptyAction : undefined}
           onKeyPress={handleKeyPress}
           labels={panelLabels}
           // The loader paints the pill's surface behind its light; the controls go frosted over it.

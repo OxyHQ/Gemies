@@ -63,7 +63,17 @@ the daemon's service-health and status reporting) are ported to plain TypeScript
 `apps/server/src/cloud/bootService.ts` and `apps/server/src/cli/service.ts`. No T3 Code package or
 dependency is vendored or installed.
 
-Both are under this license:
+Comments on diff lines (`packages/sdk/src/runtime/thread/diff-comments.ts`,
+`packages/sdk/src/components/diff/AnnotatedPatch.tsx`, `DiffCommentCards.tsx` and
+`DiffCommentChips.tsx` beside it, `packages/app/diffs-viewer/`) adapt the design of T3 Code's review
+comments: a comment annotated under the last line of the selection, kept in the composer draft and
+shown as a context chip, and sent as a tagged block with its file, range and diff excerpt in a
+fence sized to its contents; and the use of the diff library's line selection and gutter button. See
+`apps/web/src/components/diffs/AnnotatableCodeView.tsx`,
+`apps/web/src/components/diffs/DiffCommentAnnotation.tsx` and
+`apps/web/src/reviewCommentContext.ts`. No T3 Code package or dependency is vendored or installed.
+
+All of these are under this license:
 
 ```text
 MIT License

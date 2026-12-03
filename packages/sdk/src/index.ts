@@ -35,8 +35,16 @@ export type {
   DiffLayout,
   GemieFileDiffRenderer,
   GemiePatchViewProps,
+  GemieDiffAnnotation,
 } from './components/diff/diff-renderer';
 export { PatchLines } from './components/diff/PatchLines';
+export type {
+  DiffComment,
+  DiffLinePoint,
+  DiffLineRange,
+  DiffSelection,
+  DiffSide,
+} from './runtime/thread/diff-comments';
 export { GemieAskProvider, useAskGemie } from './components/GemieAskProvider';
 export type {
   GemieAsk,

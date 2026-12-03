@@ -8,6 +8,7 @@ import { useComposerDraftStore, type DraftTarget } from './composer-draft-store'
 import { useGemieRuntime } from './config';
 import { useConversationStore } from './conversation-store';
 import { useCreateConversation } from './conversations';
+import { splitTurnText } from './thread/diff-comments';
 import type { SendOptions } from './types';
 
 /**
@@ -83,7 +84,7 @@ export function useStartConversation({ agentId }: { agentId?: string } = {}) {
       const conversation = await createConversation({ agentId }).catch(() => undefined);
       if (conversation === undefined) {
         useComposerDraftStore.getState().restore(draft, {
-          text,
+          ...splitTurnText(text),
           attachments,
           mcpServerId: options?.mcpServerId ?? null,
           skillNames: options?.skillNames ?? [],

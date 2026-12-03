@@ -169,7 +169,10 @@ vi.mock('@oxy.so/bloom/skeleton', async () => ({
   Box: await stub('Skeleton')(),
   Region: await stub('SkeletonRegion')(),
 }));
-vi.mock('@oxy.so/bloom/typography', async () => ({ Text: await stub('Text')() }));
+vi.mock('@oxy.so/bloom/typography', async () => ({
+  Muted: await stub('Muted')(),
+  Text: await stub('Text')(),
+}));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { success: () => {}, error: () => {} } }));
 vi.mock('../../../src/lib/work-log', () => ({
   isWebInvocation: () => false,
@@ -217,6 +220,9 @@ for (const icon of [
 vi.mock('@oxy.so/bloom/button', async () => ({ Button: await stub('Button')() }));
 
 const { GemieThread } = await import('../../../src/components/thread/GemieThread');
+const { TurnDiffComments } = await import('../../../src/components/thread/TurnDiffComments');
+const { BubblesProvider } = await import('../../../src/lib/bubbles');
+const { composeTurnText } = await import('../../../src/runtime/thread/diff-comments');
 type Props = React.ComponentProps<typeof GemieThread>;
 type Message = Props['messages'][number];
 
@@ -425,5 +431,48 @@ describe('a coding agent’s work in its reply', () => {
       ]),
     });
     expect(works(r)).toHaveLength(0);
+  });
+});
+
+describe('a turn that carried diff comments', () => {
+  const content = composeTurnText('Please fix this', [
+    {
+      id: 'k1',
+      path: 'src/a.ts',
+      range: { from: { side: 'new', line: 1 }, to: { side: 'new', line: 1 } },
+      lines: { side: 'new', start: 1, end: 1 },
+      snippet: '+b',
+      text: 'Keep the old name',
+    },
+  ]);
+
+  const messages: Message[] = [{ id: 'u1', role: 'user', content }];
+  const carried = [{ path: 'src/a.ts', text: 'Keep the old name' }];
+
+  it('draws the words and a card for each comment, never the block that carries it', () => {
+    const r = mount({ messages });
+    expect(r.root.findByType(TurnDiffComments).props.comments).toMatchObject(carried);
+    expect(drawn(r)).toContain('Please fix this');
+    expect(drawn(r)).toContain('Keep the old name');
+    expect(drawn(r)).not.toContain('<diff_comment');
+  });
+
+  it('draws them the same inside a bubble, in its own colour', () => {
+    mount({ messages });
+    act(() =>
+      renderer?.update(
+        <BubblesProvider value>
+          <GemieThread messages={messages} isLoading={false} threadRef={{ current: null }} />
+        </BubblesProvider>,
+      ),
+    );
+    // The bubble hands its foreground to what it draws; the stub leaves that to be asked for.
+    const bubble = renderer?.root.find((node) => (node.type as unknown) === 'ChatBubble');
+    const [, comments, words] = (
+      bubble?.props.children('white') as React.ReactElement<{ children: React.ReactNode[] }>
+    ).props.children as React.ReactElement<Record<string, unknown>>[];
+    expect(comments?.type).toBe(TurnDiffComments);
+    expect(comments?.props).toMatchObject({ color: 'white', comments: carried });
+    expect(words?.props.children).toBe('Please fix this');
   });
 });

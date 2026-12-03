@@ -9,10 +9,13 @@ import {
   SegmentedControlItemText,
 } from '@oxy.so/bloom/segmented-control';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Muted } from '@oxy.so/bloom/typography';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useLabels } from '../../lib/labels';
+import { type DiffComment, diffCommentsOn } from '../../runtime/thread/diff-comments';
 import { type CallFileChange, fileChangeTotals } from '../../runtime/thread/file-changes';
+import { useDiffCommentsDraft } from './diff-comments-context';
 import { type DiffLayout, useFileDiffRenderer } from './diff-renderer';
 import { FileChangeSection } from './FileChangeSection';
 
@@ -23,13 +26,21 @@ import { FileChangeSection } from './FileChangeSection';
  */
 export const OPEN_LINE_BUDGET = 600;
 
-/** The sections that start open: in order, until the budget of lines is spent. */
-export function initiallyOpen(changes: readonly CallFileChange[]): Set<string> {
+/**
+ * The sections that start open: in order, until the budget of lines is spent, and any holding a
+ * comment of the message being written.
+ */
+export function initiallyOpen(
+  changes: readonly CallFileChange[],
+  comments: readonly DiffComment[] = [],
+): Set<string> {
   const open = new Set<string>();
   let spent = 0;
   for (const change of changes) {
+    if (change.patch === undefined || change.binary) continue;
+    if (diffCommentsOn(comments, change.path, change.patch).length > 0) open.add(change.key);
     const size = change.additions + change.deletions;
-    if (change.patch === undefined || change.binary || spent + size > OPEN_LINE_BUDGET) continue;
+    if (spent + size > OPEN_LINE_BUDGET) continue;
     spent += size;
     open.add(change.key);
   }
@@ -45,14 +56,16 @@ export interface FileChangesViewerProps {
 /**
  * The files an agent changed, as a sheet (a panel on a wide screen): each file a section that folds,
  * with a unified/split choice where the host's renderer has both, line wrapping, and fold or open
- * every file at once.
+ * every file at once. Where a composer is listening (`DiffCommentsProvider`), the lines take
+ * comments that go with the next message.
  */
 export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerProps) {
   const { t } = useLabels();
   const styles = useStyles();
   const renderer = useFileDiffRenderer();
+  const draft = useDiffCommentsDraft();
   const totals = useMemo(() => fileChangeTotals(changes), [changes]);
-  const [opened, setOpened] = useState(() => initiallyOpen(changes));
+  const [opened, setOpened] = useState(() => initiallyOpen(changes, draft?.comments));
   const [layout, setLayout] = useState<DiffLayout>('unified');
   const [wrap, setWrap] = useState(false);
   const allOpen = changes.every((change) => opened.has(change.key));
@@ -107,6 +120,7 @@ export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerP
           {allOpen ? t('chat.fileChanges.collapseAll') : t('chat.fileChanges.expandAll')}
         </Button>
       </View>
+      {draft === null ? null : <Muted style={styles.hint}>{t('chat.diffComments.hint')}</Muted>}
       <View>
         {changes.map((change) => (
           <FileChangeSection
@@ -117,6 +131,7 @@ export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerP
             layout={layout}
             wrap={wrap}
             renderer={renderer}
+            draft={draft}
           />
         ))}
       </View>
@@ -132,4 +147,5 @@ const useStyles = createTokenStyles(() => ({
     gap: 8,
     paddingBottom: 12,
   },
+  hint: { fontSize: 12, paddingBottom: 8 },
 }));

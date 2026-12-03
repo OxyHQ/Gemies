@@ -57,6 +57,13 @@ prompt and a new gemie in the sidebar.
      which a file keeps its counts and says its patch was left out. The server accepts this from any
      daemon and does nothing until one sends it: a daemon that predates it reports none and the chip
      simply does not show.
+   - **A change takes comments, which are the next message's own text** (amendment 2026-12-03).
+     In the diff viewer a person comments on a line or a run of lines. Until sent, the comments are
+     part of the composer's draft, in memory. Sent, each is a `<diff_comment>` block after the
+     person's words (file, line numbers, the excerpt of the diff, the comment), so whatever answers,
+     an external agent or a gemie, reads them with no new API, store or message part, and the
+     conversation reads the blocks back to draw them as cards and to give them back as chips on an
+     edit or a failed send (`packages/sdk/src/runtime/thread/diff-comments.ts`).
    - **A command's output is carried too, bounded** (amendment 2026-12-03). An `activity` frame may
      carry `outputDelta` (what the command printed since the last frame), `output` (its whole output,
      once it ends) and `exitCode`. The server keeps the TAIL of each step's output (32 KiB, and 256 KiB

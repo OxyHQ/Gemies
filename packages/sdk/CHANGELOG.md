@@ -1,5 +1,28 @@
 # @gemies/sdk
 
+## 10.10.0
+
+### Comments on diff lines go with the next message
+
+In the diff viewer, a line number picks its line (a second one, or a drag on the highlighted view,
+covers a run) and takes a comment. The comment shows under its last line and as a chip over the
+composer, and the next message sent carries it: file, lines, the excerpt of the diff and the words.
+Removing the chip (or the note under the line) takes it out. A message may be only comments.
+
+- **How it travels.** No new API: each comment is a `<diff_comment …>` block after the person's
+  words in the message text (`composeTurnText` / `splitTurnText`, exported from
+  `@gemies/sdk/model`). The thread draws a sent comment as a card, not as the block; editing a turn,
+  or a send that fails, gives the comments back as chips. Surfaces that read the raw text of a
+  message see the block.
+- **Draft.** Comments live in the composer draft (`ComposerDraft.diffComments`), per account and
+  conversation, in memory like the rest of it. `EditedTurn` now needs `diffComments`.
+- **Renderers.** `GemiePatchViewProps` gains `annotations` (what to draw under which line),
+  `selection` and `onSelectLines`. A host renderer that ignores them draws as before and takes no
+  comments.
+- **Composer.** `GemieComposer` takes `diffComments` and `onRemoveDiffComment`.
+- Read-only threads (a shared conversation, one between gemies) take no comments.
+- New words: `chat.diffComments.*` (en, es).
+
 ## 10.9.0
 
 ### Find, jump to a turn, and where a follow-up is

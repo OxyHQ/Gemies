@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * What the conversation stands on and speaks through, whoever mounts it: the ambient field behind
  * it, the composer or the call bar in front, the questions docked above the composer, the strip
- * of a question being rewritten, the closed composer of a usage limit.
+ * of a question being rewritten, the closed composer of a usage limit, and the diff comments a
+ * viewer in the thread puts in the message being written.
  *
  * ## A call and dictation never record at the same time
  *
@@ -27,6 +28,12 @@ const world = vi.hoisted(() => ({
   isLoading: false,
   error: null as Error | null,
   appended: [] as { message: { role: string; content: unknown }; options: unknown }[],
+  /** How the stream answers a send. */
+  outcome: 'sent' as 'sent' | 'failed',
+  /** What a diff viewer in the thread is given to write comments into. */
+  diffDraft: null as
+    | null
+    | import('../../src/components/diff/diff-comments-context').DiffCommentsDraft,
   clearError: vi.fn(),
   signedIn: true,
   /** The mic button the composer was given while no call is open. */
@@ -129,9 +136,15 @@ vi.mock('../../src/components/AmbientField', () => ({
     return React.createElement('AmbientField', props);
   },
 }));
-vi.mock('../../src/components/thread/GemieThread', () => ({
-  GemieThread: (props: Record<string, unknown>) => React.createElement('Thread', props),
-}));
+vi.mock('../../src/components/thread/GemieThread', async () => {
+  const { useDiffCommentsDraft } = await import('../../src/components/diff/diff-comments-context');
+  return {
+    GemieThread: (props: Record<string, unknown>) => {
+      world.diffDraft = useDiffCommentsDraft();
+      return React.createElement('Thread', props);
+    },
+  };
+});
 vi.mock('../../src/components/thread/ThreadSearch', () => ({ ThreadSearch: () => null }));
 vi.mock('../../src/components/thread/ThreadFindBar', () => ({
   ThreadFindBar: (props: Record<string, unknown>) => React.createElement('FindBar', props),
@@ -190,7 +203,7 @@ vi.mock('../../src/runtime/use-conversation-stream', () => ({
     messages: world.messages,
     append: async (message: { role: string; content: unknown }, options?: unknown) => {
       world.appended.push({ message, options });
-      return 'sent';
+      return world.outcome;
     },
     isLoading: world.isLoading,
     error: world.error,
@@ -235,6 +248,11 @@ import { useComposerDraftStore } from '../../src/runtime/composer-draft-store';
 import { UsageLimitError } from '../../src/runtime/usage-limit-error';
 import { useVoiceCallRequests } from '../../src/lib/voice-call-request';
 import { useConversationStore } from '../../src/runtime/conversation-store';
+import {
+  createDiffComment,
+  selectDiffLines,
+  splitTurnText,
+} from '../../src/runtime/thread/diff-comments';
 import { GemieRuntimeProvider } from '../../src/runtime/config';
 
 /** The chat as the root entry exports it: with the (mocked) call handed down. */
@@ -268,6 +286,8 @@ beforeEach(() => {
   world.isLoading = false;
   world.error = null;
   world.appended = [];
+  world.outcome = 'sent';
+  world.diffDraft = null;
   world.signedIn = true;
   world.startVoice = null;
   world.composer = { mounts: 0, unmounts: 0, props: null };
@@ -412,6 +432,7 @@ describe('rewriting a question', () => {
       store.startEdit(store.address('c1'), {
         messageId: 'u1',
         text: 'first question',
+        diffComments: [],
         mcpServerId: null,
         skillNames: [],
       });
@@ -815,5 +836,94 @@ describe('a reply while the agent waits on a permission question (ADR 0043 §5)'
     });
     expect(decide).toHaveBeenCalledWith('r-1', 'a-1', 'cancel', { optionId: 'cancel' });
     expect(world.stopped).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('comments on diff lines', () => {
+  const PATCH =
+    'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n';
+  const comment = (line: number, words: string) => {
+    const selection = selectDiffLines(PATCH, {
+      from: { side: 'new', line },
+      to: { side: 'new', line },
+    });
+    if (selection === null) throw new Error('not a line of the patch');
+    return createDiffComment('src/a.ts', selection, words);
+  };
+  const add = (...comments: ReturnType<typeof comment>[]) =>
+    act(() => {
+      for (const one of comments) world.diffDraft?.add(one);
+    });
+  const send = () => act(async () => composer().onSubmit());
+  const sent = () => world.appended.map(({ message }) => splitTurnText(String(message.content)));
+
+  beforeEach(() => {
+    world.messages = [{ id: 'm1', role: 'user', content: 'hi' }];
+  });
+
+  it('puts a comment from the thread over the composer, and sends it with the next message', async () => {
+    mount();
+    const first = comment(1, 'Rename this');
+    add(first);
+    expect(composer().diffComments).toEqual([first]);
+
+    act(() => composer().onValueChange('Two things'));
+    await send();
+
+    expect(sent()).toEqual([
+      { text: 'Two things', diffComments: [{ ...first, id: expect.any(String) }] },
+    ]);
+    expect(String(world.appended[0]?.message.content)).toContain('```diff\n a\n```');
+    // Sent: the draft holds it no longer.
+    expect(composer().diffComments).toEqual([]);
+  });
+
+  it('sends comments with no words of their own', async () => {
+    mount();
+    add(comment(1, 'One'), comment(2, 'Two'));
+    await send();
+    expect(sent()[0]?.text).toBe('');
+    expect(sent()[0]?.diffComments.map((c) => c.text)).toEqual(['One', 'Two']);
+  });
+
+  it('takes a comment out of the message from its chip', async () => {
+    mount();
+    const gone = comment(1, 'Gone');
+    add(gone, comment(2, 'Kept'));
+    act(() => composer().onRemoveDiffComment(gone.id));
+    expect(composer().diffComments.map((c: { text: string }) => c.text)).toEqual(['Kept']);
+
+    await send();
+    expect(sent()[0]?.diffComments.map((c) => c.text)).toEqual(['Kept']);
+  });
+
+  it('gives the words and the chips back when the send fails', async () => {
+    world.outcome = 'failed';
+    mount();
+    add(comment(1, 'Rename this'));
+    act(() => composer().onValueChange('Please'));
+    await send();
+
+    expect(composer().value).toBe('Please');
+    expect(composer().diffComments.map((c: { text: string }) => c.text)).toEqual(['Rename this']);
+  });
+
+  it('loads a sent turn’s comments back as chips when it is edited', async () => {
+    mount();
+    add(comment(1, 'Rename this'));
+    await send();
+    const content = String(world.appended[0]?.message.content);
+    world.messages = [{ id: 'u9', role: 'user', content }];
+    update();
+    add(comment(2, 'Waiting'));
+
+    const thread = renderer?.root.findByType('Thread' as never);
+    act(() => thread?.props.onStartEdit('u9'));
+    expect(composer().value).toBe('');
+    expect(composer().diffComments.map((c: { text: string }) => c.text)).toEqual(['Rename this']);
+
+    // Cancelling the edit gives back what was waiting.
+    act(() => useComposerDraftStore.getState().cancelEdit({ account: 'u1', target: 'c1' }));
+    expect(composer().diffComments.map((c: { text: string }) => c.text)).toEqual(['Waiting']);
   });
 });

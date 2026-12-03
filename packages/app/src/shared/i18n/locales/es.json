@@ -787,6 +787,28 @@
     "shareFailed": "No se pudo crear el enlace para compartir.",
     "sharedFailed": "No se pudo cargar esta conversación.",
     "sharedGone": "Esta conversación compartida ya no está disponible.",
+    "diffComments": {
+      "add": "Añadir al mensaje",
+      "cancel": "Cancelar",
+      "chip": "{{file}}, {{lines}}",
+      "comment": {
+        "current": "Comentar la línea {{line}}",
+        "removed": "Comentar la línea eliminada {{line}}"
+      },
+      "current": {
+        "line": "Línea {{line}}",
+        "lines": "Líneas {{start}}–{{end}}"
+      },
+      "field": "{{lines}}: tu comentario",
+      "hint": "Selecciona números de línea para comentarlas. Los comentarios se envían con tu próximo mensaje.",
+      "placeholder": "Añade un comentario…",
+      "remove": "Quitar el comentario, {{lines}}",
+      "removeFrom": "Quitar el comentario de {{file}}, {{lines}}",
+      "removed": {
+        "line": "Línea eliminada {{line}}",
+        "lines": "Líneas eliminadas {{start}}–{{end}}"
+      }
+    },
     "fileChanges": {
       "title": "Cambios",
       "summary": {
