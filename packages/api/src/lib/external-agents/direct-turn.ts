@@ -1,6 +1,10 @@
 import type { Request, Response } from 'express';
 import { makeChunk, writeContentChunk, writeStopChunk } from '../streaming-helpers.js';
-import type { ExternalActivity } from '../../domain/external-agent.js';
+import {
+  EXTERNAL_CHECKPOINT_TOOL,
+  type ExternalActivity,
+  type ExternalCheckpoint,
+} from '../../domain/external-agent.js';
 import { buildCompletionResponse } from '../chat/response-shapes.js';
 import type { SSEWriter } from '../chat/sse-writer.js';
 import { saveConversationResult, type LifecycleContext } from '../chat-lifecycle.js';
@@ -91,6 +95,52 @@ export async function serveExternalDirectTurn(input: {
       : {}),
   });
   let toolIndex = 0;
+  /** A step of the turn, as a tool call: stored with the answer and written on its stream. */
+  const openStep = (
+    toolCallId: string,
+    toolName: string,
+    args: Record<string, unknown>,
+  ): StoredToolInvocation => {
+    const invocation: StoredToolInvocation = { toolCallId, toolName, state: 'call', args };
+    toolInvocations.push(invocation);
+    if (input.stream && !res.writableEnded) {
+      res.write(
+        `data: ${JSON.stringify(
+          makeChunk(requestId, modelId, [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: toolIndex++,
+                    id: toolCallId,
+                    type: 'function',
+                    function: { name: toolName, arguments: JSON.stringify(args) },
+                  },
+                ],
+              },
+              finish_reason: null,
+            },
+          ]),
+        )}\n\n`,
+      );
+    }
+    return invocation;
+  };
+  const closeStep = (invocation: StoredToolInvocation, output: Record<string, unknown>): void => {
+    invocation.state = 'result';
+    invocation.result = output;
+    if (input.stream && !res.writableEnded) {
+      res.write(
+        `event: alia.tool_result\ndata: ${JSON.stringify({
+          eventVersion: 1,
+          tool_call_id: invocation.toolCallId,
+          name: invocation.toolName,
+          output,
+        })}\n\n`,
+      );
+    }
+  };
   const onActivity = (activity: ExternalActivity): void => {
     input.activity?.set('tool', activity.tool);
     const toolCallId = `${EXTERNAL_STEP_PREFIX}${activity.id}`;
@@ -98,45 +148,17 @@ export async function serveExternalDirectTurn(input: {
     if (!invocation) {
       const now = Date.now();
       startedAt.set(activity.id, now);
-      invocation = {
-        toolCallId,
-        toolName: activity.tool,
-        state: 'call',
-        args: {
-          ...(activity.summary ? { summary: activity.summary } : {}),
-          startedAt: new Date(now).toISOString(),
-        },
-      };
-      toolInvocations.push(invocation);
-      if (input.stream && !res.writableEnded) {
-        res.write(
-          `data: ${JSON.stringify(
-            makeChunk(requestId, modelId, [
-              {
-                index: 0,
-                delta: {
-                  tool_calls: [
-                    {
-                      index: toolIndex++,
-                      id: toolCallId,
-                      type: 'function',
-                      function: { name: activity.tool, arguments: JSON.stringify(invocation.args) },
-                    },
-                  ],
-                },
-                finish_reason: null,
-              },
-            ]),
-          )}\n\n`,
-        );
-      }
+      invocation = openStep(toolCallId, activity.tool, {
+        ...(activity.summary ? { summary: activity.summary } : {}),
+        startedAt: new Date(now).toISOString(),
+      });
     }
     if (activity.outputDelta) outputs.append(activity.id, activity.outputDelta);
     if (activity.output) outputs.replace(activity.id, activity.output);
     if (activity.status === 'running') return;
     const settled = outputs.settle(activity.id);
     const began = startedAt.get(activity.id);
-    const output = {
+    closeStep(invocation, {
       status: activity.status,
       ...(activity.summary ? { summary: activity.summary } : {}),
       ...(activity.changes ? { changes: activity.changes } : {}),
@@ -145,19 +167,24 @@ export async function serveExternalDirectTurn(input: {
       ...(settled
         ? { output: settled.text, ...(settled.truncated ? { outputTruncated: true } : {}) }
         : {}),
-    };
-    invocation.state = 'result';
-    invocation.result = output;
-    if (input.stream && !res.writableEnded) {
-      res.write(
-        `event: alia.tool_result\ndata: ${JSON.stringify({
-          eventVersion: 1,
-          tool_call_id: toolCallId,
-          name: activity.tool,
-          output,
-        })}\n\n`,
-      );
-    }
+    });
+  };
+
+  // What the turn changed, kept as one more step: the thread draws its files and their diffs from
+  // it, and names the checkpoint a revert goes back before (ADR 0052).
+  const onCheckpoint = (checkpoint: ExternalCheckpoint): void => {
+    const step = openStep(
+      `${EXTERNAL_STEP_PREFIX}checkpoint_${checkpoint.id}`,
+      EXTERNAL_CHECKPOINT_TOOL,
+      {},
+    );
+    closeStep(step, {
+      status: 'done',
+      checkpointId: checkpoint.id,
+      agentId: input.agentId,
+      files: checkpoint.files,
+      changes: checkpoint.changes,
+    });
   };
 
   // The CLI asking the person for permission, and that question closing: named events the
@@ -219,6 +246,7 @@ export async function serveExternalDirectTurn(input: {
     ...(session?.cliSessionId ? { resumeId: session.cliSessionId } : {}),
     signal: input.signal,
     onActivity,
+    onCheckpoint,
     ...(approvals ? { onApproval: approvals.onApproval } : {}),
     ...(input.stream
       ? {

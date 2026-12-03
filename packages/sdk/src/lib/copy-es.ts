@@ -80,6 +80,43 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'chat.dislike': 'No me gusta',
   'chat.edit': 'Editar',
   'chat.feedbackFailed': 'No se ha podido guardar tu opinión.',
+  'chat.checkpoints.loadFailed': 'No se pudieron cargar los cambios de esta conversación',
+  'chat.checkpoints.moreFiles': {
+    one: 'Hay 1 archivo más sin listar',
+    other: 'Hay {{count}} archivos más sin listar',
+  },
+  'chat.checkpoints.refused.already_reverted': 'Este turno ya se revirtió',
+  'chat.checkpoints.refused.busy':
+    'El agente está trabajando en esa carpeta. Prueba cuando termine',
+  'chat.checkpoints.refused.conflict':
+    'Algunos de estos archivos han cambiado desde entonces. No se revirtió nada',
+  'chat.checkpoints.refused.failed': 'La reversión no terminó. Revisa los archivos de la carpeta',
+  'chat.checkpoints.refused.folder': 'Este equipo ya no permite esa carpeta',
+  'chat.checkpoints.refused.head_moved':
+    'La rama se movió desde este turno (un commit o un cambio de rama), así que no se puede revertir',
+  'chat.checkpoints.refused.ignore_rules_changed':
+    'Este turno cambió .gitignore, así que no se puede revertir con seguridad',
+  'chat.checkpoints.refused.missing': 'Ese equipo ya no tiene este punto de control',
+  'chat.checkpoints.refused.offline': 'El equipo no está conectado. No se revirtió nada',
+  'chat.checkpoints.refused.session_not_rewindable':
+    'Esta sesión empezó en una terminal y su conversación no se puede deshacer',
+  'chat.checkpoints.refused.shared_checkout':
+    'Otro agente escribía en la misma carpeta, así que estos cambios no se pueden separar',
+  'chat.checkpoints.refused.unsupported': 'Cambió un repositorio anidado, que no se puede revertir',
+  'chat.checkpoints.revert': 'Volver a antes de este turno',
+  'chat.checkpoints.revertCancel': 'Cancelar',
+  'chat.checkpoints.revertConfirm': 'Revertir',
+  'chat.checkpoints.revertDescription':
+    'Los archivos que cambiaron este turno y los siguientes vuelven a como estaban antes. El agente empieza una sesión nueva. Tu rama y tus commits no se tocan.',
+  'chat.checkpoints.revertTitle': '¿Revertir estos cambios?',
+  'chat.checkpoints.reverted': 'Este turno se revirtió',
+  'chat.checkpoints.revertedFiles': {
+    one: '1 archivo restaurado',
+    other: '{{count}} archivos restaurados',
+  },
+  'chat.checkpoints.scope': 'Cambios mostrados',
+  'chat.checkpoints.scopeConversation': 'Toda la conversación',
+  'chat.checkpoints.scopeTurn': 'Este turno',
   'chat.diffComments.add': 'Añadir al mensaje',
   'chat.diffComments.cancel': 'Cancelar',
   'chat.diffComments.chip': '{{file}}, {{lines}}',
@@ -126,6 +163,8 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'chat.fileChanges.unified': 'Unificada',
   'chat.fileChanges.unrecorded': 'El agente no registró qué cambió en este archivo',
   'chat.fileChanges.wrap': 'Ajustar líneas',
+  'chat.fileTree.label': 'Archivos modificados',
+  'chat.fileTree.open': 'Ver los cambios de {{path}}',
   'chat.find.count': '{{current}} de {{total}}',
   'chat.find.loadedOnly': 'Solo se busca en los mensajes cargados aquí.',
   'chat.find.newer': 'Coincidencia siguiente',

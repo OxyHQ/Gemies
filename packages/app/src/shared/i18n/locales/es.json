@@ -847,6 +847,44 @@
         "other": "Mostrar {{count}} líneas más"
       }
     },
+    "checkpoints": {
+      "loadFailed": "No se pudieron cargar los cambios de esta conversación",
+      "moreFiles": {
+        "one": "Hay 1 archivo más sin listar",
+        "other": "Hay {{count}} archivos más sin listar"
+      },
+      "refused": {
+        "already_reverted": "Este turno ya se revirtió",
+        "busy": "El agente está trabajando en esa carpeta. Prueba cuando termine",
+        "conflict": "Algunos de estos archivos han cambiado desde entonces. No se revirtió nada",
+        "failed": "La reversión no terminó. Revisa los archivos de la carpeta",
+        "folder": "Este equipo ya no permite esa carpeta",
+        "head_moved": "La rama se movió desde este turno (un commit o un cambio de rama), así que no se puede revertir",
+        "ignore_rules_changed": "Este turno cambió .gitignore, así que no se puede revertir con seguridad",
+        "missing": "Ese equipo ya no tiene este punto de control",
+        "offline": "El equipo no está conectado. No se revirtió nada",
+        "session_not_rewindable": "Esta sesión empezó en una terminal y su conversación no se puede deshacer",
+        "shared_checkout": "Otro agente escribía en la misma carpeta, así que estos cambios no se pueden separar",
+        "unsupported": "Cambió un repositorio anidado, que no se puede revertir"
+      },
+      "revert": "Volver a antes de este turno",
+      "revertCancel": "Cancelar",
+      "revertConfirm": "Revertir",
+      "revertDescription": "Los archivos que cambiaron este turno y los siguientes vuelven a como estaban antes. El agente empieza una sesión nueva. Tu rama y tus commits no se tocan.",
+      "revertTitle": "¿Revertir estos cambios?",
+      "reverted": "Este turno se revirtió",
+      "revertedFiles": {
+        "one": "1 archivo restaurado",
+        "other": "{{count}} archivos restaurados"
+      },
+      "scope": "Cambios mostrados",
+      "scopeConversation": "Toda la conversación",
+      "scopeTurn": "Este turno"
+    },
+    "fileTree": {
+      "label": "Archivos modificados",
+      "open": "Ver los cambios de {{path}}"
+    },
     "find": {
       "count": "{{current}} de {{total}}",
       "loadedOnly": "Solo se busca en los mensajes cargados aquí.",

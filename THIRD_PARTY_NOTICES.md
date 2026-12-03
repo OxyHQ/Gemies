@@ -77,6 +77,11 @@ The heap attribution of the API (`packages/api/src/lib/observability/heap-attrib
 adapted from T3 Code (https://github.com/pingdotgg/t3code),
 `apps/server/src/observability/HeapAttribution.ts`, without Effect.
 
+The per-turn checkpoints of `@gemies/cli` (`packages/cli/src/checkpoints/`) follow T3 Code's
+checkpoint store (`apps/server/src/checkpointing/CheckpointStore.ts` and the checkpoint operations of
+`apps/server/src/vcs/GitVcsDriver.ts`): a snapshot taken through a scratch copy of the index and kept
+on a hidden ref, restored with `git restore`. No T3 Code source is vendored for it.
+
 All of these are under this license:
 
 ```text

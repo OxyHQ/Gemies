@@ -73,6 +73,11 @@ export interface ExternalFileChangeReport {
   readonly after?: string;
   /** The CLI said the file is not text. */
   readonly binary?: boolean;
+  /** The daemon left this file's patch out of the report because it was too large. */
+  readonly truncated?: boolean;
+  /** Its lines added and removed, which a file reported without its patch cannot be counted for. */
+  readonly additions?: number;
+  readonly deletions?: number;
 }
 
 /**
@@ -339,6 +344,76 @@ export interface ChatgptConsentState {
   readonly version: string;
 }
 
+/*
+ * Per-turn checkpoints of an external agent's folder (ADR 0052).
+ *
+ * The snapshots themselves are hidden git refs on the person's computer, taken by the daemon
+ * (`packages/cli/src/checkpoints`, which mirrors these shapes by hand). Gemies keeps what each write
+ * turn changed, and asks the daemon to put the folder back.
+ */
+
+/** The tool name of the step a conversation keeps for a turn's checkpoint. */
+export const EXTERNAL_CHECKPOINT_TOOL = 'Checkpoint';
+
+/** A checkpoint id as the daemon makes it. */
+export const EXTERNAL_CHECKPOINT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** How long a checkpoint is kept, here and as refs on the computer. */
+export const EXTERNAL_CHECKPOINT_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+
+/** The most checkpoints of one conversation a list returns, newest ones. */
+export const EXTERNAL_CHECKPOINTS_LISTED_MAX = 50;
+
+/** The most patch characters one list carries; older turns past it keep their stats only. */
+export const EXTERNAL_CHECKPOINTS_PATCH_MAX_CHARS = 2_000_000;
+
+/**
+ * Why a revert is refused, before anything is touched; `failed` is the one that may have stopped
+ * part way. The daemon says all but `already_reverted`.
+ */
+export const EXTERNAL_REVERT_REFUSALS = [
+  'busy',
+  'conflict',
+  'head_moved',
+  'ignore_rules_changed',
+  'session_not_rewindable',
+  'shared_checkout',
+  'missing',
+  'unsupported',
+  'folder',
+  'failed',
+] as const;
+export type ExternalRevertRefusal = (typeof EXTERNAL_REVERT_REFUSALS)[number];
+
+/** What one write turn changed, as the relay read it from the daemon. */
+export interface ExternalCheckpoint {
+  readonly id: string;
+  readonly changes: readonly ExternalFileChange[];
+  /** How many files changed; more than `changes` lists when there were too many. */
+  readonly files: number;
+  /** Another write turn ran in the same folder meanwhile. */
+  readonly shared: boolean;
+  /** The CLI's conversation can be started again without this turn. */
+  readonly rewindable: boolean;
+}
+
+export interface ExternalRevertRequest {
+  readonly conversationId: string;
+  /** The session's folder, as its turns were sent it; absent, where the agent was paired. */
+  readonly cwd?: string;
+  /** The turn to go back to before, then every later one, oldest first. */
+  readonly checkpointIds: readonly string[];
+}
+
+export type ExternalRevertResult =
+  | { readonly ok: true; readonly paths: readonly string[] }
+  | {
+      readonly ok: false;
+      readonly reason: ExternalRevertRefusal;
+      readonly paths?: readonly string[];
+    };
+
 /** Frames the server sends to the daemon. */
 export type ServerFrame =
   | {
@@ -377,6 +452,8 @@ export type ServerFrame =
   | { type: 'cancel'; turnId: string }
   /** The person's answer to an `approval-request`. */
   | ({ type: 'approval'; requestId: string } & ExternalApprovalAnswer)
+  /** Put the folder back to before a turn of a conversation, and its later ones (ADR 0052). */
+  | ({ type: 'revert'; requestId: string } & ExternalRevertRequest)
   /** A `chatgpt` link's consent changed in Settings (ADR 0047). */
   | ({ type: 'consent' } & ChatgptConsentState)
   /**
@@ -409,6 +486,9 @@ export type DaemonFrame =
   /** The person withdrew consent on the computer (ADR 0047). */
   | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: unknown }
+  /** What a write turn changed, before its `end` or `error` (ADR 0052). */
+  | { type: 'checkpoint'; turnId: string; checkpoint: unknown }
+  | { type: 'reverted'; requestId: string; ok: unknown; reason?: unknown; paths?: unknown }
   | {
       type: 'approval-request';
       turnId: string;

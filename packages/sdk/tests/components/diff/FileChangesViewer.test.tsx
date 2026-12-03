@@ -46,6 +46,10 @@ vi.mock('../../../src/lib/labels', () => ({
   }),
 }));
 vi.mock('../../../src/lib/clipboard', () => ({ copyText: copy }));
+// A turn with a checkpoint opens another viewer (`TurnChangesViewer.test.tsx`).
+vi.mock('../../../src/runtime/config', () => ({ useGemieRuntime: () => ({ host: {} }) }));
+vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: vi.fn() }));
+vi.mock('@oxy.so/bloom/toast', () => ({ toast: {} }));
 vi.mock('@oxy.so/bloom/theme', async () => ({
   ...(await import('../../support/style-stubs')).bloomTokenStyles,
   useTheme: () => ({
@@ -156,9 +160,11 @@ const withRenderer = (view: GemieFileDiffRenderer | null, child: React.ReactElem
   <GemieFileDiffRendererProvider value={view}>{child}</GemieFileDiffRendererProvider>
 );
 
+/** The diff sections' headers: the file tree above them has rows of its own. */
 const open = (root: ReactTestInstance) =>
   root
     .findAllByType('Item' as never)
+    .filter((item) => !String(item.props.testID).startsWith('file-tree-'))
     .map((item) => [item.props.title as string, item.props.expanded as boolean]);
 const item = (root: ReactTestInstance, path: string) =>
   root.findAllByType('Item' as never).find((i) => i.props.title === path) as ReactTestInstance;

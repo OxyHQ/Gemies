@@ -38,6 +38,7 @@ export * from './chat-turn-controls';
 export * from './chat-host-results';
 export * from './external-agents';
 export * from './external-approvals';
+export * from './external-checkpoints';
 export * from './spaces';
 
 export * from './agent-work';

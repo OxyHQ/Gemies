@@ -111,3 +111,4 @@ ADR 0019 applies Oxy ADR 0043 to Alia: who owns each kind of stored bytes, how e
 - [0049 — Commands are idempotent, and a turn's side effects go through a transactional outbox](./0049-idempotent-commands-and-effect-outbox.md).
 - [0050 — A slow reader of a chat stream is bounded, and cut rather than thinned](./0050-slow-consumers-of-chat-streams.md).
 - [0051 — Every turn is settled once, and a usage limit is a wait with a reset time](./0051-turn-settlement-and-usage-limit-recovery.md).
+- [0052 — A coding agent's write turns are checkpointed on hidden git refs, and can be reverted](./0052-external-agent-checkpoints.md).

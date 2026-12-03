@@ -50,12 +50,14 @@ import { oxyFileEvents } from './schema/oxy-files';
 import { chatTurnControls } from './schema/chat-turn-controls';
 import { externalAgentPairings, externalAgentToolCalls } from './schema/external-agents';
 import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
+import { externalTurnCheckpoints } from './schema/external-checkpoints';
 import { chatHostResults } from './schema/chat-host-results';
 import { accountEvents } from './schema/realtime';
 import { commandReceipts } from './schema/command-receipts';
 import { usageLimitWaits } from './schema/usage-limit-waits';
 import { effectOutbox } from './schema/effect-outbox';
 import { ACCOUNT_EVENT_RETENTION_SECONDS } from '../domain/account-events.js';
+import { EXTERNAL_CHECKPOINT_RETENTION_SECONDS } from '../domain/external-agent.js';
 
 const DAY = 24 * 60 * 60;
 
@@ -125,6 +127,13 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: 0,
     reason:
       'Session allowances past their own deadline; one that is read already refuses an expired row, this removes it.',
+  },
+  {
+    table: externalTurnCheckpoints,
+    column: externalTurnCheckpoints.createdAt,
+    retentionSeconds: EXTERNAL_CHECKPOINT_RETENTION_SECONDS,
+    reason:
+      "What an external agent's turns changed (ADR 0052): a diff and a revert point for a month, as long as the daemon keeps the refs; the conversation keeps its own copy of the diff.",
   },
   {
     table: chatTurnControls,

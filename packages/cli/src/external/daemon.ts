@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { beginTurnCheckpoint, type TurnCheckpoint } from '../checkpoints/capture.js';
+import { revertCheckpoints } from '../checkpoints/revert.js';
 import {
   startApprovalServer,
   type ApprovalDecision,
@@ -143,13 +145,38 @@ export function startDaemon(options: DaemonOptions): Daemon {
   };
 
   /** Where a turn runs: the folder its session names if this computer allows it, else the paired one. */
-  const turnCwd = (frame: Extract<ServerFrame, { type: 'turn' }>): string | { message: string } => {
+  const turnCwd = (frame: { cwd?: string }): string | { message: string } => {
     if (!frame.cwd) return options.cwd;
     const resolved = resolveSessionCwd(frame.cwd, [
       options.cwd,
       ...(options.allowedRoots?.() ?? []),
     ]);
     return resolved.ok ? resolved.cwd : { message: resolved.message };
+  };
+
+  const sessionKeyOf = (conversationId: string) => `${options.agentId}:${conversationId}`;
+
+  /** A revert from Gemies: the files go back, then the CLI session that knows them is dropped. */
+  const runRevert = async (
+    ws: WebSocket,
+    frame: Extract<ServerFrame, { type: 'revert' }>,
+  ): Promise<void> => {
+    const cwd = turnCwd(frame);
+    const result =
+      typeof cwd !== 'string'
+        ? ({ ok: false, reason: 'folder' } as const)
+        : await revertCheckpoints({
+            agentId: options.agentId,
+            requestId: frame.requestId,
+            cwd,
+            conversationId: frame.conversationId,
+            checkpointIds: frame.checkpointIds,
+            log,
+          });
+    // The next turn starts the CLI afresh, with the conversation as Gemies now tells it.
+    if (result.ok) options.sessions?.delete(sessionKeyOf(frame.conversationId));
+    log(`revert: ${result.ok ? `${result.paths.length} file(s) restored` : result.reason}`);
+    send(ws, { type: 'reverted', requestId: frame.requestId, ...result });
   };
 
   const runTurn = async (
@@ -159,6 +186,13 @@ export function startDaemon(options: DaemonOptions): Daemon {
     const controller = new AbortController();
     turns.set(frame.turnId, controller);
     let approvalRun: ReturnType<ApprovalServer['register']> | undefined;
+    let checkpoint: TurnCheckpoint | undefined;
+    // Before the turn's last frame, so Gemies stores it with the answer.
+    const reportCheckpoint = async () => {
+      const report = await checkpoint?.finish();
+      checkpoint = undefined;
+      if (report) send(ws, { type: 'checkpoint', turnId: frame.turnId, checkpoint: report });
+    };
     try {
       const cwd = turnCwd(frame);
       if (typeof cwd !== 'string') {
@@ -210,8 +244,20 @@ export function startDaemon(options: DaemonOptions): Daemon {
       log(`turn ${frame.turnId.slice(0, 8)}: started`);
       const sessionKey =
         options.sessions && options.runtime.resumes && frame.threadKey
-          ? `${options.agentId}:${frame.threadKey}`
+          ? sessionKeyOf(frame.threadKey)
           : undefined;
+      // A read-only turn changes nothing, so it neither keeps a checkpoint nor holds the folder.
+      if (options.write) {
+        checkpoint = await beginTurnCheckpoint({
+          agentId: options.agentId,
+          cwd,
+          conversationId: frame.threadKey,
+          record: serverFeatures.has('checkpoints'),
+          // A session begun in a terminal cannot be started again without its latest turns.
+          rewindable: !frame.resumeId,
+          log,
+        });
+      }
       let emitted = false;
       const attempt = (resumeId: string | undefined) =>
         options.runtime.run({
@@ -263,6 +309,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
         if (sessionKey) options.sessions?.delete(sessionKey);
         text = await attempt(undefined);
       }
+      await reportCheckpoint();
       if (controller.signal.aborted) return;
       if (text.trim() === '') {
         send(ws, { type: 'error', turnId: frame.turnId, message: 'The agent returned no answer' });
@@ -271,11 +318,14 @@ export function startDaemon(options: DaemonOptions): Daemon {
       }
       log(`turn ${frame.turnId.slice(0, 8)}: done`);
     } catch (err: unknown) {
+      // A failed or stopped turn may have changed files too.
+      await reportCheckpoint();
       if (controller.signal.aborted) return;
       const message = err instanceof Error ? err.message : String(err);
       log(`turn ${frame.turnId.slice(0, 8)}: failed — ${message}`);
       send(ws, { type: 'error', turnId: frame.turnId, message });
     } finally {
+      await reportCheckpoint();
       denyApprovals(frame.turnId);
       approvalRun?.dispose();
       turns.delete(frame.turnId);
@@ -379,6 +429,10 @@ export function startDaemon(options: DaemonOptions): Daemon {
           });
           break;
         }
+        case 'revert':
+          if (!authenticated || chatgpt) return;
+          void runRevert(ws, frame);
+          break;
         case 'approval': {
           const pending = pendingApprovals.get(frame.requestId);
           if (pending) {

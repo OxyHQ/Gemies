@@ -105,7 +105,11 @@ describe('external agent relay', () => {
   it('opens a live link with its own credential and reports presence', async () => {
     const { frames } = await connect();
     await waitFor(() => frames.length > 0);
-    expect(frames[0]).toEqual({ type: 'auth-ok', agentId: 'agent-1', features: ['approvals'] });
+    expect(frames[0]).toEqual({
+      type: 'auth-ok',
+      agentId: 'agent-1',
+      features: ['approvals', 'checkpoints'],
+    });
     expect(await isExternalAgentReachable('agent-1')).toBe(true);
   });
 
@@ -148,7 +152,7 @@ describe('external agent relay', () => {
     expect(await firstFrame({ token: 'tok-nate', agentId: 'legacy' })).toEqual({
       type: 'auth-ok',
       agentId: 'legacy',
-      features: ['approvals'],
+      features: ['approvals', 'checkpoints'],
     });
   });
 

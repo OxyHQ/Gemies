@@ -59,6 +59,16 @@ per-agent connection and access, and whether the service runs after a reboot (on
 Codea 3.x that need reconnecting. `gemies logs [--follow] [-n <lines>]` prints the end of the daemon's
 log, with no service installed.
 
+## Checkpoints
+
+**New in 1.9.0.** When an agent that may write (`--write`) answers a turn in a folder under git, the
+daemon snapshots the folder before and after, on hidden refs under `refs/gemies/checkpoints/` that are
+on no branch. Your index, branch and commits are not touched, ignored files are left out, and the refs
+are deleted after 30 days. Gemies shows what the turn changed. Where reverting is switched on, it can
+ask this computer to restore only the files those turns changed; the daemon refuses when anything else
+changed them, another agent was writing in the folder, the branch moved, or the session was started in
+a terminal ([ADR 0052](../../docs/adr/0052-external-agent-checkpoints.md)).
+
 Third-party notices ship in `THIRD_PARTY_NOTICES.md`.
 
 It keeps the on-disk names the Codea CLI used (`codea` data directory, `codea.service`,

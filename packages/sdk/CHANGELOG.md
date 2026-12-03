@@ -1,5 +1,18 @@
 # @gemies/sdk
 
+## 10.14.0
+
+### What a coding agent's turn changed, and the way back
+
+A turn that carries a checkpoint (Gemies ADR 0052) shows its changes once, in the "N files changed"
+chip, and not as a step of the work log. The diff viewer now draws a tree of the changed files above
+the diffs, and pressing a file opens its diff. From a checkpointed turn the viewer also offers the
+whole conversation's changes and, where Gemies allows it, reverting to before the turn, after asking.
+
+Two optional host callbacks carry what the SDK cannot ask `/v1` for: `listTurnCheckpoints` and
+`revertTurnCheckpoint`. Without them a turn's diffs still show, from the thread alone. New copy under
+`chat.checkpoints.*` and `chat.fileTree.*`.
+
 ## 10.13.0
 
 ### A usage limit says when it resets
