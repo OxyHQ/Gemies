@@ -56,32 +56,30 @@ function useFileUrl(fileId: string): string | null {
 function StoredImage({ file, tone, onColor }: { file: FileAttachment } & Paint) {
   const { t } = useLabels();
   const url = useFileUrl(file.fileId);
+  // Bloom draws its own media frame for an empty source while Oxy resolves the private URL.
+  const source = url ?? '';
   if (file.kind === 'sticker') {
     // A sticker IS its meaning: its words name it for a screen reader.
-    return url ? (
+    return (
       <StickerMessage
-        source={url}
+        source={source}
         tone={tone}
         onColor={onColor}
         size={128}
         accessibilityLabel={file.description ?? t('chat.attachment.sticker')}
       />
-    ) : (
-      <View style={styles.imagePlaceholder} />
     );
   }
-  return url ? (
+  return (
     <ImageMessage
-      source={url}
+      source={source}
       tone={tone}
       onColor={onColor}
       maxWidth={240}
       maxHeight={280}
       accessibilityLabel={file.description ?? t('chat.attachment.photo')}
-      onPress={() => void Linking.openURL(url)}
+      onPress={url ? () => void Linking.openURL(url) : undefined}
     />
-  ) : (
-    <View style={styles.videoPlaceholder} />
   );
 }
 
@@ -218,8 +216,6 @@ export function hasAttachments(content: MessageContent | null | undefined): bool
 }
 
 const styles = StyleSheet.create({
-  imagePlaceholder: { width: 128, height: 128, borderRadius: 12 },
-  videoPlaceholder: { height: 160, width: 240, borderRadius: 16 },
   imageFrame: { width: 120, height: 120, overflow: 'hidden', borderRadius: 12 },
   image: { height: '100%', width: '100%' },
   attachments: { gap: 8 },
