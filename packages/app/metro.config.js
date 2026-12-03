@@ -19,6 +19,7 @@ module.exports = withBloomLanguage(config, {
   dom: [
     'src/features/connections/ui/DeviceDetails.bloom',
     'src/features/connections/ui/DevicesOverview.bloom',
+    'src/features/settings/ui/GeneralSettings.bloom',
     'src/features/settings/ui/MemorySettings.bloom',
     'src/features/settings/ui/PersonalizationSettings.bloom',
     'src/features/settings/ui/ProactiveSettings.bloom',
