@@ -49,6 +49,26 @@ jobs:
           path: ~/Library/Caches/CocoaPods
           key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      - name: Install the native accessibility and message-hold candidate
+        working-directory: packages/app
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/Bloom-attachments"
+          controls=fc3a54f27bf52442ee52ca92f0072dd175b2c60d
+          hold=dcd0f45be30796b0a36782ddd079eb85466245f3
+          git init -q "$source"
+          git -C "$source" remote add origin https://github.com/OxyHQ/Bloom.git
+          git -C "$source" fetch --quiet --filter=blob:none --no-tags origin "$controls" "$hold"
+          git -C "$source" checkout --quiet --detach "$hold"
+          git -C "$source" -c user.name=CI -c user.email=ci@localhost merge --quiet --no-edit "$controls"
+          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = f7f3fac10e2d18956d2caa27233adfd1b9a8919d
+          (cd "$source" && bun install --frozen-lockfile && bun run build &&
+            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
+          installed=$(node -p 'require("path").dirname(require.resolve("@oxy.so/bloom/package.json"))')
+          mv "$installed" "$RUNNER_TEMP/original-bloom"
+          mkdir "$installed"
+          tar -xzf "$RUNNER_TEMP/oxy.so-bloom-$version.tgz" --strip-components=1 -C "$installed"
       - name: Generate the native app and install its pods
         working-directory: packages/app
         run: |
@@ -85,18 +105,6 @@ jobs:
         working-directory: packages/app
         run: |
           command -v xcodegen || brew install xcodegen
-          # Install the public hook's real candidate only in the test bundle. The
-          # previous step launched the unchanged product built from bun.lock.
-          revision=033cba0c91d11d981bb597a654fcd4a365327acd
-          source="$RUNNER_TEMP/Bloom-location"
-          git init -q "$source"
-          git -C "$source" fetch --quiet --depth=1 https://github.com/OxyHQ/Bloom.git "$revision"
-          git -C "$source" checkout --quiet --detach FETCH_HEAD
-          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
-          (cd "$source" && bun install --frozen-lockfile && bun run build &&
-            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
-          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
-          export BLOOM_FIXTURE_PACKAGE="$RUNNER_TEMP/oxy.so-bloom-$version.tgz"
           fixtures/ios/test-installed.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" fixtures/ios/location LocationProbe
       - name: Save device interaction results
         if: always()
