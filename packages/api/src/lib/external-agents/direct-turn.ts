@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { makeChunk, writeContentChunk, writeStopChunk } from '../streaming-helpers.js';
-import type { ExternalActivity, ExternalApprovalEvent } from '../../domain/external-agent.js';
+import type { ExternalActivity } from '../../domain/external-agent.js';
 import { buildCompletionResponse } from '../chat/response-shapes.js';
 import type { SSEWriter } from '../chat/sse-writer.js';
 import { saveConversationResult, type LifecycleContext } from '../chat-lifecycle.js';
@@ -8,6 +8,7 @@ import { getDb } from '../../db/index.js';
 import { findExternalSession } from '../../db/agents/externalAgentRepository.js';
 import { externalHistoryOf } from './history.js';
 import { runExternalAgentTurn } from './turn.js';
+import { type ApprovalStreamEvent, createTurnApprovals } from './turn-approvals.js';
 import type { ActorActivity } from '../realtime/activity.js';
 
 /**
@@ -125,10 +126,11 @@ export async function serveExternalDirectTurn(input: {
     }
   };
 
-  // The CLI asking the person for permission, and that question closing: two named events the
+  // The CLI asking the person for permission, and that question closing: named events the
   // conversation turns into a card the person answers (`POST /agents/external/:id/approvals/:request`).
-  const onApproval = (event: ExternalApprovalEvent): void => {
-    if (!input.stream || res.writableEnded) return;
+  // A question the person already allowed for the session is answered without being shown as open.
+  const emitApproval = (event: ApprovalStreamEvent): void => {
+    if (res.writableEnded) return;
     if (event.kind === 'request') {
       res.write(
         `event: alia.cli_permission_request\ndata: ${JSON.stringify({
@@ -138,6 +140,7 @@ export async function serveExternalDirectTurn(input: {
           tool: event.tool,
           ...(event.summary ? { summary: event.summary } : {}),
           expiresAt: event.expiresAt,
+          options: event.options,
         })}\n\n`,
       );
       return;
@@ -146,10 +149,32 @@ export async function serveExternalDirectTurn(input: {
       `event: alia.cli_permission_resolved\ndata: ${JSON.stringify({
         eventVersion: 1,
         requestId: event.requestId,
-        decision: event.decision,
+        decision: event.outcome,
+        ...(event.auto ? { auto: true } : {}),
       })}\n\n`,
     );
   };
+  const approvals =
+    input.stream && input.lifecycle.userId
+      ? createTurnApprovals(
+          {
+            agentId: input.agentId,
+            ownerOxyUserId: input.lifecycle.userId,
+            ...(input.lifecycle.conversationId
+              ? { conversationId: input.lifecycle.conversationId }
+              : {}),
+            turnId: requestId,
+            emit: emitApproval,
+          },
+          {
+            db: getDb(),
+            answer: (agentId, approvalId, answer) =>
+              void import('./relay.js').then((relay) =>
+                relay.answerExternalApproval(agentId, approvalId, answer),
+              ),
+          },
+        )
+      : undefined;
 
   const result = await runExternalAgentTurn({
     agentId: input.agentId,
@@ -160,7 +185,7 @@ export async function serveExternalDirectTurn(input: {
     ...(session?.cliSessionId ? { resumeId: session.cliSessionId } : {}),
     signal: input.signal,
     onActivity,
-    onApproval,
+    ...(approvals ? { onApproval: approvals.onApproval } : {}),
     ...(input.stream
       ? {
           onTextDelta: (text: string) => {
@@ -171,6 +196,8 @@ export async function serveExternalDirectTurn(input: {
         }
       : {}),
   });
+  // However the turn ended (answered, stopped, failed, its daemon gone), no question stays open.
+  await approvals?.close();
   sse.stopKeepAlive();
 
   if (result.error !== undefined || result.response.trim() === '') {

@@ -172,7 +172,7 @@ describe('turns across instances', () => {
     expect(events[0]).toEqual({ kind: 'request', requestId, tool: 'Bash', expiresAt });
 
     // The person answers on B; the daemon is held by A.
-    b.answerApproval('agent-1', requestId, 'deny');
+    b.answerApproval('agent-1', requestId, { decision: 'deny' });
     await waitFor(() => frames.some((f) => f.type === 'approval'));
     expect(frames.find((f) => f.type === 'approval')).toEqual({
       type: 'approval',

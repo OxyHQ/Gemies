@@ -15,7 +15,15 @@
 
 export { GemieRuntimeProvider, useGemieRuntime } from './config';
 export { ApprovalExpiredError } from './approvals';
-export type { ApprovalDecision, ApprovalEntry, ApprovalRequest } from './approvals';
+export type {
+  ApprovalDecision,
+  ApprovalDetails,
+  ApprovalEntry,
+  ApprovalGrant,
+  ApprovalOption,
+  ApprovalOutcome,
+  ApprovalRequest,
+} from './approvals';
 export type {
   GemieArtifact,
   GemieRuntimeConfig,

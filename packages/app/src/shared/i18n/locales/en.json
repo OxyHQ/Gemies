@@ -622,13 +622,29 @@
       "decisionFailed": "Your decision couldn’t be saved. Try again."
     },
     "approval": {
-      "allow": "Allow",
-      "deny": "Deny",
+      "bar": {
+        "more": "%{count} more waiting",
+        "replyHint": "Reply below to decline and tell %{agent} why.",
+        "title": "%{agent} is waiting to run %{tool}"
+      },
+      "grant": "Allowed for this session — %{tool}",
+      "option": {
+        "allow": "Approve",
+        "allow_session": "Always allow this session",
+        "cancel": "Stop",
+        "deny": "Decline"
+      },
+      "replyPlaceholder": "Decline and tell %{agent} why…",
       "resolved": {
-        "allow": "%{tool}: allowed",
-        "deny": "%{tool}: denied",
+        "allow": "%{tool}: approved",
+        "allow_session": "%{tool}: allowed for this session",
+        "auto": "%{tool}: allowed, as you did for this session",
+        "cancel": "%{tool}: stopped",
+        "deny": "%{tool}: declined",
+        "ended": "%{tool}: closed with the turn",
         "expired": "%{tool}: timed out"
       },
+      "revoke": "Revoke",
       "sendFailed": "Your answer couldn't be sent. Try again.",
       "title": "%{agent} wants to run %{tool}"
     },

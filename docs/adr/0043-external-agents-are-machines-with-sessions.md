@@ -68,6 +68,30 @@ prompt and a new gemie in the sidebar.
      not the retired `alia.approval_*` of ADR 0020 §3, which stays in force: no agent of Gemies asks
      the person for approval through this event. Gemies action approvals use [ADR 0044](./0044-action-approvals.md). This is the third-party CLI's own question to its own
      user about their own computer: not an Oxy grant, consent or "reauthorise".
+   - **The answers (amended 2026-12-03).** A question offers `allow` (once), `allow_session` (this
+     tool on this exact path or URL, for the rest of the conversation's session), `deny` (with
+     optional `feedback` words for the agent) and `cancel` (deny and stop the turn). When the agent
+     supplies its own options, their ids and labels pass through unchanged and come back as
+     `optionId`; built-in labels are translated by the app. Every question can be declined, and
+     `allow_session` is only offered where it can be scoped safely: a conversation, a tool whose
+     request one path or URL names completely (`Edit`, `MultiEdit`, `Write`, `Read`, `WebFetch`),
+     and a summary that arrived exactly. **Never a shell command today:** the daemon cuts its summary
+     at 160 characters and collapses whitespace, newlines included, so different commands arrive
+     alike and an allowance for one would let another through unasked. Allowing commands needs the
+     daemon to send an exact identity of what it asks. The daemon is told only `allow` or `deny` in `decision`; what the
+     person chose, their option and their words ride beside it (`outcome`, `optionId`, `feedback`),
+     which a daemon that predates them ignores, so an old daemon still gets the right yes or no.
+   - **Questions are kept, answers are checked, and nothing stays open.** Each question is a row
+     (`external_approval_requests`) from the moment it is asked, so an answer is validated against
+     the options it offered, the same answer sent twice is one answer (a different one is `409`), and
+     a question that is no longer open answers `404`. A turn that ends, however it ends, closes what
+     it left waiting and says so on the stream (`alia.cli_permission_resolved`, `ended`), and the app
+     closes any card still waiting when the stream ends. A session allowance
+     (`external_approval_grants`) is scoped to the agent, the conversation, the tool and the target,
+     ends after 8 hours or when its agent's link is revoked, is listed
+     (`GET …/approval-grants?conversationId=`) and revoked (`DELETE …/approval-grants/:id`), and a
+     question it covers is answered without asking, shown as such. While a question waits, a reply
+     typed in the composer declines it and is sent as the feedback.
    - **Codex has no such hook** in `codex exec`; it keeps `sandbox_mode` (ADR 0031). `codex app-server`
      would be the way in.
 6. **The daemon is Gemies'.** It is `@gemies/cli`, binary `gemies` (`connect`, `status`, `disconnect`,
