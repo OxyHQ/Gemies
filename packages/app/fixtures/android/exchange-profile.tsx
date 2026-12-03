@@ -40,30 +40,42 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 const offline = 'http://127.0.0.1:1';
 type Renderer = 'Fabric' | 'Compose';
 
-function History({ renderer }: { renderer: Renderer }) {
+function History({ renderer, id }: { renderer: Renderer; id: number }) {
   const ref = useRef<AiChatThreadHandle | null>(null);
-  const selection = useMessageSelection('profile-local', messages);
+  const conversationId = `profile-local-${id}`;
+  const selection = useMessageSelection(conversationId, messages);
   const Thread = renderer === 'Fabric' ? GemieThread : ExchangeThread;
   return (
     <MessageSelectionContext.Provider value={selection}>
       <BubblesProvider value>
-        <Thread threadRef={ref} messages={messages} isLoading={false} readOnly />
+        <Thread
+          threadRef={ref}
+          messages={messages}
+          conversationId={conversationId}
+          isLoading={false}
+          readOnly
+        />
       </BubblesProvider>
     </MessageSelectionContext.Provider>
   );
 }
 
 function Trial() {
-  const [renderer, setRenderer] = useState<Renderer | null>(null);
+  const [trial, setTrial] = useState<{ renderer: Renderer; id: number } | null>(null);
+  const sequence = useRef(0);
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', marginTop: 12 }}>
         {(['Fabric', 'Compose'] as const).map((name) => (
-          <Button key={name} title={name} onPress={() => setRenderer(name)} />
+          <Button
+            key={name}
+            title={name}
+            onPress={() => setTrial({ renderer: name, id: ++sequence.current })}
+          />
         ))}
-        <Button title="Close history" onPress={() => setRenderer(null)} />
+        <Button title="Close history" onPress={() => setTrial(null)} />
       </View>
-      {renderer ? <History key={renderer} renderer={renderer} /> : <Text>Ready for trial</Text>}
+      {trial ? <History key={trial.id} {...trial} /> : <Text>Ready for trial</Text>}
     </SafeAreaView>
   );
 }

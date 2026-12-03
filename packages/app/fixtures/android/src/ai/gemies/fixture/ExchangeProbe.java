@@ -29,6 +29,7 @@ public final class ExchangeProbe extends Instrumentation {
   private static final String READY = "Ready for trial";
   private static final String PACKAGE = "ai.gemies.app.viewportcheck";
   private int pairs;
+  private boolean capture;
   private Activity activity;
   private UiAutomation accessibility;
   private final List<Long> frames = new ArrayList<>();
@@ -39,6 +40,7 @@ public final class ExchangeProbe extends Instrumentation {
   public void onCreate(Bundle args) {
     super.onCreate(args);
     pairs = Integer.parseInt(args.getString("pairs", "12"));
+    capture = Boolean.parseBoolean(args.getString("capture", "false"));
     start();
   }
 
@@ -103,6 +105,19 @@ public final class ExchangeProbe extends Instrumentation {
     // Give asynchronous portrait work and the last mount frame the same settling period on both
     // paths.
     SystemClock.sleep(400);
+    if (capture && sample == -3 && activity.hasWindowFocus()) {
+      android.graphics.Bitmap screenshot = accessibility.takeScreenshot();
+      if (screenshot == null) throw new AssertionError("Cannot capture fixture window");
+      try (java.io.OutputStream file =
+          new java.io.FileOutputStream(
+              new java.io.File(activity.getExternalFilesDir(null), renderer + ".png"))) {
+        screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, file);
+      } catch (java.io.IOException error) {
+        throw new AssertionError("Cannot save fixture capture", error);
+      } finally {
+        screenshot.recycle();
+      }
+    }
     int[] rect = new int[2];
     runOnMainSync(
         () -> {
@@ -196,13 +211,6 @@ public final class ExchangeProbe extends Instrumentation {
       }
       SystemClock.sleep(8);
     } while (SystemClock.uptimeMillis() < deadline);
-    android.graphics.Bitmap shot = accessibility.takeScreenshot();
-    if (shot != null && activity.hasWindowFocus()) {
-      try (java.io.OutputStream file = new java.io.FileOutputStream(new java.io.File(activity.getExternalFilesDir(null), "timeout.png"))) {
-        shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, file);
-      } catch (java.io.IOException ignored) { /* diagnostics only */ }
-      shot.recycle();
-    }
     StringBuilder host = new StringBuilder();
     runOnMainSync(() -> describeHost(activity.getWindow().getDecorView(), host));
     throw new AssertionError(

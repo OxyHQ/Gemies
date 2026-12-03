@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   selection: new Map(),
 }));
-vi.hoisted(() => vi.stubEnv('EXPO_PUBLIC_ALIA_FIXTURES', '1'));
 vi.mock('react-native', () => ({
   requireNativeComponent: () => 'NativeExchangeHost',
   findNodeHandle: () => 7,
@@ -44,6 +43,7 @@ vi.mock('../../../src/components/thread/message-selection-context', async (origi
 vi.mock('../../../src/components/thread/GemieThread', () => ({
   GemieThread: (props: object) => createElement('FullThread', props),
 }));
+import { CompiledExchangePreview } from '../../../src/components/thread/CompiledExchange.android';
 import { ExchangeThread } from '../../../src/components/thread/ExchangeThread.android';
 
 const message: Message = {
@@ -71,7 +71,7 @@ it('routes native intents by stable segment and author, delivers a requested loo
   });
   let tree!: ReactTestRenderer;
   await act(async () => {
-    tree = create(createElement(ExchangeThread, props), { createNodeMock: () => ({}) });
+    tree = create(createElement(CompiledExchangePreview, props), { createNodeMock: () => ({}) });
   });
   const native = tree.root.findByType('NativeExchangeHost' as never);
   expect(native.props.rows[0].author).toBe('Mira');
@@ -101,7 +101,7 @@ it('routes native intents by stable segment and author, delivers a requested loo
   expect(mocks.command).toHaveBeenCalledWith(7, 1, [{ key: 'rest', tracks: { length: 3 } }]);
   await act(async () => {
     tree.update(
-      createElement(ExchangeThread, {
+      createElement(CompiledExchangePreview, {
         ...props,
         messages: [...props.messages, { ...message, id: 'rich-reply', content: '**Bold reply**' }],
       }),
@@ -119,9 +119,24 @@ it('preserves live facial motion for a procedural character', async () => {
   });
   let tree!: ReactTestRenderer;
   await act(async () => {
-    tree = create(createElement(ExchangeThread, props));
+    tree = create(createElement(CompiledExchangePreview, props));
   });
   expect(tree.root.findAllByType('NativeExchangeHost' as never)).toHaveLength(0);
   expect(tree.root.findByType('FullThread' as never).props.messages).toBe(props.messages);
   await act(async () => tree.unmount());
+});
+
+it('keeps the production host on the historical renderer without loading an avatar', async () => {
+  vi.stubEnv('EXPO_PUBLIC_ALIA_FIXTURES', undefined);
+  try {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(createElement(ExchangeThread, props));
+    });
+    expect(tree.root.findByType('FullThread' as never).props.messages).toBe(props.messages);
+    expect(mocks.descriptor).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

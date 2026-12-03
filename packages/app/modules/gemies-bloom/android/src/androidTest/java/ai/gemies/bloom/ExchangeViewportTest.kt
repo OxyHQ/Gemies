@@ -135,6 +135,7 @@ class ExchangeViewportTest {
             )
         val manager = ExchangeHostManager()
         lateinit var host: ExchangeHost
+        lateinit var fabricParent: com.facebook.react.views.view.ReactViewGroup
         compose.activityRule.scenario.onActivity { activity ->
             activity.setTurnScreenOn(true)
             activity.setShowWhenLocked(true)
@@ -148,6 +149,21 @@ class ExchangeViewportTest {
                     )
                 )
             manager.reducedMotion(host, true)
+            fabricParent = com.facebook.react.views.view.ReactViewGroup(activity)
+            fabricParent.addView(host)
+            activity.setContentView(fabricParent)
+        }
+        compose.waitUntil(5000) { fabricParent.width > 0 && fabricParent.height > 0 }
+        compose.runOnIdle {
+            // Fabric sets the host's bounds once. ReactViewGroup then discards any layout
+            // requests from its children, including the request after async rows and art arrive.
+            host.measure(
+                View.MeasureSpec.makeMeasureSpec(fabricParent.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(fabricParent.height, View.MeasureSpec.EXACTLY),
+            )
+            host.layout(0, 0, fabricParent.width, fabricParent.height)
+        }
+        compose.runOnIdle {
             manager.rows(
                 host,
                 JavaOnlyArray.of(
@@ -182,7 +198,6 @@ class ExchangeViewportTest {
                     JavaOnlyMap.of("key", "test-first-frame", "canLoop", false, "firstFrame", frame),
                 ),
             )
-            activity.setContentView(host)
         }
         compose.waitUntil(5000) {
             compose.onAllNodesWithText("A local exchange").fetchSemanticsNodes().isNotEmpty()
