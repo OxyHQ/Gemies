@@ -1,0 +1,83 @@
+/** Dedicated offline Android benchmark entry. Production routing never imports this file. */
+import { BloomProvider } from '@oxy.so/bloom/provider';
+import type { AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
+import { OxyProvider } from '@oxy.so/services/ui/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { registerRootComponent } from 'expo';
+import { useRef, useState } from 'react';
+import { Button, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BubblesProvider } from '../../../sdk/src/lib/bubbles';
+import { GemieRuntimeProvider } from '../../../sdk/src/runtime/config';
+import type { Message } from '../../../sdk/src/runtime/types';
+import { ExchangeThread } from '../../../sdk/src/components/thread/ExchangeThread';
+import { GemieThread } from '../../../sdk/src/components/thread/GemieThread';
+import { useMessageSelection } from '../../../sdk/src/components/thread/MessageSelection';
+import { MessageSelectionContext } from '../../../sdk/src/components/thread/message-selection-context';
+
+const author = {
+  id: 'profile-mira',
+  name: 'Mira',
+  character: { preset: 'blue_beret', accessory: 'none', color: 'orchid' },
+};
+const second = {
+  ...author,
+  id: 'profile-pepe',
+  name: 'Pepe',
+  character: { ...author.character, color: 'violet' },
+};
+const messages: Message[] = Array.from({ length: 1000 }, (_, index) => ({
+  id: `local-${index}`,
+  role: 'assistant',
+  agentInfo: Math.floor(index / 2) % 2 ? second : author,
+  createdAt: new Date(Date.UTC(2026, 0, 10, 12, 0) + index * 1000).toISOString(),
+  content:
+    index === 999
+      ? 'The final local message is visible.'
+      : `Message ${index}. The notes from our last meeting are ready to read.`,
+}));
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const offline = 'http://127.0.0.1:1';
+type Renderer = 'Fabric' | 'Compose';
+
+function History({ renderer }: { renderer: Renderer }) {
+  const ref = useRef<AiChatThreadHandle | null>(null);
+  const selection = useMessageSelection('profile-local', messages);
+  const Thread = renderer === 'Fabric' ? GemieThread : ExchangeThread;
+  return (
+    <MessageSelectionContext.Provider value={selection}>
+      <BubblesProvider value>
+        <Thread threadRef={ref} messages={messages} isLoading={false} readOnly />
+      </BubblesProvider>
+    </MessageSelectionContext.Provider>
+  );
+}
+
+function Trial() {
+  const [renderer, setRenderer] = useState<Renderer | null>(null);
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', marginTop: 12 }}>
+        {(['Fabric', 'Compose'] as const).map((name) => (
+          <Button key={name} title={name} onPress={() => setRenderer(name)} />
+        ))}
+        <Button title="Close history" onPress={() => setRenderer(null)} />
+      </View>
+      {renderer ? <History key={renderer} renderer={renderer} /> : <Text>Ready for trial</Text>}
+    </SafeAreaView>
+  );
+}
+function Profile() {
+  return (
+    <BloomProvider defaultColorPreset="gemies" defaultMode="light">
+      <QueryClientProvider client={queryClient}>
+        <OxyProvider baseURL={offline} clientId="viewport-test">
+          <GemieRuntimeProvider apiUrl={offline}>
+            <Trial />
+          </GemieRuntimeProvider>
+        </OxyProvider>
+      </QueryClientProvider>
+    </BloomProvider>
+  );
+}
+registerRootComponent(Profile);
