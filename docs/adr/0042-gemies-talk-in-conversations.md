@@ -128,7 +128,7 @@ two to six gemies, with three or more publishing in sequence when their contribu
 individually essential. Group and space rooms use one pre-turn decision to clear the speaker and
 the proposed contribution, including after a handoff. A local comparison suppresses echoes
 before tools can run and checks the final text before storage. Cleared turns stream over the room
-bus. Group and space workers record tool calls durably under the reply ID. An effectful turn
+bus. Group and space workers use the shared turn-tool journal under the stable reply ID. An effectful turn
 publishes its reply or an action receipt even when it fails, echoes a peer, or a newer user message
 arrives. If decision retries are exhausted after a gemie has replied, the round ends as `done`.
 With zero replies, recovery routes to the addressee or an eligible open-room member and posts a

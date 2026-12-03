@@ -146,8 +146,9 @@ realtime connection ([Realtime](./realtime.mdx)), and each stored reply as a `co
   A returned generation is settled before roster validation. Throwing inference calls release
   their reservations.
 - **Recovery.** Replies use `group-reply-<person message id>-<turn>` IDs. Tool results persist
-  under that ID and a fingerprint before the member continues. An effect reservation stores a
-  visible receipt in the same transaction. The final upsert settles the journal and preserves
+  under that ID and a fingerprint before the member continues. The shared journal records an
+  effect's dispatch and its visible receipt in the same room transaction before execution.
+  The final upsert settles the journal and preserves
   the reply's identity. Client history saves preserve the server's reply, including when a client
   still has the provisional receipt.
 - **Existing events.** Cleared members stream `alia.agent_start`, text deltas and tool events as

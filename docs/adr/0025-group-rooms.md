@@ -109,14 +109,16 @@ claim that Alia reproduces Grok Bot's internal implementation.
    person's message and removes an empty lead placeholder on successful group completion. Ordinary
    empty one-to-one responses and interrupted streams remain failures.
 10. **Tool calls and final replies are recoverable.** Keep
-    `group-reply-<person message id>-<turn>` IDs. At the execution boundary, reserve each tool
-    call by stable reply ID and a fingerprint of its name and canonical arguments. Use existing
-    read-only declarations and classify unknown tools as effectful. Commit an effect's reservation
-    and provisional receipt together before calling the tool. Persist each tool result before the
-    model continues. A retry replays completed calls. An effectful retry only replays prior
-    operations, and a call with an indeterminate outcome stays unconfirmed. Keep results in the
-    existing Postgres `chat_host_results` store under a server-only room namespace. The reply
-    upsert replaces the receipt under the same ID and removes the journal in one transaction.
+    `group-reply-<person message id>-<turn>` IDs. The shared turn-tool journal keys each call by
+    stable reply ID and a fingerprint of the gemie, tool name and canonical arguments. Use existing
+    read-only declarations and classify unknown tools as effectful. Reserve calls before dispatch.
+    Under the room's write lock, check for supersession before the first effect and commit the
+    dispatch claim with its provisional receipt before calling the tool. An undispatched reservation
+    can be abandoned silently. Persist each tool result before the model continues. A retry replays
+    completed calls. After an attempted effect, recovery may only replay previously recorded
+    operations. An indeterminate outcome stays unconfirmed. The room and channel namespaces share
+    the Postgres `chat_host_results` store. The room reply upsert replaces the receipt under the same
+    ID and removes its journal in one transaction.
     Preserve the server's reply when a client saves a stale copy. Durable speaking jobs checkpoint
     an effect-free decline or isolated failure before enqueueing the next selection.
 
