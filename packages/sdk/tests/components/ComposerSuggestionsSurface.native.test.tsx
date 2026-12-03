@@ -3,10 +3,10 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const screen = vi.hoisted(() => ({
-  androidIslands: undefined as string[] | undefined,
   fontScale: 1.15,
   platform: 'android',
-  islands: ['ComposerSuggestions'] as string[],
+  measureVersion: 0,
+  islands: ['ComposerSuggestions'] as string[] | undefined,
 }));
 vi.mock('react-native', () => ({
   Platform: {
@@ -15,15 +15,28 @@ vi.mock('react-native', () => ({
     },
   },
   NativeModules: {
-    GemiesBloom: { composerSuggestionsVersion: 1, get islandNames() { return screen.androidIslands; } },
+    GemiesBloom: {
+      composerSuggestionsVersion: 1,
+      get islandNames() {
+        return screen.islands;
+      },
+    },
     BloomIslands: {
       directEventVersion: 1,
+      get islandContentSizeVersion() {
+        return screen.measureVersion;
+      },
       get registeredIslands() {
         return screen.islands;
       },
     },
   },
-  UIManager: { hasViewManagerConfig: (name: string) => name === 'BloomIsland' },
+  UIManager: {
+    hasViewManagerConfig: (name: string) => name === 'BloomIsland',
+    getViewManagerConfig: () => ({
+      Constants: { islandContentSizeVersion: screen.measureVersion },
+    }),
+  },
   requireNativeComponent: (name: string) => name,
   useWindowDimensions: () => screen,
   StyleSheet: { create: (styles: unknown) => styles },
@@ -45,7 +58,7 @@ afterEach(() => {
   act(() => renderer?.unmount());
   vi.resetModules();
   screen.fontScale = 1.15;
-  screen.androidIslands = undefined;
+  screen.measureVersion = 0;
   screen.platform = 'android';
   screen.islands = ['ComposerSuggestions'];
 });
@@ -94,12 +107,36 @@ it('keeps an iOS binary without this compiled module usable', async () => {
   expect(renderer!.root.findAllByType('MeasuredList' as never)).toHaveLength(1);
 });
 
-it('keeps installed hosts compatible as Android gains compiled views', async () => {
+it.each(['android', 'ios'])(
+  'registers only the compiled surfaces installed on %s',
+  async (platform) => {
+    screen.platform = platform;
+    const { getGemiesBloomIsland } = await import('../../src/components/bloom-island');
+    const installed = getGemiesBloomIsland('ComposerSuggestions');
+    expect(installed).toBeTruthy();
+    expect(getGemiesBloomIsland('SkillImport')).toBeNull();
+    screen.islands = ['ComposerSuggestions', 'SkillImport'];
+    expect(getGemiesBloomIsland('SkillImport')).toBe(installed);
+    expect(getGemiesBloomIsland('Unknown')).toBeNull();
+  },
+);
+
+it.each(['ios', 'android'])(
+  'requires native measurement for an inline surface on %s',
+  async (platform) => {
+    screen.platform = platform;
+    screen.islands = ['MemorySettings'];
+    const { getGemiesBloomIsland } = await import('../../src/components/bloom-island');
+    expect(getGemiesBloomIsland('MemorySettings', { measureContent: true })).toBeNull();
+    screen.measureVersion = 1;
+    expect(getGemiesBloomIsland('MemorySettings', { measureContent: true })).toBeTruthy();
+    expect(getGemiesBloomIsland('NotInstalled', { measureContent: true })).toBeNull();
+  },
+);
+
+it('recognises an installed Android composer from before island names were advertised', async () => {
+  screen.islands = undefined;
   const { getGemiesBloomIsland } = await import('../../src/components/bloom-island');
-  const installed = getGemiesBloomIsland('ComposerSuggestions');
-  expect(installed).toBeTruthy();
+  expect(getGemiesBloomIsland('ComposerSuggestions')).toBeTruthy();
   expect(getGemiesBloomIsland('SkillImport')).toBeNull();
-  screen.androidIslands = ['ComposerSuggestions', 'SkillImport'];
-  expect(getGemiesBloomIsland('SkillImport')).toBe(installed);
-  expect(getGemiesBloomIsland('Missing')).toBeNull();
 });

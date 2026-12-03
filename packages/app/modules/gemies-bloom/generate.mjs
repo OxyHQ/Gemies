@@ -14,6 +14,22 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
+for (const name of ['MemorySettings', 'ProactiveSettings']) {
+  const target = path.join(sources, name);
+  mkdirSync(target, { recursive: true });
+  cpSync(
+    path.resolve(root, `../../src/features/settings/ui/${name}.bloom`),
+    path.join(target, `${name}.bloom`),
+  );
+}
+for (const name of ['DevicesOverview', 'DeviceDetails']) {
+  const target = path.join(sources, name);
+  mkdirSync(target, { recursive: true });
+  cpSync(
+    path.resolve(root, `../../src/features/connections/ui/${name}.bloom`),
+    path.join(target, `${name}.bloom`),
+  );
+}
 writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify({ name: 'gemies-bloom-host', private: true }),
@@ -22,6 +38,18 @@ run(compiler, ['build', 'android', '--generate'], {
   cwd: stage,
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
+// These typed layouts accept Fabric views and have their own adapters on both platforms.
+run(backend, [
+  'emit',
+  '--target',
+  'kotlin-compose',
+  '--library',
+  '--module',
+  'DevicesOverview,DeviceDetails,ProactiveSettings',
+  stage,
+  '--out',
+  path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
+]);
 
 // The transcript's native viewport supplies composable slots directly, including its author portraits.
 run(backend, [
