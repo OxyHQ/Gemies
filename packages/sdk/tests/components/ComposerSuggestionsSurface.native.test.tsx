@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 const screen = vi.hoisted(() => ({
   fontScale: 1.15,
   platform: 'android',
+  measureVersion: 0,
   islands: ['ComposerSuggestions'] as string[],
 }));
 vi.mock('react-native', () => ({
@@ -22,12 +23,20 @@ vi.mock('react-native', () => ({
     },
     BloomIslands: {
       directEventVersion: 1,
+      get islandContentSizeVersion() {
+        return screen.measureVersion;
+      },
       get registeredIslands() {
         return screen.islands;
       },
     },
   },
-  UIManager: { hasViewManagerConfig: (name: string) => name === 'BloomIsland' },
+  UIManager: {
+    hasViewManagerConfig: (name: string) => name === 'BloomIsland',
+    getViewManagerConfig: () => ({
+      Constants: { islandContentSizeVersion: screen.measureVersion },
+    }),
+  },
   requireNativeComponent: (name: string) => name,
   useWindowDimensions: () => screen,
   StyleSheet: { create: (styles: unknown) => styles },
@@ -49,6 +58,7 @@ afterEach(() => {
   act(() => renderer?.unmount());
   vi.resetModules();
   screen.fontScale = 1.15;
+  screen.measureVersion = 0;
   screen.platform = 'android';
   screen.islands = ['ComposerSuggestions'];
 });
@@ -108,5 +118,18 @@ it.each(['android', 'ios'])(
     screen.islands = ['ComposerSuggestions', 'SkillImport'];
     expect(getGemiesBloomIsland('SkillImport')).toBe(installed);
     expect(getGemiesBloomIsland('Unknown')).toBeNull();
+  },
+);
+
+it.each(['ios', 'android'])(
+  'requires native measurement for an inline surface on %s',
+  async (platform) => {
+    screen.platform = platform;
+    screen.islands = ['MemorySettings'];
+    const { getGemiesBloomIsland } = await import('../../src/components/bloom-island');
+    expect(getGemiesBloomIsland('MemorySettings', { measureContent: true })).toBeNull();
+    screen.measureVersion = 1;
+    expect(getGemiesBloomIsland('MemorySettings', { measureContent: true })).toBeTruthy();
+    expect(getGemiesBloomIsland('NotInstalled', { measureContent: true })).toBeNull();
   },
 );

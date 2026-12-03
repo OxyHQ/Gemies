@@ -14,6 +14,12 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
+const memory = path.join(sources, 'MemorySettings');
+mkdirSync(memory, { recursive: true });
+cpSync(
+  path.resolve(root, '../../src/features/settings/ui/MemorySettings.bloom'),
+  path.join(memory, 'MemorySettings.bloom'),
+);
 writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify({ name: 'gemies-bloom-host', private: true }),

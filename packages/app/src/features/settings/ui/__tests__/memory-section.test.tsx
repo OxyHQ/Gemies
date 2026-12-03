@@ -47,7 +47,7 @@ vi.mock('@/shared/api/client', () => ({
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
 const { MemorySection } = await import('@/features/settings/ui/memory-section');
 const { useUserDataStore } = await import('@/features/memory/runtime/user-data-store');
-const { commitAccountProjection } = await import('@/shared/state/account-epoch');
+const { advanceAccountEpoch, commitAccountProjection } = await import('@/shared/state/account-epoch');
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -105,4 +105,29 @@ describe('Settings → Memory', () => {
     expect(useUserDataStore.getState().memory?.settings.recallEnabled).toBe(false);
     expect(all(tree, 'Search')).toHaveLength(0);
   });
+});
+
+it('keeps a pending recall change with its original account and submits it once', async () => {
+  let finish!: (response: unknown) => void;
+  api.put.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const tree = await render();
+  const toggle = all(tree, 'Switch')[0]!.props.onCheckedChange;
+  let first!: Promise<void>;
+  await act(async () => {
+    first = toggle(false);
+    await toggle(false);
+  });
+  expect(api.put).toHaveBeenCalledTimes(1);
+  advanceAccountEpoch();
+  useUserDataStore.setState({ memory: null });
+  await act(async () => {
+    finish({ data: { recallEnabled: false } });
+    await first;
+  });
+  expect(useUserDataStore.getState().memory).toBeNull();
 });

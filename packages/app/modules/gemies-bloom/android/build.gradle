@@ -22,6 +22,7 @@ def bloom = tasks.register('generateBloomIslands', Exec) {
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
     inputs.dir('../../../bloom/Sources')
+    inputs.file('../../../src/features/settings/ui/MemorySettings.bloom')
     outputs.dir(new File(generated, 'android/src/main/kotlin'))
     outputs.dir(new File(generated, 'js'))
     outputs.dir(new File(stage, 'assets'))
