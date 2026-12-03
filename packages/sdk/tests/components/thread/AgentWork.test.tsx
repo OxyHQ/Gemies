@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  *  - a command's output is followed live ONLY while its step is open and still running — closing
  *    the step lets go of its topic — and a finished command shows what was stored with it;
  *  - the output follows its end until the reader scrolls away, then offers "Jump to latest";
- *  - copy gives the text without terminal escapes.
+ *  - copy gives the text without terminal escapes;
+ *  - an edit that recorded its files opens the diff viewer on those files, and only those.
  *
  * Bloom is stubbed at its module boundary (what is under test is the thread's decisions, not how
  * Bloom draws a row); the realtime hook is a recorder, so "subscribed" is a fact read off it.
@@ -88,6 +89,11 @@ vi.mock('@oxy.so/bloom/icons/RiTerminalBoxLine', async () =>
 vi.mock('@oxy.so/bloom/icons/RiToolsLine', async () =>
   (await import('../../support/panel-bloom-stubs')).iconModule('RiToolsLine'),
 );
+
+/** The diff viewer has its own suite: here it is the files it was handed and how it closes. */
+vi.mock('../../../src/components/diff/FileChangesViewer', async () => ({
+  FileChangesViewer: (await import('../../support/panel-bloom-stubs')).host('FileChangesViewer'),
+}));
 
 const copied = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock('../../../src/lib/clipboard', () => ({
@@ -400,5 +406,49 @@ describe('AgentWork: a command’s output', () => {
     // Following again: the next content scrolls.
     act(() => scroller.props.onContentSizeChange());
     expect(scrolled.toEnd).toBe(3);
+  });
+});
+
+describe('AgentWork: an edit’s files', () => {
+  const changed = (path: string) => ({
+    path,
+    operation: 'update',
+    binary: false,
+    additions: 2,
+    deletions: 1,
+    patch: `diff --git a/${path} b/${path}\n@@ -1 +1,2 @@\n-a\n+b\n+c\n`,
+  });
+  const edits = [
+    call('e', 'Edit', 'src/a.ts', {
+      status: 'done',
+      durationMs: 8,
+      changes: [changed('src/a.ts')],
+    }),
+    call('f', 'Edit', 'src/b.ts', {
+      status: 'done',
+      durationMs: 8,
+      changes: [changed('src/b.ts')],
+    }),
+  ];
+  const viewers = (r: ReactTestRenderer) => r.root.findAllByType('FileChangesViewer' as never);
+
+  it('says what the edit added and removed, and opens the diff viewer on that step’s files', () => {
+    const r = render(edits, false);
+    press(byLabel(r, /^Worked/));
+    expect(words(r)).toContain('+2 −1');
+    expect(viewers(r)).toHaveLength(0);
+
+    press(byLabel(r, /^src\/b\.ts, /));
+    expect(viewers(r)).toHaveLength(1);
+    expect(viewers(r)[0]?.props.changes.map((c: { key: string }) => c.key)).toEqual(['ext_f:0']);
+
+    act(() => viewers(r)[0]?.props.onClose());
+    expect(viewers(r)).toHaveLength(0);
+  });
+
+  it('leaves an edit that recorded no files as a line that opens nothing', () => {
+    const r = render([call('e', 'Edit', 'src/a.ts', { status: 'done', durationMs: 8 })], false);
+    press(byLabel(r, /^Worked/));
+    expect(byLabel(r, 'src/a.ts')).toBeUndefined();
   });
 });

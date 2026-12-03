@@ -23,8 +23,10 @@ import {
   formatStepDuration,
   workElapsedMs,
 } from '../../runtime/thread/agent-work';
+import { fileChangeTotals } from '../../runtime/thread/file-changes';
 import { formatElapsed } from '../../runtime/thread/thought-utils';
 import { useStepOutput } from '../../runtime/use-step-output';
+import { FileChangesViewer } from '../diff/FileChangesViewer';
 import { CommandOutput } from './CommandOutput';
 
 const KIND_ICONS = {
@@ -57,7 +59,8 @@ export interface AgentWorkProps {
 /**
  * What a coding agent did in a turn, as ONE row: "Worked for 12s · 5 steps", closed until it is
  * pressed. Open, each step is a line — its glyph, what it is (the command, the path), where it
- * stands and how long it took — and a command's line opens to its output.
+ * stands and how long it took — and a command's line opens to its output, an edit's line to the
+ * diff viewer on the files it changed.
  *
  * A step's output is followed live only while its line is open and its command still runs; a
  * closed line costs nothing but the status the turn's own stream carries. A finished command shows
@@ -163,8 +166,25 @@ function AgentStepRow({
       : step.status === 'running' && step.startedAt !== undefined
         ? formatStepDuration(now - step.startedAt)
         : null;
-  const Chevron = expanded ? RiArrowDownSLine : RiArrowRightSLine;
   const title = step.target ?? step.tool;
+  // An edit that recorded its files opens the diff viewer on them; a command opens its output.
+  const [viewing, setViewing] = useState(false);
+  const totals = step.changes.length > 0 ? fileChangeTotals(step.changes) : null;
+  const press = totals !== null ? () => setViewing(true) : step.hasOutput ? onToggle : undefined;
+  const Chevron = expanded && totals === null ? RiArrowDownSLine : RiArrowRightSLine;
+  const label = [
+    title,
+    word,
+    totals === null
+      ? null
+      : t('chat.fileChanges.open', {
+          count: totals.files,
+          additions: totals.additions,
+          deletions: totals.deletions,
+        }),
+  ]
+    .filter((part) => part !== null)
+    .join(', ');
 
   return (
     <View role="listitem">
@@ -185,16 +205,24 @@ function AgentStepRow({
         trailing={
           <View style={styles.trailing}>
             {word === null ? null : <Muted>{word}</Muted>}
+            {totals === null ? null : <Muted>{`+${totals.additions} −${totals.deletions}`}</Muted>}
             {duration === null ? null : <Muted>{duration}</Muted>}
-            {step.hasOutput ? <Chevron size="sm" fill={colors.textSecondary} /> : null}
+            {press === undefined ? null : <Chevron size="sm" fill={colors.textSecondary} />}
           </View>
         }
-        expanded={step.hasOutput ? expanded : undefined}
-        onPress={step.hasOutput ? onToggle : undefined}
-        accessibilityLabel={word === null ? title : `${title}, ${word}`}
+        expanded={totals === null && step.hasOutput ? expanded : undefined}
+        onPress={press}
+        accessibilityLabel={label}
       />
-      {step.hasOutput && expanded ? (
+      {totals === null && step.hasOutput && expanded ? (
         <StepOutputPanel step={step} conversationId={conversationId} />
+      ) : null}
+      {viewing ? (
+        <FileChangesViewer
+          changes={step.changes}
+          open={viewing}
+          onClose={() => setViewing(false)}
+        />
       ) : null}
     </View>
   );

@@ -213,13 +213,14 @@ describe('serveExternalDirectTurn', () => {
     await serve(res);
     const results = frames(res).filter((f) => f.event === 'alia.tool_result');
     expect(results).toHaveLength(1);
-    expect(results[0]?.data.output).toEqual({ status: 'done', summary: 'src/a.ts', changes });
+    const result = { status: 'done', summary: 'src/a.ts', durationMs: 0, changes };
+    expect(results[0]?.data.output).toEqual(result);
     expect(state.save).toHaveBeenCalledWith(expect.anything(), 'all done', [
       expect.objectContaining({
         toolCallId: 'ext_e',
         state: 'result',
-        args: { summary: 'src/a.ts' },
-        result: { status: 'done', summary: 'src/a.ts', changes },
+        args: { summary: 'src/a.ts', startedAt: STARTED },
+        result,
       }),
     ]);
   });

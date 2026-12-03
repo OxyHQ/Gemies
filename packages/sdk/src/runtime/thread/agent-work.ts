@@ -1,5 +1,6 @@
 import { toolCallStatus } from '../../lib/tool-call-status';
 import type { ToolInvocation } from '../types';
+import { type CallFileChange, fileChangesOf } from './file-changes';
 
 /**
  * What a coding agent did in a turn, as one work log: the tool calls of an external agent
@@ -58,6 +59,8 @@ export interface AgentStep {
   readonly output: StepOutput | undefined;
   /** Whether the step's output is something to show: a command's, running or finished. */
   readonly hasOutput: boolean;
+  /** The files an edit changed, as the diff viewer draws them; none for any other step. */
+  readonly changes: readonly CallFileChange[];
 }
 
 export interface AgentWork {
@@ -134,6 +137,7 @@ export function agentStepOf(call: ToolInvocation, live: boolean): AgentStep {
         ? undefined
         : { text: stored, truncated: result?.outputTruncated === true },
     hasOutput: kind === 'command' || stored !== undefined,
+    changes: fileChangesOf(call),
   };
 }
 
