@@ -16,6 +16,7 @@ public final class GemieDeviceSettings: NSObject {
       return AnyView(data.content(emit))
     }
     registerProactiveSettings()
+    registerPersonalizationSettings()
     return BloomIslands.registered
   }
 }

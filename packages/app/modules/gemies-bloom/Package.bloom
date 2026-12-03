@@ -13,5 +13,6 @@ let package = Package(
     .module("DevicesOverview"),
     .module("DeviceDetails"),
     .module("ProactiveSettings"),
+    .module("PersonalizationSettings"),
   ]
 )

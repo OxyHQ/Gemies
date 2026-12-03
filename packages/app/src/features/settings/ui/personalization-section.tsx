@@ -1,5 +1,4 @@
-import { toElement } from '@oxy.so/bloom-language/core';
-import { PersonalizationSettings } from './settings-bloom-views';
+import { PersonalizationSettingsSurface } from './personalization-settings-surface';
 import { generateAPIUrl } from '@/shared/api/generate-api-url';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { useUserData } from '@/features/memory/runtime/use-user-data';
@@ -181,7 +180,7 @@ export function PersonalizationSection() {
   return (
     <View style={styles.stack}>
       <SettingsPageActions label={t('settings.title')} actions={pageActions} />
-      {toElement(PersonalizationSettings({ rows, onChange: changePreference }))}
+      <PersonalizationSettingsSurface rows={rows} onChange={changePreference} />
     </View>
   );
 }
