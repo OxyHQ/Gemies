@@ -15,20 +15,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import bloom.gemies.chatattachments.ChatLocation
 import com.facebook.react.bridge.Arguments
-import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
-import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.annotations.ReactProp
-import com.facebook.react.uimanager.events.Event
 import so.oxy.bloom.ui.parseThemeColors
-
-private class PlaceEvent(surface: Int, id: Int, private val event: String, private val body: WritableMap) :
-    Event<PlaceEvent>(surface, id) {
-    override fun getEventName() = event
-    override fun getEventData() = body
-    override fun canCoalesce() = event == "topPlaceSize"
-}
 
 @Composable
 internal fun MapGrid(wash: Color, border: Color) {
@@ -49,18 +39,12 @@ internal fun MapGrid(wash: Color, border: Color) {
     }
 }
 
-internal class ChatLocationHost(private val react: ThemedReactContext) : GemieComposeHost(react) {
+internal class ChatLocationHost(react: ThemedReactContext) : GemieComposeHost(react) {
     var title by mutableStateOf("")
     var address by mutableStateOf("")
     var mapLabel by mutableStateOf("")
     var canHold by mutableStateOf(false)
     var paint by mutableStateOf<Map<String, Long>>(emptyMap())
-
-    private fun emit(event: String, body: WritableMap = Arguments.createMap()) {
-        if (!react.hasActiveReactInstance()) return
-        val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(react, id) ?: return
-        dispatcher.dispatchEvent(PlaceEvent(UIManagerHelper.getSurfaceId(this), id, event, body))
-    }
 
     @Composable
     override fun Content() {

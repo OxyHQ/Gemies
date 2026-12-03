@@ -1,0 +1,70 @@
+/// One ballot in a conversation. Native option controls own radio and progress semantics.
+public struct ChatPoll: View {
+  let question: String
+  let hint: String
+  let optionIds: [String]
+  let footer: String
+  let textColor: Color
+  let mutedColor: Color
+  let choice: (String) -> View
+  let hasAction: Bool
+  let action: () -> View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(question).font(.body).weight(.medium).leading("20px").foreground(textColor)
+      if !hint.isEmpty {
+        Text(hint).font(.caption1).leading("16px").foreground(mutedColor)
+          .padding(.top, "2xs").testID("gemie-poll-labels")
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        for id in optionIds {
+          VStack(alignment: .leading, spacing: .none) { choice(id) }.frame(width: .full).id(id)
+        }
+      }
+      .frame(width: .full).padding(.top, .sm)
+      if hasAction { VStack(spacing: .none) { action() }.frame(width: .full).padding(.top, .sm) }
+      Text(footer).font(.caption1).leading("16px").foreground(mutedColor)
+        .padding(.top, .sm).testID("gemie-poll-total")
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Shared visual content inside a platform radio button or read-only progress indicator.
+public struct ChatPollChoice: View {
+  let label: String
+  let rowPadding: Double = 7
+  let markSize: Double = 20
+  let percentage: String
+  let textColor: Color
+  let mutedColor: Color
+  let selected: Bool
+  let rail: Color
+  let accent: Color
+  let onAccent: Color
+  let meter: () -> View
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      if selected {
+        ZStack { Icon(.check).size(.xs).foreground(onAccent) }
+          .frame(width: markSize, height: markSize).background(accent).corner(.full)
+      } else {
+        ZStack {}.frame(width: markSize, height: markSize).corner(.full).border(rail, "1.5")
+      }
+      VStack(alignment: .leading, spacing: "6") {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(label).font(.body2).leading("18px").foreground(textColor).grow().shrink(.normal)
+          if !percentage.isEmpty {
+            Text(percentage).font(.body2).weight(.medium).leading("18px").foreground(mutedColor)
+          }
+        }
+        .frame(width: .full)
+        if !percentage.isEmpty { meter() }
+      }
+      .grow().shrink(.normal)
+    }
+    .frame(width: .full).padding(.horizontal, "6").padding(.vertical, rowPadding)
+  }
+}

@@ -775,6 +775,12 @@
     "readAloud": "Leer en voz alta",
     "generateAudio": "Generar audio",
     "poll": {
+      "hint": "Selecciona una opción",
+      "count": {
+        "zero": "Sin votos",
+        "one": "1 voto",
+        "other": "{{count}} votos"
+      },
       "removeVote": "Retirar mi voto",
       "voteFailed": "No se ha podido guardar tu voto. Inténtalo de nuevo."
     },
