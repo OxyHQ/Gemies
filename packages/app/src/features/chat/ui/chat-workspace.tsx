@@ -1,7 +1,6 @@
 import { AiChatContainer } from '@oxy.so/bloom/ai-chat';
 import { useContext, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NavigationOriginContext } from '@/shared/platform/navigation-origin';
 import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
@@ -12,15 +11,14 @@ import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
  * welcome and loading states around it.
  */
 export function KeyboardFrame({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
   const origin = useContext(NavigationOriginContext);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      // The controller expects a window coordinate. Include chrome above the navigator
-      // as well as the safe area still consumed by the conversation's own shell.
-      keyboardVerticalOffset={origin + insets.top}
+      // The frame starts at the window edge or immediately below the connection notice.
+      // Header controls consume the camera inset inside this frame.
+      keyboardVerticalOffset={origin}
     >
       {children}
     </KeyboardAvoidingView>

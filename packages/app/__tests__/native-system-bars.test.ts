@@ -33,9 +33,9 @@ describe('the system bars on a device', () => {
     expect(root).toMatch(/<StatusBar style=\{isDarkColorScheme \? 'light' : 'dark'\} \/>/);
   });
 
-  it('puts the whole shell below the status bar once, and no page adds it again', () => {
+  it('keeps the panel edge-to-edge and reserves the cutout for header controls once', () => {
     const shell = read('app/(app)/_layout.tsx');
-    expect(shell).toMatch(/<AiChatShell\s+safeArea="top"/);
+    expect(shell).toMatch(/<AiChatShell\s+safeArea="header"/);
     expect(shell).not.toMatch(/paddingTop:\s*insets\.top/);
     // A page padding itself as well would sit a status bar lower than the chat.
     expect(shell).not.toMatch(/contentStyle:[^}]*paddingTop/);

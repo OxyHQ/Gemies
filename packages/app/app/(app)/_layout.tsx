@@ -186,7 +186,7 @@ export default function AppLayout() {
 
   const shell = (
     <AiChatShell
-      safeArea="top"
+      safeArea="header"
       // Bounded (the default), as the AI chat template declares it: every panel fills the height
       // and scrolls its own content, so the editor beside a chat stretches.
       sidebar={sidebar}

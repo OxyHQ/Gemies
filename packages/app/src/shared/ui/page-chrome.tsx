@@ -57,9 +57,8 @@ export interface ShellPageHeaderProps
  * below `xl`, the button that opens the panel drawer. From `xl` up it is the
  * page's title, back and actions alone.
  *
- * `inline`, not sticky, with no scrim and no safe area: it is a row at the top
- * of the layout's container, which already pads the top inset, and nothing
- * scrolls under it — so there is no edge to fade and no offset to read.
+ * The container's header slot clears the camera. This inline row leaves the backdrop
+ * visible behind its floating controls.
  */
 export function ShellPageHeader({
   navigationButton = 'menu',
@@ -111,7 +110,6 @@ export function ShellPageHeader({
       placement="inline"
       scrim="none"
       sticky={false}
-      safeArea={false}
     />
   );
 }

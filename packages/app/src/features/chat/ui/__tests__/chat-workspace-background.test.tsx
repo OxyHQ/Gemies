@@ -88,13 +88,9 @@ describe('the chat frame around a screen that is not a conversation', () => {
     expect(render().root.findAllByType('KeyboardAvoidingView')).toHaveLength(1);
   });
 
-  it('lifts it by the status bar the shell sits below', () => {
-    // It measures itself against its parent, as if it began at the top of the
-    // screen; the shell starts a status bar lower. Without the offset the
-    // composer stopped that far behind the keyboard on the Android emulator
-    // (docs/native-validation.mdx).
+  it('uses the window origin when the header owns the camera inset', () => {
     const avoider = render().root.findByType('KeyboardAvoidingView');
-    expect(avoider.props.keyboardVerticalOffset).toBe(48);
+    expect(avoider.props.keyboardVerticalOffset).toBe(0);
   });
 });
 
@@ -105,7 +101,7 @@ describe('the keyboard frame of a conversation', () => {
       renderer = create(React.createElement(KeyboardFrame, null, React.createElement('TheChat')));
     });
     const avoider = renderer.root.findByType('KeyboardAvoidingView');
-    expect(avoider.props.keyboardVerticalOffset).toBe(48);
+    expect(avoider.props.keyboardVerticalOffset).toBe(0);
     expect(avoider.findAllByType('TheChat')).toHaveLength(1);
   });
   it('includes the measured origin when the navigator begins below an in-flow status row', () => {
@@ -117,7 +113,7 @@ describe('the keyboard frame of a conversation', () => {
         </NavigationOriginContext.Provider>,
       );
     });
-    const frame = renderer.root.find((n) => n.props.keyboardVerticalOffset === 72);
-    expect(frame.props.keyboardVerticalOffset).toBe(72);
+    const frame = renderer.root.find((n) => n.props.keyboardVerticalOffset === 24);
+    expect(frame.props.keyboardVerticalOffset).toBe(24);
   });
 });
