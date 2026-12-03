@@ -1,3 +1,4 @@
+import { formatCoverDate } from './skill-cover-date';
 import React, { Suspense, useMemo } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -60,13 +61,6 @@ class CoverErrorBoundary extends React.Component<
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
-}
-
-function formatShortDate(dateStr?: string): string {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
 export interface SkillCoverProps {
@@ -241,7 +235,7 @@ export function SkillCover({
                       fontSize: metaSize,
                     }}
                   >
-                    {formatShortDate(updatedAt)}
+                    {formatCoverDate(updatedAt)}
                   </Text>
                 )}
               </View>
