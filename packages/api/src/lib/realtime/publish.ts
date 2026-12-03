@@ -62,3 +62,36 @@ export function signalAccount(oxyUserId: string, type: RealtimeSignalType, data:
 export function signalTopic(topic: string, type: RealtimeSignalType, data: unknown): void {
   emit(topic, { v: 1, type, data, topic });
 }
+
+/** What a client names to follow one command step's output: `step-output:<conversation>:<call>`. */
+export function stepOutputTopic(conversationId: string, toolCallId: string): string {
+  return `step-output:${conversationId}:${toolCallId}`;
+}
+
+/**
+ * The room one account's follow of a step lives in: the topic, scoped to the account that
+ * subscribed. The server alone writes the account id into it, so a topic can never be someone
+ * else's step.
+ */
+export function stepOutputRoom(oxyUserId: string, topicId: string): string {
+  return `step-output:${oxyUserId}:${topicId}`;
+}
+
+/**
+ * Push a command step's output to the account's connections that follow it (the person has the step
+ * open). `text` is the tail of the output so far: a whole frame, so a follower that arrives late or
+ * misses one is right again on the next.
+ */
+export function signalStepOutput(
+  oxyUserId: string,
+  conversationId: string,
+  toolCallId: string,
+  data: { text: string; truncated: boolean },
+): void {
+  emit(stepOutputRoom(oxyUserId, `${conversationId}:${toolCallId}`), {
+    v: 1,
+    type: 'step.output',
+    data: { conversationId, toolCallId, ...data },
+    topic: stepOutputTopic(conversationId, toolCallId),
+  });
+}

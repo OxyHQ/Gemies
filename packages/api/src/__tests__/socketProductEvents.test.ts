@@ -111,6 +111,8 @@ import { publishRoomEvent } from '../lib/chat/room/bus.js';
 import { publishConversationReaction } from '../lib/chat/reactions/bus.js';
 import type { Server } from 'socket.io';
 import { sendNotification } from '../lib/notification-service.js';
+import { signalStepOutput, stepOutputTopic } from '../lib/realtime/publish.js';
+import { parseTopic } from '../lib/realtime/socket-handlers.js';
 import {
   REALTIME_EVENT,
   REALTIME_SIGNAL_TYPES,
@@ -193,6 +195,45 @@ describe('every product event is a typed `rt` frame, to its own room', () => {
       },
     ]);
     expect(frames()[0]?.frame.data).toMatchObject({ agentId: 'agent-ws13', type: 'tool_call' });
+  });
+
+  it("a command step's output goes to the room of the account that follows it, under the topic the client named", () => {
+    signalStepOutput('user-ws13', 'conv-ws13', 'ext_a', { text: 'PASS\n', truncated: false });
+    expect(frames()).toEqual([
+      {
+        event: REALTIME_EVENT,
+        // The account's id is in the room, never in the topic a client names.
+        rooms: ['step-output:user-ws13:conv-ws13:ext_a'],
+        frame: {
+          v: 1,
+          type: 'step.output',
+          topic: 'step-output:conv-ws13:ext_a',
+          data: {
+            conversationId: 'conv-ws13',
+            toolCallId: 'ext_a',
+            text: 'PASS\n',
+            truncated: false,
+          },
+        },
+      },
+    ]);
+  });
+
+  it('a person can follow only their own steps: the room a topic joins carries who asked', () => {
+    const topic = stepOutputTopic('conv-ws13', 'ext_a');
+    expect(parseTopic(topic, 'user-a')?.room).toBe('step-output:user-a:conv-ws13:ext_a');
+    expect(parseTopic(topic, 'user-b')?.room).toBe('step-output:user-b:conv-ws13:ext_a');
+    // Naming the room itself, or another account, joins nothing but one's own.
+    expect(parseTopic('step-output:user-a:conv-ws13:ext_a', 'user-b')?.room).toBe(
+      'step-output:user-b:user-a:conv-ws13:ext_a',
+    );
+    expect(parseTopic('step-output:', 'user-a')).toBeNull();
+    expect(parseTopic(`step-output:${'x'.repeat(300)}`, 'user-a')).toBeNull();
+    expect(parseTopic('agent:pepe', 'user-a')).toEqual({
+      kind: 'agent',
+      id: 'pepe',
+      room: 'agent:pepe',
+    });
   });
 
   it("keeps `alia:activity` for the Oxy apps on an SDK before 6.0, to the person's room only", () => {

@@ -5,7 +5,7 @@
  * frames any tool's work uses; only what the daemon reported is sent; the conversation keeps the
  * tools beside the answer; a turn that fails writes no result for a call it never finished.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExternalActivity } from '../../../domain/external-agent.js';
 import type { ApprovalStreamEvent, TurnApprovalsInput } from '../turn-approvals.js';
 
@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
     onApproval: vi.fn(),
     close: vi.fn(async () => {}),
   },
+  signal: vi.fn(),
 }));
 
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
@@ -26,6 +27,7 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   findExternalSession: async () => state.session,
 }));
 vi.mock('../turn.js', () => ({ runExternalAgentTurn: state.run }));
+vi.mock('../../realtime/publish.js', () => ({ signalStepOutput: state.signal }));
 vi.mock('../../chat-lifecycle.js', () => ({ saveConversationResult: state.save }));
 vi.mock('../turn-approvals.js', () => ({
   createTurnApprovals: (input: TurnApprovalsInput) => {
@@ -34,7 +36,9 @@ vi.mock('../turn-approvals.js', () => ({
   },
 }));
 
-import { serveExternalDirectTurn } from '../direct-turn.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { EXTERNAL_STEP_PREFIX, serveExternalDirectTurn } from '../direct-turn.js';
 
 function fakeResponse() {
   const writes: string[] = [];
@@ -99,10 +103,18 @@ const frames = (res: ReturnType<typeof fakeResponse>) =>
     };
   });
 
+const STARTED = '2026-12-03T10:00:00.000Z';
+
 beforeEach(() => {
   vi.clearAllMocks();
   state.session = undefined;
   state.approvals.created.length = 0;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(STARTED));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('serveExternalDirectTurn', () => {
@@ -145,7 +157,10 @@ describe('serveExternalDirectTurn', () => {
       index: 0,
       id: 'ext_a',
       type: 'function',
-      function: { name: 'Read', arguments: JSON.stringify({ summary: '/w/a.txt' }) },
+      function: {
+        name: 'Read',
+        arguments: JSON.stringify({ summary: '/w/a.txt', startedAt: STARTED }),
+      },
     });
     expect(toolFrames[1]).toEqual({
       event: 'alia.tool_result',
@@ -153,7 +168,7 @@ describe('serveExternalDirectTurn', () => {
         eventVersion: 1,
         tool_call_id: 'ext_a',
         name: 'Read',
-        output: { status: 'done', summary: '/w/a.txt' },
+        output: { status: 'done', summary: '/w/a.txt', durationMs: 0 },
       },
     });
     expect(toolFrames[2].data.choices[0].delta.tool_calls[0].index).toBe(1);
@@ -171,8 +186,8 @@ describe('serveExternalDirectTurn', () => {
         toolCallId: 'ext_a',
         toolName: 'Read',
         state: 'result',
-        args: { summary: '/w/a.txt' },
-        result: { status: 'done', summary: '/w/a.txt' },
+        args: { summary: '/w/a.txt', startedAt: STARTED },
+        result: { status: 'done', summary: '/w/a.txt', durationMs: 0 },
       },
     ]);
     expect(activity.set).toHaveBeenCalledWith('tool', 'Read');
@@ -198,13 +213,14 @@ describe('serveExternalDirectTurn', () => {
     await serve(res);
     const results = frames(res).filter((f) => f.event === 'alia.tool_result');
     expect(results).toHaveLength(1);
-    expect(results[0]?.data.output).toEqual({ status: 'done', summary: 'src/a.ts', changes });
+    const result = { status: 'done', summary: 'src/a.ts', durationMs: 0, changes };
+    expect(results[0]?.data.output).toEqual(result);
     expect(state.save).toHaveBeenCalledWith(expect.anything(), 'all done', [
       expect.objectContaining({
         toolCallId: 'ext_e',
         state: 'result',
-        args: { summary: 'src/a.ts' },
-        result: { status: 'done', summary: 'src/a.ts', changes },
+        args: { summary: 'src/a.ts', startedAt: STARTED },
+        result,
       }),
     ]);
   });
@@ -225,6 +241,101 @@ describe('serveExternalDirectTurn', () => {
     expect(answered).toBe(false);
     expect(frames(res).some((f) => f.event === 'alia.tool_result')).toBe(false);
     expect(state.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('serveExternalDirectTurn: a command’s output', () => {
+  const stepsOf = (res: ReturnType<typeof fakeResponse>) =>
+    frames(res).filter((f) => f.event === 'alia.tool_result');
+
+  it('keeps what a command printed beside its exit code and how long it ran', async () => {
+    state.run.mockImplementation(async (input: { onActivity?: (a: ExternalActivity) => void }) => {
+      input.onActivity?.({ id: 'c', tool: 'Bash', summary: 'bun test', status: 'running' });
+      input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running', outputDelta: 'PASS a\n' });
+      vi.advanceTimersByTime(1500);
+      input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running', outputDelta: 'FAIL b\n' });
+      input.onActivity?.({
+        id: 'c',
+        tool: 'Bash',
+        summary: 'bun test',
+        status: 'error',
+        exitCode: 1,
+      });
+      return { response: 'one failed', tokensUsed: 0, creditsCharged: 0 };
+    });
+    const res = fakeResponse();
+    await serve(res);
+    const result = {
+      status: 'error',
+      summary: 'bun test',
+      durationMs: 1500,
+      exitCode: 1,
+      output: 'PASS a\nFAIL b\n',
+    };
+    expect(stepsOf(res)[0].data.output).toEqual(result);
+    expect(state.save.mock.calls[0][2][0].result).toEqual(result);
+  });
+
+  it('takes the whole output from a daemon that reports it once the command ends', async () => {
+    call([
+      { id: 'c', tool: 'Shell', summary: 'ls', status: 'running' },
+      { id: 'c', tool: 'Shell', summary: 'ls', status: 'done', output: 'a\nb\n', exitCode: 0 },
+    ]);
+    await serve(fakeResponse());
+    expect(state.save.mock.calls[0][2][0].result).toMatchObject({ output: 'a\nb\n', exitCode: 0 });
+  });
+
+  it('says so when a command printed more than a step keeps, and keeps its end', async () => {
+    const big = `${'x'.repeat(40_000)}END`;
+    call([
+      { id: 'c', tool: 'Bash', status: 'running' },
+      { id: 'c', tool: 'Bash', status: 'done', output: big },
+    ]);
+    await serve(fakeResponse());
+    const { output, outputTruncated } = state.save.mock.calls[0][2][0].result;
+    expect(output.length).toBe(32 * 1024);
+    expect(output.endsWith('END')).toBe(true);
+    expect(outputTruncated).toBe(true);
+  });
+
+  it('follows a running command on its step topic, coalesced, for this person and conversation only', async () => {
+    state.run.mockImplementation(async (input: { onActivity?: (a: ExternalActivity) => void }) => {
+      input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running' });
+      for (const line of ['1\n', '2\n', '3\n']) {
+        input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running', outputDelta: line });
+      }
+      vi.advanceTimersByTime(300);
+      input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running', outputDelta: '4\n' });
+      vi.advanceTimersByTime(300);
+      return { response: 'ok', tokensUsed: 0, creditsCharged: 0 };
+    });
+    await serve(fakeResponse());
+    expect(state.signal.mock.calls).toEqual([
+      ['u1', 'conv-1', 'ext_c', { text: '1\n2\n3\n', truncated: false }],
+      ['u1', 'conv-1', 'ext_c', { text: '1\n2\n3\n4\n', truncated: false }],
+    ]);
+  });
+
+  it('streams to no one for a turn that has no conversation to follow it in', async () => {
+    state.run.mockImplementation(async (input: { onActivity?: (a: ExternalActivity) => void }) => {
+      input.onActivity?.({ id: 'c', tool: 'Bash', status: 'running', outputDelta: 'hi' });
+      vi.advanceTimersByTime(1000);
+      return { response: 'ok', tokensUsed: 0, creditsCharged: 0 };
+    });
+    await serve(fakeResponse(), { lifecycle: { userId: 'u1' } as never });
+    expect(state.signal).not.toHaveBeenCalled();
+  });
+});
+
+describe('the step id both sides know', () => {
+  it('is the prefix the SDK recognises a work-log step by', () => {
+    const sdk = fs.readFileSync(
+      path.resolve(import.meta.dirname, '../../../../../sdk/src/runtime/thread/agent-work.ts'),
+      'utf8',
+    );
+    expect(/export const EXTERNAL_STEP_PREFIX = '([^']+)'/.exec(sdk)?.[1]).toBe(
+      EXTERNAL_STEP_PREFIX,
+    );
   });
 });
 

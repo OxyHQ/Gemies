@@ -20,7 +20,10 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   markExternalLinkConnected: async () => undefined,
 }));
 
-import type { ExternalActivity } from '../../../domain/external-agent.js';
+import {
+  EXTERNAL_OUTPUT_FRAME_CHARS,
+  type ExternalActivity,
+} from '../../../domain/external-agent.js';
 import { hashExternalAgentCredential } from '../credential.js';
 import {
   disconnectExternalAgent,
@@ -323,6 +326,39 @@ describe('external agent relay', () => {
       },
       { id: 'f', tool: 'Edit', status: 'done' },
     ]);
+  });
+
+  it('carries a command’s output and exit code, bounded, and drops what is not text or a number', async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const seen: unknown[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      onActivity: (a) => seen.push(a),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const send = (activity: unknown) =>
+      ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
+    send({ id: 'a', tool: 'Bash', status: 'running', outputDelta: 'PASS\n' });
+    send({
+      id: 'a',
+      tool: 'Bash',
+      status: 'error',
+      output: `${'x'.repeat(EXTERNAL_OUTPUT_FRAME_CHARS)}END`,
+      exitCode: 1,
+    });
+    send({ id: 'b', tool: 'Bash', status: 'done', outputDelta: 42, output: '', exitCode: 1.5 });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+    expect(seen[0]).toEqual({ id: 'a', tool: 'Bash', status: 'running', outputDelta: 'PASS\n' });
+    const last = seen[1] as { output: string; exitCode: number };
+    expect(last.output).toHaveLength(EXTERNAL_OUTPUT_FRAME_CHARS);
+    expect(last.output.endsWith('END')).toBe(true);
+    expect(last.exitCode).toBe(1);
+    expect(seen[2]).toEqual({ id: 'b', tool: 'Bash', status: 'done' });
   });
 
   it('surfaces a permission question and its closing, validated, and carries the answer to the daemon', async () => {

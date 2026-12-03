@@ -117,6 +117,9 @@ vi.mock('../../../src/hooks/useFailedTurnToast', () => ({
 vi.mock('../../../src/components/thread/MessageBlockBoundary', async () => ({
   MessageBlockBoundary: await stub('Boundary')(),
 }));
+vi.mock('../../../src/components/thread/AgentWork', async () => ({
+  AgentWork: await stub('AgentWork')(),
+}));
 vi.mock('../../../src/components/thread/GemieConversationCard', async () => ({
   GemieConversationCard: await stub('GemieConversationCard')(),
 }));

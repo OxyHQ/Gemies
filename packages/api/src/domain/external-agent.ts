@@ -114,16 +114,35 @@ export interface ExternalFileChange {
   readonly truncated?: boolean;
 }
 
+/**
+ * Output a step keeps, in characters: the tail of what the command printed (what a person reads is
+ * the end, where the error is). Per step, so one noisy command cannot crowd out the rest.
+ */
+export const EXTERNAL_STEP_OUTPUT_CHARS = 32 * 1024;
+/** Output a whole turn keeps across its steps, so a turn's stored row stays bounded. */
+export const EXTERNAL_TURN_OUTPUT_CHARS = 256 * 1024;
+/** The most one daemon frame may carry of a step's output; a bigger one is cut to its tail. */
+export const EXTERNAL_OUTPUT_FRAME_CHARS = 64 * 1024;
+
 /** One tool the CLI is using, as the daemon reports it and the conversation shows it (ADR 0043 §5). */
 export interface ExternalActivity {
   /** The CLI's own id for the call: the same id reports it starting and then finishing. */
   readonly id: string;
   readonly tool: string;
-  /** What it acts on (a path, a command, a pattern). Never a command's output. */
+  /** What it acts on (a path, a command, a pattern). Never a file's contents. */
   readonly summary?: string;
   readonly status: 'running' | 'done' | 'error';
   /** The files an edit changed, as patches; only on the call that finishes. */
   readonly changes?: readonly ExternalFileChange[];
+  /**
+   * What a command printed since the daemon last reported (an append). A daemon that streams a
+   * command's output sends it on `running` frames; the server coalesces and bounds it.
+   */
+  readonly outputDelta?: string;
+  /** The command's whole output, from a daemon that reports it once the command ends. */
+  readonly output?: string;
+  /** The command's exit code, once it ends. */
+  readonly exitCode?: number;
 }
 
 /**
