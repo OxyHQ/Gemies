@@ -1340,6 +1340,8 @@
     "failedToReset": "Error al restablecer la contraseña. Por favor, intenta de nuevo."
   },
   "chatHeader": {
+    "conversationMenu": "Conversación",
+    "sharingMenu": "Compartir",
     "chatActions": "Acciones del chat",
     "inThisConversation": "En esta conversación",
     "editNamed": "Editar a {{name}}",
