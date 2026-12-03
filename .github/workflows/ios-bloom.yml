@@ -27,6 +27,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/modules/gemies-bloom-ios/build/toolchain
+          key: ios-bloom-${{ runner.arch }}-${{ hashFiles('packages/app/modules/gemies-bloom-ios/generate.mjs', 'packages/app/modules/gemies-bloom/toolchain.mjs') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       - name: Generate the native app and install its pods
         working-directory: packages/app
@@ -34,7 +42,7 @@ jobs:
           bunx expo prebuild --platform ios --no-install
           cd ios
           pod install
-          rg -q 'BloomIsland' Podfile.lock
+          grep -Eq '^  - BloomIsland \(' Podfile.lock
       - name: Build and launch on an iPhone simulator
         working-directory: packages/app
         run: |
@@ -49,7 +57,8 @@ jobs:
                           sys.exit(0)
           sys.exit("An iPhone simulator is required")')
           xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcrun simctl bootstatus "$device" -b
           xcodebuild build -quiet -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
-            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies"
           xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
           xcrun simctl launch "$device" ai.gemies.app
