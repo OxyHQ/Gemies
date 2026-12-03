@@ -1,19 +1,30 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
-import { getGemiesBloomIsland } from '../../src/components/bloom-island';
-import { ComposerSuggestionsSurface } from '../../src/components/ComposerSuggestionsSurface.android';
 
-const screen = vi.hoisted(() => ({ fontScale: 1.15 }));
-const registerView = vi.hoisted(() => vi.fn((name: string) => name));
-const capabilities = vi.hoisted(() => ({
-  composerSuggestionsVersion: 1,
-  islandNames: undefined as string[] | undefined,
+const screen = vi.hoisted(() => ({
+  androidIslands: undefined as string[] | undefined,
+  fontScale: 1.15,
+  platform: 'android',
+  islands: ['ComposerSuggestions'] as string[],
 }));
 vi.mock('react-native', () => ({
-  NativeModules: { GemiesBloom: capabilities },
+  Platform: {
+    get OS() {
+      return screen.platform;
+    },
+  },
+  NativeModules: {
+    GemiesBloom: { composerSuggestionsVersion: 1, get islandNames() { return screen.androidIslands; } },
+    BloomIslands: {
+      directEventVersion: 1,
+      get registeredIslands() {
+        return screen.islands;
+      },
+    },
+  },
   UIManager: { hasViewManagerConfig: (name: string) => name === 'BloomIsland' },
-  requireNativeComponent: registerView,
+  requireNativeComponent: (name: string) => name,
   useWindowDimensions: () => screen,
   StyleSheet: { create: (styles: unknown) => styles },
 }));
@@ -32,11 +43,18 @@ const rows = [{ id: 'draft-"1"', before: 'Plan ', match: 'a trip', after: '', se
 let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
+  vi.resetModules();
   screen.fontScale = 1.15;
-  capabilities.islandNames = undefined;
+  screen.androidIslands = undefined;
+  screen.platform = 'android';
+  screen.islands = ['ComposerSuggestions'];
 });
 
-it('passes the current rows and decodes only valid native selection events', () => {
+it.each(['android', 'ios'])('decodes selection from the compiled %s view', async (platform) => {
+  screen.platform = platform;
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
   const onPick = vi.fn();
   act(() => {
     renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={onPick} />);
@@ -53,7 +71,10 @@ it('passes the current rows and decodes only valid native selection events', () 
   expect(onPick.mock.calls).toEqual([[rows[0].id]]);
 });
 
-it('allows the list to measure larger accessibility text intrinsically', () => {
+it('allows the list to measure larger accessibility text intrinsically', async () => {
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
   screen.fontScale = 2;
   act(() => {
     renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={vi.fn()} />);
@@ -61,12 +82,24 @@ it('allows the list to measure larger accessibility text intrinsically', () => {
   expect(renderer!.root.findAllByType('MeasuredList' as never)).toHaveLength(1);
 });
 
-it('keeps installed hosts compatible as the app gains compiled views', () => {
+it('keeps an iOS binary without this compiled module usable', async () => {
+  screen.platform = 'ios';
+  screen.islands = [];
+  const { ComposerSuggestionsSurface } = await import(
+    '../../src/components/ComposerSuggestionsSurface.native'
+  );
+  act(() => {
+    renderer = create(<ComposerSuggestionsSurface rows={rows} onPick={vi.fn()} />);
+  });
+  expect(renderer!.root.findAllByType('MeasuredList' as never)).toHaveLength(1);
+});
+
+it('keeps installed hosts compatible as Android gains compiled views', async () => {
+  const { getGemiesBloomIsland } = await import('../../src/components/bloom-island');
   const installed = getGemiesBloomIsland('ComposerSuggestions');
   expect(installed).toBeTruthy();
   expect(getGemiesBloomIsland('SkillImport')).toBeNull();
-  capabilities.islandNames = ['ComposerSuggestions', 'SkillImport'];
+  screen.androidIslands = ['ComposerSuggestions', 'SkillImport'];
   expect(getGemiesBloomIsland('SkillImport')).toBe(installed);
   expect(getGemiesBloomIsland('Missing')).toBeNull();
-  expect(registerView.mock.calls).toEqual([['BloomIsland']]);
 });

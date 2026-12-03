@@ -45,7 +45,7 @@ export function run(command, args, options = {}) {
   if (result.status !== 0) throw new Error(`${command} failed (${result.status ?? result.signal})`);
 }
 
-export async function toolchain(cache) {
+export async function toolchain(cache, revision = REVISION) {
   if (process.env.BLOOMC || process.env.BLOOM_NATIVE) {
     if (!existsSync(process.env.BLOOMC || '') || !existsSync(process.env.BLOOM_NATIVE || '')) {
       throw new Error(
@@ -56,7 +56,7 @@ export async function toolchain(cache) {
   }
 
   const suffix = process.platform === 'win32' ? '.exe' : '';
-  const install = path.join(cache, REVISION);
+  const install = path.join(cache, revision);
   const compiler = path.join(install, 'bin', 'bloomc' + suffix);
   const backend = path.join(install, 'bin', 'bloom-native' + suffix);
   if (existsSync(compiler) && existsSync(backend)) return { compiler, backend };
@@ -100,7 +100,7 @@ export async function toolchain(cache) {
         '--git',
         'https://github.com/OxyHQ/Bloom.git',
         '--rev',
-        REVISION,
+        revision,
         '--root',
         built,
         'bloomc',
