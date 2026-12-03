@@ -129,8 +129,10 @@ afterEach(() => {
   shell.value = null;
 });
 
-const all = (r: ReactTestRenderer, name: string): ReactTestInstance[] =>
-  r.root.findAll((node) => node.type === name);
+const descendants = (parent: ReactTestInstance, host: string) =>
+  parent.findAll((node) => node.type === host);
+
+const all = (r: ReactTestRenderer, name: string) => descendants(r.root, name);
 
 describe('ChatHeaderActions', () => {
   const labels = (r: ReactTestRenderer) =>
@@ -210,8 +212,8 @@ describe('ChatHeaderActions', () => {
       />,
     );
     const groups = all(r, 'Sub').map((group) => ({
-      label: group.find((node) => node.type === 'SubTrigger').props.children,
-      actions: group.findAll((node) => node.type === 'MenuItem').map((item) => item.props.children),
+      label: descendants(group, 'SubTrigger')[0].props.children,
+      actions: descendants(group, 'MenuItem').map((item) => item.props.children),
     }));
     expect(groups).toEqual([
       {
