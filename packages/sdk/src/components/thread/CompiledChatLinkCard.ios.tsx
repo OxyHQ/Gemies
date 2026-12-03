@@ -1,6 +1,6 @@
 import { LinkPreviewMessage, type LinkPreviewMessageProps } from '@oxy.so/bloom/message-media';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { NativeModules, StyleSheet, View } from 'react-native';
 import { getGemiesBloomHost, type IslandComponent } from '../bloom-island';
 
@@ -20,7 +20,7 @@ interface LinkBody {
 export function CompiledChatLinkCard(props: LinkPreviewMessageProps) {
   const Island =
     NativeModules.GemieChatAttachments?.linkVersion === 1 &&
-    getGemiesBloomHost({ measureContent: true, hostContentSlots: true });
+    getGemiesBloomHost({ sizeToContent: true, hostContentSlots: true });
   if (!Island) return <LinkPreviewMessage {...props} />;
   const content = {
     ...props,
@@ -31,7 +31,6 @@ export function CompiledChatLinkCard(props: LinkPreviewMessageProps) {
 
 function Body({ model, Island }: { model: LinkBody; Island: IslandComponent }) {
   const { isDark } = useTheme();
-  const [height, setHeight] = useState(model.cover && model.inline ? 56 : 0);
   const {
     site = '',
     heading,
@@ -48,7 +47,7 @@ function Body({ model, Island }: { model: LinkBody; Island: IslandComponent }) {
       testID="compiled-link"
       collapsable={false}
       hostContentSlots
-      measureContent
+      sizeToContent
       accessibilityElementsHidden
       pointerEvents="none"
       themeScheme={isDark ? 'dark' : 'light'}
@@ -62,11 +61,7 @@ function Body({ model, Island }: { model: LinkBody; Island: IslandComponent }) {
         hasCover: Boolean(cover),
         inline,
       })}
-      style={[styles.body, { height }]}
-      onIslandContentSizeChange={({ nativeEvent }) => {
-        if (nativeEvent.width > 0 && Number.isFinite(nativeEvent.height) && nativeEvent.height > 0)
-          setHeight(nativeEvent.height);
-      }}
+      style={styles.body}
     >
       {cover ? (
         <View collapsable={false} style={[styles.cover, inline ? styles.inline : styles.large]}>
