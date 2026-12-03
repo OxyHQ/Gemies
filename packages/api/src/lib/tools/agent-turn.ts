@@ -41,7 +41,8 @@ import { agentSpacePrompt } from '../agent/space-prompt.js';
 import { buildIdentityGuard } from '../identity-guard.js';
 import { isAliaMemoryTool } from './oxy-tool-names.js';
 import { SEND_MESSAGE_TOOL } from './send-message.js';
-import { resolveStoredModel, getAIModel } from '../chat-core.js';
+import { resolveFallbackModel, resolveStoredModel, getAIModel } from '../chat-core.js';
+import { creditsFallbackConfig, reserveFallbackCredits } from '../credits-fallback.js';
 import { evolveAgentSoul } from '../agent/soul.js';
 import { finalizeCredits, refundReservation, type CreditReservation } from '../credits-manager.js';
 import { log } from '../logger.js';
@@ -210,8 +211,15 @@ export async function runAgentTurn(input: {
   timeoutMs?: number;
   /** Caller cancellation (for example, a newer substantive message or retracted feedback). */
   signal?: AbortSignal;
+  /**
+   * The payer is out of credits and Gemies funds this turn (`lib/credits-fallback.ts`): the
+   * cheapest level, no tools, a bounded answer, charged to the fallback budget. Never with a
+   * checkpoint: a turn that is not the payer's own spend is not durable.
+   */
+  creditsFallback?: true;
 }): Promise<AgentTurnResult> {
-  const { agent, task, person, payerOxyUserId, observer, channel } = input;
+  const { agent, task, person, payerOxyUserId, observer, channel, creditsFallback } = input;
+  const fallbackConfig = creditsFallback ? creditsFallbackConfig() : null;
   const approvalGate =
     input.approval && !input.observation
       ? chatActionApprovalGate(agent, person.oxyUserId, task, input.approval)
@@ -261,9 +269,9 @@ export async function runAgentTurn(input: {
   // is the system prompt of every turn here (a group room, a conversation between gemies), so the
   // space reaches the member here and not only in a chat with the person. What the turn is FOR is the
   // caller's protocol (`room.instructions`), after it.
-  const resolved = await resolveStoredModel(channel?.preferredModel ?? agent.modelId).catch(
-    () => null,
-  );
+  const resolved = creditsFallback
+    ? resolveFallbackModel()
+    : await resolveStoredModel(channel?.preferredModel ?? agent.modelId).catch(() => null);
   if (resolved === null) {
     return failed('No model is available for that agent right now', 'model_unavailable');
   }
@@ -295,7 +303,9 @@ export async function runAgentTurn(input: {
     routing: toolRouting,
     appCatalogPrompt,
     toolNameMapping,
-  } = input.observation || (channel?.personPresent === false && !channel.sharedMemory)
+  } = input.observation ||
+  creditsFallback ||
+  (channel?.personPresent === false && !channel.sharedMemory)
     ? {
         tools: {} as ToolSet,
         routing: {},
@@ -373,11 +383,18 @@ export async function runAgentTurn(input: {
     systemPrompt += appCatalogPrompt;
   }
 
+  if (creditsFallback) {
+    systemPrompt += '\n\nYour tools are paused for this reply: answer in words only.';
+  }
+
   /** Reserved after everything that can refuse without spending. */
   input.signal?.throwIfAborted();
-  const reservation: CreditReservation | null = checkpoint
-    ? await checkpoint.reserve()
-    : await reserveBackgroundProductCredits(payerOxyUserId);
+  const reservation: CreditReservation | null =
+    fallbackConfig !== null
+      ? await reserveFallbackCredits(payerOxyUserId, null, fallbackConfig)
+      : checkpoint
+        ? await checkpoint.reserve()
+        : await reserveBackgroundProductCredits(payerOxyUserId);
   if (!reservation) {
     log.credits.info({ agentId: agent._id, payerOxyUserId }, 'Agent turn refused: no credits');
     return failed('Not enough credits for this turn', 'insufficient_credits');
@@ -420,7 +437,10 @@ export async function runAgentTurn(input: {
         systemPrompt +
         (input.room ? `\n\n${input.room.instructions}` : '') +
         (input.observation ? `\n\n${input.observation.instructions}` : ''),
-      maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
+      maxOutputTokens: Math.min(
+        AGENT_MAX_OUTPUT_TOKENS,
+        fallbackConfig?.maxOutputTokens ?? Infinity,
+      ),
       abortSignal: signal,
     };
     const result = streamText({

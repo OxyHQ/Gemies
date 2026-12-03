@@ -985,6 +985,10 @@
     "paymentReview": "Payment needs review in Peable. Do not send funds again.",
     "reviewPayment": "Review payment in Peable"
   },
+  "creditsFallback": {
+    "notice": "You're on a lighter model until credits refresh or you add more. Tools are paused.",
+    "addCredits": "Add credits"
+  },
   "usageLimit": {
     "outOfCreditsTitle": "Out of credits",
     "outOfCreditsDescription": "Add more credits or upgrade your plan to continue chatting with your Gemies.",

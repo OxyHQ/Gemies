@@ -23,7 +23,18 @@ import { captureCreditPriceBook } from '../credit-price-snapshot.js';
 import { admitMachineTurn } from './machine-turn.js';
 import { MAX_TOOLS_PER_INFERENCE_REQUEST } from '../inference/tool-limit.js';
 import type { Request, Response } from 'express';
-import { resolveModel, resolveDefaultModel, type ResolvedModel } from '../chat-core.js';
+import {
+  resolveModel,
+  resolveDefaultModel,
+  resolveFallbackModel,
+  type ResolvedModel,
+} from '../chat-core.js';
+import {
+  creditsFallbackConfig,
+  deviceHashOf,
+  fallbackDay,
+  reserveFallbackCredits,
+} from '../credits-fallback.js';
 import { isReasoningEffort, REASONING_EFFORTS, type ReasoningEffort } from '../models/catalogue.js';
 import { ModelNotFoundError } from '../models/errors.js';
 import {
@@ -211,6 +222,12 @@ export interface ChatRequestContext {
   inferenceServiceToken: string | undefined;
   /** Initial values for the handler's retry-mutable state. */
   creditReservation: CreditReservation | null;
+  /**
+   * The person ran out of credits and Gemies is funding this turn on the cheapest model with tools
+   * paused (`lib/credits-fallback.ts`). Already reflected in `resolved`, `toolsEnabled`, `webSearch`
+   * and `deepResearch`; carried so the route can bound the history and tell the client.
+   */
+  creditsFallback: boolean;
   resolved: ResolvedModel;
   /** The model this turn runs on: `publisher/model`, or the local runtime id. */
   modelId: string;
@@ -1064,10 +1081,37 @@ export async function buildChatRequestContext(
     turnAgent.agent.identity.source === 'local' &&
     (await isExternalAgent(turnAgent.agent._id));
 
+  /**
+   * The fallback turn this out-of-credits request may run as, or `null` to refuse it.
+   *
+   * Only the person's own interactive turn qualifies: their session, or a channel that verified it
+   * is them. Voice is spoken and unattended, a machine turn has its own payer, and neither is a
+   * person reading a reply they can act on.
+   */
+  const admitCreditsFallback = async (): Promise<CreditReservation | null> => {
+    const config = creditsFallbackConfig();
+    if (
+      !config.enabled ||
+      localAccountId === undefined ||
+      machineTurn !== null ||
+      body.responseMode === 'voice' ||
+      !(isDirectUserSession || req.channelContext?.kind === 'gemie_bot')
+    )
+      return null;
+    try {
+      return await reserveFallbackCredits(localAccountId, deviceHashOf(req, fallbackDay()), config);
+    } catch (error) {
+      // A budget that cannot be read is a budget that is not there: the person gets the refusal
+      // they always got, never an unmetered turn.
+      log.v1.error({ err: error }, 'Error reserving fallback credits');
+      return null;
+    }
+  };
+
   // Validate credit reservation
   // Only return 402 if reserveCredits explicitly returned null (insufficient credits),
   // not if there was a DB error (original behavior: continue without credits on error)
-  const creditReservation = creditResult.reservation;
+  let creditReservation = creditResult.reservation;
   try {
     /**
      * A local turn arrives here with no reservation and no error, which is
@@ -1122,6 +1166,27 @@ export async function buildChatRequestContext(
         res.status(503).json({ error: unavailable });
       }
       return null;
+    }
+
+    if (
+      !externalTurn &&
+      paidHere &&
+      !creditReservation &&
+      !creditResult.error &&
+      localRuntime === null
+    ) {
+      /**
+       * Out of credits. The person's own interactive turn is answered on the platform-funded
+       * fallback while today's budget holds (`lib/credits-fallback.ts`); a voice call, a machine, a
+       * contact on someone's connected account and a spent budget are refused as ever.
+       */
+      creditReservation = await admitCreditsFallback();
+      if (creditReservation) {
+        body.max_tokens = Math.min(
+          typeof body.max_tokens === 'number' ? body.max_tokens : Number.POSITIVE_INFINITY,
+          creditsFallbackConfig().maxOutputTokens,
+        );
+      }
     }
 
     if (
@@ -1248,24 +1313,34 @@ export async function buildChatRequestContext(
         })
       : null;
 
-    log.v1.info({ provider: resolved.provider, modelId }, 'Using provider');
+    /** The fallback runs on the cheapest level whatever was asked, resolved only once it is admitted. */
+    const creditsFallback = creditReservation?.fallback !== undefined;
+    const fallbackModel = creditsFallback ? resolveFallbackModel() : null;
+
+    log.v1.info(
+      {
+        provider: (fallbackModel ?? resolved).provider,
+        modelId: fallbackModel?.modelId ?? modelId,
+      },
+      'Using provider',
+    );
 
     return {
       body,
       messages,
       conversationId,
       assistantMessageId,
-      reasoningEffort,
+      reasoningEffort: creditsFallback ? null : reasoningEffort,
       responseMode: body.responseMode === 'voice' ? 'voice' : null,
       host,
       personalization,
-      toolsEnabled,
+      toolsEnabled: toolsEnabled && !creditsFallback,
       files: admitted.files,
       earlierFilesInWords: req.channelContext !== undefined,
       featureUses,
-      deepResearch,
-      webSearch,
-      mcpServerId,
+      deepResearch: creditsFallback ? false : deepResearch,
+      webSearch: webSearch && !creditsFallback,
+      mcpServerId: creditsFallback ? null : mcpServerId,
       includeUsage,
       isDirectUserSession,
       personPresent: isDirectUserSession || req.channelContext?.kind === 'gemie_bot',
@@ -1281,8 +1356,9 @@ export async function buildChatRequestContext(
       surfaceApplicationId,
       inferenceServiceToken,
       creditReservation,
-      resolved,
-      modelId,
+      creditsFallback,
+      resolved: fallbackModel ?? resolved,
+      modelId: fallbackModel?.modelId ?? modelId,
       autonomyRuntime,
     };
   } catch (error) {

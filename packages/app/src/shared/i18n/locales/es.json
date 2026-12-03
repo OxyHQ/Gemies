@@ -985,6 +985,10 @@
     "paymentReview": "El pago necesita revisión en Peable. No vuelvas a enviar fondos.",
     "reviewPayment": "Revisar el pago en Peable"
   },
+  "creditsFallback": {
+    "notice": "Estás en un modelo más ligero hasta que se recarguen o añadas créditos. Las herramientas están en pausa.",
+    "addCredits": "Añadir créditos"
+  },
   "usageLimit": {
     "outOfCreditsTitle": "Sin créditos",
     "outOfCreditsDescription": "Agrega más créditos o mejora tu plan para seguir chateando con tus Gemies.",

@@ -41,8 +41,18 @@ export const CREDIT_FUNDING_SOURCES = [
   'paid_balance',
   'product_allowance',
   'shared_product_allowance',
+  'platform_fallback',
 ] as const;
 export type CreditFundingSource = (typeof CREDIT_FUNDING_SOURCES)[number];
+
+/**
+ * `platform_fallback` — Gemies paid for the turn out of the daily fallback budget because the
+ * person's credits had run out (`lib/credits-fallback.ts`). No balance of theirs funded it, so it is
+ * the one source that is never "free" or "paid" and never reaches a credit operation: it is a value
+ * of the reservation and its log line, kept in this tuple so every CHECK and type that reads
+ * funding sources reads the same words.
+ */
+export const PLATFORM_FALLBACK_FUNDING = 'platform_fallback' satisfies CreditFundingSource;
 
 /**
  * Classify a reservation from the free balance LEFT once it was taken.

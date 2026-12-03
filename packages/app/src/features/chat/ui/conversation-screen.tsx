@@ -13,6 +13,8 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellPageHeader } from '@/shared/ui/page-chrome';
+import { useCreditsFallbackNotice } from '@/features/billing/runtime/credits-fallback';
+import { CreditsFallbackBanner } from '@/features/billing/ui/credits-fallback-banner';
 import { UsageLimitDialog } from '@/features/billing/ui/usage-limit-dialog';
 import { useStore } from '@/features/chat/runtime/global-store';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
@@ -244,6 +246,7 @@ export const ConversationScreen = ({
     ],
   );
 
+  const creditsFallback = useCreditsFallbackNotice();
   const agent = useMemo(() => (agentId === undefined ? undefined : { id: agentId }), [agentId]);
 
   return (
@@ -268,7 +271,13 @@ export const ConversationScreen = ({
         // The composer's status tab names the project a chat is filed in. A chat filed nowhere has
         // none to name: "Chats" is the breadcrumb's word for that, not a project, and a tab saying
         // it over every composer is noise.
-        composerStatus={filedIn ? <ComposerPanelStatusTab project={filedIn} /> : undefined}
+        composerStatus={
+          creditsFallback ? (
+            <CreditsFallbackBanner />
+          ) : filedIn ? (
+            <ComposerPanelStatusTab project={filedIn} />
+          ) : undefined
+        }
         welcomeSuggestions={welcomeSuggestions}
         suggestionMatches={suggestionMatches}
         onSuggestionQuery={setSuggestionQuery}

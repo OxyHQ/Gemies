@@ -22,6 +22,7 @@ import {
   type ChannelTurnOrigin,
 } from '../tools/agent-turn.js';
 import { openChannelTurnCheckpoint } from './channel-turn-checkpoint.js';
+import { creditsFallbackConfig } from '../credits-fallback.js';
 import { channelMessageAllowed, resolveSharedBotGemie } from './bindings.js';
 
 /** Give verified private senders personal context and bound guild channels shared context. */
@@ -154,7 +155,7 @@ export async function processChannelMessage(input: {
         },
       }
     : undefined;
-  const outcome = await runAgentTurn({
+  let outcome = await runAgentTurn({
     agent,
     ...(origin &&
       personPresent &&
@@ -193,13 +194,40 @@ export async function processChannelMessage(input: {
     await sendReply('Sorry, no AI models are available right now.');
     return;
   }
+  const appUrl = process.env.APP_URL || process.env.WEB_URL || 'https://alia.onl';
+  /**
+   * Out of credits: the person's own private message is answered on the platform-funded fallback
+   * while today's budget holds (`lib/credits-fallback.ts`), with a note saying so. Not durable —
+   * the turn above holds the checkpoint, and a spent budget ends here as it always did.
+   */
+  let fallbackNotice = '';
+  if (
+    outcome.failure === 'insufficient_credits' &&
+    personPresent &&
+    creditsFallbackConfig().enabled
+  ) {
+    const lighter = await runAgentTurn({
+      agent,
+      task: message.text,
+      person,
+      payerOxyUserId: oxyUserId,
+      history: history.slice(-creditsFallbackConfig().historyMessages),
+      signal,
+      channel: { personPresent, preferredModel: null },
+      creditsFallback: true,
+    });
+    if (lighter.failure !== 'insufficient_credits') {
+      outcome = lighter;
+      fallbackNotice = `\n\n— You're on a lighter model with tools paused until your credits refresh. Add credits: ${appUrl}`;
+    }
+  }
   if (outcome.failure === 'insufficient_credits') {
-    const appUrl = process.env.APP_URL || process.env.WEB_URL || 'https://alia.onl';
     await sendReply(`You've run out of credits. Add more at ${appUrl} to continue using Alia.`);
     return;
   }
   if (outcome.error) throw new Error(outcome.error);
-  if (!outcome.response || !(await sendReply(outcome.response)) || !conversationId) return;
+  if (!outcome.response || !(await sendReply(outcome.response + fallbackNotice)) || !conversationId)
+    return;
 
   const response = outcome.response;
   const thread = conversationId;
