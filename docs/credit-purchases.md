@@ -50,24 +50,27 @@ not available in the app and open no payment page.
 
 ## Switches
 
-Both live in the `gemies` entry of the billing catalogue, and both are **off**.
+Both live in the `gemies` entry of the billing catalogue. Both are **on** since
+2026-12-03.
 
-| Flag | Off means |
+| Flag | When `false` |
 | --- | --- |
 | `creditPacks[gemies].purchasesEnabled` | No order is created for anyone; packs still list, `purchasesAvailable: false`. |
 | `creditPacks[gemies].euConsumerChargesEnabled` | An EU billing country is refused (`country_unavailable`); a payment billed in the EU anyway is refunded and grants nothing. |
 
-To switch on (only once the Gemies terms annex is published):
+To change one:
 
-1. In oxy-infra, edit `terraform-uswest2/config/mention-plus-catalogue.json`: set
-   `purchasesEnabled` to `true` in the `gemies` entry. Leave
-   `euConsumerChargesEnabled` `false` until the EU VAT (OSS) registration exists.
+1. In oxy-infra, edit the `gemies` entry in
+   `terraform-uswest2/config/mention-plus-catalogue.json` and the matching test in
+   `tests/test_purchases_live_iac.py`.
 2. Merge, then run *Terraform (us-west-2)* with `action=plan` and
    `target=aws_ssm_parameter.mention_plus_catalogue`, read the plan, and `apply`.
 3. Reload oxy-api so it reads the new file: `aws ecs update-service --region
    us-west-2 --cluster oxy-cluster --service oxy-api --force-new-deployment`.
-4. Check `GET https://api.gemies.ai/billing/credit-packs`:
-   `purchasesAvailable: true`.
+4. Check `GET https://api.gemies.ai/billing/credit-packs`.
+
+Oxy's Peable merchant held no tax registration when sales opened, so Peable
+records no VAT amount on these orders until the registration is declared there.
 
 ## Consent wording
 

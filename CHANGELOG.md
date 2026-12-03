@@ -6,10 +6,9 @@ All notable changes to Alia are documented here.
 
 ### Added
 
-- Credit packs sold by Oxy through Peable, in euros with VAT included, on the web only, **off**
-  until the billing catalogue's `purchasesEnabled` (and, for EU consumers,
-  `euConsumerChargesEnabled`) are switched on. `/billing/credit-packs`, migration 0193
-  (`docs/credit-purchases.md`).
+- Credit packs sold by Oxy through Peable, in euros with VAT included, on the web only, on sale
+  since the billing catalogue's `purchasesEnabled` and `euConsumerChargesEnabled` were switched
+  on. `/billing/credit-packs`, migration 0193 (`docs/credit-purchases.md`).
 - The legacy US dollar Stripe credit checkout (`/billing/checkout/custom-credits`,
   `/billing/credit-price`, own-Stripe pack checkout) is removed.
 - `@gemies/sdk` 10.8.0: the plan card collapses, copies its plan and downloads it as Markdown, and
