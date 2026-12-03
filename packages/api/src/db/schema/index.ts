@@ -30,6 +30,7 @@ export * from './voice';
 
 export * from './credit-fallback';
 export * from './credit-operations';
+export * from './credit-packs';
 
 export * from './product-credit-allocations';
 export * from './oxy-files';

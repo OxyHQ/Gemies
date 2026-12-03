@@ -11,6 +11,7 @@ import {
   type PricingTier,
 } from '@/features/billing/ui/subscribe-shared';
 import { useCheckoutConfirmation } from '@/features/billing/runtime/use-checkout-confirmation';
+import { creditsSoldHere } from '@/features/billing/runtime/use-credit-packs';
 import {
   useCancelSubscription,
   useChangePlan,
@@ -211,7 +212,11 @@ function SubscribeContent() {
       return;
     }
 
-    // No subscription → the declared product checkout owned by Oxy and Peable
+    // No subscription → the declared product checkout owned by Oxy and Peable, on the web only
+    if (!creditsSoldHere()) {
+      toast.info(t('creditPacks.notInApp'));
+      return;
+    }
     setPaymentReview(false);
     setLoadingPlanId(planId);
     try {
@@ -249,7 +254,7 @@ function SubscribeContent() {
             <BillingToggle value={billingPeriod} onChange={setBillingPeriod} t={t} />
           </View>
 
-          {paymentReview && (
+          {paymentReview && creditsSoldHere() && (
             <View style={styles.paymentReview}>
               <Text>{t('subscribe.paymentReview')}</Text>
               <Button onPress={() => Linking.openURL('https://peable.to')}>
@@ -257,7 +262,7 @@ function SubscribeContent() {
               </Button>
             </View>
           )}
-          {nativePlan && (
+          {nativePlan && creditsSoldHere() && (
             <View style={styles.nativePlan}>
               <Button onPress={() => Linking.openURL('https://accounts.oxy.so/payments')}>
                 {t('billing.manageOxySubscription')}
@@ -275,7 +280,8 @@ function SubscribeContent() {
                 // Signed out, the press is what starts sign-in; availability is
                 // only known for an account.
                 !isAuthenticated ||
-                (checkoutOptions.data?.available === true &&
+                (creditsSoldHere() &&
+                  checkoutOptions.data?.available === true &&
                   checkoutOptions.data.plans.some(
                     (item) => item.planId === planId && item.billingPeriod === billingPeriod,
                   ))

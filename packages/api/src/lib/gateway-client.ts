@@ -58,18 +58,6 @@ export interface PlanData {
   description?: string;
 }
 
-export interface CreditPackageData {
-  packageId: string;
-  name: string;
-  credits: number;
-  price: number;
-  currency: string;
-  stripePriceId?: string;
-  sortOrder: number;
-  isActive: boolean;
-  description?: string;
-}
-
 export interface FeatureData {
   featureId: string;
   label: string;
@@ -100,18 +88,6 @@ export async function getPlans(filter?: PlanFilter): Promise<PlanData[]> {
   const { getDb } = await import('../db/index.js');
   const { selectPlans } = await import('../db/billing/planRepository.js');
   return selectPlans(getDb(), filter ?? {}) as unknown as Promise<PlanData[]>;
-}
-
-/**
- * Get credit packages.
- */
-export async function getCreditPackages(active?: boolean): Promise<CreditPackageData[]> {
-  const { getDb } = await import('../db/index.js');
-  const { selectCreditPackages } = await import('../db/billing/creditPackageRepository.js');
-  return selectCreditPackages(
-    getDb(),
-    active === undefined ? {} : { isActive: active },
-  ) as unknown as CreditPackageData[];
 }
 
 /**

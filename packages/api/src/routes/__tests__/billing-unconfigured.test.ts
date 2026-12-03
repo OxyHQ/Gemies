@@ -38,7 +38,6 @@ vi.mock('../../db/billing/transactionRepository.js', () => ({
 
 vi.mock('../../lib/gateway-client.js', () => ({
   getPlans: vi.fn(),
-  getCreditPackages: vi.fn(),
   getFeatures: vi.fn(),
   getPlanFeatures: vi.fn(),
   getAllRoutingProfiles: vi.fn(),

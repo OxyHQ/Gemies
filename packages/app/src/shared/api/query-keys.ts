@@ -54,12 +54,11 @@ export const queryKeys = {
   },
   credits: {
     info: ['credits'] as const,
-    price: ['credit-price'] as const,
     /** The last turn's spending warning, written by the stream and consumed when shown. */
     usageWarning: ['usage-warning'] as const,
   },
   billing: {
-    packages: ['credit-packages'] as const,
+    creditPacks: ['credit-packs'] as const,
     plans: (product?: string) => ['subscription-plans', product] as const,
     subscription: (product?: string) => ['subscription', product] as const,
     subscriptionPoll: (product?: string) => ['subscription-poll', product] as const,
