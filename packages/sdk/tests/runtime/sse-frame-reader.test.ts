@@ -133,3 +133,42 @@ describe('frame boundaries', () => {
     expect(reader.push('data: [DONE]\n\n')).toEqual([{ event: '', data: '[DONE]' }]);
   });
 });
+
+describe("frame ids (the turn's sequence number)", () => {
+  const NUMBERED =
+    'id: 1\ndata: {"choices":[{"delta":{"content":"Hello"}}]}\n\n' +
+    ': keepalive\n\n' +
+    'id: 2\nevent: alia.title\ndata: {"title":"T"}\n\n' +
+    'data: {"unnumbered":true}\n\n' +
+    'id: 3\ndata: [DONE]\n\n';
+  const NUMBERED_FRAMES: SseFrame[] = [
+    { event: '', data: '{"choices":[{"delta":{"content":"Hello"}}]}', id: 1 },
+    { event: 'alia.title', data: '{"title":"T"}', id: 2 },
+    { event: '', data: '{"unnumbered":true}' },
+    { event: '', data: '[DONE]', id: 3 },
+  ];
+
+  it('attaches the id line to the frame it belongs to, in either field order', () => {
+    expect(readInChunks(NUMBERED, NUMBERED.length)).toEqual(NUMBERED_FRAMES);
+    const reader = createSseFrameReader();
+    expect(reader.push('event: alia.title\nid: 9\ndata: {"title":"T"}\n\n')).toEqual([
+      { event: 'alia.title', data: '{"title":"T"}', id: 9 },
+    ]);
+  });
+
+  it('reads the same ids when split at EVERY byte offset', () => {
+    for (let at = 1; at < NUMBERED.length; at++) {
+      expect(readSplitAt(NUMBERED, at), `split at ${String(at)}`).toEqual(NUMBERED_FRAMES);
+    }
+  });
+
+  it('does not let an id leak into the next, unnumbered frame', () => {
+    const frames = readInChunks('id: 4\ndata: {"a":1}\n\ndata: {"b":2}\n\n', 7);
+    expect(frames.map((frame) => frame.id)).toEqual([4, undefined]);
+  });
+
+  it.each(['abc', '-1', '1.5', '', '9999999999999999999'])('ignores an id of %j', (id) => {
+    const reader = createSseFrameReader();
+    expect(reader.push(`id: ${id}\ndata: {"a":1}\n\n`)).toEqual([{ event: '', data: '{"a":1}' }]);
+  });
+});

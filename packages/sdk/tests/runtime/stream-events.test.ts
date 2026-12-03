@@ -3,6 +3,7 @@ import {
   lockedFeatureOf,
   parseMemberTurnEvent,
   parseHostAction,
+  parseTurnSnapshot,
 } from '../../src/runtime/stream-events';
 
 /** The consult, host-action and feature-gate frames of `docs/agent-embedding.md`, read strictly. */
@@ -148,5 +149,83 @@ describe('lockedFeatureOf', () => {
     expect(lockedFeatureOf({ code: 'INSUFFICIENT_CREDITS' })).toBeNull();
     expect(lockedFeatureOf({ code: 'feature_entitlement_required' })).toBeNull();
     expect(lockedFeatureOf('feature_entitlement_required')).toBeNull();
+  });
+});
+
+describe('parseTurnSnapshot', () => {
+  const snapshot = (over: Record<string, unknown> = {}) => ({
+    eventVersion: 1,
+    turnId: 't1',
+    seq: 12,
+    content: 'So far',
+    reasoning: 'hmm',
+    toolInvocations: [
+      {
+        toolCallId: 'c1',
+        toolName: 'search',
+        state: 'result',
+        arguments: '{"q":"x"}',
+        result: { n: 2 },
+      },
+      { toolCallId: 'c2', toolName: 'read', state: 'call', arguments: '{}' },
+    ],
+    frames: [{ seq: 3, event: 'alia.title', data: '{"title":"T"}' }],
+    ...over,
+  });
+
+  it('reads a well-formed snapshot', () => {
+    expect(parseTurnSnapshot(snapshot())).toEqual({
+      seq: 12,
+      content: 'So far',
+      reasoning: 'hmm',
+      toolInvocations: [
+        {
+          toolCallId: 'c1',
+          toolName: 'search',
+          state: 'result',
+          arguments: '{"q":"x"}',
+          result: { n: 2 },
+        },
+        { toolCallId: 'c2', toolName: 'read', state: 'call', arguments: '{}' },
+      ],
+      frames: [{ seq: 3, event: 'alia.title', data: '{"title":"T"}' }],
+    });
+  });
+
+  it("keeps a stored reply's absences: no seq and no reasoning", () => {
+    const parsed = parseTurnSnapshot(snapshot({ seq: undefined, reasoning: undefined }));
+    expect(parsed).not.toBeNull();
+    expect(parsed).not.toHaveProperty('seq');
+    expect(parsed).not.toHaveProperty('reasoning');
+  });
+
+  it.each([
+    ['another version', { eventVersion: 2 }],
+    ['no words', { content: undefined }],
+    ['reasoning that is not text', { reasoning: 4 }],
+    ['a fractional seq', { seq: 1.5 }],
+    ['a negative seq', { seq: -1 }],
+    ['tool calls that are not a list', { toolInvocations: {} }],
+    [
+      'a tool call with no name',
+      { toolInvocations: [{ toolCallId: 'c1', state: 'call', arguments: '{}' }] },
+    ],
+    [
+      'a tool call in an unknown state',
+      { toolInvocations: [{ toolCallId: 'c1', toolName: 'a', state: 'x', arguments: '{}' }] },
+    ],
+    [
+      'a tool call with arguments that are not text',
+      { toolInvocations: [{ toolCallId: 'c1', toolName: 'a', state: 'call', arguments: {} }] },
+    ],
+    ['a frame with no event', { frames: [{ seq: 1, data: '{}' }] }],
+  ])('drops a snapshot with %s, whole', (_label, over) => {
+    expect(parseTurnSnapshot(snapshot(over))).toBeNull();
+  });
+
+  it('is not fooled by something that is not an object', () => {
+    expect(parseTurnSnapshot(null)).toBeNull();
+    expect(parseTurnSnapshot('snapshot')).toBeNull();
+    expect(parseTurnSnapshot([])).toBeNull();
   });
 });
