@@ -46,7 +46,8 @@ import type { MessageReply } from '../../runtime/types';
 import { chatMediaParts, chatMediaText } from '../../runtime/message-media';
 import { TurnRichMedia, type PollVote } from './TurnRichMedia';
 import { TurnAttachments } from './TurnAttachments';
-import { LinkPreviewMessage, type LinkPreviewMessageProps } from '@oxy.so/bloom/message-media';
+import type { LinkPreviewMessageProps } from '@oxy.so/bloom/message-media';
+import { ChatLinkCard } from './ChatLinkCard';
 import { TurnDiffComments } from './TurnDiffComments';
 import { ANCHORS, useGemieFlights } from '../../lib/flights';
 import { useLabels } from '../../lib/labels';
@@ -396,7 +397,7 @@ export const ThreadRow = memo(function ThreadRow({
                         </Text>
                       ) : null}
                       {linkPreview ? (
-                        <LinkPreviewMessage
+                        <ChatLinkCard
                           {...linkPreview}
                           tone="outgoing"
                           onColor={foreground}
@@ -737,7 +738,7 @@ function ReplyTurn({
           />
         ) : null}
         {linkPreview ? (
-          <LinkPreviewMessage {...linkPreview} tone="incoming" style={styles.linkPreview} />
+          <ChatLinkCard {...linkPreview} tone="incoming" style={styles.linkPreview} />
         ) : null}
       </>
     ) : null;
