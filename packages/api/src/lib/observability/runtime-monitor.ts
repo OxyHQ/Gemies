@@ -72,7 +72,8 @@ export function runtimeTick(publisher: EmfPublisher | null, sources: RuntimeSour
     const spike = sources.heap.sample();
     if (spike) {
       publisher?.record(HEAP_SPIKES, 1);
-      runtimeLog.warn({ ...spike }, 'heap.spike');
+      const { heapUsedBytes, growthBytes, suspects } = spike;
+      runtimeLog.warn({ heapUsedBytes, growthBytes, suspects }, 'heap.spike');
     }
     if (++ticks < SAMPLES_PER_READING) return;
     ticks = 0;
@@ -83,7 +84,9 @@ export function runtimeTick(publisher: EmfPublisher | null, sources: RuntimeSour
     publisher?.record(HEAP_USED, memory.heapUsedBytes);
     publisher?.record(RESIDENT_MEMORY, memory.rssBytes);
     if (lag.maxMs >= STALL_LOG_THRESHOLD_MS) {
-      runtimeLog.warn({ ...lag, ...memory }, 'event_loop.stall');
+      const { maxMs, p99Ms } = lag;
+      const { heapUsedBytes, rssBytes } = memory;
+      runtimeLog.warn({ maxMs, p99Ms, heapUsedBytes, rssBytes }, 'event_loop.stall');
     }
   };
 }

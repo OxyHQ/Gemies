@@ -9,8 +9,19 @@ import { heapAttribution, SPAN_GROWTH_BYTES } from './heap-attribution.js';
 
 export type SpanName = 'http.request' | 'chat.turn';
 
-/** Identifiers, codes and measurements only: never a prompt, an argument or an answer. */
-export type SpanAttributes = Record<string, string | number | boolean | undefined>;
+/**
+ * Everything a span can say: identifiers, codes and measurements, never a prompt, an argument or
+ * an answer. A closed list, named one by one where it is logged (`lib/__tests__/log-content.test.ts`).
+ */
+export interface SpanAttributes {
+  readonly method?: string;
+  /** The route's pattern, never the requested path. */
+  readonly route?: string;
+  readonly status?: number;
+  readonly aborted?: boolean;
+  readonly outcome?: 'completed' | 'failed' | 'incomplete';
+  readonly errorCode?: string;
+}
 
 export interface Span {
   /** Ends the span once and logs it; later calls do nothing. */
@@ -37,15 +48,22 @@ export function startSpan(
     end(attributes = {}) {
       if (ended) return;
       ended = true;
-      if (typeof attributes.route === 'string') label = `${name} ${attributes.route}`;
+      const { method, route, status, aborted, outcome, errorCode } = attributes;
+      if (route !== undefined) label = `${name} ${route}`;
       const heapGrowthBytes = stopTracking();
+      // An undefined field is left out of the line.
       log.general.info(
         {
           traceId: traceId(),
           span: name,
           durationMs: Math.round(performance.now() - startedAt),
-          ...(heapGrowthBytes >= SPAN_GROWTH_BYTES ? { heapGrowthBytes } : {}),
-          ...attributes,
+          heapGrowthBytes: heapGrowthBytes >= SPAN_GROWTH_BYTES ? heapGrowthBytes : undefined,
+          method,
+          route,
+          status,
+          aborted,
+          outcome,
+          errorCode,
         },
         'trace.span',
       );
