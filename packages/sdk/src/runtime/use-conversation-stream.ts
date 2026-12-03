@@ -47,7 +47,7 @@ import {
   parseHostAction,
 } from './stream-events';
 import { hasUsableStreamOutput, type StreamOutputEvidence } from './stream-outcome';
-import { failureDetail, readGemieMeta, type FailedTurn } from './turn-failure';
+import { failureDetail, readGemieMeta, traceIdOf, type FailedTurn } from './turn-failure';
 import type { AgentRun, Message, SendOptions, ToolInvocation } from './types';
 import { UsageLimitError } from './usage-limit-error';
 import { useGemieRealtime } from '../realtime/react';
@@ -92,6 +92,8 @@ interface StreamErrorObject {
   type?: string;
   /** Alia's run id, on a turn that failed (before any output or part-way). */
   reference?: string;
+  /** The id of the request that produced this error, a refusal's included. */
+  traceId?: string;
   details?: {
     limitType?: string;
     current?: number;
@@ -494,6 +496,8 @@ export function useConversationStream({
        * read as. The flag is remembered here and answered when the stream ends.
        */
       let syntheticTail: { retryable: boolean; detail?: string } | null = null;
+      /** The id of a refused request, for the error row of the failure thrown from its body. */
+      let refusedTraceId: string | undefined;
       /** The reply's text as the model produced it: what the host previews when the turn settles. */
       let replyText = '';
       // A room can deliberately remain quiet. Only its server frame establishes this,
@@ -924,6 +928,7 @@ export function useConversationStream({
               failureDetail({
                 code: typeof failed.code === 'string' ? failed.code : undefined,
                 reference: typeof failed.reference === 'string' ? failed.reference : undefined,
+                traceId: traceIdOf(errorData),
               }),
             );
           }
@@ -942,6 +947,7 @@ export function useConversationStream({
           } else {
             errorMessage = response.statusText || errorMessage;
           }
+          refusedTraceId = traceIdOf(errorData);
           throw new Error(errorMessage);
         }
 
@@ -1352,15 +1358,17 @@ export function useConversationStream({
                 // A turn that failed after it started carries a run reference:
                 // its card says code and reference, never the server's English
                 // prose. A refusal without one (a gate, a bad request) keeps its
-                // message, which is the only thing that says what to change.
-                const detail =
-                  typeof err.reference === 'string'
-                    ? failureDetail({
-                        code: typeof err.code === 'string' ? err.code : undefined,
-                        reference: err.reference,
-                      })
-                    : getErrorMessage(err) || undefined;
-                return keepFailedTurn(err.retryable !== false, detail);
+                // message, which is the only thing that says what to change, with
+                // the request's id after it.
+                return keepFailedTurn(
+                  err.retryable !== false,
+                  failureDetail({
+                    code: typeof err.code === 'string' ? err.code : undefined,
+                    reference: typeof err.reference === 'string' ? err.reference : undefined,
+                    message: getErrorMessage(err) || undefined,
+                    traceId: traceIdOf(parsed),
+                  }),
+                );
               }
 
               // Handle usage/credits info (comes at the end of stream).
@@ -1615,7 +1623,10 @@ export function useConversationStream({
               );
         setError(finalError);
         setComposerPhase('error');
-        return keepFailedTurn(true, finalError.message);
+        return keepFailedTurn(
+          true,
+          failureDetail({ message: finalError.message, traceId: refusedTraceId }),
+        );
       } finally {
         // Batches belong to the current turn. An older finally must not flush or clear
         // the next turn's shared timer, even when its controller ref has been cleared.

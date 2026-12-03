@@ -91,17 +91,34 @@ export function readGemieMeta(chunk: unknown): GemieMeta {
 }
 
 /**
- * The line under a failed turn's card: the stable code and the run reference.
- *
- * Never the server's prose. The card's own line is the app's, in the reader's
- * language; this is what support needs, and both halves are language-free.
- * Empty when the server sent neither.
+ * The trace id of an error body or frame: `error.traceId` in the OpenAI shape, or beside an
+ * `error` that is a string.
  */
-export function failureDetail(failure: { code?: string; reference?: string }): string | undefined {
-  const detail = [
-    failure.code,
-    failure.reference === undefined ? undefined : `Ref ${failure.reference}`,
-  ]
+export function traceIdOf(body: unknown): string | undefined {
+  const outer = body as { error?: unknown; traceId?: unknown } | null | undefined;
+  const inner = outer?.error as { traceId?: unknown } | null | undefined;
+  const id = inner?.traceId ?? outer?.traceId;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+/**
+ * The line under a failed turn's card: what failed, and the id support can trace it by.
+ *
+ * A turn that failed carries a run `reference`, and its line is the stable code and that
+ * reference, never the server's prose: the card's own line is the app's, in the reader's
+ * language, and this half is language-free. A refusal has no `reference`; its `message` says
+ * what to change, so it is kept, followed by the id of the request (`traceId`) when the server
+ * sent one. Empty when there is nothing to say.
+ */
+export function failureDetail(failure: {
+  code?: string;
+  reference?: string;
+  message?: string;
+  traceId?: string;
+}): string | undefined {
+  const lead = failure.reference === undefined && failure.message ? failure.message : failure.code;
+  const id = failure.reference ?? failure.traceId;
+  const detail = [lead, id ? `Ref ${id}` : undefined]
     .filter((value): value is string => typeof value === 'string' && value !== '')
     .join(' · ');
   return detail === '' ? undefined : detail;

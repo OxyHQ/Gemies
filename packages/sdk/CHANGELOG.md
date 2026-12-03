@@ -1,5 +1,15 @@
 # @gemies/sdk
 
+## 10.11.0
+
+### Error rows name the request
+
+Every error body and stream error frame of the API now carries `traceId`, the id its logs are
+written under (for a chat turn, the same value as the run `reference`). The line under a failed
+turn ends in `Ref <id>` for a refused request too, after the server's message, and for a request
+that failed outside the turn (`Something went wrong! · Ref req_…`). A turn that failed still reads
+`CODE · Ref <reference>`. `failureDetail` (`@gemies/sdk/model`) takes `message` and `traceId`.
+
 ## 10.10.0
 
 ### Comments on diff lines go with the next message
