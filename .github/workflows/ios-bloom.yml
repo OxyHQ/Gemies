@@ -15,6 +15,7 @@ on:
       - packages/app/fixtures/routes/__fixtures/location.tsx
       - packages/app/fixtures/routes/__fixtures/poll.tsx
       - packages/app/fixtures/routes/__fixtures/contact.tsx
+      - packages/app/fixtures/routes/__fixtures/link.tsx
       - packages/sdk/src/components/thread/*Card.ios.tsx
       - packages/app/scripts/ios/simulator-smoke.sh
       - packages/app/react-native.config.js
@@ -51,6 +52,29 @@ jobs:
           path: ~/Library/Caches/CocoaPods
           key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      # Use the same reviewed library source for the native compiler and the JS renderer under test.
+      - name: Install the pinned rich media candidate
+        working-directory: packages/app
+        run: |
+          source="$RUNNER_TEMP/Bloom-attachments"
+          git init -q "$source"
+          git -C "$source" remote add origin https://github.com/OxyHQ/Bloom.git
+          git -C "$source" -c protocol.version=2 fetch --quiet --filter=blob:none --no-tags origin \
+            200277726153a05e70c2d27edd10dc30454279e9 a84d5d3fab19000c777b56c95eaa945a507401de \
+            cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968 be7d990b9e980649c5304126858a84e20d6e55b9
+          git -C "$source" checkout --quiet --detach 200277726153a05e70c2d27edd10dc30454279e9
+          for commit in a84d5d3fab19000c777b56c95eaa945a507401de cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968 be7d990b9e980649c5304126858a84e20d6e55b9; do
+            git -C "$source" -c user.name=CI -c user.email=ci@localhost merge --quiet --no-edit "$commit"
+          done
+          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = ab5739e53fb5a423a5d52939d7f75b28ed18cc5c
+          (cd "$source" && bun install --frozen-lockfile && bun run build &&
+            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
+          installed=$(dirname "$(node -p "require.resolve('@oxy.so/bloom/package.json')")")
+          mkdir "$RUNNER_TEMP/installed-media"
+          tar -xzf "$RUNNER_TEMP/oxy.so-bloom-$version.tgz" --strip-components=1 -C "$RUNNER_TEMP/installed-media"
+          mv "$installed" "$RUNNER_TEMP/previous-bloom"
+          mv "$RUNNER_TEMP/installed-media" "$installed"
       - name: Generate the native app and install its pods
         working-directory: packages/app
         run: |
@@ -82,30 +106,18 @@ jobs:
       - name: Launch the installed app
         working-directory: packages/app
         run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
-      - name: Exercise the chat location card and poll in the installed app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Gemies-iPhone
+          path: ${{ runner.temp }}/GemiesLaunch
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Exercise chat media controls in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
         run: |
           command -v xcodegen || brew install xcodegen
-          # Install the public hook's real candidate only in the test bundle. The
-          # previous step launched the unchanged product built from bun.lock.
-          # Until these surfaces are released together, reproduce the candidate using
-          # immutable upstream commits and check the final tree before running its scripts.
-          source="$RUNNER_TEMP/Bloom-attachments"
-          git init -q "$source"
-          git -C "$source" remote add origin https://github.com/OxyHQ/Bloom.git
-          git -C "$source" -c protocol.version=2 fetch --quiet --filter=blob:none --no-tags origin \
-            200277726153a05e70c2d27edd10dc30454279e9 a84d5d3fab19000c777b56c95eaa945a507401de \
-            cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968
-          git -C "$source" checkout --quiet --detach 200277726153a05e70c2d27edd10dc30454279e9
-          for commit in a84d5d3fab19000c777b56c95eaa945a507401de cf23b19034ed88c7eaff8424f8fd22a019ad149a 95190f8f2686df528d1addcb8987f1fdcffb2968; do
-            git -C "$source" -c user.name=CI -c user.email=ci@localhost merge --quiet --no-edit "$commit"
-          done
-          test "$(git -C "$source" rev-parse 'HEAD^{tree}')" = 08f4af5f34dd9abf302e2e6a0db73eb158f81b9a
-          (cd "$source" && bun install --frozen-lockfile && bun run build &&
-            npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
-          version=$(node -p 'require(process.argv[1]).version' "$source/package.json")
-          export BLOOM_FIXTURE_PACKAGE="$RUNNER_TEMP/oxy.so-bloom-$version.tgz"
           fixtures/ios/test-installed.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" fixtures/ios/location LocationProbe
       - name: Save device interaction results
         if: always()
@@ -121,12 +133,5 @@ jobs:
         with:
           name: Gemies-Xcode-log
           path: ${{ runner.temp }}/Gemies-xcodebuild.log
-          if-no-files-found: ignore
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: Gemies-iPhone
-          path: ${{ runner.temp }}/GemiesLaunch
           if-no-files-found: ignore
           retention-days: 3

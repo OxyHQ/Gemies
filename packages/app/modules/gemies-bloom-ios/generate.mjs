@@ -11,11 +11,12 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = 'f8ada67b0f7b966817b7ef82e93d68711acd77b2';
+const revision = '37b7eb5e3c7bdf1577ec4bd67142509e01e5b448';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
@@ -25,6 +26,15 @@ const hash = createHash('sha256')
 const hostSpec = 'BloomIslandViewNativeComponent.ts';
 // Package.bloom is the mobile app's adoption manifest. Only stage surfaces supported in this binary.
 const inputs = new Map([['Package.bloom', path.resolve(root, '../gemies-bloom/Package.bloom')]]);
+const require = createRequire(import.meta.url);
+const media = '@oxy.so/bloom/message-media/MessageLinkContent.bloom';
+try {
+  inputs.set('Sources/ChatAttachments/MessageLinkContent.bloom', require.resolve(media));
+} catch (error) {
+  // Older UI packages use their existing message body. Only the library itself supplies this source.
+  if (error.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && error.code !== 'MODULE_NOT_FOUND')
+    throw error;
+}
 inputs.set(
   'Sources/MemorySettings/MemorySettings.bloom',
   path.resolve(root, '../../src/features/settings/ui/MemorySettings.bloom'),
