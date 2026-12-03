@@ -311,6 +311,19 @@ describe('the Skills catalogue with 100 records and 10 installed duplicates', ()
     expect(ids(installedShelf).length + ids(official).length + ids(community).length).toBe(100);
   });
 
+  it('retains one stable cell when adjacent catalogue pages overlap', () => {
+    hooks.catalogue.mockReturnValue(
+      catalogueResult({
+        data: { pages: [CATALOGUE.slice(0, 54), CATALOGUE.slice(49)], pageParams: [0, 49] },
+      }),
+    );
+    const ids = shelves(renderScreen().root).flatMap((list) =>
+      (list.props.data as { _id: string }[]).map((skill) => skill._id),
+    );
+    expect(ids).toHaveLength(CATALOGUE.length);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('mounts only a viewport window of covers per shelf, and no canvas', () => {
     const { root } = renderScreen();
     const lists = shelves(root);

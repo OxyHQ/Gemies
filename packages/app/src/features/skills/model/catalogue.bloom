@@ -1,0 +1,26 @@
+/// Catalogue pages can overlap if the order changes between two requests. Each book gets
+/// exactly one stable cell, including across page boundaries and the installed shelf.
+public struct CatalogueEntry {
+  let _id: String
+  let source: String
+}
+public struct ShelfIndices {
+  let official: [Int]
+  let community: [Int]
+}
+public func catalogueShelves(_ entries: [CatalogueEntry], _ installed: [String]) -> ShelfIndices {
+  var seen = Set(installed)
+  var official = [Int]()
+  var community = [Int]()
+  for (index, entry) in entries.enumerated() {
+    if !seen.contains(entry._id) {
+      seen.insert(entry._id)
+      if entry.source == "builtin" || entry.source == "registry" {
+        official.append(index)
+      } else {
+        community.append(index)
+      }
+    }
+  }
+  return ShelfIndices(official: official, community: community)
+}

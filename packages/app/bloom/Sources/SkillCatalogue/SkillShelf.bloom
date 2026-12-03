@@ -1,0 +1,15 @@
+/// A shelf owns its heading and spacing. The viewport is lazy on both platforms.
+public struct SkillShelf: View {
+  let title: String
+  let viewport: () -> View
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      Text(title)
+        .font(.headline).weight(.semibold).leading("22px")
+        .padding(.horizontal, .lg)
+      viewport()
+    }
+    .frame(width: .full)
+  }
+}

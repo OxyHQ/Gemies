@@ -1,0 +1,23 @@
+/// Each recycled book has two independent targets. Its cover names the art and opens
+/// the skill, while the installation button stays reachable on its own from the keyboard.
+public struct SkillBook: View {
+  let width: Double
+  let installed: Bool
+  let actionLabel: String
+  let cover: () -> View
+  let onInstall: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: "6") {
+      cover()
+      if installed {
+        Button(Icon(.check).size(.xs)).size(.xs).shape(.circle).style(.plain).tint(.neutral)
+          .label(actionLabel).disabled(true)
+      } else {
+        Button(Icon(.download).size(.xs)).size(.xs).shape(.circle).style(.subtle).tint(.neutral)
+          .label(actionLabel).onPress { onInstall() }
+      }
+    }
+    .frame(width: width)
+  }
+}

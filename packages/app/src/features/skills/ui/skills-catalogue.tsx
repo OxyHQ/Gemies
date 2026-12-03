@@ -1,4 +1,6 @@
-import { SkillCover } from '@/features/skills/ui/skill-cover';
+import { Shelves } from './catalogue-shelf';
+import { catalogueShelves } from '../model/catalogue.bloom';
+import { BOOK_WIDTH } from './catalogue-shelf-fallback';
 import {
   useInstallSkill,
   useInstalledSkills,
@@ -11,14 +13,12 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Button } from '@oxy.so/bloom/button';
 
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
-import { RiCheckLine } from '@oxy.so/bloom/icons/RiCheckLine';
 import { RiDownloadLine } from '@oxy.so/bloom/icons/RiDownloadLine';
 import { Search } from '@oxy.so/bloom/search';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
-import { Muted, Text } from '@oxy.so/bloom/typography';
-import { FlashList } from '@shopify/flash-list';
+import { Muted } from '@oxy.so/bloom/typography';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
 
 /**
  * The Skills catalogue.
@@ -27,28 +27,13 @@ import { Pressable, RefreshControl, ScrollView, View, StyleSheet } from 'react-n
  * catalogue, which anybody can browse) and what this account has INSTALLED,
  * which is the only thing the model can reach.
  *
- * What this screen mounts is bounded, on purpose (#545). The catalogue arrives
- * a page at a time; each shelf is a horizontal FlashList that mounts only the
- * books within `drawDistance` of the viewport; a skill on the shelf appears on
- * the Installed shelf ONLY, never a second time in its catalogue row; and every
- * cover is the static grid — no canvas, no clock, no blur. The animated cover
- * is the detail page's one opt-in.
+ * The catalogue loads a page at a time. Each native or web shelf renders the
+ * visible books and a short prefetch window. Installed books move to their own
+ * shelf. Only the detail page opts into an animated cover.
  */
 
-const BOOK_WIDTH = 110;
-const BOOK_GAP = 10;
-/** How far past the viewport edge a shelf pre-mounts: about two books. */
-const SHELF_DRAW_DISTANCE = (BOOK_WIDTH + BOOK_GAP) * 2;
 /** Typing pauses this long before a keystroke becomes a request. */
 const SEARCH_DEBOUNCE_MS = 250;
-
-/**
- * Layout is NativeWind classes. The numbers above that also appear as classes
- * are restated literally there (Tailwind only sees whole class strings):
- * `w-[110px]` is BOOK_WIDTH, `mr-[10px]`/`gap-[10px]` is BOOK_GAP and
- * `h-[199px]` is the shelf height FlashList needs: the 2:3 cover
- * (BOOK_WIDTH * 1.5) + the 6px gap below it + the 28px install button. Change one, change both.
- */
 
 /**
  * The server's `query` filter, applied locally to the installed shelf: an
@@ -63,107 +48,6 @@ function matchesQuery(skill: Skill, query: string): boolean {
     skill.name.toLowerCase().includes(needle) ||
     skill.displayName.toLowerCase().includes(needle) ||
     skill.description.toLowerCase().includes(needle)
-  );
-}
-
-function SkillBook({
-  skill,
-  installed,
-  onPress,
-  onInstall,
-}: {
-  skill: Skill;
-  installed: boolean;
-  onPress: () => void;
-  onInstall: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <View style={styles.book}>
-      {/* The cover is the skill's own artwork, not a control, so the press
-          around it is a bare `Pressable`: Bloom's `PressableScale` animates
-          through reanimated, which the shelf must not load (#545). */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={skill.displayName}
-        onPress={onPress}
-      >
-        <SkillCover
-          seed={skill.name}
-          width={BOOK_WIDTH}
-          color={skill.color ?? undefined}
-          title={skill.displayName}
-          author={skill.publisher ?? undefined}
-          updatedAt={skill.updatedAt}
-        />
-      </Pressable>
-      <Button
-        size="xs"
-        tone="neutral"
-        appearance={installed ? 'plain' : 'subtle'}
-        icon={installed ? RiCheckLine : RiDownloadLine}
-        accessibilityLabel={
-          installed
-            ? t('pages.skills.installedSkill', { name: skill.displayName })
-            : t('pages.skills.installSkill', { name: skill.displayName })
-        }
-        disabled={installed}
-        onPress={onInstall}
-      />
-    </View>
-  );
-}
-
-function Shelf({
-  title,
-  skills,
-  installedIds,
-  onPressSkill,
-  onInstall,
-  onEndReached,
-}: {
-  title: string;
-  skills: Skill[];
-  installedIds: Set<string>;
-  onPressSkill: (name: string) => void;
-  onInstall: (id: string) => void;
-  /** Reaching the end of a catalogue shelf asks for the next page. */
-  onEndReached?: () => void;
-}) {
-  const renderItem = useCallback(
-    ({ item }: { item: Skill }) => (
-      <SkillBook
-        skill={item}
-        installed={installedIds.has(item._id)}
-        onPress={() => onPressSkill(item.name)}
-        onInstall={() => onInstall(item._id)}
-      />
-    ),
-    [installedIds, onPressSkill, onInstall],
-  );
-
-  if (skills.length === 0) return null;
-  return (
-    <View style={styles.shelf}>
-      <View style={styles.inset}>
-        <Text variant="headline-semibold">{title}</Text>
-      </View>
-      {/* A horizontal list needs its height from outside; the books are all one size. */}
-      <View style={styles.shelfList}>
-        <FlashList
-          horizontal
-          data={skills}
-          keyExtractor={(skill) => skill._id}
-          renderItem={renderItem}
-          extraData={installedIds}
-          drawDistance={SHELF_DRAW_DISTANCE}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.shelfContent}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.5}
-        />
-      </View>
-    </View>
   );
 }
 
@@ -211,23 +95,13 @@ export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatal
   const skills = useMemo(() => catalogue.data?.pages.flat() ?? [], [catalogue.data]);
   // An installed skill lives on the Installed shelf and nowhere else on this
   // screen: the same book twice is twice the covers for no information.
-  const official = useMemo(
-    () =>
-      skills.filter(
-        (skill) =>
-          !installedIds.has(skill._id) &&
-          (skill.source === 'builtin' || skill.source === 'registry'),
-      ),
-    [skills, installedIds],
-  );
-  const community = useMemo(
-    () =>
-      skills.filter(
-        (skill) =>
-          !installedIds.has(skill._id) && skill.source !== 'builtin' && skill.source !== 'registry',
-      ),
-    [skills, installedIds],
-  );
+  const { official, community } = useMemo(() => {
+    const indices = catalogueShelves(skills, [...installedIds]);
+    return {
+      official: indices.official.map((at) => skills[at]!),
+      community: indices.community.map((at) => skills[at]!),
+    };
+  }, [skills, installedIds]);
   const installedShelf = useMemo(
     () => (installed.data ?? []).filter((skill) => matchesQuery(skill, query)),
     [installed.data, query],
@@ -239,7 +113,21 @@ export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatal
     if (catalogue.hasNextPage && !catalogue.isFetchingNextPage) void catalogue.fetchNextPage();
   }, [catalogue]);
 
-  const nothingToShow = skills.length === 0 && installedShelf.length === 0;
+  const groups = useMemo(
+    () =>
+      [
+        {
+          key: 'installed',
+          title: t('skills.installed'),
+          skills: installedShelf,
+          paginated: false,
+        },
+        { key: 'official', title: t('skills.official'), skills: official, paginated: true },
+        { key: 'community', title: t('skills.community'), skills: community, paginated: true },
+      ].filter((group) => group.skills.length > 0),
+    [t, installedShelf, official, community],
+  );
+  const nothingToShow = !groups.length;
 
   return (
     <>
@@ -297,24 +185,8 @@ export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatal
           </View>
         ) : (
           <View style={styles.shelves}>
-            <Shelf
-              title={t('skills.installed')}
-              skills={installedShelf}
-              installedIds={installedIds}
-              onPressSkill={openSkill}
-              onInstall={installSkill}
-            />
-            <Shelf
-              title={t('skills.official')}
-              skills={official}
-              installedIds={installedIds}
-              onPressSkill={openSkill}
-              onInstall={installSkill}
-              onEndReached={loadMore}
-            />
-            <Shelf
-              title={t('skills.community')}
-              skills={community}
+            <Shelves
+              groups={groups}
               installedIds={installedIds}
               onPressSkill={openSkill}
               onInstall={installSkill}
@@ -364,10 +236,8 @@ export function SkillsCatalogue({ onOpenSkill, onImport, onCreate }: SkillsCatal
 }
 
 const styles = StyleSheet.create({
-  book: { marginRight: 10, width: 110, alignItems: 'center', gap: 6 },
   shelf: { gap: 8 },
   inset: { paddingHorizontal: 16 },
-  shelfList: { height: 199 },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -381,5 +251,4 @@ const styles = StyleSheet.create({
   shelves: { gap: 20, paddingTop: 20, paddingBottom: 32 },
   loadingTitle: { marginLeft: 16, width: 120, flexDirection: 'row' },
   loadingShelf: { gap: 10, paddingHorizontal: 16 },
-  shelfContent: { paddingHorizontal: 16 },
 });

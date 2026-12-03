@@ -1,10 +1,10 @@
-import { SkillImportSource } from './skill-import-source';
+import { SkillWebViewsSource } from './skill-web-views-source';
 import { type ComponentType, useContext, useEffect, useRef, useState } from 'react';
 import { SkillImportFallback, type ControlledFormProps } from './skill-import-fallback';
 import type { SkillImportFormProps } from './skill-import-props';
 
 export function SkillImportForm(props: SkillImportFormProps) {
-  const load = useContext(SkillImportSource);
+  const load = useContext(SkillWebViewsSource);
   const host = useRef<HTMLDivElement>(null);
   const [source, onChangeSource] = useState('');
   const [Surface, setSurface] = useState<ComponentType<ControlledFormProps>>(
