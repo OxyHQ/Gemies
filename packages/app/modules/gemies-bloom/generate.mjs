@@ -45,7 +45,7 @@ run(backend, [
   'kotlin-compose',
   '--library',
   '--module',
-  'DevicesOverview,DeviceDetails,ProactiveSettings',
+  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings',
   stage,
   '--out',
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
