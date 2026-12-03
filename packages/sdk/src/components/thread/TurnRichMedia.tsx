@@ -1,10 +1,11 @@
-import { ContactMessage, LocationMessage, PollMessage } from '@oxy.so/bloom/message-media';
+import { ContactMessage, PollMessage } from '@oxy.so/bloom/message-media';
 import { toast } from '@oxy.so/bloom/toast';
 import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { contactDestinations, placeDestination } from '../../lib/chat-card-destinations';
 import { useLabels } from '../../lib/labels';
 import type { ChatMessageMedia, ChatPoll } from '../../runtime/types';
+import { ChatLocationCard } from './ChatLocationCard';
 
 type Paint = { tone: 'incoming' | 'outgoing'; onColor?: string };
 export type PollVote = (
@@ -76,16 +77,17 @@ export function TurnRichMedia({
           case 'poll':
             return <MessagePoll key={i} poll={part} vote={onVote} {...paint} />;
           case 'location': {
-            const coords = `${part.latitude}, ${part.longitude}`;
+            const label = t('composer.rich.location');
+            const title = part.title ?? label;
+            const address = part.address ?? `${part.latitude}, ${part.longitude}`;
             return (
-              <LocationMessage
+              <ChatLocationCard
                 key={i}
                 {...paint}
-                title={part.title ?? t('composer.rich.location')}
-                address={part.address ?? coords}
-                mapHeight={100}
+                title={title}
+                address={address}
+                accessibilityLabel={[label, title, address].filter(Boolean).join(' · ')}
                 onPress={() => open(placeDestination(part.latitude, part.longitude))}
-                testID="gemie-location"
               />
             );
           }

@@ -7,5 +7,6 @@ let package = Package(
     .module("MessageBubbleGroup"),
     .module("ChatTimeline"),
     .module("ExchangePresentation"),
+    .module("ChatAttachments"),
   ],
 )

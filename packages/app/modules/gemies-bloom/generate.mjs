@@ -22,17 +22,18 @@ run(compiler, ['build', 'android', '--generate'], {
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
 
-// The transcript's native viewport supplies composable slots directly, including its author portraits.
-run(backend, [
-  'emit',
-  '--target',
-  'kotlin-compose',
-  stage,
-  '--module',
-  'ExchangePresentation',
-  '--out',
-  path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
-]);
+// Host-owned slots draw author portraits and map grids inside the compiled views.
+for (const module of ['ExchangePresentation', 'ChatAttachments'])
+  run(backend, [
+    'emit',
+    '--target',
+    'kotlin-compose',
+    stage,
+    '--module',
+    module,
+    '--out',
+    path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
+  ]);
 
 // The Compose runtime looks up its variable face by this filename in Android assets.
 const assets = path.join(stage, 'assets/fonts');
