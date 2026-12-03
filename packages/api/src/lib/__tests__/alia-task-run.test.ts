@@ -178,7 +178,7 @@ describe('an Alia task run', () => {
     expect(state.generate).toHaveBeenCalledWith(
       expect.objectContaining({
         model: { model: 'handle' },
-        stopWhen: { stepCount: ALIA_TASK_MAX_STEPS },
+        stopWhen: [{ stepCount: ALIA_TASK_MAX_STEPS }, expect.any(Function)],
         messages: [
           expect.objectContaining({ role: 'system' }),
           { role: 'user', content: expect.stringContaining('Track the latest releases from Meta') },

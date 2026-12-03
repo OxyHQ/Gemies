@@ -292,7 +292,16 @@ const aliaChat = surface(aliaChatRouter, '/alia/chat');
  * conversation) and `PATCH /v1/conversations/:id` for a conversation's pin and favourite: the
  * person's own filing, on their account. A person's session, like every other conversation route.
  */
+// The owner-only draft and decision endpoints are Gemies product routes (ADR 0044).
+const APPROVAL_ROUTES = [
+  'GET /v1/action-approvals',
+  'GET /v1/action-approvals/:id',
+  'POST /v1/action-approvals/:id/approve',
+  'POST /v1/action-approvals/:id/reject',
+] as const;
+
 const FROZEN_ROUTES: readonly string[] = [
+  ...APPROVAL_ROUTES,
   'DELETE /v1/conversations/:id',
   'DELETE /v1/conversations/:id/messages',
   'DELETE /v1/conversations/:id/share',
@@ -354,7 +363,7 @@ describe('the compatibility surface gains no route (#139 ws6, ADR 0004)', () => 
     // removal is what the compatibility window gates and an unrecorded removal
     // is the other way this list stops describing the surface.
     expect(v1.map((e) => e.signature)).toEqual([...FROZEN_ROUTES].sort());
-    expect(FROZEN_ROUTES).toHaveLength(39);
+    expect(FROZEN_ROUTES).toHaveLength(43);
     expect(new Set(FROZEN_ROUTES).size).toBe(FROZEN_ROUTES.length);
   });
 
@@ -380,6 +389,7 @@ const AUTHENTICATED: readonly string[] = ['authenticateTokenOrApiKey', 'apiKeyRa
 const PERSON: readonly string[] = ['authenticateToken', 'apiKeyRateLimit'];
 
 const FROZEN_CHAINS: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(APPROVAL_ROUTES.map((route) => [route, PERSON])),
   'DELETE /v1/conversations/:id': PERSON,
   'DELETE /v1/conversations/:id/messages': PERSON,
   'DELETE /v1/conversations/:id/share': PERSON,

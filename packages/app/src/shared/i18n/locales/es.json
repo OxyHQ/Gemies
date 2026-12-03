@@ -605,6 +605,22 @@
     "searchThreadYou": "Tú",
     "searchThreadAgent": "Gemie",
     "backToLatest": "Volver a lo último",
+    "actionApproval": {
+      "send": "Enviar",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "status": {
+        "pending": "Pendiente de aprobación",
+        "approved": "Aprobado",
+        "executing": "En curso…",
+        "executed": "Completado",
+        "failed": "Fallido",
+        "rejected": "Rechazado",
+        "expired": "Caducado"
+      },
+      "sent": "Enviado",
+      "decisionFailed": "Tu decisión no se pudo guardar. Inténtalo de nuevo."
+    },
     "approval": {
       "allow": "Permitir",
       "deny": "Denegar",
@@ -1365,6 +1381,11 @@
     "editor": {
       "close": "Cerrar",
       "lockedIdentity": "{{name}} es de Oxy: aquí no se puede cambiar quién es {{name}}. Lo que sí puedes es vincular tu propio WhatsApp o Telegram, y {{name}} responderá allí por ti.",
+      "approvals": {
+        "title": "Aprobaciones",
+        "enabled": "Pedir aprobación para acciones externas",
+        "description": "Revisa los mensajes, las publicaciones y los pagos antes de que este gemie los envíe."
+      },
       "work": {
         "title": "Trabaja por su cuenta",
         "attention": "Atención a la bandeja",

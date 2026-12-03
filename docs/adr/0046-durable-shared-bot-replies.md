@@ -16,7 +16,7 @@ tool calls. The Discord Gateway also shares one network address across all of it
 
 1. **One answering gemie resolver.** An explicit Discord channel or private DM binding wins. A
    Discord server binding applies to mentions in its unbound channels. The linked sender’s
-   `bot_users.answering_agent_id` from PR #196 supplies the default, with Alia as the final fallback.
+   `bot_users.answering_agent_id` supplies the default, with Alia as the final fallback.
    The resolver checks current gemie ownership. A bot-user default never makes an unmentioned,
    unbound Discord server message eligible. Shared bindings get per-channel memory, while private
    turns can use the linked person’s tools and memory. Slack and WhatsApp use the same DM binding
@@ -45,8 +45,9 @@ tool calls. The Discord Gateway also shares one network address across all of it
    preference on that sender’s row in the same transaction. The resolver rechecks ownership and
    active status, so stale preferences fall through to Alia. The resolved `agent.id` and
    `channel.origin` travel together into `runAgentTurn`. The latter contains `conversationId`,
-   `messageId` and the verified `replyChannel`. Discord also supplies the matching `approval`
-   input shape from PR #196, with the provider message ID in `requestIdentity`.
+   `messageId` and the verified `replyChannel`. A private turn from the resolved gemie's owner
+   also supplies these values to the approval gate, with the provider message ID in
+   `requestIdentity`. [ADR 0044](./0044-action-approvals.md)
 5. **Resume turns under the same identity and credit operation.** The inbound ID stays stable
    across leases. A reclaimed channel turn must still resolve to the same gemie, payer and owner
    before it can read its prior result. A single tracked credit operation keyed
@@ -80,8 +81,8 @@ tool calls. The Discord Gateway also shares one network address across all of it
   and `settle()`. `toolArgumentFingerprint(identity, args)` canonicalizes JSON object keys.
   `journalTurnTools(tools, execution, nameOf, agentId)` wraps the tools sent to inference.
 - #197 should use these shared APIs on rebase and retain its room-specific transcript and
-  receipt handling. #196 can consume the existing `approval` projection and `agent.id`
-  when its optional gate is present.
+  receipt handling. The optional approval gate uses the existing resolved gemie and shared
+  tool pipeline.
 
 ## Consequences
 

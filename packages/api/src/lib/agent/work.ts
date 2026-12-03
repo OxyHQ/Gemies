@@ -194,6 +194,7 @@ export async function dispatchAgentWork(now = new Date(), agentId?: string): Pro
             ...(source?.conversationId ? { conversationId: source.conversationId } : {}),
             ...(source?.goalId ? { goalId: source.goalId } : {}),
             workItemId: work.id,
+            approvalScope: work.approvalScope ?? undefined,
             creditReservation: reservation,
             config: { maxSteps, maxTokens },
           });

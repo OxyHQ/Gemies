@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * Ask User Question Tool
  *
@@ -50,19 +51,22 @@ const QuestionSchema = z.object({
 export type AskedQuestion = z.infer<typeof QuestionSchema>;
 
 export function createAskUserQuestionTool() {
-  return tool({
-    description:
-      'Put 1-4 questions to the person as a card of tappable options (2-4 each) INSTEAD of writing the question in your reply, ' +
-      'whenever they must choose between options or supply a detail you cannot look up or sensibly default. ' +
-      'The card ends YOUR TURN: at most one short sentence before calling this, nothing after it, and never also ask in prose. ' +
-      'Their answers arrive as the next message. Once per turn, and not again for something already answered. ' +
-      'Not for what a tool can find out, what a sensible default settles (answer and state the assumption), or open-ended and conversational questions with no discrete options.',
-    inputSchema: z.object({
-      questions: z.array(QuestionSchema).min(1).max(MAX_QUESTIONS),
+  return declareToolEffect(
+    tool({
+      description:
+        'Put 1-4 questions to the person as a card of tappable options (2-4 each) INSTEAD of writing the question in your reply, ' +
+        'whenever they must choose between options or supply a detail you cannot look up or sensibly default. ' +
+        'The card ends YOUR TURN: at most one short sentence before calling this, nothing after it, and never also ask in prose. ' +
+        'Their answers arrive as the next message. Once per turn, and not again for something already answered. ' +
+        'Not for what a tool can find out, what a sensible default settles (answer and state the assumption), or open-ended and conversational questions with no discrete options.',
+      inputSchema: z.object({
+        questions: z.array(QuestionSchema).min(1).max(MAX_QUESTIONS),
+      }),
+      execute: async ({ questions }) => ({
+        asked: questions.length,
+        note: "The questions are on the person's screen. Do not write anything more this turn; their answers arrive as the next message.",
+      }),
     }),
-    execute: async ({ questions }) => ({
-      asked: questions.length,
-      note: "The questions are on the person's screen. Do not write anything more this turn; their answers arrive as the next message.",
-    }),
-  });
+    'internal',
+  );
 }

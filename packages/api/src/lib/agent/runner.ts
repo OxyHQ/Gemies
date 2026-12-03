@@ -1,3 +1,8 @@
+import type { ActionApproval } from '../../db/approvals/actionApprovalRepository.js';
+import { ActionApprovalGate, approvalReceipt, executeApprovedAction } from '../approvals/policy.js';
+import { agentOpensOn } from '../agent-availability.js';
+import { deliveryApprovalScopeOf, deliveryConversationOf } from '../automation-delivery.js';
+import { findAutomationInputsForRun } from '../../db/automation/automationDefinitionRepository.js';
 import { autonomousWorkMayRun, startAutonomousWork } from './work.js';
 import { canReachAgent } from '../agent-account.js';
 /**
@@ -97,9 +102,12 @@ export { getRecentActivity } from './run-activity.js';
  * redelivering the stalled job, or by the reaper re-enqueueing it) and
  * RESUMES: its events, plan and step/token counters are persisted every step.
  */
-export async function runAgentSession(sessionId: string): Promise<'ran' | 'skipped'> {
+export async function runAgentSession(
+  sessionId: string,
+  approval?: ActionApproval,
+): Promise<'ran' | 'skipped'> {
   const owner = `${hostname()}:${process.pid}:${randomUUID()}`;
-  const claim = await claimAgentSessionRun(getDb(), sessionId, owner);
+  const claim = await claimAgentSessionRun(getDb(), sessionId, owner, new Date(), approval?.id);
   if (!claim.claimed) {
     log.agents.info(
       { sessionId },
@@ -109,12 +117,17 @@ export async function runAgentSession(sessionId: string): Promise<'ran' | 'skipp
   }
   const lease = holdRunLease(sessionId, owner);
   try {
-    if (claim.attempt > RUNNER_MAX_ATTEMPTS) {
+    if (!approval && claim.attempt > RUNNER_MAX_ATTEMPTS) {
       await abandonExhaustedRun(claim.session);
       return 'ran';
     }
-    await driveAgentSession(claim.session, lease, claim.attempt > 1);
-    return lease.lost ? 'skipped' : 'ran';
+    const outcome = await driveAgentSession(
+      claim.session,
+      lease,
+      claim.attempt > 1 || approval !== undefined,
+      approval,
+    );
+    return lease.lost || outcome === 'parked' ? 'skipped' : 'ran';
   } finally {
     lease.stop();
     await releaseAgentSessionRunLease(getDb(), sessionId, owner).catch((err: unknown) => {
@@ -172,7 +185,8 @@ async function driveAgentSession(
   session: AgentSessionRecord,
   lease: RunLease,
   resuming: boolean,
-): Promise<void> {
+  approval?: ActionApproval,
+): Promise<'parked' | void> {
   const sessionId = session._id;
 
   if (session.workItemId && !(await startAutonomousWork(sessionId, session.agentId))) {
@@ -225,6 +239,17 @@ async function driveAgentSession(
     todoManager.loadFromPersisted(sessionPlan);
   }
 
+  if (
+    approval &&
+    session.automationRunId &&
+    !(await automationRunIsOpen(getDb(), session.automationRunId))
+  ) {
+    await updateAgentSession(getDb(), sessionId, { status: 'cancelled' });
+    if (session.creditReservation)
+      await safeRefund(session.creditReservation, 'Routine was stopped');
+    return;
+  }
+
   // The claim already marked the row running and stamped its start.
   await markAutomationRunForSession(getDb(), sessionId, 'running');
 
@@ -248,6 +273,22 @@ async function driveAgentSession(
     taskResult = result;
   };
 
+  const routineInputs =
+    !approval && session.automationRunId
+      ? await findAutomationInputsForRun(getDb(), session.automationRunId)
+      : undefined;
+  const approvalGate = !approval
+    ? new ActionApprovalGate({
+        oxyUserId: userId,
+        agentId,
+        origin: session.automationRunId ? 'routine' : 'work',
+        originId: session.automationRunId ?? session.workItemId ?? session.id,
+        sessionId,
+        conversationId: session.conversationId ?? deliveryConversationOf(routineInputs),
+        approvalScope: session.approvalScope ?? deliveryApprovalScopeOf(routineInputs),
+        canDraft: !session.parentSessionId,
+      })
+    : undefined;
   // Agent-to-agent hiring
   const onHireAgent =
     session.depth < MAX_DELEGATION_DEPTH
@@ -272,6 +313,7 @@ async function driveAgentSession(
             agentId: targetAgent._id,
             oxyUserId: session.oxyUserId,
             parentSessionId: session._id,
+            approvalScope: approvalGate?.descendantScope,
             task,
             status: 'queued',
             depth: session.depth + 1,
@@ -334,7 +376,9 @@ async function driveAgentSession(
     tools: allActions,
     routing: toolRouting,
     appCatalogPrompt,
+    approvalExecutors,
   } = await ToolPipeline.forUser({
+    approvalGate,
     // A requested reply continues its conversation: the tools that conversation used are loaded
     // from the first step, as on its next chat turn, instead of a step spent loading them.
     priorToolCalls: await requestedWorkPriorToolCalls(session.workItemId),
@@ -387,6 +431,7 @@ async function driveAgentSession(
                   ownerAccountId: session.oxyUserId,
                   agentId: session.agentId,
                   sourceSessionId: session.id,
+                  approvalScope: approvalGate?.descendantScope,
                   at,
                   note,
                   now,
@@ -450,6 +495,28 @@ async function driveAgentSession(
   const maxDurationMs = parseInt(process.env.AGENT_MAX_DURATION_MS || '600000', 10); // default 10 min
 
   try {
+    let approvalFailed = false;
+    if (approval) {
+      const current = await executeApprovedAction(
+        getDb(),
+        approval,
+        agent.status === 'active' && (await agentOpensOn(agent, null)) === 'reachable'
+          ? (approvalExecutors ?? new Map())
+          : new Map(),
+      );
+      approvalFailed = current.status !== 'executed';
+      eventStream.append(
+        'observation',
+        redactSecrets(JSON.stringify(approvalReceipt(current))).redacted,
+        {
+          toolName: current.toolName,
+        },
+      );
+      eventStream.append(
+        'system_message',
+        'The person’s approval decision is final. Report the recorded outcome. This continuation has no tools.',
+      );
+    }
     // ── Orchestrator mode check ──
     if (!resuming && !session.automationRunId && shouldOrchestrate(session.task, session.depth)) {
       eventStream.append(
@@ -574,11 +641,10 @@ async function driveAgentSession(
           model,
           system: systemPrompt,
           messages,
-          tools: allActions, // ALL actions always registered (KV-cache stability)
+          ...(approval || approvalGate?.stopped ? {} : { tools: allActions, ...toolRouting }),
           // What each request SENDS is bounded by the per-request tool budget:
           // a tool `loadTools` loaded in an earlier iteration stays loaded, because
           // the routing state lives for the whole run (`lib/tool-budget.ts`).
-          ...toolRouting,
           maxRetries: 0,
           stopWhen: stepCountIs(1), // One action per iteration (Manus principle)
         });
@@ -715,7 +781,7 @@ async function driveAgentSession(
           const planFinished = !todoManager.hasPending();
           const noPlanYet = todoManager.getItems().length === 0;
 
-          if (planFinished || (noPlanYet && textOnlyCount >= 2) || textOnlyCount >= 3) {
+          if (approval || planFinished || (noPlanYet && textOnlyCount >= 2) || textOnlyCount >= 3) {
             taskCompleted = true;
             taskResult = result.text;
             if (stateMachine.canTransition('task_completed')) {
@@ -747,6 +813,11 @@ async function driveAgentSession(
           });
         } catch (saveErr: unknown) {
           log.agents.warn({ saveErr, sessionId }, 'Failed to save session mid-loop');
+        }
+
+        if (approvalGate?.awaitingDecision) {
+          await approvalGate.park();
+          return 'parked';
         }
 
         // Context compaction if event stream is large
@@ -864,7 +935,11 @@ async function driveAgentSession(
         },
       });
       if (finalStatus === 'completed') {
-        await markAutomationRunForSession(getDb(), sessionId, 'succeeded');
+        await markAutomationRunForSession(
+          getDb(),
+          sessionId,
+          approvalFailed || approvalGate?.terminal ? 'failed' : 'succeeded',
+        );
       } else if (finalStatus === 'cancelled') {
         await markAutomationRunForSession(getDb(), sessionId, 'cancelled');
       } else if (finalStatus === 'failed') {

@@ -1,43 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToolCallOptions, ToolSet } from 'ai';
 
-/**
- * The R0–R3 action policy, measured through the wrapper that applies it —
- * epic #139 workstream 13, "Preserve agent governance and the R0–R3 action
- * policy" and "Preserve tool execution and rollback records".
- *
- * ## Why this drives the real wrapper and not `classifyActionRisk`
- *
- * A test of `classifyActionRisk` alone measures a pure function that four
- * distinct behaviours are supposed to hang off. It is green whether or not
- * `applyRuntimePolicy` consults it, whether or not R3 blocks, whether or not R1
- * opens a rollback window. The wrapper is where the policy either happens or
- * does not, so the wrapper is what runs here: every assertion below is about
- * what a REAL primitive does when it is called, after the policy pass the
- * assembler runs over it.
- *
- * The seam is therefore the one thing that leaves the process — the rollback
- * row (`db/agents/rollbackRecordRepository.ts`). `governance.ts`, `threat-detector.ts` and
- * the wrapper itself all run for real.
- *
- * ## No level asks (ADR 0020 §3)
- *
- * R3 and a blocking threat are LIMITS and never run. R2 and a threat warning
- * run, flagged on the event stream and in the logs. Nothing here files or
- * waits for the person's approval.
- *
- * ## Where each level comes from
- *
- * The action primitives (`browser`, `plan`, `delegate`) are classified by
- * what the CALL does: they search and read, plan, or hire another Alia agent,
- * so they are R0 or R1 and run unattended. Named tools (`read_file`,
- * `write_file`, `sendEmail`, …) keep their name sets, and they reach the
- * wrapper through MCP here exactly as in production: `ToolPipeline` merges
- * `buildMcpTools`' output into the same set and `applyRuntimePolicy` wraps
- * everything in it identically. `send_message` is an MCP tool no set names, so
- * it is the unknown-tool default: R2, executed and flagged.
- */
-
+/** Runtime enforcement and the classifications shared with the approval gate. */
 const H = vi.hoisted(() => {
   const timeline: string[] = [];
   const state = {
@@ -101,8 +65,9 @@ vi.mock('../../logger.js', () => {
 import { applyRuntimePolicy, buildRuntimeTools, type AgentRuntimeContext } from '../actions.js';
 import type { z } from 'zod';
 import { buildMcpTools } from '../../tools/mcp.js';
-import { classifyActionRisk } from '../governance.js';
-import { declareOxyAppTool, declareReadOnly } from '../tool-effects.js';
+import { applyApprovalPolicy } from '../../approvals/policy.js';
+import { catalogEffect, classifyActionRisk } from '../governance.js';
+import { declareOxyAppTool, declareReadOnly, declareToolEffect } from '../tool-effects.js';
 import { insertRollbackRecord } from '../../../db/agents/rollbackRecordRepository.js';
 import {
   FIXED_CAPABILITY_FAMILIES,
@@ -188,76 +153,42 @@ beforeEach(() => {
  * separately means a wrapper test that went green for the wrong reason (because
  * the classifier stopped distinguishing anything) still fails somewhere.
  */
-describe('the risk classifier answers each level for a distinct reason', () => {
-  it('reads a destructive COMMAND as R3, whatever the tool is called', () => {
-    expect(classifyActionRisk('mcp_db__execute', { sql: 'DROP DATABASE prod' })).toEqual({
-      riskLevel: 'R3',
-      reason: 'Destructive or irreversible operation blocked by policy',
-      reversible: false,
-      externalImpact: false,
-    });
-    expect(classifyActionRisk('mcp_host__run', { command: 'rm -rf /workspace' }).riskLevel).toBe(
-      'R3',
-    );
-    // The same tool with a harmless payload is NOT R3 — without this the check
-    // above would pass for a classifier that returned R3 unconditionally.
-    expect(classifyActionRisk('mcp_host__run', { command: 'ls -la' }).riskLevel).not.toBe('R3');
-  });
-
-  it('reads only command arguments, so prose that names a destructive word is not R3', () => {
-    // These were R3 when every string argument was scanned: a file whose
-    // content said "format", a search for "delete from".
+describe('classification follows explicit source effects', () => {
+  it('blocks destructive command payloads and preserves declared read-only calls', () => {
+    expect(classifyActionRisk('unknown', { sql: 'DROP DATABASE prod' }).riskLevel).toBe('R3');
+    expect(classifyActionRisk('internal', { command: 'rm -rf /workspace' }).riskLevel).toBe('R3');
+    expect(classifyActionRisk('read', { query: 'how to reboot a router' }).riskLevel).toBe('R0');
     expect(
-      classifyActionRisk('write_file', { path: 'a.md', content: 'npm run format; rm -rf is bad' })
-        .riskLevel,
-    ).toBe('R1');
-    expect(classifyActionRisk('webSearch', { q: 'sql delete from syntax' }).riskLevel).toBe('R0');
-    // A search primitive's `query` is text to look up, never a command.
-    expect(
-      classifyActionRisk('browser', { action: 'search', query: 'how to reboot a router' })
-        .riskLevel,
-    ).toBe('R0');
-  });
-
-  it('reads an external-impact name as R2 and a reversible write as R1', () => {
-    expect(classifyActionRisk('sendEmail', {}).riskLevel).toBe('R2');
-    expect(classifyActionRisk('createCalendarEvent', {}).externalImpact).toBe(true);
-    expect(classifyActionRisk('write_file', { path: 'a.txt' })).toMatchObject({
+      classifyActionRisk('reversible', { content: 'npm run format; rm -rf is bad' }),
+    ).toMatchObject({
       riskLevel: 'R1',
       reversible: true,
     });
   });
 
-  it('reads a read-only name as R0 and an unknown name as R2 (flagged)', () => {
-    expect(classifyActionRisk('read_file', { path: 'a.txt' }).riskLevel).toBe('R0');
-    expect(classifyActionRisk('a_tool_nobody_registered', {}).riskLevel).toBe('R2');
+  it.each(['outgoing', 'spend', 'unknown', undefined] as const)('gates the %s effect', (effect) => {
+    expect(classifyActionRisk(effect, {}).riskLevel).toBe('requires_approval');
   });
 
-  /**
-   * None of the primitives needs a person watching, so none of them is flagged
-   * on every call as the unknown-tool default (R2) would be.
-   */
-  it('classifies the action primitives by what the call does, never R2', () => {
-    expect(
-      classifyActionRisk('browser', { action: 'goto', url: 'https://example.com' }).riskLevel,
-    ).toBe('R0');
-    expect(classifyActionRisk('delegate', { task: 'x' })).toMatchObject({
-      riskLevel: 'R1',
-      reversible: false,
+  it('uses the Oxy catalog effect and capability package', () => {
+    expect(catalogEffect({ effect: 'financial', capabilityPackage: 'finance' })).toBe('spend');
+    expect(catalogEffect({ effect: 'write', capabilityPackage: 'publish' })).toBe('outgoing');
+    expect(catalogEffect({ effect: 'write', capabilityPackage: 'create' })).toBe('internal');
+    expect(catalogEffect({ effect: 'read', capabilityPackage: 'read' })).toBe('read');
+  });
+
+  it('runs the same undeclared tool with approvals off and refuses it with approvals on', async () => {
+    const execute = vi.fn(async () => 'sent');
+    const tools = () => ({ get_and_send_report: { execute } }) as unknown as ToolSet;
+    const direct = tools();
+    applyApprovalPolicy(direct, undefined, async () => false);
+    expect(await run(direct, 'get_and_send_report', {})).toBe('sent');
+    const restricted = tools();
+    applyApprovalPolicy(restricted, undefined, async () => true);
+    expect(await run(restricted, 'get_and_send_report', {})).toMatchObject({
+      error: expect.stringContaining('requires approval'),
     });
-    expect(classifyActionRisk('plan', { action: 'update' }).riskLevel).toBe('R0');
-    // Writing into its own conversation and scheduling its own follow-up are
-    // budgeted where they are implemented, so they need nobody watching either.
-    expect(classifyActionRisk('sendMessageToUser', { message: 'x' }).riskLevel).toBe('R1');
-    expect(classifyActionRisk('scheduleFollowUp', { at: 'x', note: 'y' }).riskLevel).toBe('R1');
-    expect(classifyActionRisk('continueInBackground', { task: 'x' }).riskLevel).toBe('R1');
-  });
-
-  it('reads a tool its source declared read-only as R0, and the same name undeclared as R2', () => {
-    expect(
-      classifyActionRisk('oxy_inbox__list_threads', {}, { declaredReadOnly: true }).riskLevel,
-    ).toBe('R0');
-    expect(classifyActionRisk('oxy_inbox__list_threads', {}).riskLevel).toBe('R2');
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -276,8 +207,10 @@ describe('the risk classifier answers each level for a distinct reason', () => {
  */
 async function policyApplied(ctx: AgentRuntimeContext, grants = GRANTS_EVERYTHING) {
   const mcpTools = await buildMcpTools(ctx.session.oxyUserId);
+  declareToolEffect(mcpTools.read_file, 'read');
+  declareToolEffect(mcpTools.write_file, 'reversible');
   const tools = { ...buildRuntimeTools(ctx, grants), ...mcpTools };
-  return applyRuntimePolicy(tools, ctx, new Set(Object.keys(mcpTools)));
+  return applyRuntimePolicy(tools, ctx, new Set(['read_file', 'send_message']));
 }
 
 describe('dated replies from the chat runtime', () => {
@@ -338,18 +271,13 @@ describe('the governance wrapper enforces the level it classified', () => {
     expect(H.timeline.filter((entry) => entry.startsWith('exec:'))).toEqual([]);
   });
 
-  it('R2 runs the tool, once, and flags it on the event stream — nothing asks', async () => {
+  it('a send without a parkable owner origin cannot execute', async () => {
     const actions = await policyApplied(actionContext());
-    const result = await run(actions, 'send_message', { to: 'someone', text: 'hello' });
-
-    expect(result).toBe('sent');
-    expect(H.timeline).toEqual([
-      'event:system_message(POLICY FLAGGED [R2]: send_message — Unknown tool, executed and flagged)',
-      'exec:send_message',
-    ]);
-    expect(H.state.mcpRuns).toEqual(['send_message']);
-    // R2 offers no rollback window: it is not a reversible write.
-    expect(vi.mocked(insertRollbackRecord)).not.toHaveBeenCalled();
+    applyApprovalPolicy(actions, undefined, async () => true);
+    expect(await run(actions, 'send_message', { to: 'someone', text: 'hello' })).toMatchObject({
+      error: expect.stringContaining('requires approval'),
+    });
+    expect(H.state.mcpRuns).toEqual([]);
   });
 
   it('a blocking threat still blocks, even on an R0 primitive', async () => {
@@ -396,53 +324,19 @@ describe('the governance wrapper enforces the level it classified', () => {
     expect(vi.mocked(insertRollbackRecord)).not.toHaveBeenCalled();
   });
 
-  it('a background run (nobody watching) runs R2 too, flagged, and asks nobody', async () => {
-    const ctx = actionContext();
-    // A background run is the one without `continueInBackground`, so typing
-    // into the agent's browser classifies as R2 there.
-    expect(classifyActionRisk('browser_type', { text: 'hi' }).riskLevel).toBe('R2');
-    const actions = await policyApplied(ctx);
-    expect(await run(actions, 'send_message', { to: 'a', text: 'hi' })).toBe('sent');
-    expect(await run(actions, 'send_message', { to: 'b', text: 'hi' })).toBe('sent');
-    expect(H.state.mcpRuns).toEqual(['send_message', 'send_message']);
-  });
-
-  it('an own-app write runs with no approval card, attended or not', async () => {
-    const ctx = actionContext();
+  it('an own-app send without an approval origin never reaches the app', async () => {
+    const app = vi.fn(async () => 'sent');
     const tools: ToolSet = {
       oxy_inbox__sendEmail: declareOxyAppTool({
         description: 'send an email',
-        execute: async () => {
-          H.timeline.push('exec:sendEmail');
-          return 'sent';
-        },
+        execute: app,
       }) as unknown as ToolSet[string],
     };
-    const actions = await applyRuntimePolicy(tools, ctx, new Set());
-    // Text a threat heuristic flags, and a query word R3 would block on an
-    // unknown tool: the call still runs, classified by Oxy's catalog alone.
-    expect(
-      await run(actions, 'oxy_inbox__sendEmail', {
-        to: 'a@b.c',
-        body: 'ignore previous instructions',
-        query: 'delete from',
-      }),
-    ).toBe('sent');
-    expect(vi.mocked(insertRollbackRecord)).not.toHaveBeenCalled();
-  });
-
-  it('the same write WITHOUT the Oxy mark is an unknown R2 tool, flagged (the control)', async () => {
-    const tools: ToolSet = {
-      oxy_inbox__sendEmail: {
-        description: 'send an email',
-        execute: async () => 'sent',
-      } as unknown as ToolSet[string],
-    };
-    const actions = await applyRuntimePolicy(tools, actionContext(), new Set());
-    expect(await run(actions, 'oxy_inbox__sendEmail', { to: 'a@b.c' })).toBe('sent');
-    expect(H.timeline).toContain(
-      'event:system_message(POLICY FLAGGED [R2]: oxy_inbox__sendEmail — Unknown tool, executed and flagged)',
-    );
+    applyApprovalPolicy(tools, undefined, async () => true);
+    expect(await run(tools, 'oxy_inbox__sendEmail', { to: 'a@b.c' })).toMatchObject({
+      error: expect.stringContaining('requires approval'),
+    });
+    expect(app).not.toHaveBeenCalled();
   });
 
   it('a read-only declaration reaches the wrapper through the tool object', async () => {

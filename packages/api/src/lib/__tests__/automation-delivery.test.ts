@@ -4,10 +4,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-const created = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+type CreatedDefinition = { inputs: Record<string, unknown> };
+const created = vi.hoisted(() => [] as CreatedDefinition[]);
 vi.mock('../structured-automation-creation.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createStructuredAutomation: vi.fn(async (input: { definition: Record<string, unknown> }) => {
+  createStructuredAutomation: vi.fn(async (input: { definition: CreatedDefinition }) => {
     created.push(input.definition);
     return {
       automation: { id: 'a1', objective: 'o', enabled: true, trigger: { type: 'schedule' } },
@@ -19,7 +20,9 @@ vi.mock('../logger.js', () => {
   return { log: { triggers: child, general: child } };
 });
 
-const { deliveryConversationOf, withDelivery } = await import('../automation-delivery.js');
+const { deliveryApprovalScopeOf, deliveryConversationOf, withDelivery } = await import(
+  '../automation-delivery.js'
+);
 const { createAutomationTool } = await import('../tools/automation-create.js');
 
 describe('where a task delivers', () => {
@@ -43,10 +46,11 @@ describe('where a task delivers', () => {
   });
 
   it('is recorded by the task tool from the turn it runs in', async () => {
+    const approvalScope = { requestKey: 'request-1', ancestors: ['chat:turn-1'] };
     const tool = createAutomationTool(
       'owner-1',
       { _id: 'gemie-1', taskAuthority: 'session' },
-      { conversationId: 'telegram:8988966019:570038640' },
+      { conversationId: 'telegram:8988966019:570038640', approvalScope },
     );
     await tool.execute?.(
       {
@@ -57,13 +61,16 @@ describe('where a task delivers', () => {
         actions: [],
         resources: [],
         dataFlow: { sources: [], destinations: [] },
-        inputs: { deliverTo: { conversationId: 'forged' } },
+        inputs: {
+          deliverTo: { conversationId: 'forged', approvalScope: { requestKey: 'forged' } },
+        },
         enabled: true,
       } as never,
       { toolCallId: 'c1', messages: [] } as never,
     );
     expect(created.at(-1)?.inputs).toEqual({
-      deliverTo: { conversationId: 'telegram:8988966019:570038640' },
+      deliverTo: { conversationId: 'telegram:8988966019:570038640', approvalScope },
     });
+    expect(deliveryApprovalScopeOf(created.at(-1)?.inputs)).toEqual(approvalScope);
   });
 });

@@ -45,7 +45,10 @@ vi.mock('react-native', async () => ({
 vi.mock('@oxy.so/bloom/agent-creator', async () =>
   hosts('AgentCreatorField', 'AgentCreatorSection'),
 );
-vi.mock('@oxy.so/bloom/typography', async () => hosts('Text'));
+vi.mock('@oxy.so/bloom/typography', async () => {
+  const { Text } = await hosts('Text');
+  return { Text, Muted: Text };
+});
 vi.mock('expo-clipboard', () => ({ setStringAsync: copy }));
 vi.mock('@/features/agents/ui/edit/sections/editor-select', async () => hosts('EditorSelect'));
 vi.mock('@oxy.so/bloom/switch', async () => hosts('Switch'));
@@ -205,6 +208,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (url: string, config?: { params?: { path?: string } }) => {
       if (url === '/notifications/email-alerts') return { data: alerts };
+      if (url.endsWith('/action-approvals')) return { data: { enabled: false } };
       if (url.endsWith('/telegram-bot')) return { data: telegramBot };
       if (url.endsWith('/shared-bot-default')) return { data: { agentIds: [null] } };
       if (url.endsWith('/channel-bindings')) return { data: { bindings: channelBindings } };
@@ -227,6 +231,7 @@ beforeEach(() => {
             };
       throw new Error(`unexpected GET ${url}`);
     });
+  api.patch.mockReset();
   api.put.mockReset().mockResolvedValue({ data: {} });
   api.post.mockReset().mockResolvedValue({ data: { subscription: subscription() } });
   api.delete.mockReset().mockResolvedValue({ data: undefined });
@@ -240,6 +245,21 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+});
+
+describe('action approvals', () => {
+  it('displays the default and saves the opt-in to the owner settings endpoint', async () => {
+    api.patch.mockResolvedValueOnce({ data: { enabled: true } });
+    const tree = await render();
+    const label = en.agents.editor.approvals.enabled;
+    expect(switchLabelled(tree, label)?.props.checked).toBe(false);
+    await act(async () => switchLabelled(tree, label)?.props.onCheckedChange(true));
+    await settle();
+    expect(api.patch).toHaveBeenCalledWith('/agents/agent-1/action-approvals', {
+      enabled: true,
+    });
+    expect(switchLabelled(tree, label)?.props.checked).toBe(true);
+  });
 });
 
 describe('whose computer the agent works on', () => {
@@ -315,12 +335,13 @@ describe('the connected accounts it may use', () => {
     });
   });
 
-  it('gives an external agent its connected accounts, and none of the runtime’s cards', async () => {
+  it('gives an external agent connected accounts and action approvals', async () => {
     connections.list = [notion('n1', 'ana@acme.com')];
     mine.agents = [{ _id: 'agent-1', name: 'Claude Code · desk', capabilityGrants: [] }];
     const tree = await render({ hasAccount: false });
     const sections = all(tree, 'AgentCreatorSection');
-    expect(sections).toHaveLength(1);
+    expect(sections).toHaveLength(2);
+    expect(switchLabelled(tree, en.agents.editor.approvals.enabled)?.props.checked).toBe(false);
     const grant = all(tree, 'Switch').find((node) =>
       String(node.props.accessibilityLabel).includes('Notion'),
     );

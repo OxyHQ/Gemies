@@ -1,3 +1,4 @@
+import actionApprovalsRouter from './action-approvals.js';
 import { Router, type Request, type Response } from 'express';
 import type { User } from '@oxy.so/core';
 import chatCompletionsRouter from './v1/chat-completions.js';
@@ -48,6 +49,7 @@ router.use('/models', modelsRouter);
  * for exactly that reason.
  */
 router.use('/conversations', authenticateToken, apiKeyRateLimit, conversationsRouter);
+router.use('/action-approvals', authenticateToken, apiKeyRateLimit, actionApprovalsRouter);
 
 // A shared conversation is read by whoever holds its link: no auth, by design
 // (`routes/shared.ts`).

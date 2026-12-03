@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -60,77 +61,80 @@ async function geocode(place: string): Promise<GeocodeHit | null> {
   return body.results?.[0] ?? null;
 }
 
-export const getWeatherTool = tool({
-  description:
-    'Current weather and forecast for a place. Returns a card the app draws; do not repeat its data in the text.',
-  inputSchema: z.object({
-    location: z.string().describe("City or place, e.g. 'Barcelona'."),
-  }),
-  execute: async ({ location }) => {
-    const place = await geocode(location);
-    if (!place) return { error: `No encuentro la ubicación "${location}".` };
+export const getWeatherTool = declareToolEffect(
+  tool({
+    description:
+      'Current weather and forecast for a place. Returns a card the app draws; do not repeat its data in the text.',
+    inputSchema: z.object({
+      location: z.string().describe("City or place, e.g. 'Barcelona'."),
+    }),
+    execute: async ({ location }) => {
+      const place = await geocode(location);
+      if (!place) return { error: `No encuentro la ubicación "${location}".` };
 
-    const params = new URLSearchParams({
-      latitude: String(place.latitude),
-      longitude: String(place.longitude),
-      current: 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m',
-      hourly: 'temperature_2m,precipitation_probability',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min',
-      timezone: place.timezone ?? 'auto',
-      forecast_days: String(FORECAST_DAYS),
-    });
-    const res = await fetch(`${FORECAST_URL}?${params}`);
-    if (!res.ok) return { error: 'El servicio de meteorología no responde ahora mismo.' };
+      const params = new URLSearchParams({
+        latitude: String(place.latitude),
+        longitude: String(place.longitude),
+        current: 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m',
+        hourly: 'temperature_2m,precipitation_probability',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+        timezone: place.timezone ?? 'auto',
+        forecast_days: String(FORECAST_DAYS),
+      });
+      const res = await fetch(`${FORECAST_URL}?${params}`);
+      if (!res.ok) return { error: 'El servicio de meteorología no responde ahora mismo.' };
 
-    const data = (await res.json()) as {
-      current: {
-        temperature_2m: number;
-        relative_humidity_2m: number;
-        weather_code: number;
-        wind_speed_10m: number;
+      const data = (await res.json()) as {
+        current: {
+          temperature_2m: number;
+          relative_humidity_2m: number;
+          weather_code: number;
+          wind_speed_10m: number;
+        };
+        hourly: { time: string[]; temperature_2m: number[]; precipitation_probability: number[] };
+        daily: {
+          time: string[];
+          weather_code: number[];
+          temperature_2m_max: number[];
+          temperature_2m_min: number[];
+        };
+        timezone: string;
       };
-      hourly: { time: string[]; temperature_2m: number[]; precipitation_probability: number[] };
-      daily: {
-        time: string[];
-        weather_code: number[];
-        temperature_2m_max: number[];
-        temperature_2m_min: number[];
-      };
-      timezone: string;
-    };
 
-    const label = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+      const label = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
 
-    return {
-      card: {
-        type: 'weather' as const,
-        version: 1 as const,
-        data: {
-          place: label,
-          timezone: data.timezone,
-          // Celsius on the wire; the card converts, so the stored answer does
-          // not depend on what the reader preferred the day it was asked.
-          current: {
-            temperature: data.current.temperature_2m,
-            humidity: data.current.relative_humidity_2m,
-            windSpeed: data.current.wind_speed_10m,
-            condition: conditionFromCode(data.current.weather_code),
+      return {
+        card: {
+          type: 'weather' as const,
+          version: 1 as const,
+          data: {
+            place: label,
+            timezone: data.timezone,
+            // Celsius on the wire; the card converts, so the stored answer does
+            // not depend on what the reader preferred the day it was asked.
+            current: {
+              temperature: data.current.temperature_2m,
+              humidity: data.current.relative_humidity_2m,
+              windSpeed: data.current.wind_speed_10m,
+              condition: conditionFromCode(data.current.weather_code),
+            },
+            hourly: data.hourly.time.map((time, i) => ({
+              time,
+              temperature: data.hourly.temperature_2m[i],
+              precipitationChance: data.hourly.precipitation_probability[i],
+            })),
+            daily: data.daily.time.map((date, i) => ({
+              date,
+              condition: conditionFromCode(data.daily.weather_code[i]),
+              high: data.daily.temperature_2m_max[i],
+              low: data.daily.temperature_2m_min[i],
+            })),
           },
-          hourly: data.hourly.time.map((time, i) => ({
-            time,
-            temperature: data.hourly.temperature_2m[i],
-            precipitationChance: data.hourly.precipitation_probability[i],
-          })),
-          daily: data.daily.time.map((date, i) => ({
-            date,
-            condition: conditionFromCode(data.daily.weather_code[i]),
-            high: data.daily.temperature_2m_max[i],
-            low: data.daily.temperature_2m_min[i],
-          })),
         },
-      },
-      // A short line for the model to read; the numbers live in the card.
-      summary: `${label}: ${Math.round(data.current.temperature_2m)}°C, ${conditionFromCode(data.current.weather_code)}.`,
-    };
-  },
-});
+        // A short line for the model to read; the numbers live in the card.
+        summary: `${label}: ${Math.round(data.current.temperature_2m)}°C, ${conditionFromCode(data.current.weather_code)}.`,
+      };
+    },
+  }),
+  'read',
+);

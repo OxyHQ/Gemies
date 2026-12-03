@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -49,70 +50,74 @@ async function resolveCoin(query: string): Promise<SearchHit | null> {
 /** CoinGecko returns `[[msSinceEpoch, price], …]`. */
 type ChartPoint = [number, number];
 
-export const getMarketQuoteTool = tool({
-  description:
-    'Cryptocurrency price and history. Returns a card the app draws; do not repeat the series in the text. Not for stocks or indices.',
-  inputSchema: z.object({
-    coin: z.string().describe("Name or symbol, e.g. 'bitcoin', 'BTC'."),
-    currency: z.string().default('usd').describe("ISO quote currency, e.g. 'usd', 'eur'."),
-  }),
-  execute: async ({ coin, currency }) => {
-    const hit = await resolveCoin(coin);
-    if (!hit) return { error: `No encuentro la criptomoneda "${coin}".` };
+export const getMarketQuoteTool = declareToolEffect(
+  tool({
+    description:
+      'Cryptocurrency price and history. Returns a card the app draws; do not repeat the series in the text. Not for stocks or indices.',
+    inputSchema: z.object({
+      coin: z.string().describe("Name or symbol, e.g. 'bitcoin', 'BTC'."),
+      currency: z.string().default('usd').describe("ISO quote currency, e.g. 'usd', 'eur'."),
+    }),
+    execute: async ({ coin, currency }) => {
+      const hit = await resolveCoin(coin);
+      if (!hit) return { error: `No encuentro la criptomoneda "${coin}".` };
 
-    const vs = currency.toLowerCase();
-    const [intradayRes, dailyRes, quoteRes] = await Promise.all([
-      fetch(`${BASE}/coins/${hit.id}/market_chart?vs_currency=${vs}&days=1`),
-      fetch(`${BASE}/coins/${hit.id}/market_chart?vs_currency=${vs}&days=max&interval=daily`),
-      fetch(
-        `${BASE}/simple/price?ids=${hit.id}&vs_currencies=${vs}&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`,
-      ),
-    ]);
-    if (!intradayRes.ok || !dailyRes.ok || !quoteRes.ok) {
-      return { error: 'El servicio de cotizaciones no responde ahora mismo.' };
-    }
+      const vs = currency.toLowerCase();
+      const [intradayRes, dailyRes, quoteRes] = await Promise.all([
+        fetch(`${BASE}/coins/${hit.id}/market_chart?vs_currency=${vs}&days=1`),
+        fetch(`${BASE}/coins/${hit.id}/market_chart?vs_currency=${vs}&days=max&interval=daily`),
+        fetch(
+          `${BASE}/simple/price?ids=${hit.id}&vs_currencies=${vs}&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`,
+        ),
+      ]);
+      if (!intradayRes.ok || !dailyRes.ok || !quoteRes.ok) {
+        return { error: 'El servicio de cotizaciones no responde ahora mismo.' };
+      }
 
-    const intraday = ((await intradayRes.json()) as { prices: ChartPoint[] }).prices;
-    const daily = ((await dailyRes.json()) as { prices: ChartPoint[] }).prices;
-    const quote = ((await quoteRes.json()) as Record<string, Record<string, number>>)[hit.id] ?? {};
+      const intraday = ((await intradayRes.json()) as { prices: ChartPoint[] }).prices;
+      const daily = ((await dailyRes.json()) as { prices: ChartPoint[] }).prices;
+      const quote =
+        ((await quoteRes.json()) as Record<string, Record<string, number>>)[hit.id] ?? {};
 
-    const series: Record<string, ChartPoint[]> = { '1D': intraday };
-    for (const [label, days] of Object.entries(RANGE_DAYS)) {
-      series[label] = days === 'max' ? daily : daily.slice(-days);
-    }
-    // Year to date is a date, not a count of days, so it is cut rather than sliced.
-    const startOfYear = Date.UTC(new Date().getUTCFullYear(), 0, 1);
-    series.YTD = daily.filter(([at]) => at >= startOfYear);
+      const series: Record<string, ChartPoint[]> = { '1D': intraday };
+      for (const [label, days] of Object.entries(RANGE_DAYS)) {
+        series[label] = days === 'max' ? daily : daily.slice(-days);
+      }
+      // Year to date is a date, not a count of days, so it is cut rather than sliced.
+      const startOfYear = Date.UTC(new Date().getUTCFullYear(), 0, 1);
+      series.YTD = daily.filter(([at]) => at >= startOfYear);
 
-    const price = quote[vs];
-    const changePct = quote[`${vs}_24h_change`];
+      const price = quote[vs];
+      const changePct = quote[`${vs}_24h_change`];
 
-    return {
-      card: {
-        type: 'market' as const,
-        version: 1 as const,
-        data: {
-          id: hit.id,
-          name: hit.name,
-          symbol: hit.symbol.toUpperCase(),
-          currency: vs,
-          price,
-          changePct,
-          // Absolute change is derivable, but every client would derive it the
-          // same way and one of them would round it differently.
-          changeAbs:
-            price !== undefined && changePct !== undefined
-              ? price - price / (1 + changePct / 100)
-              : undefined,
-          marketCap: quote[`${vs}_market_cap`],
-          volume24h: quote[`${vs}_24h_vol`],
-          series,
+      return {
+        card: {
+          type: 'market' as const,
+          version: 1 as const,
+          data: {
+            id: hit.id,
+            name: hit.name,
+            symbol: hit.symbol.toUpperCase(),
+            currency: vs,
+            price,
+            changePct,
+            // Absolute change is derivable, but every client would derive it the
+            // same way and one of them would round it differently.
+            changeAbs:
+              price !== undefined && changePct !== undefined
+                ? price - price / (1 + changePct / 100)
+                : undefined,
+            marketCap: quote[`${vs}_market_cap`],
+            volume24h: quote[`${vs}_24h_vol`],
+            series,
+          },
         },
-      },
-      summary:
-        price === undefined
-          ? `${hit.name}: sin cotización disponible.`
-          : `${hit.name} (${hit.symbol.toUpperCase()}): ${price} ${vs.toUpperCase()}.`,
-    };
-  },
-});
+        summary:
+          price === undefined
+            ? `${hit.name}: sin cotización disponible.`
+            : `${hit.name} (${hit.symbol.toUpperCase()}): ${price} ${vs.toUpperCase()}.`,
+      };
+    },
+  }),
+  'read',
+);

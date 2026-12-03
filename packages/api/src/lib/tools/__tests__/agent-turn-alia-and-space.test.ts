@@ -9,6 +9,9 @@
  *    may not (sending messages, writing memory, connectors that act), nor to read her memory;
  *  - the gemie that wrote first, continuing its chain, gets its `sendMessage` from the assembler.
  */
+import { tool, type ToolSet } from 'ai';
+import { z } from 'zod';
+import { type ActionApprovalGate, applyApprovalPolicy } from '../../approvals/policy.js';
 import { aliaGemie } from '../../../__tests__/support/gemies.js';
 import { ALIA_GEMIE_ID } from '../../../domain/alia-gemie.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +24,10 @@ const H = vi.hoisted(() => ({
   owed: false,
   pipeline: null as null | Record<string, unknown>,
   tools: {} as Record<string, unknown>,
+  invoke: undefined as ((tools: ToolSet) => Promise<void>) | undefined,
+  drafts: [] as Record<string, unknown>[],
+  park: vi.fn(),
+  priorApproval: vi.fn(async () => null as Record<string, unknown> | null),
 }));
 
 vi.mock('ai', async (importOriginal) => {
@@ -39,6 +46,10 @@ vi.mock('ai', async (importOriginal) => {
       const isLoop = args.tools !== undefined;
       return {
         fullStream: (async function* () {
+          if (isLoop && H.invoke) {
+            await H.invoke(args.tools as ToolSet);
+            return;
+          }
           yield { type: 'text-delta', text: isLoop && H.owed ? 'Let me look. ' : 'an answer' };
         })(),
         totalUsage: Promise.resolve({ totalTokens: 3, inputTokens: 1, outputTokens: 2 }),
@@ -57,10 +68,28 @@ vi.mock('../../tool-pipeline.js', () => ({
   ToolPipeline: {
     forUser: async (options: Record<string, unknown>) => {
       H.pipeline = options;
+      if (options.approvalGate) {
+        applyApprovalPolicy(
+          H.tools as ToolSet,
+          options.approvalGate as ActionApprovalGate,
+          async () => true,
+        );
+      }
       return { tools: H.tools, routing: {}, appCatalogPrompt: '', toolNameMapping: new Map() };
     },
   },
 }));
+vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
+vi.mock('../../../db/approvals/actionApprovalRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../db/approvals/actionApprovalRepository.js')>()),
+  findOriginApproval: H.priorApproval,
+  parkActionOrigin: H.park,
+  draftUnlessVetoed: async (_db: unknown, draft: Record<string, unknown>) => {
+    H.drafts.push(draft);
+    return { row: { ...draft, id: 'approval-1', status: 'pending' } };
+  },
+}));
+vi.mock('../../realtime/conversations.js', () => ({ publishConversation: async () => undefined }));
 vi.mock('../../product-credit-access', () => ({
   reserveBackgroundProductCredits: async () => ({ id: 'reservation' }),
 }));
@@ -98,6 +127,7 @@ const person = {
 };
 const member = (spaceId: string | null) =>
   ({
+    id: 'member-1',
     _id: 'member-1',
     oxyAccountId: 'bot-1',
     ownerOxyAccountId: 'person-1',
@@ -135,6 +165,10 @@ beforeEach(() => {
   H.owed = false;
   H.pipeline = null;
   H.tools = { ...ALL_TOOLS };
+  H.invoke = undefined;
+  H.drafts = [];
+  H.park.mockReset().mockResolvedValue(undefined);
+  H.priorApproval.mockReset().mockResolvedValue(null);
 });
 
 describe('aliaReadingTools', () => {
@@ -234,6 +268,93 @@ describe('a turn of Alia, written to by another gemie', () => {
     expect(Object.keys(H.streamed?.tools ?? {})).not.toContain('sendTelegramMessage');
     expect(Object.keys(H.streamed?.tools ?? {})).toContain('oxy_inbox__searchEmails');
   });
+});
+
+it('parks a verified channel action under the gemie the caller resolved', async () => {
+  const agent = member(null);
+  const execute = vi.fn();
+  H.tools = { sendTelegramMessage: tool({ inputSchema: z.object({}), execute }) };
+  H.owed = true;
+  H.invoke = async (tools) => {
+    const result = await tools.sendTelegramMessage.execute?.(
+      {},
+      { toolCallId: 'send', messages: [] },
+    );
+    expect(result).toMatchObject({ status: 'awaiting_approval' });
+  };
+
+  const result = await runAgentTurn({
+    agent,
+    task: 'Send the update',
+    person,
+    payerOxyUserId: person.oxyUserId,
+    approval: {
+      conversationId: 'verified-channel-conversation',
+      requestIdentity: 'provider-message-id',
+      replyChannel: {
+        kind: 'bot',
+        platform: 'discord',
+        identityId: 'link-id',
+        chatId: '123456789012345678',
+      },
+    },
+  });
+  expect(result.response).toBe('This action is awaiting approval in the Gemies app.');
+  expect(H.streams).toHaveLength(1);
+  expect(H.drafts).toEqual([
+    expect.objectContaining({
+      agentId: agent._id,
+      oxyUserId: person.oxyUserId,
+      originId: 'verified-channel-conversation:provider-message-id',
+    }),
+  ]);
+  expect(H.park).toHaveBeenCalledWith({}, 'approval-1', undefined);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('recovers a saved draft before the channel turn has stored its generated reply', async () => {
+  const task = 'Send the update';
+  const approval = {
+    conversationId: 'channel-conversation',
+    requestIdentity: 'provider-message-id',
+    replyChannel: {
+      kind: 'bot' as const,
+      platform: 'discord' as const,
+      identityId: 'link-id',
+      chatId: '123456789012345678',
+    },
+  };
+  H.priorApproval.mockResolvedValue({
+    id: 'existing-draft',
+    status: 'pending',
+    preview: { action: 'send' },
+  });
+  const checkpoint = {
+    reserve: vi.fn(async () => ({
+      userId: person.oxyUserId,
+      creditsReserved: 1,
+      initialFreeCredits: 1,
+      initialPaidCredits: 0,
+      grantKind: 'free_allowance' as const,
+    })),
+    store: vi.fn(async () => undefined),
+  };
+  const result = await runAgentTurn({
+    agent: member(null),
+    task,
+    person,
+    payerOxyUserId: person.oxyUserId,
+    approval,
+    checkpoint,
+  });
+
+  expect(result.response).toBe('This action is awaiting approval in the Gemies app.');
+  expect(checkpoint.store).toHaveBeenCalledWith(
+    expect.objectContaining({ response: result.response, tokensUsed: 0 }),
+  );
+  expect(H.park).toHaveBeenCalledWith({}, 'existing-draft', undefined);
+  expect(H.streams).toHaveLength(0);
+  expect(H.drafts).toHaveLength(0);
 });
 
 describe('a turn whose steps ran out on tool results', () => {

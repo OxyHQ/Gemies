@@ -35,7 +35,7 @@ import { recordExternalToolCall } from '../../db/agents/externalAgentRepository.
 import type { ExternalToolCallOutcome } from '../../domain/external-agent.js';
 import { classifyActionRisk } from '../agent/governance.js';
 import { analyzeThreat, formatThreatSummary } from '../agent/threat-detector.js';
-import { isDeclaredReadOnly, isOxyAppTool } from '../agent/tool-effects.js';
+import { isOxyAppTool, resolveToolEffect } from '../agent/tool-effects.js';
 import { attachAgentIdentity } from '../agent-identity.js';
 import { getErrorMessage } from '../errors/index.js';
 import { log } from '../logger.js';
@@ -145,11 +145,9 @@ export async function callExternalAgentTool(input: {
   if (tool?.execute === undefined) return textResult(`Unknown tool: ${name}`, true);
 
   const startedAt = Date.now();
-  const risk = classifyActionRisk(name, args, {
-    declaredReadOnly: isDeclaredReadOnly(tool),
-    // Nobody watches this lane from Gemies: the person is at the CLI, if anywhere.
-    attended: false,
-    oxyApp: isOxyAppTool(tool),
+  const risk = classifyActionRisk(await resolveToolEffect(tool, args), args, {
+    catalog: isOxyAppTool(tool),
+    approvals: false,
   });
   const threat = analyzeThreat(name, args);
   const { agentId, ownerOxyUserId } = scope;
@@ -159,7 +157,7 @@ export async function callExternalAgentTool(input: {
       agentId,
       ownerOxyUserId,
       toolName: name,
-      riskLevel: risk.riskLevel,
+      riskLevel: risk.riskLevel === 'requires_approval' ? 'R2' : risk.riskLevel,
       outcome,
       durationMs: Date.now() - startedAt,
     }).catch((err: unknown) =>
@@ -169,7 +167,7 @@ export async function callExternalAgentTool(input: {
       ),
     );
 
-  // Limits, not approvals (ADR 0020 §3): R3 and a blocking threat never run.
+  // R3 and a blocking threat never run.
   if (risk.riskLevel === 'R3' || threat.shouldBlock) {
     const reason = risk.riskLevel === 'R3' ? risk.reason : formatThreatSummary(threat);
     log.agents.warn(

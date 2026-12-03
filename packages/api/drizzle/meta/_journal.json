@@ -1310,6 +1310,13 @@
       "when": 1796244164903,
       "tag": "0186_channel_inbound_leases_and_bindings",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796256952347,
+      "tag": "0187_action_approvals",
+      "breakpoints": true
     }
   ]
 }

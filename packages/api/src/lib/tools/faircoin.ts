@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -39,50 +40,53 @@ interface HistoryPoint {
   timestamp: string;
 }
 
-export const getFairCoinTool = tool({
-  description:
-    'FairCoin (FAIR) price and network status. Returns a card the app draws; do not repeat its series in the text.',
-  inputSchema: z.object({}),
-  execute: async () => {
-    const [priceRes, ...historyRes] = await Promise.all([
-      fetch(`${EXPLORER}/price`),
-      ...PERIODS.map((period) => fetch(`${EXPLORER}/price/history?period=${period}`)),
-    ]);
+export const getFairCoinTool = declareToolEffect(
+  tool({
+    description:
+      'FairCoin (FAIR) price and network status. Returns a card the app draws; do not repeat its series in the text.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      const [priceRes, ...historyRes] = await Promise.all([
+        fetch(`${EXPLORER}/price`),
+        ...PERIODS.map((period) => fetch(`${EXPLORER}/price/history?period=${period}`)),
+      ]);
 
-    if (!priceRes.ok) return { error: 'El explorador de FairCoin no responde ahora mismo.' };
-    const quote = (await priceRes.json()) as PricePayload;
+      if (!priceRes.ok) return { error: 'El explorador de FairCoin no responde ahora mismo.' };
+      const quote = (await priceRes.json()) as PricePayload;
 
-    // Every range travels with the card, so switching one costs no request and a
-    // reopened thread shows the price that was quoted rather than today's.
-    const series: Record<string, [number, number][]> = {};
-    for (const [i, period] of PERIODS.entries()) {
-      const res = historyRes[i];
-      if (!res?.ok) continue;
-      const body = (await res.json()) as { history?: HistoryPoint[] };
-      series[period] = (body.history ?? []).map((p) => [Date.parse(p.timestamp), p.price_usd]);
-    }
+      // Every range travels with the card, so switching one costs no request and a
+      // reopened thread shows the price that was quoted rather than today's.
+      const series: Record<string, [number, number][]> = {};
+      for (const [i, period] of PERIODS.entries()) {
+        const res = historyRes[i];
+        if (!res?.ok) continue;
+        const body = (await res.json()) as { history?: HistoryPoint[] };
+        series[period] = (body.history ?? []).map((p) => [Date.parse(p.timestamp), p.price_usd]);
+      }
 
-    return {
-      card: {
-        type: 'faircoin' as const,
-        version: 1 as const,
-        data: {
-          price: quote.price,
-          changePct: quote.change24h,
-          volume24h: quote.volume24h,
-          liquidityUsd: quote.liquidityUsd,
-          marketCapUsd: quote.marketCapUsd,
-          // Named so the card can say WHERE the number came from. A price with
-          // no provenance is the one thing a low-liquidity pool must not ship.
-          source: quote.source,
-          updatedAt: quote.updatedAt,
-          series,
+      return {
+        card: {
+          type: 'faircoin' as const,
+          version: 1 as const,
+          data: {
+            price: quote.price,
+            changePct: quote.change24h,
+            volume24h: quote.volume24h,
+            liquidityUsd: quote.liquidityUsd,
+            marketCapUsd: quote.marketCapUsd,
+            // Named so the card can say WHERE the number came from. A price with
+            // no provenance is the one thing a low-liquidity pool must not ship.
+            source: quote.source,
+            updatedAt: quote.updatedAt,
+            series,
+          },
         },
-      },
-      summary:
-        quote.price === null
-          ? 'FairCoin: sin cotización disponible ahora mismo.'
-          : `FairCoin (FAIR): ${quote.price} USD.`,
-    };
-  },
-});
+        summary:
+          quote.price === null
+            ? 'FairCoin: sin cotización disponible ahora mismo.'
+            : `FairCoin (FAIR): ${quote.price} USD.`,
+      };
+    },
+  }),
+  'read',
+);

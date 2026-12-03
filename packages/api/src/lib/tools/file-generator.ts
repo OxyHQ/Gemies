@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -99,27 +100,30 @@ export function resolveFileFormat(filename: string, format: string | undefined):
 /** Formats shown as prose; every other format is shown as code in its language. */
 const PROSE_FORMATS = new Set(['markdown', 'text']);
 
-export const generateFileTool = tool({
-  description:
-    'Generate a file (CSV, JSON, Markdown, HTML, text, code…) with the given content, as a download.',
-  inputSchema: z.object({
-    filename: z.string().min(1).describe('Name with extension, e.g. "report.csv", "page.html"'),
-    content: z.string().describe('The content of the file'),
-    format: z
-      .string()
-      .optional()
-      .describe('Optional; taken from the filename extension when left out'),
+export const generateFileTool = declareToolEffect(
+  tool({
+    description:
+      'Generate a file (CSV, JSON, Markdown, HTML, text, code…) with the given content, as a download.',
+    inputSchema: z.object({
+      filename: z.string().min(1).describe('Name with extension, e.g. "report.csv", "page.html"'),
+      content: z.string().describe('The content of the file'),
+      format: z
+        .string()
+        .optional()
+        .describe('Optional; taken from the filename extension when left out'),
+    }),
+    execute: async ({ filename, content, format }) => {
+      const resolved = resolveFileFormat(filename, format);
+      return {
+        filename,
+        format: resolved,
+        // The client renders a result with a `language` as code, anything else as
+        // Markdown — which would turn an HTML file into a rendered page.
+        ...(PROSE_FORMATS.has(resolved) ? {} : { language: resolved }),
+        content,
+        message: `Generated ${filename} (${resolved} format, ${content.length} characters)`,
+      };
+    },
   }),
-  execute: async ({ filename, content, format }) => {
-    const resolved = resolveFileFormat(filename, format);
-    return {
-      filename,
-      format: resolved,
-      // The client renders a result with a `language` as code, anything else as
-      // Markdown — which would turn an HTML file into a rendered page.
-      ...(PROSE_FORMATS.has(resolved) ? {} : { language: resolved }),
-      content,
-      message: `Generated ${filename} (${resolved} format, ${content.length} characters)`,
-    };
-  },
-});
+  'internal',
+);

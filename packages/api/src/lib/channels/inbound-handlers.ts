@@ -16,7 +16,11 @@ import { getOrCreateUserCredits } from '../user-credits-helpers.js';
 import type { ChannelId } from './types.js';
 import { log } from '../logger.js';
 import { publishConversation } from '../realtime/conversations.js';
-import { runAgentTurn, type AgentTurnMessage } from '../tools/agent-turn.js';
+import {
+  runAgentTurn,
+  type AgentTurnMessage,
+  type ChannelTurnOrigin,
+} from '../tools/agent-turn.js';
 import { openChannelTurnCheckpoint } from './channel-turn-checkpoint.js';
 import { channelMessageAllowed, resolveSharedBotGemie } from './bindings.js';
 
@@ -133,7 +137,7 @@ export async function processChannelMessage(input: {
         )
       : undefined;
   const messageId = message.messageId ?? work.id;
-  const origin = messageId
+  const origin: ChannelTurnOrigin | undefined = messageId
     ? {
         conversationId:
           conversationId ??
@@ -142,7 +146,7 @@ export async function processChannelMessage(input: {
             .digest('hex')}`,
         messageId,
         replyChannel: {
-          kind: 'bot' as const,
+          kind: 'bot',
           platform: channelType,
           identityId: botUser.id,
           chatId: message.chatId,
@@ -153,15 +157,21 @@ export async function processChannelMessage(input: {
   const outcome = await runAgentTurn({
     agent,
     ...(origin &&
-      channelType === 'discord' && {
+      personPresent &&
+      agent.ownerOxyAccountId === oxyUserId && {
         approval: {
           conversationId: origin.conversationId,
           requestIdentity: origin.messageId,
-          replyChannel: {
-            kind: 'bot' as const,
-            platform: 'discord' as const,
-            identityId: origin.replyChannel.identityId,
-            chatId: origin.replyChannel.chatId,
+          replyChannel: origin.replyChannel,
+          openConversation: async () => {
+            await upsertConversation(db, {
+              oxyUserId,
+              conversationId: origin.conversationId,
+              titleOnInsert: message.text.slice(0, 50),
+              source: channelType,
+              agentId: agent.id,
+            });
+            return origin.conversationId;
           },
         },
       }),

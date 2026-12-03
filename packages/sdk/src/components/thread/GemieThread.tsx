@@ -1,3 +1,5 @@
+import type { ConversationActionApprovals } from '../../runtime/action-approvals';
+import { ActionApprovalCard } from './ActionApprovalCard';
 import { AgentThinking } from '@oxy.so/bloom/agent-thinking';
 import { AiChatThread, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
@@ -89,6 +91,7 @@ export interface GemieThreadProps {
    * turn waits (ADR 0043 §5). Drawn after the turns, where the person is looking.
    */
   approvals?: ApprovalsProps;
+  actionApprovals?: ConversationActionApprovals;
   /** The run an agent is on for this conversation: in progress, or the card it leaves. */
   agentActivity?: AgentActivityState | null;
   /**
@@ -145,6 +148,7 @@ export const GemieThread = memo(function GemieThread({
   onStartEdit,
   newConversationOffer,
   approvals,
+  actionApprovals,
   agentActivity,
   call,
   empty,
@@ -289,6 +293,15 @@ export const GemieThread = memo(function GemieThread({
     );
   }
 
+  const messageIds = new Set(rows.map((message) => message.id));
+  const renderApproval = (entry: ConversationActionApprovals['entries'][number]) =>
+    actionApprovals === undefined ? null : (
+      <ActionApprovalCard key={entry.id} entry={entry} decide={actionApprovals.decide} />
+    );
+  const detachedApprovals = actionApprovals?.entries.filter(
+    (entry) => entry.messageId === null || !messageIds.has(entry.messageId),
+  );
+
   const renderRow = (message: Message, index: number) => {
     const fromHistory = index < history.length;
     const timing = timingOf(message.id);
@@ -321,6 +334,9 @@ export const GemieThread = memo(function GemieThread({
           workStartedAt={timing.startedAt}
           workEndedAt={timing.endedAt}
         />
+        {actionApprovals?.entries
+          .filter((entry) => entry.messageId === message.id)
+          .map(renderApproval)}
       </Fragment>
     );
   };
@@ -374,6 +390,7 @@ export const GemieThread = memo(function GemieThread({
             {rows
               .slice(timeline.start)
               .map((message, offset) => renderRow(message, timeline.start + offset))}
+            {detachedApprovals?.map(renderApproval)}
           </View>
 
           {/* Agent execution — in-progress card or completed result card. A run that failed has no

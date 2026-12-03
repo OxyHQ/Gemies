@@ -543,9 +543,9 @@ JavaScript-only pages and downloads.
   see the screenshot; `browser_screenshot` is for the person and says so.
 - **Untrusted.** Page content is fenced as web data, never instructions. A
   password field is flagged: the model is told to hand over, not to type it.
-- **Risk:** read/screenshot/scroll R0; open/click/close R1; `browser_type` and
-  `browser_key` Enter (they fill and submit forms) are R2 in a background run,
-  R1 in a chat turn (`attended` in `classifyActionRisk`).
+- **Risk:** read, screenshot and scroll are R0. Open and close are R1. The
+  person takes control for clicks and keyboard input, which can submit a send
+  or purchase without a verifiable draft.
 - **Downloads** (PDF, images, office/zip, UTF-8 text; ≤20 MiB, checked by their
   bytes) are moved into the actor's `/workspace/downloads/`, starting the
   computer if needed. Anything else is refused and reported.
@@ -768,29 +768,20 @@ grants are unaffected. See [Actors](./actors.mdx) for the identity matrix.
 
 ## Governance
 
-Risk policy is enforced per action. **No level asks for approval**
-([ADR 0020 §3](./adr/0020-every-agent-is-the-same-agent.md): an agent's
-configuration is its permission):
+Tool effects come from built-in declarations, the Oxy catalog and registered
+MCP annotations. [ADR 0044](./adr/0044-action-approvals.md) lets a gemie's owner
+opt in to drafts for messages, posts, payments and unclassified effects. The
+setting defaults to off. Oxy authorizes dispatch and enforces its limits in
+both modes.
 
-- `R0` read-only: autonomous.
-- `R1` reversible write: autonomous + rollback record.
-- `R2` external/unknown impact: runs, flagged (`POLICY FLAGGED [R2]` on the run's
-  event stream, and a log line).
-- `R3` destructive: blocked. A limit, not an approval.
+- `R0` reads run autonomously.
+- `R1` internal effects run with a rollback window when they can be undone.
+- `R2` unclassified runtime actions are logged and flagged in the event stream.
+- `R3` destructive runtime commands are blocked.
+- With approval enabled, `requires_approval` pauses the origin until the person decides or the draft expires.
 
-The threat detector (`lib/agent/threat-detector.ts`) works the same way: a
-`block` match never runs (`THREAT BLOCKED`); a `warning` or `critical` match runs
-and is flagged (`THREAT WARNING … Action allowed but flagged`).
-
-Risk is classified per call by `classifyActionRisk` (`lib/agent/governance.ts`).
-An **Oxy app tool** is not classified by name: the builder marks it
-(`declareOxyAppTool`), a read is R0 and an effect R1 with no rollback window, and no
-word in its arguments makes it R3. Oxy authorizes each call (the owner's bearer, the
-original requester/task proof and operation limits), so a payment or a
-deletion runs like any other effect Oxy allows — see
-[Actors → No agent asks for approval](./actors.mdx#no-agent-asks-for-approval). R2
-is about the agent's runtime tools (its browser typing in the background, a
-connector, an unknown MCP tool).
+The threat detector blocks matching actions. Warning and critical matches are
+logged on runtime turns.
 
 ## Triggers and Proactive Runs
 

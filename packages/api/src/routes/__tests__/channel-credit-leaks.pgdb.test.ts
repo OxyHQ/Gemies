@@ -52,7 +52,8 @@ vi.mock('../../lib/voice/transcribe.js', async (importOriginal) => ({
 vi.mock('../../lib/files/oxy-files.js', () => ({
   storeChannelMedia: vi.fn(async () => 'oxy-file-1'),
 }));
-vi.mock('ai', () => ({
+vi.mock('ai', async (importOriginal) => ({
+  asSchema: (await importOriginal<typeof import('ai')>()).asSchema,
   generateText: vi.fn(async () => ({
     text: 'an answer',
     usage: { inputTokens: 10, outputTokens: 10 },
@@ -116,12 +117,19 @@ vi.mock('../../lib/chat-core.js', () => ({
   getAIModel: vi.fn(() => ({})),
 }));
 
-import { generateText, streamText } from 'ai';
+import { generateText, streamText, tool } from 'ai';
+import { z } from 'zod';
 import { closePostgres, connectPostgres, type ApiDatabase } from '../../db/index.js';
 import { agents } from '../../db/schema/agents.js';
 import { userCredits } from '../../db/schema/billing.js';
 import { messages } from '../../db/schema/chat.js';
 import { getOrCreateUserCredits } from '../../db/billing/userCreditsRepository.js';
+import {
+  readAgentApprovalSetting,
+  updateAgentApprovalSetting,
+} from '../../db/agents/agentApprovalSettings.js';
+import { listActionApprovals } from '../../db/approvals/actionApprovalRepository.js';
+import { findConversation } from '../../db/chat/conversationRepository.js';
 import { resolveStoredModel } from '../../lib/chat-core.js';
 import {
   findBotUserById,
@@ -145,6 +153,8 @@ import { answerGemieTelegramMessage } from '../../lib/gemie-telegram-bot.js';
 import type { GemieTelegramBotMessage } from '@gemies/server/internal';
 import { processChannelMessage } from '../../lib/channels/inbound-handlers.js';
 import { ToolPipeline } from '../../lib/tool-pipeline.js';
+import { applyApprovalPolicy } from '../../lib/approvals/policy.js';
+import { declareToolEffect } from '../../lib/agent/tool-effects.js';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import { writeAgentMemory } from '../../db/agents/agentMemoryRepository.js';
 import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
@@ -323,6 +333,96 @@ async function remember(oxyUserId: string, agentId: string, content: string) {
 }
 
 describe('processChannelMessage — the system bot', () => {
+  it.each([true, false])(
+    'uses the bound gemie for a Discord send with approvals %s',
+    async (enabled) => {
+      const owner = await account(100, 0);
+      const botUser = linkedBotUser(owner);
+      const platformUserId = `approval-sender-${seq++}`;
+      const { agentId } = await gemieBot(owner);
+      await bind(owner, agentId, 'dm', platformUserId);
+      await updateAgentApprovalSetting(db, agentId, owner, enabled);
+      const origin = {
+        ...message,
+        platformUserId,
+        chatId: '123456789012345678',
+        messageId: 'provider-message',
+        threadId: 'provider-thread',
+        text: 'Send the update',
+      };
+      const conversationId = `${botUser.conversationId}:gemie:${agentId}`;
+      const dispatch = vi.fn(async () => ({ status: 'sent' }));
+      vi.mocked(ToolPipeline.forUser).mockImplementationOnce(async ({ agent, approvalGate }) => {
+        expect(agent?.id).toBe(agentId);
+        const tools = {
+          send: declareToolEffect(
+            tool({ inputSchema: z.object({}), execute: dispatch }),
+            'outgoing',
+          ),
+        };
+        applyApprovalPolicy(
+          tools,
+          approvalGate,
+          async () => (await readAgentApprovalSetting(db, agentId))?.enabled === true,
+        );
+        return {
+          tools,
+          toolNameMapping: new Map(),
+          appCatalogPrompt: '',
+          routing: {},
+          activeToolNames: () => ['send'],
+        };
+      });
+      vi.mocked(streamText).mockImplementationOnce(
+        ({ tools }) =>
+          ({
+            fullStream: (async function* () {
+              const output = await tools?.send.execute?.({}, { toolCallId: 'send', messages: [] });
+              expect(output).toMatchObject({ status: enabled ? 'awaiting_approval' : 'sent' });
+              if (enabled) {
+                expect(await findConversation(db, owner, conversationId)).toMatchObject({
+                  agentId,
+                });
+              } else {
+                yield { type: 'text-delta', text: 'Sent.' };
+              }
+            })(),
+            totalUsage: Promise.resolve({ inputTokens: 10, outputTokens: 10, totalTokens: 20 }),
+            steps: Promise.resolve([{ toolResults: [] }]),
+          }) as unknown as ReturnType<typeof streamText>,
+      );
+
+      const send = await answerSystemBot({ ...botUser, platformUserId }, origin);
+      const drafts = await listActionApprovals(db, owner, conversationId);
+      if (enabled) {
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(send).toHaveBeenCalledExactlyOnceWith(
+          'This action is awaiting approval in the Gemies app.',
+          owner,
+        );
+        expect(drafts).toEqual([
+          expect.objectContaining({
+            agentId,
+            originId: `${conversationId}:${origin.messageId}`,
+            status: 'pending',
+            parkedAt: expect.any(Date),
+            replyChannel: {
+              kind: 'bot',
+              platform: 'discord',
+              identityId: botUser.id,
+              chatId: origin.chatId,
+              threadId: origin.threadId,
+            },
+          }),
+        ]);
+      } else {
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenCalledExactlyOnceWith('Sent.', owner);
+        expect(drafts).toEqual([]);
+      }
+    },
+  );
+
   it('uses the bound gemie, its tools, remit and real MEMORY.md in the owner’s Discord DM', async () => {
     const userId = await account(100, 0);
     const botUser = linkedBotUser(userId);
@@ -550,7 +650,7 @@ describe('processChannelMessage — the system bot', () => {
       expect(run).toHaveBeenLastCalledWith(
         expect.objectContaining({
           agent: expect.objectContaining({ id: own }),
-          approval: origin,
+          approval: expect.objectContaining({ ...origin, openConversation: expect.any(Function) }),
           channel: expect.objectContaining({
             origin: {
               conversationId: expect.any(String),

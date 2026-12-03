@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 /**
  * What the API pushes on the realtime socket (`docs/realtime.mdx`): every product event is ONE
  * Socket.IO event, `rt`, carrying a typed frame — durable ones numbered from the account's log,
- * signals not. Approval events are not among them: no agent asks for approval (ADR 0020 §3).
+ * signals do not. Action approval updates travel as conversation changes.
  *
  * ## Why a socket event is the easiest thing in the product to delete by accident
  *

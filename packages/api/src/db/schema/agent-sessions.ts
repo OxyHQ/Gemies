@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 import { creditOperations } from './credit-operations';
 import { productCreditAllocations } from './product-credit-allocations';
 /**
@@ -134,6 +135,7 @@ export const agentSessions = pgTable(
     /** Durable product thread and bounded conversation stretch for this turn. */
     threadId: text(),
     conversationId: text(),
+    approvalScope: jsonb().$type<ApprovalScope>(),
     goalId: text(),
     workItemId: text(),
     generation: integer().notNull().default(1),

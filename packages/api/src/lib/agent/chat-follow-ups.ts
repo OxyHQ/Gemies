@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 /** A continuation a person asked for in a live chat turn, bound to that turn's session. */
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
@@ -8,6 +9,7 @@ export async function scheduleChatFollowUp(input: {
   agentId: string;
   ownerAccountId: string;
   sourceSessionId: string;
+  approvalScope?: ApprovalScope;
   at: Date;
   note: string;
   now: Date;
@@ -35,6 +37,7 @@ export async function scheduleChatFollowUp(input: {
       ownerAccountId: input.ownerAccountId,
       agentId: input.agentId,
       sourceSessionId: source.id,
+      approvalScope: input.approvalScope,
       fromChat: true,
       at: input.at,
       note: input.note,

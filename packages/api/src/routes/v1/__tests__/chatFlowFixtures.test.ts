@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { GEMIES_CHANNEL_SESSION_HEADER } from '@gemies/server/internal';
+import { aliaGemie, personaGemie } from '../../../__tests__/support/gemies.js';
+import type { VerifiedChannelContext } from '../../../types/channel-context.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A turn that names no gemie is Alia's: her row, as migration 0135 seeds it.
@@ -86,6 +90,11 @@ const H = vi.hoisted(() => {
   const state = {
     /** One entry consumed per `doStream` call; the last entry repeats. */
     streamTurns: [] as ScriptedPart[][],
+    approvalEnabled: false,
+    approvalReads: [] as string[],
+    telegramFixture: false,
+    approvalDrafts: [] as Record<string, unknown>[],
+    telegramSends: [] as string[],
     /** Content array returned by `doGenerate` (non-streaming path). */
     generateContent: [] as Array<{ type: string; [key: string]: unknown }>,
     generateFinishReason: 'stop',
@@ -347,6 +356,46 @@ vi.mock('../../../lib/oxy.js', async () => {
   return { oxy: { withUser: fakeWithUser(userClient), users: { get: vi.fn(async () => null) } } };
 });
 
+vi.mock('../../../db/agents/agentApprovalSettings.js', () => ({
+  readAgentApprovalSetting: async (_db: unknown, agentId: string) => {
+    H.state.approvalReads.push(agentId);
+    return { enabled: H.state.approvalEnabled };
+  },
+}));
+vi.mock('../../../db/approvals/actionApprovalRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../db/approvals/actionApprovalRepository.js')>()),
+  findOriginApproval: async () => null,
+  parkActionOrigin: async () => undefined,
+  draftUnlessVetoed: async (_db: unknown, draft: Record<string, unknown>) => {
+    H.state.approvalDrafts.push(draft);
+    return { row: { ...draft, id: 'draft-1', status: 'pending' } };
+  },
+}));
+vi.mock('../../../lib/approvals/worker.js', () => ({ wakeActionApprovals: async () => undefined }));
+vi.mock('../../../lib/tools/telegram.js', async (importOriginal) => {
+  const { declareToolEffect } = await import('../../../lib/agent/tool-effects.js');
+  const { tool } = await import('ai');
+  const { z } = await import('zod');
+  return {
+    ...(await importOriginal<typeof import('../../../lib/tools/telegram.js')>()),
+    buildSendTelegramTool: async () =>
+      H.state.telegramFixture
+        ? {
+            sendTelegramMessage: declareToolEffect(
+              tool({
+                inputSchema: z.object({ message: z.string() }),
+                execute: async ({ message }) => {
+                  H.state.telegramSends.push(message);
+                  return { success: true };
+                },
+              }),
+              'outgoing',
+              { connector: 'telegram' },
+            ),
+          }
+        : {},
+  };
+});
 vi.mock('../../../db/index.js', () => ({ getDb: vi.fn(() => ({})) }));
 
 vi.mock('../../../db/memory/userMemoryRepository.js', () => ({
@@ -371,6 +420,7 @@ vi.mock('../../../db/chat/conversationMemberRepository.js', () => ({
 
 vi.mock('../../../db/chat/conversationRepository.js', () => ({
   conversationExists: vi.fn(async () => false),
+  findConversation: vi.fn(async () => null),
   updateConversationTitle: vi.fn(async () => 1),
   upsertConversation: vi.fn(async () => ({})),
 }));
@@ -384,6 +434,31 @@ vi.mock('../../../db/chat/messageRepository.js', () => ({
 }));
 vi.mock('../../../db/agents/skillRepository.js', () => ({
   findSkillPrompt: vi.fn(async () => undefined),
+  listSkillMetadataByIds: vi.fn(async () => []),
+}));
+vi.mock('../../../lib/agent-availability.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/agent-availability.js')>()),
+  agentOpensOn: async () => 'reachable',
+}));
+vi.mock('../../../lib/agent-identity.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/agent-identity.js')>()),
+  attachAgentIdentity: async (agent: unknown) => agent,
+}));
+vi.mock('../../../db/agents/agentRuntimeRepository.js', () => ({
+  withAgentAdmission: async () => ({
+    admitted: true,
+    value: { _id: 'channel-run', id: 'channel-run', oxyUserId: 'user-ws13' },
+  }),
+}));
+vi.mock('../../../lib/agent/event-stream.js', () => ({
+  EventStream: class {
+    append() {}
+    async flush() {}
+  },
+}));
+vi.mock('../../../db/agents/agentSessionRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../db/agents/agentSessionRepository.js')>()),
+  updateAgentSession: async () => undefined,
 }));
 vi.mock('../../../db/agents/agentRepository.js', () => ({
   findAgentById: vi.fn(async () => H.state.agent),
@@ -402,15 +477,21 @@ vi.mock('../../../lib/tools/oxy-services.js', () => ({
  * default set that opens a socket. The research engine imports it from here
  * directly (`lib/research/research-engine.ts:17`), so this covers both callers.
  */
-vi.mock('../../../lib/tools/web-search.js', () => ({
-  webSearchTool: {
-    description: 'search',
-    execute: vi.fn(async () => {
-      H.timeline.push('tool:webSearch');
-      return { results: H.state.searchResults };
-    }),
-  },
-}));
+vi.mock('../../../lib/tools/web-search.js', async () => {
+  const { declareToolEffect } = await import('../../../lib/agent/tool-effects.js');
+  return {
+    webSearchTool: declareToolEffect(
+      {
+        description: 'search',
+        execute: vi.fn(async () => {
+          H.timeline.push('tool:webSearch');
+          return { results: H.state.searchResults };
+        }),
+      },
+      'read',
+    ),
+  };
+});
 
 vi.mock('../../../lib/observability/index.js', () => ({
   recordEvent: vi.fn((event: { type: string }) => {
@@ -425,6 +506,7 @@ vi.mock('../../../lib/logger.js', () => {
       v1: child,
       chat: child,
       general: child,
+      agents: child,
       providers: child,
       correlation: child,
     },
@@ -554,6 +636,7 @@ function recordingRes(): RecordingRes {
 interface RecordingReq {
   user?: { id: string };
   serviceApp?: unknown;
+  channelContext?: VerifiedChannelContext;
   accessToken?: string;
   body: Record<string, unknown>;
   headers: Record<string, string>;
@@ -680,6 +763,11 @@ beforeEach(() => {
   H.timeline.length = 0;
   H.afterChat.length = 0;
   H.state.streamTurns = [];
+  H.state.approvalEnabled = false;
+  H.state.approvalReads = [];
+  H.state.telegramFixture = false;
+  H.state.approvalDrafts = [];
+  H.state.telegramSends = [];
   H.state.generateContent = [];
   H.state.generateFinishReason = 'stop';
   H.state.resolveAnswers = [RESOLVED];
@@ -1075,7 +1163,7 @@ describe('fixture: app chat flow — streaming, direct user session, one server 
     expect(bytes).not.toContain(UPSTREAM_MODEL_ID);
   });
 
-  it('emits no approval event — no agent asks for approval (ADR 0020 §3)', async () => {
+  it('does not reuse the retired SSE approval events for non-gated tool results', async () => {
     const req = recordingReq({
       body: {
         messages: [{ role: 'user', content: 'what day is it' }],
@@ -2387,5 +2475,125 @@ describe('fixture: a turn served by the user own device', () => {
     // fixtures reaches the model when a device IS connected, and nothing here.
     expect(H.timeline).not.toContain('model:doStream');
     expect(H.timeline.filter((entry) => entry.startsWith('credits:'))).toEqual([]);
+  });
+});
+
+describe('verified channel turns', () => {
+  it.each([
+    ['telegram', false],
+    ['telegram', true],
+    ['whatsapp', false],
+    ['whatsapp', true],
+  ] as const)(
+    'uses the live approval setting for %s (%s) and returns channel text',
+    async (platform, enabled) => {
+      H.state.approvalEnabled = enabled;
+      H.state.telegramFixture = true;
+      H.state.agent = {
+        ...personaGemie({
+          _id: 'channel-gemie',
+          id: 'channel-gemie',
+          ownerOxyAccountId: 'user-ws13',
+        }),
+      };
+      H.state.streamTurns = [
+        [
+          streamStart,
+          ...callTool('send-1', 'sendTelegramMessage', '{"message":"The frozen message"}'),
+          finish('tool-calls'),
+        ],
+        [streamStart, ...say('t1', 'The message was sent.'), finish('stop')],
+      ];
+      const sessionId = 'connected-session';
+      const chatId = '123456789012345678';
+      const conversationId =
+        platform === 'telegram'
+          ? 'telegram:123:456'
+          : createHash('sha256')
+              .update(JSON.stringify([platform, sessionId, chatId]))
+              .digest('hex');
+      const kind = platform === 'telegram' ? 'gemie_bot' : 'account';
+      const req = recordingReq({
+        user: undefined,
+        headers: platform === 'whatsapp' ? { [GEMIES_CHANNEL_SESSION_HEADER]: sessionId } : {},
+        channelContext: {
+          kind,
+          platform,
+          accountId: 'user-ws13',
+          gemieId: 'channel-gemie',
+          identityId: 'link-id',
+        },
+        body: {
+          conversationId,
+          channelReplyTo: chatId,
+          messages: [{ id: 'incoming-1', role: 'user', content: 'Send the update' }],
+          model: CHAT_MODEL,
+          stream: true,
+        },
+      });
+      const res = recordingRes();
+      await run(req, res);
+      if (enabled) {
+        expect(H.state.telegramSends).toEqual([]);
+        expect(H.state.approvalDrafts).toEqual([
+          expect.objectContaining({
+            oxyUserId: 'user-ws13',
+            agentId: 'channel-gemie',
+            conversationId,
+            args: { message: 'The frozen message' },
+            replyChannel: {
+              kind,
+              platform,
+              identityId: 'link-id',
+              ...(kind === 'gemie_bot' ? {} : { chatId }),
+            },
+          }),
+        ]);
+        expect(res.raw.join('')).toContain('awaiting approval in the Gemies app');
+      } else {
+        expect(H.state.approvalDrafts).toEqual([]);
+        expect(H.state.telegramSends).toEqual(['The frozen message']);
+        expect(res.raw.join('')).toContain('The message was sent.');
+      }
+      expect(H.state.approvalReads).toEqual(['channel-gemie']);
+      expect(res.raw.join('')).not.toContain('"error":');
+    },
+  );
+
+  it('uses Alia directly for the unbound shared Discord bot', async () => {
+    H.state.approvalEnabled = true;
+    H.state.telegramFixture = true;
+    H.state.streamTurns = [
+      [
+        streamStart,
+        ...callTool('send-1', 'sendTelegramMessage', '{"message":"The frozen message"}'),
+        finish('tool-calls'),
+      ],
+      [streamStart, ...say('t1', 'The message was sent.'), finish('stop')],
+    ];
+    const res = recordingRes();
+    await run(
+      recordingReq({
+        user: undefined,
+        channelContext: {
+          kind: 'bot',
+          platform: 'discord',
+          accountId: 'user-ws13',
+          identityId: 'link-id',
+        },
+        body: {
+          conversationId: 'shared-discord-conversation',
+          channelReplyTo: '123456789012345678',
+          messages: [{ id: 'incoming-1', role: 'user', content: 'Send the update' }],
+          model: CHAT_MODEL,
+          stream: true,
+        },
+      }),
+      res,
+    );
+    expect(H.state.approvalReads).toEqual([]);
+    expect(H.state.approvalDrafts).toEqual([]);
+    expect(H.state.telegramSends).toEqual(['The frozen message']);
+    expect(res.raw.join('')).toContain('The message was sent.');
   });
 });

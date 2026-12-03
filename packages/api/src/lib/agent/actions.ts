@@ -16,9 +16,8 @@
  *    detector, applied to the WHOLE assembled set including MCP tools, which is
  *    why it is a separate pass that runs last.
  *
- * The policy stays scoped to a RUNTIME turn, which is where it has always run.
- * Extending it over the chat path would be a change to what Alia refuses, not a
- * change to how tools are assembled, and it is not this one.
+ * Rollback records, repeat detection and security events belong to runtime turns.
+ * The approval policy also applies when there is no runtime session.
  *
  * The primitives replace the 20+ structured tools from agent-tools.ts:
  *
@@ -62,7 +61,7 @@ import { log } from '../logger.js';
 import { getErrorMessage } from '../errors/index.js';
 import { analyzeThreat, formatThreatSummary } from './threat-detector.js';
 import { classifyActionRisk, createRollbackRecord } from './governance.js';
-import { isDeclaredReadOnly, isOxyAppTool } from './tool-effects.js';
+import { isOxyAppTool, resolveToolEffect, declareToolEffect } from './tool-effects.js';
 import { autonomyFlags } from '../autonomy/flags.js';
 import { getDb } from '../../db/index.js';
 import {
@@ -152,114 +151,123 @@ export function buildRuntimeTools(
   // than offered and failing. See `browser-session.ts`.
 
   if (grants.allows('browser'))
-    actions.browser = tool({
-      description:
-        'Research the web. Actions: search (search the web for a query), goto (read the main text of a public URL and make it the current page), get_text (read the current page again). Pages are read as extracted text; there is no clicking, typing or screenshots.',
-      inputSchema: z.object({
-        action: z.enum(BROWSER_ACTIONS),
-        url: z.string().optional().describe('URL for goto action'),
-        query: z.string().optional().describe('Search query (search action)'),
-      }),
-      execute: async ({ action, url, query }, { abortSignal }) => {
-        const result = await browserSession.execute(action, { url, query }, abortSignal);
+    actions.browser = declareToolEffect(
+      tool({
+        description:
+          'Research the web. Actions: search (search the web for a query), goto (read the main text of a public URL and make it the current page), get_text (read the current page again). Pages are read as extracted text; there is no clicking, typing or screenshots.',
+        inputSchema: z.object({
+          action: z.enum(BROWSER_ACTIONS),
+          url: z.string().optional().describe('URL for goto action'),
+          query: z.string().optional().describe('Search query (search action)'),
+        }),
+        execute: async ({ action, url, query }, { abortSignal }) => {
+          const result = await browserSession.execute(action, { url, query }, abortSignal);
 
-        // Track sources from browser navigation and content extraction
-        if (eventStream && (action === 'goto' || action === 'get_text') && url) {
-          try {
-            const parsedUrl = new URL(url);
-            const domain = parsedUrl.hostname;
-            const title = typeof result === 'string' ? result.split('\n')[0]?.slice(0, 100) : '';
-            const snippet = typeof result === 'string' ? result.slice(0, 200) : '';
-            eventStream.append('source_found', snippet, {
-              toolName: 'browser',
-              url,
-              title,
-              domain,
-            });
-          } catch {
-            // URL parsing failed — skip source tracking
+          // Track sources from browser navigation and content extraction
+          if (eventStream && (action === 'goto' || action === 'get_text') && url) {
+            try {
+              const parsedUrl = new URL(url);
+              const domain = parsedUrl.hostname;
+              const title = typeof result === 'string' ? result.split('\n')[0]?.slice(0, 100) : '';
+              const snippet = typeof result === 'string' ? result.slice(0, 200) : '';
+              eventStream.append('source_found', snippet, {
+                toolName: 'browser',
+                url,
+                title,
+                domain,
+              });
+            } catch {
+              // URL parsing failed — skip source tracking
+            }
           }
-        }
 
-        return result;
-      },
-    });
+          return result;
+        },
+      }),
+      'read',
+    );
 
   // ── plan — Todo management + completion ──
 
-  actions.plan = tool({
-    description:
-      'Manage your task plan or signal completion. Use "update" to create/modify your checklist. Use "complete" when you are done with the task. Create a plan for multi-step tasks.',
-    inputSchema: z.object({
-      action: z.enum(['update', 'complete']),
-      objective: z.string().optional().describe('Overall objective of the task (update action)'),
-      items: z
-        .array(z.string())
-        .optional()
-        .describe('List of task steps as strings (update action)'),
-      completed_items: z
-        .array(z.number())
-        .optional()
-        .describe('1-based indices of completed items (update action)'),
-      result: z.string().optional().describe('Final result summary (complete action)'),
+  actions.plan = declareToolEffect(
+    tool({
+      description:
+        'Manage your task plan or signal completion. Use "update" to create/modify your checklist. Use "complete" when you are done with the task. Create a plan for multi-step tasks.',
+      inputSchema: z.object({
+        action: z.enum(['update', 'complete']),
+        objective: z.string().optional().describe('Overall objective of the task (update action)'),
+        items: z
+          .array(z.string())
+          .optional()
+          .describe('List of task steps as strings (update action)'),
+        completed_items: z
+          .array(z.number())
+          .optional()
+          .describe('1-based indices of completed items (update action)'),
+        result: z.string().optional().describe('Final result summary (complete action)'),
+      }),
+      execute: async ({ action, objective, items, completed_items, result }) => {
+        if (action === 'update') {
+          todoManager.update(objective, items, completed_items);
+
+          // Persist to session
+          try {
+            await updateAgentSession(getDb(), session._id, { plan: todoManager.toJSON() });
+          } catch (saveErr: unknown) {
+            log.agents.warn({ saveErr }, 'Failed to save plan to session');
+          }
+
+          // Emit plan progress to frontend via Socket.IO
+          if (eventStream) {
+            const planData = todoManager.toJSON();
+            const planItems = planData.items || [];
+            const completed = planItems.filter((i) => i.status === 'completed').length;
+            eventStream.append('plan_progress', todoManager.serialize(), undefined, {
+              plan: {
+                items: planItems.map((i) => ({ id: i.id, text: i.text, status: i.status })),
+                completed,
+                total: planItems.length,
+              },
+            });
+          }
+
+          return todoManager.serialize();
+        }
+
+        if (action === 'complete') {
+          onComplete(result || 'Task completed.');
+          return 'Task marked as complete.';
+        }
+
+        return `Error: unknown plan action "${action}"`;
+      },
     }),
-    execute: async ({ action, objective, items, completed_items, result }) => {
-      if (action === 'update') {
-        todoManager.update(objective, items, completed_items);
-
-        // Persist to session
-        try {
-          await updateAgentSession(getDb(), session._id, { plan: todoManager.toJSON() });
-        } catch (saveErr: unknown) {
-          log.agents.warn({ saveErr }, 'Failed to save plan to session');
-        }
-
-        // Emit plan progress to frontend via Socket.IO
-        if (eventStream) {
-          const planData = todoManager.toJSON();
-          const planItems = planData.items || [];
-          const completed = planItems.filter((i) => i.status === 'completed').length;
-          eventStream.append('plan_progress', todoManager.serialize(), undefined, {
-            plan: {
-              items: planItems.map((i) => ({ id: i.id, text: i.text, status: i.status })),
-              completed,
-              total: planItems.length,
-            },
-          });
-        }
-
-        return todoManager.serialize();
-      }
-
-      if (action === 'complete') {
-        onComplete(result || 'Task completed.');
-        return 'Task marked as complete.';
-      }
-
-      return `Error: unknown plan action "${action}"`;
-    },
-  });
+    'read',
+  );
 
   // ── delegate — Hire specialist agents ──
 
   if (!options.withoutDelegation && onHireAgent && grants.allows('delegation')) {
-    actions.delegate = tool({
-      description:
-        'Hire a specialist agent for a subtask. The agent works autonomously and returns the result. Use for tasks outside your expertise or to parallelize work.',
-      inputSchema: z.object({
-        agent: z.string().describe('Agent handle (e.g. @researcher, @coder)'),
-        task: z.string().describe('Task description for the hired agent'),
+    actions.delegate = declareToolEffect(
+      tool({
+        description:
+          'Hire a specialist agent for a subtask. The agent works autonomously and returns the result. Use for tasks outside your expertise or to parallelize work.',
+        inputSchema: z.object({
+          agent: z.string().describe('Agent handle (e.g. @researcher, @coder)'),
+          task: z.string().describe('Task description for the hired agent'),
+        }),
+        execute: async ({ agent, task }) => {
+          try {
+            const handle = agent.replace(/^@/, '');
+            const result = await onHireAgent(handle, task);
+            return `Agent @${handle} completed:\n${result}`;
+          } catch (err: unknown) {
+            return `Error hiring agent: ${getErrorMessage(err)}`;
+          }
+        },
       }),
-      execute: async ({ agent, task }) => {
-        try {
-          const handle = agent.replace(/^@/, '');
-          const result = await onHireAgent(handle, task);
-          return `Agent @${handle} completed:\n${result}`;
-        } catch (err: unknown) {
-          return `Error hiring agent: ${getErrorMessage(err)}`;
-        }
-      },
-    });
+      'internal',
+    );
   }
 
   // ── computer — the agent's own sandboxed machine, per person ──
@@ -283,23 +291,26 @@ export function buildRuntimeTools(
 
   if (ctx.continueInBackground) {
     const continueInBackground = ctx.continueInBackground;
-    actions.continueInBackground = tool({
-      description:
-        'Hand work that needs more than a quick answer — many searches, a long analysis, anything that will take minutes — to a background run of yourself. It keeps working after this reply ends and posts its result in this conversation. Write the task so your background self can do it without this chat: goal, what you know so far, what to deliver.',
-      inputSchema: z.object({
-        task: z
-          .string()
-          .min(1)
-          .describe('The complete, self-contained task for the background run'),
+    actions.continueInBackground = declareToolEffect(
+      tool({
+        description:
+          'Hand work that needs more than a quick answer — many searches, a long analysis, anything that will take minutes — to a background run of yourself. It keeps working after this reply ends and posts its result in this conversation. Write the task so your background self can do it without this chat: goal, what you know so far, what to deliver.',
+        inputSchema: z.object({
+          task: z
+            .string()
+            .min(1)
+            .describe('The complete, self-contained task for the background run'),
+        }),
+        execute: async ({ task }) => {
+          try {
+            return await continueInBackground(task);
+          } catch (err: unknown) {
+            return `Error starting background work: ${getErrorMessage(err)}`;
+          }
+        },
       }),
-      execute: async ({ task }) => {
-        try {
-          return await continueInBackground(task);
-        } catch (err: unknown) {
-          return `Error starting background work: ${getErrorMessage(err)}`;
-        }
-      },
-    });
+      'internal',
+    );
   }
 
   // ── memory — the agent's own files about this person ──
@@ -320,58 +331,67 @@ export function buildRuntimeTools(
 
   if (ctx.outreach) {
     const { messageUser } = ctx.outreach;
-    actions.sendMessageToUser = tool({
-      description:
-        'Write a message to the person in your conversation with them; they get a notification. Use it only for something they would want to know now: a finding, a change, a question you need answered. Do not use it for progress chatter, nor to repeat your final result, which is delivered to them anyway. Limited to a few per day, and it stops if they have not answered your last messages.',
-      inputSchema: z.object({
-        message: z
-          .string()
-          .min(1)
-          .describe('The message, written to the person, in their language'),
+    actions.sendMessageToUser = declareToolEffect(
+      tool({
+        description:
+          'Write a message to the person in your conversation with them; they get a notification. Use it only for something they would want to know now: a finding, a change, a question you need answered. Do not use it for progress chatter, nor to repeat your final result, which is delivered to them anyway. Limited to a few per day, and it stops if they have not answered your last messages.',
+        inputSchema: z.object({
+          message: z
+            .string()
+            .min(1)
+            .describe('The message, written to the person, in their language'),
+        }),
+        execute: async ({ message }) => {
+          try {
+            return await messageUser(message);
+          } catch (err: unknown) {
+            return `Error sending the message: ${getErrorMessage(err)}`;
+          }
+        },
       }),
-      execute: async ({ message }) => {
-        try {
-          return await messageUser(message);
-        } catch (err: unknown) {
-          return `Error sending the message: ${getErrorMessage(err)}`;
-        }
-      },
-    });
+      'internal',
+    );
   }
   if (ctx.scheduleFollowUp) {
     const scheduleFollowUp = ctx.scheduleFollowUp;
-    actions.scheduleFollowUp = tool({
-      description:
-        'Schedule your own one-time continuation or a reply the person requested, in this conversation. For "in 5 minutes", use delaySeconds: 300; the server calculates the exact time. For an absolute date, use at with its timezone. Supply exactly one. Your requested final reply will be delivered automatically then. Do not create a cron automation or start background work now for a delayed reply. Confirm only after a successful scheduling receipt. At most five pending.',
-      inputSchema: z
-        .object({
-          at: z.iso
-            .datetime({ offset: true })
-            .optional()
-            .describe(
-              'When, as an ISO 8601 date-time with timezone offset, e.g. 2026-09-25T09:00:00+02:00',
-            ),
-          delaySeconds: z
-            .number()
-            .int()
-            .min(60)
-            .max(90 * 86400)
-            .optional(),
-          note: z.string().min(1).describe('What to do and say then, written for your future self'),
-        })
-        .refine(({ at, delaySeconds }) => (at !== undefined) !== (delaySeconds !== undefined), {
-          message: 'Supply exactly one of at or delaySeconds',
-        }),
-      execute: async ({ at, delaySeconds, note }, { toolCallId }) => {
-        try {
-          const now = new Date();
-          const due = at ? new Date(at) : new Date(now.getTime() + delaySeconds! * 1000);
-          return await scheduleFollowUp(due, note, now, toolCallId);
-        } catch (err: unknown) {
-          return `Error scheduling the follow-up: ${getErrorMessage(err)}`;
-        }
-      },
-    });
+    actions.scheduleFollowUp = declareToolEffect(
+      tool({
+        description:
+          'Schedule your own one-time continuation or a reply the person requested, in this conversation. For "in 5 minutes", use delaySeconds: 300; the server calculates the exact time. For an absolute date, use at with its timezone. Supply exactly one. Your requested final reply will be delivered automatically then. Do not create a cron automation or start background work now for a delayed reply. Confirm only after a successful scheduling receipt. At most five pending.',
+        inputSchema: z
+          .object({
+            at: z.iso
+              .datetime({ offset: true })
+              .optional()
+              .describe(
+                'When, as an ISO 8601 date-time with timezone offset, e.g. 2026-09-25T09:00:00+02:00',
+              ),
+            delaySeconds: z
+              .number()
+              .int()
+              .min(60)
+              .max(90 * 86400)
+              .optional(),
+            note: z
+              .string()
+              .min(1)
+              .describe('What to do and say then, written for your future self'),
+          })
+          .refine(({ at, delaySeconds }) => (at !== undefined) !== (delaySeconds !== undefined), {
+            message: 'Supply exactly one of at or delaySeconds',
+          }),
+        execute: async ({ at, delaySeconds, note }, { toolCallId }) => {
+          try {
+            const now = new Date();
+            const due = at ? new Date(at) : new Date(now.getTime() + delaySeconds! * 1000);
+            return await scheduleFollowUp(due, note, now, toolCallId);
+          } catch (err: unknown) {
+            return `Error scheduling the follow-up: ${getErrorMessage(err)}`;
+          }
+        },
+      }),
+      'internal',
+    );
   }
 
   return actions;
@@ -476,19 +496,19 @@ export async function applyRuntimePolicy(
           return `Error: Repeated identical tool call stopped after ${repeated.count} attempts. Inspect the previous result and choose a different action.`;
         }
       }
-      // A chat turn is the one context with the person present
-      // (`continueInBackground` exists only there).
-      // An Oxy app tool is authorized by Oxy per call; nothing here classifies
-      // it by name.
-      const oxyApp = isOxyAppTool(action);
-      const risk = classifyActionRisk(name, inputArgs, {
-        declaredReadOnly: isDeclaredReadOnly(action),
-        attended: Boolean(ctx.continueInBackground),
-        oxyApp,
-      });
+      const risk = classifyActionRisk(
+        await resolveToolEffect(action, inputArgs, {
+          attended: Boolean(ctx.continueInBackground),
+          invocation: options,
+        }),
+        inputArgs,
+        {
+          catalog: isOxyAppTool(action),
+          approvals: false,
+        },
+      );
 
-      // Limits, not approvals: R3 and a blocking threat never run. Nothing
-      // here ever asks the person whether it may act (ADR 0020 §3).
+      // R3 and blocking threats apply even to an approved draft.
       if (risk.riskLevel === 'R3') {
         eventStream?.append('system_message', `POLICY BLOCKED [R3]: ${risk.reason}`);
         log.agents.warn(
@@ -510,8 +530,6 @@ export async function applyRuntimePolicy(
         return `Error: Action blocked by security policy — ${threat.threats[0]?.pattern.description || 'security violation'}`;
       }
 
-      // What used to wait for an approval now runs, flagged where the person
-      // and the logs can see it.
       if (risk.riskLevel === 'R2') {
         eventStream?.append('system_message', `POLICY FLAGGED [R2]: ${name} — ${risk.reason}`);
         log.agents.info(

@@ -87,6 +87,7 @@ export interface AgentOutreachInput {
   readonly conversationId?: string;
   /** A short notification title; defaults to the agent's name. */
   readonly title?: string;
+  readonly relay?: boolean;
   /**
    * The push/in-app body when it should differ from the message — plain text,
    * where the message is markdown. Defaults to the start of the message.
@@ -237,7 +238,7 @@ export async function postAgentMessage(input: AgentOutreachInput): Promise<Agent
     appendedFromSeq: written.seq,
   });
   // A conversation that is a Telegram chat of the gemie's own bot gets its words there too.
-  if (input.failure === undefined) {
+  if (input.failure === undefined && input.relay !== false) {
     await relayToGemieBotChat({
       agentId: agent._id,
       conversationId: conversation.conversationId,

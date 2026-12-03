@@ -1,3 +1,12 @@
+import { readAgentApprovalSetting } from '../db/agents/agentApprovalSettings.js';
+import {
+  applyApprovalPolicy,
+  type ActionApprovalGate,
+  type ApprovalExecutors,
+} from './approvals/policy.js';
+import { oxyToolEffects } from './agent/governance.js';
+import { copyToolEffects, declareToolEffect, isOxyAppTool } from './agent/tool-effects.js';
+import { listOxyAppCatalogs } from './tools/oxy-services.js';
 /**
  * THE tool assembler. There is exactly one, and `__tests__/one-assembler.test.ts`
  * is what keeps it that way.
@@ -128,6 +137,7 @@ import { primaryToolNames } from './agent-primary-tools.js';
 
 export interface ForUserOptions {
   userId: string;
+  approvalGate?: ActionApprovalGate;
   accessToken?: string;
   /**
    * The caller holds a live user SESSION — an Oxy bearer, not a service token.
@@ -371,6 +381,7 @@ export interface ForUserOptions {
 }
 
 export interface ForUserResult {
+  approvalExecutors?: ApprovalExecutors;
   /**
    * Every tool the turn may CALL. May hold more than one request can carry;
    * {@link ForUserResult.routing} is what bounds the request, so the two are
@@ -404,8 +415,17 @@ function unrouted(tools: ToolSet, toolNameMapping: Map<string, string>): ForUser
 function withBudget(
   budgeted: BudgetedToolSet,
   toolNameMapping: Map<string, string>,
+  approvalGate: ActionApprovalGate | undefined,
+  agent: HydratedAgent,
 ): ForUserResult {
+  // Budgeting resolves connector membership by tool object identity.
+  const approvalExecutors = applyApprovalPolicy(budgeted.tools, approvalGate, async () => {
+    if (!agent.ownerOxyAccountId) return false;
+    const setting = await readAgentApprovalSetting(getDb(), agent._id);
+    return setting?.enabled === true;
+  });
   return {
+    approvalExecutors,
     // Bounded here, once, for every surface: a chat turn, an Alia task, an
     // agent run and a bot reply all reach the model through this result, and
     // only the chat route used to bound tool output at all.
@@ -420,6 +440,23 @@ function withBudget(
 // ---------------------------------------------------------------------------
 // Tool Pipeline
 // ---------------------------------------------------------------------------
+
+async function declareCatalogEffects(tools: ToolSet) {
+  const catalogTools = Object.entries(tools).filter(([, tool]) => isOxyAppTool(tool));
+  if (catalogTools.length === 0) return;
+  const catalogs = await listOxyAppCatalogs().catch((err) => {
+    log.general.warn({ err }, 'Could not load approval catalog metadata');
+    return [];
+  });
+  const effectOf = oxyToolEffects(catalogs);
+  for (const [name, tool] of catalogTools) {
+    const metadata = effectOf(name);
+    declareToolEffect(tool, metadata?.effect ?? 'unknown', {
+      connector: metadata?.connector,
+      catalogDefinition: metadata?.catalogDefinition,
+    });
+  }
+}
 
 export class ToolPipeline {
   /** App-only chat carries no human/tool authority and fetches no tool sources. */
@@ -505,7 +542,7 @@ export class ToolPipeline {
      * reaching its own fetch, and is preserved here rather than reasoned away.
      */
     if (!toolsEnabled) {
-      return unrouted({ getCurrentDate: getCurrentDateTool }, toolNameMapping);
+      return unrouted({ getCurrentDate: copyToolEffects(getCurrentDateTool) }, toolNameMapping);
     }
 
     if (toolScope === 'automation_run_scope') {
@@ -529,7 +566,7 @@ export class ToolPipeline {
               onStepStatus: onOxyStepStatus,
             });
       const tools: ToolSet = {
-        getCurrentDate: getCurrentDateTool,
+        getCurrentDate: copyToolEffects(getCurrentDateTool),
         ...buildRuntimeTools(runtime, grants, { withoutDelegation: true, withoutComputer: true }),
         ...oxyServiceTools,
         // A member of a space woken on its own (a heartbeat, a follow-up) may keep the space's shared
@@ -544,9 +581,8 @@ export class ToolPipeline {
             }
           : {}),
       };
+      await declareCatalogEffects(tools);
       await applyRuntimePolicy(tools, runtime, new Set());
-      // Exactly authorized steps are few, but the budget is not a matter of
-      // expectation: this set goes through the same router as every other.
       return withBudget(
         budgetTools({
           tools,
@@ -554,6 +590,8 @@ export class ToolPipeline {
           inputBudgetBytes: requestInputBudgetBytes(inputLimits),
         }),
         toolNameMapping,
+        opts.approvalGate,
+        agent,
       );
     }
 
@@ -570,10 +608,10 @@ export class ToolPipeline {
      * `generateFile` and `canvas` both produce something to RENDER rather than
      * writing anywhere, which is why they are one family.
      */
-    const aliaTools: ToolSet = { getCurrentDate: getCurrentDateTool };
+    const aliaTools: ToolSet = { getCurrentDate: copyToolEffects(getCurrentDateTool) };
     if (!sharedChannelMemory && grants.allows('artifacts')) {
-      aliaTools.generateFile = generateFileTool;
-      aliaTools[CANVAS_TOOL] = canvasTool;
+      aliaTools.generateFile = copyToolEffects(generateFileTool);
+      aliaTools[CANVAS_TOOL] = copyToolEffects(canvasTool);
     }
 
     /**
@@ -591,14 +629,14 @@ export class ToolPipeline {
      * a third name.
      */
     if (webSearch && grants.allows('web')) {
-      aliaTools.webSearch = webSearchTool;
-      aliaTools.webScraper = webScraperTool;
+      aliaTools.webSearch = copyToolEffects(webSearchTool);
+      aliaTools.webScraper = copyToolEffects(webScraperTool);
       // The card tools ride the same grant: each one is the assistant reaching
       // the open internet on the reader's behalf, just at a named service
       // rather than at whatever a search turns up.
-      aliaTools.getWeather = getWeatherTool;
-      aliaTools.getMarketQuote = getMarketQuoteTool;
-      aliaTools.getFairCoin = getFairCoinTool;
+      aliaTools.getWeather = copyToolEffects(getWeatherTool);
+      aliaTools.getMarketQuote = copyToolEffects(getMarketQuoteTool);
+      aliaTools.getFairCoin = copyToolEffects(getFairCoinTool);
     }
 
     // A device can only be described when the surface knows one.
@@ -639,6 +677,7 @@ export class ToolPipeline {
       if (grants.allows('automation') && !nested && personPresent) {
         aliaTools.createAutomation = createAutomationTool(userId, agent, {
           ...(conversationId ? { conversationId } : {}),
+          approvalScope: opts.approvalGate?.descendantScope,
         });
       }
       // `web`, not a family of its own: what it does is read the open web, and
@@ -780,7 +819,7 @@ export class ToolPipeline {
             self: agent.mailbox && ownerIsPresent,
           };
     const oxyPersonAccountId = requesterAccountId;
-    const [mcpTools, oxyServiceTools, ownAgentTools] = await Promise.all([
+    const [cachedMcpTools, oxyServiceTools, ownAgentTools] = await Promise.all([
       actsForPerson && wants('mcp')
         ? buildMcpTools(userId, mcpSelection(mcpServerId, grants)).catch(bulkFailure('mcp'))
         : {},
@@ -838,6 +877,12 @@ export class ToolPipeline {
             : {}
         : {},
     ]);
+    const mcpTools: ToolSet = Object.fromEntries(
+      Object.entries(cachedMcpTools as ToolSet).map(([name, value]) => [
+        name,
+        copyToolEffects(value),
+      ]),
+    );
     // The three sources come from rows in no promised order. Sorted by name, the
     // tool list — which leads the request — is the same bytes turn after turn,
     // so a provider's prefix cache can serve it.
@@ -880,14 +925,11 @@ export class ToolPipeline {
       tools.searchAgents = createSearchAgentsTool(userId, surfaceApplicationId);
     }
 
-    /**
-     * 7. The runtime policy, LAST and over everything.
-     *
-     * The permission stubs and the threat detector are about what an agent may
-     * DO, so they run over the whole assembled set — MCP tools included — and
-     * only for a turn that has a runtime, which is where they have always run.
-     */
-    if (runtime) await applyRuntimePolicy(tools, runtime, new Set(Object.keys(mcpTools)));
+    // Gate every assembled server tool, including chat and unattended turns without
+    // session primitives. The threat and rollback policy keeps its runtime scope.
+    const mcpNames = new Set(Object.keys(mcpTools));
+    await declareCatalogEffects(tools);
+    if (runtime) await applyRuntimePolicy(tools, runtime, mcpNames);
 
     /**
      * 8. The budget, after the policy so every tool it can activate is already
@@ -918,6 +960,8 @@ export class ToolPipeline {
         inputBudgetBytes: requestInputBudgetBytes(inputLimits),
       }),
       toolNameMapping,
+      opts.approvalGate,
+      agent,
     );
   }
 }

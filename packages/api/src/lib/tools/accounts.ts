@@ -1,3 +1,4 @@
+import { bindApprovalTarget, declareToolEffect } from '../agent/tool-effects.js';
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import type { GemieAccountPlatform } from '@gemies/server/internal';
@@ -111,37 +112,50 @@ export async function buildAccountTools(scope: {
   };
 
   return {
-    listAccountChats: tool({
-      description: `The person's recent ${names} chats, on an account they let you use: names, chat ids, whether each is a group, unread counts and last-message previews.${limits}`,
-      inputSchema: z.object({ account }),
-      execute: ({ account: key }) =>
-        run('listAccountChats', async () => ({
-          chats: await listAccountChats(accountOf(key), scope.oxyUserId),
-        })),
-    }),
-    readAccountMessages: tool({
-      description: `Recent messages of one ${names} chat. Get its chat id from listAccountChats first.${limits}`,
-      inputSchema: z.object({
-        account,
-        chatId: z.string().min(1).describe('The chat id, from listAccountChats.'),
-        limit: z.number().int().min(1).max(50).optional().default(20),
+    listAccountChats: declareToolEffect(
+      tool({
+        description: `The person's recent ${names} chats, on an account they let you use: names, chat ids, whether each is a group, unread counts and last-message previews.${limits}`,
+        inputSchema: z.object({ account }),
+        execute: ({ account: key }) =>
+          run('listAccountChats', async () => ({
+            chats: await listAccountChats(accountOf(key), scope.oxyUserId),
+          })),
       }),
-      execute: ({ account: key, chatId, limit }) =>
-        run('readAccountMessages', async () => ({
-          messages: await readAccountMessages(accountOf(key), scope.oxyUserId, chatId, limit),
-        })),
-    }),
-    sendAccountMessage: tool({
-      description: `Send a message from the person's ${names}, as them. ONLY when the person asked for it, now or in a task or watch they set up. Get the chat id from listAccountChats first.${limits}`,
-      inputSchema: z.object({
-        account,
-        chatId: z.string().min(1).describe('The chat id, from listAccountChats.'),
-        text: z.string().min(1).describe('The message text to send'),
+      'read',
+    ),
+    readAccountMessages: declareToolEffect(
+      tool({
+        description: `Recent messages of one ${names} chat. Get its chat id from listAccountChats first.${limits}`,
+        inputSchema: z.object({
+          account,
+          chatId: z.string().min(1).describe('The chat id, from listAccountChats.'),
+          limit: z.number().int().min(1).max(50).optional().default(20),
+        }),
+        execute: ({ account: key, chatId, limit }) =>
+          run('readAccountMessages', async () => ({
+            messages: await readAccountMessages(accountOf(key), scope.oxyUserId, chatId, limit),
+          })),
       }),
-      execute: ({ account: key, chatId, text }) =>
-        run('sendAccountMessage', async () =>
-          sendAccountMessage(accountOf(key), scope.oxyUserId, chatId, text),
-        ),
-    }),
+      'read',
+    ),
+    sendAccountMessage: bindApprovalTarget(
+      declareToolEffect(
+        tool({
+          description: `Send a message from the person's ${names}, as them. ONLY when the person asked for it, now or in a task or watch they set up. Get the chat id from listAccountChats first.${limits}`,
+          inputSchema: z.object({
+            account,
+            chatId: z.string().min(1).describe('The chat id, from listAccountChats.'),
+            text: z.string().min(1).describe('The message text to send'),
+          }),
+          execute: ({ account: key, chatId, text }) =>
+            run('sendAccountMessage', async () =>
+              sendAccountMessage(accountOf(key), scope.oxyUserId, chatId, text),
+            ),
+        }),
+        'outgoing',
+        { connector: 'connected-account' },
+      ),
+      ({ account }) => String(accountOf(account as string)?.id ?? 'unavailable'),
+    ),
   };
 }

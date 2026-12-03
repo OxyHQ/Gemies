@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * The agent proposing that the next stretch of the thread start fresh.
  *
@@ -66,33 +67,36 @@ export const createSuggestNewConversationTool = (
   /** Per-turn, because the factory is called once per turn. See the file comment. */
   let suggested = false;
 
-  return tool({
-    description:
-      'Suggest continuing in a NEW conversation when the subject has clearly changed and the old context no longer helps. It only suggests; the person decides. At most once, and not while the current subject is still open.',
+  return declareToolEffect(
+    tool({
+      description:
+        'Suggest continuing in a NEW conversation when the subject has clearly changed and the old context no longer helps. It only suggests; the person decides. At most once, and not while the current subject is still open.',
 
-    inputSchema: z.object({
-      reason: z
-        .string()
-        .describe(
-          'One short sentence the person will read, saying why a fresh start would help — e.g. "we have moved from the migration to the billing bug".',
-        ),
-    }),
+      inputSchema: z.object({
+        reason: z
+          .string()
+          .describe(
+            'One short sentence the person will read, saying why a fresh start would help — e.g. "we have moved from the migration to the billing bug".',
+          ),
+      }),
 
-    execute: async ({ reason }) => {
-      if (suggested) {
+      execute: async ({ reason }) => {
+        if (suggested) {
+          return {
+            suggested: false,
+            message:
+              'A suggestion was already made this turn and the person can see it. Carry on with the answer.',
+          };
+        }
+        suggested = true;
+        emit({ eventVersion: 1, reason: reason.trim().slice(0, MAX_REASON) });
         return {
-          suggested: false,
+          suggested: true,
           message:
-            'A suggestion was already made this turn and the person can see it. Carry on with the answer.',
+            'The person has been shown the suggestion. Nothing has been created — they choose. Continue answering in this conversation.',
         };
-      }
-      suggested = true;
-      emit({ eventVersion: 1, reason: reason.trim().slice(0, MAX_REASON) });
-      return {
-        suggested: true,
-        message:
-          'The person has been shown the suggestion. Nothing has been created — they choose. Continue answering in this conversation.',
-      };
-    },
-  });
+      },
+    }),
+    'internal',
+  );
 };

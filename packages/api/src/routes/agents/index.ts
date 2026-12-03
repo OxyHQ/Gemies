@@ -1,3 +1,4 @@
+import actionApprovalSettingsRouter from './action-approval-settings.js';
 import { Router } from 'express';
 import crudRouter from './crud.js';
 import generateRouter from './generate.js';
@@ -42,6 +43,7 @@ router.use('/', primaryToolsRouter);
 router.use('/', inboxRouter);
 router.use('/', telegramBotRouter);
 router.use('/', channelBindingsRouter);
+router.use('/', actionApprovalSettingsRouter);
 
 // Session-specific routes (sessions/:sid/...) before parameterized /:id routes
 router.use('/', sessionsRouter);

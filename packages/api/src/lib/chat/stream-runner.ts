@@ -86,6 +86,8 @@ export interface StreamRunnerState {
 }
 
 export interface RunStreamParams<TOOLS extends ToolSet> {
+  isParked?: () => boolean;
+  pendingReply?: () => string | undefined;
   /** The active streaming provider attempt (`streamText(baseConfig)`). */
   result: { fullStream: AsyncIterable<TextStreamPart<TOOLS>> };
   res: Response;
@@ -226,11 +228,19 @@ export async function runStream<TOOLS extends ToolSet>(
   const relay = createReasoningRelay(res);
 
   /** The turn ended at a question card: the person's answer is the next message. */
-  const endedAtQuestion = () => toolInvocations.some((t) => t.toolName === ASK_USER_QUESTION_TOOL);
+  const endedAtCard = () =>
+    params.isParked?.() || toolInvocations.some((t) => t.toolName === ASK_USER_QUESTION_TOOL);
+
+  function writePendingReply() {
+    const pending = params.pendingReply?.();
+    if (pending === undefined) return false;
+    writeAnswerText(assistantResponse ? `\n\n${pending}` : pending);
+    return true;
+  }
 
   /** Runs the tools-disabled pass (`tool-synthesis.ts`); true when an answer was written. */
   const synthesizeCompletedToolResults = async (): Promise<boolean> => {
-    if (endedAtQuestion()) return false;
+    if (endedAtCard()) return false;
     const completed = toolInvocations.filter((t) => t.state === 'result');
     if (completed.length === 0 || res.writableEnded) return false;
     // The answer to the results is the reply's next paragraph, whatever came before it.
@@ -462,6 +472,10 @@ export async function runStream<TOOLS extends ToolSet>(
       }
     } else if (chunk.type === 'error') {
       log.v1.error({ err: chunk.error }, 'Error chunk received');
+      if (writePendingReply()) {
+        writeStopChunk(res, requestId, modelId);
+        break;
+      }
 
       // If no content streamed yet, throw to trigger provider fallback
       if (!state.hasStreamedContent) {
@@ -507,17 +521,19 @@ export async function runStream<TOOLS extends ToolSet>(
       if (tail) writeAnswerText(tail);
       log.v1.debug('Finish chunk received');
       sse.ensureHeaders();
-      if (chunk.finishReason === 'error') {
+      const pendingReplyWritten = writePendingReply();
+      if (chunk.finishReason === 'error' && !pendingReplyWritten) {
         // The adapter reports the cause as an `error` chunk first; this is the
         // closing frame of a failed stream and must never read as a finished turn.
         throw new Error('The inference stream finished with an error');
       }
       let finishReason: string = chunk.finishReason || 'stop';
+      if (pendingReplyWritten) finishReason = 'stop';
 
       // A normal, bounded agent loop can finish immediately after its last
       // tool result. That is progress without a response and needs one final
       // tools-disabled synthesis pass.
-      if (answerOwed && !endedAtQuestion() && toolInvocations.some((t) => t.state === 'result')) {
+      if (answerOwed && !endedAtCard() && toolInvocations.some((t) => t.state === 'result')) {
         log.v1.info(
           { toolResultCount: toolInvocations.filter((t) => t.state === 'result').length },
           'Stream finished after tool results without an answer; synthesizing without tools',

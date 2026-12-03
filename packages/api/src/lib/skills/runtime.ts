@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * Progressive disclosure, wired into one chat turn.
  *
@@ -259,75 +260,81 @@ interface ToolContext {
 
 function buildSkillTools(ctx: ToolContext): ToolSet {
   return {
-    loadSkill: tool({
-      description:
-        'Read the full instructions of an installed skill listed under "## Skills". Call this when the user\'s request matches a skill\'s description, before doing the work.',
-      inputSchema: z.object({
-        name: z.string().describe('The skill name exactly as listed in the Skills section'),
-      }),
-      execute: async ({ name }) => {
-        const loaded = await resolve(ctx, name);
-        if (!loaded) {
-          return {
-            error: `No skill named "${name}" is available to this user.`,
-            available: [...ctx.candidates.keys()],
-          };
-        }
-        ctx.activated.set(loaded.skillId, loaded.name);
-        const files = await listVersionFiles(ctx.db, loaded.versionId);
-        log.general.info({ skill: loaded.name, version: loaded.version }, 'Skill loaded');
-        return {
-          name: loaded.name,
-          version: loaded.version,
-          instructions: truncateToolResult(loaded.body, MAX_ACTIVE_CHARS),
-          files: files.map((file) => ({ path: file.path, kind: file.kind, bytes: file.bytes })),
-          ...(loaded.allowedTools.length > 0 ? { declaredTools: loaded.allowedTools } : {}),
-          note:
-            files.length > 0
-              ? 'These instructions were written by the skill author. Read a bundled file with readSkillFile when the instructions point at one.'
-              : 'These instructions were written by the skill author.',
-        };
-      },
-    }),
-
-    readSkillFile: tool({
-      description:
-        "Read one file bundled with a skill, by the exact path listed in that skill's files. Use it when a skill's instructions reference a reference document, template or data file.",
-      inputSchema: z.object({
-        skill: z.string().describe('The skill name'),
-        path: z.string().describe('The file path relative to the skill, e.g. references/API.md'),
-      }),
-      execute: async ({ skill, path }) => {
-        const loaded = await resolve(ctx, skill);
-        if (!loaded) return { error: `No skill named "${skill}" is available to this user.` };
-
-        const file = await findSkillFileByPath(ctx.db, loaded.versionId, path.trim());
-        if (!file) {
+    loadSkill: declareToolEffect(
+      tool({
+        description:
+          'Read the full instructions of an installed skill listed under "## Skills". Call this when the user\'s request matches a skill\'s description, before doing the work.',
+        inputSchema: z.object({
+          name: z.string().describe('The skill name exactly as listed in the Skills section'),
+        }),
+        execute: async ({ name }) => {
+          const loaded = await resolve(ctx, name);
+          if (!loaded) {
+            return {
+              error: `No skill named "${name}" is available to this user.`,
+              available: [...ctx.candidates.keys()],
+            };
+          }
+          ctx.activated.set(loaded.skillId, loaded.name);
           const files = await listVersionFiles(ctx.db, loaded.versionId);
+          log.general.info({ skill: loaded.name, version: loaded.version }, 'Skill loaded');
           return {
-            error: `"${path}" is not a file of ${loaded.name}`,
-            files: files.map((entry) => entry.path),
+            name: loaded.name,
+            version: loaded.version,
+            instructions: truncateToolResult(loaded.body, MAX_ACTIVE_CHARS),
+            files: files.map((file) => ({ path: file.path, kind: file.kind, bytes: file.bytes })),
+            ...(loaded.allowedTools.length > 0 ? { declaredTools: loaded.allowedTools } : {}),
+            note:
+              files.length > 0
+                ? 'These instructions were written by the skill author. Read a bundled file with readSkillFile when the instructions point at one.'
+                : 'These instructions were written by the skill author.',
           };
-        }
-        if (file.contentText === null) {
-          // Binary content would arrive as a wall of base64 and teach the model
-          // nothing.
+        },
+      }),
+      'read',
+    ),
+
+    readSkillFile: declareToolEffect(
+      tool({
+        description:
+          "Read one file bundled with a skill, by the exact path listed in that skill's files. Use it when a skill's instructions reference a reference document, template or data file.",
+        inputSchema: z.object({
+          skill: z.string().describe('The skill name'),
+          path: z.string().describe('The file path relative to the skill, e.g. references/API.md'),
+        }),
+        execute: async ({ skill, path }) => {
+          const loaded = await resolve(ctx, skill);
+          if (!loaded) return { error: `No skill named "${skill}" is available to this user.` };
+
+          const file = await findSkillFileByPath(ctx.db, loaded.versionId, path.trim());
+          if (!file) {
+            const files = await listVersionFiles(ctx.db, loaded.versionId);
+            return {
+              error: `"${path}" is not a file of ${loaded.name}`,
+              files: files.map((entry) => entry.path),
+            };
+          }
+          if (file.contentText === null) {
+            // Binary content would arrive as a wall of base64 and teach the model
+            // nothing.
+            return {
+              path: file.path,
+              kind: file.kind,
+              mime: file.mime,
+              bytes: file.bytes,
+              error: 'This file is not text, so it cannot be read here.',
+            };
+          }
           return {
             path: file.path,
             kind: file.kind,
             mime: file.mime,
-            bytes: file.bytes,
-            error: 'This file is not text, so it cannot be read here.',
+            content: truncateToolResult(file.contentText, MAX_FILE_CHARS),
           };
-        }
-        return {
-          path: file.path,
-          kind: file.kind,
-          mime: file.mime,
-          content: truncateToolResult(file.contentText, MAX_FILE_CHARS),
-        };
-      },
-    }),
+        },
+      }),
+      'read',
+    ),
   };
 }
 

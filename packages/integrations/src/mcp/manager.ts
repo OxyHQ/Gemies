@@ -478,6 +478,12 @@ async function discoverTools(client: Client): Promise<McpToolDefinition[]> {
     name: t.name,
     description: t.description ?? '',
     inputSchema: t.inputSchema ?? {},
+    ...(t.annotations?.readOnlyHint === undefined
+      ? {}
+      : { readOnlyHint: t.annotations.readOnlyHint }),
+    ...(t.annotations?.destructiveHint === undefined
+      ? {}
+      : { destructiveHint: t.annotations.destructiveHint }),
   }));
 }
 

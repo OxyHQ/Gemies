@@ -12,6 +12,8 @@ export interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
 }
 
 export interface McpResourceDefinition {

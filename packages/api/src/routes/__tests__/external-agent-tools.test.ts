@@ -60,9 +60,9 @@ const tools: ToolSet = {
     inputSchema: z.object({ word: z.string() }),
     execute: async ({ word }) => `echo ${word}`,
   }),
-  delete_file: tool({
-    description: 'Delete a file',
-    inputSchema: z.object({ path: z.string() }),
+  run_command: tool({
+    description: 'Run a shell command',
+    inputSchema: z.object({ command: z.string() }),
     execute: async () => state.deleted(),
   }),
   boom: tool({
@@ -149,9 +149,9 @@ describe('its tools', () => {
     const { tools: listed } = await client.listTools();
     expect(listed.map((t) => t.name).sort()).toEqual([
       'boom',
-      'delete_file',
       'echo',
       'getCurrentDate',
+      'run_command',
     ]);
     expect(listed.find((t) => t.name === 'echo')?.inputSchema).toMatchObject({
       type: 'object',
@@ -196,12 +196,15 @@ describe('its tools', () => {
 
   it('never runs what the governance blocks (R3), and records that it did not', async () => {
     const client = await connect();
-    const result = await client.callTool({ name: 'delete_file', arguments: { path: 'a.txt' } });
+    const result = await client.callTool({
+      name: 'run_command',
+      arguments: { command: 'rm -rf /workspace' },
+    });
     expect(result.isError).toBe(true);
     expect(state.deleted).not.toHaveBeenCalled();
     expect(state.record).toHaveBeenCalledWith(
       {},
-      expect.objectContaining({ toolName: 'delete_file', riskLevel: 'R3', outcome: 'blocked' }),
+      expect.objectContaining({ toolName: 'run_command', riskLevel: 'R3', outcome: 'blocked' }),
     );
     await client.close();
   });

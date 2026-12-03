@@ -605,6 +605,22 @@
     "searchThreadYou": "You",
     "searchThreadAgent": "Gemie",
     "backToLatest": "Back to the latest",
+    "actionApproval": {
+      "send": "Send",
+      "approve": "Approve",
+      "reject": "Reject",
+      "status": {
+        "pending": "Pending approval",
+        "approved": "Approved",
+        "executing": "Sending…",
+        "executed": "Completed",
+        "failed": "Failed",
+        "rejected": "Rejected",
+        "expired": "Expired"
+      },
+      "sent": "Sent",
+      "decisionFailed": "Your decision couldn’t be saved. Try again."
+    },
     "approval": {
       "allow": "Allow",
       "deny": "Deny",
@@ -1365,6 +1381,11 @@
     "editor": {
       "close": "Close",
       "lockedIdentity": "{{name}} is Oxy’s: who {{name}} is cannot be changed here. What you can do is link your own WhatsApp or Telegram, and {{name}} answers there for you.",
+      "approvals": {
+        "title": "Approvals",
+        "enabled": "Require approval for outgoing actions",
+        "description": "Review outgoing messages, publications and payments before this gemie sends them."
+      },
       "work": {
         "title": "Works on its own",
         "attention": "Inbox attention",

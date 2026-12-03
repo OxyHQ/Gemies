@@ -1,3 +1,4 @@
+import { actionApprovals } from '../schema/action-approvals.js';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
 import { uuidv7 } from '@oxy.so/db';
@@ -1149,11 +1150,17 @@ export async function findAutomationRunById(db: Executor, runId: string) {
  * stage, no session — so it is addressed by its own id. A terminal run is left
  * as it is: a retried job must not reopen a run that already settled.
  */
+function noParkedRoutineApproval() {
+  return sql`not exists (select 1 from ${actionApprovals}
+    where ${actionApprovals.origin} = 'routine' and ${actionApprovals.originId} = ${automationRuns.id}
+    and ${actionApprovals.resumedAt} is null)`;
+}
+
 export async function markAliaAutomationRun(
   db: ApiDatabase,
   runId: string,
   status: 'running' | 'succeeded' | 'failed',
-  options: { leaseMs?: number } = {},
+  options: { leaseMs?: number; approvalId?: string } = {},
 ): Promise<boolean> {
   const open = ['planned', 'running'];
   return db.transaction(async (transaction) => {
@@ -1175,6 +1182,16 @@ export async function markAliaAutomationRun(
           eq(automationRuns.id, runId),
           eq(automationRuns.selectedActorType, 'alia'),
           inArray(automationRuns.status, open),
+          status !== 'running'
+            ? undefined
+            : options.approvalId === undefined
+              ? noParkedRoutineApproval()
+              : sql`exists (select 1 from ${actionApprovals}
+              where ${actionApprovals.id} = ${options.approvalId}
+                and ${actionApprovals.origin} = 'routine'
+                and ${actionApprovals.originId} = ${automationRuns.id}
+                and ${actionApprovals.status} not in ('pending', 'executing')
+                and ${actionApprovals.resumedAt} is null)`,
         ),
       )
       .returning({ id: automationRuns.id });
@@ -1217,6 +1234,7 @@ export interface AbandonedAliaRun {
 function abandonedAliaRunPredicate(now: Date, plannedBefore: Date) {
   return and(
     eq(automationRuns.selectedActorType, 'alia'),
+    noParkedRoutineApproval(),
     or(
       and(
         eq(automationRuns.status, 'running'),

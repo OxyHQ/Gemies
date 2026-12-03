@@ -18,6 +18,8 @@ export const queryKeys = {
     detail: (idOrName: string) => ['skills', 'detail', idOrName] as const,
   },
   agents: {
+    actionApprovals: (id: string, owner: string | undefined) =>
+      ['agents', 'actionApprovals', id, owner] as const,
     /** The coding-agent CLIs the person connected (Settings > External agents), with presence. */
     external: ['agents', 'external'] as const,
     /** The folders an external agent's sessions worked in, newest first (ADR 0043). */

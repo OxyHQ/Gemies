@@ -210,9 +210,11 @@ Standard OpenAI-compatible chunks are emitted beside Alia product events. The
 inference contract. Active event families include plan previews, reasoning, tool results, delegated-agent output, agent-session state,
 titles and research progress.
 
-There are no approval events on either transport: no agent asks for approval
-(ADR 0020 §3). A tool effect runs under the actor's Oxy authority, or Oxy refuses
-it and the model is told `oxy_app_unavailable`.
+When the owner enables action approvals for a gemie, a gated tool returns `awaiting_approval` and an approval ID through the
+existing `alia.tool_result` event. The tool phase ends there. The SDK reads the
+draft and its decision from the owner-only approval API and refreshes the card
+on conversation changes. A worker continues the turn with the recorded
+outcome. See [ADR 0044](./adr/0044-action-approvals.md).
 
 ### Reading the stream from a server: `@gemies/server`
 

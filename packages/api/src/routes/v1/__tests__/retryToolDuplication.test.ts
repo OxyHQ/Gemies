@@ -163,15 +163,21 @@ function scriptFor(offeredTools: boolean): ReadableStream<Record<string, unknown
 }
 
 /** The one tool the model calls, counted at its own executor. */
-vi.mock('../../../lib/tools/web-search.js', () => ({
-  webSearchTool: {
-    description: 'search the web',
-    execute: vi.fn(async () => {
-      H.state.toolRuns += 1;
-      return { results: [{ url: 'https://example.test/a', title: 'A', snippet: 'first' }] };
-    }),
-  },
-}));
+vi.mock('../../../lib/tools/web-search.js', async () => {
+  const { declareToolEffect } = await import('../../../lib/agent/tool-effects.js');
+  return {
+    webSearchTool: declareToolEffect(
+      {
+        description: 'search the web',
+        execute: vi.fn(async () => {
+          H.state.toolRuns += 1;
+          return { results: [{ url: 'https://example.test/a', title: 'A', snippet: 'first' }] };
+        }),
+      },
+      'read',
+    ),
+  };
+});
 
 vi.mock('../../../lib/credits-manager.js', () => ({
   reserveCredits: vi.fn(async () => ({

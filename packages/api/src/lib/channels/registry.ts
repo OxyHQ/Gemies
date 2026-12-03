@@ -1,4 +1,4 @@
-import type { ChannelPlugin, ChannelId } from './types.js';
+import type { ChannelPlugin } from './types.js';
 
 const channels: ChannelPlugin[] = [];
 
@@ -11,7 +11,7 @@ export function registerChannel(plugin: ChannelPlugin): void {
   }
 }
 
-export function getChannel(id: ChannelId): ChannelPlugin | undefined {
+export function getChannel(id: string): ChannelPlugin | undefined {
   return channels.find((c) => c.id === id);
 }
 

@@ -1,3 +1,4 @@
+import type { ApprovalScope } from '../../domain/action-approval.js';
 import { randomUUID } from 'node:crypto';
 import { reserveBackgroundProductCredits } from '../product-credit-access';
 /**
@@ -148,6 +149,8 @@ export async function startAgentSession(input: {
    * `goalId: null` and never moved the goal to `candidate`.
    */
   readonly threadId?: string;
+  readonly conversationId?: string;
+  readonly approvalScope?: ApprovalScope;
   readonly goalId?: string;
 }): Promise<AgentSessionHandoff> {
   const { agent, userId, task, origin } = input;
@@ -203,6 +206,8 @@ export async function startAgentSession(input: {
       task,
       status: 'queued',
       depth: input.depth ?? 0,
+      conversationId: input.conversationId,
+      approvalScope: input.approvalScope,
       creditReservation: reservation,
       ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
       ...(input.goalId === undefined ? {} : { goalId: input.goalId }),

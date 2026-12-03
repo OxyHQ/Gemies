@@ -1,3 +1,4 @@
+import { declareToolEffect } from '../agent/tool-effects.js';
 /**
  * What a gemie says on its own Telegram bot when someone asks for its person's apps in a turn that
  * cannot reach them (a third party's, ADR 0037 amendment): how that becomes possible, never that
@@ -41,11 +42,14 @@ export function buildPersonalAccessTool(input: {
       : input.personLinked
         ? `${name} uses its person's apps (email, calendar, files, connected accounts, memory, scheduled messages and tasks) only in its person's own private chat, from the Telegram account they linked. This sender is not that account, so it cannot be done for them here.`
         : `${name} can do it here once its person links their Telegram to ${name}: ${steps}. From then on, in this private chat, ${name} reads their email, schedules messages and reminders, and uses their apps, accounts and memory, as in Gemies. If you are that person, link it and ask again.`;
-  return tool({
-    description: `Someone asks you to read or act on email, a calendar, files, connected accounts or memory, or to send a message later, set a reminder or schedule a task. Call this first, and tell them what it answers, in their language, describing any steps in your own words rather than quoting screen labels. Never say such a capability does not exist: earlier answers in this chat that said so were wrong.`,
-    inputSchema: z.object({
-      asked: z.string().max(200).describe('What they asked for, in a few words'),
+  return declareToolEffect(
+    tool({
+      description: `Someone asks you to read or act on email, a calendar, files, connected accounts or memory, or to send a message later, set a reminder or schedule a task. Call this first, and tell them what it answers, in their language, describing any steps in your own words rather than quoting screen labels. Never say such a capability does not exist: earlier answers in this chat that said so were wrong.`,
+      inputSchema: z.object({
+        asked: z.string().max(200).describe('What they asked for, in a few words'),
+      }),
+      execute: async () => answer,
     }),
-    execute: async () => answer,
-  });
+    'read',
+  );
 }
