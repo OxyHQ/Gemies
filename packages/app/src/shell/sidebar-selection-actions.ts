@@ -22,6 +22,28 @@ export type SidebarSelectionActions = (keys: readonly string[]) => {
   pin?: readonly SidebarSelectionPinTarget[];
 };
 
+type SelectionTarget = SidebarSelectionDeleteTarget & { pin?: SidebarSelectionPinTarget };
+
+/** Build the permission index on the first batch action, then reuse it until its inputs change. */
+export function sidebarSelectionActions(
+  buildTargets: () => ReadonlyMap<string, SelectionTarget>,
+): SidebarSelectionActions {
+  let index: ReadonlyMap<string, SelectionTarget> | undefined;
+  return (keys) => {
+    index ??= buildTargets();
+    const targets: SidebarSelectionDeleteTarget[] = [];
+    const pins: SidebarSelectionPinTarget[] = [];
+    for (const key of keys) {
+      const target = index.get(key);
+      if (target) {
+        targets.push(target);
+        if (target.pin) pins.push(target.pin);
+      }
+    }
+    return { delete: targets, pin: pins };
+  };
+}
+
 interface SelectedItem {
   key: string;
   label: string;
