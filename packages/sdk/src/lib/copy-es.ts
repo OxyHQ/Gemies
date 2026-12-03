@@ -74,6 +74,8 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'chat.bloom.taskStopped': 'No terminó',
   'chat.bloom.visited': 'Visitó',
   'chat.bloom.writingFile': 'Escribiendo',
+  'chat.poll.hint': 'Selecciona una opción',
+  'chat.poll.count': { zero: 'Sin votos', one: '1 voto', other: '{{count}} votos' },
   'chat.poll.removeVote': 'Retirar mi voto',
   'chat.poll.voteFailed': 'No se ha podido guardar tu voto. Inténtalo de nuevo.',
   'chat.contact.call': 'Llamar',

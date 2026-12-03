@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import type { ChatPollCardProps } from './ChatPollFallback';
 import type { ChatLocationCardProps } from './ChatLocationFallback';
 
 export interface MessageBubbleGroupProps {
@@ -19,7 +20,11 @@ export interface MessageBubbleGroupProps {
 }
 
 type Surface = ComponentType<MessageBubbleGroupProps>;
-type Views = { MessageBubbleGroup: Surface; ChatLocation?: ComponentType<ChatLocationCardProps> };
+type Views = {
+  MessageBubbleGroup: Surface;
+  ChatLocation?: ComponentType<ChatLocationCardProps>;
+  ChatPoll?: ComponentType<ChatPollCardProps>;
+};
 
 /** Shared with the composer, so loading either surface prepares both for the next conversation. */
 export function createBubbleGroupSource<T extends Views>(fetchViews: () => Promise<T>) {

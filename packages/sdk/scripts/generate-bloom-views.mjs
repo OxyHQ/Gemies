@@ -20,6 +20,7 @@ const entries = [
     'MessageBubbleGroup/MessageBubbleGroup',
     'components/thread/MessageBubbleGroupDOM',
   ],
+  ['ChatPoll, ChatPollChoice', 'ChatAttachments/ChatPoll', 'components/thread/ChatPollDOM', false],
   ['ChatLocation', 'ChatAttachments/ChatLocation', 'components/thread/ChatLocationDOM'],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
@@ -29,7 +30,7 @@ const entries = [
   ],
 ];
 
-for (const [name, source, destination] of entries) {
+for (const [name, source, destination, reactExports = true] of entries) {
   const output = new URL(`../src/${destination}.generated.js`, import.meta.url);
   const build = await Bun.build({
     entrypoints: [entry],
@@ -55,7 +56,7 @@ for (const [name, source, destination] of entries) {
               root,
               platform: 'web',
               renderer: 'dom',
-              reactExports: true,
+              reactExports,
             }).code,
             loader: 'ts',
           }));
