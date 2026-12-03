@@ -20,7 +20,7 @@
         "backgroundColor": "#004403"
       },
       "googleServicesFile": "./google-services.json",
-      "predictiveBackGestureEnabled": false,
+      "predictiveBackGestureEnabled": true,
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS",
         "android.permission.WRITE_CALENDAR"
