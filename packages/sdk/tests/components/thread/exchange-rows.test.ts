@@ -43,9 +43,13 @@ it('uses the same segment addresses for the author, its consecutive bubbles and 
     text: 'One more thing.',
   });
   expect(transcript?.authors.size).toBe(1);
+  expect(transcript?.rows.map((row) => row.canCopy)).toEqual([false, true, true]);
+  expect(transcript?.copyByRow.get('["turn-one",1]')).toBe(first.content);
+  expect(transcript?.copyByRow.has('["turn-one",0]')).toBe(false);
 });
 it.each<Partial<Message>>([
   { content: '**Bold text**' },
+  { agentInfo: undefined },
   { content: '# Heading' },
   { content: '😊' },
   { content: 'https://oxy.so' },

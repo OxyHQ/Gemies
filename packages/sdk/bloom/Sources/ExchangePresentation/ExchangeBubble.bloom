@@ -8,6 +8,7 @@ public struct ExchangeRow: Codable, Identifiable {
   let authorId: String
   let mine: Bool
   let continues: Bool
+  let canCopy: Bool
   let quote: String
   let quoteId: String
 }

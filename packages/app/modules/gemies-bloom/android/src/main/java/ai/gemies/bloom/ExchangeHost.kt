@@ -29,9 +29,12 @@ import so.oxy.bloom.AvatarSurface
 import so.oxy.bloom.ui.BloomThemeProvider
 import so.oxy.bloom.ui.parseThemeColors
 
-private class ExchangeEvent(surface: Int, viewId: Int, private val data: WritableMap) : Event<ExchangeEvent>(surface, viewId) {
+private class ExchangeEvent(surface: Int, viewId: Int, private val data: WritableMap) :
+    Event<ExchangeEvent>(surface, viewId) {
     override fun getEventName() = "topExchangeIntent"
+
     override fun getEventData() = data
+
     override fun canCoalesce() = false
 }
 
@@ -58,11 +61,15 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
     private fun emit(name: String, id: String = "", position: ReadingPosition? = null) {
         if (!react.hasActiveReactInstance()) return
         val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(react, this.id) ?: return
-        val data = Arguments.createMap().apply {
-            putString("name", name)
-            putString("id", id)
-            position?.let { putInt("offset", it.offset); putBoolean("atEnd", it.atEnd) }
-        }
+        val data =
+            Arguments.createMap().apply {
+                putString("name", name)
+                putString("id", id)
+                position?.let {
+                    putInt("offset", it.offset)
+                    putBoolean("atEnd", it.atEnd)
+                }
+            }
         dispatcher.dispatchEvent(ExchangeEvent(UIManagerHelper.getSurfaceId(this), this.id, data))
     }
 
@@ -74,12 +81,16 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
             val id = keys.nextKey()
             val data = value.getMap(id) ?: continue
             val key = data.getString("key") ?: continue
-            val portrait = known[key] ?: result.values.firstOrNull { it.key == key } ?: Portrait(key, data.getBoolean("canLoop")).also { entry ->
-                val frame = data.getMap("firstFrame")
-                if (frame != null) AvatarLoops.prepareFrame(AvatarSurface.tracksOf(frame)) { loaded ->
-                    if (loaded == null) emit("unsupported") else entry.still = loaded
-                }
-            }
+            val portrait =
+                known[key]
+                    ?: result.values.firstOrNull { it.key == key }
+                    ?: Portrait(key, data.getBoolean("canLoop")).also { entry ->
+                        val frame = data.getMap("firstFrame")
+                        if (frame != null)
+                            AvatarLoops.prepareFrame(AvatarSurface.tracksOf(frame)) { loaded ->
+                                if (loaded == null) emit("unsupported") else entry.still = loaded
+                            }
+                    }
             result[id] = portrait
         }
         portraits = result
@@ -89,7 +100,10 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
         val key = value?.getString("key") ?: return
         val entry = portraits.values.firstOrNull { it.key == key } ?: return
         val tracks = value.getMap("tracks")
-        if (tracks == null) { emit("unsupported"); return }
+        if (tracks == null) {
+            emit("unsupported")
+            return
+        }
         AvatarLoops.put(context, key, AvatarSurface.tracksOf(tracks)) { loaded ->
             if (loaded == null) emit("unsupported") else entry.loop = loaded
         }
@@ -98,14 +112,16 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
     @Composable
     private fun PortraitArt(entry: Portrait?) {
         if (entry == null) return
-        if (!still && entry.moving) LaunchedEffect(entry) {
-            if (!entry.requested && entry.loop == null) {
-                entry.requested = true
-                AvatarLoops.get(context, entry.key) { cached ->
-                    if (cached != null) entry.loop = cached else if (isAttachedToWindow && entry.requested) emit("needLoop", entry.key)
+        if (!still && entry.moving)
+            LaunchedEffect(entry) {
+                if (!entry.requested && entry.loop == null) {
+                    entry.requested = true
+                    AvatarLoops.get(context, entry.key) { cached ->
+                        if (cached != null) entry.loop = cached
+                        else if (isAttachedToWindow && entry.requested) emit("needLoop", entry.key)
+                    }
                 }
             }
-        }
         DisposableEffect(entry, still) {
             entry.viewers++
             onDispose {
@@ -123,64 +139,140 @@ internal class ExchangeHost(private val react: ThemedReactContext) : AbstractCom
         val density = LocalDensity.current.density
         val painter = remember(density) { AvatarLoopPainter(density) }
         var frame by remember(displayed) { mutableIntStateOf(0) }
-        if (active != null) LaunchedEffect(active) {
-            while (true) withFrameNanos { now -> frame = active.index(((now - entry.epoch).coerceAtLeast(0L)) / 1e9) }
+        if (active != null)
+            LaunchedEffect(active) {
+                while (true) withFrameNanos { now ->
+                    frame = active.index(((now - entry.epoch).coerceAtLeast(0L)) / 1e9)
+                }
+            }
+        Canvas(Modifier.size(20.dp)) {
+            drawIntoCanvas {
+                painter.draw(it.nativeCanvas, displayed, frame, size.width, size.height)
+            }
         }
-        Canvas(Modifier.size(20.dp)) { drawIntoCanvas { painter.draw(it.nativeCanvas, displayed, frame, size.width, size.height) } }
     }
 
     @Composable
     override fun Content() {
         val input = suppliedRows
-        val rows by produceState(emptyList<ExchangeRow>(), input) {
-            if (input == null) return@produceState
-            value = withContext(Dispatchers.Default) {
-                List(input.size()) { index ->
-                    if (index % 32 == 0) ensureActive()
-                    val item = requireNotNull(input.getMap(index))
-                    ExchangeRow(requireNotNull(item.getString("id")), requireNotNull(item.getString("text")),
-                        item.getString("day").orEmpty(), item.getString("author").orEmpty(), item.getString("authorId").orEmpty(),
-                        item.getBoolean("mine"), item.getBoolean("continues"), item.getString("quote").orEmpty(), item.getString("quoteId").orEmpty())
-                }
+        val rows by
+            produceState(emptyList<ExchangeRow>(), input) {
+                if (input == null) return@produceState
+                value =
+                    withContext(Dispatchers.Default) {
+                        List(input.size()) { index ->
+                            if (index % 32 == 0) ensureActive()
+                            val item = requireNotNull(input.getMap(index))
+                            ExchangeRow(
+                                requireNotNull(item.getString("id")),
+                                requireNotNull(item.getString("text")),
+                                item.getString("day").orEmpty(),
+                                item.getString("author").orEmpty(),
+                                item.getString("authorId").orEmpty(),
+                                item.getBoolean("mine"),
+                                item.getBoolean("continues"),
+                                item.getBoolean("canCopy"),
+                                item.getString("quote").orEmpty(),
+                                item.getString("quoteId").orEmpty(),
+                            )
+                        }
+                    }
             }
-        }
         val authors = portraits
         // Showing the row requires the character's real first frame, including on a clean install.
         if (authors.values.any { it.still == null }) return
         BloomThemeProvider(dark = dark, colors = colors) {
-            ExchangeViewport(rows, selected, labels, initial, canOpenAuthor,
-                onAuthor = { emit("author", it) }, onCopy = { emit("copy", it) }, onSelect = { emit("select", it) },
-                onPosition = { emit("position", it.id, it) }, avatar = { PortraitArt(authors[it]) }, modifier = Modifier.fillMaxSize())
+            ExchangeViewport(
+                rows,
+                selected,
+                labels,
+                initial,
+                canOpenAuthor,
+                onAuthor = { emit("author", it) },
+                onCopy = { emit("copy", it) },
+                onSelect = { emit("select", it) },
+                onPosition = { emit("position", it.id, it) },
+                avatar = { PortraitArt(authors[it]) },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
 
 internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
     override fun getName() = "GemiesExchangeViewport"
+
     override fun createViewInstance(react: ThemedReactContext) = ExchangeHost(react)
+
     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
         mutableMapOf("topExchangeIntent" to mapOf("registrationName" to "onExchangeIntent"))
-    @ReactProp(name = "rows") fun rows(view: ExchangeHost, value: ReadableArray?) { view.suppliedRows = value }
-    @ReactProp(name = "portraits") fun portraits(view: ExchangeHost, value: ReadableMap?) = view.setPortraits(value)
+
+    @ReactProp(name = "rows")
+    fun rows(view: ExchangeHost, value: ReadableArray?) {
+        view.suppliedRows = value
+    }
+
+    @ReactProp(name = "portraits")
+    fun portraits(view: ExchangeHost, value: ReadableMap?) = view.setPortraits(value)
+
     override fun getCommandsMap() = mapOf("registerAvatarLoop" to 1)
+
     @Deprecated("Fabric dispatches named commands")
     override fun receiveCommand(root: ExchangeHost, commandId: Int, args: ReadableArray?) {
-        if (commandId == 1) root.acceptLoop(args?.getMap(0)) else super.receiveCommand(root, commandId, args)
+        if (commandId == 1) root.acceptLoop(args?.getMap(0))
+        else super.receiveCommand(root, commandId, args)
     }
+
     override fun receiveCommand(root: ExchangeHost, commandId: String, args: ReadableArray?) {
-        if (commandId == "registerAvatarLoop" || commandId == "1") root.acceptLoop(args?.getMap(0)) else super.receiveCommand(root, commandId, args)
+        if (commandId == "registerAvatarLoop" || commandId == "1") root.acceptLoop(args?.getMap(0))
+        else super.receiveCommand(root, commandId, args)
     }
-    @ReactProp(name = "selectedIds") fun selected(view: ExchangeHost, value: ReadableArray?) {
-        view.selected = value?.let { List(it.size()) { index -> it.getString(index).orEmpty() }.toSet() }.orEmpty()
+
+    @ReactProp(name = "selectedIds")
+    fun selected(view: ExchangeHost, value: ReadableArray?) {
+        view.selected =
+            value
+                ?.let { List(it.size()) { index -> it.getString(index).orEmpty() }.toSet() }
+                .orEmpty()
     }
-    @ReactProp(name = "labels") fun labels(view: ExchangeHost, value: ReadableMap?) {
-        if (value != null) view.labels = ExchangeLabels(value.getString("actions").orEmpty(), value.getString("copy").orEmpty(), value.getString("select").orEmpty(), value.getString("preview").orEmpty())
+
+    @ReactProp(name = "labels")
+    fun labels(view: ExchangeHost, value: ReadableMap?) {
+        if (value != null)
+            view.labels =
+                ExchangeLabels(
+                    value.getString("actions").orEmpty(),
+                    value.getString("copy").orEmpty(),
+                    value.getString("select").orEmpty(),
+                    value.getString("preview").orEmpty(),
+                )
     }
-    @ReactProp(name = "canOpenAuthor") fun canOpenAuthor(view: ExchangeHost, value: Boolean) { view.canOpenAuthor = value }
-    @ReactProp(name = "reducedMotion") fun reducedMotion(view: ExchangeHost, value: Boolean) { view.still = value }
-    @ReactProp(name = "dark") fun dark(view: ExchangeHost, value: Boolean) { view.dark = value }
-    @ReactProp(name = "themeColors") fun colors(view: ExchangeHost, value: String?) { view.colors = parseThemeColors(value) }
-    @ReactProp(name = "initialPosition") fun initial(view: ExchangeHost, value: ReadableMap?) {
-        view.initial = value?.getString("id")?.let { id -> ReadingPosition(id, value.getInt("offset"), value.getBoolean("atEnd")) }
+
+    @ReactProp(name = "canOpenAuthor")
+    fun canOpenAuthor(view: ExchangeHost, value: Boolean) {
+        view.canOpenAuthor = value
+    }
+
+    @ReactProp(name = "reducedMotion")
+    fun reducedMotion(view: ExchangeHost, value: Boolean) {
+        view.still = value
+    }
+
+    @ReactProp(name = "dark")
+    fun dark(view: ExchangeHost, value: Boolean) {
+        view.dark = value
+    }
+
+    @ReactProp(name = "themeColors")
+    fun colors(view: ExchangeHost, value: String?) {
+        view.colors = parseThemeColors(value)
+    }
+
+    @ReactProp(name = "initialPosition")
+    fun initial(view: ExchangeHost, value: ReadableMap?) {
+        view.initial =
+            value?.getString("id")?.let { id ->
+                ReadingPosition(id, value.getInt("offset"), value.getBoolean("atEnd"))
+            }
     }
 }

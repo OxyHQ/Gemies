@@ -13,6 +13,7 @@ export interface ExchangeRowData {
   authorId: string;
   mine: boolean;
   continues: boolean;
+  canCopy: boolean;
   quote: string;
   quoteId: string;
 }
@@ -34,12 +35,14 @@ function plainSegment(text: string, mine: boolean): boolean {
 export function textExchange(messages: readonly Message[], dates: ReadonlyMap<string, string>) {
   const rows: ExchangeRowData[] = [];
   const parts = new Map<string, BubblePart>();
+  const copyByRow = new Map<string, string>();
   const authors = new Map<string, NonNullable<Message['agentInfo']>>();
   let previous: Message | undefined;
   for (const message of messages) {
     const { agentInfo, id, role } = message;
     if (
       role === 'system' ||
+      (role === 'assistant' && !agentInfo) ||
       typeof message.content !== 'string' ||
       message.isStreaming ||
       message.thinking ||
@@ -57,7 +60,8 @@ export function textExchange(messages: readonly Message[], dates: ReadonlyMap<st
     const mine = role === 'user';
     const question = mine ? questionParts(message) : undefined;
     if (question?.diffComments.length) return null;
-    const texts = question ? [question.text] : replyBubbleTexts(messageText(message));
+    const body = question?.text ?? messageText(message);
+    const texts = question ? [body] : replyBubbleTexts(body);
     if (!texts.length) return null;
     const day = dates.get(id) ?? '';
     const continues =
@@ -71,6 +75,8 @@ export function textExchange(messages: readonly Message[], dates: ReadonlyMap<st
       const key = selectionKey(part);
       if (parts.has(key)) return null;
       parts.set(key, part);
+      const canCopy = index === texts.length - 1;
+      if (canCopy) copyByRow.set(key, body);
       rows.push({
         id: key,
         text,
@@ -79,11 +85,12 @@ export function textExchange(messages: readonly Message[], dates: ReadonlyMap<st
         authorId: agentInfo?.id ?? '',
         mine,
         continues: index > 0 || continues,
+        canCopy,
         quote: '',
         quoteId: '',
       });
     }
     previous = message;
   }
-  return { rows, parts, authors };
+  return { rows, parts, authors, copyByRow };
 }

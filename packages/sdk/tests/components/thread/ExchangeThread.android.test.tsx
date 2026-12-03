@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   selection: new Map(),
 }));
-vi.hoisted(() => vi.stubGlobal('__DEV__', true));
+vi.hoisted(() => vi.stubEnv('EXPO_PUBLIC_ALIA_FIXTURES', '1'));
 vi.mock('react-native', () => ({
   requireNativeComponent: () => 'NativeExchangeHost',
   findNodeHandle: () => 7,

@@ -44,7 +44,7 @@ interface HostProps extends ViewProps {
 // The development build compares the two renderers on an actual exchange before promoting it.
 type ExchangeHostComponent = ReturnType<typeof requireNativeComponent<HostProps>>;
 const Viewport =
-  (__DEV__ || process.env.EXPO_PUBLIC_ALIA_FIXTURES === '1') &&
+  process.env.EXPO_PUBLIC_ALIA_FIXTURES === '1' &&
   UIManager.hasViewManagerConfig('GemiesExchangeViewport')
     ? requireNativeComponent<HostProps>('GemiesExchangeViewport')
     : null;
@@ -68,7 +68,7 @@ function CompiledExchange({
   const selection = useMessageSelectionContext();
   const [fallback, setFallback] = useState(false);
   const view = useRef<ComponentRef<typeof Viewport>>(null);
-  const position = useRef<Position | undefined>(undefined);
+  const position = useRef<(Position & { messageId: string }) | undefined>(undefined);
   const jobs = useRef(new Map<string, AbortController>()).current;
   const data = useMemo(
     () =>
@@ -157,18 +157,27 @@ function CompiledExchange({
   const intent = useCallback(
     ({ nativeEvent: event }: NativeSyntheticEvent<Intent>) => {
       const { id, name } = event;
+      const part = data?.parts.get(id);
       if (
+        part &&
         name === 'position' &&
         typeof event.offset === 'number' &&
         typeof event.atEnd === 'boolean'
       )
-        position.current = { id, offset: event.offset, atEnd: event.atEnd };
+        position.current = {
+          id,
+          offset: event.offset,
+          atEnd: event.atEnd,
+          messageId: part.messageId,
+        };
       if (name === 'unsupported') {
         setFallback(true);
         return;
       }
-      const part = data?.parts.get(id);
-      if (name === 'copy' && part) void copyText(part.text, t);
+      if (name === 'copy') {
+        const wholeTurn = data?.copyByRow.get(id);
+        if (wholeTurn) void copyText(wholeTurn, t);
+      }
       if (name === 'select' && part) selection?.toggle(part);
       const author = data?.authors.get(id);
       if (name === 'author' && author) openAuthor?.({ id, handle: author.handle });
@@ -206,8 +215,12 @@ function CompiledExchange({
 
   if (!selection || fallback || data === null) {
     const saved = position.current;
-    const first: unknown = saved && !saved.atEnd ? JSON.parse(saved.id)[0] : undefined;
-    return <GemieThread {...props} focusCursor={typeof first === 'string' ? first : undefined} />;
+    return (
+      <GemieThread
+        {...props}
+        focusCursor={saved && !saved.atEnd ? saved.messageId : props.focusCursor}
+      />
+    );
   }
   if (!data.rows.length) return <GemieThread {...props} />;
   if (descriptors?.recipes !== recipes)
