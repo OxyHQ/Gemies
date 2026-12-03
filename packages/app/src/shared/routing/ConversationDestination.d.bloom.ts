@@ -5,6 +5,9 @@ export interface ConversationAddress {
 export type ConversationDestination = "direct" | "group" | "exchange" | "loading";
 export declare const ConversationDestination: { readonly direct: "direct"; readonly group: "group"; readonly exchange: "exchange"; readonly loading: "loading" };
 export declare function conversationDestination(conversation: ConversationAddress | undefined | null, waitForRecord?: boolean): ConversationDestination;
+export type ChatLink = "handle" | "agent" | "saved" | "publicProfile" | "editHandle" | "editAgent";
+export declare const ChatLink: { readonly handle: "handle"; readonly agent: "agent"; readonly saved: "saved"; readonly publicProfile: "publicProfile"; readonly editHandle: "editHandle"; readonly editAgent: "editAgent" };
+export declare function chatLinkPath(link: ChatLink, segment: string): string;
 export type ChatPathKind = "home" | "handle" | "agent" | "conversation" | "other";
 export declare const ChatPathKind: { readonly home: "home"; readonly handle: "handle"; readonly agent: "agent"; readonly conversation: "conversation"; readonly other: "other" };
 export interface ChatPath {
