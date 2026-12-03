@@ -176,9 +176,17 @@ struct ExchangeCollection: UIViewControllerRepresentable {
     reader?.position(value)
   }
 
-  private func requestOlderIfNeeded() {
-    guard let snapshot, let cursor = snapshot.oldestPageKey, cursor != oldestRequested,
-          collection.indexPathsForVisibleItems.contains(where: { $0.item >= max(0, snapshot.rows.count - 4) }) else { return }
+  // During a restore or first layout UIKit can display a cell after the diff completion
+  // and without a further scroll callback. Its index is authoritative at willDisplay time.
+  func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+    requestOlderIfNeeded(visibleIndex: indexPath.item)
+  }
+
+  private func requestOlderIfNeeded(visibleIndex: Int? = nil) {
+    guard let snapshot, let cursor = snapshot.oldestPageKey, cursor != oldestRequested else { return }
+    let firstPage = max(0, snapshot.rows.count - 4)
+    let oldestVisible = visibleIndex ?? collection.indexPathsForVisibleItems.map(\.item).max() ?? -1
+    guard oldestVisible >= firstPage else { return }
     oldestRequested = cursor
     reader?.send("older", id: cursor)
   }

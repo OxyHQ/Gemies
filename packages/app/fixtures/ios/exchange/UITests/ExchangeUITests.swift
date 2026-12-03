@@ -32,7 +32,8 @@ final class ExchangeUITests: XCTestCase {
     XCTAssertTrue(anchor.isHittable)
     let before = anchor.frame.midY
     let button = app.buttons["Older page"]
-    XCTAssertTrue(button.isEnabled)
+    let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: button)
+    wait(for: [enabled], timeout: 5)
     button.tap()
     let updated = app.staticTexts["exchange-text-m0"]
     let applied = expectation(for: NSPredicate(format: "label == %@", "Page received"), evaluatedWith: updated)
