@@ -467,7 +467,9 @@ jobs:
         run: bun run --filter @gemies/sdk typecheck
 
       - name: Check compiled Bloom web views
-        run: bun run --filter @gemies/sdk check:bloom-dom
+        run: |
+          bun run --filter @gemies/sdk check:bloom-dom
+          bun run --filter @alia/app check:bloom-dom
 
       - name: Test SDK streaming contract
         run: bun run --filter @gemies/sdk test
