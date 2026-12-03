@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = '9cbd4192bee6c8b6fece2c65fff35b165fd5b8ea';
+const revision = 'cebed5154d832ff5c8b3883784c4a124943678e4';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
@@ -31,6 +31,7 @@ inputs.set(
 );
 const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
+  path.join(sdk, 'bloom/Sources/ChatAttachments'),
   path.resolve(root, '../../bloom/Sources/SkillImport'),
 ];
 for (const directory of surfaces) {

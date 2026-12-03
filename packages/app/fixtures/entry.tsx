@@ -1,7 +1,7 @@
 /**
  * The app, plus the fixture routes the perf and visual harnesses drive.
  *
- * Mounted by `index.web.tsx` only when the bundle is built with
+ * Mounted by the native fixture test entry or by `index.web.tsx` when the web bundle uses
  * `EXPO_PUBLIC_ALIA_FIXTURES=1`. That condition is inlined at build time, so a
  * production export folds it to `false` and never collects this module, its
  * routes or the generated conversations — `scripts/perf/measure.mjs` greps the
@@ -14,6 +14,7 @@
  * outside `app/` because anything in `app/` is a route in every build.
  */
 import { DemoHistoryProvider } from './demo-history';
+import { fixtureContext } from './route-context';
 import { ExpoRoot } from 'expo-router';
 import Head from 'expo-router/head';
 import type { RequireContext } from 'expo-router/build/types';
@@ -21,8 +22,6 @@ import type { RequireContext } from 'expo-router/build/types';
 // The exact string expo-router resolves specially; see its `qualified-entry`.
 const { ctx: appContext } = require('expo-router/_ctx') as { ctx: RequireContext };
 
-/** Lazy, like `app/` on web (`asyncRoutes.web` in app.json). */
-const fixtureContext = require.context('./routes', true, /\.tsx$/, 'lazy');
 const fixtureKeys = new Set(fixtureContext.keys());
 
 const merged = ((key: string) =>
