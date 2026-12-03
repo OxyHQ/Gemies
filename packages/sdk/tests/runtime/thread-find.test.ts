@@ -72,6 +72,24 @@ describe('find', () => {
     expect(findMatches(rows, '   ')).toEqual([]);
   });
 
+  it('reuses an unchanged query and picks up edits, reordered history and a different account', () => {
+    const original = findMatches(rows, 'información');
+    expect(findMatches(rows, ' INFORMACION ')).toBe(original);
+    const edited = reply('a1', 'otra cosa');
+    expect(findMatches([edited, rows[0]!], 'información')).toEqual(['q1']);
+    expect(findMatches([rows[1]!, rows[0]!], 'información')).toEqual(['a1', 'q1']);
+    expect(findMatches([question('q1', 'una pregunta distinta')], 'información')).toEqual([]);
+    expect(findMatches(rows, 'información')).toBe(original);
+  });
+
+  it('keeps a whole grapheme at the end of the turn preview', () => {
+    const family = '👩‍👩‍👧‍👦';
+    const prefix = 'a'.repeat(119);
+    expect(threadTurns([question('q', prefix + family + '!')])).toEqual([
+      { id: 'q', preview: prefix + family },
+    ]);
+  });
+
   it('wraps at both ends', () => {
     expect(stepMatch(0, -1, 3)).toBe(2);
     expect(stepMatch(2, 1, 3)).toBe(0);

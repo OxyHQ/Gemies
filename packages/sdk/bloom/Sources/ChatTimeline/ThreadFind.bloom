@@ -1,0 +1,36 @@
+/// Only the identity and author cross into navigation. The host supplies the visible
+/// text of each message, including its Markdown, attachments and diff comments.
+public struct FindMessage {
+  let id: String
+  let role: String
+}
+
+public struct ThreadTurn {
+  let id: String
+  let preview: String
+}
+
+public func matchingMessages(
+  _ rows: [FindMessage], _ needle: String, _ searchableText: (Int) -> String
+) -> [String] {
+  var matches = [String]()
+  if needle.isEmpty { return matches }
+  for (index, row) in rows.enumerated() {
+    if searchableText(index).contains(needle) { matches.append(row.id) }
+  }
+  return matches
+}
+
+public func stepMatch(_ index: Int, _ delta: Int, _ count: Int) -> Int {
+  count == 0 ? -1 : (index + delta + count) % count
+}
+
+public func threadTurnPreviews(_ rows: [FindMessage], _ visibleText: (Int) -> String) -> [ThreadTurn] {
+  var turns = [ThreadTurn]()
+  for (index, row) in rows.enumerated() {
+    if row.role == "user" {
+      turns.append(ThreadTurn(id: row.id, preview: visibleText(index)[..<120]))
+    }
+  }
+  return turns
+}
