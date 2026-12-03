@@ -44,8 +44,19 @@ prompt and a new gemie in the sidebar.
    kept no session for the conversation. Two places writing to one session at once is not prevented.
 5. **The CLI's work is shown, and its permissions asked, in the conversation.**
    - The daemon reports each tool the CLI uses as `activity` frames, started and finished, with a short
-     target (path, command, pattern) and never contents or output. The 1:1 turn writes them as tool
+     target (path, command, pattern) and never a command's output. The 1:1 turn writes them as tool
      calls and results, the frames every tool uses, and stores them beside the answer.
+   - **The files an edit changed are shown as a diff.** The finishing `activity` of an edit may carry
+     `diff` (the patch of the whole edit, in whatever form the CLI recorded it: a full `diff --git`
+     patch, bare `@@` hunks, a multi-file patch with `Index:` lines, or an added or deleted file's
+     raw contents) and `changes` (`path`, `oldPath`, `operation`, and the file's text `before` and
+     `after` when the CLI recorded it). The server turns them into one standard `diff --git` patch
+     per file with its `+`/`-` counts (`lib/external-agents/file-changes.ts`) and stores them in the
+     tool result's `changes`, which the conversation draws as a "N files changed" chip opening the
+     diff viewer. Bounded: 100 files, 120 000 characters a patch and 400 000 an activity, beyond
+     which a file keeps its counts and says its patch was left out. The server accepts this from any
+     daemon and does nothing until one sends it: a daemon that predates it reports none and the chip
+     simply does not show.
    - **Claude Code's permission questions are answered in the conversation.** The daemon runs an MCP
      server on the loopback, one path and one token per run, and names it `--permission-prompt-tool`.
      A question goes to Gemies as `approval-request` over the daemon's WebSocket (not an HTTP request

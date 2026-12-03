@@ -41,6 +41,7 @@ import { log } from '../logger.js';
 import { signalAccount } from '../realtime/publish.js';
 import { authenticateSocketToken } from '../socket-session-auth.js';
 import { externalAgentCredentialMatches } from './credential.js';
+import { sanitizeFileChanges } from './file-changes.js';
 import type { WebSocketRoute } from '../websocket-upgrades.js';
 import { CMD_PREFIX, EVT_PREFIX, getClusterBus, type ClusterBus } from './cluster.js';
 
@@ -96,6 +97,8 @@ interface PendingTurn {
   readonly onDelta?: (text: string) => void;
   readonly onActivity?: (activity: ExternalActivity) => void;
   readonly onApproval?: (event: ExternalApprovalEvent) => void;
+  /** The folder the turn works in, when the app named one: paths in its edits are shown relative to it. */
+  readonly cwd?: string;
   readonly resolve: (result: { response: string }) => void;
   readonly reject: (error: Error) => void;
   readonly timer: NodeJS.Timeout;
@@ -195,17 +198,26 @@ export function sanitizeApproval(frame: {
   };
 }
 
-export function sanitizeActivity(raw: unknown): ExternalActivity | null {
+/**
+ * One activity as a daemon reported it, read defensively. The files an edit changed
+ * (`file-changes.ts`) ride on the call that finishes: a call still running has no final patch.
+ */
+export function sanitizeActivity(
+  raw: unknown,
+  options: { cwd?: string } = {},
+): ExternalActivity | null {
   if (raw === null || typeof raw !== 'object') return null;
   const { id, tool, summary, status } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || id === '' || id.length > 100) return null;
   if (typeof tool !== 'string' || tool === '') return null;
   if (status !== 'running' && status !== 'done' && status !== 'error') return null;
+  const changes = status === 'running' ? undefined : sanitizeFileChanges(raw, options);
   return {
     id,
     tool: tool.slice(0, 80),
     ...(typeof summary === 'string' && summary !== '' ? { summary: summary.slice(0, 200) } : {}),
     status,
+    ...(changes ? { changes } : {}),
   };
 }
 
@@ -391,6 +403,7 @@ export function createExternalAgentRelay(
         ...(input.onDelta ? { onDelta: input.onDelta } : {}),
         ...(input.onActivity ? { onActivity: input.onActivity } : {}),
         ...(input.onApproval ? { onApproval: input.onApproval } : {}),
+        ...(input.cwd ? { cwd: input.cwd } : {}),
         resolve,
         reject,
         timer,
@@ -757,7 +770,9 @@ export function createExternalAgentRelay(
       }
       case 'activity': {
         const pending = ownedPending(agentId, frame.turnId);
-        const activity = pending?.onActivity ? sanitizeActivity(frame.activity) : null;
+        const activity = pending?.onActivity
+          ? sanitizeActivity(frame.activity, pending.cwd === undefined ? {} : { cwd: pending.cwd })
+          : null;
         if (activity) pending?.onActivity?.(activity);
         break;
       }

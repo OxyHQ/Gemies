@@ -748,7 +748,45 @@
     "taskUnfinished": "%{name} no ha podido terminar esta tarea.",
     "shareFailed": "No se pudo crear el enlace para compartir.",
     "sharedFailed": "No se pudo cargar esta conversación.",
-    "sharedGone": "Esta conversación compartida ya no está disponible."
+    "sharedGone": "Esta conversación compartida ya no está disponible.",
+    "fileChanges": {
+      "title": "Cambios",
+      "summary": {
+        "one": "1 archivo cambiado, +{{additions}} −{{deletions}}",
+        "other": "{{count}} archivos cambiados, +{{additions}} −{{deletions}}"
+      },
+      "chip": {
+        "one": "1 archivo cambiado",
+        "other": "{{count}} archivos cambiados"
+      },
+      "open": {
+        "one": "Revisar 1 archivo cambiado, +{{additions}} −{{deletions}}",
+        "other": "Revisar {{count}} archivos cambiados, +{{additions}} −{{deletions}}"
+      },
+      "stats": "{{additions}} líneas añadidas, {{deletions}} líneas eliminadas",
+      "operation": {
+        "add": "Añadido",
+        "update": "Modificado",
+        "delete": "Eliminado",
+        "rename": "Renombrado"
+      },
+      "renamedFrom": "Renombrado desde {{path}}",
+      "copyPath": "Copiar ruta",
+      "layout": "Disposición",
+      "unified": "Unificada",
+      "split": "Dividida",
+      "wrap": "Ajustar líneas",
+      "collapseAll": "Contraer todo",
+      "expandAll": "Expandir todo",
+      "binary": "Archivo binario, sin vista previa",
+      "tooLarge": "Demasiado grande para mostrarlo aquí",
+      "unrecorded": "El agente no registró qué cambió en este archivo",
+      "noContent": "Sin cambios en el contenido",
+      "showMore": {
+        "one": "Mostrar 1 línea más",
+        "other": "Mostrar {{count}} líneas más"
+      }
+    }
   },
   "credits": {
     "title": "Créditos",

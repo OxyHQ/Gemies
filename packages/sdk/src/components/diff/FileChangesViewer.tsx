@@ -1,0 +1,135 @@
+import { Button } from '@oxy.so/bloom/button';
+import { Chip } from '@oxy.so/bloom/chip';
+import { Dialog } from '@oxy.so/bloom/dialog';
+import { RiCollapseDiagonalLine } from '@oxy.so/bloom/icons/RiCollapseDiagonalLine';
+import { RiExpandDiagonalSLine } from '@oxy.so/bloom/icons/RiExpandDiagonalSLine';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlItemText,
+} from '@oxy.so/bloom/segmented-control';
+import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useLabels } from '../../lib/labels';
+import { type CallFileChange, fileChangeTotals } from '../../runtime/thread/file-changes';
+import { type DiffLayout, useFileDiffRenderer } from './diff-renderer';
+import { FileChangeSection } from './FileChangeSection';
+
+/**
+ * How many changed lines open on their own, file by file in order. A turn that changed a handful
+ * of lines opens them all; one that rewrote a project opens the first files and leaves the rest
+ * folded, so the viewer is never a wall.
+ */
+export const OPEN_LINE_BUDGET = 600;
+
+/** The sections that start open: in order, until the budget of lines is spent. */
+export function initiallyOpen(changes: readonly CallFileChange[]): Set<string> {
+  const open = new Set<string>();
+  let spent = 0;
+  for (const change of changes) {
+    const size = change.additions + change.deletions;
+    if (change.patch === undefined || change.binary || spent + size > OPEN_LINE_BUDGET) continue;
+    spent += size;
+    open.add(change.key);
+  }
+  return open;
+}
+
+export interface FileChangesViewerProps {
+  changes: readonly CallFileChange[];
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * The files an agent changed, as a sheet (a panel on a wide screen): each file a section that folds,
+ * with a unified/split choice where the host's renderer has both, line wrapping, and fold or open
+ * every file at once.
+ */
+export function FileChangesViewer({ changes, open, onClose }: FileChangesViewerProps) {
+  const { t } = useLabels();
+  const styles = useStyles();
+  const renderer = useFileDiffRenderer();
+  const totals = useMemo(() => fileChangeTotals(changes), [changes]);
+  const [opened, setOpened] = useState(() => initiallyOpen(changes));
+  const [layout, setLayout] = useState<DiffLayout>('unified');
+  const [wrap, setWrap] = useState(false);
+  const allOpen = changes.every((change) => opened.has(change.key));
+  const canSplit = renderer?.layouts.includes('split') === true;
+
+  const toggle = (key: string) =>
+    setOpened((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      placement={{ base: 'bottom', md: 'center' }}
+      maxWidth={1040}
+      title={t('chat.fileChanges.title')}
+      description={t('chat.fileChanges.summary', {
+        count: totals.files,
+        additions: totals.additions,
+        deletions: totals.deletions,
+      })}
+    >
+      <View style={styles.toolbar}>
+        {canSplit ? (
+          <SegmentedControl
+            label={t('chat.fileChanges.layout')}
+            type="radio"
+            value={layout}
+            onValueChange={(next: string) => setLayout(next === 'split' ? 'split' : 'unified')}
+          >
+            <SegmentedControlItem value="unified">
+              <SegmentedControlItemText>{t('chat.fileChanges.unified')}</SegmentedControlItemText>
+            </SegmentedControlItem>
+            <SegmentedControlItem value="split">
+              <SegmentedControlItemText>{t('chat.fileChanges.split')}</SegmentedControlItemText>
+            </SegmentedControlItem>
+          </SegmentedControl>
+        ) : null}
+        <Chip role="checkbox" size="sm" checked={wrap} onCheckedChange={setWrap}>
+          {t('chat.fileChanges.wrap')}
+        </Chip>
+        <Button
+          size="sm"
+          appearance="plain"
+          tone="neutral"
+          leadingIcon={allOpen ? RiCollapseDiagonalLine : RiExpandDiagonalSLine}
+          onPress={() => setOpened(allOpen ? new Set() : new Set(changes.map((c) => c.key)))}
+        >
+          {allOpen ? t('chat.fileChanges.collapseAll') : t('chat.fileChanges.expandAll')}
+        </Button>
+      </View>
+      <View>
+        {changes.map((change) => (
+          <FileChangeSection
+            key={change.key}
+            change={change}
+            expanded={opened.has(change.key)}
+            onToggle={() => toggle(change.key)}
+            layout={layout}
+            wrap={wrap}
+            renderer={renderer}
+          />
+        ))}
+      </View>
+    </Dialog>
+  );
+}
+
+const useStyles = createTokenStyles(() => ({
+  toolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 12,
+  },
+}));

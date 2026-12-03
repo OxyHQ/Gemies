@@ -62,6 +62,7 @@ import {
 } from '../lib/participants';
 import { type GemieToolRenderers, GemieToolRenderersProvider } from '../lib/tool-renderers';
 import { type GemieChartCards, GemieChartCardsProvider } from './charts/chart-cards';
+import { type GemieFileDiffRenderer, GemieFileDiffRendererProvider } from './diff/diff-renderer';
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
@@ -188,6 +189,11 @@ export interface GemieChatContentProps {
    * `@gemies/sdk/ask/lean` comes without them, so a host on it passes its own here.
    */
   chartCards?: GemieChartCards;
+  /**
+   * How the patch of a file an agent changed is drawn, over the SDK's plain lines. The app brings
+   * syntax highlighting and a split layout on the web; the SDK depends on neither.
+   */
+  fileDiffRenderer?: GemieFileDiffRenderer;
   /**
    * The lead's feature gate refused something (`attachments.documents`…): the host shows its own
    * upsell. Also called for a locked row of the attach menu.
@@ -324,6 +330,7 @@ type ConversationViewProps = Omit<
   | 'apiUrl'
   | 'toolRenderers'
   | 'chartCards'
+  | 'fileDiffRenderer'
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
 
@@ -878,6 +885,7 @@ export function GemieChatContent({
   app,
   toolRenderers,
   chartCards,
+  fileDiffRenderer,
   onFeatureLocked,
   ...props
 }: GemieChatContentProps) {
@@ -921,13 +929,15 @@ export function GemieChatContent({
     <GemieChatLabelsProvider labels={labels}>
       <GemieRuntimeProvider apiUrl={apiUrl ?? parent.apiUrl} host={host} app={chatApp}>
         <GemieToolRenderersProvider value={toolRenderers ?? NO_RENDERERS}>
-          {chartCards === undefined ? (
-            <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-          ) : (
-            <GemieChartCardsProvider value={chartCards}>
+          <GemieFileDiffRendererProvider value={fileDiffRenderer ?? null}>
+            {chartCards === undefined ? (
               <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
-            </GemieChartCardsProvider>
-          )}
+            ) : (
+              <GemieChartCardsProvider value={chartCards}>
+                <GemieConversationView {...props} conversationId={controlledId ?? ownId} />
+              </GemieChartCardsProvider>
+            )}
+          </GemieFileDiffRendererProvider>
         </GemieToolRenderersProvider>
       </GemieRuntimeProvider>
     </GemieChatLabelsProvider>

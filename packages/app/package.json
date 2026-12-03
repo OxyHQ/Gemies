@@ -4,11 +4,12 @@
   "version": "1.0.0",
   "scripts": {
     "stamp:voice-worklets": "bun scripts/stamp-voice-worklets.mjs",
+    "build:diffs": "node scripts/build-diffs-viewer.mjs",
     "start": "RCT_METRO_PORT=8150 expo start --clear --tunnel",
     "dev": "RCT_METRO_PORT=8150 expo start --scheme gemies",
     "android": "RCT_METRO_PORT=8150 expo run:android",
     "ios": "RCT_METRO_PORT=8150 expo run:ios",
-    "web": "RCT_METRO_PORT=8150 expo start --web",
+    "web": "bun run build:diffs && RCT_METRO_PORT=8150 expo start --web",
     "generate-sitemap": "bun scripts/generate-sitemap.ts",
     "visual:baseline": "node scripts/visual/capture.mjs",
     "perf:baseline": "node scripts/perf/measure.mjs",
@@ -16,10 +17,10 @@
     "setup-skia-web": "bun x setup-skia-web public",
     "check:web-bundle": "node scripts/check-web-bundle.mjs",
     "prebuild": "bun run generate-sitemap",
-    "build": "bun x expo export --platform web && oxy-web-pwa dist && bun run check:web-bundle",
+    "build": "bun run build:diffs && bun x expo export --platform web && oxy-web-pwa dist && bun run check:web-bundle",
     "test": "vitest run",
     "typecheck": "expo customize tsconfig.json && tsc --noEmit",
-    "build:production": "NODE_ENV=production bun x expo export --platform web --clear && oxy-web-pwa dist && bun run check:web-bundle",
+    "build:production": "bun run build:diffs && NODE_ENV=production bun x expo export --platform web --clear && oxy-web-pwa dist && bun run check:web-bundle",
     "build:android": "eas build --platform android",
     "build:ios": "eas build --platform ios",
     "visual:sidebar": "node scripts/visual/sidebar.mjs"
@@ -36,6 +37,7 @@
     "@oxy.so/core": "7.67.0",
     "@oxy.so/expo-splash": "^1.1.0",
     "@oxy.so/services": "15.1.5",
+    "@pierre/diffs": "1.7.2",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/netinfo": "^12.0.1",
     "@react-native-masked-view/masked-view": "0.3.2",
@@ -98,6 +100,8 @@
   "devDependencies": {
     "@oxy.so/ship": "2.0.1",
     "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "esbuild": "^0.28.1",
     "react-test-renderer": "19.3.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.10"

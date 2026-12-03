@@ -65,8 +65,9 @@ export async function serveExternalDirectTurn(input: {
       })
     : undefined;
 
-  // What the CLI does on the way is shown the way any tool's work is: a call, then its result. Never
-  // a file's contents or an output, only what the daemon reported (a path, a command).
+  // What the CLI does on the way is shown the way any tool's work is: a call, then its result. Only
+  // what the daemon reported: a path or a command, and for an edit the patch of each file it changed
+  // (`file-changes.ts`). Never a command's output.
   const toolInvocations: StoredToolInvocation[] = [];
   let toolIndex = 0;
   const onActivity = (activity: ExternalActivity): void => {
@@ -108,6 +109,7 @@ export async function serveExternalDirectTurn(input: {
     const output = {
       status: activity.status,
       ...(activity.summary ? { summary: activity.summary } : {}),
+      ...(activity.changes ? { changes: activity.changes } : {}),
     };
     invocation.state = 'result';
     invocation.result = output;

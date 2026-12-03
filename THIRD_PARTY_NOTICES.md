@@ -21,3 +21,53 @@ catalogues of remote MCP servers:
 - **Data from the Official MCP Registry** (https://registry.modelcontextprotocol.io): dedicated to
   the public domain under CC0 1.0 by its terms of service (§10). No partnership with or endorsement
   by the Model Context Protocol project is implied.
+
+## Code-change diff viewer
+
+The viewer for the files an external agent changed (`packages/sdk/src/components/diff/`,
+`packages/app/src/features/chat/ui/diff/`, `packages/api/src/lib/external-agents/file-changes.ts`)
+uses these libraries, none of them modified, and adapts code from T3 Code:
+
+- **`@pierre/diffs`** 1.7.2, with its `@pierre/highlights`, `@pierre/theme`, `@pierre/theming` and
+  `@pierre/patches` (https://github.com/pierrecomputer/pierre): the web app draws a patch with it,
+  highlighted in a worker pool. Licensed under the Apache License, Version 2.0; the library's
+  `LICENSE.md` ships in the package and the license is at
+  https://www.apache.org/licenses/LICENSE-2.0. The web build publishes the package's own
+  `worker/worker-portable.js` unmodified as `/diffs/worker-<version>.js`
+  (`packages/app/scripts/copy-diffs-worker.mjs`); that file bundles `shiki`, `hast-util-to-html` and
+  `lru_map`, each licensed under the MIT License (Copyright (c) their respective authors).
+- **`diff`** 9.0.0 (https://github.com/kpdecker/jsdiff), which makes a patch from a file's text
+  before and after an edit. BSD 3-Clause License, Copyright (c) 2009-2015, Kevin Decker
+  <kpdecker@gmail.com>. All rights reserved. The full license text is in the package's `LICENSE`.
+
+## T3 Code
+
+The patch normaliser (`packages/api/src/lib/external-agents/file-changes.ts`, after
+`apps/web/src/lib/toolCallDiff.ts`) and the diff worker pool
+(`packages/app/src/features/chat/ui/diff/diff-worker-pool.web.ts`, after
+`apps/web/src/components/DiffWorkerPoolProvider.tsx`) are adapted from T3 Code
+(https://github.com/pingdotgg/t3code), licensed under the MIT License:
+
+```
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -126,6 +126,9 @@ vi.mock('../../../src/components/thread/ToolResultCard', async () => ({
 vi.mock('../../../src/components/thread/ActionApprovalCard', async () => ({
   ActionApprovalCard: await stub('ActionApproval')(),
 }));
+vi.mock('../../../src/components/diff/FileChangesCard', async () => ({
+  FileChangesCard: await stub('FileChanges')(),
+}));
 vi.mock('../../../src/components/thread/ApprovalCard', async () => ({
   ApprovalCards: await stub('Approvals')(),
 }));

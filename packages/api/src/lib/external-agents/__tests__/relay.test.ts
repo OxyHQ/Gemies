@@ -20,6 +20,7 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   markExternalLinkConnected: async () => undefined,
 }));
 
+import type { ExternalActivity } from '../../../domain/external-agent.js';
 import { hashExternalAgentCredential } from '../credential.js';
 import {
   disconnectExternalAgent,
@@ -270,6 +271,57 @@ describe('external agent relay', () => {
     expect(seen).toEqual([
       { id: 'a', tool: 'Read', summary: '/w/a.txt', status: 'running' },
       { id: 'a', tool: 'Read', summary: 'x'.repeat(200), status: 'done' },
+    ]);
+  });
+
+  it('carries the patch of the files an edit changed, normalised, on the call that finishes', async () => {
+    const { ws, frames } = await connect();
+    await waitFor(() => frames.length > 0);
+    const seen: ExternalActivity[] = [];
+    const turn = runExternalTurn({
+      agentId: 'agent-1',
+      task: 'a',
+      history: [],
+      cwd: '/work/app',
+      onActivity: (a) => seen.push(a),
+    });
+    await waitFor(() => frames.some((f) => f.type === 'turn'));
+    const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
+    const send = (activity: unknown) =>
+      ws.send(JSON.stringify({ type: 'activity', turnId, activity }));
+    const edit = {
+      id: 'e',
+      tool: 'Edit',
+      summary: 'a.ts',
+      diff: '@@ -1,2 +1,2 @@\n a\n-b\n+c\n',
+      changes: [{ path: '/work/app/src/a.ts', operation: 'update' }],
+    };
+    // A call still running has no final patch; the one that finishes does.
+    send({ ...edit, status: 'running' });
+    send({ ...edit, status: 'done' });
+    send({ id: 'f', tool: 'Edit', status: 'done', changes: 'not a list' });
+    ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
+    await turn;
+    expect(seen).toEqual([
+      { id: 'e', tool: 'Edit', summary: 'a.ts', status: 'running' },
+      {
+        id: 'e',
+        tool: 'Edit',
+        summary: 'a.ts',
+        status: 'done',
+        changes: [
+          {
+            path: 'src/a.ts',
+            operation: 'update',
+            binary: false,
+            additions: 1,
+            deletions: 1,
+            patch:
+              'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n',
+          },
+        ],
+      },
+      { id: 'f', tool: 'Edit', status: 'done' },
     ]);
   });
 

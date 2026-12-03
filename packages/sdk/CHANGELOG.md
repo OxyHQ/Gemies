@@ -1,5 +1,26 @@
 # @gemies/sdk
 
+## 10.2.0
+
+### The files an agent changed, as a diff
+
+A turn in which an external agent (Claude Code, Codex, OpenCode) edited files now ends with a
+"N files changed +X −Y" chip under it, and the chip opens a viewer: one section per file with its
+`+`/`−` counts, folding on its own and all at once, copying its path, with a choice of unified or
+split layout where the host's renderer has both, and line wrapping. The patches come from the edit
+call's tool result (`changes`, one standard `diff --git` patch per file, made by the server from
+whatever each CLI recorded). A file with no patch says why: binary, too large to keep, or never
+recorded by the agent.
+
+The SDK draws a patch itself, as numbered monospace lines with the added and removed ones tinted,
+on every platform, a page of 400 lines at a time. A host that wants more passes `fileDiffRenderer`
+to `GemieChatContent` (`{ PatchView, layouts }`, typed `GemieFileDiffRenderer`): the Gemies web app
+brings `@pierre/diffs`, with syntax highlighting in a worker pool and a split layout, which the SDK
+does not depend on. `PatchLines` is exported as the fallback for a host's own renderer while it loads.
+
+`@gemies/sdk/model` carries the data side: `fileChangesOf`, `turnFileChanges`, `fileChangeTotals`
+and `patchLines`.
+
 ## 10.1.0
 
 ### `@gemies/sdk/ask/lean`
