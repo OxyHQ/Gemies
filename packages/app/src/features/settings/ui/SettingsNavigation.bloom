@@ -1,0 +1,58 @@
+public enum SettingsPage: String {
+  case general
+  case usage
+  case limits
+  case connectors
+  case accounts
+  case storage
+  case security
+  case personalization
+  case memory
+  case proactive
+  case skills
+  case writingStyle = "writing-style"
+  case externalAgents = "external-agents"
+  case devices
+  case localModels = "local-models"
+}
+
+public struct SettingsEntry {
+  public let page: SettingsPage
+  public let labelKey: String
+}
+
+public struct SettingsGroup {
+  public let titleKey: String
+  public let entries: [SettingsEntry]
+}
+
+/// The settings menu and its available pages share the same account visibility and ordering.
+public func settingsNavigation(_ signedIn: Bool) -> [SettingsGroup] {
+  let general = SettingsEntry(page: .general, labelKey: "settings.sections.general")
+  if !signedIn { return [SettingsGroup(titleKey: "settings.title", entries: [general])] }
+  return [
+    SettingsGroup(titleKey: "settings.title", entries: [
+      general,
+      SettingsEntry(page: .usage, labelKey: "settings.sections.billing"),
+      SettingsEntry(page: .limits, labelKey: "settings.sections.usage"),
+      SettingsEntry(page: .connectors, labelKey: "gemie.connectors.connected.title"),
+      SettingsEntry(page: .accounts, labelKey: "gemie.accounts.title"),
+      SettingsEntry(page: .storage, labelKey: "settings.sections.storage"),
+      SettingsEntry(page: .security, labelKey: "settings.sections.security"),
+    ]),
+    SettingsGroup(titleKey: "settings.groups.assistant", entries: [
+      SettingsEntry(page: .personalization, labelKey: "settings.sections.personalization"),
+      SettingsEntry(page: .memory, labelKey: "settings.sections.memory"),
+      SettingsEntry(page: .proactive, labelKey: "settings.sections.proactive"),
+      SettingsEntry(page: .skills, labelKey: "settings.sections.skills"),
+      SettingsEntry(page: .writingStyle, labelKey: "settings.sections.writingStyle"),
+    ]),
+    SettingsGroup(titleKey: "settings.groups.connections", entries: [
+      SettingsEntry(page: .externalAgents, labelKey: "settings.sections.externalAgents"),
+    ]),
+    SettingsGroup(titleKey: "settings.groups.device", entries: [
+      SettingsEntry(page: .devices, labelKey: "settings.devices.title"),
+      SettingsEntry(page: .localModels, labelKey: "settings.sections.localModels"),
+    ]),
+  ]
+}

@@ -1,69 +1,69 @@
 import type { DialogControlProps } from '@oxy.so/bloom/dialog';
 import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal';
 import { useOxy } from '@oxy.so/services/ui/client';
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type ComponentType } from 'react';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { AccountsSection } from './accounts-section';
-import { BillingSection } from './billing-section';
-import { ConnectorsSection } from './connectors-section';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
-import { ExternalAgentsSection } from './external-agents-section';
 import { GeneralSection } from './general-section';
-import { LocalModelsSection } from './local-models-section';
-import { SETTINGS_GROUPS } from './sections';
-import { SecuritySection } from './security-section';
-import { SkillsSection } from './skills-section';
-import { StorageSection } from './storage-section';
-import { UsageSection } from './usage-section';
-import { WritingStyleSection } from './writing-style-section';
+import { settingsIcons } from './settings-icons';
+import { settingsNavigation, type SettingsPage } from './SettingsNavigation.bloom';
 
-// Load the language renderer on the first visit to one of these settings pages.
-const PersonalizationSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.PersonalizationSection })),
-);
-const DevicesSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.DevicesSection })),
-);
-const MemorySection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.MemorySection })),
-);
-const ProactiveSection = lazy(() =>
-  import('./settings-access-pages').then((pages) => ({ default: pages.ProactiveSection })),
-);
+// A narrow settings menu can open before the chosen page needs its feature modules.
+const contentByPage = {
+  general: GeneralSection,
+  usage: lazy(() => import('./billing-section').then((page) => ({ default: page.BillingSection }))),
+  limits: lazy(() => import('./usage-section').then((page) => ({ default: page.UsageSection }))),
+  connectors: lazy(() =>
+    import('./connectors-section').then((page) => ({ default: page.ConnectorsSection })),
+  ),
+  accounts: lazy(() =>
+    import('./accounts-section').then((page) => ({ default: page.AccountsSection })),
+  ),
+  storage: lazy(() =>
+    import('./storage-section').then((page) => ({ default: page.StorageSection })),
+  ),
+  security: lazy(() =>
+    import('./security-section').then((page) => ({ default: page.SecuritySection })),
+  ),
+  personalization: lazy(() =>
+    import('./settings-access-pages').then((page) => ({ default: page.PersonalizationSection })),
+  ),
+  memory: lazy(() =>
+    import('./settings-access-pages').then((page) => ({ default: page.MemorySection })),
+  ),
+  proactive: lazy(() =>
+    import('./settings-access-pages').then((page) => ({ default: page.ProactiveSection })),
+  ),
+  skills: lazy(() => import('./skills-section').then((page) => ({ default: page.SkillsSection }))),
+  'writing-style': lazy(() =>
+    import('./writing-style-section').then((page) => ({ default: page.WritingStyleSection })),
+  ),
+  'external-agents': lazy(() =>
+    import('./external-agents-section').then((page) => ({ default: page.ExternalAgentsSection })),
+  ),
+  devices: lazy(() =>
+    import('./settings-access-pages').then((page) => ({ default: page.DevicesSection })),
+  ),
+  'local-models': lazy(() =>
+    import('./local-models-section').then((page) => ({ default: page.LocalModelsSection })),
+  ),
+} satisfies Record<SettingsPage, ComponentType>;
 
-const CONTENT: Record<string, ReactNode> = {
-  general: <GeneralSection />,
-  devices: (
-    <Suspense fallback={<SettingsRowsSkeleton />}>
-      <DevicesSection />
+function pageContent(page: SettingsPage) {
+  const Section = contentByPage[page];
+  if (page === 'general') return <Section />;
+  return (
+    <Suspense
+      fallback={
+        <SettingsRowsSkeleton
+          control={page === 'memory' || page === 'proactive' ? 'switch' : 'value'}
+        />
+      }
+    >
+      <Section />
     </Suspense>
-  ),
-  storage: <StorageSection />,
-  personalization: (
-    <Suspense fallback={<SettingsRowsSkeleton control="value" />}>
-      <PersonalizationSection />
-    </Suspense>
-  ),
-  'external-agents': <ExternalAgentsSection />,
-  connectors: <ConnectorsSection />,
-  accounts: <AccountsSection />,
-  'local-models': <LocalModelsSection />,
-  usage: <BillingSection />,
-  limits: <UsageSection />,
-  security: <SecuritySection />,
-  memory: (
-    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
-      <MemorySection />
-    </Suspense>
-  ),
-  proactive: (
-    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
-      <ProactiveSection />
-    </Suspense>
-  ),
-  'writing-style': <WritingStyleSection />,
-  skills: <SkillsSection />,
-};
+  );
+}
 
 interface Props {
   control: DialogControlProps;
@@ -86,17 +86,15 @@ export default function SettingsDialog({
   const { t } = useTranslation();
   const groups = useMemo(
     () =>
-      SETTINGS_GROUPS.map((group) => ({
+      settingsNavigation(isAuthenticated).map((group) => ({
         label: t(group.titleKey),
-        items: group.sections
-          .filter((section) => isAuthenticated || section.id === 'general')
-          .map((section) => ({
-            key: section.id,
-            page: section.id,
-            label: t(section.labelKey),
-            icon: section.icon,
-          })),
-      })).filter((group) => group.items.length),
+        items: group.entries.map((entry) => ({
+          key: entry.page,
+          page: entry.page,
+          label: t(entry.labelKey),
+          icon: settingsIcons[entry.page],
+        })),
+      })),
     [isAuthenticated, t],
   );
   const pages = useMemo(
@@ -107,7 +105,7 @@ export default function SettingsDialog({
             item.key,
             {
               title: item.label,
-              content: CONTENT[item.key],
+              content: pageContent(item.key),
             } satisfies SettingsModalPage,
           ]),
         ),

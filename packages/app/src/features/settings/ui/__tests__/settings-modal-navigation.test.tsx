@@ -14,17 +14,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock('@/features/settings/ui/sections', () => ({
-  SETTINGS_GROUPS: [
-    {
-      titleKey: 'settings',
-      sections: [
-        { id: 'general', labelKey: 'General', icon: () => null },
-        { id: 'external-agents', labelKey: 'External agents', icon: () => null },
-      ],
-    },
-  ],
-}));
+vi.mock('@/features/settings/ui/settings-icons', () => ({ settingsIcons: {} }));
 vi.mock('@oxy.so/bloom/dialog', () => {
   const control = {
     open: () =>
@@ -183,4 +173,20 @@ it('hands off SDK surfaces only after modal exit completes', async () => {
   expect(account).toHaveBeenCalledOnce();
   act(() => state.props.onClose());
   expect(account).toHaveBeenCalledOnce();
+});
+
+it('opens every registered page in its original navigation group', async () => {
+  mount();
+  await openSettings('devices');
+  expect(
+    state.props.groups.map((group: { items: { page: string }[] }) =>
+      group.items.map((item) => item.page),
+    ),
+  ).toEqual([
+    ['general', 'usage', 'limits', 'connectors', 'accounts', 'storage', 'security'],
+    ['personalization', 'memory', 'proactive', 'skills', 'writing-style'],
+    ['external-agents'],
+    ['devices', 'local-models'],
+  ]);
+  expect(state.props.page).toBe('devices');
 });
