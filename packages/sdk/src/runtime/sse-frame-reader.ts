@@ -31,6 +31,11 @@ export interface SseFrame {
   readonly event: string;
   /** The `data:` payload, trimmed. `[DONE]` is passed through as-is. */
   readonly data: string;
+  /**
+   * The frame's `id:`, the turn's sequence number (`resumable-stream.ts`), when it has one. A frame
+   * of a server that numbers nothing has none.
+   */
+  readonly id?: number;
 }
 
 export interface SseFrameReader {
@@ -41,6 +46,7 @@ export interface SseFrameReader {
 export function createSseFrameReader(): SseFrameReader {
   let buffer = '';
   let currentEventType = '';
+  let currentId: number | undefined;
 
   return {
     push(chunk: string): SseFrame[] {
@@ -63,19 +69,32 @@ export function createSseFrameReader(): SseFrameReader {
           continue;
         }
 
+        // Only a whole number is a sequence number; anything else is a field this client ignores.
+        if (line.startsWith('id: ')) {
+          const id = line.slice(4).trim();
+          currentId = /^\d{1,15}$/.test(id) ? Number(id) : undefined;
+          continue;
+        }
+
         // A blank line closes a frame. Resetting here is what stops a `data:`
         // line in the NEXT frame inheriting this frame's event name.
         if (line === '') {
           currentEventType = '';
+          currentId = undefined;
           continue;
         }
 
         if (line.startsWith('data: ')) {
-          frames.push({ event: currentEventType, data: line.slice(6).trim() });
+          frames.push({
+            event: currentEventType,
+            data: line.slice(6).trim(),
+            ...(currentId === undefined ? {} : { id: currentId }),
+          });
           // One `data:` line is one frame for this protocol. The event name is
           // consumed with it, so a second `data:` without its own `event:` is
           // correctly unnamed rather than inheriting.
           currentEventType = '';
+          currentId = undefined;
         }
 
         // Comments (`: keep-alive`) and any field this client does not read

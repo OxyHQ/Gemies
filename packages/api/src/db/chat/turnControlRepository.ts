@@ -72,6 +72,34 @@ export function turnControlRepository(db: ApiDatabase) {
   return {
     claim: (identity: TurnIdentity, owner: string) => admitOrCancel(identity, owner),
     cancel: (identity: TurnIdentity) => admitOrCancel(identity, null),
+    /**
+     * Where a turn stands, for the person who owns it. A turn that is not theirs, or not there, is
+     * `turn_not_found` either way: nothing tells another person a turn exists. A running turn past
+     * its deadline has lost its owner (a crash) and reads as `failed`.
+     */
+    async describe(identity: TurnIdentity): Promise<ChatTurnState> {
+      const [row] = await db
+        .select({
+          authorityKey: chatTurnControls.authorityKey,
+          conversationId: chatTurnControls.conversationId,
+          state: chatTurnControls.state,
+          expired: sql<boolean>`${chatTurnControls.expiresAt} <= now()`,
+          pastDeadline: sql<boolean>`${chatTurnControls.deadline} <= now()`,
+        })
+        .from(chatTurnControls)
+        .where(eq(chatTurnControls.id, identity.id))
+        .limit(1);
+      if (
+        !row ||
+        row.expired ||
+        row.authorityKey !== identity.authorityKey ||
+        row.conversationId !== identity.conversationId
+      ) {
+        throw new TurnControlError('turn_not_found');
+      }
+      const unsettled = row.state === 'running' || row.state === 'finishing';
+      return unsettled && row.pastDeadline ? 'failed' : row.state;
+    },
     async readActive(ids: string[]) {
       if (!ids.length) return [];
       return db.transaction(async (tx) => {

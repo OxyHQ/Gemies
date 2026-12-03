@@ -155,3 +155,71 @@ export function lockedFeatureOf(error: unknown): string | null {
   if (!isObject(error) || error.code !== FEATURE_ENTITLEMENT_REQUIRED) return null;
   return isText(error.feature) ? error.feature : null;
 }
+
+/** The event name of a resume's snapshot of the turn (`resumable-stream.ts`). */
+export const TURN_SNAPSHOT_EVENT = 'alia.snapshot';
+
+/** One tool call of a snapshot; `arguments` is the JSON string the wire sends them as. */
+export interface SnapshotToolInvocation {
+  toolCallId: string;
+  toolName: string;
+  state: 'call' | 'result';
+  arguments: string;
+  result?: unknown;
+}
+
+/**
+ * The turn's state the server sends when a reconnect cannot be given the frames it missed: the
+ * words, the reasoning and the tool calls so far, and the turn's other frames. `seq` is the number
+ * the state runs through; `reasoning` is absent when the reader should keep its own.
+ */
+export interface TurnSnapshot {
+  seq?: number;
+  content: string;
+  reasoning?: string;
+  toolInvocations: SnapshotToolInvocation[];
+  frames: Array<{ seq: number; event: string; data: string }>;
+}
+
+/** The snapshot a `alia.snapshot` frame carries, or `null` when it is not well-formed. */
+export function parseTurnSnapshot(data: unknown): TurnSnapshot | null {
+  if (!isObject(data) || data.eventVersion !== 1 || typeof data.content !== 'string') return null;
+  if (data.reasoning !== undefined && typeof data.reasoning !== 'string') return null;
+  if (data.seq !== undefined && !(Number.isSafeInteger(data.seq) && (data.seq as number) >= 0)) {
+    return null;
+  }
+  if (!Array.isArray(data.toolInvocations) || !Array.isArray(data.frames)) return null;
+
+  const toolInvocations: SnapshotToolInvocation[] = [];
+  for (const call of data.toolInvocations) {
+    if (!isObject(call) || !isText(call.toolCallId) || !isText(call.toolName)) return null;
+    if (call.state !== 'call' && call.state !== 'result') return null;
+    if (typeof call.arguments !== 'string') return null;
+    toolInvocations.push({
+      toolCallId: call.toolCallId,
+      toolName: call.toolName,
+      state: call.state,
+      arguments: call.arguments,
+      ...(call.result === undefined ? {} : { result: call.result }),
+    });
+  }
+  const frames: TurnSnapshot['frames'] = [];
+  for (const frame of data.frames) {
+    if (
+      !isObject(frame) ||
+      !Number.isSafeInteger(frame.seq) ||
+      typeof frame.event !== 'string' ||
+      typeof frame.data !== 'string'
+    ) {
+      return null;
+    }
+    frames.push({ seq: frame.seq as number, event: frame.event, data: frame.data });
+  }
+  return {
+    ...(data.seq === undefined ? {} : { seq: data.seq as number }),
+    content: data.content,
+    ...(data.reasoning === undefined ? {} : { reasoning: data.reasoning }),
+    toolInvocations,
+    frames,
+  };
+}
