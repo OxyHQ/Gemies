@@ -59,7 +59,10 @@ private struct ExchangeSurface: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    Group {
+    // A Group forwards lifecycle modifiers to its children. Before the first page there
+    // is no child, so attach the decoding task to the persistent viewport itself.
+    SwiftUI.ZStack {
+      SwiftUI.Color.clear.accessibilityHidden(true)
       #if os(iOS)
       if let snapshot = reader.snapshot {
         ExchangeCollection(snapshot: snapshot, selected: reader.selected, reader: reader, palette: palette, scheme: scheme)
