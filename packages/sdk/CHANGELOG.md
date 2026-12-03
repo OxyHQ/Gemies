@@ -1,5 +1,9 @@
 # @gemies/sdk
 
+## 10.16.1
+
+- Direct and group chats reuse their Bloom timeline index while text arrives. Writing indicators update from the active replies, and member deltas only inspect the messages they address.
+
 ## 10.16.0
 
 - Streamed replies use the same Bloom delivery rules on all platforms. Web hosts can

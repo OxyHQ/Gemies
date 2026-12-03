@@ -68,3 +68,40 @@ public func arrivingMessages(_ previous: [String], _ next: [TimelineMessageID]) 
   if !previous.isEmpty && !overlaps { return Set<String>() }
   return arrived
 }
+
+public struct TimelineAuthor {
+  let id: String
+}
+
+public struct LiveTimelineRow {
+  let role: String
+  let agentInfo: TimelineAuthor?
+  let isStreaming: Bool?
+  let turnOutcome: String?
+}
+
+public struct LiveTimelineIndex {
+  let excluded: [Int]
+  let streaming: [Int]
+}
+
+/// Locations are stable across text deltas. A direct conversation only exposes
+/// its own agent; an untagged historic reply belongs to that conversation.
+public func indexLiveTimeline(_ rows: [LiveTimelineRow], _ includeAuthor: (String) -> Bool) -> LiveTimelineIndex {
+  var excluded = [Int]()
+  var streaming = [Int]()
+  for (index, row) in rows.enumerated() {
+    if row.role == "assistant" {
+      if let author = row.agentInfo {
+        if !includeAuthor(author.id) {
+          excluded.append(index)
+          continue
+        }
+      }
+      if row.isStreaming == true && row.turnOutcome == nil { streaming.append(index) }
+    } else if row.role != "user" {
+      excluded.append(index)
+    }
+  }
+  return LiveTimelineIndex(excluded: excluded, streaming: streaming)
+}

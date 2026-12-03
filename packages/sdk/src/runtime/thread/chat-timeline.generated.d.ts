@@ -22,3 +22,13 @@ export declare function arrivingMessages(
   previous: readonly string[],
   next: readonly { id: string }[],
 ): ReadonlySet<string>;
+
+export declare function indexLiveTimeline(
+  rows: readonly {
+    role: string;
+    agentInfo?: { id: string };
+    isStreaming?: boolean;
+    turnOutcome?: string;
+  }[],
+  includeAuthor: (id: string) => boolean,
+): { excluded: readonly number[]; streaming: readonly number[] };
