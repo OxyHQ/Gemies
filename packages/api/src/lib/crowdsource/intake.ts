@@ -5,7 +5,7 @@ import {
   type StoredReport,
 } from '../../db/moderation/reportRepository.js';
 import { reportSubmitEventId } from '../../db/moderation/outboxRepository.js';
-import { ReportCategory, ReportedType } from '../../domain/report.js';
+import { type ReportCategory, ReportedType } from '../../domain/report.js';
 import { subjectProviderFor } from './subjects/registry.js';
 
 /**
@@ -130,7 +130,7 @@ function localOnlyReason(reportedType: string): string {
  * that is what this function needs: `reportSubmitEventId(reportId)` has to be
  * known BEFORE the insert so both rows can be written in one pass.
  *
- * Intake deliberately does not read `CROWDSOURCE_ENABLED`. A report taken while
+ * Intake deliberately does not read whether CrowdSource is enabled. A report taken while
  * the integration is off still gets its delivery event, so turning the flag on
  * delivers the backlog instead of stranding it — the dispatcher is what is gated,
  * not the durable record. Nothing here is conditional on a third party's state;

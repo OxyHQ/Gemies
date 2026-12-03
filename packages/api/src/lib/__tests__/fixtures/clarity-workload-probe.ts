@@ -59,11 +59,10 @@ const address = server.address();
 assert.ok(address && typeof address !== 'string');
 const origin = `http://127.0.0.1:${address.port}`;
 process.env.OXY_API_URL = origin;
-process.env.CLARITY_API_URL = origin;
 const { clarityClient, disposeClarityClient } = await import('../../clarity-client.js');
 const { oxy } = await import('../../oxy.js');
 try {
-  const client = clarityClient();
+  const client = clarityClient({ baseUrl: origin });
   assert.equal(client, clarityClient());
   assert.deepEqual((await client.jobs.search({ query: 'engineer' })).data, []);
   assert.equal(calls, 2);
@@ -79,7 +78,7 @@ try {
   disposeClarityClient();
   await assert.rejects(client.jobs.search({ query: 'engineer' }), /disposed/i);
   assert.equal(calls, 2);
-  const replacement = clarityClient();
+  const replacement = clarityClient({ baseUrl: origin });
   assert.notEqual(replacement, client);
   assert.deepEqual((await replacement.jobs.search({ query: 'engineer' })).data, []);
   assert.equal(calls, 3);

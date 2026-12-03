@@ -29,7 +29,6 @@ import {
   OXY_MAX_INPUT_IMAGES,
   REQUEST_IMAGE_DATA_BUDGET_CHARS,
   OXY_CONTROLLED_COMPLETION_INPUT_CEILING_BYTES,
-  REQUEST_INPUT_BUDGET_ENV,
   RequestInputBudgetExceededError,
   requestInputBudgetBytes,
   toolDefinitionBytes,
@@ -87,22 +86,20 @@ describe('the budget is computed in one place, from the model and the server', (
   it('with no model it is Oxy’s 126_976 less a 4KiB margin', () => {
     expect(OXY_CONTROLLED_COMPLETION_INPUT_CEILING_BYTES).toBe(126_976);
     expect(SERVER_REQUEST_INPUT_LIMIT_BYTES).toBe(122_880);
-    expect(requestInputBudgetBytes(null, {})).toBe(122_880);
-    expect(requestInputBudgetBytes(undefined, {})).toBe(122_880);
-    expect(requestInputBudgetBytes({ contextWindow: null, maxOutput: null }, {})).toBe(122_880);
+    expect(requestInputBudgetBytes(null)).toBe(122_880);
+    expect(requestInputBudgetBytes(undefined)).toBe(122_880);
+    expect(requestInputBudgetBytes({ contextWindow: null, maxOutput: null })).toBe(122_880);
     expect(toolDefinitionsBudgetBytes(122_880)).toBe(61_440);
   });
 
   it('a large-window model is bound by the server, not by its window', () => {
-    expect(requestInputBudgetBytes({ contextWindow: 1_000_000, maxOutput: 64_000 }, {})).toBe(
-      122_880,
-    );
-    expect(requestInputBudgetBytes({ contextWindow: 131_072, maxOutput: 8_192 }, {})).toBe(122_880);
+    expect(requestInputBudgetBytes({ contextWindow: 1_000_000, maxOutput: 64_000 })).toBe(122_880);
+    expect(requestInputBudgetBytes({ contextWindow: 131_072, maxOutput: 8_192 })).toBe(122_880);
   });
 
   it('a small-window model is bound by its window, less the answer it may produce', () => {
     // 32_768 tokens: a byte is at most a token, so 32_768 - 4_096 bytes can never overflow it.
-    expect(requestInputBudgetBytes({ contextWindow: 32_768, maxOutput: 4_096 }, {})).toBe(28_672);
+    expect(requestInputBudgetBytes({ contextWindow: 32_768, maxOutput: 4_096 })).toBe(28_672);
     expect(modelInputBudgetBytes({ contextWindow: 32_768 })).toBe(32_768);
     // The answer's room is never more than half the window.
     expect(modelInputBudgetBytes({ contextWindow: 10_000, maxOutput: 50_000 })).toBe(5_000);
@@ -112,17 +109,6 @@ describe('the budget is computed in one place, from the model and the server', (
 
   it('the tools take a fixed share of whatever the budget is', () => {
     expect(toolDefinitionsBudgetBytes(28_672)).toBe(14_336);
-  });
-
-  it('an env override may lower it, never raise it past the derived budget', () => {
-    const env = (value: string) => ({ [REQUEST_INPUT_BUDGET_ENV]: value });
-    expect(requestInputBudgetBytes(null, env('100000'))).toBe(100_000);
-    expect(requestInputBudgetBytes(null, env('126976'))).toBe(122_880);
-    expect(requestInputBudgetBytes(null, env('1000'))).toBe(122_880);
-    expect(requestInputBudgetBytes(null, env('lots'))).toBe(122_880);
-    // Above the MODEL's budget is above the derived budget too.
-    expect(requestInputBudgetBytes({ contextWindow: 32_768 }, env('100000'))).toBe(32_768);
-    expect(requestInputBudgetBytes({ contextWindow: 32_768 }, env('20000'))).toBe(20_000);
   });
 
   it('fitControlledInput derives its budget from the model it is given', () => {

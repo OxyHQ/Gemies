@@ -36,7 +36,7 @@ function parseRedisUrl(): {
     const parsed = new URL(url);
     let tls: object | undefined;
     if (parsed.protocol === 'rediss:') {
-      const caCert = process.env.REDIS_CA_CERT || process.env.CA_CERT;
+      const caCert = process.env.REDIS_CA_CERT;
       tls = caCert ? { ca: caCert } : {};
     }
     return {

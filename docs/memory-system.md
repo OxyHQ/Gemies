@@ -123,11 +123,7 @@ For `R1` reversible writes, a rollback record (`rollback_records`) stores:
 
 ## Flags
 
-Autonomy feature flags (`lib/autonomy/flags.ts`):
-
-- `AUTONOMY_RUNTIME_ENABLED`
-- `AUTONOMY_CONTEXT_GRAPH_ENABLED`
-- `AUTONOMY_ROLLBACK_ENABLED`
-- `AUTONOMY_OXY_EVENTS_ENABLED`
-
-All default to enabled unless explicitly disabled.
+There are none. The autonomy runtime, the context graph and the rollback records are always on:
+the four `AUTONOMY_*_ENABLED` switches that used to gate them defaulted on, were never set in
+production, and were removed with `lib/autonomy/flags.ts`. The rollback window is 30 minutes
+(`ROLLBACK_WINDOW_MINUTES` in `lib/agent/governance.ts`).

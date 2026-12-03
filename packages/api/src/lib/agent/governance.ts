@@ -3,7 +3,9 @@ import type { AppCapabilityCatalog } from '@oxy.so/contracts';
 import { sanitizeOxyToolNamePart } from '../tools/oxy-tool-names.js';
 import { getDb } from '../../db/index.js';
 import { insertRollbackRecord } from '../../db/agents/rollbackRecordRepository.js';
-import { autonomyFlags } from '../autonomy/flags.js';
+
+/** How long an R1 action stays undoable. */
+const ROLLBACK_WINDOW_MINUTES = 30;
 
 type RiskLevel = 'R0' | 'R1' | 'R2' | 'R3' | 'requires_approval';
 
@@ -151,10 +153,7 @@ export async function createRollbackRecord(params: {
   diff?: string;
   rollbackAction?: Record<string, unknown>;
 }): Promise<void> {
-  if (!autonomyFlags.rollbackEnabled) return;
-
-  const expiryMinutes = Math.max(5, Number(process.env.AUTONOMY_ROLLBACK_WINDOW_MINUTES || 30));
-  const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
+  const expiresAt = new Date(Date.now() + ROLLBACK_WINDOW_MINUTES * 60 * 1000);
 
   await insertRollbackRecord(getDb(), {
     oxyUserId: params.userId,

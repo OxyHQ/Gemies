@@ -15,12 +15,11 @@
  * a retention decision should be made about deliberately rather than by adding a
  * sweep here on the way past.
  *
- * ## Everything in this domain is behind a flag that is not on
+ * ## Nothing gates it
  *
- * `autonomyFlags.contextGraphEnabled` gates every read and write
- * (`context-graph.ts:125,171`). So production row counts may be zero regardless
- * of age, and a backfill audit reporting "no rows" here is evidence about the
- * flag rather than about the schema.
+ * `lib/autonomy/context-graph.ts` reads and writes this domain without a flag (the
+ * `AUTONOMY_*` switches defaulted on and were removed), so an empty table is evidence
+ * about the traffic, not about a switch.
  *
  * ## `last_seen_at` is `notNull` with NO default
  *

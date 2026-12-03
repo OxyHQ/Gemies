@@ -646,7 +646,7 @@ nested: it can write to nobody, so A can write to B and B cannot start a chain o
 When Alia is either side, her turn only reads: the base identity, the person's Oxy apps at
 `read_only`, no connector that acts and never her memory.
 
-Each chain is bounded — `GEMIE_CHAIN_MAX_MESSAGES` (8) and `GEMIE_CHAIN_MAX_TOKENS` (120 000) — and
+Each chain is bounded — 8 messages and 120 000 tokens (`DEFAULT_GEMIE_CHAIN_BOUNDS`) — and
 once another exchange would not fit, the gemie that wrote is told to tell the person what it has.
 
 `lib/__tests__/capability-grants.test.ts` is what says the vocabulary is wired:

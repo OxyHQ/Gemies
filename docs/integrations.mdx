@@ -165,8 +165,8 @@ to `/connectors`, which finishes it; a native one finishes in the auth session.
 | Zoom | `zoom` | `https://mcp.zoom.us/mcp/zoom/streamable` | issued (`ZOOM_MCP_CLIENT_ID` / `_SECRET`) | once registered |
 | Canva | `canva` | `https://api.canva.com/connect/v1/mcp` | issued (`CANVA_MCP_CLIENT_ID` / `_SECRET`) | once registered |
 | Salesforce | `salesforce` | `https://api.salesforce.com/platform/mcp/v1/platform/sobject-all` | issued: an External Client App (`SALESFORCE_MCP_CLIENT_ID` / `_SECRET`) | once registered |
-| Atlassian (Jira, Confluence, Loom), Trello | `atlassian`, `trello` | `https://mcp.atlassian.com/v2/mcp`, `https://mcp.trello.com/v1` | DCR | once Atlassian admits the redirect domain (`ATLASSIAN_MCP_APPROVED`) |
-| Figma | `figma` | `https://mcp.figma.com/mcp` | DCR, admitted by client name | once Figma lists the client (`FIGMA_MCP_APPROVED`) |
+| Atlassian (Jira, Confluence, Loom), Trello | `atlassian`, `trello` | `https://mcp.atlassian.com/v2/mcp`, `https://mcp.trello.com/v1` | DCR | once Atlassian admits the redirect domain (`approved` in `lib/mcp-registry.ts`) |
+| Figma | `figma` | `https://mcp.figma.com/mcp` | DCR, admitted by client name | once Figma lists the client (`approved` in `lib/mcp-registry.ts`) |
 
 Not offered, because the provider has no remote MCP server a public app may use: **Google**
 (Gmail, Drive, Calendar — Google's own servers are a Workspace Developer Preview that public apps may
@@ -302,11 +302,11 @@ only the API reads them.
   access tokens, secret required), that callback, scopes `mcp_api` and `refresh_token`. Each org's
   admin enables the `sobject-all` server in Setup › API Catalog › MCP Servers; other orgs need the app
   packaged (2GP). → `SALESFORCE_MCP_CLIENT_ID`, `SALESFORCE_MCP_CLIENT_SECRET`.
-- **Figma** — join Figma's MCP client waitlist for the client name `Alia`; once Figma lists it, set
-  `FIGMA_MCP_APPROVED=true`.
+- **Figma** — join Figma's MCP client waitlist for the client name `Alia`; once Figma lists it, remove
+  `approved: false` from its entry in `lib/mcp-registry.ts`.
 - **Atlassian (Jira, Confluence, Loom, Trello)** — nothing to create (DCR), but Atlassian redirects
-  only to domains it supports by default: ask Atlassian to add `api.gemies.ai`, then set
-  `ATLASSIAN_MCP_APPROVED=true`. (An organization's admin can also add `https://api.gemies.ai/**`
+  only to domains it supports by default: ask Atlassian to add `api.gemies.ai`, then remove
+  `approved: false` from the `atlassian` and `trello` entries in `lib/mcp-registry.ts`. (An organization's admin can also add `https://api.gemies.ai/**`
   under Rovo MCP server › custom domains for their own members.) Every call spends the site's Rovo
   credits.
 - **Notion, Linear, Granola, Amplitude** — nothing (DCR). Their admins can switch MCP off for their

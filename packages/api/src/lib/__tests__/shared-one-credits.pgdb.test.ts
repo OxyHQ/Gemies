@@ -6,6 +6,7 @@ import { closePostgres, connectPostgres, getDb } from '../../db';
 import { userCredits } from '../../db/schema/billing';
 import { creditOperations } from '../../db/schema/credit-operations';
 import { createCreditPriceBook } from '../credit-price-snapshot';
+import { productCreditSettings } from '../product-credit-contract';
 import {
   finalizeFixedCredits,
   refundReservation,
@@ -22,12 +23,12 @@ beforeAll(() => {
 });
 afterAll(closePostgres);
 afterEach(() => {
-  vi.unstubAllEnvs();
+  productCreditSettings.sharedOneCredits = false;
   vi.resetAllMocks();
 });
 
 async function fixture() {
-  vi.stubEnv('ALIA_OXY_PRODUCT_CREDIT_ADAPTER', 'shared_oxy_v1');
+  productCreditSettings.sharedOneCredits = true;
   authority.actingFor.mockReturnValue({ request: authority.request, dispose: authority.dispose });
   const userId = `one-fixture-${randomUUID()}`;
   await getOrCreateUserCredits(getDb(), userId);

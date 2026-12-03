@@ -76,6 +76,9 @@ import { runtimeGemieAccountId } from '../gemie-oxy-actor.js';
 
 export { buildSystemPrompt } from './run-context.js';
 
+/** The longest one run may take: ten minutes. */
+const AGENT_MAX_DURATION_MS = 600_000;
+
 /** Why a run stopped before it had an answer: it then writes one from what it found. */
 type RunStop = 'steps' | 'tokens' | 'time' | 'errors';
 
@@ -492,7 +495,6 @@ async function driveAgentSession(
 
   // ── Session time limit ──
   const sessionStartMs = Date.now();
-  const maxDurationMs = parseInt(process.env.AGENT_MAX_DURATION_MS || '600000', 10); // default 10 min
 
   try {
     let approvalFailed = false;
@@ -578,7 +580,7 @@ async function driveAgentSession(
       }
 
       // Global time limit — prevent runaway sessions
-      if (Date.now() - sessionStartMs > maxDurationMs) {
+      if (Date.now() - sessionStartMs > AGENT_MAX_DURATION_MS) {
         eventStream.append('system_message', 'Session time limit reached (10 minutes).');
         stopped = 'time';
         break;

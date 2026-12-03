@@ -13,11 +13,9 @@ export function checkProductionChatCanary({ workflow, runner, build }) {
     failures.push(
       'workflow runs in an environment, whose OIDC subject oxy-github-deploy does not trust',
     );
-  requireText(
-    workflow,
-    'QA_USER_ID: ${{ vars.ALIA_CANARY_OXY_USER_ID }}',
-    'QA identity is not a closed protected variable',
-  );
+  // The account is pinned in the workflow itself: a literal merged to main, never an input.
+  if (!/^\s+QA_USER_ID: '[0-9a-f-]{36}'$/m.test(workflow))
+    failures.push('QA identity is not pinned in the workflow');
   requireText(
     workflow,
     'command:["bun","packages/api/dist/scripts/production-chat-canary.js"]',
@@ -36,11 +34,6 @@ export function checkProductionChatCanary({ workflow, runner, build }) {
   for (const label of ['search-tool', 'controlled-refusal', 'recovery'])
     requireText(runner, label, `${label} is absent`);
   requireText(runner, 'conversationId: null', 'the no-persistence result contract is absent');
-  requireText(
-    workflow,
-    'QA_USER_ID: ${{ vars.ALIA_CANARY_OXY_USER_ID }}',
-    'QA account is not a closed protected variable',
-  );
   requireText(
     workflow,
     '{name:"ALIA_CANARY_OXY_USER_ID",value:$user}',
