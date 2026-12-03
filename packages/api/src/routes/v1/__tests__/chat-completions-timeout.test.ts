@@ -636,6 +636,7 @@ describe('504 timeout fixes - /v1/chat/completions', () => {
         retryable: true,
         retryAfter: 10,
         reference: expect.stringMatching(/^chatcmpl-/),
+        traceId: expect.stringMatching(/^chatcmpl-/),
       },
     });
     expect(frames.slice(-1)).toEqual(['data: [DONE]\n\n']);

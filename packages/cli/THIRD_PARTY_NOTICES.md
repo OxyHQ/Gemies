@@ -73,6 +73,10 @@ fence sized to its contents; and the use of the diff library's line selection an
 `apps/web/src/components/diffs/DiffCommentAnnotation.tsx` and
 `apps/web/src/reviewCommentContext.ts`. No T3 Code package or dependency is vendored or installed.
 
+The heap attribution of the API (`packages/api/src/lib/observability/heap-attribution.ts`) is
+adapted from T3 Code (https://github.com/pingdotgg/t3code),
+`apps/server/src/observability/HeapAttribution.ts`, without Effect.
+
 All of these are under this license:
 
 ```text

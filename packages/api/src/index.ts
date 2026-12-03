@@ -21,7 +21,13 @@ import {
   stopCreditReconciliation,
 } from './lib/credit-reconciliation.js';
 import { isTriggerLeader } from './lib/trigger-engine.js';
-import { operationalMetrics, stopOperationalMetrics } from './lib/observability/metrics.js';
+import {
+  observabilityExportFailed,
+  operationalMetrics,
+  stopOperationalMetrics,
+} from './lib/observability/metrics.js';
+import { traceRequests } from './lib/observability/request-trace.js';
+import { startRuntimeMonitor, stopRuntimeMonitor } from './lib/observability/runtime-monitor.js';
 import {
   startOperationalGauges,
   stopOperationalGauges,
@@ -106,6 +112,8 @@ const app = express();
 // hostname, behind Cloudflare too; a forged X-Forwarded-For is never believed.
 // Set before any middleware so everything after it sees the same address.
 app.set('trust proxy', oxyTrustProxy);
+// First of all middleware: every request gets its id and span, and every error body carries the id.
+app.use(traceRequests());
 // Local dev default only — ECS injects PORT explicitly (oxy-infra
 // terraform-uswest2/app-services-realtime.tf sets it to 3001). 4150 is the main
 // API's slot in Alia's 4150-4159 block of the per-app port map, so several Oxy
@@ -130,6 +138,7 @@ const activity = startEcosystemTraffic({
   baseURL: process.env.OXY_API_URL || 'https://api.oxy.so',
   workloadCredentials: createAwsWorkloadCredentialProvider(),
   deployedOnly: true,
+  onError: (error) => observabilityExportFailed('activity', error),
 });
 app.use(activity.observeHttp);
 
@@ -498,6 +507,7 @@ server.listen(PORT, '0.0.0.0', () => {
    * The predicate is consulted per tick, so leadership changing mid-process
    * moves the sweep with it.
    */
+  startRuntimeMonitor(operationalMetrics);
   startExpirySweeper(isTriggerLeader);
   startCreditReconciliation(isTriggerLeader);
 
@@ -619,6 +629,7 @@ const shutdown = async (signal: string) => {
     stopSpeechClipSweeper();
     stopOxyFileSync();
     stopOperationalGauges();
+    stopRuntimeMonitor();
     stopOperationalMetrics();
 
     // Close the Postgres pool last: it is the store every ported route reads, so
