@@ -5,7 +5,7 @@
   "codegenConfig": {
     "name": "BloomIslandSpec",
     "type": "components",
-    "jsSrcsDir": "specs",
+    "jsSrcsDir": "../../../sdk/src/components/native-specs",
     "ios": {
       "componentProvider": {
         "BloomIsland": "BloomIslandComponentView"

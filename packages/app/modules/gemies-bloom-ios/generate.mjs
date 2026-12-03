@@ -19,7 +19,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(root, '../../../sdk/bloom');
 const build = path.join(root, 'build');
 const hash = createHash('sha256').update(revision);
-const hostSpec = 'specs/BloomIslandViewNativeComponent.ts';
+const hostSpec = 'BloomIslandViewNativeComponent.ts';
 
 function hashInput(relative) {
   hash
@@ -64,8 +64,8 @@ if (!existsSync(output)) {
   }
 }
 if (
-  !readFileSync(path.join(root, hostSpec)).equals(
-    readFileSync(path.join(output, 'ReactNative', hostSpec)),
+  !readFileSync(path.resolve(source, '../src/components/native-specs', hostSpec)).equals(
+    readFileSync(path.join(output, 'ReactNative', 'specs', hostSpec)),
   )
 ) {
   throw new Error(

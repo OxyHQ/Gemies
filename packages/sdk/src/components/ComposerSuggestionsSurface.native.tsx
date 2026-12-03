@@ -4,13 +4,12 @@ import { useCallback, useMemo } from 'react';
 import {
   NativeModules,
   Platform,
-  requireNativeComponent,
   StyleSheet,
   UIManager,
   useWindowDimensions,
   type NativeSyntheticEvent,
-  type ViewProps,
 } from 'react-native';
+import { getBloomIslandHost } from './BloomIslandHost';
 import { ComposerSuggestionsFallback } from './ComposerSuggestionsFallback';
 import type { ComposerSuggestionsSurfaceProps } from './ComposerSuggestionsSurface.types';
 
@@ -19,15 +18,7 @@ interface Intent {
   payload: string;
 }
 
-interface IslandProps extends ViewProps {
-  island: string;
-  props: string;
-  themeScheme: 'light' | 'dark';
-  themeColors: string;
-  onIslandEvent: (event: NativeSyntheticEvent<Intent>) => void;
-}
-
-type IslandComponent = ReturnType<typeof requireNativeComponent<IslandProps>>;
+type IslandComponent = ReturnType<typeof getBloomIslandHost>;
 let registeredIsland: IslandComponent | null | undefined;
 
 function getIsland() {
@@ -40,9 +31,7 @@ function getIsland() {
           NativeModules.BloomIslands.registeredIslands?.includes('ComposerSuggestions')
         : NativeModules.GemiesBloom?.composerSuggestionsVersion === 1;
     registeredIsland =
-      supported && UIManager.hasViewManagerConfig('BloomIsland')
-        ? requireNativeComponent<IslandProps>('BloomIsland')
-        : null;
+      supported && UIManager.hasViewManagerConfig('BloomIsland') ? getBloomIslandHost() : null;
   }
   return registeredIsland;
 }
