@@ -25,7 +25,7 @@ import type { UsageWarning } from '@/features/chat/runtime/use-credit-warnings';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import { USER_MEMORY_QUERY_KEY } from '@/features/memory/runtime/use-user-data';
 import { queryKeys } from '@/shared/api/query-keys';
-import { agentChatRoute } from '@/shared/routing/agent-address';
+import { agentChatRoute, savedChatRoute } from '@/shared/routing/agent-address';
 import { collectDeviceInfo } from '@/shared/platform/device-info';
 
 /** Server tools that mutate the user's memory document (see packages/api `lib/tools/user-memory.ts`). */
@@ -143,7 +143,7 @@ export function useAliaHost(): GemieRuntimeHost {
       // The new-chat screen is replaced by the conversation it started; any other screen
       // (a task described in words) keeps its place in the back stack.
       openConversation: (id) => {
-        const target = { pathname: '/c/[id]', params: { id } } as const;
+        const target = savedChatRoute(id);
         if (routeRef.current.pathname === '/') router.replace(target);
         else router.push(target);
       },

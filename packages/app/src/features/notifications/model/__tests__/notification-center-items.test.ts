@@ -94,6 +94,7 @@ describe('notificationHref', () => {
       notificationHref(notice({ data: { path: '/settings/accounts' }, conversationId: 'c1' })),
     ).toBe('/settings/accounts');
     expect(notificationHref(notice({ conversationId: 'c1' }))).toBe('/(app)/c/c1');
+    expect(notificationHref(notice({ conversationId: 'c/1?x#y' }))).toBe('/(app)/c/c%2F1%3Fx%23y');
     for (const path of [
       '//evil.example/x',
       '/\\evil.example/x',

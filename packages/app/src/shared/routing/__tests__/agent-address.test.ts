@@ -6,6 +6,8 @@ import {
   agentHandle,
   agentThreadHref,
   gemieThreadAddress,
+  conversationPath,
+  savedChatRoute,
 } from '@/shared/routing/agent-address';
 
 /**
@@ -26,6 +28,27 @@ describe('a gemie’s addresses', () => {
     for (const address of [agentChatRoute(pepe), agentDetailsRoute(pepe), agentEditRoute(pepe)]) {
       expect(typeof address).toBe('string');
       expect(address).not.toContain('%40');
+    }
+  });
+
+  it('round-trips one encoded segment from saved and permanent links', () => {
+    const id = 'café/a?b#c%2F';
+    const segment = encodeURIComponent(id);
+    const saved = savedChatRoute(id);
+    expect(saved).toBe(`/(app)/c/${segment}`);
+    expect(conversationPath(saved.slice('/(app)'.length))).toMatchObject({
+      kind: 'conversation',
+      segment: id,
+    });
+    for (const [thread, kind] of [
+      [{ gemieId: id }, 'agent'],
+      [{ handle: id }, 'handle'],
+    ] as const) {
+      const path = agentThreadHref(thread, 'a/b?c');
+      const url = new URL(String(path), 'https://gemies.test');
+      expect(conversationPath(url.pathname)).toMatchObject({ kind, segment: id });
+      expect(url.searchParams.get('threadId')).toBe('a/b?c');
+      expect(url.hash).toBe('');
     }
   });
 

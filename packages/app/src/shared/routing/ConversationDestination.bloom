@@ -1,8 +1,8 @@
 /// The stored membership decides where a conversation opens, including cached records
 /// from before the API returned a kind. Only the group destination needs the agent list.
 public struct ConversationAddress {
-  let kind: String? = nil
-  let memberAgentIds: [String]? = nil
+  public let kind: String? = nil
+  public let memberAgentIds: [String]? = nil
 }
 
 public enum ConversationDestination: String {
@@ -18,12 +18,27 @@ public func conversationDestination(
   return .direct
 }
 
+/// Navigation hosts escape one dynamic segment before building the path. The @ that
+/// introduces a public handle is part of the route itself.
+public enum ChatLink: String { case handle, agent, saved, publicProfile, editHandle, editAgent }
+
+public func chatLinkPath(_ link: ChatLink, _ segment: String) -> String {
+  switch link {
+  case .handle: return "/@" + segment
+  case .agent: return "/agents/" + segment
+  case .saved: return "/c/" + segment
+  case .publicProfile: return "/@" + segment + "/details"
+  case .editHandle: return "/@" + segment + "/edit"
+  case .editAgent: return "/agents/edit/" + segment
+  }
+}
+
 public enum ChatPathKind: String { case home, handle, agent, conversation, other }
 
 public struct ChatPath {
-  let kind: ChatPathKind
-  let segment: String
-  let primaryItem: String?
+  public let kind: ChatPathKind
+  public let segment: String
+  public let primaryItem: String?
 }
 
 /// URL escapes belong to the segment, so split the path before the host decodes it.
