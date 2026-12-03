@@ -22,7 +22,7 @@ def bloom = tasks.register('generateBloomIslands', Exec) {
     inputs.files(['BLOOMC', 'BLOOM_NATIVE'].collect { System.getenv(it) }.findAll { it })
     inputs.dir('../../../../sdk/bloom/Sources')
     inputs.dir('../../../bloom/Sources')
-    inputs.files('../../../src/features/settings/ui/MemorySettings.bloom', '../../../src/features/settings/ui/ProactiveSettings.bloom', '../../../src/features/settings/ui/PersonalizationSettings.bloom')
+    inputs.files('../../../src/features/settings/ui/MemorySettings.bloom', '../../../src/features/settings/ui/ProactiveSettings.bloom', '../../../src/features/settings/ui/PersonalizationSettings.bloom', '../../../src/features/settings/ui/GeneralSettings.bloom')
     inputs.files('../../../src/features/connections/ui/DevicesOverview.bloom', '../../../src/features/connections/ui/DeviceDetails.bloom')
     outputs.dir(new File(generated, 'android/src/main/kotlin'))
     outputs.dir(new File(generated, 'js'))
