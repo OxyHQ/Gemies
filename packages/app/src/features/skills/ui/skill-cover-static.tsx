@@ -4,7 +4,7 @@ import type { SkillCoverCanvasProps } from './skill-cover-palette';
 /**
  * A skill cover's grid, drawn with plain Views.
  *
- * The native React renderer uses this grid. The web renderer draws one CSS texture per cover.
+ * This is the React Native cover on older Android binaries and iOS.
  * It is static by construction rather than by flag: the module imports nothing
  * from `@shopify/react-native-skia` or `react-native-reanimated`, so a screen
  * that mounts sixty of these cannot initialise a graphics runtime by accident

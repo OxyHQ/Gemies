@@ -5,7 +5,8 @@ import { queryKeys } from '@/shared/api/query-keys';
 import { BloomWebViews } from '@/shell/bloom-web-views';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 
 const skills: Skill[] = Array.from({ length: 96 }, (_, index) => ({
   _id: `fixture-skill-${index}`,
@@ -43,6 +44,8 @@ export default function SkillsFixture() {
   );
   const [ready, setReady] = useState(false);
   const [event, setEvent] = useState('');
+  const { launcher } = useLocalSearchParams<{ launcher?: string }>();
+  const [open, setOpen] = useState(launcher !== '1');
   useEffect(() => {
     let installed: InstalledSkill[] = [];
     client.setQueryData(queryKeys.skills.installed, installed);
@@ -100,12 +103,33 @@ export default function SkillsFixture() {
     <QueryClientProvider client={client}>
       <BloomWebViews>
         <View style={{ flex: 1 }}>
-          {ready && (
+          {ready && !open && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open catalogue"
+              onPress={() => setOpen(true)}
+            >
+              <Text>Open catalogue</Text>
+            </Pressable>
+          )}
+          {ready && open && (
             <SkillsCatalogue
               onOpenSkill={setEvent}
               onImport={() => setEvent('import')}
               onCreate={() => setEvent('create')}
             />
+          )}
+          {launcher === '1' && open && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close catalogue"
+              onPress={() => {
+                setOpen(false);
+                setEvent('');
+              }}
+            >
+              <Text>Close catalogue</Text>
+            </Pressable>
           )}
           <Text>{event}</Text>
         </View>

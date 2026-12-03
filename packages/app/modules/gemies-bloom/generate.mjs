@@ -23,6 +23,18 @@ run(compiler, ['build', 'android', '--generate'], {
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
 
+// The catalogue supplies a horizontal lazy viewport to its compiled shelf.
+run(backend, [
+  'emit',
+  '--target',
+  'kotlin-compose',
+  stage,
+  '--module',
+  'SkillCatalogue',
+  '--out',
+  path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
+]);
+
 // The Compose runtime looks up its variable face by this filename in Android assets.
 const assets = path.join(stage, 'assets/fonts');
 mkdirSync(assets, { recursive: true });
