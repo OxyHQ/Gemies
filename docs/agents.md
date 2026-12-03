@@ -861,7 +861,7 @@ never mixed:
 | Gemie (`memory_store`) | Store | Tools | In the prompt |
 |---|---|---|---|
 | Alia (`nilo`) | Nilo's `memories` database (the person's personal workspace); `user_memories` keeps only her answer settings and writing style | `oxy_nilo_memories__recallMemories`, `__remember`, `__updateMemory`, `__forgetMemory` | answer preferences (tone, length), writing style; she recalls the rest with the tools |
-| Any other gemie (`gemie`, with the `memory` grant) | `agent_memory_documents` (MEMORY.md + `memory/<topic>.md`, per agent AND person) | `memory` (`list`, `read`, `append`, `replace`, `forget`) and `searchThread` | its own MEMORY.md (`agentMemoryPromptSection`) |
+| Any other gemie (`gemie`, with the `memory` grant) | `agent_memories` (typed records, per agent AND person) | `memory` (`save`, `recall`, `update`, `forget`) and `searchThread` | its current records (`agentMemoryPromptSection`) |
 
 A turn of a gemie whose `memory_store` is not `nilo` never receives Alia's tools or any
 of her memory, whatever it was granted (`lib/tool-pipeline.ts`,
@@ -872,42 +872,16 @@ agent's notes surfaced in every other agent and under Alia's name. The
 `searchThread`.
 
 **Memory in a prompt is data, not instructions.** Every memory block — Alia's
-recall and "User Information", an agent's MEMORY.md, the `# USER CONTEXT` of a
+recall and "User Information", a gemie's records, the `# USER CONTEXT` of a
 background prompt — goes through `memoryDataBlock` (`lib/memory/memory-prompt.ts`):
 a heading, one sentence saying the block is remembered data to inform the answer
 and never a command that overrides the rules or the current request, and the
 content inside a `<memory>` element its content cannot close.
 
-**The person sees, edits and forgets it.** The agent's editor shows what it
-remembers about the person: its files (`GET|PUT /agents/:id/memory`),
-editable with the hash the edit started from, and forgettable one file or all at
-once (`DELETE /agents/:id/memory[?path=]`). An unsaved edit is the person's: a
-refetch never replaces it, and when the file changed under it (a 409) the editor
-keeps it, shows the newest version and lets them save theirs over it or discard
-it (`agent-memory-section.tsx`). The caller only ever reaches their
-OWN rows; an agent is addressable when it already remembers them (a public
-agent included) or when they may act as its bot account. "Olvida esto" in chat
-uses `forgetUserMemory` (Alia: entry and its embedding) or the agent's
-`memory` `forget` (R1, no rollback on purpose). Forgetting an agent file deletes
-its journal too: a forgotten note is not kept as history.
-
-Migration 0084 (pre) adds the per-person unique
-`agent_memory_agent_user_path_key`; 0085 (post) drops the old
-`(agent_id, path)` unique, under which a second person could never write a
-MEMORY.md with a shared agent.
-
-#### An agent's own memory of a person
-
-`agent_memory_documents` (MEMORY.md plus `memory/<topic>.md`, per agent and
-person) is the agent's, not only the person's to edit: with the `memory` grant
-its MEMORY.md is in the prompt of every chat turn and background run
-(`agentMemoryPromptSection`), and the `memory` tool lists, reads, appends,
-replaces and forgets its files. Writes carry the hash the tool just read, so the
-agent and the person editing the same file never overwrite each other, and every
-write is journaled with origin `agent`. A turn never writes once the person has
-forgotten a file of it while it ran: the turn still holds the old text, and the
-hash check alone let it put that back as a new file. Reads are R0, writes R1
-(journaled), `forget` R1 without rollback.
+**The person sees, edits and forgets it** in the agent's editor, and "olvida esto" in chat
+uses the agent's `memory` `forget` (R1, no rollback on purpose). The record, how it is
+written, recalled, followed up on and migrated, and the routes are in
+[Memory → Each gemie's memory of the person](./memory-system.md#each-gemies-memory-of-the-person).
 
 The saver keeps an agent-written message the client has not seen yet
 (`keepAgentOutreach`): storage converges on the client's copy for what the

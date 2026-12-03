@@ -62,6 +62,7 @@ import {
 } from './connector-catalogue/scheduler.js';
 import { startTriggerEngine, stopTriggerEngine } from './trigger-engine.js';
 import { startCreditPackSweep, stopCreditPackSweep } from './credit-packs/sweep.js';
+import { startMemoryFollowUps, stopMemoryFollowUps } from './agent/memory-follow-ups.js';
 
 /**
  * Start everything, without blocking the caller.
@@ -127,6 +128,9 @@ export function startBackgroundServices(): void {
   // Keep the connectors store in step with the official MCP Registry: sync, health
   // checks and logos. Leader-gated, for the same reason.
   startConnectorCatalogue();
+  // Gemies coming back to what a person told them, when its follow-up date arrives. Runs on the
+  // trigger engine's leader, so one task writes.
+  startMemoryFollowUps();
 }
 
 /**
@@ -159,6 +163,7 @@ export async function stopBackgroundServices(): Promise<void> {
 
   stopAgentRunReaper();
   stopCreditPackSweep();
+  await stopMemoryFollowUps();
   await stopChannelReplyDispatcher();
   await stopEffectWorker();
   await stopUsageLimitResumeWorker();

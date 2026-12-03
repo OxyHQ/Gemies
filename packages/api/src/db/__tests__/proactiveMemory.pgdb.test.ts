@@ -7,10 +7,9 @@ import { closePostgres, connectPostgres, type ApiDatabase } from '../index';
 import { agentMemoryJournal, emailAlertPreferences, emailOutreachDecisions } from '../schema';
 import { createAgent, deleteAgent, listAgentsOwnedBy } from '../agents/agentRepository';
 import {
-  deleteAgentMemory,
-  listAgentMemory,
-  readAgentMemory,
-  writeAgentMemory,
+  forgetAllAgentMemories,
+  insertAgentMemory,
+  listAgentMemories,
 } from '../agents/agentMemoryRepository';
 import {
   claimEmailOutreach,
@@ -22,7 +21,6 @@ import {
 } from '../proactive/emailOutreachRepository';
 import { hasAnyConversation, upsertConversation } from '../chat/conversationRepository';
 import { countOutreachInConversationSince, insertMessages } from '../chat/messageRepository';
-import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
 import { runtimeGemieAccountId } from '../../lib/gemie-oxy-actor.js';
 
 let db: ApiDatabase;
@@ -203,59 +201,33 @@ describe('email_outreach_decisions (migration 0084)', () => {
   });
 });
 
-describe("an agent's memory is per person (migrations 0084 + 0085)", () => {
-  it('lets two people each keep a MEMORY.md with the same agent', async () => {
-    const shared = await agent();
-    const empty = hashAgentMemory('');
-    for (const person of ['alice', 'bob'].map((name) => `${name}-${randomUUID()}`)) {
-      await writeAgentMemory(db, {
-        oxyUserId: person,
-        agentId: shared._id,
-        actorOxyAccountId: shared._id,
-        path: 'MEMORY.md',
-        content: `- about ${person}\n`,
-        expectedHash: empty,
-        origin: 'agent',
-      });
-      expect((await readAgentMemory(db, person, shared._id, 'MEMORY.md'))?.content).toBe(
-        `- about ${person}\n`,
-      );
-    }
-  });
-
-  it('forgets a file or everything, journal included, and only for that person', async () => {
+describe("an agent's memory is per person", () => {
+  it('forgets everything for one person only, their archived files included', async () => {
     const shared = await agent();
     const person = `person-${randomUUID()}`;
     const other = `other-${randomUUID()}`;
-    const empty = hashAgentMemory('');
-    const write = (oxyUserId: string, path: string, content: string, expectedHash = empty) =>
-      writeAgentMemory(db, {
+    for (const oxyUserId of [person, other]) {
+      await insertAgentMemory(db, {
         oxyUserId,
         agentId: shared._id,
         actorOxyAccountId: shared._id,
-        path,
-        content,
-        expectedHash,
-        origin: 'agent',
+        type: 'long_term',
+        source: 'user_stated',
+        content: 'Likes tea',
       });
-    const index = await write(person, 'MEMORY.md', '- likes tea\n');
-    await write(person, 'MEMORY.md', '- likes coffee\n', index.contentHash);
-    await write(person, 'memory/health.md', 'allergic to nuts\n');
-    await write(other, 'MEMORY.md', '- someone else\n');
-
-    expect(
-      await deleteAgentMemory(db, {
-        oxyUserId: person,
+      await db.insert(agentMemoryJournal).values({
+        documentId: randomUUID(),
         agentId: shared._id,
-        path: 'memory/health.md',
-      }),
-    ).toBe(1);
-    expect((await listAgentMemory(db, person, shared._id)).map((file) => file.path)).toEqual([
-      'MEMORY.md',
-    ]);
+        oxyUserId,
+        actorOxyAccountId: shared._id,
+        origin: 'agent',
+        afterHash: 'h',
+        afterContent: 'Likes tea',
+      });
+    }
 
-    expect(await deleteAgentMemory(db, { oxyUserId: person, agentId: shared._id })).toBe(1);
-    expect(await listAgentMemory(db, person, shared._id)).toEqual([]);
+    expect(await forgetAllAgentMemories(db, { oxyUserId: person, agentId: shared._id })).toBe(1);
+    expect(await listAgentMemories(db, { oxyUserId: person, agentId: shared._id })).toEqual([]);
     const journal = await db
       .select()
       .from(agentMemoryJournal)
@@ -263,10 +235,7 @@ describe("an agent's memory is per person (migrations 0084 + 0085)", () => {
         and(eq(agentMemoryJournal.agentId, shared._id), eq(agentMemoryJournal.oxyUserId, person)),
       );
     expect(journal).toEqual([]);
-    // Somebody else's memory with the same agent is untouched.
-    expect((await readAgentMemory(db, other, shared._id, 'MEMORY.md'))?.content).toBe(
-      '- someone else\n',
-    );
+    expect(await listAgentMemories(db, { oxyUserId: other, agentId: shared._id })).toHaveLength(1);
   });
 });
 

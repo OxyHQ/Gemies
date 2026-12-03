@@ -1640,16 +1640,54 @@
       "memory": {
         "title": "What it remembers",
         "empty": "{{name}} does not remember anything about you.",
+        "edit": "Edit",
+        "content": "What it remembers",
+        "type": "Type",
+        "types": {
+          "short_term": "Short term",
+          "long_term": "Long term",
+          "preference": "Preference",
+          "fact": "Fact",
+          "situation": "What you are doing"
+        },
+        "importanceLabel": "Importance",
+        "importance": {
+          "1": "Minor",
+          "2": "Normal",
+          "3": "Key"
+        },
+        "sensitivityLabel": "Sensitive category",
+        "categories": {
+          "none": "Not sensitive",
+          "health": "Health",
+          "religion": "Religion or beliefs",
+          "politics": "Politics",
+          "sexuality": "Sex life or sexuality",
+          "ethnicity": "Racial or ethnic origin",
+          "trade_union": "Trade union membership",
+          "genetic": "Genetic data",
+          "biometric": "Biometric data",
+          "criminal": "Criminal record"
+        },
+        "stated": "You said this",
+        "inferred": "{{name}} inferred this ({{percent}}% sure)",
+        "until": "True until {{date}}",
+        "ended": "Ended {{date}}",
+        "noEnd": "No end date",
+        "sensitive": "Sensitive ({{category}}), never used for suggestions",
+        "followUp": "Follow-up on {{date}}",
+        "validUntil": "True until",
+        "followUpOn": "Follow up on",
+        "datePlaceholder": "YYYY-MM-DD",
+        "badDate": "Write dates as YYYY-MM-DD.",
         "forget": "Forget",
         "forgetAll": "Everything",
         "forgetAllTitle": "Make {{name}} forget everything",
-        "forgetFileTitle": "Forget {{path}}",
+        "forgetOneTitle": "Forget this",
         "forgetDescription": "{{name}} will not remember it any more. This cannot be undone.",
         "forgotten": "Forgotten",
         "forgetFailed": "Could not forget it. Try again.",
-        "changedMeanwhile": "This note changed while you were editing it. Your edit is kept; its newest version is:",
-        "saveMineOverIt": "Save mine over it",
-        "discardMine": "Discard mine"
+        "changedMeanwhile": "This memory changed while you were editing it. Check the new one."
       },
       "channelBindings": {
         "title": "Shared bots",

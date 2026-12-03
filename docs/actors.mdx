@@ -20,7 +20,7 @@ makes her different is the configuration of her row, never a `null` agent or her
 
 | Attribute (`agents`) | Alia | Every other gemie (the default) | What it decides |
 |---|---|---|---|
-| `memory_store` | `nilo` | `gemie` | Whose memory of the person: Nilo's (`oxy_nilo_memories__*`, answer settings, writing style) or its own `agent_memory_documents` |
+| `memory_store` | `nilo` | `gemie` | Whose memory of the person: Nilo's (`oxy_nilo_memories__*`, answer settings, writing style) or its own `agent_memories` |
 | `reach` | `person` | `grants` | The person's own assistant (Oxy's person lane, every connector and agent of the person, their installed skills, their name and Inbox context, the base identity, no remit) or a persona under its grants, linked skills and remit. Either reaches only the WhatsApp and Telegram accounts the person granted it ([connected accounts](./integrations.mdx#connected-accounts)) |
 | `mailbox` | `false` | `true` | Whether its own Oxy account is a working one (`self_*` tools, own-mailbox alerts) |
 | `task_authority` | `standing` | `session` | Tasks on her standing lane on `alia-tasks`, no agent session; her chats are loose and her thread with a person is one `agent_threads` row. Or durable sessions, and every conversation with the person is a stretch of its thread |
@@ -144,12 +144,12 @@ are unanswered (`lib/agent/outreach-budget.ts`).
 
 Alia (`memory_store = 'nilo'`) remembers the person in Nilo, with her answer settings
 and writing style in `user_memories`; each other gemie (`memory_store = 'gemie'`)
-remembers them separately in `agent_memory_documents` (MEMORY.md plus topic files, per
+remembers them separately in `agent_memories` (typed records, per
 gemie and person). A turn of any other gemie never receives Alia's memory or her
 memory tools: the catalogue declares them for Oxy's person lane only, and the assembler
 drops them for any gemie whose store is not Nilo (`lib/tool-pipeline.ts`;
 `alia-gemie-guarantees.test.ts`). The person sees, edits
-and forgets an agent's in that agent's editor (`GET|PUT|DELETE /agents/:id/memory`); Alia's
+and forgets an agent's in that agent's editor (`GET|PATCH|DELETE /agents/:id/memory`); Alia's
 lives in Nilo (Settings → Memory says so and opens it). Memory in a prompt is data, never
 instructions (`memoryDataBlock`, `lib/memory/memory-prompt.ts`).
 

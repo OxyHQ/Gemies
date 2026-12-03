@@ -11,8 +11,11 @@ import {
   redeemChannelBindingCode,
   removeChannelBinding,
 } from '../integrations/channelBindingRepository.js';
-import { readAgentMemory, writeAgentMemory } from '../agents/agentMemoryRepository.js';
-import { hashAgentMemory } from '../../lib/agent/memory-contract.js';
+import {
+  insertAgentMemory,
+  listAgentMemories,
+  withMemoryLock,
+} from '../agents/agentMemoryRepository.js';
 
 let db: ApiDatabase;
 const ownerOxyUserId = 'channel-binding-owner';
@@ -102,19 +105,21 @@ describe('shared bot bindings', () => {
     const binding = await findChannelBinding(db, target);
     if (!binding) throw new Error('missing binding');
     const key = channelMemoryKey(binding.id, target.targetId);
-    const write = {
-      oxyUserId: key,
-      agentId,
-      actorOxyAccountId: ownerOxyUserId,
-      path: 'MEMORY.md',
-      content: 'Shared memory',
-      expectedHash: hashAgentMemory(''),
-      origin: 'agent' as const,
-      channelBindingId: binding.id,
-    };
-    await writeAgentMemory(db, write);
+    const scope = { oxyUserId: key, agentId, channelBindingId: binding.id };
+    const remember = () =>
+      withMemoryLock(db, scope, (tx) =>
+        insertAgentMemory(tx, {
+          oxyUserId: key,
+          agentId,
+          actorOxyAccountId: ownerOxyUserId,
+          type: 'long_term',
+          source: 'inferred',
+          content: 'Shared memory',
+        }),
+      );
+    await remember();
     expect(await removeChannelBinding(db, { id: binding.id, agentId, ownerOxyUserId })).toBe(true);
-    expect(await readAgentMemory(db, key, agentId, 'MEMORY.md')).toBeUndefined();
-    await expect(writeAgentMemory(db, write)).rejects.toThrow('binding has been removed');
+    expect(await listAgentMemories(db, scope)).toEqual([]);
+    await expect(remember()).rejects.toThrow('binding has been removed');
   });
 });
