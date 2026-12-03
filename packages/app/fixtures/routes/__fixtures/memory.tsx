@@ -3,8 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ProactivePreferences } from '@/features/settings/ui/proactive-section';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
-import { toElement } from '@oxy.so/bloom-language/core';
-import { MemorySettings } from '@/features/settings/ui/settings-bloom-views';
+import { MemorySettingsSurface } from '@/features/settings/ui/memory-settings-surface';
 import { useTranslation } from '@/shared/i18n/use-translation';
 
 export default function MemoryFixture() {
@@ -33,19 +32,17 @@ export default function MemoryFixture() {
             onChange={setEnabled}
           />
         ) : (
-          toElement(
-            MemorySettings({
-              title: t('settings.assistant.memory.niloTitle'),
-              description: t('settings.assistant.memory.niloDescription'),
-              recallLabel: t('memory.recallToggleLabel'),
-              recallDescription: t('memory.recallToggleDescription'),
-              openLabel: t('settings.assistant.memory.openNilo'),
-              enabled,
-              updating: false,
-              onOpen: () => setOpened(true),
-              onToggle: setEnabled,
-            }),
-          )
+          <MemorySettingsSurface
+            title={t('settings.assistant.memory.niloTitle')}
+            description={t('settings.assistant.memory.niloDescription')}
+            recallLabel={t('memory.recallToggleLabel')}
+            recallDescription={t('memory.recallToggleDescription')}
+            openLabel={t('settings.assistant.memory.openNilo')}
+            enabled={enabled}
+            updating={false}
+            onOpen={() => setOpened(true)}
+            onToggle={setEnabled}
+          />
         )}
       </ScrollView>
     </View>

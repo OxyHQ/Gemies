@@ -41,7 +41,7 @@ public struct DeviceDetails: View {
       SettingsSection(name) {
         GroupedSection {
           for row in info {
-            GroupedSectionItem(row.label).value(row.value).id(row.label)
+            GroupedSectionItem(row.label).lines(0).value(row.value).wrapControl().id(row.label)
           }
         }
       }
@@ -49,6 +49,7 @@ public struct DeviceDetails: View {
         GroupedSection {
           for row in permissions {
             GroupedSectionItem(row.label)
+              .lines(0)
               .description(row.detail)
               .descriptionLines(0)
               .wrapControl()
@@ -68,6 +69,7 @@ public struct DeviceDetails: View {
           }
           for row in agents {
             GroupedSectionItem(row.label)
+              .lines(0)
               .leadingView(row.avatar)
               .trailing(
                 Toggle(Binding(get: row.enabled, set: { enabled in onAgent(row.id, enabled) }))
@@ -83,8 +85,8 @@ public struct DeviceDetails: View {
       Button(Text(disconnectLabel))
         .style(.outline)
         .tint(.danger)
-        .disabled(busy)
         .onPress { onDisconnect() }
+        .disabled(busy)
     }
     .spacing(.xl)
   }

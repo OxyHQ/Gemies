@@ -1,0 +1,27 @@
+name: DevicePanelProbe
+options:
+  deploymentTarget: { iOS: '17.0' }
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  DevicePanelProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.devicepanelprobe
+  DevicePanelProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.gemies.test.devicepanelprobe.ui
+        TEST_TARGET_NAME: DevicePanelProbe
+    dependencies: [{target: DevicePanelProbe}]
+schemes:
+  DevicePanelProbe:
+    build: {targets: {DevicePanelProbe: all}}
+    test: {targets: [DevicePanelProbeUITests]}

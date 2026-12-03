@@ -1,5 +1,4 @@
-import { toElement } from '@oxy.so/bloom-language/core';
-import { ProactiveSettings } from '@/features/settings/ui/settings-bloom-views';
+import { ProactiveSettingsSurface } from './proactive-settings-surface';
 import { useEmailAlerts } from '@/features/notifications/runtime/use-email-alerts';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { useTranslation } from '@/shared/i18n/use-translation';
@@ -34,16 +33,16 @@ export function ProactivePreferences(props: {
   onChange: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
-  return toElement(
-    ProactiveSettings({
-      ...props,
-      placeholder: <SettingsRowsSkeleton control="switch" />,
-      errorLabel: t(`${K}.loadFailed`),
-      sectionTitle: t(`${K}.emailTitle`),
-      alertLabel: t(`${K}.aliaEmailLabel`),
-      alertDescription: t(`${K}.aliaEmailDescription`),
-      limitsLabel: t(`${K}.limitsLabel`),
-      limitsDescription: t(`${K}.limitsDescription`),
-    }),
+  return (
+    <ProactiveSettingsSurface
+      {...props}
+      placeholder={<SettingsRowsSkeleton control="switch" />}
+      errorLabel={t(`${K}.loadFailed`)}
+      sectionTitle={t(`${K}.emailTitle`)}
+      alertLabel={t(`${K}.aliaEmailLabel`)}
+      alertDescription={t(`${K}.aliaEmailDescription`)}
+      limitsLabel={t(`${K}.limitsLabel`)}
+      limitsDescription={t(`${K}.limitsDescription`)}
+    />
   );
 }
