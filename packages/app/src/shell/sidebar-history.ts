@@ -1,4 +1,5 @@
 import type { Conversation } from '@gemies/sdk/model';
+import { indexSidebarChats } from './SidebarChatIndex.bloom';
 
 /**
  * What the sidebar's History lists: everything not already shown somewhere else.
@@ -18,10 +19,9 @@ export function conversationsForHistory(
   conversations: readonly Conversation[],
   projects: readonly { readonly conversationIds: readonly string[] }[],
 ): Conversation[] {
+  const filed = new Set(projects.flatMap((project) => project.conversationIds));
   return conversations.filter(
-    (conversation) =>
-      !conversation.agentId &&
-      !projects.some((project) => project.conversationIds.includes(conversation.id)),
+    (conversation) => !conversation.agentId && !filed.has(conversation.id),
   );
 }
 
@@ -43,14 +43,8 @@ export function flatConversations({
   pinnedIds: readonly string[];
   favoriteIds: readonly string[];
 }): Conversation[] {
-  const pinned = new Set(pinnedIds);
-  const favorite = new Set(favoriteIds);
-  const inFolder = new Set(folders.flatMap((folder) => folder.conversationIds));
-  const rank = (conversation: Conversation) =>
-    pinned.has(conversation.id) ? 0 : favorite.has(conversation.id) ? 1 : 2;
-  return conversationsForHistory(conversations, projects)
-    .filter((conversation) => !inFolder.has(conversation.id))
-    .sort((a, b) => rank(a) - rank(b) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const { flat } = indexChats(conversations, projects, folders, pinnedIds, favoriteIds);
+  return flat.map((index) => conversations[index]!);
 }
 
 /** The primary sidebar rows that are routes, keyed by the first path segment they own. */
@@ -95,11 +89,31 @@ export function groupHistory<T extends { readonly updatedAt: string }>(
 }
 
 interface Filed {
-  readonly id: string;
   readonly conversationIds: readonly string[];
 }
 
+function indexChats(
+  conversations: readonly Conversation[],
+  projects: readonly Filed[],
+  folders: readonly Filed[],
+  pinnedIds: readonly string[],
+  favoriteIds: readonly string[],
+) {
+  return indexSidebarChats(
+    conversations.map(({ id, agentId, updatedAt }) => ({
+      id,
+      agent: Boolean(agentId),
+      recency: Date.parse(updatedAt),
+    })),
+    projects.map((project) => project.conversationIds),
+    folders.map((folder) => folder.conversationIds),
+    pinnedIds,
+    favoriteIds,
+  );
+}
+
 export interface SidebarSections<P extends Filed, F extends Filed> {
+  flat: Conversation[];
   pinned: Conversation[];
   favorites: Conversation[];
   projects: { project: P; conversations: Conversation[] }[];
@@ -135,30 +149,15 @@ export function sidebarSections<P extends Filed, F extends Filed>({
   favoriteIds: readonly string[];
   now?: Date;
 }): SidebarSections<P, F> {
-  const pinned = new Set(pinnedIds);
-  const favorite = new Set(favoriteIds);
-  const favoritesFirst = (rows: Conversation[]) =>
-    rows.sort((a, b) => Number(favorite.has(b.id)) - Number(favorite.has(a.id)));
-  const ownChats = conversations.filter((conversation) => !conversation.agentId);
-  const unfiled = conversationsForHistory(conversations, projects);
-  const inFolder = new Set(folders.flatMap((folder) => folder.conversationIds));
-
+  const index = indexChats(conversations, projects, folders, pinnedIds, favoriteIds);
+  const rows = (positions: readonly number[]) =>
+    positions.map((position) => conversations[position]!);
   return {
-    pinned: ownChats.filter((c) => pinned.has(c.id)),
-    favorites: ownChats.filter((c) => favorite.has(c.id) && !pinned.has(c.id)),
-    projects: projects.map((project) => ({
-      project,
-      conversations: favoritesFirst(
-        conversations.filter((c) => project.conversationIds.includes(c.id)),
-      ),
-    })),
-    folders: folders.map((folder) => ({
-      folder,
-      conversations: favoritesFirst(unfiled.filter((c) => folder.conversationIds.includes(c.id))),
-    })),
-    history: groupHistory(
-      unfiled.filter((c) => !inFolder.has(c.id) && !pinned.has(c.id) && !favorite.has(c.id)),
-      now,
-    ),
+    flat: rows(index.flat),
+    pinned: rows(index.pinned),
+    favorites: rows(index.favorites),
+    projects: projects.map((project, i) => ({ project, conversations: rows(index.projects[i]!) })),
+    folders: folders.map((folder, i) => ({ folder, conversations: rows(index.folders[i]!) })),
+    history: groupHistory(rows(index.history), now),
   };
 }

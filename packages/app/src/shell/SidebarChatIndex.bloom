@@ -1,0 +1,83 @@
+/// Small index records let the native and web sidebar use the same order without
+/// copying conversation bodies, message histories or attachments.
+public struct SidebarChatRecord {
+  let id: String
+  let agent: Bool
+  let recency: Double
+}
+
+public struct SidebarChatLayout {
+  let flat: [Int]
+  let projects: [[Int]]
+  let folders: [[Int]]
+  let pinned: [Int]
+  let favorites: [Int]
+  let history: [Int]
+}
+
+/// Gather only the rows referenced by this collection. Membership order can differ
+/// from the incoming chat timeline. Equal ranks keep their original positions.
+private func filedRows(
+  _ members: [String], _ positions: [String: [Int]], _ excluded: Set<String>,
+  _ favorites: Set<String>, _ chats: [SidebarChatRecord], _ includeAgents: Bool
+) -> [Int] {
+  var rows = [Int]()
+  for id in Set(members) {
+    if !excluded.contains(id) {
+      for index in positions[id] ?? [] {
+        if includeAgents || !chats[index].agent { rows.append(index) }
+      }
+    }
+  }
+  return rows.sorted { a, b in
+    let left = favorites.contains(chats[a].id)
+    let right = favorites.contains(chats[b].id)
+    return left == right ? a < b : left
+  }
+}
+
+public func indexSidebarChats(
+  _ chats: [SidebarChatRecord], _ projects: [[String]], _ folders: [[String]],
+  _ pinnedIDs: [String], _ favoriteIDs: [String]
+) -> SidebarChatLayout {
+  let projectIDs = Set(projects.flatMap { $0 })
+  let folderIDs = Set(folders.flatMap { $0 })
+  var positions: [String: [Int]] = [:]
+  let pinned = Set(pinnedIDs)
+  let favorites = Set(favoriteIDs)
+  var pinnedRows = [Int]()
+  var favoriteRows = [Int]()
+  var history = [Int]()
+  var loosePins = [Int]()
+  var looseFavorites = [Int]()
+
+  for (index, chat) in chats.enumerated() {
+    let pin = pinned.contains(chat.id)
+    let favorite = favorites.contains(chat.id)
+    if !chat.agent {
+      if pin { pinnedRows.append(index) }
+      else if favorite { favoriteRows.append(index) }
+    }
+    if projectIDs.contains(chat.id) || folderIDs.contains(chat.id) {
+      var matches = positions[chat.id] ?? []
+      matches.append(index)
+      positions[chat.id] = matches
+    } else if !chat.agent {
+      if pin { loosePins.append(index) }
+      else if favorite { looseFavorites.append(index) }
+      else { history.append(index) }
+    }
+  }
+
+  let recentFirst: (Int, Int) -> Bool = { a, b in chats[a].recency > chats[b].recency }
+  let byID = positions
+  let excluded = Set<String>()
+  return SidebarChatLayout(
+    flat: loosePins.sorted(by: recentFirst)
+      + looseFavorites.sorted(by: recentFirst)
+      + history.sorted(by: recentFirst),
+    projects: projects.map { filedRows($0, byID, excluded, favorites, chats, true) },
+    folders: folders.map { filedRows($0, byID, projectIDs, favorites, chats, false) },
+    pinned: pinnedRows, favorites: favoriteRows, history: history
+  )
+}
