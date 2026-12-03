@@ -33,6 +33,11 @@ import { recordEvent } from '../../lib/observability/index.js';
 import { recordInferenceCorrelation } from '../../lib/observability/inference-correlation.js';
 import { AliaError, AliaErrorCode } from '../../lib/errors/error-codes.js';
 import { SSEWriter } from '../../lib/chat/sse-writer.js';
+import {
+  coalesceDeltas,
+  type DeltaCoalescer,
+} from '../../lib/chat/stream-delivery/delta-coalescer.js';
+import { guardSlowConsumer } from '../../lib/chat/stream-delivery/subscriber-outbox.js';
 import { buildChatRequestContext } from '../../lib/chat/request-context.js';
 import { ASK_USER_QUESTION_TOOL } from '../../lib/tools/ask-user-question.js';
 import { runProviderLoop, type ChatLoopState } from '../../lib/chat/provider-loop.js';
@@ -81,6 +86,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
   let completed = false;
   /** Numbers and buffers a streaming turn's frames so a dropped connection can resume it. */
   let replayLog: TurnEventLog | undefined;
+  let deltas: DeltaCoalescer | undefined;
 
   // Retry-mutable state shared with the provider loop, the global-timeout timer,
   // the outer catch, and the failed-turn response.
@@ -190,6 +196,9 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
 
   try {
     log.v1.info('Request received');
+    // A stream is written through three layers, attached from the socket outwards (ADR 0050):
+    // this connection's budget, then the replay log, then delta coalescing.
+    if (req.body?.stream === true) guardSlowConsumer(res);
     if (req.user?.id && typeof req.body?.conversationId === 'string') {
       releaseActivity = await holdConversationActivity(
         req.user.id,
@@ -228,6 +237,8 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
         return;
       }
     }
+
+    if (req.body?.stream === true) deltas = coalesceDeltas(res);
 
     /**
      * A GROUP conversation is answered by its members, not by Alia, in a room that outlives this
@@ -857,6 +868,7 @@ export const handleChatCompletions = async (req: Request, res: Response) => {
           log.v1.warn({ err, requestId }, 'Turn control finalization failed');
         });
     }
+    deltas?.flush();
     // Never rejects (a failed write is logged and dropped), so it runs beside the settlement below.
     void replayLog?.close(completed);
     /**

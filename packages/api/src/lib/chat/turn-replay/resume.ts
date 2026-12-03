@@ -42,6 +42,7 @@ import { log } from '../../logger.js';
 import { checkWindowLimit } from '../../sliding-window-limiter.js';
 import { toClientMessage } from '../client-message.js';
 import { SSEWriter } from '../sse-writer.js';
+import { guardSlowConsumer } from '../stream-delivery/subscriber-outbox.js';
 import { answerTurnControlError, chatTurnControl, turnIdentity } from '../turn-control.js';
 import {
   getTurnReplayStore,
@@ -312,6 +313,7 @@ export async function resumeChatTurn(req: Request, res: Response): Promise<void>
     }
     const control = chatTurnControl().repository;
     const state = await control.describe(turn);
+    guardSlowConsumer(res);
     const sse = new SSEWriter(res);
 
     if (state !== 'running' && state !== 'finishing') {
