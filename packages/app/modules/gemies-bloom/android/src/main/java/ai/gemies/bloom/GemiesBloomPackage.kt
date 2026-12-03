@@ -24,6 +24,8 @@ private class GemiesBloomCapabilities(context: ReactApplicationContext) : ReactC
 class GemiesBloomPackage : BaseReactPackage() {
     private val islands = BloomIslandPackage()
 
+    init { GemieDevicePanels.register() }
+
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
         if (name == "GemiesBloom") GemiesBloomCapabilities(reactContext) else islands.getModule(name, reactContext)
 
