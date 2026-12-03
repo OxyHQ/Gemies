@@ -1,9 +1,7 @@
 import { Button } from '@oxy.so/bloom/button';
-import {
-  SettingsTextField,
-  SettingsValueField,
-  type SettingsPageSection,
-} from '@oxy.so/bloom/settings-modal';
+import { SettingsTextField } from '@oxy.so/bloom/settings-modal/fields';
+import { SettingsValueField } from '@oxy.so/bloom/settings-modal/rows';
+import type { SettingsPageSection } from '@oxy.so/bloom/settings-modal';
 import { type ReactNode, useState } from 'react';
 import { useI18nStore } from '@/shared/i18n/i18n-store';
 import { useTranslation } from '@/shared/i18n/use-translation';

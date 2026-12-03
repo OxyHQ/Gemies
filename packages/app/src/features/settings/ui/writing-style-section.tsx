@@ -7,11 +7,8 @@ import { Dialog } from '@oxy.so/bloom/dialog';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
-import {
-  SettingsGeneralPage,
-  SettingsSection,
-  SettingsValueField,
-} from '@oxy.so/bloom/settings-modal';
+import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal/pages';
+import { SettingsSection, SettingsValueField } from '@oxy.so/bloom/settings-modal/rows';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { confirm } from '@oxy.so/bloom/surfaces';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';

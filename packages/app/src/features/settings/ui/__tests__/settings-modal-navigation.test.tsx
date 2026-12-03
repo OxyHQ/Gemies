@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   committed: null as any,
   opens: [] as any[],
   close: vi.fn(),
+  renderExternalAgents: vi.fn(() => null),
 }));
 vi.mock('@/shared/ui/skeletons/settings-skeleton', () => ({ SettingsRowsSkeleton: () => null }));
 vi.mock('@oxy.so/services/ui/client', () => ({
@@ -14,17 +15,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock('@/features/settings/ui/sections', () => ({
-  SETTINGS_GROUPS: [
-    {
-      titleKey: 'settings',
-      sections: [
-        { id: 'general', labelKey: 'General', icon: () => null },
-        { id: 'external-agents', labelKey: 'External agents', icon: () => null },
-      ],
-    },
-  ],
-}));
+vi.mock('@/features/settings/ui/settings-icons', () => ({ settingsIcons: {} }));
 vi.mock('@oxy.so/bloom/dialog', () => {
   const control = {
     open: () =>
@@ -36,7 +27,7 @@ vi.mock('@oxy.so/bloom/dialog', () => {
   };
   return { useDialogControl: () => control };
 });
-vi.mock('@oxy.so/bloom/settings-modal', async () => {
+vi.mock('@oxy.so/bloom/settings-modal/modal', async () => {
   const { useLayoutEffect } = await import('react');
   return {
     SettingsModal: (props: any) => {
@@ -59,7 +50,7 @@ vi.mock('@/features/settings/ui/personalization-section', () => ({
   PersonalizationSection: () => null,
 }));
 vi.mock('@/features/settings/ui/external-agents-section', () => ({
-  ExternalAgentsSection: () => null,
+  ExternalAgentsSection: state.renderExternalAgents,
 }));
 vi.mock('@/features/settings/ui/connectors-section', () => ({
   ConnectorsSection: () => null,
@@ -111,6 +102,7 @@ beforeEach(() => {
   state.props = null;
   state.committed = null;
   state.close.mockClear();
+  state.renderExternalAgents.mockClear();
 });
 afterEach(() => act(() => renderer?.unmount()));
 function mount() {
@@ -183,4 +175,30 @@ it('hands off SDK surfaces only after modal exit completes', async () => {
   expect(account).toHaveBeenCalledOnce();
   act(() => state.props.onClose());
   expect(account).toHaveBeenCalledOnce();
+});
+
+it('opens every registered page in its original navigation group', async () => {
+  mount();
+  await openSettings('devices');
+  expect(
+    state.props.groups.map((group: { items: { page: string }[] }) =>
+      group.items.map((item) => item.page),
+    ),
+  ).toEqual([
+    ['general', 'usage', 'limits', 'connectors', 'accounts', 'storage', 'security'],
+    ['personalization', 'memory', 'proactive', 'skills', 'writing-style'],
+    ['external-agents'],
+    ['devices', 'local-models'],
+  ]);
+  expect(state.props.page).toBe('devices');
+});
+
+it('loads the requested detail when its page is presented', async () => {
+  mount();
+  await openSettings();
+  expect(state.renderExternalAgents).not.toHaveBeenCalled();
+  const detail = state.props.pages['external-agents'].content;
+  act(() => renderer?.update(detail));
+  await act(() => vi.dynamicImportSettled());
+  expect(state.renderExternalAgents).toHaveBeenCalled();
 });
