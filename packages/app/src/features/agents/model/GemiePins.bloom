@@ -1,0 +1,21 @@
+public let gemiePinLimit: Int = 6
+
+/// Preserve the user's ordering when opening saved shortcuts from an older version.
+public func restoredGemiePins(_ ids: [String]) -> [String] {
+  var pins = [String]()
+  for id in ids {
+    if !id.isEmpty && !pins.contains(id) {
+      pins.append(id)
+      if pins.count == gemiePinLimit { break }
+    }
+  }
+  return pins
+}
+
+/// A full grid refuses a new shortcut. Removing a shortcut leaves the others in order.
+public func updatedGemiePins(_ pins: [String], _ id: String, _ pinned: Bool) -> [String]? {
+  if pins.contains(id) == pinned { return pins }
+  if !pinned { return pins.filter { $0 != id } }
+  if pins.count >= gemiePinLimit { return nil }
+  return pins + [id]
+}
