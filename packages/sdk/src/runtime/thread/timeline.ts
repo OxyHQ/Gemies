@@ -1,4 +1,16 @@
 import type { Message } from '../types';
+import {
+  arrivingMessages,
+  foldedPageStart,
+  previousPageStart,
+  windowStart,
+} from './chat-timeline.generated';
+export {
+  initialRows as INITIAL_ROWS,
+  pageRows as PAGE_ROWS,
+  focusMargin as FOCUS_MARGIN,
+  collapseAfter as COLLAPSE_AFTER,
+} from './chat-timeline.generated';
 
 /**
  * The chat timeline as data: which rows are mounted, which just arrived, and
@@ -22,19 +34,6 @@ import type { Message } from '../types';
  * the reader is at the bottom, where nothing above them is on screen.
  */
 
-/** How many rows a thread opens with, counted from the newest. */
-export const INITIAL_ROWS = 40;
-/** How many older rows each approach to the top reveals. */
-export const PAGE_ROWS = 30;
-/** Rows kept above a cursor-jump target, so it does not land on the window's edge. */
-export const FOCUS_MARGIN = 5;
-/**
- * How far past its opening size the window may grow before it is folded back.
- * Folding is only done at the bottom with no turn in flight, so a reader who
- * went up a long way does not keep every row they passed mounted forever.
- */
-export const COLLAPSE_AFTER = INITIAL_ROWS + 2 * PAGE_ROWS;
-
 /**
  * Where the mounted range starts.
  *
@@ -56,21 +55,12 @@ export function resolveStart(
   ids: readonly string[],
   focusIndex = -1,
 ): number {
-  let start: number;
-  if (anchor.kind === 'top') start = 0;
-  else if (anchor.kind === 'row') {
-    const index = ids.indexOf(anchor.id);
-    // A row that is gone (a refetched history, a replaced conversation) falls
-    // back to the newest page rather than to everything.
-    start = index === -1 ? tailStart(ids.length) : index;
-  } else start = tailStart(ids.length);
-  // A jump's target is always mounted, with a few rows of context above it.
-  if (focusIndex !== -1) start = Math.min(start, Math.max(0, focusIndex - FOCUS_MARGIN));
-  return start;
-}
-
-function tailStart(count: number): number {
-  return Math.max(0, count - INITIAL_ROWS);
+  return windowStart(
+    ids,
+    anchor.kind === 'top',
+    anchor.kind === 'row' ? anchor.id : undefined,
+    focusIndex,
+  );
 }
 
 /** The anchor that keeps exactly the rows mounted now, from the row at `start`. */
@@ -84,14 +74,14 @@ export function pinAnchor(ids: readonly string[], start: number): TimelineAnchor
  * with none left above, `null` — the thread's own history is what comes next.
  */
 export function revealAbove(ids: readonly string[], start: number): TimelineAnchor | null {
-  if (start <= 0) return null;
-  return pinAnchor(ids, Math.max(0, start - PAGE_ROWS));
+  const index = previousPageStart(start);
+  return index === undefined ? null : pinAnchor(ids, index);
 }
 
 /** Fold a window that grew back to its opening size, or `null` if it has not grown enough. */
 export function collapseToTail(ids: readonly string[], start: number): TimelineAnchor | null {
-  if (ids.length - start <= COLLAPSE_AFTER) return null;
-  return pinAnchor(ids, tailStart(ids.length));
+  const index = foldedPageStart(ids.length, start);
+  return index === undefined ? null : pinAnchor(ids, index);
 }
 
 /**
@@ -149,13 +139,8 @@ export function arrivedIds(
   next: readonly { id: string }[],
 ): ReadonlySet<string> {
   if (previous === null || previousLoading) return EMPTY_IDS;
-  const known = new Set(previous);
-  const arrived = next.filter((m) => !known.has(m.id));
-  if (arrived.length === 0) return EMPTY_IDS;
-  const replaced = previous.length > 0 && arrived.length === next.length;
-  const loaded = previous.length === 0 && arrived.length > 2;
-  if (replaced || loaded) return EMPTY_IDS;
-  return new Set(arrived.map((m) => m.id));
+  const arrived = arrivingMessages(previous, next);
+  return arrived.size === 0 ? EMPTY_IDS : arrived;
 }
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();

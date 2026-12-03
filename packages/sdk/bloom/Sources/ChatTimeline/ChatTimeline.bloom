@@ -1,0 +1,70 @@
+/// The bounds of the message window, measured in rows in reading order.
+public let initialRows: Int = 40
+public let pageRows: Int = 30
+public let focusMargin: Int = 5
+public let collapseAfter: Int = initialRows + 2 * pageRows
+
+/// A pinned message survives an insertion on either side. If it has gone,
+/// reopen at the newest page. A search result always keeps context above it.
+public func windowStart(_ ids: [String], _ atTop: Bool, _ pinnedID: String?, _ focus: Int) -> Int {
+  let tail = max(0, ids.count - initialRows)
+  let pinned = pinnedID.flatMap { ids.firstIndex(of: $0) }
+  let start = atTop ? 0 : (pinned ?? tail)
+  return focus == -1 ? start : min(start, max(0, focus - focusMargin))
+}
+
+/// At the first loaded row, history paging takes over.
+public func previousPageStart(_ start: Int) -> Int? {
+  return start <= 0 ? nil : max(0, start - pageRows)
+}
+
+/// The caller may fold a long window once the reader returns to the bottom.
+public func foldedPageStart(_ count: Int, _ start: Int) -> Int? {
+  return count - start <= collapseAfter ? nil : max(0, count - initialRows)
+}
+
+public struct TimelineMessageID {
+  let id: String
+}
+
+public struct HistoryRow {
+  let id: String
+  let conversationId: String
+}
+
+public struct ThreadHistoryIndex {
+  let conversationIDs: Set<String>
+  let seams: Set<String>
+  let lastConversationID: String?
+}
+
+/// One pass over a loaded history page identifies its conversation breaks
+/// and which rooms can deliver reactions to the messages on screen.
+public func indexThreadHistory(_ rows: [HistoryRow]) -> ThreadHistoryIndex {
+  var rooms = Set<String>()
+  var seams = Set<String>()
+  var last: String? = nil
+  for row in rows {
+    if row.conversationId != last {
+      if last != nil { seams.insert(row.id) }
+      rooms.insert(row.conversationId)
+      last = row.conversationId
+    }
+  }
+  return ThreadHistoryIndex(conversationIDs: rooms, seams: seams, lastConversationID: last)
+}
+
+/// Older pages, an initial batch and a switch to another conversation must
+/// not replay a transcript. Only genuinely new IDs animate.
+public func arrivingMessages(_ previous: [String], _ next: [TimelineMessageID]) -> Set<String> {
+  var arrived = Set<String>()
+  if previous.isEmpty && next.count > 2 { return arrived }
+  let known = Set(previous)
+  var overlaps = false
+  for row in next {
+    if known.contains(row.id) { overlaps = true }
+    else { arrived.insert(row.id) }
+  }
+  if !previous.isEmpty && !overlaps { return Set<String>() }
+  return arrived
+}

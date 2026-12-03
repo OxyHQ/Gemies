@@ -21,6 +21,11 @@ const entries = [
     'components/thread/MessageBubbleGroupDOM',
   ],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
+  [
+    'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory',
+    'ChatTimeline/ChatTimeline',
+    'runtime/thread/chat-timeline',
+  ],
 ];
 
 for (const [name, source, destination] of entries) {

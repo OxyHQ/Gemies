@@ -2,5 +2,9 @@ let package = Package(
   name: "Gemies",
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [.package("Bloom", from: "24.3.0")],
-  targets: [.module("ComposerSuggestions", native: .island), .module("MessageBubbleGroup")],
+  targets: [
+    .module("ComposerSuggestions", native: .island),
+    .module("MessageBubbleGroup"),
+    .module("ChatTimeline"),
+  ],
 )
