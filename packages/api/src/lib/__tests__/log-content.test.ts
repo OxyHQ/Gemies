@@ -375,8 +375,6 @@ describe('no logger call carries message content (#139 ws15)', () => {
    * hide behind an existing `{ text: someLabel }` in the same file. The value
    * expression is what distinguishes them.
    *
-   *  - `crowdsource/config` — the unrecognised value of an env var, echoed so an
-   *    operator can see what they typed. Bounded, not user data.
    *  - `notification-service` — the Expo push receipt's own error message.
    *  - `log-observer` — `metric.value` is a `number` by `ObserverMetric`.
    *  - `bots` — Telegram's `setWebhook` error description, from their API.
@@ -386,7 +384,6 @@ describe('no logger call carries message content (#139 ws15)', () => {
    *    near it, and the script never logs the credential itself.
    */
   const ALLOWED: readonly string[] = [
-    `${PACKAGE_PREFIX}/lib/crowdsource/config.ts | value | candidate`,
     `${PACKAGE_PREFIX}/lib/notification-service.ts | message | message`,
     `${PACKAGE_PREFIX}/lib/observability/log-observer.ts | value | metric.value`,
   ];
@@ -401,7 +398,7 @@ describe('no logger call carries message content (#139 ws15)', () => {
   it('found some, so the equality above is not two empty lists', () => {
     // The failure this guards against: a scan that read nothing agrees with an
     // exemption list that has been emptied, and both look like success.
-    expect(found.length).toBeGreaterThanOrEqual(3);
+    expect(found.length).toBeGreaterThanOrEqual(2);
   });
 
   it('the key list itself cannot silently shrink', () => {

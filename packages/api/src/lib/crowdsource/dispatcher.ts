@@ -18,7 +18,7 @@ import { log } from '../logger.js';
  * mid-delivery has its lease expire and its event reclaimed, which a single leader
  * would not give us.
  *
- * `CROWDSOURCE_ENABLED` gates the LOOP, never the durable record. Reports taken
+ * Whether CrowdSource is enabled (a webhook secret is set) gates the LOOP, never the durable record. Reports taken
  * while the integration is off keep their outbox rows and deliver when it is
  * switched on; running the loop instead would count attempts against a deployment
  * that has nowhere to send anything and dead-letter the backlog it was supposed to
@@ -50,7 +50,7 @@ class ModerationOutboxDispatcher {
    * together in one Postgres transaction, and transactions are not a deployment
    * option, so there is nothing to check at boot.
    *
-   * `CROWDSOURCE_ENABLED` still gates the LOOP and never the durable record.
+   * Being enabled still gates the LOOP and never the durable record.
    */
   start(): void {
     if (this.running) return;

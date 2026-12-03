@@ -91,10 +91,10 @@ tools), so a follow-up is its next message from the chat, a new chain.
 ### 3. The safety properties belong to the messaging layer
 
 - **Bounds per chain.** Every message of a chain (both ways) and every token of every turn of it
-  count: `GEMIE_CHAIN_MAX_MESSAGES` (default 8: a first message and three follow-ups, each answered)
-  and `GEMIE_CHAIN_MAX_TOKENS` (default 120 000). Once another exchange would not fit, the gemie that
-  wrote is given no `sendMessage` and is told to tell the person what it has. A value that is not a
-  positive integer is ignored, never read as unbounded.
+  count: 8 messages (a first message and three follow-ups, each answered) and 120 000 tokens
+  (`DEFAULT_GEMIE_CHAIN_BOUNDS`, code constants since the env cleanup of 2026-12). Once another
+  exchange would not fit, the gemie that wrote is given no `sendMessage` and is told to tell the
+  person what it has.
 - **No ping-pong, no fan-out.** The gemie written to answers with `nested: true`: it can write to
   nobody. The gemie that wrote continues with a `sendMessage` bound to the one it talks to, once per
   turn. Each `sendMessage` chain therefore has exactly two speakers and ends. A newer message in

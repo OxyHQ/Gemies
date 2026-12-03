@@ -15,8 +15,8 @@
  *   are read by the API on every call, sent to integrations over the internal
  *   transport and never stored with a connector. While they are unset the entry
  *   is not offered.
- * - `enabledBy` is a variable that must be `true` before the entry is offered,
- *   for a provider that admits only clients or redirect domains it approved.
+ * - `approved: false` keeps the entry from being offered until the provider admits Gemies'
+ *   client or redirect domain; flipping it to `true` (or removing it) is a code change.
  * - `scope` is the least set requested, when the provider documents granular
  *   scopes; absent, the SDK requests what the server's challenge asks.
  *
@@ -34,7 +34,7 @@ interface McpRegistryOAuth {
    * advertise one, and how it takes the client's credentials.
    */
   revocation?: { url: string; clientAuth: 'basic' | 'body' };
-  enabledBy?: string;
+  approved?: boolean;
 }
 
 export interface McpRegistryEntry {
@@ -189,7 +189,7 @@ export const MCP_REGISTRY: readonly McpRegistryEntry[] = [
         'search:rovo:agent-interface',
       ].join(' '),
       // Rovo MCP redirects only to domains Atlassian supports by default.
-      enabledBy: 'ATLASSIAN_MCP_APPROVED',
+      approved: false,
     },
     website: 'https://www.atlassian.com',
     mcpRegistryName: 'com.atlassian/atlassian-mcp-server',
@@ -212,7 +212,7 @@ export const MCP_REGISTRY: readonly McpRegistryEntry[] = [
         'read:member:trello',
       ].join(' '),
       // Atlassian's authorization server, with the same redirect domain rule.
-      enabledBy: 'ATLASSIAN_MCP_APPROVED',
+      approved: false,
     },
     website: 'https://trello.com',
     docsUrl: 'https://github.com/atlassian/trello-mcp-server',
@@ -224,7 +224,7 @@ export const MCP_REGISTRY: readonly McpRegistryEntry[] = [
     category: 'design',
     url: 'https://mcp.figma.com/mcp',
     // Figma registers only clients in its MCP catalog (by client name).
-    oauth: { scope: 'mcp:connect', enabledBy: 'FIGMA_MCP_APPROVED' },
+    oauth: { scope: 'mcp:connect', approved: false },
     website: 'https://www.figma.com',
     mcpRegistryName: 'com.figma.mcp/mcp',
     docsUrl: 'https://developers.figma.com/docs/figma-mcp-server/remote-server-installation',

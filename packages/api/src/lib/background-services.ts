@@ -24,7 +24,7 @@
  * `runBootGuards` refuses to start the process without `DATABASE_URL` before
  * `listen` is reached, so the Postgres pool is connected by the time this runs.
  * Everything below either reads Postgres or is self-gating on its own
- * dependency: `REDIS_URL` for the two queues and `CROWDSOURCE_ENABLED` for the
+ * dependency: `REDIS_URL` for the two queues and `CROWDSOURCE_WEBHOOK_SECRET` for the
  * dispatcher. `db/__tests__/bootWiring.test.ts` asserts that nothing gates the
  * call in `src/index.ts`.
  *

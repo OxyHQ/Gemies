@@ -5,11 +5,12 @@ import { oxy } from './oxy.js';
 
 let client: ClarityClient | undefined;
 
-export function clarityClient(): ClarityClient {
+/** Clarity's endpoint. A test points the first call elsewhere through `options.baseUrl`. */
+const CLARITY_API_URL = 'https://api.clarity.surf';
+
+export function clarityClient(options: { baseUrl?: string } = {}): ClarityClient {
   if (client) return client;
-  client = clarityForOxyService(oxy, {
-    baseUrl: process.env.CLARITY_API_URL?.trim() || 'https://api.clarity.surf',
-  });
+  client = clarityForOxyService(oxy, { baseUrl: options.baseUrl ?? CLARITY_API_URL });
   return client;
 }
 

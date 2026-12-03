@@ -29,7 +29,6 @@ beforeEach(() => {
   providerFetch.mockReset();
   vi.stubGlobal('fetch', providerFetch);
   vi.stubEnv('DISCORD_BOT_TOKEN', 'discord-fixture-token');
-  vi.stubEnv('DISCORD_BOT_ENABLED', 'true');
 });
 
 afterEach(() => {

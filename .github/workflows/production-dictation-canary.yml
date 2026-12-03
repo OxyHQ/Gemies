@@ -52,7 +52,7 @@ jobs:
       AWS_REGION: us-west-2
       CLUSTER: oxy-cluster
       SERVICE: alia
-      QA_USER_ID: ${{ vars.ALIA_CANARY_OXY_USER_ID }}
+      QA_USER_ID: '01a1db5d-41f1-799c-b55b-f67afcde821c'
     steps:
       - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v4
@@ -73,7 +73,7 @@ jobs:
           }
           [[ "$EXPECTED_IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo '::error::expected_live_image_digest is invalid'; exit 1; }
           [[ "$QA_USER_ID" =~ ^([a-f0-9]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$ ]] || {
-            echo '::error::the protected production ALIA_CANARY_OXY_USER_ID is absent or invalid'; exit 1;
+            echo '::error::the pinned production QA account id is invalid'; exit 1;
           }
           [ -n "$REASON" ] || { echo '::error::reason is required'; exit 1; }
           [[ "$MODE" == upload || "$MODE" == stream ]] || { echo '::error::mode must be upload or stream'; exit 1; }

@@ -78,10 +78,8 @@ function lifecycles(): Array<{
 async function loadAdapters(): Promise<void> {
   // Account gateways: the WhatsApp and Telegram accounts people link to their gemies (ADR 0035).
   // A platform that cannot run here is not mounted, so the API never offers it.
-  if (process.env.WHATSAPP_ENABLED !== 'false') {
-    const { whatsAppGateway } = await import('./accounts/whatsapp/gateway');
-    accountGateways.push(whatsAppGateway);
-  }
+  const { whatsAppGateway } = await import('./accounts/whatsapp/gateway');
+  accountGateways.push(whatsAppGateway);
   // Telegram accounts are Telegram Business connections to the shared bot (ADR 0037).
   if (process.env.TELEGRAM_BOT_TOKEN) {
     const { telegramBusinessGateway } = await import('./telegram/business/gateway');
@@ -91,7 +89,7 @@ async function loadAdapters(): Promise<void> {
   // Bot Adapters — system bots (active sending + external user interaction)
 
   // Discord Bot
-  if (process.env.DISCORD_BOT_ENABLED !== 'false' && process.env.DISCORD_BOT_TOKEN) {
+  if (process.env.DISCORD_BOT_TOKEN) {
     const { DiscordBotAdapter } = await import('./bots/discord-bot/adapter');
     botAdapters.push(new DiscordBotAdapter());
   }

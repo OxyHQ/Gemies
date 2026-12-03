@@ -110,7 +110,6 @@ describe('CrowdSource webhook mount order', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     claimed.clear();
-    process.env.CROWDSOURCE_ENABLED = 'true';
     // No `CROWDSOURCE_SERVICE_KEY`: the outbound client presents the Oxy service
     // token this process mints (oxy ADR 0026) and the inbound half never needed
     // one — the webhook secret is what verifies a delivery.
@@ -121,7 +120,6 @@ describe('CrowdSource webhook mount order', () => {
   afterEach(async () => {
     await harness?.close();
     harness = undefined;
-    delete process.env.CROWDSOURCE_ENABLED;
     delete process.env.CROWDSOURCE_WEBHOOK_SECRET;
     resetCrowdSourceConfig();
   });
@@ -241,7 +239,6 @@ describe('CrowdSource webhook mount order', () => {
 
 describe('CrowdSource webhook route without a secret', () => {
   beforeEach(() => {
-    delete process.env.CROWDSOURCE_ENABLED;
     delete process.env.CROWDSOURCE_WEBHOOK_SECRET;
     resetCrowdSourceConfig();
   });

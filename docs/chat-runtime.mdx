@@ -443,8 +443,7 @@ request of N bytes is at most N tokens.
   the resolved model's catalogue entry to the Kaana adapter
   (`inputLimits`) and `ToolPipeline.forUser` receives the same (`inputLimits`);
 - the **server's limit**: Oxy's 126_976 less a 4 KiB margin (122_880), the
-  binding constraint for any model with a window of ~128K or more;
-- optionally lowered (never raised) by `ALIA_INFERENCE_INPUT_BUDGET_BYTES`.
+  binding constraint for any model with a window of ~128K or more.
 
 A power level (`auto`, `instant`, …) has no catalogue entry — Oxy picks the
 model per request — so its budget is the server's limit. The tool definitions

@@ -63,7 +63,6 @@ const address = server.address();
 assert.ok(address && typeof address !== 'string');
 const origin = `http://localhost:${address.port}`;
 process.env.OXY_API_URL = origin;
-process.env.CROWDSOURCE_BASE_URL = origin;
 const { getCrowdSourceClient, resetCrowdSourceClient } = await import('../../client.js');
 const { oxy } = await import('../../../oxy.js');
 const report = {
@@ -73,7 +72,7 @@ const report = {
   allegations: ['integrity.spam' as const],
 };
 try {
-  const client = getCrowdSourceClient();
+  const client = getCrowdSourceClient({ baseUrl: origin });
   assert.ok(client);
   assert.equal(client, getCrowdSourceClient());
   const receipt = await client.reports.create(report);
@@ -94,7 +93,7 @@ try {
     (error) => error instanceof Error && /disposed/i.test(String(error.cause)),
   );
   assert.equal(calls, 3);
-  const replacement = getCrowdSourceClient();
+  const replacement = getCrowdSourceClient({ baseUrl: origin });
   assert.ok(replacement);
   assert.notEqual(replacement, client);
   assert.equal((await replacement.reports.create(report)).reportId, 'rpt_one');

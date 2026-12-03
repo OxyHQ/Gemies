@@ -24,23 +24,8 @@ export interface GemieChainBounds {
   readonly maxTokens: number;
 }
 
+/** The bounds in force: code constants, not configuration. */
 export const DEFAULT_GEMIE_CHAIN_BOUNDS: GemieChainBounds = { maxMessages: 8, maxTokens: 120_000 };
-
-function positive(raw: string | undefined, fallback: number): number {
-  const value = Number(raw);
-  return Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
-/**
- * The bounds in force: the defaults, or `GEMIE_CHAIN_MAX_MESSAGES` / `GEMIE_CHAIN_MAX_TOKENS` when
- * set to a positive integer. A value that is not one is ignored, never read as "unbounded".
- */
-export function gemieChainBounds(env: NodeJS.ProcessEnv = process.env): GemieChainBounds {
-  return {
-    maxMessages: positive(env.GEMIE_CHAIN_MAX_MESSAGES, DEFAULT_GEMIE_CHAIN_BOUNDS.maxMessages),
-    maxTokens: positive(env.GEMIE_CHAIN_MAX_TOKENS, DEFAULT_GEMIE_CHAIN_BOUNDS.maxTokens),
-  };
-}
 
 /** What a chain has used so far. */
 export interface GemieChainUsage {

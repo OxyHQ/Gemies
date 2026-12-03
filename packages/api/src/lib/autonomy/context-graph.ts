@@ -16,7 +16,6 @@ import {
   findActiveLearningRules,
 } from '../../db/autonomy/learningRuleRepository.js';
 import { log } from '../logger.js';
-import { autonomyFlags } from './flags.js';
 
 interface RankedSource {
   sourceKey: string;
@@ -158,24 +157,6 @@ export async function recallContextForIntent(params: {
   intent: AutonomyIntent;
   confidence: number;
 }): Promise<RecallResult> {
-  if (!autonomyFlags.contextGraphEnabled) {
-    const defaults = (DEFAULT_SOURCE_PATHS[params.intent] || DEFAULT_SOURCE_PATHS.general).map(
-      (sourceKey) => ({
-        sourceKey,
-        score: 0.5,
-        freshnessScore: 0.5,
-        precisionScore: 0.5,
-        costScore: 0.5,
-      }),
-    );
-    return {
-      intent: params.intent,
-      confidence: params.confidence,
-      rules: [],
-      rankedSources: defaults,
-    };
-  }
-
   await ensureIntentStrategy(params.userId, params.intent);
 
   const [sourceRows, ruleRows] = await Promise.all([
@@ -206,7 +187,7 @@ export async function learnFromRun(params: {
   userMessage: string;
   assistantResponse: string;
 }): Promise<void> {
-  if (!autonomyFlags.contextGraphEnabled || !params.userId) return;
+  if (!params.userId) return;
 
   const oxyUserId = params.userId;
   const now = new Date();
@@ -289,7 +270,7 @@ export async function saveUserCorrection(params: {
   intent: AutonomyIntent;
   correctionText: string;
 }): Promise<void> {
-  if (!autonomyFlags.contextGraphEnabled || !params.userId || !params.correctionText.trim()) return;
+  if (!params.userId || !params.correctionText.trim()) return;
 
   await createLearningRule(getDb(), {
     oxyUserId: params.userId,
