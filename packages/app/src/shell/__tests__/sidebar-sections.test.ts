@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { flatConversations, groupHistory, sidebarSections } from '../sidebar-history';
-import { type Conversation } from '@gemies/sdk/model';
+import type { Conversation } from '@gemies/sdk/model';
 
 /**
  * Where a chat sits in the sidebar's tree, and which day of History it is under.
@@ -80,6 +80,30 @@ describe('the tree sections', () => {
   it('keeps pinned, favourite, filed and agent chats out of History', () => {
     expect(sections.history.map((b) => [b.key, ids(b.items)])).toEqual([['today', ['plain']]]);
   });
+});
+
+it('keeps timeline order in overlapping collections with stale or repeated membership', () => {
+  const time = new Date(2026, 8, 21, 0, 1);
+  const chats = ['b', 'favorite', 'a', 'loose2', 'loose1', 'agent'].map((id) =>
+    chat(id, time, id === 'agent' ? 'agent-1' : null),
+  );
+  const result = sidebarSections({
+    conversations: chats,
+    projects: [
+      { id: 'p', conversationIds: ['a', 'a', 'missing', 'favorite', 'b', 'agent'] },
+      { id: 'other', conversationIds: ['a'] },
+    ],
+    folders: [{ id: 'f', conversationIds: ['agent', 'a', 'favorite'] }],
+    pinnedIds: [],
+    favoriteIds: ['favorite'],
+    now: NOW,
+  });
+  expect(result.projects.map(({ conversations }) => ids(conversations))).toEqual([
+    ['favorite', 'b', 'a', 'agent'],
+    ['a'],
+  ]);
+  expect(result.folders[0]?.conversations).toEqual([]);
+  expect(ids(result.flat)).toEqual(['loose2', 'loose1']);
 });
 
 describe('The flat list of chats', () => {

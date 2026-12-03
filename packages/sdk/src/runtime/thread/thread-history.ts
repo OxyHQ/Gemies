@@ -1,4 +1,5 @@
 import type { Message } from '../types';
+import { indexThreadHistory, type ThreadHistoryIndex } from './chat-timeline.generated';
 
 /**
  * The history of a thread: everything said before the stretch on screen.
@@ -125,15 +126,21 @@ export function threadSeamIds(
   live: readonly { id: string }[],
   activeConversationId: string,
 ): Set<string> {
-  const seams = new Set<string>();
-  let previous: string | null = null;
-  for (const message of history) {
-    if (previous !== null && message.conversationId !== previous) seams.add(message.id);
-    previous = message.conversationId;
-  }
-  const firstLive = live[0];
-  if (firstLive !== undefined && previous !== null && previous !== activeConversationId) {
-    seams.add(firstLive.id);
+  return seamsAtLiveRow(indexThreadHistory(history), live[0]?.id, activeConversationId);
+}
+
+export function seamsAtLiveRow(
+  history: ThreadHistoryIndex,
+  firstLiveId: string | undefined,
+  activeConversationId: string,
+): Set<string> {
+  const seams = new Set(history.seams);
+  if (
+    firstLiveId !== undefined &&
+    history.lastConversationID !== undefined &&
+    history.lastConversationID !== activeConversationId
+  ) {
+    seams.add(firstLiveId);
   }
   return seams;
 }

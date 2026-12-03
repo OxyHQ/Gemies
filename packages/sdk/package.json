@@ -1,6 +1,6 @@
 {
   "name": "@gemies/sdk",
-  "version": "10.15.0",
+  "version": "10.16.0",
   "description": "The Gemies SDK: the conversation runtime, chat UI, voice calls and dictation for Oxy apps that talk to a gemie",
   "main": "src/index.ts",
   "react-native": "src/index.ts",
@@ -15,6 +15,8 @@
     "./ask/text": "./src/ask-text.ts",
     "./avatar": "./src/avatar.ts",
     "./character": "./src/character.ts",
+    "./bloom-web-views": "./src/bloom-web-views.ts",
+    "./message-bubble-group-provider": "./src/components/thread/MessageBubbleGroup.tsx",
     "./composer-suggestions-provider": "./src/components/ComposerSuggestionsDOMProvider.ts",
     "./composer-suggestions-dom": "./src/components/ComposerSuggestionsDOM.generated.js",
     "./connectors": "./src/connectors.ts",
@@ -56,8 +58,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "generate:bloom-dom": "bun scripts/generate-composer-dom.mjs",
-    "check:bloom-dom": "bun scripts/generate-composer-dom.mjs --check",
+    "generate:bloom-dom": "bun scripts/generate-bloom-views.mjs",
+    "check:bloom-dom": "bun scripts/generate-bloom-views.mjs --check",
     "check:entries": "node scripts/check-entry-isolation.mjs",
     "check:entry-types": "node scripts/check-entry-types.mjs"
   },

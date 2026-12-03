@@ -18,7 +18,7 @@ const NONE: readonly string[] = [];
 
 /** Save a reaction's desired state; only pending intent overrides the latest server revision. */
 export function useMessageReactions({
-  conversationIds = [],
+  conversationIds = NONE,
   onChange,
   enabled = true,
 }: {
@@ -68,7 +68,10 @@ export function useMessageReactions({
   }, [controller]);
 
   // Reactions changed anywhere — another device, a gemie — arrive as `message.reaction`.
-  const subscriptions = JSON.stringify([...new Set(conversationIds)].sort());
+  const subscriptions = useMemo(
+    () => JSON.stringify([...new Set(conversationIds)].sort()),
+    [conversationIds],
+  );
   const realtime = useGemieRealtime();
   useEffect(() => {
     if (!enabled || !realtime) return;

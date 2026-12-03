@@ -1,6 +1,7 @@
 {
   "extends": "expo/tsconfig.base.json",
   "compilerOptions": {
+    "allowArbitraryExtensions": true,
     "strict": true,
     "lib": [
       "DOM",

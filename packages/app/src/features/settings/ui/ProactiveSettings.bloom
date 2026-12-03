@@ -1,0 +1,45 @@
+public struct ProactiveSettings: View {
+  let loading: Bool
+  let unavailable: Bool
+  let placeholder: View
+  let errorLabel: String
+  let sectionTitle: String
+  let alertLabel: String
+  let alertDescription: String
+  let limitsLabel: String
+  let limitsDescription: String
+  let enabled: Bool
+  let onChange: (Bool) -> Void
+
+  var body: some View {
+    if loading {
+      placeholder
+    } else if unavailable {
+      GroupedSection {
+        GroupedSectionItem(errorLabel).wrapControl()
+      }
+    } else {
+      VStack {
+        SettingsSection(sectionTitle) {
+          GroupedSection {
+            GroupedSectionItem(alertLabel)
+              .lines(0)
+              .description(alertDescription)
+              .descriptionLines(0)
+              .wrapControl()
+              .trailing(Toggle(Binding(get: enabled, set: onChange)).label(alertLabel))
+          }
+        }
+        GroupedSection {
+          GroupedSectionItem(limitsLabel)
+            .lines(0)
+            .description(limitsDescription)
+            .descriptionLines(0)
+            .wrapControl()
+        }
+      }
+      .spacing("2xl")
+      .frame(width: .full)
+    }
+  }
+}

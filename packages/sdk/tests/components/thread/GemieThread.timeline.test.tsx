@@ -416,6 +416,27 @@ function settled(count: number): Cost {
 }
 
 describe('the timeline at scale', () => {
+  it('keeps prior conversations indexed while tokens arrive in the current one', () => {
+    const history = historyFixture(300, 3);
+    const first = history[0];
+    const readRoom = vi.fn(() => first.conversationId);
+    const historyMessages = [
+      {
+        ...first,
+        get conversationId() {
+          return readRoom();
+        },
+      },
+      ...history.slice(1),
+    ];
+    const messages = streaming(2);
+    mount({ messages, historyMessages, isLoading: true });
+    expect(readRoom).toHaveBeenCalled();
+    readRoom.mockClear();
+    update({ messages: withToken(messages, '…'), historyMessages, isLoading: true });
+    expect(readRoom).not.toHaveBeenCalled();
+  });
+
   it('opens a 1,000-message thread without mounting all of it, and a token re-renders only the live turn', () => {
     const cost = settled(1_000);
     console.info('[timeline-scale]', JSON.stringify(cost));

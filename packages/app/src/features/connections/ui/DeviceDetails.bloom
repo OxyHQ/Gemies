@@ -1,0 +1,91 @@
+public struct DevicePermissionRow {
+  let id: String
+  let label: String
+  let detail: String
+  let enabled: Bool
+}
+
+public struct DeviceInfoRow {
+  let label: String
+  let value: String
+}
+
+public struct AgentGrantRow {
+  let id: String
+  let label: String
+  let avatar: View
+  let enabled: Bool
+}
+
+public struct DeviceDetails: View {
+  let name: String
+  let info: [DeviceInfoRow]
+  let permissionsTitle: String
+  let permissions: [DevicePermissionRow]
+  let agentsTitle: String
+  let agents: [AgentGrantRow]
+  let noAgents: String
+  let editable: Bool
+  let back: View
+  let note: View
+  let feedback: View?
+  let disconnectLabel: String
+  let busy: Bool
+  let onPermission: (String, Bool) -> Void
+  let onAgent: (String, Bool) -> Void
+  let onDisconnect: () -> Void
+
+  var body: some View {
+    VStack {
+      back
+      SettingsSection(name) {
+        GroupedSection {
+          for row in info {
+            GroupedSectionItem(row.label).value(row.value).id(row.label)
+          }
+        }
+      }
+      SettingsSection(permissionsTitle) {
+        GroupedSection {
+          for row in permissions {
+            GroupedSectionItem(row.label)
+              .description(row.detail)
+              .descriptionLines(0)
+              .wrapControl()
+              .trailing(
+                Toggle(Binding(get: row.enabled, set: { enabled in onPermission(row.id, enabled) }))
+                  .label(row.label)
+                  .disabled(!editable)
+              )
+              .id(row.id)
+          }
+        }
+      }
+      SettingsSection(agentsTitle) {
+        GroupedSection {
+          if agents.isEmpty {
+            GroupedSectionItem(noAgents)
+          }
+          for row in agents {
+            GroupedSectionItem(row.label)
+              .leadingView(row.avatar)
+              .trailing(
+                Toggle(Binding(get: row.enabled, set: { enabled in onAgent(row.id, enabled) }))
+                  .label(row.label)
+                  .disabled(!editable)
+              )
+              .id(row.id)
+          }
+        }
+      }
+      note
+      if let feedback = feedback { feedback }
+      Button(Text(disconnectLabel))
+        .style(.outline)
+        .tint(.danger)
+        .disabled(busy)
+        .onPress { onDisconnect() }
+    }
+    .spacing(.xl)
+  }
+}

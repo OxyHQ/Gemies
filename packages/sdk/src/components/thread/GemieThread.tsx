@@ -228,6 +228,7 @@ export const GemieThread = memo(function GemieThread({
     firstArrivedReply,
     dayLabels,
     seamIds,
+    reactionConversationIds,
     lastReplyIndex,
     timingOf,
   } = useThreadRows({
@@ -293,10 +294,7 @@ export const GemieThread = memo(function GemieThread({
   // ── What a row can do ──
   const vote = useMessageVote();
   const reactions = useMessageReactions({
-    conversationIds: [
-      ...(conversationId ? [conversationId] : []),
-      ...history.map((message) => message.conversationId),
-    ],
+    conversationIds: reactionConversationIds,
     onChange: onReactionChange,
     enabled: !readOnly,
   });

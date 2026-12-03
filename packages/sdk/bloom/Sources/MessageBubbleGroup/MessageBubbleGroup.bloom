@@ -1,0 +1,14 @@
+/// Delivered segments keep their mount identity as the stream grows, including duplicate text.
+public struct MessageBubbleGroup: View {
+  let messageId: String
+  let count: Int
+  let segmentContent: (Int) -> View
+
+  var body: some View {
+    VStack(spacing: .none) {
+      for index in 0..<count {
+        VStack(spacing: .none) { segmentContent(index) }.id("\(messageId)-bubble-\(index)")
+      }
+    }
+  }
+}

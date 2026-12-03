@@ -18,6 +18,7 @@
       "!**/.next",
       "!**/drizzle/meta",
       "!**/*.generated.*",
+      "!**/*.d.bloom.ts",
       "!docs/audits",
       "!docs/runbooks/evidence",
       "!packages/app/tsconfig.json",

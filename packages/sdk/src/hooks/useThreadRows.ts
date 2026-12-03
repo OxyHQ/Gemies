@@ -6,9 +6,10 @@ import {
   type ThreadMessage,
   arrivedIds,
   threadDateLabels,
-  threadSeamIds,
   turnTimings,
 } from '../runtime/model';
+import { indexThreadHistory } from '../runtime/thread/chat-timeline.generated';
+import { seamsAtLiveRow } from '../runtime/thread/thread-history';
 import { useTimelineShape } from './useTimelineWindow';
 
 /** The history of a conversation that has none, as ONE array: a fresh `[]` per render would break every memo. */
@@ -133,9 +134,15 @@ export function useThreadRows({
    * Where one conversation of a thread ends and the next begins: the model was given a fresh
    * context there, and everything above is out of its sight (`threadSeamIds`).
    */
+  const historyIndex = useMemo(() => indexThreadHistory(history), [history]);
+  const firstLiveId = liveShape[0]?.id;
   const seamIds = useMemo(
-    () => threadSeamIds(history, liveShape, conversationId ?? ''),
-    [history, liveShape, conversationId],
+    () => seamsAtLiveRow(historyIndex, firstLiveId, conversationId ?? ''),
+    [historyIndex, firstLiveId, conversationId],
+  );
+  const reactionConversationIds = useMemo(
+    () => [...(conversationId ? [conversationId] : []), ...historyIndex.conversationIDs],
+    [historyIndex, conversationId],
   );
 
   const timingOf = useCallback(
@@ -157,6 +164,7 @@ export function useThreadRows({
     firstArrivedReply,
     dayLabels,
     seamIds,
+    reactionConversationIds,
     lastReplyIndex,
     timingOf,
   };

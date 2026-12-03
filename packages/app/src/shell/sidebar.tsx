@@ -56,7 +56,7 @@ import {
 } from '@/features/agents/runtime/pinned-gemies-store';
 import { usePrefetchAgentThread } from '@/features/agents/runtime/use-agent-thread';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { flatConversations, selectedItemForPath, sidebarSections } from '@/shell/sidebar-history';
+import { selectedItemForPath, sidebarSections } from '@/shell/sidebar-history';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import {
   type Folder,
@@ -967,17 +967,11 @@ function useSidebarProps(session: SidebarSession) {
   // Alia's own chats: a section of title-only rows, the ones filed nowhere, pinned and favourites first.
   const chatSection = React.useMemo<SidebarTree | undefined>(() => {
     const query = searchQuery.trim().toLowerCase();
-    const rows = flatConversations({
-      conversations: chatConversations,
-      projects,
-      folders,
-      pinnedIds,
-      favoriteIds,
-    })
+    const rows = sections.flat
       .filter((conv) => !query || (conv.title || '').toLowerCase().includes(query))
       .map(row);
     return rows.length ? { key: 'chats', label: t('sidebar.chats'), items: rows } : undefined;
-  }, [chatConversations, projects, folders, pinnedIds, favoriteIds, searchQuery, row, t]);
+  }, [sections.flat, searchQuery, row, t]);
 
   // Projects and folders, for the chats filed in them, and the chats section above them.
   const tree = React.useMemo<SidebarTree[] | undefined>(() => {

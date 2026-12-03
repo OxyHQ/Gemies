@@ -35,6 +35,7 @@ export function reactNativeModule(platform: { OS: string }) {
     Modal: ({ visible, children, ...props }: Props) =>
       visible === false ? null : React.createElement('Modal', props, children as React.ReactNode),
     TextInput: host('TextInput'),
+    TouchableOpacity: host('TouchableOpacity'),
     ScrollView: host('ScrollView'),
     FlatList: host('FlatList'),
     // A render-prop child is called as React Native calls it, at rest.

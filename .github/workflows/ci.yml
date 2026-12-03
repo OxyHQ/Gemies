@@ -587,6 +587,9 @@ jobs:
       - name: Assert the Expo generator did not rewrite tsconfig
         run: git diff --exit-code packages/app/tsconfig.json
 
+      - name: Verify generated Bloom declarations are committed
+        run: test -z "$(git status --porcelain -- 'packages/app/src/**/*.d.bloom.ts')"
+
       # GemiesOS runs model-authored commands. Its isolation
       # check, path gates (TypeScript and files.py), receipts and leases have a
       # suite; Docker is faked, files.py runs under the runner's python3. The

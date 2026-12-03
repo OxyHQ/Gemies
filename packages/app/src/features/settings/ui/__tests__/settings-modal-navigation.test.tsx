@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   opens: [] as any[],
   close: vi.fn(),
 }));
+vi.mock('@/shared/ui/skeletons/settings-skeleton', () => ({ SettingsRowsSkeleton: () => null }));
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ isAuthenticated: state.authenticated }),
 }));

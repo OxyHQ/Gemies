@@ -1,18 +1,16 @@
 import type { DialogControlProps } from '@oxy.so/bloom/dialog';
 import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal';
 import { useOxy } from '@oxy.so/services/ui/client';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { AccountsSection } from './accounts-section';
 import { BillingSection } from './billing-section';
 import { ConnectorsSection } from './connectors-section';
-import { DevicesSection } from '@/features/connections/ui/devices-section';
+import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
 import { ExternalAgentsSection } from './external-agents-section';
 import { GeneralSection } from './general-section';
 import { LocalModelsSection } from './local-models-section';
-import { MemorySection } from './memory-section';
 import { PersonalizationSection } from './personalization-section';
-import { ProactiveSection } from './proactive-section';
 import { SETTINGS_GROUPS } from './sections';
 import { SecuritySection } from './security-section';
 import { SkillsSection } from './skills-section';
@@ -20,9 +18,24 @@ import { StorageSection } from './storage-section';
 import { UsageSection } from './usage-section';
 import { WritingStyleSection } from './writing-style-section';
 
+// Load the language renderer on the first visit to one of these settings pages.
+const DevicesSection = lazy(() =>
+  import('./settings-access-pages').then((pages) => ({ default: pages.DevicesSection })),
+);
+const MemorySection = lazy(() =>
+  import('./settings-access-pages').then((pages) => ({ default: pages.MemorySection })),
+);
+const ProactiveSection = lazy(() =>
+  import('./settings-access-pages').then((pages) => ({ default: pages.ProactiveSection })),
+);
+
 const CONTENT: Record<string, ReactNode> = {
   general: <GeneralSection />,
-  devices: <DevicesSection />,
+  devices: (
+    <Suspense fallback={<SettingsRowsSkeleton />}>
+      <DevicesSection />
+    </Suspense>
+  ),
   storage: <StorageSection />,
   personalization: <PersonalizationSection />,
   'external-agents': <ExternalAgentsSection />,
@@ -32,8 +45,16 @@ const CONTENT: Record<string, ReactNode> = {
   usage: <BillingSection />,
   limits: <UsageSection />,
   security: <SecuritySection />,
-  memory: <MemorySection />,
-  proactive: <ProactiveSection />,
+  memory: (
+    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
+      <MemorySection />
+    </Suspense>
+  ),
+  proactive: (
+    <Suspense fallback={<SettingsRowsSkeleton control="switch" />}>
+      <ProactiveSection />
+    </Suspense>
+  ),
   'writing-style': <WritingStyleSection />,
   skills: <SkillsSection />,
 };

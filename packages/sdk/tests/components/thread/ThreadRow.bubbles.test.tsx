@@ -35,7 +35,7 @@ describe('the bubbles of an agent thread', () => {
   });
 
   it('renders continued bubbles under one identity and keeps turn actions on the last bubble', () => {
-    expect(row).toContain('bubbleTexts.map((body, index)');
+    expect(row).toContain('<MessageBubbleGroup messageId={message.id} count={bubbleTexts.length}>');
     expect(row).toContain('reactions={last ? reactions : undefined}');
     expect(row).toContain('onReact={last ? onReact : undefined}');
     expect(row).toContain('menu={last ? moreActions : undefined}');

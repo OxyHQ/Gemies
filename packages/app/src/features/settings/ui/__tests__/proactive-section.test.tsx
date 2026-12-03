@@ -1,3 +1,4 @@
+import './bloom-language-native-mocks';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -31,14 +32,10 @@ const { hosts } = vi.hoisted(() => ({
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 
-vi.mock('react-native', async () => ({
-  ...(await import('@/shared/testing/style-stubs')).reactNativeStyles,
-  ...(await hosts('View', 'Text')),
-}));
 vi.mock('@oxy.so/bloom/settings-modal', async () => hosts('SettingsSection'));
 vi.mock('@oxy.so/bloom/grouped-section', async () => hosts('GroupedSection', 'GroupedSectionItem'));
 vi.mock('@oxy.so/bloom/switch', async () => hosts('Switch'));
-vi.mock('@oxy.so/bloom/skeleton', async () => hosts('Box', 'Region'));
+vi.mock('@oxy.so/bloom/skeleton', async () => hosts('Box', 'Region', 'Text', 'Circle', 'Pill'));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ isAuthenticated: true, user: { id: 'A' }, activeSessionId: 'session-A' }),
@@ -50,6 +47,7 @@ vi.mock('@/shared/api/client', () => ({
   onApiSessionContextChange: () => () => {},
 }));
 
+const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
 const { commitAccountProjection } = await import('@/shared/state/account-epoch');
 const { ProactiveSection } = await import('@/features/settings/ui/proactive-section');
 
@@ -68,7 +66,11 @@ async function settle(): Promise<void> {
 async function render(element: React.ReactElement): Promise<ReactTestRenderer> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
-    renderer = create(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
+    renderer = create(
+      <BloomThemeProvider mode="light">
+        <QueryClientProvider client={client}>{element}</QueryClientProvider>
+      </BloomThemeProvider>,
+    );
   });
   await settle();
   if (!renderer) throw new Error('not rendered');
