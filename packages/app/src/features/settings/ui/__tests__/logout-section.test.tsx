@@ -1,4 +1,4 @@
-import type React from 'react';
+import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,9 @@ const { oxy, confirmMock } = vi.hoisted(() => ({
   confirmMock: vi.fn(),
 }));
 
-vi.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+vi.mock('@oxy.so/bloom/button', () => ({
+  Button: (props: object) => createElement('button', props),
+}));
 vi.mock('@oxy.so/bloom/icons/RiLogoutCircleLine', () => ({ RiLogoutCircleLine: () => null }));
 vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: confirmMock }));
 vi.mock('@oxy.so/services/ui/client', () => ({ useOxy: () => oxy }));
@@ -20,23 +22,11 @@ vi.mock('@/features/settings/ui/settings-context', () => ({
   useAliaSettings: () => ({ afterClose: (action: () => void) => action() }),
 }));
 
-const { useLogoutSection } = await import('@/features/settings/ui/logout-section');
+const { LogoutButton } = await import('@/features/settings/ui/logout-section');
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let renderer: ReactTestRenderer | null = null;
-function section() {
-  let value!: ReturnType<typeof useLogoutSection>;
-  const Probe = () => {
-    value = useLogoutSection();
-    return null;
-  };
-  act(() => {
-    renderer = create(<Probe />);
-  });
-  return value;
-}
-
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
@@ -45,9 +35,10 @@ afterEach(() => {
 
 describe('Log out', () => {
   it('ends this device only, never every device, and only after the confirm', async () => {
-    const press = (
-      section().rows[0]!.control as React.ReactElement<{ onPress: () => Promise<void> }>
-    ).props.onPress;
+    act(() => {
+      renderer = create(<LogoutButton />);
+    });
+    const press = renderer!.root.findByType('button').props.onPress;
     confirmMock.mockResolvedValueOnce(false);
     await act(async () => press());
     expect(oxy.logout).not.toHaveBeenCalled();

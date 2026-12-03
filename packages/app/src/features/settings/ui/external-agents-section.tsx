@@ -10,7 +10,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { RiFileCopyLine } from '@oxy.so/bloom/icons/RiFileCopyLine';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
-import { SettingsProfilePage } from '@oxy.so/bloom/settings-modal';
+import { SettingsProfilePage } from '@oxy.so/bloom/settings-modal/pages';
 import { toast } from '@oxy.so/bloom/toast';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
