@@ -1,3 +1,4 @@
+import { CREDIT_ROUNDING_SCALE, creditsForPricedUsd } from '@oxy.so/contracts';
 import { randomUUID } from 'node:crypto';
 import { sharedOneCreditsEnabled } from './product-credit-contract';
 import {
@@ -97,12 +98,12 @@ export interface CreditReservation {
 /** Credits for a USD cost, rounded up and floored at the per-request minimum. */
 export function creditsForCost(usd: number, book?: CreditPriceBook): number {
   const config = book?.config ?? CREDITS_CONFIG;
-  if (!Number.isFinite(usd) || usd <= 0) return config.MIN_CREDITS_PER_REQUEST;
-  // Rounded to 1e-9 first so float noise (0.1 + 0.2) never adds a credit.
-  const exact =
-    Math.round((usd / config.USD_PER_CREDIT) * (book?.roundingScale ?? 1e9)) /
-    (book?.roundingScale ?? 1e9);
-  return Math.max(Math.ceil(exact), config.MIN_CREDITS_PER_REQUEST);
+  return creditsForPricedUsd(
+    usd,
+    config.USD_PER_CREDIT,
+    config.MIN_CREDITS_PER_REQUEST,
+    book?.roundingScale ?? CREDIT_ROUNDING_SCALE,
+  );
 }
 
 /** The base-rate charge for a token count nothing prices. */
