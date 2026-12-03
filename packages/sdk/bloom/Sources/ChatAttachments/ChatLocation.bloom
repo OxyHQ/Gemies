@@ -1,0 +1,36 @@
+/// The destination shared in a message. Platform code supplies the decorative map and opens it.
+public struct ChatLocation: View {
+  let title: String
+  let address: String
+  let accessibilityLabel: String
+  let mapHeight: Double
+  let titleColor: Color
+  let addressColor: Color
+  let markerColor: Color
+  let map: () -> View
+  let onOpen: () -> Void
+  let onHold: (() -> Void)?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      ZStack {
+        map()
+        Icon(.mapPin2Fill).size(.xl).foreground(markerColor).testID("gemie-location-pin")
+      }
+      .frame(width: .full, height: mapHeight).corner(.lg)
+      .role(.button).label(accessibilityLabel).testID("gemie-location-map").onPress { onOpen() }.onLongPress(onHold)
+      if !title.isEmpty || !address.isEmpty {
+        VStack(alignment: .leading, spacing: "2xs") {
+          if !title.isEmpty {
+            Text(title).font(.body).weight(.medium).leading("20px").foreground(titleColor).lines(1)
+          }
+          if !address.isEmpty {
+            Text(address).font(.caption1).leading("16px").foreground(addressColor).lines(2)
+          }
+        }
+        .padding(.top, .sm)
+      }
+    }
+    .frame(width: .full)
+  }
+}

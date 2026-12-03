@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import bloom.gemies.exchangepresentation.ExchangeRow
@@ -47,35 +46,7 @@ private class Portrait(val key: String, val moving: Boolean) {
     var viewers = 0
 }
 
-internal class ExchangeHost(private val react: ThemedReactContext) : AbstractComposeView(react) {
-    // Fabric owns this host's bounds and its ReactViewGroup discards child layout requests.
-    // Like BloomIslandView, lay out the composition inside those bounds when its content changes.
-    private var layoutScheduled = false
-    private val layoutContent = Runnable {
-        layoutScheduled = false
-        if (isAttachedToWindow && width > 0 && height > 0) {
-            measure(
-                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
-            )
-            layout(left, top, right, bottom)
-        }
-    }
-
-    override fun requestLayout() {
-        super.requestLayout()
-        if (isAttachedToWindow && !layoutScheduled) {
-            layoutScheduled = true
-            postOnAnimation(layoutContent)
-        }
-    }
-
-    override fun onDetachedFromWindow() {
-        removeCallbacks(layoutContent)
-        layoutScheduled = false
-        super.onDetachedFromWindow()
-    }
-
+internal class ExchangeHost(private val react: ThemedReactContext) : GemieComposeHost(react) {
     var suppliedRows by mutableStateOf<ReadableArray?>(null)
     var selected by mutableStateOf(emptySet<String>())
     var labels by mutableStateOf(ExchangeLabels("", "", "", ""))

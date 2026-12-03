@@ -10,6 +10,10 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import type { ChatContactCardProps } from './ChatContactFallback';
+import type { ChatPollCardProps } from './ChatPollFallback';
+import type { ChatLocationCardProps } from './ChatLocationFallback';
+
 export interface MessageBubbleGroupProps {
   messageId: string;
   count: number;
@@ -17,15 +21,21 @@ export interface MessageBubbleGroupProps {
 }
 
 type Surface = ComponentType<MessageBubbleGroupProps>;
-type Views = { MessageBubbleGroup: Surface };
+type Views = {
+  MessageBubbleGroup: Surface;
+  ChatLocation?: ComponentType<ChatLocationCardProps>;
+  ChatContact?: ComponentType<ChatContactCardProps>;
+  ChatPoll?: ComponentType<ChatPollCardProps>;
+};
 
 /** Shared with the composer, so loading either surface prepares both for the next conversation. */
 export function createBubbleGroupSource<T extends Views>(fetchViews: () => Promise<T>) {
-  let ready: Surface | undefined;
+  let ready: T | undefined;
   let pending: Promise<T> | undefined;
   const listeners = new Set<() => void>();
   return {
-    getSnapshot: () => ready,
+    getSnapshot: () => ready?.MessageBubbleGroup,
+    getViewsSnapshot: () => ready,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -35,7 +45,7 @@ export function createBubbleGroupSource<T extends Views>(fetchViews: () => Promi
     load() {
       pending ??= fetchViews().then(
         (views) => {
-          ready = views.MessageBubbleGroup;
+          ready = views;
           for (const listener of listeners) listener();
           return views;
         },
@@ -53,7 +63,7 @@ const SourceContext = createContext<ReturnType<typeof createBubbleGroupSource> |
   undefined,
 );
 export const MessageBubbleGroupDOMProvider = SourceContext.Provider;
-const ViewContext = createContext<Surface | undefined>(undefined);
+export const ThreadViewContext = createContext<Views | undefined>(undefined);
 
 const noView = () => undefined;
 const noSubscription = () => () => {};
@@ -64,18 +74,18 @@ export function ThreadBubbleGroups({ children, enabled }: PropsWithChildren<{ en
   const source = enabled ? provided : undefined;
   const view = useSyncExternalStore(
     source?.subscribe ?? noSubscription,
-    source?.getSnapshot ?? noView,
+    source?.getViewsSnapshot ?? noView,
     noView,
   );
   useEffect(() => {
     // On an unavailable offline chunk the existing renderer stays interactive.
     if (source && !view) void source.load().catch(() => {});
   }, [source, view]);
-  return <ViewContext.Provider value={view}>{children}</ViewContext.Provider>;
+  return <ThreadViewContext.Provider value={view}>{children}</ThreadViewContext.Provider>;
 }
 
 export function MessageBubbleGroup(props: MessageBubbleGroupProps) {
-  const available = useContext(ViewContext);
+  const available = useContext(ThreadViewContext)?.MessageBubbleGroup;
   // This component mounts on the first delivered segment. Keep its tree throughout a turn,
   // including when a slower chunk arrives while focus, selection or an entrance is in progress.
   const [Surface] = useState(() => available);

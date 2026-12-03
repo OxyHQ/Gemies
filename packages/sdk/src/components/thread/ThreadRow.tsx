@@ -374,11 +374,9 @@ export const ThreadRow = memo(function ThreadRow({
                           parts={parts}
                           tone="outgoing"
                           onColor={foreground}
-                          onVote={
-                            storedAndWritable && actions.onVotePoll
-                              ? (choice) => actions.onVotePoll?.(message.id, choice, storedIn)
-                              : undefined
-                          }
+                          messageId={message.id}
+                          conversationId={storedIn}
+                          onVote={storedAndWritable ? actions.onVotePoll : undefined}
                         />
                       ) : null}
                       <TurnAttachments
@@ -733,11 +731,9 @@ function ReplyTurn({
           <TurnRichMedia
             parts={parts}
             tone="incoming"
-            onVote={
-              !actions.readOnly && storedIn && actions.onVotePoll
-                ? (choice) => actions.onVotePoll?.(message.id, choice, storedIn)
-                : undefined
-            }
+            messageId={message.id}
+            conversationId={storedIn}
+            onVote={!actions.readOnly && storedIn ? actions.onVotePoll : undefined}
           />
         ) : null}
         {linkPreview ? (

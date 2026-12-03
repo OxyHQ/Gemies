@@ -407,6 +407,10 @@ function useSidebarProps(session: SidebarSession) {
     status: agentsStatus,
     refresh: retryAgents,
   } = useMyAgents();
+  const agentsById = React.useMemo(
+    () => new Map((myAgents ?? []).map((agent) => [agent._id, agent])),
+    [myAgents],
+  );
   const agentsError = agentsStatus === 'error';
   const { isAuthenticated, user } = useOxy();
   const gemiePins = usePinnedGemiesStore();
@@ -418,9 +422,9 @@ function useSidebarProps(session: SidebarSession) {
     if (!canManagePins || agentsStatus !== 'success' || !myAgents || pinnedGemieIds.length === 0) {
       return;
     }
-    const available = new Set([ALIA_GEMIE_ID, ...myAgents.map((agent) => agent._id)]);
+    const available = { has: (id: string) => id === ALIA_GEMIE_ID || agentsById.has(id) };
     if (pinnedGemieIds.some((id) => !available.has(id))) void prunePinnedGemies(available);
-  }, [agentsStatus, canManagePins, myAgents, pinnedGemieIds, prunePinnedGemies]);
+  }, [agentsById, agentsStatus, canManagePins, myAgents, pinnedGemieIds, prunePinnedGemies]);
 
   const pinMenuFor = React.useCallback(
     (agentId: string): GemieRowPin | undefined => {
@@ -893,7 +897,6 @@ function useSidebarProps(session: SidebarSession) {
   const agentSection = React.useMemo<SidebarTree | undefined>(() => {
     if (!isAuthenticated) return undefined;
     const query = searchQuery.trim();
-    const agentsById = new Map((myAgents ?? []).map((agent) => [agent._id, agent]));
     const groupRows = groupConversations.flatMap((conv) => {
       const members = (conv.memberAgentIds ?? []).flatMap((id) => {
         const agent = agentsById.get(id);
@@ -949,6 +952,7 @@ function useSidebarProps(session: SidebarSession) {
   }, [
     isAuthenticated,
     myAgents,
+    agentsById,
     groupConversations,
     row,
     agentRow,
@@ -1235,7 +1239,6 @@ function useSidebarProps(session: SidebarSession) {
   }, [path, myAgents, listed]);
   const pinnedGemies = React.useMemo<PinnedGemieItem[]>(() => {
     if (pinnedGemieIds.length === 0) return [];
-    const byId = new Map(myAgents?.map((agent) => [agent._id, agent]));
     return pinnedGemieIds.flatMap((id): PinnedGemieItem[] => {
       if (id === ALIA_GEMIE_ID) {
         return [
@@ -1249,7 +1252,7 @@ function useSidebarProps(session: SidebarSession) {
           },
         ];
       }
-      const agent = byId.get(id);
+      const agent = agentsById.get(id);
       return agent
         ? [
             {
@@ -1262,14 +1265,14 @@ function useSidebarProps(session: SidebarSession) {
           ]
         : [];
     });
-  }, [myAgents, pinnedGemieIds, selectedTreeItem]);
+  }, [agentsById, pinnedGemieIds, selectedTreeItem]);
   const openPinnedGemie = React.useCallback(
     (id: string) => {
       if (id === ALIA_GEMIE_ID) return openAlia();
-      const agent = myAgents?.find((candidate) => candidate._id === id);
+      const agent = agentsById.get(id);
       if (agent) openAgent(agent);
     },
-    [myAgents, openAgent, openAlia],
+    [agentsById, openAgent, openAlia],
   );
 
   const newAgent = useNewAgentConversation();
@@ -1345,7 +1348,7 @@ function useSidebarProps(session: SidebarSession) {
         return;
       if (item.key === ALIA_KEY) return openAlia();
       if (!item.key.startsWith(AGENT_KEY)) return openConversation(item.key);
-      const agent = myAgents?.find((candidate) => `${AGENT_KEY}${candidate._id}` === item.key);
+      const agent = agentsById.get(item.key.slice(AGENT_KEY.length));
       if (agent) {
         reactAgentRow(agent._id);
         openAgent(agent);

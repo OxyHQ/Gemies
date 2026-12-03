@@ -9,5 +9,6 @@ let package = Package(
     .module("ExchangePresentation"),
     .module("Questions"),
     .module("GemieCallBody", native: .island),
+    .module("ChatAttachments"),
   ],
 )

@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, toolchain } from '../gemies-bloom/toolchain.mjs';
 
-const revision = '433eb2a3566b4aea7473ab5985047c3537e29908';
+const revision = '76e863ddbfd8b53d9ee777f8a2d439055c62d9d9';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sdk = path.resolve(root, '../../../sdk');
 const build = path.join(root, 'build');
@@ -25,7 +25,7 @@ const hash = createHash('sha256')
 const hostSpec = 'BloomIslandViewNativeComponent.ts';
 // Package.bloom is the mobile app's adoption manifest. Only stage surfaces supported in this binary.
 const inputs = new Map([['Package.bloom', path.resolve(root, '../gemies-bloom/Package.bloom')]]);
-for (const name of ['MemorySettings', 'ProactiveSettings']) {
+for (const name of ['MemorySettings', 'ProactiveSettings', 'PersonalizationSettings']) {
   inputs.set(
     `Sources/${name}/${name}.bloom`,
     path.resolve(root, `../../src/features/settings/ui/${name}.bloom`),

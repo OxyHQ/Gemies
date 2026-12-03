@@ -1,10 +1,12 @@
-import { ContactMessage, LocationMessage, PollMessage } from '@oxy.so/bloom/message-media';
 import { toast } from '@oxy.so/bloom/toast';
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { contactDestinations, placeDestination } from '../../lib/chat-card-destinations';
 import { useLabels } from '../../lib/labels';
 import type { ChatMessageMedia, ChatPoll } from '../../runtime/types';
+import { ChatContactCard } from './ChatContactCard';
+import { ChatPollCard } from './ChatPollCard';
+import { ChatLocationCard } from './ChatLocationCard';
 
 type Paint = { tone: 'incoming' | 'outgoing'; onColor?: string };
 export type PollVote = (
@@ -13,21 +15,26 @@ export type PollVote = (
   conversationId?: string,
 ) => void | Promise<void>;
 
-function MessagePoll({
+type VoteProps = { messageId?: string; conversationId?: string; onVote?: PollVote };
+
+// Streaming writes elsewhere in the thread should preserve focus in a ballot.
+const MessagePoll = memo(function MessagePoll({
   poll,
-  vote,
+  onVote,
+  messageId,
+  conversationId,
   ...paint
-}: { poll: ChatPoll; vote?: (choice: string | null) => void | Promise<void> } & Paint) {
+}: { poll: ChatPoll } & VoteProps & Paint) {
   const { t } = useLabels();
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
   const voted = poll.options.some((o) => o.selected);
   const commit = async (choice: string | null) => {
-    if (!vote || lock.current) return;
+    if (!messageId || !onVote || lock.current) return;
     lock.current = true;
     setSaving(true);
     try {
-      await vote(choice);
+      await onVote(messageId, choice, conversationId);
     } catch {
       toast.error(t('chat.poll.voteFailed'));
     } finally {
@@ -36,75 +43,100 @@ function MessagePoll({
     }
   };
   return (
-    <PollMessage
+    <ChatPollCard
       {...paint}
       question={poll.question}
-      options={poll.options.map((option) => ({ ...option, selected: option.selected === true }))}
+      options={poll.options}
       busy={saving}
-      voted={voted}
-      showResults={!vote}
-      onVote={
-        vote && !saving
-          ? ([id]) => {
-              if (id) void commit(id);
-            }
-          : undefined
-      }
-      onViewResults={voted && vote ? () => void commit(null) : undefined}
-      viewResultsLabel={t('chat.poll.removeVote')}
-      testID="gemie-poll"
+      results={voted || !onVote}
+      onVote={onVote ? commit : undefined}
+      undoLabel={voted && onVote ? t('chat.poll.removeVote') : ''}
+      hint={t('chat.poll.hint')}
+      formatCount={(count) => t('chat.poll.count', { count })}
     />
   );
+});
+
+function useOpenAttachment() {
+  const { t } = useLabels();
+  return (uri: string) => {
+    void Linking.openURL(uri).catch(() => toast.error(t('chat.attachment.unavailable')));
+  };
 }
+
+const MessageContact = memo(function MessageContact({
+  name,
+  phone,
+  email,
+  ...paint
+}: { name: string; phone?: string; email?: string } & Paint) {
+  const { t } = useLabels();
+  const detail = [phone, email].filter(Boolean).join(' · ');
+  const { call, email: mailto } = contactDestinations(phone, email);
+  const open = useOpenAttachment();
+  return (
+    <ChatContactCard
+      {...paint}
+      name={name}
+      detail={detail}
+      accessibilityLabel={[t('composer.rich.contact'), name, detail].filter(Boolean).join(' · ')}
+      callLabel={t('chat.contact.call')}
+      emailLabel={t('chat.contact.email')}
+      onCall={call ? () => open(call) : undefined}
+      onEmail={mailto ? () => open(mailto) : undefined}
+    />
+  );
+});
 
 export function TurnRichMedia({
   parts,
+  messageId,
+  conversationId,
   onVote,
   ...paint
-}: {
-  parts: ChatMessageMedia[];
-  onVote?: (choice: string | null) => void | Promise<void>;
-} & Paint) {
+}: { parts: ChatMessageMedia[] } & VoteProps & Paint) {
   const { t } = useLabels();
-  const open = (uri: string) => {
-    void Linking.openURL(uri).catch(() => toast.error(t('chat.attachment.unavailable')));
-  };
+  const open = useOpenAttachment();
   return (
     <View style={{ gap: 8 }}>
       {parts.map((part, i) => {
         switch (part.type) {
           case 'poll':
-            return <MessagePoll key={i} poll={part} vote={onVote} {...paint} />;
+            return (
+              <MessagePoll
+                key={i}
+                poll={part}
+                messageId={messageId}
+                conversationId={conversationId}
+                onVote={onVote}
+                {...paint}
+              />
+            );
           case 'location': {
-            const coords = `${part.latitude}, ${part.longitude}`;
+            const label = t('composer.rich.location');
+            const title = part.title ?? label;
+            const address = part.address ?? `${part.latitude}, ${part.longitude}`;
             return (
-              <LocationMessage
+              <ChatLocationCard
                 key={i}
                 {...paint}
-                title={part.title ?? t('composer.rich.location')}
-                address={part.address ?? coords}
-                mapHeight={100}
+                title={title}
+                address={address}
+                accessibilityLabel={[label, title, address].filter(Boolean).join(' · ')}
                 onPress={() => open(placeDestination(part.latitude, part.longitude))}
-                testID="gemie-location"
               />
             );
           }
-          case 'contact': {
-            const { call, email } = contactDestinations(part.phone, part.email);
+          case 'contact':
             return (
-              <ContactMessage
+              <MessageContact
                 key={i}
-                {...paint}
                 name={part.name}
-                detail={[part.phone, part.email].filter(Boolean).join(' · ')}
-                messageLabel={t('chat.contact.call')}
-                onMessage={call ? () => open(call) : undefined}
-                addLabel={t('chat.contact.email')}
-                onAdd={email ? () => open(email) : undefined}
-                testID="gemie-contact"
+                phone={part.phone}
+                email={part.email}
+                {...paint}
               />
             );
-          }
         }
       })}
     </View>

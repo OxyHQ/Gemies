@@ -14,7 +14,7 @@ const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
 cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
 cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
-for (const name of ['MemorySettings', 'ProactiveSettings']) {
+for (const name of ['MemorySettings', 'ProactiveSettings', 'PersonalizationSettings']) {
   const target = path.join(sources, name);
   mkdirSync(target, { recursive: true });
   cpSync(
@@ -45,23 +45,24 @@ run(backend, [
   'kotlin-compose',
   '--library',
   '--module',
-  'DevicesOverview,DeviceDetails,ProactiveSettings',
+  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings',
   stage,
   '--out',
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
 ]);
 
-// The transcript's native viewport supplies composable slots directly, including its author portraits.
-run(backend, [
-  'emit',
-  '--target',
-  'kotlin-compose',
-  stage,
-  '--module',
-  'ExchangePresentation',
-  '--out',
-  path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
-]);
+// Host-owned slots draw author portraits and map grids inside the compiled views.
+for (const module of ['ExchangePresentation', 'ChatAttachments'])
+  run(backend, [
+    'emit',
+    '--target',
+    'kotlin-compose',
+    stage,
+    '--module',
+    module,
+    '--out',
+    path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),
+  ]);
 
 // The Compose runtime resolves its UI face and both cuts of its display face from Android assets.
 const assets = path.join(stage, 'assets/fonts');

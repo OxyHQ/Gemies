@@ -8,10 +8,12 @@ let package = Package(
     .module("ComposerSuggestions", native: .island),
     .module("SkillImport", native: .island),
     .module("ExchangePresentation"),
+    .module("ChatAttachments"),
     .module("GemieCallBody", native: .island),
     .module("MemorySettings", native: .island),
     .module("DevicesOverview"),
     .module("DeviceDetails"),
     .module("ProactiveSettings"),
+    .module("PersonalizationSettings"),
   ]
 )

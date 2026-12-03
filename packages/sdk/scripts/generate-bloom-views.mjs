@@ -19,6 +19,14 @@ const entries = [
     'ChatTimeline/ThreadFind',
     'runtime/thread/thread-find',
   ],
+  [
+    'ChatContact, ChatContactAction',
+    'ChatAttachments/ChatContact',
+    'components/thread/ChatContactDOM',
+    false,
+  ],
+  ['ChatPoll, ChatPollChoice', 'ChatAttachments/ChatPoll', 'components/thread/ChatPollDOM', false],
+  ['ChatLocation', 'ChatAttachments/ChatLocation', 'components/thread/ChatLocationDOM'],
   ['deliveredBubbleTexts', 'MessageBubbleGroup/BubbleDelivery', 'lib/bubble-delivery'],
   [
     'initialRows, pageRows, focusMargin, collapseAfter, windowStart, previousPageStart, foldedPageStart, arrivingMessages, indexThreadHistory, indexLiveTimeline',

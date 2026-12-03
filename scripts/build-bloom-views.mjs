@@ -9,7 +9,7 @@ export async function buildBloomViews(script, entries) {
   const root = fileURLToPath(new URL('../bloom/', script));
   const sources = fileURLToPath(new URL('../bloom/Sources/', script));
   process.chdir(root);
-  for (const [name, source, destination] of entries) {
+  for (const [name, source, destination, reactExports = true] of entries) {
     const output = new URL(`../src/${destination}.generated.js`, script);
     const build = await Bun.build({
       entrypoints: [entry],
@@ -35,7 +35,7 @@ export async function buildBloomViews(script, entries) {
                 root,
                 platform: 'web',
                 renderer: 'dom',
-                reactExports: true,
+                reactExports,
               }).code,
               loader: 'ts',
             }));
