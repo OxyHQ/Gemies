@@ -15,4 +15,11 @@ if (process.env.EXPO_PUBLIC_ALIA_FIXTURES === '1') {
   config.cacheVersion = `${config.cacheVersion ?? ''}:alia-fixtures`;
 }
 
-module.exports = withBloomLanguage(config);
+module.exports = withBloomLanguage(config, {
+  dom: [
+    'src/features/connections/ui/DeviceDetails.bloom',
+    'src/features/connections/ui/DevicesOverview.bloom',
+    'src/features/settings/ui/MemorySettings.bloom',
+    'src/features/settings/ui/ProactiveSettings.bloom',
+  ],
+});
