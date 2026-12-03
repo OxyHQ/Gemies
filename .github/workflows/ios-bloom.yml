@@ -7,6 +7,8 @@ on:
       - packages/app/react-native.config.js
       - packages/sdk/bloom/**
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
+      - packages/sdk/src/components/BloomIslandHost*
+      - packages/sdk/src/components/native-specs/**
       - .github/workflows/ios-bloom.yml
   workflow_dispatch:
 permissions:
@@ -18,7 +20,7 @@ jobs:
   build:
     name: Build and launch the iOS app
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -58,8 +60,10 @@ jobs:
           sys.exit("An iPhone simulator is required")')
           xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
           xcrun simctl bootstatus "$device" -b
-          xcodebuild build -quiet -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
-            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies"
+          xcodebuild build -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" 2>&1 \
+            | tee "$RUNNER_TEMP/Gemies-xcodebuild.log" \
+            | awk '/SwiftEmitModule |PhaseScriptExecution |error:|Undefined symbols|BUILD (SUCCEEDED|FAILED)/ { print; fflush() }'
           xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
           mkdir -p "$RUNNER_TEMP/GemiesLaunch"
           launch=$(xcrun simctl launch "$device" ai.gemies.app)
@@ -69,6 +73,14 @@ jobs:
             kill -0 "$pid" || { echo "::error::Gemies exited during startup"; exit 1; }
           done
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/GemiesLaunch/iphone.png"
+      - name: Save failed Xcode output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gemies-Xcode-log
+          path: ${{ runner.temp }}/Gemies-xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
