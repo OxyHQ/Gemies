@@ -735,6 +735,7 @@ describe('a cost record says which balance funded it (#139 ws12)', () => {
       'paid_balance',
       'product_allowance',
       'shared_product_allowance',
+      'platform_fallback',
     ]);
 
     // I10 restates the historical zero-table gate for the one durable

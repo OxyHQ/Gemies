@@ -51,14 +51,86 @@ export interface ChatTurn {
 /** How many earlier messages a direct chat turn carries to the daemon. */
 export const EXTERNAL_HISTORY_TURNS = 20;
 
+/** What an edit did to one file. */
+export const EXTERNAL_FILE_OPERATIONS = ['add', 'update', 'delete', 'rename'] as const;
+export type ExternalFileOperation = (typeof EXTERNAL_FILE_OPERATIONS)[number];
+
+/**
+ * One file an agent changed, as a daemon reports it (`activity.changes`, ADR 0043 §5). Each CLI
+ * records an edit its own way, so a daemon forwards what its CLI recorded and the server turns it
+ * into a standard patch (`lib/external-agents/file-changes.ts`): the patch of the whole edit goes
+ * in `activity.diff`, and what each file was and became, when the CLI recorded it, goes here.
+ */
+export interface ExternalFileChangeReport {
+  /** The file's path, relative to the agent's folder when the daemon can say so. */
+  readonly path: string;
+  /** Where a renamed file was. */
+  readonly oldPath?: string;
+  readonly operation: ExternalFileOperation;
+  /** The file's text before the edit, when the CLI recorded it. */
+  readonly before?: string;
+  /** The file's text after the edit, when the CLI recorded it. */
+  readonly after?: string;
+  /** The CLI said the file is not text. */
+  readonly binary?: boolean;
+}
+
+/**
+ * What a daemon's `activity` frame may carry about the files an edit changed, beyond the tool's
+ * title and summary: the edit as its CLI recorded it, in whichever form that CLI uses (a full
+ * `diff --git` patch, bare `@@` hunks, a multi-file patch with `Index:` lines, or a file's raw
+ * contents). The server reads it as `unknown`; this is the shape it accepts.
+ */
+export interface ExternalFileChangesReport {
+  /** The edit's patch or contents, in the CLI's own form. */
+  readonly diff?: string;
+  readonly changes?: readonly ExternalFileChangeReport[];
+}
+
+/** The most files one activity reports changes for. */
+export const EXTERNAL_FILE_CHANGES_MAX = 100;
+
+/**
+ * The most characters of one file's patch the conversation keeps. A larger edit keeps its stats and
+ * says it was `truncated`; a cut patch would not parse.
+ */
+export const EXTERNAL_FILE_PATCH_MAX_CHARS = 120_000;
+
+/** The most characters of patches one activity carries, over all its files. */
+export const EXTERNAL_FILE_PATCHES_MAX_CHARS = 400_000;
+
+/** The most characters of one reported text (a diff, or a file before or after) read at all. */
+export const EXTERNAL_FILE_REPORT_MAX_CHARS = 1_000_000;
+
+/**
+ * One file an agent changed, as the conversation keeps it and the clients draw it: a standard
+ * unified patch (one `diff --git` section), whatever the CLI recorded.
+ */
+export interface ExternalFileChange {
+  /** Relative to the agent's folder when the daemon said so. */
+  readonly path: string;
+  readonly oldPath?: string;
+  readonly operation: ExternalFileOperation;
+  /** Not text (an image, a binary): the patch only says the file changed. */
+  readonly binary: boolean;
+  /** Absent when nothing was recorded to build one from, or the patch was too large to keep. */
+  readonly patch?: string;
+  readonly additions: number;
+  readonly deletions: number;
+  /** The patch was left out because it was too large (the stats are still the file's). */
+  readonly truncated?: boolean;
+}
+
 /** One tool the CLI is using, as the daemon reports it and the conversation shows it (ADR 0043 §5). */
 export interface ExternalActivity {
   /** The CLI's own id for the call: the same id reports it starting and then finishing. */
   readonly id: string;
   readonly tool: string;
-  /** What it acts on (a path, a command, a pattern). Never a file's contents or an output. */
+  /** What it acts on (a path, a command, a pattern). Never a command's output. */
   readonly summary?: string;
   readonly status: 'running' | 'done' | 'error';
+  /** The files an edit changed, as patches; only on the call that finishes. */
+  readonly changes?: readonly ExternalFileChange[];
 }
 
 /**

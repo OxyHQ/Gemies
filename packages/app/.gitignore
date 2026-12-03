@@ -50,3 +50,4 @@ expo-env.d.ts
 credentials/
 credentials.json
 dist-fixtures/
+public/diffs/

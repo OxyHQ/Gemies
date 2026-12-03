@@ -1328,8 +1328,15 @@
     {
       "idx": 189,
       "version": "7",
-      "when": 1796259828557,
-      "tag": "0189_chatgpt_on_your_computer",
+      "when": 1796262338124,
+      "tag": "0189_credits_fallback_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796262338125,
+      "tag": "0190_chatgpt_on_your_computer",
       "breakpoints": true
     }
   ]

@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { APP_ROOT } from '@/shared/testing/app-root';
 
 /**
+ * (`esbuild` left with them and is back, declared, for one use: `scripts/build-diffs-viewer.mjs`
+ * bundles the diffs viewer with it. The gate holds the others.)
+ *
  * Twelve packages left the app manifest, and stay gone — seventeen since the
  * LiveKit call transport followed them, eighteen since device speech
  * recognition did (ADR 0017), and NativeWind with its Tailwind compile once nothing wrote
@@ -50,7 +53,6 @@ const REMOVED = [
   ['react-native-view-', 'shot'],
   ['zustand-', 'persist'],
   ['@babel/plugin-transform-react-', 'jsx'],
-  ['es', 'build'],
   ['patch-', 'package'],
   // The LiveKit call transport, retired when voice moved onto the device.
   ['livekit-', 'client'],
@@ -81,6 +83,12 @@ const REMOVED = [
   ['@tailwindcss/', 'postcss'],
 ].map((parts) => parts.join(''));
 
+/**
+ * The diffs viewer's build output (`scripts/build-diffs-viewer.mjs`): generated, ignored by git, and
+ * a bundle of the library, so what it names is the library's business and not the app's.
+ */
+const GENERATED = join(APP, 'public', 'diffs');
+
 /** Every source file of the app, minus the installed packages and this gate. */
 function sources(): string[] {
   const found: string[] = [];
@@ -90,6 +98,7 @@ function sources(): string[] {
         continue;
       }
       const path = join(dir, entry.name);
+      if (path === GENERATED) continue;
       if (entry.isDirectory()) {
         walk(path);
       } else if (

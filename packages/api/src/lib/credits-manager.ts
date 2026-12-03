@@ -35,6 +35,11 @@ import { log } from './logger.js';
 import { findCatalogueModel } from './models/catalogue.js';
 import { fundingSourceOf, type CreditFundingSource } from '../domain/credit-funding.js';
 import { publishCreditsChanged } from './realtime/account.js';
+import {
+  refundFallbackCredits,
+  settleFallbackCredits,
+  type FallbackHold,
+} from './credits-fallback.js';
 
 /**
  * Credits Manager
@@ -76,6 +81,12 @@ export interface CreditReservation {
    * two things it deliberately does not.
    */
   grantKind: CreditFundingSource;
+  /**
+   * Set on a turn Gemies funds because the person's credits ran out
+   * (`lib/credits-fallback.ts`). Such a reservation holds none of the person's balance, so every
+   * settle and refund below answers it from the fallback budget and never from the balance.
+   */
+  fallback?: FallbackHold;
   /** Server-created admission identity and immutable pricing, absent for legacy callers. */
   operationId?: string;
   productAllocationId?: string;
@@ -313,6 +324,22 @@ export async function reserveCredits(
 }
 
 /**
+ * Settle a turn the platform funded: the fallback budget moves, the person's balance does not, and
+ * they are charged nothing. What they still hold is reported so their usage frame stays true.
+ */
+async function settleFallbackReservation(
+  reservation: CreditReservation,
+  actualCredits: number,
+): Promise<{ creditsCharged: number; creditsRemaining: number }> {
+  await settleFallbackCredits(reservation, actualCredits);
+  const balance = await findUserCredits(getDb(), reservation.userId);
+  return {
+    creditsCharged: 0,
+    creditsRemaining: (balance?.creditsFree ?? 0) + (balance?.creditsPaid ?? 0),
+  };
+}
+
+/**
  * Shared credit adjustment logic used by both finalizeCredits and finalizeFixedCredits.
  * Handles refund-if-over or charge-if-under relative to the initial reservation.
  */
@@ -322,6 +349,7 @@ async function _adjustReservation(
   label: string,
   executor: Executor = getDb(),
 ): Promise<{ creditsCharged: number; creditsRemaining: number }> {
+  if (reservation.fallback) return settleFallbackReservation(reservation, actualCreditsNeeded);
   const creditAdjustment = reservation.creditsReserved - actualCreditsNeeded;
   log.credits.info(
     {
@@ -412,7 +440,12 @@ async function settleCredits(
   try {
     if (reservation.operationId !== undefined)
       return await settleTrackedReservation(reservation, usage, modelId);
-    const actualCreditsNeeded = await calculateCredits(usage, modelId);
+    // The system prompt is Gemies' own cost, never the person's — except on a fallback turn, where
+    // Gemies is the one paying and the budget must see all of it.
+    const actualCreditsNeeded = await calculateCredits(
+      reservation.fallback ? { ...usage, systemPromptTokens: 0 } : usage,
+      modelId,
+    );
     log.credits.info(
       {
         totalTokens: usage.totalTokens,
@@ -654,6 +687,10 @@ function refundBucket(reservation: CreditReservation): 'free' | 'paid' {
  */
 export async function refundReservation(reservation: CreditReservation): Promise<void> {
   try {
+    if (reservation.fallback) {
+      await refundFallbackCredits(reservation);
+      return;
+    }
     if (reservation.operationId !== undefined) {
       await refundTrackedReservation(reservation);
       void publishCreditsChanged(reservation.userId);

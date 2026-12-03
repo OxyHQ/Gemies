@@ -122,6 +122,15 @@ export function resolveDefaultModel(): ResolvedModel {
  */
 export const UTILITY_POWER_LEVEL = 'instant' satisfies PowerLevel;
 
+/**
+ * What a turn Gemies pays for runs on: a person who is out of credits keeps the cheapest level,
+ * whatever they asked for (`lib/credits-fallback.ts`). `instant` and never `auto`, which climbs to a
+ * stronger level when tools are present.
+ */
+export function resolveFallbackModel(): ResolvedModel {
+  return powerLevelResolution(UTILITY_POWER_LEVEL);
+}
+
 export async function resolveUtilityModel(): Promise<ResolvedModel> {
   return powerLevelResolution(UTILITY_POWER_LEVEL);
 }

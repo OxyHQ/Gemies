@@ -66,7 +66,8 @@ no account.
   Settings starts a conversation with the agent in a folder (`external_agent_sessions`); the daemon
   works only inside the folder it was paired in or one allowed locally with `gemies allow`, symlinks
   resolved. A session begun in a terminal can be continued (`GET …/terminal-sessions`). The tools the
-  CLI uses show in the conversation as steps (`activity`), and Claude Code's permission questions are
+  CLI uses show in the conversation as steps (`activity`), the files an edit changed as a diff viewer
+  (a standard patch per file made by `lib/external-agents/file-changes.ts`), and Claude Code's permission questions are
   answered there (`approval-request` → card → `POST …/approvals/:requestId`); Codex keeps its sandbox.
 - **Its tools over MCP (ADR 0039).** `POST /mcp/agents/:id`, opened by that credential, serves
   what `ToolPipeline.forUser` builds for its owner from its grants (connected accounts, the web…),

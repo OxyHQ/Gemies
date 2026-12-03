@@ -1,5 +1,5 @@
 {
-  "id": "4bfd67e6-c97a-493a-8239-230e9d071cd6",
+  "id": "457760a4-aece-4076-bf04-ab68179248b4",
   "prevId": "45f41bdf-aaaa-4119-ab7f-adeeb36532ce",
   "version": "7",
   "dialect": "postgresql",
@@ -12876,6 +12876,62 @@
       },
       "isRLSEnabled": false
     },
+    "public.credit_fallback_usage": {
+      "name": "credit_fallback_usage",
+      "schema": "",
+      "columns": {
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_used": {
+          "name": "credits_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "credit_fallback_usage_scope_subject_day_pk": {
+          "name": "credit_fallback_usage_scope_subject_day_pk",
+          "columns": [
+            "scope",
+            "subject",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "credit_fallback_usage_scope_check": {
+          "name": "credit_fallback_usage_scope_check",
+          "value": "\"credit_fallback_usage\".\"scope\" in ('account', 'device')"
+        },
+        "credit_fallback_usage_used_check": {
+          "name": "credit_fallback_usage_used_check",
+          "value": "\"credit_fallback_usage\".\"credits_used\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.credit_operation_attempts": {
       "name": "credit_operation_attempts",
       "schema": "",
@@ -13201,7 +13257,7 @@
       "checkConstraints": {
         "credit_operations_funding_check": {
           "name": "credit_operations_funding_check",
-          "value": "\"credit_operations\".\"grant_kind\" IN ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance') AND \"credit_operations\".\"initial_free_credits\" >= 0 AND \"credit_operations\".\"initial_paid_credits\" >= 0"
+          "value": "\"credit_operations\".\"grant_kind\" IN ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance', 'platform_fallback') AND \"credit_operations\".\"initial_free_credits\" >= 0 AND \"credit_operations\".\"initial_paid_credits\" >= 0"
         },
         "credit_operation_product_source": {
           "name": "credit_operation_product_source",
@@ -13221,7 +13277,7 @@
         },
         "credit_operations_grant_kind_check": {
           "name": "credit_operations_grant_kind_check",
-          "value": "\"credit_operations\".\"grant_kind\" in ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance')"
+          "value": "\"credit_operations\".\"grant_kind\" in ('free_allowance', 'paid_balance', 'product_allowance', 'shared_product_allowance', 'platform_fallback')"
         },
         "credit_operations_charge_check": {
           "name": "credit_operations_charge_check",
@@ -14167,24 +14223,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "consent_version": {
-          "name": "consent_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "consent_at": {
-          "name": "consent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "consent_revoked_at": {
-          "name": "consent_revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -14244,7 +14282,7 @@
       "checkConstraints": {
         "external_agent_links_cli_check": {
           "name": "external_agent_links_cli_check",
-          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode', 'chatgpt')"
+          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode')"
         }
       },
       "isRLSEnabled": false

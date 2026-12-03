@@ -1213,6 +1213,10 @@ export function useConversationStream({
                     }
                     continue;
                   }
+                  case 'alia.credits_fallback': {
+                    host.onCreditsFallback?.({ reason: 'credits', tools: 'paused' });
+                    continue;
+                  }
                   case 'alia.agent_turn': {
                     if (parsed.turnId) {
                       const run = {

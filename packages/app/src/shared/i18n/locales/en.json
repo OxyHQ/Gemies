@@ -770,7 +770,45 @@
     "taskUnfinished": "%{name} couldn't finish this task.",
     "shareFailed": "Couldn't create the share link.",
     "sharedFailed": "Couldn't load this conversation.",
-    "sharedGone": "This shared conversation is no longer available."
+    "sharedGone": "This shared conversation is no longer available.",
+    "fileChanges": {
+      "title": "Changes",
+      "summary": {
+        "one": "1 file changed, +{{additions}} −{{deletions}}",
+        "other": "{{count}} files changed, +{{additions}} −{{deletions}}"
+      },
+      "chip": {
+        "one": "1 file changed",
+        "other": "{{count}} files changed"
+      },
+      "open": {
+        "one": "Review 1 changed file, +{{additions}} −{{deletions}}",
+        "other": "Review {{count}} changed files, +{{additions}} −{{deletions}}"
+      },
+      "stats": "{{additions}} lines added, {{deletions}} lines removed",
+      "operation": {
+        "add": "Added",
+        "update": "Modified",
+        "delete": "Deleted",
+        "rename": "Renamed"
+      },
+      "renamedFrom": "Renamed from {{path}}",
+      "copyPath": "Copy path",
+      "layout": "Layout",
+      "unified": "Unified",
+      "split": "Split",
+      "wrap": "Wrap lines",
+      "collapseAll": "Collapse all",
+      "expandAll": "Expand all",
+      "binary": "Binary file, no preview",
+      "tooLarge": "Too large to show here",
+      "unrecorded": "The agent did not record what changed in this file",
+      "noContent": "No changes to the contents",
+      "showMore": {
+        "one": "Show 1 more line",
+        "other": "Show {{count}} more lines"
+      }
+    }
   },
   "credits": {
     "title": "Credits",
@@ -1006,6 +1044,10 @@
     },
     "paymentReview": "Payment needs review in Peable. Do not send funds again.",
     "reviewPayment": "Review payment in Peable"
+  },
+  "creditsFallback": {
+    "notice": "You're on a lighter model until credits refresh or you add more. Tools are paused.",
+    "addCredits": "Add credits"
   },
   "usageLimit": {
     "outOfCreditsTitle": "Out of credits",

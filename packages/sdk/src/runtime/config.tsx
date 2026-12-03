@@ -22,9 +22,20 @@ export interface GemieArtifact {
   timestamp: number;
 }
 
+/**
+ * A turn answered on a lighter model because the person's credits ran out (`alia.credits_fallback`):
+ * why, and that the turn's tools are paused. Gemies pays for it; the person is charged nothing.
+ */
+export interface GemieCreditsFallback {
+  reason: 'credits';
+  tools: 'paused';
+}
+
 /** The usage frame a stream ends with: the balance left and, sometimes, a spending warning. */
 export interface GemieUsageFrame {
   credits_remaining?: number;
+  /** Present when Gemies funded the turn because the person's credits ran out. */
+  fallback?: GemieCreditsFallback;
   credit_warning?: {
     level?: string;
     daysRemaining?: unknown;
@@ -86,6 +97,11 @@ export interface GemieRuntimeHost {
   onOutput?: () => void;
   /** The stream's usage frame: credits left and the spending warning. */
   onUsage?: (usage: GemieUsageFrame) => void;
+  /**
+   * The turn about to stream is on the credits fallback: a lighter model with tools paused. Sent
+   * before the first token, so the host can say so while the answer arrives.
+   */
+  onCreditsFallback?: (fallback: GemieCreditsFallback) => void;
   /** A tool finished; `name` is the tool, `output` its structural result. */
   onToolResult?: (result: {
     toolCallId: string;

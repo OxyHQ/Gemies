@@ -34,13 +34,20 @@ import { askedQuestions, isQuestionInvocation } from '../../lib/questions';
 import { parseCatalogueTool, useToolRenderers } from '../../lib/tool-renderers';
 import { isWebInvocation, taskListLog, webSearchLog } from '../../lib/work-log';
 import { useGemieRuntime } from '../../runtime/config';
-import { type Message, cardOf, formatElapsed, getToolPillLabel } from '../../runtime/model';
+import {
+  type Message,
+  cardOf,
+  formatElapsed,
+  getToolPillLabel,
+  turnFileChanges,
+} from '../../runtime/model';
 import type { OpenThought } from '../../hooks/useOpenThought';
 import { PlanPreviewCard } from '../PlanPreviewCard';
 import { AskedQuestions } from '../QuestionCard';
 import { CanvasComponent } from '../canvas/CanvasComponent';
 import { ReplyMarkdown } from '../ReplyMarkdown';
 import { MessageBlockBoundary } from './MessageBlockBoundary';
+import { FileChangesCard } from '../diff/FileChangesCard';
 import { ToolResultCard } from './ToolResultCard';
 import { ChatBubble } from './ChatBubble';
 import { TurnMenu } from './TurnMenu';
@@ -323,6 +330,8 @@ function ReplyTurn({
     const card = cardOf(call);
     return card === null ? [] : [{ key: call.toolCallId || `tool-${message.id}-${index}`, card }];
   });
+  // The files an external agent edited this turn, whose patches its edit calls carry.
+  const fileChanges = turnFileChanges(toolInvocations);
   /** The template swaps the steps for the reply once the turn is done. */
   const turnWorking = isLoading && isLastReply && message.isStreaming === true;
 
@@ -418,6 +427,7 @@ function ReplyTurn({
     text.length > 0 ||
     hasWorkLog ||
     toolCards.length > 0 ||
+    fileChanges.length > 0 ||
     rendered.length > 0 ||
     gemieConversations.length > 0 ||
     inlineCanvases.length > 0 ||
@@ -558,6 +568,11 @@ function ReplyTurn({
                   <ToolResultCard card={card} />
                 </MessageBlockBoundary>
               ))}
+              {fileChanges.length === 0 ? null : (
+                <MessageBlockBoundary>
+                  <FileChangesCard changes={fileChanges} />
+                </MessageBlockBoundary>
+              )}
               {gemieConversations.map(({ key, conversation }) => (
                 <MessageBlockBoundary key={key}>
                   <GemieConversationCard
