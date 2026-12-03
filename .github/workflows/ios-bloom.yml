@@ -1,0 +1,94 @@
+name: Gemies iOS
+on:
+  pull_request:
+    paths:
+      - packages/app/modules/gemies-bloom-ios/**
+      - packages/app/modules/gemies-bloom/toolchain.mjs
+      - packages/app/modules/gemies-bloom/Package.bloom
+      - packages/app/bloom/**
+      - packages/app/src/features/skills/ui/skill-import-form.native.tsx
+      - packages/sdk/src/components/bloom-island.ts
+      - packages/app/react-native.config.js
+      - packages/sdk/bloom/**
+      - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
+      - packages/sdk/src/components/BloomIslandHost*
+      - packages/sdk/src/components/native-specs/**
+      - .github/workflows/ios-bloom.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build and launch the iOS app
+    runs-on: macos-26
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/modules/gemies-bloom-ios/build/toolchain
+          key: ios-bloom-${{ runner.arch }}-${{ hashFiles('packages/app/modules/gemies-bloom-ios/generate.mjs', 'packages/app/modules/gemies-bloom/toolchain.mjs') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: ios-pods-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - name: Generate the native app and install its pods
+        working-directory: packages/app
+        run: |
+          bunx expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+          grep -Eq '^  - BloomIsland \(' Podfile.lock
+      - name: Build and launch on an iPhone simulator
+        working-directory: packages/app
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in reversed(list(json.load(sys.stdin)["devices"].items())):
+              if ".iOS-" in runtime:
+                  for device in devices:
+                      if device["name"].startswith("iPhone"):
+                          print(device["udid"])
+                          sys.exit(0)
+          sys.exit("An iPhone simulator is required")')
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild build -workspace ios/Gemies.xcworkspace -scheme Gemies -configuration Release \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/Gemies" 2>&1 \
+            | tee "$RUNNER_TEMP/Gemies-xcodebuild.log" \
+            | awk '/SwiftEmitModule |PhaseScriptExecution |error:|Undefined symbols|BUILD (SUCCEEDED|FAILED)/ { print; fflush() }'
+          xcrun simctl install "$device" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app"
+          mkdir -p "$RUNNER_TEMP/GemiesLaunch"
+          launch=$(xcrun simctl launch "$device" ai.gemies.app)
+          pid=${launch##*: }
+          for observation in 1 2 3 4 5; do
+            sleep 2
+            kill -0 "$pid" || { echo "::error::Gemies exited during startup"; exit 1; }
+          done
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/GemiesLaunch/iphone.png"
+      - name: Save failed Xcode output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Gemies-Xcode-log
+          path: ${{ runner.temp }}/Gemies-xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Gemies-iPhone
+          path: ${{ runner.temp }}/GemiesLaunch/iphone.png
+          if-no-files-found: ignore
+          retention-days: 3

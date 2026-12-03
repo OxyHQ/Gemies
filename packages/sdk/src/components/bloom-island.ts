@@ -1,34 +1,23 @@
-import {
-  NativeModules,
-  requireNativeComponent,
-  UIManager,
-  type NativeSyntheticEvent,
-  type ViewProps,
-} from 'react-native';
+import { NativeModules, Platform, UIManager } from 'react-native';
+import { getBloomIslandHost } from './BloomIslandHost';
 
 export interface IslandIntent {
   name: string;
   payload: string;
 }
-
-interface IslandProps extends ViewProps {
-  island: string;
-  props: string;
-  themeScheme: 'light' | 'dark';
-  themeColors: string;
-  onIslandEvent: (event: NativeSyntheticEvent<IslandIntent>) => void;
-}
-
-export type IslandComponent = ReturnType<typeof requireNativeComponent<IslandProps>>;
+export type IslandComponent = ReturnType<typeof getBloomIslandHost>;
 let registered: IslandComponent | undefined;
 
-/** Different installed binaries can include different compiled surfaces behind the same native view. */
+/** The installed host advertises the screens and event protocol that it actually supports. */
 export function getGemiesBloomIsland(name: string): IslandComponent | null {
-  const native = NativeModules.GemiesBloom;
   const supported =
-    native?.islandNames?.includes(name) ||
-    (name === 'ComposerSuggestions' && native?.composerSuggestionsVersion === 1);
+    Platform.OS === 'ios'
+      ? NativeModules.BloomIslands?.directEventVersion === 1 &&
+        NativeModules.BloomIslands.registeredIslands?.includes(name)
+      : NativeModules.GemiesBloom?.islandNames?.includes(name) ||
+        (name === 'ComposerSuggestions' &&
+          NativeModules.GemiesBloom?.composerSuggestionsVersion === 1);
   if (!supported || !UIManager.hasViewManagerConfig('BloomIsland')) return null;
-  registered ??= requireNativeComponent<IslandProps>('BloomIsland');
+  registered ??= getBloomIslandHost();
   return registered;
 }
