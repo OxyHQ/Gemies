@@ -46,6 +46,12 @@ private class Portrait(val key: String, val moving: Boolean) {
     var viewers = 0
 }
 
+private class ExchangePage(
+    val rows: List<ExchangeRow> = emptyList(),
+    val links: Map<String, LinkPreviewData> = emptyMap(),
+    val source: ReadableArray? = null,
+)
+
 internal class ExchangeHost(private val react: ThemedReactContext) : GemieComposeHost(react) {
     var suppliedRows by mutableStateOf<ReadableArray?>(null)
     var selected by mutableStateOf(emptySet<String>())
@@ -155,16 +161,22 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
     @Composable
     override fun Content() {
         val input = suppliedRows
-        val rows by
-            produceState(emptyList<ExchangeRow>(), input) {
+        val page by
+            produceState(ExchangePage(), input) {
                 if (input == null) return@produceState
                 value =
                     withContext(Dispatchers.Default) {
-                        List(input.size()) { index ->
+                        val links = mutableMapOf<String, LinkPreviewData>()
+                        val rows = List(input.size()) { index ->
                             if (index % 32 == 0) ensureActive()
                             val item = requireNotNull(input.getMap(index))
+                            val id = requireNotNull(item.getString("id"))
+                            if (item.hasKey("link")) item.getMap("link")?.let { link ->
+                                links[id] = LinkPreviewData(link.getString("siteName").orEmpty(),
+                                    requireNotNull(link.getString("title")), "", false, "", 12.0)
+                            }
                             ExchangeRow(
-                                requireNotNull(item.getString("id")),
+                                id,
                                 requireNotNull(item.getString("text")),
                                 item.getString("day").orEmpty(),
                                 item.getString("author").orEmpty(),
@@ -176,20 +188,21 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
                                 item.getString("quoteId").orEmpty(),
                             )
                         }
+                        ExchangePage(rows, links, input)
                     }
             }
         // Parsing the first frame of a newly paged author must not tear down the
         // previous LazyListState or temporarily replace an existing portrait.
         val pendingAuthors = portraits
-        val lastReady = remember { arrayOfNulls<Pair<List<ExchangeRow>, Map<String, Portrait>>>(1) }
+        val lastReady = remember { arrayOfNulls<Pair<ExchangePage, Map<String, Portrait>>>(1) }
         val names =
-            remember(rows) { rows.mapNotNull { it.authorId.takeIf(String::isNotEmpty) }.toSet() }
+            remember(page) { page.rows.mapNotNull { it.authorId.takeIf(String::isNotEmpty) }.toSet() }
         val ready = names.all { pendingAuthors[it]?.still != null }
-        val display = if (ready) rows to pendingAuthors else lastReady[0] ?: return
+        val display = if (ready) page to pendingAuthors else lastReady[0] ?: return
         if (ready) SideEffect { lastReady[0] = display }
         BloomThemeProvider(dark = dark, colors = colors) {
             ExchangeViewport(
-                display.first,
+                display.first.rows,
                 selected,
                 labels,
                 initial,
@@ -200,7 +213,12 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
                 onPosition = { emit("position", it.id, it) },
                 avatar = { PortraitArt(display.second[it]) },
                 modifier = Modifier.fillMaxSize(),
-                oldestPageKey = oldestPageKey,
+                links = display.first.links,
+                linkColors = colors.orEmpty(),
+                onLink = { emit("link", it) },
+                // The cursor belongs to the supplied page. A retained viewport may still be
+                // showing fewer rows while that page and its portraits are being decoded.
+                oldestPageKey = oldestPageKey.takeIf { display.first.source === input },
                 onOlder = { emit("older", it) },
             )
         }
@@ -211,6 +229,8 @@ internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
     override fun getName() = "GemiesExchangeViewport"
 
     override fun createViewInstance(react: ThemedReactContext) = ExchangeHost(react)
+
+    override fun getExportedViewConstants(): Map<String, Any> = mapOf("linkCards" to true)
 
     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
         mutableMapOf("topExchangeIntent" to mapOf("registrationName" to "onExchangeIntent"))

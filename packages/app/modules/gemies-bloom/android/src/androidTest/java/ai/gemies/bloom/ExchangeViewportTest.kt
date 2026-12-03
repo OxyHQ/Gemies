@@ -3,11 +3,16 @@ package ai.gemies.bloom
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
@@ -48,6 +53,85 @@ class ExchangeViewportTest {
             if (i == 200) "Quoted message" else "",
             if (i == 200) "id-4" else "",
         )
+
+    @Test
+    fun linkIsMeasuredWithItsNeighboursAndKeepsItsActionsWhenScrolledBack() {
+        val rows = mutableStateOf((0..149).map(::row))
+        val selected = mutableStateOf(setOf<String>())
+        val opened = mutableListOf<String>()
+        val copied = mutableListOf<String>()
+        val href = "https://example.com/path"
+        val card = LinkPreviewData("Example", href, "A long description.", false,
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6mcAAAAASUVORK5CYII=", 12.0)
+        val links = mapOf("id-147" to card)
+        val ink = mapOf("incomingAccent" to 0xff115599L, "incomingText" to 0xff111111L,
+            "incomingMuted" to 0xff444444L, "incomingPlaceholder" to 0xffddddddL)
+        // Read the semantics geometry on Android's first pre-draw that contains the real rows,
+        // before image decoding or a JS layout event can supply a second height.
+        var firstNeighbourY: Float? = null
+        var firstCardHeight = 0f
+        fun composeRoot(view: View): RootForTest? {
+            if (view is RootForTest) return view
+            if (view is ViewGroup) for (i in 0 until view.childCount) {
+                composeRoot(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        compose.activityRule.scenario.onActivity { activity ->
+            val decor = activity.window.decorView
+            decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    val nodes = composeRoot(decor)?.semanticsOwner?.getAllSemanticsNodes(true)
+                    fun bounds(text: String) = nodes?.firstOrNull { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+                    }?.boundsInRoot
+                    val next = bounds("Message 148")
+                    val cardBounds = bounds(href)
+                    if (next != null && cardBounds != null) {
+                        firstNeighbourY = next.top
+                        firstCardHeight = cardBounds.height
+                        decor.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    return true
+                }
+            })
+        }
+        compose.setContent {
+            ExchangeViewport(rows.value, selected.value, ExchangeLabels("More", "Copy", "Select", "Select {text}"),
+                initial = null, canOpenAuthor = false, onAuthor = {}, onCopy = { copied += it },
+                onSelect = { selected.value = selected.value + it }, onPosition = {},
+                avatar = { Box(Modifier.size(20.dp)) }, modifier = Modifier.size(340.dp, 460.dp),
+                links = links, linkColors = ink, onLink = { opened += it })
+        }
+        val list = compose.onNode(hasScrollAction())
+        val cardNode = compose.onNodeWithText(href)
+        val neighbour = compose.onNodeWithText("Message 148")
+        val first = neighbour.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        cardNode.assertIsDisplayed()
+        // The cover is part of the first measured card, regardless of image completion.
+        compose.waitUntil(5_000) { firstNeighbourY != null }
+        val reading = cardNode.fetchSemanticsNode().boundsInRoot
+        assertEquals(firstNeighbourY!!, first, 1f)
+        assertEquals(firstCardHeight, reading.height, 1f)
+        Log.i("GemiesViewport", "link-first-paint neighbouringY=$first cardHeight=$firstCardHeight")
+        val measured = cardNode.getUnclippedBoundsInRoot()
+        assertTrue((measured.bottom - measured.top).value >= 150f)
+        compose.waitForIdle()
+        assertEquals(first, neighbour.fetchSemanticsNode().boundsInRoot.top, 1f)
+        list.performScrollToIndex(90)
+        cardNode.assertDoesNotExist()
+        list.performScrollToIndex(0)
+        assertEquals(first, neighbour.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 1f)
+        cardNode.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf("id-147"), opened) }
+        cardNode.performTouchInput { longClick() }
+        compose.onNodeWithText("Copy").performClick()
+        compose.runOnIdle { assertEquals(listOf("id-147"), copied); assertEquals(1, opened.size) }
+        cardNode.performTouchInput { longClick() }
+        compose.onNodeWithText("Select").performClick()
+        compose.onNodeWithContentDescription("Select Message 147").assertIsOn()
+        compose.runOnIdle { assertEquals(1, opened.size) }
+    }
 
     @Test
     fun preservesReaderPositionAndControlsAcrossReadOnlyUpdates() {
