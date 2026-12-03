@@ -27,7 +27,6 @@ import {
 } from '../db/billing/transactionRepository.js';
 import {
   getPlans,
-  getCreditPackages,
   getFeatures,
   getPlanFeatures,
   type PlanFeatureData,
@@ -129,6 +128,10 @@ async function getOrCreateStripeCustomer(
   return customer.id;
 }
 
+/**
+ * Oxy One's discounted credit packs, while that rollout is on. Gemies' own packs
+ * are `/billing/credit-packs`: they are sold by Oxy, in euros, tax included.
+ */
 router.get('/packages', optionalAuth, async (req: Request, res: Response) => {
   try {
     if (req.user && req.accessToken && !req.serviceApp) {
@@ -136,16 +139,7 @@ router.get('/packages', optionalAuth, async (req: Request, res: Response) => {
       const sharedPacks = await readSharedOneCreditPacks(req, req.user.id);
       if (sharedPacks) return res.json({ packages: sharedPacks, source: 'oxy_one' });
     }
-    const packages = await getCreditPackages(true);
-    res.json({
-      packages: packages.map((p) => ({
-        id: p.packageId,
-        name: p.name,
-        credits: p.credits,
-        price: p.price,
-        currency: p.currency,
-      })),
-    });
+    res.json({ packages: [] });
   } catch (error: unknown) {
     if (error instanceof ProductCreditAuthorityUnavailableError)
       return res.status(503).json({ error: error.code });
@@ -160,163 +154,25 @@ const createCheckoutSchema = z.object({
   cancelUrl: z.url(),
 });
 
+/** Checkout of an Oxy One credit pack. No other pack is sold from here. */
 router.post('/checkout/credits', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const { packageId, successUrl, cancelUrl } = createCheckoutSchema.parse(req.body);
-    const userId = req.user!.id;
-
-    const sharedPacks = await readSharedOneCreditPacks(req, userId);
-    if (sharedPacks) {
-      if (!sharedPacks.some((pack) => pack.id === packageId))
-        return res.status(400).json({ error: 'Invalid package ID' });
-      return res.json(await startSharedOnePackCheckout(req, packageId));
-    }
-    const allPackages = await getCreditPackages(true);
-    const pkg = allPackages.find((p) => p.packageId === packageId);
-    if (!pkg) {
+    const { packageId } = createCheckoutSchema.parse(req.body);
+    const sharedPacks = await readSharedOneCreditPacks(req, req.user!.id);
+    if (!sharedPacks) return res.status(503).json({ error: 'billing_unavailable' });
+    if (!sharedPacks.some((pack) => pack.id === packageId))
       return res.status(400).json({ error: 'Invalid package ID' });
-    }
-
-    const userCredits = await getOrCreateUserCredits(userId);
-    const customerId = await getOrCreateStripeCustomer(userId, userCredits);
-
-    const lineItem = pkg.stripePriceId
-      ? { price: pkg.stripePriceId, quantity: 1 }
-      : {
-          price_data: {
-            currency: pkg.currency,
-            product_data: {
-              name: pkg.name,
-              description: `${pkg.credits.toLocaleString()} AI credits`,
-            },
-            unit_amount: pkg.price,
-          },
-          quantity: 1,
-        };
-
-    const session = await getStripe().checkout.sessions.create({
-      customer: customerId,
-      payment_method_types: ['card'],
-      line_items: [lineItem],
-      mode: 'payment',
-      allow_promotion_codes: true,
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-      metadata: {
-        userId,
-        type: 'credit_purchase',
-        packageId: pkg.packageId,
-        credits: pkg.credits.toString(),
-      },
-    });
-
-    res.json({ sessionId: session.id, url: session.url });
+    return res.json(await startSharedOnePackCheckout(req, packageId));
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Invalid input', details: error.issues });
     }
     if (error instanceof ProductCreditAuthorityUnavailableError)
       return res.status(503).json({ error: error.code });
-    if (respondBillingUnavailable(error, res)) return;
     log.credits.error({ err: error }, 'Error creating checkout session');
     res
       .status(500)
       .json({ error: getSafeErrorMessage(error, 'Failed to create checkout session') });
-  }
-});
-
-// Custom credit amount purchase
-const CREDIT_PRICE_PER_1K_CENTS = 1000; // $10.00 per 1,000 credits
-const MIN_CUSTOM_CREDITS = 100;
-const MAX_CUSTOM_CREDITS = 1_000_000;
-
-const customCreditsSchema = z.object({
-  credits: z.number().int().min(MIN_CUSTOM_CREDITS).max(MAX_CUSTOM_CREDITS),
-  successUrl: z.url(),
-  cancelUrl: z.url(),
-});
-
-router.post('/checkout/custom-credits', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const { credits, successUrl, cancelUrl } = customCreditsSchema.parse(req.body);
-    const userId = req.user!.id;
-
-    if (await readSharedOneCreditPacks(req, userId))
-      return res.status(409).json({ error: 'Choose an Oxy One credit pack' });
-
-    // Use best per-credit rate from active packages, fall back to constant
-    const packages = await getCreditPackages(true);
-    let pricePerCredit = CREDIT_PRICE_PER_1K_CENTS / 1000;
-    if (packages.length > 0) {
-      pricePerCredit = Math.min(...packages.map((p) => p.price / p.credits));
-    }
-
-    const totalCents = Math.round(credits * pricePerCredit);
-    if (totalCents < 50) {
-      return res.status(400).json({ error: 'Minimum purchase amount is $0.50' });
-    }
-
-    const userCredits = await getOrCreateUserCredits(userId);
-    const customerId = await getOrCreateStripeCustomer(userId, userCredits);
-
-    const session = await getStripe().checkout.sessions.create({
-      customer: customerId,
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: `${credits.toLocaleString()} AI Credits`,
-              description: 'Custom credit purchase',
-            },
-            unit_amount: totalCents,
-          },
-          quantity: 1,
-        },
-      ],
-      mode: 'payment',
-      allow_promotion_codes: true,
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-      metadata: {
-        userId,
-        type: 'credit_purchase',
-        packageId: 'custom',
-        credits: credits.toString(),
-      },
-    });
-
-    res.json({ sessionId: session.id, url: session.url });
-  } catch (error: unknown) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Invalid input', details: error.issues });
-    }
-    if (error instanceof ProductCreditAuthorityUnavailableError)
-      return res.status(503).json({ error: error.code });
-    if (respondBillingUnavailable(error, res)) return;
-    log.credits.error({ err: error }, 'Error creating custom credits checkout');
-    res
-      .status(500)
-      .json({ error: getSafeErrorMessage(error, 'Failed to create custom credits checkout') });
-  }
-});
-
-// Expose the per-credit rate so the frontend can show live pricing
-router.get('/credit-price', async (_req: Request, res: Response) => {
-  try {
-    let pricePerCredit = CREDIT_PRICE_PER_1K_CENTS / 1000;
-    const creditPricePackages = await getCreditPackages(true);
-    if (creditPricePackages.length > 0) {
-      pricePerCredit = Math.min(...creditPricePackages.map((p) => p.price / p.credits));
-    }
-    res.json({
-      pricePerCreditCents: pricePerCredit,
-      minCredits: MIN_CUSTOM_CREDITS,
-      maxCredits: MAX_CUSTOM_CREDITS,
-    });
-  } catch (error: unknown) {
-    res.status(500).json({ error: getSafeErrorMessage(error, 'Failed to fetch credit price') });
   }
 });
 
@@ -829,64 +685,6 @@ router.post('/webhook', async (req: Request, res: Response) => {
 });
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
-  const metadata = session.metadata;
-
-  // Handle credit purchases
-  if (metadata?.type === 'credit_purchase') {
-    if (!metadata.userId) return;
-    const credits = parseInt(metadata.credits || '0');
-    if (credits <= 0) return;
-
-    await getOrCreateUserCredits(metadata.userId);
-
-    try {
-      /**
-       * The transaction is written FIRST, as a lock, and only then are the
-       * credits added — the same ordering, for the same reason, as the
-       * subscription path below, whose comment calls it "the single most
-       * dangerous line in this port".
-       *
-       * This path had it the other way round: `addCredits` ran before the
-       * insert, so the unique index on `stripe_payment_intent_id` was checked
-       * only after the money had already moved. Stripe redelivers
-       * `checkout.session.completed` on any non-2xx or timeout — and this same
-       * handler can still throw further down — so every redelivery credited the
-       * customer the full amount again and then logged "Duplicate checkout
-       * event, skipping", which reads as if nothing had happened.
-       *
-       * `isDuplicateTransaction` tests the CONSTRAINT NAME
-       * (`transactions_stripe_payment_intent_id_key`) through the repository,
-       * never `err.code`: a drizzle error's SQLSTATE lives on `cause`, so a
-       * mechanically ported code test matches nothing and the redelivered
-       * webhook escapes past this skip.
-       */
-      await insertTransaction(getDb(), {
-        oxyUserId: metadata.userId,
-        stripeCustomerId: session.customer as string,
-        stripePaymentIntentId: session.payment_intent as string,
-        type: 'credit_purchase',
-        amount: session.amount_total || 0,
-        currency: session.currency || 'usd',
-        credits,
-        status: 'completed',
-        description: `Purchased ${credits.toLocaleString()} credits`,
-      });
-      await addCredits(getDb(), metadata.userId, credits, 'paid');
-      void publishCreditsChanged(metadata.userId);
-      log.credits.info({ credits, userId: metadata.userId }, 'Added credits to user');
-    } catch (err: unknown) {
-      if (isDuplicateTransaction(err)) {
-        log.credits.warn(
-          { paymentIntent: session.payment_intent },
-          'Duplicate checkout event, skipping',
-        );
-        return;
-      }
-      throw err;
-    }
-    return;
-  }
-
   // Handle subscription checkouts as fallback (in case customer.subscription.created is delayed)
   if (session.mode === 'subscription' && session.subscription) {
     log.credits.info(

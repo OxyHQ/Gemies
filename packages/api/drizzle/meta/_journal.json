@@ -1352,6 +1352,13 @@
       "when": 1796272566479,
       "tag": "0192_idempotent_commands_and_effect_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796274099591,
+      "tag": "0193_credit_pack_orders",
+      "breakpoints": true
     }
   ]
 }

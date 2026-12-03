@@ -52,6 +52,7 @@ import mcpRouter from './routes/mcp.js';
 import externalAgentToolsRouter from './routes/external-agent-tools.js';
 import toolsProxyRouter from './routes/tools-proxy.js';
 import billingRouter from './routes/billing.js';
+import creditPacksRouter from './routes/credit-packs.js';
 import organizationRouter from './routes/organization.js';
 import catalogueRouter from './routes/catalogue.js';
 import localRuntimesRouter from './routes/local-runtimes.js';
@@ -362,6 +363,7 @@ app.use('/channel-bots', channelBotsRouter);
 app.use('/mcp/agents', externalAgentToolsRouter);
 app.use('/mcp', mcpRouter);
 app.use('/tools', toolsProxyRouter);
+app.use('/billing/credit-packs', creditPacksRouter);
 app.use('/billing', billingRouter);
 app.use('/organization', organizationRouter);
 // Outside `/v1` on purpose: ADR 0004 keeps that surface frozen at the routes it
