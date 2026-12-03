@@ -1,6 +1,5 @@
 import { type SidebarSession, useSidebarField, useSidebarSession } from './sidebar-session';
 import {
-  conversationsOutsideSpaces,
   agentsOutsideSpaces,
   SPACE_ADD_KEY,
   SPACE_KEY,
@@ -60,6 +59,7 @@ import { usePrefetchAgentThread } from '@/features/agents/runtime/use-agent-thre
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { conversationDestination } from '@/shared/routing/ConversationDestination.bloom';
 import { sidebarSections } from '@/shell/sidebar-history';
+import { sidebarConversations } from '@/shell/sidebar-conversations';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import {
   type Folder,
@@ -73,6 +73,7 @@ import { groupRowIdentity } from '@/shell/sidebar-group-avatar';
 import { useHoverIntent } from '@/shell/hover-intent';
 import { sidebarCreateOptions } from '@/shell/sidebar-create-options';
 import {
+  sidebarSelectionActions,
   type SidebarSelectionActions,
   type SidebarSelectionDeleteTarget,
   type SidebarSelectionPinTarget,
@@ -490,13 +491,11 @@ function useSidebarProps(session: SidebarSession) {
     [router, closeNav],
   );
 
-  const conversations = React.useMemo(
-    () =>
-      listed
-        .filter((conversation) => conversationDestination(conversation) !== 'exchange')
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
-    [listed],
-  );
+  const {
+    chats: chatConversations,
+    groups: groupConversations,
+    rooms: spaceRooms,
+  } = React.useMemo(() => sidebarConversations(listed, spacesUi.spaces), [listed, spacesUi.spaces]);
 
   const leaveDeletedConversation = React.useCallback(
     (id: string) => {
@@ -514,87 +513,85 @@ function useSidebarProps(session: SidebarSession) {
   );
   const deleteGemie = gemieHandlers.deleteGemie;
   const deleteSpace = spacesUi.deleteSidebarSpace;
-  const selectionTargets = React.useMemo(() => {
-    const targets = new Map<
-      string,
-      SidebarSelectionDeleteTarget & { pin?: SidebarSelectionPinTarget }
-    >();
-    if (!isAuthenticated || !user?.id) return targets;
-    const spaceRooms = new Set(spacesUi.spaces.map((space) => space.conversationId));
-    for (const conversation of conversationsOutsideSpaces(conversations)) {
-      if (spaceRooms.has(conversation.id)) continue;
-      targets.set(conversation.id, {
-        key: conversation.id,
-        label: conversation.title,
-        kind: 'chat',
-        run: () => removeBatchConversation(conversation.id),
-        pin:
-          conversationDestination(conversation) === 'group'
-            ? undefined
-            : {
-                key: conversation.id,
-                pinned: pinnedIds.includes(conversation.id),
-                run: (pinned) => setPinned(conversation.id, pinned),
-              },
-      });
-    }
-    for (const agent of myAgents ?? []) {
-      // Third-party Gemies belong to their creator. External Gemies are removed by revoking
-      // their computer's link, which is a separate operation.
-      if (agent._id === ALIA_GEMIE_ID || agent.author !== user.id || agent.external) continue;
-      const key = `${AGENT_KEY}${agent._id}`;
-      targets.set(key, {
-        key,
-        label: agentDisplayName(agent),
-        kind: 'gemie',
-        run: () => deleteGemie(agent),
-      });
-    }
-    for (const space of spacesUi.spaces) {
-      const key = `${SPACE_KEY}${space.id}`;
-      targets.set(key, {
-        key,
-        label: space.name,
-        kind: 'space',
-        run: () => deleteSpace(space),
-      });
-    }
-    for (const collection of [...projects, ...folders]) {
-      const key = `${collection.kind}:${collection.id}`;
-      targets.set(key, {
-        key,
-        label: collection.name,
-        kind: collection.kind,
-        run: () => deleteCollection(collection.id),
-      });
-    }
-    return targets;
-  }, [
-    isAuthenticated,
-    user?.id,
-    conversations,
-    myAgents,
-    spacesUi.spaces,
-    projects,
-    folders,
-    removeBatchConversation,
-    deleteGemie,
-    deleteSpace,
-    deleteCollection,
-    pinnedIds,
-    setPinned,
-  ]);
-  const onSelectionActions = React.useCallback<SidebarSelectionActions>(
-    (keys) => {
-      const targets = keys.flatMap((key) => {
-        const target = selectionTargets.get(key);
-        return target ? [target] : [];
-      });
-      return { delete: targets, pin: targets.flatMap(({ pin }) => (pin ? [pin] : [])) };
-    },
-    [selectionTargets],
+  const onSelectionActions = React.useMemo(
+    () =>
+      sidebarSelectionActions(() => {
+        const targets = new Map<
+          string,
+          SidebarSelectionDeleteTarget & { pin?: SidebarSelectionPinTarget }
+        >();
+        if (!isAuthenticated || !user?.id) return targets;
+        for (const conversation of groupConversations) {
+          targets.set(conversation.id, {
+            key: conversation.id,
+            label: conversation.title,
+            kind: 'chat',
+            run: () => removeBatchConversation(conversation.id),
+          });
+        }
+        const pinnedChats = new Set(pinnedIds);
+        for (const conversation of chatConversations) {
+          targets.set(conversation.id, {
+            key: conversation.id,
+            label: conversation.title,
+            kind: 'chat',
+            run: () => removeBatchConversation(conversation.id),
+            pin: {
+              key: conversation.id,
+              pinned: pinnedChats.has(conversation.id),
+              run: (pinned) => setPinned(conversation.id, pinned),
+            },
+          });
+        }
+        for (const agent of myAgents ?? []) {
+          // Third-party Gemies belong to their creator. External Gemies are removed by revoking
+          // their computer's link, which is a separate operation.
+          if (agent._id === ALIA_GEMIE_ID || agent.author !== user.id || agent.external) continue;
+          const key = `${AGENT_KEY}${agent._id}`;
+          targets.set(key, {
+            key,
+            label: agentDisplayName(agent),
+            kind: 'gemie',
+            run: () => deleteGemie(agent),
+          });
+        }
+        for (const space of spacesUi.spaces) {
+          const key = `${SPACE_KEY}${space.id}`;
+          targets.set(key, {
+            key,
+            label: space.name,
+            kind: 'space',
+            run: () => deleteSpace(space),
+          });
+        }
+        for (const collection of [...projects, ...folders]) {
+          const key = `${collection.kind}:${collection.id}`;
+          targets.set(key, {
+            key,
+            label: collection.name,
+            kind: collection.kind,
+            run: () => deleteCollection(collection.id),
+          });
+        }
+        return targets;
+      }),
+    [
+      isAuthenticated,
+      user?.id,
+      chatConversations,
+      groupConversations,
+      myAgents,
+      spacesUi.spaces,
+      projects,
+      folders,
+      removeBatchConversation,
+      deleteGemie,
+      deleteSpace,
+      deleteCollection,
+      pinnedIds,
+      setPinned,
+    ],
   );
-
   const openConversation = React.useCallback(
     (id: string) => {
       // The chat renders at once from the row the list holds (the SDK's conversation shows a held
@@ -792,16 +789,6 @@ function useSidebarProps(session: SidebarSession) {
     ],
   );
 
-  // A group chat is a contact like an agent, not a chat of Alia's: it lives with the agents.
-  const { chatConversations, groupConversations } = React.useMemo(() => {
-    const groups: Conversation[] = [];
-    const chats: Conversation[] = [];
-    // A space's room is listed inside its space (ADR 0028), neither as a group chat nor as Alia's.
-    for (const conv of conversationsOutsideSpaces(conversations))
-      (conversationDestination(conv) === 'group' ? groups : chats).push(conv);
-    return { chatConversations: chats, groupConversations: groups };
-  }, [conversations]);
-
   const sections = React.useMemo(
     () =>
       sidebarSections({
@@ -889,9 +876,14 @@ function useSidebarProps(session: SidebarSession) {
   const spaceSections = React.useMemo(
     () =>
       isAuthenticated
-        ? spacesUi.buildSections({ conversations, query: searchQuery, agentRow, roomRow })
+        ? spacesUi.buildSections({
+            conversations: spaceRooms,
+            query: searchQuery,
+            agentRow,
+            roomRow,
+          })
         : [],
-    [isAuthenticated, spacesUi.buildSections, conversations, searchQuery, agentRow, roomRow],
+    [isAuthenticated, spacesUi.buildSections, spaceRooms, searchQuery, agentRow, roomRow],
   );
 
   // Agents are contacts, each with its own thread: a section of their own, one row per agent with its

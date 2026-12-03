@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { sidebarConversations } from '../sidebar-conversations';
 import { flatConversations, groupHistory, sidebarSections } from '../sidebar-history';
 import type { Conversation } from '@gemies/sdk/model';
 
@@ -24,6 +25,19 @@ function chat(id: string, updatedAt: Date, agentId?: string | null): Conversatio
 }
 
 const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
+
+it('orders late updates, retains the order of ties and keeps a damaged date readable', () => {
+  const recent = chat('recent', NOW);
+  const tie = { ...recent, id: 'tie' };
+  const stale = chat('stale', new Date(2020, 0, 1));
+  const damaged = { ...stale, id: 'cached', updatedAt: '' };
+  const privateExchange = { ...recent, id: 'private', kind: 'gemies' as const, spaceId: 's' };
+  const rows = [damaged, stale, recent, privateExchange, tie];
+  const { chats, rooms } = sidebarConversations(rows, [{ conversationId: 'private' }]);
+  expect(ids(chats)).toEqual(['recent', 'tie', 'stale', 'cached']);
+  expect(rooms).toEqual([]);
+  expect(ids(rows)).toEqual(['cached', 'stale', 'recent', 'private', 'tie']);
+});
 
 describe('History by day', () => {
   it('buckets by local midnights, keeps the incoming order and leaves empty buckets out', () => {
