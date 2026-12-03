@@ -1,5 +1,29 @@
 # @gemies/sdk
 
+## 10.8.0
+
+### A plan to keep, and a question answered by keyboard
+
+The plan card (`PlanPreviewCard`) folds away and back (remembered while the card is mounted), copies
+its plan as Markdown, and downloads it as a `.md` file (the share sheet on a phone). New words:
+`planCard.*` (en, es). `deliverMarkdownFile` is now exported from `@gemies/sdk/runtime`, for a host
+that hands a Markdown document of its own to the person.
+
+On web the question card (`QuestionCard`) is a full keyboard flow:
+
+- It takes the focus when it appears and nothing else holds it. From an empty composer, ↑ moves into
+  it.
+- ↑ and ↓ (and Home, End) move between the answers. Enter, Space and the digits pick, as before.
+- ⌘/Ctrl+Enter is Next, or Done on the last question.
+- Escape dismisses it, as its corner button does. In a free-text field with something typed, the
+  first Escape only leaves the field.
+- A held key counts once. After a keyboard answer or dismissal the focus returns to the composer;
+  after a tap or a click it is left alone.
+
+Touch and pointer behave as before. `QuestionCard` takes `autoFocus`, `onReturnFocus` and a `ref`
+(`QuestionCardHandle`), and `GemieComposerQuestions` takes `autoFocus`; `GemieChatContent` sets it
+while its chat is on screen.
+
 ## 10.7.0
 
 ### A turn is sent once

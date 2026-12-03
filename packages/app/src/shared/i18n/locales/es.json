@@ -2503,5 +2503,12 @@
     "workedFor": "Trabajó durante {{elapsed}} · {{steps}}",
     "working": "Trabajando · {{steps}}",
     "workingFor": "Trabajando durante {{elapsed}} · {{steps}}"
+  },
+  "planCard": {
+    "collapse": "Contraer el plan",
+    "copy": "Copiar el plan",
+    "download": "Descargar el plan en Markdown",
+    "downloadFailed": "No se pudo descargar el plan",
+    "expand": "Desplegar el plan"
   }
 }

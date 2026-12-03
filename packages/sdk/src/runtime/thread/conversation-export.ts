@@ -7,7 +7,7 @@ import { extractSources } from './thought-utils';
  * Pure, and deliberately so: the header's menu item is the only thing that
  * asks for this, and what it hands over is the same `messages` array the
  * screen is streaming into. Everything about DELIVERY — a download on web, the
- * share sheet on a phone — lives in `conversation-share.ts`, so this module can
+ * share sheet on a phone — lives in `lib/markdown-file.ts`, so this module can
  * be tested against a string and nothing else.
  *
  * ## What is kept and what is left out

@@ -7,7 +7,7 @@ import * as Sharing from 'expo-sharing';
  *
  * Web downloads it, iOS offers it through the share sheet (which has "Save
  * Image") and Android through `expo-sharing`, since its `Share.share` takes
- * only a `message` (see `conversation-share.ts`).
+ * only a `message` (see `deliverShareLink` in `conversation-share.ts`).
  */
 export function canSaveImage(): boolean {
   return Platform.OS === 'web' || Platform.OS === 'ios' || Platform.OS === 'android';

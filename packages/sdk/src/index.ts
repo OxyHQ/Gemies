@@ -82,6 +82,7 @@ export type { DeviceModel } from './lib/power-level-options';
 export { GemieWelcomeMessage } from './components/GemieWelcomeMessage';
 export { PlanPreviewCard } from './components/PlanPreviewCard';
 export { AskedQuestions, QuestionCard } from './components/QuestionCard';
+export type { QuestionCardHandle } from './hooks/useQuestionKeyboard';
 export { GemieComposer } from './components/GemieComposer';
 export type {
   GemieComposerProps,

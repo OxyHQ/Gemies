@@ -2,6 +2,7 @@ import { ALIA_GEMIE_ID, buildConversationMarkdown, exportFilename } from '@gemie
 import type { GemieChatState } from '@gemies/sdk';
 import {
   Conversations,
+  deliverMarkdownFile,
   type GemieThreadAddress,
   useDeleteConversation,
   useShareConversation,
@@ -11,7 +12,7 @@ import { confirm } from '@oxy.so/bloom/surfaces';
 import { toast } from '@oxy.so/bloom/toast';
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { deliverMarkdownFile, deliverShareLink } from '@/features/chat/runtime/conversation-share';
+import { deliverShareLink } from '@/features/chat/runtime/conversation-share';
 import { useOpenAgentEditor } from '@/features/chat/runtime/use-open-agent-editor';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
 import { ChatHeaderActions } from '@/features/chat/ui/chat-header-actions';
