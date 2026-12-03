@@ -4,7 +4,7 @@ import {
   createBubbleGroupSource,
   MessageBubbleGroupDOMProvider,
 } from '@gemies/sdk/message-bubble-group-provider';
-import { SettingsDomSource } from '@/features/settings/ui/settings-dom-source';
+import { SettingsDomProvider } from '@/features/settings/ui/settings-dom-source';
 import type { PropsWithChildren } from 'react';
 
 const views = createBubbleGroupSource(() => import('./bloom-dom-views'));
@@ -14,7 +14,7 @@ export function BloomWebViews({ children }: PropsWithChildren) {
     <SkillImportSource.Provider value={views.load}>
       <ComposerSuggestionsDOMProvider value={views.load}>
         <MessageBubbleGroupDOMProvider value={views}>
-          <SettingsDomSource.Provider value={views.load}>{children}</SettingsDomSource.Provider>
+          <SettingsDomProvider load={views.load}>{children}</SettingsDomProvider>
         </MessageBubbleGroupDOMProvider>
       </ComposerSuggestionsDOMProvider>
     </SkillImportSource.Provider>
