@@ -74,7 +74,7 @@ the effect after the commit, retrying until it lands or is given up on.
    `credits_charged`, priced from the hold's own captured price book, but `credits_remaining` is
    `null` because the balance is not known until the worker settles. The person's surfaces get it
    from the credits-changed event. The inline path stays until the flag has flipped in production.
-6. **Migration `0191`**: `command_receipts`, `effect_outbox`, additive (`deploy-phase=pre`).
+6. **Migration `0192`**: `command_receipts`, `effect_outbox`, additive (`deploy-phase=pre`).
 
 ## Consequences
 
