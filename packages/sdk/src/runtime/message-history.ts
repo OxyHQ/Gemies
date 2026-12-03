@@ -124,3 +124,19 @@ export function normalizeConversationMessages(messages: readonly Message[]): Mes
 
   return normalized;
 }
+
+/** A refreshed recent page keeps loaded older messages before it and socket arrivals after it. */
+export function mergeExchangeHead(current: Message[], recent: Message[]): Message[] {
+  if (!current.length || !recent.length) return recent.length ? recent : current;
+  const saved = new Set(recent.map(({ id }) => id));
+  const common = current.findIndex(({ id }) => saved.has(id));
+  if (common < 0) {
+    // A response can predate the live messages already appended to an unopened exchange.
+    return [...recent, ...current];
+  }
+  return [
+    ...current.slice(0, common),
+    ...recent,
+    ...current.slice(common).filter(({ id }) => !saved.has(id)),
+  ];
+}

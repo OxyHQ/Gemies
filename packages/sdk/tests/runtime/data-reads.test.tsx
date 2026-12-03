@@ -228,6 +228,35 @@ describe('internal exchange summaries', () => {
     expect(summary?.value?.messages).toBeUndefined();
   });
 
+  it('keeps the head, older page, full transcript and summary at independent keys', async () => {
+    wire.answer = (_path, params) => {
+      const p = params as { before?: string; exchangeLimit?: number; summary?: string };
+      if (p.summary) return { ...pair, chainId: 'one', messageCount: 60 };
+      return {
+        ...pair,
+        chainId: 'one',
+        messages: [],
+        ...(p.exchangeLimit ? { nextCursor: p.before ? null : 'previous-row' } : {}),
+      };
+    };
+    let head: ReturnType<typeof useGemieExchange> | undefined;
+    let older: ReturnType<typeof useGemieExchange> | undefined;
+    await mount(() => {
+      head = useGemieExchange('pair', 'one', false, null);
+      older = useGemieExchange('pair', 'one', false, 'previous-row');
+      useGemieExchange('pair', 'one');
+      useGemieExchange('pair', 'one', true);
+    });
+    expect(wire.params).toEqual([
+      { chainId: 'one', exchangeLimit: 50 },
+      { chainId: 'one', exchangeLimit: 50, before: 'previous-row' },
+      { chainId: 'one' },
+      { chainId: 'one', summary: '1' },
+    ]);
+    expect(head?.value?.nextCursor).toBe('previous-row');
+    expect(older?.value?.nextCursor).toBeNull();
+  });
+
   it('never substitutes a whole pair if the server ignores a requested chain', async () => {
     wire.answer = () => ({ ...pair, messages: [] });
     let exchange: ReturnType<typeof useGemieExchange> | undefined;

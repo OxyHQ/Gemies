@@ -214,6 +214,45 @@ export async function listMessages(
 }
 
 /**
+ * A page of one exchange in chronological order. Use the database row ID for the
+ * boundary and compare in Postgres to retain timestamp precision for legacy rows.
+ */
+export async function listExchangePage(
+  db: Executor,
+  owner: string,
+  conversationId: string,
+  chainId: string | undefined,
+  limit: number,
+  before?: string,
+) {
+  const scope = inConversation(owner, conversationId, chainId);
+  const position = sql`(${messages.seq} is not null, coalesce(${messages.seq}, 0), ${messages.createdAt}, ${messages.id})`;
+  const boundary =
+    before === undefined
+      ? undefined
+      : db
+          .select({
+            hasSeq: sql`${messages.seq} is not null`,
+            seq: sql`coalesce(${messages.seq}, 0)`,
+            at: messages.createdAt,
+            id: messages.id,
+          })
+          .from(messages)
+          .where(and(scope, eq(messages.id, before)));
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(and(scope, boundary && sql`${position} < (${boundary})`))
+    .orderBy(sql`${messages.seq} desc nulls last`, desc(messages.createdAt), desc(messages.id))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit).reverse();
+  return {
+    rows: await hydrateReactionRows(db, owner, conversationId, page),
+    nextCursor: rows.length > limit ? (page[0]?.id ?? null) : null,
+  };
+}
+
+/**
  * The messages a thread gained from `fromSeq` on, in order: what a writer that just appended at
  * `fromSeq` publishes to the person's other surfaces (`lib/realtime/conversations.ts`). Read back
  * rather than built from the insert, so a client receives exactly what `GET` would answer.

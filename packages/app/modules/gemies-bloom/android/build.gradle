@@ -52,6 +52,7 @@ tasks.named('preBuild') { dependsOn(bloom) }
 tasks.named('generateCodegenSchemaFromJavaScript') { dependsOn(bloom) }
 
 dependencies {
+    implementation project(':oxy.so_bloom')
     implementation('com.facebook.react:react-android')
     implementation('androidx.compose.foundation:foundation:1.12.1')
     implementation('androidx.activity:activity-compose:1.11.0')

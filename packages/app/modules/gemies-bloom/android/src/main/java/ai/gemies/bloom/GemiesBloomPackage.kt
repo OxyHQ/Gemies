@@ -28,7 +28,7 @@ class GemiesBloomPackage : BaseReactPackage() {
         if (name == "GemiesBloom") GemiesBloomCapabilities(reactContext) else islands.getModule(name, reactContext)
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<in Nothing, in Nothing>> =
-        islands.createViewManagers(reactContext)
+        islands.createViewManagers(reactContext) + ExchangeHostManager()
 
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
         islands.getReactModuleInfoProvider().getReactModuleInfos() +
