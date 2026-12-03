@@ -26,6 +26,8 @@ const entries = [
     'ChatTimeline/ChatTimeline',
     'runtime/thread/chat-timeline',
   ],
+  ['AskedQuestionLines', 'Questions/AskedQuestions', 'components/AskedQuestionLinesDOM'],
+  ['questionnaireItems', 'Questions/Questionnaire', 'lib/questionnaire-items'],
 ];
 
 for (const [name, source, destination] of entries) {

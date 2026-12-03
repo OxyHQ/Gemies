@@ -106,7 +106,7 @@ vi.mock('../../../src/hooks/useDictation', () => ({
 }));
 vi.mock('../../../src/components/canvas/CanvasComponent', () => ({ CanvasComponent: () => null }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
-vi.mock('../../../src/components/QuestionCard', () => ({ AskedQuestions: () => null }));
+vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
 
 // ---- the clipboard and the toasts --------------------------------------------
 const clipboard = vi.hoisted(() => ({

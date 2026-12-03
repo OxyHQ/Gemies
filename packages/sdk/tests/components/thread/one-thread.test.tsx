@@ -164,7 +164,7 @@ vi.mock('../../../src/components/ReplyMarkdown', async () => ({
   ReplyMarkdown: await stub('Markdown')(),
 }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
-vi.mock('../../../src/components/QuestionCard', () => ({ AskedQuestions: () => null }));
+vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
 vi.mock('expo-image', async () => ({ Image: await stub('Image')() }));
 vi.mock('../../../src/hooks/useTTS', () => ({
   useTTS: () => ({

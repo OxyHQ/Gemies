@@ -1,3 +1,4 @@
+import { questionnaireItems } from '../../src/lib/questionnaire-items.generated';
 import { describe, expect, it } from 'vitest';
 import type { ToolInvocation } from '../../src/runtime/types';
 import { askedQuestions, formatAnswers, pendingQuestions } from '../../src/lib/questions';
@@ -9,6 +10,27 @@ const call = (args: unknown, state: ToolInvocation['state'] = 'result'): ToolInv
   args: args as Record<string, unknown>,
 });
 const q = { question: 'Which one?', options: [{ label: 'A' }, { label: 'B', description: 'b' }] };
+
+describe('the compiled questionnaire items', () => {
+  it('keeps positional identity and descriptions when labels repeat', () => {
+    const rows = questionnaireItems([
+      {
+        question: 'When?',
+        multiSelect: true,
+        options: [{ label: 'AM' }, { label: 'AM', description: 'following day' }],
+      },
+      { question: 'Where?', multiSelect: false, options: [{ label: 'Office' }, { label: 'Home' }] },
+    ]);
+    expect(rows.map(({ id, select, other }) => [id, select, other])).toEqual([
+      ['q0', 'multiple', true],
+      ['q1', 'single', true],
+    ]);
+    expect(rows[0]?.options).toEqual([
+      { value: '0', label: 'AM' },
+      { value: '1', label: 'AM', description: 'following day' },
+    ]);
+  });
+});
 
 describe('askedQuestions', () => {
   it('reads a finished call, defaulting to single-select', () => {

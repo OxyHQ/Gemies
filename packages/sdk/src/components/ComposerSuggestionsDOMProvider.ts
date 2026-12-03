@@ -3,6 +3,7 @@ import type { ComposerSuggestionsSurfaceProps } from './ComposerSuggestionsSurfa
 
 type SuggestionsLoader = () => Promise<{
   ComposerSuggestions: ComponentType<ComposerSuggestionsSurfaceProps>;
+  AskedQuestionLines?: ComponentType<{ labels: string[] }>;
 }>;
 
 // Each consuming web app owns its code-splitting boundary. Loading this

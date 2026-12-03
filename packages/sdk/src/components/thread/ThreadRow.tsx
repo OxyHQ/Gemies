@@ -68,7 +68,7 @@ import {
 import type { OpenThought } from '../../hooks/useOpenThought';
 import type { RowView } from '../../hooks/useRowJump';
 import { PlanPreviewCard } from '../PlanPreviewCard';
-import { AskedQuestions } from '../QuestionCard';
+import { AskedQuestions } from '../AskedQuestions';
 import { CanvasComponent } from '../canvas/CanvasComponent';
 import { ReplyMarkdown } from '../ReplyMarkdown';
 import { AgentWork } from './AgentWork';
