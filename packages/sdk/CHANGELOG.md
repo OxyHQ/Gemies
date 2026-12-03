@@ -1,5 +1,11 @@
 # @gemies/sdk
 
+## 10.16.0
+
+- Streamed replies use the same Bloom delivery rules on all platforms. Web hosts can
+  load the Bloom DOM message groups alongside composer suggestions. Delivered bubbles
+  keep their identity as the reply grows, including quoted replies and reactions.
+
 ## 10.15.0
 
 Gemie conversations support streaming replies across multiple bubbles, quoted
