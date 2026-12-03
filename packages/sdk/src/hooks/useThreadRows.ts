@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { isDirectGemie } from '../lib/alia-gemie';
 import { useLabels } from '../lib/labels';
-import {
-  type Message,
-  type ThreadMessage,
-  arrivedIds,
-  threadDateLabels,
-  turnTimings,
-} from '../runtime/model';
+import { type Message, type ThreadMessage, arrivedIds, turnTimings } from '../runtime/model';
 import { indexThreadHistory } from '../runtime/thread/chat-timeline.generated';
+import { indexDatePage, threadDateReader } from '../runtime/thread/message-days';
 import { seamsAtLiveRow } from '../runtime/thread/thread-history';
 import { liveTimeline } from '../runtime/thread/live-timeline';
 import { useTimelineShape } from './useTimelineWindow';
@@ -120,10 +115,30 @@ export function useThreadRows({
    */
   const timings = useMemo(() => turnTimings(shape), [shape]);
 
-  /** Bloom's inline date and time labels, in the reader's locale. */
-  const dayLabels = useMemo(
-    () => threadDateLabels(shape, new Date(), locale, t, showTime),
-    [shape, locale, showTime, t],
+  // Re-read the device calendar on transcript changes. New replies normally keep the
+  // same day and time zone, so their arrival can reuse the history's translated labels.
+  const { today, timeZone } = useMemo(
+    () =>
+      shape.length === 0
+        ? { today: 0, timeZone: undefined }
+        : {
+            today: new Date().setHours(0, 0, 0, 0),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+    [shape],
+  );
+  const readDates = useMemo(
+    () => threadDateReader(new Date(today), locale, showTime, timeZone),
+    [today, locale, showTime, timeZone],
+  );
+  const historyDates = useMemo(() => indexDatePage(history, readDates, t), [history, readDates, t]);
+  const liveDates = useMemo(
+    () => indexDatePage(liveShape, readDates, t, historyDates.lastDate),
+    [liveShape, readDates, t, historyDates.lastDate],
+  );
+  const dateLabelFor = useCallback(
+    (id: string) => liveDates.labels.get(id) ?? historyDates.labels.get(id),
+    [liveDates, historyDates],
   );
 
   /**
@@ -159,7 +174,7 @@ export function useThreadRows({
     ids,
     arrived,
     firstArrivedReply,
-    dayLabels,
+    dateLabelFor,
     seamIds,
     reactionConversationIds,
     lastReplyIndex,

@@ -11,6 +11,7 @@ process.chdir(root);
 // The SDK ships each public symbol independently so views and shared logic can be
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
+  ['visitDateBreaks', 'ChatTimeline/DateBreaks', 'runtime/thread/date-breaks'],
   [
     'ComposerSuggestions',
     'ComposerSuggestions/ComposerSuggestions',

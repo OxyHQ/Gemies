@@ -227,7 +227,7 @@ export const GemieThread = memo(function GemieThread({
     ids,
     arrived,
     firstArrivedReply,
-    dayLabels,
+    dateLabelFor,
     seamIds,
     reactionConversationIds,
     lastReplyIndex,
@@ -434,7 +434,7 @@ export const GemieThread = memo(function GemieThread({
   const renderRow = (message: Message, index: number) => {
     const fromHistory = index < history.length;
     const timing = timingOf(message.id);
-    const dayLabel = dayLabels.get(message.id);
+    const dayLabel = dateLabelFor(message.id);
     const isLastReply = index === lastReplyIndex;
     const previous = index === timeline.start ? undefined : rows[index - 1];
     const newStretch = seamIds.has(message.id);
