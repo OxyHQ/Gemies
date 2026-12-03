@@ -52,6 +52,7 @@ const MAIN_REF = "'refs/heads/main'";
  */
 const EXPECTED = {
   'ci.yml': 'per-commit',
+  'ios-bloom.yml': 'per-commit',
   'production-chat-canary.yml': 'serialised',
   // One OTA publish at a time: a newer pending push replaces an older one, and a
   // publish is never cancelled half-uploaded.
