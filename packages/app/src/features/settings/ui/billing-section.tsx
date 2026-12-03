@@ -14,12 +14,9 @@ import { useI18nStore } from '@/shared/i18n/i18n-store';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { Button } from '@oxy.so/bloom/button';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
-import {
-  SettingsGeneralPage,
-  SettingsProfilePage,
-  SettingsValueField,
-  type SettingsPageSection,
-} from '@oxy.so/bloom/settings-modal';
+import { SettingsGeneralPage, SettingsProfilePage } from '@oxy.so/bloom/settings-modal/pages';
+import { SettingsValueField } from '@oxy.so/bloom/settings-modal/rows';
+import type { SettingsPageSection } from '@oxy.so/bloom/settings-modal';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { toast } from '@oxy.so/bloom/toast';
 import * as Linking from 'expo-linking';

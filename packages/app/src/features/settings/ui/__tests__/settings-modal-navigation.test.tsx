@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   committed: null as any,
   opens: [] as any[],
   close: vi.fn(),
+  renderExternalAgents: vi.fn(() => null),
 }));
 vi.mock('@/shared/ui/skeletons/settings-skeleton', () => ({ SettingsRowsSkeleton: () => null }));
 vi.mock('@oxy.so/services/ui/client', () => ({
@@ -26,7 +27,7 @@ vi.mock('@oxy.so/bloom/dialog', () => {
   };
   return { useDialogControl: () => control };
 });
-vi.mock('@oxy.so/bloom/settings-modal', async () => {
+vi.mock('@oxy.so/bloom/settings-modal/modal', async () => {
   const { useLayoutEffect } = await import('react');
   return {
     SettingsModal: (props: any) => {
@@ -49,7 +50,7 @@ vi.mock('@/features/settings/ui/personalization-section', () => ({
   PersonalizationSection: () => null,
 }));
 vi.mock('@/features/settings/ui/external-agents-section', () => ({
-  ExternalAgentsSection: () => null,
+  ExternalAgentsSection: state.renderExternalAgents,
 }));
 vi.mock('@/features/settings/ui/connectors-section', () => ({
   ConnectorsSection: () => null,
@@ -101,6 +102,7 @@ beforeEach(() => {
   state.props = null;
   state.committed = null;
   state.close.mockClear();
+  state.renderExternalAgents.mockClear();
 });
 afterEach(() => act(() => renderer?.unmount()));
 function mount() {
@@ -189,4 +191,14 @@ it('opens every registered page in its original navigation group', async () => {
     ['devices', 'local-models'],
   ]);
   expect(state.props.page).toBe('devices');
+});
+
+it('loads the requested detail when its page is presented', async () => {
+  mount();
+  await openSettings();
+  expect(state.renderExternalAgents).not.toHaveBeenCalled();
+  const detail = state.props.pages['external-agents'].content;
+  act(() => renderer?.update(detail));
+  await act(() => vi.dynamicImportSettled());
+  expect(state.renderExternalAgents).toHaveBeenCalled();
 });

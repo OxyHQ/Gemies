@@ -31,7 +31,7 @@ vi.mock('react-native', async () => ({
   ...(await import('@/shared/testing/style-stubs')).reactNativeStyles,
   ...(await hosts('View', 'Text')),
 }));
-vi.mock('@oxy.so/bloom/settings-modal', async () => hosts('SettingsPageActions'));
+vi.mock('@oxy.so/bloom/settings-modal/pages', async () => hosts('SettingsPageActions'));
 vi.mock('@oxy.so/bloom/grouped-section', async () => hosts('GroupedSection', 'GroupedSectionItem'));
 vi.mock('@oxy.so/bloom/settings-modal/rows', async () => hosts('SettingsSelect'));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: toastMock }));

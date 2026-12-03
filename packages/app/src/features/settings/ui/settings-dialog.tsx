@@ -1,57 +1,17 @@
 import type { DialogControlProps } from '@oxy.so/bloom/dialog';
-import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal';
+import { SettingsModal, type SettingsModalPage } from '@oxy.so/bloom/settings-modal/modal';
 import { useOxy } from '@oxy.so/services/ui/client';
-import { lazy, Suspense, useEffect, useMemo, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons/settings-skeleton';
-import { GeneralSection } from './general-section';
 import { settingsIcons } from './settings-icons';
 import { settingsNavigation, type SettingsPage } from './SettingsNavigation.bloom';
 
-// A narrow settings menu can open before the chosen page needs its feature modules.
-const contentByPage = {
-  general: GeneralSection,
-  usage: lazy(() => import('./billing-section').then((page) => ({ default: page.BillingSection }))),
-  limits: lazy(() => import('./usage-section').then((page) => ({ default: page.UsageSection }))),
-  connectors: lazy(() =>
-    import('./connectors-section').then((page) => ({ default: page.ConnectorsSection })),
-  ),
-  accounts: lazy(() =>
-    import('./accounts-section').then((page) => ({ default: page.AccountsSection })),
-  ),
-  storage: lazy(() =>
-    import('./storage-section').then((page) => ({ default: page.StorageSection })),
-  ),
-  security: lazy(() =>
-    import('./security-section').then((page) => ({ default: page.SecuritySection })),
-  ),
-  personalization: lazy(() =>
-    import('./personalization-section').then((page) => ({ default: page.PersonalizationSection })),
-  ),
-  memory: lazy(() =>
-    import('./settings-access-pages').then((page) => ({ default: page.MemorySection })),
-  ),
-  proactive: lazy(() =>
-    import('./settings-access-pages').then((page) => ({ default: page.ProactiveSection })),
-  ),
-  skills: lazy(() => import('./skills-section').then((page) => ({ default: page.SkillsSection }))),
-  'writing-style': lazy(() =>
-    import('./writing-style-section').then((page) => ({ default: page.WritingStyleSection })),
-  ),
-  'external-agents': lazy(() =>
-    import('./external-agents-section').then((page) => ({ default: page.ExternalAgentsSection })),
-  ),
-  devices: lazy(() =>
-    import('./settings-access-pages').then((page) => ({ default: page.DevicesSection })),
-  ),
-  'local-models': lazy(() =>
-    import('./local-models-section').then((page) => ({ default: page.LocalModelsSection })),
-  ),
-} satisfies Record<SettingsPage, ComponentType>;
+// The compact menu can open without evaluating any settings page. Keep its detailed
+// pages in a shared chunk so Metro does not move their controls into the startup bundle.
+const SettingsPageContent = lazy(() => import('./settings-page-content'));
 
 function pageContent(page: SettingsPage) {
-  const Section = contentByPage[page];
-  if (page === 'general') return <Section />;
   return (
     <Suspense
       fallback={
@@ -60,7 +20,7 @@ function pageContent(page: SettingsPage) {
         />
       }
     >
-      <Section />
+      <SettingsPageContent page={page} />
     </Suspense>
   );
 }

@@ -10,12 +10,12 @@ import { RiFileExcel2Line } from '@oxy.so/bloom/icons/RiFileExcel2Line';
 import { RiFileTextLine } from '@oxy.so/bloom/icons/RiFileTextLine';
 import { RiImageLine } from '@oxy.so/bloom/icons/RiImageLine';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
-import {
-  SettingsProfilePage,
-  SettingsStoragePage,
-  type SettingsFileKind,
-  type SettingsMenuAction,
-  type SettingsStoredFile,
+import { SettingsProfilePage } from '@oxy.so/bloom/settings-modal/pages';
+import { SettingsStoragePage } from '@oxy.so/bloom/settings-modal/storage';
+import type {
+  SettingsFileKind,
+  SettingsMenuAction,
+  SettingsStoredFile,
 } from '@oxy.so/bloom/settings-modal';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTheme } from '@oxy.so/bloom/theme';
