@@ -109,7 +109,12 @@ export function meetupScript(lead: DemoAuthor, group?: readonly DemoAuthor[]): S
       id: 'meetup-contact',
       author: lead,
       pause: 1150,
-      card: { type: 'contact', name: 'Equipo de diseño', email: 'diseno@example.org' },
+      card: {
+        type: 'contact',
+        name: 'Equipo de diseño',
+        phone: '+1 202 555 0143',
+        email: 'diseno@example.org',
+      },
     },
     {
       id: 'meetup-checklist',

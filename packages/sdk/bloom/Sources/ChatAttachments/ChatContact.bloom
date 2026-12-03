@@ -1,0 +1,49 @@
+/// A shared contact. Each available action gets an equal share of the card at any width.
+public struct ChatContact: View {
+  let name: String
+  let detail: String
+  let textColor: Color
+  let mutedColor: Color
+  let hasCall: Bool
+  let hasEmail: Bool
+  let avatar: () -> View
+  let action: (String) -> View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .md) {
+        avatar()
+        VStack(alignment: .leading, spacing: .none) {
+          Text(name).font(.body).weight(.medium).leading("20px").foreground(textColor).lines(1).frame(width: .full)
+          if !detail.isEmpty {
+            Text(detail).font(.caption1).leading("16px").foreground(mutedColor).lines(1).frame(width: .full)
+          }
+        }
+        .flex("1").shrink(.normal)
+      }
+      .frame(width: .full)
+      if hasCall || hasEmail {
+        HStack(alignment: .center, spacing: .sm) {
+          if hasCall { VStack(spacing: .none) { action("call") }.flex("1") }
+          if hasEmail { VStack(spacing: .none) { action("email") }.flex("1") }
+        }
+        .frame(width: .full).padding(.top, .md)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The platform supplies the focusable button and the hold gesture of the surrounding message.
+public struct ChatContactAction: View {
+  let label: String
+  let color: Color
+  let verticalInset: Double = 7
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      Text(label).font(.body2).weight(.medium).leading("18px").foreground(color)
+    }
+    .frame(width: .full).padding(.horizontal, "10").padding(.vertical, verticalInset)
+  }
+}

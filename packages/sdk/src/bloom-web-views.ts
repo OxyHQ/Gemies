@@ -3,3 +3,4 @@ export { MessageBubbleGroup } from './components/thread/MessageBubbleGroupDOM';
 export { AskedQuestionLines } from './components/AskedQuestionLinesDOM.generated';
 export { ChatLocation } from './components/thread/ChatLocationDOM';
 export { ChatPoll } from './components/thread/ChatPollDOM';
+export { ChatContact } from './components/thread/ChatContactDOM';
