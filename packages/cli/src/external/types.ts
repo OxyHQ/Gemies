@@ -3,6 +3,7 @@
  * OxyHQ/Gemies' `packages/api/src/domain/external-agent.ts`; the two are kept boring on purpose.
  */
 
+import type { CheckpointReport, RevertResult } from '../checkpoints/types.js';
 import type { RunApprovals } from './approval-server.js';
 import type { ChatgptErrorCode } from './chatgpt/errors.js';
 import type { GemieTools } from './gemie-tools.js';
@@ -73,6 +74,18 @@ export type ServerFrame =
   /** Asks which sessions the CLI already has here, in the folders this computer allows. */
   | { type: 'list-sessions'; requestId: string }
   | { type: 'cancel'; turnId: string }
+  /**
+   * Put the conversation's folder back to how it was before the first of these turns, the later
+   * ones with it, and start its CLI session again without them (Gemies ADR 0052).
+   */
+  | {
+      type: 'revert';
+      requestId: string;
+      conversationId: string;
+      /** The folder the session works in, honoured as a turn's is; absent, where it was paired. */
+      cwd?: string;
+      checkpointIds: readonly string[];
+    }
   /** The person's answer to an `approval-request` (Gemies ADR 0043 §5). */
   | { type: 'approval'; requestId: string; decision: 'allow' | 'deny' }
   | { type: 'revoked' };
@@ -86,6 +99,9 @@ export type DaemonFrame =
   /** This computer's consent was taken back (`gemies consent --revoke`): Gemies stops routing here. */
   | { type: 'consent'; active: false }
   | { type: 'activity'; turnId: string; activity: ActivityEvent }
+  /** What a write turn changed, sent before its `end` or `error` (Gemies ADR 0052). */
+  | { type: 'checkpoint'; turnId: string; checkpoint: CheckpointReport }
+  | ({ type: 'reverted'; requestId: string } & RevertResult)
   /** The CLI asks permission to use a tool; the turn waits for the person's `approval`. */
   /** The question was answered, or ran out of time: the conversation can close its card. */
   | {
