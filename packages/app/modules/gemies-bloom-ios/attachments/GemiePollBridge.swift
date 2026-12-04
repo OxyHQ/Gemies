@@ -11,7 +11,7 @@ public final class GemiePollBridge: NSObject {
       return AnyView(BallotPanel(data: data, vote: { id in
         guard let encoded = try? JSONEncoder().encode(id) else { return }
         emit("vote", String(decoding: encoded, as: UTF8.self))
-      }, hold: data.hasHold ? { emit("hold", "null") } : nil))
+      }, hold: GemieMessageGesture.enclosingHold(data.hasHold)))
     }
   }
 }

@@ -8,7 +8,7 @@ public final class GemieContactBridge: NSObject {
   @objc public static func registerContact() {
     BloomIslands.register("ChatContact") { json, emit in
       guard let contact = try? JSONDecoder().decode(Contact.self, from: Data(json.utf8)) else { return nil }
-      let hold: (() -> Void)? = contact.hasHold ? { emit("hold", "null") } : nil
+      let hold = GemieMessageGesture.enclosingHold(contact.hasHold)
       return AnyView(ChatContact(
         name: contact.name, detail: contact.detail, textColor: contact.text, mutedColor: contact.textMuted,
         hasCall: contact.call != nil, hasEmail: contact.email != nil,

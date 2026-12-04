@@ -93,7 +93,6 @@ function MeasuredContact({
       onIslandEvent={({ nativeEvent }) => {
         if (nativeEvent.name === 'call') props.onCall?.();
         if (nativeEvent.name === 'email') props.onEmail?.();
-        if (nativeEvent.name === 'hold') hold?.();
       }}
     />
   );

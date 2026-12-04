@@ -17,6 +17,8 @@ final class LocationTests: XCTestCase {
   func testBothGesturesReachOnlyTheirOwnMessageAction() {
     open("swift")
     let first = app.buttons["Incoming destination"], second = app.buttons["Outgoing destination"]
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Incoming destination")).count, 1)
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Outgoing destination")).count, 1)
     XCTAssertTrue(first.isHittable)
     XCTAssertTrue(second.isHittable)
     first.press(forDuration: 0.9)

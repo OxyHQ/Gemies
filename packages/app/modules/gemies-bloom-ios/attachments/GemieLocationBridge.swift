@@ -8,7 +8,7 @@ public final class GemieLocationBridge: NSObject {
   @objc public static func registerLocation() {
     BloomIslands.register("ChatLocation") { json, emit in
       guard let data = try? JSONDecoder().decode(LocationData.self, from: Data(json.utf8)) else { return nil }
-      let hold: (() -> Void)? = data.hasHold ? { emit("hold", "null") } : nil
+      let hold = GemieMessageGesture.enclosingHold(data.hasHold)
       return AnyView(ChatLocation(title: data.title, address: data.address, accessibilityLabel: data.accessibilityLabel,
         mapHeight: data.mapHeight, titleColor: data.text, addressColor: data.textMuted, markerColor: data.accent,
         onOpen: { emit("open", "null") }, onHold: hold,

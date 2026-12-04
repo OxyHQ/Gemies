@@ -67,10 +67,6 @@ function MeasuredPoll({
         }
       }}
       onIslandEvent={({ nativeEvent }) => {
-        if (nativeEvent.name === 'hold') {
-          hold?.();
-          return;
-        }
         if (nativeEvent.name !== 'vote' || props.busy || !props.onVote) return;
         const id: unknown = JSON.parse(nativeEvent.payload);
         if (id === null && props.results && props.undoLabel) void props.onVote(null);

@@ -19,9 +19,11 @@ final class ContactTests: XCTestCase {
     XCTAssertEqual(call.frame.width, email.frame.width, accuracy: 1)
     call.press(forDuration: 0.9)
     XCTAssertEqual(app.staticTexts["contact-receipts"].label, "0 calls, 0 emails, 1 holds")
+    email.press(forDuration: 0.9)
+    XCTAssertEqual(app.staticTexts["contact-receipts"].label, "0 calls, 0 emails, 2 holds")
     call.tap()
     email.tap()
-    XCTAssertEqual(app.staticTexts["contact-receipts"].label, "1 calls, 1 emails, 1 holds")
+    XCTAssertEqual(app.staticTexts["contact-receipts"].label, "1 calls, 1 emails, 2 holds")
     for actions in ["call", "email", "none"] {
       open(actions: actions)
       XCTAssertEqual(call.exists, actions == "call")
