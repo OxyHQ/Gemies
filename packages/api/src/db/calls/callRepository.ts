@@ -21,7 +21,12 @@ import {
 } from 'drizzle-orm';
 import { isUniqueViolation } from '@oxy.so/db';
 import type { ApiDatabase, Executor } from '../index.js';
-import { callTranscriptEntries, calls, type StoredCreditReservation } from '../schema/calls.js';
+import {
+  callTranscriptEntries,
+  calls,
+  gemieCallNumbers,
+  type StoredCreditReservation,
+} from '../schema/calls.js';
 import { voiceCalls } from '../schema/voice.js';
 import {
   LIVE_CALL_STATUSES,
@@ -507,9 +512,11 @@ export async function deleteConversationCallTranscripts(
 
 /**
  * A deleted gemie's calls, and what was said in them, go with it. One still holding credits stays
- * until it is settled: deleting it would strand the hold.
+ * until it is settled: deleting it would strand the hold. The record of a number of its own goes
+ * too; releasing the number at the provider is a manual step (docs/calls-api.md).
  */
 export async function deleteAgentCalls(db: Executor, agentId: string): Promise<void> {
+  await db.delete(gemieCallNumbers).where(eq(gemieCallNumbers.agentId, agentId));
   await db
     .delete(calls)
     .where(and(eq(calls.agentId, agentId), or(isNull(calls.billing), isNotNull(calls.billedAt))));

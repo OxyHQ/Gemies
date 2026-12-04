@@ -1,6 +1,6 @@
 /**
- * Twilio's callbacks (docs/calls-api.md): a number verification's outcome, and a placed call's
- * progress. Every request must carry Twilio's signature over the exact public URL and fields;
+ * Twilio's callbacks (docs/calls-api.md): a number verification's outcome, a placed call's
+ * progress, and, switched off, a gemie's own number. Every request must carry Twilio's signature over the exact public URL and fields;
  * without Twilio configured there is nothing to check it with, and the routes refuse.
  */
 
@@ -8,8 +8,10 @@ import express, { type NextFunction, type Request, type Response, Router } from 
 import { rateLimit } from 'express-rate-limit';
 import { findCallById } from '../db/calls/callRepository.js';
 import { getDb } from '../db/index.js';
+import { CallRefusal } from '../domain/call.js';
 import { auditCall } from '../lib/calls/audit.js';
 import { applyVerificationResult } from '../lib/calls/caller-id.js';
+import { assertOwnNumberEnabled } from '../lib/calls/own-number-channel.js';
 import { applyProviderStatus } from '../lib/calls/phone-channel.js';
 import { phoneProvider } from '../lib/calls/twilio/provider.js';
 import { log } from '../lib/logger.js';
@@ -96,5 +98,23 @@ router.post(
     }
   },
 );
+
+/**
+ * A gemie's own number: where Twilio would announce an incoming call and report one's progress.
+ * Stubs behind the channel's gate (`own-number-channel.ts`): signed like every callback, and
+ * answered `not_enabled`.
+ */
+function ownNumberStub(_req: Request, res: Response): void {
+  try {
+    assertOwnNumberEnabled();
+    res.sendStatus(501);
+  } catch (error) {
+    if (!(error instanceof CallRefusal)) throw error;
+    res.status(403).json({ error: { code: error.code, message: error.message } });
+  }
+}
+
+router.post('/own-number/voice', refusedCallbackLimit, signedByTwilio, ownNumberStub);
+router.post('/own-number/status', refusedCallbackLimit, signedByTwilio, ownNumberStub);
 
 export default router;

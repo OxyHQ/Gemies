@@ -27,23 +27,15 @@ import {
 } from '../../domain/call.js';
 import { log } from '../logger.js';
 import { appChannel } from './app-channel.js';
-import {
-  unavailableChannel,
-  type CallChannelProvider,
-  type HangUpBy,
-  type PlaceCallInput,
-} from './channel.js';
+import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
 import { publishCall } from './events.js';
+import { ownNumberChannel } from './own-number-channel.js';
 import { endPhoneCall, phoneChannel } from './phone-channel.js';
 
 const CHANNELS: Readonly<Record<CallChannel, CallChannelProvider>> = {
   app: appChannel,
   phone: phoneChannel,
-  own_number: unavailableChannel(
-    'own_number',
-    'not_enabled',
-    'Gemies do not have their own phone numbers yet.',
-  ),
+  own_number: ownNumberChannel,
 };
 
 /** Not over yet: ringing, active, or a proposal waiting. */
