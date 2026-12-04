@@ -12,6 +12,7 @@
  *   PLAYWRIGHT_BROWSERS_PATH    where the image installed Chromium
  */
 import { chromium } from 'playwright-core';
+import { EGRESS_ROUTED_PORT } from './egress-ports.js';
 import { BrowserPool } from './pool.js';
 import { createWorkerServer } from './worker-server.js';
 
@@ -33,6 +34,8 @@ const pool = new BrowserPool({
   idleMs: Number(env('ALIA_BROWSER_IDLE_MS', String(10 * 60_000))),
   ownerControlMs: 15 * 60_000,
   log,
+  // The same egress container, its routed port (ADR 0053).
+  routedProxy: `http://${proxy.hostname}:${EGRESS_ROUTED_PORT}`,
   launch: () =>
     chromium.launch({
       headless: true,

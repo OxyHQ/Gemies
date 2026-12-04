@@ -31,6 +31,7 @@ import {
   type BrowserStackIdentity,
   type StackRole,
 } from './browser-isolation.js';
+import { EGRESS_HUB_PORT } from './browser/egress-ports.js';
 
 const CONTROL_TIMEOUT_MS = 15_000;
 const HEALTH_ATTEMPTS = 60;
@@ -61,6 +62,8 @@ export interface BrowserStackOptions {
 export interface WorkerTarget {
   url: string;
   token: string;
+  /** Where a routed session's tunnel is opened, and with what (ADR 0053). */
+  egress: { url: string; token: string };
 }
 
 export class BrowserStack {
@@ -297,13 +300,13 @@ export class BrowserStack {
     await this.removeIfPresent(identity.browser);
     await this.removeIfPresent(identity.egress);
 
-    const egress = egressEnv({ dns: options.dns, denyCidrs: options.denyCidrs });
-    await this.checked(
-      egressCreateArgs(identity, options.image, options.runtime, {
-        dns: options.dns,
-        denyCidrs: options.denyCidrs,
-      }),
-    );
+    const egressOptions = {
+      dns: options.dns,
+      denyCidrs: options.denyCidrs,
+      token: randomBytes(32).toString('hex'),
+    };
+    const egress = egressEnv(egressOptions);
+    await this.checked(egressCreateArgs(identity, options.image, options.runtime, egressOptions));
     // gVisor reads its interfaces once, at sandbox start: connect first.
     await this.checked(['network', 'connect', identity.network, identity.egress]);
     await this.verify('egress', egress);
@@ -331,7 +334,11 @@ export class BrowserStack {
     const workerAddress = addressOn(raw, identity.network);
     if (!workerAddress)
       throw new HostError('The browser has no address', 503, 'browser_unavailable');
-    const target = { url: `http://${workerAddress}:${BROWSER_PORT}`, token };
+    const target = {
+      url: `http://${workerAddress}:${BROWSER_PORT}`,
+      token,
+      egress: { url: `ws://${proxyAddress}:${EGRESS_HUB_PORT}/`, token: egressOptions.token },
+    };
 
     for (let attempt = 0; attempt < HEALTH_ATTEMPTS; attempt += 1) {
       try {
