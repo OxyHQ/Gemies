@@ -6,6 +6,8 @@ import { KeyboardShortcutsDialog } from '@/shell/keyboard-shortcuts-dialog';
 import { useWorkspacePanelChrome, WorkspacePanel } from '@/shell/workspace-panel';
 import { AliaSettingsProvider } from '@/features/settings/ui/alia-settings';
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
+import { nativeNavigation } from '@/shell/native-navigation';
+import { PrimaryNavigationProvider } from '@/shell/primary-pages';
 import { Sidebar } from '@/shell/sidebar';
 import { createSidebarSession } from '@/shell/sidebar-session';
 import { ScheduledAgentWork } from '@/features/agents/runtime/use-my-agents';
@@ -16,12 +18,9 @@ import { useWelcomeSuggestions } from '@/features/chat/runtime/use-suggestions';
 import i18n from '@/shared/i18n';
 import { offlineConversations } from '@/features/chat/runtime/offline-conversations';
 import { restoreOpenerFocus } from '@gemies/sdk';
-import { GemieRuntimeProvider, useComposerDraftStore, useThoughtStore } from '@gemies/sdk/runtime';
-import { fetch as expoFetch } from 'expo/fetch';
-import { useAliaHost } from '@/features/chat/runtime/use-alia-host';
+import { useComposerDraftStore, useThoughtStore } from '@gemies/sdk/runtime';
+import { AliaRuntimeProvider } from '@/features/chat/runtime/alia-runtime-provider';
 import { AppRealtime } from '@/features/realtime/runtime/app-realtime';
-import { useAliaSpeech } from '@/features/chat/runtime/use-alia-speech';
-import config from '@/shared/platform/config';
 import { useAccountLifecycle } from '@/shell/account-lifecycle';
 import { AgentThemeScope } from '@/features/agents/ui/agent-theme-scope';
 import { LazyAgentEditorLoader } from '@/features/agents/ui/edit/lazy-agent-editor';
@@ -77,8 +76,6 @@ export default function AppLayout() {
     if (rightPanel === null) useThoughtStore.getState().close();
   }, [rightPanel]);
   const panelChrome = useWorkspacePanelChrome();
-  const aliaHost = useAliaHost();
-  const speech = useAliaSpeech();
 
   // Prefetch welcome suggestions so they're ready before any chat screen mounts
   useWelcomeSuggestions();
@@ -194,6 +191,7 @@ export default function AppLayout() {
       // from the conversation.
       sidebarScrollbarSide="start"
       mobileSidebar={mobileSidebar}
+      bottomBar={nativeNavigation}
       labels={shellLabels}
       defaultPanelWidth={rightPanel === 'editor' ? EDITOR_PANEL_WIDTH : rightPanelWidth}
       // The editor has a width of its own; every other panel is dragged.
@@ -236,14 +234,7 @@ export default function AppLayout() {
     <AppErrorBoundary>
       {/* The conversation runtime is the SDK's; this is what the app tells it. Everything below
           — the sidebar's list and the open thread — reads the same conversations through it. */}
-      <GemieRuntimeProvider
-        apiUrl={config.apiUrl}
-        offline={offlineConversations}
-        // The streaming fetch: React Native's own cannot read a body as it arrives.
-        streamFetch={expoFetch as unknown as typeof fetch}
-        speech={speech}
-        host={aliaHost}
-      >
+      <AliaRuntimeProvider>
         {/* The account's realtime connection, inside the provider that holds it. */}
         <AppRealtime />
         <ScheduledAgentWork />
@@ -262,7 +253,14 @@ export default function AppLayout() {
               <ChatLabelsProvider>
                 {/* Hides the app from a screen reader while a portaled modal is up
               (TalkBack otherwise walks the chat behind Settings). */}
-                <OverlayInertBoundary>{shell}</OverlayInertBoundary>
+                <OverlayInertBoundary>
+                  <PrimaryNavigationProvider
+                    scope={JSON.stringify([userId, activeSessionId ?? null])}
+                    guest={userId === null}
+                  >
+                    {shell}
+                  </PrimaryNavigationProvider>
+                </OverlayInertBoundary>
                 <GroupPickerDialog />
                 {Platform.OS === 'web' && (
                   <>
@@ -275,7 +273,7 @@ export default function AppLayout() {
             </AliaSettingsProvider>
           </AgentThemeScope>
         </PortalProvider>
-      </GemieRuntimeProvider>
+      </AliaRuntimeProvider>
     </AppErrorBoundary>
   );
 }

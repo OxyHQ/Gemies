@@ -5,7 +5,7 @@ import { HOVER_INTENT_MS, useHoverIntent } from '@/shell/hover-intent';
 /** Hovering rows runs one task for the row the pointer rests on, never one per row it crosses. */
 
 function mount() {
-  let intent!: (task: () => void) => void;
+  let intent!: ReturnType<typeof useHoverIntent>;
   const Probe = () => {
     intent = useHoverIntent();
     return null;
@@ -14,7 +14,7 @@ function mount() {
   act(() => {
     renderer = create(<Probe />);
   });
-  return { hover: (task: () => void) => act(() => intent(task)), renderer };
+  return { hover: (...args: Parameters<typeof intent>) => act(() => intent(...args)), renderer };
 }
 
 describe('useHoverIntent', () => {
@@ -46,5 +46,19 @@ describe('useHoverIntent', () => {
       vi.advanceTimersByTime(HOVER_INTENT_MS * 2);
     });
     expect(task).not.toHaveBeenCalled();
+  });
+
+  it('starts the selected row immediately and cancels the pending hover', () => {
+    const { hover } = mount();
+    const previous = vi.fn();
+    const selected = vi.fn();
+    hover(previous);
+    hover(selected, 'select');
+    expect(selected).toHaveBeenCalledOnce();
+    act(() => {
+      vi.advanceTimersByTime(HOVER_INTENT_MS);
+    });
+    expect(previous).not.toHaveBeenCalled();
+    expect(selected).toHaveBeenCalledOnce();
   });
 });

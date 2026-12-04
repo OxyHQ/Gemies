@@ -1,5 +1,6 @@
 import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
+import { usePrimaryWelcome } from '@/shell/primary-pages';
 import { WelcomeIntro } from '@/features/chat/ui/welcome-intro';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
@@ -29,6 +30,7 @@ const ChatPage = () => {
   if (introState === 'idle' && isAuthResolved && !isAuthenticated) {
     setIntroState('showing');
   }
+  usePrimaryWelcome(introState === 'showing');
   const handleIntroDismissed = useCallback(() => setIntroState('done'), []);
 
   return (

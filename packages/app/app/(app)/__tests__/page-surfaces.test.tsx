@@ -13,15 +13,25 @@ describe('the same opener on every top-level page', () => {
   const page = (name: string) =>
     readFileSync(fileURLToPath(new URL(`../${name}.tsx`, import.meta.url)), 'utf8');
 
-  /**
-   * Agents stands on the same container; only the opener is pinned here, the
-   * rest of that page belongs to its own tests.
-   */
-  it('agents.tsx leaves the opener to the layout', () => {
-    const source = page('agents');
-    expect(source).not.toMatch(/drawer-toggle/);
-    expect(source).not.toContain('<DrawerToggle');
-  });
+  it.each(['agents', 'notifications'])(
+    '%s has one searchable frame with one navigation opener',
+    (name) => {
+      const source =
+        name === 'agents'
+          ? readFileSync(
+              fileURLToPath(
+                new URL(
+                  '../../../src/features/agents/ui/agent-catalogue-screen.tsx',
+                  import.meta.url,
+                ),
+              ),
+              'utf8',
+            )
+          : page(`(own-header)/(tabs)/${name}`);
+      expect(source).toContain('<SearchDestination');
+      expect(source).not.toMatch(/<DrawerToggle|<ShellPageHeader|<AiChatContainer/);
+    },
+  );
 
   /**
    * Skills stands on the layout's `AiChatContainer`, whose mobile header owns
@@ -59,10 +69,6 @@ describe('the same opener on every top-level page', () => {
     expect(layout).toContain('screenLayout={screenLayout}');
     expect(layout).toMatch(/<AiChatContainer[\s\S]*header=\{\s*<ShellPageHeader/);
     expect(layout).toMatch(/agents: 'sidebar\.agents'/);
-  });
-
-  it('notifications.tsx already has its own way out (a back control)', () => {
-    expect(page('notifications')).toContain('router.back()');
   });
 
   /**

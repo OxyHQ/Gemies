@@ -74,9 +74,7 @@ const PANEL_ICON: Record<WorkspacePanelKind, BloomIconComponent> = {
 /** The label and glyph the shell shows for the panel (drawer header, open button). */
 export function useWorkspacePanelChrome(): { label: string; icon: BloomIconComponent } {
   const { t } = useTranslation();
-  const rightPanel = useUIStore((s) => s.rightPanel);
-  const artifacts = useUIStore((s) => s.canvasArtifacts);
-  const kind = workspacePanelKind(rightPanel, artifacts);
+  const kind = useUIStore((s) => workspacePanelKind(s.rightPanel, s.canvasArtifacts));
   const label = kind === 'thought' ? t('thought.title') : t(`panel.${kind}`);
   return { label, icon: PANEL_ICON[kind] };
 }

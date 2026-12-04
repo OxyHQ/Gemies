@@ -461,6 +461,7 @@
     "security": "Seguridad"
   },
   "sidebar": {
+    "newItem": "Nuevo",
     "collectionsError": "No se pudo guardar ese cambio en tus carpetas. Inténtalo de nuevo.",
     "loadError": "No se ha podido actualizar la barra lateral.",
     "newChat": "Nueva conversación",
@@ -510,6 +511,9 @@
     "pinGemie": "Fijar Gemie",
     "unpinGemie": "Desfijar Gemie",
     "gemiePinLimit": "Puedes fijar hasta {{count}} Gemies",
+    "defaultGemie": "Gemie predeterminado",
+    "setDefaultGemie": "Usar como Gemie predeterminado",
+    "defaultGemieFailed": "No se pudo guardar tu Gemie predeterminado",
     "gemiePinFailed": "No se pudieron guardar tus Gemies fijados",
     "library": "Biblioteca",
     "automations": "Automatizaciones",
@@ -1435,6 +1439,7 @@
     "open": "Abrir"
   },
   "agents": {
+    "exploreCatalogue": "Explorar Gemies",
     "context": {
       "title": "Contexto",
       "close": "Cerrar contexto",
@@ -2032,6 +2037,8 @@
       "audio": "Audio",
       "minimize": "Minimizar llamada",
       "restore": "Volver a la llamada",
+      "speakerOn": "Usar altavoz",
+      "speakerOff": "Usar auricular del teléfono",
       "muteOutput": "Silenciar el audio de la llamada",
       "unmuteOutput": "Activar el audio de la llamada"
     },
@@ -2231,6 +2238,7 @@
     }
   },
   "composer": {
+    "thinkingLevel": "Razonamiento",
     "keyboardEmojiHint": "Usa la tecla de emojis de tu teclado.",
     "rich": {
       "poll": "Encuesta",
@@ -2376,6 +2384,21 @@
         "one": "1 sin leer",
         "other": "{{count}} sin leer"
       },
+      "chats": "Chats",
+      "tasks": "Tareas",
+      "today": "Hoy",
+      "week": "Últimos 7 días",
+      "earlier": "Anteriores",
+      "search": "Buscar notificaciones",
+      "unreadItem": "Sin leer",
+      "dismissItem": "Descartar {{title}}",
+      "signInTitle": "Inicia sesión para ver tus notificaciones",
+      "signIn": "Iniciar sesión",
+      "loadFailed": "No se pudieron cargar las notificaciones",
+      "actionFailed": "No se pudo completar la acción. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "older": "Ver notificaciones anteriores",
+      "emptyFilter": "No hay notificaciones que coincidan en el historial cargado.",
       "markAllRead": "Marcar todo como leído",
       "emptyTitle": "Aún no hay notificaciones",
       "emptyDescription": "Configura disparadores y rutinas para recibir novedades proactivas de tus Gemies.",

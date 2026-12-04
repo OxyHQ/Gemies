@@ -1,50 +1,48 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOxy } from '@oxy.so/services/ui/client';
+import { useMemo } from 'react';
+import {
+  mergeNotifications,
+  notificationPage,
+  type NotificationFilter,
+} from '../model/notification-feed';
 import apiClient from '@/shared/api/client';
 
-interface Notification {
-  _id: string;
-  type: string;
-  title: string;
-  body: string;
-  status: 'pending' | 'sent' | 'read' | 'dismissed';
-  priority: 'low' | 'normal' | 'high' | 'urgent';
-  data?: Record<string, any>;
-  triggerId?: string;
-  conversationId?: string;
-  createdAt: string;
-  readAt?: string;
-}
-
-interface NotificationsResponse {
-  notifications: Notification[];
-  total: number;
-  unreadCount: number;
-}
-
-export function useNotifications(limit = 30) {
-  const { isAuthenticated } = useOxy();
-
-  return useQuery<NotificationsResponse>({
-    queryKey: ['notifications', limit],
-    queryFn: async () => {
-      const res = await apiClient.get('/notifications', { params: { limit } });
-      return res.data;
+export function useNotifications(limit = 30, filter: NotificationFilter = 'all') {
+  const { user, canUsePrivateApi } = useOxy();
+  const query = useInfiniteQuery({
+    queryKey: ['notifications', user?.id, 'pages', filter, limit],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const response = await apiClient.get('/notifications', {
+        params: { limit, offset: pageParam, ...(filter === 'all' ? {} : { type: filter }) },
+        signal,
+      });
+      return notificationPage(response.data, pageParam);
     },
-    // No timer: a new notification is the `notification` event on the account's realtime
-    // connection, which re-reads this list once (`useAppRealtime`).
+    getNextPageParam: (last) => last.nextOffset,
+    // The account's realtime notification event invalidates this prefix.
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     retry: 2,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi && !!user?.id,
   });
+  const data = useMemo(
+    () =>
+      query.data && {
+        notifications: mergeNotifications(query.data.pages),
+        unreadCount: query.data.pages[0]?.unreadCount ?? 0,
+      },
+    [query.data],
+  );
+  return { ...query, data };
 }
 
 export function useUnreadCount() {
-  const { isAuthenticated } = useOxy();
+  const { user, canUsePrivateApi } = useOxy();
 
   return useQuery<{ count: number }>({
-    queryKey: ['notifications', 'unread-count'],
+    queryKey: ['notifications', user?.id, 'unread-count'],
     queryFn: async () => {
       const res = await apiClient.get('/notifications/unread-count');
       return res.data;
@@ -52,7 +50,7 @@ export function useUnreadCount() {
     staleTime: Number.POSITIVE_INFINITY, // the `notification` event re-reads it
     refetchInterval: false, // rely on socket-driven invalidation
     retry: 1,
-    enabled: isAuthenticated,
+    enabled: canUsePrivateApi && !!user?.id,
   });
 }
 

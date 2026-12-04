@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { ShellPageHeader } from '@/shared/ui/page-chrome';
 import type { GemieThreadAddress } from '@gemies/sdk/runtime';
 import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
 import { View, StyleSheet } from 'react-native';
@@ -28,8 +30,10 @@ export function AgentThreadScreen({
   thread,
   threadId,
   resolving = false,
+  headerAction,
 }: {
   thread: GemieThreadAddress;
+  headerAction?: ReactNode;
   /** One stretch of the thread (`?threadId=`), when the link named one. */
   threadId?: string;
   /**
@@ -60,7 +64,15 @@ export function AgentThreadScreen({
    */
   if (isError && !resolving) {
     return (
-      <ChatWorkspace header={<AiChatMobileHeader title="Gemies" />}>
+      <ChatWorkspace
+        header={
+          headerAction ? (
+            <ShellPageHeader title="Gemies" actions={headerAction} />
+          ) : (
+            <AiChatMobileHeader title="Gemies" />
+          )
+        }
+      >
         <View style={styles.container}>
           <EmptyState title={t('agents.notFound')} />
         </View>
@@ -74,6 +86,7 @@ export function AgentThreadScreen({
     return (
       <ConversationScreen
         loading
+        headerAction={headerAction}
         agentId={known?._id}
         agentName={known && agentDisplayName(known)}
       />
@@ -93,6 +106,7 @@ export function AgentThreadScreen({
 
   return (
     <ConversationScreen
+      headerAction={headerAction}
       conversationId={data.conversationId}
       agentId={data.agent._id}
       agentName={headerName}

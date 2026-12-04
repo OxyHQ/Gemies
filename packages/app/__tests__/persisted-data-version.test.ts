@@ -18,6 +18,7 @@ import { APP_ROOT } from '@/shared/testing/app-root';
  * SDK's conversations, collections, profiles and threads are versioned by the SDK.
  */
 const SHAPES: Record<string, string[]> = {
+  'gemies.default-gemie': ['src/shared/contracts/agents.ts'],
   'alia.my-agents': ['src/shared/contracts/agents.ts'],
   'alia.spaces': ['src/shared/contracts/spaces.ts'],
 };

@@ -12,3 +12,16 @@ public struct AppNavigation: View {
       .testID("app-navigation-tabs")
   }
 }
+
+public struct AppNavigationBackdrop: View {
+  let dark: Bool
+  public var body: some View {
+    if dark {
+      LinearGradient(colors: [.clear, .background.opacity(0.6), .black.opacity(0.8)],
+                     startPoint: .top, endPoint: .bottom)
+    } else {
+      LinearGradient(colors: [.clear, .background.opacity(0.6), .background],
+                     startPoint: .top, endPoint: .bottom)
+    }
+  }
+}

@@ -1,4 +1,3 @@
-import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 import { AliaWelcomeHeader, renderAliaWelcome } from '@/features/chat/ui/alia-welcome';
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { useAliaComposer } from '@/features/chat/ui/composer/use-alia-composer';
@@ -14,9 +13,7 @@ import type { TextInput } from 'react-native';
 export default function NewChatFixture() {
   return (
     <ChatLabelsProvider>
-      <KeyboardFrame>
-        <NewChatDemo />
-      </KeyboardFrame>
+      <NewChatDemo />
     </ChatLabelsProvider>
   );
 }
@@ -60,6 +57,7 @@ function NewChatDemo() {
 
   return (
     <AiChatContainer
+      composerKeyboard="follow"
       title={t('chat.newChat')}
       header={messages.length === 0 ? <AliaWelcomeHeader reading={readingWelcome} /> : undefined}
       floatingChrome

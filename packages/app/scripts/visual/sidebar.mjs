@@ -444,7 +444,10 @@ try {
       for (const edge of ['x', 'y', 'width', 'height']) {
         assert.ok(Math.abs(callBounds[edge] - conversationBounds[edge]) <= 1, edge);
       }
-      await page.getByRole('button', { name: 'Search chats', exact: true }).click({ trial: true });
+      await page
+        .getByTestId('conversation-sidebar-toolbar')
+        .getByRole('button', { name: 'Search chats', exact: true })
+        .click({ trial: true });
       assert.ok(
         await call.evaluate((element) => Boolean(element.closest('[data-bloom-panel-content]'))),
       );
@@ -578,11 +581,21 @@ try {
     const button = (name) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true }).last();
     const checkToolbar = async () => {
-      const tools = ['Search chats', 'Gemies', 'Create bot or chat'].map(button);
+      const footer = page.getByTestId('conversation-sidebar-footer').filter({ visible: true });
+      const tools = ['Search chats', 'Devices', 'New'].map((name) =>
+        footer.getByRole('button', { name, exact: true }),
+      );
       await tools[0].click({ trial: true });
       const bounds = await Promise.all(tools.map((tool) => tool.boundingBox()));
-      assert.ok(bounds.every(Boolean), 'All three sidebar tools must be visible');
-      assert.ok(bounds.every((rect) => Math.abs(rect.y - bounds[0].y) < 1));
+      assert.ok(
+        bounds.every(Boolean),
+        'New, search and the account slot must be visible in the footer',
+      );
+      assert.ok(
+        bounds.every(
+          (rect) => Math.abs(rect.y + rect.height / 2 - bounds[0].y - bounds[0].height / 2) < 1,
+        ),
+      );
       const offset = await tools[0].evaluate((button) => {
         const icon = button.querySelector('svg').getBoundingClientRect();
         const search = button.getBoundingClientRect();

@@ -5,6 +5,7 @@ import { resolveFaviconUrl } from '@clarity.surf/sdk';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
+import { Platform } from 'react-native';
 import { useCreditsFallbackStore } from '@/features/billing/runtime/credits-fallback-store';
 import type { CreditsInfo } from '@/features/billing/runtime/use-credits';
 import { parseContextUsage } from '@/features/chat/model/context-usage';
@@ -140,14 +141,17 @@ export function useAliaHost(): GemieRuntimeHost {
         const route = routeRef.current;
         if (route.pathname !== target || route.threadId !== undefined) router.push(target);
       },
-      // The new-chat screen is replaced by the conversation it started; any other screen
-      // (a task described in words) keeps its place in the back stack.
+      // Web replaces the empty chat's history entry. On mobile the home belongs to the
+      // retained tab navigator, so the saved conversation opens in the detail stack above it.
       openConversation: (id) => {
         const target = savedChatRoute(id);
-        if (routeRef.current.pathname === '/') router.replace(target);
+        if (Platform.OS === 'web' && routeRef.current.pathname === '/') router.replace(target);
         else router.push(target);
       },
-      closeConversation: () => router.replace('/(app)'),
+      closeConversation: () => {
+        if (Platform.OS === 'web') router.replace('/(app)');
+        else router.dismissTo('/');
+      },
     }),
     [queryClient, store, previewAgentRow, router, haptic],
   );

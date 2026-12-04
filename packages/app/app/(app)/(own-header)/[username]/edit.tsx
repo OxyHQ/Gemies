@@ -22,7 +22,7 @@ export default function EditAgentScreen() {
   const handle = username?.replace(/^@+/, '') ?? '';
   const router = useRouter();
   const { data: agent, isError, error, refetch } = useAgentByHandle(handle);
-  const toList = () => router.replace('/(app)/agents');
+  const toList = () => router.replace('/agents');
 
   return (
     <EditorScreenFrame>

@@ -1,29 +1,5 @@
 import { AiChatContainer } from '@oxy.so/bloom/ai-chat';
-import { useConnectionNoticeHeight } from '@oxy.so/bloom/connection-status';
 import type { ReactNode } from 'react';
-import { Platform } from 'react-native';
-
-import { KeyboardAvoidingView } from '@/shared/platform/keyboard';
-
-/**
- * One native keyboard authority resizes the chat's frame, so the composer is never behind it.
- * Every chat screen stands in one — the conversation (the SDK's `GemieChatContent`) and the
- * welcome and loading states around it.
- */
-export function KeyboardFrame({ children }: { children: ReactNode }) {
-  const origin = useConnectionNoticeHeight();
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      // The frame starts at the window edge or immediately below the connection notice.
-      // Header controls consume the camera inset inside this frame.
-      keyboardVerticalOffset={origin}
-    >
-      {children}
-    </KeyboardAvoidingView>
-  );
-}
 
 /**
  * The chat's frame for a screen that is not a conversation: Bloom's container with the shell's
@@ -40,18 +16,16 @@ export interface ChatWorkspaceProps {
 
 export function ChatWorkspace({ header, children, background }: ChatWorkspaceProps) {
   return (
-    <KeyboardFrame>
-      <AiChatContainer
-        header={header}
-        background={background}
-        // The background is translucent: the frame's fill shows through, with no band under the composer.
-        surface={false}
-        // The chat fills the card and scrolls behind the header and the composer, which float
-        // over it.
-        floatingChrome
-      >
-        {children}
-      </AiChatContainer>
-    </KeyboardFrame>
+    <AiChatContainer
+      header={header}
+      background={background}
+      // The background is translucent: the frame's fill shows through, with no band under the composer.
+      surface={false}
+      // The chat fills the card and scrolls behind the header and the composer, which float
+      // over it.
+      floatingChrome
+    >
+      {children}
+    </AiChatContainer>
   );
 }

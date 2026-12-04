@@ -33,7 +33,11 @@ export const NotificationsBell = React.memo(function NotificationsBell() {
   const openLabel = t('notifications.open');
 
   const items = React.useMemo(
-    () => notificationCenterItems(notifications ?? [], { openLabel, iconFor: notificationIcon }),
+    () =>
+      notificationCenterItems(notifications?.slice(0, 30) ?? [], {
+        openLabel,
+        iconFor: notificationIcon,
+      }),
     [notifications, openLabel],
   );
 
@@ -41,8 +45,9 @@ export const NotificationsBell = React.memo(function NotificationsBell() {
     (notificationId: string, actionId: string) => {
       if (actionId !== 'open') return;
       const notification = notifications?.find((item) => item._id === notificationId);
-      if (notification?.status !== 'read') markAsRead.mutate(notificationId);
-      const href = notification ? notificationHref(notification) : null;
+      if (!notification) return;
+      if (notification.status !== 'read') markAsRead.mutate(notificationId);
+      const href = notificationHref(notification);
       if (href) router.push(href as Href);
     },
     [notifications, markAsRead, router],

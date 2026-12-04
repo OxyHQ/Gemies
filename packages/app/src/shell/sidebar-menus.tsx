@@ -58,9 +58,7 @@ export function MoreTrigger({
 export const ConversationMenu = React.memo(function ConversationMenu({
   conversation,
   projects,
-  projectId,
   folders,
-  folderId,
   pinned,
   favorite,
   onRename,
@@ -72,11 +70,7 @@ export const ConversationMenu = React.memo(function ConversationMenu({
 }: {
   conversation: Conversation;
   projects: readonly Project[];
-  /** The project the chat is in, if any. */
-  projectId: string | undefined;
   folders: readonly Folder[];
-  /** The folder the chat is in, if any. */
-  folderId: string | undefined;
   pinned: boolean;
   favorite: boolean;
   onRename: (conversation: Conversation) => void;
@@ -103,7 +97,10 @@ export const ConversationMenu = React.memo(function ConversationMenu({
           <DropdownMenuSubTrigger>{t('sidebar.moveToProject')}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent side="right" align="start">
             <DropdownMenuRadioGroup
-              value={projectId ?? NONE}
+              value={
+                projects.find((project) => project.conversationIds.includes(conversation.id))?.id ??
+                NONE
+              }
               onValueChange={(value) => onMove(conversation.id, value || null)}
             >
               <DropdownMenuRadioItem value={NONE}>{t('sidebar.noProject')}</DropdownMenuRadioItem>
@@ -121,7 +118,10 @@ export const ConversationMenu = React.memo(function ConversationMenu({
           <DropdownMenuSubTrigger>{t('sidebar.moveToFolder')}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent side="right" align="start">
             <DropdownMenuRadioGroup
-              value={folderId ?? NONE}
+              value={
+                folders.find((folder) => folder.conversationIds.includes(conversation.id))?.id ??
+                NONE
+              }
               onValueChange={(value) => onMoveToFolder(conversation.id, value || null)}
             >
               <DropdownMenuRadioItem value={NONE}>{t('sidebar.noFolder')}</DropdownMenuRadioItem>

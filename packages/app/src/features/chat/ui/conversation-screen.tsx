@@ -13,8 +13,7 @@ import { type GemieThreadAddress, useConversation } from '@gemies/sdk/runtime';
 import { ComposerPanelStatusTab } from '@oxy.so/bloom/composer-panel';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { ShellPageHeader } from '@/shared/ui/page-chrome';
 import { useCreditsFallbackNotice } from '@/features/billing/runtime/credits-fallback';
 import { CreditsFallbackBanner } from '@/features/billing/ui/credits-fallback-banner';
@@ -31,7 +30,6 @@ import {
   useSearchSuggestions,
   useWelcomeSuggestions,
 } from '@/features/chat/runtime/use-suggestions';
-import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 import { AliaWelcomeHeader, renderAliaWelcome } from './alia-welcome';
 import { useComposerMenu } from '@/features/chat/ui/composer/use-alia-composer';
 import { useModeSelection } from '@/features/chat/ui/composer/power-level-options';
@@ -45,6 +43,7 @@ import { useColorScheme } from '@/shared/platform/useColorScheme';
 import { useScreenOnShow } from '@/shared/platform/use-screen-on-show';
 
 interface ConversationScreenProps {
+  headerAction?: ReactNode;
   /** The conversation open, or omitted on the new-chat screen: the first turn creates it. */
   conversationId?: string;
   /** The agent answering, when this thread belongs to one. */
@@ -101,30 +100,31 @@ export const ConversationScreen = ({
   thread,
   loading = false,
   group,
+  headerAction,
 }: ConversationScreenProps) => {
   const { t } = useTranslation();
   const { isAuthenticated, signIn } = useAuth();
   const router = useRouter();
   const { isDarkColorScheme } = useColorScheme();
-  const insets = useSafeAreaInsets();
   const isFocused = useScreenOnShow();
   const { value: conversationDetails } = useConversation(conversationId);
 
-  // The sidebar highlights the open conversation, and none on the new-chat screen.
+  // Only the visible chat owns the sidebar selection and canvas, including revisits to a retained tab.
   useEffect(() => {
+    if (!isFocused) return;
     useStore
       .getState()
       .setChatId(conversationId === undefined ? null : { id: conversationId, from: 'url' });
     // Its canvas is its own: what was written in another conversation is not in this one's panel.
     useUIStore.getState().showConversation(conversationId ?? null);
-  }, [conversationId]);
+  }, [conversationId, isFocused]);
   // A fresh chat starts saved: ghost mode is a choice made for the conversation about to begin.
   useEffect(() => {
     useStore.getState().setGhostMode(false);
   }, []);
   const ephemeral = useStore((s) => s.ghostMode);
 
-  useCreditWarnings(true);
+  useCreditWarnings(isFocused);
 
   // ── The power level ──
   // A conversation keeps its own level once one is chosen here, and follows the person's standing
@@ -191,10 +191,11 @@ export const ConversationScreen = ({
     if (router.canGoBack()) router.back();
     else router.replace('/(app)');
   }, [router]);
-  const openNotifications = useCallback(() => router.push('/(app)/notifications'), [router]);
+  const openNotifications = useCallback(() => router.push('/notifications'), [router]);
   const chrome = useCallback(
     (chat: GemieChatState): GemieChatChrome => {
       const showHeader =
+        headerAction !== undefined ||
         chat.hasMessages ||
         conversationId !== undefined ||
         loading ||
@@ -235,6 +236,7 @@ export const ConversationScreen = ({
             testID="conversation-page-header"
             actions={({ compact }) => (
               <>
+                {headerAction}
                 {compact ? null : <NotificationsBell />}
                 {actions(compact)}
                 {chat.startVoice ? (
@@ -281,6 +283,7 @@ export const ConversationScreen = ({
       openNotifications,
       showAliaWelcome,
       readingWelcome,
+      headerAction,
     ],
   );
 
@@ -288,52 +291,49 @@ export const ConversationScreen = ({
   const agent = useMemo(() => (agentId === undefined ? undefined : { id: agentId }), [agentId]);
 
   return (
-    <KeyboardFrame>
-      <GemieChatContent
-        conversationId={conversationId}
-        agent={agent}
-        // An agent's thread is drawn as chat bubbles; Alia's own chat keeps its plain replies.
-        bubbles={isGemieCall(agentId)}
-        // The files an agent changed: highlighted and splittable on the web, plain lines on native.
-        fileDiffRenderer={fileDiffRenderer}
-        loading={loading}
-        group={group}
-        {...(thread === undefined
-          ? {}
-          : 'handle' in thread
-            ? { threadHandle: thread.handle }
-            : { gemieThread: { gemieId: thread.gemieId, threadId: null } })}
-        ephemeral={ephemeral}
-        model={model}
-        canSelectPowerLevel={entitlements?.features['power-selector'] === true}
-        onModelChange={conversationId === undefined ? setGlobalLevel : setConversationLevel}
-        deviceModels={deviceModels}
-        addMenu={addMenu}
-        // The composer's status tab names the project a chat is filed in. A chat filed nowhere has
-        // none to name: "Chats" is the breadcrumb's word for that, not a project, and a tab saying
-        // it over every composer is noise.
-        composerStatus={
-          creditsFallback ? (
-            <CreditsFallbackBanner />
-          ) : filedIn ? (
-            <ComposerPanelStatusTab project={filedIn} />
-          ) : undefined
-        }
-        welcomeSuggestions={showAliaWelcome ? undefined : welcomeSuggestions}
-        renderWelcomeScreen={showAliaWelcome ? renderWelcome : undefined}
-        suggestionMatches={showAliaWelcome ? undefined : suggestionMatches}
-        onSuggestionQuery={showAliaWelcome ? undefined : setSuggestionQuery}
-        onSuggestionPicked={handleSuggestionPicked}
-        chrome={chrome}
-        isDarkMode={isDarkColorScheme}
-        isFocused={isFocused}
-        bottomInset={insets.bottom}
-        voice={voice}
-        onSignInRequired={isAuthenticated ? undefined : handleSignIn}
-        renderUsageLimit={({ error, dismiss }) => (
-          <UsageLimitDialog error={error} onDismiss={dismiss} />
-        )}
-      />
-    </KeyboardFrame>
+    <GemieChatContent
+      conversationId={conversationId}
+      agent={agent}
+      // An agent's thread is drawn as chat bubbles; Alia's own chat keeps its plain replies.
+      bubbles={isGemieCall(agentId)}
+      // The files an agent changed: highlighted and splittable on the web, plain lines on native.
+      fileDiffRenderer={fileDiffRenderer}
+      loading={loading}
+      group={group}
+      {...(thread === undefined
+        ? {}
+        : 'handle' in thread
+          ? { threadHandle: thread.handle }
+          : { gemieThread: { gemieId: thread.gemieId, threadId: null } })}
+      ephemeral={ephemeral}
+      model={model}
+      canSelectPowerLevel={entitlements?.features['power-selector'] === true}
+      onModelChange={conversationId === undefined ? setGlobalLevel : setConversationLevel}
+      deviceModels={deviceModels}
+      addMenu={addMenu}
+      // The composer's status tab names the project a chat is filed in. A chat filed nowhere has
+      // none to name: "Chats" is the breadcrumb's word for that, not a project, and a tab saying
+      // it over every composer is noise.
+      composerStatus={
+        creditsFallback ? (
+          <CreditsFallbackBanner />
+        ) : filedIn ? (
+          <ComposerPanelStatusTab project={filedIn} />
+        ) : undefined
+      }
+      welcomeSuggestions={showAliaWelcome ? undefined : welcomeSuggestions}
+      renderWelcomeScreen={showAliaWelcome ? renderWelcome : undefined}
+      suggestionMatches={showAliaWelcome ? undefined : suggestionMatches}
+      onSuggestionQuery={showAliaWelcome ? undefined : setSuggestionQuery}
+      onSuggestionPicked={handleSuggestionPicked}
+      chrome={chrome}
+      isDarkMode={isDarkColorScheme}
+      isFocused={isFocused}
+      voice={voice}
+      onSignInRequired={isAuthenticated ? undefined : handleSignIn}
+      renderUsageLimit={({ error, dismiss }) => (
+        <UsageLimitDialog error={error} onDismiss={dismiss} />
+      )}
+    />
   );
 };

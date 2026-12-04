@@ -10,6 +10,10 @@ const route = vi.hoisted(() => ({
   pathname: '/',
   agentId: undefined as string | undefined,
   navigate: vi.fn(),
+  selectTab: vi.fn(),
+  threadId: undefined as string | undefined,
+  listeners: new Set<() => void>(),
+  session: 'account-a',
 }));
 vi.mock('@gemies/sdk/runtime', async () => {
   const { entity } = await import('@oxy.so/bloom-data');
@@ -17,27 +21,53 @@ vi.mock('@gemies/sdk/runtime', async () => {
     Conversations: entity<Conversation>('navigation-test.conversation', { id: (row) => row.id }),
   };
 });
+vi.mock('@oxy.so/bloom/tab-pager', () => ({ useTabPagerActions: () => route }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('expo-router', () => ({
-  usePathname: () => route.pathname,
-  useGlobalSearchParams: () => ({ agentId: route.agentId }),
-  useRouter: () => route,
+vi.mock('@oxy.so/services/ui/client', () => ({
+  useOxy: () => ({ activeSessionId: route.session }),
 }));
+vi.mock('expo-router', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    usePathname: () => {
+      useSyncExternalStore(
+        (notify) => {
+          route.listeners.add(notify);
+          return () => {
+            route.listeners.delete(notify);
+          };
+        },
+        () => route.session + ':' + route.pathname,
+      );
+      return route.pathname;
+    },
+    useGlobalSearchParams: () => ({ agentId: route.agentId, threadId: route.threadId }),
+    useRouter: () => route,
+  };
+});
 vi.mock('@/shared/i18n/use-translation', () => ({ useTranslation: () => ({ t: () => 'Avisos' }) }));
-vi.mock('@oxy.so/bloom/bottom-bar', () => ({ BottomBar: 'tabs-host' }));
+vi.mock('@oxy.so/bloom/bottom-bar', async () => {
+  const { createContext } = await import('react');
+  return { BottomBar: 'tabs-host', BottomBarBackdropProvider: createContext(null).Provider };
+});
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
+  renderer = undefined;
   route.agentId = undefined;
+  route.session = 'account-a';
   Conversations.remove('saved');
   route.navigate.mockClear();
+  route.selectTab.mockClear();
+  route.threadId = undefined;
 });
 
 it.each([
   ['/', 'alia'],
   ['/agents', 'gemies'],
+  ['/gemies', 'gemies'],
   ['/notifications', 'notifications'],
   ['/settings', ''],
   ['/@pepe', 'gemies'],
@@ -62,16 +92,17 @@ it.each([
       'Avisos',
     ]);
     const expected: string[] = [];
-    for (const [key, href] of [
-      ['alia', '/'],
-      ['gemies', '/agents'],
-      ['notifications', '/notifications'],
+    for (const [key, href, routeName] of [
+      ['alia', '/', 'index'],
+      ['gemies', '/gemies', 'gemies'],
+      ['notifications', '/notifications', 'notifications'],
     ]) {
       bar.props.onValueChange(key);
-      if (href !== pathname) expected.push(href!);
+      if (href !== pathname) expected.push(routeName!);
     }
     bar.props.onValueChange('unknown');
-    expect(route.navigate.mock.calls.map(([href]) => href)).toEqual(expected);
+    expect(route.selectTab.mock.calls.map(([name]) => name)).toEqual(expected);
+    expect(route.navigate).not.toHaveBeenCalled();
   },
 );
 
@@ -94,5 +125,36 @@ it.each<[Partial<Conversation>, string]>([
     Conversations.put({ id: 'saved', title: '', createdAt: '', updatedAt: '', ...row });
   });
   expect(bar.props.value).toBe(selected);
+  expect(route.navigate).not.toHaveBeenCalled();
+});
+
+it('returns to the account’s Alia history while the central tab always opens its default', () => {
+  const visit = (path: string) => {
+    route.pathname = path;
+    act(() => {
+      if (renderer) route.listeners.forEach((notify) => notify());
+      else renderer = create(<BloomThemeProvider>{nativeNavigation}</BloomThemeProvider>);
+    });
+    return renderer!.root.findByType('tabs-host' as never);
+  };
+  route.threadId = 'thread/one';
+  visit('/@alia');
+  route.threadId = undefined;
+  let bar = visit('/notifications');
+  bar.props.onValueChange('alia');
+  expect(route.selectTab).not.toHaveBeenCalled();
+  expect(route.navigate.mock.calls).toEqual([['/@alia?threadId=thread%2Fone']]);
+  route.navigate.mockClear();
+  visit('/@another-gemie');
+  bar = visit('/notifications');
+  bar.props.onValueChange('gemies');
+  expect(route.selectTab).toHaveBeenLastCalledWith('gemies');
+  expect(route.navigate).not.toHaveBeenCalled();
+  route.session = 'account-b';
+  bar = visit('/notifications');
+  bar.props.onValueChange('gemies');
+  expect(route.selectTab).toHaveBeenLastCalledWith('gemies');
+  bar.props.onValueChange('alia');
+  expect(route.selectTab).toHaveBeenLastCalledWith('index');
   expect(route.navigate).not.toHaveBeenCalled();
 });

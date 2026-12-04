@@ -27,7 +27,6 @@
  *     browser back/forward onto a foreign entry, not a chat switch.
  */
 import { ChatHeaderActions } from '@/features/chat/ui/chat-header-actions';
-import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 import { fixtureConversation, fixtureReply } from '../../../../conversation';
 import { ConversationInput, GemieThread } from '@gemies/sdk';
 import type { Message } from '@gemies/sdk/model';
@@ -236,29 +235,28 @@ export default function FixtureChatPage() {
   }, [draft.text, edit, id]);
 
   return (
-    <KeyboardFrame>
-      <AiChatContainer
-        title={conversation.title}
-        actions={actions}
-        floatingChrome
-        composer={
-          <ConversationInput
-            value={draft.text}
-            onValueChange={setText}
-            onSubmit={() => void submit()}
-            onStop={onStop}
-            disableKeyboardAvoidance
-          />
-        }
-      >
-        <GemieThread
-          messages={messages}
-          conversationId={id}
-          isLoading={isLoading}
-          threadRef={threadRef}
-          onStartEdit={edit.start}
+    <AiChatContainer
+      composerKeyboard="follow"
+      title={conversation.title}
+      actions={actions}
+      floatingChrome
+      composer={
+        <ConversationInput
+          value={draft.text}
+          onValueChange={setText}
+          onSubmit={() => void submit()}
+          onStop={onStop}
+          disableKeyboardAvoidance
         />
-      </AiChatContainer>
-    </KeyboardFrame>
+      }
+    >
+      <GemieThread
+        messages={messages}
+        conversationId={id}
+        isLoading={isLoading}
+        threadRef={threadRef}
+        onStartEdit={edit.start}
+      />
+    </AiChatContainer>
   );
 }

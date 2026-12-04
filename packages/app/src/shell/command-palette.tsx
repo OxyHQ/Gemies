@@ -64,7 +64,7 @@ export function CommandPalette() {
         label: t('dialogs.commandPalette.agents'),
         group: t('dialogs.commandPalette.groupNavigate'),
         icon: RiTeamLine,
-        onSelect: () => router.push('/(app)/agents'),
+        onSelect: () => router.push('/agents'),
       },
       {
         id: 'connectors',
@@ -100,7 +100,7 @@ export function CommandPalette() {
         label: t('dialogs.commandPalette.notifications'),
         group: t('dialogs.commandPalette.groupSettings'),
         icon: RiNotification3Line,
-        onSelect: () => router.push('/(app)/notifications'),
+        onSelect: () => router.push('/notifications'),
       },
       {
         id: 'subscribe',

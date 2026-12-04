@@ -11,7 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 export default function EditAgentByIdScreen() {
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const router = useRouter();
-  const toList = () => router.replace('/(app)/agents');
+  const toList = () => router.replace('/agents');
 
   return (
     <EditorScreenFrame>

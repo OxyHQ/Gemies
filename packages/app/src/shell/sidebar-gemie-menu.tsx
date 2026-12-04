@@ -169,12 +169,16 @@ export const GemieRowMenu = React.memo(function GemieRowMenu({
   spaces,
   handlers,
   pin,
+  defaultGemie,
+  onSetDefault,
 }: {
   agent: Agent;
   isOwner: boolean;
   spaces: readonly Space[];
   handlers: GemieRowHandlers;
   pin?: GemieRowPin;
+  defaultGemie?: boolean;
+  onSetDefault?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const hasPage = agentDetailsRoute(agent) !== null;
@@ -185,6 +189,11 @@ export const GemieRowMenu = React.memo(function GemieRowMenu({
   return (
     <>
       <GemiePinMenuItem pin={pin} />
+      {onSetDefault ? (
+        <DropdownMenuItem disabled={defaultGemie} onPress={() => onSetDefault(agent._id)}>
+          {t(defaultGemie ? 'sidebar.defaultGemie' : 'sidebar.setDefaultGemie')}
+        </DropdownMenuItem>
+      ) : null}
       {hasPage ? (
         <DropdownMenuItem onPress={() => handlers.openProfile(agent)}>
           {t('agents.viewProfile')}

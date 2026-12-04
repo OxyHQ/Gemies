@@ -1,4 +1,4 @@
-import { savedChatRoute } from '@/shared/routing/agent-address';
+import { agentThreadHref, savedChatRoute } from '@/shared/routing/agent-address';
 import type { BloomIconComponent } from '@oxy.so/bloom/icons';
 import type {
   NotificationCenterItem,
@@ -13,7 +13,7 @@ export interface InboxNotification {
   body: string;
   status: 'pending' | 'sent' | 'read' | 'dismissed';
   priority: 'low' | 'normal' | 'high' | 'urgent';
-  conversationId?: string;
+  conversationId?: string | null;
   /** What the notice carries for its tap: `path`, a page of this app it opens. */
   data?: Record<string, unknown> | null;
   createdAt: string;
@@ -37,7 +37,14 @@ export function notificationHref(
 ): string | null {
   const path = notification.data?.path;
   if (typeof path === 'string' && APP_PATH.test(path)) return path;
-  return notification.conversationId ? savedChatRoute(notification.conversationId) : null;
+  const { agentHandle, agentId, conversationId } = notification.data ?? {};
+  if (typeof agentHandle === 'string' && agentHandle)
+    return agentThreadHref({ handle: agentHandle }) as string;
+  if (typeof agentId === 'string' && agentId)
+    return agentThreadHref({ gemieId: agentId }) as string;
+  const chat =
+    notification.conversationId || (typeof conversationId === 'string' && conversationId);
+  return chat ? savedChatRoute(chat) : null;
 }
 
 /** The types that are something a conversation or agent did, as opposed to a system notice. */

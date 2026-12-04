@@ -1,0 +1,59 @@
+import { VirtualList, ListItem } from "@oxy.so/bloom/list"
+import { type NotificationFeedRow } from "../model/notification-feed"
+
+public struct NotificationFeed: View {
+  let rows: [NotificationFeedRow]
+  let identity: String
+  let renderRow: (NotificationFeedRow) -> View
+  let header: View
+  let empty: View
+  let footer: View
+  let refreshing: Bool
+  let onRefresh: () -> Void
+  let onEnd: () -> Void
+
+  var body: some View {
+    VirtualList(
+      screen: { active: true },
+      restorationKey: identity,
+      data: rows,
+      keyExtractor: { row in row.key },
+      renderItem: { entry in renderRow(entry.item) },
+      getItemType: { row in row.kind },
+      ListHeaderComponent: header,
+      ListEmptyComponent: empty,
+      ListFooterComponent: footer,
+      estimatedItemSize: 76,
+      overscan: 8,
+      onEndReached: onEnd,
+      onEndReachedThreshold: 0.5,
+      refreshing: refreshing,
+      onRefresh: onRefresh,
+      scrollbar: "never",
+      style: { flex: 1 },
+    )
+  }
+}
+
+public struct NotificationRow: View {
+  let label: String
+  let summary: String
+  let title: View
+  let leading: View
+  let trailing: View
+  let interactive: Bool
+  let onOpen: (() -> Void)?
+
+  var body: some View {
+    ListItem(
+      role: interactive ? "button" : "listitem",
+      label: label,
+      title: title,
+      leading: leading,
+      supporting: summary,
+      supportingLines: 3,
+      trailing: trailing,
+      onPress: onOpen,
+    )
+  }
+}

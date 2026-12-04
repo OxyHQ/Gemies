@@ -12,12 +12,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const world = vi.hoisted(() => ({
+  focused: true,
   props: null as null | Record<string, any>,
   globalLevel: 'high',
   setGlobalLevel: vi.fn(),
   ghostMode: false,
   creditsFallback: false,
   authenticated: true,
+  powerEntitlement: undefined as boolean | undefined,
   signIn: vi.fn(() => Promise.resolve()),
   title: undefined as string | undefined,
   devices: [] as { id: string; name: string; deviceLabel: string }[],
@@ -101,6 +103,9 @@ vi.mock('@oxy.so/bloom/icons/RiPhoneLine', () => ({ RiPhoneLine: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 34, left: 0, right: 0 }),
 }));
+vi.mock('@/features/billing/runtime/use-billing', () => ({
+  useEntitlements: () => ({ data: { features: { 'power-selector': world.powerEntitlement } } }),
+}));
 vi.mock('@/features/billing/runtime/credits-fallback', () => ({
   useCreditsFallbackNotice: () => world.creditsFallback,
 }));
@@ -152,13 +157,6 @@ vi.mock('@/features/chat/ui/alia-welcome', () => ({
   renderAliaWelcome: () => null,
   AliaWelcomeHeader: () => null,
 }));
-vi.mock('@/features/chat/ui/chat-workspace', async () => {
-  const ReactModule = await import('react');
-  return {
-    KeyboardFrame: ({ children }: React.PropsWithChildren) =>
-      ReactModule.createElement('KeyboardFrame', null, children),
-  };
-});
 vi.mock('@/features/chat/ui/composer/use-alia-composer', () => ({
   useComposerMenu: (options: object) => ({ groups: [], onSelect: () => {}, options }),
 }));
@@ -184,7 +182,7 @@ vi.mock('@/shared/i18n/use-translation', () => ({
 vi.mock('@/shared/platform/useColorScheme', () => ({
   useColorScheme: () => ({ isDarkColorScheme: true }),
 }));
-vi.mock('@/shared/platform/use-screen-on-show', () => ({ useScreenOnShow: () => true }));
+vi.mock('@/shared/platform/use-screen-on-show', () => ({ useScreenOnShow: () => world.focused }));
 // The web's drawing of a patch needs the DOM and web workers: only its hand-over is under test here.
 vi.mock('@/features/chat/ui/diff/file-diff-renderer', () => ({
   fileDiffRenderer: { layouts: ['unified', 'split'] },
@@ -210,6 +208,8 @@ const headerOf = (chat: object = {}) =>
     | undefined;
 
 beforeEach(() => {
+  world.focused = true;
+  world.powerEntitlement = undefined;
   world.props = null;
   world.globalLevel = 'high';
   world.ghostMode = false;
@@ -264,6 +264,15 @@ describe('the conversation the screen names', () => {
     expect(world.setChatId).toHaveBeenLastCalledWith({ id: 'c1', from: 'url' });
     mount();
     expect(world.setChatId).toHaveBeenLastCalledWith(null);
+  });
+
+  it('restores the sidebar and canvas when a retained conversation regains focus', () => {
+    world.focused = false;
+    mount({ conversationId: 'retained' });
+    expect(world.setChatId).not.toHaveBeenCalled();
+    world.focused = true;
+    act(() => renderer!.update(<ConversationScreen conversationId="retained" />));
+    expect(world.setChatId.mock.calls).toEqual([[{ id: 'retained', from: 'url' }]]);
   });
 
   it('starts every chat saved: ghost mode is a choice for the conversation about to begin', () => {
@@ -405,7 +414,7 @@ describe('the breadcrumb', () => {
     expect(items[0]?.props.chat).toBe(chat);
     expect(items[0]?.props.compact).toBe(true);
     items[0]?.props.onOpenNotifications();
-    expect(router.push).toHaveBeenCalledWith('/(app)/notifications');
+    expect(router.push).toHaveBeenCalledWith('/notifications');
     const phone = items[1]!;
     expect(phone.type).toBe('GemieVoiceButton');
     expect(phone.props).toMatchObject({
@@ -574,6 +583,15 @@ describe('the breadcrumb', () => {
 });
 
 describe('what the account decides', () => {
+  it.each([true, false, undefined])(
+    'passes power-selector entitlement %s to the conversation',
+    (entitled) => {
+      world.powerEntitlement = entitled;
+      mount();
+      expect(content().canSelectPowerLevel).toBe(entitled === true);
+    },
+  );
+
   it('sends the signed-out to sign in, and leaves the signed-in to send', () => {
     world.authenticated = false;
     mount();
@@ -628,7 +646,6 @@ describe('the frame', () => {
   it('stands the chat in the safe area, running only while on show', () => {
     mount();
     expect(content()).toMatchObject({
-      bottomInset: 34,
       isFocused: true,
       isDarkMode: true,
     });

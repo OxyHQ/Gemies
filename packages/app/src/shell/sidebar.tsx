@@ -49,6 +49,11 @@ import {
   usePrefetchConversation,
   useRenameConversation,
 } from '@gemies/sdk/runtime';
+import { defaultGemie } from '@/features/agents/model/default-gemie';
+import {
+  useDefaultGemiePreference,
+  useSetDefaultGemie,
+} from '@/features/agents/runtime/use-default-gemie';
 import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
 import {
   EMPTY_PINNED_GEMIES,
@@ -67,8 +72,11 @@ import {
   useAccountCollections,
 } from '@/features/projects/runtime/collections';
 import { AvatarSelection } from '@oxy.so/bloom/avatar';
+import { useFloatingControlMetrics } from '@oxy.so/bloom/page-footer';
+import { sidebarFooterControls } from './sidebar-footer-controls';
 import { AgentAvatarSelection } from '@oxy.so/bloom/agent-avatar';
-import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
+import { useAiChatShellActions } from '@oxy.so/bloom/ai-chat';
+import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { AgentRowAvatar, reactAgentRow } from '@/shell/agent-row-avatar';
 import { groupRowIdentity } from '@/shell/sidebar-group-avatar';
 import { useHoverIntent } from '@/shell/hover-intent';
@@ -344,6 +352,8 @@ export function SidebarView({
     <ConversationSidebar
       {...props}
       {...(mobile ? { mobile: true, surface: 'plain' as const } : shell)}
+      renderFooterControls={sidebarFooterControls}
+      labels={{ ...props.labels, newItem: t('sidebar.newItem') }}
       tree={selection.tree}
       onQueryChange={(query) => {
         clearSelection();
@@ -380,7 +390,8 @@ function useSidebarProps(session: SidebarSession) {
   const path = React.useMemo(() => conversationPath(pathname), [pathname]);
   const currentPath = React.useRef(path);
   currentPath.current = path;
-  const shell = useAiChatShell();
+  const closeNav = useAiChatShellActions()?.closeNav;
+  const sidebarVisible = useScreenVisible();
   const settings = useAliaSettings();
   const prefetchConversation = usePrefetchConversation();
   const prefetchAgentThread = usePrefetchAgentThread();
@@ -414,6 +425,12 @@ function useSidebarProps(session: SidebarSession) {
   );
   const agentsError = agentsStatus === 'error';
   const { isAuthenticated, user } = useOxy();
+  const { value: preferredGemie } = useDefaultGemiePreference();
+  const selectedDefault = React.useMemo(
+    () => defaultGemie(myAgents, preferredGemie)?._id,
+    [myAgents, preferredGemie],
+  );
+  const setDefaultGemie = useSetDefaultGemie(() => toast.error(t('sidebar.defaultGemieFailed')));
   const gemiePins = usePinnedGemiesStore();
   const canManagePins = isAuthenticated && gemiePins.ready && gemiePins.accountId === user?.id;
   const pinnedGemieIds = canManagePins ? gemiePins.pinnedIds : EMPTY_PINNED_GEMIES;
@@ -487,7 +504,6 @@ function useSidebarProps(session: SidebarSession) {
   const searchOpen = useSidebarField(session, 'searchOpen');
   const { setQuery, setSearchOpen } = session.getState();
 
-  const closeNav = shell?.closeNav;
   const go = React.useCallback(
     (href: Parameters<typeof router.push>[0]) => {
       closeNav?.();
@@ -601,11 +617,11 @@ function useSidebarProps(session: SidebarSession) {
     (id: string) => {
       // The chat renders at once from the row the list holds (the SDK's conversation shows a held
       // row without messages while it is read).
-      prefetchConversation(id);
+      onHoverIntent(() => prefetchConversation(id), 'select');
       closeNav?.();
       router.replace(savedChatRoute(id));
     },
-    [router, prefetchConversation, closeNav],
+    [router, onHoverIntent, prefetchConversation, closeNav],
   );
 
   /**
@@ -714,10 +730,14 @@ function useSidebarProps(session: SidebarSession) {
 
   const openAgent = React.useCallback(
     (agent: NonNullable<typeof myAgents>[number]) => {
+      onHoverIntent(
+        () => prefetchAgentThread(gemieThreadAddress(agent), Boolean(agent.lastMessage?.trim())),
+        'select',
+      );
       closeNav?.();
       router.push(agentChatRoute(agent));
     },
-    [router, closeNav],
+    [router, closeNav, onHoverIntent, prefetchAgentThread],
   );
 
   const openProjectDialog = React.useCallback((project: Project | null) => {
@@ -737,6 +757,8 @@ function useSidebarProps(session: SidebarSession) {
     [editingProject, updateProject, createProject],
   );
 
+  const pinnedChats = React.useMemo(() => new Set(pinnedIds), [pinnedIds]);
+  const favoriteChats = React.useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const row = React.useCallback(
     (conv: Conversation): SidebarTreeItem => {
       const streaming = streamingChatId === conv.id || activity.inConversation(conv.id) !== null;
@@ -745,11 +767,9 @@ function useSidebarProps(session: SidebarSession) {
         <ConversationMenu
           conversation={conv}
           projects={projects}
-          projectId={projects.find((p) => p.conversationIds.includes(conv.id))?.id}
           folders={folders}
-          folderId={folders.find((f) => f.conversationIds.includes(conv.id))?.id}
-          pinned={pinnedIds.includes(conv.id)}
-          favorite={favoriteIds.includes(conv.id)}
+          pinned={pinnedChats.has(conv.id)}
+          favorite={favoriteChats.has(conv.id)}
           onRename={setRenaming}
           onTogglePin={togglePin}
           onToggleFavorite={toggleFavorite}
@@ -762,7 +782,7 @@ function useSidebarProps(session: SidebarSession) {
         key: conv.id,
         label: conv.title || t('sidebar.newConversation'),
         // A pinned chat says so with its glyph; the rest are title-only.
-        icon: pinnedIds.includes(conv.id) ? RiPushpinLine : undefined,
+        icon: pinnedChats.has(conv.id) ? RiPushpinLine : undefined,
         meta: shortTime(new Date(conv.updatedAt)),
         onPrefetch: () => onHoverIntent(() => prefetchConversation(conv.id)),
         contextMenu: menu ?? undefined,
@@ -784,8 +804,8 @@ function useSidebarProps(session: SidebarSession) {
       activity,
       projects,
       folders,
-      pinnedIds,
-      favoriteIds,
+      pinnedChats,
+      favoriteChats,
       togglePin,
       toggleFavorite,
       moveConversation,
@@ -841,6 +861,8 @@ function useSidebarProps(session: SidebarSession) {
             spaces={spacesUi.spaces}
             handlers={gemieHandlers}
             pin={pinMenuFor(agent._id)}
+            defaultGemie={selectedDefault === agent._id}
+            onSetDefault={setDefaultGemie}
           />
         ) : undefined,
         actions:
@@ -856,6 +878,8 @@ function useSidebarProps(session: SidebarSession) {
       user?.id,
       spacesUi.spaces,
       gemieHandlers,
+      selectedDefault,
+      setDefaultGemie,
       pinMenuFor,
     ],
   );
@@ -1132,9 +1156,21 @@ function useSidebarProps(session: SidebarSession) {
   // The foot of the sidebar is Oxy's own account control: the avatar and the
   // shared account menu signed in, sign-in signed out. It takes the place of
   // the template's plan card; upgrading lives in its menu.
+  const { height: floatingControlHeight } = useFloatingControlMetrics();
   const footer = ({ collapsed }: { collapsed: boolean }) => (
     <ProfileButton
       expanded={!collapsed}
+      {...(collapsed
+        ? {
+            avatarSize: floatingControlHeight - 12,
+            style: {
+              width: floatingControlHeight,
+              height: floatingControlHeight,
+              paddingLeft: 6,
+              paddingRight: 6,
+            },
+          }
+        : {})}
       placement="up"
       onAddAccount={() => {
         signIn().catch(() => {});
@@ -1176,10 +1212,10 @@ function useSidebarProps(session: SidebarSession) {
   // at a time: keep loading while a query is typed, so an older match is found
   // rather than silently missing.
   React.useEffect(() => {
-    if (searchQuery.trim() && hasNextPage && !isFetchingNextPage && !isError) {
+    if (sidebarVisible && searchQuery.trim() && hasNextPage && !isFetchingNextPage && !isError) {
       void fetchNextPage();
     }
-  }, [searchQuery, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  }, [sidebarVisible, searchQuery, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
   /** While the first page loads, ghost rows; while a later one does, two more at the foot. */
   const content =
@@ -1216,6 +1252,7 @@ function useSidebarProps(session: SidebarSession) {
   );
 
   const selectedTreeItem = React.useMemo(() => {
+    if (pathname === '/gemies') return selectedDefault ? AGENT_KEY + selectedDefault : undefined;
     if (path.kind === 'home') return ALIA_KEY;
     if (path.kind === 'conversation') {
       const chat = listed.find(({ id }) => id === path.segment);
@@ -1229,7 +1266,7 @@ function useSidebarProps(session: SidebarSession) {
     }
     const agent = gemieOfThreadPath(path, myAgents);
     return agent ? AGENT_KEY + agent._id : undefined;
-  }, [path, myAgents, listed]);
+  }, [path, pathname, selectedDefault, myAgents, listed]);
   const pinnedGemies = React.useMemo<PinnedGemieItem[]>(() => {
     if (pinnedGemieIds.length === 0) return [];
     return pinnedGemieIds.flatMap((id): PinnedGemieItem[] => {
@@ -1271,11 +1308,7 @@ function useSidebarProps(session: SidebarSession) {
   const createOptions = React.useMemo(
     () =>
       sidebarCreateOptions(t, myAgents ?? [], {
-        chat: () => {
-          closeNav?.();
-          // A chat is always with a gemie (ADR 0034); this one is with Alia.
-          router.replace('/(app)');
-        },
+        chat: openAlia,
         agent: () => {
           closeNav?.();
           newAgent();
@@ -1286,7 +1319,7 @@ function useSidebarProps(session: SidebarSession) {
         },
         space: spacesUi.openCreate,
       }),
-    [t, closeNav, router, newAgent, myAgents, spacesUi.openCreate],
+    [t, closeNav, openAlia, newAgent, myAgents, spacesUi.openCreate],
   );
 
   const props = {
@@ -1309,7 +1342,7 @@ function useSidebarProps(session: SidebarSession) {
     searchOpen,
     onSearchOpenChange: setSearchOpen,
     // The store button is the agents' catalogue.
-    onMarketplace: () => go('/(app)/agents'),
+    onMarketplace: () => go('/agents'),
     labels: {
       marketplace: t('sidebar.agents'),
       search: t('sidebar.searchChats'),
@@ -1320,6 +1353,7 @@ function useSidebarProps(session: SidebarSession) {
     // The "+" opens Bloom's create menu, as the multi-agent chat does: a chat with Alia, a new
     // agent (made by talking to her), and a group chat of the person's agents.
     createOptions,
+    onCreate: openAlia,
     after,
     items,
     secondaryItems,
@@ -1380,11 +1414,11 @@ function useSidebarProps(session: SidebarSession) {
 /** Ghost rows while the first page of history loads; uneven, so they read as titles. */
 function HistorySkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <View style={{ gap: 12, paddingHorizontal: 8, paddingVertical: 4 }}>
+    <Skeleton.Region style={{ gap: 12, paddingHorizontal: 8, paddingVertical: 4 }}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton.Box key={i} height={14} borderRadius={4} width={`${60 + (i % 3) * 15}%`} />
       ))}
-    </View>
+    </Skeleton.Region>
   );
 }
 
@@ -1429,14 +1463,20 @@ function useSidebarActivity() {
           ? t('sidebar.activityTool', { name: who })
           : t('sidebar.activityThinking', { name: who });
     };
-    const list = Object.values(entries);
+    const conversations = new Map<string, ActorActivityEntry>();
+    const agents = new Map<string, ActorActivityEntry>();
+    for (const entry of Object.values(entries)) {
+      if (entry.conversationId && !conversations.has(entry.conversationId))
+        conversations.set(entry.conversationId, entry);
+      if (entry.agentId && !agents.has(entry.agentId)) agents.set(entry.agentId, entry);
+    }
     return {
       inConversation: (conversationId: string): string | null => {
-        const entry = list.find((e) => e.conversationId === conversationId);
+        const entry = conversations.get(conversationId);
         return entry ? say(entry, null) : null;
       },
       ofAgent: (agentId: string, name: string): string | null => {
-        const entry = list.find((e) => e.agentId === agentId);
+        const entry = agents.get(agentId);
         return entry ? say(entry, name) : null;
       },
     };

@@ -13,18 +13,19 @@ import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { Search } from '@oxy.so/bloom/search';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { Muted, Text } from '@oxy.so/bloom/typography';
-import { FlashList } from '@shopify/flash-list';
+import { VirtualList } from '@oxy.so/bloom/list';
 import { useNewAgentConversation } from '@/features/agents/runtime/use-new-agent-conversation';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { SearchDestination } from '@/shared/ui/search-destination';
 import { useCallback, useMemo, useState } from 'react';
-import { RefreshControl, View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
 
 /**
  * The agent catalogue. Plain content on the layout's surface: the layout draws
  * the page, its corners, the menu button and the "Agents" crumb, so this page
  * starts at its description and actions.
  */
-export default function AgentsScreen() {
+export function AgentCatalogueScreen() {
   const { t } = useTranslation();
   const { data, isPending: loading, refetch } = useAgentCatalogue();
   const agents = data?.agents ?? [];
@@ -202,7 +203,7 @@ export default function AgentsScreen() {
   const listHeader = (
     <View style={styles.listHeader}>
       {headerTop}
-      {searchBar}
+      {Platform.OS === 'web' ? searchBar : null}
       {categoryChips}
       {loadingSkeleton}
     </View>
@@ -223,41 +224,41 @@ export default function AgentsScreen() {
     );
   }, [loading, t, searchQuery, handleCreateAgent]);
 
-  // FlashList measures its own content container, so the page gutter (16, the
-  // layout breadcrumb's, less the 6 each cell pads) and the bottom breathing
-  // room sit around the list and after it rather than in `contentContainerStyle`.
   return (
-    <View style={styles.page}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            // "Create", as on Skills: the page says what is created; the label for a screen
-            // reader still does.
-            <Button
-              size="md"
-              tone="action"
-              leadingIcon={RiAddLine}
-              onPress={handleCreateAgent}
-              accessibilityLabel={t('agents.createAgent')}
-            >
-              {t('common.create')}
-            </Button>
-          ),
-        }}
-      />
-      <FlashList
-        key={columns}
-        data={filteredAgents.length === 0 ? [] : items}
-        keyExtractor={(item) => item.key}
-        getItemType={(item) => item.kind}
-        renderItem={renderItem}
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={listEmpty}
-        ListFooterComponent={<View style={styles.footer} />}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      />
-    </View>
+    <SearchDestination
+      title={t('sidebar.agents')}
+      searchLabel={t('agents.searchPlaceholder')}
+      query={searchQuery}
+      onQueryChange={setSearchQuery}
+      actions={
+        <Button
+          tone="action"
+          leadingIcon={RiAddLine}
+          onPress={handleCreateAgent}
+          accessibilityLabel={t('agents.createAgent')}
+        >
+          {t('common.create')}
+        </Button>
+      }
+    >
+      <View style={styles.page}>
+        <VirtualList
+          screen={{ active: true }}
+          restorationKey="gemies-catalogue"
+          key={columns}
+          data={filteredAgents.length === 0 ? [] : items}
+          keyExtractor={(item) => item.key}
+          getItemType={(item) => item.kind}
+          renderItem={renderItem}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={listEmpty}
+          ListFooterComponent={<View style={styles.footer} />}
+          scrollbar="never"
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+        />
+      </View>
+    </SearchDestination>
   );
 }
 

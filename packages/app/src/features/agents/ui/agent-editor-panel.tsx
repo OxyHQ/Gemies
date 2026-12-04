@@ -39,7 +39,7 @@ export function AgentEditorPanel() {
         onClose={() => setRightPanel(null)}
         onBackToList={() => {
           setRightPanel(null);
-          router.replace('/(app)/agents');
+          router.replace('/agents');
         }}
       />
     </View>

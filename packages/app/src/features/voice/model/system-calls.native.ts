@@ -5,6 +5,7 @@ import { createRandomUuid } from '@/shared/platform/random-uuid';
 
 type CallEvents = {
   onEndCall: (event: { id: string }) => void;
+  onAudioRoute: (event: { id: string; speaker: boolean; canSwitch: boolean }) => void;
   onMuteCall: (event: { id: string; muted: boolean }) => void;
 };
 
@@ -13,11 +14,12 @@ declare class NativeCalls extends NativeModule<CallEvents> {
   playRingback(id: string, uri: string): Promise<void>;
   answerCall(id: string): Promise<void>;
   setMuted(id: string, muted: boolean): Promise<void>;
+  setSpeaker(id: string, enabled: boolean): Promise<void>;
   endCall(id: string): Promise<void>;
 }
 
 export const systemCalls: GemieSystemCallAdapter = {
-  open(name, { onEnd, onMute }) {
+  open(name, { onEnd, onMute, onAudioRoute }) {
     const native = requireNativeModule<NativeCalls>('GemieSystemCall');
     const id = createRandomUuid();
     let ended = false;
@@ -30,11 +32,16 @@ export const systemCalls: GemieSystemCallAdapter = {
       if (event.id === id && !ended) onMute(event.muted);
     });
 
+    const routeEvent = native.addListener('onAudioRoute', (event) => {
+      if (event.id === id && !ended) onAudioRoute?.(event.speaker, event.canSwitch);
+    });
+
     function end() {
       if (ended) return;
       ended = true;
       endEvent.remove();
       muteEvent.remove();
+      routeEvent.remove();
       void native.endCall(id).catch(() => {});
     }
     function systemEnded() {
@@ -67,6 +74,9 @@ export const systemCalls: GemieSystemCallAdapter = {
         if (ended || answered) return;
         answered = true;
         void native.answerCall(id).catch(systemEnded);
+      },
+      setSpeaker: (enabled) => {
+        if (!ended) void native.setSpeaker(id, enabled).catch(() => {});
       },
       setMuted: (muted) => {
         if (!ended) void native.setMuted(id, muted).catch(systemEnded);

@@ -337,7 +337,7 @@ const EditAgentScreen = ({ mode }: { mode?: 'profile' | 'context' }) =>
   React.createElement(AgentEditorLoader, {
     agentId: 'agent-1',
     mode,
-    onBackToList: () => replace('/(app)/agents'),
+    onBackToList: () => replace('/agents'),
   });
 const { useAgent } = await import('@/features/agents/runtime/use-agents');
 
@@ -543,7 +543,7 @@ describe('when the route says the agent is not there', () => {
     await act(async () => {
       (buttonLabelled(screen.root, 'agents.backToAgents').props.onPress as () => void)();
     });
-    expect(replace).toHaveBeenCalledWith('/(app)/agents');
+    expect(replace).toHaveBeenCalledWith('/agents');
     expect(
       screen.root.findAll(
         (node) => isHost(node, 'Button') && node.props.accessibilityLabel === 'agents.retry',

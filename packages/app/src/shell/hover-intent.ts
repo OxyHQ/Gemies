@@ -11,7 +11,9 @@ export const HOVER_INTENT_MS = 150;
  * to refuse the very conversations and agents the person then opened. One slot is pending at a
  * time and each new row replaces it, so a sweep ends in a single fetch for the row it rests on.
  */
-export function useHoverIntent(delay: number = HOVER_INTENT_MS): (task: () => void) => void {
+export function useHoverIntent(
+  delay: number = HOVER_INTENT_MS,
+): (task: () => void, trigger?: 'hover' | 'select') => void {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -20,8 +22,13 @@ export function useHoverIntent(delay: number = HOVER_INTENT_MS): (task: () => vo
     [],
   );
   return useCallback(
-    (task) => {
+    (task, trigger = 'hover') => {
       if (timer.current !== null) clearTimeout(timer.current);
+      if (trigger === 'select') {
+        timer.current = null;
+        task();
+        return;
+      }
       timer.current = setTimeout(() => {
         timer.current = null;
         task();

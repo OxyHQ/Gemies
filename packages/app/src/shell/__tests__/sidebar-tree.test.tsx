@@ -5,6 +5,8 @@ import type React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@oxy.so/bloom/screen', () => ({ useScreenVisible: () => true }));
+
 /**
  * The sidebar's tree, driven through its own menus.
  *
@@ -18,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const state = vi.hoisted(() => ({
+  setDefaultGemie: vi.fn(),
   storage: new Map<string, string>(),
   // biome-ignore lint/suspicious/noExplicitAny: the mocked collections store, set by its factory
   collections: null as any,
@@ -256,6 +259,10 @@ vi.mock('@/features/projects/runtime/collections', async () => {
     },
   };
 });
+vi.mock('@/features/agents/runtime/use-default-gemie', () => ({
+  useDefaultGemiePreference: () => ({ value: null }),
+  useSetDefaultGemie: () => state.setDefaultGemie,
+}));
 vi.mock('@/features/agents/runtime/use-my-agents', () => ({
   useMyAgents: () => ({ value: state.agents }),
 }));
@@ -303,8 +310,10 @@ vi.mock('@oxy.so/bloom/icons/RiSmartphoneLine', () => ({ RiSmartphoneLine: () =>
 vi.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiTimeLine', () => ({ RiTimeLine: () => null }));
 
-vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShell: () => null }));
+vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShellActions: () => null }));
 vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: vi.fn(async () => true) }));
+vi.mock('../sidebar-footer-controls', () => ({ sidebarFooterControls: vi.fn() }));
+vi.mock('@oxy.so/bloom/page-footer', () => ({ useFloatingControlMetrics: () => ({ height: 44 }) }));
 vi.mock('@oxy.so/bloom/conversation-sidebar', () => ({
   ConversationSidebar: (props: Record<string, any>) => {
     state.sidebarProps = props;
@@ -763,14 +772,19 @@ describe('the sidebar list', () => {
     expect(state.replace).toHaveBeenCalledWith('/(app)');
   });
 
-  it('offers the three tools: search, the agents\' catalogue and "+" with its create menu', async () => {
+  it('keeps all four toolbar creation choices and opens an Alia chat directly from the footer', async () => {
     await mount();
     const props = state.sidebarProps as Record<string, any>;
     expect(typeof props.onQueryChange).toBe('function');
+    expect(typeof props.renderFooterControls).toBe('function');
+    expect(props.onCreate).toBe(props.createOptions[0].onPress);
+    act(() => props.onCreate());
+    expect(state.replace).toHaveBeenCalledWith('/(app)');
+    expect(props.footer({ collapsed: true }).props.expanded).toBe(false);
     act(() => {
       props.onMarketplace();
     });
-    expect(state.push).toHaveBeenCalledWith('/(app)/agents');
+    expect(state.push).toHaveBeenCalledWith('/agents');
     // "+" opens Bloom's create menu: a chat with Alia, a new agent, a group chat.
     expect(props.createOptions.map((option: { key: string }) => option.key)).toEqual([
       'chat',
@@ -1062,6 +1076,7 @@ describe("a gemie row's menu", () => {
     expect(labels).toEqual([
       'sidebar.selectItem',
       'sidebar.pinGemie',
+      'sidebar.defaultGemie',
       'agents.viewProfile',
       'agents.edit',
       'agents.computer.open',
@@ -1069,6 +1084,18 @@ describe("a gemie row's menu", () => {
       'agents.pause',
       'agents.delete',
     ]);
+  });
+
+  it('can choose another owned Gemie from its row without opening a chat', async () => {
+    state.agents = [
+      mine({ createdAt: '2021-02-01' }),
+      mine({ _id: 'a2', createdAt: '2020-01-01' }),
+    ];
+    await mount();
+    const { menu } = await openMenu();
+    await act(async () => menuItem(menu.root, 'sidebar.setDefaultGemie').props.onPress());
+    expect(state.setDefaultGemie).toHaveBeenCalledWith('a1');
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it('adds "Move to a space" once a space exists, and says Resume for a paused gemie', async () => {
@@ -1095,6 +1122,7 @@ describe("a gemie row's menu", () => {
     expect(labels).toEqual([
       'sidebar.selectItem',
       'sidebar.pinGemie',
+      'sidebar.defaultGemie',
       'agents.edit',
       'agents.delete',
     ]);
@@ -1118,6 +1146,7 @@ describe("a gemie row's menu", () => {
     expect(labels).toEqual([
       'sidebar.selectItem',
       'sidebar.pinGemie',
+      'sidebar.defaultGemie',
       'agents.viewProfile',
       'agents.computer.open',
       'agents.share',

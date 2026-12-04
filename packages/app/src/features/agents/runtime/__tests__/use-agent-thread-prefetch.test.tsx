@@ -59,7 +59,7 @@ function mount() {
     withStore(store, () => gemieThread.entity.get(key))?.value as
       | { conversationId: string }
       | undefined;
-  return { held, prefetch: (...args: Parameters<typeof prefetch>) => prefetch(...args) };
+  return { store, held, prefetch: (...args: Parameters<typeof prefetch>) => prefetch(...args) };
 }
 
 afterEach(() => {
@@ -93,5 +93,38 @@ describe('reading an agent’s thread ahead of the press', () => {
     await vi.waitFor(() => expect(prefetchConversation).toHaveBeenCalledWith('c7'));
     expect(get).toHaveBeenCalledExactlyOnceWith('/agents/g1/thread');
     expect(held('id:g1')).toMatchObject({ conversationId: 'c7' });
+  });
+
+  it('starts cached messages immediately and follows a changed conversation after revalidation', async () => {
+    const { store, prefetch } = mount();
+    withStore(store, () =>
+      gemieThread.entity.put({
+        id: 'pepe',
+        value: {
+          agent: {
+            _id: 'a1',
+            name: 'Pepe',
+            handle: 'pepe',
+            character: null,
+            tagline: '',
+            description: '',
+          },
+          conversationId: 'old',
+          threadId: null,
+        },
+      }),
+    );
+    let reply!: (value: unknown) => void;
+    get.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          reply = resolve;
+        }),
+    );
+    prefetch({ handle: 'pepe' }, true);
+    expect(prefetchConversation.mock.calls).toEqual([['old']]);
+    await vi.waitFor(() => expect(get).toHaveBeenCalledOnce());
+    reply({ data: { agent: { _id: 'a1' }, conversationId: 'next' } });
+    await vi.waitFor(() => expect(prefetchConversation.mock.calls).toEqual([['old'], ['next']]));
   });
 });

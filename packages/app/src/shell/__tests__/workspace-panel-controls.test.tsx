@@ -115,7 +115,7 @@ vi.mock('@/features/library/runtime/library-store', () => {
 });
 
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
-const { WorkspacePanel } = await import('@/shell/workspace-panel');
+const { WorkspacePanel, useWorkspacePanelChrome } = await import('@/shell/workspace-panel');
 const { useUIStore } = await import('@/features/chat/runtime/ui-store');
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -180,6 +180,29 @@ beforeEach(() => {
 afterEach(async () => {
   if (renderer !== null) await act(async () => renderer?.unmount());
   renderer = null;
+});
+
+it('keeps shell chrome stable as a conversation replaces equivalent canvas data', async () => {
+  useUIStore.setState({ rightPanel: null });
+  const renders = vi.fn();
+  function ShellChrome() {
+    renders(useWorkspacePanelChrome().label);
+    return null;
+  }
+  await act(async () => {
+    renderer = create(<ShellChrome />);
+  });
+  await act(async () => {
+    useUIStore.getState().showConversation('chat-one');
+  });
+  await act(async () => {
+    useUIStore.getState().showConversation('chat-two');
+  });
+  expect(renders.mock.calls).toEqual([['panel.code']]);
+  await act(async () => {
+    useUIStore.setState({ rightPanel: 'gallery' });
+  });
+  expect(renders.mock.lastCall).toEqual(['panel.gallery']);
 });
 
 describe('the code panel', () => {

@@ -1,13 +1,14 @@
 import Module, { createRequire } from 'node:module';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Event = { id: string; muted: boolean };
+type Event = { id: string; muted: boolean; speaker?: boolean; canSwitch?: boolean };
 const platform = vi.hoisted(() => ({
   addListener: vi.fn((_name: string, _listener: (event: Event) => void) => ({ remove: vi.fn() })),
   startCall: vi.fn(async () => {}),
   answerCall: vi.fn(async () => {}),
   endCall: vi.fn(async () => {}),
   setMuted: vi.fn(async () => {}),
+  setSpeaker: vi.fn(async () => {}),
   playRingback: vi.fn(async () => {}),
 }));
 const fromModule = vi.hoisted(() => vi.fn());
@@ -41,8 +42,9 @@ beforeEach(() => {
 function open() {
   const onEnd = vi.fn();
   const onMute = vi.fn();
-  const handle = systemCalls.open('Pepe', { onEnd, onMute });
-  return { handle, onEnd, onMute };
+  const onAudioRoute = vi.fn();
+  const handle = systemCalls.open('Pepe', { onEnd, onMute, onAudioRoute });
+  return { handle, onEnd, onMute, onAudioRoute };
 }
 function event(name: string, id = 'call-1') {
   for (const [type, listener] of platform.addListener.mock.calls) {
@@ -59,6 +61,28 @@ function tone() {
 }
 
 describe('native outgoing ringback', () => {
+  it('routes audio independently of mute and ignores route changes after hangup', async () => {
+    const { handle, onAudioRoute, onMute } = open();
+    await handle.ready;
+    const listener = platform.addListener.mock.calls.find(([name]) => name === 'onAudioRoute')![1];
+    const update = { id: 'call-1', speaker: false, canSwitch: true, muted: false };
+    listener({ ...update, id: 'another call' });
+    expect(onAudioRoute).not.toHaveBeenCalled();
+    listener(update);
+    expect(onAudioRoute).toHaveBeenLastCalledWith(false, true);
+    handle.setSpeaker?.(true);
+    expect(platform.setSpeaker).toHaveBeenCalledExactlyOnceWith('call-1', true);
+    listener({ ...update, speaker: true });
+    expect(onAudioRoute).toHaveBeenLastCalledWith(true, true);
+    expect(onMute).not.toHaveBeenCalled();
+    expect(platform.setMuted).not.toHaveBeenCalled();
+    handle.end();
+    listener(update);
+    handle.setSpeaker?.(false);
+    expect(onAudioRoute).toHaveBeenCalledTimes(2);
+    expect(platform.setSpeaker).toHaveBeenCalledOnce();
+  });
+
   it('plays the downloaded asset once while the outgoing call is ringing', async () => {
     const { handle } = open();
     await handle.ready;

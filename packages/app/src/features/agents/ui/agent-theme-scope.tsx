@@ -1,3 +1,5 @@
+import { defaultGemie } from '@/features/agents/model/default-gemie';
+import { useDefaultGemiePreference } from '@/features/agents/runtime/use-default-gemie';
 import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
 import { activeAgentFor } from '@/features/agents/model/active-agent';
 import { useEditorFollowsAgent } from '@/features/agents/runtime/use-editor-follows-agent';
@@ -23,6 +25,7 @@ import { Platform, StyleSheet, View } from 'react-native';
  */
 export function AgentThemeScope({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { value: preference } = useDefaultGemiePreference(pathname === '/gemies');
   const { value: agents } = useMyAgents();
   // The account list already arrives in recency order. Give the first visible
   // rows a first frame before the native drawer opens, using Bloom's idle queue.
@@ -38,8 +41,11 @@ export function AgentThemeScope({ children }: { children: ReactNode }) {
   usePrepareAgentPortraits(recentCharacters);
   const { conversations } = useConversations();
   const agent = useMemo(
-    () => activeAgentFor({ pathname, agents: agents ?? [], conversations }),
-    [pathname, agents, conversations],
+    () =>
+      pathname === '/gemies'
+        ? defaultGemie(agents, preference)
+        : activeAgentFor({ pathname, agents: agents ?? [], conversations }),
+    [pathname, agents, preference, conversations],
   );
   // A preset key, or a hex colour as its seed.
   const color = useMemo(() => resolveProfileColor(agent?.color), [agent?.color]);

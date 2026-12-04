@@ -10,6 +10,12 @@ import type { GemieRuntimeHost } from '@gemies/sdk/runtime';
 const invalidated: unknown[] = [];
 const push = vi.hoisted(() => vi.fn());
 const route = vi.hoisted(() => ({ pathname: '/', threadId: undefined as string | undefined }));
+const history = vi.hoisted(() => ({
+  replace: vi.fn(),
+  dismissTo: vi.fn(),
+  platform: { OS: 'web' },
+}));
+vi.mock('react-native', () => ({ Platform: history.platform }));
 
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
@@ -23,7 +29,7 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('expo-router', () => ({
   usePathname: () => route.pathname,
   useGlobalSearchParams: () => ({ threadId: route.threadId }),
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, ...history }),
 }));
 vi.mock('@clarity.surf/sdk', () => ({ resolveFaviconUrl: () => undefined }));
 vi.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => () => undefined }));
@@ -123,3 +129,28 @@ describe('a server tool finishing', () => {
     expect(invalidated).toEqual([]);
   });
 });
+
+it.each(['android', 'ios', 'web'])(
+  'opens the first saved turn while preserving %s history',
+  (platform) => {
+    history.platform.OS = platform;
+    history.replace.mockClear();
+    history.dismissTo.mockClear();
+    push.mockClear();
+    try {
+      const runtime = host();
+      runtime.openConversation?.('saved');
+      runtime.closeConversation?.();
+      if (platform === 'web') {
+        expect(history.replace.mock.calls).toEqual([['/(app)/c/saved'], ['/(app)']]);
+        expect(push).not.toHaveBeenCalled();
+      } else {
+        expect(push.mock.calls).toEqual([['/(app)/c/saved']]);
+        expect(history.dismissTo.mock.calls).toEqual([['/']]);
+        expect(history.replace).not.toHaveBeenCalled();
+      }
+    } finally {
+      history.platform.OS = 'web';
+    }
+  },
+);

@@ -571,6 +571,7 @@ function DemoThread({
       >
         <MessageSelectionContext.Provider value={selection}>
           <AiChatContainer
+            composerKeyboard="follow"
             surface={false}
             floatingChrome
             composerScrimExtent={messaging ? 'edge' : undefined}

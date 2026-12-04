@@ -136,10 +136,12 @@ export function usePrefetchAgentThread(): (thread: GemieThreadAddress, hasThread
   return useCallback(
     (thread, hasThread) => {
       if (!hasThread || !addresses(thread)) return;
-      // Best effort: a read that fails leaves nothing behind (`fetch` never rejects).
+      // A cached address can start loading its messages while the thread is revalidated.
+      const previous = withStore(store, () => heldThread(api, thread))?.conversationId;
+      if (previous) prefetchConversation(previous);
       void withStore(store, () => gemieThread.fetch(api, thread)).then(() => {
         const held = withStore(store, () => heldThread(api, thread));
-        if (held) prefetchConversation(held.conversationId);
+        if (held && held.conversationId !== previous) prefetchConversation(held.conversationId);
       });
     },
     [api, store, prefetchConversation],

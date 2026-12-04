@@ -51,3 +51,12 @@ describe('the system bars on a device', () => {
     }
   });
 });
+
+describe('transparent reading edges', () => {
+  it('applies the same policy in the common app root and the standalone exchange', () => {
+    expect(read('app/_layout.tsx')).toMatch(/<BloomProvider\s+[^>]*\bscrollEdge="none"/);
+    expect(read('bloom/Sources/GemieExchange/GemieExchange.bloom')).toMatch(
+      /Header\(title\)\s*\.presentation\(\.floating\)\s*\.scrollEdge\(\.none\)/,
+    );
+  });
+});

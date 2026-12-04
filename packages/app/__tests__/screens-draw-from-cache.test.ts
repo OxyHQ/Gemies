@@ -73,7 +73,7 @@ const GC_ZERO_EXCEPTIONS: Record<string, string> = {
 
 /** `return null` while loading, where the skeleton is drawn by something else. */
 const NULL_WHILE_LOADING_EXCEPTIONS: Record<string, string> = {
-  'app/(app)/agents.tsx':
+  'src/features/agents/ui/agent-catalogue-screen.tsx':
     'the list’s EMPTY state is null while loading; the list header draws the skeleton meanwhile',
 };
 

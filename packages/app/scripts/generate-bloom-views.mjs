@@ -1,6 +1,26 @@
 import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 
 await buildBloomViews(import.meta.url, [
-  ['AppNavigation', 'AppNavigation/AppNavigation', 'shell/AppNavigationView', false, 'react'],
+  [
+    ['AppNavigation', 'AppNavigationBackdrop'],
+    'AppNavigation/AppNavigation',
+    'shell/AppNavigationView',
+    false,
+    'react',
+  ],
+  [
+    'SidebarFooterControls',
+    'AppNavigation/SidebarFooter',
+    'shell/SidebarFooterControls',
+    false,
+    'react',
+  ],
+  [
+    'DestinationSearch',
+    'AppNavigation/DestinationSearch',
+    'shared/ui/DestinationSearchView',
+    false,
+    'react',
+  ],
   ['SkillImportBody', 'SkillImport/SkillImportBody', 'features/skills/ui/SkillImportBodyDOM'],
 ]);

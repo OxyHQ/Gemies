@@ -129,6 +129,7 @@ function RootLayout() {
     // fallback screen reads useTheme(), so with the provider inside it any
     // caught error would crash the boundary itself.
     <BloomProvider
+      scrollEdge="none"
       locale={locale}
       defaultMode="system"
       // Gemies green (#1dfc00), Bloom's `gemies` brand preset. It is the app's
