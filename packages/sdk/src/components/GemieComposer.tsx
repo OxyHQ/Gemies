@@ -24,7 +24,7 @@ import { useAttachmentIntake } from '../hooks/useAttachmentIntake';
 import { useDictation } from '../hooks/useDictation';
 import type { Completion } from '../lib/suggestions';
 import { composerTiles, intakeError } from '../lib/attachment-tiles';
-import type { IntakeKind } from '../lib/attachment-intake';
+import { MAX_ATTACHMENT_BYTES, type IntakeKind } from '../lib/attachment-intake';
 import { KeyboardAvoidingView } from '../lib/keyboard';
 import type { TextInputHandle } from '../lib/text-input';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
@@ -129,7 +129,7 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   onAddMenuSelect?: (rowId: string) => void;
   /** Sends the card as its own message, preserving the person's text draft. */
   onSendRichMessage?: SendRichMessage;
-  /** Changing the conversation closes a form opened in its predecessor. */
+  /** The active conversation owns share forms and pending images from its keyboard. */
   richMessageScope?: string;
   /**
    * The draft's files. A composer given no `onAddAttachment` takes none: its surface sends
@@ -339,6 +339,17 @@ function GemieComposerBody<T extends GemieSuggestion>({
   // A surface that takes no files still catches a drop or a pasted file, so
   // the browser does not open it in place of the page — and then does nothing.
   const acceptsFiles = takesFiles && !disabled && !promptBusy;
+  const reportKeyboardImageError = useCallback(
+    (reason: 'too-large' | 'unreadable') => {
+      const name = labels.t('chat.attachment.photo');
+      report(
+        reason === 'too-large'
+          ? labels.fileTooLarge(name, `${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB`)
+          : labels.fileReadFailed(name),
+      );
+    },
+    [labels, report],
+  );
   useComposerPasteTarget({ elementId: hostId, enabled: acceptsFiles, onFiles: intake.accept });
   // Web only; on native there is no drag, and the hook attaches nothing.
   const isDragOver = useComposerDropTarget({
@@ -495,6 +506,13 @@ function GemieComposerBody<T extends GemieSuggestion>({
       onValueChange={onValueChange}
       onSubmit={() => onSubmit()}
       inputRef={fieldRef}
+      onKeyboardImage={
+        acceptsFiles && (attachmentKinds?.includes('image') ?? true)
+          ? intake.acceptKeyboardImage
+          : undefined
+      }
+      keyboardImageScope={richMessageScope}
+      onKeyboardImageError={reportKeyboardImageError}
       busy={promptBusy}
       onStop={layout === 'chat' ? undefined : onStop}
       disabled={disabled || intake.isBusy || !hasContent}

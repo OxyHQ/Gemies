@@ -84,6 +84,8 @@ vi.mock('../../src/hooks/useDictation', () => ({
 }));
 
 import { GemieComposer } from '../../src/components/GemieComposer';
+import * as attachmentReader from '../../src/lib/deferred/image-data-url';
+import { buildMessageContent } from '../../src/runtime/attachment-utils';
 import { QuestionCard } from '../../src/components/QuestionCard';
 import { composerTiles } from '../../src/lib/attachment-tiles';
 import type { IntakeItem } from '../../src/hooks/useAttachmentIntake';
@@ -247,6 +249,136 @@ describe('a draft of diff comments alone', () => {
     act(() => renderer?.unmount());
     mount({ emptyAction, diffComments: [comment] });
     expect(panel.props).toMatchObject({ disabled: false, emptyAction: undefined });
+  });
+});
+
+describe('media selected on the system keyboard', () => {
+  const image = {
+    uri: 'file:///cache/bloom/sticker.webp',
+    name: 'sticker.webp',
+    mimeType: 'image/webp',
+    size: 352,
+  };
+
+  it('appends each selection to the draft and preserves the reply and text until Send', () => {
+    const added: GemieAttachment[] = [];
+    const change = vi.fn();
+    const send = vi.fn();
+    mount({
+      layout: 'chat',
+      value: 'See this',
+      onValueChange: change,
+      onSubmit: send,
+      replyTo: { messageId: 'msg1', role: 'assistant', text: 'What do you think?' },
+      onAddAttachment: (attachment) => added.push(attachment),
+    });
+    const reply = panel.props?.replyPreview;
+    expect(reply).toBeTruthy();
+    const pick = panel.props?.onKeyboardImage as (item: typeof image) => void;
+    act(() => {
+      pick(image);
+      pick(image);
+    });
+    expect(added).toMatchObject([
+      { ...image, type: 'image' },
+      { ...image, type: 'image' },
+    ]);
+    expect(added[0]?.id).not.toBe(added[1]?.id);
+    expect(panel.props).toMatchObject({ value: 'See this', replyPreview: reply });
+    expect(change).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('removes only the chosen image and reads the remaining bytes on explicit Send', async () => {
+    const added: GemieAttachment[] = [];
+    const remove = (id: string) => {
+      added.splice(
+        added.findIndex((a) => a.id === id),
+        1,
+      );
+    };
+    const reader = vi.fn(async () => 'data:image/webp;base64,QkM=');
+    const readModule = vi
+      .spyOn(attachmentReader, 'loadImageDataUrl')
+      .mockResolvedValueOnce({ imageUriToDataUrl: reader });
+    try {
+      const send = vi.fn(() => buildMessageContent('caption', added));
+      const props = {
+        layout: 'chat' as const,
+        value: 'caption',
+        attachments: added,
+        onValueChange: vi.fn(),
+        onAddAttachment: (a: GemieAttachment) => added.push(a),
+        onRemoveAttachment: remove,
+        onSubmit: send,
+      };
+      mount(props);
+      const pick = panel.props?.onKeyboardImage as (item: typeof image) => void;
+      act(() => {
+        pick(image);
+        pick({ ...image, uri: 'file:///cache/bloom/second.webp' });
+      });
+      act(() => renderer?.update(<GemieComposer {...props} attachments={[...added]} />));
+      const panelProps = panel.props as React.ComponentProps<typeof ComposerPill>;
+      expect(panelProps.attachments).toHaveLength(2);
+      const first = added[0];
+      if (!first) throw new Error('The first selected image is missing');
+      act(() => panelProps.onRemoveAttachment?.(first.id));
+      expect(readModule).not.toHaveBeenCalled();
+      await act(async () => {
+        await panelProps.onSubmit?.('caption');
+      });
+      expect(send).toHaveBeenCalledOnce();
+      await expect(send.mock.results.at(0)?.value).resolves.toEqual({
+        content: [
+          { type: 'text', text: 'caption' },
+          { type: 'image_url', image_url: { url: 'data:image/webp;base64,QkM=' } },
+        ],
+        dropped: [],
+      });
+      expect(reader).toHaveBeenCalledExactlyOnceWith(
+        'file:///cache/bloom/second.webp',
+        'image/webp',
+      );
+    } finally {
+      readModule.mockRestore();
+    }
+  });
+
+  it('only registers for media when the draft takes images', () => {
+    for (const props of [
+      {},
+      { disabled: true, onAddAttachment: vi.fn() },
+      { busy: true, onAddAttachment: vi.fn() },
+      { attachmentKinds: ['document'] as const, onAddAttachment: vi.fn() },
+    ]) {
+      mount(props);
+      expect(panel.props?.onKeyboardImage).toBeUndefined();
+      act(() => renderer?.unmount());
+    }
+  });
+
+  it('rejects unreadable or oversized content without altering the draft', () => {
+    const add = vi.fn();
+    mount({ onAddAttachment: add });
+    const pick = panel.props?.onKeyboardImage as (item: typeof image) => void;
+    act(() => pick({ ...image, uri: 'content://expired' }));
+    act(() => pick({ ...image, size: 21 * 1024 * 1024 }));
+    expect(toastError).toHaveBeenCalledTimes(2);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it('announces failure from the provider without adding an empty tile', () => {
+    const add = vi.fn();
+    mount({ onAddAttachment: add });
+    const reject = panel.props?.onKeyboardImageError as (
+      reason: 'unreadable' | 'too-large',
+    ) => void;
+    act(() => reject('too-large'));
+    expect(toastError).toHaveBeenLastCalledWith(DEFAULT_LABELS.fileTooLarge('Photo', '20 MB'));
+    act(() => reject('unreadable'));
+    expect(toastError).toHaveBeenLastCalledWith(DEFAULT_LABELS.fileReadFailed('Photo'));
+    expect(add).not.toHaveBeenCalled();
   });
 });
 

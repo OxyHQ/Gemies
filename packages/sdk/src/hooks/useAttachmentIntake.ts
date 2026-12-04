@@ -120,6 +120,8 @@ export interface AttachmentIntake {
   items: IntakeItem[];
   /** Take a batch of files from a paste or a drop. */
   accept: (files: readonly File[]) => void;
+  /** A keyboard image is already a readable file in the app's private cache. */
+  acceptKeyboardImage: (image: Pick<GemieAttachment, 'uri' | 'name' | 'mimeType' | 'size'>) => void;
   /** Stop a read and drop the file. */
   cancel: (id: string) => void;
   /** Read a failed file again, from the file itself. */
@@ -337,6 +339,38 @@ export function useAttachmentIntake({
     [addAttachment, begin, kinds],
   );
 
+  const acceptKeyboardImage = React.useCallback<AttachmentIntake['acceptKeyboardImage']>(
+    (image) => {
+      const verdict = classifyIntake(image);
+      const id = nextId('keyboard');
+      if (
+        !verdict.accepted ||
+        verdict.kind !== 'image' ||
+        !kinds.includes('image') ||
+        !Number.isSafeInteger(image.size) ||
+        !image.uri.startsWith('file:///')
+      ) {
+        const refusal = verdict.accepted ? 'unsupported' : verdict.refusal;
+        setItems((prev) => [
+          ...prev,
+          {
+            id,
+            name: image.name,
+            size: image.size,
+            mimeType: image.mimeType,
+            kind: 'image',
+            status: 'refused',
+            fraction: null,
+            refusal,
+          },
+        ]);
+        return;
+      }
+      addAttachment({ ...image, id, type: 'image' });
+    },
+    [addAttachment, kinds],
+  );
+
   const cancel = React.useCallback(
     (id: string) => {
       forget(id);
@@ -391,11 +425,12 @@ export function useAttachmentIntake({
     () => ({
       items,
       accept,
+      acceptKeyboardImage,
       cancel,
       retry,
       dismiss,
       isBusy: items.some((item) => item.status === 'reading'),
     }),
-    [items, accept, cancel, retry, dismiss],
+    [items, accept, acceptKeyboardImage, cancel, retry, dismiss],
   );
 }
