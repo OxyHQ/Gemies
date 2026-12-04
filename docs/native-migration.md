@@ -67,9 +67,9 @@ Misma rama; sin sesión ni red. En el Pixel como `ai.gemies.app.nativedev`, capt
 - **Web**: `bloom build web --renderer dom` sigue siendo Ajustes → General (+ Acerca de): 40,0 KiB (14,6 KiB gzip), sin
   React. Las pestañas no se pueden construir para el DOM (hueco 21); la web real de Gemies sigue en gemies.ai.
 
-## Hito 3 (2026-12-04): el Bloom actualizado y sin rodeos; la sesión de Oxy preparada
+## Hito 3 (2026-12-04 y 05): el Bloom actualizado y sin rodeos; la sesión de Oxy conectada
 
-Misma rama. Bloom `a60bf349` (rama `claude/toolbar-rename` de Bloom, ya con `origin/main`), compilado en
+Misma rama. La primera parte (hasta «Resultados») es con Bloom `a60bf349` (rama `claude/toolbar-rename` de Bloom, ya con `origin/main`), compilado en
 `.android-build/bloom-toolchain/a60bf349-target/release` (`bloom`, `bloom-native`, `--locked`).
 
 **Rodeos que se quitan** (todos eran de los hitos 1 y 2; cada uno apuntaba a un hueco de Bloom que ya está cerrado):
@@ -127,8 +127,8 @@ cuando exista `.haptics(Bool)`: entonces basta `.haptics(prefs.haptics)` en la r
 - **Rutas sin migrar abren la web** (`gemies.ai`): `ComingScreen` («Abrir en gemies.ai»), como el de Mention.
   Las rutas de `Route` ya siguen los paths de la web (`/c/<id>`, `/gemies`, `/skills`, `/subscribe`,
   `/shared/<token>`), y el esquema `gemies://` abre la ruta.
-- **Sesión de Oxy**: rebanada 3, preparada y bloqueada por Bloom (ver «Sesión de Oxy» más abajo). Hasta entonces la app no
-  inicia sesión; el manifiesto ya declara los permisos y consultas, pero no `declaredPermissions` (más abajo).
+- **Sesión de Oxy**: rebanada 3, conectada con `OxyNativeHost` (ver «Sesión de Oxy» más abajo), sin probar con una cuenta real; el manifiesto
+  declara los permisos y consultas, pero no `declaredPermissions` (más abajo).
 - **Prioridad**: Android y web. iOS/OxyOS después; el `.bloom` ya declara `.iOS(17)` pero no se ha construido.
 - **Nombres**: «toolbar» (`.toolbarLeading`), nada de header/footer en el código propio.
 - **Sin JavaScript en `packages/native`**: ni `package.json` ni fuentes JS/TS ni enlaces a `node_modules`. Lo vigila el workflow
@@ -160,7 +160,8 @@ apagados volverán con el modificador `.haptics` de Bloom (que no existe todaví
 ## Cómo se construye
 
 ```bash
-# Bloom a60bf349 (o posterior): bloom y bloom-native en PATH; JDK 17+, Android SDK, Gradle 9.4.1 ($BLOOM_GRADLE o $GRADLE_HOME)
+# Bloom be8491abb (o posterior): bloom y bloom-native en PATH; JDK 17+, Android SDK, Gradle 9.4.1 ($BLOOM_GRADLE o $GRADLE_HOME)
+# y el checkout de oxy (con packages/core/bloom-android) al lado de Gemies: ../../../oxy desde packages/native (ver «Sesión de Oxy»)
 cd packages/native
 bloom check && bloom test
 bloom build android --target native --release      # → .bloom/dist/android/Gemies.apk (universal)
@@ -189,139 +190,87 @@ Capturas en `/Users/nate/Developer/OxyHQ/.android-build/gemies-bloom/claude-chec
 - Web (Chrome headless, 390 y 1024 px): `web-shots/web-390-light.png`, `web-1024-light.png`. **No es paridad con
   Android**: ver huecos 10 y 11 (usa el tema por defecto de Bloom, no el `gemies`, y la columna es más estrecha).
 
-## Sesión de Oxy (rebanada 3): preparada, bloqueada por Bloom
+## Sesión de Oxy (rebanada 3): conectada, sin probar con una cuenta real
 
-Código nativo de la sesión (solo lectura): oxy, rama `claude/oxy-bloom-native` (`packages/core/bloom`: `OxyCore`,
-`OxyDeviceSession`; `packages/core/bloom-android`: `OxyHost` con `OxyNativeHost`/`OxyHostAccount` y la `extern native`
-`OxyPlatform`; `packages/services/bloom`: `OxyAccountUI` con `AccountFlow`; auditoría `docs/auth/bloom-native-migration.md`,
-huecos `docs/auth/bloom-native-gaps.md`).
+Bloom `be8491abb` (la rama `claude/toolbar-rename`, con G3 `27779661c` y `Concurrency` `be8491abb`; compilado en
+`.android-build/bloom-toolchain/be8491abb-target/release`) y el paquete importable de oxy (rama `claude/oxy-bloom-native`,
+`packages/core/bloom` = `OxyCore` y `OxyDeviceSession`; `packages/core/bloom-android` = `OxyHost`, con `OxyNativeHost` y la `extern native`
+`OxyPlatform`). Ya no hay ningún bloqueo del hito 3 salvo los dos de abajo.
 
-**Estado: no está conectada.** `packages/native` sigue sin importar nada de Oxy y sin iniciar sesión (los tres estados «sesión
-cerrada» de Alia, Gemies y Activity siguen siendo los de siempre). Lo que está hecho: el manifiesto (permisos y consultas, abajo),
-y el diseño del flujo, que **se compiló y se ejecutó fuera del repositorio** (montaje de prueba en `/tmp`, no committeado)
-para no escribir aquí código que nunca ha pasado por el compilador. Lo que bloquea, por orden:
+### Cómo se importa y qué pide a otra máquina o a CI
 
-### 1. G3: importar un paquete por ruta (sigue sin implementar en `a60bf349`)
-
-```
-// Package.bloom (de packages/native)
-dependencies: [.package("OxyCore", path: "<oxy>/packages/core/bloom")],
-targets: [.app("Gemies", dependencies: ["OxyCore", …])]
-// Sources/…/X.bloom:  import OxyCore
-
-$ bloom check            # igual con `bloom build android --target native`
-error[B0801]: no module `OxyCore`
-  | import OxyCore
-  |        ^^^^^^^ not a target of this package or a package it depends on
-  help: declare it in Package.bloom: `.module("OxyCore")` with its files in Sources/OxyCore/
-```
-
-(Comprobado con una ruta absoluta en un paquete mínimo de `/tmp`; `.package(name, path:)` se parsea, `Requirement::Path` existe, pero ningún
-resolvedor de importaciones lo lee: Bloom `docs/native-gaps-2026-12-04.md`, «G3».) No lo rodeo. Para que conste lo que **no** hago:
-`.module("OxyCore", path: "<oxy>/…/Sources/OxyCore")` sí pasa `bloom check` (12 archivos, 0 errores), pero es alias de fuentes de otro
-repositorio, sin versión ni dependencia declarada, y aun así `OxyAccountUI` y `OxyCore` declaran los mismos tipos (`B0807`).
-
-### 2. Dos huecos más, que aparecen en cuanto se monta el paquete
-
-- **El host de Android de oxy no es un paquete importable.** `OxyHost` (`OxyNativeHost`, `OxyHostAccount`) y la `extern native`
-  `OxyPlatform` viven en `packages/core/bloom-android`, que no tiene `Package.bloom` (oxy: «a `.native` target stops the TypeScript
-  library build», G2; su `conformance/run.sh` monta un paquete temporal). Aunque G3 funcionara, no hay nada que importar para el host.
-- **`bloom build android --target native` no enlaza `Concurrency`** (`Task`). `OxyCore` usa `Task.run`/`Task<T>`, que son del preludio
-  y no se importan, y el enlazado de la std de `bloom build android` sigue los `import`; `import Concurrency` da `B0801` (no es un módulo
-  importable). Reproducción mínima (paquete de un solo archivo, sin Oxy):
-
-  ```
-  public func slow() async -> Int { 1 }
-  public final class Holder {
-    var running: Task<Int>? = none
-    public func go() async -> Int {
-      let t = Task.run { _ in await slow() }
-      running = t
-      do { return try await t.value() } catch { return 0 }
-    }
-  }
-  public struct App: View { private let holder = Holder()  public var body: some View { Text("x").task { _ = await holder.go() } } }
-
-  $ bloom check                                  # 0 errores
-  $ bloom build android --target native          # Gradle:
-  e: …/App.kt:17:16 Unresolved reference 'Task'.
-  e: …/App.kt:20:13 Unresolved reference 'Task__run'.
-  ```
-
-  (`bloom-native emit --std Concurrency,…` sí lo enlaza: lo usa `conformance/run.sh` de oxy.)
-
-### 3. Lo que ocurre con todo montado (experimento, nada de esto está en el repo)
-
-Montaje en `/tmp` como el `run.sh` de oxy: `OxyCore`, `OxyDeviceSession`, `OxyHost`, `OxyAccountUI` (sin su `SignInService.bloom` y con
-`import OxyCore`, como dice oxy que quedará) y `OxyPlatform` junto a `packages/native`; un `Session` nuevo (abajo). Resultados:
-
-- `bloom check`: 0 errores (1 aviso B0602 de la `extern native`, el mismo que oxy).
-- `bloom build android --target native`: falla con los 16 errores de `Task` de arriba (todos en `OxyCore`: `Credentials.kt`, `Session.kt`).
-- Enlazando `Concurrency` a mano **solo para ver qué más fallaba** (`bloom-native emit --std Concurrency,Core,Time,URL,JSON,HTTP,Storage,Logger,Localization`,
-  que es el rodeo que he prohibido en el repo): Gradle compila y firma el APK, 1,73 MiB, `check-apk-purity.sh` en verde, manifiesto
-  con los permisos y las seis consultas. Es decir: tras G3, la falta de paquete del host y el enlazado de `Concurrency`, no hay más huecos
-  conocidos en el camino.
-- Emulador API 35 (sin Commons, sin sesión), ese APK de prueba: arranca sin fallo, queda en «sesión cerrada» (`AccountPhase.signedOut`);
-  al tocar «Sign in» `AccountFlow.signInWithOxy()` devuelve `.unavailable` y deja `commonsMissing = true`; logcat:
-  `E ActivityThread: Failed to find provider info for so.oxy.commons.identity` (y `.dev.identity`), que es la consulta al provider.
-  Captura: `shots/v3/exp-activity-after-signin.png` (el mensaje «EXPERIMENT» lo puse yo para ver el estado; no existe en el repo).
-- **No** se probó: ningún inicio de sesión real, el provider de Commons, el Keystore con credencial, la red.
-
-### 4. Diseño declarativo para activarlo (verificado en el montaje de arriba)
-
-`Package.bloom`: dependencias `.package("OxyCore", path: …)`, `OxyDeviceSession`, `OxyHost` (cuando el host sea un paquete) y `OxyAccountUI`; el módulo
-`Session` pasa a depender de ellos; `.app(…)` ya declara `Session`.
-
-`Sources/Session/Session.bloom` (hoy `signedIn` es siempre falso; la API que leen las pantallas, `Session.shared.signedIn`, no cambia):
+`Package.bloom` de `packages/native`:
 
 ```swift
-import OxyAccountUI
-import OxyCore
-import OxyHost
-
-@Observable
-public final class Session {
-  public static let shared = Session()
-  /// El modelo de cuenta que dibujan las pantallas: fase, perfil, error, `commonsMissing`.
-  public let flow: AccountFlow
-
-  public init() {
-    let host = OxyNativeHost(clock: { Date.now.millisecondsSince1970 })   // apiURL: "https://api.oxy.so" por defecto
-    self.flow = AccountFlow(host: OxyHostAccount(host: host))
-  }
-
-  public var signedIn: Bool { flow.isSignedIn }
-  public func start() async { await flow.start() }
-  public func signIn() async { await flow.signInWithOxy() }
-  public func signOut() async { await flow.signOut() }
-}
+.package("OxyCore", path: "../../../oxy/packages/core/bloom"),
+.package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
 ```
 
-(Sin `@MainActor` en la clase: las pruebas de `Alia`/`Activity`/`Catalog` leen `Session.shared.signedIn` fuera del actor principal, B0404.)
+Bloom lee una dependencia por ruta **relativa a `packages/native`**. La relación estable que elegí es la del árbol de trabajo normal de
+OxyHQ: `OxyHQ/Gemies` y `OxyHQ/oxy` **uno al lado del otro** (y el checkout de `oxy` con esos paquetes, que hoy solo están en la rama
+`claude/oxy-bloom-native`: en `main` de oxy todavía no existen). No uso rutas absolutas (no valen en un repositorio compartido) ni enlaces.
+Consecuencias, comprobadas:
 
-- **Arranque**: `.task { await Session.shared.start() }` en la raíz de `App` (`OxyHostAccount.resume()` hace el arranque en frío de
-  `OxyNativeHost`: credencial propia del Keystore, luego la sesión compartida del dispositivo; nunca inicia sesión sola).
-- **Estado de sesión**: `Session.shared.flow.phase` es `.resolving` (esqueleto de Bloom, nunca un spinner), `.signedOut` o `.signedIn(id)`.
-- **«Sign in with Oxy»**: el botón de los tres estados «sesión cerrada» llama a `Session.shared.signIn()` (hoy abre gemies.ai en el
-  navegador, `Session.signInURL`, que desaparece). Ojo: **no abre la interfaz de Commons**: es una llamada al `ContentProvider`
-  `so.oxy.commons[.dev].identity` (Commons firma un desafío del servidor, `POST /auth/challenge` y `/auth/verify`). Si Commons no está,
-  no tiene identidad o rechaza a la app, `flow.commonsMissing` pasa a `true` y la pantalla ofrece «Get Commons» (abrir su ficha de la tienda
-  con `openURL`) o, más adelante, el correo (`SignInFlow`). Las cadenas son las del catálogo de Oxy: `accountSwitcher.signInWithOxy`,
-  `accountSwitcher.continueWithOxy`, `accountSwitcher.getCommons`, `accountSwitcher.commonsNotInstalled`, `common.actions.signOut`,
-  `common.errors.signOutFailed`, `signin.errors.*`; habrá que copiarlas a `Resources/Localizable/{en,es}.json`.
-- **Perfil y cerrar sesión**: `flow.profile` (`AccountProfile`: `id`, `username`, `displayName`, `avatarUrl`; ya leído de `GET /users/me`) en una
-  sección «Cuenta» de Ajustes (encima de «App»), y `Session.shared.signOut()` en una fila destructiva; `flow.error` (un `FlowMessage { key, args }`
-  que se traduce con el catálogo) y `flow.pending` mientras corre. Esa sección va en `GeneralSettings`, que hoy no depende de `Session`
-  (y no puede, en la web: ver el hueco 10); iría en un módulo propio o con `nativeExclude`.
+- Si el hermano no está, `bloom check`, `bloom test` y `bloom build android` paran con
+  `error[B0810]: the package OxyCore at <…>/oxy/packages/core/bloom does not evaluate: a manifest is let package = Package(…)`.
+  (`bloom build web --view Settings/GeneralSettingsPage` sigue funcionando: no lee el código de Oxy.)
+- **En un worktree de Git de Gemies (`Gemies/.worktrees/<x>`) la relación no se cumple** (`../../../oxy` cae en `Gemies/.worktrees/oxy`), que es
+  el caso de este. Para verificarlo aquí construí desde una copia de `packages/native` cuyo `Package.bloom` solo difiere en esas dos rutas, que
+  apuntan al worktree de oxy (`/Users/nate/Developer/OxyHQ/oxy-worktrees/oxy-bloom-native`); lo demás es idéntico byte a byte. Bloom acepta ahí
+  una ruta absoluta. Lo que se instaló en el emulador y en el Pixel salió de esa copia.
+- CI (seldon): el workflow que construya la app necesita `oxy` clonado como hermano de `Gemies` (o ejecutar `bloom` desde un directorio donde
+  lo esté) y `bloom`/`bloom-native` de `be8491abb` o posterior. `native-purity.yml` no construye la app y no cambia.
+- La alternativa que Bloom documenta (`.package("OxyCore", npm: "@oxy.so/core")`) no se lee en el build nativo y exigiría `bun install`.
 
-Contrato exacto de `AccountFlow` (`OxyAccountUI`, `AccountFlow.bloom`):
+### Qué hay
+
+- `Sources/Session` (sin vistas: las pruebas que dependen de él compilan para el DOM): `Session` (`@Observable`), con los nombres de `AccountFlow`
+  (`phase`: `.resolving`/`.signedOut`/`.signedIn(id)`, `profile`, `pending`, `commonsMissing`, `error`, `start()`, `signIn()`, `signOut()`).
+  Lo que contesta es `SessionBackend`: `SessionBackend.native.bloom` en Android (`OxyNativeHost`: arranque en frío con la credencial del Keystore o
+  la sesión del dispositivo, «Sign in with Oxy» probado por Commons, `GET /users/me`, cierre de sesión compartido) y `SessionBackend.bloom` (nadie con sesión) en la web y en las
+  pruebas, como `Settings` con su almacenamiento. `nativeExclude: ["SessionBackend.bloom"]` es necesario: ver el hueco 31.
+- `Sources/Account`: `AccountSection`, la sección «Cuenta» de Ajustes: sin sesión, una fila «Sign in with Oxy» (con la razón si Commons falta); con sesión, el nombre (o `@usuario`)
+  y «Cerrar sesión»; mientras arranca, una fila muda (nunca un spinner).
+- Alia, Gemies y Activity: estado «sesión cerrada» ya diseñado (ahora solo cuando el arranque ya decidió que no hay sesión), esqueleto mientras se resuelve, y el botón llama a
+  `Session.signIn()` (antes abría gemies.ai en el navegador). Con sesión y sin datos (aún no hay red de actividad ni de gemies) muestran su estado vacío, nada inventado.
+- `App.bloom`: `.task { await Session.shared.start() }` en la raíz.
+- Cadenas `account.*` copiadas de las de Oxy (`accountSwitcher.commonsNotInstalled`, `common.errors.signOutFailed`, `signin.errors.generic`…) a `Resources/Localizable/{en,es}.json`.
+- Sin «Get Commons» como acción: no hay una URL de la ficha de Commons decidida (no la he inventado); el texto de Oxy ya dice «Get the app».
+
+### Resultados
+
+- `bloom check` 0 errores, `bloom test` 17 pruebas, `bloom fmt --check`, `check-version.sh`, `gen-web-catalogs.sh --check` en verde (desde la copia para las que leen Oxy).
+- `bloom build android --target native --release`: APK de **1,73 MiB** (1 816 906 bytes; 1,70 MiB antes de la sesión: **+33 KiB**), `check-apk-purity.sh` en verde (un dex, el
+  único `.so` permitido). El tope es 15 MiB. `Conformance` no entra: Bloom solo compila los módulos que la app importa (y los que estos importan), `Conformance` no es
+  uno; no hay código muerto que medir. `check-fixtures-absent.sh` en verde.
+- Manifiesto: los dos permisos, las seis consultas, sin `<permission>` declarado.
+- Emulador API 35 **sin Commons** (`shots/v4/`): arranque en frío, `Activity` en «sesión cerrada» (`01`); al tocar «Sign in», `commonsMissing` y el texto
+  «Don't have Commons? Get the app to sign in with your Oxy ID.» (`02`, `03`); Ajustes → «Cuenta» con la fila «Sign in with Oxy» y la misma razón (`04`);
+  logcat: `Failed to find provider info for so.oxy.commons.identity` (y `.dev.identity`), que es la consulta al provider; ningún cierre de la app.
+- Pixel: instalado con `adb install -r` (Success). **No lo he abierto**: estaba desbloqueado y con la pantalla encendida, y el arranque de la app consulta los
+  providers de Commons y Accounts del dispositivo (el arranque en frío une la sesión compartida): con una app firmada con la clave del ecosistema y un id de la lista adoptaría la
+  cuenta del dueño, y el encargo es no iniciar sesión con sus cuentas. Con esta firma y este id el provider la rechaza, pero no quise comprobarlo a ciegas.
+
+### Qué no se probó
+
+Un `ContentResolver` real contra Commons (el emulador no tiene Commons y el Pixel no se abrió), el permiso de firma y la comprobación del certificado, el Keystore con una credencial real,
+la llamada a `api.oxy.so` (el emulador estaba en modo avión), la rama «sesión abierta» de la interfaz (`AccountSection` con perfil, «Cerrar sesión», pantallas con sesión: el código está y compila, no se ha
+visto en pantalla), ni `AccountFlow`.
+
+### Lo que falta
+
+- **`AccountFlow` de `OxyAccountUI`**: no se puede importar junto a `OxyCore` (G11 de oxy: ambos declaran los tipos de inicio de sesión, `B0807`; `OxyHostAccount` está en su propio paquete
+  por eso). `Session` usa los nombres de `AccountFlow` (más abajo, su contrato) para delegarle el trabajo el día que se pueda; hoy el cambio de cuenta (`accounts()`, `switchTo`) tampoco existe (en oxy tampoco: `[]` y `.unavailable`).
+- `declaredPermissions` y firma del ecosistema (siguiente apartado). Confirmar con el dueño el contrato entre productos Oxy (AGENTS.md) antes de publicar: el encargo lo autorizó para esta rama.
+
+Contrato exacto de `AccountFlow` (`OxyAccountUI`, `AccountFlow.bloom`), para cuando sea importable:
 
 ```swift
 public protocol AccountHost {
   func resume() async -> String?                       // id de la cuenta, o none; nunca inicia sesión
   func signInWithOxy() async -> AccountOutcome         // .done | .unavailable | .failed(code?, status, retryAfter?)
-  func profile() async -> AccountProfile?
-  func accounts() async -> [AccountOption]             // hoy [] en Android (el selector queda oculto)
+  func profile() async -> AccountProfile?              // id, username?, displayName?, avatarUrl?
+  func accounts() async -> [AccountOption]             // hoy [] en Android
   func switchTo(_ accountId: String) async -> AccountOutcome   // hoy .unavailable
   func signOut() async -> Bool
 }
@@ -330,21 +279,19 @@ public protocol AccountHost {
   public private(set) var profile: AccountProfile?
   public private(set) var accounts: [AccountOption]
   public private(set) var pending: Bool
-  public private(set) var error: FlowMessage?
+  public private(set) var error: FlowMessage?          // { key, args }
   public private(set) var commonsMissing: Bool
-  public private(set) var rateLimitSeconds: Int        // la cuenta atrás de un 429; se descuenta con tick() cada segundo
-  public var blocked: Bool                             // pending || rateLimitSeconds > 0
-  public var isSignedIn: Bool
+  public private(set) var rateLimitSeconds: Int        // se descuenta con tick() cada segundo
+  public var blocked: Bool; public var isSignedIn: Bool
   public init(host: AccountHost)
   public func tick(); public func start() async
   public func signInWithOxy() async; public func switchTo(_ accountId: String) async; public func signOut() async
 }
 ```
 
-`OxyHostAccount(host: OxyNativeHost)` es el `AccountHost` de Android. Primer contrato entre productos Oxy que toca la app (AGENTS.md):
-**pedir confirmación** antes de activarlo.
+`OxyHostAccount(host: OxyNativeHost)` (`packages/services/bloom-android`) es el `AccountHost` de Android.
 
-### 5. Manifiesto (hecho en `Package.bloom`)
+### Manifiesto (hecho en `Package.bloom`)
 
 `permissions:` `so.oxy.permission.IDENTITY` y `so.oxy.permission.DEVICE_SESSION`; `queries:` seis `<provider>`:
 `so.oxy.commons.identity`, `so.oxy.commons.dev.identity`, `so.oxy.commons.devicesession`, `so.oxy.commons.dev.devicesession`,
@@ -356,7 +303,7 @@ incidente que cuenta `docs/android-signing-and-app-scaffolding.md` de oxy; el id
 android:protectionLevel="signature" />` y `--store` sin `BLOOM_ANDROID_CERT_SHA256` se rechaza antes de Gradle con
 «this app declares permissions … a store release must name the certificate it is signed with».
 
-### 6. Por qué el Pixel rechazará al llamante (esperado) y cómo firmar para probar
+### Por qué el Pixel rechazará al llamante (esperado) y cómo firmar para probar
 
 Dos comprobaciones distintas en el provider (`OxyCallerPolicy.kt`, `services/android`; la de Commons es idéntica):
 
@@ -380,8 +327,6 @@ Cómo firmar para probar (solo descripción; no he tocado claves ni secretos):
    de firma quedan concedidos.
 4. Nunca desinstalar ni limpiar Commons en un dispositivo con identidad real (oxy, `AGENTS.md` y `docs/engineering/platform-features.md`).
 
-**Cuando el dueño pruebe el inicio de sesión real**, lo que debería ver: Activity/Gemies/Alia pasan de «sesión cerrada» al estado con sesión tras
-«Sign in with Oxy»; si no lo hacen, `adb logcat` y `dumpsys package <id>` dicen cuál de las tres cosas falla (id fuera de la lista, certificado, `<queries>`).
 
 ## Plan de rebanadas
 
@@ -458,7 +403,15 @@ Nuevos (hito 3):
     nulo. Bloom ya lo tiene anotado (`docs/native-gaps-2026-12-04.md`, «Haptics off from the declaration»).
 27. **G3, importar un paquete por ruta**: ver «Sesión de Oxy», apartado 1 (comando y error exactos).
 28. **`bloom build android` no enlaza `Concurrency`** (`Task`): apartado 2 de «Sesión de Oxy» (reproducción mínima y errores de Gradle).
-29. **El host de Android de oxy (`OxyHost`, `OxyPlatform`) no es un paquete**: apartado 2 de «Sesión de Oxy» (de oxy, no de Bloom, con G2/G3 detrás).
+27, 28, 29: **cerrados** con Bloom `be8491abb` y el paquete `OxyHost` de oxy (G3 `27779661c`, `Concurrency` `be8491abb`); ver «Sesión de Oxy».
+30. **El backend Kotlin no dibuja una propiedad `View?` guardada** (`let top: View? = none` y `top` dentro de un `VStack`): `kotlin-compose: this expression as a view is not supported
+    by this backend yet` (`GeneralSettings.bloom`, al intentar que Ajustes recibiera la sección «Cuenta» como hueco, que es lo que la especificación dice que se puede, `docs/bloom-lang-spec.mdx`
+    §7.1). Rodeo sin truco: `GeneralSettingsSections` y dos páginas que las envuelven.
+31. **`X.native.bloom` no sustituye a `X.bloom` en la compilación nativa**: con `SessionBackend.bloom` y `SessionBackend.native.bloom` en un módulo, Gradle falla con
+    `e: …/session/SessionBackend.kt:24:7 Redeclaration:` y `…/SessionBackend.native.kt:14:7 Redeclaration:` (ambos declaran `final class SessionBackend`). El README de `OxyHost` y
+    `bloom-toolchain.mdx` («platform alternatives») dicen que lo sustituye. Se resuelve con `nativeExclude: ["SessionBackend.bloom"]` en el módulo, como `Settings` con `PreferenceStorage`.
+32. **`bloom test` necesita un `node_modules` por encima** (hueco 5, ahora también en las pruebas): en una copia aislada falla con
+    `Cannot find module '@oxy.so/bloom-language/text'` y 0 pruebas; dentro de este árbol pasa porque el del monorepo está por encima.
 
 **Hueco 5 sigue abierto** (comando y error, en el paquete fuera de este repositorio, sin `node_modules` por encima):
 `cp -R packages/native /tmp/x && cd /tmp/x && bloom build web --renderer dom --release --view Settings/GeneralSettingsPage` →
