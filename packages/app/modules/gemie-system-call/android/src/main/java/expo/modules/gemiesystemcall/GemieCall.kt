@@ -6,12 +6,14 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.PowerManager
 import android.os.Build
 import android.telecom.DisconnectCause
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlResult
+import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
 import kotlinx.coroutines.CancellationException
@@ -22,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +83,12 @@ internal class GemieCall private constructor(
   private var routes: GemieCallRoutes? = null
   val speakerOn get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && routes?.speakerOn == true
   val canSwitchSpeaker get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && routes?.canSwitch == true
+  private val proximity by lazy {
+    val power = context.getSystemService(PowerManager::class.java)
+    if (power?.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK) == true)
+      power.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "Gemies:earpiece").apply { setReferenceCounted(false) }
+    else null
+  }
   private var ended = false
   private var ringback: MediaPlayer? = null
   private var activationRequested = false
@@ -110,7 +120,7 @@ internal class GemieCall private constructor(
   }
 
   private fun completeAdmissionIfReady() {
-    if (!ended && control != null && inForeground) admitted.complete(Unit)
+    if (!ended && inForeground && routes?.audioReady == true) admitted.complete(Unit)
   }
 
   @RequiresApi(Build.VERSION_CODES.O)
@@ -122,12 +132,21 @@ internal class GemieCall private constructor(
           if (ended) return@withLock
           val manager = CallsManager(context)
           manager.registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE)
+          // Supplying the receiver before admission prevents a burst of ringback on speaker.
+          // Telecom retains its normal selection when a personal accessory is connected.
+          val endpoints = withTimeoutOrNull(1000) {
+            manager.getAvailableStartingCallEndpoints().first { it.isNotEmpty() }
+          }.orEmpty()
+          val receiver = endpoints.firstOrNull { it.type == CallEndpointCompat.TYPE_EARPIECE }
+          val hasHeadset = endpoints.any { it.type == CallEndpointCompat.TYPE_WIRED_HEADSET || it.type == CallEndpointCompat.TYPE_BLUETOOTH }
+          if (ended) return@withLock
           manager.addCall(
             CallAttributesCompat(
               displayName = name,
               address = Uri.fromParts("gemie", id, null),
               direction = CallAttributesCompat.DIRECTION_OUTGOING,
               callCapabilities = 0,
+              preferredStartingCallEndpoint = receiver.takeUnless { hasHeadset },
             ),
             onAnswer = { throw IllegalStateException("This is an outgoing call") },
             onDisconnect = { withContext(Dispatchers.Main.immediate) { finish(external = true, platformEnded = true) } },
@@ -139,7 +158,8 @@ internal class GemieCall private constructor(
             if (ended) {
               job.launch { callScope.disconnect(DisconnectCause(DisconnectCause.LOCAL)) }
             } else {
-              routes = GemieCallRoutes(callScope, job) { service?.refresh(this@GemieCall) }.also { it.observe() }
+              routes = GemieCallRoutes(callScope, job, ::routeChanged)
+              routes?.observe()
               completeAdmissionIfReady()
               activateIfReady()
               muteUpdates = job.launch {
@@ -241,6 +261,24 @@ internal class GemieCall private constructor(
     }
   }
 
+  @RequiresApi(Build.VERSION_CODES.O)
+  @android.annotation.SuppressLint("WakelockTimeout") // Telecom teardown owns this sensor policy.
+  private fun routeChanged() {
+    if (ended) return
+    proximity?.let { lock ->
+      if (routes?.atEar == true && !lock.isHeld) lock.acquire()
+      else if (routes?.atEar != true && lock.isHeld) lock.release()
+    }
+    if (routes?.audioReady != true) return
+    completeAdmissionIfReady()
+    emit("onAudioRoute", mapOf("id" to id, "speaker" to speakerOn, "canSwitch" to canSwitchSpeaker))
+    service?.refresh(this)
+  }
+
+  fun setSpeaker(enabled: Boolean) {
+    if (!ended && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) routes?.setSpeaker(enabled)
+  }
+
   fun toggleSpeaker() {
     if (!ended && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) routes?.toggle()
   }
@@ -260,6 +298,7 @@ internal class GemieCall private constructor(
   fun finish(external: Boolean = false, platformEnded: Boolean = false, cause: Throwable? = null) {
     if (ended) return
     ended = true
+    proximity?.let { if (it.isHeld) it.release() }
     stopRingback()
     if (current === this) current = null
     service?.release(this)

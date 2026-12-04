@@ -15,7 +15,7 @@ class GemieSystemCallModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("GemieSystemCall")
-    Events("onEndCall", "onMuteCall")
+    Events("onEndCall", "onMuteCall", "onAudioRoute")
 
     AsyncFunction("startCall") { id: String, name: String, promise: Promise ->
       val context = requireNotNull(appContext.reactContext).applicationContext
@@ -48,6 +48,10 @@ class GemieSystemCallModule : Module() {
 
     AsyncFunction("setMuted") { id: String, muted: Boolean ->
       ownedCall?.takeIf { it.id == id }?.setLocalMute(muted)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("setSpeaker") { id: String, enabled: Boolean ->
+      ownedCall?.takeIf { it.id == id }?.setSpeaker(enabled)
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("endCall") { id: String ->

@@ -1,6 +1,15 @@
 // Run Bloom in the Gradle build directory. Its generated project never replaces the app's own.
 import { run, toolchain } from './toolchain.mjs';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,8 +21,18 @@ mkdirSync(stage, { recursive: true });
 cpSync(path.join(root, 'Package.bloom'), path.join(stage, 'Package.bloom'));
 const sources = path.join(stage, 'Sources');
 rmSync(sources, { recursive: true, force: true });
-cpSync(path.resolve(root, '../../../sdk/bloom/Sources'), sources, { recursive: true });
-cpSync(path.resolve(root, '../../bloom/Sources'), sources, { recursive: true });
+const sdkSources = path.resolve(root, '../../../sdk/bloom/Sources');
+const appSources = path.resolve(root, '../../bloom/Sources');
+cpSync(sdkSources, sources, { recursive: true, dereference: true });
+for (const name of readdirSync(appSources)) {
+  const appModule = path.join(appSources, name);
+  const sdkModule = path.join(sdkSources, name);
+  if (existsSync(sdkModule)) {
+    if (realpathSync(appModule) === realpathSync(sdkModule)) continue;
+    throw new Error(`Two different Bloom modules are named ${name} in the app and SDK.`);
+  }
+  cpSync(appModule, path.join(sources, name), { recursive: true, dereference: true });
+}
 for (const name of [
   'MemorySettings',
   'ProactiveSettings',

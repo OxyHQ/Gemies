@@ -14,10 +14,13 @@ public final class GemieSystemCallModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("GemieSystemCall")
-    Events("onEndCall", "onMuteCall")
+    Events("onEndCall", "onMuteCall", "onAudioRoute")
     OnCreate { [weak self] in
       self?.calls.onEnd = { [weak self] id in
         self?.sendEvent("onEndCall", ["id": id.uuidString.lowercased()])
+      }
+      self?.calls.onAudioRoute = { [weak self] id, speaker, canSwitch in
+        self?.sendEvent("onAudioRoute", ["id": id.uuidString.lowercased(), "speaker": speaker, "canSwitch": canSwitch])
       }
       self?.calls.onMute = { [weak self] id, muted in
         self?.sendEvent("onMuteCall", ["id": id.uuidString.lowercased(), "muted": muted])
@@ -31,6 +34,9 @@ public final class GemieSystemCallModule: Module {
       try self.calls.playRingback(id: id, uri: uri)
     }.runOnQueue(.main)
     AsyncFunction("answerCall") { (id: String) in self.calls.answer(id: id) }.runOnQueue(.main)
+    AsyncFunction("setSpeaker") { (id: String, enabled: Bool) in
+      try self.calls.setSpeaker(id: id, enabled: enabled)
+    }.runOnQueue(.main)
     AsyncFunction("endCall") { (id: String) in self.calls.end(id: id) }.runOnQueue(.main)
     AsyncFunction("setMuted") { (id: String, muted: Bool, promise: Promise) in
       self.calls.setMuted(id: id, muted: muted, completion: self.completion(for: promise))

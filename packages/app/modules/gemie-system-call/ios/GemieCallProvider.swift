@@ -1,6 +1,7 @@
 import AVFAudio
 import CallKit
 import Foundation
+import UIKit
 
 typealias SystemCallCompletion = (Result<Void, Error>) -> Void
 
@@ -43,6 +44,38 @@ final class GemieCallProvider: NSObject, CXProviderDelegate {
   private var next: Call?
   var onEnd: ((UUID) -> Void)?
   var onMute: ((UUID, Bool) -> Void)?
+  var onAudioRoute: ((UUID, Bool, Bool) -> Void)?
+  private var routeObserver: NSObjectProtocol?
+  private var ownsProximity = false
+
+  private func updateRoute() {
+    guard let call = current, audioOwner == call.id, !call.ending else { return }
+    let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+    let receiver = outputs.contains { $0.portType == .builtInReceiver }
+    let speaker = outputs.contains { $0.portType == .builtInSpeaker }
+    let device = UIDevice.current
+    if receiver && !device.isProximityMonitoringEnabled {
+      device.isProximityMonitoringEnabled = true
+      ownsProximity = device.isProximityMonitoringEnabled
+    } else if !receiver && ownsProximity {
+      device.isProximityMonitoringEnabled = false
+      ownsProximity = false
+    }
+    onAudioRoute?(call.id, speaker, !outputs.isEmpty && (!speaker || device.userInterfaceIdiom == .phone || AVAudioSession.sharedInstance().availableInputs?.contains { $0.portType != .builtInMic } == true))
+  }
+
+  private func stopObservingRoute() {
+    if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
+    routeObserver = nil
+    if ownsProximity { UIDevice.current.isProximityMonitoringEnabled = false }
+    ownsProximity = false
+  }
+
+  func setSpeaker(id: String, enabled: Bool) throws {
+    guard let call = current, call.id == UUID(uuidString: id), audioOwner == call.id, !call.ending else { return }
+    try AVAudioSession.sharedInstance().overrideOutputAudioPort(enabled ? .speaker : .none)
+    updateRoute()
+  }
 
   func start(id: String, name: String, completion: @escaping SystemCallCompletion) {
     guard let uuid = UUID(uuidString: id) else {
@@ -115,7 +148,7 @@ final class GemieCallProvider: NSObject, CXProviderDelegate {
       // CallKit activates the session. The JS media engine starts after didActivate.
       try AVAudioSession.sharedInstance().setCategory(
         .playAndRecord, mode: .voiceChat,
-        options: [.defaultToSpeaker])
+        options: [.allowBluetooth])
     } catch {
       action.fail()
       finish(call, reason: error.localizedDescription)
@@ -136,6 +169,11 @@ final class GemieCallProvider: NSObject, CXProviderDelegate {
   func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
     guard let call = current, call.started, !call.ending else { return }
     audioOwner = call.id
+    stopObservingRoute()
+    routeObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.routeChangeNotification, object: audioSession, queue: .main
+    ) { [weak self] _ in self?.updateRoute() }
+    updateRoute()
     call.timeout?.cancel()
     call.completeStart?(.success(()))
     call.completeStart = nil
@@ -211,6 +249,7 @@ final class GemieCallProvider: NSObject, CXProviderDelegate {
     }
     guard let call = current, call.id == uuid, !call.ending else { return }
     call.ending = true
+    stopObservingRoute()
     call.ringback?.stop()
     call.ringback = nil
     call.rejectStart("Call cancelled")
@@ -252,6 +291,7 @@ final class GemieCallProvider: NSObject, CXProviderDelegate {
 
   private func finish(_ call: Call, reason: String, endedBySystem: Bool = false) {
     guard current === call else { return }
+    stopObservingRoute()
     current = nil
     let wasReady = call.completeStart == nil
     call.ringback?.stop()

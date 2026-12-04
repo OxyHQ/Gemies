@@ -3,6 +3,7 @@ package expo.modules.gemiesystemcall
 import android.os.Build
 import android.os.ParcelUuid
 import androidx.annotation.RequiresApi
+import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import kotlinx.coroutines.CancellationException
@@ -21,7 +22,11 @@ internal class GemieCallRoutes(
   private var available: List<CallEndpointCompat> = emptyList()
   private var previous: ParcelUuid? = null
   private var changing = false
+  private var initialRoute = true
+  private var awaitingReceiver = false
+  val audioReady get() = !initialRoute && !awaitingReceiver
 
+  val atEar get() = active?.type == CallEndpointCompat.TYPE_EARPIECE
   val speakerOn get() = active?.type == CallEndpointCompat.TYPE_SPEAKER
   val canSwitch get() = destination() != null
 
@@ -32,6 +37,15 @@ internal class GemieCallRoutes(
       active = endpoint
       available = endpoints
       if (!speakerOn) previous = endpoint.identifier
+      if (initialRoute && endpoints.isNotEmpty() && endpoint.type != CallEndpointCompat.TYPE_UNKNOWN) {
+        initialRoute = false
+        val receiver = endpoints.firstOrNull { it.type == CallEndpointCompat.TYPE_EARPIECE }
+        if (speakerOn && receiver != null) {
+          awaitingReceiver = true
+          request(receiver)
+        }
+      }
+      if (!speakerOn || endpoints.none { it.type == CallEndpointCompat.TYPE_EARPIECE }) awaitingReceiver = false
       onChanged()
     }
   }
@@ -47,20 +61,30 @@ internal class GemieCallRoutes(
       ?: others.firstOrNull()
   }
 
-  fun toggle() {
+  fun toggle() = setSpeaker(!speakerOn)
+
+  fun setSpeaker(enabled: Boolean) {
+    if (speakerOn != enabled) destination()?.let(::request)
+  }
+
+  private fun request(endpoint: CallEndpointCompat) {
     if (changing) return
-    val endpoint = destination() ?: return
     changing = true
     scope.launch {
+      var accepted = false
       try {
         // The endpoint flow, including changes from a headset or the OS, owns the displayed state.
-        call.requestEndpointChange(endpoint)
+        accepted = call.requestEndpointChange(endpoint) is CallControlResult.Success
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (_: Exception) {
         // A headset can disappear between selecting its endpoint and Telecom applying it.
       } finally {
         changing = false
+        if (awaitingReceiver && !accepted) {
+          awaitingReceiver = false
+          onChanged()
+        }
       }
     }
   }

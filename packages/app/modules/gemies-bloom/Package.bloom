@@ -5,6 +5,7 @@ let package = Package(
   adopt: Expo(entry: "expo-router/entry"),
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [
+    .module("ComposerPowerControl", native: .island),
     .module("ComposerSuggestions", native: .island),
     .module("AliaCaption"),
     .module("AliaNativeControl"),

@@ -44,6 +44,7 @@ for (const name of ['DevicesOverview', 'DeviceDetails']) {
   );
 }
 const surfaces = [
+  path.join(sdk, 'bloom/Sources/ComposerPowerControl'),
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
   path.join(sdk, 'bloom/Sources/AliaCaption'),
   path.join(sdk, 'bloom/Sources/AliaNativeControl'),
