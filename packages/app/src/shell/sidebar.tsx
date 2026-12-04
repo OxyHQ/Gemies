@@ -1168,15 +1168,11 @@ function useSidebarProps(session: SidebarSession) {
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-      if (
-        layoutMeasurement.height + contentOffset.y >= contentSize.height - 100 &&
-        hasNextPage &&
-        !isFetchingNextPage
-      ) {
+      if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 100) {
         void fetchNextPage();
       }
     },
-    [hasNextPage, isFetchingNextPage, fetchNextPage],
+    [fetchNextPage],
   );
 
   // Quick search filters the rows the sidebar holds, and history arrives a page
@@ -1355,7 +1351,7 @@ function useSidebarProps(session: SidebarSession) {
       }
     },
     footer,
-    onScroll,
+    onScroll: hasNextPage && !isFetchingNextPage ? onScroll : undefined,
     onClose: closeNav,
   } satisfies SidebarViewProps;
 
