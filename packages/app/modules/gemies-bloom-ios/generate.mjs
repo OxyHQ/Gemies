@@ -30,6 +30,7 @@ for (const name of [
   'ProactiveSettings',
   'PersonalizationSettings',
   'GeneralSettings',
+  'LocalModelsSettings',
 ]) {
   inputs.set(
     `Sources/${name}/${name}.bloom`,

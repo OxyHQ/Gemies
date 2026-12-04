@@ -1,3 +1,4 @@
+import type { LocalModelsSettingsProps } from './LocalModelsSettings.bloom';
 import { lazySettingsViews } from '@/shared/ui/lazy-settings-view.web';
 import type { GeneralSettingsProps } from './GeneralSettings.bloom';
 import type { MemorySettingsProps } from './MemorySettings.bloom';
@@ -24,4 +25,9 @@ export const ProactiveSettings = settingsView<ProactiveSettingsProps>(
 export const PersonalizationSettings = settingsView<PersonalizationSettingsProps>(
   (views) => views.PersonalizationSettings,
   'value',
+);
+
+export const LocalModelsSettings = settingsView<LocalModelsSettingsProps>(
+  (views) => views.LocalModelsSettings,
+  'switch',
 );

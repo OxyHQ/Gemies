@@ -11,6 +11,9 @@ import bloom.gemies.devicesoverview.PhoneRow
 import bloom.gemies.generalsettings.GeneralSettingChoice
 import bloom.gemies.generalsettings.GeneralSelectPreference
 import bloom.gemies.generalsettings.GeneralSettings
+import bloom.gemies.localmodelssettings.LocalModelRow
+import bloom.gemies.localmodelssettings.LocalModelsSettings
+import bloom.gemies.localmodelssettings.LocalRuntimeNotice
 import bloom.gemies.personalizationsettings.PersonalizationPreference
 import bloom.gemies.personalizationsettings.PersonalizationSettings
 import bloom.gemies.personalizationsettings.PreferenceChoice
@@ -32,6 +35,7 @@ internal object GemieSettingsPanels {
         register("ProactiveSettings", ::proactive)
         register("PersonalizationSettings", ::personalization)
         register("GeneralSettings", ::general)
+        register("LocalModelsSettings", ::localModels)
     }
 
     private fun register(name: String, decode: (JSONObject) -> Panel) {
@@ -157,6 +161,30 @@ private fun general(data: JSONObject): Panel {
             hapticsLabel = data.getString("hapticsLabel"),
             hapticsDescription = if (data.isNull("hapticsDescription")) null else data.getString("hapticsDescription"),
             hapticsControl = haptics, logoutLabel = data.getString("logoutLabel"), logoutControl = logout,
+        )
+    }
+}
+
+private fun localModels(data: JSONObject): Panel {
+    val endpoint = data.optJSONObject("endpointField")?.slot()
+    val name = data.optJSONObject("nameField")?.slot()
+    val notices = data.getJSONArray("notices").mapRows {
+        LocalRuntimeNotice(it.getString("id"), it.getString("title"), it.getString("detail"))
+    }
+    val models = data.getJSONArray("models").mapRows {
+        LocalModelRow(it.getString("id"), it.getJSONObject("valueField").slot())
+    }
+    return { send ->
+        LocalModelsSettings(
+            description = data.getString("description"), consentLabel = data.getString("consentLabel"),
+            consentHint = data.getString("consentHint"), enabled = data.getBoolean("enabled"),
+            endpointLabel = data.getString("endpointLabel"), endpointHint = data.getString("endpointHint"),
+            endpointField = { endpoint?.invoke() }, nameLabel = data.getString("nameLabel"),
+            nameHint = data.getString("nameHint"), nameField = { name?.invoke() },
+            status = data.getString("status"), testLabel = data.getString("testLabel"),
+            testing = data.getBoolean("testing"), notices = notices, modelsTitle = data.getString("modelsTitle"),
+            modelsHint = data.getString("modelsHint"), models = models,
+            onConsent = { send("onConsent", it.toString()) }, onTest = { send("onTest", "null") },
         )
     }
 }

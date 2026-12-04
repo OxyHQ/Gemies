@@ -19,6 +19,7 @@ for (const name of [
   'ProactiveSettings',
   'PersonalizationSettings',
   'GeneralSettings',
+  'LocalModelsSettings',
 ]) {
   const target = path.join(sources, name);
   mkdirSync(target, { recursive: true });
@@ -50,7 +51,7 @@ run(backend, [
   'kotlin-compose',
   '--library',
   '--module',
-  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings,GeneralSettings',
+  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings,GeneralSettings,LocalModelsSettings',
   stage,
   '--out',
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),

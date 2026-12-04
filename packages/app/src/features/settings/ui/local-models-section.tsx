@@ -7,11 +7,9 @@ import {
   DEFAULT_LOCAL_ENDPOINT,
   useLocalRuntimeStore,
 } from '@/features/local-models/runtime/local-runtime-store';
-import { Button } from '@oxy.so/bloom/button';
-import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal/pages';
-import { SettingsTextField } from '@oxy.so/bloom/settings-modal/fields';
+import { LocalModelsSurface } from './local-models-surface';
 import { SettingsValueField } from '@oxy.so/bloom/settings-modal/rows';
-import { Switch } from '@oxy.so/bloom/switch';
+import { SettingsTextField } from '@oxy.so/bloom/settings-modal/fields';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -66,134 +64,76 @@ export function LocalModelsSection() {
             ? t('settings.localModels.httpError', { status: failure.status })
             : t('settings.localModels.empty');
 
+  const notices = [];
+  const errorLabel = failureText ?? unknownFailure?.message;
+  if (errorLabel) {
+    notices.push({
+      id: 'error',
+      title: errorLabel,
+      detail: failure?.reason === 'unreachable' ? t('settings.localModels.unreachableHint') : '',
+    });
+  }
+  if (failure?.reason === 'refused' && origin) {
+    notices.push({
+      id: 'origin',
+      title: t('settings.localModels.refusedHint'),
+      detail: t('settings.localModels.command', { origin }),
+    });
+  }
+  if (isSafari())
+    notices.push({ id: 'safari', title: t('settings.localModels.safariHint'), detail: '' });
+  const freeLabel = t('settings.localModels.free');
+  const endpointLabel = t('settings.localModels.endpoint');
+  const nameLabel = t('settings.localModels.deviceName');
   return (
-    <SettingsGeneralPage
-      sections={[
-        {
-          key: 'runtime',
-          description: t('settings.localModels.description'),
-          rows: [
-            {
-              key: 'enabled',
-              label: t('settings.localModels.enable'),
-              description: t('settings.localModels.enableHint'),
-              control: (
-                <Switch
-                  accessibilityLabel={t('settings.localModels.enable')}
-                  checked={consent === 'granted'}
-                  onCheckedChange={(on) => setConsent(on ? 'granted' : 'declined')}
-                />
-              ),
-            },
-            ...(consent === 'granted'
-              ? [
-                  {
-                    key: 'endpoint',
-                    label: t('settings.localModels.endpoint'),
-                    description: t('settings.localModels.endpointHint'),
-                    control: (
-                      <SettingsTextField
-                        label={t('settings.localModels.endpoint')}
-                        value={draftEndpoint}
-                        onCommit={(value) => {
-                          setDraftEndpoint(value);
-                          setEndpoint(value.trim() || DEFAULT_LOCAL_ENDPOINT);
-                        }}
-                        placeholder={DEFAULT_LOCAL_ENDPOINT}
-                        showSavedToast={false}
-                      />
-                    ),
-                  },
-                  {
-                    key: 'name',
-                    label: t('settings.localModels.deviceName'),
-                    description: t('settings.localModels.deviceNameHint'),
-                    control: (
-                      <SettingsTextField
-                        label={t('settings.localModels.deviceName')}
-                        value={label}
-                        onCommit={setLabel}
-                        showSavedToast={false}
-                      />
-                    ),
-                  },
-                  {
-                    key: 'test',
-                    label: models.length
-                      ? t('settings.localModels.connected', {
-                          count: models.length,
-                        })
-                      : t('settings.localModels.notConnected'),
-                    control: (
-                      <Button
-                        size="sm"
-                        appearance="outline"
-                        tone="neutral"
-                        disabled={probe.isFetching}
-                        loading={probe.isFetching}
-                        onPress={() => {
-                          setEndpoint(draftEndpoint.trim() || DEFAULT_LOCAL_ENDPOINT);
-                          void probe.refetch();
-                        }}
-                      >
-                        {probe.isFetching
-                          ? t('settings.localModels.testing')
-                          : t('settings.localModels.test')}
-                      </Button>
-                    ),
-                  },
-                  ...(failureText || unknownFailure
-                    ? [
-                        {
-                          key: 'error',
-                          label: failureText ?? unknownFailure!.message,
-                          description:
-                            failure?.reason === 'unreachable'
-                              ? t('settings.localModels.unreachableHint')
-                              : undefined,
-                        },
-                      ]
-                    : []),
-                  ...(failure?.reason === 'refused' && origin
-                    ? [
-                        {
-                          key: 'origin',
-                          label: t('settings.localModels.refusedHint'),
-                          description: t('settings.localModels.command', {
-                            origin,
-                          }),
-                        },
-                      ]
-                    : []),
-                  ...(isSafari()
-                    ? [
-                        {
-                          key: 'safari',
-                          label: t('settings.localModels.safariHint'),
-                        },
-                      ]
-                    : []),
-                ]
-              : []),
-          ],
-        },
-        ...(consent === 'granted' && models.length
-          ? [
-              {
-                key: 'models',
-                label: t('settings.localModels.modelsTitle'),
-                description: t('settings.localModels.freeNote'),
-                rows: models.map((model) => ({
-                  key: model,
-                  label: model,
-                  control: (
-                    <SettingsValueField muted>{t('settings.localModels.free')}</SettingsValueField>
-                  ),
-                })),
-              },
-            ]
-          : []),
-      ]}
+    <LocalModelsSurface
+      description={t('settings.localModels.description')}
+      enabled={consent === 'granted'}
+      consentLabel={t('settings.localModels.enable')}
+      consentHint={t('settings.localModels.enableHint')}
+      onConsent={(on) => setConsent(on ? 'granted' : 'declined')}
+      endpointLabel={endpointLabel}
+      endpointHint={t('settings.localModels.endpointHint')}
+      endpointField={
+        <SettingsTextField
+          label={endpointLabel}
+          value={draftEndpoint}
+          onCommit={(value) => {
+            setDraftEndpoint(value);
+            setEndpoint(value.trim() || DEFAULT_LOCAL_ENDPOINT);
+          }}
+          placeholder={DEFAULT_LOCAL_ENDPOINT}
+          showSavedToast={false}
+        />
+      }
+      nameLabel={nameLabel}
+      nameHint={t('settings.localModels.deviceNameHint')}
+      nameField={
+        <SettingsTextField
+          label={nameLabel}
+          value={label}
+          onCommit={setLabel}
+          showSavedToast={false}
+        />
+      }
+      status={
+        models.length
+          ? t('settings.localModels.connected', { count: models.length })
+          : t('settings.localModels.notConnected')
+      }
+      testLabel={t(probe.isFetching ? 'settings.localModels.testing' : 'settings.localModels.test')}
+      testing={probe.isFetching}
+      onTest={() => {
+        setEndpoint(draftEndpoint.trim() || DEFAULT_LOCAL_ENDPOINT);
+        void probe.refetch();
+      }}
+      notices={notices}
+      modelsTitle={t('settings.localModels.modelsTitle')}
+      modelsHint={t('settings.localModels.freeNote')}
+      models={models.map((id) => ({
+        id,
+        valueField: <SettingsValueField muted>{freeLabel}</SettingsValueField>,
+      }))}
     />
   );
 }

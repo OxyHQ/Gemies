@@ -1,0 +1,71 @@
+public struct LocalRuntimeNotice {
+  let id: String
+  let title: String
+  let detail: String
+}
+
+public struct LocalModelRow {
+  let id: String
+  let valueField: View
+}
+
+public struct LocalModelsSettings: View {
+  let description: String
+  let consentLabel: String
+  let consentHint: String
+  let enabled: Bool
+  let endpointLabel: String
+  let endpointHint: String
+  let endpointField: View
+  let nameLabel: String
+  let nameHint: String
+  let nameField: View
+  let status: String
+  let testLabel: String
+  let testing: Bool
+  let notices: [LocalRuntimeNotice]
+  let modelsTitle: String
+  let modelsHint: String
+  let models: [LocalModelRow]
+  let onConsent: (Bool) -> Void
+  let onTest: () -> Void
+
+  func modelRow(_ id: String, _ field: View) -> some View {
+    GroupedSectionItem(id).lines(0).wrapControl().trailing(field).id(id)
+  }
+
+  var body: some View {
+    VStack {
+      SettingsSection("") {
+        GroupedSection {
+          GroupedSectionItem(consentLabel)
+            .lines(0).description(consentHint).descriptionLines(0).wrapControl()
+            .trailing(Toggle(Binding(get: enabled, set: onConsent)).label(consentLabel))
+          if enabled {
+            GroupedSectionItem(endpointLabel)
+              .lines(0).description(endpointHint).descriptionLines(0).wrapControl().trailing(endpointField)
+            GroupedSectionItem(nameLabel)
+              .lines(0).description(nameHint).descriptionLines(0).wrapControl().trailing(nameField)
+            GroupedSectionItem(status)
+              .lines(0).wrapControl()
+              .trailing(Button(Text(testLabel)).size(.sm).style(.outline).tint(.neutral)
+                .loading(testing).disabled(testing).onPress { onTest() })
+            for notice in notices {
+              GroupedSectionItem(notice.title).lines(0).description(notice.detail)
+                .descriptionLines(0).wrapControl().id(notice.id)
+            }
+          }
+        }.separator(.line)
+      }.description(description)
+      if enabled && !models.isEmpty {
+        SettingsSection(modelsTitle) {
+          GroupedSection {
+            for model in models {
+              modelRow(model.id, model.valueField)
+            }
+          }.separator(.line)
+        }.description(modelsHint)
+      }
+    }.spacing("2xl").frame(width: .full)
+  }
+}

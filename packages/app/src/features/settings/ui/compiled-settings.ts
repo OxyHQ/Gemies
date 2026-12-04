@@ -3,3 +3,4 @@ export { ProactiveSettings } from '@/features/settings/ui/ProactiveSettings.bloo
 export { MemorySettings } from '@/features/settings/ui/MemorySettings.bloom';
 export { GeneralSettings } from './GeneralSettings.bloom';
 export { PersonalizationSettings } from './PersonalizationSettings.bloom';
+export { LocalModelsSettings } from './LocalModelsSettings.bloom';
