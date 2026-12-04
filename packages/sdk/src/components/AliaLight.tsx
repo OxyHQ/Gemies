@@ -412,7 +412,7 @@ export function AliaLightTrigger({
       visible,
       light: () =>
         Embed(
-          <View style={styles.lighting} pointerEvents="none" accessible={false} aria-hidden>
+          <View style={StyleSheet.absoluteFill}>
             <AliaLightSurface
               {...bounds}
               variant={variant}
@@ -466,7 +466,7 @@ export function AliaLightTrigger({
             accessibilityElementsHidden={covered}
             importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
             numberOfLines={1}
-            style={[styles.button, widthStyle, style, coverOwner === 'surface' && styles.covered]}
+            style={[widthStyle, style, coverOwner === 'surface' && styles.covered]}
             decoration={hasSurface ? render(decoration) : undefined}
           >
             {label}
@@ -477,9 +477,6 @@ export function AliaLightTrigger({
 }
 
 const styles = StyleSheet.create({
-  button: { overflow: 'visible' },
-  // Bloom's decoration slot paints independently of the label, press target and group layout.
-  lighting: { ...StyleSheet.absoluteFill, zIndex: -1 },
   legend: { width: '100%', height: '100%' },
   covered: { opacity: 0 },
 });
