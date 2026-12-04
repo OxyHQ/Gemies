@@ -1,6 +1,6 @@
 // Where the catalogue's state comes from. In the app nobody is signed in, so it is `signedOut`; with a
 // session it reads `GET /agents`. A build for screenshots swaps this file for
-// Fixtures/CatalogSource.fixture.bloom (build-android.sh --fixtures), never part of a release.
+// Fixtures/CatalogSource.fixture.bloom (build-fixtures.sh), never part of a release.
 
 func initialCatalogState() -> CatalogState { .signedOut }
 

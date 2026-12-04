@@ -8,7 +8,7 @@ name: Native purity
 # from Rust source: crates bloomc and bloom_native), plus Gradle 9.4.1, JDK 17 and the Android SDK.
 # TODO(native-ci): once oxy's android-release.yml `builder: bloom-native` runs for Gemies on seldon
 # (docs/native-migration.md, "CI"), add the step there; until then the real APK is checked by
-# running packages/native/scripts/build-android.sh and scripts/check-apk-purity.sh on a machine that
+# running `bloom build android --target native` in packages/native and scripts/check-apk-purity.sh on a machine that
 # has the toolchain, and the result is in the PR. Do not read a green run of this workflow as "the
 # native APK is pure": it says the gate itself still works.
 on:

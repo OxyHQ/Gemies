@@ -1,5 +1,8 @@
 // Settings → General (the content: the app's navigation frames it, `GeneralSettingsScreen` in the
-// app target, and the web page draws it as it is): the device's own settings (language, appearance, colour, haptics). The
+// app target, and the web page draws it as it is): the device's own settings (language, appearance,
+// colour). The haptics row is not drawn: Bloom has no `.haptics` modifier yet, so nothing could make
+// the choice take effect (docs/native-migration.md, "Huecos de Bloom"); `Preferences` keeps the
+// value. The
 // React Native app's `GeneralSettings.bloom` also draws the plan, the limits and the sign-out
 // row; those need the session and come with it (docs/native-migration.md, slice 3). This view is
 // whole without them: its state is `Preferences`, kept on the device, and it touches no network.
@@ -27,8 +30,6 @@ struct GeneralText {
   let appearanceDark: String
   let accentTitle: String
   let accentDescription: String
-  let hapticsTitle: String
-  let hapticsDescription: String
   let aboutGroup: String
   let versionTitle: String
   let websiteTitle: String
@@ -49,8 +50,6 @@ func generalText(_ locale: String) -> GeneralText {
     appearanceDark: String(localized: "settings.appearance.dark", locale: locale),
     accentTitle: String(localized: "settings.accent.title", locale: locale),
     accentDescription: String(localized: "settings.accent.description", locale: locale),
-    hapticsTitle: String(localized: "settings.haptics.title", locale: locale),
-    hapticsDescription: String(localized: "settings.haptics.description", locale: locale),
     aboutGroup: String(localized: "settings.groups.about", locale: locale),
     versionTitle: String(localized: "settings.about.version", locale: locale),
     websiteTitle: String(localized: "settings.about.website", locale: locale),
@@ -158,14 +157,6 @@ public struct GeneralSettings: View {
                 prefs.accent,
                 accentChoices(prefs.locale),
                 { value in prefs.setAccent(value) },
-              )
-              GroupedSectionItem(text.hapticsTitle)
-              .description(text.hapticsDescription)
-              .wrapControl()
-              .trailing(
-                Toggle(Binding(get: prefs.haptics, set: { on in prefs.setHaptics(on) })).label(
-                  text.hapticsTitle,
-                ),
               )
             }
             .separator(.line)

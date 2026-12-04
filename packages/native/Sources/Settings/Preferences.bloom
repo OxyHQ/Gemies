@@ -34,6 +34,33 @@ let accentPresets: [String] = [
   "mono",
 ]
 
+/// A preset's name as Bloom's `ColorPreset`. A preset cannot be made from a string, so each name
+/// the app offers is mapped here; the names of `accentPresets` are the only ones that reach it.
+func presetOf(_ name: String) -> ColorPreset {
+  switch name {
+  case "oxy":
+    .oxy
+  case "blue":
+    .blue
+  case "teal":
+    .teal
+  case "green":
+    .green
+  case "purple":
+    .purple
+  case "pink":
+    .pink
+  case "orange":
+    .orange
+  case "red":
+    .red
+  case "mono":
+    .mono
+  default:
+    .gemies
+  }
+}
+
 @Observable
 public final class Preferences {
   /// The app's one store.
@@ -62,6 +89,24 @@ public final class Preferences {
     let savedLanguage = readPreference("language")
     if let value = savedLanguage, AppLanguage(rawValue: value) != none { language = value }
     applyLanguage()
+  }
+
+  /// The app's colour recipe, what `.colorPreset` takes at the root of the app.
+  public var colorPreset: ColorPreset {
+    presetOf(accent)
+  }
+
+  /// The scheme the person pinned, or `none` to follow the device: what `.colorScope` takes at the
+  /// root of the app.
+  public var colorScope: ColorScopeMode? {
+    switch appearance {
+    case "light":
+      .light
+    case "dark":
+      .dark
+    default:
+      none
+    }
   }
 
   /// The language the app's strings are written in now: the chosen one, or the device's. A view
