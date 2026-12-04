@@ -297,6 +297,12 @@ its API, the voice and `speechLocale()`, plan and credits, what to refresh on
 `messages.saved` and at the end) and supplies the catalogue
 (`features/voice/ui/voice-labels-provider.tsx`).
 
+### A gemie's call, and hanging up
+
+A session may answer a call a gemie placed (`session.start { callId }`), and the gemie then speaks
+first. In every session the gemie says goodbye and hangs up on its own when the person wraps up.
+Both are in [Calls](./calls-api.md).
+
 ## Dictation
 
 `POST /v1/audio/transcriptions` (`routes/v1/audio.ts`, `lib/voice/transcribe.ts`):

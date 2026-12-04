@@ -120,6 +120,7 @@ import {
 import type { SkillRuntime } from './skills/runtime.js';
 import { CANVAS_TOOL, canvasTool } from './tools/canvas.js';
 import { buildAgentMemoryTool } from './agent/agent-memory-runtime.js';
+import { buildCallsTool, type LiveCall } from './calls/calls-tool.js';
 import { createGetDeviceInfoTool } from './tools/device-info.js';
 import { createAutomationTool } from './tools/automation-create.js';
 import {
@@ -177,6 +178,8 @@ export interface ForUserOptions {
   personSpeaking?: boolean;
   /** Names a public channel's own memory namespace. It carries no person's authority. */
   sharedChannelMemory?: { readonly key: string; readonly bindingId: string };
+  /** The voice call this turn is speaking in, which its `calls` tool can hang up. */
+  liveCall?: LiveCall;
   /**
    * The conversation this turn is in: a task it creates delivers each result there, so a task asked
    * for on Telegram answers on Telegram (`automation-create.ts`).
@@ -483,6 +486,7 @@ export class ToolPipeline {
       personPresent = isDirectSession,
       sharedChannelMemory,
       conversationId,
+      liveCall,
       requesterAccountId = opts.userId,
       surfaceApplicationId = null,
       nested = false,
@@ -674,6 +678,23 @@ export class ToolPipeline {
 
     // A device can only be described when the surface knows one.
     if (deviceInfo) aliaTools.getDeviceInfo = createGetDeviceInfoTool(deviceInfo);
+
+    // A gemie's calls ring the person themselves (docs/calls-api.md): only in a turn that is
+    // theirs, never one another gemie, a shared channel or somebody else is in.
+    if (
+      actsForPerson &&
+      !sharedChannelMemory &&
+      !nested &&
+      requesterAccountId === userId &&
+      grants.allows('calls')
+    ) {
+      aliaTools.calls = buildCallsTool({
+        oxyUserId: userId,
+        agent,
+        ...(conversationId ? { conversationId } : {}),
+        ...(liveCall ? { liveCall } : {}),
+      });
+    }
 
     Object.assign(aliaTools, ownMemory);
     if (ownMemory.memory && actsForPerson) {

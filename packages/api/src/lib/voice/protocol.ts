@@ -31,6 +31,9 @@
  * The SDK says "listening" only after `session.ready`, its own first captured
  * buffer and `input.ready` (ADR 0017 §4, "Honest states").
  *
+ * A gemie that is calling (docs/calls-api.md) is answered by this same opening,
+ * with the call's id in `session.start`; it then speaks first.
+ *
  * `auth` may be sent again at any time with a fresher token for the same
  * person; Alia then uses it for the tools that act with the person's bearer.
  * `appAssertion` is the `X-Oxy-App-Assertion` an HTTP request would carry: a
@@ -81,6 +84,11 @@ export type VoiceClientEvent =
       voice: ProductVoice;
       /** BCP 47, the app's language (`speech-locale.ts`). */
       locale: string;
+      /**
+       * Answer this ringing call from a gemie (docs/calls-api.md): `conversationId` and
+       * `agentId` are the call's own.
+       */
+      callId?: string;
     }
   | { type: 'session.resume'; protocol: number; voiceSessionId: string; afterSeq: number }
   /**
@@ -106,6 +114,8 @@ export const VOICE_SERVER_ERROR_CODES = [
   'plan-required',
   'credits-exhausted',
   'agent-unavailable',
+  /** The gemie's call being answered is not ringing any more, or is not this person's. */
+  'call-unavailable',
   'invalid-request',
   'resume-unavailable',
   'realtime-unavailable',
@@ -149,6 +159,8 @@ export type VoiceSessionEvent =
    */
   | { type: 'transcript.delta'; role: VoiceRole; messageId: string; itemId: string; text: string }
   | { type: 'transcript.done'; role: VoiceRole; messageId: string; itemId: string; text: string }
+  /** The gemie began to speak: the first audio of this assistant item is on its way. */
+  | { type: 'assistant.speaking'; itemId: string }
   /** No more audio will come for this assistant item. */
   | { type: 'assistant.audio_done'; itemId: string }
   /** A response ended; `itemId` is its audio item, when it spoke. */
@@ -173,7 +185,8 @@ export type VoiceSessionEvent =
       retryable: boolean;
       reference: string;
     }
-  | { type: 'session.closed'; reason: VoiceCloseReason };
+  /** `endedBy: 'gemie'`: the gemie hung up, with `reason: 'hangup'`. */
+  | { type: 'session.closed'; reason: VoiceCloseReason; endedBy?: 'gemie' };
 
 /** A session event as sent: numbered. */
 export type SequencedVoiceEvent = VoiceSessionEvent & { seq: number };
@@ -261,6 +274,11 @@ export function parseVoiceClientEvent(raw: string): VoiceClientEvent | null {
         (typeof event.agentId !== 'string' || !ID_PATTERN.test(event.agentId))
       )
         return null;
+      if (
+        event.callId !== undefined &&
+        (typeof event.callId !== 'string' || !ID_PATTERN.test(event.callId))
+      )
+        return null;
       if (!PRODUCT_VOICES.includes(event.voice as ProductVoice)) return null;
       if (typeof event.locale !== 'string' || !LOCALE_PATTERN.test(event.locale)) return null;
       return {
@@ -270,6 +288,7 @@ export function parseVoiceClientEvent(raw: string): VoiceClientEvent | null {
         ...(event.agentId === undefined ? {} : { agentId: event.agentId as string }),
         voice: event.voice as ProductVoice,
         locale: event.locale,
+        ...(event.callId === undefined ? {} : { callId: event.callId as string }),
       };
     }
     case 'session.resume':

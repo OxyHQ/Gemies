@@ -44,6 +44,7 @@ import { RiComputerLine } from '@oxy.so/bloom/icons/RiComputerLine';
 import { RiRobot2Line } from '@oxy.so/bloom/icons/RiRobot2Line';
 import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
 import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
+import { RiPhoneLine } from '@oxy.so/bloom/icons/RiPhoneLine';
 import { RiLightbulbFlashLine } from '@oxy.so/bloom/icons/RiLightbulbFlashLine';
 import { RiShapesLine } from '@oxy.so/bloom/icons/RiShapesLine';
 import { RiWindowLine } from '@oxy.so/bloom/icons/RiWindowLine';
@@ -58,7 +59,7 @@ export interface CapabilityFamily {
 }
 
 /**
- * The seven families granted whole, in the order they are shown.
+ * The eight families granted whole, in the order they are shown.
  *
  * Ordered by how much of the world the family reaches — reading the web, then
  * reading pages step by step, then what the agent produces, the
@@ -112,6 +113,12 @@ export const CAPABILITY_FAMILIES: readonly CapabilityFamily[] = [
     label: 'agents.capabilityFamily.automation.label',
     description: 'agents.capabilityFamily.automation.description',
     icon: RiTimeLine,
+  },
+  {
+    id: 'calls',
+    label: 'agents.capabilityFamily.calls.label',
+    description: 'agents.capabilityFamily.calls.description',
+    icon: RiPhoneLine,
   },
   {
     id: 'delegation',

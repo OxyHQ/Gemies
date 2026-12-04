@@ -17,6 +17,7 @@ export const VOICE_ERROR_TEXT: Readonly<Record<VoiceServerErrorCode, string>> = 
   'plan-required': 'Voice calls are part of the paid plans.',
   'credits-exhausted': "You've run out of credits for this call.",
   'agent-unavailable': 'The selected agent is unavailable.',
+  'call-unavailable': 'That call is not ringing any more.',
   'invalid-request': 'The call could not be started.',
   'resume-unavailable': 'The call could not be resumed. Start a new one.',
   'realtime-unavailable': 'Voice is not available right now. Try again in a moment.',

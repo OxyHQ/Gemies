@@ -69,6 +69,7 @@ import analyticsRouter from './routes/analytics.js';
 import webhooksRouter from './routes/webhooks.js';
 import referralsRouter from './routes/referrals.js';
 import automationsRouter from './routes/automations.js';
+import callsRouter from './routes/calls.js';
 import agentsRouter from './routes/agents.js';
 import libraryRouter from './routes/library.js';
 import suggestionsRouter from './routes/suggestions.js';
@@ -392,6 +393,7 @@ app.use('/suggestions', suggestionsRouter);
 app.use('/writing-style', writingStyleRouter);
 app.use('/notifications', notificationsRouter);
 app.use('/audit', auditRouter);
+app.use('/calls', callsRouter);
 app.use('/reports', reportsRouter);
 app.use('/internal', internalRouter);
 

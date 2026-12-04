@@ -63,6 +63,7 @@ import {
 import { startTriggerEngine, stopTriggerEngine } from './trigger-engine.js';
 import { startCreditPackSweep, stopCreditPackSweep } from './credit-packs/sweep.js';
 import { startMemoryFollowUps, stopMemoryFollowUps } from './agent/memory-follow-ups.js';
+import { startCallSweep, stopCallSweep } from './calls/sweep.js';
 
 /**
  * Start everything, without blocking the caller.
@@ -131,6 +132,9 @@ export function startBackgroundServices(): void {
   // Gemies coming back to what a person told them, when its follow-up date arrives. Runs on the
   // trigger engine's leader, so one task writes.
   startMemoryFollowUps();
+  // Gemies' calls nobody answered, or whose voice session died (docs/calls-api.md). Not
+  // leader-gated: each transition is one conditional update.
+  startCallSweep();
 }
 
 /**
@@ -164,6 +168,7 @@ export async function stopBackgroundServices(): Promise<void> {
   stopAgentRunReaper();
   stopCreditPackSweep();
   await stopMemoryFollowUps();
+  await stopCallSweep();
   await stopChannelReplyDispatcher();
   await stopEffectWorker();
   await stopUsageLimitResumeWorker();

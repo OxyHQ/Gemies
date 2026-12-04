@@ -95,6 +95,15 @@ function historySection(lines: readonly string[]): string {
   ].join('\n');
 }
 
+/** Only a call the gemie placed has this: it speaks first, and knows why it rang. */
+function outgoingCallSection(purpose: string): string {
+  return [
+    '## You are calling them',
+    'You placed this call and they have just answered. Speak first: greet them briefly and say why you called, then listen.',
+    `Why you called, as you noted it when you placed the call: ${JSON.stringify(purpose)}`,
+  ].join('\n');
+}
+
 function languageSection(language: string): string {
   return [
     '## Language',
@@ -111,12 +120,15 @@ export async function composeVoiceInstructions(input: {
   readonly base: () => Promise<string>;
   readonly history: readonly HistoryMessage[];
   readonly language: string;
+  /** Why the gemie called, when it is the gemie that placed this call. */
+  readonly callPurpose?: string;
   readonly cap?: number;
 }): Promise<string> {
   const cap = input.cap ?? MAX_INSTRUCTIONS;
   const language = languageSection(input.language);
+  const outgoing = input.callPurpose === undefined ? '' : outgoingCallSection(input.callPurpose);
   const compose = (base: string, lines: readonly string[]) =>
-    [base, historySection(lines), language].filter((part) => part !== '').join('\n\n');
+    [base, historySection(lines), outgoing, language].filter((part) => part !== '').join('\n\n');
 
   const base = await input.base();
   let budget = HISTORY_START_CHARS;
@@ -153,6 +165,10 @@ export interface VoiceTurnInput {
   readonly oxyUser: OxyUserProfile | null;
   readonly language: string;
   readonly history: readonly HistoryMessage[];
+  /** Why the gemie called, when this session answers a call it placed. */
+  readonly callPurpose?: string;
+  /** The gemie hangs this call up (its `calls` tool). */
+  readonly hangUp: () => void;
 }
 
 /** The default builder: the real prompt, memory, skills and tool pipeline. */
@@ -176,6 +192,7 @@ export async function buildVoiceTurn(input: VoiceTurnInput): Promise<VoiceTurnCo
     toolsEnabled: true,
     agent: linkedAgent,
     skills: skills ?? EMPTY_SKILL_RUNTIME,
+    liveCall: { hangUp: input.hangUp },
   });
 
   const runtime = skills ?? EMPTY_SKILL_RUNTIME;
@@ -201,6 +218,11 @@ export async function buildVoiceTurn(input: VoiceTurnInput): Promise<VoiceTurnCo
     tools: assembled.tools,
     activeToolNames: assembled.activeToolNames,
     instructions: (history) =>
-      composeVoiceInstructions({ base, history, language: input.language }),
+      composeVoiceInstructions({
+        base,
+        history,
+        language: input.language,
+        ...(input.callPurpose === undefined ? {} : { callPurpose: input.callPurpose }),
+      }),
   };
 }

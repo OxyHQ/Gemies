@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.15.0
+
+### A gemie can call
+
+A gemie's call rings as a `call` frame on the realtime connection, and is answered by opening the
+voice session with its id: `useVoiceRoom({ callId, conversationId, agentId })`. The new
+`@gemies/sdk/calls` entry carries the shared types (`CallWire`, `CallEventData`, statuses, end
+reasons and error codes). The voice protocol gains `assistant.speaking`, `endedBy: 'gemie'` on
+`session.closed` when the gemie hung up, and the `call-unavailable` error. The contract is Gemies
+`docs/calls-api.md`.
+
 ## 10.14.0
 
 ### What a coding agent's turn changed, and the way back

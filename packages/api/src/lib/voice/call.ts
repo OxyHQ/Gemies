@@ -28,6 +28,18 @@
  * (`playback.interrupted`), and Alia truncates the item there, so the model
  * remembers what was heard.
  *
+ * ## The gemie hangs up
+ *
+ * When what the person said ends in a goodbye (`end-of-call.ts`), or the gemie
+ * uses its `calls` tool, the call is ENDING: the goodbye being spoken finishes,
+ * its audio plays out, and then the call is hung up. Anything else the person
+ * says first calls it off.
+ *
+ * ## A gemie's own call
+ *
+ * A start that names a ringing call (docs/calls-api.md) claims it, speaks first
+ * and records what is said on it; the call ends with this session.
+ *
  * ## Transcripts become messages
  *
  * Each exchange is appended as it completes — the person's words (the
@@ -42,9 +54,11 @@ import type { HydratedAgent } from '../agent-identity.js';
 import type { AppendedMessage } from '../conversation-saver.js';
 import type { RealtimeServerEvent } from '@kaana.ai/contracts';
 import type { RealtimeClientEventInput, RealtimeSession } from '@kaana.ai/sdk';
+import type { CallEndReason } from '../../domain/call.js';
 import { log } from '../logger.js';
 import { rankRealtimeCandidates, type RealtimeCandidate } from '../models/voice-models.js';
 import { VoiceCreditMeter } from './credits.js';
+import { isFarewell } from './end-of-call.js';
 import {
   isModelRefusal,
   VoiceFailure,
@@ -95,6 +109,21 @@ export {
  */
 function settledByKaana(): void {}
 
+/** Why the gemie itself hangs up. */
+type GemieHangupReason = Extract<CallEndReason, 'gemie_hangup' | 'conversation_ended'>;
+
+/** How a session's close reason ends a gemie's call; a plain hang-up says who it was. */
+const CALL_END_REASON_OF_CLOSE: Readonly<
+  Record<Exclude<VoiceCloseReason, 'hangup'>, CallEndReason>
+> = {
+  'call-moved-elsewhere': 'moved_elsewhere',
+  'max-duration': 'max_duration',
+  'idle-timeout': 'idle_timeout',
+  'credits-exhausted': 'credits_exhausted',
+  error: 'error',
+  'server-shutdown': 'server_shutdown',
+};
+
 /* -------------------------------------------------------------------------- */
 /*  The call                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -139,6 +168,23 @@ export class VoiceCall {
   private responsesInFlight = 0;
   private endAfterResponse = false;
   private persisting: Promise<void> = Promise.resolve();
+  /** The gemie's call this session answered. */
+  private gemieCall: { readonly id: string; readonly purpose: string | null } | null = null;
+  /** Set once the call is ending: why, and the person's items already heard by then. */
+  private hangup: {
+    readonly reason: GemieHangupReason;
+    readonly heard: ReadonlySet<string>;
+    timer: NodeJS.Timeout | null;
+  } | null = null;
+  private hangupReason: CallEndReason | null = null;
+  private userSpeaking = false;
+  private readonly userItems = new Set<string>();
+  /** Input items whose words are not in yet. */
+  private readonly awaitingTranscript = new Set<string>();
+  /** The gemie finished an answer after the person last began to speak. */
+  private repliedSinceUser = true;
+  /** When the audio sent so far will have played on the device. */
+  private playbackEndsAt = 0;
   private readonly toolAbort = new AbortController();
 
   private durationTimer: NodeJS.Timeout | null = null;
@@ -302,6 +348,21 @@ export class VoiceCall {
       }
       const gemie = agent.agent;
       this.linkedAgent = gemie;
+      // Claimed before anything is dialled: two devices answering at once, one wins.
+      if (start.callId !== undefined) {
+        this.gemieCall = await this.env.gemieCalls.answer({
+          id: start.callId,
+          oxyUserId: this.oxyUserId,
+          agentId: gemie._id,
+          conversationId: start.conversationId,
+          voiceCallId: this.callId,
+        });
+        if (!this.gemieCall) throw new VoiceFailure('call-unavailable');
+        if (this.isClosed) {
+          await this.finishGemieCall(this.closeReason ?? 'hangup');
+          return;
+        }
+      }
 
       const kaana = this.env.kaana;
       if (!kaana) throw new VoiceFailure('realtime-unavailable');
@@ -324,7 +385,11 @@ export class VoiceCall {
         oxyUserId: this.oxyUserId,
         conversationId: start.conversationId,
         agentId: gemie._id,
-        call: { takenOver: () => this.end('call-moved-elsewhere') },
+        call: {
+          takenOver: () => this.end('call-moved-elsewhere'),
+          hangUp: (by) =>
+            this.end('hangup', undefined, by === 'gemie' ? 'gemie_hangup' : 'user_hangup'),
+        },
       });
       this.registered = true;
       if (this.isClosed) {
@@ -347,6 +412,8 @@ export class VoiceCall {
         oxyUser: inputs.oxyUser,
         language: start.locale,
         history,
+        ...(this.gemieCall ? { callPurpose: this.gemieCall.purpose ?? '' } : {}),
+        hangUp: () => this.armHangup('gemie_hangup'),
       });
       if (this.isClosed) return;
       await this.connect(candidates, history);
@@ -517,11 +584,19 @@ export class VoiceCall {
       case 'input_audio.speech_started':
         this.activity();
         this.userEntry(event.itemId);
+        this.heardPerson(event.itemId);
+        this.userSpeaking = true;
+        this.repliedSinceUser = false;
+        // The device flushes what it had not played.
+        this.playbackEndsAt = Math.min(this.playbackEndsAt, this.now());
+        this.settleHangup();
         this.emit({ type: 'user.speech_started', itemId: event.itemId });
         return;
       case 'input_audio.speech_stopped':
         this.activity();
         this.userEntry(event.itemId);
+        this.userSpeaking = false;
+        this.settleHangup();
         this.emit({ type: 'user.speech_stopped', itemId: event.itemId });
         return;
       case 'input_audio.committed':
@@ -561,6 +636,7 @@ export class VoiceCall {
             text: event.transcript,
           });
           this.flushLedger(false);
+          this.onPersonSaid(event.itemId, event.transcript);
           return;
         }
         const turn = this.openTurn();
@@ -583,6 +659,7 @@ export class VoiceCall {
           pending: [],
           audioItem: null,
         });
+        this.settleHangup();
         return;
       }
       case 'output_audio.delta': {
@@ -592,6 +669,10 @@ export class VoiceCall {
           response.turn.audioItems.add(event.itemId);
         }
         const pcm = Buffer.from(event.data, 'base64');
+        if (!this.audioBytes.has(event.itemId))
+          this.emit({ type: 'assistant.speaking', itemId: event.itemId });
+        this.playbackEndsAt =
+          Math.max(this.playbackEndsAt, this.now()) + pcm.byteLength / VOICE_BYTES_PER_MS;
         this.audioBytes.set(
           event.itemId,
           (this.audioBytes.get(event.itemId) ?? 0) + pcm.byteLength,
@@ -658,6 +739,8 @@ export class VoiceCall {
     });
     if (first) this.startTimers();
     this.activity();
+    // A call the gemie placed: it speaks first, as whoever calls does.
+    if (first && this.gemieCall) this.command({ type: 'response.create' });
   }
 
   private onUpstreamClosed(
@@ -769,6 +852,9 @@ export class VoiceCall {
     const continues =
       response !== undefined && response.toolCalls > 0 && event.status === 'completed';
     if (!continues) this.closeOpenTurn(event.status);
+    if (!continues && event.status === 'completed' && response?.audioItem)
+      this.repliedSinceUser = true;
+    this.settleHangup();
     void (async () => {
       if (continues && response) {
         await Promise.all(response.pending);
@@ -789,6 +875,67 @@ export class VoiceCall {
       if (this.endAfterResponse && this.responsesInFlight === 0 && !this.isClosed)
         await this.end('credits-exhausted', new VoiceFailure('credits-exhausted'));
     })();
+  }
+
+  /* ------------------------------ hanging up ------------------------------ */
+
+  private heardPerson(itemId: string): void {
+    this.userItems.add(itemId);
+    this.awaitingTranscript.add(itemId);
+  }
+
+  /** The person's words are in: a goodbye starts the ending, anything else calls it off. */
+  private onPersonSaid(itemId: string, text: string): void {
+    this.userItems.add(itemId);
+    this.awaitingTranscript.delete(itemId);
+    this.userSpeaking = false;
+    const names = [this.linkedAgent?.name ?? '', this.linkedAgent?.handle ?? ''];
+    if (isFarewell(text, names)) {
+      this.armHangup('conversation_ended');
+    } else if (this.hangup && text.trim() !== '' && !this.hangup.heard.has(itemId)) {
+      // Said after the ending began: they are not done after all.
+      if (this.hangup.timer) clearTimeout(this.hangup.timer);
+      this.hangup = null;
+      return;
+    }
+    this.settleHangup();
+  }
+
+  /** The call is to end once the goodbye has been said and heard. */
+  private armHangup(reason: GemieHangupReason): void {
+    if (this.isClosed || this.hangup) return;
+    // The tool's own turn still has its answer to give.
+    if (reason === 'gemie_hangup') this.repliedSinceUser = false;
+    this.hangup = { reason, heard: new Set(this.userItems), timer: null };
+    this.settleHangup();
+  }
+
+  /** Schedule the hang-up from what is known now; called again whenever that changes. */
+  private settleHangup(): void {
+    const hangup = this.hangup;
+    if (!hangup || this.isClosed) return;
+    if (hangup.timer) clearTimeout(hangup.timer);
+    hangup.timer = null;
+    // Never over their voice.
+    if (this.userSpeaking) return;
+    const said =
+      this.repliedSinceUser && this.responsesInFlight === 0 && this.awaitingTranscript.size === 0;
+    const wait = said
+      ? Math.max(0, this.playbackEndsAt - this.now()) + this.limits.hangupGraceMs
+      : this.limits.goodbyeWaitMs;
+    hangup.timer = setTimeout(() => void this.end('hangup', undefined, hangup.reason), wait);
+    hangup.timer.unref?.();
+  }
+
+  private async finishGemieCall(reason: VoiceCloseReason): Promise<void> {
+    if (!this.gemieCall) return;
+    const why =
+      reason === 'hangup' ? (this.hangupReason ?? 'user_hangup') : CALL_END_REASON_OF_CLOSE[reason];
+    await this.env.gemieCalls
+      .finish(this.gemieCall.id, reason === 'error' ? 'failed' : 'ended', why)
+      .catch((error: unknown) =>
+        log.voice.warn({ err: error, callId: this.callId }, 'Gemie call not ended'),
+      );
   }
 
   /* -------------------------------- ledger -------------------------------- */
@@ -921,6 +1068,25 @@ export class VoiceCall {
     const firstUser = batch.find((message) => message.role === 'user')?.content ?? '';
     const titleNow = this.firstPersist && this.historyWasEmpty && firstUser !== '';
     if (firstUser !== '') this.firstPersist = false;
+    const gemieCall = this.gemieCall;
+    if (gemieCall) {
+      const entries = batch.flatMap((message) =>
+        typeof message.content === 'string' && message.content !== ''
+          ? [
+              {
+                id: message.id,
+                speaker: message.role === 'user' ? ('user' as const) : ('gemie' as const),
+                text: message.content,
+              },
+            ]
+          : [],
+      );
+      this.persisting = this.persisting
+        .then(() => this.env.gemieCalls.record(gemieCall.id, entries))
+        .catch((error: unknown) => {
+          log.voice.warn({ err: error, callId: this.callId }, 'Call transcript not stored');
+        });
+    }
     this.persisting = this.persisting
       .then(async () => {
         await this.env.persist({
@@ -993,11 +1159,16 @@ export class VoiceCall {
 
   /* --------------------------------- ending -------------------------------- */
 
-  /** End the call once, for one reason; every path ends here. */
-  end(reason: VoiceCloseReason, failure?: VoiceFailure): Promise<void> {
+  /**
+   * End the call once, for one reason; every path ends here. `why` names who
+   * hung up, for a `hangup` that was not the device's own.
+   */
+  end(reason: VoiceCloseReason, failure?: VoiceFailure, why?: CallEndReason): Promise<void> {
     if (this.ending) return this.ending;
     this.state = 'closing';
     this.closeReason = reason;
+    this.hangupReason = why ?? null;
+    if (this.hangup?.timer) clearTimeout(this.hangup.timer);
     this.failure = failure ?? null;
     this.ending = (async () => {
       for (const timer of [this.durationTimer, this.warningTimer, this.idleTimer, this.graceTimer])
@@ -1043,8 +1214,15 @@ export class VoiceCall {
       }
       if (this.registered && reason !== 'call-moved-elsewhere')
         await this.env.finishCall(this.callId, END_REASON[reason]);
+      await this.finishGemieCall(reason);
 
-      this.emit({ type: 'session.closed', reason });
+      this.emit({
+        type: 'session.closed',
+        reason,
+        ...(why === 'gemie_hangup' || why === 'conversation_ended'
+          ? { endedBy: 'gemie' as const }
+          : {}),
+      });
       this.state = 'closed';
       this.sink?.close();
       this.sink = null;

@@ -6,6 +6,7 @@
  * Pure data: no React, no socket, so a test on either side can import it.
  */
 
+import type { CallEventData } from '../calls';
 import type { Message } from '../runtime/types';
 
 /** The one server → client event. */
@@ -32,6 +33,7 @@ export const REALTIME_DURABLE_TYPES = [
   'notification',
   'connections',
   'collections',
+  'call',
 ] as const;
 
 /** Signals: only true while they happen, never replayed. */
@@ -143,6 +145,8 @@ export interface RealtimeData {
   notification: { readonly notification: Record<string, unknown> & { readonly id: string } };
   connections: Record<string, never>;
   collections: CollectionsSnapshotWire;
+  /** A gemie's call rang, was answered or declined, or ended (`@gemies/sdk/calls`). */
+  call: CallEventData;
   activity: RealtimeActivity;
   room: {
     readonly conversationId: string;
