@@ -1,0 +1,5 @@
+# Native libraries a Gemies native (Bloom/Compose) APK may carry, by file name, any ABI.
+# One per line: `libname.so  # why it is there`. scripts/check-apk-purity.sh fails on any other
+# lib/<abi>/*.so, so adding a line is a reviewed decision. Nothing here may be a JavaScript
+# engine, React Native or Expo library: those fail the gate before this list is read.
+libandroidx.graphics.path.so  # androidx.graphics:graphics-path, pulled in by Compose UI (path math for Canvas); C++ with no JS
