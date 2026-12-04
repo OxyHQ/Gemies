@@ -4,6 +4,7 @@ let package = Package(
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [
     .module("ComposerSuggestions", native: .island),
+    .module("WelcomeDeck"),
     .module("MessageBubbleGroup"),
     .module("ChatTimeline"),
     .module("ExchangePresentation"),

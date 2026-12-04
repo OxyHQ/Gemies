@@ -118,14 +118,25 @@ function drawsFrame(file: string): boolean {
   memo.set(file, false); // a cycle draws nothing new
   const source = read(file);
   const imports = importedNames(source);
-  const result = [...renderedTags(source)].some((tag) => {
-    if (tag === FRAME) return true;
-    const specifier = imports.get(tag);
+  function importedFrame(tag: string, specifier: string | undefined) {
     if (specifier === undefined) return false;
     if (specifier.startsWith('@gemies/sdk')) return SDK_FRAMES.has(tag);
     const local = resolveLocal(file, specifier);
     return local !== undefined && drawsFrame(local);
-  });
+  }
+  const rendersFrame = [...renderedTags(source)].some(
+    (tag) => tag === FRAME || importedFrame(tag, imports.get(tag)),
+  );
+  // File-based routes can forward their default component directly to a feature module.
+  const forwardsFrame = [
+    ...source.matchAll(/export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g),
+  ].some(([, bindings, specifier]) =>
+    bindings?.split(',').some((binding) => {
+      const name = /^\s*(\w+)\s+as\s+default\s*$/.exec(binding)?.[1];
+      return name !== undefined && importedFrame(name, specifier);
+    }),
+  );
+  const result = rendersFrame || forwardsFrame;
   memo.set(file, result);
   return result;
 }

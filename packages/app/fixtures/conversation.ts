@@ -138,12 +138,12 @@ function sources(rand: () => number, count: number) {
 }
 
 /** The kinds of assistant turn the thread cycles through. */
-type TurnKind = 'prose' | 'code' | 'search' | 'research' | 'weather' | 'market';
+type TurnKind = 'prose' | 'code' | 'search' | 'research' | 'weather' | 'market' | 'question';
 const KINDS: TurnKind[] = [
   'prose',
   'code',
   'search',
-  'prose',
+  'question',
   'research',
   'weather',
   'code',
@@ -153,6 +153,29 @@ const KINDS: TurnKind[] = [
 function assistantTurn(rand: () => number, turn: number, id: string, createdAt: string): Message {
   const kind = KINDS[turn % KINDS.length];
   const base = { id, role: 'assistant' as const, createdAt };
+  if (kind === 'question') {
+    return {
+      ...base,
+      content: 'I can put the findings together.',
+      toolInvocations: [
+        {
+          toolCallId: `${id}-question`,
+          toolName: 'askUserQuestion',
+          state: 'result',
+          args: {
+            questions: [
+              {
+                question:
+                  'Would you like the findings as a short list or as a table you can share with the team?',
+                options: [{ label: 'A short list' }, { label: 'A table' }],
+              },
+            ],
+          },
+          result: {},
+        },
+      ],
+    };
+  }
   if (kind === 'code') {
     const [lang, lines] = CODE[turn % CODE.length];
     return {
@@ -307,7 +330,10 @@ export function fixtureConversation(id: string): FixtureConversation {
     const turn = Math.floor(i / 2);
     const msgId = `${id}-m${i}`;
     if (i % 2 === 0) {
-      const text = `${TOPICS[turn % TOPICS.length]} ${sentence(rand, 3, 10)}`;
+      const text =
+        KINDS[(turn - 1) % KINDS.length] === 'question'
+          ? 'A short list, please.'
+          : `${TOPICS[turn % TOPICS.length]} ${sentence(rand, 3, 10)}`;
       messages.push({
         id: msgId,
         role: 'user',

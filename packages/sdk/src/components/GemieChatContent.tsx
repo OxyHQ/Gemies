@@ -642,7 +642,15 @@ function GemieConversationView({
         paused={ambientPaused}
       />
     ),
-    [layout, wave.waveAmplitude, wave.agentState, wave.mode, ambientIntensity, isDarkMode, ambientPaused],
+    [
+      layout,
+      wave.waveAmplitude,
+      wave.agentState,
+      wave.mode,
+      ambientIntensity,
+      isDarkMode,
+      ambientPaused,
+    ],
   );
 
   // ── The greeting of an empty chat ──

@@ -25,7 +25,12 @@ const hash = createHash('sha256')
 const hostSpec = 'BloomIslandViewNativeComponent.ts';
 // Package.bloom is the mobile app's adoption manifest. Only stage surfaces supported in this binary.
 const inputs = new Map([['Package.bloom', path.resolve(root, '../gemies-bloom/Package.bloom')]]);
-for (const name of ['MemorySettings', 'ProactiveSettings', 'PersonalizationSettings', 'GeneralSettings']) {
+for (const name of [
+  'MemorySettings',
+  'ProactiveSettings',
+  'PersonalizationSettings',
+  'GeneralSettings',
+]) {
   inputs.set(
     `Sources/${name}/${name}.bloom`,
     path.resolve(root, `../../src/features/settings/ui/${name}.bloom`),
@@ -39,6 +44,8 @@ for (const name of ['DevicesOverview', 'DeviceDetails']) {
 }
 const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
+  path.join(sdk, 'bloom/Sources/WelcomeDeck'),
+  path.join(sdk, 'bloom/Sources/Questions'),
   path.join(sdk, 'bloom/Sources/GemieCallBody'),
   path.join(sdk, 'bloom/Sources/ExchangePresentation'),
   path.join(sdk, 'bloom/Sources/ChatAttachments'),

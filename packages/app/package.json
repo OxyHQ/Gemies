@@ -37,7 +37,6 @@
     "@oxy.so/bloom": "24.3.0",
     "@oxy.so/bloom-language": "2.14.0",
     "@oxy.so/bloom-data": "0.1.2",
-    "@oxy.so/bloom-lens": "1.3.0",
     "@oxy.so/contracts": "7.17.0",
     "@oxy.so/core": "7.74.1",
     "@oxy.so/expo-splash": "^1.1.0",

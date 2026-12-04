@@ -6,6 +6,7 @@ import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
 import { Divider } from '@oxy.so/bloom/divider';
 import { UnreadSeparator } from '@oxy.so/bloom/message-bubble';
 import { ThreadSkeleton } from './ThreadSkeleton';
+import { ExchangeRowRenderer } from './ExchangeRowSurface';
 import { threadReadingColumn } from './thread-reading-layout';
 import { useReplyTarget } from './useReplyTarget';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
@@ -17,6 +18,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useContext,
   useRef,
   useState,
 } from 'react';
@@ -207,6 +209,7 @@ export const GemieThread = memo(function GemieThread({
   readOnly = false,
 }: GemieThreadProps) {
   const { t } = useLabels();
+  const renderExchangeRow = useContext(ExchangeRowRenderer);
   const callActive = call !== undefined;
   const voiceThinking = call?.agentState === 'thinking';
   const { messages: pastMessages, loading: loadingHistory = false, loadMore } = historyProps ?? {};
@@ -449,6 +452,7 @@ export const GemieThread = memo(function GemieThread({
       !firstUnread &&
       !actionApprovals?.entries.some((entry) => entry.messageId === previous?.id) &&
       continuesMessageAuthor(previous, message, defaultAuthor);
+    const exchangeRow = renderExchangeRow?.(message, continuesAuthor);
     return (
       <Fragment key={message.id || `row-${index}`}>
         {newStretch || dayLabel !== undefined || firstUnread ? (
@@ -458,37 +462,41 @@ export const GemieThread = memo(function GemieThread({
             {firstUnread ? <UnreadSeparator label={t('chat.newMessages')} /> : null}
           </View>
         ) : null}
-        <ThreadRow
-          message={message}
-          // Only a message that arrived while this conversation was open animates in; none of the
-          // history ever does.
-          isNew={!fromHistory && arrived.has(message.id)}
-          isLastReply={isLastReply}
-          // Only the last reply reads it: handing it to every row would re-render the whole thread
-          // when a turn starts and when it ends.
-          isLoading={isLastReply ? isLoading : false}
-          conversationId={conversationOf(index)}
-          onLayout={index === focusIndex ? handleFocusLayout : undefined}
-          registerRow={registerRow}
-          highlighted={message.id === highlightedId}
-          actions={actions}
-          defaultAuthor={defaultAuthor}
-          continuesAuthor={continuesAuthor}
-          presentedArrivals={presentedArrivals}
-          canReply={!callActive && conversationOf(index) === conversationId}
-          canOpenReply={message.replyTo !== undefined && messageIds.has(message.replyTo.messageId)}
-          {...targetProps(message.id)}
-          readAloudState={readAloud.stateOf(message.id)}
-          readAloudBlocked={readAloud.blocked}
-          onRegenerate={canRegenerate(message, index) ? onRegenerate : undefined}
-          // A question of an earlier conversation is not in the list an edit cuts, so the "edit"
-          // would silently become a new turn.
-          onStartEdit={
-            message.role === 'user' && !fromHistory && !callActive ? onStartEdit : undefined
-          }
-          workStartedAt={timing.startedAt}
-          workEndedAt={timing.endedAt}
-        />
+        {exchangeRow ?? (
+          <ThreadRow
+            message={message}
+            // Only a message that arrived while this conversation was open animates in; none of the
+            // history ever does.
+            isNew={!fromHistory && arrived.has(message.id)}
+            isLastReply={isLastReply}
+            // Only the last reply reads it: handing it to every row would re-render the whole thread
+            // when a turn starts and when it ends.
+            isLoading={isLastReply ? isLoading : false}
+            conversationId={conversationOf(index)}
+            onLayout={index === focusIndex ? handleFocusLayout : undefined}
+            registerRow={registerRow}
+            highlighted={message.id === highlightedId}
+            actions={actions}
+            defaultAuthor={defaultAuthor}
+            continuesAuthor={continuesAuthor}
+            presentedArrivals={presentedArrivals}
+            canReply={!callActive && conversationOf(index) === conversationId}
+            canOpenReply={
+              message.replyTo !== undefined && messageIds.has(message.replyTo.messageId)
+            }
+            {...targetProps(message.id)}
+            readAloudState={readAloud.stateOf(message.id)}
+            readAloudBlocked={readAloud.blocked}
+            onRegenerate={canRegenerate(message, index) ? onRegenerate : undefined}
+            // A question of an earlier conversation is not in the list an edit cuts, so the "edit"
+            // would silently become a new turn.
+            onStartEdit={
+              message.role === 'user' && !fromHistory && !callActive ? onStartEdit : undefined
+            }
+            workStartedAt={timing.startedAt}
+            workEndedAt={timing.endedAt}
+          />
+        )}
         {actionApprovals?.entries
           .filter((entry) => entry.messageId === message.id)
           .map(renderApproval)}

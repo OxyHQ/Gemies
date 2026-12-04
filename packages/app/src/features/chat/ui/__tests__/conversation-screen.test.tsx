@@ -148,7 +148,10 @@ vi.mock('@/features/chat/runtime/use-suggestions', () => ({
   }),
   useRecordSuggestionUsage: () => ({ mutate: vi.fn() }),
 }));
-vi.mock('@/features/chat/ui/alia-welcome', () => ({ renderAliaWelcome: () => null }));
+vi.mock('@/features/chat/ui/alia-welcome', () => ({
+  renderAliaWelcome: () => null,
+  AliaWelcomeHeader: () => null,
+}));
 vi.mock('@/features/chat/ui/chat-workspace', async () => {
   const ReactModule = await import('react');
   return {
@@ -423,7 +426,7 @@ describe('the breadcrumb', () => {
     expect(headerOf(chat)).toBeDefined();
     expect(content().chrome(chat).voiceInHeader).toBe(true);
     mount();
-    expect(headerOf({ hasMessages: false })).toBeUndefined();
+    expect(headerOf({ hasMessages: false })?.props).toMatchObject({ reading: false });
     expect(content().chrome({ hasMessages: false }).voiceInHeader).toBe(false);
   });
 

@@ -41,6 +41,7 @@ import { TurnMenu } from './TurnMenu';
 import { ReplyTargetMarker } from './ReplyTargetMarker';
 
 type Glyph = (props: { width?: number; height?: number; fill?: string }) => ReactNode;
+const TOUCH_ACTION_SIZE = 44;
 
 /**
  * One turn as a chat bubble, built after the bubbles of the agent chat this thread is modelled on.
@@ -114,10 +115,18 @@ export function ChatBubble({
   const CheckIcon = checked ? RiCheckboxCircleFill : RiCheckboxBlankCircleLine;
   const { state: hovered, onIn, onOut } = useInteractionState();
   const [pinned, setPinned] = useState(false);
-  const [lineFitWidth, setLineFitWidth] = useState(0);
+  const [rowSize, setRowSize] = useState({ width: 0, clearance: 0 });
   const measureTurn = useCallback((event: LayoutChangeEvent) => {
-    setLineFitWidth(event.nativeEvent.layout.width);
+    const { width, height } = event.nativeEvent.layout;
+    const clearance =
+      Platform.OS === 'web' ? 0 : Math.max(0, ((height ?? 0) - TOUCH_ACTION_SIZE) / 2);
+    setRowSize((previous) =>
+      previous.width === width && previous.clearance === clearance
+        ? previous
+        : { width, clearance },
+    );
   }, []);
+  const lineFitWidth = rowSize.width;
   const mine = side === 'user';
   const mediaOnly = mine && media != null && plainText === '';
   const touch = useTouchInput();
@@ -161,6 +170,7 @@ export function ChatBubble({
       >
         {touch ? (
           <MessageContextMenu
+            anchorClearance={{ above: rowSize.clearance, below: rowSize.clearance }}
             label={t('chat.turnActions')}
             open={pinned}
             onOpenChange={setPinned}
@@ -275,6 +285,7 @@ export function ChatBubble({
                 <View style={styles.bubble}>{media}</View>
               ) : mine || emojiText !== undefined ? (
                 <MessageBubble
+                  material
                   direction={mine ? 'outgoing' : 'incoming'}
                   text={emojiText}
                   reactions={messageReactions}
@@ -418,7 +429,7 @@ const styles = StyleSheet.create({
   selectionCheck: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   messageColumn: { flex: 1, minWidth: 0 },
   icons: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  touchTarget: { width: 44, height: 44 },
+  touchTarget: { width: TOUCH_ACTION_SIZE, height: TOUCH_ACTION_SIZE },
   turn: { width: '100%' },
   separated: { paddingTop: 16 },
   continuation: { paddingTop: 4 },

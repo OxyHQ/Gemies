@@ -12,3 +12,12 @@ public struct AskedQuestionLines: View {
     .margin(.vertical, .sm)
   }
 }
+
+/// Entry point for the app's read-only question history.
+public struct Questions: View {
+  let labels: [String]
+
+  var body: some View {
+    AskedQuestionLines(labels: labels)
+  }
+}

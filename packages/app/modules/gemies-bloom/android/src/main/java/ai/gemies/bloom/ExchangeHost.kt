@@ -51,6 +51,7 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
     var selected by mutableStateOf(emptySet<String>())
     var labels by mutableStateOf(ExchangeLabels("", "", "", ""))
     var oldestPageKey by mutableStateOf<String?>(null)
+    var handlesMessageMenu by mutableStateOf(false)
     var canOpenAuthor by mutableStateOf(false)
     var still by mutableStateOf(false)
     var dark by mutableStateOf(false)
@@ -58,13 +59,31 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
     var initial: ReadingPosition? = null
     private var portraits by mutableStateOf(emptyMap<String, Portrait>())
 
-    private fun emit(name: String, id: String = "", position: ReadingPosition? = null) {
+    private fun emit(
+        name: String,
+        id: String = "",
+        position: ReadingPosition? = null,
+        anchor: ExchangeMenuAnchor? = null,
+    ) {
         if (!react.hasActiveReactInstance()) return
         val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(react, this.id) ?: return
         val data =
             Arguments.createMap().apply {
                 putString("name", name)
                 putString("id", id)
+                anchor?.let {
+                    putMap(
+                        "anchor",
+                        Arguments.createMap().apply {
+                            putDouble("x", it.button.left.toDouble())
+                            putDouble("y", it.button.top.toDouble())
+                            putDouble("width", it.button.width.toDouble())
+                            putDouble("height", it.button.height.toDouble())
+                            putDouble("above", it.above.toDouble())
+                            putDouble("below", it.below.toDouble())
+                        },
+                    )
+                }
                 position?.let {
                     putInt("offset", it.offset)
                     putBoolean("atEnd", it.atEnd)
@@ -202,13 +221,18 @@ internal class ExchangeHost(private val react: ThemedReactContext) : GemieCompos
                 modifier = Modifier.fillMaxSize(),
                 oldestPageKey = oldestPageKey,
                 onOlder = { emit("older", it) },
+                onActions =
+                    if (handlesMessageMenu) { id, anchor -> emit("actions", id, anchor = anchor) }
+                    else null,
             )
         }
     }
 }
 
 internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
-    companion object { const val NAME = "GemiesExchangeViewport" }
+    companion object {
+        const val NAME = "GemiesExchangeViewport"
+    }
 
     override fun getName() = NAME
 
@@ -216,6 +240,14 @@ internal class ExchangeHostManager : SimpleViewManager<ExchangeHost>() {
 
     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
         mutableMapOf("topExchangeIntent" to mapOf("registrationName" to "onExchangeIntent"))
+
+    override fun getExportedViewConstants(): MutableMap<String, Any> =
+        mutableMapOf("anchoredMenuVersion" to 1)
+
+    @ReactProp(name = "handlesMessageMenu")
+    fun handlesMessageMenu(view: ExchangeHost, enabled: Boolean) {
+        view.handlesMessageMenu = enabled
+    }
 
     @ReactProp(name = "rows")
     fun rows(view: ExchangeHost, value: ReadableArray?) {

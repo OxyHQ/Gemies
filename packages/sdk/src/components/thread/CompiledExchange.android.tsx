@@ -1,4 +1,10 @@
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@oxy.so/bloom/dropdown-menu';
+import {
   loadNativeAvatarRest,
   type NativeAvatarRest,
   type NativeVectorLoop,
@@ -20,6 +26,7 @@ import {
   type NativeSyntheticEvent,
   requireNativeComponent,
   UIManager,
+  View,
   type ViewProps,
 } from 'react-native';
 import { copyText } from '../../lib/clipboard';
@@ -36,12 +43,21 @@ interface Position {
   offset: number;
   atEnd: boolean;
 }
-type Intent = { name: string; id: string } & Partial<Position>;
+interface Anchor {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  above?: number;
+  below?: number;
+}
+type Intent = { name: string; id: string; anchor?: Anchor } & Partial<Position>;
 interface HostProps extends ViewProps {
   rows: readonly ExchangeRowData[];
   portraits: Record<string, Omit<NativeAvatarRest, 'loadLoop'>>;
   labels: Record<'actions' | 'copy' | 'select' | 'preview', string>;
   selectedIds: string[];
+  handlesMessageMenu?: boolean;
   canOpenAuthor: boolean;
   reducedMotion: boolean;
   dark: boolean;
@@ -55,6 +71,12 @@ type ExchangeHostComponent = ReturnType<typeof requireNativeComponent<HostProps>
 const Viewport = UIManager.hasViewManagerConfig('GemiesExchangeViewport')
   ? requireNativeComponent<HostProps>('GemiesExchangeViewport')
   : null;
+const viewportConfig = Viewport
+  ? (UIManager.getViewManagerConfig('GemiesExchangeViewport') as {
+      Constants?: { anchoredMenuVersion?: number };
+    })
+  : undefined;
+const supportsAnchoredMenu = viewportConfig?.Constants?.anchoredMenuVersion === 1;
 
 export function NativeExchangeThread(props: GemieThreadProps) {
   if (
@@ -85,6 +107,9 @@ function CompiledExchange({
   const openAuthor = onOpenDirectChat ?? host.openDirectChat;
   const selection = useMessageSelectionContext();
   const [fallback, setFallback] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; anchor: Anchor; sequence: number }>();
+  const [openSequence, setOpenSequence] = useState<number>();
+  const request = useRef(0);
   const view = useRef<ComponentRef<typeof Viewport>>(null);
   const position = useRef<(Position & { messageId: string }) | undefined>(undefined);
   const jobs = useRef(new Map<string, AbortController>()).current;
@@ -189,6 +214,13 @@ function CompiledExchange({
         return;
       }
       const part = data?.parts.get(id);
+      if (part && name === 'actions' && event.anchor) {
+        const { x, y, width, height } = event.anchor;
+        if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0) {
+          setMenu({ id, anchor: event.anchor, sequence: ++request.current });
+        }
+        return;
+      }
       if (
         part &&
         name === 'position' &&
@@ -258,22 +290,67 @@ function CompiledExchange({
   // prior viewport stays mounted and keeps its scroll state until that author is ready.
   const visibleRows = ready ? data.rows : lastReadyRows.current;
   if (!visibleRows.length) return <GemieThread {...props} messages={[]} conversationLoading />;
+  const menuPart = menu && data.parts.get(menu.id);
+  const menuCopy = menu && data.copyByRow.get(menu.id);
   const viewport = (
-    <Viewport
-      ref={view}
-      style={{ flex: 1 }}
-      rows={visibleRows}
-      portraits={portraits}
-      selectedIds={selectedIds}
-      labels={labels}
-      reducedMotion={motion}
-      canOpenAuthor={!!openAuthor}
-      dark={isDark}
-      themeColors={themeColors}
-      initialPosition={position.current}
-      oldestPageKey={boundary}
-      onExchangeIntent={intent}
-    />
+    <View style={{ flex: 1 }}>
+      <Viewport
+        ref={view}
+        style={{ flex: 1 }}
+        rows={visibleRows}
+        portraits={portraits}
+        selectedIds={selectedIds}
+        labels={labels}
+        {...(supportsAnchoredMenu ? { handlesMessageMenu: true } : {})}
+        reducedMotion={motion}
+        canOpenAuthor={!!openAuthor}
+        dark={isDark}
+        themeColors={themeColors}
+        initialPosition={position.current}
+        oldestPageKey={boundary}
+        onExchangeIntent={intent}
+      />
+      {menu && menuPart ? (
+        <DropdownMenu
+          open={openSequence === menu.sequence}
+          onOpenChange={(open) => setOpenSequence(open ? menu.sequence : undefined)}
+        >
+          <View
+            key={menu.sequence}
+            collapsable={false}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              position: 'absolute',
+              left: menu.anchor.x,
+              top: menu.anchor.y,
+              width: menu.anchor.width,
+              height: menu.anchor.height,
+            }}
+            onLayout={() => {
+              if (request.current === menu.sequence) setOpenSequence(menu.sequence);
+            }}
+          >
+            <DropdownMenuTrigger restoreFocus={false} label={labels.actions} asChild>
+              <View style={{ width: menu.anchor.width, height: menu.anchor.height }} />
+            </DropdownMenuTrigger>
+          </View>
+          <DropdownMenuContent
+            nativeFallback="anchored"
+            anchorClearance={{ above: menu.anchor.above ?? 0, below: menu.anchor.below ?? 0 }}
+          >
+            {menuCopy ? (
+              <DropdownMenuItem onPress={() => void copyText(menuCopy, t)}>
+                {labels.copy}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem onPress={() => selection.toggle(menuPart)}>
+              {labels.select}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </View>
   );
   // Match AiChatThread's surface ownership when embedded in an app panel or opened standalone.
   return screen ? (

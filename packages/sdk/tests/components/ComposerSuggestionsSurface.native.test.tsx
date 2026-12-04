@@ -42,6 +42,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('@oxy.so/bloom/theme', () => ({
+  useColorTokens: () => ({ mutedForeground: '#555555' }),
   useTheme: () => ({ isDark: false, colors: { primary: '#333333', text: '#111111' } }),
 }));
 vi.mock('@oxy.so/bloom/styles', () => ({
@@ -50,6 +51,10 @@ vi.mock('@oxy.so/bloom/styles', () => ({
 }));
 vi.mock('../../src/components/ComposerSuggestionsFallback', () => ({
   ComposerSuggestionsFallback: () => createElement('MeasuredList'),
+}));
+
+vi.mock('../../src/components/AskedQuestionsFallback', () => ({
+  AskedQuestions: () => createElement('LegacyQuestionLines'),
 }));
 
 const rows = [{ id: 'draft-"1"', before: 'Plan ', match: 'a trip', after: '', selected: true }];
@@ -131,6 +136,37 @@ it.each(['ios', 'android'])(
     screen.measureVersion = 1;
     expect(getGemiesBloomIsland('MemorySettings', { measureContent: true })).toBeTruthy();
     expect(getGemiesBloomIsland('NotInstalled', { measureContent: true })).toBeNull();
+  },
+);
+
+it.each(['android', 'ios'])(
+  'sizes the compiled %s question history to wrapped text',
+  async (platform) => {
+    screen.platform = platform;
+    screen.measureVersion = 1;
+    screen.islands = ['Questions'];
+    const { AskedQuestions } = await import('../../src/components/AskedQuestions.native');
+    const labels = ['A long question?', 'A long question?'];
+    const questions = labels.map((question) => ({ question, options: [], multiSelect: false }));
+    act(() => {
+      renderer = create(<AskedQuestions questions={questions} />);
+    });
+    const view = renderer!.root.findByType('BloomIsland' as never);
+    expect(JSON.parse(view.props.props)).toEqual({ labels });
+    expect(JSON.parse(view.props.themeColors).mutedForeground).toBe('#555555');
+    act(() => {
+      view.props.onIslandContentSizeChange({ nativeEvent: { width: 220, height: 88 } });
+    });
+    expect(view.props.style.height).toBe(88);
+    act(() => {
+      view.props.onIslandContentSizeChange({ nativeEvent: { width: 0, height: 0 } });
+    });
+    expect(view.props.style.height).toBe(88);
+    screen.islands = [];
+    act(() => {
+      renderer!.update(<AskedQuestions questions={questions} />);
+    });
+    expect(renderer!.root.findByType('LegacyQuestionLines' as never)).toBeTruthy();
   },
 );
 

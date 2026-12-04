@@ -31,7 +31,7 @@ import {
   useWelcomeSuggestions,
 } from '@/features/chat/runtime/use-suggestions';
 import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
-import { renderAliaWelcome } from './alia-welcome';
+import { AliaWelcomeHeader, renderAliaWelcome } from './alia-welcome';
 import { useComposerMenu } from '@/features/chat/ui/composer/use-alia-composer';
 import { useModeSelection } from '@/features/chat/ui/composer/power-level-options';
 import { ConversationActions } from '@/features/chat/ui/conversation-actions';
@@ -145,6 +145,11 @@ export const ConversationScreen = ({
 
   // ── Suggestions over the composer ──
   const [suggestionQuery, setSuggestionQuery] = useState('');
+  const [readingWelcome, setReadingWelcome] = useState(false);
+  const renderWelcome = useCallback(
+    (insertDraft: (text: string) => void) => renderAliaWelcome(insertDraft, setReadingWelcome),
+    [],
+  );
   const showAliaWelcome = group === undefined && !isGemieCall(agentId);
   const { data: welcome } = useWelcomeSuggestions(agentId, !showAliaWelcome);
   const { data: matches } = useSearchSuggestions(showAliaWelcome ? '' : suggestionQuery);
@@ -241,6 +246,8 @@ export const ConversationScreen = ({
               </>
             )}
           />
+        ) : showAliaWelcome && (agentName === undefined || agentId === ALIA_GEMIE_ID) ? (
+          <AliaWelcomeHeader reading={readingWelcome} actions={actions(true)} />
         ) : undefined,
         voiceInHeader: showHeader && chat.startVoice !== undefined,
         title: title || t('chat.newChat'),
@@ -270,6 +277,8 @@ export const ConversationScreen = ({
       openAgent,
       goBack,
       openNotifications,
+      showAliaWelcome,
+      readingWelcome,
     ],
   );
 
@@ -308,7 +317,7 @@ export const ConversationScreen = ({
           ) : undefined
         }
         welcomeSuggestions={showAliaWelcome ? undefined : welcomeSuggestions}
-        renderWelcomeScreen={showAliaWelcome ? renderAliaWelcome : undefined}
+        renderWelcomeScreen={showAliaWelcome ? renderWelcome : undefined}
         suggestionMatches={showAliaWelcome ? undefined : suggestionMatches}
         onSuggestionQuery={showAliaWelcome ? undefined : setSuggestionQuery}
         onSuggestionPicked={handleSuggestionPicked}

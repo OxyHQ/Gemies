@@ -6,6 +6,8 @@ let package = Package(
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [
     .module("ComposerSuggestions", native: .island),
+    .module("WelcomeDeck", native: .island),
+    .module("Questions", native: .island),
     .module("SkillImport", native: .island),
     .module("ExchangePresentation"),
     .module("ChatAttachments"),

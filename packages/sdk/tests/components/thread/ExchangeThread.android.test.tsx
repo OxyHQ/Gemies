@@ -15,12 +15,22 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('react-native', () => ({
   requireNativeComponent: () => 'NativeExchangeHost',
+  View: 'View',
   findNodeHandle: () => 7,
   UIManager: {
     hasViewManagerConfig: () => true,
     dispatchViewManagerCommand: mocks.command,
-    getViewManagerConfig: () => ({ Commands: { registerAvatarLoop: 1 } }),
+    getViewManagerConfig: () => ({
+      Constants: { anchoredMenuVersion: 1 },
+      Commands: { registerAvatarLoop: 1 },
+    }),
   },
+}));
+vi.mock('@oxy.so/bloom/dropdown-menu', () => ({
+  DropdownMenu: 'DropdownMenu',
+  DropdownMenuContent: 'DropdownMenuContent',
+  DropdownMenuItem: 'DropdownMenuItem',
+  DropdownMenuTrigger: 'DropdownMenuTrigger',
 }));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({ loadNativeAvatarRest: mocks.descriptor }));
 vi.mock('@oxy.so/bloom/message-bubble', () => ({ standaloneEmojiText: () => undefined }));
@@ -128,6 +138,58 @@ it('routes native intents by stable segment and author, delivers a requested loo
     id: 'turn-4',
     request: 1,
   });
+  await act(async () => tree.unmount());
+});
+it('morphs from the measured Compose trigger on each open and acts on the matching segment', async () => {
+  mocks.descriptor.mockResolvedValue({
+    key: 'mira',
+    firstFrame: {},
+    canLoop: true,
+    loadLoop: vi.fn(),
+  });
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(createElement(NativeExchangeThread, props));
+  });
+  const host = tree.root.findByType('NativeExchangeHost' as never);
+  const id = host.props.rows[0].id;
+  expect(host.props.handlesMessageMenu).toBe(true);
+  const request = (target: string, y: number) =>
+    host.props.onExchangeIntent({
+      nativeEvent: {
+        name: 'actions',
+        id: target,
+        anchor: { x: 48, y, width: 44, height: 44, above: 25, below: 23 },
+      },
+    });
+  await act(async () => request('removed', 20));
+  expect(tree.root.findAllByType('DropdownMenu' as never)).toHaveLength(0);
+  await act(async () => request(id, 28));
+  const menu = tree.root.findByType('DropdownMenu' as never);
+  const getAnchor = () => menu.findAllByType('View' as never).find((node) => node.props.onLayout)!;
+  expect(menu.props.open).toBe(false);
+  expect(getAnchor().props.style).toMatchObject({ left: 48, top: 28, width: 44, height: 44 });
+  await act(async () => getAnchor().props.onLayout());
+  expect(menu.props.open).toBe(true);
+  expect(menu.findByType('DropdownMenuContent' as never).props.anchorClearance).toEqual({
+    above: 25,
+    below: 23,
+  });
+  await act(async () => menu.findAllByType('DropdownMenuItem' as never)[0].props.onPress());
+  expect(mocks.copy).toHaveBeenCalledWith('Hello there.', mocks.t);
+  await act(async () => menu.props.onOpenChange(false));
+  await act(async () => request(id, 152));
+  expect(menu.props.open).toBe(false);
+  expect(getAnchor().props.style.top).toBe(152);
+  await act(async () => getAnchor().props.onLayout());
+  expect(menu.props.open).toBe(true);
+  await act(async () => menu.findAllByType('DropdownMenuItem' as never)[1].props.onPress());
+  expect(mocks.select).toHaveBeenCalledWith({
+    messageId: message.id,
+    index: 0,
+    text: 'Hello there.',
+  });
+  expect(tree.root.findByType('NativeExchangeHost' as never)).toBe(host);
   await act(async () => tree.unmount());
 });
 it('preserves the viewport when an earlier page introduces another author', async () => {

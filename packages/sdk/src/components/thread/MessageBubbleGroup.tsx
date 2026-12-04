@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import type { ExchangeRowSurfaceProps } from './ExchangeRowSurface';
 import type { ChatContactCardProps } from './ChatContactFallback';
 import type { ChatPollCardProps } from './ChatPollFallback';
 import type { ChatLocationCardProps } from './ChatLocationFallback';
@@ -24,6 +25,7 @@ type Surface = ComponentType<MessageBubbleGroupProps>;
 type Views = {
   MessageBubbleGroup: Surface;
   ChatLocation?: ComponentType<ChatLocationCardProps>;
+  ExchangeRow?: ComponentType<ExchangeRowSurfaceProps>;
   ChatContact?: ComponentType<ChatContactCardProps>;
   ChatPoll?: ComponentType<ChatPollCardProps>;
 };

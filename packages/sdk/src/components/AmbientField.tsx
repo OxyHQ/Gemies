@@ -40,7 +40,6 @@ import {
 } from './ambient-field-shared';
 export type { AmbientFieldProps } from './ambient-field-shared';
 
-
 /**
  * Cross-platform blur. React Native 0.86 types `filter` on `ViewStyle`, but the
  * two platforms take different shapes: a CSS string on web, the filter-function

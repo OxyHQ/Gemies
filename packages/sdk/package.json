@@ -19,6 +19,7 @@
     "./bloom-web-views": "./src/bloom-web-views.ts",
     "./message-bubble-group-provider": "./src/components/thread/MessageBubbleGroup.tsx",
     "./composer-suggestions-provider": "./src/components/ComposerSuggestionsDOMProvider.ts",
+    "./welcome-deck-dom": "./src/components/WelcomeDeckDOM.generated.js",
     "./composer-suggestions-dom": "./src/components/ComposerSuggestionsDOM.generated.js",
     "./connectors": "./src/connectors.ts",
     "./content": "./src/lib/content-utils.ts",

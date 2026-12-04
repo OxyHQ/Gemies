@@ -132,6 +132,46 @@ class ExchangeViewportTest {
     }
 
     @Test
+    fun tapAndHoldUseTheVisibleActionButtonAsTheirAnchor() {
+        val received = mutableListOf<Pair<String, ExchangeMenuAnchor>>()
+        var density = 0f
+        compose.setContent {
+            density = LocalDensity.current.density
+            ExchangeViewport(
+                listOf(row(7)),
+                emptySet(),
+                ExchangeLabels("More", "Copy", "Select", "Select {text}"),
+                null,
+                false,
+                onAuthor = {},
+                onCopy = {},
+                onSelect = {},
+                onPosition = {},
+                avatar = {},
+                modifier = Modifier.size(340.dp, 420.dp),
+                onActions = { id, anchor -> received.add(id to anchor) },
+            )
+        }
+        val button = compose.onNodeWithContentDescription("More").assertIsDisplayed()
+        val bounds = button.fetchSemanticsNode().boundsInRoot
+        button.performClick()
+        compose.onNodeWithText("Message 7").performTouchInput { longClick() }
+        compose.runOnIdle {
+            assertEquals(listOf("id-7", "id-7"), received.map { it.first })
+            val measured = received.first().second
+            assertEquals(measured, received.last().second)
+            assertTrue(measured.above > 0f)
+            assertTrue(measured.below >= 0f)
+            val first = measured.button
+            assertEquals(bounds.left / density, first.left, .75f)
+            assertEquals(bounds.top / density, first.top, .75f)
+            assertEquals(44f, first.width, .75f)
+            assertEquals(44f, first.height, .75f)
+        }
+        compose.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    @Test
     fun realHostReadsTheRowsAndDrawsTheFirstVectorFrameOnColdStart() {
         val ink = 0xffab6914.toInt()
         val frame =

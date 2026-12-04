@@ -2,28 +2,28 @@ package ai.gemies.bloom
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import bloom.gemies.exchangepresentation.ExchangeActionsButton
 import bloom.gemies.exchangepresentation.ExchangeBubble
 import bloom.gemies.exchangepresentation.ExchangeRow
 import kotlin.math.ceil
@@ -37,6 +37,13 @@ internal data class ExchangeLabels(
     val select: String,
     val preview: String,
 )
+
+internal data class ExchangeMenuAnchor(val button: Rect, val above: Float, val below: Float)
+
+private class ActionCoordinates {
+    var row: LayoutCoordinates? = null
+    var button: LayoutCoordinates? = null
+}
 
 internal data class ReadingPosition(val id: String, val offset: Int, val atEnd: Boolean)
 
@@ -59,6 +66,7 @@ internal fun ExchangeViewport(
     modifier: Modifier = Modifier,
     oldestPageKey: String? = null,
     onOlder: (String) -> Unit = {},
+    onActions: ((String, ExchangeMenuAnchor) -> Unit)? = null,
 ) {
     if (rows.isEmpty()) return
     // Index zero is the bottom of the newest bubble, including when that bubble is taller
@@ -126,6 +134,8 @@ internal fun ExchangeViewport(
         delay(1000)
         activeQuote = null
     }
+    val density = LocalDensity.current.density
+    var sheetRow by remember { mutableStateOf<ExchangeRow?>(null) }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val rail = minOf(maxWidth, 768.dp)
         val inner = rail - 32.dp - if (selected.isNotEmpty()) 32.dp else 0.dp
@@ -139,99 +149,131 @@ internal fun ExchangeViewport(
             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
         ) {
             items(newestFirst, key = { it.id }) { row ->
-                var menuOpen by remember { mutableStateOf(false) }
+                val measured = remember { ActionCoordinates() }
+                fun showActions() {
+                    val coords = measured.button
+                    val item = measured.row
+                    if (
+                        onActions == null ||
+                            coords == null ||
+                            !coords.isAttached ||
+                            item == null ||
+                            !item.isAttached
+                    ) {
+                        sheetRow = row
+                        return
+                    }
+                    val top = coords.positionInRoot()
+                    val button =
+                        Rect(
+                            top.x / density,
+                            top.y / density,
+                            (top.x + coords.size.width) / density,
+                            (top.y + coords.size.height) / density,
+                        )
+                    val rowTop = item.positionInRoot().y
+                    onActions(
+                        row.id,
+                        ExchangeMenuAnchor(
+                            button,
+                            (top.y - rowTop).coerceAtLeast(0f) / density,
+                            (rowTop + item.size.height - top.y - coords.size.height).coerceAtLeast(
+                                0f
+                            ) / density,
+                        ),
+                    )
+                }
                 val tint = Colors.primary
                 Box(
                     Modifier.fillMaxWidth()
+                        .onGloballyPositioned { measured.row = it }
                         .then(
                             if (activeQuote == row.id) Modifier.background(tint.copy(alpha = .09f))
                             else Modifier
                         )
                 ) {
-                    ExchangeBubble(
-                        row,
-                        maxBubble.value.toDouble(),
-                        selected.isNotEmpty(),
-                        canOpenAuthor,
-                        fittedText = { FittedMessageText(row.text, row.mine) },
-                        avatar = { avatar(row.authorId) },
-                        actionsControl = {
-                            Box(
-                                Modifier.size(44.dp)
-                                    .clickable(role = Role.Button) { menuOpen = true }
-                                    .semantics { contentDescription = labels.actions },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.more, IconSize._18, Colors.muted)
-                                if (menuOpen)
-                                    Popup(
-                                        onDismissRequest = { menuOpen = false },
-                                        properties = PopupProperties(focusable = true),
-                                    ) {
-                                        val shape = RoundedCornerShape(Corner.md)
-                                        Column(
-                                            Modifier.widthIn(min = 180.dp)
-                                                .clip(shape)
-                                                .bloomMaterial(shape, Colors.card)
-                                        ) {
-                                            if (row.canCopy)
-                                                Item(
-                                                    labels.copy,
-                                                    onPress = {
-                                                        menuOpen = false
-                                                        onCopy(row.id)
-                                                    },
-                                                )
-                                            Item(
-                                                labels.select,
-                                                onPress = {
-                                                    menuOpen = false
-                                                    onSelect(row.id)
-                                                },
+                    CompositionLocalProvider(
+                        LocalBacking provides if (row.mine) Colors.primary else Colors.popover
+                    ) {
+                        ExchangeBubble(
+                            row,
+                            maxBubble.value.toDouble(),
+                            selected.isNotEmpty(),
+                            canOpenAuthor,
+                            fittedText = { FittedMessageText(row.text, row.mine) },
+                            avatar = { avatar(row.authorId) },
+                            actionsControl = {
+                                Box(Modifier.onGloballyPositioned { measured.button = it }) {
+                                    ExchangeActionsButton(
+                                        label = labels.actions,
+                                        onOpen = ::showActions,
+                                    )
+                                }
+                            },
+                            selectionControl = {
+                                val checked = row.id in selected
+                                val ink = Colors.muted
+                                Box(
+                                    Modifier.size(24.dp)
+                                        .toggleable(
+                                            value = checked,
+                                            role = Role.Checkbox,
+                                            onValueChange = { onSelect(row.id) },
+                                        )
+                                        .semantics {
+                                            contentDescription =
+                                                labels.preview.replace("{text}", row.text.take(120))
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (checked) Icon(Icons.checkboxCircleFill, IconSize._22, tint)
+                                    else
+                                        Canvas(Modifier.size(18.dp)) {
+                                            drawCircle(
+                                                ink,
+                                                radius = size.minDimension / 2 - 1.dp.toPx(),
+                                                style = Stroke(1.5.dp.toPx()),
                                             )
                                         }
-                                    }
-                            }
-                        },
-                        selectionControl = {
-                            val checked = row.id in selected
-                            val ink = Colors.muted
-                            Box(
-                                Modifier.size(24.dp)
-                                    .toggleable(
-                                        value = checked,
-                                        role = Role.Checkbox,
-                                        onValueChange = { onSelect(row.id) },
-                                    )
-                                    .semantics {
-                                        contentDescription =
-                                            labels.preview.replace("{text}", row.text.take(120))
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (checked) Icon(Icons.checkboxCircleFill, IconSize._22, tint)
-                                else
-                                    Canvas(Modifier.size(18.dp)) {
-                                        drawCircle(
-                                            ink,
-                                            radius = size.minDimension / 2 - 1.dp.toPx(),
-                                            style = Stroke(1.5.dp.toPx()),
-                                        )
-                                    }
-                            }
-                        },
-                        onAuthor = { onAuthor(row.authorId) },
-                        onActions = { menuOpen = true },
-                        onSelect = { onSelect(row.id) },
-                        onQuote = {
-                            if (row.quoteId.isNotEmpty()) {
-                                activeQuote = row.quoteId
-                                quoteRequest++
-                            }
-                        },
-                    )
+                                }
+                            },
+                            onAuthor = { onAuthor(row.authorId) },
+                            onActions = ::showActions,
+                            onSelect = { onSelect(row.id) },
+                            onQuote = {
+                                if (row.quoteId.isNotEmpty()) {
+                                    activeQuote = row.quoteId
+                                    quoteRequest++
+                                }
+                            },
+                        )
+                    }
                 }
             }
+        }
+    }
+    // A JS bundle installed before the anchored-menu capability can still operate this host.
+    BloomSheet(
+        open = sheetRow != null,
+        onOpenChange = { if (!it) sheetRow = null },
+        label = labels.actions,
+    ) {
+        sheetRow?.let { row ->
+            if (row.canCopy)
+                Item(
+                    labels.copy,
+                    onPress = {
+                        sheetRow = null
+                        onCopy(row.id)
+                    },
+                )
+            Item(
+                labels.select,
+                onPress = {
+                    sheetRow = null
+                    onSelect(row.id)
+                },
+            )
         }
     }
 }

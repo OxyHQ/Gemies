@@ -23,9 +23,12 @@ export async function buildBloomViews(script, entries) {
               ({ path }) => ({ path, external: true }),
             );
             // Authored modules can share the Unicode tables from the installed language runtime.
-            builder.onResolve({ filter: /^@oxy\.so\/bloom-language\/text$/ }, ({ path, importer }) => {
-              if (importer.startsWith(sources)) return { path, external: true };
-            });
+            builder.onResolve(
+              { filter: /^@oxy\.so\/bloom-language\/text$/ },
+              ({ path, importer }) => {
+                if (importer.startsWith(sources)) return { path, external: true };
+              },
+            );
             builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
               contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
               loader: 'js',

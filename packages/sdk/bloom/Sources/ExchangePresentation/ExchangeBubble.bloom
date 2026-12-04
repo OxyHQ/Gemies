@@ -13,15 +13,29 @@ public struct ExchangeRow: Codable, Identifiable {
   let quoteId: String
 }
 
+/// The viewport measures the button to anchor the menu to its own touch target.
+public struct ExchangeActionsButton: View {
+  let label: String
+  let onOpen: () -> Void
+
+  var body: some View {
+    ZStack {
+      Icon(.more).size("18").foreground(.muted)
+    }
+    .frame(width: "44", height: "44")
+    .label(label).role(.button).onPress { onOpen() }
+  }
+}
+
 public struct ExchangeBubble: View {
   let row: ExchangeRow
   let maxBubbleWidth: Double
   let selecting: Bool
   let authorEnabled: Bool
-  let fittedText: View
-  let avatar: View
-  let selectionControl: View
-  let actionsControl: View
+  let fittedText: () -> View
+  let avatar: () -> View
+  let selectionControl: () -> View
+  let actionsControl: () -> View
   let onAuthor: () -> Void
   let onActions: () -> Void
   let onSelect: () -> Void
@@ -40,7 +54,7 @@ public struct ExchangeBubble: View {
       }
       if !row.author.isEmpty {
         let identity = HStack(alignment: .center, spacing: .xs) {
-          Embed(avatar)
+          avatar()
           Text(row.author).font(.body2).weight(.medium).foreground(.muted)
         }
         .padding(.vertical, .xs)
@@ -53,18 +67,21 @@ public struct ExchangeBubble: View {
       HStack(alignment: .center, spacing: .sm) {
         if row.mine {
           Spacer()
-          if !selecting { Embed(actionsControl) }
-        } else if selecting { Embed(selectionControl) }
-        let bubble = VStack(alignment: .leading, spacing: .xs) {
-          if !row.quoteId.isEmpty {
-            let preview = Text(row.quote).font(.body2).lines(2)
-            if selecting { preview } else { preview.role(.button).onPress { onQuote() } }
+          if !selecting { actionsControl() }
+        } else if selecting { selectionControl() }
+        let bubble = VStack(alignment: .leading, spacing: .none) {
+          VStack(alignment: .leading, spacing: .xs) {
+            if !row.quoteId.isEmpty {
+              let preview = Text(row.quote).font(.body2).lines(2)
+              if selecting { preview } else { preview.role(.button).onPress { onQuote() } }
+            }
+            fittedText()
           }
-          Embed(fittedText)
+          .padding(.vertical, "1")
         }
         .padding(.horizontal, .md)
         .padding(.vertical, .sm)
-        .padding(.vertical, "1")
+        .glass()
         .background(row.mine ? "primary" : "popover")
         .corner(.xl)
         .frame(maxWidth: maxBubbleWidth)
@@ -74,9 +91,9 @@ public struct ExchangeBubble: View {
           bubble.onLongPress { onActions() }
         }
         if row.mine {
-          if selecting { Embed(selectionControl) }
+          if selecting { selectionControl() }
         } else {
-          if !selecting { Embed(actionsControl) }
+          if !selecting { actionsControl() }
           Spacer()
         }
       }

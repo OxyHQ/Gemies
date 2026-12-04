@@ -3,6 +3,16 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // The SDK ships each public symbol independently so views and shared logic can be
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
+  [
+    'ExchangeBubble, ExchangeActionsButton',
+    'ExchangePresentation/ExchangeBubble',
+    'components/thread/ExchangeDOM',
+  ],
+  [
+    'WelcomeHeading, WelcomeSummary, WelcomeDetail',
+    'WelcomeDeck/WelcomeDeck',
+    'components/WelcomeDeckDOM',
+  ],
   ['CallStage', 'GemieCallBody/CallStage', 'components/voice/CallStageDOM'],
   ['visitDateBreaks', 'ChatTimeline/DateBreaks', 'runtime/thread/date-breaks'],
   [

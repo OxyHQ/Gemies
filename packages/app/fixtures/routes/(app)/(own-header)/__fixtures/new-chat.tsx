@@ -1,5 +1,5 @@
 import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
-import { renderAliaWelcome } from '@/features/chat/ui/alia-welcome';
+import { AliaWelcomeHeader, renderAliaWelcome } from '@/features/chat/ui/alia-welcome';
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { useAliaComposer } from '@/features/chat/ui/composer/use-alia-composer';
 import { useTranslation } from '@/shared/i18n/use-translation';
@@ -29,6 +29,7 @@ function NewChatDemo() {
   const [draft, setDraft] = useState(() =>
     intent === 'agent' ? translate('agents.createViaChat') : '',
   );
+  const [readingWelcome, setReadingWelcome] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const threadRef = useRef<AiChatThreadHandle | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
@@ -60,6 +61,7 @@ function NewChatDemo() {
   return (
     <AiChatContainer
       title={t('chat.newChat')}
+      header={messages.length === 0 ? <AliaWelcomeHeader reading={readingWelcome} /> : undefined}
       floatingChrome
       background={<AmbientField isDarkMode={isDarkColorScheme} intensity={1} />}
       composer={
@@ -77,7 +79,7 @@ function NewChatDemo() {
         messages={messages}
         isLoading={false}
         threadRef={threadRef}
-        emptyScreen={renderAliaWelcome(insertDraft)}
+        emptyScreen={renderAliaWelcome(insertDraft, setReadingWelcome)}
         readOnly
       />
     </AiChatContainer>
