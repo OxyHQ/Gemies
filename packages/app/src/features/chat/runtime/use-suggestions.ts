@@ -28,7 +28,7 @@ export interface Suggestion {
  * Fetch welcome card suggestions (POST, language resolved server-side)
  * Backend returns random/personalized suggestions from the pool.
  */
-export function useWelcomeSuggestions(agentId?: string) {
+export function useWelcomeSuggestions(agentId?: string, enabled = true) {
   const { isAuthenticated } = useAuth();
   return useQuery<Suggestion[]>({
     // An agent's suggestions are its own (`docs/agent-embedding.md` §7).
@@ -44,7 +44,7 @@ export function useWelcomeSuggestions(agentId?: string) {
       return res.data.suggestions;
     },
     // Suggestions are personalized — an unauthenticated request is a wasted 401.
-    enabled: isAuthenticated,
+    enabled: enabled && isAuthenticated,
     staleTime: 1000 * 60 * 15, // 15 minutes
     placeholderData: (prev: Suggestion[] | undefined) => prev,
     retry: 1,

@@ -31,6 +31,7 @@ import {
   useWelcomeSuggestions,
 } from '@/features/chat/runtime/use-suggestions';
 import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
+import { renderAliaWelcome } from './alia-welcome';
 import { useComposerMenu } from '@/features/chat/ui/composer/use-alia-composer';
 import { useModeSelection } from '@/features/chat/ui/composer/power-level-options';
 import { ConversationActions } from '@/features/chat/ui/conversation-actions';
@@ -144,8 +145,9 @@ export const ConversationScreen = ({
 
   // ── Suggestions over the composer ──
   const [suggestionQuery, setSuggestionQuery] = useState('');
-  const { data: welcome } = useWelcomeSuggestions(agentId);
-  const { data: matches } = useSearchSuggestions(suggestionQuery);
+  const showAliaWelcome = group === undefined && !isGemieCall(agentId);
+  const { data: welcome } = useWelcomeSuggestions(agentId, !showAliaWelcome);
+  const { data: matches } = useSearchSuggestions(showAliaWelcome ? '' : suggestionQuery);
   const welcomeSuggestions = useMemo(() => asSuggestions(welcome), [welcome]);
   const suggestionMatches = useMemo(() => asSuggestions(matches), [matches]);
   const { mutate: recordSuggestionUsage } = useRecordSuggestionUsage();
@@ -305,9 +307,10 @@ export const ConversationScreen = ({
             <ComposerPanelStatusTab project={filedIn} />
           ) : undefined
         }
-        welcomeSuggestions={welcomeSuggestions}
-        suggestionMatches={suggestionMatches}
-        onSuggestionQuery={setSuggestionQuery}
+        welcomeSuggestions={showAliaWelcome ? undefined : welcomeSuggestions}
+        renderWelcomeScreen={showAliaWelcome ? renderAliaWelcome : undefined}
+        suggestionMatches={showAliaWelcome ? undefined : suggestionMatches}
+        onSuggestionQuery={showAliaWelcome ? undefined : setSuggestionQuery}
         onSuggestionPicked={handleSuggestionPicked}
         chrome={chrome}
         isDarkMode={isDarkColorScheme}

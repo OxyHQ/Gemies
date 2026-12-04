@@ -1371,6 +1371,40 @@
     "jumpToTurn": "Ir a un turno"
   },
   "welcome": {
+    "feed": {
+      "greeting": "Hola, noctámbulo 🥱",
+      "subtitle": "¿Qué te quita el sueño?",
+      "compiler": {
+        "title": "La migración a TypeScript 7 pasó la integración continua",
+        "body": "Las comprobaciones que fallaban ya pasan en la PR #2527. Conviene verificar qué compilador usan las compilaciones.",
+        "action": "Comprobar el compilador",
+        "prompt": "Ayúdame a comprobar qué compilador de TypeScript se usa en la PR #2527."
+      },
+      "bundle": {
+        "title": "Bloom Data podría cargar menos JavaScript al arrancar",
+        "body": "El análisis de hoy atribuye a Bloom Data la mayor parte del aumento de tamaño tras la migración de los ajustes. Hay una propuesta para exportar las consultas por separado.",
+        "action": "Evaluar la propuesta",
+        "prompt": "Ayúdame a evaluar la propuesta de exportar las consultas de Bloom Data por separado."
+      },
+      "jurors": {
+        "title": "CrowdSource y Oxy aplican distintos criterios a los jurados",
+        "body": "La propuesta de la API de Oxy exige verificar la mayoría de edad en cada sorteo. CrowdSource solo la exige para determinados tipos de casos.",
+        "action": "Revisar la integración",
+        "prompt": "Compara los requisitos para los jurados de Oxy con los que aplica CrowdSource."
+      },
+      "week": {
+        "title": "Repasa tu semana",
+        "body": "Revisa cuánto tiempo reservaste para reuniones, trabajo sin interrupciones y compromisos personales.",
+        "action": "Revisar mi semana",
+        "prompt": "Ayúdame a repasar cómo repartí mi semana entre reuniones, trabajo sin interrupciones y compromisos personales."
+      },
+      "health": {
+        "title": "Resume tu historial de salud",
+        "body": "Consulta un resumen de los diagnósticos, tratamientos y resultados de pruebas de tu historial médico.",
+        "action": "Ver el resumen",
+        "prompt": "Ayúdame a organizar los informes médicos que decida compartir."
+      }
+    },
     "greetingNamed": "Hola {{name}}, ¿qué tienes en mente?",
     "greeting": "Hola, ¿qué tienes en mente?",
     "intro": {
