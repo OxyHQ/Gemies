@@ -66,6 +66,7 @@ vi.mock('react-native', async () => {
     View: host('View'),
     Text: host('Text'),
     Platform: { OS: 'web' },
+    I18nManager: { isRTL: false },
   };
 });
 vi.mock('react-native-reanimated', async () => {
@@ -132,9 +133,20 @@ const stub = vi.hoisted(() => (name: string) => async () => {
   return ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) =>
     ReactModule.createElement(name, props, children);
 });
-vi.mock('../../../src/components/thread/ChatBubble', async () => ({
-  ChatBubble: await stub('ChatBubble')(),
-}));
+vi.mock('../../../src/components/thread/ChatBubble', async () => {
+  const ReactModule = await import('react');
+  type Props = React.ComponentProps<
+    typeof import('../../../src/components/thread/ChatBubble')['ChatBubble']
+  >;
+  return {
+    ChatBubble: ({ children, ...props }: Props) =>
+      ReactModule.createElement(
+        'ChatBubble',
+        props,
+        typeof children === 'function' ? children('#fff') : children,
+      ),
+  };
+});
 vi.mock('../../../src/components/thread/AgentResultCard', async () => ({
   AgentResultCard: await stub('AgentResultCard')(),
 }));
@@ -748,6 +760,69 @@ it('preserves the complete text for hosts with the original text-only reply call
   expect(onReply.mock.calls).toEqual([[body]]);
 });
 
+it('uses one message row for the person, Alia and a Gemie in the same group', () => {
+  const r = mount({
+    conversationId: 'room',
+    messages: [
+      { id: 'mine', role: 'user', content: 'Question' },
+      {
+        id: 'alia',
+        role: 'assistant',
+        agentInfo: ALIA_LEAD,
+        content: 'Alia replies',
+        isStreaming: true,
+      },
+      { id: 'pepe', role: 'assistant', agentInfo: PEPE, content: 'Pepe replies' },
+    ],
+  });
+  const rows = r.root.findAll((node) => (node.type as unknown) === 'ChatBubble');
+  expect(rows.map(({ props }) => [props.side, props.replyAppearance])).toEqual([
+    ['user', undefined],
+    ['reply', 'plain'],
+    ['reply', 'surface'],
+  ]);
+  expect(drawn(r)).toContain('Alia replies');
+  expect(drawn(r)).toContain('Pepe replies');
+  expect(rows[0].props.selectionPart.messageId).toBe('mine');
+  expect(rows[2].props.selectionPart.messageId).toBe('pepe');
+});
+
+it.each([false, true])(
+  'a fresh send moves once from the lower trailing edge (RTL=%s)',
+  async (rtl) => {
+    const { I18nManager } = await import('react-native');
+    const dir = I18nManager as { isRTL: boolean };
+    const prior = dir.isRTL;
+    dir.isRTL = rtl;
+    try {
+      const first: Message = { id: 'old', role: 'user', content: 'Previously sent' };
+      const fresh: Message = { id: 'sent', role: 'user', content: 'Just sent' };
+      const props = { isLoading: false, threadRef: { current: null } };
+      const r = mount({ messages: [first] });
+      act(() => r.update(<GemieThread {...props} messages={[first, fresh]} />));
+      const motion = r.root.find((node) => (node.type as unknown) === 'BubbleMotion');
+      expect(motion.props.style.transformOrigin).toBe(rtl ? 'left bottom' : 'right bottom');
+      expect(motion.props.play.keyframes[0].translateX).toBe(rtl ? -5 : 5);
+      expect(motion.props.play.keyframes[0].translateY).toBeGreaterThan(0);
+      expect(motion.props.play.timing.duration).toBe(185);
+      const row = r.root.find(
+        (node) => node.props.message === fresh && node.props.presentedArrivals,
+      );
+      act(() => r.update(<ThreadRow {...(row.props as React.ComponentProps<typeof ThreadRow>)} />));
+      expect(arrival.starts).toEqual(['gemie-bubble-arrival-sent-0']);
+      expect(r.root.findAll((node) => (node.type as unknown) === 'BubbleMotion')).toHaveLength(0);
+      act(() => r.unmount());
+      renderer = null;
+      arrival.reduced = true;
+      const quiet = mount({ messages: [first] });
+      act(() => quiet.update(<GemieThread {...props} messages={[first, fresh]} />));
+      expect(arrival.starts).toHaveLength(1);
+    } finally {
+      dir.isRTL = prior;
+    }
+  },
+);
+
 it('staggers a finished push and remembers its delivery when its row remounts', () => {
   const user: Message = { id: 'user', role: 'user', content: 'What is next?' };
   const push: Message = {
@@ -998,15 +1073,8 @@ describe('a turn that carried diff comments', () => {
         </BubblesProvider>,
       ),
     );
-    // The bubble hands its foreground to what it draws; the stub leaves that to be asked for.
-    const bubble = renderer?.root.find((node) => (node.type as unknown) === 'ChatBubble');
-    const children = (
-      bubble?.props.children('white') as React.ReactElement<{ children: React.ReactNode[] }>
-    ).props.children as React.ReactElement<Record<string, unknown>>[];
-    const comments = children.find((child) => child?.type === TurnDiffComments);
-    const words = children.find((child) => child?.props?.children === 'Please fix this');
-    expect(comments?.type).toBe(TurnDiffComments);
-    expect(comments?.props).toMatchObject({ color: 'white', comments: carried });
-    expect(words?.props.children).toBe('Please fix this');
+    const comments = renderer?.root.findByType(TurnDiffComments);
+    expect(comments?.props).toMatchObject({ color: '#fff', comments: carried });
+    expect(drawn(renderer!)).toContain('Please fix this');
   });
 });

@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +25,8 @@ const thread = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../src/components/thread/GemieBubbleArrival', () => ({
-  GemieBubbleArrival: ({ children }: React.PropsWithChildren) => children,
+  GemieBubbleArrival: ({ children, order }: React.PropsWithChildren<{ order: number }>) =>
+    React.createElement('Arrival', { animate: order >= 0 }, children),
 }));
 vi.mock('@oxy.so/bloom/agent-reply', () => ({ AgentReplyIdentity: () => null }));
 vi.mock('react-native', async () => {
@@ -609,7 +610,7 @@ describe('the rows around the messages', () => {
 
 describe('what animates in', () => {
   const animated = (r: ReactTestRenderer) =>
-    [...all(r, 'User'), ...all(r, 'Assistant')].filter((node) => node.props.animate === true)
+    [...all(r, 'Arrival'), ...all(r, 'Assistant')].filter((node) => node.props.animate === true)
       .length;
 
   it('nothing a conversation opened with, and nothing when its messages load', () => {

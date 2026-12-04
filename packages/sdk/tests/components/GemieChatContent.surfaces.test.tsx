@@ -413,7 +413,7 @@ it('uses the same bubble layout for an embedded Gemie’s stream, composer and r
 
   update();
   expect(composer().layout).toBe('pill');
-  expect(thread()?.defaultAuthor).toBeUndefined();
+  expect(thread()?.defaultAuthor?.id).toBe('pepe');
   expect(thread()?.bubbles).toBe(false);
   expect(world.streamLayout).toBeUndefined();
 });

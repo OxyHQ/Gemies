@@ -1,12 +1,7 @@
 import { messageFailureOf } from '../../runtime/thread/message-failure';
 import { AgentProgress } from '@oxy.so/bloom/agent-progress';
 import { AgentReplyIdentity } from '@oxy.so/bloom/agent-reply';
-import {
-  AiChatAssistantMessage,
-  AiChatUserMessage,
-  type AiChatTurnAction,
-} from '@oxy.so/bloom/ai-chat';
-import { Button } from '@oxy.so/bloom/button';
+import { AiChatAssistantMessage, type AiChatTurnAction } from '@oxy.so/bloom/ai-chat';
 import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiFileCopyLine } from '@oxy.so/bloom/icons/RiFileCopyLine';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
@@ -81,7 +76,6 @@ import { ChatBubble } from './ChatBubble';
 import { MessageBubbleGroup } from './MessageBubbleGroup';
 import { GemieBubbleArrival } from './GemieBubbleArrival';
 import { useMessageSelectionContext } from './message-selection-context';
-import { TurnMenu } from './TurnMenu';
 import { TurnStatusLine } from './TurnStatusLine';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
@@ -278,8 +272,6 @@ export const ThreadRow = memo(function ThreadRow({
       }
     : null;
 
-  const bubbles = useBubbles();
-  const selection = useMessageSelectionContext();
   const firstAttachment = attachments[0];
   const quoteText =
     text.trim() ||
@@ -305,6 +297,11 @@ export const ThreadRow = memo(function ThreadRow({
       : undefined;
   const original = message.replyTo;
 
+  const freshQuestion = !isReply && isNew && !presentedArrivals?.has(message.id);
+  useLayoutEffect(() => {
+    if (freshQuestion) presentedArrivals?.add(message.id);
+  }, [freshQuestion, message.id, presentedArrivals]);
+
   if (!isReply) {
     const editAction: AiChatTurnAction | null =
       onStartEdit === undefined || (parts.length > 0 && !hasText)
@@ -324,98 +321,82 @@ export const ThreadRow = memo(function ThreadRow({
         collapsable={false}
       >
         {text.length === 0 && !attached && !messageMedia && diffComments.length === 0 ? null : (
-          // Bloom's user turn, with the breathing room above it the thread has always had.
-          <View
-            ref={bubbles ? undefined : targetRef}
-            collapsable={targetRef && !bubbles ? false : undefined}
-            style={[styles.question, !bubbles && styles.plainQuestion]}
-          >
-            <TurnMenu
-              actions={bubbles && selection ? [] : questionActions}
-              label={t('chat.turnActions')}
+          <View style={styles.question}>
+            <GemieBubbleArrival
+              direction="outgoing"
+              order={freshQuestion ? 0 : -1}
+              testID={`gemie-bubble-arrival-${message.id}-0`}
             >
-              {bubbles ? (
-                // An agent's thread: the person's turn is a bubble in the theme's primary, never Bloom's
-                // larger default.
-                <ChatBubble
-                  side="user"
-                  continuesAuthor={continuesAuthor}
-                  media={messageMedia}
-                  selectionPart={
-                    !message.isStreaming
-                      ? { messageId: message.id, index: 0, text: copyText }
-                      : undefined
-                  }
-                  plainText={attached || diffComments.length > 0 ? undefined : text}
-                  menu={questionActions}
-                  onReply={onQuestionReply}
-                  bubbleRef={targetRef}
-                  highlightTarget={highlightTarget}
-                  replyTo={
-                    original
-                      ? {
-                          senderName: replySenderName(original, t, defaultAuthor?.name),
-                          preview: replyPreview(original, t),
-                        }
-                      : undefined
-                  }
-                  onPressReply={
-                    original && canOpenReply && actions.openReply
-                      ? () => actions.openReply?.(original)
-                      : undefined
-                  }
-                  reactions={reactions}
-                  onReact={onReact}
-                >
-                  {(foreground) => (
-                    <>
-                      {parts.length ? (
-                        <TurnRichMedia
-                          parts={parts}
-                          tone="outgoing"
-                          onColor={foreground}
-                          messageId={message.id}
-                          conversationId={storedIn}
-                          onVote={storedAndWritable ? actions.onVotePoll : undefined}
-                        />
-                      ) : null}
-                      <TurnAttachments
-                        content={message.content}
+              <ChatBubble
+                side="user"
+                continuesAuthor={continuesAuthor}
+                media={messageMedia}
+                selectionPart={
+                  !message.isStreaming
+                    ? { messageId: message.id, index: 0, text: copyText }
+                    : undefined
+                }
+                plainText={attached || diffComments.length > 0 ? undefined : text}
+                menu={questionActions}
+                onReply={onQuestionReply}
+                bubbleRef={targetRef}
+                highlightTarget={highlightTarget}
+                replyTo={
+                  original
+                    ? {
+                        senderName: replySenderName(original, t, defaultAuthor?.name),
+                        preview: replyPreview(original, t),
+                      }
+                    : undefined
+                }
+                onPressReply={
+                  original && canOpenReply && actions.openReply
+                    ? () => actions.openReply?.(original)
+                    : undefined
+                }
+                reactions={reactions}
+                onReact={onReact}
+              >
+                {(foreground) => (
+                  <>
+                    {parts.length ? (
+                      <TurnRichMedia
+                        parts={parts}
                         tone="outgoing"
                         onColor={foreground}
+                        messageId={message.id}
+                        conversationId={storedIn}
+                        onVote={storedAndWritable ? actions.onVotePoll : undefined}
                       />
-                      <TurnDiffComments comments={diffComments} color={foreground} />
-                      {text.length > 0 ? (
-                        <Text
-                          fitLines
-                          variant="body-regular"
-                          selectable
-                          style={{ color: foreground }}
-                        >
-                          {text}
-                        </Text>
-                      ) : null}
-                      {linkPreview ? (
-                        <LinkPreviewMessage
-                          {...linkPreview}
-                          tone="outgoing"
-                          onColor={foreground}
-                          style={styles.linkPreview}
-                        />
-                      ) : null}
-                    </>
-                  )}
-                </ChatBubble>
-              ) : (
-                <AiChatUserMessage animate={isNew} actions={questionActions}>
-                  {/* Bloom's user turn sits on a neutral surface, not the accent. */}
-                  {parts.length ? <TurnRichMedia parts={parts} tone="incoming" /> : null}
-                  <TurnAttachments content={message.content} tone="incoming" />
-                  {diffComments.length > 0 ? <TurnDiffComments comments={diffComments} /> : null}
-                  {text}
-                </AiChatUserMessage>
-              )}
-            </TurnMenu>
+                    ) : null}
+                    <TurnAttachments
+                      content={message.content}
+                      tone="outgoing"
+                      onColor={foreground}
+                    />
+                    <TurnDiffComments comments={diffComments} color={foreground} />
+                    {text.length > 0 ? (
+                      <Text
+                        fitLines
+                        variant="body-regular"
+                        selectable
+                        style={{ color: foreground }}
+                      >
+                        {text}
+                      </Text>
+                    ) : null}
+                    {linkPreview ? (
+                      <LinkPreviewMessage
+                        {...linkPreview}
+                        tone="outgoing"
+                        onColor={foreground}
+                        style={styles.linkPreview}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </ChatBubble>
+            </GemieBubbleArrival>
           </View>
         )}
       </Animated.View>
@@ -527,9 +508,9 @@ function ReplyTurn({
   const agent = message.agentInfo;
   const { readOnly = false } = actions;
   const selection = useMessageSelectionContext();
-  /** In an agent's thread every reply is a bubble, and so is any reply under another gemie's name. */
-  const bubbled = useBubbles() || agent !== undefined;
+  const agentConversation = useBubbles();
   const author = agent === undefined ? defaultAuthor : participantOf(agent);
+  const isAliaReply = author ? canonicalGemieId(author.id) === ALIA_GEMIE_ID : !agentConversation;
   const openDirectChat = actions.openDirectChat ?? hostOpenDirectChat;
   const openAuthor =
     !selection?.parts.size &&
@@ -619,7 +600,7 @@ function ReplyTurn({
   // Not in an agent's thread: there the conversation reads as any chat does, and what the agent did
   // along the way (its tools, its searches, how long it worked) is the agent's own business, not a
   // line in the thread.
-  const showsWork = !bubbled;
+  const showsWork = isAliaReply;
   const webLog = webSearchLog(
     showsWork ? workInvocations : [],
     showsWork ? message.researchProgress : undefined,
@@ -658,8 +639,6 @@ function ReplyTurn({
           icon: RiRefreshLine,
           onPress: () => onRegenerate(message.id),
         };
-  /** Under a reply, after Bloom's like / dislike / copy. */
-  const replyActions = [readAloudAction, regenerateAction].filter(isPresent);
   const hasFeedback = !message.isStreaming && text.length > 0 && !readOnly;
   /** The long-press menu: everything the rows offer, likes included. */
   const likeAction: AiChatTurnAction = {
@@ -684,6 +663,7 @@ function ReplyTurn({
   const viewDetails = openThought && (() => openThought(message.id, 'steps'));
   /** A reply under a gemie's name is drawn from its first frame: its identity shows who is writing. */
   const showsContent =
+    messageMedia != null ||
     parts.length > 0 ||
     agent !== undefined ||
     text.length > 0 ||
@@ -718,10 +698,8 @@ function ReplyTurn({
       </View>
     ) : null;
 
-  const isGemieReply =
-    bubbled && (author === undefined || canonicalGemieId(author.id) !== ALIA_GEMIE_ID);
-  const groupedCards = isGemieReply && toolCards.length > 1;
-  const deliverBubbles = isGemieReply && message.source !== 'voice';
+  const groupedCards = toolCards.length > 1;
+  const deliverBubbles = !isAliaReply && message.source !== 'voice';
   const composing = message.isStreaming === true && !message.turnOutcome;
   const cardText = parts.map(chatMediaText).join('\n');
   const richBody =
@@ -741,8 +719,13 @@ function ReplyTurn({
         ) : null}
       </>
     ) : null;
+  const bodyText = isAliaReply ? text.replaceAll('\u2029', '\n\n') : text;
   const bubbleTexts =
-    deliverBubbles && (text.trim() || !richBody) ? replyBubbleTexts(text, composing) : [text];
+    deliverBubbles && (text.trim() || (!richBody && !messageMedia))
+      ? replyBubbleTexts(text, composing)
+      : bodyText || richBody || messageMedia || (composing && message.source === 'voice')
+        ? [bodyText]
+        : [];
   const lastBubble = bubbleTexts.at(-1);
   // A push may deliver the whole turn at once, with no streaming placeholder. Only a new
   // arrival gets that entrance. Revisiting it in the scroll window starts with everything visible.
@@ -762,16 +745,13 @@ function ReplyTurn({
   const showIdentity = bubbleTexts.length > 0 || (agentLive && flights !== null);
   const replyBody = (body: string, streaming: boolean) =>
     message.source === 'voice' ? (
-      <Text
-        fitLines={bubbled && !streaming}
-        style={bubbled ? styles.bubbledVoiceReply : styles.voiceReply}
-      >
+      <Text fitLines={!streaming} style={styles.voiceReply}>
         {body}
         {streaming ? '▌' : ''}
       </Text>
     ) : (
       <ReplyMarkdown
-        size={bubbled ? 'md' : 'lg'}
+        size="md"
         content={body}
         toolInvocations={message.toolInvocations}
         researchSources={message.researchProgress?.sources}
@@ -804,214 +784,170 @@ function ReplyTurn({
           indicator's until its first token arrives. */}
         {showsContent && (
           <View style={styles.reply}>
-            {/* Bloom's reply: its reveal and its own feedback row (like / dislike / copy), then read
-              aloud and regenerate. Copy confirms only what the clipboard did. */}
-            <TurnMenu
-              actions={bubbled && selection ? [] : moreActions}
-              label={t('chat.turnActions')}
-            >
-              <AiChatAssistantMessage
-                animate={isNew && !deliverBubbles}
-                feedback={hasFeedback && !bubbled}
-                feedbackProps={{
-                  onLike: () => actions.vote(message.id, 'up', storedIn),
-                  onDislike: () => actions.vote(message.id, 'down', storedIn),
-                  onCopy: () => actions.copy(text),
-                  actions: replyActions,
-                  labels: {
-                    like: t('chat.like'),
-                    dislike: t('chat.dislike'),
-                    copy: t('chat.copy'),
-                    copied: t('chat.copied'),
-                  },
-                }}
-              >
-                {!showsWork || workInvocations.length === 0 || turnWorking ? null : (
-                  <TurnStatusLine
-                    label={
-                      workStartedAt !== null && workEndedAt !== null
-                        ? t('thought.workedFor', {
-                            elapsed: formatElapsed(workEndedAt - workStartedAt),
-                          })
-                        : t('thought.worked')
-                    }
-                    hint={t('thought.viewDetails')}
-                    onPress={viewDetails}
-                  />
-                )}
-                {/* A turn that reasoned without tools: its reasoning, a press away. */}
-                {!showsWork ||
-                workInvocations.length > 0 ||
-                !message.thinking ||
-                turnWorking ? null : (
-                  <TurnStatusLine
-                    label={t('thought.reasoning')}
-                    hint={t('thought.viewDetails')}
-                    onPress={viewDetails}
-                  />
-                )}
-                {agentWork === null ? null : (
-                  <MessageBlockBoundary>
-                    <AgentWork work={agentWork} conversationId={conversationId} />
-                  </MessageBlockBoundary>
-                )}
-                {taskLog === null ? null : (
-                  <TaskList
-                    tasks={taskLog.tasks}
-                    revealed={taskLog.revealed}
-                    collapseOnComplete="all"
-                    working={false}
-                  />
-                )}
-                {webLog.steps.length === 0 ? null : (
-                  <WebSearch
-                    steps={webLog.steps}
-                    revealed={webLog.revealed}
-                    working={turnWorking ? t('chat.working') : false}
-                    labels={{ sources: t('chat.sources') }}
-                  />
-                )}
-                {rendered.map(({ key, node }) => (
-                  <MessageBlockBoundary key={key}>{node}</MessageBlockBoundary>
-                ))}
-                {inlineCanvases.map(({ key, canvas }) => (
-                  <MessageBlockBoundary key={key}>
-                    <View style={styles.canvas} testID="shared-canvas">
-                      <CanvasComponent component={{ id: key, ...canvas }} />
-                    </View>
-                  </MessageBlockBoundary>
-                ))}
-                {/* Each card in its own boundary: `cardOf` checks the card's NAME, and its data is
+            <AiChatAssistantMessage animate={isNew && !deliverBubbles} feedback={false}>
+              {!showsWork || workInvocations.length === 0 || turnWorking ? null : (
+                <TurnStatusLine
+                  label={
+                    workStartedAt !== null && workEndedAt !== null
+                      ? t('thought.workedFor', {
+                          elapsed: formatElapsed(workEndedAt - workStartedAt),
+                        })
+                      : t('thought.worked')
+                  }
+                  hint={t('thought.viewDetails')}
+                  onPress={viewDetails}
+                />
+              )}
+              {/* A turn that reasoned without tools: its reasoning, a press away. */}
+              {!showsWork ||
+              workInvocations.length > 0 ||
+              !message.thinking ||
+              turnWorking ? null : (
+                <TurnStatusLine
+                  label={t('thought.reasoning')}
+                  hint={t('thought.viewDetails')}
+                  onPress={viewDetails}
+                />
+              )}
+              {agentWork === null ? null : (
+                <MessageBlockBoundary>
+                  <AgentWork work={agentWork} conversationId={conversationId} />
+                </MessageBlockBoundary>
+              )}
+              {taskLog === null ? null : (
+                <TaskList
+                  tasks={taskLog.tasks}
+                  revealed={taskLog.revealed}
+                  collapseOnComplete="all"
+                  working={false}
+                />
+              )}
+              {webLog.steps.length === 0 ? null : (
+                <WebSearch
+                  steps={webLog.steps}
+                  revealed={webLog.revealed}
+                  working={turnWorking ? t('chat.working') : false}
+                  labels={{ sources: t('chat.sources') }}
+                />
+              )}
+              {rendered.map(({ key, node }) => (
+                <MessageBlockBoundary key={key}>{node}</MessageBlockBoundary>
+              ))}
+              {inlineCanvases.map(({ key, canvas }) => (
+                <MessageBlockBoundary key={key}>
+                  <View style={styles.canvas} testID="shared-canvas">
+                    <CanvasComponent component={{ id: key, ...canvas }} />
+                  </View>
+                </MessageBlockBoundary>
+              ))}
+              {/* Each card in its own boundary: `cardOf` checks the card's NAME, and its data is
                   cast unchecked. */}
-                {groupedCards
-                  ? null
-                  : toolCards.map(({ key, card }) => (
-                      <MessageBlockBoundary key={key}>
-                        <ToolResultCard card={card} />
-                      </MessageBlockBoundary>
-                    ))}
-                {fileChanges.length === 0 ? null : (
-                  <MessageBlockBoundary>
-                    <FileChangesCard
-                      changes={fileChanges}
-                      checkpoint={
-                        checkpoint === null || storedIn === undefined
-                          ? undefined
-                          : { ...checkpoint, conversationId: storedIn }
-                      }
-                    />
-                  </MessageBlockBoundary>
-                )}
-                {questions.length === 0 ? null : (
-                  <MessageBlockBoundary>
-                    <AskedQuestions questions={questions} />
-                  </MessageBlockBoundary>
-                )}
-                {agent && message.turnOutcome === 'failed' && text.length === 0 ? (
-                  <Text style={styles.muted}>{t('chat.agentFailed', { name: agent.name })}</Text>
+              {groupedCards
+                ? null
+                : toolCards.map(({ key, card }) => (
+                    <MessageBlockBoundary key={key}>
+                      <ToolResultCard card={card} />
+                    </MessageBlockBoundary>
+                  ))}
+              {fileChanges.length === 0 ? null : (
+                <MessageBlockBoundary>
+                  <FileChangesCard
+                    changes={fileChanges}
+                    checkpoint={
+                      checkpoint === null || storedIn === undefined
+                        ? undefined
+                        : { ...checkpoint, conversationId: storedIn }
+                    }
+                  />
+                </MessageBlockBoundary>
+              )}
+              {questions.length === 0 ? null : (
+                <MessageBlockBoundary>
+                  <AskedQuestions questions={questions} />
+                </MessageBlockBoundary>
+              )}
+              {agent && message.turnOutcome === 'failed' && text.length === 0 ? (
+                <Text style={styles.muted}>{t('chat.agentFailed', { name: agent.name })}</Text>
+              ) : null}
+              {/* A requested run that ended with no answer: the app's words, never the run's. */}
+              {agent && messageFailureOf(message.content) === 'task_unfinished' ? (
+                <Text style={styles.muted}>{t('chat.taskUnfinished', { name: agent.name })}</Text>
+              ) : null}
+              <View style={showIdentity && !continuesAuthor && styles.replyMessage}>
+                {showIdentity ? replyIdentity : null}
+                {bubbleTexts.length > 0 ? (
+                  <MessageBubbleGroup messageId={message.id} count={bubbleTexts.length}>
+                    {(index) => {
+                      const body = bubbleTexts[index];
+                      const last = index === bubbleTexts.length - 1;
+                      const key = `${message.id}-bubble-${index}`;
+                      const visibleText = [body, last ? cardText : ''].filter(Boolean).join('\n');
+                      const bubble = (
+                        <ChatBubble
+                          key={key}
+                          side="reply"
+                          replyAppearance={isAliaReply ? 'plain' : 'surface'}
+                          media={last ? messageMedia : undefined}
+                          selectionPart={
+                            !composing && (visibleText || messageMedia)
+                              ? { messageId: message.id, index, text: visibleText }
+                              : undefined
+                          }
+                          plainText={!composing && !richBody ? body : undefined}
+                          reactions={last ? reactions : undefined}
+                          onReact={last ? onReact : undefined}
+                          menu={last ? moreActions : undefined}
+                          onReply={
+                            quote && visibleText
+                              ? () =>
+                                  quote(
+                                    {
+                                      messageId: message.id,
+                                      role: 'assistant',
+                                      ...(bubbleTexts.length > 1 ? { segmentIndex: index } : {}),
+                                      ...(author?.name ? { authorName: author.name } : {}),
+                                      text: quoteExcerpt(visibleText),
+                                    },
+                                    visibleText,
+                                  )
+                              : undefined
+                          }
+                          continuesAuthor={index > 0 || continuesAuthor}
+                          followsAuthor
+                          bubbleRef={targetSegment === index ? targetRef : undefined}
+                          highlightTarget={targetSegment === index && highlightTarget}
+                        >
+                          {body || (composing && message.source === 'voice')
+                            ? replyBody(body, last && composing && !deliverBubbles)
+                            : null}
+                          {last ? richBody : null}
+                        </ChatBubble>
+                      );
+                      return deliverBubbles ? (
+                        <GemieBubbleArrival
+                          key={key}
+                          testID={`gemie-bubble-arrival-${message.id}-${index}`}
+                          order={index - firstArrival}
+                        >
+                          {bubble}
+                        </GemieBubbleArrival>
+                      ) : (
+                        bubble
+                      );
+                    }}
+                  </MessageBubbleGroup>
                 ) : null}
-                {/* A requested run that ended with no answer: the app's words, never the run's. */}
-                {agent && messageFailureOf(message.content) === 'task_unfinished' ? (
-                  <Text style={styles.muted}>{t('chat.taskUnfinished', { name: agent.name })}</Text>
-                ) : null}
-                {bubbled ? (
-                  <View style={showIdentity && !continuesAuthor && styles.replyMessage}>
-                    {showIdentity ? replyIdentity : null}
-                    {bubbleTexts.length > 0 ? (
-                      <MessageBubbleGroup messageId={message.id} count={bubbleTexts.length}>
-                        {(index) => {
-                          const body = bubbleTexts[index];
-                          const last = index === bubbleTexts.length - 1;
-                          const key = `${message.id}-bubble-${index}`;
-                          const visibleText = [body, last ? cardText : '']
-                            .filter(Boolean)
-                            .join('\n');
-                          const bubble = (
-                            <ChatBubble
-                              key={key}
-                              side="reply"
-                              media={last ? messageMedia : undefined}
-                              selectionPart={
-                                !composing && (visibleText || messageMedia)
-                                  ? { messageId: message.id, index, text: visibleText }
-                                  : undefined
-                              }
-                              plainText={deliverBubbles && !richBody ? body : undefined}
-                              reactions={last ? reactions : undefined}
-                              onReact={last ? onReact : undefined}
-                              menu={last ? moreActions : undefined}
-                              onReply={
-                                quote && visibleText
-                                  ? () =>
-                                      quote(
-                                        {
-                                          messageId: message.id,
-                                          role: 'assistant',
-                                          ...(bubbleTexts.length > 1
-                                            ? { segmentIndex: index }
-                                            : {}),
-                                          ...(author?.name ? { authorName: author.name } : {}),
-                                          text: quoteExcerpt(visibleText),
-                                        },
-                                        visibleText,
-                                      )
-                                  : undefined
-                              }
-                              continuesAuthor={index > 0 || continuesAuthor}
-                              followsAuthor
-                              bubbleRef={targetSegment === index ? targetRef : undefined}
-                              highlightTarget={targetSegment === index && highlightTarget}
-                            >
-                              {body ? replyBody(body, last && composing && !deliverBubbles) : null}
-                              {last ? richBody : null}
-                            </ChatBubble>
-                          );
-                          return deliverBubbles ? (
-                            <GemieBubbleArrival
-                              key={key}
-                              testID={`gemie-bubble-arrival-${message.id}-${index}`}
-                              order={index - firstArrival}
-                            >
-                              {bubble}
-                            </GemieBubbleArrival>
-                          ) : (
-                            bubble
-                          );
-                        }}
-                      </MessageBubbleGroup>
-                    ) : null}
-                  </View>
-                ) : (
-                  <>
-                    {replyBody(text.replaceAll('\u2029', '\n\n'), message.isStreaming === true)}
-                    {richBody}
-                  </>
-                )}
-                {exchanges.length > 0 ? (
-                  <MessageBlockBoundary>
-                    {exchanges.length === 1 ? (
-                      <GemieConversationCard call={exchanges[0]!} />
-                    ) : (
-                      <GemieConversationGroup calls={exchanges} />
-                    )}
-                  </MessageBlockBoundary>
-                ) : null}
-                {/* Bloom's feedback row always votes, so a reader of a shared one gets copy alone. */}
-                {bubbled || copyOnly === null ? null : (
-                  <View style={styles.copyOnly}>
-                    <Button
-                      iconOnly
-                      size="sm"
-                      appearance="plain"
-                      tone="neutral"
-                      leadingIcon={RiFileCopyLine}
-                      accessibilityLabel={copyOnly.label}
-                      onPress={copyOnly.onPress}
-                    />
-                  </View>
-                )}
-              </AiChatAssistantMessage>
-            </TurnMenu>
+              </View>
+              {exchanges.length > 0 ? (
+                <MessageBlockBoundary>
+                  {exchanges.length === 1 ? (
+                    <GemieConversationCard call={exchanges[0]!} />
+                  ) : (
+                    <GemieConversationGroup calls={exchanges} />
+                  )}
+                </MessageBlockBoundary>
+              ) : null}
+            </AiChatAssistantMessage>
           </View>
         )}
       </View>
@@ -1051,7 +987,6 @@ function ReplyTurn({
 const useStyles = createTokenStyles((t) => ({
   question: { width: '100%', flexDirection: 'column', alignItems: 'flex-end' },
   linkPreview: { marginTop: 6 },
-  plainQuestion: { marginTop: 8 },
   reply: { width: '100%', flexDirection: 'column' },
   replyMessage: { marginTop: 16 },
   replyIdentity: { alignSelf: 'flex-start' },
@@ -1063,9 +998,7 @@ const useStyles = createTokenStyles((t) => ({
     outlineColor: t.primary,
     outlineOffset: 4,
   },
-  copyOnly: { alignSelf: 'flex-start' },
   canvas: { borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16 },
   muted: { fontSize: 14, color: t.mutedForeground, lineHeight: 20 },
-  voiceReply: { fontSize: 16, lineHeight: 28, color: t.foreground },
-  bubbledVoiceReply: { fontSize: 14, lineHeight: 20, color: t.foreground },
+  voiceReply: { fontSize: 14, lineHeight: 20, color: t.foreground },
 }));

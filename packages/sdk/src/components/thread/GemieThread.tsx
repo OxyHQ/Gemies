@@ -243,7 +243,7 @@ export const GemieThread = memo(function GemieThread({
     history: pastMessages,
     conversationId,
     conversationLoading,
-    showTime: bubbles,
+    showTime: true,
     directGemieId,
   });
   const presentedArrivals = useRef(new Set<string>()).current;
@@ -268,7 +268,7 @@ export const GemieThread = memo(function GemieThread({
   useEffect(() => {
     const arrival = firstArrivedReply !== lastArrival.current ? firstArrivedReply : undefined;
     lastArrival.current = firstArrivedReply;
-    if (!bubbles || readOnly || !conversationId || conversationLoading || isAtBottom) {
+    if (readOnly || !conversationId || conversationLoading || isAtBottom) {
       setNewReplies(null);
       return;
     }
@@ -278,7 +278,7 @@ export const GemieThread = memo(function GemieThread({
         ? current
         : { conversationId, first: arrival },
     );
-  }, [firstArrivedReply, bubbles, readOnly, conversationId, conversationLoading, ids, isAtBottom]);
+  }, [firstArrivedReply, readOnly, conversationId, conversationLoading, ids, isAtBottom]);
   const firstNewReply =
     newReplies?.conversationId === conversationId ? newReplies?.first : undefined;
 

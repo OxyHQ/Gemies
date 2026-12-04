@@ -91,7 +91,8 @@ vi.mock('@oxy.so/bloom/agent-progress', async () => ({
 }));
 vi.mock('@oxy.so/bloom/chat-screen', async () => ({ ChatDateHeader: await stub('DayHeader')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+vi.mock('@oxy.so/bloom/message-bubble', async (original) => ({
+  ...(await original<typeof import('@oxy.so/bloom/message-bubble')>()),
   UnreadSeparator: await stub('UnreadSeparator')(),
   standaloneEmojiText: () => undefined,
 }));

@@ -165,6 +165,10 @@ vi.mock('../../../src/components/ReplyMarkdown', async () => ({
 }));
 vi.mock('../../../src/components/PlanPreviewCard', () => ({ PlanPreviewCard: () => null }));
 vi.mock('../../../src/components/AskedQuestions', () => ({ AskedQuestions: () => null }));
+vi.mock('@oxy.so/bloom/agent-reply', async (original) => ({
+  ...(await original<typeof import('@oxy.so/bloom/agent-reply')>()),
+  AgentReplyIdentity: await stub('AgentIdentity')(),
+}));
 vi.mock('expo-image', async () => ({ Image: await stub('Image')() }));
 vi.mock('../../../src/hooks/useTTS', () => ({
   useTTS: () => ({
@@ -204,12 +208,14 @@ vi.mock('@oxy.so/bloom/agent-thinking', async () => ({
 vi.mock('@oxy.so/bloom/loading', async () => ({ Loading: await stub('Loading')() }));
 vi.mock('@oxy.so/bloom/skeleton', async () => ({ Box: await stub('Skeleton')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+vi.mock('@oxy.so/bloom/message-bubble', async (original) => ({
+  ...(await original<typeof import('@oxy.so/bloom/message-bubble')>()),
   UnreadSeparator: await stub('UnreadSeparator')(),
 }));
 
 const { DataProvider, Store } = await import('@oxy.so/bloom-data');
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
+const { ChatBubble } = await import('../../../src/components/thread/ChatBubble');
 const { GemieChatContent } = await import('../../../src/components/GemieChatContent');
 const { useComposerDraftStore } = await import('../../../src/runtime/composer-draft-store');
 const { timelinePositions } = await import('../../../src/runtime/model');
@@ -252,7 +258,8 @@ function threadOf(r: ReactTestRenderer): string {
   };
   const found = find(r.toJSON());
   if (found === undefined) throw new Error('the chat drew no thread');
-  return JSON.stringify(found);
+  // React allocates a fresh useId for each independently mounted surface.
+  return JSON.stringify(found).replace(/--bloom-cx-_r_[a-z0-9]+_/gu, '--bloom-cx-id');
 }
 
 beforeEach(() => {
@@ -297,9 +304,10 @@ describe('a sheet and the app, over the same conversation', () => {
   it('give a reply the same actions, for the same replies', async () => {
     const actionsOf = (r: ReactTestRenderer) =>
       r.root
-        .findAll((node) => (node.type as unknown) === 'Pressable')
-        .map((node) => node.props.accessibilityLabel)
-        .filter(Boolean);
+        .findAllByType(ChatBubble)
+        .flatMap((node) =>
+          (node.props.menu ?? []).map((action: { label: string }) => action.label),
+        );
 
     const sheet = actionsOf(await mount(asSheet));
     await unmount();

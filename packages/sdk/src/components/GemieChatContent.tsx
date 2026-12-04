@@ -976,7 +976,7 @@ function GemieConversationView({
           key={composer.address.account ?? ''}
           layout={usesBubbles ? 'chat' : 'pill'}
           richMessageScope={conversationId ?? agentId}
-          onSendRichMessage={usesBubbles && !editing ? composer.submitRichMessage : undefined}
+          onSendRichMessage={editing ? undefined : composer.submitRichMessage}
           apiUrl={runtime.apiUrl}
           speechLanguage={runtime.speech.language}
           dictationDisabled={inGemieCall}
@@ -1066,7 +1066,7 @@ function GemieConversationView({
           )
         }
       >
-        <MessageSelectionContext.Provider value={usesBubbles ? selection : null}>
+        <MessageSelectionContext.Provider value={selection}>
           <AiChatContainer
             header={
               selection.parts.size ? <MessageSelectionHeader selection={selection} /> : frame.header
@@ -1099,9 +1099,7 @@ function GemieConversationView({
                     messages={showsPast ? NO_MESSAGES : messages}
                     conversationId={conversationId}
                     participants={participants}
-                    defaultAuthor={
-                      usesBubbles && group === undefined && !leadPending ? lead : undefined
-                    }
+                    defaultAuthor={group === undefined && !leadPending ? lead : undefined}
                     autoFollow={betweenGemies === null}
                     showActivity={!showsPast}
                     isAtBottom={isAtBottom}

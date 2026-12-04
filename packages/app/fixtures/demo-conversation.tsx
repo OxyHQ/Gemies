@@ -443,12 +443,12 @@ function DemoThread({
                 .map((file) => ({ type: 'image_url', image_url: { url: file.uri } })),
             ]
           : text,
-        linkPreview: lead.id === ALIA_GEMIE_ID && !group ? undefined : demoLinkPreview(text),
+        linkPreview: demoLinkPreview(text),
         localFiles: files.filter((file) => file.type === 'document'),
         replyTo,
       });
     },
-    [group, lead.id, playback],
+    [playback],
   );
 
   const submit = (text: string) => {
@@ -528,8 +528,8 @@ function DemoThread({
   const selection = useMessageSelection(CONVERSATION_ID, messages);
   const shape = useTimelineShape(messages);
   const dateLabels = useMemo(
-    () => threadDateLabels(shape, new Date(), locale, t, messaging),
-    [shape, locale, t, messaging],
+    () => threadDateLabels(shape, new Date(), locale, t, true),
+    [shape, locale, t],
   );
   const activeGemies = useStreamWriting(
     working,
@@ -568,7 +568,7 @@ function DemoThread({
           ) : undefined
         }
       >
-        <MessageSelectionContext.Provider value={messaging ? selection : null}>
+        <MessageSelectionContext.Provider value={selection}>
           <AiChatContainer
             surface={false}
             floatingChrome
@@ -623,10 +623,10 @@ function DemoThread({
                       />
                     )
                   }
-                  addMenu={messaging ? attachmentMenu : undefined}
-                  onAddMenuSelect={messaging ? () => void chooseFiles() : undefined}
+                  addMenu={attachmentMenu}
+                  onAddMenuSelect={() => void chooseFiles()}
                   attachments={attachments}
-                  onAddAttachment={messaging ? addAttachment : undefined}
+                  onAddAttachment={addAttachment}
                   onRemoveAttachment={removeAttachment}
                   inputRef={inputRef}
                   replyTo={replyTo}
@@ -638,7 +638,7 @@ function DemoThread({
                     }
                   }}
                   onSendDraft={submit}
-                  onSendRichMessage={messaging ? sendCard : undefined}
+                  onSendRichMessage={sendCard}
                   richMessageScope={sessionId}
                   busy={busy}
                   onStop={stop}
@@ -659,8 +659,7 @@ function DemoThread({
                 <View ref={listRef} collapsable={false} onLayout={openAtLatest}>
                   {messages.map((message, index) => {
                     const dateLabel = dateLabels.get(message.id);
-                    const showArtwork =
-                      messaging && message.id === (group ? 'review-latest' : 'review-ready');
+                    const showArtwork = message.id === (group ? 'review-latest' : 'review-ready');
                     return (
                       <Fragment key={message.id}>
                         {dateLabel === undefined ? null : (
@@ -670,6 +669,7 @@ function DemoThread({
                         )}
                         <ThreadRow
                           message={message}
+                          defaultAuthor={group ? undefined : lead}
                           linkPreview={message.linkPreview}
                           messageRail={showArtwork ? artwork.rail : undefined}
                           messageMedia={
@@ -692,10 +692,13 @@ function DemoThread({
                           {...targetProps(message.id)}
                           presentedArrivals={presentedArrivals}
                           continuesAuthor={
-                            messaging &&
                             dateLabel === undefined &&
                             messages[index - 1]?.id !== EXCHANGE_ROW &&
-                            continuesMessageAuthor(messages[index - 1], message)
+                            continuesMessageAuthor(
+                              messages[index - 1],
+                              message,
+                              group ? undefined : lead,
+                            )
                           }
                           isNew={index >= sample.messages.length}
                           isLastReply={index === messages.length - 1}

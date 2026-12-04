@@ -1,3 +1,4 @@
+import type { AiChatTurnAction } from '@oxy.so/bloom/ai-chat';
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -165,7 +166,8 @@ vi.mock('@oxy.so/bloom/agent-progress', async () => ({
 }));
 vi.mock('@oxy.so/bloom/chat-screen', async () => ({ ChatDateHeader: await stub('DayHeader')() }));
 vi.mock('@oxy.so/bloom/divider', async () => ({ Divider: await stub('Divider')() }));
-vi.mock('@oxy.so/bloom/message-bubble', async () => ({
+vi.mock('@oxy.so/bloom/message-bubble', async (original) => ({
+  ...(await original<typeof import('@oxy.so/bloom/message-bubble')>()),
   UnreadSeparator: await stub('UnreadSeparator')(),
 }));
 vi.mock('@oxy.so/bloom/task-list', async () => ({ TaskList: await stub('TaskList')() }));
@@ -247,6 +249,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
 
 const { DataProvider, Store } = await import('@oxy.so/bloom-data');
 const { BloomThemeProvider } = await import('@oxy.so/bloom/theme');
+const { ChatBubble } = await import('../../../src/components/thread/ChatBubble');
 const { GemieThread } = await import('../../../src/components/thread/GemieThread');
 const { useConversationThread, useTurnEdit, useComposerDraftStore } = await import(
   '../../../src/runtime/index'
@@ -340,14 +343,17 @@ afterEach(async () => {
 /** A host element of the stubbed `react-native` (see `native-module-stubs.tsx`). */
 const isHost = (node: ReactTestInstance, name: string) => (node.type as unknown) === name;
 
-/** Bloom's action buttons, by the label it gives them. */
-const buttons = (r: ReactTestRenderer, label: string): ReactTestInstance[] =>
-  r.root.findAll((node) => isHost(node, 'Pressable') && node.props.accessibilityLabel === label);
-/** Copy on the last reply: the questions' copy buttons come first in each pair. */
+/** Each actual turn contributes its own actions to the shared message menu. */
+const buttons = (r: ReactTestRenderer, label: string): AiChatTurnAction[] =>
+  r.root
+    .findAllByType(ChatBubble)
+    .flatMap((node) =>
+      (node.props.menu ?? []).filter((action: AiChatTurnAction) => action.label === label),
+    );
 const replyCopy = (r: ReactTestRenderer) => buttons(r, 'chat.copy')[3];
-async function press(button: ReactTestInstance) {
+async function press(action: AiChatTurnAction) {
   await act(async () => {
-    button.props.onPress?.();
+    action.onPress();
   });
 }
 
@@ -381,7 +387,6 @@ describe('a reply', () => {
 
     expect(clipboard.written).toEqual(['second answer']);
     expect(toasts.success).toEqual(['chat.copiedToClipboard']);
-    expect(r.root.findAll((node) => node.props.tooltip === 'chat.copied')).not.toHaveLength(0);
   });
 
   it('shows no "Copied" and an error when the clipboard refuses', async () => {
@@ -391,7 +396,6 @@ describe('a reply', () => {
 
     expect(toasts.error).toEqual(['chat.copyFailed']);
     expect(toasts.success).toEqual([]);
-    expect(r.root.findAll((node) => node.props.tooltip === 'chat.copied')).toHaveLength(0);
   });
 
   it('shows no "Copied" and an error when the clipboard throws', async () => {
@@ -400,7 +404,6 @@ describe('a reply', () => {
     await press(replyCopy(r));
 
     expect(toasts.error).toEqual(['chat.copyFailed']);
-    expect(r.root.findAll((node) => node.props.tooltip === 'chat.copied')).toHaveLength(0);
   });
 
   it('reads aloud as a toggle: pressed while it plays, stopped by a second press', async () => {
@@ -411,7 +414,7 @@ describe('a reply', () => {
     expect(audio.readAloud).toEqual([['a2', 'second answer', 'c1']]);
     const stopButton = buttons(r, 'chat.stopReading');
     expect(stopButton).toHaveLength(1);
-    expect(stopButton[0].props.accessibilityState).toMatchObject({ selected: true });
+    expect(stopButton[0].active).toBe(true);
     // The other reply is still an ordinary read-aloud.
     expect(buttons(r, 'chat.readAloud')).toHaveLength(1);
 
@@ -468,7 +471,7 @@ describe('a reply', () => {
 
     expect(audio.activeMessageId).toBeNull();
     for (const button of buttons(r, 'chat.readAloud')) {
-      expect(button.props.disabled).toBe(true);
+      expect(button.disabled).toBe(true);
     }
   });
 

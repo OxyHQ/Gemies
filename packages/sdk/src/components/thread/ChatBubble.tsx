@@ -56,6 +56,7 @@ const TOUCH_ACTION_SIZE = 44;
  */
 export function ChatBubble({
   side,
+  replyAppearance,
   reactions = [],
   onReact,
   menu = [],
@@ -76,6 +77,7 @@ export function ChatBubble({
   selectionPart?: BubblePart;
   media?: ReactNode;
   side: 'user' | 'reply';
+  replyAppearance?: 'surface' | 'plain';
   /** The emoji left on this turn: drawn as pills under the bubble. */
   reactions?: readonly string[];
   /** Leave an emoji on this turn, or take it back (a pill pressed, or a pick of the picker). Absent: no react button. */
@@ -271,11 +273,7 @@ export function ChatBubble({
           style={StyleSheet.absoluteFill}
         />
       ) : null}
-      <TurnMenu
-        actions={selection && !selecting ? actions : []}
-        touchWeb={touch}
-        label={t('chat.turnActions')}
-      >
+      <TurnMenu actions={selecting ? [] : actions} touchWeb={touch} label={t('chat.turnActions')}>
         <View style={styles.selectionRow} pointerEvents={selecting ? 'box-none' : undefined}>
           {mine ? null : check}
           <View style={styles.messageColumn} onLayout={measureTurn} {...readOnlyContent}>
@@ -308,10 +306,16 @@ export function ChatBubble({
                   onToggle={onReact}
                   style={styles.bubble}
                 >
-                  <AgentReplyBubble lineFitWidth={lineFitWidth}>{content}</AgentReplyBubble>
+                  <AgentReplyBubble appearance={replyAppearance} lineFitWidth={lineFitWidth}>
+                    {content}
+                  </AgentReplyBubble>
                 </ReactionDock>
               ) : (
-                <AgentReplyBubble lineFitWidth={lineFitWidth} style={styles.bubble}>
+                <AgentReplyBubble
+                  appearance={replyAppearance}
+                  lineFitWidth={lineFitWidth}
+                  style={styles.bubble}
+                >
                   {content}
                 </AgentReplyBubble>
               )}

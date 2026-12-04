@@ -30,7 +30,7 @@ describe('the bubbles of an agent thread', () => {
   });
 
   it("always draws the person's turn as a ChatBubble in a bubbles thread, never Bloom's larger default", () => {
-    expect(row).toMatch(/bubbles \? \(\s*[\s\S]*?<ChatBubble\s+side="user"/);
+    expect(row).toMatch(/<ChatBubble\s+side="user"/);
     // No colour of its own: the theme is seeded by the agent's, and ChatBubble reads the theme's.
   });
 
@@ -40,7 +40,7 @@ describe('the bubbles of an agent thread', () => {
     expect(row).toContain('onReact={last ? onReact : undefined}');
     expect(row).toContain('menu={last ? moreActions : undefined}');
     expect(row).toContain('replyBody(body, last && composing && !deliverBubbles)');
-    expect(row).toMatch(/const bubbled = useBubbles\(\) \|\| agent !== undefined;/);
+    expect(row).toMatch(/replyAppearance=\{isAliaReply \? 'plain' : 'surface'\}/);
   });
 
   it("splits a reply's actions as the chat it is modelled on does: react is the emoji bar, the rest (votes included) is under more", () => {
@@ -59,7 +59,7 @@ describe('the bubbles of an agent thread', () => {
 
   it('shows nothing of the work in an agent\'s thread: no "Worked" line, task list or search trail', () => {
     // The thread reads as a chat; what the agent did along the way is the agent's own business.
-    expect(row).toMatch(/const showsWork = !bubbled;/);
+    expect(row).toMatch(/const showsWork = isAliaReply;/);
     expect(row).toMatch(/!showsWork \|\| workInvocations\.length === 0 \|\| turnWorking \? null/);
     expect(row).toMatch(
       /!showsWork\s*\|\|\s*workInvocations\.length > 0\s*\|\|\s*!message\.thinking/,
@@ -70,11 +70,11 @@ describe('the bubbles of an agent thread', () => {
   });
 
   it("turns Bloom's feedback row off when the icons are beside the bubble", () => {
-    expect(row).toMatch(/feedback=\{hasFeedback && !bubbled\}/);
+    expect(row).toMatch(/feedback=\{false\}/);
   });
 
   it('reads a bubble at the compact markdown size, as compact as the person’s own', () => {
-    expect(row).toMatch(/size=\{bubbled \? 'md' : 'lg'\}/);
+    expect(row).toMatch(/size="md"/);
   });
 });
 
