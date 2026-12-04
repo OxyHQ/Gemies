@@ -19,6 +19,7 @@ struct AliaText {
   let signInMessage: String
   let signInAction: String
   let tabTitle: String
+  let sendUnavailable: String
 }
 
 func aliaText(_ locale: String) -> AliaText {
@@ -37,6 +38,7 @@ func aliaText(_ locale: String) -> AliaText {
     signInMessage: String(localized: "alia.signIn.message", locale: locale),
     signInAction: String(localized: "alia.signIn.action", locale: locale),
     tabTitle: String(localized: "tabs.alia", locale: locale),
+    sendUnavailable: String(localized: "chat.sendUnavailable", locale: locale),
   )
 }
 

@@ -7,6 +7,8 @@
 // `error`, `start()`, `signInWithOxy()`, `signOut()`), so the day OxyAccountUI can be imported beside
 // OxyCore (docs/native-migration.md, "Sesión de Oxy", G11 of oxy) this store hands its work to it.
 
+import Api
+
 /// Where the session is. `resolving` is the cold boot, before anything is known: screens draw their
 /// skeleton, never a spinner.
 public enum SessionPhase: Equatable {
@@ -100,6 +102,15 @@ public final class Session {
     let ended = await backend.signOut()
     pending = false
     if ended { await settle(await backend.boot()) } else { error = "account.signOutFailed" }
+  }
+
+  /// A read of the Gemies API as the person: the body of `GET path`, or none with no session. It throws the
+  /// HTTP error of a refused call.
+  public func fetch(_ path: String) async throws -> JSONValue? { try await backend.fetch(path) }
+
+  /// The API's reads that need the person, over `fetch`.
+  public func api() -> AuthedAPI {
+    AuthedAPI(fetch: { path in try await Session.shared.fetch(path) })
   }
 
   func settle(_ user: String?) async {

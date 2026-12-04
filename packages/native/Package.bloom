@@ -14,6 +14,9 @@ let package = Package(
     // OxyDeviceSession; `packages/core/bloom-android`: OxyHost). Bloom reads a path dependency relative
     // to this directory, so the checkouts sit side by side: `OxyHQ/Gemies` and `OxyHQ/oxy`
     // (docs/native-migration.md, "Sesión de Oxy": what that asks of another machine or CI).
+    // The SDK's Bloom modules, in this repository (`packages/sdk/bloom`; its own manifest names it `Gemies`,
+    // as this one is called, so here it is `GemiesSDK`).
+    .package("GemiesSDK", path: "../sdk/bloom"),
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
   ],
@@ -56,7 +59,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Catalog", "Session", "Settings"]),
+    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Catalog", "Chat", "Session", "Settings"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
@@ -68,8 +71,16 @@ let package = Package(
     // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's
     // event stream. No session and no Oxy here: an authenticated read takes the fetch as a function.
     .module("Api"),
+    // `ChatKit`: what a chat thread holds (messages, state) and how a conversation of the API becomes it.
+    // `ChatRows`: the thread's lines, on the SDK's own Bloom modules (`ChatTimeline`, `MessageBubbleGroup`,
+    // imported by path from `packages/sdk/bloom`); apart from `ChatKit` because `bloom test` cannot load a
+    // module that imports a path dependency. `Chat` draws them. No session in any of them.
+    .module("ChatKit", dependencies: ["Api"]),
+    .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
+    // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
+    .module("Chat", dependencies: ["ChatKit", "ChatRows", "Api", "Session", "Settings", "GemiesSDK"]),
     .module("AliaKit"),
-    .module("Alia", dependencies: ["AliaKit", "Session", "Settings"]),
+    .module("Alia", dependencies: ["AliaKit", "Chat", "ChatKit", "ChatRows", "Session", "Settings"]),
     .module("ActivityKit"),
     .module("Activity", dependencies: ["ActivityKit", "Session", "Settings"]),
     .module("CatalogKit"),
@@ -84,6 +95,7 @@ let package = Package(
     .module("Settings", nativeExclude: ["PreferenceStorage.bloom", "GeneralSettingsPage.bloom"]),
     .tests("SettingsTests", dependencies: ["Settings"]),
     .tests("ApiTests", dependencies: ["Api"]),
+    .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
     .tests("AliaTests", dependencies: ["AliaKit", "Session"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Session"]),

@@ -1,0 +1,88 @@
+// What the chat screen draws, and how a conversation becomes it. All pure: the tests run it, and the
+// views (`Chat`) only lay out what it returns.
+//
+// The lines of the thread (`chatRows`) are in `ChatRows`, which is where the SDK's own Bloom modules
+// are imported (the tests of this module cannot load them: docs/native-migration.md, gap 33).
+
+import Api
+
+/// A message of a conversation, as the screen reads it.
+public struct ChatMessage: Equatable, Identifiable {
+  public let id: String
+  /// `user` or `assistant`; anything else the API stores (tool, system) is not shown.
+  public let role: String
+  public let text: String
+  /// ISO 8601; none for a message sent a moment ago.
+  public var createdAt: String? = none
+  /// The gemie's name when a gemie other than the conversation's wrote it.
+  public var author: String? = none
+}
+
+/// One line of the thread: a day's label, or a bubble.
+public struct ChatRow: Equatable, Identifiable {
+  public let id: String
+  /// `day` or `bubble`.
+  public let kind: String
+  public let role: String
+  /// The day's label, or the bubble's text.
+  public let text: String
+  /// The first bubble of its message: the one that carries the author's name.
+  public var first: Bool = true
+  public var last: Bool = true
+  public var author: String? = none
+}
+
+/// What the thread is showing; never "loading" for ever and never invented.
+public enum ChatState: String {
+  /// Nobody is signed in: no conversation to read.
+  case signedOut
+  case loading
+  /// Signed in and nothing said yet.
+  case empty
+  case ready
+  /// The conversation could not be read (the API refused or the network failed).
+  case failed
+}
+
+/// The messages of a conversation read from the API: the user's and the gemie's, in order. A message with
+/// no words (a tool's row, an image alone) is left out.
+public func chatMessages(_ conversation: ApiConversation) -> [ChatMessage] {
+  var out: [ChatMessage] = []
+  for message in conversation.messages ?? [] {
+    if message.role != "user" && message.role != "assistant" { continue }
+    let text = messageText(message.content)
+    if text.trimmed().isEmpty { continue }
+    out
+    .append(
+      ChatMessage(
+        id: message.id,
+        role: message.role,
+        text: text,
+        createdAt: message.createdAt,
+        author: message.agentInfo?.name,
+      ),
+    )
+  }
+  return out
+}
+
+/// A shared conversation's messages (the link carries no ids or times: the position is the id).
+public func sharedChatMessages(_ shared: ApiSharedConversation) -> [ChatMessage] {
+  var out: [ChatMessage] = []
+  var index = 0
+  for message in shared.messages {
+    index += 1
+    let text = messageText(message.content)
+    if text.trimmed().isEmpty { continue }
+    out
+    .append(
+      ChatMessage(
+        id: "shared-\(index)",
+        role: message.role,
+        text: text,
+        author: message.agent?.name,
+      ),
+    )
+  }
+  return out
+}

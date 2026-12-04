@@ -1,0 +1,20 @@
+/// One conversation's thread. The app has one for Alia's tab (`ChatStore.alia`) and one for each
+/// conversation opened by its id (the screen holds it); the screens read it and it never asks the network by itself.
+@Observable
+public final class ChatStore {
+  /// The Alia tab's conversation.
+  public static let alia = ChatStore()
+
+  public private(set) var state: ChatState = initialChatState()
+  public private(set) var messages: [ChatMessage] = initialChatMessages()
+
+  public init() {}
+
+  public func show(_ next: ChatState) { state = next }
+
+  /// A conversation read from the API.
+  public func load(_ loaded: [ChatMessage]) {
+    messages = loaded
+    state = loaded.count == 0 ? .empty : .ready
+  }
+}

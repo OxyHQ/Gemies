@@ -83,5 +83,17 @@
   "account.signOut": "Cerrar sesión",
   "account.signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo.",
   "account.signedIn.fallback": "Sesión iniciada",
-  "account.signedIn.description": "Tu cuenta de Oxy"
+  "account.signedIn.description": "Tu cuenta de Oxy",
+  "chat.title": "Chat",
+  "chat.shared.title": "Conversación compartida",
+  "chat.signedOut.title": "Inicia sesión para leer tus conversaciones",
+  "chat.signedOut.message": "Tus conversaciones vienen con tu cuenta de Oxy.",
+  "chat.signedOut.action": "Iniciar sesión",
+  "chat.empty.title": "Aún no se ha dicho nada",
+  "chat.empty.message": "Escribe el primer mensaje abajo.",
+  "chat.failed.title": "No se pudo leer la conversación",
+  "chat.failed.message": "Revisa la conexión y ábrela de nuevo.",
+  "chat.notFound.title": "Este enlace ya no funciona",
+  "chat.notFound.message": "La conversación se dejó de compartir, caducó o se borró.",
+  "chat.sendUnavailable": "Las respuestas aún no están en la app nativa: necesitan una conexión en streaming."
 }

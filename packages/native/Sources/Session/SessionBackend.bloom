@@ -12,4 +12,6 @@ final class SessionBackend {
   func profile() async -> SessionProfile? { none }
 
   func signOut() async -> Bool { true }
+
+  func fetch(_ path: String) async throws -> JSONValue? { none }
 }

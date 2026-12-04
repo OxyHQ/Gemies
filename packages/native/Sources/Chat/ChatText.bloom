@@ -1,0 +1,41 @@
+import Settings
+
+/// The chat's strings, looked up outside the views with an explicit locale (a view that names `locale:`
+/// itself conflicts with the one the compiler passes, and the language that redraws them is `Preferences`').
+struct ChatText {
+  let title: String
+  let signedOutTitle: String
+  let signedOutMessage: String
+  let signedOutAction: String
+  let emptyTitle: String
+  let emptyMessage: String
+  let failedTitle: String
+  let failedMessage: String
+  let notFoundTitle: String
+  let notFoundMessage: String
+  let sendUnavailable: String
+  let placeholder: String
+  let send: String
+  let voice: String
+  let sharedTitle: String
+}
+
+func chatText(_ locale: String) -> ChatText {
+  ChatText(
+    title: String(localized: "chat.title", locale: locale),
+    signedOutTitle: String(localized: "chat.signedOut.title", locale: locale),
+    signedOutMessage: String(localized: "chat.signedOut.message", locale: locale),
+    signedOutAction: String(localized: "chat.signedOut.action", locale: locale),
+    emptyTitle: String(localized: "chat.empty.title", locale: locale),
+    emptyMessage: String(localized: "chat.empty.message", locale: locale),
+    failedTitle: String(localized: "chat.failed.title", locale: locale),
+    failedMessage: String(localized: "chat.failed.message", locale: locale),
+    notFoundTitle: String(localized: "chat.notFound.title", locale: locale),
+    notFoundMessage: String(localized: "chat.notFound.message", locale: locale),
+    sendUnavailable: String(localized: "chat.sendUnavailable", locale: locale),
+    placeholder: String(localized: "alia.composer.placeholder", locale: locale),
+    send: String(localized: "alia.composer.send", locale: locale),
+    voice: String(localized: "alia.composer.voice", locale: locale),
+    sharedTitle: String(localized: "chat.shared.title", locale: locale),
+  )
+}

@@ -1,10 +1,10 @@
 import AliaKit
+import Chat
+import ChatKit
+import ChatRows
 import Session
 import Settings
 
-/// The composer's circle buttons share one edge, so the microphone, the field and send line up.
-let ALIA_BUTTON = 44.0
-let ALIA_FIELD_MIN = 44.0
 let ALIA_COLUMN = 640.0
 
 /// Alia, the first tab: a greeting for the hour, one suggestion, and the composer. Nobody is signed in
@@ -13,13 +13,19 @@ let ALIA_COLUMN = 640.0
 public struct AliaScreen: View {
   @State private var draft: String = ""
   @State private var needsSignIn: Bool = false
+  @State private var notice: String? = none
   private let prefs = Preferences.shared
+  private let store = ChatStore.alia
   let onSettings: () -> Void
 
   func send() {
     if draft.count == 0 { return }
     // With a session this is where the message would leave; without one it is refused, loudly.
-    if !Session.shared.signedIn { needsSignIn = true }
+    if !Session.shared.signedIn {
+      needsSignIn = true
+    } else {
+      notice = aliaText(prefs.locale).sendUnavailable
+    }
   }
 
   func signIn() { Task { await Session.shared.signIn() } }
@@ -27,6 +33,41 @@ public struct AliaScreen: View {
   public var body: some View {
     let text = aliaText(prefs.locale)
     let part = currentDayPart()
+    // With a conversation to show (a session that read one), the thread under a one-line title; with none,
+    // the greeting and the suggestion.
+    if store.state == .ready {
+      ChatThread(
+        rows: chatRows(store.messages, prefs.locale),
+        title: text.tabTitle,
+        onSettings: onSettings,
+      )
+      .bottomToolbar { composer(text) }
+      .replacesBottomBar(false)
+    } else {
+      greeting(text, part).bottomToolbar { composer(text) }.replacesBottomBar(false)
+    }
+  }
+
+  func composer(_ text: AliaText) -> some View {
+    VStack(alignment: .center, spacing: .none) {
+      if let line = notice {
+        Text(line)
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        .frame(maxWidth: ALIA_COLUMN)
+      }
+      ChatComposer(
+        draft: $draft,
+        placeholder: text.placeholder,
+        voice: text.voice,
+        send: text.send,
+        onSend: { send() },
+      )
+    }
+  }
+
+  func greeting(_ text: AliaText, _ part: DayPart) -> some View {
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .xl) {
@@ -72,36 +113,5 @@ public struct AliaScreen: View {
       }
       .frame(width: .full)
     }
-    .bottomToolbar { AliaComposer(draft: $draft, text: text, onSend: { send() }) }
-    .replacesBottomBar(false)
-  }
-}
-
-/// The composer: the voice button, the text field and send, three controls of one height on one line.
-struct AliaComposer: View {
-  @Binding var draft: String
-  let text: AliaText
-  let onSend: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.mic))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(text.voice)
-      .frame(width: ALIA_BUTTON, height: ALIA_BUTTON)
-      TextField($draft, text.placeholder).placeholder(text.placeholder).size(.lg).grow()
-      Button(Icon(.arrowUp))
-      .shape(.circle)
-      .tint(.accent)
-      .label(text.send)
-      .disabled(draft.count == 0)
-      .frame(width: ALIA_BUTTON, height: ALIA_BUTTON)
-      .onPress { onSend() }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(maxWidth: ALIA_COLUMN)
   }
 }

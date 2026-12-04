@@ -1,0 +1,36 @@
+import Api
+import ChatKit
+
+test("the app starts with nothing in the thread and nobody signed in") {
+  let store = ChatStore.alia
+  #expect(store.state == ChatState.signedOut)
+  #expect(store.messages.count == 0)
+  #expect(CHAT_FIXTURES == false)
+}
+
+test("only the user's and the gemie's words are read from a conversation") {
+  let text = "{\"id\":\"c1\",\"title\":\"T\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"content\":\"Hi\"},{\"id\":\"2\",\"role\":\"tool\",\"content\":\"x\"},{\"id\":\"3\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}],\"agentInfo\":{\"id\":\"a\",\"name\":\"Craft\"}},{\"id\":\"4\",\"role\":\"assistant\",\"content\":\"  \"}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let messages = chatMessages(conversation)
+  #expect(messages.count == 2)
+  #expect(messages[1].text == "Hello")
+  #expect(messages[1].author == "Craft")
+}
+
+test("a shared conversation's messages take their position as their id") {
+  let text = "{\"title\":\"T\",\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"},{\"role\":\"assistant\",\"content\":\"Hello\"}]}"
+  let shared = try JSON.decode(ApiSharedConversation.self, from: text)
+  let messages = sharedChatMessages(shared)
+  #expect(messages.count == 2)
+  #expect(messages[0].id == "shared-1")
+  #expect(messages[1].role == "assistant")
+}
+
+test("loading an empty conversation says it is empty, and one with words is ready") {
+  let store = ChatStore()
+  store.load([])
+  #expect(store.state == ChatState.empty)
+  store.load([ChatMessage(id: "1", role: "user", text: "Hi")])
+  #expect(store.state == ChatState.ready)
+  #expect(store.messages.count == 1)
+}

@@ -1,0 +1,170 @@
+// A conversation as a screen (`/c/<id>`), and a shared one (`/shared/<token>`). The thread is `ChatThread`;
+// what is around it is the state: signed out says so (no conversation can be read), loading is bubbles'
+// worth of grey, empty and failed say what happened. Nothing is invented: no reply, no history.
+//
+// Sending is not wired: the answer to a turn is a Server-Sent Events stream and Bloom's HTTP client
+// returns once the body is complete (docs/native-migration.md, gap 35), so the composer says so rather
+// than pretend.
+
+import Api
+import ChatKit
+import ChatRows
+import Session
+import Settings
+
+/// What the composer says when someone sends and there is nothing that could answer.
+func sendNotice(_ text: ChatText, _ signedIn: Bool) -> String {
+  signedIn ? text.sendUnavailable : text.signedOutMessage
+}
+
+public struct ChatScreen: View {
+  let conversationId: String
+  @State private var store: ChatStore = ChatStore()
+  @State private var draft: String = ""
+  @State private var notice: String? = none
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  func load() async {
+    if !session.signedIn { return }
+    store.show(.loading)
+    do {
+      let conversation = try await session.api().conversation(conversationId)
+      store.load(chatMessages(conversation))
+    } catch { store.show(.failed) }
+  }
+
+  func send() {
+    if draft.count == 0 { return }
+    notice = sendNotice(chatText(prefs.locale), session.signedIn)
+  }
+
+  public var body: some View {
+    let text = chatText(prefs.locale)
+    ChatBody(
+      state: store.state == .signedOut && session.signedIn ? .loading : store.state,
+      messages: store.messages,
+      text: text,
+      onSignIn: { Task { await session.signIn() } },
+    )
+    .title(text.title)
+    .task(id: session.signedIn) { await load() }
+    .bottomToolbar {
+      ChatComposerBar(draft: $draft, notice: notice, text: text, onSend: { send() })
+    }
+    .replacesBottomBar(false)
+  }
+}
+
+/// A conversation somebody shared, read from its link: public, read-only, no composer.
+public struct SharedScreen: View {
+  let token: String
+  @State private var state: ChatState = .loading
+  @State private var messages: [ChatMessage] = []
+  @State private var missing: Bool = false
+  private let prefs = Preferences.shared
+
+  func load() async {
+    state = .loading
+    do {
+      let shared = try await GemiesAPI().shared(token: token)
+      let next = sharedChatMessages(shared)
+      messages = next
+      state = next.count == 0 ? .empty : .ready
+    } catch {
+      missing = error.httpStatus == 404
+      state = .failed
+    }
+  }
+
+  public var body: some View {
+    let text = chatText(prefs.locale)
+    ChatBody(state: state, messages: messages, text: text, missing: missing, onSignIn: {})
+    .title(text.sharedTitle)
+    .task { await load() }
+  }
+}
+
+/// The thread, or the state in its place.
+struct ChatBody: View {
+  let state: ChatState
+  let messages: [ChatMessage]
+  let text: ChatText
+  var missing: Bool = false
+  let onSignIn: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    if state == .ready {
+      ChatThread(rows: chatRows(messages, prefs.locale))
+    } else {
+      ScrollView {
+        VStack(alignment: .center, spacing: .none) {
+          if state == .loading {
+            ChatSkeleton().frame(maxWidth: CHAT_COLUMN)
+          } else if state == .signedOut {
+            ChatMessageCard(
+              icon: "lock",
+              title: text.signedOutTitle,
+              message: text.signedOutMessage,
+              action: text.signedOutAction,
+              onAction: { onSignIn() },
+            )
+          } else if state == .empty {
+            ChatMessageCard(
+              icon: "sparkling",
+              title: text.emptyTitle,
+              message: text.emptyMessage,
+              action: none,
+              onAction: {},
+            )
+          } else if missing {
+            ChatMessageCard(
+              icon: "link",
+              title: text.notFoundTitle,
+              message: text.notFoundMessage,
+              action: none,
+              onAction: {},
+            )
+          } else {
+            ChatMessageCard(
+              icon: "alert",
+              title: text.failedTitle,
+              message: text.failedMessage,
+              action: none,
+              onAction: {},
+            )
+          }
+        }
+        .frame(width: .full)
+      }
+    }
+  }
+}
+
+/// The composer, with the line that says why nothing was sent over it.
+public struct ChatComposerBar: View {
+  @Binding var draft: String
+  let notice: String?
+  let text: ChatText
+  let onSend: () -> Void
+
+  public var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      if let line = notice {
+        Text(line)
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        .frame(maxWidth: COMPOSER_COLUMN)
+      }
+      ChatComposer(
+        draft: $draft,
+        placeholder: text.placeholder,
+        voice: text.voice,
+        send: text.send,
+        onSend: onSend,
+      )
+    }
+  }
+}

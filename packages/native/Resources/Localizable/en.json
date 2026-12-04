@@ -83,5 +83,17 @@
   "account.signOut": "Sign Out",
   "account.signOutFailed": "There was a problem signing you out. Please try again.",
   "account.signedIn.fallback": "Signed in",
-  "account.signedIn.description": "Your Oxy account"
+  "account.signedIn.description": "Your Oxy account",
+  "chat.title": "Chat",
+  "chat.shared.title": "Shared conversation",
+  "chat.signedOut.title": "Sign in to read your conversations",
+  "chat.signedOut.message": "Your conversations come with your Oxy account.",
+  "chat.signedOut.action": "Sign in",
+  "chat.empty.title": "Nothing said yet",
+  "chat.empty.message": "Write the first message below.",
+  "chat.failed.title": "The conversation could not be read",
+  "chat.failed.message": "Check the connection and open it again.",
+  "chat.notFound.title": "This link no longer works",
+  "chat.notFound.message": "The conversation was unshared, expired or deleted.",
+  "chat.sendUnavailable": "Replies are not in the native app yet: they need a streaming connection."
 }

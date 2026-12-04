@@ -3,6 +3,7 @@
 // Commons proving the device's identity over its ContentProvider (no screen of Commons opens); sign-out
 // is the one every official app shares. Nothing here decides any of it.
 
+import Api
 import OxyCore
 import OxyHost
 
@@ -36,6 +37,11 @@ final class SessionBackend {
       )
       return readProfile(payload)
     } catch { return none }
+  }
+
+  /// `GET path` of the Gemies API with the person's bearer (Oxy's session refreshes it).
+  func fetch(_ path: String) async throws -> JSONValue? {
+    try await authenticatedGet(path, session: host.session, baseURL: GEMIES_API_URL)
   }
 
   func signOut() async -> Bool { await host.signOut() }

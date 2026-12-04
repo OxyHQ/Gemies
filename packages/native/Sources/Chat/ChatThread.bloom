@@ -1,0 +1,139 @@
+// The thread: day labels and bubbles in a virtualised list that opens at the newest line, so a long
+// conversation draws only what is on screen. The bubbles are laid out here (Bloom's Kotlin backend has no
+// `MessageBubble`, `Markdown` or `Skeleton` node yet: docs/native-migration.md, gap 34), as plain text.
+
+import ChatKit
+import ChatRows
+import ChatTranscript
+import Settings
+
+let CHAT_COLUMN = 640.0
+let CHAT_STICKER = 72.0
+let CHAT_AVATAR = 32.0
+let CHAT_SKELETON_LINE = 14.0
+let CHAT_SKELETON_SHORT = 120.0
+let CHAT_SKELETON_LONG = 220.0
+
+/// A bubble: the person's on the trailing side in the app's colour, the gemie's on the leading side on a
+/// surface, with the gemie's name over the first bubble of a reply when someone other than the
+/// conversation's gemie wrote it.
+struct ChatBubble: View {
+  let row: ChatRow
+
+  var body: some View {
+    let mine = row.role == "user"
+    VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
+      if let name = row.author {
+        Text(name).font(.xs).weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .sm)
+      }
+      Text(row.text)
+      .foregroundStyle(mine ? .onPrimary : .foreground)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .background(mine ? .primary : .surface)
+      .corner(.xl)
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.top, row.first ? .sm : .xs)
+  }
+}
+
+/// One line of the thread.
+struct ChatLine: View {
+  let row: ChatRow
+
+  var body: some View {
+    if row.kind == "day" { ChatTranscript(label: row.text) } else { ChatBubble(row: row) }
+  }
+}
+
+/// The thread's lines, opening at the newest. It is the screen's root (a list inside another scroller
+/// has no height to measure), so what goes above the lines, the screen's own title row, is its
+/// `headerContent`; `onSettings` none leaves it out.
+public struct ChatThread: View {
+  let rows: [ChatRow]
+  var title: String = ""
+  var onSettings: (() -> Void)? = none
+  /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
+  @State private var current: String? = none
+
+  public var body: some View {
+    VirtualList(rows, { row in ChatLine(row: row.item) })
+    .scrollPosition(id: $current)
+    .headerContent(ChatTitleRow(title: title, onSettings: onSettings))
+    .footerContent(VStack(spacing: .none) {}.frame(height: CHAT_SKELETON_LINE))
+    .task { current = lastRowId(rows) }
+  }
+}
+
+/// The title of a tab's thread, with the round button that opens Settings.
+struct ChatTitleRow: View {
+  let title: String
+  let onSettings: (() -> Void)?
+
+  var body: some View {
+    if let open = onSettings {
+      HStack(alignment: .center, spacing: .md) {
+        Text(title).font(.title1).weight(.bold).grow()
+        SettingsButton(action: open)
+      }
+      .padding(.horizontal, .md)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+    }
+  }
+}
+
+/// A state with nothing in it: its mark, title and text, and perhaps one action.
+struct ChatMessageCard: View {
+  let icon: String
+  let title: String
+  let message: String
+  let action: String?
+  let onAction: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      ZStack { Icon(icon).size(.xl).foregroundStyle(.muted) }
+      .frame(width: CHAT_STICKER, height: CHAT_STICKER)
+      .background(.mutedFill)
+      .corner(.full)
+      VStack(alignment: .center, spacing: .xs) {
+        Text(title).font(.headline).weight(.semibold).textAlign(.center)
+        Text(message).foregroundStyle(.muted).textAlign(.center)
+      }
+      .padding(.horizontal, .lg)
+      if let label = action { Button(label).onPress { onAction() } }
+    }
+    .frame(width: .full)
+    .padding(.vertical, "4xl")
+  }
+}
+
+/// What a conversation looks like while it is on its way: bubbles' worth of grey, never a spinner.
+struct ChatSkeleton: View {
+  var body: some View {
+    VStack(spacing: .md) {
+      for i in [0, 1, 2, 3] {
+        VStack(alignment: i % 2 == 0 ? .leading : .trailing, spacing: .sm) {
+          VStack(spacing: .none) {}
+          .frame(
+            width: i % 2 == 0 ? CHAT_SKELETON_LONG : CHAT_SKELETON_SHORT,
+            height: CHAT_SKELETON_LINE,
+          )
+          .background(.mutedFill)
+          .corner(.sm)
+          VStack(spacing: .none) {}
+          .frame(width: CHAT_SKELETON_SHORT, height: CHAT_SKELETON_LINE)
+          .background(.mutedFill)
+          .corner(.sm)
+        }
+        .frame(width: .full)
+        .padding(.horizontal, .md)
+      }
+    }
+    .padding(.top, .lg)
+    .label("Loading")
+  }
+}
