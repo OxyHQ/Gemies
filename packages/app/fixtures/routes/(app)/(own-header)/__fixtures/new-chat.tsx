@@ -59,7 +59,6 @@ function NewChatDemo() {
 
   return (
     <AiChatContainer
-      scroll={messages.length ? 'auto' : 'none'}
       title={t('chat.newChat')}
       floatingChrome
       background={<AmbientField isDarkMode={isDarkColorScheme} intensity={1} />}
