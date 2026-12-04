@@ -71,7 +71,7 @@ const PANEL_ICON: Record<WorkspacePanelKind, BloomIconComponent> = {
   editor: RiEditLine,
 };
 
-/** The label and glyph the shell shows for the panel (drawer header, open button). */
+/** The label and glyph the shell shows for the panel (drawer top toolbar, open button). */
 export function useWorkspacePanelChrome(): { label: string; icon: BloomIconComponent } {
   const { t } = useTranslation();
   const kind = useUIStore((s) => workspacePanelKind(s.rightPanel, s.canvasArtifacts));
@@ -192,7 +192,7 @@ function CodePanel({
   const showTerminal = view === 'terminal' && terminalAgentId !== null;
 
   /**
-   * The header's glyphs, each with something behind it. Bloom's defaults are a
+   * The top toolbar's glyphs, each with something behind it. Bloom's defaults are a
    * terminal, an expand and a toggle with no handlers; the terminal is offered
    * only where there is an agent to show, and expand has nothing to do here.
    */
@@ -210,7 +210,7 @@ function CodePanel({
           ]),
       {
         key: 'toggle',
-        label: t('chatHeader.hidePanel'),
+        label: t('chatTopToolbar.hidePanel'),
         icon: RiSideBarLine,
         onPress: () => useUIStore.getState().setRightPanel(null),
       },
@@ -291,7 +291,7 @@ interface GalleryTile extends AiChatGeneration {
 /**
  * The gallery: the images this chat's canvas holds, then the Library's.
  *
- * Every control on it does something (#608 rule 6). The header has only the
+ * Every control on it does something (#608 rule 6). The top toolbar has only the
  * sidebar glyph that closes the panel — Bloom's default "new generation" and
  * "expand" have nothing behind them here. There is no Styles tab
  * (`stylePresets={null}`): Alia has no style presets, and a placeholder would
@@ -346,7 +346,7 @@ function GalleryPanel({ width, style }: { width: number | '100%'; style?: typeof
     () => [
       {
         key: 'toggle',
-        label: t('chatHeader.hidePanel'),
+        label: t('chatTopToolbar.hidePanel'),
         icon: RiSideBarLine,
         onPress: () => useUIStore.getState().setRightPanel(null),
       },

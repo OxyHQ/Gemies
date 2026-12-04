@@ -1,8 +1,8 @@
 import type React from 'react';
 import { Embed, toElement } from '@oxy.so/bloom-language/core';
-import { SidebarFooterControls } from './SidebarFooterControls.generated';
+import { SidebarBottomToolbarControls } from './SidebarBottomToolbarControls.generated';
 
-export function sidebarFooterControls({
+export function sidebarBottomToolbarControls({
   create,
   search,
   account,
@@ -12,7 +12,7 @@ export function sidebarFooterControls({
   account: React.ReactNode;
 }) {
   return toElement(
-    SidebarFooterControls({
+    SidebarBottomToolbarControls({
       createAction: Embed(create),
       searchAction: Embed(search),
       account: Embed(account),

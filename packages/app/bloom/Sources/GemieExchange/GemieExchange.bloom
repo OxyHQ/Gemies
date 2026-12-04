@@ -77,11 +77,11 @@ public struct GemieExchangeScreen: View {
         onQuote: { position = row.quoteId },
       )
     })
-    .headerContent(Text(labels.notice).font(.caption1).foreground(.muted).padding(.all, .md))
+    .topToolbarContent(Text(labels.notice).font(.caption1).foreground(.muted).padding(.all, .md))
     .emptyState(Text(labels.empty).font(.body).foreground(.muted).padding(.all, .lg))
     .scrollPosition(id: $position)
-    .header(
-      Header(title)
+    .topToolbar(
+      TopToolbar(title)
         .presentation(.floating)
         .scrollEdge(.none)
         .toolbarLeading(

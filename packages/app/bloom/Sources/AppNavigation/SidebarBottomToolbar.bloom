@@ -1,7 +1,7 @@
 import Bloom
 
 /// The account, search and creation actions keep their native owners inside this toolbar.
-public struct SidebarFooterControls: View {
+public struct SidebarBottomToolbarControls: View {
   let createAction: View
   let searchAction: View
   let account: View

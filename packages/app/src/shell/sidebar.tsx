@@ -72,8 +72,8 @@ import {
   useAccountCollections,
 } from '@/features/projects/runtime/collections';
 import { AvatarSelection } from '@oxy.so/bloom/avatar';
-import { useFloatingControlMetrics } from '@oxy.so/bloom/page-footer';
-import { sidebarFooterControls } from './sidebar-footer-controls';
+import { useFloatingControlMetrics } from '@oxy.so/bloom/bottom-toolbar';
+import { sidebarBottomToolbarControls } from './sidebar-bottom-toolbar-controls';
 import { AgentAvatarSelection } from '@oxy.so/bloom/agent-avatar';
 import { useAiChatShellActions } from '@oxy.so/bloom/ai-chat';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
@@ -352,14 +352,14 @@ export function SidebarView({
     <ConversationSidebar
       {...props}
       {...(mobile ? { mobile: true, surface: 'plain' as const } : shell)}
-      renderFooterControls={sidebarFooterControls}
+      renderBottomToolbarControls={sidebarBottomToolbarControls}
       labels={{ ...props.labels, newItem: t('sidebar.newItem') }}
       tree={selection.tree}
       onQueryChange={(query) => {
         clearSelection();
         props.onQueryChange?.(query);
       }}
-      contextualHeader={
+      contextualTopToolbar={
         selected.length > 0
           ? {
               title: single?.label ?? t('sidebar.selectionCount', { count: selected.length }),
@@ -1076,7 +1076,7 @@ function useSidebarProps(session: SidebarSession) {
    * a MaterialCommunityIcons name rather than a component — and only a name
    * from the subset its own icon font ships; without one it draws "…" beside
    * the row, and with a name outside the subset a "?". `inAccountMenu: false` marks what that menu already
-   * has: its footer carries Oxy's Privacy Policy and Terms of Service, and a
+   * has: its bottom toolbar carries Oxy's Privacy Policy and Terms of Service, and a
    * second pair of rows above it showed the same two documents twice (Pixel 8a,
    * `docs/native-validation.mdx`).
    */
@@ -1157,7 +1157,7 @@ function useSidebarProps(session: SidebarSession) {
   // shared account menu signed in, sign-in signed out. It takes the place of
   // the template's plan card; upgrading lives in its menu.
   const { height: floatingControlHeight } = useFloatingControlMetrics();
-  const footer = ({ collapsed }: { collapsed: boolean }) => (
+  const bottomToolbar = ({ collapsed }: { collapsed: boolean }) => (
     <ProfileButton
       expanded={!collapsed}
       {...(collapsed
@@ -1323,7 +1323,7 @@ function useSidebarProps(session: SidebarSession) {
   );
 
   const props = {
-    // The panel's own header stays above the tools: the mark and name (home), and the collapse control.
+    // The panel's own top toolbar stays above the tools: the mark and name (home), and the collapse control.
     logo: {
       // The Gemies mark (a placeholder until the brand exists); home is the person's gemies.
       icon: <GemiesMark size={26} />,
@@ -1380,7 +1380,7 @@ function useSidebarProps(session: SidebarSession) {
         openAgent(agent);
       }
     },
-    footer,
+    bottomToolbar,
     onScroll: hasNextPage && !isFetchingNextPage ? onScroll : undefined,
     onClose: closeNav,
   } satisfies SidebarViewProps;

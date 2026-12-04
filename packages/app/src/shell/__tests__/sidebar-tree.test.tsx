@@ -115,7 +115,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ isAuthenticated: true, user: { id: 'user-a' }, showBottomSheet: vi.fn() }),
 }));
 
-// The header's mark is an image (expo-image), which this renderer does not load.
+// The top toolbar's mark is an image (expo-image), which this renderer does not load.
 vi.mock('@/shared/ui/gemies-mark', () => ({ GemiesMark: () => null }));
 vi.mock('@/shell/pinned-gemies', () => ({ PinnedGemies: () => null }));
 
@@ -312,8 +312,10 @@ vi.mock('@oxy.so/bloom/icons/RiTimeLine', () => ({ RiTimeLine: () => null }));
 
 vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShellActions: () => null }));
 vi.mock('@oxy.so/bloom/surfaces', () => ({ confirm: vi.fn(async () => true) }));
-vi.mock('../sidebar-footer-controls', () => ({ sidebarFooterControls: vi.fn() }));
-vi.mock('@oxy.so/bloom/page-footer', () => ({ useFloatingControlMetrics: () => ({ height: 44 }) }));
+vi.mock('../sidebar-bottom-toolbar-controls', () => ({ sidebarBottomToolbarControls: vi.fn() }));
+vi.mock('@oxy.so/bloom/bottom-toolbar', () => ({
+  useFloatingControlMetrics: () => ({ height: 44 }),
+}));
 vi.mock('@oxy.so/bloom/conversation-sidebar', () => ({
   ConversationSidebar: (props: Record<string, any>) => {
     state.sidebarProps = props;
@@ -333,10 +335,10 @@ vi.mock('@oxy.so/bloom/conversation-sidebar', () => ({
       'Sidebar',
       null,
       React.createElement(
-        'SidebarHeader',
-        { title: props.contextualHeader?.title ?? props.logo?.wordmark },
-        props.contextualHeader?.leading,
-        props.contextualHeader?.actions,
+        'SidebarTopToolbar',
+        { title: props.contextualTopToolbar?.title ?? props.logo?.wordmark },
+        props.contextualTopToolbar?.leading,
+        props.contextualTopToolbar?.actions,
       ),
       props.beforeTree,
       trees.map((tree) => tree.actions),
@@ -641,14 +643,14 @@ describe('the sidebar list', () => {
       expect(collection().checked).toBe(true);
       expect(collection().open).toBe(true);
       expect(collection().items[0].selecting).toBe(true);
-      expect(renderer.root.findByType('SidebarHeader' as any).props.title).toBe('Work');
+      expect(renderer.root.findByType('SidebarTopToolbar' as any).props.title).toBe('Work');
       await act(async () => collection().onOpenChange(false));
       expect(collection().open).toBe(false);
       expect(collection().checked).toBe(true);
-      const header = renderer.root.findByType('SidebarHeader' as any);
+      const topToolbar = renderer.root.findByType('SidebarTopToolbar' as any);
       await act(async () =>
         menuItem(
-          header,
+          topToolbar,
           kind === 'folder' ? 'sidebar.deleteFolder' : 'sidebar.deleteProject',
         ).props.onPress(),
       );
@@ -772,15 +774,15 @@ describe('the sidebar list', () => {
     expect(state.replace).toHaveBeenCalledWith('/(app)');
   });
 
-  it('keeps all four toolbar creation choices and opens an Alia chat directly from the footer', async () => {
+  it('keeps all four toolbar creation choices and opens an Alia chat directly from the bottom toolbar', async () => {
     await mount();
     const props = state.sidebarProps as Record<string, any>;
     expect(typeof props.onQueryChange).toBe('function');
-    expect(typeof props.renderFooterControls).toBe('function');
+    expect(typeof props.renderBottomToolbarControls).toBe('function');
     expect(props.onCreate).toBe(props.createOptions[0].onPress);
     act(() => props.onCreate());
     expect(state.replace).toHaveBeenCalledWith('/(app)');
-    expect(props.footer({ collapsed: true }).props.expanded).toBe(false);
+    expect(props.bottomToolbar({ collapsed: true }).props.expanded).toBe(false);
     act(() => {
       props.onMarketplace();
     });
@@ -817,11 +819,11 @@ describe('the sidebar list', () => {
     await mount();
     const props = state.sidebarProps as Record<string, any>;
     expect(props.secondaryItems.map((item: { key: string }) => item.key)).toEqual(['settings']);
-    const footer = props.footer({ collapsed: false });
-    const items = footer.props.menuItems as { key: string; icon?: string }[];
+    const bottomToolbar = props.bottomToolbar({ collapsed: false });
+    const items = bottomToolbar.props.menuItems as { key: string; icon?: string }[];
     const keys = items.map((item) => item.key);
     expect(keys).toEqual(expect.arrayContaining(['upgrade', 'invite', 'support']));
-    // The account menu's own footer links Oxy's Privacy Policy and Terms of
+    // The account menu's own bottom toolbar links Oxy's Privacy Policy and Terms of
     // Service; rows for them as well listed each document twice.
     expect(keys).not.toContain('privacy');
     expect(keys).not.toContain('terms');
@@ -1229,7 +1231,7 @@ describe('pinned Gemie shortcuts', () => {
 
 describe('sidebar row selection', () => {
   const conversationRows = () => sections().find((section) => section.key === 'chats')!.items;
-  const selectionBar = () => renderer.root.findByType('SidebarHeader' as never);
+  const selectionBar = () => renderer.root.findByType('SidebarTopToolbar' as never);
   const rowIn = (sectionKey: string, key: string) =>
     sections()
       .find((section) => section.key === sectionKey)
@@ -1245,8 +1247,8 @@ describe('sidebar row selection', () => {
   it('selects chats independently of navigation and gives one selected chat its existing options', async () => {
     state.conversations = [chat('c1'), chat('c2')];
     await mount();
-    const initialHeader = selectionBar();
-    expect(initialHeader.props.title).toBe('Gemies');
+    const initialTopToolbar = selectionBar();
+    expect(initialTopToolbar.props.title).toBe('Gemies');
     const first = conversationRows().find((item: { key: string }) => item.key === 'c1');
     expect(first.checked).toBeUndefined();
     expect(first.onCheckedChange).toBeUndefined();
@@ -1255,9 +1257,9 @@ describe('sidebar row selection', () => {
     await act(async () => first.onLongPress());
     expect(state.replace).not.toHaveBeenCalled();
     expect(conversationRows().every((item: { selecting: boolean }) => item.selecting)).toBe(true);
-    expect(selectionBar()).toBe(initialHeader);
+    expect(selectionBar()).toBe(initialTopToolbar);
     expect(selectionBar().props.title).toBe('c1');
-    expect(state.sidebarProps!.contextualHeader?.title).toBe('c1');
+    expect(state.sidebarProps!.contextualTopToolbar?.title).toBe('c1');
     expect(state.sidebarProps!.beforeTree).toBeUndefined();
 
     await act(async () =>
@@ -1276,19 +1278,19 @@ describe('sidebar row selection', () => {
 
     await act(async () => conversationRows()[0].onCheckedChange(false));
     expect(conversationRows()[1].checked).toBe(true);
-    const header = selectionBar();
-    expect(header.props.title).toBe('c2');
+    const topToolbar = selectionBar();
+    expect(topToolbar.props.title).toBe('c2');
     // The selected-row toolbar reuses the same rename/pin/move/delete menu, with its current row.
-    expect(menuItem(header, 'sidebar.rename')).toBeTruthy();
+    expect(menuItem(topToolbar, 'sidebar.rename')).toBeTruthy();
     await act(async () =>
-      header
+      topToolbar
         .findAllByType('Button' as never)
         .find((button) => button.props.accessibilityLabel === 'common.cancel')!
         .props.onPress(),
     );
     expect(conversationRows().some((item: { checked: boolean }) => item.checked)).toBe(false);
-    expect(renderer.root.findByType('SidebarHeader' as never).props.title).toBe('Gemies');
-    expect(state.sidebarProps!.contextualHeader).toBeUndefined();
+    expect(renderer.root.findByType('SidebarTopToolbar' as never).props.title).toBe('Gemies');
+    expect(state.sidebarProps!.contextualTopToolbar).toBeUndefined();
   });
 
   it('combines a Gemie, its pinned shortcut, a chat and a space without duplicating the Gemie', async () => {
@@ -1499,7 +1501,7 @@ describe('sidebar row selection', () => {
     expect(conversationRows().map((item: { key: string }) => item.key)).toEqual(['c2']);
     expect(conversationRows()[0].checked).toBeUndefined();
     expect(conversationRows()[0].onCheckedChange).toBeUndefined();
-    expect(renderer.root.findByType('SidebarHeader' as never).props.title).toBe('Gemies');
-    expect(state.sidebarProps!.contextualHeader).toBeUndefined();
+    expect(renderer.root.findByType('SidebarTopToolbar' as never).props.title).toBe('Gemies');
+    expect(state.sidebarProps!.contextualTopToolbar).toBeUndefined();
   });
 });
