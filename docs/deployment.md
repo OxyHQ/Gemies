@@ -429,8 +429,20 @@ posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`
 El Worker de `packages/app/worker/index.js` conserva lo que sí sigue haciendo: CORS abierto en
 `/sdk/` (los worklets de voz que cargan las apps que incrustan el SDK), caché inmutable de un año
 en los nombres con hash (`/sdk/voice-worklets/`, `/_expo/static/` y `/assets/`), un 404 sin caché
-cuando falta un nombre con hash y `X-Robots-Tag` en `/shared/`. Sus pruebas son
-`node --test scripts/asset-worker.test.mjs`.
+cuando falta un nombre con hash y `X-Robots-Tag` en las páginas privadas.
+
+Además decide qué es cada ruta (`not_found_handling = "none"`):
+
+- Una ruta de `app/` responde 200 con el shell. Los matchers salen del manifiesto de rutas de Expo
+  Router (`bun run --filter @alia/app generate:routes`, parte del build; el fichero no se commitea).
+  La única forma impuesta a mano es la de `[username]`, que solo admite un `@handle`.
+- Cualquier otra ruta o fichero que falte responde 404: el shell, que dibuja `+not-found`, con
+  `noindex`.
+- `worker/seo.js` es el único sitio donde se escribe el `<head>` (canonical, descripción,
+  JSON-LD) y el contenido de `/` previo a la app. Las páginas indexables son `INDEXED_PAGES`;
+  `public/sitemap.xml` y `public/llms.txt` listan exactamente esas.
+
+Sus pruebas están en `packages/app/worker/__tests__/` (`bun run --filter @alia/app test`).
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a

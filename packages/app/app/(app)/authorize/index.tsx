@@ -52,7 +52,6 @@ export default function AuthorizeScreen() {
     <>
       <Head>
         <title>{t('authorize.authorizeApp', { app: displayName })}</title>
-        <meta name="description" content={t('authorize.appWantsAccess', { app: displayName })} />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
       <AuthContainer>

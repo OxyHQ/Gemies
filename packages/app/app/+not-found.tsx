@@ -12,7 +12,6 @@ export default function NotFoundScreen() {
     <>
       <Head>
         <title>{t('dialogs.notFound.pageTitle')}</title>
-        <meta name="description" content={t('dialogs.notFound.metaDescription')} />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
       <Stack.Screen options={{ title: t('dialogs.notFound.title'), headerShown: false }} />

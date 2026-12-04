@@ -36,6 +36,9 @@ import { useMemo } from 'react';
  * refusal is already built to reveal nothing — an agent that does not exist, an
  * agent you cannot reach and a path that is not a route are one answer — and a
  * separate generic 404 would be a second page saying less.
+ *
+ * The HTTP status is another matter: on the web only the `@` address is answered 200, any other
+ * one-segment path is a 404 that draws this same screen (`worker/routes.js`).
  */
 const AgentThreadPage = () => {
   const { username, threadId } = useLocalSearchParams<{
