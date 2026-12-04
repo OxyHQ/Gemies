@@ -32,26 +32,31 @@ vi.mock('@oxy.so/services/ui/client', () => ({
           getSessionEpoch: () => 1,
           addTokenChangeListener: () => () => {},
           requestAuthenticatedResponse: async ({
+            url,
             body,
             signal,
           }: {
+            url: string;
             body: string;
             signal: AbortSignal;
-          }) => ({
-            ok: true,
-            status: 200,
-            headers: new Headers(),
-            body: new ReadableStream<Uint8Array>({
-              start(stream) {
-                world.requests.push({ body: JSON.parse(body), stream });
-                signal.addEventListener(
-                  'abort',
-                  () => stream.error(new DOMException('Aborted', 'AbortError')),
-                  { once: true },
-                );
-              },
-            }),
-          }),
+          }) =>
+            url.endsWith('/cancel')
+              ? Response.json({ state: 'cancelled' })
+              : {
+                  ok: true,
+                  status: 200,
+                  headers: new Headers(),
+                  body: new ReadableStream<Uint8Array>({
+                    start(stream) {
+                      world.requests.push({ body: JSON.parse(body), stream });
+                      signal.addEventListener(
+                        'abort',
+                        () => stream.error(new DOMException('Aborted', 'AbortError')),
+                        { once: true },
+                      );
+                    },
+                  }),
+                },
         },
         dispose: () => {},
       }),
@@ -358,4 +363,23 @@ it('creates a new Alia chat for the first card and sends it once after navigatio
   expect(world.requests).toHaveLength(1);
   expect(world.requests[0].body.messages.at(-1)?.content).toEqual([contact]);
   await finish(0, 'Done');
+});
+
+it('can stop Alia after sending a card and start another turn without retrying the cancelled card', async () => {
+  await open('one', false);
+  const contact = { type: 'contact' as const, name: 'Example', phone: '+1 555 0100' };
+  await act(async () => {
+    expect(thread.sendRichMessage(contact)).toBe(true);
+  });
+  expect(thread.isLoading).toBe(true);
+  await act(async () => {
+    thread.stopGeneration();
+  });
+  expect(thread.isLoading).toBe(false);
+  expect(thread.failedTurn).toBeNull();
+  expect(useGemieOutbox.getState().lanes.size).toBe(0);
+  await act(async () => {
+    expect(thread.sendRichMessage(contact)).toBe(true);
+  });
+  await finish(1, 'A fresh reply');
 });

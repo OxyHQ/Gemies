@@ -239,6 +239,7 @@ export function useConversationThread({
   const outgoing = useGemieOutbox((state) => state.lanes.get(outboxKey) ?? NO_OUTGOING);
   const head = outgoing[0];
   const owner = useRef<string | null>(null);
+  const stoppedOutgoing = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     owner.current = outboxKey;
     return () => {
@@ -498,8 +499,11 @@ export function useConversationThread({
           failedTurn?.userMessageId === id
             ? await retry()
             : await append({ ...head.message, content }, head.options);
-        if (outcome === 'sent') removeOutgoing(outboxKey, id);
-        else updateOutgoing(outboxKey, id, { state: 'failed' });
+        if (outcome === 'sent' || (outcome === 'aborted' && stoppedOutgoing.current === id)) {
+          // Stop keeps the partial transcript. A cancelled turn needs no retry or delivery receipt.
+          removeOutgoing(outboxKey, id, outcome === 'sent');
+        } else updateOutgoing(outboxKey, id, { state: 'failed' });
+        if (stoppedOutgoing.current === id) stoppedOutgoing.current = undefined;
       } catch {
         updateOutgoing(outboxKey, id, { state: 'failed' });
         if (owner.current === outboxKey) toast.error(labels.sendFailed);
@@ -756,8 +760,12 @@ export function useConversationThread({
   );
 
   const stopGeneration = useCallback(() => {
-    void stop();
-  }, [stop]);
+    const id = useGemieOutbox.getState().lanes.get(outboxKey)?.[0]?.message.id;
+    stoppedOutgoing.current = id;
+    void stop().then((accepted) => {
+      if (!accepted && stoppedOutgoing.current === id) stoppedOutgoing.current = undefined;
+    });
+  }, [outboxKey, stop]);
 
   /**
    * Send the failed turn again. Guarded on `isLoading` like `sendMessage`:
