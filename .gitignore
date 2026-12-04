@@ -67,3 +67,7 @@ packages/app/.expo/
 
 # git worktrees (agents work in <repo>/.worktrees/<name>)
 .worktrees/
+
+# scratch copies of packages/native that scripts/build-fixtures.sh and local builds make beside it
+packages/native-fixtures/
+packages/native-verify/

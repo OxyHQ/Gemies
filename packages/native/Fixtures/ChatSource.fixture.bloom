@@ -1,0 +1,29 @@
+// FIXTURE: replaces Sources/ChatKit/ChatSource.bloom in a build for screenshots
+// (scripts/build-fixtures.sh): a long invented conversation, to look at the thread, its day labels, its
+// bubbles and the virtualised list. None of it is data, and a release build never contains this file
+// (scripts/check-fixtures-absent.sh checks the artifact).
+
+public let CHAT_FIXTURES = true
+
+func initialChatState() -> ChatState { .ready }
+
+/// 120 messages over three days, the person's and the gemie's alternating; a third of the replies are
+/// two or three bubbles (a paragraph separator, U+2029, between them) and one is long.
+func initialChatMessages() -> [ChatMessage] {
+  var out: [ChatMessage] = []
+  for i in 0..<120 {
+    let day = 1 + i / 40
+    let hour = 10 + (i % 40) / 4
+    let stamp = "2026-12-0\(day)T\(hour):0\(i % 4):00.000Z"
+    if i % 2 == 0 {
+      out.append(ChatMessage(id: "fx-\(i)", role: "user", text: "FIXTURE question \(i / 2 + 1): what should I do first this week?", createdAt: stamp))
+    } else if i % 6 == 1 {
+      out.append(ChatMessage(id: "fx-\(i)", role: "assistant", text: "FIXTURE reply \(i / 2 + 1). Start with the thing that unblocks others.\u{2029}Then batch the small tasks into one block.\u{2029}Leave the afternoon free for what comes up.", createdAt: stamp))
+    } else if i == 47 {
+      out.append(ChatMessage(id: "fx-\(i)", role: "assistant", text: "FIXTURE a long reply that keeps going so the bubble has to wrap across several lines on a narrow phone and still read well on a wide tablet where the column stops at a comfortable measure: plan the week in three passes, first what is fixed, then what is flexible, and last what you would like to happen if everything goes well.", createdAt: stamp))
+    } else {
+      out.append(ChatMessage(id: "fx-\(i)", role: "assistant", text: "FIXTURE reply \(i / 2 + 1). Short and to the point.", createdAt: stamp))
+    }
+  }
+  return out
+}
