@@ -11,6 +11,7 @@ import type { Agent } from '@/shared/contracts/agents';
 import {
   ALIA_GEMIE_ID,
   GemieComposer,
+  type GemieComposerProps,
   type GemieAttachment,
   type GemieParticipant,
   GemieVoiceButton,
@@ -291,6 +292,28 @@ function DemoVoiceSession({
   );
 }
 
+function DemoDraftComposer({
+  visible,
+  onSendDraft,
+  ...props
+}: Omit<GemieComposerProps, 'value' | 'onValueChange' | 'onSubmit'> & {
+  visible: boolean;
+  onSendDraft: (text: string) => boolean;
+}) {
+  const [draft, setDraft] = useState('');
+  if (!visible) return null;
+  return (
+    <GemieComposer
+      {...props}
+      value={draft}
+      onValueChange={setDraft}
+      onSubmit={() => {
+        if (onSendDraft(draft)) setDraft('');
+      }}
+    />
+  );
+}
+
 function DemoThread({
   lead,
   peer,
@@ -377,7 +400,6 @@ function DemoThread({
     ],
     [t],
   );
-  const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<MessageReply>();
   const inputRef = useRef<TextInputHandle>(null);
   const cancelReply = useCallback(() => setReplyTo(undefined), []);
@@ -429,12 +451,11 @@ function DemoThread({
     [group, lead.id, playback],
   );
 
-  const submit = () => {
-    if (startTurn(draft, replyTo, attachments)) {
-      setAttachments([]);
-      setDraft('');
-      cancelReply();
-    }
+  const submit = (text: string) => {
+    if (!startTurn(text, replyTo, attachments)) return false;
+    setAttachments([]);
+    cancelReply();
+    return true;
   };
   const sendCard = (media: ChatMessageMedia) => {
     const sent = playback.send({ content: [media], replyTo });
@@ -585,47 +606,44 @@ function DemoThread({
                     onEnd={voice.end}
                   />
                 ) : null}
-                {!voice.isActive || lead.id !== ALIA_GEMIE_ID ? (
-                  <GemieComposer
-                    layout={messaging ? 'chat' : 'pill'}
-                    placeholder={group ? labels.composerMessage : labels.placeholder(lead.name)}
-                    inputLabel={group ? t('chat.groupPlaceholder') : undefined}
-                    emptyAction={
-                      messaging ? undefined : (
-                        <GemieVoiceButton
-                          agentId={lead.id}
-                          placement="composer"
-                          disabled={busy}
-                          onPress={voice.start}
-                          testID="demo-start-voice"
-                        />
-                      )
+                <DemoDraftComposer
+                  visible={!voice.isActive || lead.id !== ALIA_GEMIE_ID}
+                  layout={messaging ? 'chat' : 'pill'}
+                  placeholder={group ? labels.composerMessage : labels.placeholder(lead.name)}
+                  inputLabel={group ? t('chat.groupPlaceholder') : undefined}
+                  emptyAction={
+                    messaging ? undefined : (
+                      <GemieVoiceButton
+                        agentId={lead.id}
+                        placement="composer"
+                        disabled={busy}
+                        onPress={voice.start}
+                        testID="demo-start-voice"
+                      />
+                    )
+                  }
+                  addMenu={messaging ? attachmentMenu : undefined}
+                  onAddMenuSelect={messaging ? () => void chooseFiles() : undefined}
+                  attachments={attachments}
+                  onAddAttachment={messaging ? addAttachment : undefined}
+                  onRemoveAttachment={removeAttachment}
+                  inputRef={inputRef}
+                  replyTo={replyTo}
+                  onCancelReply={cancelReply}
+                  onKeyPress={(event) => {
+                    if (replyTo && event.nativeEvent.key === 'Escape') {
+                      event.preventDefault();
+                      cancelReply();
                     }
-                    addMenu={messaging ? attachmentMenu : undefined}
-                    onAddMenuSelect={messaging ? () => void chooseFiles() : undefined}
-                    attachments={attachments}
-                    onAddAttachment={messaging ? addAttachment : undefined}
-                    onRemoveAttachment={removeAttachment}
-                    value={draft}
-                    inputRef={inputRef}
-                    replyTo={replyTo}
-                    onCancelReply={cancelReply}
-                    onKeyPress={(event) => {
-                      if (replyTo && event.nativeEvent.key === 'Escape') {
-                        event.preventDefault();
-                        cancelReply();
-                      }
-                    }}
-                    onValueChange={setDraft}
-                    onSubmit={submit}
-                    onSendRichMessage={messaging ? sendCard : undefined}
-                    richMessageScope={sessionId}
-                    busy={busy}
-                    onStop={stop}
-                    dictationDisabled={voice.isActive}
-                    disableKeyboardAvoidance
-                  />
-                ) : null}
+                  }}
+                  onSendDraft={submit}
+                  onSendRichMessage={messaging ? sendCard : undefined}
+                  richMessageScope={sessionId}
+                  busy={busy}
+                  onStop={stop}
+                  dictationDisabled={voice.isActive}
+                  disableKeyboardAvoidance
+                />
               </>
             }
           >
