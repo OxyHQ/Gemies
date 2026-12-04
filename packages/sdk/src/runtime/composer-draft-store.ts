@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import type { GemieAttachment } from '../types';
 import type { MessageReply } from './types';
 import type { DiffComment } from './thread/diff-comments';
@@ -331,6 +332,17 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
 /** The draft of `target`, as a component reads it. */
 export function useComposerDraft(target: DraftTarget): ComposerDraft {
   return useComposerDraftStore((state) => state.drafts[keyOf(target)] ?? EMPTY_DRAFT);
+}
+
+/** The thread uses attachment, reply and tool state. Typing belongs to the field. */
+export function useDraftContext(target: DraftTarget) {
+  return useComposerDraftStore(
+    useShallow((state) => {
+      const { attachments, replyTo, diffComments, mcpServerId, skillNames } =
+        state.drafts[keyOf(target)] ?? EMPTY_DRAFT;
+      return { attachments, replyTo, diffComments, mcpServerId, skillNames };
+    }),
+  );
 }
 
 /** The address of `target` under the account bound now, as a component takes it. */

@@ -50,7 +50,7 @@ import { View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
-import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
+import { type GemieTurn, useChatComposer, useChatComposerInput } from '../hooks/useChatComposer';
 import { useFindShortcut } from '../hooks/useFindShortcut';
 import { latestAliaVoiceCaption, type AliaVoiceActivity } from '../hooks/useAliaVoicePresentation';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
@@ -91,7 +91,7 @@ import { useConversationThread } from '../runtime/use-conversation-thread';
 import { UsageLimitError } from '../runtime/usage-limit-error';
 import type { GemieSuggestion } from '../types';
 import type { GemieAvatarState } from './GemieAvatar';
-import { GemieComposer } from './GemieComposer';
+import { GemieComposer, type GemieComposerProps } from './GemieComposer';
 import { GemieGroupWelcome } from './GemieGroupWelcome';
 import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
@@ -365,6 +365,34 @@ type ConversationViewProps = Omit<
   | 'fileDiffRenderer'
   | 'onFeatureLocked'
 > & { conversationId: string | undefined };
+
+function ConversationComposer({
+  controller,
+  onDecline,
+  busy,
+  ...props
+}: Omit<
+  GemieComposerProps,
+  'value' | 'onValueChange' | 'onSubmit' | 'onKeyPress' | 'suggestions'
+> & {
+  controller: ReturnType<typeof useChatComposer>;
+  onDecline?: (words: string) => Promise<void>;
+}) {
+  const field = useChatComposerInput(controller);
+  const feedback = field.text.trim();
+  const declining = Boolean(onDecline && feedback);
+  return (
+    <GemieComposer
+      {...props}
+      value={field.text}
+      onValueChange={controller.setText}
+      onKeyPress={field.onKeyPress}
+      suggestions={field.suggestions}
+      busy={busy && !declining}
+      onSubmit={() => void (onDecline && feedback ? onDecline(feedback) : field.submit(field.text))}
+    />
+  );
+}
 
 function GemieConversationView({
   clientContext,
@@ -685,14 +713,7 @@ function GemieConversationView({
   );
 
   // ── The greeting of an empty chat ──
-  const { text: draft, setText, inputRef } = composer;
-  const insertWelcomeDraft = useCallback(
-    (text: string) => {
-      setText(draft.trim() ? `${draft}\n${text}` : text);
-      inputRef.current?.focus();
-    },
-    [draft, setText, inputRef],
-  );
+  const { insertWelcomeDraft } = composer;
   const greeting =
     welcomeGreeting ??
     lead.greeting ??
@@ -792,17 +813,18 @@ function GemieConversationView({
     approvals.canAnswer && approvals.pending !== undefined
       ? optionOfKind(approvals.pending, 'deny')
       : undefined;
-  const replyDeclines = decliningOption !== undefined && composer.text.trim() !== '';
-  const submitReply = useCallback(async () => {
-    const entry = approvals.pending;
-    const words = composer.text.trim();
-    if (!entry || !decliningOption || words === '') return;
-    const sent = await approvals.decide(entry, 'deny', {
-      optionId: decliningOption.id,
-      feedback: words,
-    });
-    if (sent) composer.setText('');
-  }, [approvals, composer, decliningOption]);
+  const submitReply = useCallback(
+    async (words: string) => {
+      const entry = approvals.pending;
+      if (!entry || !decliningOption || words === '') return;
+      const sent = await approvals.decide(entry, 'deny', {
+        optionId: decliningOption.id,
+        feedback: words,
+      });
+      if (sent) composer.setText('');
+    },
+    [approvals, composer, decliningOption],
+  );
 
   // ── Moving around a long thread: find, and the list of turns ──
   const showsPast = view.jumped;
@@ -946,7 +968,9 @@ function GemieConversationView({
     <>
       {separateVoice ? (inVoice ? liveControls : null) : session}
       {!inVoice || inGemieCall ? (
-        <GemieComposer
+        <ConversationComposer
+          controller={composer}
+          onDecline={decliningOption ? submitReply : undefined}
           // A different account is a different composer: reads in flight for the last one are
           // aborted rather than landing here.
           key={composer.address.account ?? ''}
@@ -958,8 +982,6 @@ function GemieConversationView({
           dictationDisabled={inGemieCall}
           inputRef={composer.inputRef}
           disableKeyboardAvoidance
-          onKeyPress={composer.onKeyPress}
-          suggestions={composer.suggestions}
           // Asked beside the field, not in the thread: the card docks above the composer.
           questions={{
             items: asked.questions,
@@ -969,11 +991,8 @@ function GemieConversationView({
           }}
           replyTo={editing ? undefined : composer.replyTo}
           onCancelReply={composer.cancelReply}
-          value={composer.text}
-          onValueChange={composer.setText}
-          onSubmit={() => void (replyDeclines ? submitReply() : composer.submit(composer.text))}
           // Stop gives way to send while a reply would decline the question the agent waits on.
-          busy={isLoading && !replyDeclines}
+          busy={isLoading}
           followUp={
             followUp === undefined ? undefined : (
               <FollowUpStatus state={followUp} agent={lead.name} />

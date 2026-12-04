@@ -3,12 +3,7 @@ import { getTextFromContent } from '../lib/content-utils';
 import { splitTurnText } from './thread/diff-comments';
 import type { Message, SendOptions } from './types';
 import type { GemieAttachment } from '../types';
-import {
-  useComposerDraft,
-  useComposerDraftStore,
-  type DraftEdit,
-  type DraftTarget,
-} from './composer-draft-store';
+import { useComposerDraftStore, type DraftEdit, type DraftTarget } from './composer-draft-store';
 
 export interface TurnEditOptions {
   /** The composer the edit happens in: this chat's draft. */
@@ -49,7 +44,7 @@ export interface TurnEditOptions {
  * composer goes back to writing a new turn.
  */
 export function useTurnEdit({ target, messages, turnOptionsOf, onEditMessage }: TurnEditOptions) {
-  const draftEdit = useComposerDraft(target).editing;
+  const draftEdit = useComposerDraftStore((state) => state.drafts[target ?? '']?.editing);
   const editing =
     draftEdit !== undefined && messages.some((m) => m.id === draftEdit.messageId)
       ? draftEdit

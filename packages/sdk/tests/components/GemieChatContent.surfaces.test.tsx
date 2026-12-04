@@ -27,6 +27,7 @@ import type { GemieAgentProfile } from '../../src/runtime/agents';
 
 const world = vi.hoisted(() => ({
   messages: [] as Record<string, unknown>[],
+  threadRenders: 0,
   detail: { value: undefined as Record<string, unknown> | undefined, isLoading: false },
   isLoading: false,
   streamLayout: undefined as string | undefined,
@@ -157,6 +158,7 @@ vi.mock('../../src/components/thread/GemieThread', async () => {
   const { useBubbles } = await import('../../src/lib/bubbles');
   return {
     GemieThread: function Thread(props: Record<string, unknown>) {
+      world.threadRenders++;
       world.diffDraft = useDiffCommentsDraft();
       return React.createElement('Thread', {
         ...props,
@@ -332,6 +334,23 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+});
+
+it('keeps ordinary edits to a populated draft out of the message history', () => {
+  world.messages = Array.from({ length: 100 }, (_, index) => ({
+    id: String(index),
+    role: 'user',
+    content: 'A previous message',
+  }));
+  mount({ agent: { id: 'pepe' } });
+  const initial = world.threadRenders;
+  let text = '';
+  for (const letter of 'Hello Gemies') {
+    text += letter;
+    act(() => composer().onValueChange(text));
+  }
+  expect(composer().value).toBe(text);
+  expect(world.threadRenders - initial).toBe(0);
 });
 
 it('reserves a pending lead before its profile loads and uses the cached identity while refreshing', () => {

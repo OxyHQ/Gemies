@@ -10,6 +10,8 @@ import type { TextInputHandle } from '../lib/text-input';
 import { imageUriToDataUrl } from '../lib/image-data-url';
 import {
   useComposerDraft,
+  useDraftContext,
+  type ComposerDraft,
   useComposerDraftStore,
   useDraftAddress,
 } from '../runtime/composer-draft-store';
@@ -119,7 +121,7 @@ export function useChatComposer({
 
   // ── The draft ──
   const target = conversationId ?? null;
-  const draft = useComposerDraft(target);
+  const draft = useDraftContext(target);
   const address = useDraftAddress(target);
   const photos = draft.attachments;
   const diffComments = draft.diffComments;
@@ -249,7 +251,7 @@ export function useChatComposer({
   );
 
   const submit = useCallback(
-    async (value: string) => {
+    async (value: string, snapshot: ComposerDraft) => {
       const text = composeTurnText(value.trim(), diffComments);
       if (
         (!text && photos.length === 0) ||
@@ -270,7 +272,8 @@ export function useChatComposer({
       // and skills to this draft if the request fails.
       const drafts = useComposerDraftStore.getState();
       // Enter and the send button can both fire before React has drawn the cleared field.
-      if (value === draft.text && drafts.drafts[address.target ?? ''] !== draft) return;
+      if (drafts.account !== address.account) return;
+      if (value === snapshot.text && drafts.drafts[address.target ?? ''] !== snapshot) return;
       drafts.clear(address);
       const options = draft.replyTo ? { ...turnOptions, replyTo: draft.replyTo } : turnOptions;
       try {
@@ -278,7 +281,7 @@ export function useChatComposer({
         else await submitTurn(text, attachments, options);
       } catch (err) {
         // Nothing was sent (the photos could not be read): keep the draft.
-        useComposerDraftStore.getState().restoreFailed(address, { ...draft, text: value });
+        useComposerDraftStore.getState().restoreFailed(address, { ...snapshot, text: value });
         reportError(err instanceof Error ? err.message : 'Could not attach the photos');
       }
     },
@@ -308,15 +311,93 @@ export function useChatComposer({
     void again(assistantMessageId, fallback);
   }, []);
 
+  // ── The field: focus, and its keys ──
+  const inputRef = useRef<TextInputHandle | null>(null);
+  const insertWelcomeDraft = useCallback(
+    (text: string) => {
+      const drafts = useComposerDraftStore.getState();
+      if (drafts.account !== address.account) return;
+      const previous = drafts.drafts[address.target ?? '']?.text ?? '';
+      setText(previous.trim() ? `${previous}\n${text}` : text);
+      inputRef.current?.focus();
+    },
+    [address, setText],
+  );
+  useFocusWhenPresented(presentedProgress, () => inputRef.current?.focus());
+  // Starting an edit puts the caret in the composer that now holds the question: the Edit press
+  // left focus on the row's button, so typing went nowhere and Escape could not reach the edit.
+  const editingId = editing?.messageId;
+  useEffect(() => {
+    if (editingId !== undefined) inputRef.current?.focus();
+  }, [editingId]);
+  const startReply = useCallback(
+    (reply: MessageReply) => {
+      useComposerDraftStore.getState().setReplyTo(address, reply);
+      inputRef.current?.focus();
+    },
+    [address],
+  );
+  const cancelReply = useCallback(() => {
+    useComposerDraftStore.getState().setReplyTo(address, undefined);
+    inputRef.current?.focus();
+  }, [address]);
+  return {
+    replyTo: draft.replyTo,
+    startReply,
+    cancelReply,
+    setText,
+    photos,
+    addAttachment,
+    removeAttachment,
+    diffComments,
+    addDiffComment,
+    removeDiffComment,
+    address,
+    turnOptions,
+    edit,
+    editing,
+    firstTurn,
+    sendTurn,
+    submit,
+    submitRichMessage,
+    regenerate,
+    insertWelcomeDraft,
+    inputRef,
+    welcomeSuggestions,
+    suggestionMatches,
+    onSuggestionQuery,
+    onSuggestionPicked,
+    closed,
+  };
+}
+
+/** Subscribe inside the field so a draft edit never wakes the transcript or its scroll view. */
+export function useChatComposerInput(composer: ReturnType<typeof useChatComposer>) {
+  const {
+    address,
+    firstTurn,
+    closed,
+    onSuggestionQuery,
+    onSuggestionPicked,
+    welcomeSuggestions,
+    suggestionMatches,
+    setText,
+    submit,
+    editing,
+    edit,
+    cancelReply,
+  } = composer;
+  const draft = useComposerDraft(address.target);
   // ── Suggestions over the composer on an empty chat ──
   const query = useSuggestionQuery(draft.text, firstTurn && !closed);
   useEffect(() => {
     onSuggestionQuery?.(query);
   }, [query, onSuggestionQuery]);
   // Read through a ref: it is a prop of the suggestions' rows and the send path changes per token.
-  const submitRef = useRef(submit);
+  const submitDraft = useCallback((text: string) => submit(text, draft), [submit, draft]);
+  const submitRef = useRef(submitDraft);
   useEffect(() => {
-    submitRef.current = submit;
+    submitRef.current = submitDraft;
   });
   const pickSuggestion = useCallback(
     (suggestion: GemieSuggestion) => {
@@ -336,26 +417,6 @@ export function useChatComposer({
     onPick: pickSuggestion,
   });
 
-  // ── The field: focus, and its keys ──
-  const inputRef = useRef<TextInputHandle | null>(null);
-  useFocusWhenPresented(presentedProgress, () => inputRef.current?.focus());
-  // Starting an edit puts the caret in the composer that now holds the question: the Edit press
-  // left focus on the row's button, so typing went nowhere and Escape could not reach the edit.
-  const editingId = editing?.messageId;
-  useEffect(() => {
-    if (editingId !== undefined) inputRef.current?.focus();
-  }, [editingId]);
-  const startReply = useCallback(
-    (reply: MessageReply) => {
-      useComposerDraftStore.getState().setReplyTo(address, reply);
-      inputRef.current?.focus();
-    },
-    [address],
-  );
-  const cancelReply = useCallback(() => {
-    useComposerDraftStore.getState().setReplyTo(address, undefined);
-    inputRef.current?.focus();
-  }, [address]);
   const { onKeyPress: onSuggestionKeyPress } = suggestions;
   const cancelEdit = edit.cancel;
   const onKeyPress = useCallback(
@@ -379,27 +440,8 @@ export function useChatComposer({
 
   return {
     text: draft.text,
-    replyTo: draft.replyTo,
-    startReply,
-    cancelReply,
-    setText,
-    photos,
-    addAttachment,
-    removeAttachment,
-    diffComments,
-    addDiffComment,
-    removeDiffComment,
-    address,
-    turnOptions,
-    edit,
-    editing,
-    firstTurn,
-    sendTurn,
-    submit,
-    submitRichMessage,
-    regenerate,
-    suggestions: { ...suggestions, onPick: pickSuggestion },
-    inputRef,
+    submit: submitDraft,
     onKeyPress,
+    suggestions: { ...suggestions, onPick: pickSuggestion },
   };
 }
