@@ -298,8 +298,8 @@ voice call; ringing and being missed cost nothing.
 
 ## What is stored
 
-`calls` (one row per call) and `call_transcript_entries` (migrations `0198`, `0200`);
-`call_caller_ids` and `call_audit_events` (`0200`). Clearing or deleting a conversation removes the
+`calls` (one row per call) and `call_transcript_entries` (migrations `0198`, `0201`);
+`call_caller_ids` and `call_audit_events` (`0201`). Clearing or deleting a conversation removes the
 transcripts of its calls; deleting a gemie removes its calls once their credits are settled. The
 audit trail stays.
 

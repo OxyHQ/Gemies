@@ -14,6 +14,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../../socket-session-auth.js', () => ({ authenticateSocketToken: async () => null }));
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('./egress-repository.fake.js')).fakeEgressRepository,
+}));
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   findExternalLink: async () => state.link,

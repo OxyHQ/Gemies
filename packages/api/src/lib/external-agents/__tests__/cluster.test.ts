@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({
   links: new Map<string, { agentId: string; ownerOxyUserId: string; credentialHash: string }>(),
 }));
 
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('./egress-repository.fake.js')).fakeEgressRepository,
+}));
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   findExternalLink: async (_db: unknown, agentId: string) => state.links.get(agentId),
@@ -21,6 +24,7 @@ vi.mock('../../logger.js', () => {
 });
 
 import { hashExternalAgentCredential } from '../credential.js';
+import type { EgressDependencies } from '../egress-carrier.js';
 import { createMemoryClusterBus } from './memory-cluster-bus.js';
 import { createExternalAgentRelay, type ExternalAgentRelay } from '../relay.js';
 import { routeWebSocketUpgrades } from '../../websocket-upgrades.js';
@@ -279,5 +283,75 @@ describe('turns across instances', () => {
     const { turnId } = frames.find((f) => f.type === 'turn') as { turnId: string };
     ws.send(JSON.stringify({ type: 'end', turnId, text: 'ok' }));
     await expect(turn).resolves.toEqual({ response: 'ok' });
+  });
+});
+
+describe('browser routing across instances (ADR 0053)', () => {
+  const session = { sessionId: 'a'.repeat(32), secret: 'b'.repeat(64) };
+  const input = { userId: 'user-nate', actorId: 'agent:g:user:user-nate', session };
+
+  it('reads from B whether the computer on A allows it, and attaches there', async () => {
+    const dialled: string[] = [];
+    const closed = vi.fn();
+    const dependencies: EgressDependencies = {
+      dial: async (actorId) => {
+        dialled.push(actorId);
+        return {
+          send: () => undefined,
+          close: closed,
+          onFrame: () => undefined,
+          onClose: () => undefined,
+        };
+      },
+      activeFor: async () =>
+        on ? { computerId: 'agent-1', consentAt: new Date('2026-12-04T09:00:00Z') } : undefined,
+      switchOff: async () => true,
+      record: async () => undefined,
+      bytesSince: async () => 0,
+    };
+    let on = true;
+    const bus = createMemoryClusterBus();
+    const holder = createExternalAgentRelay({ bus, egress: dependencies, remoteAckTimeoutMs: 150 });
+    const other = createExternalAgentRelay({ bus, egress: dependencies, remoteAckTimeoutMs: 150 });
+    const second = http.createServer();
+    routeWebSocketUpgrades(second, { socketIoPath: '/socket.io/', routes: [holder.route] });
+    await new Promise<void>((resolve) => second.listen(0, '127.0.0.1', resolve));
+    await new Promise((r) => setTimeout(r, 10));
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${(second.address() as { port: number }).port}/ws/external-agent`,
+    );
+    sockets.push(ws);
+    const frames: Record<string, unknown>[] = [];
+    ws.on('message', (d, binary) => {
+      if (!binary) frames.push(JSON.parse(d.toString()));
+    });
+    await new Promise<void>((resolve) => ws.on('open', () => resolve()));
+    ws.send(JSON.stringify({ type: 'auth', credential: CREDENTIAL, agentId: 'agent-1' }));
+    await waitFor(() => frames.some((f) => f.type === 'egress'));
+
+    expect(await other.egressReadiness('agent-1')).toEqual({ online: true, allowed: false });
+    await expect(other.attachEgress('agent-1', input)).rejects.toMatchObject({
+      code: 'not_allowed_on_computer',
+    });
+    ws.send(JSON.stringify({ type: 'egress-state', allowed: true }));
+    for (let i = 0; i < 200 && !(await other.egressReadiness('agent-1')).allowed; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    await other.attachEgress('agent-1', input);
+    expect(dialled).toEqual([input.actorId]);
+
+    // The switch changes on B: the tunnel on A ends and the daemon hears it.
+    on = false;
+    other.refreshEgress('agent-1');
+    await waitFor(() => closed.mock.calls.length === 1);
+    await waitFor(() => frames.some((f) => f.type === 'egress' && f.active === false));
+    await expect(other.attachEgress('agent-1', input)).rejects.toMatchObject({
+      code: 'switched_off',
+    });
+
+    ws.terminate();
+    holder.shutdown();
+    other.shutdown();
+    await new Promise<void>((resolve) => second.close(() => resolve()));
   });
 });

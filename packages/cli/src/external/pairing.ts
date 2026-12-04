@@ -4,7 +4,7 @@
  *
  * A coding CLI (Claude Code, Codex, OpenCode) starts READ-ONLY: it may edit files only when the person
  * passes `--write`. An agent already paired keeps the value stored for it unless a flag says
- * otherwise. The `chatgpt` kind has neither a folder nor a write concept and ignores both.
+ * otherwise. The `chatgpt` and `network` kinds have neither a folder nor a write concept.
  */
 import { homedir } from 'node:os';
 import type { PairedAgent } from './state.js';
@@ -17,7 +17,7 @@ export interface AccessFlags {
 }
 
 /** The kinds that work in a folder and may edit files in it. */
-export const hasFileAccess = (cli: string): boolean => cli !== 'chatgpt';
+export const hasFileAccess = (cli: string): boolean => cli !== 'chatgpt' && cli !== 'network';
 
 /** Both flags at once contradict each other. */
 export function conflictingFlags(flags: AccessFlags): boolean {

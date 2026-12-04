@@ -6,11 +6,12 @@
  */
 
 /**
- * The kinds of connection a daemon can serve: the coding-agent CLIs it drives, and `chatgpt` (ADR 0047),
- * which is not a gemie: the person's own ChatGPT plan answering their own turns, behind
- * `GEMIES_CHATGPT_RELAY_ENABLED`.
+ * The kinds of connection a daemon can serve: the coding-agent CLIs it drives, and two that are not
+ * gemies — `chatgpt` (ADR 0047), the person's own ChatGPT plan answering their own turns behind
+ * `GEMIES_CHATGPT_RELAY_ENABLED`, and `network` (ADR 0053), a computer connected only so the
+ * person's gemies' browser can leave through it.
  */
-export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
+export const EXTERNAL_AGENT_CLIS = ['claude', 'codex', 'opencode', 'chatgpt', 'network'] as const;
 export type ExternalAgentCli = (typeof EXTERNAL_AGENT_CLIS)[number];
 
 export const EXTERNAL_AGENT_CLI_LABELS: Record<ExternalAgentCli, string> = {
@@ -18,7 +19,13 @@ export const EXTERNAL_AGENT_CLI_LABELS: Record<ExternalAgentCli, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   chatgpt: 'ChatGPT (your computer)',
+  network: 'Network (your computer)',
 };
+
+/** Whether a link of this kind is a gemie: it has an agent row, takes turns and has tools. */
+export function isGemieCli(cli: string): boolean {
+  return cli !== 'chatgpt' && cli !== 'network';
+}
 
 /**
  * The colour a paired agent starts with, by its CLI (a Bloom preset key, as an account's colour
@@ -28,8 +35,9 @@ export const EXTERNAL_AGENT_CLI_COLORS: Record<ExternalAgentCli, string> = {
   claude: 'orange',
   codex: 'graphite',
   opencode: 'teal',
-  // Never shown: a `chatgpt` link is not a gemie and has no agent row (ADR 0047).
+  // Never shown: a `chatgpt` link is not a gemie and has no agent row (ADR 0047), nor is `network`.
   chatgpt: 'graphite',
+  network: 'graphite',
 };
 
 /**
@@ -345,6 +353,35 @@ export interface ChatgptConsentState {
 }
 
 /*
+ * Routing a gemie's browser through its person's own computer (ADR 0053). The frames of a routed
+ * connection are binary and live in `@gemies/os-protocol` (`egress.ts`); what is here is consent,
+ * and the limits this server holds a computer to whatever its daemon does.
+ */
+
+/** The wording of the consent the person accepted in Settings; a new wording is a new version. */
+export const EGRESS_CONSENT_VERSION = '2026-12-04.1';
+/** New connections a computer carries per minute. */
+export const EGRESS_MAX_OPENS_PER_MINUTE = 600;
+/** Bytes a computer carries per UTC day, both directions together. */
+export const EGRESS_MAX_BYTES_PER_DAY = 2 * 1024 * 1024 * 1024;
+/** A routed session whose tunnel carried nothing for this long is ended. */
+export const EGRESS_TUNNEL_IDLE_MS = 20 * 60 * 1000;
+/** Routed browser sessions one computer carries at once. */
+export const EGRESS_MAX_TUNNELS = 6;
+/** What the audit log keeps of a computer's routing. */
+export const EGRESS_EVENT_KINDS = ['enabled', 'disabled', 'session'] as const;
+export type EgressEventKind = (typeof EGRESS_EVENT_KINDS)[number];
+/** Why routing was switched off: the person here or on the computer, or the connection changing. */
+export const EGRESS_DISABLE_REASONS = [
+  'settings',
+  'computer',
+  'removed',
+  'reconnected',
+  'switched',
+] as const;
+export type EgressDisableReason = (typeof EGRESS_DISABLE_REASONS)[number];
+
+/*
  * Per-turn checkpoints of an external agent's folder (ADR 0052).
  *
  * The snapshots themselves are hidden git refs on the person's computer, taken by the daemon
@@ -424,6 +461,12 @@ export type ServerFrame =
       /** Only for a `chatgpt` link (ADR 0047): whether the person's consent is active here. */
       consent?: ChatgptConsentState;
     }
+  /**
+   * Whether the person switched routing on for this computer (ADR 0053), sent after `auth-ok` and on
+   * every change. `consentAt` is when, so a daemon knows whether its own refusal is newer;
+   * `publicAddress` is where this connection comes from, which the daemon refuses to dial.
+   */
+  | { type: 'egress'; active: boolean; consentAt?: string; publicAddress?: string }
   | { type: 'auth-error'; reason: string }
   | {
       type: 'turn';
@@ -485,6 +528,12 @@ export type DaemonFrame =
   | { type: 'error'; turnId: string; message: string; code?: string }
   /** The person withdrew consent on the computer (ADR 0047). */
   | { type: 'consent'; active: false }
+  /**
+   * What this computer allows (ADR 0053): `allowed` while its own consent is on. `revoke` when it
+   * was taken back after the person's consent here, which switches routing off here too. A daemon
+   * can only withdraw, never switch on.
+   */
+  | { type: 'egress-state'; allowed: boolean; revoke?: boolean }
   | { type: 'activity'; turnId: string; activity: unknown }
   /** What a write turn changed, before its `end` or `error` (ADR 0052). */
   | { type: 'checkpoint'; turnId: string; checkpoint: unknown }

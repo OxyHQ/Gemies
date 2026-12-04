@@ -130,7 +130,8 @@ provisioned by `OxyHQ/oxy-infra` (`terraform-uswest2/gemies-os.tf`, runbook
 workspace/browser image, the `host` and `workspace` targets of
 `packages/gemies-os/Dockerfile`) are released by `.github/workflows/deploy-gemies-os.yml`,
 `workflow_dispatch` only: it pushes them, records their digests in SSM and restarts the
-host's unit over SSM Run Command. Without `GEMIES_OS_URL` the API simply builds
+host's unit over SSM Run Command. A change under `packages/gemies-os` or
+`packages/gemies-os-protocol` is not in production until that workflow runs. Without `GEMIES_OS_URL` the API simply builds
 no `computer` tools ([actors](./actors.mdx#the-agents-computer)).
 
 **Oxy Files** ([Alia on Oxy Files](./oxy-files.md)): `OXY_FILES_WEBHOOK_SECRET`

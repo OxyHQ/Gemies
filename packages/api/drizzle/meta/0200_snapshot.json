@@ -1,5 +1,5 @@
 {
-  "id": "49526624-a41d-42c5-a96b-47440e15b1f1",
+  "id": "d9f646ce-46bc-42dd-8186-cc920782dc67",
   "prevId": "80be72b8-9419-421d-97a3-bc1a73e92a7a",
   "version": "7",
   "dialect": "postgresql",
@@ -13113,292 +13113,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.call_audit_events": {
-      "name": "call_audit_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "oxy_user_id": {
-          "name": "oxy_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "call_id": {
-          "name": "call_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_number": {
-          "name": "to_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "from_number": {
-          "name": "from_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_seconds": {
-          "name": "duration_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_usd": {
-          "name": "price_usd",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "credits": {
-          "name": "credits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        }
-      },
-      "indexes": {
-        "call_audit_events_person_idx": {
-          "name": "call_audit_events_person_idx",
-          "columns": [
-            {
-              "expression": "oxy_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "call_audit_events_call_idx": {
-          "name": "call_audit_events_call_idx",
-          "columns": [
-            {
-              "expression": "call_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "call_audit_events_number_idx": {
-          "name": "call_audit_events_number_idx",
-          "columns": [
-            {
-              "expression": "event",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "call_audit_events_actor_check": {
-          "name": "call_audit_events_actor_check",
-          "value": "\"call_audit_events\".\"actor\" in ('gemie', 'person', 'provider', 'system')"
-        },
-        "call_audit_events_event_check": {
-          "name": "call_audit_events_event_check",
-          "value": "\"call_audit_events\".\"event\" in ('caller_id.started', 'caller_id.verified', 'caller_id.failed', 'caller_id.removed', 'call.proposed', 'call.refused', 'call.approved', 'call.declined', 'call.cancelled', 'call.expired', 'call.placed', 'call.place_failed', 'call.provider_status', 'call.ended', 'call.billed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.call_caller_ids": {
-      "name": "call_caller_ids",
-      "schema": "",
-      "columns": {
-        "oxy_user_id": {
-          "name": "oxy_user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "phone_number": {
-          "name": "phone_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider_sid": {
-          "name": "provider_sid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_number": {
-          "name": "pending_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verification_id": {
-          "name": "verification_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_expires_at": {
-          "name": "pending_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        }
-      },
-      "indexes": {
-        "call_caller_ids_phone_number_key": {
-          "name": "call_caller_ids_phone_number_key",
-          "columns": [
-            {
-              "expression": "phone_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "call_caller_ids_pending_number_key": {
-          "name": "call_caller_ids_pending_number_key",
-          "columns": [
-            {
-              "expression": "pending_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "call_caller_ids_verification_id_key": {
-          "name": "call_caller_ids_verification_id_key",
-          "columns": [
-            {
-              "expression": "verification_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.call_transcript_entries": {
       "name": "call_transcript_entries",
       "schema": "",
@@ -13564,60 +13278,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "voice": {
-          "name": "voice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "proposal_expires_at": {
-          "name": "proposal_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_at": {
-          "name": "approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider_call_sid": {
-          "name": "provider_call_sid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "usd_per_minute": {
-          "name": "usd_per_minute",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "billing": {
-          "name": "billing",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "billed_at": {
-          "name": "billed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "credits_charged": {
-          "name": "credits_charged",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "answered_at": {
           "name": "answered_at",
           "type": "timestamp with time zone",
@@ -13704,38 +13364,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "calls_proposed_idx": {
-          "name": "calls_proposed_idx",
-          "columns": [
-            {
-              "expression": "proposal_expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"calls\".\"status\" = 'proposed'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "calls_unbilled_idx": {
-          "name": "calls_unbilled_idx",
-          "columns": [
-            {
-              "expression": "ended_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"calls\".\"billing\" is not null and \"calls\".\"billed_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {},
@@ -13753,11 +13381,11 @@
         },
         "calls_status_check": {
           "name": "calls_status_check",
-          "value": "\"calls\".\"status\" in ('proposed', 'ringing', 'active', 'ended', 'failed', 'declined', 'missed', 'expired')"
+          "value": "\"calls\".\"status\" in ('ringing', 'active', 'ended', 'failed', 'declined', 'missed')"
         },
         "calls_end_reason_check": {
           "name": "calls_end_reason_check",
-          "value": "\"calls\".\"end_reason\" in ('gemie_hangup', 'conversation_ended', 'user_hangup', 'remote_hangup', 'declined', 'busy', 'missed', 'cancelled', 'expired', 'max_duration', 'idle_timeout', 'credits_exhausted', 'moved_elsewhere', 'server_shutdown', 'error')"
+          "value": "\"calls\".\"end_reason\" in ('gemie_hangup', 'conversation_ended', 'user_hangup', 'declined', 'missed', 'cancelled', 'max_duration', 'idle_timeout', 'credits_exhausted', 'moved_elsewhere', 'server_shutdown', 'error')"
         }
       },
       "isRLSEnabled": false
@@ -15381,7 +15009,7 @@
       "checkConstraints": {
         "external_agent_links_cli_check": {
           "name": "external_agent_links_cli_check",
-          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode', 'chatgpt')"
+          "value": "\"external_agent_links\".\"cli\" in ('claude', 'codex', 'opencode', 'chatgpt', 'network')"
         }
       },
       "isRLSEnabled": false
@@ -15664,6 +15292,179 @@
         "external_agent_tool_calls_outcome_check": {
           "name": "external_agent_tool_calls_outcome_check",
           "value": "\"external_agent_tool_calls\".\"outcome\" in ('ok', 'error', 'blocked')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.external_computer_egress": {
+      "name": "external_computer_egress",
+      "schema": "",
+      "columns": {
+        "computer_id": {
+          "name": "computer_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_oxy_user_id": {
+          "name": "owner_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consent_version": {
+          "name": "consent_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consent_at": {
+          "name": "consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "external_computer_egress_one_active_key": {
+          "name": "external_computer_egress_one_active_key",
+          "columns": [
+            {
+              "expression": "owner_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"external_computer_egress\".\"disabled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.external_egress_events": {
+      "name": "external_egress_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_oxy_user_id": {
+          "name": "owner_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computer_id": {
+          "name": "computer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bytes_up": {
+          "name": "bytes_up",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "bytes_down": {
+          "name": "bytes_down",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "connections": {
+          "name": "connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {
+        "external_egress_events_computer_idx": {
+          "name": "external_egress_events_computer_idx",
+          "columns": [
+            {
+              "expression": "computer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_egress_events_created_idx": {
+          "name": "external_egress_events_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "external_egress_events_kind_check": {
+          "name": "external_egress_events_kind_check",
+          "value": "\"external_egress_events\".\"kind\" in ('enabled', 'disabled', 'session')"
         }
       },
       "isRLSEnabled": false

@@ -5,6 +5,9 @@
  * A client lends Gemies an AGENT and the server hands it TURNS. A turn is one `turn` frame down
  * and `delta`* + `end` (or `error`) frames back.
  *
+ * A routed browser's traffic (ADR 0053) shares this socket as binary frames, one channel per browser
+ * session (`egress-carrier.ts`); the instance holding the socket is the one that dials GemiesOS.
+ *
  * ## More than one instance
  *
  * The socket lives in the process that accepted it, but a turn can start on any instance. With Redis
@@ -15,6 +18,8 @@
 
 import { randomUUID } from 'node:crypto';
 import type http from 'node:http';
+import { isIP } from 'node:net';
+import { egressSessionSchema } from '@gemies/os-protocol';
 import { WebSocket, WebSocketServer } from 'ws';
 import { getDb } from '../../db/index.js';
 import {
@@ -24,6 +29,7 @@ import {
   setChatgptConsent,
 } from '../../db/agents/externalAgentRepository.js';
 import { insertExternalCheckpoint } from '../../db/agents/externalCheckpointRepository.js';
+import { computerIdOf } from '../../db/agents/externalEgressRepository.js';
 import {
   CHATGPT_CONSENT_VERSION,
   CHATGPT_ERROR_CODES,
@@ -58,6 +64,16 @@ import { sanitizeAnswer, sanitizeApprovalOptions } from './approvals.js';
 import { signalAccount } from '../realtime/publish.js';
 import { authenticateSocketToken } from '../socket-session-auth.js';
 import { chatgptRelayEnabled } from './chatgpt-config.js';
+import {
+  EGRESS_UNAVAILABLE_CODES,
+  type EgressAttach,
+  EgressCarrier,
+  type EgressDependencies,
+  egressDependencies,
+  EgressUnavailableError,
+  type EgressUnavailableCode,
+} from './egress-carrier.js';
+import { EgressBudget } from './egress-tunnel.js';
 import { externalAgentCredentialMatches } from './credential.js';
 import { sanitizeFileChanges } from './file-changes.js';
 import type { WebSocketRoute } from '../websocket-upgrades.js';
@@ -71,7 +87,9 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 /** How long an instance waits for the one that holds the socket to take a turn it published. */
 const REMOTE_ACK_TIMEOUT_MS = 4_000;
 /** What this Gemies tells a daemon it can carry, beyond the first protocol (ADR 0043 §5, 0052). */
-const SERVER_FEATURES = ['approvals', 'checkpoints'];
+const SERVER_FEATURES = ['approvals', 'checkpoints', 'egress'];
+/** How long an instance waits for the holder to open a tunnel: the host may have to wake. */
+const EGRESS_ATTACH_TIMEOUT_MS = 100_000;
 /** How long a daemon has to put a folder back; inside the 60 s a request can wait. */
 const REVERT_TIMEOUT_MS = 45_000;
 /** The most turns a connection remembers sending, for the checkpoints that name them. */
@@ -145,6 +163,18 @@ interface Connection {
    * turn stays: its checkpoint arrives after nothing waits for it.
    */
   readonly sentTurns: Map<string, { conversationId: string; cwd?: string }>;
+  /** What this socket carries of its owner's browser (ADR 0053); a `chatgpt` link carries none. */
+  readonly egress: EgressCarrier | null;
+}
+
+/** Where the presence of "this computer allows routing" is kept, beside the connection's own. */
+const egressPresenceKey = (agentId: string) => `egress:${agentId}`;
+
+/** Whether a connected daemon could carry its person's browser right now. */
+export interface EgressReadiness {
+  online: boolean;
+  /** The computer's own consent is on. */
+  allowed: boolean;
 }
 
 interface PendingTurn {
@@ -180,6 +210,7 @@ type TurnEvent =
   | { type: 'reverted'; result: ExternalRevertResult }
   | { type: 'end'; text: string }
   | { type: 'error'; message: string; offline?: boolean; code?: string }
+  | { type: 'egress-attached' }
   | { type: 'sessions'; sessions: TerminalSessionInfo[]; roots: string[] };
 
 type Command =
@@ -197,6 +228,9 @@ type Command =
   | { kind: 'list-sessions'; requestId: string }
   | { kind: 'revert'; requestId: string; request: ExternalRevertRequest }
   | ({ kind: 'consent' } & ChatgptConsentState)
+  | ({ kind: 'egress-attach'; requestId: string } & EgressAttach)
+  /** The person's switch changed in Settings: read it again. */
+  | { kind: 'egress-refresh' }
   | { kind: 'approval'; requestId: string; answer: ExternalApprovalAnswer }
   | { kind: 'cancel'; turnId: string }
   /** The link was revoked, or its credential replaced, on another instance: drop the socket held here. */
@@ -227,6 +261,12 @@ export interface ExternalAgentRelay {
   isReachable(agentId: string): Promise<boolean>;
   /** Tells a `chatgpt` daemon its consent changed in Settings, wherever it is connected. */
   pushConsent(agentId: string, consent: ChatgptConsentState): void;
+  /** Whether the daemon is connected anywhere, and allows routing on its computer (ADR 0053). */
+  egressReadiness(agentId: string): Promise<EgressReadiness>;
+  /** Opens a tunnel for one browser session over the daemon's socket, wherever it is connected. */
+  attachEgress(agentId: string, input: EgressAttach): Promise<void>;
+  /** The person's switch changed: tells the daemon, and ends tunnels that may no longer run. */
+  refreshEgress(agentId: string): void;
   disconnect(agentId: string, why: Disconnect): void;
   shutdown(): void;
 }
@@ -396,6 +436,8 @@ export function createExternalAgentRelay(
     bus?: ClusterBus | null;
     /** Where a turn's checkpoint is kept; defaults to the database. */
     recordCheckpoint?: typeof insertExternalCheckpoint;
+    /** What routing reads, records and dials; defaults to the database and GemiesOS. */
+    egress?: EgressDependencies;
   } = {},
 ): ExternalAgentRelay {
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
@@ -404,7 +446,13 @@ export function createExternalAgentRelay(
   const bus = options.bus === undefined ? getClusterBus() : options.bus;
   const recordCheckpoint = options.recordCheckpoint ?? insertExternalCheckpoint;
 
+  const egressDeps = options.egress ?? egressDependencies;
+  /** One allowance per computer, however often its daemon reconnects. */
+  const egressBudgets = new Map<string, EgressBudget>();
+
   const server = new WebSocketServer({ noServer: true });
+  /** Where each socket's upgrade came from, for the address its daemon must never dial. */
+  const peerAddresses = new WeakMap<WebSocket, string>();
   const connections = new Map<string, Connection>();
   const pendingTurns = new Map<string, PendingTurn>();
   const pendingLists = new Map<
@@ -536,7 +584,10 @@ export function createExternalAgentRelay(
         return;
       }
       // A `chatgpt` link takes ChatGPT turns and no other; a coding agent never takes one (ADR 0047).
-      if ((connection.cli === 'chatgpt') !== (input.chatgpt !== undefined)) {
+      if (
+        connection.cli === 'network' ||
+        (connection.cli === 'chatgpt') !== (input.chatgpt !== undefined)
+      ) {
         reject(new Error('That connection does not take this kind of turn'));
         return;
       }
@@ -619,8 +670,16 @@ export function createExternalAgentRelay(
       connection.ws.close(4003, 'Credential replaced');
     }
     connections.delete(agentId);
+    connection.egress?.close();
     bus?.clearPresence(agentId).catch(() => undefined);
+    bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
     failTurnsOf(agentId, new ExternalAgentOfflineError('The external agent was disconnected'));
+  };
+
+  const refreshCarrier = (agentId: string, carrier: EgressCarrier): void => {
+    carrier.refresh().catch((err: unknown) => {
+      log.general.warn({ err, agentId }, 'Could not read whether a computer carries a browser');
+    });
   };
 
   // ---- turns another instance asked for ---------------------------------------------------------
@@ -651,6 +710,30 @@ export function createExternalAgentRelay(
       if (typeof command.active === 'boolean' && typeof command.version === 'string') {
         send(connection.ws, { type: 'consent', active: command.active, version: command.version });
       }
+      return;
+    }
+    if (command.kind === 'egress-refresh') {
+      if (connection.egress) refreshCarrier(agentId, connection.egress);
+      return;
+    }
+    if (command.kind === 'egress-attach' && typeof command.requestId === 'string') {
+      const { requestId, userId, actorId } = command;
+      const session = egressSessionSchema.safeParse(command.session);
+      const carrier = connection.egress;
+      if (!carrier || !session.success) {
+        publishEvent(requestId, { type: 'error', message: 'Not routable', code: 'failed' });
+        return;
+      }
+      carrier
+        .attach({ userId, actorId, session: session.data })
+        .then(() => publishEvent(requestId, { type: 'egress-attached' }))
+        .catch((err: unknown) =>
+          publishEvent(requestId, {
+            type: 'error',
+            message: err instanceof Error ? err.message : 'The route failed',
+            code: err instanceof EgressUnavailableError ? err.code : 'failed',
+          }),
+        );
       return;
     }
     if (command.kind === 'list-sessions' && typeof command.requestId === 'string') {
@@ -852,6 +935,63 @@ export function createExternalAgentRelay(
     });
   };
 
+  const attachRemote = async (
+    cluster: ClusterBus,
+    agentId: string,
+    input: EgressAttach,
+  ): Promise<void> => {
+    if (!(await cluster.hasPresence(agentId))) throw new EgressUnavailableError('computer_offline');
+    const requestId = randomUUID();
+    return new Promise<void>((resolve, reject) => {
+      let done = false;
+      let unsubscribe: (() => void) | undefined;
+      const finish = (fn: () => void): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        unsubscribe?.();
+        fn();
+      };
+      const timer = setTimeout(
+        () => finish(() => reject(new EgressUnavailableError('computer_offline'))),
+        EGRESS_ATTACH_TIMEOUT_MS,
+      );
+      cluster
+        .subscribe(`${EVT_PREFIX}${requestId}`, (payload) => {
+          let event: TurnEvent;
+          try {
+            event = JSON.parse(payload) as TurnEvent;
+          } catch {
+            return;
+          }
+          if (event.type === 'egress-attached') {
+            finish(() => resolve());
+          } else if (event.type === 'error') {
+            const { code } = event;
+            finish(() =>
+              reject(
+                new EgressUnavailableError(
+                  (EGRESS_UNAVAILABLE_CODES as readonly string[]).includes(code ?? '')
+                    ? (code as EgressUnavailableCode)
+                    : 'failed',
+                ),
+              ),
+            );
+          }
+        })
+        .then((stop) => {
+          if (done) {
+            stop();
+            return;
+          }
+          unsubscribe = stop;
+          const command: Command = { kind: 'egress-attach', requestId, ...input };
+          return cluster.publish(`${CMD_PREFIX}${agentId}`, JSON.stringify(command));
+        })
+        .catch(() => finish(() => reject(new EgressUnavailableError('computer_offline'))));
+    });
+  };
+
   const listRemoteSessions = async (
     cluster: ClusterBus,
     agentId: string,
@@ -995,12 +1135,18 @@ export function createExternalAgentRelay(
       if (existing && existing.ws.readyState === WebSocket.OPEN) {
         existing.ws.close(4000, 'Replaced by new connection');
       }
+      existing?.egress?.close();
+      bus?.clearPresence(egressPresenceKey(frame.agentId)).catch(() => undefined);
+      // A link with no credential of its own (the retired session lane) never routes anything.
+      const carrier =
+        link.cli === 'chatgpt' || link.credentialHash === null ? null : createCarrier(ws, link);
       connections.set(frame.agentId, {
         ws,
         cli: link.cli,
         credentialHash: link.credentialHash,
         ownerOxyUserId: link.ownerOxyUserId,
         sentTurns: new Map(),
+        egress: carrier,
       });
       announce(frame.agentId);
       // Its owner's surfaces show it online now (`presence`, `docs/realtime.mdx`).
@@ -1019,6 +1165,7 @@ export function createExternalAgentRelay(
             }
           : {}),
       });
+      if (carrier) refreshCarrier(frame.agentId, carrier);
       void markExternalLinkConnected(getDb(), frame.agentId).catch((err: unknown) =>
         log.general.warn({ err }, 'Could not stamp external agent connection'),
       );
@@ -1044,6 +1191,30 @@ export function createExternalAgentRelay(
       return externalAgentCredentialMatches(frame.credential, link.credentialHash);
     }
     return (await authenticateSocketToken(frame.token)) === link.ownerOxyUserId;
+  };
+
+  const createCarrier = (
+    ws: WebSocket,
+    link: { agentId: string; machineId: string | null; ownerOxyUserId: string },
+  ): EgressCarrier => {
+    const computerId = computerIdOf(link);
+    let budget = egressBudgets.get(computerId);
+    if (!budget) {
+      budget = new EgressBudget();
+      egressBudgets.set(computerId, budget);
+    }
+    const publicAddress = peerAddresses.get(ws);
+    return new EgressCarrier({
+      computerId,
+      ownerOxyUserId: link.ownerOxyUserId,
+      ...(publicAddress ? { publicAddress } : {}),
+      sendFrame: (frame) => send(ws, frame),
+      sendBinary: (data) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(data);
+      },
+      budget,
+      dependencies: egressDeps,
+    });
   };
 
   const handleDaemonFrame = (agentId: string, ws: WebSocket, frame: DaemonFrame): void => {
@@ -1142,6 +1313,25 @@ export function createExternalAgentRelay(
         );
         break;
       }
+      case 'egress-state': {
+        const connection = connections.get(agentId);
+        if (!connection?.egress || typeof frame.allowed !== 'boolean') return;
+        if (frame.allowed) {
+          bus?.setPresence(egressPresenceKey(agentId)).catch(() => undefined);
+        } else {
+          bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
+        }
+        const revoke = !frame.allowed && frame.revoke === true;
+        const { ownerOxyUserId } = connection;
+        void connection.egress
+          .computerSays(frame.allowed, revoke)
+          // The owner's surfaces read the computer's state again (`presence`).
+          .then(() => signalAccount(ownerOxyUserId, 'presence', { agentId, online: true }))
+          .catch((err: unknown) =>
+            log.general.warn({ err, agentId }, 'Could not record what a computer allows'),
+          );
+        break;
+      }
       case 'consent': {
         // The person withdrew consent on their computer (`gemies consent --revoke`): Gemies stops
         // routing at once. A daemon can only withdraw consent, never grant it.
@@ -1167,6 +1357,9 @@ export function createExternalAgentRelay(
 
   server.on('connection', (ws, request) => {
     options.observe?.(ws, request.headers);
+    // Cloudflare's word for the caller; only ever used to REFUSE one more address.
+    const peer = request.headers['cf-connecting-ip'];
+    if (typeof peer === 'string' && isIP(peer) !== 0) peerAddresses.set(ws, peer);
     let agentId: string | null = null;
     let authenticating = false;
 
@@ -1187,11 +1380,23 @@ export function createExternalAgentRelay(
       answeredPing = false;
       ws.ping();
       // The presence key outlives a few missed beats, so a crashed instance stops claiming the agent.
-      if (agentId !== null && connections.get(agentId)?.ws === ws) announce(agentId);
+      const own = agentId === null ? undefined : connections.get(agentId);
+      if (agentId === null || own?.ws !== ws) return;
+      announce(agentId);
+      if (own.egress?.allowed) {
+        bus?.setPresence(egressPresenceKey(agentId)).catch(() => undefined);
+      }
+      // A switch turned off elsewhere whose news was lost still ends the tunnels.
+      if (own.egress?.busy) refreshCarrier(agentId, own.egress);
     }, heartbeatIntervalMs);
     heartbeat.unref?.();
 
-    ws.on('message', (data) => {
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) {
+        const own = agentId === null ? undefined : connections.get(agentId);
+        if (own?.ws === ws) own.egress?.fromDaemon(data as Buffer);
+        return;
+      }
       const frame = parseFrame(data);
       if (frame === null) return;
 
@@ -1217,8 +1422,10 @@ export function createExternalAgentRelay(
       const own = connections.get(agentId);
       if (own?.ws === ws) {
         connections.delete(agentId);
+        own.egress?.close();
         signalAccount(own.ownerOxyUserId, 'presence', { agentId, online: false });
         bus?.clearPresence(agentId).catch(() => undefined);
+        bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
         failTurnsOf(agentId, new ExternalAgentOfflineError('The external agent disconnected'));
         log.general.info({ agentId }, 'External agent disconnected');
       }
@@ -1272,6 +1479,39 @@ export function createExternalAgentRelay(
       publishCommand(agentId, { kind: 'approval', requestId, answer });
     },
 
+    async egressReadiness(agentId) {
+      const local = connections.get(agentId);
+      if (local && local.ws.readyState === WebSocket.OPEN) {
+        return { online: true, allowed: local.egress?.allowed === true };
+      }
+      if (!bus) return { online: false, allowed: false };
+      const [online, allowed] = await Promise.all([
+        bus.hasPresence(agentId),
+        bus.hasPresence(egressPresenceKey(agentId)),
+      ]).catch(() => [false, false]);
+      return { online: online === true, allowed: online === true && allowed === true };
+    },
+
+    attachEgress(agentId, input) {
+      const local = connections.get(agentId);
+      if (local && local.ws.readyState === WebSocket.OPEN) {
+        return local.egress
+          ? local.egress.attach(input)
+          : Promise.reject(new EgressUnavailableError('failed'));
+      }
+      if (bus) return attachRemote(bus, agentId, input);
+      return Promise.reject(new EgressUnavailableError('computer_offline'));
+    },
+
+    refreshEgress(agentId) {
+      const local = connections.get(agentId);
+      if (local && local.ws.readyState === WebSocket.OPEN) {
+        if (local.egress) refreshCarrier(agentId, local.egress);
+        return;
+      }
+      publishCommand(agentId, { kind: 'egress-refresh' });
+    },
+
     pushConsent(agentId, consent) {
       const local = connections.get(agentId);
       if (local && local.ws.readyState === WebSocket.OPEN) {
@@ -1306,8 +1546,10 @@ export function createExternalAgentRelay(
       stopped = true;
       stopCommands?.();
       for (const [agentId, connection] of connections) {
+        connection.egress?.close();
         connection.ws.close(1001, 'Server shutting down');
         bus?.clearPresence(agentId).catch(() => undefined);
+        bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
       }
       connections.clear();
       for (const controller of remoteTurns.values()) controller.abort();
@@ -1342,6 +1584,23 @@ export function externalAgentRelayRoute(
 /** Connected to any instance (this one, or another through Redis). */
 export async function isExternalAgentReachable(agentId: string): Promise<boolean> {
   return (await current?.isReachable(agentId)) ?? false;
+}
+
+/** Whether the daemon is connected anywhere and allows routing on its computer (ADR 0053). */
+export async function externalEgressReadiness(agentId: string): Promise<EgressReadiness> {
+  return (await current?.egressReadiness(agentId)) ?? { online: false, allowed: false };
+}
+
+/** Opens one browser session's tunnel over the daemon's socket, wherever it is connected. */
+export function attachExternalEgress(agentId: string, input: EgressAttach): Promise<void> {
+  return current
+    ? current.attachEgress(agentId, input)
+    : Promise.reject(new EgressUnavailableError('computer_offline'));
+}
+
+/** The person's switch changed for the computer this daemon runs on. */
+export function refreshExternalEgress(agentId: string): void {
+  current?.refreshEgress(agentId);
 }
 
 /** Tells a `chatgpt` daemon its consent changed in Settings (ADR 0047). */

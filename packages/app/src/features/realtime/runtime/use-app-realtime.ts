@@ -80,6 +80,8 @@ export function useAppRealtime(): void {
           ),
         },
     );
+    // What each computer allows of browser routing is read, not written from the signal (ADR 0053).
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agents.external, exact: true });
   });
 
   // The balance, as the server settled it; the rest of the panel (the usage window) on focus.

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 
@@ -74,6 +74,24 @@ function open(url: string): Promise<WebSocket> {
 }
 
 describe('WebSocket upgrades beside socket.io', () => {
+  it('answers a request target that is no URL instead of throwing', async () => {
+    const { port } = new URL(await serve());
+    const answer = await new Promise<string>((resolve, reject) => {
+      const socket = connect({ host: '127.0.0.1', port: Number(port) }, () => {
+        socket.write(
+          'GET // HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+        );
+      });
+      let data = '';
+      socket.on('data', (chunk) => {
+        data += chunk;
+      });
+      socket.on('close', () => resolve(data));
+      socket.on('error', reject);
+    });
+    expect(answer).toMatch(/^HTTP\/1\.1 404/);
+  });
+
   it("keeps a route's socket open past engine.io's destroy timer", async () => {
     const ws = await open(`${await serve()}${ECHO_PATH}`);
     let closedWith: number | null = null;

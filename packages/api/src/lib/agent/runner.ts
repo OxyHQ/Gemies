@@ -58,7 +58,7 @@ import type { AgentRuntimeContext } from './actions.js';
 import { followUpReceipt, scheduleAgentFollowUp } from './follow-ups.js';
 import { requestedAgentWork, requestedWorkPriorToolCalls } from './work-delivery.js';
 import { agentMemoryPromptSection } from './agent-memory-runtime.js';
-import { resolveComputerActor } from '../computer/computer-actor.js';
+import { browserEgressUser, resolveComputerActor } from '../computer/computer-actor.js';
 import { compactContext } from './context-compaction.js';
 import { redactSecrets } from './secret-scanner.js';
 import { readCapabilityGrants } from '../../domain/capability-grants.js';
@@ -418,6 +418,7 @@ async function driveAgentSession(
     runtime: {
       session,
       computerActorId: resolveComputerActor({ agent, oxyUserId: session.oxyUserId }),
+      computerEgressUserId: browserEgressUser({ agent, oxyUserId: session.oxyUserId }),
       onComplete,
       onHireAgent,
       // A child run (delegated, orchestrated) reports to its parent, not to

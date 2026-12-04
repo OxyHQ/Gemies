@@ -10,7 +10,7 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { findExternalLink } from '../../db/agents/externalAgentRepository.js';
-import { EXTERNAL_CHECKPOINT_ID } from '../../domain/external-agent.js';
+import { EXTERNAL_CHECKPOINT_ID, isGemieCli } from '../../domain/external-agent.js';
 import { authenticateToken } from '../../middleware/auth.js';
 import { checkpointRevertEnabled } from '../../lib/external-agents/checkpoint-config.js';
 import { listCheckpointViews, revertToBefore } from '../../lib/external-agents/checkpoints.js';
@@ -34,7 +34,7 @@ async function ownedAgent(req: Request): Promise<{ agentId: string; userId: stri
   if (!userId) return null;
   const agentId = String(req.params.agentId);
   const link = await findExternalLink(getDb(), agentId);
-  if (link === undefined || link.ownerOxyUserId !== userId || link.cli === 'chatgpt') return null;
+  if (link === undefined || link.ownerOxyUserId !== userId || !isGemieCli(link.cli)) return null;
   return { agentId, userId };
 }
 

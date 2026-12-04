@@ -7,6 +7,7 @@
  * gone, or an `updatedAt` older than `STALE_AFTER_MS`, counts as offline (`liveStatus`).
  */
 import type { ChatgptStatus } from './chatgpt/serving.js';
+import type { EgressStatus } from './egress/serving.js';
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -32,6 +33,8 @@ export interface AgentStatus {
   readonly gone?: 'revoked' | 'replaced';
   /** What only a ChatGPT agent has: signed in, consent on both sides, the last failed turn. */
   readonly chatgpt?: ChatgptStatus;
+  /** Browser routing over this connection (Gemies ADR 0053). */
+  readonly egress?: EgressStatus;
 }
 
 export interface ServiceStatus {
@@ -137,6 +140,8 @@ export interface StatusReporter {
   event(agentId: string, event: DaemonStateEvent): void;
   /** A ChatGPT agent's own state: signed in, consent, last error (Gemies ADR 0047). */
   chatgpt(agentId: string, status: ChatgptStatus): void;
+  /** Whether this computer allows routing, and whether Gemies has it on (Gemies ADR 0053). */
+  egress(agentId: string, status: EgressStatus): void;
   /** Records (or clears, with undefined) that the service will not outlive the login session. */
   setLingerProblem(problem: ServiceStatus['lingerProblem']): void;
   /** Starts the heartbeat. */
@@ -212,6 +217,9 @@ export function createStatusReporter(options: ReporterOptions): StatusReporter {
     },
     chatgpt(agentId, status) {
       set(agentId, { chatgpt: status });
+    },
+    egress(agentId, status) {
+      set(agentId, { egress: status });
     },
     setLingerProblem(problem) {
       lingerProblem = problem;

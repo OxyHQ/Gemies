@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module';
 import { Command, InvalidArgumentError } from 'commander';
 import { DEFAULT_LOG_LINES } from './external/logs.js';
-import { allow, connect, consent, disconnect, logs, serve, status } from './connect.js';
+import { allow, connect, consent, disconnect, egress, logs, serve, status } from './connect.js';
 
 const require = createRequire(import.meta.url);
 const { version: VERSION } = require('../package.json') as { version: string };
@@ -31,7 +31,7 @@ program
   )
   .option(
     '--cli <cli>',
-    'Serve only this CLI (claude, codex, opencode, or chatgpt). Without it, every coding CLI installed here is paired; chatgpt is never picked for you',
+    'Serve only this CLI (claude, codex, opencode, chatgpt, or network). Without it, every coding CLI installed here is paired; chatgpt and network are never picked for you. network connects this computer only to carry your gemies’ browser',
   )
   .option(
     '--model <id>',
@@ -49,6 +49,10 @@ program
   .option(
     '--read-only',
     'Do not let the agent change anything (the default for a new pairing; kept so older scripts still work)',
+  )
+  .option(
+    '--no-service',
+    'Do not install the background service: connect only while `gemies serve` runs',
   )
   .action(async (code: string | undefined, options) => {
     await connect(code, options, VERSION);
@@ -90,6 +94,15 @@ program
   });
 
 program
+  .command('egress [action]')
+  .description(
+    "Route your gemies' browser traffic through this computer: `on` asks you first, `off` stops it at once, `status` (the default) shows where it stands. It must also be on in Gemies Settings",
+  )
+  .action(async (action: string | undefined) => {
+    await egress(action);
+  });
+
+program
   .command('allow [folder]')
   .description(
     'Allow sessions opened from Gemies to work in a folder and everything under it. Gemies only asks for a folder; this computer decides. Without a folder, lists the allowed ones.',
@@ -99,7 +112,7 @@ program
     allow(folder, options);
   });
 
-// What the service runs; not meant to be typed.
+// What the service runs; typed only after `connect --no-service`.
 program
   .command('serve', { hidden: true })
   .description('Serve every agent paired on this machine (run by the background service)')
