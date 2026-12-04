@@ -5,6 +5,8 @@
 import { accessLines, reconnectHint } from './pairing.js';
 import { ENABLE_LINGER_COMMAND, formatServiceProblem, type ServiceProblem } from './service.js';
 import { describeError, serviceLine, type LiveStatus } from './status-file.js';
+import { egressAllowed } from './egress/consent.js';
+import type { EgressStatus } from './egress/serving.js';
 import type { ChatgptStatus } from './chatgpt/serving.js';
 import type { PairedAgent } from './state.js';
 
@@ -42,6 +44,20 @@ export function chatgptLines(chatgpt: ChatgptStatus, now: number): string[] {
   return lines;
 }
 
+/** Browser routing for a connection: this computer's own say, and Gemies' switch as last heard. */
+export function egressLine(agent: PairedAgent, egress: EgressStatus | undefined): string {
+  if (!egressAllowed(agent.egress)) {
+    return 'Browser traffic: not routed through this computer (`gemies egress on` to allow it)';
+  }
+  const inGemies =
+    egress?.onInGemies === undefined || egress.onInGemies === null
+      ? 'not known yet'
+      : egress.onInGemies
+        ? 'on'
+        : 'off';
+  return `Browser traffic: allowed on this computer, ${inGemies} in Gemies Settings`;
+}
+
 export function statusLines(input: StatusInput): string[] {
   const now = input.now ?? Date.now();
   const lines = [input.manager, serviceLine(input.live, now)];
@@ -77,6 +93,7 @@ export function statusLines(input: StatusInput): string[] {
       lines.push(`  Last error: ${describeError(reported.lastError, now)}`);
     }
     if (reported?.chatgpt) lines.push(...chatgptLines(reported.chatgpt, now));
+    if (agent.cli !== 'chatgpt') lines.push(`  ${egressLine(agent, reported?.egress)}`);
     for (const line of accessLines(agent)) lines.push(`  ${line}`);
   }
   return lines;

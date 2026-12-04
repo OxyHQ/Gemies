@@ -17,5 +17,11 @@ export function runtimeFor(cli: ExternalCli, command?: string): ExternalRuntime 
         resumes: false,
         run: () => Promise.reject(new Error('ChatGPT answers chatgpt-turn frames only')),
       };
+    case 'network':
+      // Carries browser traffic and nothing else (Gemies ADR 0053).
+      return {
+        resumes: false,
+        run: () => Promise.reject(new Error('This connection takes no turns')),
+      };
   }
 }
