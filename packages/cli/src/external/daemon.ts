@@ -11,6 +11,7 @@ import {
   type ChatgptDaemonOptions,
   type ChatgptServing,
 } from './chatgpt/serving.js';
+import { createEgressServing, type EgressDaemonOptions } from './egress/serving.js';
 import { framePrompt } from './prompt.js';
 import { resolveSessionCwd } from './roots.js';
 import { listTerminalSessions, SESSION_ID } from './terminal-sessions.js';
@@ -56,6 +57,13 @@ export interface DaemonOptions {
    * person's own ChatGPT plan, and refuses a plain `turn`.
    */
   readonly chatgpt?: ChatgptDaemonOptions;
+  /**
+   * Lets this connection carry its owner's gemies' browser (Gemies ADR 0053), when this computer and
+   * Gemies both say yes. Omitted: it never does.
+   */
+  readonly egress?: EgressDaemonOptions;
+  /** A connection that takes no turns at all (`network`). */
+  readonly noTurns?: boolean;
 }
 
 /** The person has this long to answer the CLI's question before it is denied. */
@@ -114,6 +122,19 @@ export function startDaemon(options: DaemonOptions): Daemon {
       })
     : undefined;
 
+  const egress = options.egress
+    ? createEgressServing({
+        ...options.egress,
+        log,
+        send: (frame) => {
+          if (socket) send(socket, frame);
+        },
+        sendBinary: (data) => {
+          if (socket?.readyState === WebSocket.OPEN) socket.send(data);
+        },
+      })
+    : undefined;
+
   let finish!: (exit: DaemonExit) => void;
   const done = new Promise<DaemonExit>((resolve) => {
     finish = resolve;
@@ -125,6 +146,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
     clearTimeout(reconnectTimer);
     for (const controller of turns.values()) controller.abort();
     chatgpt?.stop();
+    egress?.stop();
     denyApprovals();
     void approvalServer?.then((server) => server.close()).catch(() => undefined);
     socket?.close();
@@ -335,6 +357,8 @@ export function startDaemon(options: DaemonOptions): Daemon {
   const connect = (): void => {
     if (stopped) return;
     const ws = new WebSocket(options.wsUrl);
+    // Routed browser traffic arrives as binary frames.
+    ws.binaryType = 'arraybuffer';
     socket = ws;
     let authenticated = false;
     /** Gemies answered and said no; a socket that never opened (no network yet) is not that. */
@@ -344,6 +368,10 @@ export function startDaemon(options: DaemonOptions): Daemon {
       send(ws, { type: 'auth', agentId: options.agentId, credential: options.credential });
     };
     ws.onmessage = (event) => {
+      if (typeof event.data !== 'string') {
+        if (authenticated) egress?.binary(Buffer.from(event.data as ArrayBuffer));
+        return;
+      }
       let frame: ServerFrame;
       try {
         frame = JSON.parse(String(event.data)) as ServerFrame;
@@ -355,6 +383,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
           serverFeatures = new Set(Array.isArray(frame.features) ? frame.features : []);
           authenticated = true;
           chatgpt?.authenticated(frame.consent);
+          egress?.authenticated(serverFeatures.has('egress'));
           authFailures = 0;
           backoff = minBackoff;
           log('connected');
@@ -380,6 +409,16 @@ export function startDaemon(options: DaemonOptions): Daemon {
         case 'consent':
           chatgpt?.serverConsent(frame.active === true);
           break;
+        case 'egress':
+          if (!authenticated) return;
+          egress?.serverState({
+            active: frame.active === true,
+            ...(typeof frame.consentAt === 'string' ? { consentAt: frame.consentAt } : {}),
+            ...(typeof frame.publicAddress === 'string'
+              ? { publicAddress: frame.publicAddress }
+              : {}),
+          });
+          break;
         case 'chatgpt-turn':
           if (!authenticated) return;
           if (!chatgpt) {
@@ -395,6 +434,10 @@ export function startDaemon(options: DaemonOptions): Daemon {
           break;
         case 'turn':
           if (!authenticated) return;
+          if (options.noTurns) {
+            send(ws, { type: 'error', turnId: frame.turnId, message: 'This takes no turns.' });
+            return;
+          }
           if (chatgpt) {
             // A ChatGPT agent is not a coding agent: it has no folder and runs nothing for a `turn`.
             send(ws, {
@@ -416,7 +459,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
           break;
         case 'list-sessions': {
           if (!authenticated) return;
-          if (chatgpt) {
+          if (chatgpt || options.noTurns) {
             send(ws, { type: 'sessions', requestId: frame.requestId, sessions: [], roots: [] });
             break;
           }
@@ -430,7 +473,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
           break;
         }
         case 'revert':
-          if (!authenticated || chatgpt) return;
+          if (!authenticated || chatgpt || options.noTurns) return;
           void runRevert(ws, frame);
           break;
         case 'approval': {
@@ -460,6 +503,7 @@ export function startDaemon(options: DaemonOptions): Daemon {
       if (socket === ws) socket = null;
       for (const controller of turns.values()) controller.abort();
       chatgpt?.connectionLost();
+      egress?.connectionLost();
       denyApprovals();
       if (stopped) return;
       log('disconnected');

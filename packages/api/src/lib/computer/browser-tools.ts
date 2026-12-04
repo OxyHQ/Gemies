@@ -50,6 +50,7 @@ import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { getErrorMessage } from '../errors/index.js';
 import { ALLOWED_KEYS, type BrowserReading, type BrowserResult } from '@gemies/os-protocol';
+import { openBrowser } from './browser-route.js';
 import type { ComputerClient } from './computer-client.js';
 import { GemiesOsError } from './computer-errors.js';
 
@@ -77,6 +78,12 @@ const CHEAP_FIRST =
 function failure(error: unknown): string {
   if (error instanceof GemiesOsError) {
     switch (error.code) {
+      case 'egress_unavailable':
+        return `Error: ${error.message}`;
+      case 'browser_route_lost':
+        return "Error: this browser session left through the person's computer, which is no longer connected. It can reach nothing now and nothing was sent another way. Tell the person; browser_close, then browser_open follows their current setting.";
+      case 'browser_route_changed':
+        return "Error: this browser session was opened with a different route than the person's current setting. Call browser_close, then browser_open.";
       case 'owner_in_control':
         return 'The person has taken control of your browser (to sign in or solve a captcha). Do not act on it now: wait, or ask them to hand it back. You can still use browser_read.';
       case 'browser_closed':
@@ -108,6 +115,12 @@ function describeResult(result: BrowserResult, did: string): string {
   const lines = [`${did}.`];
   if (result.url)
     lines.push(`Now at: ${result.url}${result.title ? ` — "${result.title.slice(0, 120)}"` : ''}`);
+  if (result.route === 'computer')
+    lines.push("This browser session goes out through the person's own computer.");
+  if (result.route === 'computer_lost')
+    lines.push(
+      "The person's computer this session left through is gone: it reaches nothing. browser_close ends it.",
+    );
   if (result.controller === 'owner')
     lines.push('The person is in control of the browser right now; wait for them to hand it back.');
   for (const download of result.downloads) {
@@ -158,8 +171,13 @@ function describeReading(reading: BrowserReading): string {
   return lines.join('\n');
 }
 
-export function buildBrowserTools(options: { client: ComputerClient; actorId: string }): ToolSet {
-  const { client, actorId } = options;
+export function buildBrowserTools(options: {
+  client: ComputerClient;
+  actorId: string;
+  /** Whose routing setting applies, or null (ADR 0053, `browserEgressUser`). */
+  egressUserId: string | null;
+}): ToolSet {
+  const { client, actorId, egressUserId } = options;
   const act = async (did: string, run: () => Promise<BrowserResult>) => {
     try {
       return describeResult(await run(), did);
@@ -186,7 +204,7 @@ export function buildBrowserTools(options: { client: ComputerClient; actorId: st
         }),
         execute: ({ url }) =>
           act(url ? 'Opened the browser and loaded the page' : 'The browser is open', () =>
-            client.browserOpen(actorId, url, 'agent'),
+            openBrowser({ client, actorId, egressUserId, url, by: 'agent' }),
           ),
       }),
       'internal',

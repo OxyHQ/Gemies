@@ -24,14 +24,24 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { actorRoleSchema, browserInputSchema } from '@gemies/os-protocol';
+import {
+  actorRoleSchema,
+  browserEgressRequestSchema,
+  browserInputSchema,
+} from '@gemies/os-protocol';
 import { z } from 'zod';
 import { BlockedDestination } from './network.js';
 import { PoolError, type BrowserPool } from './pool.js';
 
 const BODY_LIMIT = 64 * 1024;
 const urlField = z.string().min(1).max(8192);
-const openSchema = z.object({ url: urlField.optional(), by: actorRoleSchema }).strict();
+const openSchema = z
+  .object({
+    url: urlField.optional(),
+    by: actorRoleSchema,
+    egress: browserEgressRequestSchema.optional(),
+  })
+  .strict();
 const navigateSchema = z.object({ url: urlField, by: actorRoleSchema }).strict();
 const inputSchema = z.object({ input: browserInputSchema, by: actorRoleSchema }).strict();
 const controlSchema = z.object({ controller: actorRoleSchema }).strict();
@@ -96,7 +106,9 @@ export function createWorkerServer(options: { pool: BrowserPool; token: string }
       if (!action && method === 'GET') return send(response, 200, { data: await pool.status(key) });
       if (action === 'open' && method === 'POST') {
         const body = openSchema.parse(await readJson(request));
-        return send(response, 200, { data: await pool.open(key, body.url, body.by) });
+        return send(response, 200, {
+          data: await pool.open(key, body.url, body.by, body.egress),
+        });
       }
       if (action === 'navigate' && method === 'POST') {
         const body = navigateSchema.parse(await readJson(request));

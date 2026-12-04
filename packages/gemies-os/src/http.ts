@@ -19,7 +19,9 @@
  * The browser (`browser-service.ts`), under the same actor and the same token:
  *
  *   GET  /v1/actors/:actor/browser                     status; never starts it
- *   POST /v1/actors/:actor/browser/open                { url?, by }
+ *   POST /v1/actors/:actor/browser/open                { url?, by, egress? }
+ *   GET  /v1/actors/:actor/browser/egress              WebSocket: a routed session's tunnel
+ *                                                      (`egress-bridge.ts`, ADR 0053)
  *   POST /v1/actors/:actor/browser/navigate            { url, by }
  *   GET  /v1/actors/:actor/browser/read                { url, title, text, truncated, elements, downloads }
  *   GET  /v1/actors/:actor/browser/screenshot          image/jpeg, 1280×800 (not JSON)
@@ -35,7 +37,12 @@
  * response or a log line carries includes a command's text or a file's
  * content; logs name the actor by hash.
  */
-import { actorRoleSchema, browserInputSchema, commandRequestSchema } from '@gemies/os-protocol';
+import {
+  actorRoleSchema,
+  browserEgressRequestSchema,
+  browserInputSchema,
+  commandRequestSchema,
+} from '@gemies/os-protocol';
 import { oxyTrustProxy } from '@oxy.so/core/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -49,7 +56,13 @@ const writeSchema = z
   .strict();
 const pathSchema = z.object({ path: z.string().min(1).max(2048) }).strict();
 const browserUrl = z.string().min(1).max(8192);
-const openSchema = z.object({ url: browserUrl.optional(), by: actorRoleSchema }).strict();
+const openSchema = z
+  .object({
+    url: browserUrl.optional(),
+    by: actorRoleSchema,
+    egress: browserEgressRequestSchema.optional(),
+  })
+  .strict();
 const navigateSchema = z.object({ url: browserUrl, by: actorRoleSchema }).strict();
 const inputSchema = z.object({ input: browserInputSchema, by: actorRoleSchema }).strict();
 const controlSchema = z.object({ controller: actorRoleSchema }).strict();
@@ -211,7 +224,7 @@ export function createApp(options: {
     '/open',
     route((req) => {
       const body = openSchema.parse(req.body ?? {});
-      return browser().open(actor(req), body.url, body.by);
+      return browser().open(actor(req), body.url, body.by, body.egress);
     }),
   );
   browserRoutes.post(

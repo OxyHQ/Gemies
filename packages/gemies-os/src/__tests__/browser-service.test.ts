@@ -45,6 +45,7 @@ interface WorkerSession {
   url: string;
   controller: 'agent' | 'owner';
   pendingDownloads: number;
+  egressSessionId?: string;
 }
 
 /** What the worker would answer, keyed by path. */
@@ -88,6 +89,9 @@ class FakeWorker {
     };
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const status = () => ({
+      ...(session.egressSessionId
+        ? { route: 'computer', egressSessionId: session.egressSessionId }
+        : { route: 'direct' }),
       open: session.open,
       url: session.url,
       title: 'T',
@@ -98,6 +102,7 @@ class FakeWorker {
     });
     if (!action) return json(200, { data: status() });
     if (action === 'open') {
+      if (typeof body.egress === 'object') session.egressSessionId = body.egress.sessionId;
       session.open = true;
       if (body.url) session.url = body.url;
       this.sessions.set(key, session);
@@ -371,5 +376,56 @@ describe('the reaper', () => {
     expect(await browser.reapIdle()).toBe(true);
     expect(docker.containers.has(identity.browser)).toBe(false);
     expect(await browser.reservedSlots()).toBe(0);
+  });
+});
+
+describe('routes (ADR 0053)', () => {
+  const session = { sessionId: 'a'.repeat(32), secret: 'b'.repeat(64) };
+  const OTHER = 'agent:a1:user:u2';
+
+  it('starts the stack for a tunnel and opens only the actor’s own tunnel', async () => {
+    const target = await browser.egressTarget(ACTOR);
+    expect(target.url).toMatch(/^ws:\/\/.*:3130\/$/);
+    expect(target.token).toMatch(/^[0-9a-f]{64}$/);
+
+    // No tunnel yet, then a tunnel registered for somebody else: neither opens a routed session.
+    await expect(browser.open(ACTOR, undefined, 'agent', session)).rejects.toMatchObject({
+      code: 'browser_route_lost',
+    });
+    browser.tunnelOpened(OTHER, session.sessionId, () => undefined);
+    await expect(browser.open(ACTOR, undefined, 'agent', session)).rejects.toMatchObject({
+      code: 'browser_route_lost',
+    });
+  });
+
+  it('marks the session lost when its tunnel goes, and navigates it no further', async () => {
+    await browser.egressTarget(ACTOR);
+    const release = browser.tunnelOpened(ACTOR, session.sessionId, () => undefined);
+    await expect(browser.open(ACTOR, undefined, 'agent', session)).resolves.toMatchObject({
+      route: 'computer',
+    });
+
+    release();
+    await expect(browser.status(ACTOR)).resolves.toMatchObject({ route: 'computer_lost' });
+    const navigated = worker.calls.filter((call) => call.endsWith('/navigate')).length;
+    await expect(browser.navigate(ACTOR, 'https://example.com/', 'agent')).rejects.toMatchObject({
+      code: 'browser_route_lost',
+    });
+    await expect(browser.open(ACTOR, undefined, 'agent', 'keep')).rejects.toMatchObject({
+      code: 'browser_route_lost',
+    });
+    expect(worker.calls.filter((call) => call.endsWith('/navigate'))).toHaveLength(navigated);
+    await expect(browser.close(ACTOR, 'agent')).resolves.toMatchObject({ state: 'closed' });
+  });
+
+  it('ends the actor’s tunnel when the browser is closed', async () => {
+    await browser.egressTarget(ACTOR);
+    let ended = 0;
+    browser.tunnelOpened(ACTOR, session.sessionId, () => {
+      ended += 1;
+    });
+    await browser.open(ACTOR, undefined, 'agent', session);
+    await browser.close(ACTOR, 'agent');
+    expect(ended).toBe(1);
   });
 });

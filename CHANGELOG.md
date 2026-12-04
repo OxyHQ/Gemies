@@ -4,6 +4,14 @@ All notable changes to Alia are documented here.
 
 ## [2026-12-04]
 
+### Added
+
+- "Route traffic through this computer" (ADR 0053): a person's own gemies' browser can leave through
+  one of their computers, for sites that refuse datacenter addresses. Off for everybody; switched on
+  per computer in Settings with a consent step, and allowed on the computer (`@gemies/cli` 1.10.0:
+  `gemies connect <code> --cli network`, `gemies egress on|off`). It fails closed and never moves a
+  session to another address. Migration 0200.
+
 ### Changed
 
 - `gemies.ai/` and `/agents` carry their headline and what they are about in the HTML before the

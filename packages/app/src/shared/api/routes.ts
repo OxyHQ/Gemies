@@ -61,6 +61,9 @@ export const API_ROUTES = {
       remove: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}`,
       /** Background use of the person's ChatGPT plan, on or off (ADR 0047). */
       consent: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}/consent`,
+      /** Routes the person's gemies' browser through one of their computers, or stops (ADR 0053). */
+      egress: (computerId: string) =>
+        `/agents/external/computers/${encodeURIComponent(computerId)}/egress`,
       /** Opens a session with it: the conversation and the folder it works in (ADR 0043). */
       sessions: (agentId: string) => `/agents/external/${encodeURIComponent(agentId)}/sessions`,
       /** The folders its sessions worked in most recently. */

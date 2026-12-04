@@ -129,11 +129,13 @@ export function buildComputerTools(options: {
   actorId: string;
   /** The run the operation ids are scoped to (the session id). */
   scope: string;
+  /** Whose "route through my computer" setting the browser follows, or null. */
+  egressUserId: string | null;
 }): ToolSet {
-  const { client, actorId, scope } = options;
+  const { client, actorId, scope, egressUserId } = options;
 
   return {
-    ...buildBrowserTools({ client, actorId }),
+    ...buildBrowserTools({ client, actorId, egressUserId }),
 
     computer_status: declareToolEffect(
       tool({

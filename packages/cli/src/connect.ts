@@ -60,6 +60,7 @@ import {
   allowedRoots,
   allowRoot,
   disallowRoot,
+  egressUsageStore,
   forgetAgent,
   forgetAllAgents,
   pairedAgents,
@@ -80,6 +81,8 @@ import {
   pairChatgpt,
   signOutChatgpt,
 } from './external/chatgpt/setup.js';
+import { createEgressLimits } from './external/egress/limits.js';
+import { egressCommand, egressDaemonOptions, pairNetwork } from './external/egress/setup.js';
 import { CODING_CLIS, EXTERNAL_CLIS, isExternalCli, type ExternalCli } from './external/types.js';
 
 export interface ConnectOptions {
@@ -92,6 +95,8 @@ export interface ConnectOptions {
   write?: boolean;
   /** Commander turns `--read-only` into `readOnly`: kept for scripts, the default now. */
   readOnly?: boolean;
+  /** Commander turns `--no-service` into `service: false`: pair only, and run `serve` yourself. */
+  service?: boolean;
 }
 
 /** How long `connect` waits for the service to report the agent connected. */
@@ -183,7 +188,22 @@ export async function connect(
     process.exit(1);
   }
 
-  if (options.cli === 'chatgpt') {
+  if (options.cli === 'network') {
+    // Neither a coding CLI nor a gemie: a computer that only carries its owner's gemies' browser.
+    const paired = await pairNetwork({
+      apiBaseUrl,
+      ...(code !== undefined ? { code } : {}),
+      hostName: hostname().slice(0, 80) || 'this computer',
+    });
+    if (!paired.ok) {
+      console.error(chalk.red(paired.message));
+      process.exit(1);
+    }
+    console.log(chalk.green(`Paired: ${paired.agent.name}`));
+    console.log(
+      'Now switch it on in Gemies: Settings → Connect external Gemie → Route traffic through this computer.',
+    );
+  } else if (options.cli === 'chatgpt') {
     // Not a coding CLI: no binary, no folder. It signs in with ChatGPT and asks consent instead.
     const paired = await pairChatgpt({
       apiBaseUrl,
@@ -245,6 +265,16 @@ export async function connect(
       console.error(chalk.red(`This machine is not paired with any agent. ${NEW_CODE_HINT}`));
     }
     process.exit(1);
+  }
+
+  if (options.service === false) {
+    for (const agent of serving) {
+      for (const line of describeAgent(agent)) console.log(chalk.gray(line));
+    }
+    console.log(
+      'No background service was installed. Run `gemies serve` to connect for as long as it runs.',
+    );
+    return;
   }
 
   const home = daemonHome();
@@ -343,6 +373,8 @@ export async function serve(version = 'unknown'): Promise<void> {
     reporter.track({ agentId: agent.agentId, name: agent.name, cli: agent.cli });
   }
   reporter.start();
+  // One allowance for this computer, whichever connection carries (Gemies ADR 0053).
+  const egressLimits = createEgressLimits({ store: egressUsageStore() });
   if (process.platform === 'linux') {
     // Whether it will outlive the login session: written where `gemies status` and tools can read it.
     void probeLinger(run, userInfo().uid).then((linger) => {
@@ -372,7 +404,15 @@ export async function serve(version = 'unknown'): Promise<void> {
               onStatus: (chatgpt) => reporter.chatgpt(agent.agentId, chatgpt),
             },
           }
-        : { toolsUrl: gemieToolsUrl(apiBaseUrl, agent.agentId) }),
+        : {
+            ...(agent.cli === 'network'
+              ? { noTurns: true }
+              : { toolsUrl: gemieToolsUrl(apiBaseUrl, agent.agentId) }),
+            egress: {
+              ...egressDaemonOptions(agent.agentId, apiBaseUrl, egressLimits),
+              onStatus: (status) => reporter.egress(agent.agentId, status),
+            },
+          }),
       onState: (event) => reporter.event(agent.agentId, event),
       log: (message) => {
         if (message === 'connected') {
@@ -401,6 +441,7 @@ export async function serve(version = 'unknown'): Promise<void> {
 
   const stopAll = () => {
     for (const daemon of daemons) daemon.stop();
+    egressLimits.flush();
   };
   process.once('SIGINT', stopAll);
   process.once('SIGTERM', stopAll);
@@ -527,6 +568,12 @@ export function allow(folder: string | undefined, options: { remove?: boolean })
       ? chalk.green(`Sessions opened from Gemies may now work in ${real} and everything under it.`)
       : `${real} was already allowed.`,
   );
+}
+
+/** `gemies egress [on|off|status]` — browser routing through this computer (Gemies ADR 0053). */
+export async function egress(action: string | undefined): Promise<void> {
+  const code = await egressCommand(apiBase(), action);
+  if (code !== 0) process.exit(code);
 }
 
 /** `gemies consent [--revoke|--grant]` — ChatGPT's consent on this computer (Gemies ADR 0047). */

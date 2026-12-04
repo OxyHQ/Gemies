@@ -23,7 +23,7 @@ const env = {
   maxContexts: 3,
   idleMs: 600_000,
 };
-const dns = { dns: ['10.0.0.2'], denyCidrs: [] };
+const dns = { dns: ['10.0.0.2'], denyCidrs: [], token: 'e'.repeat(64) };
 
 function browser() {
   const inspection = inspectionFromCreate(browserCreateArgs(identity, IMAGE, 'runsc', env));

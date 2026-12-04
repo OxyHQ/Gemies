@@ -250,3 +250,62 @@ describe('desktopUserAgent', () => {
     expect(desktopUserAgent('140.0.7339.16')).not.toContain('Headless');
   });
 });
+
+describe('routes (ADR 0053)', () => {
+  const session = { sessionId: 'a'.repeat(32), secret: 'b'.repeat(64) };
+  const closedRoutes: string[] = [];
+  const routed = () =>
+    makePool({
+      openRoute: async (opened) => ({
+        server: 'http://127.0.0.1:40000',
+        close: async () => {
+          closedRoutes.push(opened.sessionId);
+        },
+      }),
+    });
+
+  it('points a routed context at its forwarder, and gives Chromium no credential', async () => {
+    closedRoutes.length = 0;
+    const pool = routed();
+    const status = await pool.open(A, undefined, 'agent', session);
+    expect(status).toMatchObject({ route: 'computer', egressSessionId: session.sessionId });
+    expect(browser.contexts[0]!.options.proxy).toEqual({
+      server: 'http://127.0.0.1:40000',
+      bypass: '<-loopback>',
+    });
+    // A context's proxy credentials answer any site's challenge in Playwright: there are none.
+    expect(JSON.stringify(browser.contexts[0]!.options)).not.toContain(session.secret);
+    await pool.close(A);
+    expect(closedRoutes).toEqual([session.sessionId]);
+  });
+
+  it('leaves a direct context on the browser’s own proxy', async () => {
+    const status = await routed().open(B, undefined, 'agent');
+    expect(status.route).toBe('direct');
+    expect(browser.contexts[0]!.options.proxy).toBeUndefined();
+  });
+
+  it('never changes an open context’s route: it is closed first', async () => {
+    const pool = routed();
+    await pool.open(A, undefined, 'agent', session);
+    for (const egress of [undefined, { ...session, sessionId: 'c'.repeat(32) }]) {
+      await expect(pool.open(A, 'https://example.com/', 'agent', egress)).rejects.toMatchObject({
+        code: 'browser_route_changed',
+      });
+    }
+    await expect(pool.open(A, undefined, 'agent', 'keep')).resolves.toMatchObject({
+      route: 'computer',
+    });
+    await pool.open(B, undefined, 'agent');
+    await expect(pool.open(B, undefined, 'agent', session)).rejects.toMatchObject({
+      code: 'browser_route_changed',
+    });
+    await expect(pool.open(C, undefined, 'agent', 'keep')).rejects.toMatchObject({
+      code: 'browser_route_changed',
+    });
+    expect(browser.contexts).toHaveLength(2);
+
+    await pool.close(A);
+    await expect(pool.open(A, undefined, 'agent')).resolves.toMatchObject({ route: 'direct' });
+  });
+});

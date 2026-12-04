@@ -14,6 +14,7 @@ import { BrowserStack, upstreamResolvers } from './browser-stack.js';
 import { ComputerService } from './computer-service.js';
 import { loadConfig } from './config.js';
 import { runDocker } from './docker.js';
+import { attachEgressBridge } from './egress-bridge.js';
 import { createApp, createOpsApp } from './http.js';
 import { MemoryStore, PostgresStore, type ComputerStore } from './store.js';
 
@@ -89,6 +90,8 @@ async function main() {
     );
   });
 
+  const closeEgress = attachEgressBridge(server, { authority, browser, log });
+
   // Bound to every interface INSIDE the container; the systemd unit publishes
   // it on the instance's 127.0.0.1 only.
   const ops = createOpsApp({ service, idleStopMs: config.idleStopMs }).listen(config.opsPort);
@@ -119,6 +122,7 @@ async function main() {
     clearInterval(reaper);
     const timeout = setTimeout(() => process.exit(1), 10_000);
     timeout.unref();
+    closeEgress();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await new Promise<void>((resolve) => ops.close(() => resolve()));
     await store.close();

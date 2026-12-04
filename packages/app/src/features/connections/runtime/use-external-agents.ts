@@ -34,14 +34,37 @@ export interface ExternalAgent {
   consent?: ChatgptConsent | null;
 }
 
-/** `GET /agents/external`: the links, and whether the ChatGPT relay is on at all (ADR 0047 §7). */
+/**
+ * One of the person's computers as their gemies' browser could leave through it (ADR 0053): whether
+ * it is connected, whether it has allowed that itself, and the person's own switch.
+ */
+export interface EgressComputer {
+  computerId: string;
+  hostName: string;
+  /** Connected only for this: it has no gemie, and is disconnected from here. */
+  networkOnly: boolean;
+  agentIds: string[];
+  online: boolean;
+  allowedOnComputer: boolean;
+  egress: { active: boolean; at: string | null };
+}
+
+/**
+ * The wording of the consent this app shows (`settings.connections.egress.consent`). Mirrors the
+ * API's `EGRESS_CONSENT_VERSION`; a server that asks for newer wording refuses this one.
+ */
+export const EGRESS_CONSENT_VERSION = '2026-12-04.1';
+
+/** `GET /agents/external`: the links, the computers, and whether the ChatGPT relay is on (ADR 0047). */
 interface ExternalAgentsList {
   agents: ExternalAgent[];
   chatgptRelay: { enabled: boolean };
+  /** `null`: this server does not offer routing. */
+  computers: EgressComputer[] | null;
 }
 
-/** A code for the `chatgpt` kind, the one-line command to run on that computer. */
-type PairingKind = 'chatgpt';
+/** A connection that is not a gemie: the one-line command to run on that computer. */
+type PairingKind = 'chatgpt' | 'network';
 
 /**
  * A single-use code and the text to paste into the agent. The code is the whole authorisation: the
@@ -55,7 +78,11 @@ export interface PairingInvite {
 }
 
 const EMPTY: ExternalAgent[] = [];
-const NO_LIST: ExternalAgentsList = { agents: EMPTY, chatgptRelay: { enabled: false } };
+const NO_LIST: ExternalAgentsList = {
+  agents: EMPTY,
+  chatgptRelay: { enabled: false },
+  computers: null,
+};
 
 /** A pairing code, and whether its deadline has passed (the section then offers a new one). */
 function useInvite() {
@@ -78,6 +105,7 @@ export function useExternalAgents(locale: string) {
   const store = useStore();
   const [invite, inviteExpired, setInvite] = useInvite();
   const [chatgptInvite, chatgptInviteExpired, setChatgptInvite] = useInvite();
+  const [networkInvite, networkInviteExpired, setNetworkInvite] = useInvite();
   /**
    * Read when the section opens, never on a timer (it polled every 6 s while open). A computer
    * coming online or going away is the `presence` signal, written straight into this list; a
@@ -95,6 +123,7 @@ export function useExternalAgents(locale: string) {
         agents: data.agents ?? EMPTY,
         // A server without the field is a server without the relay.
         chatgptRelay: { enabled: data.chatgptRelay?.enabled === true },
+        computers: data.computers ?? null,
       };
     },
   });
@@ -133,7 +162,15 @@ export function useExternalAgents(locale: string) {
       );
       queryClient.setQueryData<ExternalAgentsList>(queryKeys.agents.external, (current) =>
         current
-          ? { ...current, agents: current.agents.filter((agent) => agent.agentId !== agentId) }
+          ? {
+              ...current,
+              agents: current.agents.filter((agent) => agent.agentId !== agentId),
+              computers:
+                current.computers?.flatMap((computer) => {
+                  const agentIds = computer.agentIds.filter((id) => id !== agentId);
+                  return agentIds.length > 0 ? [{ ...computer, agentIds }] : [];
+                }) ?? null,
+            }
           : current,
       );
       // A reconnect code for it would reconnect nothing.
@@ -199,8 +236,61 @@ export function useExternalAgents(locale: string) {
     [queryClient],
   );
 
+  /** Mints a code for a computer connected only to carry the browser (ADR 0053). */
+  const createNetworkInvite = useCallback(async () => {
+    const kind: PairingKind = 'network';
+    const response = await apiClient.post<PairingInvite>(API_ROUTES.agents.external.pair, {
+      locale,
+      kind,
+    });
+    setNetworkInvite(response.data);
+    return response.data;
+  }, [locale, setNetworkInvite]);
+
+  /**
+   * Switches "route traffic through this computer" (ADR 0053). One computer at a time. The switch
+   * moves at once and goes back if the server refuses (the caller shows the toast).
+   */
+  const setEgress = useCallback(
+    async (computerId: string, active: boolean) => {
+      const read = () =>
+        queryClient.getQueryData<ExternalAgentsList>(queryKeys.agents.external)?.computers ?? null;
+      const write = (computers: EgressComputer[] | null) =>
+        queryClient.setQueryData<ExternalAgentsList>(queryKeys.agents.external, (current) =>
+          current ? { ...current, computers } : current,
+        );
+      const before = read();
+      write(
+        before?.map((computer) => ({
+          ...computer,
+          egress:
+            computer.computerId === computerId
+              ? { active, at: active ? new Date().toISOString() : null }
+              : active
+                ? { active: false, at: null }
+                : computer.egress,
+        })) ?? null,
+      );
+      try {
+        await apiClient.put(
+          API_ROUTES.agents.external.egress(computerId),
+          active ? { active, consentVersion: EGRESS_CONSENT_VERSION } : { active },
+        );
+      } catch (error) {
+        write(before);
+        throw error;
+      }
+    },
+    [queryClient],
+  );
+
   return {
     agents,
+    computers: list.computers,
+    networkInvite,
+    networkInviteExpired,
+    createNetworkInvite,
+    setEgress,
     chatgptLinks,
     chatgptRelayEnabled,
     loading,

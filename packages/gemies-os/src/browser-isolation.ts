@@ -22,11 +22,16 @@
  *    the proxy and nothing else outside its own container.
  *  - The EGRESS container is the one member with a second interface on the
  *    default bridge. It runs `egress-proxy.ts`: DNS answers validated, then a
- *    connection to exactly that public address on 80/443. It holds no secret,
- *    mounts nothing, and cannot drive the worker (it has no token).
+ *    connection to exactly that public address on 80/443. It mounts nothing
+ *    and cannot drive the worker (it has no worker token). A second proxy
+ *    there (`egress-tunnel.ts`, ADR 0053) serves the sessions routed through
+ *    their person's own computer: it never dials anything itself, and its
+ *    tunnels are opened by the control API with a token made for this
+ *    container's life.
  *  - The CONTROL API joins the internal network to call the worker. It never
- *    forwards traffic, and every route it serves there still needs a workload
- *    token.
+ *    dials anything for the browser; the one traffic it carries is a routed
+ *    session's tunnel, passed frame by frame between the Gemies API and the
+ *    egress container, and every route it serves needs a workload token.
  *
  * Both containers run under gVisor with the same hardening as an actor's
  * computer (read-only root, no capabilities, no-new-privileges, uid 1000,
@@ -65,10 +70,11 @@
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { EGRESS_PORT } from './browser/egress-ports.js';
 import { MANAGED_LABEL, empty, inspectionSchema } from './isolation.js';
 
 export const BROWSER_PORT = 8790;
-export const EGRESS_PORT = 3128;
+export { EGRESS_PORT };
 export const BROWSER_SLOTS = 2;
 const BROWSER_MEMORY_BYTES = 1024 * 1024 * 1024;
 const EGRESS_MEMORY_BYTES = 128 * 1024 * 1024;
@@ -172,15 +178,20 @@ export function browserEnv(env: BrowserEnv): Record<string, string> {
   };
 }
 
-export function egressEnv(env: {
+export interface EgressEnv {
   dns: readonly string[];
   denyCidrs: readonly string[];
-}): Record<string, string> {
+  /** What the control API presents to open a session's tunnel (ADR 0053). */
+  token: string;
+}
+
+export function egressEnv(env: EgressEnv): Record<string, string> {
   return {
     HOME: '/tmp',
     LANG: 'C.UTF-8',
     ALIA_EGRESS_DNS: env.dns.join(','),
     ALIA_EGRESS_DENY_CIDRS: env.denyCidrs.join(','),
+    ALIA_EGRESS_TOKEN: env.token,
   };
 }
 
@@ -229,7 +240,7 @@ export function egressCreateArgs(
   identity: BrowserStackIdentity,
   image: string,
   runtime: string,
-  env: { dns: readonly string[]; denyCidrs: readonly string[] },
+  env: EgressEnv,
 ): string[] {
   return [
     'container',

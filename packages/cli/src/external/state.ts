@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import Conf from 'conf';
 import { DEFAULT_API_BASE_URL, RETIRED_API_BASE_URL } from '../utils/config.js';
 import type { LocalConsent } from './chatgpt/consent.js';
+import type { EgressUsage, UsageStore } from './egress/limits.js';
 import type { ExternalCli } from './types.js';
 
 export interface PairedAgent {
@@ -23,6 +24,11 @@ export interface PairedAgent {
   readonly write?: boolean;
   /** The Oxy user id of the person who owns it; a `chatgpt` agent answers only their turns (ADR 0047). */
   readonly ownerUserId?: string;
+  /**
+   * This computer's consent to carry its owner's gemies' browser over this connection
+   * (Gemies ADR 0053). A new pairing starts without it.
+   */
+  readonly egress?: LocalConsent;
   /** What only a `chatgpt` agent has: this computer's consent, and the model the person chose. */
   readonly chatgpt?: {
     readonly consent?: LocalConsent;
@@ -37,6 +43,8 @@ interface Schema {
   sessions: Record<string, string>;
   /** Folders sessions opened from Gemies may work in, besides the one an agent was paired in. */
   roots: string[];
+  /** What routed browser traffic used today (`egress/limits.ts`). */
+  egressUsage?: EgressUsage;
 }
 
 const MAX_SESSIONS = 300;
@@ -148,4 +156,12 @@ export function disallowRoot(folder: string): boolean {
     roots.filter((root) => root !== folder),
   );
   return true;
+}
+
+/** The day's routed bytes, kept so a restart does not start the allowance over. */
+export function egressUsageStore(): UsageStore {
+  return {
+    load: () => store.get('egressUsage'),
+    save: (usage) => store.set('egressUsage', usage),
+  };
 }

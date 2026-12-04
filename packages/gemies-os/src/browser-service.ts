@@ -17,10 +17,15 @@
  *    forgotten by the worker.
  *  - **Activity.** Every call is host activity (`ComputerService.track`), so the
  *    host does not put itself to sleep under an open browser.
+ *  - **Routes** (ADR 0053). A session may leave from the person's computer
+ *    through a tunnel (`egress-bridge.ts`). The tunnel belongs to one actor; a
+ *    session whose tunnel is gone is `computer_lost`, may be read and closed,
+ *    and is never navigated again.
  */
 import type {
   ActorRole,
   BrowserActionReceipt,
+  BrowserEgressRequest,
   BrowserInput,
   BrowserReading,
   BrowserResult,
@@ -51,6 +56,8 @@ interface WorkerStatus {
   pages: number;
   pendingDownloads: number;
   lastActiveAt: string | null;
+  route?: 'direct' | 'computer';
+  egressSessionId?: string;
 }
 
 type BrowserStackLike = Pick<
@@ -79,8 +86,11 @@ function originOf(url: string): string {
   }
 }
 
-const toState = (status: WorkerStatus): BrowserState => ({
+const toState = (status: WorkerStatus, routeAlive: boolean): BrowserState => ({
   state: status.open ? 'open' : 'closed',
+  ...(status.open && status.route
+    ? { route: status.route === 'computer' && !routeAlive ? 'computer_lost' : status.route }
+    : {}),
   url: status.url,
   title: status.title,
   controller: status.controller,
@@ -103,6 +113,8 @@ export class BrowserService {
   private readonly sleep: (ms: number) => Promise<void>;
   private lastUsedAt = 0;
   private inFlight = 0;
+  /** The open tunnels, by their browser session: whose actor, and how to end one. */
+  private readonly tunnels = new Map<string, { hash: string; close: () => void }>();
 
   constructor(private readonly options: BrowserServiceOptions) {
     this.fetchImpl = options.fetch ?? fetch;
@@ -199,6 +211,58 @@ export class BrowserService {
     return this.options.stack.live();
   }
 
+  // ── routes ──
+
+  private routeAlive(hash: string, status: WorkerStatus): boolean {
+    return (
+      status.egressSessionId !== undefined &&
+      this.tunnels.get(status.egressSessionId)?.hash === hash
+    );
+  }
+
+  private stateOf(hash: string, status: WorkerStatus): BrowserState {
+    return toState(status, this.routeAlive(hash, status));
+  }
+
+  /** Refuses to act on a session whose route is gone: it would only fail page by page. */
+  private async assertRoute(target: WorkerTarget, hash: string): Promise<void> {
+    const status = await this.call<WorkerStatus>(target, 'GET', `/actors/${hash}`);
+    if (status.open && status.route === 'computer' && !this.routeAlive(hash, status)) {
+      throw new HostError(
+        'The computer this browser session leaves through is no longer connected. Close the browser before opening it again.',
+        409,
+        'browser_route_lost',
+      );
+    }
+  }
+
+  /** Where this actor's tunnel is registered, starting the browser stack if need be. */
+  egressTarget(actorId: string): Promise<{ url: string; token: string }> {
+    this.hash(actorId);
+    return this.options.computers.track(() =>
+      this.used(async () => (await this.startStack()).egress),
+    );
+  }
+
+  /** A tunnel is registered. An actor has one: an older one is ended. Returns how to forget it. */
+  tunnelOpened(actorId: string, sessionId: string, close: () => void): () => void {
+    const hash = this.hash(actorId);
+    this.closeTunnels(hash);
+    const entry = { hash, close };
+    this.tunnels.set(sessionId, entry);
+    return () => {
+      if (this.tunnels.get(sessionId) === entry) this.tunnels.delete(sessionId);
+    };
+  }
+
+  private closeTunnels(hash: string): void {
+    for (const [sessionId, tunnel] of this.tunnels) {
+      if (tunnel.hash !== hash) continue;
+      this.tunnels.delete(sessionId);
+      tunnel.close();
+    }
+  }
+
   private async exclusive<T>(hash: string, work: () => Promise<T>): Promise<T> {
     const key = `${hash}:browser`;
     // Clicks arrive faster than a navigation finishes; wait a little for the
@@ -268,7 +332,7 @@ export class BrowserService {
               ? await this.collect(actorId, hash, target)
               : { saved: [], notes: [] };
           return {
-            ...toState(status),
+            ...this.stateOf(hash, status),
             pendingDownloads: Math.max(0, status.pendingDownloads - collected.saved.length),
             downloads: collected.saved,
             downloadNotes: collected.notes,
@@ -335,34 +399,53 @@ export class BrowserService {
     const hash = this.hash(actorId);
     const target = await this.existing();
     if (!target) return { ...CLOSED };
-    return toState(await this.call<WorkerStatus>(target, 'GET', `/actors/${hash}`));
+    return this.stateOf(hash, await this.call<WorkerStatus>(target, 'GET', `/actors/${hash}`));
   }
 
-  open(actorId: string, url: string | undefined, by: ActorRole): Promise<BrowserResult> {
+  open(
+    actorId: string,
+    url: string | undefined,
+    by: ActorRole,
+    egress?: BrowserEgressRequest,
+  ): Promise<BrowserResult> {
+    const route = egress === undefined ? '' : ' through the computer';
     return this.act(
       actorId,
       'open',
       by,
-      url ? 'with address' : '',
-      (target, hash) =>
-        this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/open`, {
+      `${url ? 'with address' : ''}${route}`.trim(),
+      async (target, hash) => {
+        // A new routed session needs its tunnel first, and the tunnel must be this actor's.
+        if (egress && egress !== 'keep' && this.tunnels.get(egress.sessionId)?.hash !== hash) {
+          throw new HostError(
+            'The route through the computer is not connected',
+            409,
+            'browser_route_lost',
+          );
+        }
+        if (egress === 'keep') await this.assertRoute(target, hash);
+        return this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/open`, {
           ...(url ? { url } : {}),
           by,
-        }),
+          ...(egress ? { egress } : {}),
+        });
+      },
       { start: true },
     );
   }
 
   navigate(actorId: string, url: string, by: ActorRole): Promise<BrowserResult> {
-    return this.act(actorId, 'navigate', by, '', (target, hash) =>
-      this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/navigate`, { url, by }),
-    );
+    return this.act(actorId, 'navigate', by, '', async (target, hash) => {
+      await this.assertRoute(target, hash);
+      return this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/navigate`, { url, by });
+    });
   }
 
   input(actorId: string, input: BrowserInput, by: ActorRole): Promise<BrowserResult> {
-    return this.act(actorId, 'input', by, describeInput(input), (target, hash) =>
-      this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/input`, { input, by }),
-    );
+    return this.act(actorId, 'input', by, describeInput(input), async (target, hash) => {
+      await this.assertRoute(target, hash);
+      return this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/input`, { input, by });
+    });
   }
 
   control(actorId: string, controller: ActorRole): Promise<BrowserResult> {
@@ -384,7 +467,9 @@ export class BrowserService {
       if (before.pendingDownloads > 0) await this.collect(actorId, hash, target);
       return this.call<WorkerStatus>(target, 'POST', `/actors/${hash}/close`);
     });
-    return toState({ ...result, open: false, pages: 0 } as WorkerStatus);
+    // The session is over, and its tunnel with it.
+    this.closeTunnels(hash);
+    return toState({ ...result, open: false, pages: 0 } as WorkerStatus, false);
   }
 
   async read(actorId: string): Promise<BrowserReading> {

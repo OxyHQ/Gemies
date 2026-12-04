@@ -9,7 +9,7 @@ import type { ChatgptErrorCode } from './chatgpt/errors.js';
 import type { GemieTools } from './gemie-tools.js';
 import type { TerminalSession } from './terminal-sessions.js';
 
-export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode', 'chatgpt'] as const;
+export const EXTERNAL_CLIS = ['claude', 'codex', 'opencode', 'chatgpt', 'network'] as const;
 export type ExternalCli = (typeof EXTERNAL_CLIS)[number];
 
 export function isExternalCli(value: unknown): value is ExternalCli {
@@ -19,7 +19,8 @@ export function isExternalCli(value: unknown): value is ExternalCli {
 /**
  * `chatgpt` is not a coding agent (Gemies ADR 0047): it answers the person's own chat turns with
  * their own ChatGPT plan, has no folder, no tools and no installed binary, and is never picked by
- * scanning for installed CLIs.
+ * scanning for installed CLIs. Nor is `network` (Gemies ADR 0053): it takes no turns at all, and
+ * only carries its owner's gemies' browser.
  */
 export const CODING_CLIS = ['claude', 'codex', 'opencode'] as const;
 export type CodingCli = (typeof CODING_CLIS)[number];
@@ -39,6 +40,11 @@ export type ServerFrame =
       consent?: { active: boolean; version: string };
     }
   | { type: 'auth-error'; reason: string }
+  /**
+   * Whether the person switched routing on for this computer (Gemies ADR 0053): after `auth-ok` and
+   * on every change. `publicAddress` is where this connection comes from, never to be dialled.
+   */
+  | { type: 'egress'; active: boolean; consentAt?: string; publicAddress?: string }
   /** The person turned consent on or off in Gemies (a `chatgpt` link, ADR 0047). */
   | { type: 'consent'; active: boolean; version: string }
   /**
@@ -98,6 +104,8 @@ export type DaemonFrame =
   | { type: 'error'; turnId: string; message: string; code?: ChatgptErrorCode }
   /** This computer's consent was taken back (`gemies consent --revoke`): Gemies stops routing here. */
   | { type: 'consent'; active: false }
+  /** What this computer allows of browser routing (Gemies ADR 0053); it can only withdraw. */
+  | { type: 'egress-state'; allowed: boolean; revoke?: boolean }
   | { type: 'activity'; turnId: string; activity: ActivityEvent }
   /** What a write turn changed, sent before its `end` or `error` (Gemies ADR 0052). */
   | { type: 'checkpoint'; turnId: string; checkpoint: CheckpointReport }

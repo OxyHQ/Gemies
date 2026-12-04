@@ -41,7 +41,8 @@ export function routeWebSocketUpgrades(
   const routes = new Map(input.routes.map((route) => [route.path, route]));
   if (routes.size !== input.routes.length) throw new Error('Two WebSocket routes share a path');
   server.on('upgrade', (request: http.IncomingMessage, socket: Duplex, head: Buffer) => {
-    const { pathname } = new URL(request.url ?? '', 'http://internal');
+    // Not `new URL`: it throws on a request target such as `//`, and an upgrade is unauthenticated.
+    const pathname = (request.url ?? '').split('?')[0] as string;
     if (pathname.startsWith(input.socketIoPath)) return;
     const route = routes.get(pathname);
     if (route) {

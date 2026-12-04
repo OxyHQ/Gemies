@@ -37,6 +37,7 @@
 import type {
   ActorRole,
   BrowserActionReceipt,
+  BrowserEgressRequest,
   BrowserInput,
   BrowserReading,
   BrowserResult,
@@ -45,8 +46,12 @@ import type {
   CommandRequest,
   ComputerStatus,
   DirectoryListing,
+  EgressSession,
 } from '@gemies/os-protocol';
+import { EGRESS_MAX_FRAME_BYTES } from '@gemies/os-protocol';
 import { requestWorkloadServiceToken } from '@oxy.so/core/server';
+import { WebSocket } from 'ws';
+import type { EgressUpstream } from '../external-agents/egress-tunnel.js';
 import { GemiesOsError } from './computer-errors.js';
 import { Ec2InstanceControl, HostWaker } from './host-waker.js';
 
@@ -73,7 +78,13 @@ export interface ComputerClient {
 
   /** Never wakes the host and never starts the browser. */
   browserStatus(actorId: string): Promise<OrAsleep<BrowserState>>;
-  browserOpen(actorId: string, url: string | undefined, by: ActorRole): Promise<BrowserResult>;
+  /** `egress`: a new session routed through the person's computer, or `keep` for the open one. */
+  browserOpen(
+    actorId: string,
+    url: string | undefined,
+    by: ActorRole,
+    egress?: BrowserEgressRequest,
+  ): Promise<BrowserResult>;
   browserNavigate(actorId: string, url: string, by: ActorRole): Promise<BrowserResult>;
   browserRead(actorId: string): Promise<BrowserReading>;
   /** A 1280×800 JPEG. */
@@ -99,6 +110,8 @@ export function aliaActorId(oxyUserId: string): string {
 }
 
 const CONTROL_TIMEOUT_MS = 60_000;
+/** Starting the browser stack for a tunnel can take as long as opening it. */
+const EGRESS_ATTACH_TIMEOUT_MS = 90_000;
 const TOKEN_MARGIN_MS = 60_000;
 /** A host that answered this recently is assumed awake; older than this, probe first. */
 const AWAKE_TRUST_MS = 60_000;
@@ -339,14 +352,90 @@ export class HttpComputerClient implements ComputerClient {
     return this.ifAwake<OrAsleep<BrowserState>>(`${this.actor(actorId)}/browser`, BROWSER_ASLEEP);
   }
 
-  browserOpen(actorId: string, url: string | undefined, by: ActorRole) {
+  browserOpen(
+    actorId: string,
+    url: string | undefined,
+    by: ActorRole,
+    egress?: BrowserEgressRequest,
+  ) {
     // Starting the browser stack can take a while on a cold host.
     return this.call<BrowserResult>(
       'POST',
       `${this.actor(actorId)}/browser/open`,
-      { ...(url ? { url } : {}), by },
+      { ...(url ? { url } : {}), by, ...(egress ? { egress } : {}) },
       90_000,
     );
+  }
+
+  /**
+   * Opens a routed session's tunnel to the browser's egress container, waking the host first
+   * (Gemies ADR 0053). The caller holds the person's computer; this side carries its frames.
+   */
+  async openEgress(actorId: string, session: EgressSession): Promise<EgressUpstream> {
+    if (this.waker && Date.now() - this.lastContactAt > AWAKE_TRUST_MS && !(await this.healthy())) {
+      await this.waker.wake();
+    }
+    const token = await this.bearer();
+    const url = `${this.baseUrl.replace(/^http/, 'ws')}${this.actor(actorId)}/browser/egress`;
+    const socket = new WebSocket(url, {
+      headers: { authorization: `Bearer ${token}` },
+      maxPayload: EGRESS_MAX_FRAME_BYTES,
+    });
+    const frames: Buffer[] = [];
+    let onFrame: ((frame: Buffer) => void) | null = null;
+    let onClose: (() => void) | null = null;
+    let gone = false;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.terminate();
+        reject(new GemiesOsError('The browser did not take the route in time', 503, 'timeout'));
+      }, EGRESS_ATTACH_TIMEOUT_MS);
+      const failed = (code: string, message: string) => {
+        clearTimeout(timer);
+        reject(new GemiesOsError(message, 503, code));
+      };
+      socket.on('error', () => failed('egress_unavailable', 'GemiesOS refused the route'));
+      socket.on('close', () => {
+        gone = true;
+        failed('egress_unavailable', 'GemiesOS closed the route');
+        onClose?.();
+      });
+      socket.on('open', () => socket.send(JSON.stringify({ type: 'attach', ...session })));
+      socket.on('message', (data: Buffer, isBinary: boolean) => {
+        if (isBinary) {
+          if (onFrame) onFrame(data);
+          else frames.push(data);
+          return;
+        }
+        const answer = JSON.parse(data.toString()) as {
+          type?: string;
+          code?: string;
+          message?: string;
+        };
+        if (answer.type === 'ready') {
+          clearTimeout(timer);
+          this.lastContactAt = Date.now();
+          resolve();
+        } else if (answer.type === 'error') {
+          failed(answer.code ?? 'egress_unavailable', answer.message ?? 'The route was refused');
+          socket.close();
+        }
+      });
+    });
+    return {
+      send: (frame) => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(frame);
+      },
+      close: () => socket.close(),
+      onFrame: (handler) => {
+        onFrame = handler;
+        for (const frame of frames.splice(0)) handler(frame);
+      },
+      onClose: (handler) => {
+        onClose = handler;
+        if (gone) handler();
+      },
+    };
   }
 
   browserNavigate(actorId: string, url: string, by: ActorRole) {
@@ -404,7 +493,7 @@ export class HttpComputerClient implements ComputerClient {
   }
 }
 
-let cached: { key: string; client: ComputerClient } | null = null;
+let cached: { key: string; client: HttpComputerClient } | null = null;
 
 const INSTANCE_ID = /^i-[0-9a-f]{8,17}$/;
 
@@ -414,7 +503,7 @@ const INSTANCE_ID = /^i-[0-9a-f]{8,17}$/;
  * `GEMIES_OS_INSTANCE_ID` is optional: without it the client cannot
  * wake a sleeping host and a call to one fails as unreachable.
  */
-export function getComputerClient(env: NodeJS.ProcessEnv = process.env): ComputerClient | null {
+function configuredClient(env: NodeJS.ProcessEnv): HttpComputerClient | null {
   const url = env.GEMIES_OS_URL?.trim();
   if (!url) return null;
   if (!/^https?:\/\/[^\s/]+(?::\d+)?\/?$/.test(url)) return null;
@@ -434,4 +523,19 @@ export function getComputerClient(env: NodeJS.ProcessEnv = process.env): Compute
     cached = { key, client };
   }
   return cached.client;
+}
+
+export function getComputerClient(env: NodeJS.ProcessEnv = process.env): ComputerClient | null {
+  return configuredClient(env);
+}
+
+/** A routed browser session's tunnel, on the configured host (Gemies ADR 0053). */
+export function openBrowserEgress(
+  actorId: string,
+  session: EgressSession,
+): Promise<EgressUpstream> {
+  const client = configuredClient(process.env);
+  return client
+    ? client.openEgress(actorId, session)
+    : Promise.reject(new GemiesOsError('This deployment has no GemiesOS', 404, 'browser_disabled'));
 }
