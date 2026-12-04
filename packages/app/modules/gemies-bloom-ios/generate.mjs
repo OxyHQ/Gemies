@@ -46,6 +46,7 @@ for (const name of ['DevicesOverview', 'DeviceDetails']) {
 const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
   path.join(sdk, 'bloom/Sources/WelcomeDeck'),
+  path.join(sdk, 'bloom/Sources/GroupWelcome'),
   path.join(sdk, 'bloom/Sources/Questions'),
   path.join(sdk, 'bloom/Sources/ChatTranscript'),
   path.join(sdk, 'bloom/Sources/GemieCallBody'),

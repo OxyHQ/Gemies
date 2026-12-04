@@ -4,6 +4,8 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
   ['ChatTranscript', 'ChatTranscript/ChatTranscript', 'components/thread/ChatDateDOM'],
+  ['GroupWelcome', 'GroupWelcome/GroupWelcome', 'components/GroupWelcomeDOM', false],
+  ['GroupWelcome', 'GroupWelcome/GroupWelcome', 'components/GroupWelcomeCompat', false, 'react'],
   [
     'ExchangeBubble, ExchangeActionsButton',
     'ExchangePresentation/ExchangeBubble',

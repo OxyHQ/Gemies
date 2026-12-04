@@ -9,7 +9,7 @@ export async function buildBloomViews(script, entries) {
   const root = fileURLToPath(new URL('../bloom/', script));
   const sources = fileURLToPath(new URL('../bloom/Sources/', script));
   process.chdir(root);
-  for (const [name, source, destination, reactExports = true] of entries) {
+  for (const [name, source, destination, reactExports = true, renderer = 'dom'] of entries) {
     const output = new URL(`../src/${destination}.generated.js`, script);
     const build = await Bun.build({
       entrypoints: [entry],
@@ -19,7 +19,7 @@ export async function buildBloomViews(script, entries) {
           name: 'gemies-bloom',
           setup(builder) {
             builder.onResolve(
-              { filter: /^@oxy\.so\/bloom-language\/dom(?:\/react)?$/ },
+              { filter: /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core)$/ },
               ({ path }) => ({ path, external: true }),
             );
             // Authored modules can share the Unicode tables from the installed language runtime.
@@ -37,7 +37,7 @@ export async function buildBloomViews(script, entries) {
               contents: compileBloomModule(await readFile(path, 'utf8'), path, {
                 root,
                 platform: 'web',
-                renderer: 'dom',
+                renderer,
                 reactExports,
               }).code,
               loader: 'ts',

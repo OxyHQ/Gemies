@@ -3,6 +3,8 @@ import { Button } from '@oxy.so/bloom/button';
 /** Real sidebar presentation and menu content, with fixture-only data and controlled callbacks. */
 import { MAX_PINNED_GEMIES } from '@/features/agents/runtime/pinned-gemies-store';
 import { AgentListingRow } from '@/features/agents/ui/agent-listing-row';
+import { groupMembersOf } from '@/features/agents/model/group-members';
+import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { GroupPicker } from '@/features/agents/ui/group-picker-dialog';
 import { SpaceDialog } from '@/features/spaces/ui/space-dialog';
 import type { Agent } from '@/shared/contracts/agents';
@@ -119,7 +121,8 @@ type SelectionActions = NonNullable<
 export default function SidebarFixture() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { chat, item } = useLocalSearchParams<{
+  const { chat, item, empty } = useLocalSearchParams<{
+    empty?: string;
     chat?: string;
     item?: string;
   }>();
@@ -493,19 +496,28 @@ export default function SidebarFixture() {
       onNavOpenChange={setNavOpen}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardFrame>
-        <DemoConversation
-          agents={agents}
-          activeId={activeId}
-          group={activeGroup?.members}
-          onOpenDirectChat={openDirectChat}
-          groupTitle={activeGroup?.name}
-          onOpenProfile={(name) =>
-            router.push(`/__fixtures/agent-context?name=${encodeURIComponent(name)}` as Href)
-          }
-          onOpenNavigation={() => setNavOpen(true)}
+      {empty === '1' && activeGroup ? (
+        <ConversationScreen
+          group={groupMembersOf(
+            activeGroup.members.map((agent) => agent._id),
+            activeGroup.members,
+          )}
         />
-      </KeyboardFrame>
+      ) : (
+        <KeyboardFrame>
+          <DemoConversation
+            agents={agents}
+            activeId={activeId}
+            group={activeGroup?.members}
+            onOpenDirectChat={openDirectChat}
+            groupTitle={activeGroup?.name}
+            onOpenProfile={(name) =>
+              router.push(`/__fixtures/agent-context?name=${encodeURIComponent(name)}` as Href)
+            }
+            onOpenNavigation={() => setNavOpen(true)}
+          />
+        </KeyboardFrame>
+      )}
       <Dialog
         open={tool === 'marketplace'}
         title={t('sidebar.agents')}

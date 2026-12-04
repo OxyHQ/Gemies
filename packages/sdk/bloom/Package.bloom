@@ -5,6 +5,7 @@ let package = Package(
   targets: [
     .module("ComposerSuggestions", native: .island),
     .module("WelcomeDeck"),
+    .module("GroupWelcome"),
     .module("MessageBubbleGroup"),
     .module("ChatTimeline"),
     .module("ChatTranscript", native: .island),
