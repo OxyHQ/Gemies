@@ -1,0 +1,63 @@
+name: Native purity
+# The native-host gate (docs/native-migration.md): an Android app built from `.bloom` carries no
+# JavaScript runtime. Runs for changes to packages/native or to the gate itself.
+#
+# What runs today: the gate's own tests on synthetic archives (they pass and fail the cases the gate
+# names), and `bloom check` is NOT run yet (see the TODO). What does not run yet is the build of the
+# native APK in CI: it needs `bloom`/`bloom-native`, which Bloom does not publish (Bloom builds them
+# from Rust source: crates bloomc and bloom_native), plus Gradle 9.4.1, JDK 17 and the Android SDK.
+# TODO(native-ci): once oxy's android-release.yml `builder: bloom-native` runs for Gemies on seldon
+# (docs/native-migration.md, "CI"), add the step there; until then the real APK is checked by
+# running packages/native/scripts/build-android.sh and scripts/check-apk-purity.sh on a machine that
+# has the toolchain, and the result is in the PR. Do not read a green run of this workflow as "the
+# native APK is pure": it says the gate itself still works.
+on:
+  pull_request:
+    paths:
+      - packages/native/**
+      - scripts/check-apk-purity.sh
+      - scripts/test-check-apk-purity.sh
+      - scripts/apk-purity-allowed-libs.txt
+      - .github/workflows/native-purity.yml
+  push:
+    branches: [main]
+    paths:
+      - packages/native/**
+      - scripts/check-apk-purity.sh
+      - scripts/test-check-apk-purity.sh
+      - scripts/apk-purity-allowed-libs.txt
+      - .github/workflows/native-purity.yml
+  workflow_dispatch:
+    inputs:
+      artifact:
+        description: Path of an APK or AAB already on the runner to hold to the gate (optional).
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: native-purity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: The gate holds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: No JavaScript or Gradle files in packages/native
+        run: |
+          set -euo pipefail
+          # The native app is `.bloom` only: a package.json, a TS/JS source or a lockfile there
+          # means a JS dependency has crept back in.
+          bad="$(find packages/native -type f \( -name package.json -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name bun.lock \) -not -path '*/node_modules/*' -not -path '*/.bloom/*' || true)"
+          if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
+      - name: The web catalogs are current
+        run: packages/native/scripts/gen-web-catalogs.sh --check
+      - name: The gate passes and fails what it should (synthetic archives)
+        run: scripts/test-check-apk-purity.sh
+      - name: An artifact given by hand
+        if: inputs.artifact != ''
+        env:
+          ARTIFACT: ${{ inputs.artifact }}
+        run: scripts/check-apk-purity.sh "$ARTIFACT"
