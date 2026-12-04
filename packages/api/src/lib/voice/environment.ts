@@ -6,6 +6,11 @@
 
 import { getDb } from '../../db/index.js';
 import { listGroupMembers } from '../../db/chat/conversationMemberRepository.js';
+import {
+  answerCall,
+  finishCall as finishGemieCall,
+  recordCallTranscript,
+} from '../calls/service.js';
 import { insertChatAnalytics } from '../../db/usage/chatAnalyticsRepository.js';
 import { prefetchTurnInputs } from '../chat/turn-inputs.js';
 import { appendConversationMessages, generateConversationTitle } from '../conversation-saver.js';
@@ -25,6 +30,7 @@ export function createVoiceEnvironment(accountId: string): VoiceCallEnvironment 
       listGroupMembers(getDb(), oxyUserId, conversationId),
     buildTurn: buildVoiceTurn,
     persist: appendConversationMessages,
+    gemieCalls: { answer: answerCall, record: recordCallTranscript, finish: finishGemieCall },
     titleConversation: (oxyUserId, conversationId, firstUserText) => {
       void generateConversationTitle(oxyUserId, conversationId, firstUserText);
     },

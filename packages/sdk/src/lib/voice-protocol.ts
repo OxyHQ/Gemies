@@ -41,6 +41,7 @@ export type VoiceServerErrorCode =
   | 'plan-required'
   | 'credits-exhausted'
   | 'agent-unavailable'
+  | 'call-unavailable'
   | 'invalid-request'
   | 'resume-unavailable'
   | 'realtime-unavailable'
@@ -54,6 +55,7 @@ const SERVER_ERROR_CODES: ReadonlySet<string> = new Set<VoiceServerErrorCode>([
   'plan-required',
   'credits-exhausted',
   'agent-unavailable',
+  'call-unavailable',
   'invalid-request',
   'resume-unavailable',
   'realtime-unavailable',
@@ -94,6 +96,8 @@ export type VoiceClientEvent =
       agentId?: string;
       voice: ProductVoice;
       locale: string;
+      /** Answer this ringing call from a gemie (`@gemies/sdk/calls`). */
+      callId?: string;
     }
   | { type: 'session.resume'; protocol: number; voiceSessionId: string; afterSeq: number }
   | { type: 'playback.interrupted'; itemId: string; playedMs: number }
@@ -118,6 +122,7 @@ export type VoiceServerEvent =
    */
   | { type: 'transcript.delta'; role: VoiceRole; messageId: string; itemId: string; text: string }
   | { type: 'transcript.done'; role: VoiceRole; messageId: string; itemId: string; text: string }
+  | { type: 'assistant.speaking'; itemId: string }
   | { type: 'assistant.audio_done'; itemId: string }
   | {
       type: 'assistant.done';
@@ -137,7 +142,8 @@ export type VoiceServerEvent =
       retryable: boolean;
       reference: string;
     }
-  | { type: 'session.closed'; reason: VoiceCloseReason };
+  /** `endedBy: 'gemie'`: the gemie hung up. */
+  | { type: 'session.closed'; reason: VoiceCloseReason; endedBy?: 'gemie' };
 
 /** A server event as received: numbered once a session exists. */
 export type ReceivedVoiceEvent = VoiceServerEvent & { seq?: number };
@@ -199,6 +205,7 @@ export function parseVoiceServerEvent(raw: string): ReceivedVoiceEvent | null {
     }
     case 'user.speech_started':
     case 'user.speech_stopped':
+    case 'assistant.speaking':
     case 'assistant.audio_done':
       return isString(event.itemId) ? { type: event.type, itemId: event.itemId, ...seq } : null;
     case 'transcript.delta':
@@ -288,6 +295,7 @@ export function parseVoiceServerEvent(raw: string): ReceivedVoiceEvent | null {
           isString(event.reason) && CLOSE_REASONS.has(event.reason)
             ? (event.reason as VoiceCloseReason)
             : 'error',
+        ...(event.endedBy === 'gemie' ? { endedBy: 'gemie' as const } : {}),
         ...seq,
       };
     default:

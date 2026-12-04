@@ -36,6 +36,7 @@ export const VOICE_ERROR_MESSAGES: Readonly<Record<VoiceErrorCode, string>> = {
   'plan-required': 'Voice mode needs a paid plan',
   'credits-exhausted': "You've run out of credits for this call",
   'agent-unavailable': 'This agent is not available for a call',
+  'call-unavailable': 'That call is not ringing any more',
   'invalid-request': 'The call could not be started',
   'resume-unavailable': 'The call could not be picked up again — start a new one',
   'realtime-unavailable': 'Voice is not available right now — try again later',

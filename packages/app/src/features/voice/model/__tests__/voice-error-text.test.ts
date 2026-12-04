@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type VoiceErrorCode } from '@gemies/sdk';
+import type { VoiceErrorCode } from '@gemies/sdk';
 import type { VoiceCloseReason } from '@gemies/sdk/voice';
 import en from '@/shared/i18n/locales/en.json';
 import es from '@/shared/i18n/locales/es.json';
@@ -17,6 +17,7 @@ const EVERY_CODE: Record<VoiceErrorCode, true> = {
   'plan-required': true,
   'credits-exhausted': true,
   'agent-unavailable': true,
+  'call-unavailable': true,
   'invalid-request': true,
   'resume-unavailable': true,
   'realtime-unavailable': true,

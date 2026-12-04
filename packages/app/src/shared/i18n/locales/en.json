@@ -1476,6 +1476,10 @@
         "label": "Automations",
         "description": "Create, edit and delete your scheduled triggers"
       },
+      "calls": {
+        "label": "Calls",
+        "description": "Call you by voice: ring you in the app when it matters or when you ask."
+      },
       "delegation": {
         "label": "Other Gemies",
         "description": "Find, hire and create Gemies to work on its behalf"
@@ -1839,6 +1843,7 @@
       "plan-required": "Voice mode needs a paid plan",
       "credits-exhausted": "You've run out of credits for this call",
       "agent-unavailable": "This Gemie is not available for a call",
+      "call-unavailable": "That call is not ringing any more",
       "invalid-request": "The call could not be started",
       "resume-unavailable": "The call could not be picked up again — start a new one",
       "realtime-unavailable": "Voice is not available right now — try again later",

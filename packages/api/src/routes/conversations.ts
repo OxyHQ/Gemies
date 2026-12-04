@@ -19,6 +19,7 @@ import { summarizeConversations } from '../lib/chat/conversation-summary.js';
 import { publishConversation, publishConversationDeleted } from '../lib/realtime/conversations.js';
 import { appSurfaceOf } from '../lib/app-surface.js';
 import { purgeConversationSpeechClips } from '../lib/speech-clips.js';
+import { deleteConversationCallTranscripts } from '../db/calls/callRepository.js';
 import {
   clearConversationPreview,
   createConversation,
@@ -741,6 +742,7 @@ router.delete('/:id/messages', authenticateToken, async (req: Request, res: Resp
       const found = await clearConversationPreview(tx, userId, conversationId);
       if (found === 0) return 0;
       await deleteMessages(tx, userId, conversationId);
+      await deleteConversationCallTranscripts(tx, userId, conversationId);
       return found;
     });
 
@@ -836,6 +838,8 @@ router.delete('/:id', authenticateToken, async (req: Request, res: Response) => 
       deleteMessages(getDb(), req.user.id, conversationId),
       // A link to a conversation that no longer exists opens nothing; the row goes with it.
       revokeConversationShare(getDb(), req.user.id, conversationId),
+      // What was said on its calls is its content too.
+      deleteConversationCallTranscripts(getDb(), req.user.id, conversationId),
     ]);
 
     if (removed === 0) {

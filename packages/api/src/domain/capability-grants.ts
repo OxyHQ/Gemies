@@ -57,6 +57,7 @@ export const FIXED_CAPABILITY_FAMILIES = [
   'artifacts',
   'memory',
   'automation',
+  'calls',
   'delegation',
   'computer',
 ] as const;
@@ -213,6 +214,8 @@ export const FIXED_FAMILY_TOOLS: Readonly<Record<FixedCapabilityFamily, readonly
     'searchThread',
   ],
   automation: ['createAutomation'],
+  // Calling the person by voice (docs/calls-api.md): a way of interrupting them, so its own switch.
+  calls: ['calls'],
   delegation: ['createAgent', 'listMyAgents', 'updateAgent', 'searchAgents', 'delegate'],
   /**
    * The agent's own sandboxed Linux machine (`lib/computer/computer-tools.ts`)

@@ -63,6 +63,7 @@ import { and, asc, desc, eq, getTableColumns, inArray, max, sql, type SQL } from
 import { sqlColumnName } from '@oxy.so/db';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { ApiDatabase, Executor } from '../index';
+import { deleteAgentCalls } from '../calls/callRepository';
 import { automationDefinitions } from '../schema/agency';
 import {
   agentInboxItems,
@@ -1074,6 +1075,7 @@ export async function updateAgent(
  *
  *  - the agent's inbox and subscriptions: a subscription left behind keeps filling an inbox nobody
  *    will ever read;
+ *  - its calls and their transcripts;
  *  - its memory and the journal of what it wrote: it is what the agent learned about people, and a
  *    person who deletes the agent expects it to go with it;
  *  - the automations that name it as their fixed actor are DISABLED, not deleted: each run would fail
@@ -1090,6 +1092,8 @@ export async function deleteAgent(db: Executor, id: string): Promise<number> {
   await db.delete(agentMemories).where(eq(agentMemories.agentId, id));
   await db.delete(agentMemoryDocuments).where(eq(agentMemoryDocuments.agentId, id));
   await db.delete(agentMemoryJournal).where(eq(agentMemoryJournal.agentId, id));
+  // Its calls and what was said on them.
+  await deleteAgentCalls(db, id);
   await db
     .update(automationDefinitions)
     .set({ enabled: false, updatedAt: new Date() })

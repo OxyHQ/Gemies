@@ -245,6 +245,7 @@ function handleVoiceConnection(ws: WebSocket, options: VoiceSocketOptions = {}):
             voice: event.voice,
             locale: event.locale,
             surfaceApplicationId,
+            ...(event.callId === undefined ? {} : { callId: event.callId }),
           });
         })().catch(() => {
           pendingStart = false;

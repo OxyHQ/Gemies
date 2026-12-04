@@ -559,7 +559,7 @@ describe('every tool the assembler can build belongs to exactly one family', () 
     // sets — which is the shape of a passing test that measures nothing.
     const all = await namesFor(EVERY_GRANT);
     expect(all.length).toBeGreaterThanOrEqual(19);
-    expect(CAPABILITY_FAMILIES.length).toBe(9);
+    expect(CAPABILITY_FAMILIES.length).toBe(10);
   });
 });
 
@@ -1060,5 +1060,23 @@ describe('an agent in a space', () => {
     expect(names).toContain('searchAgents');
     expect(names).toContain('createAgent');
     expect(asked.agent).toEqual([undefined]);
+  });
+});
+
+describe('a call rings only the person whose turn it is', () => {
+  // docs/calls-api.md: the `calls` tool is never somebody else's way to ring them.
+  it('is built for their own turn, a run in the background included', async () => {
+    expect(await namesFor(['calls'])).toContain('calls');
+    expect(await namesFor(['calls'], { isDirectSession: false })).toContain('calls');
+  });
+
+  it.each([
+    ['a stranger is the one talking', { requesterAccountId: 'stranger' }],
+    ['nobody identifiable is present', { requesterAccountId: null }],
+    ['a gemie asked for the turn', { nested: true }],
+    ['a shared channel is reading', { sharedChannelMemory: { key: 'k', bindingId: 'b' } }],
+    ['no person is acted for', { actsForPerson: false }],
+  ])('is absent when %s', async (_label, over) => {
+    expect(await namesFor(['calls'], over)).not.toContain('calls');
   });
 });

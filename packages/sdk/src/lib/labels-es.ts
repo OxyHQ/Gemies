@@ -9,6 +9,7 @@ const VOICE_ERRORS: Record<VoiceErrorCode, string> = {
   'plan-required': 'El modo voz necesita un plan de pago',
   'credits-exhausted': 'Te has quedado sin créditos para esta llamada',
   'agent-unavailable': 'Este Gemie no está disponible para una llamada',
+  'call-unavailable': 'Esa llamada ya no está sonando',
   'invalid-request': 'No se pudo iniciar la llamada',
   'resume-unavailable': 'No se pudo retomar la llamada: empieza una nueva',
   'realtime-unavailable': 'La voz no está disponible ahora mismo: inténtalo más tarde',

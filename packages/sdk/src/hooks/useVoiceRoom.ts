@@ -37,6 +37,11 @@ export interface UseVoiceRoomOptions {
   conversationId?: string;
   /** The agent this call talks to; omitted, Alia. */
   agentId?: string;
+  /**
+   * Answer this ringing call from the gemie (`@gemies/sdk/calls`). `conversationId` and `agentId`
+   * must be the call's own.
+   */
+  callId?: string;
   /** Which of the product's two voices answers. */
   voicePreference?: ProductVoice;
   /** Bearer for the call; defaults to the surrounding Oxy session's. */
@@ -126,6 +131,7 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
       getAppAssertion,
       conversationId: current.conversationId ?? newConversationId(),
       ...(current.agentId === undefined ? {} : { agentId: current.agentId }),
+      ...(current.callId === undefined ? {} : { callId: current.callId }),
       voice: current.voicePreference ?? 'female',
       locale: current.lang ?? defaultSpeechLanguage(),
       createEngine: current.createAudioEngine ?? createVoiceAudioEngine,

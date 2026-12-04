@@ -18,6 +18,9 @@
  *   means the call was taken over, and the holder hangs up. The worst overlap
  *   is one renewal interval.
  *
+ * A hang-up asked for away from the holder (a REST request or a gemie's tool on
+ * another task) travels the same way, as a `hangup` message.
+ *
  * The holder of a call taken over flushes its messages, closes its Kaana
  * session and then announces `ended`; the new call waits for that at most
  * {@link PREVIOUS_CALL_WAIT_MS} before building its instructions, so the last
@@ -50,9 +53,14 @@ const VOICE_TASK_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).t
 export interface HeldCall {
   /** Hang up because another device took the call over. Resolves once flushed and closed. */
   takenOver(): Promise<void>;
+  /** Hang up because the person or the gemie asked for it from outside the session. */
+  hangUp(by: 'gemie' | 'person'): Promise<void>;
 }
 
-type ChannelMessage = { kind: 'takeover'; callId: string } | { kind: 'ended'; callId: string };
+type ChannelMessage =
+  | { kind: 'takeover'; callId: string }
+  | { kind: 'ended'; callId: string }
+  | { kind: 'hangup'; callId: string; by: 'gemie' | 'person' };
 
 const held = new Map<string, HeldCall>();
 /** Waiters for `ended` of a call held elsewhere, by call id. */
@@ -98,6 +106,8 @@ function ensureSubscriber(): void {
       if (call) void hangUpTakenOver(message.callId, call);
     } else if (message.kind === 'ended') {
       settleEnded(message.callId);
+    } else if (message.kind === 'hangup') {
+      void hangUpHeld(message.callId, message.by);
     }
   });
   subscriber.subscribe(REDIS_CHANNEL).catch((err: Error) => {
@@ -139,6 +149,25 @@ async function hangUpTakenOver(callId: string, call: HeldCall): Promise<void> {
   }
   settleEnded(callId);
   publish({ kind: 'ended', callId });
+}
+
+async function hangUpHeld(callId: string, by: 'gemie' | 'person'): Promise<boolean> {
+  const call = held.get(callId);
+  if (!call) return false;
+  try {
+    await call.hangUp(by);
+  } catch (err) {
+    log.general.warn({ err, callId }, 'A voice call did not hang up cleanly');
+  }
+  return true;
+}
+
+/**
+ * Hang a voice call up from outside its session. Held here, it is over when this resolves; held by
+ * another task, that task is told and ends it.
+ */
+export async function requestVoiceHangUp(callId: string, by: 'gemie' | 'person'): Promise<void> {
+  if (!(await hangUpHeld(callId, by))) publish({ kind: 'hangup', callId, by });
 }
 
 function ensureRenewal(): void {

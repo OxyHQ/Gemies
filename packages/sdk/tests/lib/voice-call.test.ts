@@ -140,6 +140,16 @@ describe('opening a call', () => {
     });
   });
 
+  it('answers a gemie’s ringing call by naming it when the session starts', async () => {
+    const call = newCall({ callId: 'call_1' });
+    await call.start();
+    socket().open();
+    await settle();
+    socket().receive({ type: 'auth.ok' });
+    expect(socket().events()[1]).toMatchObject({ type: 'session.start', callId: 'call_1' });
+    call.hangUp();
+  });
+
   it("sends the host's app assertion with auth, so a confined agent opens in its app (ADR 0021)", async () => {
     const call = newCall({ getAppAssertion: async () => 'clarity-assertion' });
     await call.start();

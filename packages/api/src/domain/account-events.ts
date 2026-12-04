@@ -25,6 +25,8 @@ export const ACCOUNT_EVENT_TYPES = [
   'connections',
   /** How the person files conversations changed: folders, projects, pins, favourites (a snapshot). */
   'collections',
+  /** A gemie's call rang, was answered or declined, or ended (docs/calls-api.md). */
+  'call',
 ] as const;
 
 export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];

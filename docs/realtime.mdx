@@ -55,6 +55,7 @@ socket event by name.
 | `notification` | `{ notification }` | `notification-service.ts`, in-app channel |
 | `connections` | `{}` | `/me/accounts` writes, the integrations service's session callback, `/mcp` connectors |
 | `collections` | `{ collections, pinned, favorites }`: the whole snapshot of how the person files conversations | every write under `/conversations/collections`, `PATCH /conversations/:id`, a conversation's deletion |
+| `call` | `{ event, call }`: a gemie's call rang, was answered or declined, or ended ([Calls](./calls-api.md)) | `lib/calls/events.ts` |
 
 **Signals** — only true while they happen, never logged:
 

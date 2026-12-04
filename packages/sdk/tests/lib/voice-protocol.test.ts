@@ -33,6 +33,19 @@ describe('the voice protocol', () => {
     ).toBeNull();
   });
 
+  it('reads who hung up, when the gemie starts speaking, and a call no longer ringing', () => {
+    expect(
+      parseVoiceServerEvent('{"type":"session.closed","reason":"hangup","endedBy":"gemie"}'),
+    ).toEqual({ type: 'session.closed', reason: 'hangup', endedBy: 'gemie' });
+    expect(parseVoiceServerEvent('{"type":"assistant.speaking","itemId":"a1"}')).toEqual({
+      type: 'assistant.speaking',
+      itemId: 'a1',
+    });
+    expect(parseVoiceServerEvent('{"type":"error","code":"call-unavailable"}')).toMatchObject({
+      code: 'call-unavailable',
+    });
+  });
+
   it('reads an unknown error code as a failed call and an unknown close reason as an error', () => {
     expect(parseVoiceServerEvent('{"type":"error","code":"brand-new"}')).toMatchObject({
       code: 'realtime-failed',
