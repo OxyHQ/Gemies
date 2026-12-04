@@ -1,15 +1,19 @@
 /**
- * `GET /v1/calls/twilio/media`: the WebSocket Twilio opens for a placed call (Media Streams), both
+ * `GET /webhooks/twilio/media`: the WebSocket Twilio opens for a placed call (Media Streams), both
  * directions of its audio as 8 kHz G.711 µ-law, which Kaana's realtime session takes as it is.
  *
  * ## Who may stream
  *
- * The stream names a call and presents a token only this deployment can derive
+ * The handshake must carry Twilio's signature for this URL, or it is refused before it becomes a
+ * socket; without Twilio configured every handshake is refused. Then the stream names a call and
+ * presents a token only this deployment can derive
  * (`provider.mediaToken`), from the account Gemies uses, for the Twilio call that row placed, while
  * it is ringing. The first stream claims the row (`claimPhoneCall`); a second finds nothing to
  * claim.
  */
 
+import type http from 'node:http';
+import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { findCallById, type CallRow } from '../../../db/calls/callRepository.js';
 import { getDb } from '../../../db/index.js';
@@ -20,7 +24,7 @@ import { decodeAssistantAudioFrame, type SequencedVoiceEvent } from '../../voice
 import type { WebSocketRoute } from '../../websocket-upgrades.js';
 import { phoneVoiceCall } from '../phone-session.js';
 import { phoneProvider, safeEqual, type PhoneProvider } from './provider.js';
-import { MEDIA_STREAM_PATH } from './twiml.js';
+import { MEDIA_STREAM_PATH, mediaStreamUrl } from './twiml.js';
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 /** A stream that has not said who it is by then is not Twilio. */
@@ -144,13 +148,35 @@ function handleStream(ws: WebSocket, options: MediaSocketOptions): void {
   ws.on('error', (err) => log.voice.warn({ err }, 'Phone media socket error'));
 }
 
+const refusal = (status: string) =>
+  `HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`;
+
+/**
+ * Twilio signs a Media Streams handshake over the stream's `wss://` URL, with no fields. Its own
+ * documentation says some handshakes are signed with a trailing slash added, so both are Twilio's.
+ */
+function signedByTwilio(request: http.IncomingMessage, provider: PhoneProvider): boolean {
+  const signature = request.headers['x-twilio-signature'];
+  if (typeof signature !== 'string' || signature === '') return false;
+  const url = mediaStreamUrl(provider.publicUrl);
+  return [url, `${url}/`].some((signed) => provider.verifySignature(signed, {}, signature));
+}
+
 /** The route, for the one upgrade router (`lib/websocket-upgrades.ts`). */
 export function phoneMediaRoute(options: MediaSocketOptions = {}): WebSocketRoute {
+  const providerOf = options.provider ?? phoneProvider;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
   wss.on('connection', (ws: WebSocket) => handleStream(ws, options));
+  const refuse = (socket: Duplex, status: string, why: string) => {
+    log.voice.warn({ why }, 'A phone media stream handshake was refused');
+    socket.end(refusal(status));
+  };
   return {
     path: MEDIA_STREAM_PATH,
     handleUpgrade: (request, socket, head) => {
+      const provider = providerOf();
+      if (!provider) return refuse(socket, '503 Service Unavailable', 'not-configured');
+      if (!signedByTwilio(request, provider)) return refuse(socket, '403 Forbidden', 'signature');
       wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
     },
   };

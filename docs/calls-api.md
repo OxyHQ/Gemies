@@ -223,7 +223,7 @@ Twilio when the person removes it. Nothing else can be a call's `from`.
    required for every call, whether or not the gemie uses approval cards, and only the person's own
    session can do it: never a service token, a channel or a gemie.
 3. The API checks the number, the caller ID, the plan, the limits and the balance, and Twilio dials.
-4. When it is answered, Twilio streams the audio to `GET /v1/calls/twilio/media`
+4. When it is answered, Twilio streams the audio to the WebSocket `/webhooks/twilio/media`
    (`lib/calls/twilio/media-socket.ts`) and the gemie speaks.
 
 The person is not on the line. The transcript (`speaker: 'gemie' | 'third_party'`) is at
@@ -258,9 +258,12 @@ list price and the credits charged. It is append-only and outlives the call, its
 Two secrets, `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (SSM `/oxy/alia/*`, bound by
 `deploy-aws.yml`); nothing else is configured. Without them every phone operation answers
 `not_configured` and the webhooks refuse. Twilio's callbacks (`POST /webhooks/twilio/caller-id/:id`
-and `/webhooks/twilio/status/:callId`) are accepted only with a valid `X-Twilio-Signature`; the media
-stream only with a token derived for that call, from Gemies' Twilio account, while it rings. No
-phone number is bought.
+and `/webhooks/twilio/status/:callId`) are accepted only with a valid `X-Twilio-Signature`. So is the
+media stream's handshake, which is refused outright without credentials; the stream must then present
+a token derived for that call, from Gemies' Twilio account, while it rings. It lives beside the
+callbacks rather than under `/v1`, which is the public product API
+([ADR 0004](./adr/0004-product-endpoints-versus-generic-inference-endpoints.md)). No phone number is
+bought.
 
 ## Ending a call
 

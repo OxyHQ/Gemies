@@ -361,7 +361,7 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     const [first, second] = await Promise.all([approve(user, call.id), approve(user, call.id)]);
     expect([first.status, second.status].sort()).toEqual([200, 409]);
     expect(twilio.placed).toMatchObject([{ to: call.toNumber, from: phoneNumber }]);
-    expect(twilio.placed[0]!.twiml).toContain('wss://api.gemies.test/v1/calls/twilio/media');
+    expect(twilio.placed[0]!.twiml).toContain('wss://api.gemies.test/webhooks/twilio/media');
     expect(twilio.placed[0]!.twiml).toContain(twilio.provider.mediaToken(call.id));
     // Both attempts held credits; the one that lost gave its hold back.
     expect(reserved.length - refunded.length).toBe(1);

@@ -10,8 +10,8 @@ vi.mock('../../logger.js', () => {
 
 const { harness, START, until } = await import('../../voice/__tests__/support.js');
 const { phoneMediaRoute } = await import('../twilio/media-socket.js');
-const { createTwilioProvider } = await import('../twilio/provider.js');
-const { MEDIA_STREAM_PATH } = await import('../twilio/twiml.js');
+const { createTwilioProvider, twilioSignature } = await import('../twilio/provider.js');
+const { MEDIA_STREAM_PATH, mediaStreamUrl } = await import('../twilio/twiml.js');
 const { phoneCallInstructions, phoneEnvironment } = await import('../phone-session.js');
 
 /**
@@ -35,6 +35,9 @@ const ROW = {
   purpose: 'Move the booking',
 };
 
+/** The handshake signature Twilio would send. */
+const SIGNED = twilioSignature('secret', mediaStreamUrl('https://api.gemies.test'), {});
+
 let server: http.Server | null = null;
 afterEach(async () => {
   const closing = server;
@@ -43,6 +46,26 @@ afterEach(async () => {
   closing.closeAllConnections();
   await new Promise((resolve) => closing.close(resolve));
 });
+
+/** Serve one route and open a socket to it with `signature`. */
+async function handshake(
+  route: ReturnType<typeof phoneMediaRoute>,
+  signature: string | null = SIGNED,
+) {
+  server = http.createServer();
+  server.on('upgrade', (request, socket, head) => route.handleUpgrade(request, socket, head));
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+  const ws = new WebSocket(
+    `ws://127.0.0.1:${(server.address() as AddressInfo).port}${MEDIA_STREAM_PATH}`,
+    { headers: signature === null ? {} : { 'x-twilio-signature': signature } },
+  );
+  const answer = await new Promise<number | 'open'>((resolve) => {
+    ws.once('open', () => resolve('open'));
+    ws.once('unexpected-response', (_request, response) => resolve(response.statusCode!));
+  });
+  ws.on('error', () => undefined);
+  return { ws, answer };
+}
 
 async function stream(row: object | null = ROW) {
   const h = harness({ limits: { hangupGraceMs: 10, goodbyeWaitMs: 200 } });
@@ -55,19 +78,14 @@ async function stream(row: object | null = ROW) {
     findCall: async () => row as never,
     voiceCall: voiceCall as never,
   });
-  server = http.createServer();
-  server.on('upgrade', (request, socket, head) => route.handleUpgrade(request, socket, head));
-  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
-  const ws = new WebSocket(
-    `ws://127.0.0.1:${(server.address() as AddressInfo).port}${MEDIA_STREAM_PATH}`,
-  );
+  const { ws, answer } = await handshake(route);
+  expect(answer).toBe('open');
   const received: Array<Record<string, any>> = [];
   let closed: number | null = null;
   ws.on('message', (data) => received.push(JSON.parse(data.toString())));
   ws.on('close', (code) => {
     closed = code;
   });
-  await new Promise((resolve) => ws.once('open', resolve));
   const start = (overrides: { accountSid?: string; callSid?: string; token?: string } = {}) =>
     ws.send(
       JSON.stringify({
@@ -85,6 +103,36 @@ async function stream(row: object | null = ROW) {
     );
   return { h, ws, received, start, voiceCall, closed: () => closed };
 }
+
+describe('the handshake', () => {
+  const route = () => phoneMediaRoute({ provider: () => provider });
+
+  it.each([
+    ['no signature', null],
+    ['another signature', twilioSignature('other', mediaStreamUrl('https://api.gemies.test'), {})],
+    [
+      'a signature for another URL',
+      twilioSignature('secret', 'wss://elsewhere.test/webhooks/twilio/media', {}),
+    ],
+  ])('is refused with %s', async (_label, signature) => {
+    expect((await handshake(route(), signature)).answer).toBe(403);
+  });
+
+  it('is accepted with Twilio’s signature, the trailing slash included', async () => {
+    const slashed = twilioSignature('secret', `${mediaStreamUrl('https://api.gemies.test')}/`, {});
+    const { ws, answer } = await handshake(route(), slashed);
+    expect(answer).toBe('open');
+    ws.close();
+  });
+
+  it('is refused for everybody without Twilio credentials', async () => {
+    expect((await handshake(phoneMediaRoute({ provider: () => null }))).answer).toBe(503);
+  });
+
+  it('listens beside the other callbacks, not on the public API', () => {
+    expect(route().path).toBe('/webhooks/twilio/media');
+  });
+});
 
 describe('who may stream a call', () => {
   it.each([

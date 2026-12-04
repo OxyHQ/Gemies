@@ -38,7 +38,7 @@ import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { holdPhoneCredits, releasePhoneCredits, settlePhoneCall } from './phone-billing.js';
 import { callableNumber } from './phone-numbers.js';
-import { MEDIA_STREAM_PATH, phoneCallTwiml } from './twilio/twiml.js';
+import { mediaStreamUrl, phoneCallTwiml } from './twilio/twiml.js';
 
 /** Where Twilio reports a placed call's progress, under the API's public origin. */
 export const STATUS_CALLBACK_PATH = '/webhooks/twilio/status';
@@ -227,7 +227,7 @@ export async function approvePhoneCall(
       to,
       from,
       twiml: phoneCallTwiml({
-        streamUrl: `${provider.publicUrl.replace(/^http/, 'ws')}${MEDIA_STREAM_PATH}`,
+        streamUrl: mediaStreamUrl(provider.publicUrl),
         callId: call.id,
         token: provider.mediaToken(call.id),
       }),
