@@ -37,7 +37,7 @@ import {
   type EgressSession,
   type PageReading,
 } from '@gemies/os-protocol';
-import type { Browser, BrowserContext, Page } from 'playwright-core';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
 import {
   MAX_PENDING_DOWNLOADS,
   captureDownload,
@@ -45,6 +45,7 @@ import {
   type PendingDownload,
 } from './downloads.js';
 import { playwrightKey } from './input.js';
+import type { RouteForwarder } from './route-forwarder.js';
 import { REFUSAL_HEADER } from './egress-proxy.js';
 import { allowedUrl, BlockedDestination } from './network.js';
 import { READ_PAGE_SCRIPT } from './page-reader.js';
@@ -87,6 +88,8 @@ export interface SessionStatus {
 interface Session {
   actor: string;
   egressSessionId: string | null;
+  /** The routed context's forwarder, closed with it. */
+  route: RouteForwarder | null;
   context: BrowserContext;
   lastActive: number;
   savedAt: number;
@@ -105,8 +108,11 @@ export interface PoolOptions {
   ownerControlMs: number;
   /** Launch Chromium. Called lazily, and again after it dies. */
   launch: () => Promise<Browser>;
-  /** The routed proxy a context that leaves from a person's computer is pointed at (ADR 0053). */
-  routedProxy?: string;
+  /**
+   * Opens the way out of a context that leaves from a person's computer (ADR 0053,
+   * `route-forwarder.ts`): a proxy with no credentials for the context to hold.
+   */
+  openRoute?: (session: EgressSession) => Promise<RouteForwarder>;
   now?: () => number;
   log?: (msg: string, fields?: Record<string, unknown>) => void;
 }
@@ -202,6 +208,7 @@ export class BrowserPool {
           // Chromium died (an OOM inside the container's cap, most likely).
           // Every context died with it; their last saved state is what remains.
           if (this.browser === browser) this.browser = null;
+          for (const session of this.sessions.values()) void session.route?.close();
           this.sessions.clear();
           this.log('chromium disconnected');
         });
@@ -352,7 +359,7 @@ export class BrowserPool {
   }
 
   private async createSession(actor: string, egress?: EgressSession): Promise<Session> {
-    if (egress && !this.options.routedProxy) {
+    if (egress && !this.options.openRoute) {
       throw new PoolError('browser_unavailable', 'This browser cannot route traffic.', 503);
     }
     if (this.sessions.size >= this.options.maxContexts && !(await this.evictOne())) {
@@ -364,7 +371,8 @@ export class BrowserPool {
     }
     const browser = await this.chromium();
     const storageState = await this.loadState(actor);
-    const context = await browser.newContext({
+    const route = egress && this.options.openRoute ? await this.options.openRoute(egress) : null;
+    const contextOptions: BrowserContextOptions = {
       viewport: { ...VIEWPORT },
       screen: { ...VIEWPORT },
       deviceScaleFactor: 1,
@@ -372,22 +380,19 @@ export class BrowserPool {
       acceptDownloads: true,
       serviceWorkers: 'block',
       ...(storageState ? { storageState } : {}),
-      // Every request of a routed context goes to the routed proxy with this session's
-      // credentials; that proxy has no way out of its own, so a lost route reaches nothing.
-      ...(egress
-        ? {
-            proxy: {
-              server: this.options.routedProxy as string,
-              username: egress.sessionId,
-              password: egress.secret,
-              bypass: '<-loopback>',
-            },
-          }
-        : {}),
+      // Every request of a routed context goes to this session's forwarder and from there to the
+      // routed proxy, which has no way out of its own: a lost route reaches nothing. NEVER give a
+      // context proxy credentials: Playwright would answer a site's challenge with them.
+      ...(route ? { proxy: { server: route.server, bypass: '<-loopback>' } } : {}),
+    };
+    const context = await browser.newContext(contextOptions).catch(async (error: unknown) => {
+      await route?.close();
+      throw error;
     });
     const session: Session = {
       actor,
       egressSessionId: egress?.sessionId ?? null,
+      route,
       context,
       lastActive: this.now(),
       savedAt: this.now(),
@@ -440,6 +445,7 @@ export class BrowserPool {
     await this.saveState(session);
     this.sessions.delete(actor);
     await session.context.close().catch(() => undefined);
+    await session.route?.close();
     for (const download of session.downloads.values()) await rm(download.path, { force: true });
   }
 
@@ -451,6 +457,18 @@ export class BrowserPool {
         waitUntil: 'domcontentloaded',
         timeout: NAVIGATION_TIMEOUT_MS,
       });
+      // Plain HTTP over a lost route comes back as the routed proxy's own page too (ADR 0053).
+      if (
+        session.egressSessionId !== null &&
+        response?.headers()[REFUSAL_HEADER] === 'route-unavailable'
+      ) {
+        void page.goto('about:blank').catch(() => undefined);
+        throw new PoolError(
+          'navigation_failed',
+          'The page could not be reached through the computer.',
+          502,
+        );
+      }
       // Plain HTTP to a refused address comes back as the proxy's own page.
       if (response?.headers()[REFUSAL_HEADER] === 'refused') {
         void page.goto('about:blank').catch(() => undefined);

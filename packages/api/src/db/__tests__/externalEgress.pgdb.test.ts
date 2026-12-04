@@ -7,7 +7,11 @@ import { uuidv7 } from '@oxy.so/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EGRESS_CONSENT_VERSION } from '../../domain/external-agent';
-import { createExternalLink } from '../agents/externalAgentRepository';
+import {
+  createExternalLink,
+  findExternalLink,
+  replaceExternalLinkCredential,
+} from '../agents/externalAgentRepository';
 import {
   disableComputerEgress,
   egressBytesSince,
@@ -49,6 +53,25 @@ describe('routing opt-in', () => {
         credentialHash: 'h',
       }),
     ).resolves.toBeUndefined();
+  });
+
+  it('moves a reconnected gemie off the computer it was paired on', async () => {
+    const link = {
+      agentId: uuidv7(),
+      ownerOxyUserId: `owner-${uuidv7()}`,
+      cli: 'codex' as const,
+      hostName: 'desk',
+      credentialHash: 'h1',
+      machineId: 'machine-a',
+    };
+    await createExternalLink(db, link);
+    await replaceExternalLinkCredential(db, {
+      ...link,
+      hostName: 'laptop',
+      credentialHash: 'h2',
+      machineId: 'machine-b',
+    });
+    expect((await findExternalLink(db, link.agentId))?.machineId).toBe('machine-b');
   });
 
   it('is off until recorded, one computer at a time, and audited', async () => {

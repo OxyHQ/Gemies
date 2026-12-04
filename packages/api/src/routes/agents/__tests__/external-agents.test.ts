@@ -248,6 +248,8 @@ describe('POST /agents/external/redeem', () => {
       cli: 'claude',
       hostName: 'desk',
       credentialHash,
+      // Off the pairing it came from: it is its own computer now (ADR 0053).
+      machineId: expect.any(String),
     });
     expect(state.createAgent).not.toHaveBeenCalled();
     expect(state.disconnect).toHaveBeenCalledWith('agent-1', {

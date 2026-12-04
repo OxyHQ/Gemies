@@ -106,6 +106,11 @@ export class EgressTunnel {
   private closed = false;
   private idle: NodeJS.Timeout | undefined;
 
+  /** True once the route has ended; it never reopens. */
+  get ended(): boolean {
+    return this.closed;
+  }
+
   constructor(private readonly options: EgressTunnelOptions) {
     options.upstream.onFrame((frame) => this.fromBrowser(frame));
     options.upstream.onClose(() => this.close());

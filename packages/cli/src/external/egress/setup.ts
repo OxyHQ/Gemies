@@ -10,6 +10,7 @@ import { NEW_CODE_HINT } from '../redeem.js';
 import { egressUsageStore, type PairedAgent, pairedAgents, rememberAgent } from '../state.js';
 import { askEgressConsent, egressAllowed, grantEgress } from './consent.js';
 import { createEgressLimits, type EgressLimits, MAX_BYTES_PER_DAY } from './limits.js';
+import { publicAddresses } from './public-address.js';
 import type { EgressDaemonOptions } from './serving.js';
 
 /** The connections that can carry a browser: every one with its own credential, but ChatGPT. */
@@ -24,6 +25,7 @@ export function egressDaemonOptions(
 ): EgressDaemonOptions {
   return {
     limits,
+    publicAddresses: () => publicAddresses(apiBaseUrl),
     local: () => {
       const consent = pairedAgents(apiBaseUrl).find((agent) => agent.agentId === agentId)?.egress;
       return {

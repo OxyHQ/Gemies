@@ -193,6 +193,8 @@ export class EgressCarrier {
           );
       },
     });
+    // The host closed it before it could be kept: nothing would ever remove it.
+    if (tunnel.ended) throw new EgressUnavailableError('failed');
     this.tunnels.set(channel, tunnel);
   }
 

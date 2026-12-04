@@ -161,8 +161,9 @@ export function attachEgressBridge(server: Server, options: EgressBridgeOptions)
   };
 
   const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://host');
-    const match = PATH.exec(pathname);
+    // Not `new URL`: it throws on a request target such as `//`, and nothing here has
+    // authenticated yet.
+    const match = PATH.exec((request.url ?? '/').split('?')[0] as string);
     if (!match) {
       refuse(socket, '404 Not Found');
       return;

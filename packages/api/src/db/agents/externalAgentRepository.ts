@@ -74,7 +74,9 @@ export async function createExternalLink(db: Executor, input: ExternalLinkMachin
 
 /**
  * Points a live link of this owner at the machine that redeemed a reconnect code: its CLI, its
- * computer and its new credential. The previous credential stops opening the relay at once.
+ * computer and its new credential. The previous credential stops opening the relay at once. It leaves
+ * the pairing it came from (`machineId`): that computer's other gemies may not be on this one, and
+ * routing switched on for either must never leave through the other (ADR 0053).
  * Returns false when the link is gone or not the owner's (revoked since the code was minted).
  */
 export async function replaceExternalLinkCredential(
@@ -83,7 +85,12 @@ export async function replaceExternalLinkCredential(
 ): Promise<boolean> {
   const rows = await db
     .update(externalAgentLinks)
-    .set({ cli: input.cli, hostName: input.hostName, credentialHash: input.credentialHash })
+    .set({
+      cli: input.cli,
+      hostName: input.hostName,
+      credentialHash: input.credentialHash,
+      machineId: input.machineId,
+    })
     .where(
       and(
         eq(externalAgentLinks.agentId, input.agentId),
@@ -96,7 +103,7 @@ export async function replaceExternalLinkCredential(
 }
 
 /** The live link of an agent, or `undefined` when it is an ordinary agent or was revoked. */
-export async function findExternalLink(db: ApiDatabase, agentId: string) {
+export async function findExternalLink(db: Executor, agentId: string) {
   const [row] = await db
     .select()
     .from(externalAgentLinks)

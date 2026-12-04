@@ -14,6 +14,7 @@
 import { chromium } from 'playwright-core';
 import { EGRESS_ROUTED_PORT } from './egress-ports.js';
 import { BrowserPool } from './pool.js';
+import { startRouteForwarder } from './route-forwarder.js';
 import { createWorkerServer } from './worker-server.js';
 
 const env = (name: string, fallback?: string) => {
@@ -34,8 +35,10 @@ const pool = new BrowserPool({
   idleMs: Number(env('ALIA_BROWSER_IDLE_MS', String(10 * 60_000))),
   ownerControlMs: 15 * 60_000,
   log,
-  // The same egress container, its routed port (ADR 0053).
-  routedProxy: `http://${proxy.hostname}:${EGRESS_ROUTED_PORT}`,
+  // The same egress container, its routed port, with the session's credentials added here rather
+  // than held by Chromium (ADR 0053).
+  openRoute: (session) =>
+    startRouteForwarder({ host: proxy.hostname, port: EGRESS_ROUTED_PORT, session }),
   launch: () =>
     chromium.launch({
       headless: true,
@@ -52,7 +55,8 @@ const pool = new BrowserPool({
         '--disable-quic',
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
         '--webrtc-ip-handling-policy=disable_non_proxied_udp',
-        `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${proxy.hostname}`,
+        // The proxy, and the loopback forwarder of a routed context.
+        `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${proxy.hostname}, EXCLUDE 127.0.0.1`,
         '--proxy-bypass-list=<-loopback>',
         // Memory and quiet: this container is capped at 1 GiB.
         '--disable-dev-shm-usage',

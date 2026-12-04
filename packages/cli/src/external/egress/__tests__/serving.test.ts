@@ -3,6 +3,7 @@ import net from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DaemonFrame } from '../../types.js';
 import { createEgressLimits, type LimitOptions } from '../limits.js';
+import { parseTraceAddress } from '../public-address.js';
 import { createEgressServing, type EgressServing } from '../serving.js';
 import { decodeFrame, encodeFrame, FRAME } from '../wire.js';
 
@@ -162,5 +163,41 @@ describe('the daemon’s gates', () => {
     daemon.authenticated(false);
     expect(sent).toEqual([]);
     daemon.stop();
+  });
+});
+
+describe('the computer’s own public addresses', () => {
+  it('are never dialled, whichever family Gemies saw', async () => {
+    local.allowed = true;
+    const daemon = createEgressServing({
+      local: () => ({ ...local }),
+      limits: createEgressLimits(),
+      pollMs: 10,
+      resolve: async () => [{ address: '93.184.216.34', family: 4 }],
+      interfaces: () => ({}),
+      publicAddresses: async () => ['93.184.216.34', '2a00:1450:4003:80f::9'],
+      connect: () => {
+        throw new Error('dialled');
+      },
+      send: () => undefined,
+      sendBinary: (data) => {
+        const frame = decodeFrame(data);
+        if (frame) {
+          frames.push({ type: frame.type, stream: frame.stream, text: frame.payload.toString() });
+        }
+      },
+      log: () => undefined,
+    });
+    daemon.authenticated(true);
+    daemon.serverState({ active: true, publicAddress: '2a00:1450:4003:80f::9' });
+    open(daemon);
+    await waitFor(() => closes().includes('blocked'));
+    daemon.stop();
+  });
+
+  it('are read from the edge’s trace', () => {
+    expect(parseTraceAddress('fl=1\nip=93.184.216.34\nts=2')).toBe('93.184.216.34');
+    expect(parseTraceAddress('ip=2a00:1450::1\n')).toBe('2a00:1450::1');
+    expect(parseTraceAddress('<html>not a trace</html>')).toBeNull();
   });
 });

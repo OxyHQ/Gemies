@@ -412,6 +412,11 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
           .end(blocked ? 'Destination blocked' : 'The computer could not reach the destination');
         return;
       }
+      // The browser gave up while the computer was still connecting.
+      if (response.destroyed) {
+        stream.destroy();
+        return;
+      }
       const headers: OutgoingHttpHeaders = { ...incoming.headers, host: url.host };
       for (const name of HOP_BY_HOP) delete headers[name];
       headers.connection = 'close';
@@ -426,7 +431,15 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
           const responseHeaders = { ...result.headers };
           for (const name of HOP_BY_HOP) delete responseHeaders[name];
           delete responseHeaders[REFUSAL_HEADER];
-          response.writeHead(result.statusCode ?? 502, responseHeaders);
+          // A site chooses its status line, and `writeHead` throws on one such as 000: uncaught
+          // here, that would take the proxy down for everybody.
+          try {
+            response.writeHead(result.statusCode ?? 502, responseHeaders);
+          } catch {
+            response.destroy();
+            result.destroy();
+            return;
+          }
           result.on('error', () => response.destroy());
           result.pipe(response);
         },
@@ -486,8 +499,9 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
         stream.destroy();
         return;
       }
+      // A cut route destroys the browser's socket; a finished one lets what is buffered drain.
       stream.once('error', () => client.destroy());
-      stream.once('close', () => client.destroy());
+      stream.once('close', () => client.end());
       client.once('close', () => stream.destroy());
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) stream.write(head);

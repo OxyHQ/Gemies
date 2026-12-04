@@ -216,6 +216,8 @@ interface Redemption {
   readonly machineId: string;
   readonly agents: readonly RedeemedAgent[];
   readonly reconnected: boolean;
+  /** The computer a reconnected gemie was on before. */
+  readonly previousComputerId?: string;
 }
 
 /**
@@ -238,7 +240,15 @@ async function redeem(input: {
 
     if (pairing.agentId !== null) {
       const { cli, credentialHash } = clis[0];
-      const machine = { agentId: pairing.agentId, ownerOxyUserId, cli, hostName, credentialHash };
+      const previous = await findExternalLink(tx, pairing.agentId);
+      const machine = {
+        agentId: pairing.agentId,
+        ownerOxyUserId,
+        cli,
+        hostName,
+        credentialHash,
+        machineId,
+      };
       // Revoked since the code was minted: the code reconnects nothing.
       if (!(await replaceExternalLinkCredential(tx, machine))) return null;
       const agent = await findAgentById(tx, pairing.agentId);
@@ -251,6 +261,7 @@ async function redeem(input: {
         machineId,
         agents: [{ agentId: pairing.agentId, name, cli, credentialHash }],
         reconnected: true,
+        ...(previous ? { previousComputerId: computerIdOf(previous) } : {}),
       };
     }
 
@@ -387,16 +398,18 @@ async function redeemNetwork(
   });
 }
 
-/** A computer reconnected is a different machine until proven otherwise: routing goes off there. */
-async function switchOffReconnected(ownerOxyUserId: string, agentId: string): Promise<void> {
-  const link = await findExternalLink(getDb(), agentId);
-  if (!link) return;
+/**
+ * A reconnected gemie is on a different machine until proven otherwise: routing goes off on the
+ * computer it left, and its other connections end their tunnels now.
+ */
+async function switchOffReconnected(ownerOxyUserId: string, computerId: string): Promise<void> {
   await disableComputerEgress(getDb(), {
     ownerOxyUserId,
-    computerId: computerIdOf(link),
+    computerId,
     reason: 'reconnected',
     now: new Date(),
   });
+  refreshComputers(await listExternalLinks(getDb(), ownerOxyUserId), [computerId]);
 }
 
 router.post(
@@ -446,7 +459,9 @@ router.post(
     for (const agent of redemption.agents) {
       // The machine that held the previous credential is cut off now, not when it next reconnects.
       if (reconnected) {
-        await switchOffReconnected(ownerOxyUserId, agent.agentId);
+        if (redemption.previousComputerId) {
+          await switchOffReconnected(ownerOxyUserId, redemption.previousComputerId);
+        }
         disconnectExternalAgent(agent.agentId, {
           reason: 'credential-replaced',
           credentialHash: agent.credentialHash,

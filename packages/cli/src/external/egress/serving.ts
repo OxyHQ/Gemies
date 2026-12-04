@@ -48,6 +48,11 @@ export interface EgressDaemonOptions {
   readonly limits: EgressLimits;
   readonly onStatus?: (status: EgressStatus) => void;
   readonly pollMs?: number;
+  /**
+   * This computer's own public addresses, IPv4 and IPv6, never to be dialled: a router can serve
+   * its administration to whoever reaches them from inside (NAT hairpin). Asked once a connection.
+   */
+  readonly publicAddresses?: () => Promise<readonly string[]>;
   /** Replaced by tests. */
   readonly resolve?: Resolve;
   readonly interfaces?: () => Interfaces;
@@ -89,6 +94,7 @@ export function createEgressServing(
   let reported: boolean | null = null;
   let revokedFor: string | undefined;
   let lastStatus = '';
+  let own: Promise<readonly string[]> | null = null;
   let timer: NodeJS.Timeout | undefined;
 
   const keyOf = (channel: number, stream: number) => `${channel}:${stream}`;
@@ -156,10 +162,11 @@ export function createEgressServing(
       bytes: 0,
     };
     streams.set(key, entry);
+    own ??= (options.publicAddresses?.() ?? Promise.resolve([])).catch(() => []);
     const result = await destinationAddress(destination.host, destination.port, {
       ...(options.resolve ? { resolve: options.resolve } : {}),
       ...(options.interfaces ? { interfaces: options.interfaces } : {}),
-      ...(server?.publicAddress ? { deny: [server.publicAddress] } : {}),
+      deny: [...(await own), ...(server?.publicAddress ? [server.publicAddress] : [])],
     });
     // Closed, or switched off, while the name was resolving.
     if (streams.get(key) !== entry) return;
@@ -172,11 +179,10 @@ export function createEgressServing(
       () => finish(channel, stream, 'unreachable'),
       CONNECT_TIMEOUT_MS,
     );
-    let connected = false;
     socket.once('connect', () => {
-      connected = true;
       clearTimeout(connectTimer);
-      socket.setTimeout(IDLE_TIMEOUT_MS, () => finish(channel, stream, 'done'));
+      // Not `done`: the other end must not read a cut answer as a complete one.
+      socket.setTimeout(IDLE_TIMEOUT_MS, () => finish(channel, stream, 'unreachable'));
       options.sendBinary(encodeFrame(FRAME.opened, channel, stream));
     });
     socket.on('data', (data: Buffer) => {
@@ -189,7 +195,8 @@ export function createEgressServing(
       entry.ended = true;
       flush(channel, stream, entry);
     });
-    socket.on('error', () => finish(channel, stream, connected ? 'done' : 'unreachable'));
+    // A reset is a failure, never an end: what was still queued is lost with it.
+    socket.on('error', () => finish(channel, stream, 'unreachable'));
     socket.on('close', () => {
       clearTimeout(connectTimer);
       if (streams.get(key) !== entry) return;
@@ -241,6 +248,8 @@ export function createEgressServing(
       supported = serverSupports;
       server = null;
       reported = null;
+      // The network may have changed while disconnected.
+      own = null;
       sync();
       stopWatching();
       timer = setInterval(sync, options.pollMs ?? CONSENT_POLL_MS);
