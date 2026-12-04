@@ -1427,7 +1427,7 @@
     }
   },
   "notifications": {
-    "title": "Notifications",
+    "title": "Activity",
     "subtitle": "Manage your notification preferences",
     "pushNotifications": "Push Notifications",
     "pushDescription": "Receive alerts about new messages and updates",
@@ -2492,7 +2492,7 @@
       "skills": "Skills",
       "settings": "Settings",
       "billing": "Billing",
-      "notifications": "Notifications",
+      "notifications": "Activity",
       "upgrade": "Upgrade to Pro"
     },
     "errorBoundary": {

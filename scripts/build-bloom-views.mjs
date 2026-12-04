@@ -23,7 +23,7 @@ export async function buildBloomViews(script, entries) {
             builder.onResolve(
               {
                 filter:
-                  /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core|motion|inputs|toolbar-group)$/,
+                  /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core|motion|inputs|toolbar-group|containers|list)$/,
               },
               ({ path }) => ({ path, external: true }),
             );

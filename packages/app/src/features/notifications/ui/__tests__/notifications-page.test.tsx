@@ -1,31 +1,35 @@
+import type { ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotificationFeedRow } from '../../model/notification-feed';
-import type { ComponentProps, ReactNode } from 'react';
-import type { VirtualList } from '@oxy.so/bloom/list';
+import type { NotificationViewRow } from '../NotificationsView.generated';
+
+interface FeedProps {
+  tabs: { id: string; label: string; count: number }[];
+  active: string;
+  rows: NotificationViewRow[];
+  empty: { title: string; subtitle: string };
+  paging: { state: string; label: string; failed: string };
+  onTab: (id: string) => void;
+  onOpen: (id: string) => void;
+  onDismiss: (id: string) => void;
+  onMore: () => void;
+}
 
 const env = vi.hoisted(() => ({
   signedIn: true,
   resolved: true,
-  platform: 'web',
   mode: 'ready',
   push: vi.fn(),
   mark: vi.fn(),
   dismiss: vi.fn(),
   markAll: vi.fn(),
   retry: vi.fn(),
+  fetchNext: vi.fn(),
   signIn: vi.fn(async () => {}),
   filter: 'all',
-}));
-vi.mock('react-native', () => ({
-  Platform: {
-    get OS() {
-      return env.platform;
-    },
-  },
-  View: 'View',
-  StyleSheet: { create: (x: unknown) => x },
-  Linking: { openSettings: vi.fn() },
+  hasNextPage: false,
+  nextError: false,
+  feed: undefined as unknown,
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: env.push }) }));
 vi.mock('@oxy.so/services/ui/client', () => ({
@@ -44,7 +48,6 @@ vi.mock('@/shared/i18n/use-translation', () => ({
   }),
 }));
 vi.mock('@/shared/ui/empty-state', () => ({ EmptyState: 'EmptyState' }));
-vi.mock('@/shared/ui/skeletons', () => ({ ListRowsSkeleton: 'Skeleton' }));
 vi.mock('@/shared/ui/search-destination', () => ({
   SearchDestination: ({
     actions,
@@ -60,54 +63,17 @@ vi.mock('@/shared/ui/search-destination', () => ({
     </main>
   ),
 }));
-vi.mock('@oxy.so/bloom-language/core', () => ({
-  Embed: (x: unknown) => x,
-  toElement: (x: unknown) => x,
-  inlineView: (x: unknown) => x,
-}));
-vi.mock('@oxy.so/bloom/admonition', () => ({ Admonition: 'Admonition' }));
+vi.mock('@oxy.so/bloom-language/core', () => ({ toElement: (x: unknown) => x }));
 vi.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
-vi.mock('@oxy.so/bloom/search', () => ({ Search: 'Search' }));
-vi.mock('@oxy.so/bloom/badge', () => ({ Badge: 'Badge' }));
-vi.mock('@oxy.so/bloom/tabs', () => ({ Tabs: 'Tabs', TabsTrigger: 'TabsTrigger' }));
-vi.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text', Muted: 'Muted' }));
-vi.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { textSecondary: 'gray' } }) }));
 vi.mock('@oxy.so/bloom/toast', () => ({ toast: { error: vi.fn() } }));
-vi.mock('@/features/notifications/ui/notification-icons', () => ({
-  notificationIcon: () => () => null,
-}));
 vi.mock('@oxy.so/bloom/icons/RiCheckDoubleLine', () => ({ RiCheckDoubleLine: () => null }));
-vi.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSettings3Line', () => ({ RiSettings3Line: () => null }));
-vi.mock('@oxy.so/bloom/list', () => ({
-  VirtualList: (p: ComponentProps<typeof VirtualList<NotificationFeedRow>>) => (
-    <div>
-      {p.ListHeaderComponent as ReactNode}
-      {p.data?.length
-        ? p.data.map((item, index) => <div key={item.key}>{p.renderItem?.({ item, index })}</div>)
-        : (p.ListEmptyComponent as ReactNode)}
-      {p.ListFooterComponent as ReactNode}
-    </div>
-  ),
-  ListItem: ({
-    label,
-    onPress,
-    title,
-    supporting,
-    trailing,
-  }: {
-    label: string;
-    onPress?: () => void;
-    title?: ReactNode;
-    supporting?: ReactNode;
-    trailing?: ReactNode;
-  }) => (
-    <article aria-label={label} onClick={onPress}>
-      {title}
-      {supporting}
-      {trailing}
-    </article>
-  ),
+vi.mock('@/features/notifications/ui/NotificationsView.generated', () => ({
+  NotificationSkeleton: () => 'skeleton',
+  NotificationsFeed: (props: unknown) => {
+    env.feed = props;
+    return 'feed';
+  },
 }));
 vi.mock('@/features/notifications/runtime/use-notifications', () => ({
   useNotifications: (_limit: number, filter: string) => {
@@ -115,6 +81,12 @@ vi.mock('@/features/notifications/runtime/use-notifications', () => ({
     return {
       isPending: env.mode === 'loading',
       isError: env.mode === 'error',
+      isRefetching: false,
+      isFetching: false,
+      isFetchingNextPage: false,
+      isFetchNextPageError: env.nextError,
+      hasNextPage: env.hasNextPage,
+      fetchNextPage: env.fetchNext,
       refetch: env.retry,
       data:
         env.mode === 'ready'
@@ -133,7 +105,9 @@ vi.mock('@/features/notifications/runtime/use-notifications', () => ({
                 },
               ],
             }
-          : undefined,
+          : env.mode === 'empty'
+            ? { unreadCount: 0, notifications: [] }
+            : undefined,
     };
   },
   useMarkAsRead: () => ({ mutate: env.mark }),
@@ -144,6 +118,8 @@ import NotificationsScreen from '../../../../../app/(app)/(own-header)/(tabs)/no
 
 let tree: ReactTestRenderer;
 const find = (type: string) => tree.root.findAllByType(type as never);
+const feed = () => env.feed as FeedProps;
+const notices = () => feed().rows.filter((row) => !row.header);
 async function mount() {
   await act(async () => {
     tree = create(<NotificationsScreen />);
@@ -153,18 +129,25 @@ async function rerender() {
   await act(async () => tree.update(<NotificationsScreen />));
 }
 beforeEach(() => {
-  Object.assign(env, { signedIn: true, resolved: true, platform: 'web', mode: 'ready' });
+  Object.assign(env, {
+    signedIn: true,
+    resolved: true,
+    mode: 'ready',
+    hasNextPage: false,
+    nextError: false,
+    feed: undefined,
+  });
   vi.clearAllMocks();
 });
 afterEach(async () => {
   if (tree) await act(async () => tree.unmount());
 });
 
-describe('notifications destination', () => {
+describe('activity destination', () => {
   it('keeps loading, guest, retry and empty states distinct', async () => {
     env.resolved = false;
     await mount();
-    expect(find('Skeleton')).toHaveLength(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('skeleton');
     env.resolved = true;
     env.signedIn = false;
     await rerender();
@@ -179,18 +162,27 @@ describe('notifications destination', () => {
     expect(env.retry).toHaveBeenCalledOnce();
     env.mode = 'empty';
     await rerender();
-    expect(find('EmptyState')[0]?.props.title).toBe('pages.notifications.emptyTitle');
+    expect(feed().rows).toEqual([]);
+    expect(feed().empty.title).toBe('pages.notifications.emptyTitle');
   });
-  it('uses the compiled row for reading, navigation and a separate dismiss action, and filters on title or body', async () => {
+
+  it('hands the view its tabs and rows, and takes back reading, dismissing and filtering', async () => {
     await mount();
-    const row = find('article')[0];
-    expect(row?.props['aria-label']).toContain('First');
-    await act(async () => row?.props.onClick());
+    expect(feed().tabs.map((tab) => [tab.id, tab.count])).toEqual([
+      ['all', 1],
+      ['chat_response_ready', 0],
+      ['agent_task_complete', 0],
+    ]);
+    expect(feed().rows[0]?.header).toBe('pages.notifications.today');
+    expect(notices()).toMatchObject([
+      { id: 'one', title: 'First', kind: 'reminder', unread: true, openable: true },
+    ]);
+    expect(notices()[0]?.dismissLabel).toBe('First');
+
+    await act(async () => feed().onOpen('one'));
     expect(env.mark.mock.calls[0]?.[0]).toBe('one');
     expect(env.push).toHaveBeenCalledWith('/settings/memory');
-    const dismiss = find('Button').find((n) => n.props.accessibilityLabel === 'First');
-    expect(dismiss?.props.stopPropagation).toBe(true);
-    await act(async () => dismiss?.props.onPress());
+    await act(async () => feed().onDismiss('one'));
     expect(env.dismiss.mock.calls[0]?.[0]).toBe('one');
     await act(async () =>
       find('Button')
@@ -198,16 +190,35 @@ describe('notifications destination', () => {
         ?.props.onPress(),
     );
     expect(env.markAll).toHaveBeenCalledOnce();
-    await act(async () => find('Search')[0]?.props.onChangeText('resume'));
-    expect(find('article')).toHaveLength(1);
-    await act(async () => find('Search')[0]?.props.onChangeText('other'));
-    expect(find('article')).toHaveLength(0);
-    await act(async () => find('Tabs')[0]?.props.onValueChange('agent_task_complete'));
+    await act(async () =>
+      find('Button')
+        .find((n) => n.props.accessibilityLabel === 'notifications.subtitle')
+        ?.props.onPress(),
+    );
+    expect(env.push).toHaveBeenLastCalledWith('/settings/proactive');
+
+    await act(async () => find('main')[0]?.props.onQueryChange('resume'));
+    expect(notices()).toHaveLength(1);
+    await act(async () => find('main')[0]?.props.onQueryChange('other'));
+    expect(notices()).toHaveLength(0);
+    expect(feed().empty.title).toBe('common.noResults');
+    await act(async () => find('main')[0]?.props.onQueryChange(''));
+    await act(async () => feed().onTab('agent_task_complete'));
     expect(env.filter).toBe('agent_task_complete');
-    env.platform = 'android';
+    await act(async () => feed().onTab('nonsense'));
+    expect(env.filter).toBe('agent_task_complete');
+  });
+
+  it('pages: older rows on request, and a retry after a failed page', async () => {
+    env.hasNextPage = true;
+    await mount();
+    expect(feed().paging.state).toBe('more');
+    await act(async () => feed().onMore());
+    expect(env.fetchNext).toHaveBeenCalledOnce();
+    env.nextError = true;
     await rerender();
-    expect(find('Search')).toHaveLength(0);
-    await act(async () => find('main')[0]?.props.onQueryChange('First'));
-    expect(find('article')).toHaveLength(1);
+    expect(feed().paging).toMatchObject({ state: 'retry', label: 'pages.notifications.retry' });
+    await act(async () => feed().onMore());
+    expect(env.fetchNext).toHaveBeenCalledTimes(2);
   });
 });

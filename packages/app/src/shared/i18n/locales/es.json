@@ -1430,7 +1430,7 @@
     }
   },
   "notifications": {
-    "title": "Notificaciones",
+    "title": "Actividad",
     "subtitle": "Administra tus preferencias de notificaciones",
     "pushNotifications": "Notificaciones push",
     "pushDescription": "Recibe alertas sobre nuevos mensajes y actualizaciones",
@@ -2495,7 +2495,7 @@
       "skills": "Habilidades",
       "settings": "Ajustes",
       "billing": "Facturación",
-      "notifications": "Notificaciones",
+      "notifications": "Actividad",
       "upgrade": "Mejorar a Pro"
     },
     "errorBoundary": {

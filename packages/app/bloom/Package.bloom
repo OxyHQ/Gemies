@@ -3,6 +3,7 @@ let package = Package(
   platforms: [.iOS(17), .android(26), .web],
   targets: [
     .module("AppNavigation"),
+    .module("Notifications"),
     .module("GemiesService"),
     .module("ExchangePresentation"),
     .module("GemieExchange", dependencies: ["ExchangePresentation"]),

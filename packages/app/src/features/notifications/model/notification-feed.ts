@@ -1,8 +1,9 @@
-import type { InboxNotification } from './notification-center-items';
+import type { NotificationViewRow } from '../ui/NotificationsView.generated';
+import { notificationHref, shortAge, type InboxNotification } from './notification-center-items';
 
 export const notificationFilters = ['all', 'chat_response_ready', 'agent_task_complete'] as const;
 export type NotificationFilter = (typeof notificationFilters)[number];
-type TimeSection = 'today' | 'week' | 'earlier';
+export type TimeSection = 'today' | 'week' | 'earlier';
 export type NotificationFeedRow =
   | { key: string; kind: 'section'; section: TimeSection }
   | { key: string; kind: 'notification'; notification: InboxNotification };
@@ -76,4 +77,39 @@ export function notificationFeedRows(
     rows.push({ kind: 'notification', key: notification._id, notification });
   }
   return rows;
+}
+
+export function notificationViewRows(
+  rows: readonly NotificationFeedRow[],
+  labels: { section: (section: TimeSection) => string; dismiss: (title: string) => string },
+  now = Date.now(),
+): NotificationViewRow[] {
+  return rows.map((row) => {
+    if (row.kind === 'section') {
+      return {
+        id: row.key,
+        header: labels.section(row.section),
+        kind: '',
+        priority: 'normal',
+        title: '',
+        body: '',
+        time: '',
+        unread: false,
+        openable: false,
+        dismissLabel: '',
+      };
+    }
+    const item = row.notification;
+    return {
+      id: item._id,
+      kind: item.type,
+      priority: item.priority,
+      title: item.title,
+      body: item.body,
+      time: shortAge(item.createdAt, now),
+      unread: item.status !== 'read',
+      openable: notificationHref(item) !== null,
+      dismissLabel: labels.dismiss(item.title),
+    };
+  });
 }

@@ -22,5 +22,12 @@ await buildBloomViews(import.meta.url, [
     false,
     'react',
   ],
+  [
+    ['NotificationsFeed', 'NotificationSkeleton'],
+    'Notifications/Notifications',
+    'features/notifications/ui/NotificationsView',
+    false,
+    'react',
+  ],
   ['SkillImportBody', 'SkillImport/SkillImportBody', 'features/skills/ui/SkillImportBodyDOM'],
 ]);

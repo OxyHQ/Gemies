@@ -1,0 +1,265 @@
+import Bloom
+
+// Activity, drawn as Mention draws it (its `NotificationsIsland`): the filter tabs with their unread
+// counts, a time bucket's header, then rows of an avatar with the type's badge, the byline, the
+// action, an unread dot and a rule. The screen hands this view plain data and takes back what the
+// reader does; every string is already in the reader's language.
+
+
+/// A filter tab and its unread count.
+public struct NotificationTab: Equatable {
+  public let id: String
+  public let label: String
+  public var count: Int = 0
+}
+
+/// A row of the list: a time bucket's header (`header` set), or a notification.
+public struct NotificationRow: Identifiable, Equatable {
+  public let id: String
+  public var header: String? = none
+  /// The notification's `kind` and `priority`: its badge's glyph and colour.
+  public var kind: String = ""
+  public var priority: String = "normal"
+  public var title: String = ""
+  public var body: String = ""
+  /// "11m": the relative time.
+  public var time: String = ""
+  public var unread: Bool = false
+  public var openable: Bool = false
+  public var dismissLabel: String = ""
+}
+
+/// The chosen tab with nothing in it.
+public struct NotificationEmpty: Equatable {
+  public var title: String = ""
+  public var subtitle: String = ""
+}
+
+/// The list's end: `loading` (more rows coming), `more` (a button for older ones) or `retry`.
+public struct NotificationPaging: Equatable {
+  public var state: String = "idle"
+  public var label: String = ""
+  public var failed: String = ""
+}
+
+/// Activity.
+public struct NotificationsFeed: View {
+  let tabs: [NotificationTab]
+  let active: String
+  let rows: [NotificationRow]
+  let empty: NotificationEmpty
+  let paging: NotificationPaging
+  let refreshing: Bool
+  let onTab: (String) -> Void
+  let onOpen: (String) -> Void
+  let onDismiss: (String) -> Void
+  let onRefresh: () -> Void
+  let onMore: () -> Void
+
+  public var body: some View {
+    VirtualList(rows, { row in
+      NotificationCell(row: row.item, onOpen: onOpen, onDismiss: onDismiss)
+    })
+    .headerContent(NotificationsHeader(tabs: tabs, active: active, onTab: onTab))
+    .footerContent(NotificationsFooter(paging: paging, onMore: onMore))
+    .emptyState(NotificationsEmpty(empty: empty))
+    .refreshable({ refreshing: refreshing, onRefresh: { onRefresh() } })
+    .onEndReached({ if paging.state != "retry" { onMore() } }, 2)
+  }
+}
+
+/// The filter tabs, which scroll with the list.
+public struct NotificationsHeader: View, Equatable {
+  let tabs: [NotificationTab]
+  let active: String
+  let onTab: (String) -> Void
+
+  var body: some View {
+    VStack {
+      if tabs.count > 0 {
+        ScrollArea {
+          Tabs(Binding(get: active, set: { key in onTab(key) })) {
+            for tab in tabs {
+              TabItem(tab.id, tab.label)
+                .count(tab.count)
+                .padding(.horizontal, "10")
+            }
+          }
+          .style(.underline)
+        }
+        .axis(.horizontal)
+      }
+    }.align(.leading).spacing(.none)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.tabs == b.tabs && a.active == b.active }
+}
+
+/// The chosen tab with nothing in it: title and subtitle, 48 above and below.
+public struct NotificationsEmpty: View, Equatable {
+  let empty: NotificationEmpty
+
+  var body: some View {
+    VStack {
+      Text(empty.title).font(.headline).weight(.semibold).textAlign(.center)
+      Text(empty.subtitle).font(.md).foreground(.muted).textAlign(.center)
+    }.align(.center).spacing("6")
+    .padding(.horizontal, .lg)
+    .padding(.vertical, "4xl")
+    .frame(width: .full)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.empty == b.empty }
+}
+
+/// What lies under the last row: placeholder rows while more arrive, or a button for older ones.
+public struct NotificationsFooter: View, Equatable {
+  let paging: NotificationPaging
+  let onMore: () -> Void
+
+  var body: some View {
+    VStack {
+      if paging.state == "loading" {
+        NotificationSkeleton(count: 2.0)
+      } else if paging.state == "more" || paging.state == "retry" {
+        if paging.state == "retry" {
+          Text(paging.failed).font(.sm).foreground(.muted)
+        }
+        Button(paging.label).style(.plain).tint(.neutral).onPress { onMore() }
+      }
+      VStack {}.spacing(.none).frame(height: "5xl")
+    }.align(.center).spacing(.sm)
+    .frame(width: .full)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.paging == b.paging }
+}
+
+/// A row: a time bucket's header ("TODAY"), or a notification.
+public struct NotificationCell: View, Equatable {
+  let row: NotificationRow
+  let onOpen: (String) -> Void
+  let onDismiss: (String) -> Void
+
+  var body: some View {
+    if let label = row.header {
+      VStack {
+        Text(label).font(.sm).weight(.semibold).leading("24px").foreground(.muted).role(.header)
+      }.align(.leading).spacing(.none)
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+      .padding(.bottom, .xs)
+    } else {
+      NotificationItemRow(row: row, onOpen: onOpen, onDismiss: onDismiss)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+}
+
+/// A notification: the avatar with the type's badge; the byline (the title, "· time"); the action;
+/// the unread dot. An unread row is tinted (primary at 5%); a rule under every row.
+public struct NotificationItemRow: View, Equatable {
+  let row: NotificationRow
+  let onOpen: (String) -> Void
+  let onDismiss: (String) -> Void
+
+  var body: some View {
+    HStack {
+      ZStack {
+        Avatar("", { name: row.title }).frame(width: "4xl", height: "4xl").corner(.full)
+        NotificationBadge(kind: row.kind, priority: row.priority).offset(x: "2xs", y: "2xs")
+      }
+      .alignment(.bottomTrailing)
+      .padding(.trailing, .md)
+      VStack {
+        HStack {
+          Text(row.title).font(.md).leading("20px").weight(row.unread ? .bold : .medium).lines(2).shrink(.normal)
+          Text("· \(row.time)").font(.md).leading("20px").foreground(.muted).lines(1)
+        }.align(.bottom).spacing(.sm)
+        Text(row.body).font(.md).leading("20px").foreground(.muted).lines(3)
+      }.align(.leading).spacing(.xs)
+      .grow()
+      if row.unread {
+        VStack {}.spacing(.none).frame(width: .sm, height: .sm).background(.primary).corner(.full)
+          .alignSelf(.center)
+          .padding(.leading, .sm)
+      }
+      Button(Icon(.close).size(.sm).label(row.dismissLabel)).label(row.dismissLabel)
+        .style(.plain).tint(.neutral).size(.sm)
+        .onPress { onDismiss(row.id) }
+    }.align(.top).spacing(.none)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(row.unread ? .primary.opacity(0.05) : .surfaceFill)
+    .border(.border, .thin, .bottom)
+    .label("\(row.title). \(row.body)")
+    .role(row.openable || row.unread ? .button : .none)
+    .onPress { if row.openable || row.unread { onOpen(row.id) } }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+}
+
+/// The action badge: the type's glyph, in white, on its colour role, 20 across in a thick ring of
+/// the page's background.
+public struct NotificationBadge: View, Equatable {
+  let kind: String
+  let priority: String
+
+  var body: some View {
+    ZStack {
+      if kind == "chat_response_ready" {
+        Icon(.chat3).size(.xs).foreground(.white)
+      } else if kind == "agent_task_complete" {
+        Icon(.checkboxCircleFill).size(.xs).foreground(.white)
+      } else {
+        Icon(.notification3Fill).size(.xs).foreground(.white)
+      }
+    }
+    .frame(width: .xl, height: .xl)
+    .background(badgeRole(kind, priority) == 1 ? .success : (badgeRole(kind, priority) == 2 ? .warning : .primary))
+    .border(.background, .thick)
+    .corner(.full)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.kind == b.kind && a.priority == b.priority }
+}
+
+/// The badge's colour role: 0 primary, 1 success, 2 warning (an urgent or high-priority notice).
+public func badgeRole(_ kind: String, _ priority: String) -> Int {
+  if priority == "urgent" || priority == "high" { return 2 }
+  if kind == "agent_task_complete" { return 1 }
+  return 0
+}
+
+/// Placeholder rows that sit exactly where the real rows will land.
+public struct NotificationSkeleton: View {
+  var count: Float = 6.0
+
+  var body: some View {
+    SkeletonGroup {
+      for (index, _) in (0..<Int(count)).enumerated() { NotificationSkeletonRow().id(index) }
+    }
+  }
+}
+
+public struct NotificationSkeletonRow: View {
+  var body: some View {
+    HStack(alignment: .top, spacing: .none) {
+      VStack { Skeleton("circle").frame(height: "4xl") }.padding(.trailing, .md)
+      VStack {
+        Skeleton("text").frame(width: .full).padding(.trailing, "5xl").font(.md).leading("20px")
+        Skeleton("text").frame(width: "5xl").font(.md).leading("20px")
+      }
+      .spacing(.sm)
+      .grow()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
