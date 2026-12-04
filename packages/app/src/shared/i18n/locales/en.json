@@ -1368,6 +1368,40 @@
     "jumpToTurn": "Jump to a turn"
   },
   "welcome": {
+    "feed": {
+      "greeting": "Hey, night owl 🥱",
+      "subtitle": "What’s keeping you up?",
+      "compiler": {
+        "title": "The TypeScript 7 migration passed CI",
+        "body": "The previously failing checks now pass on PR #2527. One useful safeguard is explicitly verifying which compiler the builds resolve.",
+        "action": "Check compiler resolution",
+        "prompt": "Help me verify which TypeScript compiler the builds use on PR #2527."
+      },
+      "bundle": {
+        "title": "Bloom Data could remove unnecessary startup JavaScript",
+        "body": "Today’s bundle analysis attributes most of the settings migration’s startup increase to Bloom Data. A separate query export is proposed and awaits your approval.",
+        "action": "Assess the export",
+        "prompt": "Help me assess a separate query export for Bloom Data."
+      },
+      "jurors": {
+        "title": "CrowdSource needs to reconcile its juror checks with Oxy",
+        "body": "The new Oxy API proposal requires verified adult jurors for every draw. CrowdSource’s current eligibility code only requires adulthood for certain case families.",
+        "action": "Review integration",
+        "prompt": "Compare the proposed Oxy juror checks with CrowdSource’s eligibility rules."
+      },
+      "week": {
+        "title": "Look back on your week",
+        "body": "See how much time you scheduled for meetings, focused work, and personal commitments.",
+        "action": "Review my week",
+        "prompt": "Help me review how I divided my week between meetings, focused work, and personal commitments."
+      },
+      "health": {
+        "title": "Summarize your health history",
+        "body": "Get an overview of diagnoses, treatments, and test results from your health records.",
+        "action": "Get an overview",
+        "prompt": "Help me organize the health records I choose to share."
+      }
+    },
     "greetingNamed": "Hi {{name}}, what's on your mind?",
     "greeting": "Hi, what's on your mind?",
     "intro": {

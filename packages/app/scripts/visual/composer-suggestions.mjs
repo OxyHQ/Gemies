@@ -10,7 +10,7 @@ export async function verifyComposerSuggestions(context, origin, touch) {
     await route.continue();
   });
   try {
-    await page.goto(`${origin}/__fixtures/new-chat`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/__fixtures/composer-suggestions`, { waitUntil: 'domcontentloaded' });
     const draft = page.getByRole('textbox');
     const plan = page.getByRole('button', {
       name: 'Ayúdame a planificar las tareas de esta semana',

@@ -148,6 +148,7 @@ vi.mock('@/features/chat/runtime/use-suggestions', () => ({
   }),
   useRecordSuggestionUsage: () => ({ mutate: vi.fn() }),
 }));
+vi.mock('@/features/chat/ui/alia-welcome', () => ({ renderAliaWelcome: () => null }));
 vi.mock('@/features/chat/ui/chat-workspace', async () => {
   const ReactModule = await import('react');
   return {
@@ -591,8 +592,16 @@ describe('what the account decides', () => {
     expect(dialog.props.onDismiss).toBe(dismiss);
   });
 
-  it('hands the SDK the plan gate of the call, and the suggestions in its own words', () => {
+  it('uses the welcome stack on Alia’s empty screen and omits composer suggestions', () => {
     mount();
+    expect(content().renderWelcomeScreen).toEqual(expect.any(Function));
+    expect(content().welcomeSuggestions).toBeUndefined();
+    expect(content().onSuggestionQuery).toBeUndefined();
+  });
+
+  it('hands a Gemie its plan gate and its own conversation suggestions', () => {
+    mount({ agentId: 'a1' });
+    expect(content().renderWelcomeScreen).toBeUndefined();
     expect(content().voice.canStartVoice()).toBeNull();
     expect(content().welcomeSuggestions).toEqual([
       { id: 's1', text: 'Plan my week', template: false },
