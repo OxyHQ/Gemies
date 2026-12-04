@@ -557,7 +557,11 @@ function GemieComposerBody<T extends GemieSuggestion>({
       <DiffCommentChips comments={diffComments} onRemove={removeComment} />
       {layout === 'pill' ? replyBanner : null}
       {layout === 'chat' && emojiHint ? (
-        <Text variant="caption-1-regular" style={styles.keyboardHint} accessibilityLiveRegion="polite">
+        <Text
+          variant="caption-1-regular"
+          style={styles.keyboardHint}
+          accessibilityLiveRegion="polite"
+        >
           {labels.t('composer.keyboardEmojiHint')}
         </Text>
       ) : null}
