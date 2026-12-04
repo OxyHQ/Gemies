@@ -27,7 +27,7 @@ const fixtureKeys = new Set(fixtureContext.keys());
 
 const merged = ((key: string) =>
   fixtureKeys.has(key) ? fixtureContext(key) : appContext(key)) as RequireContext;
-merged.keys = () => [...appContext.keys(), ...fixtureKeys];
+merged.keys = () => [...new Set([...appContext.keys(), ...fixtureKeys])];
 merged.resolve = (key: string) =>
   fixtureKeys.has(key) ? fixtureContext.resolve(key) : appContext.resolve(key);
 merged.id = `${appContext.id}+fixtures`;
