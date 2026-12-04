@@ -35,10 +35,6 @@ const ChatPage = () => {
     <>
       <Head>
         <title>Gemies</title>
-        <meta name="description" content={t('gemies.metaDescription')} />
-        <link rel="canonical" href="https://gemies.ai/" />
-        <meta property="og:title" content="Gemies" />
-        <meta property="og:description" content={t('gemies.metaDescription')} />
       </Head>
       {introState === 'showing' ? (
         <WelcomeIntro brand="gemies" onDismissed={handleIntroDismissed}>

@@ -1158,7 +1158,7 @@
     "loadError": "No se han podido cargar los planes. Inténtalo de nuevo en un momento.",
     "download": {
       "pageTitle": "Descargar Gemies",
-      "metaDescription": "Descarga la app de Gemies para Android e iOS.",
+      "metaDescription": "Descarga la app de Gemies para Android. La app de iOS está en camino.",
       "title": "Lleva Gemies en tu móvil",
       "back": "Volver a Gemies",
       "platform": "Plataforma",
@@ -1815,8 +1815,7 @@
     "invalidOrExpiredToken": "Token inválido o expirado. Por favor solicita un nuevo enlace.",
     "needLogin": "Necesitas iniciar sesión primero para vincular tu cuenta de %{app}.",
     "missingToken": "Token de autenticación faltante.",
-    "authorizeApp": "Autorizar %{app}",
-    "appWantsAccess": "%{app} quiere acceder a tu cuenta"
+    "authorizeApp": "Autorizar %{app}"
   },
   "memory": {
     "recallToggleLabel": "Usar en respuestas de IA",
@@ -2275,7 +2274,6 @@
     },
     "notFound": {
       "pageTitle": "404 - Página no encontrada | Gemies",
-      "metaDescription": "La página que buscas no existe. Vuelve a Gemies para seguir con tus conversaciones.",
       "title": "Esta página no existe",
       "description": "Puede que el enlace esté roto o que la página se haya movido.",
       "home": "Ir a Gemies"
@@ -2304,7 +2302,6 @@
   "invitePage": {
     "redeemFailed": "No se ha podido canjear el código de invitación",
     "acceptTitle": "Aceptar invitación - Gemies",
-    "acceptMeta": "Acepta tu invitación y consigue {{count}} créditos gratis en Gemies.",
     "redeemedTitle": "¡Has conseguido {{count}} créditos!",
     "redeemedDescription": "Has canjeado tu invitación. Tu amigo y tú habéis ganado {{count}} créditos cada uno.",
     "startChatting": "Empezar a chatear",
@@ -2312,7 +2309,6 @@
     "redeeming": "Canjeando la invitación…",
     "redeemingDescription": "Espera mientras aplicamos tus créditos.",
     "invitedTitle": "Te han invitado a Gemies",
-    "invitedMeta": "Únete a Gemies y consigue {{count}} créditos gratis con este enlace de invitación.",
     "invitedHeading": "Te han invitado a Gemies",
     "invitedDescription": "Regístrate ahora y los dos recibiréis {{count}} créditos para usar en Gemies.",
     "signUp": "Regístrate y consigue los créditos",

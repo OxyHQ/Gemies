@@ -1,0 +1,17 @@
+# Gemies
+
+> Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.
+
+A gemie is an AI with its own Oxy account, its own memory and its own way of working. You make one by talking to Alia, give it the tools it needs, and put it to work, alone or with other gemies.
+
+## Pages
+
+- [Gemies](https://gemies.ai/): Create your Gemies. Let them work together.
+- [Discover Gemies](https://gemies.ai/agents): Discover Gemies that can plan and complete real work.
+- [Download Gemies](https://gemies.ai/download): Get Gemies on your phone. The iOS app is on the way.
+
+## Optional
+
+- [@gemies/sdk](https://www.npmjs.com/package/@gemies/sdk): The SDK that puts any gemie inside any Oxy app.
+- [Support](https://oxy.so/help): Oxy help center.
+- [Privacy Policy](https://oxy.so/transparency/legal/privacy/): How Oxy handles your data.

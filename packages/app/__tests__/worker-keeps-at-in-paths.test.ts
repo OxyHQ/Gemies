@@ -47,11 +47,10 @@ describe('the Worker and a path with an @', () => {
     },
   );
 
-  it('leaves every other path to the asset server', async () => {
+  it('leaves a path no screen claims to the asset server', async () => {
     const { binding, asked } = assets();
-    await worker.fetch(get('/agents'), { ASSETS: binding });
-    await worker.fetch(get('/c/abc'), { ASSETS: binding });
-    expect(asked).toEqual(['/agents', '/c/abc']);
+    await worker.fetch(get('/favicon.ico'), { ASSETS: binding });
+    expect(asked).toEqual(['/favicon.ico']);
   });
 
   it('does not take over a request that is not a read', async () => {

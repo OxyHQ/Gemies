@@ -1158,7 +1158,7 @@
     "loadError": "The plans couldn't be loaded. Try again in a moment.",
     "download": {
       "pageTitle": "Download Gemies",
-      "metaDescription": "Download the Gemies app for Android and iOS.",
+      "metaDescription": "Download the Gemies app for Android. The iOS app is on the way.",
       "title": "Get Gemies on your phone",
       "back": "Back to Gemies",
       "platform": "Platform",
@@ -1815,8 +1815,7 @@
     "invalidOrExpiredToken": "Invalid or expired token. Please request a new link.",
     "needLogin": "You need to log in first to link your %{app} account.",
     "missingToken": "Missing authentication token.",
-    "authorizeApp": "Authorize %{app}",
-    "appWantsAccess": "%{app} wants to access your account"
+    "authorizeApp": "Authorize %{app}"
   },
   "memory": {
     "recallToggleLabel": "Use in AI responses",
@@ -2275,7 +2274,6 @@
     },
     "notFound": {
       "pageTitle": "404 - Page Not Found | Gemies",
-      "metaDescription": "The page you're looking for doesn't exist. Return to Gemies to continue your conversations.",
       "title": "This page doesn't exist",
       "description": "The link may be broken, or the page may have moved.",
       "home": "Go to Gemies"
@@ -2304,7 +2302,6 @@
   "invitePage": {
     "redeemFailed": "Could not redeem the invite code",
     "acceptTitle": "Accept invite - Gemies",
-    "acceptMeta": "Accept your invitation and get {{count}} free credits on Gemies.",
     "redeemedTitle": "You got {{count}} credits!",
     "redeemedDescription": "Your invite has been redeemed. You and your friend each earned {{count}} credits.",
     "startChatting": "Start chatting",
@@ -2312,7 +2309,6 @@
     "redeeming": "Redeeming invite…",
     "redeemingDescription": "Please wait while we apply your credits.",
     "invitedTitle": "You're invited to Gemies",
-    "invitedMeta": "Join Gemies and get {{count}} free credits with this invitation link.",
     "invitedHeading": "You've been invited to Gemies",
     "invitedDescription": "Sign up now and you'll both get {{count}} credits to use with Gemies.",
     "signUp": "Sign up & claim credits",

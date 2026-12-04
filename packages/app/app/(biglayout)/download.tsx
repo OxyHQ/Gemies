@@ -44,7 +44,6 @@ export default function DownloadScreen() {
     <>
       <Head>
         <title>{t('subscribe.download.pageTitle')}</title>
-        <meta name="description" content={t('subscribe.download.metaDescription')} />
       </Head>
 
       <Screen

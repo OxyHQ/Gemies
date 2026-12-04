@@ -2,6 +2,18 @@
 
 All notable changes to Alia are documented here.
 
+## [2026-12-04]
+
+### Fixed
+
+- `gemies.ai` answers a path that is no page, and a file it does not have, with a real 404. The
+  routes come from Expo Router's own manifest over `app/`; a one-segment path is a page only as an
+  `@handle`.
+- Each page's HTML carries its canonical URL, one description and the site's structured data, and
+  the home has its headline in the HTML before the app loads. Private pages are `noindex`.
+- `sitemap.xml` lists Gemies' own public pages instead of Alia's, `robots.txt` no longer names
+  sitemaps that do not exist, and `llms.txt` exists.
+
 ## [2026-12-03]
 
 ### Changed
