@@ -122,6 +122,7 @@ export const ambientFieldCss = `
   }
   .gemies-field .gemies-blob-pointer { transform:none; }
   .gemies-field[data-motion] .gemies-field-waves { --gemies-breath:.04; }
+  .gemies-field[data-motion="thinking"] .gemies-field-blobs { --gemies-thinking:.08; }
   .gemies-field .gemies-blob-shape { transform:scale(calc(1 + var(--glevel) * (.3 * var(--gamp) - .15))); }
 }
 ${circles}
