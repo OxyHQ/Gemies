@@ -269,6 +269,76 @@ sin el tema de la persona. `bloom test` no registra `Resources/Localizable`: una
 45. **Una propiedad guardada de tipo cierre llamada como función dentro de un método** solo se resuelve si el método no es genérico y
     el nombre no choca con un método (`write(...)` con `self.write` falló hasta cambiar la declaración).
 
+## Hito 5b (2026-12-05): que se vea como la web
+
+El dueño pidió que la app nativa se parezca a gemies.ai (componentes y distribución), que la pestaña central sea el chat directo con el gemie
+por defecto y que el contenido pase por detrás de las barras del sistema. Bloom `7613099a1` (rama `claude/toolbar-rename`, compilado en
+`.android-build/bloom-toolchain/7613099a1-target`). Referencia: la web real (`gemies.ai`, Chrome headless a 390 y 1280 px) y la app RN de
+`ask-alia-integration` (solo lectura: `app/(app)/(own-toolbar)/(tabs)`, `src/shell/sidebar.tsx`, `welcome-intro.tsx`, `locales/{en,es}.json`).
+Capturas en `shots/v7/`; la comparación lado a lado es `compare-web-vs-native.png`.
+
+### Qué cambia
+
+- **Menú lateral (cajón)**, los mismos elementos y orden que el de la web: marca y «Gemies» con el botón de cerrar; las tres píldoras (buscar, catálogo de
+  gemies, «+» nuevo chat); con sesión «Tus Gemies» (Alia primero, luego los propios con su retrato); Connectors; al pie Support, Privacy Policy,
+  Terms of Service, Settings y Sign In (con sesión, la fila de la cuenta). Textos en en/es de la app RN. Lo abre el botón redondo de la barra superior de cada
+  pestaña (como el de la web a 390 px). `Sources/Gemies/Drawer.bloom`, estado en `Sources/ShellKit/MenuState.bloom`.
+- **Portada sin sesión** (`WelcomeHome`): el trébol, la rana y el clip (la imagen `gemies-welcome.webp` de la app RN), «Create your Gemies», la frase y «Get started»
+  (inicia sesión con Oxy). Es la home (pestaña Alia) y también la pestaña central sin sesión, sin compositor, como la web.
+- **Pestaña central = chat directo con el gemie por defecto** (el elegido, o el primero que se creó: `defaultGemie`, igual que la RN), con su compositor; el catálogo queda detrás del
+  botón del final de su barra y de la píldora del menú. Con sesión pero sin gemies propios: el chat de Alia. El engranaje de las pestañas se fue (Ajustes está en el menú).
+- **Ficha y catálogo**: retrato del preset (`AgentAvatar`), una sola descripción en la ficha (la API recorta el `tagline` de la descripción: se muestra solo si la descripción no empieza por él).
+- **Escribir en el compositor funciona** (hueco 41 cerrado con `7613099a1`): comprobado en emulador y en el Pixel.
+
+### Lo que no coincide con la web (honesto)
+
+- Tipografía: la web titula con una cara de display condensada (BlomusModernus); la nativa dibuja el titular con la del sistema (la cara de display no se ve en el APK, hueco 51).
+- La web anima la portada (campo ambiental, titular que se escribe, «Get started» que aparece); la nativa dibuja el primer fotograma, como la app RN hasta que salga su app nativa.
+- La web a 1280 px tiene la barra lateral fija con un «cajón» de tarjeta redondeada; la nativa solo tiene el cajón (el adaptativo ancho/tablet está pendiente).
+- El menú no tiene el historial de chats, proyectos ni espacios de la web (la app nativa aún no los lista), ni el menú de cuenta de Oxy; «Connectors» abre su página en gemies.ai.
+- Los iconos de Connectors, Support, Privacy, Terms y Sign In son los parecidos que tiene el conjunto de Kotlin (hueco 52).
+- Fondo: el verde de la nativa es algo más oscuro que el de la web (la web lleva su campo ambiental encima).
+- La barra de pestañas nativa sigue ahí (la web a 390 px no la tiene; la RN nativa sí); el dueño no la ha pedido fuera.
+- Con sesión no se ha podido comprobar (sin cuentas): el cajón con «Tus Gemies» se ve con la sesión falsa de la compilación de fixtures (`shots/v7/c-drawer-fix.png`).
+
+### Edge-to-edge (diagnóstico)
+
+Las páginas de las pestañas van de borde a borde (el contenido pasa bajo la barra de pestañas y la de gestos, `Navigation.kt` `TabPages`). **Las páginas empujadas no**: el
+`PushedLayer` del runtime de Bloom aplica `windowInsetsPadding(WindowInsets.navigationBars)` (`Navigation.kt:446`) y `Screen` el de la barra de estado (`Navigation.kt:424`), así que
+su contenido se corta en seco en el borde de la barra de gestos y la franja de la barra se ve del color de la página, que en oscuro es casi negro (`shots/v7/f-edge-to-edge-pushed-clip.png`,
+la tarjeta «Writing Style» cortada en la raya de la barra). No es de `.bloom`: no hay modificador que lo evite (`.ownScreen()` quita el de arriba pero no el de abajo).
+
+### «Get the app» y `/download` son solo de la web
+
+Por decisión del dueño el menú nativo no tiene «Get the app» ni existe la pantalla `/download` (se borraron la ruta, la pantalla y sus textos; la rebanada 5 ya no la incluye). La web sí lo lleva.
+Bloom no tiene un modificador en línea para «solo web» (`.when(.web)`): lo más cercano es una alternativa por archivo, `Drawer.web.bloom` junto a `Drawer.bloom` (el build DOM lee `X.web.bloom`),
+que no se usa mientras la app entera no se construya para la web (hueco B0960 de arriba). Hueco 54.
+
+### El cajón «reveal» de Bloom (no se puede usar todavía)
+
+El dueño pidió el cajón de revelado de Bloom (el contenido, una tarjeta de esquinas muy redondeadas, se desliza a la derecha sobre el menú). Estado real en Bloom `7613099a1`
+(y en ninguna rama ni worktree de Bloom que he podido leer, ni en Mention `origin/main`):
+- `AppLayout(...).drawer(.reveal).sidebar(Sidebar(...))` **no compila a Kotlin**: `AppLayout (the app's shell) outside an island, until the native host (ADR 0004) is not supported by this backend yet`.
+- `AiChatShell(content, { mobileSidebar: panel })` **sí compila y es exactamente ese cajón** (`AiChatShell.kt`: tarjeta con esquinas de 32 dp que se escala y desplaza, gesto horizontal, Atrás predictivo),
+  pero el compilador no deja pasar `navOpen` (`AiChatShell option navOpen is not supported by this backend yet`, aunque el runtime tiene `navOpen: Binding<Boolean>?`), así que **ni la hamburguesa ni la
+  navegación de una fila pueden abrirlo o cerrarlo**: solo el gesto. Y el gesto empieza en los primeros 32 dp del borde, que es la zona del gesto Atrás del sistema: en el emulador con navegación por gestos,
+  un arrastre desde ahí sale de la app en vez de abrir el cajón (`shots/v7/g-reveal-gesture-probe.png`).
+Por eso la app sigue con su cajón propio (un panel sobre un velo, que se abre con la hamburguesa y se cierra con la X, el velo o al elegir una fila): es lo único que cumple lo que el dueño usa hoy. Cuando el compilador pase `navOpen`
+(o `AppLayout` compile a Kotlin) se cambia por el de Bloom: el panel es la vista `panel(...)` de `Drawer.bloom`, sin cambios.
+
+### Huecos nuevos
+
+46. **Una página empujada por `NavigationStack` recorta su contenido a las barras del sistema** (arriba y abajo). Repro: `NavigationStack(root: A)`, A empuja B, B es un `ScrollView` de 60 filas: la última fila se detiene en el borde de la barra de gestos; en una pestaña pasa por debajo.
+47. **El backend Kotlin no puede empaquetar una imagen como recurso**: `Image` lee una URL, un `data:`/`file:` o un id que resuelve la app. Las dos imágenes de la app (la portada y la marca) van como `data:` en el código (`Sources/Shell/WelcomeArt.bloom`, 52 KB): funciona, pero no es un recurso.
+48. **Una vista dibujada sobre el `NavigationStack` queda por debajo de la barra de pestañas flotante, y Atrás no la cierra**: el cajón reserva el sitio de la barra al pie y el botón Atrás del sistema vuelve a la pantalla anterior en vez de cerrarlo. Repro: `ZStack { NavigationStack(...) { ... }; Overlay() }` con `tabs:`.
+49. **`.safeAreaPadding(...)` no existe en Kotlin** (`Unresolved reference 'bloomSafeAreaPadding'`): el cajón usa `@Environment(\.safeAreaInsets)`.
+50. **`Sidebar`/`NavItem`/`AiChatShell` no están en el backend Kotlin**: el cajón es una composición propia de `ZStack` + `VStack`.
+51. **La cara de display (`BlomusModernus`) no se ve en el APK**: `.font(.display4)` sale en la del sistema. Sin diagnosticar la causa (¿no se empaqueta el recurso?).
+52. **Faltan glifos en el conjunto de Kotlin** (unos 100): plug, store, smartphone, headset, shield, file-text y login (se usan `link`, `group`, `download`, `information`, `lock`, `bookmark`, `user`).
+54. **No hay «solo web» en línea**: ver arriba; `Drawer.web.bloom` sería la vía (sin probar: la app entera no se construye para la web).
+55. **`AiChatShell` y `AppLayout`**: el compilador no pasa `navOpen` a `AiChatShell` y no compila `AppLayout` a Kotlin (ver arriba); además el arrastre de apertura cae en la zona del gesto Atrás del sistema.
+53. **`AgentAvatar` solo dibuja presets**: 7 de los 10 gemies del catálogo real tienen un carácter con forma y ojos propios (sin `preset`) y se ven con su inicial; los que nombran un preset y cambian partes se dibujan como el preset.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
