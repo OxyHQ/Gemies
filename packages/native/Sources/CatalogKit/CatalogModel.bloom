@@ -13,9 +13,7 @@ public enum CatalogState: String {
 }
 
 /// The name a gemie is shown by: its name, else its handle.
-public func agentName(_ agent: ApiAgent) -> String {
-  agent.name ?? agent.handle ?? ""
-}
+public func agentName(_ agent: ApiAgent) -> String { agent.name ?? agent.handle ?? "" }
 
 /// The categories of the gemies, each once, in the order they first appear.
 public func categoriesOf(_ agents: [ApiAgent]) -> [String] {
@@ -33,9 +31,7 @@ public func filterAgents(_ agents: [ApiAgent], category: String?, query: String)
   let needle = query.trimmed().lowercased()
   var out: [ApiAgent] = []
   for agent in agents {
-    if let wanted = category {
-      if agent.category != wanted { continue }
-    }
+    if let wanted = category { if agent.category != wanted { continue } }
     if !needle.isEmpty {
       let haystack = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "")".lowercased()
       if !haystack.contains(needle) { continue }

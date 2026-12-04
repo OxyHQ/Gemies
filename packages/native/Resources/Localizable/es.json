@@ -89,7 +89,6 @@
   "chat.failed.message": "Revisa la conexión y ábrela de nuevo.",
   "chat.notFound.title": "Este enlace ya no funciona",
   "chat.notFound.message": "La conversación se dejó de compartir, caducó o se borró.",
-  "chat.sendUnavailable": "Las respuestas aún no están en la app nativa: necesitan una conexión en streaming.",
   "gemies.search": "Buscar gemies",
   "gemies.all": "Todos",
   "gemies.failed.title": "No se pudieron cargar los gemies",
@@ -126,5 +125,18 @@
   "settings.page.signedOut": "Inicia sesión para gestionarlo",
   "settings.page.later": "Esta página aún no está en la app nativa. Ábrela en gemies.ai.",
   "settings.page.openWeb": "Abrir en gemies.ai",
-  "settings.noResults": "Ningún ajuste coincide"
+  "settings.noResults": "Ningún ajuste coincide",
+  "chat.error.network": "Sin conexión, o se cortó.",
+  "chat.error.insufficient_credits": "Te has quedado sin créditos.",
+  "chat.error.rate_limited": "Demasiados mensajes. Espera un momento e inténtalo de nuevo.",
+  "chat.error.unauthorized": "Tu sesión terminó. Inicia sesión de nuevo.",
+  "chat.error.forbidden": "Esta conversación no está disponible.",
+  "chat.error.not_found": "Esta conversación no está disponible.",
+  "chat.error.turn_conflict": "Este mensaje ya se envió.",
+  "chat.error.server_error": "Gemies tuvo un problema. Inténtalo de nuevo.",
+  "chat.error.turn_interrupted": "La respuesta se interrumpió.",
+  "chat.error.generic": "No se pudo enviar el mensaje.",
+  "chat.retry": "Reintentar",
+  "chat.dismiss": "Descartar",
+  "chat.typing": "Respondiendo"
 }

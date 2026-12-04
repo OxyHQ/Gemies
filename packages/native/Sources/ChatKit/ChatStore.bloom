@@ -1,3 +1,14 @@
+/// Where a turn the person sent is.
+public enum TurnPhase: String {
+  case idle
+  /// Sent; nothing has come back yet.
+  case sending
+  /// The reply is arriving.
+  case streaming
+  /// It did not end: `failure` says why, and it can be sent again.
+  case failed
+}
+
 /// One conversation's thread. The app has one for Alia's tab (`ChatStore.alia`) and one for each
 /// conversation opened by its id (the screen holds it); the screens read it and it never asks the network by itself.
 @Observable
@@ -10,7 +21,69 @@ public final class ChatStore {
   public private(set) var state: ChatState = initialChatState()
   public private(set) var messages: [ChatMessage] = initialChatMessages()
 
+  /// The conversation this thread is: none until there is one (a new chat's first turn starts it).
+  public private(set) var conversationId: String? = none
+  public private(set) var turn: TurnPhase = .idle
+  /// The reply so far, while it arrives.
+  public private(set) var pending: String = ""
+  /// The typed code of the failure (`insufficient_credits`, `network`…), while `turn` is `failed`.
+  public private(set) var failure: String? = none
+  /// What was sent last and under which turn id: a retry sends the same, so the API runs it once.
+  public private(set) var lastText: String = ""
+  public private(set) var turnId: String = ""
+  public private(set) var lastMessageId: String = ""
+
   public init() {}
+
+  public func setConversation(_ id: String?) { conversationId = id }
+
+  /// Whether a turn is on its way.
+  public var busy: Bool {
+    turn == .sending || turn == .streaming
+  }
+
+  /// The person's words join the thread at once and the reply is awaited.
+  public func begin(text: String, messageId: String, turnId: String) {
+    messages = messages + [ChatMessage(id: messageId, role: "user", text: text)]
+    state = .ready
+    lastText = text
+    lastMessageId = messageId
+    self.turnId = turnId
+    resume()
+  }
+
+  /// Sends the same turn again (after a failure): nothing is added to the thread.
+  public func resume() {
+    turn = .sending
+    failure = none
+    pending = ""
+  }
+
+  public func stream(_ text: String) {
+    turn = .streaming
+    pending = text
+  }
+
+  /// The reply ended: it is a message of the thread.
+  public func finish(messageId: String, text: String) {
+    messages = messages + [ChatMessage(id: messageId, role: "assistant", text: text)]
+    pending = ""
+    turn = .idle
+  }
+
+  /// The turn did not end, for this reason. The reply that had arrived is dropped (the API stores the
+  /// whole turn: it is there on reload); no text is invented in its place.
+  public func fail(_ code: String) {
+    pending = ""
+    failure = code
+    turn = .failed
+  }
+
+  /// The person dismissed the failure: the thread is as it was.
+  public func dismiss() {
+    failure = none
+    turn = .idle
+  }
 
   public func show(_ next: ChatState) { state = next }
 

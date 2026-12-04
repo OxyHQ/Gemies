@@ -80,7 +80,7 @@ let package = Package(
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
     .module("Chat", dependencies: ["ChatKit", "ChatRows", "Api", "Session", "Settings", "GemiesSDK"]),
     .module("AliaKit"),
-    .module("Alia", dependencies: ["AliaKit", "Chat", "ChatKit", "ChatRows", "Session", "Settings"]),
+    .module("Alia", dependencies: ["AliaKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings"]),
     .module("ActivityKit"),
     .module("Activity", dependencies: ["ActivityKit", "Session", "Settings"]),
     .module("CatalogKit", dependencies: ["Api"]),

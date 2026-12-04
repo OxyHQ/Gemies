@@ -19,7 +19,7 @@ struct CatalogText {
   let notFoundMessage: String
   let chats: String
   let placeholder: String
-  let sendUnavailable: String
+  let signedOut: String
 }
 
 func catalogText(_ locale: String) -> CatalogText {
@@ -42,6 +42,6 @@ func catalogText(_ locale: String) -> CatalogText {
     notFoundMessage: String(localized: "gemies.notFound.message", locale: locale),
     chats: String(localized: "gemies.detail.chats", locale: locale),
     placeholder: String(localized: "gemies.composer.placeholder", locale: locale),
-    sendUnavailable: String(localized: "chat.sendUnavailable", locale: locale),
+    signedOut: String(localized: "chat.signedOut.message", locale: locale),
   )
 }

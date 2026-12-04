@@ -13,5 +13,11 @@ final class SessionBackend {
 
   func signOut() async -> Bool { true }
 
-  func fetch(_ path: String) async throws -> JSONValue? { none }
+  func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? { none }
+
+  func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
+
+  func authorization() async -> String? { none }
+
+  func refresh() async -> Bool { false }
 }

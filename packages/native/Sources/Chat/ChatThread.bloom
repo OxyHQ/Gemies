@@ -1,6 +1,7 @@
 // The thread: day labels and bubbles in a virtualised list that opens at the newest line, so a long
-// conversation draws only what is on screen. The bubbles are laid out here (Bloom's Kotlin backend has no
-// `MessageBubble`, `Markdown` or `Skeleton` node yet: docs/native-migration.md, gap 34), as plain text.
+// conversation draws only what is on screen. The bubbles are Bloom's `MessageBubble` (the person's
+// outgoing, the gemie's incoming, each with its place in a run), a reply is `Markdown`, and what is
+// still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
 
 import ChatKit
 import ChatRows
@@ -12,9 +13,25 @@ let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
 
-/// A bubble: the person's on the trailing side in the app's colour, the gemie's on the leading side on a
-/// surface, with the gemie's name over the first bubble of a reply when someone other than the
-/// conversation's gemie wrote it.
+/// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
+/// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
+public struct ChatTail {
+  /// `idle`, `sending`, `streaming` or `failed` (a `TurnPhase`'s raw value).
+  public var phase: String = "idle"
+  /// The reply so far.
+  public var text: String = ""
+  /// Why a turn failed, in the reader's language.
+  public var failure: String = ""
+  public var retryLabel: String = ""
+  public var dismissLabel: String = ""
+  public var typingLabel: String = ""
+  public var onRetry: () -> Void = {}
+  public var onDismiss: () -> Void = {}
+}
+
+/// A bubble of the thread, in its place in a run of one speaker's: the person's on the trailing side, the
+/// gemie's on the leading side, with its name over the first when someone other than the conversation's
+/// gemie wrote it.
 struct ChatBubble: View {
   let row: ChatRow
 
@@ -22,14 +39,29 @@ struct ChatBubble: View {
     let mine = row.role == "user"
     VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
       if let name = row.author {
-        Text(name).font(.xs).weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .sm)
+        Text(name).font(.xs).weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .md)
       }
-      Text(row.text)
-      .foregroundStyle(mine ? .onPrimary : .foreground)
-      .padding(.horizontal, .md)
-      .padding(.vertical, .sm)
-      .background(mine ? .primary : .surface)
-      .corner(.xl)
+      if mine {
+        if row.first && row.last {
+          MessageBubble("outgoing", row.text).groupPosition(.single)
+        } else if row.first {
+          MessageBubble("outgoing", row.text).groupPosition(.first)
+        } else if row.last {
+          MessageBubble("outgoing", row.text).groupPosition(.last)
+        } else {
+          MessageBubble("outgoing", row.text).groupPosition(.middle)
+        }
+      } else {
+        if row.first && row.last {
+          MessageBubble("incoming", Markdown(row.text)).groupPosition(.single)
+        } else if row.first {
+          MessageBubble("incoming", Markdown(row.text)).groupPosition(.first)
+        } else if row.last {
+          MessageBubble("incoming", Markdown(row.text)).groupPosition(.last)
+        } else {
+          MessageBubble("incoming", Markdown(row.text)).groupPosition(.middle)
+        }
+      }
     }
     .frame(width: .full)
     .padding(.horizontal, .md)
@@ -40,9 +72,16 @@ struct ChatBubble: View {
 /// One line of the thread.
 struct ChatLine: View {
   let row: ChatRow
+  let tail: ChatTail
 
   var body: some View {
-    if row.kind == "day" { ChatTranscript(label: row.text) } else { ChatBubble(row: row) }
+    if row.kind == "tail" {
+      ChatTailView(tail: tail)
+    } else if row.kind == "day" {
+      ChatTranscript(label: row.text)
+    } else {
+      ChatBubble(row: row)
+    }
   }
 }
 
@@ -57,19 +96,53 @@ public struct ChatThread: View {
   /// A second round button before Settings (the middle tab's: browse the gemies); none leaves it out.
   var secondLabel: String = ""
   var onSecond: (() -> Void)? = none
+  var tail: ChatTail = ChatTail()
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
 
   public var body: some View {
-    VirtualList(rows, { row in ChatLine(row: row.item) })
+    // The tail is the thread's last line, so the list can scroll to it as the reply grows.
+    let lines = rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
+    VirtualList(lines, { row in ChatLine(row: row.item, tail: tail) })
     .scrollPosition(id: $current)
-    .footerContent(VStack(spacing: .none) {}.frame(height: CHAT_SKELETON_LINE))
-    .task { current = lastRowId(rows) }
+    .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
       TopToolbar(title).toolbar(
         ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onSettings: onSettings),
       ),
     )
+  }
+}
+
+/// The tail of the thread (see `ChatTail`).
+struct ChatTailView: View {
+  let tail: ChatTail
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      if tail.phase == "sending" {
+        TypingBubble().label(tail.typingLabel)
+      } else if tail.phase == "streaming" {
+        MessageBubble("incoming", Markdown(tail.text).streaming()).groupPosition(.single)
+      } else if tail.phase == "failed" {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(tail.failure).font(.sm).foregroundStyle(.errorText)
+          HStack(spacing: .sm) {
+            Button(tail.retryLabel).size(.sm).onPress { tail.onRetry() }
+            Button(tail.dismissLabel)
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { tail.onDismiss() }
+          }
+        }
+        .padding(.horizontal, .sm)
+      }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.top, .sm)
+    .padding(.bottom, .md)
   }
 }
 
@@ -82,7 +155,12 @@ struct ChatToolbarButtons: View {
   var body: some View {
     HStack(spacing: .sm) {
       if let second = onSecond {
-        Button(Icon(.group)).shape(.circle).style(.subtle).tint(.neutral).label(secondLabel).onPress { second() }
+        Button(Icon(.group))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(secondLabel)
+        .onPress { second() }
       }
       if let open = onSettings { SettingsButton(action: open) }
     }
@@ -98,7 +176,8 @@ struct ChatSkeleton: View {
           SkeletonGroup(
             Skeleton("text").frame(width: i % 2 == 0 ? CHAT_SKELETON_LONG : CHAT_SKELETON_SHORT),
             Skeleton("text").frame(width: CHAT_SKELETON_SHORT),
-          ).label("Loading")
+          )
+          .label("Loading")
         }
         .frame(width: .full)
         .padding(.horizontal, .md)

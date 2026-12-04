@@ -56,11 +56,7 @@ public struct App: View {
         ActivityScreen(onSettings: { push(Route.settings(page: none)) })
       case let .settings(page):
         if let name = page {
-          if name == "general" {
-            GeneralSettingsScreen()
-          } else {
-            SettingsPageScreen(page: name)
-          }
+          if name == "general" { GeneralSettingsScreen() } else { SettingsPageScreen(page: name) }
         } else {
           SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
         }

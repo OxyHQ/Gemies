@@ -29,5 +29,7 @@ public final class CatalogStore {
   public func setQuery(_ next: String) { query = next }
 
   /// What the catalogue lists now: the category and the search applied.
-  public var visible: [ApiAgent] { filterAgents(agents, category: category, query: query) }
+  public var visible: [ApiAgent] {
+    filterAgents(agents, category: category, query: query)
+  }
 }

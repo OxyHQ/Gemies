@@ -36,14 +36,14 @@ public struct SettingsIndexScreen: View {
       VStack(alignment: .center) {
         VStack(spacing: .lg) {
           if query.isEmpty { AccountSection() }
-          if groups.count == 0 {
-            EmptyState(text.noResults).icon(.search)
-          }
+          if groups.count == 0 { EmptyState(text.noResults).icon(.search) }
           for group in groups {
             SettingsSection(group.title) {
               GroupedSection {
                 for item in group.entries {
-                  GroupedSectionItem(item.label).chevron(true).onPress { onOpen(item.page.rawValue) }
+                  GroupedSectionItem(item.label)
+                  .chevron(true)
+                  .onPress { onOpen(item.page.rawValue) }
                 }
               }
               .separator(.line)
@@ -56,7 +56,9 @@ public struct SettingsIndexScreen: View {
       }
       .frame(width: .full)
     }
-    .topToolbar(TopToolbar(text.title).search(Search($query).collapsible().placeholder(text.search)))
+    .topToolbar(
+      TopToolbar(text.title).search(Search($query).collapsible().placeholder(text.search)),
+    )
   }
 }
 
@@ -91,7 +93,11 @@ public struct SettingsPageScreen: View {
         EmptyState(title)
         .icon(.settings)
         .description(text.later)
-        .action(Button(text.openWeb).onPress { if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) } })
+        .action(
+          Button(text.openWeb).onPress {
+            if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) }
+          },
+        )
       } else {
         EmptyState(title)
         .icon(.lock)

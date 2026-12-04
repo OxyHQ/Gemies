@@ -8,8 +8,6 @@
 // reads the whole body before it returns (docs/native-migration.md, "Huecos de Bloom", the streaming gap),
 // so `Stream.bloom` has the parser for the day it can be read as it arrives, and nothing pretends.
 
-public let GEMIES_API_URL = "https://api.gemies.ai"
-
 public struct GemiesAPI {
   public let baseURL: String
 
@@ -58,34 +56,55 @@ public enum ApiError: Error {
 
 /// A call that needs the person: the path (with its query) to the body's JSON, or none when there is no session.
 public struct AuthedAPI {
-  let fetch: (String) async throws -> JSONValue?
+  let fetch: (String, [String: String]) async throws -> JSONValue?
+  let write: (String, JSONValue?) async throws -> JSONValue?
 
-  public init(fetch: (String) async throws -> JSONValue?) { self.fetch = fetch }
+  public init(
+    fetch: (String, [String: String]) async throws -> JSONValue?,
+    write: (String, JSONValue?) async throws -> JSONValue?,
+  ) {
+    self.fetch = fetch
+    self.write = write
+  }
 
-  func decode<T>(_ path: String, _ codec: Codec<T>) async throws -> T {
-    guard let body = try await fetch(path) else { throw ApiError.noSession }
+  func decode<T>(_ path: String, _ query: [String: String], _ codec: Codec<T>) async throws -> T {
+    guard let body = try await fetch(path, query) else { throw ApiError.noSession }
     return try JSON.decode(codec, from: JSON.stringify(body))
+  }
+
+  /// Starts an empty conversation (`POST /conversations/new`), with a gemie or with Alia (none).
+  public func newConversation(agent id: String?) async throws -> ApiConversationSummary {
+    var fields: [String: JSONValue] = [:]
+    if let agent = id { fields["agentId"] = String.encode(agent) }
+    guard let body = try await write("conversations/new", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiConversationSummary.self, from: JSON.stringify(body))
   }
 
   /// The person's own gemies (`GET /agents/me`), the most recently used first.
   public func myAgents() async throws -> ApiAgentPage {
-    try await decode("agents/me", ApiAgentPage.self)
+    try await decode("agents/me", [:], ApiAgentPage.self)
   }
 
   /// The person's conversations with one gemie, newest first (`?agentId=`); none for Alia.
   public func conversations(agent id: String, limit: Int) async throws -> ApiConversationPage {
-    try await decode("conversations?agentId=\(id)&limit=\(limit)", ApiConversationPage.self)
+    try await decode(
+      "conversations",
+      ["agentId": id, "limit": "\(limit)"],
+      ApiConversationPage.self,
+    )
   }
 
   public func conversations(limit: Int) async throws -> ApiConversationPage {
-    try await decode("conversations?limit=\(limit)", ApiConversationPage.self)
+    try await decode("conversations", ["limit": "\(limit)"], ApiConversationPage.self)
   }
 
   public func conversation(_ id: String) async throws -> ApiConversation {
-    try await decode("conversations/\(id)", ApiConversation.self)
+    try await decode("conversations/\(id)", [:], ApiConversation.self)
   }
 
   public func notifications(limit: Int) async throws -> ApiNotificationPage {
-    try await decode("notifications?limit=\(limit)", ApiNotificationPage.self)
+    try await decode("notifications", ["limit": "\(limit)"], ApiNotificationPage.self)
   }
 }

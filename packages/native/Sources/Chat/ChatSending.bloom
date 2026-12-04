@@ -1,0 +1,78 @@
+// Sending a message: the person's words join the thread at once, the turn goes to the API, the reply is
+// painted as it arrives, and a turn that does not end is a typed failure the thread shows with what can
+// be done (try again, dismiss). Nothing is made up: no reply is shown that the stream did not carry.
+//
+// The turn runs under the caller's `Task` (`Task.run`): cancelling it closes the connection. Stopping is
+// local: the reply goes on in the server and is stored there, so it is in the conversation on reload.
+
+import Api
+import ChatKit
+import Session
+
+/// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
+/// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
+public func startTurn(_ store: ChatStore, _ text: String, agent: String?) async {
+  store.begin(text: text, messageId: newUUID(), turnId: newUUID())
+  await runTurn(store, agent)
+}
+
+/// Sends the turn that failed again, under the same turn id (the API runs a turn once).
+public func retryTurn(_ store: ChatStore, agent: String?) async {
+  store.resume()
+  await runTurn(store, agent)
+}
+
+func runTurn(_ store: ChatStore, _ agent: String?) async {
+  let session = Session.shared
+  if store.conversationId == none {
+    do {
+      let started = try await session.api().newConversation(agent: agent)
+      store.setConversation(started.id)
+    } catch {
+      store.fail(startFailure(error))
+      return
+    }
+  }
+  let request = TurnRequest(
+    conversationId: store.conversationId,
+    agentId: agent,
+    messageId: store.lastMessageId,
+    text: store.lastText,
+    turnId: store.turnId,
+  )
+  var refreshed = false
+  while true {
+    guard let bearer = await session.authorization() else {
+      store.fail("unauthorized")
+      return
+    }
+    do {
+      let reply = try await streamTurn(
+        request,
+        authorization: bearer,
+        onText: { text in store.stream(text) },
+      )
+      store.finish(messageId: newUUID(), text: reply.text)
+      return
+    } catch let failed as TurnFailure {
+      // A 401 is answered once with a new bearer; any other failure is the turn's.
+      if failed.status == 401 && !refreshed {
+        refreshed = true
+        if await session.refresh() { continue }
+      }
+      if failed.code == "turn_cancelled" { store.dismiss() } else { store.fail(failed.code) }
+      return
+    } catch {
+      store.fail("network")
+      return
+    }
+  }
+}
+
+/// Why a conversation could not be started: the API's refusal, or no connection.
+func startFailure(_ error: Error) -> String {
+  if let status = error.httpStatus {
+    return failureCode(status: status, body: error.httpBody ?? "")
+  }
+  return "network"
+}

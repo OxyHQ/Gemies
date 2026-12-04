@@ -1,0 +1,5 @@
+// Where the Gemies API is. A build for screenshots and for the stream's local test swaps this one file for
+// Fixtures/ApiBase.fixture.bloom (scripts/build-fixtures.sh), which points at a local server; never part of a
+// release.
+
+public let GEMIES_API_URL = "https://api.gemies.ai"

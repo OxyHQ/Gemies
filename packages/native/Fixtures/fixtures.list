@@ -3,3 +3,5 @@ ActivitySource.fixture.bloom Sources/ActivityKit/ActivitySource.bloom
 ActivityDebugBar.fixture.bloom Sources/Activity/ActivityDebugBar.bloom
 CatalogSource.fixture.bloom Sources/CatalogKit/CatalogSource.bloom
 ChatSource.fixture.bloom Sources/ChatKit/ChatSource.bloom
+ApiBase.fixture.bloom Sources/Api/ApiBase.bloom
+SessionBackend.fixture.bloom Sources/Session/SessionBackend.native.bloom

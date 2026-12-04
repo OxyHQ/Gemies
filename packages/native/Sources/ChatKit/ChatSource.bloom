@@ -10,3 +10,7 @@ func initialChatState() -> ChatState { .signedOut }
 
 /// The messages a thread starts with: none, in the app.
 func initialChatMessages() -> [ChatMessage] { [] }
+
+/// What the composer holds before the person writes, and after the n-th message they sent: nothing, in the
+/// app. A build for screenshots puts a test message there (its composer cannot be typed into from adb).
+public func draftAfterSend(_ sent: Int) -> String { "" }

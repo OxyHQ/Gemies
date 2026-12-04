@@ -2,9 +2,8 @@
 // what is around it is the state: signed out says so (no conversation can be read), loading is bubbles'
 // worth of grey, empty and failed say what happened. Nothing is invented: no reply, no history.
 //
-// Sending is not wired: the answer to a turn is a Server-Sent Events stream and Bloom's HTTP client
-// returns once the body is complete (docs/native-migration.md, gap 35), so the composer says so rather
-// than pretend.
+// Sending is `startTurn` (ChatSending.bloom): the stream is painted as it arrives; stopping closes it; a
+// failure is typed and can be tried again; without a session the composer says to sign in.
 
 import Api
 import ChatKit
@@ -12,31 +11,43 @@ import ChatRows
 import Session
 import Settings
 
-/// What the composer says when someone sends and there is nothing that could answer.
-func sendNotice(_ text: ChatText, _ signedIn: Bool) -> String {
-  signedIn ? text.sendUnavailable : text.signedOutMessage
-}
-
 public struct ChatScreen: View {
   let conversationId: String
   @State private var store: ChatStore = ChatStore()
   @State private var draft: String = ""
   @State private var notice: String? = none
+  @State private var agent: String? = none
+  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
   func load() async {
     if !session.signedIn { return }
+    store.setConversation(conversationId)
     store.show(.loading)
     do {
       let conversation = try await session.api().conversation(conversationId)
+      agent = conversation.agentId
       store.load(chatMessages(conversation))
     } catch { store.show(.failed) }
   }
 
   func send() {
     if draft.count == 0 { return }
-    notice = sendNotice(chatText(prefs.locale), session.signedIn)
+    if !session.signedIn {
+      notice = chatText(prefs.locale).signedOutMessage
+      return
+    }
+    let words = draft
+    draft = ""
+    notice = none
+    let gemie = agent
+    running = Task.run { _ in await startTurn(store, words, agent: gemie) }
+  }
+
+  func retry() {
+    let gemie = agent
+    running = Task.run { _ in await retryTurn(store, agent: gemie) }
   }
 
   public var body: some View {
@@ -45,12 +56,21 @@ public struct ChatScreen: View {
       state: store.state == .signedOut && session.signedIn ? .loading : store.state,
       messages: store.messages,
       text: text,
+      tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
+      title: text.title,
       onSignIn: { Task { await session.signIn() } },
     )
     .title(text.title)
     .task(id: session.signedIn) { await load() }
     .bottomToolbar {
-      ChatComposerBar(draft: $draft, notice: notice, text: text, onSend: { send() })
+      ChatComposerBar(
+        draft: $draft,
+        notice: notice,
+        text: text,
+        busy: store.busy,
+        onSend: { send() },
+        onStop: { running?.cancel() },
+      )
     }
     .replacesBottomBar(false)
   }
@@ -79,7 +99,14 @@ public struct SharedScreen: View {
 
   public var body: some View {
     let text = chatText(prefs.locale)
-    ChatBody(state: state, messages: messages, text: text, missing: missing, onSignIn: {})
+    ChatBody(
+      state: state,
+      messages: messages,
+      text: text,
+      missing: missing,
+      title: text.sharedTitle,
+      onSignIn: {},
+    )
     .title(text.sharedTitle)
     .task { await load() }
   }
@@ -91,12 +118,14 @@ struct ChatBody: View {
   let messages: [ChatMessage]
   let text: ChatText
   var missing: Bool = false
+  var tail: ChatTail = ChatTail()
+  var title: String = ""
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
 
   var body: some View {
     if state == .ready {
-      ChatThread(rows: chatRows(messages, prefs.locale))
+      ChatThread(rows: chatRows(messages, prefs.locale), title: title, tail: tail)
     } else {
       ScrollView {
         if state == .loading {
@@ -119,19 +148,34 @@ struct ChatBody: View {
 }
 
 /// The composer, with the line that says why nothing was sent over it. Bloom's `ChatComposer`: the field
-/// and the send button of one geometry, growing to four lines.
+/// and the send button of one geometry, growing to four lines, the send button a stop while a turn runs.
 public struct ChatComposerBar: View {
   @Binding var draft: String
   let notice: String?
   let text: ChatText
+  let busy: Bool
   let onSend: () -> Void
+  let onStop: () -> Void
 
   public var body: some View {
     VStack(alignment: .center, spacing: .none) {
       if let line = notice {
-        Text(line).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md).frame(maxWidth: CHAT_COLUMN)
+        Text(line)
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        .frame(maxWidth: CHAT_COLUMN)
       }
-      ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in onSend() }, maxLines: 4 })
+      ChatComposer(
+        $draft,
+        {
+          placeholder: text.placeholder,
+          onSend: { _ in onSend() },
+          maxLines: 4,
+          busy: busy,
+          onStop: onStop,
+        },
+      )
       .padding(.horizontal, .md)
       .frame(maxWidth: CHAT_COLUMN)
     }

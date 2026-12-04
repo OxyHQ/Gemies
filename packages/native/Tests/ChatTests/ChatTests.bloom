@@ -34,3 +34,42 @@ test("loading an empty conversation says it is empty, and one with words is read
   #expect(store.state == ChatState.ready)
   #expect(store.messages.count == 1)
 }
+
+test("a turn adds the person's words at once, streams the reply, then adds it") {
+  let store = ChatStore()
+  store.begin(text: "Hello", messageId: "m1", turnId: "t1")
+  #expect(store.messages.count == 1)
+  #expect(store.messages[0].role == "user")
+  #expect(store.turn == TurnPhase.sending)
+  #expect(store.busy)
+  store.stream("Hel")
+  #expect(store.turn == TurnPhase.streaming)
+  #expect(store.pending == "Hel")
+  #expect(store.messages.count == 1)
+  store.finish(messageId: "m2", text: "Hello there")
+  #expect(store.messages.count == 2)
+  #expect(store.messages[1].text == "Hello there")
+  #expect(store.pending == "")
+  #expect(store.busy == false)
+}
+
+test("a failed turn keeps the person's words, invents no reply, and a retry sends the same turn") {
+  let store = ChatStore()
+  store.begin(text: "Hello", messageId: "m1", turnId: "t1")
+  store.stream("Par")
+  store.fail("insufficient_credits")
+  #expect(store.turn == TurnPhase.failed)
+  #expect(store.failure == "insufficient_credits")
+  #expect(store.pending == "")
+  #expect(store.messages.count == 1)
+  store.resume()
+  #expect(store.turn == TurnPhase.sending)
+  #expect(store.failure == none)
+  #expect(store.lastText == "Hello")
+  #expect(store.turnId == "t1")
+  #expect(store.messages.count == 1)
+  store.fail("network")
+  store.dismiss()
+  #expect(store.turn == TurnPhase.idle)
+  #expect(store.failure == none)
+}

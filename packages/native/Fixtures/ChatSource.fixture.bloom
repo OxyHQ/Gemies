@@ -27,3 +27,10 @@ func initialChatMessages() -> [ChatMessage] {
   }
   return out
 }
+
+/// The composer's text, one test message after another (each case of scripts/mock-chat-server.py): the
+/// n-th message sent is followed by the next case.
+public func draftAfterSend(_ sent: Int) -> String {
+  let cases = ["Hello there", "markdown please", "fail402 please", "midfail please", "drop please", "slow please", "fail401 please"]
+  return cases[sent % cases.count]
+}

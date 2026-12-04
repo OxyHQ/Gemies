@@ -89,7 +89,6 @@
   "chat.failed.message": "Check the connection and open it again.",
   "chat.notFound.title": "This link no longer works",
   "chat.notFound.message": "The conversation was unshared, expired or deleted.",
-  "chat.sendUnavailable": "Replies are not in the native app yet: they need a streaming connection.",
   "gemies.search": "Search gemies",
   "gemies.all": "All",
   "gemies.failed.title": "The gemies could not be loaded",
@@ -126,5 +125,18 @@
   "settings.page.signedOut": "Sign in to manage this",
   "settings.page.later": "This page is not in the native app yet. Open it on gemies.ai.",
   "settings.page.openWeb": "Open on gemies.ai",
-  "settings.noResults": "No settings match"
+  "settings.noResults": "No settings match",
+  "chat.error.network": "You are offline, or the connection dropped.",
+  "chat.error.insufficient_credits": "You are out of credits.",
+  "chat.error.rate_limited": "Too many messages. Wait a moment and try again.",
+  "chat.error.unauthorized": "Your session ended. Sign in again.",
+  "chat.error.forbidden": "This conversation is not available.",
+  "chat.error.not_found": "This conversation is not available.",
+  "chat.error.turn_conflict": "This message was already sent.",
+  "chat.error.server_error": "Gemies had a problem. Try again.",
+  "chat.error.turn_interrupted": "The reply was interrupted.",
+  "chat.error.generic": "The message could not be sent.",
+  "chat.retry": "Try again",
+  "chat.dismiss": "Dismiss",
+  "chat.typing": "Replying"
 }

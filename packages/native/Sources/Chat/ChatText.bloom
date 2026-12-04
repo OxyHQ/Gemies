@@ -1,3 +1,4 @@
+import ChatKit
 import Settings
 
 /// The chat's strings, looked up outside the views with an explicit locale (a view that names `locale:`
@@ -13,7 +14,9 @@ struct ChatText {
   let failedMessage: String
   let notFoundTitle: String
   let notFoundMessage: String
-  let sendUnavailable: String
+  let retry: String
+  let dismiss: String
+  let typing: String
   let placeholder: String
   let send: String
   let voice: String
@@ -32,10 +35,58 @@ func chatText(_ locale: String) -> ChatText {
     failedMessage: String(localized: "chat.failed.message", locale: locale),
     notFoundTitle: String(localized: "chat.notFound.title", locale: locale),
     notFoundMessage: String(localized: "chat.notFound.message", locale: locale),
-    sendUnavailable: String(localized: "chat.sendUnavailable", locale: locale),
+    retry: String(localized: "chat.retry", locale: locale),
+    dismiss: String(localized: "chat.dismiss", locale: locale),
+    typing: String(localized: "chat.typing", locale: locale),
     placeholder: String(localized: "alia.composer.placeholder", locale: locale),
     send: String(localized: "alia.composer.send", locale: locale),
     voice: String(localized: "alia.composer.voice", locale: locale),
     sharedTitle: String(localized: "chat.shared.title", locale: locale),
+  )
+}
+
+/// Why a turn failed, in the reader's language: the code the API (or the transport) gave.
+func chatFailureText(_ code: String, _ locale: String) -> String {
+  switch code {
+  case "network":
+    String(localized: "chat.error.network", locale: locale)
+  case "insufficient_credits":
+    String(localized: "chat.error.insufficient_credits", locale: locale)
+  case "rate_limited":
+    String(localized: "chat.error.rate_limited", locale: locale)
+  case "unauthorized":
+    String(localized: "chat.error.unauthorized", locale: locale)
+  case "forbidden":
+    String(localized: "chat.error.forbidden", locale: locale)
+  case "not_found":
+    String(localized: "chat.error.not_found", locale: locale)
+  case "turn_conflict":
+    String(localized: "chat.error.turn_conflict", locale: locale)
+  case "server_error":
+    String(localized: "chat.error.server_error", locale: locale)
+  case "turn_interrupted":
+    String(localized: "chat.error.turn_interrupted", locale: locale)
+  default:
+    String(localized: "chat.error.generic", locale: locale)
+  }
+}
+
+/// The tail of a thread for `store`'s turn: the reply arriving, or why it failed.
+public func chatTail(
+  _ store: ChatStore,
+  _ locale: String,
+  retry: () -> Void,
+  dismiss: () -> Void,
+) -> ChatTail {
+  let text = chatText(locale)
+  return ChatTail(
+    phase: store.turn.rawValue,
+    text: store.pending,
+    failure: chatFailureText(store.failure ?? "", locale),
+    retryLabel: text.retry,
+    dismissLabel: text.dismiss,
+    typingLabel: text.typing,
+    onRetry: retry,
+    onDismiss: dismiss,
   )
 }

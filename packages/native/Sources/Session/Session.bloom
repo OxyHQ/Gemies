@@ -63,9 +63,7 @@ public final class Session {
 
   /// The signed-in account's id, or none.
   public var accountId: String? {
-    if case let .signedIn(id) = phase {
-      return id
-    }
+    if case let .signedIn(id) = phase { return id }
     return none
   }
 
@@ -114,12 +112,23 @@ public final class Session {
 
   /// A read of the Gemies API as the person: the body of `GET path`, or none with no session. It throws the
   /// HTTP error of a refused call.
-  public func fetch(_ path: String) async throws -> JSONValue? { try await backend.fetch(path) }
-
-  /// The API's reads that need the person, over `fetch`.
-  public func api() -> AuthedAPI {
-    AuthedAPI(fetch: { path in try await Session.shared.fetch(path) })
+  public func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
+    try await backend.fetch(path, query)
   }
+
+  /// A write to the Gemies API as the person (`POST path` with a JSON body): the answer's body, or none.
+  public func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try await backend.post(path, body)
+  }
+
+  /// The bearer a request carries now (the session refreshes it when it is due), or none with no session.
+  public func authorization() async -> String? { await backend.authorization() }
+
+  /// After a 401: asks the session for a new bearer once. True when it has one.
+  public func refresh() async -> Bool { await backend.refresh() }
+
+  /// The API's calls that need the person, over `fetch` and `post`.
+  public func api() -> AuthedAPI { AuthedAPI(fetch: sessionFetch, write: sessionPost) }
 
   func settle(_ user: String?) async {
     if let id = user {
@@ -142,4 +151,12 @@ public func signInHint(_ locale: String, _ own: String) -> String {
     return String(localized: "account.signInFailed", locale: locale)
   }
   return own
+}
+
+func sessionFetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
+  try await Session.shared.fetch(path, query)
+}
+
+func sessionPost(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+  try await Session.shared.post(path, body)
 }

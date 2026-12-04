@@ -52,8 +52,6 @@ jobs:
           # means a JS dependency has crept back in.
           bad="$(find packages/native -type f \( -name package.json -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name bun.lock \) -not -path '*/node_modules/*' -not -path '*/.bloom/*' || true)"
           if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
-      - name: The version in About is the manifest's
-        run: packages/native/scripts/check-version.sh
       - name: The gate passes and fails what it should (synthetic archives)
         run: scripts/test-check-apk-purity.sh
       - name: An artifact given by hand

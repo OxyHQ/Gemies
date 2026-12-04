@@ -111,3 +111,53 @@ test("a gemie of the catalogue arrives in an envelope, with its creation time") 
   #expect(found.agent.createdAt == "2026-12-04T03:22:51.649Z")
   #expect(found.agent.tagline == none)
 }
+
+test("a turn's body is one user message, streamed, in bubbles, with the conversation and the gemie") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: "c1",
+      agentId: "a1",
+      messageId: "m1",
+      text: "Hi \"there\"",
+      turnId: "t1",
+    ),
+  )
+  #expect(body["stream"]?.bool == true)
+  #expect(body["turnId"]?.string == "t1")
+  #expect(body["replyLayout"]?.string == "bubbles")
+  #expect(body["conversationId"]?.string == "c1")
+  #expect(body["agentId"]?.string == "a1")
+  #expect(body["messages"]?[0]?["role"]?.string == "user")
+  #expect(body["messages"]?[0]?["content"]?.string == "Hi \"there\"")
+  let bare = turnBody(
+    TurnRequest(conversationId: none, agentId: none, messageId: "m2", text: "x", turnId: "t2"),
+  )
+  #expect(bare["conversationId"] == none)
+  #expect(bare["agentId"] == none)
+}
+
+test("a refused turn has the API's code, else what the status says") {
+  #expect(
+    failureCode(
+      status: 402,
+      body: "{\"error\":{\"code\":\"insufficient_credits\",\"message\":\"x\"}}",
+    ) ==
+      "insufficient_credits",
+  )
+  #expect(failureCode(status: 429, body: "{\"error\":{\"code\":\"too_many\"}}") == "too_many")
+  #expect(failureCode(status: 401, body: "{\"error\":\"Unauthorized\"}") == "unauthorized")
+  #expect(failureCode(status: 402, body: "") == "insufficient_credits")
+  #expect(failureCode(status: 429, body: "not json") == "rate_limited")
+  #expect(failureCode(status: 503, body: "") == "server_error")
+  #expect(failureCode(status: 400, body: "") == "request_failed")
+}
+
+test("a UUID has the version 4 shape") {
+  let id = newUUID()
+  #expect(id.count == 36)
+  #expect(id != newUUID())
+  let parts = id.components(separatedBy: "-")
+  #expect(parts.count == 5)
+  #expect(parts[2].hasPrefix("4"))
+  #expect(parts[0].count == 8 && parts[4].count == 12)
+}

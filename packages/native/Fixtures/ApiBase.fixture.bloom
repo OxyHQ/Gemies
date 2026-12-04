@@ -1,0 +1,6 @@
+// FIXTURE: replaces Sources/Api/ApiBase.bloom in a build for screenshots and for the chat stream's test
+// (scripts/build-fixtures.sh): the API is the local server of scripts/mock-chat-server.py, reached from the
+// emulator as 10.0.2.2. It answers with invented text and no model is behind it. A release build never
+// contains this file (scripts/check-fixtures-absent.sh checks the artifact).
+
+public let GEMIES_API_URL = "http://10.0.2.2:8787"

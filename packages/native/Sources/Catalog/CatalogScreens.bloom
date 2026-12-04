@@ -25,9 +25,7 @@ func loadCatalogue() async {
   do {
     let page = try await GemiesAPI().agents(limit: 100)
     store.load(page.agents)
-  } catch {
-    store.show(.failed)
-  }
+  } catch { store.show(.failed) }
 }
 
 /// The person's own gemies, the default among them and its conversation, into the stores.
@@ -40,15 +38,16 @@ func loadDefaultGemie() async {
     store.loadMine(page.agents)
     guard let gemie = defaultGemie(page.agents, savedDefaultGemie(account)) else { return }
     let list = try await session.api().conversations(agent: gemie.id, limit: 1)
+    if ChatStore.gemie.busy { return }
     if let latest = list.conversations.first {
       let conversation = try await session.api().conversation(latest.id)
+      ChatStore.gemie.setConversation(latest.id)
       ChatStore.gemie.load(chatMessages(conversation))
     } else {
+      ChatStore.gemie.setConversation(none)
       ChatStore.gemie.load([])
     }
-  } catch {
-    ChatStore.gemie.show(.failed)
-  }
+  } catch { ChatStore.gemie.show(.failed) }
 }
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
@@ -73,32 +72,59 @@ struct GemiesContent: View {
   let onOpen: (String) -> Void
   @State private var draft: String = ""
   @State private var notice: String? = none
+  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
   private let chat = ChatStore.gemie
   private let session = Session.shared
 
-  func send() {
+  func send(_ gemie: String) {
     if draft.count == 0 { return }
-    notice = catalogText(prefs.locale).sendUnavailable
+    if !session.signedIn {
+      notice = catalogText(prefs.locale).signedOut
+      return
+    }
+    let words = draft
+    draft = ""
+    notice = none
+    running = Task.run { _ in await startTurn(chat, words, agent: gemie) }
   }
+
+  func retry(_ gemie: String) { running = Task.run { _ in await retryTurn(chat, agent: gemie) } }
 
   public var body: some View {
     let text = catalogText(prefs.locale)
-    if let gemie = defaultGemie(store.mine, session.accountId.flatMap { id in savedDefaultGemie(id) }) {
+    if let gemie = defaultGemie(
+      store.mine,
+      session.accountId.flatMap { id in savedDefaultGemie(id) },
+    ) {
       ChatThread(
         rows: chatRows(chat.messages, prefs.locale),
         title: agentName(gemie),
         onSettings: onSettings,
         secondLabel: text.catalogue,
         onSecond: onCatalogue,
+        tail: chatTail(chat, prefs.locale, retry: { retry(gemie.id) }, dismiss: { chat.dismiss() }),
       )
       .bottomToolbar {
         VStack(alignment: .center, spacing: .none) {
           if let line = notice {
-            Text(line).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md).frame(maxWidth: CAT_COLUMN)
+            Text(line)
+            .font(.sm)
+            .foregroundStyle(.muted)
+            .padding(.horizontal, .md)
+            .frame(maxWidth: CAT_COLUMN)
           }
-          ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in send() }, maxLines: 4 })
+          ChatComposer(
+            $draft,
+            {
+              placeholder: text.placeholder,
+              onSend: { _ in send(gemie.id) },
+              maxLines: 4,
+              busy: chat.busy,
+              onStop: { running?.cancel() },
+            },
+          )
           .padding(.horizontal, .md)
           .frame(maxWidth: CAT_COLUMN)
         }
@@ -152,9 +178,13 @@ struct CatalogueBody: View {
       VStack(alignment: .leading, spacing: .none) {
         ScrollArea {
           HStack(spacing: .sm) {
-            Chip(text.all).toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
+            Chip(text.all)
+            .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
             for category in categoriesOf(store.agents) {
-              Chip(category).toggle(Binding(get: store.category == category, set: { _ in store.setCategory(category) }))
+              Chip(category)
+              .toggle(
+                Binding(get: store.category == category, set: { _ in store.setCategory(category) }),
+              )
             }
           }
           .padding(.horizontal, .md)
@@ -232,7 +262,9 @@ public struct CatalogueScreen: View {
     }
     .topToolbar(
       TopToolbar(text.title).search(
-        Search(Binding(get: store.query, set: { value in store.setQuery(value) })).collapsible().placeholder(text.search),
+        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+          .collapsible()
+          .placeholder(text.search),
       ),
     )
     .task { await loadCatalogue() }
@@ -277,7 +309,19 @@ public struct AgentDetailScreen: View {
     let text = catalogText(prefs.locale)
     ScrollView {
       if let gemie = agent {
-        AgentDetail(agent: gemie, text: text, signedIn: session.signedIn, mine: ownsAgent(store.mine, gemie.id), isDefault: defaultGemie(store.mine, session.accountId.flatMap { a in savedDefaultGemie(a) })?.id == gemie.id, onMakeDefault: { makeDefault(gemie.id) }, onSignIn: { Task { await session.signIn() } })
+        AgentDetail(
+          agent: gemie,
+          text: text,
+          signedIn: session.signedIn,
+          mine: ownsAgent(store.mine, gemie.id),
+          isDefault: defaultGemie(
+            store.mine,
+            session.accountId.flatMap { a in savedDefaultGemie(a) },
+          )?.id ==
+            gemie.id,
+          onMakeDefault: { makeDefault(gemie.id) },
+          onSignIn: { Task { await session.signIn() } },
+        )
       } else if state == .loading {
         CatalogSkeletonRows()
       } else if missing {

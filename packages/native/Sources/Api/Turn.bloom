@@ -1,0 +1,128 @@
+// A chat turn: the request, the stream that answers it, and what a failure is. `POST /v1/chat/completions`
+// with `stream: true` answers with Server-Sent Events (docs/chat-runtime.mdx); `HTTPClient.stream` hands the
+// body to a closure as it arrives and `SSEParser`/`ChatStreamState` (Stream.bloom) fold it into the reply.
+//
+// A turn that does not end is a typed failure (`TurnFailure`), never a made-up reply: the API's own code
+// (`insufficient_credits`, `rate_limited`, `turn_interrupted`…) when it sent one, else the transport's
+// (`network`, `unauthorized`, `turn_cancelled`). The same `turnId` goes with every retry (the API answers a
+// replay of a turn it already started without running it twice: "A turn starts once").
+
+/// Why a turn did not end: the code, and the HTTP status (0: no answer came).
+public struct TurnFailure: Error, Equatable {
+  public let code: String
+  public let status: Int
+}
+
+/// What the person sends: their words, in a conversation, to a gemie (none: Alia).
+public struct TurnRequest: Equatable {
+  public let conversationId: String?
+  public let agentId: String?
+  public let messageId: String
+  public let text: String
+  /// The client's id of this action, kept across retries (also the `Idempotency-Key`).
+  public let turnId: String
+}
+
+/// The body of `POST /v1/chat/completions`: one user message, `stream: true`, bubbles on (a reply cut in
+/// parts at the model's paragraph separators), the conversation and the gemie when there are any.
+public func turnBody(_ request: TurnRequest) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "stream": Bool.encode(true),
+    "turnId": String.encode(request.turnId),
+    "replyLayout": String.encode("bubbles"),
+    "messages": JSON.parse(
+      "[{\"id\":\(JSON.stringify(String.encode(request.messageId))),\"role\":\"user\",\"content\":\(JSON.stringify(String.encode(request.text)))}]",
+    ),
+  ]
+  if let conversation = request.conversationId {
+    fields["conversationId"] = String.encode(conversation)
+  }
+  if let agent = request.agentId { fields["agentId"] = String.encode(agent) }
+  return jsonObject(fields)
+}
+
+/// The code of a refused request: the API's `{error: {code}}` (or `{error: "…"}` of the older routes), else
+/// what the status says.
+public func failureCode(status: Int, body: String) -> String {
+  if let parsed = try? JSON.parse(body) {
+    if let code = parsed["error"]?["code"]?.string { return code }
+  }
+  switch status {
+  case 401:
+    return "unauthorized"
+  case 402:
+    return "insufficient_credits"
+  case 403:
+    return "forbidden"
+  case 404:
+    return "not_found"
+  case 409:
+    return "turn_conflict"
+  case 429:
+    return "rate_limited"
+  default:
+    return status >= 500 ? "server_error" : "request_failed"
+  }
+}
+
+/// Folds what arrives into the reply and tells the caller each time the text grew.
+final class StreamSink {
+  var parser = SSEParser()
+  var state = ChatStreamState()
+  let onText: (String) -> Void
+
+  init(onText: (String) -> Void) { self.onText = onText }
+
+  func push(_ chunk: String) {
+    for event in parser.feed(chunk) { state.apply(event) }
+    onText(state.text)
+  }
+}
+
+/// Runs a turn: the request with the person's bearer, the stream folded as it arrives (`onText` gets the
+/// reply so far each time it grows). Returns the finished reply, or throws the `TurnFailure`. Cancelling
+/// the task that runs it closes the connection (the reply goes on in the server and is stored there).
+public func streamTurn(
+  _ request: TurnRequest,
+  authorization: String,
+  onText: (String) -> Void,
+) async throws -> ChatStreamState {
+  let sink = StreamSink(onText: onText)
+  let client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+    .adding(header: "authorization", value: authorization)
+    .adding(header: "accept", value: "text/event-stream")
+    .adding(header: "idempotency-key", value: request.turnId)
+    .timeout(.seconds(300))
+  do {
+    let _ = try await client.stream(.post, "v1/chat/completions", json: turnBody(request)) {
+      chunk in
+      sink.push(chunk)
+    }
+  } catch let failed as HTTPError {
+    throw TurnFailure(
+      code: failureCode(status: failed.status, body: failed.body),
+      status: failed.status,
+    )
+  } catch { throw TurnFailure(code: isCancelled(error) ? "turn_cancelled" : "network", status: 0) }
+  if let code = sink.state.failure { throw TurnFailure(code: code, status: 200) }
+  if !sink.state.finished { throw TurnFailure(code: "turn_interrupted", status: 200) }
+  return sink.state
+}
+
+/// A random version 4 UUID, for a message or a turn the client starts.
+public func newUUID() -> String {
+  let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+  var out = ""
+  for i in 0..<36 {
+    if i == 8 || i == 13 || i == 18 || i == 23 {
+      out += "-"
+    } else if i == 14 {
+      out += "4"
+    } else if i == 19 {
+      out += digits[8 + Int.random(in: 0, to: 3)]
+    } else {
+      out += digits[Int.random(in: 0, to: 15)]
+    }
+  }
+  return out
+}

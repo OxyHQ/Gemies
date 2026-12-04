@@ -73,9 +73,7 @@ func entry(_ page: SettingsPage, _ locale: String) -> SettingsEntry {
 }
 
 /// The page named by a path segment of `/settings/<page>`, or none.
-public func settingsPage(_ name: String) -> SettingsPage? {
-  SettingsPage(rawValue: name)
-}
+public func settingsPage(_ name: String) -> SettingsPage? { SettingsPage(rawValue: name) }
 
 /// The page's title in the reader's language.
 public func settingsPageTitle(_ page: SettingsPage, _ locale: String) -> String {

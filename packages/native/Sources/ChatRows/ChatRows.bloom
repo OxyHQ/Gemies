@@ -59,6 +59,3 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
   }
   return rows
 }
-
-/// The id of the last line: where the thread opens.
-public func lastRowId(_ rows: [ChatRow]) -> String? { rows.last?.id }

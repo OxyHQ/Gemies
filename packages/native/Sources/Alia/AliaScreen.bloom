@@ -1,4 +1,5 @@
 import AliaKit
+import Api
 import Chat
 import ChatKit
 import ChatRows
@@ -7,39 +8,81 @@ import Settings
 
 let ALIA_COLUMN = 640.0
 
-/// Alia, the first tab: a greeting for the hour, one suggestion, and the composer. Nobody is signed in
-/// yet (docs/native-migration.md, slice 3), so sending does not ask a model anything: it says what is
-/// needed. Nothing is invented: no reply, no history.
+/// Alia, the first tab: a greeting for the hour, one suggestion and the composer; once there is a thread
+/// (the person's last conversation with Alia, or the one they start by sending), the thread. Without a
+/// session sending says to sign in. Nothing is invented: no reply, no history.
 public struct AliaScreen: View {
-  @State private var draft: String = ""
+  let onSettings: () -> Void
+  private let session = Session.shared
+
+  public var body: some View {
+    AliaContent(onSettings: onSettings).task(id: session.signedIn) { await loadAlia() }
+  }
+}
+
+/// The person's last conversation with Alia (the one that belongs to no gemie), into her thread.
+func loadAlia() async {
+  let session = Session.shared
+  let store = ChatStore.alia
+  if !session.signedIn || store.busy { return }
+  do {
+    let page = try await session.api().conversations(limit: 20)
+    var found: ApiConversationSummary? = none
+    for conversation in page.conversations {
+      if found == none && conversation.agentId == none && conversation.kind != "gemies" {
+        found = conversation
+      }
+    }
+    if let latest = found {
+      let conversation = try await session.api().conversation(latest.id)
+      store.setConversation(latest.id)
+      store.load(chatMessages(conversation))
+    }
+  } catch {
+
+    // The greeting stays: Alia has no thread to show, and the next turn starts one.
+  }
+}
+
+struct AliaContent: View {
+  @State private var draft: String = draftAfterSend(0)
+  @State private var sent: Int = 0
   @State private var needsSignIn: Bool = false
   @State private var notice: String? = none
+  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let store = ChatStore.alia
   let onSettings: () -> Void
 
   func send() {
     if draft.count == 0 { return }
-    // With a session this is where the message would leave; without one it is refused, loudly.
     if !Session.shared.signedIn {
       needsSignIn = true
-    } else {
-      notice = aliaText(prefs.locale).sendUnavailable
+      return
     }
+    let words = draft
+    let next = sent + 1
+    sent = next
+    draft = draftAfterSend(next)
+    notice = none
+    running = Task.run { _ in await startTurn(store, words, agent: none) }
   }
+
+  func retry() { running = Task.run { _ in await retryTurn(store, agent: none) } }
 
   func signIn() { Task { await Session.shared.signIn() } }
 
   public var body: some View {
     let text = aliaText(prefs.locale)
     let part = currentDayPart()
-    // With a conversation to show (a session that read one), the thread under a one-line title; with none,
-    // the greeting and the suggestion.
+    // With a conversation to show, the thread under a one-line title; with none, the greeting and the
+    // suggestion.
     if store.state == .ready {
       ChatThread(
         rows: chatRows(store.messages, prefs.locale),
         title: text.tabTitle,
         onSettings: onSettings,
+        tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
       )
       .bottomToolbar { composer(text) }
       .replacesBottomBar(false)
@@ -57,7 +100,16 @@ public struct AliaScreen: View {
         .padding(.horizontal, .md)
         .frame(maxWidth: ALIA_COLUMN)
       }
-      ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in send() }, maxLines: 4 })
+      ChatComposer(
+        $draft,
+        {
+          placeholder: text.placeholder,
+          onSend: { _ in send() },
+          maxLines: 4,
+          busy: store.busy,
+          onStop: { running?.cancel() },
+        },
+      )
       .padding(.horizontal, .md)
       .frame(maxWidth: ALIA_COLUMN)
     }
