@@ -8,6 +8,7 @@ let package = Package(
     .module("ComposerSuggestions", native: .island),
     .module("WelcomeDeck", native: .island),
     .module("Questions", native: .island),
+    .module("ChatTranscript", native: .island),
     .module("SkillImport", native: .island),
     .module("ExchangePresentation"),
     .module("ChatAttachments"),

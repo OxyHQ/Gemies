@@ -23,6 +23,7 @@ export interface MessageBubbleGroupProps {
 
 type Surface = ComponentType<MessageBubbleGroupProps>;
 type Views = {
+  ChatTranscript?: ComponentType<{ label: string }>;
   MessageBubbleGroup: Surface;
   ChatLocation?: ComponentType<ChatLocationCardProps>;
   ExchangeRow?: ComponentType<ExchangeRowSurfaceProps>;

@@ -1,0 +1,16 @@
+/// A day boundary in the scrolling conversation. The caller supplies the label in the reader's locale.
+public struct ChatTranscript: View {
+  let label: String
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      Text(label)
+        .font(.caption1).leading("16px").weight(.medium).lines(1)
+        .foreground(.muted)
+        .padding(.horizontal, "10").padding(.vertical, .xs)
+        .glass().background(.popover).corner(.full).border(.border, .thin)
+    }
+    .frame(width: .full)
+    .padding(.vertical, .sm)
+  }
+}

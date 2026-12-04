@@ -32,7 +32,7 @@ import { AiChatContainer, AiChatThread, type AiChatThreadHandle } from '@oxy.so/
 import { useFocusEffect } from 'expo-router';
 import { useDemoHistory } from './demo-history';
 import { DemoPlayback, type DemoMessage } from './demo-playback';
-import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
+import { ThreadDateStamp } from '../../sdk/src/components/thread/ThreadDateStamp';
 import { GemieCallScreen, VoiceControls } from '@gemies/sdk/voice';
 import { FileMessage } from '@oxy.so/bloom/message-media';
 import { RiAttachment2 } from '@oxy.so/bloom/icons/RiAttachment2';
@@ -646,7 +646,7 @@ function DemoThread({
                       <Fragment key={message.id}>
                         {dateLabel === undefined ? null : (
                           <View style={threadReadingColumn}>
-                            <ChatDateHeader label={dateLabel} placement="inline" />
+                            <ThreadDateStamp label={dateLabel} />
                           </View>
                         )}
                         <ThreadRow

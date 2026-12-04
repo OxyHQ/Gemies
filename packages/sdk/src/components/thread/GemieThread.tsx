@@ -2,7 +2,7 @@ import type { ConversationActionApprovals } from '../../runtime/action-approvals
 import { ActionApprovalCard } from './ActionApprovalCard';
 import { AgentThinking } from '@oxy.so/bloom/agent-thinking';
 import { AiChatThread, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
-import { ChatDateHeader } from '@oxy.so/bloom/chat-screen';
+import { ThreadDateStamp } from './ThreadDateStamp';
 import { Divider } from '@oxy.so/bloom/divider';
 import { UnreadSeparator } from '@oxy.so/bloom/message-bubble';
 import { ThreadSkeleton } from './ThreadSkeleton';
@@ -458,7 +458,7 @@ export const GemieThread = memo(function GemieThread({
         {newStretch || dayLabel !== undefined || firstUnread ? (
           <View style={threadReadingColumn}>
             {newStretch ? <Divider spacing={16}>{t('chat.newStretch')}</Divider> : null}
-            {dayLabel === undefined ? null : <ChatDateHeader label={dayLabel} placement="inline" />}
+            {dayLabel === undefined ? null : <ThreadDateStamp label={dayLabel} />}
             {firstUnread ? <UnreadSeparator label={t('chat.newMessages')} /> : null}
           </View>
         ) : null}
