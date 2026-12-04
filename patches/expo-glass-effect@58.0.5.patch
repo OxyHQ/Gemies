@@ -1,0 +1,101 @@
+diff --git a/ios/GlassView.swift b/ios/GlassView.swift
+index 862c16a9231450de940024abb051a1d90e1e8eeb..259899637c030d705204b723b92f67bbf92705b0 100644
+--- a/ios/GlassView.swift
++++ b/ios/GlassView.swift
+@@ -10,7 +10,9 @@ public final class GlassView: ExpoView {
+   // Glass effect does not work sometimes if view has not been laid out yet
+   // https://github.com/expo/expo/issues/41024#issuecomment-3867466289
+   private var isMounted = false
+-  private var visibilityLink: CADisplayLink?
++  private var visibilityObservers: [NSKeyValueObservation] = []
++  private var visibilityBlockers: [ObjectIdentifier] = []
++  private var visibilityPath: [ObjectIdentifier] = []
+ 
+   private var glassStyle: GlassStyle?
+   private var glassTintColor: UIColor?
+@@ -95,28 +97,51 @@ public final class GlassView: ExpoView {
+   }
+ 
+   private func waitForVisibility() {
+-    guard visibilityLink == nil else {
+-      return
++    guard window != nil else { return }
++    var blockers: [CALayer] = []
++    var ancestor: UIView? = self
++    while let view = ancestor {
++      if view.isHidden || view.alpha < 1 {
++        blockers.append(view.layer)
++      }
++      ancestor = view.superview
+     }
+-    let link = CADisplayLink(target: WeakDisplayLinkProxy(self), selector: #selector(WeakDisplayLinkProxy.tick))
+-    link.add(to: .main, forMode: .common)
+-    visibilityLink = link
+-  }
+-
+-  fileprivate func onVisibilityTick() {
+-    if isEffectRenderable {
+-      // UIGlassEffect must be created in layoutSubviews
+-      setNeedsLayout()
++    guard let outermostBlocker = blockers.last else { return }
++
++    // React Native can move the subtree to a new parent in the same window.
++    // Observe only the hierarchy that can move us out of a blocking ancestor.
++    var parents: [CALayer] = []
++    var child = layer
++    while child !== outermostBlocker, let parent = child.superlayer {
++      parents.append(parent)
++      child = parent
++    }
++    let identities = blockers.map(ObjectIdentifier.init)
++    let path = parents.map(ObjectIdentifier.init)
++    guard identities != visibilityBlockers || path != visibilityPath else { return }
++    visibilityBlockers = identities
++    visibilityPath = path
++    visibilityObservers = blockers.flatMap { blocker in
++      [
++        blocker.observe(\.opacity) { [weak self] _, _ in self?.setNeedsLayout() },
++        blocker.observe(\.isHidden) { [weak self] _, _ in self?.setNeedsLayout() },
++      ]
++    }
++    child = layer
++    for parent in parents {
++      visibilityObservers.append(parent.observe(\.sublayers) { [weak self, weak child] parent, _ in
++        if let child, parent.sublayers?.contains(where: { $0 === child }) != true {
++          self?.setNeedsLayout()
++        }
++      })
++      child = parent
+     }
+   }
+ 
+   private func stopWaitingForVisibility() {
+-    visibilityLink?.invalidate()
+-    visibilityLink = nil
+-  }
+-
+-  deinit {
+-    visibilityLink?.invalidate()
++    visibilityObservers.removeAll()
++    visibilityBlockers.removeAll()
++    visibilityPath.removeAll()
+   }
+ 
+   func updateBorderRadius() {
+@@ -346,16 +371,3 @@ public final class GlassView: ExpoView {
+     childComponentView.removeFromSuperview()
+   }
+ }
+-
+-// Use a weak proxy so CADisplayLink does not retain the view
+-private final class WeakDisplayLinkProxy: NSObject {
+-  private weak var view: GlassView?
+-
+-  init(_ view: GlassView) {
+-    self.view = view
+-  }
+-
+-  @objc func tick() {
+-    view?.onVisibilityTick()
+-  }
+-}
