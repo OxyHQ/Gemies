@@ -79,8 +79,6 @@ public final class Preferences {
   @ObservationIgnored private var deviceLocale: String = Locale.current.identifier
 
   init() {
-    // The DOM build registers no string catalogs (Android registers the package's own); see WebCatalogs.bloom.
-    registerWebCatalogs()
     let savedAppearance = readPreference("appearance")
     if let value = savedAppearance, AppearanceMode(rawValue: value) != none { appearance = value }
     let savedAccent = readPreference("accent")

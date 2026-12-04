@@ -1,0 +1,13 @@
+// The gemie a person chose as their default, kept on the device by account (the React Native app keeps
+// it in Oxy's app data, which the native session does not reach yet: docs/native-migration.md). None
+// means they chose none, so the first they created is the default.
+
+let defaultGemieStore = KeyValueStore(name: "gemies.default-gemie")
+
+public func savedDefaultGemie(_ account: String) -> String? {
+  defaultGemieStore.string("default.\(account)")
+}
+
+public func saveDefaultGemie(_ id: String, _ account: String) {
+  defaultGemieStore.set(id, for: "default.\(account)")
+}

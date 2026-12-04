@@ -83,21 +83,18 @@ let package = Package(
     .module("Alia", dependencies: ["AliaKit", "Chat", "ChatKit", "ChatRows", "Session", "Settings"]),
     .module("ActivityKit"),
     .module("Activity", dependencies: ["ActivityKit", "Session", "Settings"]),
-    .module("CatalogKit"),
-    .module("Catalog", dependencies: ["CatalogKit", "Session", "Settings"]),
+    .module("CatalogKit", dependencies: ["Api"]),
+    .module("Catalog", dependencies: ["CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),
-    // kept in the app's own storage. No network and no session.
-    //
-    // `nativeExclude`: the DOM build keeps the settings in memory (`PreferenceStorage.bloom`: Bloom's
-    // DOM renderer cannot link `KeyValueStore` yet) and the Compose build in the app's storage
-    // (`PreferenceStorage.native.bloom`, which replaces it there); the page is the web's root view,
-    // and the app draws the content inside its own navigation.
-    .module("Settings", nativeExclude: ["PreferenceStorage.bloom", "GeneralSettingsPage.bloom"]),
+    // kept in the app's own storage (`KeyValueStore`: SQLite on Android, localStorage on the web). No
+    // network and no session. `nativeExclude`: the page is the web's root view; the app draws the content
+    // inside its own navigation.
+    .module("Settings", nativeExclude: ["GeneralSettingsPage.bloom"]),
     .tests("SettingsTests", dependencies: ["Settings"]),
     .tests("ApiTests", dependencies: ["Api"]),
     .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
     .tests("AliaTests", dependencies: ["AliaKit", "Session"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
-    .tests("CatalogTests", dependencies: ["CatalogKit", "Session"]),
+    .tests("CatalogTests", dependencies: ["CatalogKit", "Api", "Session"]),
   ]
 )

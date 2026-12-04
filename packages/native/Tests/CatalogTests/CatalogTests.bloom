@@ -1,43 +1,62 @@
+import Api
 import CatalogKit
 import Session
 
-// FIXTURE data: invented gemies to exercise the grouping. Never shown by the app.
-let fixtureGemies: [Gemie] = [
-  Gemie(
-    id: "1",
-    name: "Fixture Alia",
-    handle: "fixture-alia",
-    tagline: "t",
-    origin: .official,
-    isDefault: true,
-  ),
-  Gemie(id: "2", name: "Fixture Mine", handle: "fixture-mine", tagline: "t", origin: .mine),
-  Gemie(id: "3", name: "Fixture Codea", handle: "fixture-codea", tagline: "t", origin: .official),
+// FIXTURE data: invented gemies to exercise the filters and the default. Never shown by the app.
+func fixtureAgent(_ id: String, _ name: String, _ category: String, _ created: String) -> ApiAgent {
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"handle\":\"\(id)bot\",\"tagline\":\"FIXTURE about \(name)\",\"category\":\"\(category)\",\"createdAt\":\"\(created)\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+let fixtureAgents: [ApiAgent] = [
+  fixtureAgent("b", "Beta", "Research", "2026-12-02T00:00:00.000Z"),
+  fixtureAgent("a", "Alfa", "Developer", "2026-12-01T00:00:00.000Z"),
+  fixtureAgent("c", "Gamma", "Research", "2026-12-01T00:00:00.000Z"),
 ]
 
-test("the app starts signed out, with an empty catalogue") {
+test("the catalogue starts loading, with nothing in it, and the person has no gemies of their own") {
   let store = CatalogStore.shared
-  #expect(store.state == CatalogState.signedOut)
-  #expect(store.gemies.count == 0)
+  #expect(store.state == CatalogState.loading)
+  #expect(store.agents.count == 0)
+  #expect(store.mine.count == 0)
+  #expect(CATALOG_FIXTURES == false)
   #expect(Session.shared.signedIn == false)
 }
 
-test("gemies group by origin in the order they came") {
-  let official = gemiesOf(.official, fixtureGemies)
-  #expect(official.count == 2)
-  #expect(official[0].id == "1")
-  #expect(official[1].id == "3")
-  #expect(gemiesOf(.mine, fixtureGemies).count == 1)
-  #expect(gemiesOf(.community, fixtureGemies).count == 0)
+test("categories keep the order they first appear in, each once") {
+  let categories = categoriesOf(fixtureAgents)
+  #expect(categories.count == 2)
+  #expect(categories[0] == "Research")
+  #expect(categories[1] == "Developer")
 }
 
-test("a gemie decodes with its defaults for what the wire leaves out") {
-  let json = "{\"id\":\"7\",\"name\":\"Fixture\",\"origin\":\"community\"}"
-  do {
-    let gemie = try JSON.decode(Gemie.self, from: json)
-    #expect(gemie.id == "7")
-    #expect(gemie.origin == GemieOrigin.community)
-    #expect(gemie.isDefault == false)
-    #expect(gemie.avatar == none)
-  } catch { #expect(false) }
+test("a category and a search narrow the list, ignoring case") {
+  #expect(filterAgents(fixtureAgents, category: "Research", query: "").count == 2)
+  #expect(filterAgents(fixtureAgents, category: none, query: "ALF").count == 1)
+  #expect(filterAgents(fixtureAgents, category: "Developer", query: "beta").count == 0)
+  #expect(filterAgents(fixtureAgents, category: none, query: "  ").count == 3)
+}
+
+test("the default gemie is the chosen one, else the first created, the lower id on a tie") {
+  #expect(defaultGemie(fixtureAgents, "b")?.id == "b")
+  #expect(defaultGemie(fixtureAgents, none)?.id == "a")
+  #expect(defaultGemie(fixtureAgents, "gone")?.id == "a")
+  #expect(defaultGemie([], none) == none)
+}
+
+test("loading an empty catalogue says it is empty, and one with gemies is ready") {
+  let store = CatalogStore()
+  store.load([])
+  #expect(store.state == CatalogState.empty)
+  store.load(fixtureAgents)
+  #expect(store.state == CatalogState.ready)
+  store.setCategory("Research")
+  #expect(store.visible.count == 2)
+  store.setQuery("gamma")
+  #expect(store.visible.count == 1)
+}
+
+test("a name falls back to the handle") {
+  let nameless = try JSON.decode(ApiAgent.self, from: "{\"id\":\"z\",\"handle\":\"zeta\"}")
+  #expect(agentName(nameless) == "zeta")
 }

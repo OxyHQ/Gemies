@@ -10,24 +10,23 @@ import Chat
 import Session
 import Settings
 
-/// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens
-/// it here (`/settings`), and `href` writes the same paths. The first case is the root.
+/// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens it
+/// here (`/c/<id>`, `/gemies`, `/agents/<id>`, `/settings/<page>`, `/notifications`, `/skills`,
+/// `/subscribe`, `/shared/<token>`), and `href` writes the same paths. The first case is the root `/`.
 public enum Route: Routable {
   case alia
   case gemies
-  case activity
-  case settings
+  case notifications
+  /// `/settings`, or `/settings/<page>`.
+  case settings(page: String?)
+  /// The catalogue (`/agents`) or one gemie of it (`/agents/<id>`).
+  case agents(id: String?)
+  /// A conversation.
+  case c(id: String)
+  case shared(token: String)
   // Places whose native screens are still to come: each is `ComingScreen` over its page on the web.
-  case chat(id: String?)
   case skills
   case subscribe
-  case shared(token: String)
-}
-
-/// A chat's page on the web: `/c/<id>`, or the app's start for a new one.
-func chatPath(_ id: String?) -> String {
-  if let id = id { return "/c/\(id)" }
-  return "/"
 }
 
 public struct App: View {
@@ -40,31 +39,45 @@ public struct App: View {
       tabs: [
         Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
         Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
-        Tab(route: Route.activity, title: text.tabActivity, icon: "notification3"),
+        Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
       ],
     ) {
       route in
       switch route {
       case .alia:
-        AliaScreen(onSettings: { push(Route.settings) })
+        AliaScreen(onSettings: { push(Route.settings(page: none)) })
       case .gemies:
-        CatalogScreen(onSettings: { push(Route.settings) })
-      case .activity:
-        ActivityScreen(onSettings: { push(Route.settings) })
-      case .settings:
-        GeneralSettingsScreen()
-      case let .chat(id):
-        if let conversation = id {
-          ChatScreen(conversationId: conversation)
+        GemiesScreen(
+          onSettings: { push(Route.settings(page: none)) },
+          onCatalogue: { push(Route.agents(id: none)) },
+          onOpen: { id in push(Route.agents(id: id)) },
+        )
+      case .notifications:
+        ActivityScreen(onSettings: { push(Route.settings(page: none)) })
+      case let .settings(page):
+        if let name = page {
+          if name == "general" {
+            GeneralSettingsScreen()
+          } else {
+            SettingsPageScreen(page: name)
+          }
         } else {
-          ComingScreen(title: text.comingTitle, path: chatPath(id))
+          SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
         }
+      case let .agents(id):
+        if let gemie = id {
+          AgentDetailScreen(id: gemie)
+        } else {
+          CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
+        }
+      case let .c(id):
+        ChatScreen(conversationId: id)
+      case let .shared(token):
+        SharedScreen(token: token)
       case .skills:
         ComingScreen(title: "Skills", path: "/skills")
       case .subscribe:
         ComingScreen(title: "Gemies Pro", path: "/subscribe")
-      case let .shared(token):
-        SharedScreen(token: token)
       }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
@@ -73,5 +86,7 @@ public struct App: View {
     // is also what sets the system bars' icons for the scheme (`none` follows the device).
     .colorPreset(prefs.colorPreset)
     .colorScope(prefs.colorScope)
+    // Whether presses vibrate is the person's setting, declared for the whole app.
+    .haptics(prefs.haptics)
   }
 }

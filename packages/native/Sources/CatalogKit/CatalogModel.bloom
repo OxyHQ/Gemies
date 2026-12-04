@@ -1,0 +1,64 @@
+// The catalogue of gemies (`GET /agents`, public) and the person's own (`GET /agents/me`): what the
+// screens group, filter and pick the default from. Pure; the shapes are `Api`'s.
+
+import Api
+
+/// What the catalogue is showing; never "loading" for ever and never invented.
+public enum CatalogState: String {
+  case loading
+  case empty
+  case ready
+  /// The catalogue could not be read (the network failed or the API refused).
+  case failed
+}
+
+/// The name a gemie is shown by: its name, else its handle.
+public func agentName(_ agent: ApiAgent) -> String {
+  agent.name ?? agent.handle ?? ""
+}
+
+/// The categories of the gemies, each once, in the order they first appear.
+public func categoriesOf(_ agents: [ApiAgent]) -> [String] {
+  var out: [String] = []
+  for agent in agents {
+    if let category = agent.category {
+      if !category.isEmpty && !out.contains(category) { out.append(category) }
+    }
+  }
+  return out
+}
+
+/// The gemies of one category (`none`: all) whose name, handle or tagline holds `query` (ignoring case).
+public func filterAgents(_ agents: [ApiAgent], category: String?, query: String) -> [ApiAgent] {
+  let needle = query.trimmed().lowercased()
+  var out: [ApiAgent] = []
+  for agent in agents {
+    if let wanted = category {
+      if agent.category != wanted { continue }
+    }
+    if !needle.isEmpty {
+      let haystack = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "")".lowercased()
+      if !haystack.contains(needle) { continue }
+    }
+    out.append(agent)
+  }
+  return out
+}
+
+/// The person's default gemie, the one the middle tab opens: the one they chose if it is still one of theirs,
+/// else the first they created (the earliest `createdAt`, the lower id on a tie), as the React Native app's
+/// `defaultGemie` (`features/agents/model/default-gemie.ts`) decides it.
+public func defaultGemie(_ mine: [ApiAgent], _ preference: String?) -> ApiAgent? {
+  var first: ApiAgent? = none
+  for agent in mine {
+    if agent.id == preference { return agent }
+    guard let held = first else {
+      first = agent
+      continue
+    }
+    let a = agent.createdAt ?? ""
+    let b = held.createdAt ?? ""
+    if a < b || (a == b && agent.id < held.id) { first = agent }
+  }
+  return first
+}

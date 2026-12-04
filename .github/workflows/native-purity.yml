@@ -54,8 +54,6 @@ jobs:
           if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
       - name: The version in About is the manifest's
         run: packages/native/scripts/check-version.sh
-      - name: The web catalogs are current
-        run: packages/native/scripts/gen-web-catalogs.sh --check
       - name: The gate passes and fails what it should (synthetic archives)
         run: scripts/test-check-apk-purity.sh
       - name: An artifact given by hand

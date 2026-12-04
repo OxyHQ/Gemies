@@ -1,6 +1,5 @@
-// Where the preferences are kept between launches on Android: the app's own storage
-// (`KeyValueStore`, SQLite). `PreferenceStorage.bloom` is the default (the DOM build's, kept for
-// the life of the page); this file replaces it on the native platforms.
+// Where the preferences are kept between launches: the app's own storage (`KeyValueStore`: SQLite on
+// Android, localStorage on the web).
 
 let preferencesStore = KeyValueStore(name: "gemies.preferences")
 

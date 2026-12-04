@@ -1,0 +1,104 @@
+// The settings menu and the pages that are not General. The menu is the app's structure
+// (`Settings/SettingsNavigation`): with no session only General; with one, every group. Its top toolbar is
+// the system's: Back as a round button, the title, and a search capsule that narrows the entries. A page
+// the native app does not draw yet says so and offers the same page on gemies.ai; nothing is invented.
+
+import Session
+import Settings
+
+let SETTINGS_COLUMN = 640.0
+
+struct SettingsIndexText {
+  let title: String
+  let search: String
+  let noResults: String
+}
+
+func settingsIndexText(_ locale: String) -> SettingsIndexText {
+  SettingsIndexText(
+    title: String(localized: "settings.index.title", locale: locale),
+    search: String(localized: "settings.search", locale: locale),
+    noResults: String(localized: "settings.noResults", locale: locale),
+  )
+}
+
+/// The menu (`/settings`).
+public struct SettingsIndexScreen: View {
+  let onOpen: (String) -> Void
+  @State private var query: String = ""
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  public var body: some View {
+    let text = settingsIndexText(prefs.locale)
+    let groups = searchSettings(settingsNavigation(session.signedIn, prefs.locale), query)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(spacing: .lg) {
+          if query.isEmpty { AccountSection() }
+          if groups.count == 0 {
+            EmptyState(text.noResults).icon(.search)
+          }
+          for group in groups {
+            SettingsSection(group.title) {
+              GroupedSection {
+                for item in group.entries {
+                  GroupedSectionItem(item.label).chevron(true).onPress { onOpen(item.page.rawValue) }
+                }
+              }
+              .separator(.line)
+            }
+          }
+        }
+        .frame(maxWidth: SETTINGS_COLUMN)
+        .padding(.horizontal, .md)
+        .padding(.vertical, .lg)
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(TopToolbar(text.title).search(Search($query).collapsible().placeholder(text.search)))
+  }
+}
+
+struct SettingsPageText {
+  let signedOut: String
+  let later: String
+  let openWeb: String
+  let signIn: String
+}
+
+func settingsPageText(_ locale: String) -> SettingsPageText {
+  SettingsPageText(
+    signedOut: String(localized: "settings.page.signedOut", locale: locale),
+    later: String(localized: "settings.page.later", locale: locale),
+    openWeb: String(localized: "settings.page.openWeb", locale: locale),
+    signIn: String(localized: "account.signIn.title", locale: locale),
+  )
+}
+
+/// A page of the menu other than General (`/settings/<page>`).
+public struct SettingsPageScreen: View {
+  let page: String
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  public var body: some View {
+    let text = settingsPageText(prefs.locale)
+    let title = settingsPage(page).flatMap { p in settingsPageTitle(p, prefs.locale) } ?? page
+    ScrollView {
+      if session.signedIn {
+        EmptyState(title)
+        .icon(.settings)
+        .description(text.later)
+        .action(Button(text.openWeb).onPress { if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) } })
+      } else {
+        EmptyState(title)
+        .icon(.lock)
+        .description(text.signedOut)
+        .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+      }
+    }
+    .title(title)
+  }
+}

@@ -3,29 +3,45 @@ import CatalogKit
 struct CatalogText {
   let title: String
   let subtitle: String
-  let official: String
-  let mine: String
-  let community: String
+  let search: String
+  let all: String
   let emptyTitle: String
   let emptyMessage: String
-  let signedOutTitle: String
-  let signedOutMessage: String
-  let signedOutAction: String
+  let failedTitle: String
+  let failedMessage: String
   let defaultBadge: String
+  let catalogue: String
+  let detailTitle: String
+  let makeDefault: String
+  let isDefault: String
+  let signInToChat: String
+  let notFoundTitle: String
+  let notFoundMessage: String
+  let chats: String
+  let placeholder: String
+  let sendUnavailable: String
 }
 
 func catalogText(_ locale: String) -> CatalogText {
   CatalogText(
     title: String(localized: "gemies.title", locale: locale),
     subtitle: String(localized: "gemies.subtitle", locale: locale),
-    official: String(localized: "gemies.section.official", locale: locale),
-    mine: String(localized: "gemies.section.mine", locale: locale),
-    community: String(localized: "gemies.section.community", locale: locale),
+    search: String(localized: "gemies.search", locale: locale),
+    all: String(localized: "gemies.all", locale: locale),
     emptyTitle: String(localized: "gemies.empty.title", locale: locale),
     emptyMessage: String(localized: "gemies.empty.message", locale: locale),
-    signedOutTitle: String(localized: "gemies.signedOut.title", locale: locale),
-    signedOutMessage: String(localized: "gemies.signedOut.message", locale: locale),
-    signedOutAction: String(localized: "gemies.signedOut.action", locale: locale),
+    failedTitle: String(localized: "gemies.failed.title", locale: locale),
+    failedMessage: String(localized: "gemies.failed.message", locale: locale),
     defaultBadge: String(localized: "gemies.default", locale: locale),
+    catalogue: String(localized: "gemies.catalogue", locale: locale),
+    detailTitle: String(localized: "gemies.detail.title", locale: locale),
+    makeDefault: String(localized: "gemies.detail.makeDefault", locale: locale),
+    isDefault: String(localized: "gemies.detail.isDefault", locale: locale),
+    signInToChat: String(localized: "gemies.detail.signInToChat", locale: locale),
+    notFoundTitle: String(localized: "gemies.notFound.title", locale: locale),
+    notFoundMessage: String(localized: "gemies.notFound.message", locale: locale),
+    chats: String(localized: "gemies.detail.chats", locale: locale),
+    placeholder: String(localized: "gemies.composer.placeholder", locale: locale),
+    sendUnavailable: String(localized: "chat.sendUnavailable", locale: locale),
   )
 }

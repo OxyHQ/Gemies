@@ -57,14 +57,11 @@ public struct AliaScreen: View {
         .padding(.horizontal, .md)
         .frame(maxWidth: ALIA_COLUMN)
       }
-      ChatComposer(
-        draft: $draft,
-        placeholder: text.placeholder,
-        voice: text.voice,
-        send: text.send,
-        onSend: { send() },
-      )
+      ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in send() }, maxLines: 4 })
+      .padding(.horizontal, .md)
+      .frame(maxWidth: ALIA_COLUMN)
     }
+    .frame(width: .full)
   }
 
   func greeting(_ text: AliaText, _ part: DayPart) -> some View {

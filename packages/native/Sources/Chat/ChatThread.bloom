@@ -8,8 +8,6 @@ import ChatTranscript
 import Settings
 
 let CHAT_COLUMN = 640.0
-let CHAT_STICKER = 72.0
-let CHAT_AVATAR = 32.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
@@ -49,65 +47,45 @@ struct ChatLine: View {
 }
 
 /// The thread's lines, opening at the newest. It is the screen's root (a list inside another scroller
-/// has no height to measure), so what goes above the lines, the screen's own title row, is its
-/// `headerContent`; `onSettings` none leaves it out.
+/// has no height to measure). A tab's title and its round buttons are the screen's top toolbar, pinned over
+/// the lines (as a header of the list they would scroll away, the list opening at its end); `onSettings`
+/// none leaves the toolbar out.
 public struct ChatThread: View {
   let rows: [ChatRow]
   var title: String = ""
   var onSettings: (() -> Void)? = none
+  /// A second round button before Settings (the middle tab's: browse the gemies); none leaves it out.
+  var secondLabel: String = ""
+  var onSecond: (() -> Void)? = none
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
 
   public var body: some View {
     VirtualList(rows, { row in ChatLine(row: row.item) })
     .scrollPosition(id: $current)
-    .headerContent(ChatTitleRow(title: title, onSettings: onSettings))
     .footerContent(VStack(spacing: .none) {}.frame(height: CHAT_SKELETON_LINE))
     .task { current = lastRowId(rows) }
+    .topToolbar(
+      TopToolbar(title).toolbar(
+        ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onSettings: onSettings),
+      ),
+    )
   }
 }
 
-/// The title of a tab's thread, with the round button that opens Settings.
-struct ChatTitleRow: View {
-  let title: String
+/// The round buttons at the end of a tab's toolbar: a second one when the tab has it, and Settings.
+struct ChatToolbarButtons: View {
+  let secondLabel: String
+  let onSecond: (() -> Void)?
   let onSettings: (() -> Void)?
 
   var body: some View {
-    if let open = onSettings {
-      HStack(alignment: .center, spacing: .md) {
-        Text(title).font(.title1).weight(.bold).grow()
-        SettingsButton(action: open)
+    HStack(spacing: .sm) {
+      if let second = onSecond {
+        Button(Icon(.group)).shape(.circle).style(.subtle).tint(.neutral).label(secondLabel).onPress { second() }
       }
-      .padding(.horizontal, .md)
-      .padding(.top, .lg)
-      .padding(.bottom, .sm)
+      if let open = onSettings { SettingsButton(action: open) }
     }
-  }
-}
-
-/// A state with nothing in it: its mark, title and text, and perhaps one action.
-struct ChatMessageCard: View {
-  let icon: String
-  let title: String
-  let message: String
-  let action: String?
-  let onAction: () -> Void
-
-  var body: some View {
-    VStack(alignment: .center, spacing: .lg) {
-      ZStack { Icon(icon).size(.xl).foregroundStyle(.muted) }
-      .frame(width: CHAT_STICKER, height: CHAT_STICKER)
-      .background(.mutedFill)
-      .corner(.full)
-      VStack(alignment: .center, spacing: .xs) {
-        Text(title).font(.headline).weight(.semibold).textAlign(.center)
-        Text(message).foregroundStyle(.muted).textAlign(.center)
-      }
-      .padding(.horizontal, .lg)
-      if let label = action { Button(label).onPress { onAction() } }
-    }
-    .frame(width: .full)
-    .padding(.vertical, "4xl")
   }
 }
 
@@ -117,23 +95,16 @@ struct ChatSkeleton: View {
     VStack(spacing: .md) {
       for i in [0, 1, 2, 3] {
         VStack(alignment: i % 2 == 0 ? .leading : .trailing, spacing: .sm) {
-          VStack(spacing: .none) {}
-          .frame(
-            width: i % 2 == 0 ? CHAT_SKELETON_LONG : CHAT_SKELETON_SHORT,
-            height: CHAT_SKELETON_LINE,
-          )
-          .background(.mutedFill)
-          .corner(.sm)
-          VStack(spacing: .none) {}
-          .frame(width: CHAT_SKELETON_SHORT, height: CHAT_SKELETON_LINE)
-          .background(.mutedFill)
-          .corner(.sm)
+          SkeletonGroup(
+            Skeleton("text").frame(width: i % 2 == 0 ? CHAT_SKELETON_LONG : CHAT_SKELETON_SHORT),
+            Skeleton("text").frame(width: CHAT_SKELETON_SHORT),
+          ).label("Loading")
         }
         .frame(width: .full)
         .padding(.horizontal, .md)
       }
     }
+    .frame(maxWidth: CHAT_COLUMN)
     .padding(.top, .lg)
-    .label("Loading")
   }
 }

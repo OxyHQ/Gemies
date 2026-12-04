@@ -1,0 +1,33 @@
+import Api
+
+@Observable
+public final class CatalogStore {
+  /// The app's one store.
+  public static let shared = CatalogStore()
+
+  public private(set) var state: CatalogState = initialCatalogState()
+  public private(set) var agents: [ApiAgent] = initialCatalogAgents()
+  /// The person's own gemies (none without a session).
+  public private(set) var mine: [ApiAgent] = initialMyAgents()
+  /// The chosen category, or none for all.
+  public private(set) var category: String? = none
+  public private(set) var query: String = ""
+
+  public init() {}
+
+  public func show(_ next: CatalogState) { state = next }
+
+  public func load(_ loaded: [ApiAgent]) {
+    agents = loaded
+    state = loaded.count == 0 ? .empty : .ready
+  }
+
+  public func loadMine(_ loaded: [ApiAgent]) { mine = loaded }
+
+  public func setCategory(_ next: String?) { category = next }
+
+  public func setQuery(_ next: String) { query = next }
+
+  /// What the catalogue lists now: the category and the search applied.
+  public var visible: [ApiAgent] { filterAgents(agents, category: category, query: query) }
+}

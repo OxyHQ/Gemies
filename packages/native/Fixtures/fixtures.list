@@ -2,5 +2,4 @@
 ActivitySource.fixture.bloom Sources/ActivityKit/ActivitySource.bloom
 ActivityDebugBar.fixture.bloom Sources/Activity/ActivityDebugBar.bloom
 CatalogSource.fixture.bloom Sources/CatalogKit/CatalogSource.bloom
-CatalogDebugBar.fixture.bloom Sources/Catalog/CatalogDebugBar.bloom
 ChatSource.fixture.bloom Sources/ChatKit/ChatSource.bloom

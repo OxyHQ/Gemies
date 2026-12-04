@@ -4,6 +4,8 @@
 public final class ChatStore {
   /// The Alia tab's conversation.
   public static let alia = ChatStore()
+  /// The middle tab's: the thread with the default gemie.
+  public static let gemie = ChatStore()
 
   public private(set) var state: ChatState = initialChatState()
   public private(set) var messages: [ChatMessage] = initialChatMessages()

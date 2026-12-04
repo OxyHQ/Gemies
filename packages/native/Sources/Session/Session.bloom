@@ -61,6 +61,14 @@ public final class Session {
     return false
   }
 
+  /// The signed-in account's id, or none.
+  public var accountId: String? {
+    if case let .signedIn(id) = phase {
+      return id
+    }
+    return none
+  }
+
   /// The boot has decided nobody is.
   public var isSignedOut: Bool {
     phase == .signedOut

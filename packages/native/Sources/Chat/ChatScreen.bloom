@@ -99,50 +99,27 @@ struct ChatBody: View {
       ChatThread(rows: chatRows(messages, prefs.locale))
     } else {
       ScrollView {
-        VStack(alignment: .center, spacing: .none) {
-          if state == .loading {
-            ChatSkeleton().frame(maxWidth: CHAT_COLUMN)
-          } else if state == .signedOut {
-            ChatMessageCard(
-              icon: "lock",
-              title: text.signedOutTitle,
-              message: text.signedOutMessage,
-              action: text.signedOutAction,
-              onAction: { onSignIn() },
-            )
-          } else if state == .empty {
-            ChatMessageCard(
-              icon: "sparkling",
-              title: text.emptyTitle,
-              message: text.emptyMessage,
-              action: none,
-              onAction: {},
-            )
-          } else if missing {
-            ChatMessageCard(
-              icon: "link",
-              title: text.notFoundTitle,
-              message: text.notFoundMessage,
-              action: none,
-              onAction: {},
-            )
-          } else {
-            ChatMessageCard(
-              icon: "alert",
-              title: text.failedTitle,
-              message: text.failedMessage,
-              action: none,
-              onAction: {},
-            )
-          }
+        if state == .loading {
+          ChatSkeleton()
+        } else if state == .signedOut {
+          EmptyState(text.signedOutTitle)
+          .icon(.lock)
+          .description(text.signedOutMessage)
+          .action(Button(text.signedOutAction).onPress { onSignIn() })
+        } else if state == .empty {
+          EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
+        } else if missing {
+          EmptyState(text.notFoundTitle).icon(.link).description(text.notFoundMessage)
+        } else {
+          EmptyState(text.failedTitle).icon(.alert).description(text.failedMessage)
         }
-        .frame(width: .full)
       }
     }
   }
 }
 
-/// The composer, with the line that says why nothing was sent over it.
+/// The composer, with the line that says why nothing was sent over it. Bloom's `ChatComposer`: the field
+/// and the send button of one geometry, growing to four lines.
 public struct ChatComposerBar: View {
   @Binding var draft: String
   let notice: String?
@@ -152,19 +129,12 @@ public struct ChatComposerBar: View {
   public var body: some View {
     VStack(alignment: .center, spacing: .none) {
       if let line = notice {
-        Text(line)
-        .font(.sm)
-        .foregroundStyle(.muted)
-        .padding(.horizontal, .md)
-        .frame(maxWidth: COMPOSER_COLUMN)
+        Text(line).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md).frame(maxWidth: CHAT_COLUMN)
       }
-      ChatComposer(
-        draft: $draft,
-        placeholder: text.placeholder,
-        voice: text.voice,
-        send: text.send,
-        onSend: onSend,
-      )
+      ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in onSend() }, maxLines: 4 })
+      .padding(.horizontal, .md)
+      .frame(maxWidth: CHAT_COLUMN)
     }
+    .frame(width: .full)
   }
 }

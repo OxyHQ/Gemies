@@ -5,22 +5,18 @@
 #
 #   packages/native/scripts/build-web.sh
 #
-# Needs `bloom` on PATH and bun (Bloom bundles with it). The bundle imports
-# `@oxy.so/bloom-language/text` and Bloom's DOM build does not write that module into `.bloom/std`
-# (docs/native-migration.md, "Huecos de Bloom", gap 5): it resolves from a `node_modules` above
-# this package. Inside the Gemies checkout that is the monorepo's own; in an isolated copy of the
-# package the build stops at `Could not resolve: "@oxy.so/bloom-language/text"`. This script does
-# nothing about it (no link, no install).
+# Needs `bloom` on PATH and bun (Bloom bundles with it). With Bloom 46cc1c97b the DOM build needs no
+# `node_modules` (it writes the text helpers itself), keeps the settings in `localStorage` and registers
+# the string catalogs, so there is no link, no install and no generated catalog here.
 #
 # The page is `Settings/GeneralSettingsPage`: the Android app draws the same `GeneralSettings`
-# inside a NavigationStack, which the DOM renderer does not draw yet (gap 4).
+# inside a NavigationStack; the whole app does not build for the DOM yet (docs/native-migration.md, gap 21).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$here"
 command -v bloom >/dev/null || { echo "build-web: bloom is not on PATH" >&2; exit 2; }
 
-"$here/scripts/gen-web-catalogs.sh" --check
 bloom build web --renderer dom --release --view Settings/GeneralSettingsPage
 
 dist="$here/.bloom/dist/web"

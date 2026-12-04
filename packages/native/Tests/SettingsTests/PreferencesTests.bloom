@@ -28,11 +28,12 @@ test("a value the app does not offer is refused") {
   #expect(prefs.language != "fr")
 }
 
-test("the chosen language is the one the strings are written in") {
+// The strings themselves are not asserted: `bloom test` does not register Resources/Localizable (a key
+// reads as its key there), so only the language the app would look them up in is.
+test("the chosen language is the one the strings are looked up in") {
   let prefs = Preferences.shared
   prefs.setLanguage("es")
   #expect(prefs.locale == "es")
-  #expect(generalSettingsTitle(prefs.locale) == "General")
 }
 
 test("About names the version and the web app") {

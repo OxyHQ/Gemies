@@ -1,0 +1,345 @@
+// The gemies: the middle tab, the catalogue it opens, and one gemie's page.
+//
+// The middle tab opens the chat of the person's default gemie (the one they chose, else the first they
+// created); without a session, or with no gemies of their own, it is the public catalogue. The catalogue
+// is public (`GET /agents`), so it needs no session; the person's own gemies and their conversation come
+// with one. Nothing is invented: when the API cannot be read the screen says so.
+
+import Api
+import CatalogKit
+import Chat
+import ChatKit
+import ChatRows
+import Session
+import Settings
+
+let CAT_AVATAR = 48.0
+let CAT_AVATAR_LARGE = 88.0
+let CAT_COLUMN = 640.0
+
+/// The first page of the public catalogue into the store.
+func loadCatalogue() async {
+  let store = CatalogStore.shared
+  if store.state == .ready { return }
+  store.show(.loading)
+  do {
+    let page = try await GemiesAPI().agents(limit: 100)
+    store.load(page.agents)
+  } catch {
+    store.show(.failed)
+  }
+}
+
+/// The person's own gemies, the default among them and its conversation, into the stores.
+func loadDefaultGemie() async {
+  let session = Session.shared
+  guard let account = session.accountId else { return }
+  do {
+    let page = try await session.api().myAgents()
+    let store = CatalogStore.shared
+    store.loadMine(page.agents)
+    guard let gemie = defaultGemie(page.agents, savedDefaultGemie(account)) else { return }
+    let list = try await session.api().conversations(agent: gemie.id, limit: 1)
+    if let latest = list.conversations.first {
+      let conversation = try await session.api().conversation(latest.id)
+      ChatStore.gemie.load(chatMessages(conversation))
+    } else {
+      ChatStore.gemie.load([])
+    }
+  } catch {
+    ChatStore.gemie.show(.failed)
+  }
+}
+
+/// The middle tab: its content, and the reads that fill it when a session appears.
+public struct GemiesScreen: View {
+  let onSettings: () -> Void
+  let onCatalogue: () -> Void
+  let onOpen: (String) -> Void
+  private let session = Session.shared
+
+  public var body: some View {
+    GemiesContent(onSettings: onSettings, onCatalogue: onCatalogue, onOpen: onOpen)
+    .task(id: session.signedIn) {
+      await loadCatalogue()
+      await loadDefaultGemie()
+    }
+  }
+}
+
+struct GemiesContent: View {
+  let onSettings: () -> Void
+  let onCatalogue: () -> Void
+  let onOpen: (String) -> Void
+  @State private var draft: String = ""
+  @State private var notice: String? = none
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+  private let chat = ChatStore.gemie
+  private let session = Session.shared
+
+  func send() {
+    if draft.count == 0 { return }
+    notice = catalogText(prefs.locale).sendUnavailable
+  }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    if let gemie = defaultGemie(store.mine, session.accountId.flatMap { id in savedDefaultGemie(id) }) {
+      ChatThread(
+        rows: chatRows(chat.messages, prefs.locale),
+        title: agentName(gemie),
+        onSettings: onSettings,
+        secondLabel: text.catalogue,
+        onSecond: onCatalogue,
+      )
+      .bottomToolbar {
+        VStack(alignment: .center, spacing: .none) {
+          if let line = notice {
+            Text(line).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md).frame(maxWidth: CAT_COLUMN)
+          }
+          ChatComposer($draft, { placeholder: text.placeholder, onSend: { _ in send() }, maxLines: 4 })
+          .padding(.horizontal, .md)
+          .frame(maxWidth: CAT_COLUMN)
+        }
+        .frame(width: .full)
+      }
+      .replacesBottomBar(false)
+    } else {
+      ScrollView {
+        VStack(alignment: .center) {
+          VStack(alignment: .leading, spacing: .none) {
+            HStack(alignment: .top, spacing: .md) {
+              VStack(alignment: .leading, spacing: .xs) {
+                Text(text.title).font(.title1).weight(.bold)
+                Text(text.subtitle).foregroundStyle(.muted)
+              }
+              .grow()
+              SettingsButton(action: onSettings)
+            }
+            .padding(.horizontal, .md)
+            .padding(.top, .lg)
+            .padding(.bottom, .md)
+            CatalogueBody(onOpen: onOpen)
+          }
+          .frame(maxWidth: CAT_COLUMN)
+          .padding(.bottom, "5xl")
+        }
+        .frame(width: .full)
+      }
+    }
+  }
+}
+
+/// The category chips and the gemies under them: what the catalogue is, whoever frames it.
+struct CatalogueBody: View {
+  let onOpen: (String) -> Void
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+
+  var body: some View {
+    let text = catalogText(prefs.locale)
+    if store.state == .loading {
+      CatalogSkeletonRows()
+    } else if store.state == .failed {
+      EmptyState(text.failedTitle)
+      .icon(.alert)
+      .description(text.failedMessage)
+      .action(Button(text.all).onPress { Task { await loadCatalogue() } })
+    } else if store.state == .empty {
+      EmptyState(text.emptyTitle).icon(.group).description(text.emptyMessage)
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        ScrollArea {
+          HStack(spacing: .sm) {
+            Chip(text.all).toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
+            for category in categoriesOf(store.agents) {
+              Chip(category).toggle(Binding(get: store.category == category, set: { _ in store.setCategory(category) }))
+            }
+          }
+          .padding(.horizontal, .md)
+        }
+        .axis(.horizontal)
+        for agent in store.visible { CatalogRow(agent: agent, text: text, onOpen: onOpen) }
+      }
+    }
+  }
+}
+
+struct CatalogRow: View {
+  let agent: ApiAgent
+  let text: CatalogText
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Avatar("", { name: agentName(agent) })
+      .frame(width: CAT_AVATAR, height: CAT_AVATAR)
+      .corner(.full)
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(agentName(agent)).font(.md).weight(.bold).lineLimit(1)
+        Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(2)
+      }
+      .grow()
+      Icon(.arrowRightS).foregroundStyle(.muted)
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+    .role(.button)
+    .onPress { onOpen(agent.id) }
+  }
+}
+
+/// The first page on its way: rows' shapes where the avatar and the text will be.
+struct CatalogSkeletonRows: View {
+  var body: some View {
+    VStack(spacing: .none) {
+      for i in [0, 1, 2, 3, 4, 5] {
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("circle").frame(width: CAT_AVATAR, height: CAT_AVATAR)
+          SkeletonGroup(
+            Skeleton("text").frame(width: "xl"),
+            Skeleton("text").frame(width: i % 2 == 0 ? "2xl" : "xl"),
+          )
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+      }
+    }
+    .label("Loading")
+  }
+}
+
+/// The catalogue as a screen of its own (`/agents`): a native top toolbar whose search narrows the list.
+public struct CatalogueScreen: View {
+  let onOpen: (String) -> Void
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .none) { CatalogueBody(onOpen: onOpen) }
+        .frame(maxWidth: CAT_COLUMN)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(text.title).search(
+        Search(Binding(get: store.query, set: { value in store.setQuery(value) })).collapsible().placeholder(text.search),
+      ),
+    )
+    .task { await loadCatalogue() }
+  }
+}
+
+/// One gemie of the catalogue: who it is, what it does, and what the person can do with it.
+public struct AgentDetailScreen: View {
+  let id: String
+  @State private var agent: ApiAgent? = none
+  @State private var state: CatalogState = .loading
+  @State private var missing: Bool = false
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = CatalogStore.shared
+
+  func load() async {
+    var known: ApiAgent? = none
+    for candidate in store.agents { if candidate.id == id { known = candidate } }
+    if let found = known {
+      agent = found
+      state = .ready
+      return
+    }
+    state = .loading
+    do {
+      let found = try await GemiesAPI().agent(id: id)
+      agent = found
+      state = .ready
+    } catch {
+      missing = error.httpStatus == 404
+      state = .failed
+    }
+  }
+
+  func makeDefault(_ gemie: String) {
+    if let account = session.accountId { saveDefaultGemie(gemie, account) }
+    Task { await loadDefaultGemie() }
+  }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ScrollView {
+      if let gemie = agent {
+        AgentDetail(agent: gemie, text: text, signedIn: session.signedIn, mine: ownsAgent(store.mine, gemie.id), isDefault: defaultGemie(store.mine, session.accountId.flatMap { a in savedDefaultGemie(a) })?.id == gemie.id, onMakeDefault: { makeDefault(gemie.id) }, onSignIn: { Task { await session.signIn() } })
+      } else if state == .loading {
+        CatalogSkeletonRows()
+      } else if missing {
+        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+      } else {
+        EmptyState(text.failedTitle).icon(.alert).description(text.failedMessage)
+      }
+    }
+    .title(agent.flatMap { a in agentName(a) } ?? text.detailTitle)
+    .task { await load() }
+  }
+}
+
+func ownsAgent(_ mine: [ApiAgent], _ id: String) -> Bool {
+  for agent in mine { if agent.id == id { return true } }
+  return false
+}
+
+struct AgentDetail: View {
+  let agent: ApiAgent
+  let text: CatalogText
+  let signedIn: Bool
+  let mine: Bool
+  let isDefault: Bool
+  let onMakeDefault: () -> Void
+  let onSignIn: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center) {
+      VStack(alignment: .center, spacing: .lg) {
+        Avatar("", { name: agentName(agent) })
+        .frame(width: CAT_AVATAR_LARGE, height: CAT_AVATAR_LARGE)
+        .corner(.full)
+        VStack(alignment: .center, spacing: .xs) {
+          Text(agentName(agent)).font(.title1).weight(.bold)
+          if let handle = agent.handle { Text("@\(handle)").foregroundStyle(.muted) }
+          if let author = agent.authorName { Text(author).font(.sm).foregroundStyle(.muted) }
+        }
+        if let tagline = agent.tagline { Text(tagline).font(.headline).textAlign(.center) }
+        if let description = agent.description {
+          Text(description).foregroundStyle(.muted).textAlign(.center)
+        }
+        HStack(spacing: .sm) {
+          if let category = agent.category { Chip(category).size(.sm) }
+          if let usage = agent.usageCount {
+            if usage > 0 { Chip("\(usage) \(text.chats)").size(.sm).style(.subtle) }
+          }
+        }
+        if mine {
+          if isDefault {
+            Badge(text.isDefault).tint(.success)
+          } else {
+            Button(text.makeDefault).onPress { onMakeDefault() }
+          }
+        } else if !signedIn {
+          Button(text.signInToChat).style(.outline).onPress { onSignIn() }
+        }
+      }
+      .frame(maxWidth: CAT_COLUMN)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+    }
+    .frame(width: .full)
+  }
+}

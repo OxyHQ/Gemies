@@ -39,13 +39,10 @@ public struct ActivityScreen: View {
           .padding(.bottom, .sm)
           ActivityDebugBar()
           if store.state == .signedOut && session.isSignedOut {
-            ActivityMessage(
-              icon: "lock",
-              title: text.signedOutTitle,
-              message: signInHint(prefs.locale, text.signedOutMessage),
-              action: text.signedOutAction,
-              onAction: { signIn() },
-            )
+            EmptyState(text.signedOutTitle)
+            .icon(.lock)
+            .description(signInHint(prefs.locale, text.signedOutMessage))
+            .action(Button(text.signedOutAction).onPress { signIn() })
           } else {
             ActivityTabs(
               text: text,
@@ -56,13 +53,7 @@ public struct ActivityScreen: View {
             if store.state == .loading || (store.state == .signedOut && session.resolving) {
               ActivitySkeletonRows()
             } else if store.state == .empty || rowsFor(store.tab, store.rows).count == 0 {
-              ActivityMessage(
-                icon: "notification3",
-                title: text.emptyTitle,
-                message: text.emptyMessage,
-                action: none,
-                onAction: {},
-              )
+              EmptyState(text.emptyTitle).icon(.notification3).description(text.emptyMessage)
             } else {
               for row in rowsFor(store.tab, store.rows) { ActivityCell(row: row, text: text) }
             }
@@ -138,13 +129,7 @@ struct ActivityItem: View {
       }
       .grow()
       if row.unread {
-        VStack(spacing: .none) {}
-        .frame(width: ACT_DOT, height: ACT_DOT)
-        .background(.primary)
-        .corner(.full)
-        .alignSelf(.center)
-        .padding(.leading, .sm)
-        .label(text.unread)
+        Badge().dot().tint(.accent).alignSelf(.center).padding(.leading, .sm).label(text.unread)
       }
     }
     .padding(.horizontal, .md)
@@ -179,26 +164,16 @@ struct ActivityBadge: View {
 }
 
 /// The first page on its way: rows' shapes where the avatar, the byline and the text will be.
-/// Bloom's `Skeleton` is not drawn by the Kotlin backend yet, so these are plain muted shapes.
 struct ActivitySkeletonRows: View {
   var body: some View {
     VStack(spacing: .none) {
       for i in [0, 1, 2, 3, 4] {
         HStack(alignment: .top, spacing: .md) {
-          VStack(spacing: .none) {}
-          .frame(width: ACT_AVATAR, height: ACT_AVATAR)
-          .background(.mutedFill)
-          .corner(.full)
-          VStack(alignment: .leading, spacing: .sm) {
-            VStack(spacing: .none) {}
-            .frame(width: ACT_LINE_NAME, height: ACT_SKELETON_LINE)
-            .background(.mutedFill)
-            .corner(.sm)
-            VStack(spacing: .none) {}
-            .frame(width: i % 2 == 0 ? ACT_LINE_LONG : ACT_LINE_SHORT, height: ACT_SKELETON_LINE)
-            .background(.mutedFill)
-            .corner(.sm)
-          }
+          Skeleton("circle").frame(width: ACT_AVATAR, height: ACT_AVATAR)
+          SkeletonGroup(
+            Skeleton("text").frame(width: ACT_LINE_NAME),
+            Skeleton("text").frame(width: i % 2 == 0 ? ACT_LINE_LONG : ACT_LINE_SHORT),
+          )
         }
         .padding(.horizontal, .md)
         .padding(.vertical, .md)
@@ -207,32 +182,5 @@ struct ActivitySkeletonRows: View {
       }
     }
     .label("Loading")
-  }
-}
-
-/// A state with nothing in it: its mark, title and text, and perhaps one action (Bloom's
-/// `EmptyState`, which the Kotlin backend does not draw yet, so this is its anatomy by hand).
-struct ActivityMessage: View {
-  let icon: String
-  let title: String
-  let message: String
-  let action: String?
-  let onAction: () -> Void
-
-  var body: some View {
-    VStack(alignment: .center, spacing: .lg) {
-      ZStack { Icon(icon).size(.xl).foregroundStyle(.muted) }
-      .frame(width: ACT_STICKER, height: ACT_STICKER)
-      .background(.mutedFill)
-      .corner(.full)
-      VStack(alignment: .center, spacing: .xs) {
-        Text(title).font(.headline).weight(.semibold).textAlign(.center)
-        Text(message).foregroundStyle(.muted).textAlign(.center)
-      }
-      .padding(.horizontal, .lg)
-      if let label = action { Button(label).onPress { onAction() } }
-    }
-    .frame(width: .full)
-    .padding(.vertical, "4xl")
   }
 }
