@@ -10,6 +10,7 @@ RCT_EXPORT_MODULE()
 - (NSDictionary *)constantsToExport {
   [GemieLocationBridge registerLocation];
   [GemiePollBridge registerPoll];
-  return @{@"locationVersion": @1, @"pollVersion": @1};
+  [GemieContactBridge registerContact];
+  return @{@"locationVersion": @1, @"pollVersion": @1, @"contactVersion": @1};
 }
 @end

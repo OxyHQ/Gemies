@@ -72,7 +72,6 @@ function MeasuredLocation({
       }}
       onIslandEvent={({ nativeEvent }) => {
         if (nativeEvent.name === 'open') onPress();
-        if (nativeEvent.name === 'hold') onHold?.();
       }}
     />
   );
