@@ -6,7 +6,7 @@ vi.mock('react-native', async () => ({
 }));
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({ parseAvatarCharacter: (value: unknown) => value }));
 vi.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: () => null }));
-vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({ TopToolbar: () => null }));
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   useAvatarJoin: () => [],
   // Bloom's own: a merge into `route.to`, one per agent.
@@ -35,7 +35,7 @@ const member = (id: string): GemieParticipant => ({
 });
 
 describe('groupFirstSend', () => {
-  it('lands the first member on its reply and merges the others into the header', () => {
+  it('lands the first member on its reply and merges the others into the top toolbar', () => {
     const [first, ...others] = groupFirstSend([member('a'), member('b'), member('c')]);
     expect(first).toMatchObject({ from: 'empty:a', to: ANCHORS.reply('a') });
     expect(others.map((flight) => [flight.from, flight.to, flight.merge])).toEqual([

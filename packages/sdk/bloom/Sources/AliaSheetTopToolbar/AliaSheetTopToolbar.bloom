@@ -1,0 +1,14 @@
+/// In-page sheet chrome. Its controls are the shared AliaSheetToolbarActions view.
+public struct AliaSheetTopToolbar: View {
+  let actions: () -> View
+
+  var body: some View {
+    TopToolbar("Alia")
+      .testID("alia-sheet-top-toolbar")
+      .inPage()
+      .safeArea(false)
+      .navigationBarBackButtonHidden()
+      .scrollEdge(.none)
+      .toolbar(actions())
+  }
+}

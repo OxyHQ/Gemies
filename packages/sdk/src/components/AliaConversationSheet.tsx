@@ -1,4 +1,4 @@
-import { AliaSheetHeader } from './AliaSheetHeader';
+import { AliaSheetTopToolbar } from './AliaSheetTopToolbar';
 import { ALIA_GEMIE_ID } from '../lib/alia-gemie';
 import type { BottomSheetProps, BottomSheetRef } from '@oxy.so/bloom/bottom-sheet';
 import {
@@ -36,7 +36,7 @@ interface Scene {
   initialTurn?: GemieTurn;
 }
 
-function WelcomeHeader({
+function WelcomeTopToolbar({
   onOpen,
   onDismiss,
 }: {
@@ -44,7 +44,7 @@ function WelcomeHeader({
   onDismiss: () => void;
 }) {
   const conversations = useRecentConversations(ALIA_GEMIE_ID);
-  return <AliaSheetHeader recentChats={conversations} onOpen={onOpen} onDismiss={onDismiss} />;
+  return <AliaSheetTopToolbar recentChats={conversations} onOpen={onOpen} onDismiss={onDismiss} />;
 }
 
 /** The conversation owns the room. Only its view and controls live in the dismissible modal. */
@@ -145,11 +145,11 @@ export const AliaConversationSheet = forwardRef<AliaConversationSheetRef, Props>
         if (!voice && (state.hasMessages || state.conversationId))
           return chat.chrome?.(state) ?? {};
         return {
-          header:
+          topToolbar:
             !voice && chat.renderWelcomeScreen && recentConversations ? (
-              <WelcomeHeader onOpen={resumeConversation} onDismiss={requestClose} />
+              <WelcomeTopToolbar onOpen={resumeConversation} onDismiss={requestClose} />
             ) : (
-              <AliaSheetHeader inVoice={!!voice} onDismiss={requestClose} />
+              <AliaSheetTopToolbar inVoice={!!voice} onDismiss={requestClose} />
             ),
         };
       },

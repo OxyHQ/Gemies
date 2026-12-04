@@ -1,4 +1,4 @@
-import type { PageHeaderProps } from '@oxy.so/bloom/page-header';
+import type { TopToolbarProps } from '@oxy.so/bloom/top-toolbar';
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ const seen = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   avatars: [] as Array<{ character: unknown; size: number }>,
   groups: [] as Array<{ items: Array<{ name: string; character: unknown }> }>,
-  headers: [] as PageHeaderProps[],
+  headers: [] as TopToolbarProps[],
   shell: null as Record<string, unknown> | null,
 }));
 
@@ -40,8 +40,8 @@ vi.mock('@oxy.so/bloom/dropdown-menu', () => ({
     return null;
   },
 }));
-vi.mock('@oxy.so/bloom/page-header', () => ({
-  PageHeader: (props: PageHeaderProps) => {
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({
+  TopToolbar: (props: TopToolbarProps) => {
     seen.headers.push(props);
     return (
       <>
@@ -72,11 +72,11 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
 vi.mock('../../src/lib/alia-character', () => ({ ALIA_AVATAR: { preset: 'alia' } }));
 vi.mock('../../src/lib/agent-character', () => ({ readAgentCharacter: (value: unknown) => value }));
 
-import { GemieChatHeader } from '../../src/components/GemieChatHeader';
-import { GemieParticipantsHeader } from '../../src/components/GemieParticipantsHeader';
+import { GemieChatTopToolbar } from '../../src/components/GemieChatTopToolbar';
+import { GemieParticipantsTopToolbar } from '../../src/components/GemieParticipantsTopToolbar';
 import { ALIA_LEAD, type GemieChatParticipants } from '../../src/lib/participants';
 
-/** Alia alone: the header of a conversation nobody else has joined. */
+/** Alia alone: the top toolbar of a conversation nobody else has joined. */
 const ALONE: GemieChatParticipants = { lead: ALIA_LEAD, joined: [] };
 import { GemieChatLabelsProvider } from '../../src/lib/labels';
 
@@ -85,14 +85,14 @@ function render(element: React.ReactElement): TestRenderer.ReactTestRenderer {
   act(() => {
     renderer = TestRenderer.create(element);
   });
-  if (renderer === null) throw new Error('The header did not render.');
+  if (renderer === null) throw new Error('The topToolbar did not render.');
   return renderer;
 }
 
 const item = (label: string) => seen.items.find((props) => props.accessibilityLabel === label);
-const header = () => seen.headers.at(-1);
+const topToolbar = () => seen.headers.at(-1);
 
-describe('GemieChatHeader', () => {
+describe('GemieChatTopToolbar', () => {
   beforeEach(() => {
     seen.items = [];
     seen.rows = [];
@@ -105,16 +105,16 @@ describe('GemieChatHeader', () => {
   const team = () => seen.groups.at(-1)?.items.map((agent) => agent.name);
 
   it('shows no profile on an empty chat', () => {
-    render(<GemieChatHeader participants={ALONE} hasMessages={false} onClear={vi.fn()} />);
+    render(<GemieChatTopToolbar participants={ALONE} hasMessages={false} onClear={vi.fn()} />);
 
     expect(seen.avatars).toEqual([]);
     expect(seen.headers).toEqual([]);
   });
 
   it('shows Alia alone once there is a conversation', () => {
-    render(<GemieChatHeader participants={ALONE} hasMessages onClear={vi.fn()} />);
+    render(<GemieChatTopToolbar participants={ALONE} hasMessages onClear={vi.fn()} />);
 
-    expect(header()).toMatchObject({
+    expect(topToolbar()).toMatchObject({
       title: 'Alia',
       titleLayout: 'inline',
       titleAlign: 'center',
@@ -122,7 +122,7 @@ describe('GemieChatHeader', () => {
       titleReveal: 'always',
     });
     expect(seen.avatars).toEqual([]);
-    expect(header()?.titleVisual).toBeUndefined();
+    expect(topToolbar()?.titleVisual).toBeUndefined();
   });
 
   it('names all participants and draws the Gemies in their group order', () => {
@@ -132,10 +132,14 @@ describe('GemieChatHeader', () => {
       character: { shape: 'heart', color: id } as never,
     }));
     render(
-      <GemieChatHeader participants={{ lead: ALIA_LEAD, joined }} hasMessages onClear={vi.fn()} />,
+      <GemieChatTopToolbar
+        participants={{ lead: ALIA_LEAD, joined }}
+        hasMessages
+        onClear={vi.fn()}
+      />,
     );
 
-    expect(header()?.title).toBe('Alia + LUMI + ATLAS');
+    expect(topToolbar()?.title).toBe('Alia + LUMI + ATLAS');
     expect(team()).toEqual(['LUMI', 'ATLAS']);
     expect(seen.groups.at(-1)?.items.map((agent) => agent.character)).toEqual([
       { shape: 'heart', color: 'lumi' },
@@ -146,42 +150,42 @@ describe('GemieChatHeader', () => {
   it('runs the host action when the profile is pressed, and is inert without one', () => {
     const onProfilePress = vi.fn();
     render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={ALONE}
         hasMessages
         onClear={vi.fn()}
         onProfilePress={onProfilePress}
       />,
     );
-    header()?.onPressTitle?.();
+    topToolbar()?.onPressTitle?.();
     expect(onProfilePress).toHaveBeenCalledTimes(1);
 
-    render(<GemieChatHeader participants={ALONE} hasMessages onClear={vi.fn()} />);
-    expect(header()?.onPressTitle).toBeUndefined();
+    render(<GemieChatTopToolbar participants={ALONE} hasMessages onClear={vi.fn()} />);
+    expect(topToolbar()?.onPressTitle).toBeUndefined();
   });
 
   it('draws a back button at the start, named in the host’s words, only where there is somewhere to go', () => {
     const onBack = vi.fn();
     render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={ALONE}
         hasMessages={false}
         onClear={vi.fn()}
         onBack={onBack}
       />,
     );
-    expect(header()?.backLabel).toBe('Back');
-    header()?.onBack?.();
+    expect(topToolbar()?.backLabel).toBe('Back');
+    topToolbar()?.onBack?.();
     expect(onBack).toHaveBeenCalledTimes(1);
 
     seen.headers = [];
-    render(<GemieChatHeader participants={ALONE} hasMessages={false} onClear={vi.fn()} />);
-    expect(header()).toBeUndefined();
+    render(<GemieChatTopToolbar participants={ALONE} hasMessages={false} onClear={vi.fn()} />);
+    expect(topToolbar()).toBeUndefined();
   });
 
   it('lets the host’s own start content take the back button’s place', () => {
     render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={ALONE}
         hasMessages={false}
         onClear={vi.fn()}
@@ -189,13 +193,13 @@ describe('GemieChatHeader', () => {
         leading={<>drawer</>}
       />,
     );
-    expect(header()?.onBack).toBeNull();
-    expect(header()?.leading).toBeDefined();
+    expect(topToolbar()?.onBack).toBeNull();
+    expect(topToolbar()?.leading).toBeDefined();
   });
 
   it('draws nothing over an empty chat: there is nothing to do there', () => {
     const renderer = render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={ALONE}
         hasMessages={false}
         onClear={vi.fn()}
@@ -208,7 +212,7 @@ describe('GemieChatHeader', () => {
 
   it('keeps what the host brought on an empty chat, but not share or the menu', () => {
     render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={ALONE}
         hasMessages={false}
         onClear={vi.fn()}
@@ -217,7 +221,7 @@ describe('GemieChatHeader', () => {
         menu={<>host rows</>}
       />,
     );
-    expect(header()?.onBack).toBeTypeOf('function');
+    expect(topToolbar()?.onBack).toBeTypeOf('function');
     expect(item('Share')).toBeUndefined();
     expect(item('More')).toBeUndefined();
   });
@@ -225,20 +229,25 @@ describe('GemieChatHeader', () => {
   it('draws share with a conversation, where the host can share', () => {
     const onShare = vi.fn();
     render(
-      <GemieChatHeader participants={ALONE} hasMessages onClear={vi.fn()} onShare={onShare} />,
+      <GemieChatTopToolbar participants={ALONE} hasMessages onClear={vi.fn()} onShare={onShare} />,
     );
     (item('Share')?.onPress as () => void)();
     expect(onShare).toHaveBeenCalledTimes(1);
 
     seen.items = [];
-    render(<GemieChatHeader participants={ALONE} hasMessages onClear={vi.fn()} />);
+    render(<GemieChatTopToolbar participants={ALONE} hasMessages onClear={vi.fn()} />);
     expect(item('Share')).toBeUndefined();
   });
 
   it('has the three-dots menu with a conversation, Clear in it after the host’s rows', () => {
     const onClear = vi.fn();
     render(
-      <GemieChatHeader participants={ALONE} hasMessages onClear={onClear} menu={<>host rows</>} />,
+      <GemieChatTopToolbar
+        participants={ALONE}
+        hasMessages
+        onClear={onClear}
+        menu={<>host rows</>}
+      />,
     );
     expect(item('More')).toBeDefined();
     expect(seen.rows).toHaveLength(1);
@@ -247,13 +256,13 @@ describe('GemieChatHeader', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it('puts a direct Gemie’s phone in the header before the first message and after it', () => {
+  it('puts a direct Gemie’s phone in the top toolbar before the first message and after it', () => {
     const startVoice = vi.fn();
     const participants = { ...ALONE, directGemieId: 'other-gemie' };
     for (const hasMessages of [false, true]) {
       seen.items = [];
       render(
-        <GemieChatHeader
+        <GemieChatTopToolbar
           participants={participants}
           hasMessages={hasMessages}
           onClear={vi.fn()}
@@ -269,7 +278,7 @@ describe('GemieChatHeader', () => {
     expect(startVoice).toHaveBeenCalledTimes(2);
     seen.items = [];
     render(
-      <GemieChatHeader
+      <GemieChatTopToolbar
         participants={participants}
         hasMessages
         onClear={vi.fn()}
@@ -291,7 +300,7 @@ describe('GemieChatHeader', () => {
     ]) {
       seen.items = [];
       render(
-        <GemieChatHeader
+        <GemieChatTopToolbar
           participants={participants}
           hasMessages
           onClear={vi.fn()}
@@ -316,8 +325,8 @@ describe('GemieChatHeader', () => {
       openNav,
       openPanel,
     };
-    render(<GemieParticipantsHeader participants={ALONE} />);
-    expect(header()).toMatchObject({ title: 'Alia', titleLayout: 'inline', onBack: null });
+    render(<GemieParticipantsTopToolbar participants={ALONE} />);
+    expect(topToolbar()).toMatchObject({ title: 'Alia', titleLayout: 'inline', onBack: null });
     (item('Conversations')?.onPress as () => void)();
     (item('Panel')?.onPress as () => void)();
     expect(openNav).toHaveBeenCalledOnce();
@@ -327,7 +336,7 @@ describe('GemieChatHeader', () => {
   it("takes the host's labels for its buttons", () => {
     render(
       <GemieChatLabelsProvider labels={{ back: 'Volver', share: 'Compartir', more: 'Más' }}>
-        <GemieChatHeader
+        <GemieChatTopToolbar
           participants={ALONE}
           hasMessages
           onClear={vi.fn()}
@@ -336,7 +345,7 @@ describe('GemieChatHeader', () => {
         />
       </GemieChatLabelsProvider>,
     );
-    expect(header()?.backLabel).toBe('Volver');
+    expect(topToolbar()?.backLabel).toBe('Volver');
     expect(item('Compartir')).toBeDefined();
     expect(item('Más')).toBeDefined();
   });

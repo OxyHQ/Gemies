@@ -1,6 +1,6 @@
 import type { ComposedView } from '@oxy.so/bloom-language';
 
-export declare function AliaSheetHeaderActions(props: {
+export declare function AliaSheetToolbarActions(props: {
   readonly inVoice: boolean;
   readonly recentChats: readonly { readonly id: string; readonly title: string }[];
   readonly canStartChat: boolean;

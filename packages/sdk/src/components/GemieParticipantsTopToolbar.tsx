@@ -1,23 +1,23 @@
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
 import { Button } from '@oxy.so/bloom/button';
 import { RiMenuLine } from '@oxy.so/bloom/icons/RiMenuLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { memo } from 'react';
 import type { GemieChatParticipants } from '../lib/participants';
 import { gemieParticipantsTitle, type GemieParticipantsTitleOptions } from './GemieParticipants';
 
-export interface GemieParticipantsHeaderProps extends GemieParticipantsTitleOptions {
+export interface GemieParticipantsTopToolbarProps extends GemieParticipantsTitleOptions {
   participants: GemieChatParticipants;
 }
 
 /** The participants and the compact chat shell's navigation and panel controls. */
-export const GemieParticipantsHeader = memo(function GemieParticipantsHeader({
+export const GemieParticipantsTopToolbar = memo(function GemieParticipantsTopToolbar({
   participants,
   ...options
-}: GemieParticipantsHeaderProps) {
+}: GemieParticipantsTopToolbarProps) {
   const shell = useAiChatShell();
   return (
-    <PageHeader
+    <TopToolbar
       {...gemieParticipantsTitle(participants, options)}
       leading={
         shell?.compact && shell.navCollapsed && shell.hasNav ? (

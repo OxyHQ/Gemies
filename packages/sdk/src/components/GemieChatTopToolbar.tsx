@@ -9,14 +9,14 @@ import { RiDeleteBin6Line } from '@oxy.so/bloom/icons/RiDeleteBin6Line';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { GemieVoiceButton } from './GemieVoiceButton';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { memo, type ReactNode } from 'react';
 import { useLabels } from '../lib/labels';
 import { isGemieCall } from '../lib/alia-gemie';
 import type { GemieChatParticipants } from '../lib/participants';
 import { gemieParticipantsTitle } from './GemieParticipants';
 
-export interface GemieChatHeaderProps {
+export interface GemieChatTopToolbarProps {
   /** The chat has messages: there is something to share and to clear. */
   hasMessages: boolean;
   /** Who is in the conversation (`GemieChatState.participants`): the bar's title. */
@@ -44,12 +44,12 @@ export interface GemieChatHeaderProps {
 }
 
 /**
- * The chat's top bar: Bloom's `PageHeader`, set up as the shell sets it up for the
+ * The chat's top bar: Bloom's `TopToolbar`, set up as the shell sets it up for the
  * agents' screens (inline, no scrim, no safe area). The participants are its title only once
  * there is a conversation: the empty chat already shows the lead's avatar beside its greeting,
  * so the bar carries just its buttons until then.
  */
-export const GemieChatHeader = memo(function GemieChatHeader({
+export const GemieChatTopToolbar = memo(function GemieChatTopToolbar({
   hasMessages,
   participants,
   title,
@@ -62,7 +62,7 @@ export const GemieChatHeader = memo(function GemieChatHeader({
   leading,
   trailing,
   onProfilePress,
-}: GemieChatHeaderProps) {
+}: GemieChatTopToolbarProps) {
   const labels = useLabels();
   // Share and the menu act on a conversation. With none there is nothing for them to do, and a
   // bar of dimmed buttons over the empty chat is chrome with no job: no bar at all, unless the
@@ -71,7 +71,7 @@ export const GemieChatHeader = memo(function GemieChatHeader({
   if (!hasMessages && !onBack && leading === undefined && trailing === undefined && !call)
     return null;
   return (
-    <PageHeader
+    <TopToolbar
       {...gemieParticipantsTitle(hasMessages ? participants : null, {
         title: hasMessages ? title : undefined,
         onPress: onProfilePress,

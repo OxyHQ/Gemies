@@ -1,9 +1,9 @@
 /**
- * The conversation's participants in Bloom's PageHeader (ADR 0020 §7).
+ * The conversation's participants in Bloom's TopToolbar (ADR 0020 §7).
  *
  * Who is in a conversation is known when it opens: its lead, a group's members, or the two gemies
  * of a conversation between gemies (ADR 0042). Nobody joins a chat mid-turn any more — a gemie that
- * wants something from another writes to it in their own conversation — so the header is drawn,
+ * wants something from another writes to it in their own conversation — so the top toolbar is drawn,
  * never joined. A GROUP's first message flies its members' avatars out of the empty chat into it
  * (`groupFirstSend`), Bloom's own multi-agent choreography.
  *
@@ -13,7 +13,7 @@
 import { AgentAvatar } from '@oxy.so/bloom/agent-avatar';
 import { type AvatarFlightSpec, avatarJoinFlights } from '@oxy.so/bloom/avatar-flight';
 import { AvatarGroup } from '@oxy.so/bloom/avatar-group';
-import { PageHeader, type PageHeaderProps } from '@oxy.so/bloom/page-header';
+import { TopToolbar, type TopToolbarProps } from '@oxy.so/bloom/top-toolbar';
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
 import { ANCHORS, useGemieFlights } from '../lib/flights';
@@ -23,11 +23,11 @@ import type { GemieChatParticipants, GemieParticipant } from '../lib/participant
 /** How long the answering member's avatar takes to land on its reply. */
 const REPLY_LANDING_MS = 800;
 /** The vector artwork has a transparent margin around its silhouette. */
-const HEADER_AVATAR_SIZE = 80;
+const TOP_TOOLBAR_AVATAR_SIZE = 80;
 
 /**
  * A group's first message, as Bloom's multi-agent chat flies it: the member that answers first
- * lands on its reply (`reply:<id>`), the others merge into the header's participants. Each leaves
+ * lands on its reply (`reply:<id>`), the others merge into the top toolbar's participants. Each leaves
  * the `empty:<id>` anchor the group's welcome draws.
  */
 export function groupFirstSend(members: readonly GemieParticipant[]): AvatarFlightSpec[] {
@@ -60,7 +60,7 @@ export interface GemieParticipantsTitleOptions {
 }
 
 type GemieParticipantsTitleProps = Pick<
-  PageHeaderProps,
+  TopToolbarProps,
   | 'title'
   | 'titleVisual'
   | 'titleAppearance'
@@ -80,7 +80,7 @@ function visibleMembers(
     : [participants.lead];
 }
 
-/** Spread this identity into an existing PageHeader. Its host supplies the navigation and actions. */
+/** Spread this identity into an existing TopToolbar. Its host supplies the navigation and actions. */
 export function gemieParticipantsTitle(
   participants: GemieChatParticipants | null | undefined,
   { title, onPress, titleAccessibilityLabel }: GemieParticipantsTitleOptions = {},
@@ -107,13 +107,13 @@ export interface GemieParticipantsProps extends GemieParticipantsTitleOptions {
   participants: GemieChatParticipants;
 }
 
-/** A standalone participants header. Use gemieParticipantsTitle inside another PageHeader. */
+/** A standalone participants top toolbar. Use gemieParticipantsTitle inside another TopToolbar. */
 export const GemieParticipants = memo(function GemieParticipants({
   participants,
   ...options
 }: GemieParticipantsProps) {
   return (
-    <PageHeader
+    <TopToolbar
       {...gemieParticipantsTitle(participants, options)}
       onBack={null}
       sticky={false}
@@ -145,12 +145,12 @@ const GemieParticipantsVisual = memo(function GemieParticipantsVisual({
       testID="gemie-participants-visual"
     >
       {lead && members.length === 1 ? (
-        <AgentAvatar character={lead.character} size={HEADER_AVATAR_SIZE} />
+        <AgentAvatar character={lead.character} size={TOP_TOOLBAR_AVATAR_SIZE} />
       ) : (
         <AvatarGroup
           layout="conversation"
           items={members.map(({ id, name, character }) => ({ id, name, character, kind: 'bot' }))}
-          size={HEADER_AVATAR_SIZE}
+          size={TOP_TOOLBAR_AVATAR_SIZE}
           overflow="count"
         />
       )}

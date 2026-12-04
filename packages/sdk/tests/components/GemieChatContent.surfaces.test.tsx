@@ -60,7 +60,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock('../../src/lib/clipboard', () => ({ copyText: vi.fn(async () => true) }));
 vi.mock('@oxy.so/bloom/chat-screen', () => ({
-  ChatHeader: () => null,
+  ChatTopToolbar: () => null,
   ScrollToBottomButton: () => null,
 }));
 vi.mock('react-native', async () => ({
@@ -147,7 +147,7 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
     arrivals.map((arrival) => arrival.agent),
   useAvatarFlights: () => ({ launch: async () => {}, anchor: () => undefined }),
 }));
-vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({ TopToolbar: 'TopToolbar' }));
 vi.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
 vi.mock('@oxy.so/bloom/icons/RiEditLine', () => ({ RiEditLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiImageLine', () => ({ RiImageLine: () => null }));
@@ -466,7 +466,7 @@ describe('a call replaces dictation', () => {
   });
 
   it('keeps Alia in the composer for her implicit, canonical and legacy identities', () => {
-    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInTopToolbar: true }));
     for (const id of [undefined, ALIA_GEMIE_ID, 'alia']) {
       const props = { chrome, agent: id === undefined ? undefined : { id } };
       if (renderer) update(props);
@@ -477,8 +477,8 @@ describe('a call replaces dictation', () => {
     }
   });
 
-  it('starts a direct Gemie call from the header and leaves its composer free', async () => {
-    const actions = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+  it('starts a direct Gemie call from the top toolbar and leaves its composer free', async () => {
+    const actions = vi.fn((_chat: GemieChatState) => ({ voiceInTopToolbar: true }));
     world.profile = { id: 'pepe', name: 'Pepe', starters: [], features: [] };
     mount({ chrome: actions, agent: { id: 'pepe' } });
     expect(composer().layout).toBe('chat');
@@ -493,7 +493,7 @@ describe('a call replaces dictation', () => {
     expect(actions.mock.lastCall?.[0]).toMatchObject({ startVoice: start, voiceBusy: true });
   });
 
-  it('offers no header call in a group', () => {
+  it('offers no topToolbar call in a group', () => {
     const chrome = vi.fn((_chat: GemieChatState) => ({}));
     mount({
       chrome,
@@ -508,8 +508,8 @@ describe('a call replaces dictation', () => {
     expect(composer().emptyAction).toBeUndefined();
   });
 
-  it('keeps voice in the header but guards the action during a reply and a read-only exchange', async () => {
-    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInHeader: true }));
+  it('keeps voice in the top toolbar but guards the action during a reply and a read-only exchange', async () => {
+    const chrome = vi.fn((_chat: GemieChatState) => ({ voiceInTopToolbar: true }));
     world.profile = { id: 'pepe', name: 'Pepe', starters: [], features: [] };
     const direct = { chrome, agent: { id: 'pepe' } };
     mount(direct);

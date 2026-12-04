@@ -4,7 +4,7 @@ public struct AliaRecentChat: Codable {
 }
 
 /// The sheet's own chrome; its host owns the conversation and the voice session.
-public struct AliaSheetHeaderActions: View {
+public struct AliaSheetToolbarActions: View {
   let inVoice: Bool
   let recentChats: [AliaRecentChat]
   let canStartChat: Bool

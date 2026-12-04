@@ -15,7 +15,7 @@ vi.mock('react-native', () => ({
     },
   },
   NativeModules: {
-    GemieSheetChrome: { headerVersion: 1 },
+    GemieSheetChrome: { topToolbarVersion: 1 },
     GemiesBloom: {
       composerSuggestionsVersion: 1,
       get islandNames() {
@@ -50,8 +50,8 @@ vi.mock('@oxy.so/bloom/styles', () => ({
   useSurfaceFill: () => '#ffffff',
   mixColors: () => '#eeeeee',
 }));
-vi.mock('../../src/components/AliaHeaderCompat', () => ({
-  AliaHeaderSurface: () => createElement('LegacySheetHeader'),
+vi.mock('../../src/components/AliaTopToolbarCompat', () => ({
+  AliaTopToolbarSurface: () => createElement('LegacySheetTopToolbar'),
 }));
 vi.mock('../../src/components/ComposerSuggestionsFallback', () => ({
   ComposerSuggestionsFallback: () => createElement('MeasuredList'),
@@ -188,8 +188,10 @@ it.each(['android', 'ios'])(
     screen.measureVersion = 1;
     // Swift registers app-specific chrome through its own module. The generic
     // registry advertises the generated toolbar, not its owning navigation bar.
-    screen.islands = platform === 'ios' ? ['AliaSheetHeaderActions'] : ['AliaSheetHeader'];
-    const { AliaHeaderSurface } = await import('../../src/components/AliaHeaderSurface.native');
+    screen.islands = platform === 'ios' ? ['AliaSheetToolbarActions'] : ['AliaSheetTopToolbar'];
+    const { AliaTopToolbarSurface } = await import(
+      '../../src/components/AliaTopToolbarSurface.native'
+    );
     const onOpen = vi.fn();
     const onDismiss = vi.fn();
     const onNewChat = vi.fn();
@@ -207,16 +209,16 @@ it.each(['android', 'ios'])(
       onDismiss,
     };
     act(() => {
-      renderer = create(<AliaHeaderSurface {...props} />);
+      renderer = create(<AliaTopToolbarSurface {...props} />);
     });
     const view = renderer!.root.findByType('BloomIsland' as never);
-    expect(view.props.island).toBe('AliaSheetHeader');
+    expect(view.props.island).toBe('AliaSheetTopToolbar');
     expect(JSON.parse(view.props.props).recentChats).toEqual(props.recentChats);
     expect(view.props.measureContent).toBe(true);
     act(() => {
       view.props.onIslandEvent({ nativeEvent: { name: 'onOpen', payload: JSON.stringify(id) } });
       view.props.onIslandEvent({ nativeEvent: { name: 'onNewChat', payload: 'null' } });
-      renderer!.update(<AliaHeaderSurface {...props} inVoice />);
+      renderer!.update(<AliaTopToolbarSurface {...props} inVoice />);
     });
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(id);
     expect(onNewChat).toHaveBeenCalledTimes(1);

@@ -4,7 +4,7 @@ import { useLabels } from '../lib/labels';
 import { type GemieConversationShare, useShareConversation } from '../runtime/sharing';
 
 /**
- * What the header's share button does: mint the conversation's read-only link, then hand it to
+ * What the top toolbar's share button does: mint the conversation's read-only link, then hand it to
  * the host, which builds its own URL and shows its own share sheet. `undefined` without a host
  * `onShare`, so there is no button.
  */

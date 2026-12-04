@@ -2,7 +2,7 @@ import { avatarBodyHex, resolveAvatarCharacter } from '@oxy.so/bloom/agent-avata
 import { CallMinimisedPill, CallScreen, type CallControlsProps } from '@oxy.so/bloom/call-ui';
 import { Button } from '@oxy.so/bloom/button';
 import { RiCollapseDiagonalLine } from '@oxy.so/bloom/icons/RiCollapseDiagonalLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { useTheme } from '@oxy.so/bloom/theme';
 import {
   useCallback,
@@ -171,10 +171,10 @@ export function GemieCallScreen({
   );
 
   const minimise = useCallback(() => setMinimised(true), []);
-  const header = useMemo(
+  const topToolbar = useMemo(
     () => (
       <GemieFlightsProvider value={null}>
-        <PageHeader
+        <TopToolbar
           {...gemieParticipantsTitle(participants)}
           onBack={null}
           safeArea={false}
@@ -191,7 +191,7 @@ export function GemieCallScreen({
               testID="gemie-call-screen-minimise"
             />
           }
-          testID="gemie-call-screen-header"
+          testID="gemie-call-screen-top-toolbar"
         />
       </GemieFlightsProvider>
     ),
@@ -227,7 +227,7 @@ export function GemieCallScreen({
         backdrop={backdrop}
         name={participant.name}
         surface="app"
-        header={header}
+        topToolbar={topToolbar}
         accentColor={accentColor}
         status={status}
         duration={duration}

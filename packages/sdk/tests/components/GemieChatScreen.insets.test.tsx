@@ -29,7 +29,7 @@ vi.mock('@oxy.so/bloom/theme', async () => ({
   useTheme: () => ({ colors: { background: '#fff' } }),
 }));
 
-vi.mock('../../src/components/GemieChatHeader', () => ({ GemieChatHeader: () => null }));
+vi.mock('../../src/components/GemieChatTopToolbar', () => ({ GemieChatTopToolbar: () => null }));
 
 vi.mock('../../src/components/GemieChatContent', () => ({
   GemieChatContent: () => React.createElement('GemieChatContent'),

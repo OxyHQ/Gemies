@@ -8,23 +8,26 @@ import {
   type IslandComponent,
   type IslandIntent,
 } from './bloom-island';
-import { AliaHeaderSurface as Header, type AliaHeaderProps } from './AliaHeaderCompat';
+import {
+  AliaTopToolbarSurface as TopToolbar,
+  type AliaTopToolbarProps,
+} from './AliaTopToolbarCompat';
 
-export function AliaHeaderSurface(props: AliaHeaderProps) {
+export function AliaTopToolbarSurface(props: AliaTopToolbarProps) {
   const Island =
-    Platform.OS === 'ios' && NativeModules.GemieSheetChrome?.headerVersion === 1
+    Platform.OS === 'ios' && NativeModules.GemieSheetChrome?.topToolbarVersion === 1
       ? getGemiesBloomHost({ measureContent: true })
-      : getGemiesBloomIsland('AliaSheetHeader', { measureContent: true });
-  return Island ? <NativeHeader {...props} Island={Island} /> : <Header {...props} />;
+      : getGemiesBloomIsland('AliaSheetTopToolbar', { measureContent: true });
+  return Island ? <NativeTopToolbar {...props} Island={Island} /> : <TopToolbar {...props} />;
 }
 
-function NativeHeader({
+function NativeTopToolbar({
   Island,
   onOpen,
   onNewChat,
   onDismiss,
   ...values
-}: AliaHeaderProps & { Island: IslandComponent }) {
+}: AliaTopToolbarProps & { Island: IslandComponent }) {
   const { isDark } = useTheme();
   const colors = useColorTokens();
   const backing = useSurfaceFill();
@@ -49,8 +52,8 @@ function NativeHeader({
   );
   return (
     <Island
-      testID="alia-sheet-header"
-      island="AliaSheetHeader"
+      testID="alia-sheet-top-toolbar"
+      island="AliaSheetTopToolbar"
       measureContent
       collapsable={false}
       props={JSON.stringify(values)}

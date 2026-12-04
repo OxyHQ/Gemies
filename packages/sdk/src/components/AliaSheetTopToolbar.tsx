@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLabels } from '../lib/labels';
-import { AliaHeaderSurface } from './AliaHeaderSurface';
+import { AliaTopToolbarSurface } from './AliaTopToolbarSurface';
 import { RECENT_CONVERSATIONS_SHOWN } from './GemieRecentConversations';
 
 type RecentChat = { id: string; title?: string | null };
@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** Supplies the host's localized names and history to the same compiled view on all platforms. */
-export function AliaSheetHeader({
+export function AliaSheetTopToolbar({
   inVoice = false,
   recentChats = EMPTY,
   onOpen,
@@ -33,7 +33,7 @@ export function AliaSheetHeader({
     [recentChats, labels.newChat],
   );
   return (
-    <AliaHeaderSurface
+    <AliaTopToolbarSurface
       inVoice={inVoice}
       recentChats={onOpen ? rows : NO_ROWS}
       canStartChat={!!onNewChat}

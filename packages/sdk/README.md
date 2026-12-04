@@ -245,7 +245,7 @@ The sheet offers the person's latest conversations with its lead under the greet
   that agent the conversation's lead: its greeting, name, character and starters
   (`GET /v1/agents/:id/profile`) and the header's first avatar. Omitted, Alia.
 - **The participants.** `GemieChatState.participants` is `{ lead, joined }` — the lead, and a
-  group's other members; draw it with `GemieParticipants` (or `GemieParticipantsHeader` inside
+  group's other members; draw it with `GemieParticipants` (or `GemieParticipantsTopToolbar` inside
   Bloom's AI chat shell) wherever the chrome puts the conversation's title.
 - **Gemies talking to each other** (Gemies ADR 0042). A gemie that writes to another
   (`sendMessage`) draws a card in the chat — "Pepe is talking to Lumen…", live over the
