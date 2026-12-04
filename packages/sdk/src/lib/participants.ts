@@ -3,7 +3,7 @@ import type { GemieAgentProfile } from '../runtime/agents';
 import type { Message } from '../runtime/types';
 import { readAgentCharacter } from './agent-character';
 import { ALIA_AVATAR } from './alia-character';
-import { ALIA_GEMIE_ID } from './alia-gemie';
+import { ALIA_GEMIE_ID, hasAgentAvatar } from './alia-gemie';
 
 /** Somebody in the conversation who answers: its lead, a group's member, or a gemie of a conversation between gemies. */
 export interface GemieParticipant {
@@ -50,7 +50,7 @@ export interface GemieChatParticipants {
 export function groupParticipants(members: readonly GemieParticipant[]): GemieChatParticipants {
   const [first, ...rest] = members;
   if (first === undefined) return { lead: ALIA_LEAD, joined: [], leadPending: true };
-  return { lead: { ...first, isAlia: false, starters: [] }, joined: rest };
+  return { lead: { ...first, isAlia: !hasAgentAvatar(first), starters: [] }, joined: rest };
 }
 
 /** Alia as a lead. */
@@ -72,17 +72,13 @@ export function leadOf(profile: GemieAgentProfile | null | undefined): GemieLead
     handle: profile.handle,
     character: readAgentCharacter(profile.character, profile.color),
     color: profile.color,
-    isAlia: false,
+    isAlia: !hasAgentAvatar(profile),
     greeting: profile.greeting,
     starters: profile.starters,
   };
 }
 
-/**
- * The character a gemie is drawn as, from what a message carries of it. Alia's gemie carries no
- * character of its own (her look is the app's, `ALIA_AVATAR`), so she is drawn as herself rather
- * than as the default a missing character falls back to.
- */
+/** Character data retained for SDK consumers. Only Gemies use it as a visual identity. */
 export function agentCharacterOf(agentInfo: NonNullable<Message['agentInfo']>): AvatarCharacter {
   return agentInfo.id === ALIA_GEMIE_ID
     ? ALIA_AVATAR

@@ -31,11 +31,13 @@ merged.resolve = (key: string) =>
   fixtureKeys.has(key) ? fixtureContext.resolve(key) : appContext.resolve(key);
 merged.id = `${appContext.id}+fixtures`;
 
-export function FixtureApp() {
+type FixtureProps = Pick<Parameters<typeof ExpoRoot>[0], 'location'>;
+
+export function FixtureApp({ location }: FixtureProps = {}) {
   return (
     <Head.Provider>
       <DemoHistoryProvider>
-        <ExpoRoot context={merged} />
+        <ExpoRoot context={merged} location={location} />
       </DemoHistoryProvider>
     </Head.Provider>
   );

@@ -17,6 +17,7 @@ import { PageHeader, type PageHeaderProps } from '@oxy.so/bloom/page-header';
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
 import { ANCHORS, useGemieFlights } from '../lib/flights';
+import { hasAgentAvatar } from '../lib/alia-gemie';
 import type { GemieChatParticipants, GemieParticipant } from '../lib/participants';
 
 /** How long the answering member's avatar takes to land on its reply. */
@@ -32,6 +33,12 @@ const HEADER_AVATAR_SIZE = 80;
 export function groupFirstSend(members: readonly GemieParticipant[]): AvatarFlightSpec[] {
   const [responder, ...waiting] = members;
   if (responder === undefined) return [];
+  const joined = avatarJoinFlights(waiting.filter(hasAgentAvatar), {
+    from: (member) => `empty:${member.id}`,
+    to: ANCHORS.profile,
+    character: (member) => member.character,
+  });
+  if (!hasAgentAvatar(responder)) return joined;
   return [
     {
       key: responder.id,
@@ -40,11 +47,7 @@ export function groupFirstSend(members: readonly GemieParticipant[]): AvatarFlig
       to: ANCHORS.reply(responder.id),
       duration: REPLY_LANDING_MS,
     },
-    ...avatarJoinFlights(waiting, {
-      from: (member) => `empty:${member.id}`,
-      to: ANCHORS.profile,
-      character: (member) => member.character,
-    }),
+    ...joined,
   ];
 }
 
@@ -83,15 +86,16 @@ export function gemieParticipantsTitle(
   { title, onPress, titleAccessibilityLabel }: GemieParticipantsTitleOptions = {},
 ): GemieParticipantsTitleProps {
   const members = visibleMembers(participants);
+  const hasVisual = members.some(hasAgentAvatar);
   const label = title?.trim() || members.map(({ name }) => name).join(' + ') || undefined;
   return {
     title: label,
     titleVisual:
-      participants && members.length > 0 ? (
+      hasVisual && participants ? (
         <GemieParticipantsVisual participants={participants} />
       ) : undefined,
     titleAppearance: 'capsule',
-    titleLayout: 'stacked',
+    titleLayout: hasVisual ? 'stacked' : 'inline',
     titleAlign: 'center',
     titleReveal: 'always',
     titleAccessibilityLabel: titleAccessibilityLabel ?? label,
@@ -125,7 +129,10 @@ const GemieParticipantsVisual = memo(function GemieParticipantsVisual({
   participants: GemieChatParticipants;
 }) {
   const flights = useGemieFlights();
-  const members = useMemo(() => visibleMembers(participants), [participants]);
+  const members = useMemo(
+    () => visibleMembers(participants).filter(hasAgentAvatar),
+    [participants],
+  );
   const [lead] = members;
   return (
     <View

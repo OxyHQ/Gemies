@@ -3,6 +3,12 @@ let package = Package(
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [
+    .module("AliaLauncher"),
+    .module("AliaCaption"),
+    .module("AliaNativeControl"),
+    .module("AliaSheetPresentation"),
+    .module("AliaSheetHeader"),
+    .module("AliaSheetHeaderActions"),
     .module("ComposerSuggestions", native: .island),
     .module("WelcomeDeck"),
     .module("GroupWelcome"),

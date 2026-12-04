@@ -9,14 +9,24 @@
  * It brings no chart cards: `GemieAskSheet` adds Bloom's, and `@gemies/sdk/ask/lean`'s host its own.
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useOxy } from '@oxy.so/services/ui/client';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { useComposerDraftStore } from '../runtime/composer-draft-store';
 import type { GemieTurn } from '../hooks/useChatComposer';
-import { GemieChatSheet, type GemieChatSheetProps, type GemieChatSheetRef } from './GemieChatSheet';
+import {
+  GemieChatSheet,
+  type GemieChatSheetProps,
+  type GemieChatSheetRef,
+  type GemieSheetOrigin,
+} from './GemieChatSheet';
 
 /** What the person asked for: a turn to send, or a stored conversation to pick up again. */
 export interface GemieAskOpening {
   turn: GemieTurn | undefined;
+  /** Text to prepare in the empty composer, separately from a submitted turn. */
+  draft?: string;
   conversationId?: string;
+  origin?: GemieSheetOrigin;
   /** Changes on every `ask`, so asking the same agent twice opens twice. */
   serial: number;
 }
@@ -31,10 +41,16 @@ export interface GemieAskSheetProps extends GemieChatSheetProps {
 export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
   function GemieAskSheet({ opening, onOpened, ...sheet }, ref) {
     const sheetRef = useRef<GemieChatSheetRef>(null);
+    const presented = useRef<GemieAskOpening | null>(null);
+    const { user } = useOxy();
+    const accountId = user?.id;
+    useLayoutEffect(() => {
+      if (accountId) useComposerDraftStore.getState().bindAccount(accountId);
+    }, [accountId]);
     useImperativeHandle(
       ref,
       () => ({
-        present: (turn?: GemieTurn) => sheetRef.current?.present(turn),
+        present: (turn, origin, draft) => sheetRef.current?.present(turn, origin, draft),
         resume: (conversationId: string) => sheetRef.current?.resume(conversationId),
         dismiss: () => sheetRef.current?.dismiss(),
       }),
@@ -42,9 +58,10 @@ export const GemieAskSheet = forwardRef<GemieChatSheetRef, GemieAskSheetProps>(
     );
 
     useEffect(() => {
-      if (opening === null) return;
-      if (opening.conversationId !== undefined) sheetRef.current?.resume(opening.conversationId);
-      else sheetRef.current?.present(opening.turn);
+      if (opening === null || opening === presented.current || !sheetRef.current) return;
+      presented.current = opening;
+      if (opening.conversationId !== undefined) sheetRef.current.resume(opening.conversationId);
+      else sheetRef.current.present(opening.turn, opening.origin, opening.draft);
       onOpened();
     }, [opening, onOpened]);
 

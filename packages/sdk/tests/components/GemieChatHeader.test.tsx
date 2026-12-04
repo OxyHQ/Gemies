@@ -104,7 +104,7 @@ describe('GemieChatHeader', () => {
 
   const team = () => seen.groups.at(-1)?.items.map((agent) => agent.name);
 
-  it('shows no profile on an empty chat, whose greeting already carries the avatar', () => {
+  it('shows no profile on an empty chat', () => {
     render(<GemieChatHeader participants={ALONE} hasMessages={false} onClear={vi.fn()} />);
 
     expect(seen.avatars).toEqual([]);
@@ -116,15 +116,16 @@ describe('GemieChatHeader', () => {
 
     expect(header()).toMatchObject({
       title: 'Alia',
-      titleLayout: 'stacked',
+      titleLayout: 'inline',
       titleAlign: 'center',
       titleAppearance: 'capsule',
       titleReveal: 'always',
     });
-    expect(seen.avatars.at(-1)).toMatchObject({ character: ALIA_LEAD.character, size: 80 });
+    expect(seen.avatars).toEqual([]);
+    expect(header()?.titleVisual).toBeUndefined();
   });
 
-  it('draws the lead, then the agents that joined, each with the look it has', () => {
+  it('names all participants and draws the Gemies in their group order', () => {
     const joined = ['lumi', 'atlas'].map((id) => ({
       id,
       name: id.toUpperCase(),
@@ -134,9 +135,9 @@ describe('GemieChatHeader', () => {
       <GemieChatHeader participants={{ lead: ALIA_LEAD, joined }} hasMessages onClear={vi.fn()} />,
     );
 
-    expect(team()).toEqual(['Alia', 'LUMI', 'ATLAS']);
+    expect(header()?.title).toBe('Alia + LUMI + ATLAS');
+    expect(team()).toEqual(['LUMI', 'ATLAS']);
     expect(seen.groups.at(-1)?.items.map((agent) => agent.character)).toEqual([
-      { preset: 'alia' },
       { shape: 'heart', color: 'lumi' },
       { shape: 'heart', color: 'atlas' },
     ]);
@@ -316,7 +317,7 @@ describe('GemieChatHeader', () => {
       openPanel,
     };
     render(<GemieParticipantsHeader participants={ALONE} />);
-    expect(header()).toMatchObject({ title: 'Alia', titleLayout: 'stacked', onBack: null });
+    expect(header()).toMatchObject({ title: 'Alia', titleLayout: 'inline', onBack: null });
     (item('Conversations')?.onPress as () => void)();
     (item('Panel')?.onPress as () => void)();
     expect(openNav).toHaveBeenCalledOnce();

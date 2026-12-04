@@ -1,15 +1,31 @@
-// Standalone development install, signed with the same debug key as Gemies (Dev).
+// Standalone local installs use the debug key and bundle the real app's JS and native modules.
 beforeProject { project ->
     if (project.path != ':app') return
+    def fixtures = new File(project.rootDir.parentFile, 'fixtures')
+    def withAlia = project.providers.gradleProperty('gemiesAliaPreview').getOrElse('false').toBoolean()
     project.pluginManager.withPlugin('com.android.application') {
         def android = project.extensions.getByName('android')
-        android.buildTypes.create('localPreview') {
-            initWith android.buildTypes.release
-            matchingFallbacks = ['release']
-            signingConfig android.signingConfigs.debug
-            minifyEnabled false
-            shrinkResources false
+        def addPreview = { String name, String label, String idSuffix ->
+            android.buildTypes.create(name) {
+                initWith android.buildTypes.release
+                matchingFallbacks = ['release']
+                signingConfig android.signingConfigs.debug
+                minifyEnabled false
+                shrinkResources false
+                manifestPlaceholders.gemiesPreviewLabel = label
+                if (idSuffix) applicationIdSuffix idSuffix
+            }
+            android.sourceSets.getByName(name).manifest.srcFile(new File(fixtures, 'android/local-preview/AndroidManifest.xml'))
         }
-        android.sourceSets.localPreview.manifest.srcFile(new File(project.rootDir.parentFile, 'fixtures/android/local-preview/AndroidManifest.xml'))
+        addPreview('localPreview', '@string/app_name', null)
+        if (withAlia) addPreview('aliaPreview', 'Gemies · Alia', '.aliapreview')
+    }
+    if (withAlia) project.pluginManager.withPlugin('com.facebook.react') {
+        def components = project.extensions.getByName('androidComponents')
+        components.onVariants(components.selector().withBuildType('aliaPreview')) { variant ->
+            project.tasks.named("createBundle${variant.name.capitalize()}JsAndAssets").configure {
+                entryFile.set(new File(fixtures, 'alia-preview-entry.tsx'))
+            }
+        }
     }
 }

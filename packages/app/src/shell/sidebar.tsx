@@ -40,7 +40,7 @@ import {
 } from '@/shared/routing/agent-address';
 import type { Agent } from '@/shared/contracts/agents';
 import { formatRelativeTime } from '@/shared/format/relative-time';
-import { ALIA_AVATAR, GemieAvatar, readAgentCharacter } from '@gemies/sdk';
+import { AliaLightMark, readAgentCharacter } from '@gemies/sdk';
 import { ALIA_GEMIE_ID, type Conversation } from '@gemies/sdk/model';
 import {
   useConversationStore,
@@ -66,6 +66,7 @@ import {
   type Project,
   useAccountCollections,
 } from '@/features/projects/runtime/collections';
+import { AvatarSelection } from '@oxy.so/bloom/avatar';
 import { AgentAvatarSelection } from '@oxy.so/bloom/agent-avatar';
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
 import { AgentRowAvatar, reactAgentRow } from '@/shell/agent-row-avatar';
@@ -931,13 +932,9 @@ function useSidebarProps(session: SidebarSession) {
             {
               key: ALIA_KEY,
               label: 'Alia',
-              leading: <GemieAvatar size={AGENT_ROW_AVATAR} portrait />,
+              leading: <AliaLightMark size={AGENT_ROW_AVATAR} />,
               renderSelectionIndicator: (selection) => (
-                <AgentAvatarSelection
-                  character={ALIA_AVATAR}
-                  size={AGENT_ROW_AVATAR}
-                  {...selection}
-                />
+                <AvatarSelection shape="circle" size={AGENT_ROW_AVATAR} {...selection} />
               ),
               description: t('gemies.aliaTagline'),
               // Her editor: identity locked, the person's own accounts on her (`sidebar-gemie-menu.tsx`).
@@ -1241,7 +1238,6 @@ function useSidebarProps(session: SidebarSession) {
           {
             id,
             name: 'Alia',
-            character: ALIA_AVATAR,
             isAlia: true,
             selectionKey: ALIA_KEY,
             selected: selectedTreeItem === ALIA_KEY,

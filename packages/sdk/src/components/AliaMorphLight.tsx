@@ -1,0 +1,1 @@
+export { AliaMorphLight } from './AliaMorphLightFallback';

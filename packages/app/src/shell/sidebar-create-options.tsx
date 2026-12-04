@@ -1,7 +1,7 @@
 import type { Agent } from '@/shared/contracts/agents';
 import type { useTranslation } from '@/shared/i18n/use-translation';
 import { SidebarGroupAvatar } from '@/shell/sidebar-group-avatar';
-import { GemieAvatar } from '@gemies/sdk';
+import { AliaLightMark } from '@gemies/sdk';
 import { AgentAvatar } from '@oxy.so/bloom/agent-avatar';
 import type { ConversationSidebarCreateOption } from '@oxy.so/bloom/conversation-sidebar';
 import { RiFolderLine } from '@oxy.so/bloom/icons/RiFolderLine';
@@ -18,16 +18,14 @@ export function sidebarCreateOptions(
       key: 'chat',
       label: t('sidebar.create.chat'),
       description: t('sidebar.create.chatHint'),
-      leading: <GemieAvatar size={32} portrait />,
+      leading: <AliaLightMark size={32} />,
       onPress: actions.chat,
     },
     {
       key: 'agent',
       label: t('sidebar.create.agent'),
       description: t('sidebar.create.agentHint'),
-      leading: (
-        <AgentAvatar character={{ preset: 'blue_beret', color: 'violet' }} size={32} portrait />
-      ),
+      leading: <AgentAvatar character={{ preset: 'blue_beret', color: 'violet' }} size={32} />,
       onPress: actions.agent,
     },
     {

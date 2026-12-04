@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { GemieParticipant } from './lib/participants';
 import type { SharedValue } from 'react-native-reanimated';
 import type { VoiceErrorCode } from './lib/speech-messages';
@@ -122,6 +123,8 @@ export interface VoiceSessionState {
   /** The room is up and the agent is live. */
   isConnected: boolean;
   agentState: AgentState;
+  /** Who is speaking right now. A quiet room reports null. */
+  speaker?: VoiceMessage['role'] | null;
   /** Audio amplitude channel that drives the ambient wave overlay. */
   waveAmplitude: SharedValue<number>;
   /** Transcript so far; the shell adapts it into the chat message list. */
@@ -150,6 +153,10 @@ export interface GemieSystemCallHandle {
 }
 
 export interface VoiceSessionProps {
+  /** A sheet can host the controls separately while the live room stays mounted above it. */
+  onControlsChange?: (controls: ReactNode) => void;
+  /** The person explicitly pressed End. A transport failure calls only onEnd. */
+  onEndPressed?: () => void;
   /** The Gemie being called. Alia voice mode uses its inline controls. */
   participant?: GemieParticipant;
   /** The native host presents the same call to its operating system. */

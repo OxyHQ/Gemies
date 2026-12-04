@@ -19,9 +19,13 @@ export async function buildBloomViews(script, entries) {
           name: 'gemies-bloom',
           setup(builder) {
             builder.onResolve(
-              { filter: /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core)$/ },
+              { filter: /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core|motion)$/ },
               ({ path }) => ({ path, external: true }),
             );
+            builder.onResolve({ filter: /^@oxy\.so\/bloom\/icons\// }, ({ path }) => ({
+              path,
+              external: true,
+            }));
             // Authored modules can share the Unicode tables from the installed language runtime.
             builder.onResolve(
               { filter: /^@oxy\.so\/bloom-language\/text$/ },

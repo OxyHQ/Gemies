@@ -10,6 +10,11 @@ export function canonicalGemieId(agentId: string | null): string {
   return agentId === null || agentId === 'alia' ? ALIA_GEMIE_ID : agentId;
 }
 
+/** Visual identities belong to named Gemies. Alia uses her own light mark. */
+export function hasAgentAvatar(participant: { id: string }): boolean {
+  return canonicalGemieId(participant.id) !== ALIA_GEMIE_ID;
+}
+
 /** An outgoing call to another Gemie. Talking to Alia uses her inline voice mode. */
 export function isGemieCall(agentId: string | undefined): boolean {
   return canonicalGemieId(agentId ?? null) !== ALIA_GEMIE_ID;

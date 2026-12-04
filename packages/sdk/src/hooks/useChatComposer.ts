@@ -167,11 +167,11 @@ export function useChatComposer({
   // The first turn of an empty chat goes to the host when it asked for it; every other turn is
   // sent here.
   const firstTurn = messages.length === 0 && !loadingHistory;
-  /** What leaves the empty chat with its first message: a group's members, or the greeting's lead. */
-  const firstFlights = useMemo(
-    () => (group === undefined ? [leadToProfile(lead)] : groupFirstSend(group)),
-    [group, lead],
-  );
+  // A group brings its members into the conversation. Only named Gemies have a greeting avatar to move.
+  const firstFlights = useMemo(() => {
+    if (group !== undefined) return groupFirstSend(group);
+    return lead.isAlia ? [] : [leadToProfile(lead)];
+  }, [group, lead]);
   const startsElsewhere = onStart !== undefined && firstTurn;
   const firstFlight = useRef<Promise<unknown> | null>(null);
   const submitTurn = useCallback(

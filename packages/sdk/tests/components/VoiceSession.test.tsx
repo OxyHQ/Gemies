@@ -51,10 +51,13 @@ function mount(state: Record<string, unknown>) {
   room.state = state;
   const onEnd = vi.fn();
   const onNotice = vi.fn();
+  const onStateChange = vi.fn();
   act(() => {
-    TestRenderer.create(<VoiceSession onStateChange={vi.fn()} onEnd={onEnd} onNotice={onNotice} />);
+    TestRenderer.create(
+      <VoiceSession onStateChange={onStateChange} onEnd={onEnd} onNotice={onNotice} />,
+    );
   });
-  return { onEnd, onNotice };
+  return { onEnd, onNotice, onStateChange };
 }
 
 describe('VoiceSession', () => {
@@ -68,6 +71,18 @@ describe('VoiceSession', () => {
 
     expect(room.connect).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ['primary', 'assistant'],
+    ['user', 'user'],
+    [null, null],
+  ] as const)(
+    'reports the live room speaker %s independently of the transcript',
+    (currentSpeaker, speaker) => {
+      const { onStateChange } = mount({ currentSpeaker, messages: [] });
+      expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ speaker }));
+    },
+  );
 
   it.each(['plan-required', 'credits-exhausted', 'mic-denied', 'connection-lost'] as const)(
     'ends a call that failed (%s) and says why, once',

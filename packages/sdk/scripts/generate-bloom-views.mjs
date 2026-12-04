@@ -3,6 +3,41 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // The SDK ships each public symbol independently so views and shared logic can be
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
+  [
+    'AliaLauncher, aliaLauncherTitle, aliaLauncherHint, aliaCaptionInset, aliaHandoffWidth, aliaPhraseLimit',
+    'AliaLauncher/AliaLauncher',
+    'components/AliaLauncherView',
+    false,
+    'react',
+  ],
+  [
+    'AliaCaptionInk, aliaPromptTravel, aliaPromptHold',
+    'AliaCaption/AliaCaption',
+    'components/AliaCaptionInkView',
+    false,
+    'react',
+  ],
+  [
+    'aliaSheetPresentation',
+    'AliaSheetPresentation/AliaSheetPresentation',
+    'components/AliaSheetPresentation',
+    false,
+    'react',
+  ],
+  [
+    'AliaSheetHeader',
+    'AliaSheetHeader/AliaSheetHeader',
+    'components/AliaSheetHeaderView',
+    false,
+    'react',
+  ],
+  [
+    'AliaSheetHeaderActions',
+    'AliaSheetHeaderActions/AliaSheetHeaderActions',
+    'components/AliaSheetHeaderActionsView',
+    false,
+    'react',
+  ],
   ['ChatTranscript', 'ChatTranscript/ChatTranscript', 'components/thread/ChatDateDOM'],
   ['GroupWelcome', 'GroupWelcome/GroupWelcome', 'components/GroupWelcomeDOM', false],
   ['GroupWelcome', 'GroupWelcome/GroupWelcome', 'components/GroupWelcomeCompat', false, 'react'],
@@ -52,4 +87,9 @@ const entries = [
   ['questionnaireItems', 'Questions/Questionnaire', 'lib/questionnaire-items'],
 ];
 
-await buildBloomViews(import.meta.url, entries);
+const moduleName = process.argv.find((argument) => argument.startsWith('--module='))?.slice(9);
+const selected = moduleName
+  ? entries.filter(([, source]) => source.split('/')[0] === moduleName)
+  : entries;
+if (!selected.length) throw new Error(`Unknown Bloom module: ${moduleName}`);
+await buildBloomViews(import.meta.url, selected);

@@ -2000,6 +2000,9 @@
     "voiceMode": "Modo de voz"
   },
   "voice": {
+    "mode": {
+      "minimize": "Minimizar modo de voz"
+    },
     "connectionFailed": "No se pudo conectar la voz",
     "errors": {
       "not-authenticated": "Inicia sesión para usar la voz",

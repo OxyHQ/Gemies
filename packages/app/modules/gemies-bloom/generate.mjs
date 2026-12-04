@@ -1,6 +1,6 @@
 // Run Bloom in the Gradle build directory. Its generated project never replaces the app's own.
 import { run, toolchain } from './toolchain.mjs';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,6 +44,34 @@ run(compiler, ['build', 'android', '--generate'], {
   cwd: stage,
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
+// The pinned compiler predates embedded header glass. Keep older generated runtimes source-compatible
+// until Gemies consumes Bloom's in-page PageHeader. New backends use their native implementation.
+const ui = path.join(
+  stage,
+  '.bloom/build/native/bloom-islands/android/src/main/kotlin/so/oxy/bloom/ui',
+);
+const chrome = readFileSync(path.join(ui, 'Chrome.kt'), 'utf8');
+const headerCompat = path.join(ui, 'InPageHeaderCompat.kt');
+const headerSignature = chrome.match(/fun PageHeader\([\s\S]*?\n\) \{/u)?.[0];
+if (headerSignature?.includes('inPage: Boolean')) {
+  rmSync(headerCompat, { force: true });
+} else {
+  writeFileSync(
+    headerCompat,
+    `package so.oxy.bloom.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+
+@Composable
+fun PageHeader(title: String, inPage: Boolean, toolbar: @Composable () -> Unit) {
+  PageHeader(title = title, toolbar = {
+    CompositionLocalProvider(LocalFloatingRegion provides !inPage, content = toolbar)
+  })
+}
+`,
+  );
+}
 // These typed layouts accept Fabric views and have their own adapters on both platforms.
 run(backend, [
   'emit',
@@ -51,7 +79,7 @@ run(backend, [
   'kotlin-compose',
   '--library',
   '--module',
-  'DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings,GeneralSettings,LocalModelsSettings',
+  'AliaCaption,AliaNativeControl,DevicesOverview,DeviceDetails,ProactiveSettings,PersonalizationSettings,GeneralSettings,LocalModelsSettings',
   stage,
   '--out',
   path.join(stage, '.bloom/build/native/bloom-islands/android/src/main/kotlin'),

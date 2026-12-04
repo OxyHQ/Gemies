@@ -1,5 +1,6 @@
 package ai.gemies.bloom
 
+import android.os.Build
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.ViewManagerOnDemandReactPackage
 import com.facebook.react.bridge.NativeModule
@@ -30,13 +31,18 @@ class GemiesBloomPackage : BaseReactPackage(), ViewManagerOnDemandReactPackage {
             ExchangeHostManager.NAME to ::ExchangeHostManager,
             ChatLocationManager.NAME to ::ChatLocationManager,
             ChatPollManager.NAME to ::ChatPollManager,
+            GemieAliaLauncherManager.NAME to ::GemieAliaLauncherManager,
             ChatContactManager.NAME to ::ChatContactManager,
-        )
+        ) + (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            mapOf(GemieAliaRimManager.NAME to ::GemieAliaRimManager) else emptyMap())
     }
 
     private val islands = BloomIslandPackage()
 
-    init { GemieSettingsPanels.register() }
+    init {
+        GemieSettingsPanels.register()
+        GemieSheetHeader.register()
+    }
 
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
         if (name == "GemiesBloom") GemiesBloomCapabilities(reactContext) else islands.getModule(name, reactContext)

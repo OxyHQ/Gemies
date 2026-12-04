@@ -1,7 +1,11 @@
+import { YOU_LABEL } from './you-label';
+
 /** The SDK chat catalogue, matching the Spanish Alia app copy. */
 import type { CopyEntry } from './copy-en';
 
 export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
+  'chat.newChat': 'Nueva conversación',
+  'voice.mode.minimize': 'Minimizar modo de voz',
   'voice.call.start': 'Iniciar llamada de voz',
   'voice.call.dialing': 'Llamando…',
   'voice.call.audio': 'Audio',
@@ -253,7 +257,7 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
     'Busca todo lo que le has dicho a este Gemie, en todas las conversaciones.',
   'chat.searchThreadPlaceholder': 'Buscar en este hilo',
   'chat.searchThreadSearching': 'Buscando…',
-  'chat.searchThreadYou': 'Tú',
+  'chat.searchThreadYou': YOU_LABEL.es,
   'chat.sources': 'Fuentes',
   'chat.stopReading': 'Dejar de leer',
   'chat.thanksFeedback': '¡Gracias por tu opinión!',

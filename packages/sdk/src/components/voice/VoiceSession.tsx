@@ -9,7 +9,7 @@
  * surface that offers a call gets this one, so they cannot disagree.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useVoiceRoom } from '../../hooks/useVoiceRoom';
 import { toastNotice } from '../../hooks/useVoiceLauncher';
 import { useAudioLevelMonitor } from '../../hooks/useAudioLevelMonitor';
@@ -33,6 +33,8 @@ export function VoiceSession({
   onAnswered,
   onNotice = toastNotice,
   onStateChange,
+  onControlsChange,
+  onEndPressed,
   onEnd,
 }: VoiceSessionProps) {
   const labels = useLabels();
@@ -47,6 +49,7 @@ export function VoiceSession({
   const {
     room,
     callState,
+    currentSpeaker,
     roomState,
     agentState,
     isMuted,
@@ -144,8 +147,14 @@ export function VoiceSession({
   }, [isMuted]);
 
   useEffect(() => {
-    onStateChange({ isConnected, agentState, waveAmplitude, messages });
-  }, [isConnected, agentState, waveAmplitude, messages, onStateChange]);
+    onStateChange({
+      isConnected,
+      agentState,
+      speaker: currentSpeaker === 'primary' ? 'assistant' : currentSpeaker,
+      waveAmplitude,
+      messages,
+    });
+  }, [isConnected, agentState, currentSpeaker, waveAmplitude, messages, onStateChange]);
 
   // The call is about to reach its time limit: said once, and shown in the bar.
   const notice = endingSoonMs === null ? null : labels.voiceEndingSoon;
@@ -179,6 +188,39 @@ export function VoiceSession({
     }
   }, [errorCode, endedReason, roomState, onEnd, onNotice, labels]);
 
+  const endFromControls = useCallback(() => {
+    onEnd();
+    onEndPressed?.();
+  }, [onEnd, onEndPressed]);
+  const controls = useMemo(
+    () => (
+      <VoiceControls
+        roomState={roomState}
+        agentState={agentState}
+        isMuted={isMuted}
+        onToggleMute={toggleMute}
+        onEnd={endFromControls}
+        notice={notice}
+        callState={callState}
+        labels={labels.voiceControls}
+      />
+    ),
+    [
+      roomState,
+      agentState,
+      isMuted,
+      toggleMute,
+      endFromControls,
+      notice,
+      callState,
+      labels.voiceControls,
+    ],
+  );
+  useEffect(() => {
+    onControlsChange?.(controls);
+  }, [controls, onControlsChange]);
+  useEffect(() => () => onControlsChange?.(null), [onControlsChange]);
+
   if (participant) {
     return (
       <GemieCallScreen
@@ -196,16 +238,5 @@ export function VoiceSession({
       />
     );
   }
-  return (
-    <VoiceControls
-      roomState={roomState}
-      agentState={agentState}
-      isMuted={isMuted}
-      onToggleMute={toggleMute}
-      onEnd={onEnd}
-      notice={notice}
-      callState={callState}
-      labels={labels.voiceControls}
-    />
-  );
+  return onControlsChange ? null : controls;
 }

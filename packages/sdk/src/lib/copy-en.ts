@@ -1,3 +1,5 @@
+import { YOU_LABEL } from './you-label';
+
 /**
  * The chat's own English, keyed the way the Alia app's catalogue keys it, so the app hands its
  * translator in (`labels.t`) and a host without one reads English. Generated from the app's
@@ -6,6 +8,8 @@
 export type CopyEntry = string | { zero?: string; one?: string; other: string };
 
 export const COPY_EN: Readonly<Record<string, CopyEntry>> = {
+  'chat.newChat': 'New Chat',
+  'voice.mode.minimize': 'Minimize voice mode',
   'voice.call.start': 'Start voice call',
   'voice.call.dialing': 'Calling…',
   'voice.call.audio': 'Audio',
@@ -249,7 +253,7 @@ export const COPY_EN: Readonly<Record<string, CopyEntry>> = {
     'Search everything you have said to this Gemie, across every conversation.',
   'chat.searchThreadPlaceholder': 'Search this thread',
   'chat.searchThreadSearching': 'Searching…',
-  'chat.searchThreadYou': 'You',
+  'chat.searchThreadYou': YOU_LABEL.en,
   'chat.sources': 'Sources',
   'chat.stopReading': 'Stop reading',
   'chat.thanksFeedback': 'Thanks for your feedback!',

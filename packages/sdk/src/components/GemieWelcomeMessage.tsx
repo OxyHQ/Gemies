@@ -5,7 +5,6 @@ import { View } from 'react-native';
 import { ANCHORS, useGemieFlights } from '../lib/flights';
 import { greetingLines } from '../lib/greeting';
 import { ALIA_LEAD, type GemieLead } from '../lib/participants';
-import { GemieAvatar } from './GemieAvatar';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 export interface GemieWelcomeMessageProps {
@@ -32,16 +31,14 @@ export function GemieWelcomeMessage({
 }: GemieWelcomeMessageProps) {
   const styles = useStyles();
   const flights = useGemieFlights();
-  const avatar = lead.isAlia ? (
-    <GemieAvatar size={markSize} interactive />
-  ) : (
+  const avatar = lead.isAlia ? null : (
     <AgentAvatar character={lead.character} size={markSize} label={lead.name} interactive />
   );
   return (
     <View style={styles.welcome}>
       <View style={styles.lead}>
         {/* It flies up into the header's profile when the conversation begins. */}
-        {flights ? (
+        {avatar && flights ? (
           <AvatarAnchor flights={flights} anchor={ANCHORS.welcome}>
             {avatar}
           </AvatarAnchor>

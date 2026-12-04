@@ -1,0 +1,41 @@
+/// The button's surface and caption share one frame. The host supplies the measured
+/// Bloom button and the compositor effects that animate its transition into the sheet.
+public struct AliaLauncher: View {
+  let hasSurface: Bool
+  let visible: Bool
+  let control: (View) -> View
+  let light: () -> View
+  let caption: () -> View
+
+  var body: some View {
+    control(Group {
+      if hasSurface {
+        light()
+        if visible { caption() }
+      }
+    })
+  }
+}
+
+public func aliaLauncherTitle(_ voice: Bool, _ label: String, _ resumeVoice: String) -> String {
+  voice ? resumeVoice : label
+}
+
+public func aliaLauncherHint(_ text: String, _ author: String?) -> String {
+  if let author = author, !author.isEmpty { return "\(author) · \(text)" }
+  return text
+}
+
+public func aliaCaptionInset(_ height: Double) -> Double {
+  max(6.0, (height * 0.22).rounded())
+}
+
+public func aliaHandoffWidth(_ compact: Double, _ painted: Double, _ height: Double) -> Double {
+  min(painted, max(compact, painted - 1.5 * height))
+}
+
+/// A constrained header can offer less space than the SDK's reading width.
+public func aliaPhraseLimit(_ available: Double?, _ height: Double, _ maximum: Double, _ styleMax: Double?) -> Double? {
+  guard let available = available, height > 0.0, available >= height else { return none }
+  return min(available, min(maximum, styleMax ?? maximum))
+}

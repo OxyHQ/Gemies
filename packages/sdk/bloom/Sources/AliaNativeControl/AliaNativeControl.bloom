@@ -1,0 +1,28 @@
+/// The control carries the inset light and caption together when its material responds to touch.
+/// Only the light outside the capsule belongs to the halo.
+public struct AliaNativeControl: View {
+  let label: String
+  let size: String
+  let width: Double
+  let height: Double
+  let disabled: Bool
+  let halo: () -> View
+  let light: () -> View
+  let caption: () -> View
+  let onActivate: () -> Void
+
+  var body: some View {
+    ZStack {
+      halo()
+      Button(ZStack {
+        light()
+        caption()
+      })
+        .style(.glass).tint(.neutral)
+        .size(size == "xs" ? .xs : size == "sm" ? .sm : size == "lg" ? .lg : .md)
+        .label(label).disabled(disabled)
+        .onPress { onActivate() }
+        .frame(width: width, height: height).role(.button)
+    }
+  }
+}

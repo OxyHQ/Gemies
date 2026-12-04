@@ -148,6 +148,8 @@ interface DraftStoreState {
   address: (target: DraftTarget) => DraftAddress;
 
   setText: (address: DraftAddress, text: string) => void;
+  /** Insert a chosen suggestion without replacing typed text, attachments or the same pending suggestion. */
+  appendSuggestion: (address: DraftAddress, text: string) => void;
   setReplyTo: (address: DraftAddress, replyTo?: MessageReply) => void;
   /** The conversation was emptied. Retain the unsent draft and drop its reference to history. */
   discardMessageTargets: (address: DraftAddress) => void;
@@ -243,6 +245,16 @@ export const useComposerDraftStore = create<DraftStoreState>((set, get) => {
     address: (target) => ({ account: get().account, target }),
 
     setText: (address, text) => write(address, (draft) => ({ ...draft, text })),
+
+    appendSuggestion: (address, text) => {
+      const suggestion = text.trim();
+      if (!suggestion) return;
+      write(address, (draft) => {
+        const previous = draft.text;
+        if (previous === suggestion || previous.endsWith(`\n${suggestion}`)) return draft;
+        return { ...draft, text: previous.trim() ? `${previous}\n${suggestion}` : suggestion };
+      });
+    },
 
     setReplyTo: (address, replyTo) =>
       write(address, (draft) => {

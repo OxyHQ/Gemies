@@ -24,6 +24,7 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
 }));
 
 import { groupFirstSend } from '../../src/components/GemieParticipants';
+import { ALIA_GEMIE_ID } from '../../src/lib/alia-gemie';
 import { ANCHORS } from '../../src/lib/flights';
 import type { GemieParticipant } from '../../src/lib/participants';
 
@@ -41,6 +42,11 @@ describe('groupFirstSend', () => {
       ['empty:b', ANCHORS.profile, true],
       ['empty:c', ANCHORS.profile, true],
     ]);
+  });
+
+  it.each(['alia', ALIA_GEMIE_ID])('keeps Alia (%s) out of group avatar flights', (id) => {
+    expect(groupFirstSend([member(id), member('a')])).toMatchObject([{ key: 'join:a' }]);
+    expect(groupFirstSend([member('a'), member(id)])).toMatchObject([{ key: 'a' }]);
   });
 
   it('flies nothing for no members', () => {

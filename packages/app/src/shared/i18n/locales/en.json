@@ -1997,6 +1997,9 @@
     "voiceMode": "Voice mode"
   },
   "voice": {
+    "mode": {
+      "minimize": "Minimize voice mode"
+    },
     "connectionFailed": "Voice connection failed",
     "errors": {
       "not-authenticated": "Sign in to use voice",

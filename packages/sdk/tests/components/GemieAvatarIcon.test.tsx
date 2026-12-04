@@ -1,75 +1,19 @@
-import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const seen = vi.hoisted(() => ({
-  avatar: [] as Array<Record<string, unknown>>,
-  provider: [] as Array<Record<string, unknown>>,
-  state: 'idle',
-}));
-
-vi.mock('@oxy.so/bloom/agent-avatar', () => ({
-  AgentAvatar: () => null,
-  AgentAvatarProvider: ({ children, ...props }: { children: React.ReactNode }) => {
-    seen.provider.push(props);
-    return <>{children}</>;
-  },
-}));
-vi.mock('@oxy.so/bloom/avatar', () => ({
-  Avatar: (props: Record<string, unknown>) => {
-    seen.avatar.push(props);
-    return null;
-  },
-}));
-vi.mock('../../src/hooks/useGemieActivity', () => ({ useGemieActivity: () => seen.state }));
-
-import { ALIA_AVATAR } from '../../src/avatar';
+import { expect, it, vi } from 'vitest';
 import { GemieAvatarIcon } from '../../src/components/GemieAvatarIcon';
 
-describe('GemieAvatarIcon', () => {
-  beforeEach(() => {
-    seen.avatar = [];
-    seen.provider = [];
-    seen.state = 'idle';
-  });
+const { light } = vi.hoisted(() => ({ light: vi.fn((_props: { size: number }) => null) }));
+vi.mock('../../src/components/AliaLightMark', () => ({ AliaLightMark: light }));
 
-  it("draws Alia's character at the icon size, under its own avatar provider", () => {
-    act(() => {
-      TestRenderer.create(<GemieAvatarIcon width={24} height={24} fill="#fff" />);
-    });
-    expect(seen.provider).toHaveLength(1);
-    expect(seen.avatar.at(-1)).toMatchObject({
-      character: ALIA_AVATAR,
-      size: 24,
-      activity: 'idle',
-      alt: 'Alia',
-    });
-    // Nothing hosted to point at, and no still to carry: Bloom draws her as SVG.
-    expect(seen.provider.at(-1)).not.toHaveProperty('runtimeUrl');
-    expect(seen.avatar.at(-1)).not.toHaveProperty('characterStill');
-    // Never a pressable of its own: the button keeps the press.
-    expect(seen.avatar.at(-1)).not.toHaveProperty('onPress');
+it.each([
+  [{ width: 24, height: 24 }, 24],
+  [{ height: 16 }, 16],
+  [{}, 20],
+])('fits the light mark in the Bloom icon slot', (slot, expectedSize) => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<GemieAvatarIcon {...slot} />);
   });
-
-  it.each([
-    ['thinking', 'working'],
-    ['working', 'working'],
-    ['writing', 'idle'],
-    ['idle', 'idle'],
-  ])('goes live while Alia is busy: %s -> %s', (state, activity) => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(<GemieAvatarIcon width={20} />);
-    });
-    seen.state = state;
-    act(() => renderer.update(<GemieAvatarIcon width={20} />));
-    expect(seen.avatar.at(-1)).toMatchObject({ activity });
-  });
-
-  it('has a default size when the button gives none', () => {
-    act(() => {
-      TestRenderer.create(<GemieAvatarIcon />);
-    });
-    expect(seen.avatar.at(-1)).toMatchObject({ size: 20 });
-  });
+  expect(light.mock.lastCall?.[0]).toEqual({ size: expectedSize });
+  act(() => renderer.unmount());
 });

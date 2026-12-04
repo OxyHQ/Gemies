@@ -1,0 +1,4 @@
+/// Alia opens from its glass launcher and returns to it when dismissed.
+public func aliaSheetPresentation() -> some View {
+  return BottomSheet().glassTransition(.matchedGeometry)
+}

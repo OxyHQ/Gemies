@@ -52,6 +52,7 @@ import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
 import { type GemieTurn, useChatComposer } from '../hooks/useChatComposer';
 import { useFindShortcut } from '../hooks/useFindShortcut';
+import { latestAliaVoiceCaption, type AliaVoiceActivity } from '../hooks/useAliaVoicePresentation';
 import { type GemieVoiceOptions, useChatVoice } from '../hooks/useChatVoice';
 import { useAttachMenu } from '../hooks/useAttachMenu';
 import { usePendingQuestions } from '../hooks/usePendingQuestions';
@@ -316,6 +317,10 @@ export interface GemieChatContentProps {
    * none.
    */
   voice?: false | GemieVoiceOptions;
+  /** A host can present this chat in a dismissible surface while its live room stays mounted. */
+  presentContent?: (chat: ReactNode) => ReactNode;
+  onAliaVoiceActivity?: (activity: AliaVoiceActivity | null) => void;
+  onEndVoicePressed?: () => void;
   // ── The sheet's ──
   /**
    * Hands the first turn of an empty chat to the host instead of sending it here — a sheet opens
@@ -394,6 +399,9 @@ function GemieConversationView({
   onSignInRequired,
   renderUsageLimit,
   voice: voiceOptions,
+  presentContent,
+  onAliaVoiceActivity,
+  onEndVoicePressed,
   onStart,
   flights: sharedFlights,
   initialTurn,
@@ -610,6 +618,29 @@ function GemieConversationView({
   const { state: voiceState } = voice;
   const inVoice = VoiceCall !== null && voice.enabled && voice.isActive;
   const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
+  const separateVoice = presentContent !== undefined && !inGemieCall;
+  const [liveControls, setLiveControls] = useState<ReactNode>(null);
+  const activity = voice.agentState ?? 'idle';
+  const amplitude = voice.state?.waveAmplitude;
+  const speaker = voice.state?.speaker;
+  const transcript = voice.state?.messages;
+  const caption = useMemo(
+    () => (onAliaVoiceActivity ? latestAliaVoiceCaption(transcript) : undefined),
+    [transcript, onAliaVoiceActivity],
+  );
+  useEffect(() => {
+    onAliaVoiceActivity?.(
+      inVoice && !inGemieCall
+        ? {
+            agentState: activity,
+            waveAmplitude: amplitude,
+            speaker,
+            ...(caption ? { caption } : {}),
+          }
+        : null,
+    );
+  }, [inVoice, inGemieCall, activity, amplitude, speaker, caption, onAliaVoiceActivity]);
+  useEffect(() => () => onAliaVoiceActivity?.(null), [onAliaVoiceActivity]);
   const ambientPaused = !isFocused || inGemieCall;
   const wave = useAmbientWave({
     synthesizeMotion: Platform.OS !== 'web',
@@ -902,14 +933,18 @@ function GemieConversationView({
       composerStatus
     );
 
+  const session =
+    inVoice && VoiceCall ? (
+      <VoiceCall
+        {...voice.launcher.sessionProps}
+        {...(inGemieCall ? { participant: lead, systemCalls: voice.systemCalls } : {})}
+        onControlsChange={separateVoice ? setLiveControls : undefined}
+        onEndPressed={separateVoice ? onEndVoicePressed : undefined}
+      />
+    ) : null;
   const composerNode = (
     <>
-      {inVoice ? (
-        <VoiceCall
-          {...voice.launcher.sessionProps}
-          {...(inGemieCall ? { participant: lead, systemCalls: voice.systemCalls } : {})}
-        />
-      ) : null}
+      {separateVoice ? (inVoice ? liveControls : null) : session}
       {!inVoice || inGemieCall ? (
         <GemieComposer
           // A different account is a different composer: reads in flight for the last one are
@@ -997,7 +1032,7 @@ function GemieConversationView({
     showsPast ? NO_MESSAGES : messages,
     view.history?.messages,
   );
-  return (
+  const chat = (
     <GemieFlightsProvider value={flights}>
       <GemieConversationFrame
         background={background}
@@ -1067,7 +1102,11 @@ function GemieConversationView({
                     agentActivity={visibleRun === null ? null : agentActivity}
                     call={voice.isActive ? { agentState: voice.agentState } : undefined}
                     empty={welcome}
-                    emptyScreen={renderWelcomeScreen?.(insertWelcomeDraft)}
+                    emptyScreen={
+                      composer.firstTurn && !showsPast && !inVoice
+                        ? renderWelcomeScreen?.(insertWelcomeDraft)
+                        : undefined
+                    }
                     threadRef={threadRef}
                     onScroll={onScroll}
                     onReplyTarget={composer.startReply}
@@ -1107,6 +1146,13 @@ function GemieConversationView({
       </GemieConversationFrame>
       {usageLimit === null ? null : renderUsageLimit?.({ error: usageLimit, dismiss: clearError })}
     </GemieFlightsProvider>
+  );
+  if (!presentContent) return chat;
+  return (
+    <>
+      {separateVoice ? session : null}
+      {presentContent(chat)}
+    </>
   );
 }
 

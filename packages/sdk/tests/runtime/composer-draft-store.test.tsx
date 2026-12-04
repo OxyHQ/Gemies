@@ -53,6 +53,23 @@ describe('one draft per composer', () => {
     expect(draftOf('c2')).toBeUndefined();
   });
 
+  it('inserts a launcher suggestion once and preserves the active composer content', () => {
+    const address = store().address(null);
+    store().setText(address, 'My note');
+    store().addAttachment(address, picture('photo'));
+    store().appendSuggestion(address, '  Help me develop an idea  ');
+    store().appendSuggestion(address, 'Help me develop an idea');
+    expect(draftOf(null)).toMatchObject({
+      text: 'My note\nHelp me develop an idea',
+      attachments: [{ id: 'photo' }],
+    });
+    expect(draftOf('c1')).toBeUndefined();
+
+    store().bindAccount('B');
+    store().appendSuggestion(address, 'From an earlier session');
+    expect(draftOf(null)).toBeUndefined();
+  });
+
   it('shows a mounted screen its own draft only, whichever route is active', () => {
     const seen: Record<string, ComposerDraft> = {};
     function Screen({ target }: { target: DraftTarget }) {

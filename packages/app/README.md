@@ -77,6 +77,29 @@ needs Internet access to build that pinned pair. To use a local compiler checkou
 `BLOOMC` and `BLOOM_NATIVE` to its binaries. Subsequent builds reuse the compiler cache.
 
 
+### Run the native Alia preview on a Pixel
+
+From `packages/app`, generate the development workspace if it is missing. The
+preview uses Gemies' native Android host, compiles its Bloom Compose views and
+bundles the fixture routes into a separately installable app named **Gemies · Alia**.
+
+```sh
+test -d android || APP_VARIANT=development bunx expo prebuild --platform android
+cd android
+APP_VARIANT=development NODE_ENV=production EXPO_PUBLIC_ALIA_FIXTURES=1 ./gradlew \
+  -I ../fixtures/android/local-preview/preview.init.gradle \
+  -PgemiesAliaPreview=true -PreactNativeArchitectures=arm64-v8a :app:installAliaPreview
+adb shell am start -W -a android.intent.action.VIEW \
+  -d 'gemies://__fixtures/alia' -p ai.gemies.app.dev.aliapreview
+```
+
+Use `:app:assembleAliaPreview` to build the APK without installing it. The
+package is `ai.gemies.app.aliapreview` if the existing Android workspace uses the
+production app ID. The same preview can open other fixture URLs through the `gemies://__fixtures/`
+route prefix. The existing `:app:assembleLocalPreview` task uses the regular
+Gemies app entry.
+
+
 ## API Config
 
 Configured in `packages/app/src/shared/platform/config.ts`.

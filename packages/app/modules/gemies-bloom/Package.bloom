@@ -6,6 +6,9 @@ let package = Package(
   dependencies: [.package("Bloom", from: "24.3.0")],
   targets: [
     .module("ComposerSuggestions", native: .island),
+    .module("AliaCaption"),
+    .module("AliaNativeControl"),
+    .module("AliaSheetHeaderActions", native: .island),
     .module("WelcomeDeck", native: .island),
     .module("GroupWelcome", native: .island),
     .module("Questions", native: .island),

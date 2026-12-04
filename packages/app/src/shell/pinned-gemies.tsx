@@ -1,10 +1,11 @@
 import { MAX_PINNED_GEMIES } from '@/features/agents/runtime/pinned-gemies-store';
-import { GemieAvatar } from '@gemies/sdk';
+import { AliaLightMark } from '@gemies/sdk';
 import {
   AgentAvatar,
   AgentAvatarSelection,
   type AvatarCharacter,
 } from '@oxy.so/bloom/agent-avatar';
+import { AvatarSelection } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { SidebarSection } from '@oxy.so/bloom/sidebar';
 import { Text } from '@oxy.so/bloom/typography';
@@ -12,14 +13,12 @@ import { StyleSheet, View } from 'react-native';
 
 const PINNED_AVATAR_SIZE = 48;
 
-export interface PinnedGemieItem {
+export type PinnedGemieItem = {
   id: string;
   name: string;
-  character: AvatarCharacter;
-  isAlia?: boolean;
   selected?: boolean;
   selectionKey?: string;
-}
+} & ({ isAlia: true; character?: never } | { isAlia?: false; character: AvatarCharacter });
 
 export function PinnedGemies({
   items,
@@ -74,14 +73,16 @@ export function PinnedGemies({
                       pointerEvents="none"
                       style={styles.identity}
                     >
-                      {checked ? (
+                      {checked && !isAlia ? (
                         <AgentAvatarSelection
                           character={character}
                           size={PINNED_AVATAR_SIZE}
                           checked
                         />
+                      ) : checked ? (
+                        <AvatarSelection shape="circle" size={PINNED_AVATAR_SIZE} checked />
                       ) : isAlia ? (
-                        <GemieAvatar size={PINNED_AVATAR_SIZE} />
+                        <AliaLightMark size={PINNED_AVATAR_SIZE} />
                       ) : (
                         <AgentAvatar character={character} size={PINNED_AVATAR_SIZE} />
                       )}

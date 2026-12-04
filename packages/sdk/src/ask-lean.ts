@@ -9,3 +9,11 @@ export type {
   GemieAskProviderProps,
 } from './components/GemieAskProviderLean';
 export type { GemieChartCards } from './components/charts/chart-cards';
+
+export { AliaAskButton } from './components/AliaAskButton';
+export type { AliaAskButtonProps } from './components/AliaAskButton';
+export type {
+  AliaButtonSuggestion,
+  AliaSuggestionEvent,
+  SubscribeAliaSuggestions,
+} from './hooks/useAliaSuggestions';

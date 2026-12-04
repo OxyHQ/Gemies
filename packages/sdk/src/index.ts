@@ -72,6 +72,7 @@ export type { GemieChatLabels, VoiceBlockReason } from './lib/labels';
 export { VoiceModeIcon } from './components/VoiceModeIcon';
 export { AmbientField, PARALLAX_DURATION, PARALLAX_EASE } from './components/AmbientField';
 export type { AmbientFieldProps } from './components/AmbientField';
+export { AliaLightMark } from './components/AliaLightMark';
 export { ALIA_AVATAR, GemieAvatar } from './components/GemieAvatar';
 export { DEFAULT_AGENT_CHARACTER, readAgentCharacter, readAgentLook } from './lib/agent-character';
 export type { GemieAvatarProps, GemieAvatarState } from './components/GemieAvatar';
@@ -168,3 +169,11 @@ export type { GemieColors } from './theme';
 
 export type { GemieSystemCallAdapter, GemieSystemCallHandle } from './types';
 export { GemieVoiceButton } from './components/GemieVoiceButton';
+
+export { AliaAskButton } from './components/AliaAskButton';
+export type { AliaAskButtonProps } from './components/AliaAskButton';
+export type {
+  AliaButtonSuggestion,
+  AliaSuggestionEvent,
+  SubscribeAliaSuggestions,
+} from './hooks/useAliaSuggestions';

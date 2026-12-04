@@ -117,8 +117,7 @@ vi.mock('@/shared/ui/gemies-mark', () => ({ GemiesMark: () => null }));
 vi.mock('@/shell/pinned-gemies', () => ({ PinnedGemies: () => null }));
 
 vi.mock('@gemies/sdk', () => ({
-  GemieAvatar: () => null,
-  ALIA_AVATAR: { preset: 'blue_beret' },
+  AliaLightMark: () => null,
   readAgentCharacter: (value: unknown) => ({ preset: 'blue_beret', value }),
   agentCharacterOf: (agent: { id: string }) => ({ preset: 'blue_beret', agent: agent.id }),
 }));

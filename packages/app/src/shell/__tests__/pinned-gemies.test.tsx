@@ -21,7 +21,7 @@ vi.mock('react-native', async () => {
 
 vi.mock('@gemies/sdk', async () => {
   const { createElement } = await import('react');
-  return { GemieAvatar: (props: object) => createElement('GemieAvatar', props) };
+  return { AliaLightMark: (props: object) => createElement('AliaLightMark', props) };
 });
 vi.mock('@oxy.so/bloom/agent-avatar', async () => {
   const { createElement } = await import('react');
@@ -29,6 +29,10 @@ vi.mock('@oxy.so/bloom/agent-avatar', async () => {
     AgentAvatar: (props: object) => createElement('AgentAvatar', props),
     AgentAvatarSelection: (props: object) => createElement('AgentAvatarSelection', props),
   };
+});
+vi.mock('@oxy.so/bloom/avatar', async () => {
+  const { createElement } = await import('react');
+  return { AvatarSelection: (props: object) => createElement('AvatarSelection', props) };
 });
 vi.mock('@oxy.so/bloom/button', async () => {
   const { createElement } = await import('react');
@@ -64,8 +68,7 @@ it('shows the first six pinned Gemies in order and opens the selected shortcut b
   const items: PinnedGemieItem[] = Array.from({ length: 7 }, (_, index) => ({
     id: `id-${index}`,
     name: `Gemie ${index}`,
-    character: { preset: 'blue_beret' },
-    isAlia: index === 0,
+    ...(index === 0 ? { isAlia: true as const } : { character: { preset: 'blue_beret' as const } }),
     selected: index === 1,
   }));
   const open = vi.fn();
@@ -84,7 +87,7 @@ it('shows the first six pinned Gemies in order and opens the selected shortcut b
   act(() => tiles[2].props.onPress());
   expect(open).toHaveBeenCalledExactlyOnceWith('id-2');
   const portraits = renderer.root.findAll(
-    (node) => node.type === ('GemieAvatar' as never) || node.type === ('AgentAvatar' as never),
+    (node) => node.type === ('AliaLightMark' as never) || node.type === ('AgentAvatar' as never),
   );
   expect(portraits.map((portrait) => portrait.props.size)).toEqual(Array(6).fill(48));
   expect(portraits.every((portrait) => !portrait.props.portrait)).toBe(true);

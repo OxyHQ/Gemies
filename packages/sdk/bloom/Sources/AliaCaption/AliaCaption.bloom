@@ -1,0 +1,51 @@
+/// Single-line ink for the launcher's title, suggestions, and moving voice captions.
+public struct AliaCaptionInk: View {
+  let text: String
+  let size: String
+  let compact: Bool
+  let padded: Bool
+  let foreground: Color
+
+  var body: some View {
+    Text(text)
+      .font(size == "xs" ? .caption1 : size == "lg" ? .headline : size == "sm" && compact ? .body2 : .body)
+      .weight(compact ? .regular : size == "xs" ? .semibold : .medium)
+      .foreground(foreground)
+      .lines(1)
+      .padding(.horizontal, !padded || compact ? .none : size == "xs" || size == "sm" ? "2xs" : .xs)
+  }
+}
+
+public struct AliaPromptRoute {
+  let viewport: Double
+  let inset: Double
+  let fits: Bool
+  let start: Double
+  let end: Double
+  let speed: Double
+  let leadingHold: Double
+  let trailingHold: Double
+}
+
+/// The complete sentence rests on its first and last words in both reading directions.
+public func aliaPromptTravel(_ limit: Double, _ natural: Double, _ height: Double, _ adaptive: Bool, _ rtl: Bool) -> AliaPromptRoute {
+  let viewport = max(1.0, adaptive ? min(limit, natural + 2.0 * max(6.0, Double((height * 0.22).rounded()))) : limit)
+  let inset = min(viewport / 5.0, max(4.0, Double((height * 0.14).rounded())))
+  let fits = natural <= viewport - 2.0 * inset
+  let center = (viewport - natural) / 2.0
+  let left = fits ? center : viewport - inset - natural
+  let right = fits ? center : inset
+  return AliaPromptRoute(viewport: viewport, inset: inset, fits: fits,
+    start: rtl ? left : right, end: rtl ? right : left,
+    speed: max(38.0, height * 2.0), leadingHold: 1300.0, trailingHold: 1100.0)
+}
+
+public func aliaPromptHold(_ characters: Int) -> Int {
+  2300 + min(1600, characters * 35)
+}
+
+/// Native hosts can request one endpoint without unpacking the cross-module route.
+public func aliaPromptAnchor(_ limit: Double, _ natural: Double, _ height: Double, _ rtl: Bool, _ trailing: Bool) -> Double {
+  let route = aliaPromptTravel(limit, natural, height, false, rtl)
+  return trailing ? route.end : route.start
+}

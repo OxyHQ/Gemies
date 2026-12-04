@@ -10,6 +10,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AliaConversationSheet, type AliaConversationSheetRef } from './AliaConversationSheet';
+import type { AliaSheetVoice } from '../hooks/useAliaVoicePresentation';
+import { isGemieCall } from '../lib/alia-gemie';
+import type { GemieSheetOrigin } from './AliaSheetSurface';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useWindowDimensions, View, StyleSheet } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -50,6 +54,8 @@ const THOUGHT_SHEET_HEIGHT = 0.7;
 const DETACHED_FROM = BREAKPOINTS.md;
 
 export interface GemieChatSheetProps {
+  /** The current Alia session, including while its sheet is minimized. */
+  onAliaVoiceChange?: (voice: AliaSheetVoice | null) => void;
   /** The agent the sheet opens on, any agent the person can reach; omitted, Alia. */
   agent?: GemieChatAgentRef;
   /** App context injected into system prompt */
@@ -74,6 +80,8 @@ export interface GemieChatSheetProps {
   welcomeSubtitle?: string;
   /** Welcome screen suggestions */
   welcomeSuggestions?: GemieSuggestion[];
+  /** Alia's full-height welcome feed. Its cards can insert a draft into this sheet's composer. */
+  renderWelcomeScreen?: GemieChatContentProps['renderWelcomeScreen'];
   /** What the host found for the typed text, shown over the composer (see `onSuggestionQuery`). */
   suggestionMatches?: GemieSuggestion[];
   /** The typed text, once typing has settled, for the host to search suggestions with. */
@@ -95,13 +103,16 @@ export interface GemieChatSheetProps {
   recentConversations?: boolean;
 }
 
+export type { GemieSheetOrigin } from './AliaSheetSurface';
+
 export interface GemieChatSheetRef {
   /**
    * Opens the sheet. Given a `turn`, the conversation opens over it with that message already
    * sent (an "ask Alia about this" button: a profile, a post, a file); without one, the sheet
-   * opens on its welcome, with the composer focused.
+   * opens on its welcome, with the composer focused. An Alia opening without a turn can prepare
+   * an editable draft in that composer.
    */
-  present: (turn?: GemieTurn) => void;
+  present: (turn?: GemieTurn, origin?: GemieSheetOrigin, draft?: string) => void;
   /** Opens the sheet on a stored conversation with its lead, where the person left it. */
   resume: (conversationId: string) => void;
   /** Closes the sheet and what is stacked on it, stopping a turn still being written. */
@@ -133,6 +144,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       welcomeGreeting,
       welcomeSubtitle,
       welcomeSuggestions,
+      renderWelcomeScreen,
       suggestionMatches,
       onSuggestionQuery,
       isDarkMode,
@@ -141,11 +153,14 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       onShare,
       headerMenu,
       recentConversations = true,
+      onAliaVoiceChange,
     },
     ref,
   ) => {
     // Bloom's resolved mode, not the system's scheme.
     const { isDark } = useTheme();
+    const alia = !isGemieCall(agent?.id);
+    const aliaRef = useRef<AliaConversationSheetRef>(null);
     // How far each sheet is presented (0 closed, 1 up): its chat takes the composer's focus at 1.
     const mainProgress = useSharedValue(0);
     const conversationProgress = useSharedValue(0);
@@ -186,6 +201,10 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
 
     // Back, and the menu's Clear: close the conversation, back to the main screen underneath.
     const closeConversation = useCallback(() => {
+      if (aliaRef.current) {
+        aliaRef.current.showWelcome();
+        return;
+      }
       conversationDetachRef.current?.();
       conversationRef.current?.dismiss();
     }, []);
@@ -224,15 +243,17 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     useImperativeHandle(
       ref,
       () => ({
-        present: (turn) => {
+        present: (turn, nextOrigin, draft) => {
+          if (aliaRef.current) return aliaRef.current.present(turn, nextOrigin, draft);
           mainRef.current?.present();
           if (turn) startConversation(turn);
         },
         resume: (conversationId) => {
+          if (aliaRef.current) return aliaRef.current.resume(conversationId);
           mainRef.current?.present();
           resumeConversation(conversationId);
         },
-        dismiss: handleDismiss,
+        dismiss: () => (aliaRef.current ? aliaRef.current.dismiss() : handleDismiss()),
       }),
       [handleDismiss, startConversation, resumeConversation],
     );
@@ -303,59 +324,82 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     // share one capability map only under the same provider.
     return (
       <AgentAvatarProvider>
-        <BottomSheet
-          ref={mainRef}
-          detached={detached}
-          scrollable={false}
-          manualActivation
-          animatedProgress={mainProgress}
-          onDismissAttempt={onMainDismissAttempt}
-          onDismiss={() => setConversation(null)}
-          style={sheetStyle}
-        >
-          {/* The main screen: the greeting, the suggestions and the composer. A first turn opens
-              the conversation in its own sheet over this one, so this chat stays empty. */}
-          <GemieChatContent
-            {...shared}
-            welcomeGreeting={welcomeGreeting}
-            welcomeSubtitle={welcomeSubtitle}
-            welcomeSuggestions={welcomeSuggestions}
-            suggestionMatches={suggestionMatches}
-            onSuggestionQuery={onSuggestionQuery}
-            welcomeAccessory={
-              recentConversations ? (
-                <GemieRecentConversations agentId={agent?.id} onOpen={resumeConversation} />
-              ) : undefined
-            }
-            presentedProgress={mainProgress}
-            onDetachReady={registerMainDetach}
-            onStart={startConversation}
-          />
-        </BottomSheet>
-
-        {conversation ? (
-          <BottomSheet
-            key={conversation.key}
-            ref={conversationRef}
+        {alia ? (
+          <AliaConversationSheet
+            ref={aliaRef}
             detached={detached}
-            scrollable={false}
-            manualActivation
-            animatedProgress={conversationProgress}
-            onDismissAttempt={onConversationDismissAttempt}
-            onDismiss={() => setConversation(null)}
             style={sheetStyle}
-          >
-            <GemieChatContent
-              {...shared}
-              initialTurn={conversation.turn}
-              conversationId={conversation.conversationId}
-              onConversationChange={followConversation}
-              presentedProgress={conversationProgress}
-              onDetachReady={registerConversationDetach}
-              chrome={conversationChrome}
-            />
-          </BottomSheet>
-        ) : null}
+            closeThought={closeThought}
+            onAliaVoiceChange={onAliaVoiceChange}
+            recentConversations={recentConversations}
+            chat={{
+              ...shared,
+              chrome: conversationChrome,
+              welcomeGreeting,
+              welcomeSubtitle,
+              welcomeSuggestions,
+              renderWelcomeScreen,
+              suggestionMatches,
+              onSuggestionQuery,
+            }}
+          />
+        ) : (
+          <>
+            <BottomSheet
+              ref={mainRef}
+              detached={detached}
+              scrollable={false}
+              manualActivation
+              animatedProgress={mainProgress}
+              onDismissAttempt={onMainDismissAttempt}
+              onDismiss={() => setConversation(null)}
+              style={sheetStyle}
+            >
+              {/* The main screen: the greeting, the suggestions and the composer. A first turn opens
+              the conversation in its own sheet over this one, so this chat stays empty. */}
+              <GemieChatContent
+                {...shared}
+                welcomeGreeting={welcomeGreeting}
+                welcomeSubtitle={welcomeSubtitle}
+                welcomeSuggestions={welcomeSuggestions}
+                suggestionMatches={suggestionMatches}
+                onSuggestionQuery={onSuggestionQuery}
+                welcomeAccessory={
+                  recentConversations ? (
+                    <GemieRecentConversations agentId={agent?.id} onOpen={resumeConversation} />
+                  ) : undefined
+                }
+                presentedProgress={mainProgress}
+                onDetachReady={registerMainDetach}
+                onStart={startConversation}
+              />
+            </BottomSheet>
+
+            {conversation ? (
+              <BottomSheet
+                key={conversation.key}
+                ref={conversationRef}
+                detached={detached}
+                scrollable={false}
+                manualActivation
+                animatedProgress={conversationProgress}
+                onDismissAttempt={onConversationDismissAttempt}
+                onDismiss={() => setConversation(null)}
+                style={sheetStyle}
+              >
+                <GemieChatContent
+                  {...shared}
+                  initialTurn={conversation.turn}
+                  conversationId={conversation.conversationId}
+                  onConversationChange={followConversation}
+                  presentedProgress={conversationProgress}
+                  onDetachReady={registerConversationDetach}
+                  chrome={conversationChrome}
+                />
+              </BottomSheet>
+            ) : null}
+          </>
+        )}
         <BottomSheet
           ref={thoughtRef}
           detached={detached}

@@ -41,11 +41,9 @@ shrink with the chat up to the shared viewport limit. Bloom coordinates the Scre
 content, safe areas and keyboard clearance. Hosts should not add window-height calculations or a second
 scroll container to make an embedded chat visible.
 
-Alia's avatar is Bloom's character (`AgentAvatar`), drawn as SVG on web and native (Bloom
-17.22 and later). There is nothing to host, fetch or configure: the chat components mount Bloom's
-`AgentAvatarProvider` themselves, so the app mounts no avatar provider and passes no URL. The
-`ALIA_CHARACTER_RUNTIME_URL` export, the `characterRuntimeUrl` prop and the optional
-`@oxy.so/bloom-avatar-native` companion were removed in 23.0.0.
+Gemies show their individual Bloom characters on web and native. Chat components mount
+`AgentAvatarProvider` for them. Alia uses a luminous gradient. Render `AliaLightMark` in a
+compact identity slot or `AliaAskButton` to open her sheet from a button.
 
 A web app with a Content-Security-Policy composes the SDK's into its own instead of listing
 Alia's origins by hand: `@gemies/sdk/csp` exports `GEMIES_SDK_CSP` and `withGemiesSdkCsp(extensions)`
@@ -165,7 +163,7 @@ one is the same conversation in the others.
 | The same, text only | `@gemies/sdk/ask/text` | no |
 | `@gemies/sdk/ask` without Bloom's chart cards: you pass your own (`chartCards`) | `@gemies/sdk/ask/lean` | yes, in the sheet's chunk |
 | Data only: conversations, the stream, the model | `@gemies/sdk/runtime`, `@gemies/sdk/model` | no |
-| Her face on a button | `@gemies/sdk/avatar` | no |
+| Alia’s compact light mark | `@gemies/sdk/avatar` | no |
 | Character parser and runtime URL | `@gemies/sdk/character` | no |
 | Voice error messages without the call | `@gemies/sdk/voice/messages` | no |
 
@@ -207,7 +205,7 @@ resume('sindi', conversationId); // a stored conversation, where the person left
 dismiss(); // e.g. after a host tool changed the page under the sheet
 ```
 
-Mount it from `@gemies/sdk/ask`: that entry is the provider and its hook alone, and the sheet
+Mount it from `@gemies/sdk/ask`. It exposes the provider, its hook and the Alia button. The sheet
 loads with the first `ask` (fetched in the background once the person is signed in), so the chat
 stays out of the app's entry bundle. The root entry exports the same two, with the whole chat
 (its provider imports the sheet statically).
@@ -268,21 +266,21 @@ The sheet offers the person's latest conversations with its lead under the greet
   one, signed in or not. `useConversations({ agentId })` lists the person's conversations with one
   agent.
 
-## An "Ask Alia" button with her avatar
+## Open Alia from a button
 
 ```tsx
-import { GemieAvatarIcon, useGemieActivity } from '@gemies/sdk';
+import { AliaAskButton, GemieAskProvider } from '@gemies/sdk/ask';
 
-<Button icon={GemieAvatarIcon} onPress={openGemie}>Ask Alia</Button>;
-const state = useGemieActivity(); // 'idle' | 'thinking' | 'working' | 'writing'
+<GemieAskProvider>
+  <AliaAskButton label="Ask Alia" />
+</GemieAskProvider>;
 ```
 
-`GemieAvatarIcon` is a Bloom icon component (`BloomIconComponent`): pass it as `icon` /
-`leadingIcon`. Bloom draws her as SVG under its own `AgentAvatarProvider`, so a header that shows
-her fetches nothing. While she thinks or works she plays her working turn; reduced motion keeps
-her still.
+The button opens the sheet from its on-screen position. Pass a translated `label` to localize it.
+For a static mark in a menu or toolbar, use `AliaLightMark` from `@gemies/sdk/avatar`.
 
-`useGemieActivity()` is the busiest of two sources, so a button reacts even with the sheet closed:
+Hosts that display an activity indicator can subscribe to `useGemieActivity()`. It combines local
+and remote activity.
 
 - a turn running in this app: every `useConversationThread` publishes its lifecycle to a shared store;
 - her runs for the signed-in person elsewhere (background work, another device): the API's

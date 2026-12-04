@@ -115,9 +115,9 @@ describe('GemieChatSheet avatar flights', () => {
 });
 
 describe('a group chat avatar flights', () => {
-  it("launches the members' avatars with a group's first turn, not the lead's", () => {
+  it("launches the members' avatars with a group's first turn and keeps Alia's first message in place", () => {
     expect(composer).toMatch(
-      /group === undefined \? \[leadToProfile\(lead\)\] : groupFirstSend\(group\)/,
+      /if \(group !== undefined\) return groupFirstSend\(group\);\s*return lead\.isAlia \? \[\] : \[leadToProfile\(lead\)\]/,
     );
     expect(composer).toMatch(/flights\.launch\(firstFlights\)/);
     expect(read('GemieChatContent.tsx')).toMatch(/flights,\s*group,\s*lead,/);
@@ -165,14 +165,5 @@ describe('the avatar provider', () => {
     expect(content).not.toMatch(/(?:Agent|Alia)AvatarProvider/);
     // Bloom draws characters as SVG: there is no runtime URL to pass.
     expect(`${screen}${source}`).not.toMatch(/runtimeUrl|characterRuntimeUrl/);
-  });
-});
-
-describe('GemieChatSheet.present(turn)', () => {
-  it('opens the main sheet and, given a turn, starts the conversation over it', () => {
-    expect(source).toMatch(
-      /present: \(turn\) => \{\s*mainRef\.current\?\.present\(\);\s*if \(turn\) startConversation\(turn\);/,
-    );
-    expect(source).toMatch(/present: \(turn\?: GemieTurn\) => void;/);
   });
 });
