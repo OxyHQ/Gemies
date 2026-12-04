@@ -567,3 +567,21 @@ describe('without Twilio credentials', () => {
     ).toMatchObject({ status: 'ringing' });
   });
 });
+
+// Last: it spends the address's allowance for refused requests.
+describe('a flood of forged callbacks', () => {
+  it('is cut off, while genuine ones were never counted', async () => {
+    const user = person();
+    await verify(user);
+    // Far more genuine callbacks than the allowance for refused ones.
+    for (let index = 0; index < 40; index++)
+      expect(
+        await callback('/webhooks/twilio/caller-id/none', { VerificationStatus: 'failed' }),
+      ).toBe(204);
+    const answers: number[] = [];
+    for (let index = 0; index < 40; index++)
+      answers.push(await callback('/webhooks/twilio/status/call_x', {}, 'forged'));
+    expect(answers[0]).toBe(403);
+    expect(answers.at(-1)).toBe(429);
+  });
+});

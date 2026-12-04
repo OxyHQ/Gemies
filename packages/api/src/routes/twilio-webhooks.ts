@@ -5,6 +5,7 @@
  */
 
 import express, { type NextFunction, type Request, type Response, Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { findCallById } from '../db/calls/callRepository.js';
 import { getDb } from '../db/index.js';
 import { auditCall } from '../lib/calls/audit.js';
@@ -15,6 +16,19 @@ import { log } from '../lib/logger.js';
 
 const router = Router();
 router.use(express.urlencoded({ extended: false, limit: '64kb' }));
+
+/**
+ * `/webhooks/*` is outside the API's rate limit because these callbacks prove themselves by
+ * signature. What does not prove itself is bounded here: only refused requests are counted, so
+ * Twilio's own, however many calls there are, never run out.
+ */
+const refusedCallbackLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
 
 function signedByTwilio(req: Request, res: Response, next: NextFunction): void {
   const provider = phoneProvider();
@@ -38,6 +52,7 @@ const field = (req: Request, name: string): string | undefined => {
 
 router.post(
   '/caller-id/:verificationId',
+  refusedCallbackLimit,
   signedByTwilio,
   async (req: Request<{ verificationId: string }>, res) => {
     try {
@@ -53,28 +68,33 @@ router.post(
   },
 );
 
-router.post('/status/:callId', signedByTwilio, async (req: Request<{ callId: string }>, res) => {
-  try {
-    const call = await findCallById(getDb(), req.params.callId);
-    const sid = field(req, 'CallSid');
-    // The signature covers the URL, so the call id is Twilio's echo of ours; the sid must agree.
-    if (call?.channel !== 'phone' || (call.providerCallSid && call.providerCallSid !== sid)) {
-      res.sendStatus(404);
-      return;
+router.post(
+  '/status/:callId',
+  refusedCallbackLimit,
+  signedByTwilio,
+  async (req: Request<{ callId: string }>, res) => {
+    try {
+      const call = await findCallById(getDb(), req.params.callId);
+      const sid = field(req, 'CallSid');
+      // The signature covers the URL, so the call id is Twilio's echo of ours; the sid must agree.
+      if (call?.channel !== 'phone' || (call.providerCallSid && call.providerCallSid !== sid)) {
+        res.sendStatus(404);
+        return;
+      }
+      const status = field(req, 'CallStatus') ?? '';
+      const duration = Number(field(req, 'CallDuration') ?? 0);
+      const durationSeconds = Number.isFinite(duration) && duration > 0 ? duration : 0;
+      await auditCall(call, 'provider', 'call.provider_status', {
+        detail: status,
+        durationSeconds,
+      });
+      await applyProviderStatus(call, { status, durationSeconds });
+      res.sendStatus(204);
+    } catch (err) {
+      log.webhook.error({ err }, 'A phone call status was not applied');
+      res.sendStatus(503);
     }
-    const status = field(req, 'CallStatus') ?? '';
-    const duration = Number(field(req, 'CallDuration') ?? 0);
-    const durationSeconds = Number.isFinite(duration) && duration > 0 ? duration : 0;
-    await auditCall(call, 'provider', 'call.provider_status', {
-      detail: status,
-      durationSeconds,
-    });
-    await applyProviderStatus(call, { status, durationSeconds });
-    res.sendStatus(204);
-  } catch (err) {
-    log.webhook.error({ err }, 'A phone call status was not applied');
-    res.sendStatus(503);
-  }
-});
+  },
+);
 
 export default router;
