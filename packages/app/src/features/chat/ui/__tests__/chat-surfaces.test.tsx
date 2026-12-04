@@ -1,13 +1,13 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PageHeaderProps } from '@oxy.so/bloom/page-header';
+import type { TopToolbarProps } from '@oxy.so/bloom/top-toolbar';
 
 /**
  * The chat's new Bloom surfaces, by what they DO rather than how they look:
- * the header's menu offers exactly the actions the screen can honour, and a
- * page's header on a phone carries the menu and panel buttons the mobile
- * header used to.
+ * the top toolbar's menu offers exactly the actions the screen can honour, and a
+ * page's top toolbar on a phone carries the menu and panel buttons the mobile
+ * top toolbar used to.
  */
 
 const shell = vi.hoisted(() => ({
@@ -96,12 +96,12 @@ for (const icon of [
 }
 
 vi.mock('@oxy.so/bloom/ai-chat', () => ({ useAiChatShell: () => shell.value }));
-vi.mock('@oxy.so/bloom/page-header', async () => {
+vi.mock('@oxy.so/bloom/top-toolbar', async () => {
   const ReactModule = await import('react');
   return {
-    PageHeader: ({ leading, actions, ...props }: PageHeaderProps) =>
+    TopToolbar: ({ leading, actions, ...props }: TopToolbarProps) =>
       ReactModule.createElement(
-        'PageHeader',
+        'TopToolbar',
         props,
         leading,
         typeof actions === 'function'
@@ -111,8 +111,8 @@ vi.mock('@oxy.so/bloom/page-header', async () => {
   };
 });
 
-const { ChatHeaderActions } = await import('@/features/chat/ui/chat-header-actions');
-const { ShellPageHeader } = await import('@/shared/ui/page-chrome');
+const { ChatTopToolbarActions } = await import('@/features/chat/ui/chat-top-toolbar-actions');
+const { ShellTopToolbar } = await import('@/shared/ui/page-chrome');
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -134,20 +134,20 @@ const descendants = (parent: ReactTestInstance, host: string) =>
 
 const all = (r: ReactTestRenderer, name: string) => descendants(r.root, name);
 
-describe('ChatHeaderActions', () => {
+describe('ChatTopToolbarActions', () => {
   const labels = (r: ReactTestRenderer) =>
     all(r, 'MenuItem').map((item) => item.props.children as string);
 
-  it('opens Context for the one participant from a header button', () => {
+  it('opens Context for the one participant from a top toolbar button', () => {
     const openContext = vi.fn();
     const r = render(
-      <ChatHeaderActions
+      <ChatTopToolbarActions
         agents={[{ id: 'agent-1', name: 'Pixel', character: {} as never }]}
         onOpenAgentContext={openContext}
       />,
     );
     const button = all(r, 'Button').find(
-      (node) => node.props.accessibilityLabel === 'chatHeader.contextNamed',
+      (node) => node.props.accessibilityLabel === 'chatTopToolbar.contextNamed',
     );
     expect(button).toBeDefined();
     act(() => button?.props.onPress());
@@ -157,7 +157,7 @@ describe('ChatHeaderActions', () => {
   it('opens Context for the selected participant in a group', () => {
     const openContext = vi.fn();
     const r = render(
-      <ChatHeaderActions
+      <ChatTopToolbarActions
         agents={[
           { id: 'agent-1', name: 'Pixel', character: {} as never },
           { id: 'agent-2', name: 'Koa', character: {} as never },
@@ -166,7 +166,7 @@ describe('ChatHeaderActions', () => {
       />,
     );
     const choices = all(r, 'MenuItem').filter(
-      (node) => node.props.children === 'chatHeader.contextNamed',
+      (node) => node.props.children === 'chatTopToolbar.contextNamed',
     );
     expect(choices).toHaveLength(2);
     act(() => choices[1].props.onPress());
@@ -178,7 +178,7 @@ describe('ChatHeaderActions', () => {
     const onShare = vi.fn(async () => undefined);
     const onOpenNotifications = vi.fn();
     const r = render(
-      <ChatHeaderActions
+      <ChatTopToolbarActions
         compact
         agents={[{ id: 'agent-1', name: 'Pixel', character: {} as never }]}
         onOpenAgentContext={openContext}
@@ -187,9 +187,13 @@ describe('ChatHeaderActions', () => {
       />,
     );
     expect(all(r, 'Button').map((node) => node.props.accessibilityLabel)).toEqual([
-      'chatHeader.moreOptions',
+      'chatTopToolbar.moreOptions',
     ]);
-    for (const label of ['chatHeader.contextNamed', 'chatHeader.share', 'sidebar.notifications']) {
+    for (const label of [
+      'chatTopToolbar.contextNamed',
+      'chatTopToolbar.share',
+      'sidebar.notifications',
+    ]) {
       const item = all(r, 'MenuItem').find((node) => node.props.children === label);
       expect(item).toBeDefined();
       await act(async () => item?.props.onPress());
@@ -201,7 +205,7 @@ describe('ChatHeaderActions', () => {
 
   it('keeps browsing and sharing actions in their own named submenus', () => {
     const r = render(
-      <ChatHeaderActions
+      <ChatTopToolbarActions
         compact
         onSearch={vi.fn()}
         onOpenTerminal={vi.fn()}
@@ -217,37 +221,37 @@ describe('ChatHeaderActions', () => {
     }));
     expect(groups).toEqual([
       {
-        label: 'chatHeader.conversationMenu',
+        label: 'chatTopToolbar.conversationMenu',
         actions: [
-          'chatHeader.searchThread',
-          'chatHeader.showPanel',
-          'chatHeader.agentTerminal',
-          'chatHeader.usage',
+          'chatTopToolbar.searchThread',
+          'chatTopToolbar.showPanel',
+          'chatTopToolbar.agentTerminal',
+          'chatTopToolbar.usage',
         ],
       },
       {
-        label: 'chatHeader.sharingMenu',
-        actions: ['chatHeader.share', 'chatHeader.stopSharing', 'chat.exportMarkdown'],
+        label: 'chatTopToolbar.sharingMenu',
+        actions: ['chatTopToolbar.share', 'chatTopToolbar.stopSharing', 'chat.exportMarkdown'],
       },
     ]);
-    expect(labels(r)).toContain('chatHeader.clearConversation');
+    expect(labels(r)).toContain('chatTopToolbar.clearConversation');
   });
 
   it('hides the sharing submenu when there is nothing to share, revoke or export', () => {
-    const r = render(<ChatHeaderActions />);
+    const r = render(<ChatTopToolbarActions />);
     expect(all(r, 'SubTrigger').map((item) => item.props.children)).toEqual([
-      'chatHeader.conversationMenu',
+      'chatTopToolbar.conversationMenu',
     ]);
   });
 
   it('offers search, the panel, export and delete when the screen can do all of them', () => {
     const r = render(
-      <ChatHeaderActions onSearch={vi.fn()} onExport={vi.fn()} onDelete={vi.fn()} />,
+      <ChatTopToolbarActions onSearch={vi.fn()} onExport={vi.fn()} onDelete={vi.fn()} />,
     );
     expect(labels(r)).toEqual([
-      'chatHeader.searchThread',
-      'chatHeader.showPanel',
-      'chatHeader.usage',
+      'chatTopToolbar.searchThread',
+      'chatTopToolbar.showPanel',
+      'chatTopToolbar.usage',
       'chat.exportMarkdown',
       'chat.deleteConversation',
     ]);
@@ -256,10 +260,10 @@ describe('ChatHeaderActions', () => {
   it('offers find and the list of turns once there is something to move around in', () => {
     const onFind = vi.fn();
     const onJumpToTurn = vi.fn();
-    const r = render(<ChatHeaderActions onFind={onFind} onJumpToTurn={onJumpToTurn} />);
+    const r = render(<ChatTopToolbarActions onFind={onFind} onJumpToTurn={onJumpToTurn} />);
     expect(labels(r).slice(0, 2)).toEqual([
-      'chatHeader.findInConversation',
-      'chatHeader.jumpToTurn',
+      'chatTopToolbar.findInConversation',
+      'chatTopToolbar.jumpToTurn',
     ]);
     act(() => all(r, 'MenuItem')[0].props.onPress());
     act(() => all(r, 'MenuItem')[1].props.onPress());
@@ -268,13 +272,17 @@ describe('ChatHeaderActions', () => {
   });
 
   it('offers no search without a thread and no delete where it cannot delete', () => {
-    const r = render(<ChatHeaderActions onExport={vi.fn()} />);
-    expect(labels(r)).toEqual(['chatHeader.showPanel', 'chatHeader.usage', 'chat.exportMarkdown']);
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} />);
+    expect(labels(r)).toEqual([
+      'chatTopToolbar.showPanel',
+      'chatTopToolbar.usage',
+      'chat.exportMarkdown',
+    ]);
   });
 
   it('opens usage and context in the panel', () => {
     ui.rightPanel = null;
-    const r = render(<ChatHeaderActions onExport={vi.fn()} />);
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} />);
     act(() => all(r, 'MenuItem')[1].props.onPress());
     expect(ui.rightPanel).toBe('credits');
     ui.rightPanel = null;
@@ -283,13 +291,13 @@ describe('ChatHeaderActions', () => {
   it('shows the workspace — the gallery when the newest file is an image — and hides it again', () => {
     ui.rightPanel = null;
     ui.canvasArtifacts = [{ type: 'code' }, { type: 'image' }];
-    let r = render(<ChatHeaderActions onExport={vi.fn()} />);
+    let r = render(<ChatTopToolbarActions onExport={vi.fn()} />);
     act(() => all(r, 'MenuItem')[0].props.onPress());
     expect(ui.rightPanel).toBe('gallery');
 
     act(() => renderer?.unmount());
-    r = render(<ChatHeaderActions onExport={vi.fn()} />);
-    expect(labels(r)[0]).toBe('chatHeader.hidePanel');
+    r = render(<ChatTopToolbarActions onExport={vi.fn()} />);
+    expect(labels(r)[0]).toBe('chatTopToolbar.hidePanel');
     act(() => all(r, 'MenuItem')[0].props.onPress());
     expect(ui.rightPanel).toBeNull();
     ui.canvasArtifacts = [];
@@ -297,24 +305,24 @@ describe('ChatHeaderActions', () => {
 
   it('never offers a share it could not honour', () => {
     const r = render(
-      <ChatHeaderActions onSearch={vi.fn()} onExport={vi.fn()} onDelete={vi.fn()} />,
+      <ChatTopToolbarActions onSearch={vi.fn()} onExport={vi.fn()} onDelete={vi.fn()} />,
     );
     expect(labels(r).some((label) => /shar/i.test(label))).toBe(false);
   });
 
   it('offers sharing and ending the link when the screen can share', () => {
     const r = render(
-      <ChatHeaderActions onShare={vi.fn()} onStopSharing={vi.fn()} onExport={vi.fn()} />,
+      <ChatTopToolbarActions onShare={vi.fn()} onStopSharing={vi.fn()} onExport={vi.fn()} />,
     );
     expect(labels(r)).toEqual([
-      'chatHeader.showPanel',
-      'chatHeader.usage',
-      'chatHeader.share',
-      'chatHeader.stopSharing',
+      'chatTopToolbar.showPanel',
+      'chatTopToolbar.usage',
+      'chatTopToolbar.share',
+      'chatTopToolbar.stopSharing',
       'chat.exportMarkdown',
     ]);
     expect(all(r, 'Button').map((node) => node.props.accessibilityLabel)).toContain(
-      'chatHeader.share',
+      'chatTopToolbar.share',
     );
   });
 
@@ -326,9 +334,9 @@ describe('ChatHeaderActions', () => {
           release = resolve;
         }),
     );
-    const r = render(<ChatHeaderActions onShare={onShare} onExport={vi.fn()} />);
+    const r = render(<ChatTopToolbarActions onShare={onShare} onExport={vi.fn()} />);
     const item = all(r, 'Button').find(
-      (node) => node.props.accessibilityLabel === 'chatHeader.share',
+      (node) => node.props.accessibilityLabel === 'chatTopToolbar.share',
     );
     await act(async () => {
       item?.props.onPress();
@@ -342,46 +350,46 @@ describe('ChatHeaderActions', () => {
 
   it('runs the matching handler', () => {
     const onDelete = vi.fn();
-    const r = render(<ChatHeaderActions onExport={vi.fn()} onDelete={onDelete} />);
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} onDelete={onDelete} />);
     act(() => all(r, 'MenuItem')[3].props.onPress());
     expect(onDelete).toHaveBeenCalledOnce();
   });
 });
 
-describe('ChatHeaderActions — clear and terminal', () => {
+describe('ChatTopToolbarActions — clear and terminal', () => {
   const item = (r: ReactTestRenderer, label: string) =>
     all(r, 'MenuItem').find((node) => node.props.children === label);
 
   it('offers "Clear conversation" and the agent terminal only when the screen can do them', () => {
-    let r = render(<ChatHeaderActions onExport={vi.fn()} />);
-    expect(item(r, 'chatHeader.clearConversation')).toBeUndefined();
-    expect(item(r, 'chatHeader.agentTerminal')).toBeUndefined();
+    let r = render(<ChatTopToolbarActions onExport={vi.fn()} />);
+    expect(item(r, 'chatTopToolbar.clearConversation')).toBeUndefined();
+    expect(item(r, 'chatTopToolbar.agentTerminal')).toBeUndefined();
     act(() => renderer?.unmount());
 
     r = render(
-      <ChatHeaderActions
+      <ChatTopToolbarActions
         onExport={vi.fn()}
         onClear={vi.fn(async () => true)}
         onOpenTerminal={vi.fn()}
       />,
     );
-    expect(item(r, 'chatHeader.clearConversation')?.props.tone).toBe('danger');
-    expect(item(r, 'chatHeader.agentTerminal')).toBeDefined();
+    expect(item(r, 'chatTopToolbar.clearConversation')?.props.tone).toBe('danger');
+    expect(item(r, 'chatTopToolbar.agentTerminal')).toBeDefined();
   });
 
   it('asks before clearing, and clears only on a yes', async () => {
     const onClear = vi.fn(async () => true);
-    const r = render(<ChatHeaderActions onExport={vi.fn()} onClear={onClear} />);
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} onClear={onClear} />);
 
     surfaces.confirm.mockResolvedValueOnce(false);
-    await act(async () => item(r, 'chatHeader.clearConversation')?.props.onPress());
+    await act(async () => item(r, 'chatTopToolbar.clearConversation')?.props.onPress());
     expect(surfaces.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'chatHeader.clearConfirmTitle', destructive: true }),
+      expect.objectContaining({ title: 'chatTopToolbar.clearConfirmTitle', destructive: true }),
     );
     expect(onClear).not.toHaveBeenCalled();
 
     surfaces.confirm.mockResolvedValueOnce(true);
-    await act(async () => item(r, 'chatHeader.clearConversation')?.props.onPress());
+    await act(async () => item(r, 'chatTopToolbar.clearConversation')?.props.onPress());
     expect(onClear).toHaveBeenCalledOnce();
   });
 
@@ -394,10 +402,10 @@ describe('ChatHeaderActions — clear and terminal', () => {
         }),
     );
     surfaces.confirm.mockResolvedValue(true);
-    const r = render(<ChatHeaderActions onExport={vi.fn()} onClear={onClear} />);
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} onClear={onClear} />);
     await act(async () => {
-      item(r, 'chatHeader.clearConversation')?.props.onPress();
-      item(r, 'chatHeader.clearConversation')?.props.onPress();
+      item(r, 'chatTopToolbar.clearConversation')?.props.onPress();
+      item(r, 'chatTopToolbar.clearConversation')?.props.onPress();
     });
     expect(onClear).toHaveBeenCalledOnce();
     await act(async () => finish(true));
@@ -405,13 +413,13 @@ describe('ChatHeaderActions — clear and terminal', () => {
 
   it('opens the terminal through the screen', () => {
     const onOpenTerminal = vi.fn();
-    const r = render(<ChatHeaderActions onExport={vi.fn()} onOpenTerminal={onOpenTerminal} />);
-    act(() => item(r, 'chatHeader.agentTerminal')?.props.onPress());
+    const r = render(<ChatTopToolbarActions onExport={vi.fn()} onOpenTerminal={onOpenTerminal} />);
+    act(() => item(r, 'chatTopToolbar.agentTerminal')?.props.onPress());
     expect(onOpenTerminal).toHaveBeenCalledOnce();
   });
 });
 
-describe('ShellPageHeader', () => {
+describe('ShellTopToolbar', () => {
   const baseShell = {
     compact: false,
     navCollapsed: false,
@@ -429,16 +437,16 @@ describe('ShellPageHeader', () => {
   it('is the page’s title and back alone on a wide screen', () => {
     shell.value = baseShell;
     const onBack = vi.fn();
-    const r = render(<ShellPageHeader title="Skills" onBack={onBack} />);
-    const header = all(r, 'PageHeader')[0];
-    expect(header.props.title).toBe('Skills');
-    expect(header.props.onBack).toBe(onBack);
+    const r = render(<ShellTopToolbar title="Skills" onBack={onBack} />);
+    const topToolbar = all(r, 'TopToolbar')[0];
+    expect(topToolbar.props.title).toBe('Skills');
+    expect(topToolbar.props.onBack).toBe(onBack);
     expect(items(r)).toEqual([]);
   });
 
   it('carries the nav menu and the panel button on a phone', () => {
     shell.value = { ...baseShell, compact: true, navCollapsed: true };
-    const r = render(<ShellPageHeader title="Skills" />);
+    const r = render(<ShellTopToolbar title="Skills" />);
     expect(items(r)).toEqual(['Open navigation', 'Open Code']);
     act(() => all(r, 'Button')[0].props.onPress());
     expect(baseShell.openNav).toHaveBeenCalled();
@@ -446,7 +454,7 @@ describe('ShellPageHeader', () => {
 
   it('keeps the page’s own actions before the panel button', () => {
     shell.value = { ...baseShell, compact: true };
-    const r = render(<ShellPageHeader title="Skills" actions={<ButtonStub label="Create" />} />);
+    const r = render(<ShellTopToolbar title="Skills" actions={<ButtonStub label="Create" />} />);
     expect(items(r)).toEqual(['Create', 'Open Code']);
   });
 
@@ -454,7 +462,7 @@ describe('ShellPageHeader', () => {
     shell.value = { ...baseShell, compact: true, navCollapsed: true, actionsCompact: true };
     const onBack = vi.fn();
     const r = render(
-      <ShellPageHeader
+      <ShellTopToolbar
         title="Pepe"
         titleLayout="stacked"
         titleAlign="center"
@@ -464,10 +472,10 @@ describe('ShellPageHeader', () => {
         actions={<ButtonStub label="More options" />}
       />,
     );
-    const header = all(r, 'PageHeader')[0];
-    expect(header.props.presentation).toBeUndefined();
-    expect(header.props.scrim).toBeUndefined();
-    expect(header.props).toMatchObject({
+    const topToolbar = all(r, 'TopToolbar')[0];
+    expect(topToolbar.props.presentation).toBeUndefined();
+    expect(topToolbar.props.scrim).toBeUndefined();
+    expect(topToolbar.props).toMatchObject({
       backLabel: 'Open navigation',
       placement: 'inline',
       titleLayout: 'stacked',
@@ -475,7 +483,7 @@ describe('ShellPageHeader', () => {
       titleAppearance: 'capsule',
     });
     expect(items(r)).toEqual(['More options']);
-    act(() => header.props.onBack());
+    act(() => topToolbar.props.onBack());
     expect(baseShell.openNav).toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
   });

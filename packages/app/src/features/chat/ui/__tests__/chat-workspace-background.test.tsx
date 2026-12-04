@@ -25,8 +25,21 @@ vi.mock('react-native', async () => {
 vi.mock('@oxy.so/bloom/ai-chat', async () => {
   const ReactModule = await import('react');
   return {
-    AiChatContainer: ({ background, children, composer, header, ...props }: Record<string, any>) =>
-      ReactModule.createElement('AiChatContainer', props, background, header, children, composer),
+    AiChatContainer: ({
+      background,
+      children,
+      composer,
+      topToolbar,
+      ...props
+    }: Record<string, any>) =>
+      ReactModule.createElement(
+        'AiChatContainer',
+        props,
+        background,
+        topToolbar,
+        children,
+        composer,
+      ),
   };
 });
 
@@ -37,7 +50,7 @@ function render(over: Record<string, unknown> = {}) {
   act(() => {
     renderer = create(
       React.createElement(ChatWorkspace, {
-        header: React.createElement('TheHeader'),
+        topToolbar: React.createElement('TheHeader'),
         children: React.createElement('TheContent'),
         ...over,
       } as any),

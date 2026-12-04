@@ -3,15 +3,15 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
 
 import { RiMenuLine } from '@oxy.so/bloom/icons/RiMenuLine';
-import { PageHeader, type PageHeaderProps } from '@oxy.so/bloom/page-header';
+import { TopToolbar, type TopToolbarProps } from '@oxy.so/bloom/top-toolbar';
 import type React from 'react';
 
 /**
- * What a page says about its own header, and the ONLY way it says it.
+ * What a page says about its own top toolbar, and the ONLY way it says it.
  *
  * A page declares it with expo-router's own `<Stack.Screen options={…} />`,
  * using React Navigation's standard option names, and `screenLayout` in
- * `app/(app)/_layout.tsx` reads them back and draws Bloom's `PageHeader`:
+ * `app/(app)/_layout.tsx` reads them back and draws Bloom's `TopToolbar`:
  *
  *   title              the heading (falls back to the section's name)
  *   headerBackVisible  `true` draws the back capsule
@@ -24,15 +24,15 @@ import type React from 'react';
  * does not already import. The layout keeps owning the frame, so no page draws
  * a container, a background or a corner.
  */
-export interface PageHeaderOptions {
+export interface TopToolbarOptions {
   title?: string;
   headerBackVisible?: boolean;
   headerRight?: (props: { canGoBack: boolean; tintColor?: string }) => React.ReactNode;
 }
 
-export interface ShellPageHeaderProps
+export interface ShellTopToolbarProps
   extends Pick<
-    PageHeaderProps,
+    TopToolbarProps,
     | 'scrim'
     | 'title'
     | 'titleVisual'
@@ -51,9 +51,9 @@ export interface ShellPageHeaderProps
 }
 
 /**
- * Bloom's `PageHeader`, fitted to the shell.
+ * Bloom's `TopToolbar`, fitted to the shell.
  *
- * On a phone it carries what `AiChatMobileHeader` carried: the menu button
+ * On a phone it carries what `AiChatMobileTopToolbar` carried: the menu button
  * that opens the nav drawer (only below `lg`, where the nav is a drawer) and,
  * below `xl`, the button that opens the panel drawer. From `xl` up it is the
  * page's title, back and actions alone.
@@ -61,12 +61,12 @@ export interface ShellPageHeaderProps
  * The container's header slot clears the camera. This inline row leaves the backdrop
  * visible behind its floating controls.
  */
-export function ShellPageHeader({
+export function ShellTopToolbar({
   navigationButton = 'menu',
   onBack,
   actions,
   ...identity
-}: ShellPageHeaderProps) {
+}: ShellTopToolbarProps) {
   const { t } = useTranslation();
   const shell = useAiChatShell();
   const showNav = shell?.navCollapsed && shell.hasNav;
@@ -84,7 +84,7 @@ export function ShellPageHeader({
   ) : null;
 
   return (
-    <PageHeader
+    <TopToolbar
       {...identity}
       onBack={backToNav ? shell.openNav : onBack}
       backLabel={backToNav ? shell.labels.openNavigation : t('common.back')}

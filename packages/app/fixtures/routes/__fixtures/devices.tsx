@@ -1,7 +1,7 @@
 import { DeviceSettings, type DeviceSettingsSource } from '@/features/settings/ui/devices-section';
 import type { ConnectedDevice } from '@/features/connections/model/device-types';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -72,7 +72,7 @@ export default function DevicesFixture() {
   return (
     <QueryClientProvider client={client}>
       <View style={styles.screen}>
-        <PageHeader
+        <TopToolbar
           title={t('settings.devices.title')}
           onBack={() =>
             router.canGoBack() ? router.back() : router.replace('/__fixtures/sidebar' as Href)

@@ -8,7 +8,7 @@
  * Everything under it — the shell, the thread, the rows, the cards — is the production component
  * tree, so the harness measures whatever that tree currently is, before and after a refactor of it.
  *
- * It is in the `(own-header)` group, as the real chat pages are: it composes its own container, so
+ * It is in the `(own-toolbar)` group, as the real chat pages are: it composes its own container, so
  * `(app)/_layout.tsx` lets it through bare.
  *
  * The harness drives it through `window.__aliaFixture`:
@@ -26,7 +26,7 @@
  *     screen, the root layout and `OxyProvider` included, remounts — a
  *     browser back/forward onto a foreign entry, not a chat switch.
  */
-import { ChatHeaderActions } from '@/features/chat/ui/chat-header-actions';
+import { ChatTopToolbarActions } from '@/features/chat/ui/chat-top-toolbar-actions';
 import { fixtureConversation, fixtureReply } from '../../../../conversation';
 import { ConversationInput, GemieThread } from '@gemies/sdk';
 import type { Message } from '@gemies/sdk/model';
@@ -200,7 +200,7 @@ export default function FixtureChatPage() {
   const onStop = useCallback(() => {}, []);
   /**
    * The chat's own menu and a turn's edit, acting on the fixture's thread, so
-   * the visual QA sweep (`scripts/visual/qa-sweep.mjs`) can open the header
+   * the visual QA sweep (`scripts/visual/qa-sweep.mjs`) can open the top toolbar
    * menu, its confirm dialog, the panel it shows and the edit strip.
    */
   const onClear = useCallback(async () => setMessages([]), []);
@@ -210,7 +210,7 @@ export default function FixtureChatPage() {
     return true;
   }, []);
   const actions = useMemo(
-    () => <ChatHeaderActions onExport={onExport} onClear={onClear} />,
+    () => <ChatTopToolbarActions onExport={onExport} onClear={onClear} />,
     [onExport, onClear],
   );
 

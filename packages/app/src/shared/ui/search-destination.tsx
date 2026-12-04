@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { AiChatContainer } from '@oxy.so/bloom/ai-chat';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { DestinationSearch } from './DestinationSearchView.generated';
-import { ShellPageHeader } from './page-chrome';
+import { ShellTopToolbar } from './page-chrome';
 
 interface SearchDestinationProps {
   title: string;
@@ -30,9 +30,9 @@ export function SearchDestination({
   return (
     <AiChatContainer
       scroll="content"
-      headerPlacement="inset"
+      topToolbarPlacement="inset"
       composerPlacement={Platform.OS === 'web' ? 'inset' : 'overlay'}
-      header={<ShellPageHeader title={title} actions={actions} />}
+      topToolbar={<ShellTopToolbar title={title} actions={actions} />}
       composer={field}
       composerKeyboard="follow"
     >

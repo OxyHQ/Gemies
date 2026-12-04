@@ -1,6 +1,6 @@
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { AgentDetailSection, ChipList } from '@/features/agents/ui/detail/agent-detail-section';
-import { AgentHeaderActions } from '@/features/agents/ui/detail/agent-header-actions';
+import { AgentTopToolbarActions } from '@/features/agents/ui/detail/agent-toolbar-actions';
 import { AgentIdentitySummary } from '@/features/agents/ui/detail/agent-identity-summary';
 import { AgentReviewsSection } from '@/features/agents/ui/detail/agent-reviews-section';
 import { AgentThreadsList } from '@/features/agents/ui/detail/agent-threads-list';
@@ -130,7 +130,7 @@ export function AgentDetail({ agent }: { agent: Agent }) {
           title: agentDisplayName(agent),
           headerBackVisible: true,
           headerRight: () => (
-            <AgentHeaderActions
+            <AgentTopToolbarActions
               isOwner={isOwner}
               canChat={agent.access === 'public' || isOwner}
               onEdit={() => openAgentEditor(agent._id)}

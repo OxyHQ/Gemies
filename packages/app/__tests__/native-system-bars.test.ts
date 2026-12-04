@@ -13,7 +13,7 @@ import { APP_ROOT } from '@/shared/testing/app-root';
  * - The bar's icons: with no `<StatusBar>` they stayed light over Alia's light
  *   surface, and the clock and battery vanished into it.
  * - The top inset: Bloom's `AiChatShell` defaults to no safe area, and the chat
- *   routes took none either, so the frame, the header's menu button and the
+ *   routes took none either, so the frame, the top toolbar's menu button and the
  *   drawer started under the bar. The system takes a touch there: the menu
  *   button did nothing to a tap on its top two thirds.
  *
@@ -33,15 +33,15 @@ describe('the system bars on a device', () => {
     expect(root).toMatch(/<StatusBar style=\{isDarkColorScheme \? 'light' : 'dark'\} \/>/);
   });
 
-  it('keeps the panel edge-to-edge and reserves the cutout for header controls once', () => {
+  it('keeps the panel edge-to-edge and reserves the cutout for top toolbar controls once', () => {
     const shell = read('app/(app)/_layout.tsx');
-    expect(shell).toMatch(/<AiChatShell\s+safeArea="header"/);
+    expect(shell).toMatch(/<AiChatShell\s+safeArea="topToolbar"/);
     expect(shell).not.toMatch(/paddingTop:\s*insets\.top/);
     // A page padding itself as well would sit a status bar lower than the chat.
     expect(shell).not.toMatch(/contentStyle:[^}]*paddingTop/);
   });
 
-  it("leaves the full-page routes' top inset to their PageHeader, which pads itself", () => {
+  it("leaves the full-page routes' top inset to their TopToolbar, which pads itself", () => {
     const big = read('app/(biglayout)/_layout.tsx');
     expect(big).not.toMatch(/paddingTop/);
     for (const page of ['app/(biglayout)/subscribe.tsx', 'app/(biglayout)/download.tsx']) {
@@ -56,7 +56,7 @@ describe('transparent reading edges', () => {
   it('applies the same policy in the common app root and the standalone exchange', () => {
     expect(read('app/_layout.tsx')).toMatch(/<BloomProvider\s+[^>]*\bscrollEdge="none"/);
     expect(read('bloom/Sources/GemieExchange/GemieExchange.bloom')).toMatch(
-      /Header\(title\)\s*\.presentation\(\.floating\)\s*\.scrollEdge\(\.none\)/,
+      /TopToolbar\(title\)\s*\.presentation\(\.floating\)\s*\.scrollEdge\(\.none\)/,
     );
   });
 });

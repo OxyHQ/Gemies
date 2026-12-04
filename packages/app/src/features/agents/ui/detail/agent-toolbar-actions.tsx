@@ -4,7 +4,7 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
 
 /**
- * The agent screen's header: edit (owner only), chat (when this person may
+ * The agent screen's top toolbar: edit (owner only), chat (when this person may
  * talk to it), its computer (when it has one), share.
  *
  * A private agent is in the catalogue for everyone but answers only its own
@@ -20,7 +20,7 @@ import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
  * deciding which icon to draw: no screen listed, sorted or filtered by it. Both
  * come back when there is something real behind them.
  */
-export function AgentHeaderActions({
+export function AgentTopToolbarActions({
   isOwner,
   canChat,
   hasComputer = false,

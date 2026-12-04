@@ -3,7 +3,7 @@ import { AgentThreadScreen } from '@/features/agents/ui/agent-thread-screen';
 import { useAgentThread } from '@/features/agents/runtime/use-agent-thread';
 import { usePersonProfile } from '@/features/profile/runtime/use-person-profile';
 import { UserProfile } from '@/features/profile/ui/user-profile';
-import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
+import { AiChatMobileTopToolbar } from '@oxy.so/bloom/ai-chat';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
@@ -62,7 +62,7 @@ const AgentThreadPage = () => {
   // A person's account wins over a thread that does not exist: an agent has a thread or nothing.
   if (data === undefined && person !== undefined) {
     return (
-      <ChatWorkspace header={<AiChatMobileHeader title="Gemies" />}>
+      <ChatWorkspace topToolbar={<AiChatMobileTopToolbar title="Gemies" />}>
         <UserProfile user={person} />
       </ChatWorkspace>
     );

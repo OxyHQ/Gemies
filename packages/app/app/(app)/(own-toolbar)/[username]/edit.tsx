@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
  *
  * Found by handle, like `/@pepe/details`; the API answers the card to whoever may see it, and the
  * editor is for whoever may edit it (its fields are only written through the agent's own account).
- * The screen's only header is the editor's own (`EditorScreenFrame`), so there is no second bar
+ * The screen's only top toolbar is the editor's own (`EditorScreenFrame`), so there is no second bar
  * above it.
  */
 export default function EditAgentScreen() {

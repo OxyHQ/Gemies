@@ -33,7 +33,7 @@ vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('expo-router/head', () => ({ default: () => null }));
-vi.mock('@oxy.so/bloom/ai-chat', () => ({ AiChatMobileHeader: () => null }));
+vi.mock('@oxy.so/bloom/ai-chat', () => ({ AiChatMobileTopToolbar: () => null }));
 vi.mock('@/features/chat/ui/chat-workspace', async () => {
   const ReactModule = await import('react');
   return {
@@ -74,7 +74,7 @@ vi.mock('@/features/chat/ui/welcome-intro', async () => {
   };
 });
 
-import ChatPage from '../(own-header)/(tabs)/index';
+import ChatPage from '../(own-toolbar)/(tabs)/index';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -128,7 +128,7 @@ describe('the new-chat route', () => {
 
 describe('the three doors onto one chat', () => {
   const route = (file: string) =>
-    readFileSync(join(APP_ROOT, 'app/(app)/(own-header)', file), 'utf8');
+    readFileSync(join(APP_ROOT, 'app/(app)/(own-toolbar)', file), 'utf8');
 
   it.each(['(tabs)/index.tsx', 'c/[id]/index.tsx'])(
     '%s mounts the conversation screen and draws no thread of its own',

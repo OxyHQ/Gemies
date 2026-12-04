@@ -3,7 +3,7 @@ import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { usePrimaryWelcome } from '@/shell/primary-pages';
 import { WelcomeIntro } from '@/features/chat/ui/welcome-intro';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
+import { AiChatMobileTopToolbar } from '@oxy.so/bloom/ai-chat';
 import { useAuth } from '@oxy.so/services/ui/client';
 import Head from 'expo-router/head';
 import { useCallback, useState } from 'react';
@@ -46,7 +46,7 @@ const ChatPage = () => {
         <WelcomeIntro brand="gemies" onDismissed={handleIntroDismissed}>
           {(intro) => (
             <ChatWorkspace
-              header={<AiChatMobileHeader title={t('gemies.name')} />}
+              topToolbar={<AiChatMobileTopToolbar title={t('gemies.name')} />}
               background={intro.background}
             >
               {intro.content}

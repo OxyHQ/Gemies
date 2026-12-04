@@ -1340,7 +1340,7 @@
     "successMessage": "Your password has been reset successfully. Please sign in with your new password.",
     "failedToReset": "Failed to reset password. Please try again."
   },
-  "chatHeader": {
+  "chatTopToolbar": {
     "conversationMenu": "Conversation",
     "sharingMenu": "Share",
     "chatActions": "Chat actions",

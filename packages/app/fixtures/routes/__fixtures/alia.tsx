@@ -8,7 +8,7 @@ import type { BottomSheetRef } from '@oxy.so/bloom/bottom-sheet';
 import { Button } from '@oxy.so/bloom/button';
 import { RiMoonLine } from '@oxy.so/bloom/icons/RiMoonLine';
 import { RiSunLine } from '@oxy.so/bloom/icons/RiSunLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -22,7 +22,7 @@ import {
   AliaSheetSurface,
   type GemieSheetOrigin,
 } from '../../../../sdk/src/components/AliaSheetSurface';
-import { AliaSheetHeader } from '../../../../sdk/src/components/AliaSheetHeader';
+import { AliaSheetTopToolbar } from '../../../../sdk/src/components/AliaSheetTopToolbar';
 import { useAliaVoicePresentation } from '../../../../sdk/src/hooks/useAliaVoicePresentation';
 import {
   DemoContextPicker,
@@ -115,7 +115,7 @@ function AliaPreview({ onToggleTheme }: { onToggleTheme: () => void }) {
       nativeID={canRefresh ? 'alia-preview-idle' : undefined}
       style={[styles.stage, { backgroundColor: colors.background }]}
     >
-      <PageHeader
+      <TopToolbar
         title="Gemies"
         titleAlign="start"
         onBack={null}
@@ -221,8 +221,8 @@ function AliaPreview({ onToggleTheme }: { onToggleTheme: () => void }) {
               />
             ) : undefined
           }
-          header={
-            <AliaSheetHeader
+          topToolbar={
+            <AliaSheetTopToolbar
               inVoice={voice.isActive}
               recentChats={chat.history}
               onOpen={chat.open}

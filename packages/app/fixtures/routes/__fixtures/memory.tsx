@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ProactivePreferences } from '@/features/settings/ui/proactive-section';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { MemorySettingsSurface } from '@/features/settings/ui/memory-settings-surface';
 import { useTranslation } from '@/shared/i18n/use-translation';
 
@@ -14,7 +14,7 @@ export default function MemoryFixture() {
   const [opened, setOpened] = useState(false);
   return (
     <View style={styles.screen}>
-      <PageHeader
+      <TopToolbar
         title={
           proactive
             ? t('settings.assistant.proactive.emailTitle')

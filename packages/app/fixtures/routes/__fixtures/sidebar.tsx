@@ -316,7 +316,7 @@ export default function SidebarFixture() {
       },
     },
     conversations: [],
-    footer: ({ collapsed }: { collapsed: boolean }) => (
+    bottomToolbar: ({ collapsed }: { collapsed: boolean }) => (
       <Button
         appearance="plain"
         leadingIcon={RiSmartphoneLine}

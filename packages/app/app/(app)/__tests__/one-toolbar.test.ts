@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every screen has ONE header.
+ * Every screen has ONE top toolbar.
  *
- * The layout draws the shell's container and header around every screen except those in the
- * `(own-header)` route group, which draw their own frame: a chat composes its own `AiChatContainer`
- * (its header is the conversation's, and the container holds the composer), the agent editor's
- * screen its own header. A screen that draws a frame outside the group gets the shell's header on
+ * The layout draws the shell's container and top toolbar around every screen except those in the
+ * `(own-toolbar)` route group, which draw their own frame: a chat composes its own `AiChatContainer`
+ * (its top toolbar is the conversation's, and the container holds the composer), the agent editor's
+ * screen its own top toolbar. A screen that draws a frame outside the group gets the shell's top toolbar on
  * top of its own — `/agents/<id>` shipped that way, because the layout kept a hand-written list of
  * route names and the new screen was not in it.
  *
@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const APP = resolve(here, '../../..');
 const SRC = join(APP, 'src');
 const SDK_SRC = resolve(APP, '../sdk/src');
-const GROUP = '(own-header)';
+const GROUP = '(own-toolbar)';
 const ROUTE_ROOTS = [join(APP, 'app/(app)'), join(APP, 'fixtures/routes/(app)')];
 
 const read = (file: string) => readFileSync(file, 'utf8');
@@ -148,7 +148,7 @@ const routes = ROUTE_ROOTS.filter(existsSync).flatMap((root) =>
   ).map((file) => ({ file, route: relative(root, file).split(sep).join('/') })),
 );
 
-describe('one header on every screen', () => {
+describe('one top toolbar on every screen', () => {
   it('finds the SDK chat that composes its own frame', () => {
     expect(SDK_FRAMES.has('GemieChatContent')).toBe(true);
   });
@@ -159,18 +159,18 @@ describe('one header on every screen', () => {
   });
 
   it.each(routes)(
-    '$route draws its own frame exactly when it is in (own-header)',
+    '$route draws its own frame exactly when it is in (own-toolbar)',
     ({ file, route }) => {
       const inGroup = route.startsWith(`${GROUP}/`);
       const frame = drawsFrame(file);
       if (frame && !inGroup) {
         throw new Error(
-          `${route} draws its own AiChatContainer but is outside ${GROUP}: the shell's header goes on top of its own. Move the file into app/(app)/${GROUP}/ (the URL does not change).`,
+          `${route} draws its own AiChatContainer but is outside ${GROUP}: the shell's top toolbar goes on top of its own. Move the file into app/(app)/${GROUP}/ (the URL does not change).`,
         );
       }
       if (!frame && inGroup) {
         throw new Error(
-          `${route} is in ${GROUP} but draws no frame: the layout gives it none, so it has no header. Move it out of the group.`,
+          `${route} is in ${GROUP} but draws no frame: the layout gives it none, so it has no top toolbar. Move it out of the group.`,
         );
       }
       expect(frame).toBe(inGroup);
@@ -183,13 +183,13 @@ describe('the layout', () => {
 
   it('keeps no list of route names to forget a screen in', () => {
     expect(layout).not.toMatch(/new Set\(\[/);
-    expect(layout).toContain(`const OWN_HEADER_GROUP = '${GROUP}'`);
+    expect(layout).toContain(`const OWN_TOOLBAR_GROUP = '${GROUP}'`);
   });
 
-  it('lets the group through bare, before it builds the shell header for the rest', () => {
-    expect(layout).toMatch(/if \(drawsOwnHeader\(route\.name\)\) return children;/);
-    expect(layout.indexOf('drawsOwnHeader(route.name)')).toBeLessThan(
-      layout.indexOf('<ShellPageHeader'),
+  it('lets the group through bare, before it builds the shell top toolbar for the rest', () => {
+    expect(layout).toMatch(/if \(drawsOwnToolbar\(route\.name\)\) return children;/);
+    expect(layout.indexOf('drawsOwnToolbar(route.name)')).toBeLessThan(
+      layout.indexOf('<ShellTopToolbar'),
     );
   });
 });

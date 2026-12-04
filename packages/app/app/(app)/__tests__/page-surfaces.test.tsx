@@ -27,14 +27,14 @@ describe('the same opener on every top-level page', () => {
               ),
               'utf8',
             )
-          : page(`(own-header)/(tabs)/${name}`);
+          : page(`(own-toolbar)/(tabs)/${name}`);
       expect(source).toContain('<SearchDestination');
-      expect(source).not.toMatch(/<DrawerToggle|<ShellPageHeader|<AiChatContainer/);
+      expect(source).not.toMatch(/<DrawerToggle|<ShellTopToolbar|<AiChatContainer/);
     },
   );
 
   /**
-   * Skills stands on the layout's `AiChatContainer`, whose mobile header owns
+   * Skills stands on the layout's `AiChatContainer`, whose mobile top toolbar owns
    * the menu button and whose crumb owns the title. A second opener, or a
    * second title, on the page itself is the duplicate this guards against.
    */
@@ -60,14 +60,14 @@ describe('the same opener on every top-level page', () => {
   /**
    * The other half of the pages above: the layout really does give every
    * non-chat route the opener. `screenLayout` wraps it in `AiChatContainer`
-   * with `ShellPageHeader` (Bloom's `PageHeader` carrying the phone's menu
-   * button) as its header, and only the chat routes (which compose their own
+   * with `ShellTopToolbar` (Bloom's `TopToolbar` carrying the phone's menu
+   * button) as its top toolbar, and only the chat routes (which compose their own
    * container) are let through bare.
    */
-  it('wraps every non-chat route in the container whose header has the opener', () => {
+  it('wraps every non-chat route in the container whose top toolbar has the opener', () => {
     const layout = page('_layout');
     expect(layout).toContain('screenLayout={screenLayout}');
-    expect(layout).toMatch(/<AiChatContainer[\s\S]*header=\{\s*<ShellPageHeader/);
+    expect(layout).toMatch(/<AiChatContainer[\s\S]*topToolbar=\{\s*<ShellTopToolbar/);
     expect(layout).toMatch(/agents: 'sidebar\.agents'/);
   });
 

@@ -4,7 +4,7 @@ import { useMyAgents } from '@/features/agents/runtime/use-my-agents';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { useScreenOnShow } from '@/shared/platform/use-screen-on-show';
-import { ShellPageHeader } from '@/shared/ui/page-chrome';
+import { ShellTopToolbar } from '@/shared/ui/page-chrome';
 import { GemieBetweenGemies, GemieExchangeFrame, gemieParticipantsTitle } from '@gemies/sdk';
 import { useConversation } from '@gemies/sdk/runtime';
 import { Button } from '@oxy.so/bloom/button';
@@ -42,7 +42,7 @@ const ChatConversationPage = () => {
   if (waitingForGroup || destination === 'loading') {
     return (
       <GemieExchangeFrame isFocused={isFocused}>
-        <ShellPageHeader
+        <ShellTopToolbar
           {...gemieParticipantsTitle(undefined, { title: conversation?.title })}
           navigationButton="back"
           onBack={back}

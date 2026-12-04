@@ -114,7 +114,7 @@ vi.mock('@/features/notifications/runtime/use-notifications', () => ({
   useMarkAllAsRead: () => ({ mutate: env.markAll }),
   useDismissNotification: () => ({ mutate: env.dismiss }),
 }));
-import NotificationsScreen from '../../../../../app/(app)/(own-header)/(tabs)/notifications';
+import NotificationsScreen from '../../../../../app/(app)/(own-toolbar)/(tabs)/notifications';
 
 let tree: ReactTestRenderer;
 const find = (type: string) => tree.root.findAllByType(type as never);

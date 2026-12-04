@@ -1,4 +1,4 @@
-import { AliaWelcomeHeader, renderAliaWelcome } from '@/features/chat/ui/alia-welcome';
+import { AliaWelcomeTopToolbar, renderAliaWelcome } from '@/features/chat/ui/alia-welcome';
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { useAliaComposer } from '@/features/chat/ui/composer/use-alia-composer';
 import { useTranslation } from '@/shared/i18n/use-translation';
@@ -59,7 +59,9 @@ function NewChatDemo() {
     <AiChatContainer
       composerKeyboard="follow"
       title={t('chat.newChat')}
-      header={messages.length === 0 ? <AliaWelcomeHeader reading={readingWelcome} /> : undefined}
+      topToolbar={
+        messages.length === 0 ? <AliaWelcomeTopToolbar reading={readingWelcome} /> : undefined
+      }
       floatingChrome
       background={<AmbientField isDarkMode={isDarkColorScheme} intensity={1} />}
       composer={

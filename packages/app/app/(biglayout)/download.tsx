@@ -3,7 +3,7 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 import { EmptyState } from '@oxy.so/bloom/empty-state';
 import { RiAndroidFill } from '@oxy.so/bloom/icons/RiAndroidFill';
 import { RiAppleFill } from '@oxy.so/bloom/icons/RiAppleFill';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import {
   SegmentedControl,
@@ -49,8 +49,8 @@ export default function DownloadScreen() {
 
       <Screen
         scroll="content"
-        header={
-          <PageHeader
+        topToolbar={
+          <TopToolbar
             title={t('subscribe.download.title')}
             backLabel={t('subscribe.download.back')}
             onBack={() => router.replace('/(app)')}

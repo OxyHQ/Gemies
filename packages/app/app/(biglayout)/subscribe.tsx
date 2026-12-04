@@ -4,9 +4,9 @@ import { Button } from '@oxy.so/bloom/button';
 import {
   BillingToggle,
   InfoBanners,
-  PageFooter,
+  SubscribeFooter,
   PlanGrid,
-  SubscribeHeader,
+  SubscribeTopToolbar,
   type BillingPeriod,
   type PricingTier,
 } from '@/features/billing/ui/subscribe-shared';
@@ -247,7 +247,10 @@ function SubscribeContent() {
   };
 
   return (
-    <Screen scroll="content" header={<SubscribeHeader title={t('subscribe.title')} t={t} />}>
+    <Screen
+      scroll="content"
+      topToolbar={<SubscribeTopToolbar title={t('subscribe.title')} t={t} />}
+    >
       <ScreenScrollView>
         <View style={styles.page}>
           <View style={styles.hero}>
@@ -304,7 +307,7 @@ function SubscribeContent() {
           )}
 
           <InfoBanners t={t} />
-          <PageFooter t={t} />
+          <SubscribeFooter t={t} />
         </View>
       </ScreenScrollView>
     </Screen>

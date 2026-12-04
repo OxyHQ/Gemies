@@ -10,7 +10,7 @@ import type { AgentEditorMode } from '@/shared/routing/agent-address';
 
 /**
  * Load the agent, then hand it to the editor. Shared by the panel and by the phone's screen
- * (`app/(app)/(own-header)/[username]/edit.tsx`), so neither carries the other's chrome.
+ * (`app/(app)/(own-toolbar)/[username]/edit.tsx`), so neither carries the other's chrome.
  */
 export function AgentEditorLoader({
   agentId,

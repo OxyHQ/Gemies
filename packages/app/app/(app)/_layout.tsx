@@ -1,5 +1,5 @@
 import { NotificationsBell } from '@/features/notifications/ui/notifications-bell';
-import { ShellPageHeader, type PageHeaderOptions } from '@/shared/ui/page-chrome';
+import { ShellTopToolbar, type TopToolbarOptions } from '@/shared/ui/page-chrome';
 import { CommandPalette } from '@/shell/command-palette';
 import { AppErrorBoundary } from '@/shell/error-boundary';
 import { KeyboardShortcutsDialog } from '@/shell/keyboard-shortcuts-dialog';
@@ -38,20 +38,20 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
 
 /**
- * Where a screen that draws its own frame lives: the `(own-header)` route group. A chat composes
- * its own `AiChatContainer` (its header is the conversation's participants and the container holds
- * the composer), and the agent editor's screen draws the editor's own header (undo, title, close).
- * Either one under the shell's container would have two headers, the shell's and its own.
+ * Where a screen that draws its own frame lives: the `(own-toolbar)` route group. A chat composes
+ * its own `AiChatContainer` (its top toolbar is the conversation's participants and the container holds
+ * the composer), and the agent editor's screen draws the editor's own top toolbar (undo, title, close).
+ * Either one under the shell's container would have two top toolbars, the shell's and its own.
  *
  * So which frame a screen has is where its FILE is, decided before it renders: the group adds
  * nothing to a URL, and a group with no `_layout` is flattened into this navigator, its screens
- * named `(own-header)/…`. A route-option or a hook would only reach the layout after the screen's
+ * named `(own-toolbar)/…`. A route-option or a hook would only reach the layout after the screen's
  * first render, and moving it out of the shell's container then remounts it. There is no list of
- * routes here to forget a new screen in: `__tests__/one-header.test.ts` fails when a screen that
+ * routes here to forget a new screen in: `__tests__/one-toolbar.test.ts` fails when a screen that
  * draws a frame is outside the group, or one in it draws none.
  */
-const OWN_HEADER_GROUP = '(own-header)';
-const drawsOwnHeader = (name: string) => name.split('/')[0] === OWN_HEADER_GROUP;
+const OWN_TOOLBAR_GROUP = '(own-toolbar)';
+const drawsOwnToolbar = (name: string) => name.split('/')[0] === OWN_TOOLBAR_GROUP;
 
 /** The agent editor's panel width: Bloom's own multi-agent chat sets its editor at this order. */
 const EDITOR_PANEL_WIDTH = 380;
@@ -138,17 +138,17 @@ export default function AppLayout() {
 
   /**
    * Every page stands on the layout's surface: Bloom's `AiChatContainer`, with
-   * Bloom's `PageHeader` as its header and no breadcrumb. A page draws no
-   * background and no corner of its own. The screens in `(own-header)` draw
+   * Bloom's `TopToolbar` as its top toolbar and no breadcrumb. A page draws no
+   * background and no corner of its own. The screens in `(own-toolbar)` draw
    * their frame themselves (above), so they are let through bare.
    *
-   * The header is the PAGE's: it declares its title, its back and its actions
+   * The top toolbar is the PAGE's: it declares its title, its back and its actions
    * with `<Stack.Screen options={…} />` (see `src/shared/ui/page-chrome.tsx`),
    * and this reads them back. A page that declares nothing gets its section's
    * name.
    */
   const screenLayout = ({ route, options, children }: ScreenLayoutProps) => {
-    if (drawsOwnHeader(route.name)) return children;
+    if (drawsOwnToolbar(route.name)) return children;
     const section = route.name.split('/')[0];
     const title =
       options.title ?? (PAGE_TITLES[section] ? i18n.t(PAGE_TITLES[section]) : undefined);
@@ -162,8 +162,8 @@ export default function AppLayout() {
       : undefined;
     return (
       <AiChatContainer
-        header={
-          <ShellPageHeader
+        topToolbar={
+          <ShellTopToolbar
             title={title}
             onBack={onBack}
             actions={
@@ -183,7 +183,7 @@ export default function AppLayout() {
 
   const shell = (
     <AiChatShell
-      safeArea="header"
+      safeArea="topToolbar"
       // Bounded (the default), as the AI chat template declares it: every panel fills the height
       // and scrolls its own content, so the editor beside a chat stretches.
       sidebar={sidebar}
@@ -217,14 +217,14 @@ export default function AppLayout() {
         // visited page under it.
         <Navigator screenOptions={screenOptions}>
           <Navigator.Screen
-            name="(own-header)/c/[id]/index"
+            name="(own-toolbar)/c/[id]/index"
             options={{ title: i18n.t('nav.chat') }}
           />
           <FocusedPage layout={screenLayout} />
         </Navigator>
       ) : (
         <Stack screenOptions={screenOptions} screenLayout={screenLayout}>
-          <Stack.Screen name="(own-header)/c/[id]/index" options={{ title: i18n.t('nav.chat') }} />
+          <Stack.Screen name="(own-toolbar)/c/[id]/index" options={{ title: i18n.t('nav.chat') }} />
         </Stack>
       )}
     </AiChatShell>
@@ -280,13 +280,13 @@ export default function AppLayout() {
 
 interface ScreenLayoutProps {
   route: { name: string };
-  options: PageHeaderOptions;
+  options: TopToolbarOptions;
   children: React.ReactElement;
 }
 
 /**
  * Web: the focused page, through the same `screenLayout` the native stack
- * wraps each screen in, so a page's header and surface do not depend on which
+ * wraps each screen in, so a page's top toolbar and surface do not depend on which
  * navigator shows it.
  *
  * Only the focused page is mounted, so a page opens at the top rather than at whatever offset
@@ -300,7 +300,7 @@ function FocusedPage({ layout }: { layout: (props: ScreenLayoutProps) => React.R
   if (page === null) return null;
   return layout({
     route: descriptor.route,
-    options: descriptor.options as PageHeaderOptions,
+    options: descriptor.options as TopToolbarOptions,
     children: page,
   });
 }

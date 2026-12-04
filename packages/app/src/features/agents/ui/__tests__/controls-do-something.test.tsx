@@ -83,7 +83,7 @@ vi.mock('@oxy.so/bloom/switch', async () => hosts('Switch'));
 vi.mock('@oxy.so/bloom/textarea', async () => hosts('Textarea'));
 vi.mock('@oxy.so/bloom/typography', async () => hosts('Text', 'Muted'));
 
-import { AgentHeaderActions } from '@/features/agents/ui/detail/agent-header-actions';
+import { AgentTopToolbarActions } from '@/features/agents/ui/detail/agent-toolbar-actions';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -113,7 +113,7 @@ function texts(root: ReactTestInstance): string[] {
   return out;
 }
 
-describe('the agent header', () => {
+describe('the agent topToolbar', () => {
   const props = {
     isOwner: true,
     canChat: true,
@@ -123,7 +123,7 @@ describe('the agent header', () => {
   };
 
   it('offers only what it can do, each wired to a handler', () => {
-    const root = render(<AgentHeaderActions {...props} />);
+    const root = render(<AgentTopToolbarActions {...props} />);
     const items = all(root, 'Button');
     expect(items.map((item) => item.props.accessibilityLabel ?? texts(item).join(''))).toEqual([
       'Edit',
@@ -134,7 +134,7 @@ describe('the agent header', () => {
   });
 
   it('offers no Chat on a private agent this person cannot talk to', () => {
-    const root = render(<AgentHeaderActions {...props} isOwner={false} canChat={false} />);
+    const root = render(<AgentTopToolbarActions {...props} isOwner={false} canChat={false} />);
     const labels = all(root, 'Button').map(
       (item) => item.props.accessibilityLabel ?? texts(item).join(''),
     );
@@ -142,12 +142,12 @@ describe('the agent header', () => {
   });
 
   it('has no Start task: there is no task to start from an agent’s page', () => {
-    const root = render(<AgentHeaderActions {...props} />);
+    const root = render(<AgentTopToolbarActions {...props} />);
     expect(texts(root).join(' ')).not.toMatch(/start task/i);
   });
 
   it('has no Report or Bookmark: nothing received a report, nothing read a bookmark', () => {
-    const root = render(<AgentHeaderActions {...props} />);
+    const root = render(<AgentTopToolbarActions {...props} />);
     expect(all(root, 'DropdownMenuItem')).toHaveLength(0);
     expect(texts(root).join(' ')).not.toMatch(/report|bookmark/i);
   });
