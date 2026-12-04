@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { View, type TextInputKeyPressEvent } from 'react-native';
+import { Keyboard, View, type TextInputKeyPressEvent } from 'react-native';
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
 import {
   ComposerPill,
@@ -286,6 +286,28 @@ function GemieComposerBody<T extends GemieSuggestion>({
   }, [form, canShare, richMessageScope, RichMessageForm, formLoadFailed, report]);
   const ownFieldRef = useRef<TextInputHandle | null>(null);
   const fieldRef = inputRef ?? ownFieldRef;
+  const [emojiHint, setEmojiHint] = useState(false);
+  const showEmojiHint = useCallback(() => setEmojiHint(true), []);
+  const renderEmojiPicker = useCallback(
+    (insertEmoji: (emoji: string) => void) => (
+      <ComposerEmojiPicker
+        inputRef={fieldRef}
+        insertEmoji={insertEmoji}
+        onKeyboardHint={showEmojiHint}
+      />
+    ),
+    [fieldRef, showEmojiHint],
+  );
+  useEffect(() => {
+    if (!emojiHint) return;
+    const hide = () => setEmojiHint(false);
+    const timeout = setTimeout(hide, 3000);
+    const subscription = Keyboard.addListener('keyboardDidHide', hide);
+    return () => {
+      clearTimeout(timeout);
+      subscription.remove();
+    };
+  }, [emojiHint]);
   const questionRef = useRef<QuestionCardHandle>(null);
   const returnToField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
   // ↑ in an empty field moves into the question above it, once the host has had the key.
@@ -534,6 +556,11 @@ function GemieComposerBody<T extends GemieSuggestion>({
       {followUp}
       <DiffCommentChips comments={diffComments} onRemove={removeComment} />
       {layout === 'pill' ? replyBanner : null}
+      {layout === 'chat' && emojiHint ? (
+        <Text variant="caption-1-regular" style={styles.keyboardHint} accessibilityLiveRegion="polite">
+          {labels.t('composer.keyboardEmojiHint')}
+        </Text>
+      ) : null}
       {layout === 'chat' ? pill : <ComposerLoader phase={phase}>{pill}</ComposerLoader>}
       <ComposerDropOverlay visible={takesFiles && isDragOver} enabled={acceptsFiles} />
       {accessory ? (
@@ -588,6 +615,7 @@ export function GemieComposer<T extends GemieSuggestion = GemieSuggestion>({
 
 const useStyles = createTokenStyles((t) => ({
   composer: { width: '100%', maxWidth: 768, alignSelf: 'center' },
+  keyboardHint: { alignSelf: 'center', color: t.mutedForeground, marginBottom: 4 },
   countdown: {
     marginBottom: 4,
     alignSelf: 'center',
@@ -597,7 +625,3 @@ const useStyles = createTokenStyles((t) => ({
   },
   accessory: { position: 'absolute', right: 0, bottom: '100%', marginBottom: 8 },
 }));
-
-function renderEmojiPicker(insertEmoji: (emoji: string) => void) {
-  return <ComposerEmojiPicker insertEmoji={insertEmoji} />;
-}

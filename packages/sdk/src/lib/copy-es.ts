@@ -306,6 +306,7 @@ export const COPY_ES: Readonly<Record<string, CopyEntry>> = {
   'composer.replyingTo': 'Respondiendo a {{name}}',
   'composer.replyingToSelf': 'Respondiendo a tu mensaje',
   'composer.insertEmoji': 'Insertar emoji',
+  'composer.keyboardEmojiHint': 'Usa la tecla de emojis de tu teclado.',
   'composer.searchEmoji': 'Buscar emoji',
   'composer.noEmojiFound': 'No se encontraron emojis',
   'composer.cancelReply': 'Cancelar respuesta',

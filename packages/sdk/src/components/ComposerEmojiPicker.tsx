@@ -1,5 +1,6 @@
 import { ComposerEmojiButton, type EmojiGroup } from '@oxy.so/bloom/chat-composer';
-import { useMemo } from 'react';
+import { type RefObject, useMemo } from 'react';
+import type { TextInputHandle } from '../lib/text-input';
 import { useLabels } from '../lib/labels';
 
 interface Category {
@@ -134,7 +135,13 @@ const categories: Category[] = [
   },
 ];
 
-export function ComposerEmojiPicker({ insertEmoji }: { insertEmoji: (emoji: string) => void }) {
+export interface ComposerEmojiPickerProps {
+  inputRef: RefObject<TextInputHandle | null>;
+  insertEmoji: (emoji: string) => void;
+  onKeyboardHint: () => void;
+}
+
+export function ComposerEmojiPicker({ insertEmoji }: ComposerEmojiPickerProps) {
   const { locale, t } = useLabels();
   const spanish = locale.toLowerCase().split('-')[0] === 'es';
   const groups = useMemo<EmojiGroup[]>(
