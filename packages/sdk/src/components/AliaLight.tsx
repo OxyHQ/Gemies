@@ -97,7 +97,7 @@ export const AliaLightSurface = memo(function AliaLightSurface({
   );
 });
 
-const appearance = { material: 'flat', appearance: 'subtle', tone: 'neutral' } as const;
+const appearance = { material: 'lens', appearance: 'subtle', tone: 'neutral' } as const;
 
 export function useAliaButtonPaint(variant: Variant = 'spectrum') {
   const { colors } = useTheme();

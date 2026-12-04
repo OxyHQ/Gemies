@@ -1,10 +1,7 @@
 package ai.gemies.bloom
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,7 +30,6 @@ class AliaNativeControlTest {
                 96.0,
                 36.0,
                 disabled.value,
-                halo = { Box(Modifier.size(136.dp, 76.dp)) },
                 light = {},
                 caption = { AliaCaptionInk("Ask Alia", "md", false, true, Color.White) },
                 onActivate = { activations++ },

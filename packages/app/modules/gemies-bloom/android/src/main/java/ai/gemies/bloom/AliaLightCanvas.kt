@@ -9,50 +9,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
-import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.os.Build
-import androidx.annotation.RequiresApi
 import kotlin.math.*
-
-/**
- * The material clips its label to the pill. Both sides of the edge replay one optical recording, so
- * a voice sample constructs the feathered shape only once.
- */
-@RequiresApi(Build.VERSION_CODES.Q)
-internal class AliaLightRecording(width: Float, height: Float, bleed: Float) {
-    private val pad = ceil(bleed).toInt()
-    private val recordingWidth = ceil(width).toInt() + 2 * pad
-    private val recordingHeight = ceil(height).toInt() + 2 * pad
-    private val node =
-        RenderNode("Alia light").apply {
-            setPosition(-pad, -pad, recordingWidth - pad, recordingHeight - pad)
-        }
-    private var recordedTime = Float.NaN
-    private var recordedVoice = Float.NaN
-
-    fun draw(canvas: Canvas, time: Float, voice: Float, paint: (Canvas) -> Unit) {
-        if (!canvas.isHardwareAccelerated) {
-            paint(canvas)
-            return
-        }
-        if (time != recordedTime || voice != recordedVoice || !node.hasDisplayList()) {
-            val source = node.beginRecording(recordingWidth, recordingHeight)
-            try {
-                source.translate(pad.toFloat(), pad.toFloat())
-                paint(source)
-            } finally {
-                node.endRecording()
-            }
-            recordedTime = time
-            recordedVoice = voice
-        }
-        canvas.drawRenderNode(node)
-    }
-
-    fun release() = node.discardDisplayList()
-}
 
 internal data class AliaSpectrum(
     val colors: IntArray,

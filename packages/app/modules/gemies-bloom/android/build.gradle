@@ -57,7 +57,6 @@ dependencies {
     implementation project(':oxy.so_bloom')
     implementation project(':oxy.so-bloom-lens-engine')
     implementation('com.facebook.react:react-android')
-    implementation('androidx.activity:activity-compose:1.11.0')
     implementation('androidx.compose.foundation:foundation:1.12.1')
     implementation('androidx.activity:activity-compose:1.11.0')
     androidTestImplementation('androidx.compose.ui:ui-test-junit4:1.12.1')

@@ -246,57 +246,16 @@ internal class AliaLauncherHost(context: ThemedReactContext) : GemieComposeHost(
                 if (!caption.speaking) return 0f
                 return .48f + .22f * sin(phase * 4) + .15f * sin(phase * 7)
             }
-            val outline =
-                remember(widthPx, heightPx) {
-                    android.graphics.Path().apply {
-                        addRoundRect(
-                            0f,
-                            0f,
-                            widthPx,
-                            heightPx,
-                            heightPx / 2f,
-                            heightPx / 2f,
-                            android.graphics.Path.Direction.CW,
-                        )
-                    }
-                }
-            val recording =
-                remember(spectrumPaint, voicePaint, widthPx, heightPx, caption.bleed) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                        AliaLightRecording(
-                            widthPx,
-                            heightPx,
-                            with(density) { caption.bleed.dp.toPx() },
-                        )
-                    else null
-                }
-            DisposableEffect(recording) {
-                onDispose {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) recording?.release()
-                }
-            }
-            val paintLight: @Composable (Boolean) -> Unit = { outside ->
-                Canvas(
-                    if (outside) Modifier.fillMaxSize()
-                    else Modifier.requiredSize(buttonWidth.dp, buttonHeight.dp)
-                ) {
+            val paintLight: @Composable () -> Unit = {
+                Canvas(Modifier.requiredSize(buttonWidth.dp, buttonHeight.dp)) {
                     val canvas = drawContext.canvas.nativeCanvas
-                    canvas.save()
-                    canvas.translate((size.width - widthPx) / 2, (size.height - heightPx) / 2)
-                    if (outside) canvas.clipOutPath(outline) else canvas.clipPath(outline)
                     val time = if (caption.reduced) 4100f else elapsed
-                    val phase = if (voicePaint != null) voicePhase() else 0f
-                    val amplitude = if (voicePaint != null) voiceLevel(phase) else 0f
-                    val paint: (android.graphics.Canvas) -> Unit = { target ->
-                        if (voicePaint != null) voicePaint.draw(target, breath(phase), amplitude)
-                        else spectrumPaint?.draw(target, widthPx, heightPx, time)
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && recording != null) {
-                        recording.draw(canvas, time, amplitude, paint)
+                    if (voicePaint != null) {
+                        val phase = voicePhase()
+                        voicePaint.draw(canvas, breath(phase), voiceLevel(phase))
                     } else {
-                        paint(canvas)
+                        spectrumPaint?.draw(canvas, widthPx, heightPx, time)
                     }
-                    canvas.restore()
                 }
             }
             BloomThemeProvider(dark = caption.dark) {
@@ -307,8 +266,7 @@ internal class AliaLauncherHost(context: ThemedReactContext) : GemieComposeHost(
                         buttonWidth,
                         buttonHeight,
                         caption.disabled,
-                        halo = { paintLight(true) },
-                        light = { paintLight(false) },
+                        light = paintLight,
                         caption = {
                             Box(
                                 Modifier.requiredSize(buttonWidth.dp, buttonHeight.dp)
