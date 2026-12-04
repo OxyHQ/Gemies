@@ -7,22 +7,28 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  doublePrecision,
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, inList, timestamptz, updatedAt } from '@oxy.so/db';
+import { createdAt, generatedId, inList, timestamptz, updatedAt } from '@oxy.so/db';
 import {
+  CALL_AUDIT_ACTORS,
+  CALL_AUDIT_EVENTS,
   CALL_CHANNELS,
   CALL_DIRECTIONS,
   CALL_END_REASONS,
   CALL_SPEAKERS,
   CALL_STATUSES,
   LIVE_CALL_STATUSES,
+  type CallAuditActor,
+  type CallAuditEvent,
   type CallChannel,
   type CallDirection,
   type CallEndReason,
@@ -30,6 +36,12 @@ import {
   type CallStatus,
 } from '../../domain/call';
 import { checkOneOf } from './columns';
+
+/**
+ * A credit hold as it is stored (a `CreditReservation` without its function). Opaque here: only
+ * `lib/calls/phone-billing.ts` reads it, and this schema must not reach the code that charges.
+ */
+export type StoredCreditReservation = Readonly<Record<string, unknown>>;
 
 export const calls = pgTable(
   'calls',
@@ -62,6 +74,19 @@ export const calls = pgTable(
     /** The `voice_calls` row of the session that answered it. */
     voiceCallId: text(),
     ringExpiresAt: timestamptz(),
+    /** BCP 47: what the person on a phone call speaks. */
+    language: text(),
+    /** The product voice the person chose when approving. */
+    voice: text({ enum: ['male', 'female'] }),
+    proposalExpiresAt: timestamptz(),
+    approvedAt: timestamptz(),
+    /** The telephone provider's id of the placed call. */
+    providerCallSid: text(),
+    /** The provider's price for a minute of this call in USD, read when it was approved. */
+    usdPerMinute: doublePrecision(),
+    billing: jsonb().$type<StoredCreditReservation>(),
+    billedAt: timestamptz(),
+    creditsCharged: integer(),
     answeredAt: timestamptz(),
     endedAt: timestamptz(),
     createdAt: createdAt(),
@@ -76,6 +101,10 @@ export const calls = pgTable(
     index('calls_live_idx')
       .on(t.status, t.ringExpiresAt)
       .where(sql`${t.status} in (${sql.raw(inList(LIVE_CALL_STATUSES))})`),
+    index('calls_proposed_idx').on(t.proposalExpiresAt).where(sql`${t.status} = 'proposed'`),
+    index('calls_unbilled_idx')
+      .on(t.endedAt)
+      .where(sql`${t.billing} is not null and ${t.billedAt} is null`),
     checkOneOf('calls_channel_check', t.channel, CALL_CHANNELS),
     checkOneOf('calls_direction_check', t.direction, CALL_DIRECTIONS),
     checkOneOf('calls_status_check', t.status, CALL_STATUSES),
@@ -101,5 +130,70 @@ export const callTranscriptEntries = pgTable(
     primaryKey({ columns: [t.callId, t.id] }),
     foreignKey({ columns: [t.callId], foreignColumns: [calls.id] }).onDelete('cascade'),
     checkOneOf('call_transcript_entries_speaker_check', t.speaker, CALL_SPEAKERS),
+  ],
+);
+
+/**
+ * The number a person verified as theirs to call from (Twilio Verified Outgoing Caller IDs), and
+ * the one being verified. One of each per person; a number belongs to one person.
+ */
+export const callCallerIds = pgTable(
+  'call_caller_ids',
+  {
+    oxyUserId: text().primaryKey(),
+    /** E.164, verified. */
+    phoneNumber: text(),
+    /** The provider's id of the verified caller ID. */
+    providerSid: text(),
+    verifiedAt: timestamptz(),
+    /** E.164, waiting for the code to be entered. */
+    pendingNumber: text(),
+    /** Names the pending verification in the provider's callback URL. */
+    verificationId: text(),
+    pendingExpiresAt: timestamptz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('call_caller_ids_phone_number_key').on(t.phoneNumber),
+    uniqueIndex('call_caller_ids_pending_number_key').on(t.pendingNumber),
+    uniqueIndex('call_caller_ids_verification_id_key').on(t.verificationId),
+  ],
+);
+
+/**
+ * Who did what with a phone call or a number verification. Append-only, with no foreign key: it
+ * outlives the call, its conversation and its gemie.
+ */
+export const callAuditEvents = pgTable(
+  'call_audit_events',
+  {
+    id: generatedId(),
+    oxyUserId: text().notNull(),
+    callId: text(),
+    agentId: text(),
+    actor: text({ enum: CALL_AUDIT_ACTORS as unknown as [string, ...string[]] })
+      .$type<CallAuditActor>()
+      .notNull(),
+    event: text({ enum: CALL_AUDIT_EVENTS as unknown as [string, ...string[]] })
+      .$type<CallAuditEvent>()
+      .notNull(),
+    toNumber: text(),
+    fromNumber: text(),
+    purpose: text(),
+    durationSeconds: integer(),
+    /** The telephone provider's list price for it, in USD. */
+    priceUsd: doublePrecision(),
+    credits: integer(),
+    /** A refusal code, a provider status or an end reason. */
+    detail: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('call_audit_events_person_idx').on(t.oxyUserId, t.createdAt),
+    index('call_audit_events_call_idx').on(t.callId),
+    index('call_audit_events_number_idx').on(t.event, t.toNumber, t.createdAt),
+    checkOneOf('call_audit_events_actor_check', t.actor, CALL_AUDIT_ACTORS),
+    checkOneOf('call_audit_events_event_check', t.event, CALL_AUDIT_EVENTS),
   ],
 );

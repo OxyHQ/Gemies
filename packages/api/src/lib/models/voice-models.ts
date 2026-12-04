@@ -71,11 +71,19 @@ function holdsConversations(model: Model): boolean {
  */
 export function rankRealtimeCandidates(
   models: readonly Model[],
-  wanted: { readonly voice: ProductVoice },
+  wanted: { readonly voice: ProductVoice; readonly audio?: 'pcm16_24khz' | 'g711_ulaw' },
 ): RealtimeCandidate[] {
   const candidates: RealtimeCandidate[] = [];
+  const audio = wanted.audio;
   for (const model of models) {
     if (model.deprecation.status !== 'active' || !holdsConversations(model)) continue;
+    // A telephone's own format has to be one the line takes and speaks.
+    const formats = model.capabilities.realtime?.audioFormats;
+    if (
+      audio === 'g711_ulaw' &&
+      !(formats?.input.includes(audio) && formats.output.includes(audio))
+    )
+      continue;
     const voice = model.audio?.voices.find((entry) => entry.gender === wanted.voice);
     if (!voice) continue;
     candidates.push({ model, voiceId: voice.id, usdPerMinute: usdPerMinute(model) });

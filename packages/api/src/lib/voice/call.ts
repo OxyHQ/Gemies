@@ -70,13 +70,13 @@ import {
   encodeAssistantAudioFrame,
   MAX_CLIENT_AUDIO_FRAME_BYTES,
   type SequencedVoiceEvent,
-  VOICE_BYTES_PER_MS,
   type VoiceCloseReason,
   type VoiceSessionEvent,
 } from './protocol.js';
 import { runTool, toRealtimeTools } from './tool-bridge.js';
 import type { HistoryMessage, VoiceTurnContext } from './turn.js';
 import {
+  BYTES_PER_MS,
   END_REASON,
   sessionLimits,
   VOICE_CALL_LIMITS,
@@ -287,9 +287,13 @@ export class VoiceCall {
     }
   }
 
+  private get bytesPerMs(): number {
+    return BYTES_PER_MS[this.start?.audio ?? 'pcm16_24khz'];
+  }
+
   /** The client flushed its playback after `user.speech_started`. */
   onPlaybackInterrupted(itemId: string, playedMs: number): void {
-    const sentMs = (this.audioBytes.get(itemId) ?? 0) / VOICE_BYTES_PER_MS;
+    const sentMs = (this.audioBytes.get(itemId) ?? 0) / this.bytesPerMs;
     if (sentMs === 0) return;
     const heard = Math.max(0, Math.min(Math.floor(playedMs), Math.floor(sentMs)));
     this.interrupted.set(itemId, heard);
@@ -463,8 +467,8 @@ export class VoiceCall {
               instructions,
               outputModalities: ['audio'],
               voice: candidate.voiceId,
-              inputAudioFormat: 'pcm16_24khz',
-              outputAudioFormat: 'pcm16_24khz',
+              inputAudioFormat: start.audio ?? 'pcm16_24khz',
+              outputAudioFormat: start.audio ?? 'pcm16_24khz',
               // Barge-in is the session's; the silence that ends a turn is Kaana's default.
               turnDetection: { type: 'server_vad', createResponse: true, interruptResponse: true },
               // The person's words become messages, transcribed inside the session
@@ -672,7 +676,7 @@ export class VoiceCall {
         if (!this.audioBytes.has(event.itemId))
           this.emit({ type: 'assistant.speaking', itemId: event.itemId });
         this.playbackEndsAt =
-          Math.max(this.playbackEndsAt, this.now()) + pcm.byteLength / VOICE_BYTES_PER_MS;
+          Math.max(this.playbackEndsAt, this.now()) + pcm.byteLength / this.bytesPerMs;
         this.audioBytes.set(
           event.itemId,
           (this.audioBytes.get(event.itemId) ?? 0) + pcm.byteLength,

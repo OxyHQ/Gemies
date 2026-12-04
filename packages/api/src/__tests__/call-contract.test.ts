@@ -62,14 +62,18 @@ describe('calls, in the API and the SDK', () => {
 });
 
 describe('the states of a call', () => {
-  it('only ringing and active calls can change, and nothing returns to ringing', () => {
+  it('only an approval starts a proposal ringing, and nothing returns to an earlier state', () => {
+    expect(statusesLeadingTo('proposed')).toEqual([]);
+    expect(statusesLeadingTo('ringing')).toEqual(['proposed']);
     expect(statusesLeadingTo('active')).toEqual(['ringing']);
-    expect(statusesLeadingTo('declined')).toEqual(['ringing']);
+    expect(statusesLeadingTo('expired')).toEqual(['proposed']);
+    expect(statusesLeadingTo('declined')).toEqual(['proposed', 'ringing']);
     expect(statusesLeadingTo('missed')).toEqual(['ringing']);
-    expect(statusesLeadingTo('ended')).toEqual(['ringing', 'active']);
-    expect(statusesLeadingTo('failed')).toEqual(['ringing', 'active']);
-    expect(statusesLeadingTo('ringing')).toEqual([]);
-    for (const final of ['ended', 'failed', 'declined', 'missed'] as const) {
+    expect(statusesLeadingTo('ended')).toEqual(['proposed', 'ringing', 'active']);
+    expect(statusesLeadingTo('failed')).toEqual(['proposed', 'ringing', 'active']);
+    // A proposal is never answered without being approved first.
+    expect(canTransitionCall('proposed', 'active')).toBe(false);
+    for (const final of ['ended', 'failed', 'declined', 'missed', 'expired'] as const) {
       expect(CALL_TRANSITIONS[final]).toEqual([]);
       expect(canTransitionCall(final, 'active')).toBe(false);
     }

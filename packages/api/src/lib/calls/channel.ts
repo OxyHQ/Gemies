@@ -15,6 +15,10 @@ export interface PlaceCallInput {
   readonly purpose: string;
   /** The person's chat with the gemie the request was made in, when there is one. */
   readonly conversationId?: string;
+  /** Phone channels: the number to call, E.164. */
+  readonly to?: string;
+  /** Phone channels: what the person being called speaks, BCP 47. */
+  readonly language?: string;
 }
 
 /** Who asked for a live call to stop. */
@@ -31,7 +35,7 @@ export interface CallChannelProvider {
 /** A channel that cannot place a call here: every attempt is refused with the reason. */
 export function unavailableChannel(
   channel: CallChannel,
-  code: Extract<CallErrorCode, 'not_configured' | 'not_enabled'>,
+  code: Extract<CallErrorCode, 'not_enabled'>,
   message: string,
 ): CallChannelProvider {
   const refuse = (): Promise<never> => Promise.reject(new CallRefusal(code, message));

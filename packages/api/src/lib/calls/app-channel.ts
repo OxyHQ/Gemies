@@ -10,20 +10,16 @@ import { randomUUID } from 'node:crypto';
 import {
   findCall,
   finishCallRow,
-  insertRingingCall,
+  insertCall,
   type CallPlacements,
   type CallRow,
 } from '../../db/calls/callRepository.js';
-import { listGroupMembers } from '../../db/chat/conversationMemberRepository.js';
-import { findConversation } from '../../db/chat/conversationRepository.js';
 import { getDb } from '../../db/index.js';
-import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import { CALL_LIMITS, CallRefusal } from '../../domain/call.js';
-import type { HydratedAgent } from '../agent-identity.js';
-import { openGemieThread } from '../gemie-thread.js';
 import { getUserEntitlements } from '../plan-access.js';
 import { requestVoiceHangUp } from '../voice/call-registry.js';
 import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
+import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 
 function admit(placed: CallPlacements): void {
@@ -45,28 +41,6 @@ function admit(placed: CallPlacements): void {
     );
 }
 
-/**
- * The conversation the call happens in: the chat it was asked for in, when that is the person's own
- * one-to-one chat with this gemie, else the gemie's thread with them.
- */
-async function callConversation(
-  oxyUserId: string,
-  agent: HydratedAgent,
-  asked: string | undefined,
-): Promise<string> {
-  const db = getDb();
-  if (asked !== undefined) {
-    const conversation = await findConversation(db, oxyUserId, asked);
-    if (
-      conversation &&
-      (conversation.agentId ?? ALIA_GEMIE_ID) === agent._id &&
-      (await listGroupMembers(db, oxyUserId, asked)).length === 0
-    )
-      return asked;
-  }
-  return (await openGemieThread(db, agent, oxyUserId)).conversation.conversationId;
-}
-
 async function place(input: PlaceCallInput): Promise<CallRow> {
   const { oxyUserId, agent } = input;
   // Ringing somebody who could not answer would be worse than not ringing.
@@ -77,7 +51,7 @@ async function place(input: PlaceCallInput): Promise<CallRow> {
       'Their plan has no voice calls, so you cannot call them in the app.',
     );
   const conversationId = await callConversation(oxyUserId, agent, input.conversationId);
-  const row = await insertRingingCall(
+  const row = await insertCall(
     getDb(),
     {
       id: `call_${randomUUID()}`,
@@ -88,7 +62,7 @@ async function place(input: PlaceCallInput): Promise<CallRow> {
       direction: 'outbound',
       purpose: input.purpose,
       conversationId,
-      ringTimeoutMs: CALL_LIMITS.ringTimeoutMs,
+      opens: { status: 'ringing', ringTimeoutMs: CALL_LIMITS.ringTimeoutMs },
     },
     admit,
   );

@@ -30,6 +30,7 @@ export function callToWire(row: CallRow): CallWire {
     to: row.toNumber,
     from: row.fromNumber,
     createdAt: row.createdAt.toISOString(),
+    proposalExpiresAt: row.proposalExpiresAt?.toISOString() ?? null,
     ringExpiresAt: row.ringExpiresAt?.toISOString() ?? null,
     answeredAt: row.answeredAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
@@ -44,7 +45,10 @@ export function callToWire(row: CallRow): CallWire {
 const NOTIFICATION_BODY_CHARS = 200;
 
 function notificationBody(row: CallRow): string {
-  const body = `📞 ${row.purpose ?? ''}`.trim();
+  // Numbers and the gemie's own words: nothing here needs the person's language.
+  const body = ['📞', row.channel === 'phone' ? `${row.toNumber} ·` : '', row.purpose ?? '']
+    .filter(Boolean)
+    .join(' ');
   return body.length > NOTIFICATION_BODY_CHARS
     ? `${body.slice(0, NOTIFICATION_BODY_CHARS - 1)}…`
     : body;
@@ -60,22 +64,25 @@ async function canBePushed(oxyUserId: string): Promise<boolean> {
 }
 
 /**
- * A ringing call is pushed to the person's devices; a missed one is also left in their
- * notifications. Neither fails the call.
+ * The moments somebody who is not looking should hear of: an app call ringing (pushed) or missed,
+ * and a phone call waiting for their approval. A failure never fails the call.
  */
 async function notify(row: CallRow): Promise<void> {
-  if (row.channel !== 'app' || (row.status !== 'ringing' && row.status !== 'missed')) return;
+  const ring = row.channel === 'app' && row.status === 'ringing';
+  const missed = row.channel === 'app' && row.status === 'missed';
+  if (!ring && !missed && row.status !== 'proposed') return;
   // A ring is only a push: with nowhere to push it, the realtime frame is the ring.
-  if (row.status === 'ringing' && !(await canBePushed(row.oxyUserId))) return;
+  if (ring && !(await canBePushed(row.oxyUserId))) return;
+  const expiresAt = ring ? row.ringExpiresAt : row.proposalExpiresAt;
   await sendNotification({
     userId: row.oxyUserId,
     type: 'gemie_call',
     title: row.agentName ?? 'Gemies',
     body: notificationBody(row),
     priority: 'high',
-    ...(row.status === 'ringing' ? { channels: ['push'] } : {}),
+    ...(ring ? { channels: ['push'] } : {}),
     ...(row.conversationId ? { conversationId: row.conversationId } : {}),
-    ...(row.status === 'ringing' && row.ringExpiresAt ? { expiresAt: row.ringExpiresAt } : {}),
+    ...(!missed && expiresAt ? { expiresAt } : {}),
     data: { callId: row.id, event: CALL_EVENT_OF_STATUS[row.status] },
   });
 }

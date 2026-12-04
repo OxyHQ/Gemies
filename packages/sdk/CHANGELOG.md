@@ -1,5 +1,15 @@
 # @gemies/sdk
 
+## 10.16.0
+
+### Phone calls a person approves
+
+`@gemies/sdk/calls` gains the `proposed` and `expired` statuses and their events,
+`proposalExpiresAt`, the `remote_hangup` and `busy` end reasons, the phone error codes, and the
+shapes of the channel and caller ID routes (`CallChannelsState`, `CallerIdState`,
+`StartedCallerIdVerification`). The contract and what a client still has to draw are in Gemies
+`docs/calls-api.md`.
+
 ## 10.15.0
 
 ### A gemie can call

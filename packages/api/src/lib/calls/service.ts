@@ -19,7 +19,7 @@ import { getDb } from '../../db/index.js';
 import {
   CALL_LIMITS,
   CallRefusal,
-  LIVE_CALL_STATUSES,
+  OPEN_CALL_STATUSES,
   type CallChannel,
   type CallEndReason,
   type CallSpeaker,
@@ -34,14 +34,11 @@ import {
   type PlaceCallInput,
 } from './channel.js';
 import { publishCall } from './events.js';
+import { endPhoneCall, phoneChannel } from './phone-channel.js';
 
 const CHANNELS: Readonly<Record<CallChannel, CallChannelProvider>> = {
   app: appChannel,
-  phone: unavailableChannel(
-    'phone',
-    'not_configured',
-    'Phone calls are not set up on Gemies yet. Offer to call them in the app instead.',
-  ),
+  phone: phoneChannel,
   own_number: unavailableChannel(
     'own_number',
     'not_enabled',
@@ -49,8 +46,9 @@ const CHANNELS: Readonly<Record<CallChannel, CallChannelProvider>> = {
   ),
 };
 
-export function isLive(call: Pick<CallRow, 'status'>): boolean {
-  return (LIVE_CALL_STATUSES as readonly CallStatus[]).includes(call.status);
+/** Not over yet: ringing, active, or a proposal waiting. */
+export function isOpen(call: Pick<CallRow, 'status'>): boolean {
+  return (OPEN_CALL_STATUSES as readonly CallStatus[]).includes(call.status);
 }
 
 export async function placeCall(
@@ -79,15 +77,21 @@ export async function callTranscript(call: CallRow): Promise<CallTranscriptRow[]
   return listCallTranscript(getDb(), call.id);
 }
 
-/** Stop a call that is ringing or live. `not_live` when it is already over. */
+/** Stop a call that is not over; `not_live` when it already is. */
 export async function hangUpCall(call: CallRow, by: HangUpBy): Promise<CallRow> {
-  if (!isLive(call)) throw new CallRefusal('not_live', 'That call is already over.');
+  if (!isOpen(call)) throw new CallRefusal('not_live', 'That call is already over.');
   return CHANNELS[call.channel].hangUp(call, by);
 }
 
-/** The person turns a ringing call down. */
+/** The person turns down a ringing app call, or a phone call the gemie proposed. */
 export async function declineCall(oxyUserId: string, id: string): Promise<CallRow> {
   const call = await ownCall(oxyUserId, id);
+  if (call.channel === 'phone') {
+    const turnedDown = await endPhoneCall(call.id, 'declined', 'declined', 'person', ['proposed']);
+    if (!turnedDown)
+      throw new CallRefusal('not_pending', 'That call is not waiting for your approval.');
+    return turnedDown;
+  }
   if (call.status !== 'ringing')
     throw new CallRefusal('not_ringing', 'That call is not ringing any more.');
   const declined = await finishCallRow(getDb(), call.id, 'declined', 'declined', ['ringing']);
