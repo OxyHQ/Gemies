@@ -20,8 +20,22 @@ beforeProject { project ->
         addPreview('localPreview', '@string/app_name', null)
         if (withAlia) addPreview('aliaPreview', 'Gemies · Alia', '.aliapreview')
     }
-    if (withAlia) project.pluginManager.withPlugin('com.facebook.react') {
+    project.pluginManager.withPlugin('com.facebook.react') {
         def components = project.extensions.getByName('androidComponents')
+        // Local Bloom distributions can change without changing their published version or lockfile.
+        // Metro resolves these files, while Gradle normally excludes everything in node_modules.
+        def bloomRoot = project.file(project.providers.exec {
+            workingDir project.rootDir.parentFile
+            commandLine 'node', '-p', "require('node:path').dirname(require.resolve('@oxy.so/bloom/package.json'))"
+        }.standardOutput.asText.get().trim())
+        components.onVariants(components.selector().withBuildType('localPreview')) { variant ->
+            project.tasks.named("createBundle${variant.name.capitalize()}JsAndAssets").configure {
+                inputs.files(project.fileTree(bloomRoot) {
+                    include 'package.json', 'src/**', 'lib/module/**', 'lib/commonjs/**'
+                }).withPropertyName('localBloomMetroSources').withPathSensitivity(PathSensitivity.RELATIVE)
+            }
+        }
+        if (!withAlia) return
         components.onVariants(components.selector().withBuildType('aliaPreview')) { variant ->
             project.tasks.named("createBundle${variant.name.capitalize()}JsAndAssets").configure {
                 entryFile.set(new File(fixtures, 'alia-preview-entry.tsx'))
