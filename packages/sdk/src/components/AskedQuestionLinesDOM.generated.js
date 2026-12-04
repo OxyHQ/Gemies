@@ -7,6 +7,13 @@ function AskedQuestionLines(props) {
   return $view;
 }
 var AskedQuestionLines$react = $reactView(AskedQuestionLines);
+function Questions(props) {
+  const $view = AskedQuestionLines({ get labels() {
+    return props.labels;
+  } });
+  return $view;
+}
+var Questions$react = $reactView(Questions);
 export {
   AskedQuestionLines$react as AskedQuestionLines
 };
