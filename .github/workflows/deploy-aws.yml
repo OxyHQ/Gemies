@@ -385,6 +385,10 @@ jobs:
           # from silently reintroducing the obsolete contract.
           TASK_CONFIGURATION_REMOVALS_JSON: '["ALIA_API_URL","RELAY_BASE_URL","ALIA_RELAY_APPLICATION_ID","ALIA_RELAY_ACCOUNT_ID","ALIA_RELAY_CREDENTIAL_ID","ALIA_RELAY_ENVIRONMENT","ALIA_RELAY_INFERENCE_SCOPES","KAANA_EDGE_KEY_ID","ALIA_KAANA_CLIENT_ENABLED","ALIA_KAANA_APPLICATION_ID","ALIA_KAANA_ACCOUNT_ID","ALIA_KAANA_CREDENTIAL_ID","ALIA_KAANA_ENVIRONMENT","ALIA_KAANA_INFERENCE_SCOPES","KAANA_BASE_URL","ALIA_INTERNAL_MCP_PILOT","ALIA_COMPUTER_HOST_URL","ALIA_COMPUTER_HOST_INSTANCE_ID","SYRA_API_URL","SYRA_COVER_FILE_IDS","LIVEKIT_URL","OXY_ECOSYSTEM_ACTIVITY_ENABLED"]'
           TASK_ENV_OVERRIDES_JSON: ${{ steps.kaana.outputs.env_overrides }}
+          # Twilio, for the phone channel of gemies' calls (docs/calls-api.md). Both are
+          # SecureStrings their owner puts in SSM. They must exist BEFORE a release carries
+          # these lines: a task definition naming a missing parameter does not start.
+          TASK_SECRET_OVERRIDES_JSON: '{"TWILIO_ACCOUNT_SID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/alia/TWILIO_ACCOUNT_SID","TWILIO_AUTH_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/alia/TWILIO_AUTH_TOKEN"}'
         run: |
           STATUS=$(aws ecs describe-services --cluster "$CLUSTER" --services "$APP" --query 'services[0].status' --output text 2>/dev/null || echo NONE)
           if [ "$STATUS" != "ACTIVE" ]; then
