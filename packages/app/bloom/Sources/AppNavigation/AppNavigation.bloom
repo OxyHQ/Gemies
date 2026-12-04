@@ -1,0 +1,14 @@
+import Bloom
+
+public struct AppNavigation: View {
+  @Binding var selected: String
+  let notificationsLabel: String
+  public var body: some View {
+    BottomBar(Tab(route: "alia", title: "Alia", icon: "sparkling"),
+              Tab(route: "gemies", title: "Gemies", icon: "robot2"),
+              Tab(route: "notifications", title: notificationsLabel, icon: "notification3"))
+      .selection($selected)
+      .style(.bare)
+      .testID("app-navigation-tabs")
+  }
+}
