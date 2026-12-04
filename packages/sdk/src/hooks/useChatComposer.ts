@@ -216,7 +216,7 @@ export function useChatComposer({
 
   const submitRichMessage = useCallback(
     async (media: ChatMessageMedia) => {
-      if (closed || editing || !thread.queueMessages) return false;
+      if (closed || editing || (isLoading && !thread.queueMessages)) return false;
       if (!isAuthenticated && onSignInRequired) {
         onSignInRequired();
         return false;
@@ -236,6 +236,7 @@ export function useChatComposer({
     [
       closed,
       editing,
+      isLoading,
       thread.queueMessages,
       isAuthenticated,
       onSignInRequired,
