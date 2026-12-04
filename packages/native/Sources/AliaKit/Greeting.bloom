@@ -1,0 +1,18 @@
+// The greeting by the hour of the day, as the web app says it: morning until noon, afternoon until six,
+// evening after that (and in the small hours, when the person is still up).
+
+public enum DayPart: String {
+  case morning
+  case afternoon
+  case evening
+}
+
+/// The part of the day an hour (0 to 23) belongs to.
+public func dayPart(hour: Int) -> DayPart {
+  if hour >= 5 && hour < 12 { return .morning }
+  if hour >= 12 && hour < 18 { return .afternoon }
+  return .evening
+}
+
+/// The part of the day it is now, on the device's clock.
+public func currentDayPart() -> DayPart { dayPart(hour: Date.now.components().hour) }

@@ -1,0 +1,238 @@
+import ActivityKit
+import Session
+import Settings
+
+/// Anatomy of a row, from Mention's Activity (`NotificationItem`): a 40 avatar with a 20 badge of
+/// the kind hanging off its corner in a ring of the page, the byline and time, what they did, an
+/// unread dot at the end and a tint behind an unread row.
+let ACT_AVATAR = 40.0
+let ACT_BADGE = 20.0
+let ACT_DOT = 8.0
+let ACT_BADGE_OUT = 2.0
+let ACT_LINE_NAME = 160.0
+let ACT_LINE_LONG = 260.0
+let ACT_LINE_SHORT = 200.0
+let ACT_COLUMN = 640.0
+let ACT_SKELETON_LINE = 14.0
+let ACT_STICKER = 72.0
+
+/// Activity, the third tab: what happened to you and your gemies. Without a session it says so.
+public struct ActivityScreen: View {
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  private let store = ActivityStore.shared
+  let onSettings: () -> Void
+
+  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+
+  public var body: some View {
+    let text = activityText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .center, spacing: .md) {
+            Text(text.title).font(.title1).weight(.bold).grow()
+            SettingsButton(action: onSettings)
+          }
+          .padding(.horizontal, .md)
+          .padding(.top, .lg)
+          .padding(.bottom, .sm)
+          ActivityDebugBar()
+          if store.state == .signedOut {
+            ActivityMessage(
+              icon: "lock",
+              title: text.signedOutTitle,
+              message: text.signedOutMessage,
+              action: text.signedOutAction,
+              onAction: { signIn() },
+            )
+          } else {
+            ActivityTabs(
+              text: text,
+              active: store.tab,
+              rows: store.rows,
+              onTab: { id in store.setTab(id) },
+            )
+            if store.state == .loading {
+              ActivitySkeletonRows()
+            } else if store.state == .empty || rowsFor(store.tab, store.rows).count == 0 {
+              ActivityMessage(
+                icon: "notification3",
+                title: text.emptyTitle,
+                message: text.emptyMessage,
+                action: none,
+                onAction: {},
+              )
+            } else {
+              for row in rowsFor(store.tab, store.rows) { ActivityCell(row: row, text: text) }
+            }
+          }
+        }
+        .frame(maxWidth: ACT_COLUMN)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The filter tabs, each with its unread count (Bloom's underline Tabs, as Mention draws them).
+struct ActivityTabs: View {
+  let text: ActivityText
+  let active: String
+  let rows: [ActivityRow]
+  let onTab: (String) -> Void
+
+  var body: some View {
+    Tabs(Binding(get: active, set: { id in onTab(id) })) {
+      for tab in activityTabs(text) { TabItem(tab.id, tab.label).count(unreadIn(tab.id, rows)) }
+    }
+    .style(.underline)
+  }
+}
+
+/// A row: a time bucket's header, or something that happened.
+struct ActivityCell: View {
+  let row: ActivityRow
+  let text: ActivityText
+
+  var body: some View {
+    if let label = row.header {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(label).font(.sm).weight(.semibold).foregroundStyle(.muted)
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+      .padding(.bottom, .xs)
+    } else {
+      ActivityItem(row: row, text: text)
+    }
+  }
+}
+
+/// Something that happened: the avatar with its kind's badge, who and when, what, and the dot.
+struct ActivityItem: View {
+  let row: ActivityRow
+  let text: ActivityText
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .none) {
+      ZStack {
+        Avatar(row.avatar ?? "", { name: row.name })
+        .frame(width: ACT_AVATAR, height: ACT_AVATAR)
+        .corner(.full)
+        ActivityBadge(kind: row.kind).offset(x: ACT_BADGE_OUT, y: ACT_BADGE_OUT)
+      }
+      .alignment(.bottomTrailing)
+      .padding(.trailing, .md)
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(alignment: .bottom, spacing: .sm) {
+          Text(row.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+          Text("· \(row.time)").font(.md).foregroundStyle(.muted).lineLimit(1)
+        }
+        Text(row.action).font(.md).foregroundStyle(.muted).lineLimit(2)
+        if let preview = row.preview {
+          Text(preview).font(.sm).foregroundStyle(.muted).lineLimit(2)
+        }
+      }
+      .grow()
+      if row.unread {
+        VStack(spacing: .none) {}
+        .frame(width: ACT_DOT, height: ACT_DOT)
+        .background(.primary)
+        .corner(.full)
+        .alignSelf(.center)
+        .padding(.leading, .sm)
+        .label(text.unread)
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(row.unread ? .primary.opacity(0.05) : .surfaceFill)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// The kind's badge: its glyph, 12 in white, on its colour role, 20 across in a ring of the page.
+struct ActivityBadge: View {
+  let kind: String
+
+  var body: some View {
+    ZStack {
+      if kind == "mention" {
+        Icon(.at).size(.xs).foregroundStyle(.white)
+      } else if kind == "reply" {
+        Icon(.chat3).size(.xs).foregroundStyle(.white)
+      } else if kind == "task" {
+        Icon(.checkboxCircleFill).size(.xs).foregroundStyle(.white)
+      } else {
+        Icon(.sparkling).size(.xs).foregroundStyle(.white)
+      }
+    }
+    .frame(width: ACT_BADGE, height: ACT_BADGE)
+    .background(kind == "task" ? .success : (kind == "reply" ? .warning : .primary))
+    .border(.background, .thick)
+    .corner(.full)
+  }
+}
+
+/// The first page on its way: rows' shapes where the avatar, the byline and the text will be.
+/// Bloom's `Skeleton` is not drawn by the Kotlin backend yet, so these are plain muted shapes.
+struct ActivitySkeletonRows: View {
+  var body: some View {
+    VStack(spacing: .none) {
+      for i in [0, 1, 2, 3, 4] {
+        HStack(alignment: .top, spacing: .md) {
+          VStack(spacing: .none) {}
+          .frame(width: ACT_AVATAR, height: ACT_AVATAR)
+          .background(.mutedFill)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .sm) {
+            VStack(spacing: .none) {}
+            .frame(width: ACT_LINE_NAME, height: ACT_SKELETON_LINE)
+            .background(.mutedFill)
+            .corner(.sm)
+            VStack(spacing: .none) {}
+            .frame(width: i % 2 == 0 ? ACT_LINE_LONG : ACT_LINE_SHORT, height: ACT_SKELETON_LINE)
+            .background(.mutedFill)
+            .corner(.sm)
+          }
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+      }
+    }
+    .label("Loading")
+  }
+}
+
+/// A state with nothing in it: its mark, title and text, and perhaps one action (Bloom's
+/// `EmptyState`, which the Kotlin backend does not draw yet, so this is its anatomy by hand).
+struct ActivityMessage: View {
+  let icon: String
+  let title: String
+  let message: String
+  let action: String?
+  let onAction: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      ZStack { Icon(icon).size(.xl).foregroundStyle(.muted) }
+      .frame(width: ACT_STICKER, height: ACT_STICKER)
+      .background(.mutedFill)
+      .corner(.full)
+      VStack(alignment: .center, spacing: .xs) {
+        Text(title).font(.headline).weight(.semibold).textAlign(.center)
+        Text(message).foregroundStyle(.muted).textAlign(.center)
+      }
+      .padding(.horizontal, .lg)
+      if let label = action { Button(label).onPress { onAction() } }
+    }
+    .frame(width: .full)
+    .padding(.vertical, "4xl")
+  }
+}

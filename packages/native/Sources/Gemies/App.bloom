@@ -1,17 +1,21 @@
 // Gemies without React Native: the app's root is Bloom's host, and every screen is `.bloom`.
-// Only Settings → General is native so far; every other place opens its page on gemies.ai
-// (docs/native-migration.md has the slices that replace them, in order).
+// The three tabs are native (Alia, Gemies, Activity) and so is Settings → General; every other
+// place opens its page on gemies.ai (docs/native-migration.md has the slices that replace them).
 
+import Activity
+import Alia
+import Catalog
 import Settings
 
-/// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link
-/// opens it here (`/settings`), and `href` writes the same paths. The first case is the root.
+/// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens
+/// it here (`/settings`), and `href` writes the same paths. The first case is the root.
 public enum Route: Routable {
-  case home
+  case alia
+  case gemies
+  case activity
   case settings
   // Places whose native screens are still to come: each is `ComingScreen` over its page on the web.
   case chat(id: String?)
-  case gemies
   case skills
   case subscribe
   case shared(token: String)
@@ -24,27 +28,36 @@ func chatPath(_ id: String?) -> String {
 }
 
 public struct App: View {
+  private let prefs = Preferences.shared
+
   public var body: some View {
-    NavigationStack(root: Route.home) {
+    let text = screenText(prefs.locale)
+    NavigationStack(
+      root: Route.alia,
+      tabs: [
+        Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
+        Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
+        Tab(route: Route.activity, title: text.tabActivity, icon: "notification3"),
+      ],
+    ) {
       route in
       switch route {
-      case .home:
-        HomeScreen()
+      case .alia:
+        AliaScreen(onSettings: { push(Route.settings) })
+      case .gemies:
+        CatalogScreen(onSettings: { push(Route.settings) })
+      case .activity:
+        ActivityScreen(onSettings: { push(Route.settings) })
       case .settings:
         GeneralSettingsScreen()
       case let .chat(id):
-        ComingScreen(title: screenText(Preferences.shared.locale).comingTitle, path: chatPath(id))
-      case .gemies:
-        ComingScreen(title: "Gemies", path: "/gemies")
+        ComingScreen(title: text.comingTitle, path: chatPath(id))
       case .skills:
         ComingScreen(title: "Skills", path: "/skills")
       case .subscribe:
         ComingScreen(title: "Gemies Pro", path: "/subscribe")
       case let .shared(token):
-        ComingScreen(
-          title: screenText(Preferences.shared.locale).comingTitle,
-          path: "/shared/\(token)",
-        )
+        ComingScreen(title: text.comingTitle, path: "/shared/\(token)")
       }
     }
   }

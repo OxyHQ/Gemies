@@ -1,0 +1,43 @@
+import CatalogKit
+import Session
+
+// FIXTURE data: invented gemies to exercise the grouping. Never shown by the app.
+let fixtureGemies: [Gemie] = [
+  Gemie(
+    id: "1",
+    name: "Fixture Alia",
+    handle: "fixture-alia",
+    tagline: "t",
+    origin: .official,
+    isDefault: true,
+  ),
+  Gemie(id: "2", name: "Fixture Mine", handle: "fixture-mine", tagline: "t", origin: .mine),
+  Gemie(id: "3", name: "Fixture Codea", handle: "fixture-codea", tagline: "t", origin: .official),
+]
+
+test("the app starts signed out, with an empty catalogue") {
+  let store = CatalogStore.shared
+  #expect(store.state == CatalogState.signedOut)
+  #expect(store.gemies.count == 0)
+  #expect(Session.shared.signedIn == false)
+}
+
+test("gemies group by origin in the order they came") {
+  let official = gemiesOf(.official, fixtureGemies)
+  #expect(official.count == 2)
+  #expect(official[0].id == "1")
+  #expect(official[1].id == "3")
+  #expect(gemiesOf(.mine, fixtureGemies).count == 1)
+  #expect(gemiesOf(.community, fixtureGemies).count == 0)
+}
+
+test("a gemie decodes with its defaults for what the wire leaves out") {
+  let json = "{\"id\":\"7\",\"name\":\"Fixture\",\"origin\":\"community\"}"
+  do {
+    let gemie = try JSON.decode(Gemie.self, from: json)
+    #expect(gemie.id == "7")
+    #expect(gemie.origin == GemieOrigin.community)
+    #expect(gemie.isDefault == false)
+    #expect(gemie.avatar == none)
+  } catch { #expect(false) }
+}

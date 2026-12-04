@@ -31,7 +31,15 @@ let package = Package(
     splash: "#004403",
   ),
   targets: [
-    .app("Gemies", dependencies: ["Settings"]),
+    .app("Gemies", dependencies: ["Activity", "Alia", "Catalog", "Settings"]),
+    // `Session`: whether the person is signed in. Never, until slice 3 of docs/native-migration.md.
+    .module("Session"),
+    .module("AliaKit"),
+    .module("Alia", dependencies: ["AliaKit", "Session", "Settings"]),
+    .module("ActivityKit"),
+    .module("Activity", dependencies: ["ActivityKit", "Session", "Settings"]),
+    .module("CatalogKit"),
+    .module("Catalog", dependencies: ["CatalogKit", "Session", "Settings"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),
     // kept in the app's own storage. No network and no session.
     //
@@ -41,5 +49,8 @@ let package = Package(
     // and the app draws the content inside its own navigation.
     .module("Settings", nativeExclude: ["PreferenceStorage.bloom", "GeneralSettingsPage.bloom"]),
     .tests("SettingsTests", dependencies: ["Settings"]),
+    .tests("AliaTests", dependencies: ["AliaKit", "Session"]),
+    .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
+    .tests("CatalogTests", dependencies: ["CatalogKit", "Session"]),
   ]
 )

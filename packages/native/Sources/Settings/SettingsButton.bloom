@@ -1,0 +1,21 @@
+/// The round button at the end of a tab's title that opens Settings. What opens is the caller's
+/// (the app's navigation lives above this module), so it takes the press.
+public struct SettingsButton: View {
+  public let action: () -> Void
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    Button(Icon(.settings))
+    .shape(.circle)
+    .style(.subtle)
+    .tint(.neutral)
+    .label(settingsLabel(prefs.locale))
+    .onPress { action() }
+  }
+}
+
+/// The button's name for assistive technology, looked up outside the view (a view that names
+/// `locale:` itself conflicts with the one the compiler passes it).
+func settingsLabel(_ locale: String) -> String {
+  String(localized: "common.settings", locale: locale)
+}

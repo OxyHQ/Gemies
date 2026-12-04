@@ -1,0 +1,20 @@
+// FIXTURE: replaces Sources/Activity/ActivitySource.bloom in a build for screenshots
+// (scripts/build-android.sh --fixtures). Every name and text below is invented to look at the
+// screen; none of it is data, and a release build never contains this file (the script refuses
+// --fixtures with --release, and scripts/check-fixtures-absent.sh checks the artifact).
+
+public let ACTIVITY_FIXTURES = true
+
+func initialActivityState() -> ActivityState { .ready }
+
+func initialActivityRows() -> [ActivityRow] {
+  [
+    ActivityRow(id: "h1", header: "Today"),
+    ActivityRow(id: "1", kind: "mention", name: "Fixture Ana", time: "11m", action: "mentioned you in Weekly plan", preview: "FIXTURE: can you check the numbers before Friday?", unread: true),
+    ActivityRow(id: "2", kind: "gemie", name: "Fixture Codea", time: "42m", action: "finished a task: Release notes draft", unread: true),
+    ActivityRow(id: "3", kind: "reply", name: "Fixture Luis", time: "3h", action: "replied to your question"),
+    ActivityRow(id: "h2", header: "This week"),
+    ActivityRow(id: "4", kind: "task", name: "Fixture Alia", time: "2d", action: "completed: Summarise the inbox"),
+    ActivityRow(id: "5", kind: "mention", name: "Fixture Marta", time: "4d", action: "mentioned you in Design review"),
+  ]
+}

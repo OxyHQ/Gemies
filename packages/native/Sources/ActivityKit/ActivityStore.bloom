@@ -1,0 +1,13 @@
+@Observable
+public final class ActivityStore {
+  /// The app's one store.
+  public static let shared = ActivityStore()
+
+  public private(set) var state: ActivityState = initialActivityState()
+  public private(set) var rows: [ActivityRow] = initialActivityRows()
+  public private(set) var tab: String = "all"
+
+  public func setTab(_ id: String) { tab = id }
+
+  public func show(_ next: ActivityState) { state = next }
+}

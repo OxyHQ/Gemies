@@ -1,0 +1,15 @@
+// Whether the person is signed in. Oxy's session arrives with slice 3 of docs/native-migration.md
+// (the ContentProvider `DEVICE_SESSION`/`IDENTITY` client); until then nobody is, and every screen that
+// needs an account says so instead of inventing data. There is deliberately no way to set it from here.
+
+@Observable
+public final class Session {
+  /// The app's one session.
+  public static let shared = Session()
+
+  /// Always false until the session lands.
+  public private(set) var signedIn: Bool = false
+
+  /// The web page where a person signs in, which the app opens in the browser meanwhile.
+  public static let signInURL: String = "https://gemies.ai"
+}

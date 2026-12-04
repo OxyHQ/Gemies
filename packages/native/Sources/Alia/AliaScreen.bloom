@@ -1,0 +1,108 @@
+import AliaKit
+import Session
+import Settings
+
+/// The composer's circle buttons share one edge, so the microphone, the field and send line up.
+let ALIA_BUTTON = 44.0
+let ALIA_FIELD_MIN = 44.0
+let ALIA_COLUMN = 640.0
+
+/// Alia, the first tab: a greeting for the hour, one suggestion, and the composer. Nobody is signed in
+/// yet (docs/native-migration.md, slice 3), so sending does not ask a model anything: it says what is
+/// needed. Nothing is invented: no reply, no history.
+public struct AliaScreen: View {
+  @State private var draft: String = ""
+  @State private var needsSignIn: Bool = false
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  let onSettings: () -> Void
+
+  func send() {
+    if draft.count == 0 { return }
+    // With a session this is where the message would leave; without one it is refused, loudly.
+    if !Session.shared.signedIn { needsSignIn = true }
+  }
+
+  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+
+  public var body: some View {
+    let text = aliaText(prefs.locale)
+    let part = currentDayPart()
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .xl) {
+          HStack(alignment: .top, spacing: .md) {
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(greetingText(part, text)).font(.title1).weight(.bold)
+              Text(text.tagline).foregroundStyle(.muted)
+            }
+            .grow()
+            SettingsButton(action: onSettings)
+          }
+          Card {
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(text.suggestionLabel).font(.sm).weight(.semibold).foregroundStyle(.muted)
+              Text(text.suggestionTitle).font(.headline).weight(.semibold)
+              Text(text.suggestionPrompt).foregroundStyle(.muted)
+            }
+            .padding(.lg)
+            .frame(width: .full)
+          }
+          .onPress {
+            draft = text.suggestionPrompt
+            needsSignIn = false
+          }
+          if needsSignIn {
+            Card {
+              VStack(alignment: .leading, spacing: .md) {
+                HStack(spacing: .sm) {
+                  Icon(.lock).foregroundStyle(.muted)
+                  Text(text.signInTitle).font(.headline).weight(.semibold)
+                }
+                Text(text.signInMessage).foregroundStyle(.muted)
+                Button(text.signInAction).onPress { signIn() }
+              }
+              .padding(.lg)
+              .frame(width: .full)
+            }
+          }
+        }
+        .frame(maxWidth: ALIA_COLUMN)
+        .padding(.horizontal, .md)
+        .padding(.top, .lg)
+      }
+      .frame(width: .full)
+    }
+    .footer { AliaComposer(draft: $draft, text: text, onSend: { send() }) }
+    .replacesBottomBar(false)
+  }
+}
+
+/// The composer: the voice button, the text field and send, three controls of one height on one line.
+struct AliaComposer: View {
+  @Binding var draft: String
+  let text: AliaText
+  let onSend: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.mic))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(text.voice)
+      .frame(width: ALIA_BUTTON, height: ALIA_BUTTON)
+      TextField($draft, text.placeholder).placeholder(text.placeholder).size(.lg).grow()
+      Button(Icon(.arrowUp))
+      .shape(.circle)
+      .tint(.accent)
+      .label(text.send)
+      .disabled(draft.count == 0)
+      .frame(width: ALIA_BUTTON, height: ALIA_BUTTON)
+      .onPress { onSend() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(maxWidth: ALIA_COLUMN)
+  }
+}

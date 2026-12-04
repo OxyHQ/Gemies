@@ -1,0 +1,42 @@
+import ActivityKit
+
+struct ActivityText {
+  let title: String
+  let tabAll: String
+  let tabMentions: String
+  let tabGemies: String
+  let today: String
+  let thisWeek: String
+  let emptyTitle: String
+  let emptyMessage: String
+  let signedOutTitle: String
+  let signedOutMessage: String
+  let signedOutAction: String
+  let unread: String
+}
+
+func activityText(_ locale: String) -> ActivityText {
+  ActivityText(
+    title: String(localized: "activity.title", locale: locale),
+    tabAll: String(localized: "activity.tab.all", locale: locale),
+    tabMentions: String(localized: "activity.tab.mentions", locale: locale),
+    tabGemies: String(localized: "activity.tab.gemies", locale: locale),
+    today: String(localized: "activity.section.today", locale: locale),
+    thisWeek: String(localized: "activity.section.thisWeek", locale: locale),
+    emptyTitle: String(localized: "activity.empty.title", locale: locale),
+    emptyMessage: String(localized: "activity.empty.message", locale: locale),
+    signedOutTitle: String(localized: "activity.signedOut.title", locale: locale),
+    signedOutMessage: String(localized: "activity.signedOut.message", locale: locale),
+    signedOutAction: String(localized: "activity.signedOut.action", locale: locale),
+    unread: String(localized: "activity.unread", locale: locale),
+  )
+}
+
+/// The filter tabs, with their labels in the reader's language.
+func activityTabs(_ text: ActivityText) -> [ActivityTab] {
+  [
+    ActivityTab(id: "all", label: text.tabAll),
+    ActivityTab(id: "mentions", label: text.tabMentions),
+    ActivityTab(id: "gemies", label: text.tabGemies),
+  ]
+}

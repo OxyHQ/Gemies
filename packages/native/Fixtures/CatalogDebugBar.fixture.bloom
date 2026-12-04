@@ -1,0 +1,17 @@
+// FIXTURE: replaces Sources/Catalog/CatalogDebugBar.bloom in a build for screenshots.
+
+import CatalogKit
+
+struct CatalogDebugBar: View {
+  var body: some View {
+    HStack(spacing: .sm) {
+      Text("FIXTURE").font(.xs).weight(.bold).foregroundStyle(.muted)
+      Button("out").size(.sm).style(.subtle).tint(.neutral).onPress { CatalogStore.shared.show(.signedOut) }
+      Button("load").size(.sm).style(.subtle).tint(.neutral).onPress { CatalogStore.shared.show(.loading) }
+      Button("empty").size(.sm).style(.subtle).tint(.neutral).onPress { CatalogStore.shared.show(.empty) }
+      Button("ready").size(.sm).style(.subtle).tint(.neutral).onPress { CatalogStore.shared.show(.ready) }
+    }
+    .padding(.horizontal, .md)
+    .padding(.bottom, .sm)
+  }
+}

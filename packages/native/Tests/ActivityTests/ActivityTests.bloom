@@ -1,0 +1,70 @@
+import ActivityKit
+import Session
+
+// FIXTURE data: invented rows to exercise the filters. Never shown by the app.
+let fixtureRows: [ActivityRow] = [
+  ActivityRow(id: "h1", header: "Today"),
+  ActivityRow(
+    id: "1",
+    kind: "mention",
+    name: "Fixture Ana",
+    time: "11m",
+    action: "mentioned you",
+    unread: true,
+  ),
+  ActivityRow(
+    id: "2",
+    kind: "gemie",
+    name: "Fixture Codea",
+    time: "42m",
+    action: "finished a task",
+    unread: true,
+  ),
+  ActivityRow(id: "3", kind: "reply", name: "Fixture Luis", time: "3h", action: "replied"),
+  ActivityRow(id: "h2", header: "This week"),
+  ActivityRow(id: "4", kind: "mention", name: "Fixture Marta", time: "4d", action: "mentioned you"),
+]
+
+test("the app starts signed out, with no rows and nothing invented") {
+  let store = ActivityStore.shared
+  #expect(store.state == ActivityState.signedOut)
+  #expect(store.rows.count == 0)
+  #expect(ACTIVITY_FIXTURES == false)
+  #expect(Session.shared.signedIn == false)
+}
+
+test("the All tab keeps every row") {
+  #expect(rowsFor("all", fixtureRows).count == 6)
+}
+
+test("a tab keeps its kind and the header over it") {
+  let mentions = rowsFor("mentions", fixtureRows)
+  #expect(mentions.count == 4)
+  #expect(mentions[0].header == "Today")
+  #expect(mentions[1].id == "1")
+  #expect(mentions[2].header == "This week")
+  #expect(mentions[3].id == "4")
+}
+
+test("a header with nothing under it is dropped") {
+  let gemies = rowsFor("gemies", fixtureRows)
+  #expect(gemies.count == 2)
+  #expect(gemies[0].header == "Today")
+  #expect(gemies[1].id == "2")
+}
+
+test("the unread count of a tab counts rows, not headers") {
+  #expect(unreadIn("all", fixtureRows) == 2)
+  #expect(unreadIn("mentions", fixtureRows) == 1)
+  #expect(unreadIn("gemies", fixtureRows) == 1)
+}
+
+test("a row decodes from what the wire will send") {
+  let json = "{\"id\":\"9\",\"kind\":\"task\",\"name\":\"Fixture\",\"time\":\"1h\",\"action\":\"done\",\"unread\":true}"
+  do {
+    let row = try JSON.decode(ActivityRow.self, from: json)
+    #expect(row.id == "9")
+    #expect(row.unread == true)
+    #expect(row.header == none)
+  } catch { #expect(false) }
+}

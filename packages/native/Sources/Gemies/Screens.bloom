@@ -10,6 +10,9 @@ struct ScreenText {
   let comingMessage: String
   let comingOpen: String
   let back: String
+  let tabAlia: String
+  let tabGemies: String
+  let tabActivity: String
 }
 
 func screenText(_ locale: String) -> ScreenText {
@@ -23,41 +26,10 @@ func screenText(_ locale: String) -> ScreenText {
     comingMessage: String(localized: "coming.message", locale: locale),
     comingOpen: String(localized: "coming.open", locale: locale),
     back: String(localized: "common.back", locale: locale),
+    tabAlia: String(localized: "tabs.alia", locale: locale),
+    tabGemies: String(localized: "tabs.gemies", locale: locale),
+    tabActivity: String(localized: "tabs.activity", locale: locale),
   )
-}
-
-/// The first screen: the app's name and where to go. Settings is native; the rest is on the web.
-struct HomeScreen: View {
-  @Environment(\.openURL) private var openURL
-  private let prefs = Preferences.shared
-
-  var body: some View {
-    let text = screenText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .lg) {
-          VStack(alignment: .leading, spacing: .xs) {
-            Text(text.appName).font(.largeTitle).weight(.bold)
-            Text(text.subtitle).foregroundStyle(.muted)
-          }
-          GroupedSection {
-            GroupedSectionItem(text.settings)
-            .description(text.settingsDescription)
-            .chevron(true)
-            .onPress { push(Route.settings) }
-            GroupedSectionItem(text.openWeb)
-            .chevron(true)
-            .onPress { if let url = URL(string: "https://gemies.ai") { openURL(url) } }
-          }
-          .separator(.line)
-        }
-        .frame(maxWidth: "640")
-        .padding(.horizontal, .md)
-        .padding(.vertical, .lg)
-      }
-      .frame(width: .full)
-    }
-  }
 }
 
 /// A place whose native screen is still to come: its title, and the same place on gemies.ai.

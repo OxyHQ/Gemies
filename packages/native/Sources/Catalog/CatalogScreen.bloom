@@ -1,0 +1,184 @@
+import CatalogKit
+import Session
+import Settings
+
+let CAT_AVATAR = 48.0
+let CAT_COLUMN = 640.0
+let CAT_LINE = 14.0
+let CAT_MARK = 72.0
+let CAT_LINE_NAME = 140.0
+let CAT_LINE_LONG = 240.0
+let CAT_LINE_SHORT = 180.0
+
+/// Gemies, the middle tab: the catalogue of gemies. Without a session it says so, and shows no
+/// list: the skeleton is what a signed-in person sees while the first page loads.
+public struct CatalogScreen: View {
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+  let onSettings: () -> Void
+
+  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .top, spacing: .md) {
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(text.title).font(.title1).weight(.bold)
+              Text(text.subtitle).foregroundStyle(.muted)
+            }
+            .grow()
+            SettingsButton(action: onSettings)
+          }
+          .padding(.horizontal, .md)
+          .padding(.top, .lg)
+          .padding(.bottom, .md)
+          CatalogDebugBar()
+          if store.state == .signedOut {
+            CatalogMessage(
+              icon: "group",
+              title: text.signedOutTitle,
+              message: text.signedOutMessage,
+              action: text.signedOutAction,
+              onAction: { signIn() },
+            )
+          } else if store.state == .loading {
+            CatalogSkeletonRows()
+          } else if store.state == .empty || store.gemies.count == 0 {
+            CatalogMessage(
+              icon: "group",
+              title: text.emptyTitle,
+              message: text.emptyMessage,
+              action: none,
+              onAction: {},
+            )
+          } else {
+            CatalogSection(
+              title: text.official,
+              gemies: gemiesOf(.official, store.gemies),
+              text: text,
+            )
+            CatalogSection(title: text.mine, gemies: gemiesOf(.mine, store.gemies), text: text)
+            CatalogSection(
+              title: text.community,
+              gemies: gemiesOf(.community, store.gemies),
+              text: text,
+            )
+          }
+        }
+        .frame(maxWidth: CAT_COLUMN)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A group of gemies under its heading; nothing when it has none.
+struct CatalogSection: View {
+  let title: String
+  let gemies: [Gemie]
+  let text: CatalogText
+
+  var body: some View {
+    if gemies.count > 0 {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(title)
+        .font(.sm)
+        .weight(.semibold)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        .padding(.top, .md)
+        .padding(.bottom, .xs)
+        for gemie in gemies { CatalogRow(gemie: gemie, text: text) }
+      }
+    }
+  }
+}
+
+struct CatalogRow: View {
+  let gemie: Gemie
+  let text: CatalogText
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Avatar(gemie.avatar ?? "", { name: gemie.name })
+      .frame(width: CAT_AVATAR, height: CAT_AVATAR)
+      .corner(.full)
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(spacing: .sm) {
+          Text(gemie.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+          if gemie.isDefault {
+            Text(text.defaultBadge).font(.xs).weight(.semibold).foregroundStyle(.primary)
+          }
+        }
+        Text(gemie.tagline).font(.sm).foregroundStyle(.muted).lineLimit(2)
+      }
+      .grow()
+      Icon(.arrowRightS).foregroundStyle(.muted)
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// The first page on its way (Bloom's `Skeleton` is not drawn by the Kotlin backend yet: plain muted shapes).
+struct CatalogSkeletonRows: View {
+  var body: some View {
+    VStack(spacing: .none) {
+      for i in [0, 1, 2, 3, 4, 5] {
+        HStack(alignment: .center, spacing: .md) {
+          VStack(spacing: .none) {}
+          .frame(width: CAT_AVATAR, height: CAT_AVATAR)
+          .background(.mutedFill)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .sm) {
+            VStack(spacing: .none) {}
+            .frame(width: CAT_LINE_NAME, height: CAT_LINE)
+            .background(.mutedFill)
+            .corner(.sm)
+            VStack(spacing: .none) {}
+            .frame(width: i % 2 == 0 ? CAT_LINE_LONG : CAT_LINE_SHORT, height: CAT_LINE)
+            .background(.mutedFill)
+            .corner(.sm)
+          }
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+      }
+    }
+    .label("Loading")
+  }
+}
+
+struct CatalogMessage: View {
+  let icon: String
+  let title: String
+  let message: String
+  let action: String?
+  let onAction: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      ZStack { Icon(icon).size(.xl).foregroundStyle(.muted) }
+      .frame(width: CAT_MARK, height: CAT_MARK)
+      .background(.mutedFill)
+      .corner(.full)
+      VStack(alignment: .center, spacing: .xs) {
+        Text(title).font(.headline).weight(.semibold).textAlign(.center)
+        Text(message).foregroundStyle(.muted).textAlign(.center)
+      }
+      .padding(.horizontal, .lg)
+      if let label = action { Button(label).onPress { onAction() } }
+    }
+    .frame(width: .full)
+    .padding(.vertical, "4xl")
+  }
+}

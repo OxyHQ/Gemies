@@ -1,0 +1,12 @@
+// Where Activity's state comes from. In the app nobody is signed in, so it is `signedOut`; with a
+// session (docs/native-migration.md, slice 3) this reads the account's notifications. A build for
+// screenshots swaps this one file for Fixtures/ActivitySource.fixture.bloom
+// (packages/native/scripts/build-android.sh --fixtures), which is never part of a release.
+
+public let ACTIVITY_FIXTURES = false
+
+/// The state the screen starts in.
+func initialActivityState() -> ActivityState { .signedOut }
+
+/// The rows the screen starts with: none, in the app.
+func initialActivityRows() -> [ActivityRow] { [] }

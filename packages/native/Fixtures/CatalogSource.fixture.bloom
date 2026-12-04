@@ -1,0 +1,12 @@
+// FIXTURE: replaces Sources/Catalog/CatalogSource.bloom in a build for screenshots
+// (scripts/build-android.sh --fixtures). Invented to look at the screen; never in a release.
+
+func initialCatalogState() -> CatalogState { .ready }
+
+func initialCatalogGemies() -> [Gemie] {
+  [
+    Gemie(id: "f1", name: "Fixture Alia", handle: "fixture-alia", tagline: "FIXTURE: the default gemie of every turn", origin: .official, isDefault: true),
+    Gemie(id: "f2", name: "Fixture Codea", handle: "fixture-codea", tagline: "FIXTURE: writes and reviews code", origin: .official),
+    Gemie(id: "f3", name: "Fixture Sindi", handle: "fixture-sindi", tagline: "FIXTURE: a community gemie", origin: .community),
+  ]
+}
