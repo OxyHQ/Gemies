@@ -829,16 +829,37 @@ describe('sending', () => {
 });
 
 describe('the power level', () => {
-  it('is selectable only where the host can keep the choice', () => {
-    mount({ model: 'pro' });
+  const onModelChange = vi.fn();
+
+  it('offers the selector to a paid Alia account when the host can save its choice', () => {
+    mount({ model: 'pro', canSelectPowerLevel: true });
     expect(composer().modes).toBeUndefined();
 
-    const onModelChange = vi.fn();
-    update({ model: 'pro', onModelChange });
+    update({ model: 'pro', onModelChange, canSelectPowerLevel: true });
     expect(composer().modes).toEqual([{ id: 'auto' }]);
     expect(composer().mode).toBe('pro');
     composer().onModeChange('ultra');
     expect(onModelChange).toHaveBeenCalledWith('ultra');
+    update({ model: 'instant', onModelChange, canSelectPowerLevel: true });
+    expect(composer().mode).toBe('auto');
+  });
+
+  it('keeps a regular Gemie on Auto even with the Alia entitlement', () => {
+    mount({ agent: { id: 'pepe' }, model: 'pro', onModelChange, canSelectPowerLevel: true });
+    expect(composer().modes).toBeUndefined();
+    expect(composer().onModeChange).toBeUndefined();
+  });
+
+  it.each([
+    [true, false],
+    [true, undefined],
+    [false, true],
+  ] as const)('hides the selector for auth=%s and permission=%s', (signedIn, permission) => {
+    world.signedIn = signedIn === true;
+    mount({ model: 'ultra', onModelChange, canSelectPowerLevel: permission });
+    expect(composer().modes).toBeUndefined();
+    expect(composer().onModeChange).toBeUndefined();
+    expect(composer().mode).not.toBe('ultra');
   });
 });
 

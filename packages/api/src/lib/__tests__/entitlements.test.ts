@@ -73,6 +73,8 @@ vi.mock('../gateway-client.js', () => ({
   ),
 }));
 
+import { getPlans } from '../gateway-client.js';
+import { readAccountBillingEntitlements } from '../account-billing-entitlements.js';
 import { getUserEntitlements, invalidateEntitlementsCache } from '../plan-access.js';
 import { codeOfFile, snippet } from '../../__tests__/support/source-code.js';
 
@@ -211,7 +213,11 @@ describe('the entitlement read model publishes the Oxy contract shape (#139 ws12
     ];
 
     const entitlements = await getUserEntitlements(account());
-    expect(entitlements.features).toEqual({ 'concurrent-tasks': 10, 'voice-mode': true });
+    expect(entitlements.features).toEqual({
+      'concurrent-tasks': 10,
+      'voice-mode': true,
+      'power-selector': true,
+    });
   });
 
   it('reports no pay-as-you-go position and no cost centre, because Alia holds neither', async () => {
@@ -287,7 +293,7 @@ describe('entitlements are derived from live subscriptions (#139 ws6)', () => {
 
     expect(entitlements.planId).toBe('pro');
     // The control: a plan the account does NOT hold contributed nothing.
-    expect(entitlements.features).toEqual({ seats: 10 });
+    expect(entitlements.features).toEqual({ seats: 10, 'power-selector': true });
   });
 
   it('reads only the statuses Stripe calls live', () => {
@@ -337,7 +343,7 @@ describe('entitlements are derived from live subscriptions (#139 ws6)', () => {
 
     const entitlements = await getUserEntitlements(account());
 
-    expect(entitlements.features).toEqual({ voice: true, seats: 10 });
+    expect(entitlements.features).toEqual({ voice: true, seats: 10, 'power-selector': true });
     // `planId` names the paid plan, not 'free', when both are held.
     expect(entitlements.planId).not.toBe('free');
   });
@@ -468,8 +474,8 @@ describe('the entitlement cache is cleared by the writes that invalidate it (#13
 /* -------------------------------------------------------------------------- */
 
 describe('the product runtime still runs the check (#139 ws6)', () => {
-  it('prefetches entitlements and gates no model on the plan', () => {
-    // Plans differ only by credits (ADR 0012). The prefetch still runs — the
+  it('reuses a manual selection check and leaves catalogue models available to every plan', () => {
+    // Exact catalogue models are available with every plan (ADR 0012). The
     // usage window and plan features read it — but no model is refused on it.
     // Canonical form (`__tests__/support/source-code.ts`): layout-independent.
     // The read lives in `turn-inputs.ts` since ADR 0017: a voice call reads the
@@ -477,7 +483,9 @@ describe('the product runtime still runs the check (#139 ws6)', () => {
     const context = codeOfFile(path.join(API_SRC, 'lib/chat/request-context.ts'));
     const inputs = codeOfFile(path.join(API_SRC, 'lib/chat/turn-inputs.ts'));
     expect(context).toContain(snippet('export async function buildChatRequestContext'));
-    expect(context).toContain(snippet('prefetchTurnInputs(identity, turnGemie)'));
+    expect(context).toContain(
+      snippet('prefetchTurnInputs(identity, turnGemie, checkedEntitlements)'),
+    );
     expect(inputs).toContain(snippet('getUserEntitlements(oxyUserId)'));
     for (const file of [context, inputs]) {
       expect(file).not.toContain('allowedModelIds');
@@ -497,5 +505,50 @@ describe('the product runtime still runs the check (#139 ws6)', () => {
       ),
     );
     expect(route).toContain(snippet('if (!ctx) return;'));
+  });
+});
+
+describe('power-selector capability', () => {
+  it('follows membership of any paid Alia plan in the catalogue, including future names', async () => {
+    H.plans = [{ planId: 'future-paid' }];
+    H.subscriptions = [subscription('future-paid')];
+    expect((await getUserEntitlements(account(), null)).features['power-selector']).toBe(true);
+    expect(getPlans).toHaveBeenCalledWith({ product: 'alia', isFree: false });
+    H.subscriptions = [];
+    expect(
+      (await getUserEntitlements(account(), null, 'future-paid')).features['power-selector'],
+    ).toBe(true);
+    expect((await getUserEntitlements(account(), 'future-paid')).features['power-selector']).toBe(
+      true,
+    );
+  });
+
+  it('keeps other entitlements available when only the paid catalogue fails', async () => {
+    H.subscriptions = [subscription('pro')];
+    H.planFeatures = [{ planId: 'pro', featureId: 'voice-mode', enabled: true }];
+    vi.mocked(getPlans).mockRejectedValueOnce(new Error('catalogue offline'));
+    const userId = account();
+    expect((await readAccountBillingEntitlements(userId)).features).toEqual({
+      'voice-mode': true,
+      'power-selector': false,
+    });
+    H.plans = [{ planId: 'pro' }];
+    expect((await readAccountBillingEntitlements(userId)).features).toEqual({
+      'voice-mode': true,
+      'power-selector': true,
+    });
+  });
+
+  it('keeps free, unrecognised plans and misconfigured free feature flags on Auto', async () => {
+    H.planFeatures = [{ planId: 'free', featureId: 'power-selector', enabled: true }];
+    expect((await getUserEntitlements(account(), null)).features['power-selector']).toBeUndefined();
+    expect((await readAccountBillingEntitlements(account())).features['power-selector']).toBe(
+      false,
+    );
+    H.subscriptions = [subscription('unrecognised')];
+    const userId = account();
+    const response = await readAccountBillingEntitlements(userId);
+    expect(response.subjectAccountId).toBe(userId);
+    expect(response.features['power-selector']).toBe(false);
   });
 });

@@ -195,8 +195,8 @@ vi.mock('../../../lib/conversation-saver.js', () => ({
 
 vi.mock('../../../lib/plan-access.js', () => ({
   getUserEntitlements: vi.fn().mockResolvedValue({
-    tier: 'free',
-    features: {},
+    planId: 'pro',
+    features: { 'power-selector': true },
   }),
 }));
 
@@ -1294,7 +1294,10 @@ describe('every terminal path settles once - /v1/chat/completions', () => {
     handler = getHandler();
     control.controller = undefined;
     planWindow.read.mockResolvedValue(null);
-    vi.mocked(getUserEntitlements).mockResolvedValue({ tier: 'free', features: {} } as never);
+    vi.mocked(getUserEntitlements).mockResolvedValue({
+      planId: 'pro',
+      features: { 'power-selector': true },
+    } as never);
     mockResolveModel.mockResolvedValue(VALID_RESOLVED_MODEL);
     mockReserveCredits.mockResolvedValue({ ...VALID_RESERVATION });
     mockStreamText.mockReturnValue(
@@ -1421,7 +1424,7 @@ describe('every terminal path settles once - /v1/chat/completions', () => {
 
   it('plan usage window: reserves nothing, stores and sends the reset time', async () => {
     const resetsAt = new Date(Date.now() + 3_600_000);
-    vi.mocked(getUserEntitlements).mockResolvedValue({ planId: 'free' } as never);
+    vi.mocked(getUserEntitlements).mockResolvedValue({ planId: 'free', features: {} } as never);
     planWindow.read.mockResolvedValue({
       hours: 5,
       used: 150,

@@ -6,9 +6,9 @@ order: 2
 
 # Models in Alia
 
-Alia has no models of its own. A person chooses a **power level** — Auto (the
-default), Instant, Medium, High, XHigh, Pro, Ultra — and Kaana picks an available
-model of that level for each request. Gemies calls the published Kaana SDK
+Alia has no models of its own. With **Auto**, Kaana chooses the power level
+and an available model for each request. People on a paid Alia plan can
+choose Medium, High, XHigh, Pro or Ultra for their conversation. Gemies calls the published Kaana SDK
 directly. Oxy supplies workload identity; the existing public Kaana path also
 retains content-free Oxy economic authorization temporarily, pending the
 separate financial migration. Kaana owns provider selection, credentials,
@@ -18,8 +18,8 @@ name a real `<publisher>/<model>`. The decisions are
 [ADR 0012](./adr/0012-alia-uses-real-models.md).
 
 **Nothing about models is hardcoded.** There are no model ids in code or in
-environment variables, and no curated lists. The seven power levels are the shared
-vocabulary, not models; their membership and selection are platform policy.
+environment variables, and no curated lists. The API accepts seven routing profiles. Auto may choose the economical `instant`
+profile for a simple turn. Machine clients may still request that profile explicitly.
 The catalogue comes directly from Kaana. Featured and speech models are
 computed from that catalogue and usage; utility requests use the shared
 `instant` power level.
@@ -65,7 +65,7 @@ flag and runs at the chosen level; talking to another gemie is a message
 | Level | What Kaana picks | Effort | In the app |
 | --- | --- | --- | --- |
 | `auto` | the cheapest level that suffices, per request (never `pro`/`ultra`) | the level's | Picks the right level for each message |
-| `instant` | very cheap, fast small models | none | Fastest and cheapest |
+| `instant` | very cheap, fast small models | none | Chosen by Auto for simple messages |
 | `medium` | mid-size models | `low` | Everyday tasks |
 | `high` | strong models | `medium` | Tougher questions |
 | `xhigh` | the `high` models | `high` | Thinks even harder |
@@ -235,8 +235,12 @@ to the units metered for that turn, converted at one fixed rate
 published prices is charged at the base token rate and logged. There are no
 per-model multipliers.
 
-Every plan can use every model. Plans differ only in how many credits they
-grant; `plans.model_ids` no longer exists.
+Every plan can use every hosted model through Auto. In a personal Alia
+conversation, a signed-in account with any paid Alia plan can also choose a
+power level manually. Free accounts stay on Auto, even when an older device
+sends a saved manual level. The API reports this capability in
+`GET /billing/entitlements` as `features["power-selector"]`. Credit limits
+continue to apply separately. The catalogue of hosted models is shared by all plans.
 
 ## Capabilities
 

@@ -40,8 +40,8 @@ describe('model store persisted-state migration (v4: power levels)', () => {
   });
 
   it.each([
-    // The old instant / max collapse: the two ends of the scale are now levels.
-    ['instant', 'instant'],
+    // Auto can select the cheapest profile. The old max choice still means Ultra.
+    ['instant', 'auto'],
     ['max', 'ultra'],
     // The middle of the old scale was a knob on a model; it carries no level.
     ['medium', 'auto'],
@@ -57,6 +57,15 @@ describe('model store persisted-state migration (v4: power levels)', () => {
     expect(
       migrateModelState({ selectedModel: 'acme/model', reasoningEffort: 'high' }, 3).selectedLevel,
     ).toBe('auto');
+  });
+
+  it.each([4, 5])('migrates a stored manual Instant preference from v%s to Auto', (version) => {
+    expect(migrateModelState({ selectedLevel: 'instant' }, version)).toEqual({
+      selectedLevel: 'auto',
+    });
+    expect(migrateModelState({ selectedLevel: 'medium' }, version)).toEqual({
+      selectedLevel: 'medium',
+    });
   });
 
   it('keeps a v4 level and a v4 device model, and repairs an unknown one', () => {

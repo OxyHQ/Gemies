@@ -21,6 +21,15 @@ describe('power levels', () => {
     });
   });
 
+  it('shows and requests Auto for an old manual Instant preference', () => {
+    expect(resolveModeSelection('instant', undefined)).toEqual({
+      shown: 'auto',
+      send: 'auto',
+      source: 'replaced',
+    });
+    expect(isPowerLevel('instant')).toBe(true);
+  });
+
   it('starts everyone on auto', () => {
     expect(resolveModeSelection(null, [])).toEqual({
       shown: 'auto',

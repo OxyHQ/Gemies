@@ -15,6 +15,16 @@
 export const POWER_LEVELS = ['auto', 'instant', 'medium', 'high', 'xhigh', 'pro', 'ultra'] as const;
 export type PowerLevel = (typeof POWER_LEVELS)[number];
 
+/** Profiles offered in Alia's manual picker. Auto can choose Instant for a simple turn. */
+export const SELECTABLE_POWER_LEVELS = POWER_LEVELS.filter((level) => level !== 'instant');
+
+/** Older versions persisted Instant as a user preference. Fixed API requests may still use it. */
+export function normalizePowerPreference<T extends string | null | undefined>(
+  level: T,
+): T | 'auto' {
+  return level === 'instant' ? 'auto' : level;
+}
+
 /** Where everyone starts, and what any choice no longer offered becomes. */
 export const DEFAULT_POWER_LEVEL: PowerLevel = 'auto';
 
@@ -58,7 +68,10 @@ export function resolveModeSelection(
   stored: string | null | undefined,
   deviceModelIds: readonly string[] | undefined,
 ): ModeSelection {
-  if (isPowerLevel(stored)) return { shown: stored, send: stored, source: 'requested' };
+  if (isPowerLevel(stored)) {
+    const level = normalizePowerPreference(stored);
+    return { shown: level, send: level, source: level === stored ? 'requested' : 'replaced' };
+  }
   if (
     isDeviceModelId(stored) &&
     (deviceModelIds === undefined || deviceModelIds.includes(stored))

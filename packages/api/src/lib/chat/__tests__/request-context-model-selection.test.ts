@@ -118,6 +118,10 @@ vi.mock('../../credits-manager.js', () => ({
   safeRefund: async () => undefined,
 }));
 vi.mock('../../plan-access.js', () => ({ getUserEntitlements: async () => null }));
+const billingCapabilities = vi.hoisted(() => vi.fn());
+vi.mock('../../account-billing-entitlements.js', () => ({
+  readAccountBillingEntitlements: billingCapabilities,
+}));
 const external = vi.hoisted(() => ({ agents: new Set<string>(), lookups: 0 }));
 vi.mock('../../external-agents/turn.js', () => ({
   isExternalAgent: async (id: string) => {
@@ -305,7 +309,8 @@ async function run(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resolveModel.mockImplementation(async (id: string) => {
+  billingCapabilities.mockReset().mockResolvedValue({ features: { 'power-selector': true } });
+  resolveModel.mockReset().mockImplementation(async (id: string) => {
     if (id !== KNOWN) throw new ModelNotFoundError(id);
     return hosted(id);
   });
@@ -811,7 +816,7 @@ describe('a hosted turn runs on a real catalogue model', () => {
 
 describe('reasoningEffort is validated against the model', () => {
   it('accepts a level the model declares', async () => {
-    const { ctx } = await run(KNOWN, { body: { reasoningEffort: 'high' } });
+    const { ctx } = await run(KNOWN, { directUserId: 'paid', body: { reasoningEffort: 'high' } });
     expect(ctx?.reasoningEffort).toBe('high');
   });
 
@@ -822,7 +827,10 @@ describe('reasoningEffort is validated against the model', () => {
   it.each(['medium', 'max', 'instant', 7])(
     'refuses %p, which the model does not declare',
     async (level) => {
-      const { ctx, captured } = await run(KNOWN, { body: { reasoningEffort: level } });
+      const { ctx, captured } = await run(KNOWN, {
+        directUserId: 'paid',
+        body: { reasoningEffort: level },
+      });
       expect(ctx).toBeNull();
       expect(captured.status).toBe(400);
       expect(captured.body?.error).toMatchObject({
@@ -834,7 +842,11 @@ describe('reasoningEffort is validated against the model', () => {
 
   it('accepts any effort on a power level: the level has no catalogue entry, Oxy filters its models', async () => {
     resolveModel.mockResolvedValueOnce(level('high'));
-    const { ctx } = await run('high', { body: { reasoningEffort: 'medium' } });
+    billingCapabilities.mockResolvedValue({ features: { 'power-selector': true } });
+    const { ctx } = await run('high', {
+      directUserId: 'paid',
+      body: { reasoningEffort: 'medium' },
+    });
     expect(ctx?.modelId).toBe('high');
     expect(ctx?.reasoningEffort).toBe('medium');
   });
@@ -1274,5 +1286,53 @@ describe('out of credits: the platform-funded fallback', () => {
     expect(ctx).toBeNull();
     expect(captured.status).toBe(402);
     expect(fallbackBudget.reserve).not.toHaveBeenCalled();
+  });
+});
+
+describe('manual power on a personal Alia turn', () => {
+  it.each([true, false])(
+    'applies the verified paid capability (%s) before billing and inference',
+    async (paid) => {
+      billingCapabilities.mockResolvedValue({ features: { 'power-selector': paid } });
+      resolveModel.mockResolvedValue(level('high'));
+      const { ctx } = await run('high', { directUserId: 'personal' });
+      expect(billingCapabilities).toHaveBeenCalledWith('personal', 'token-1');
+      expect(ctx?.requestedModel).toBe(paid ? 'high' : 'auto');
+      expect(ctx?.resolved.oxyInferenceTarget).toEqual({
+        kind: 'routingProfile',
+        routingProfile: paid ? 'high' : 'auto',
+      });
+    },
+  );
+  it.each([
+    [KNOWN, 'high'],
+    ['auto', 'medium'],
+    [undefined, 'low'],
+  ])(
+    'keeps an unpaid personal turn on Auto with model=%s and explicit effort=%s',
+    async (model, reasoningEffort) => {
+      billingCapabilities.mockResolvedValue({ features: { 'power-selector': false } });
+      const { ctx } = await run(model, { directUserId: 'free', body: { reasoningEffort } });
+      expect(ctx).toMatchObject({
+        requestedModel: 'auto',
+        reasoningEffort: null,
+        resolved: { oxyInferenceTarget: { kind: 'routingProfile', routingProfile: 'auto' } },
+      });
+    },
+  );
+  it('defaults a guest and an unavailable entitlement to Auto', async () => {
+    expect((await run('pro')).ctx?.requestedModel).toBe('auto');
+    expect(billingCapabilities).not.toHaveBeenCalled();
+    billingCapabilities.mockRejectedValue(new Error('temporarily unavailable'));
+    expect((await run('pro', { directUserId: 'personal' })).ctx?.requestedModel).toBe('auto');
+  });
+  it('uses Auto for the retired personal Instant preference on every plan', async () => {
+    expect((await run('instant', { directUserId: 'paid' })).ctx?.requestedModel).toBe('auto');
+    expect(billingCapabilities).not.toHaveBeenCalled();
+  });
+  it('preserves a verified machine caller’s legacy routing profile', async () => {
+    resolveModel.mockResolvedValue(level('instant'));
+    expect((await run('instant', { machine: true })).ctx?.requestedModel).toBe('instant');
+    expect(billingCapabilities).not.toHaveBeenCalled();
   });
 });

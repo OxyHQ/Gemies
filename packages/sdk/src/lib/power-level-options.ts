@@ -7,18 +7,12 @@ import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
 import { RiSparkling2Line } from '@oxy.so/bloom/icons/RiSparkling2Line';
 import { RiSpeedUpLine } from '@oxy.so/bloom/icons/RiSpeedUpLine';
 import { RiVipCrownLine } from '@oxy.so/bloom/icons/RiVipCrownLine';
-import { POWER_LEVELS, type PowerLevel } from '../runtime/power-levels';
+import { SELECTABLE_POWER_LEVELS, type PowerLevel } from '../runtime/power-levels';
 import type { Translate } from './copy';
 
 /**
- * The power-level selector, in the shape Bloom's composer mode selector takes.
- *
- * Alia's users choose how much power a turn gets, never which hosted model answers it: Oxy picks
- * the model of the chosen level for every request. The selector is `Composer`'s mode picker —
- * Bloom's own radio menu of a label, a short description and an icon per mode — so the seven
- * levels read the same way every Bloom mode selector does. Models running on the person's OWN
- * devices follow the levels: that is their machine, not a model Alia offers, and which devices
- * are connected is the host's to say.
+ * The labels and IDs used by Alia's composer when the account can choose a level.
+ * Kaana selects the hosted model for each turn. The host supplies any connected device models.
  */
 
 type IconComponent = ComposerPanelPermissionOption['icon'];
@@ -44,13 +38,13 @@ export interface DeviceModel {
   deviceLabel: string;
 }
 
-/** The selector's options: the seven levels, then the person's device models. */
+/** The selector's options: the six levels, then the person's device models. */
 export function buildPowerLevelOptions(
   t: Translate,
   deviceModels: readonly DeviceModel[],
 ): ComposerPanelPermissionOption[] {
   return [
-    ...POWER_LEVELS.map((level) => ({
+    ...SELECTABLE_POWER_LEVELS.map((level) => ({
       id: level,
       label: t(`powerLevels.${level}.label`),
       description: t(`powerLevels.${level}.description`),

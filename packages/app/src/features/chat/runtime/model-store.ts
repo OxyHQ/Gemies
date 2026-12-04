@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { DEFAULT_POWER_LEVEL, type PowerLevel } from '@gemies/sdk/model';
+import { DEFAULT_POWER_LEVEL, normalizePowerPreference, type PowerLevel } from '@gemies/sdk/model';
 import { migrateModelState } from './model-store-migration';
 
 /**
@@ -16,7 +16,7 @@ import { migrateModelState } from './model-store-migration';
  */
 interface ModelState {
   /**
-   * A power level (`auto`, `instant`, `medium`, `high`, `xhigh`, `pro`,
+   * A power level (`auto`, `medium`, `high`, `xhigh`, `pro`,
    * `ultra`), or a model on one of the person's own devices (`local/…`).
    * `auto` is where everyone starts: Oxy picks the level each turn needs.
    * Never a hosted model: Alia's users choose power, not models.
@@ -31,17 +31,15 @@ export const useModelStore = create<ModelState>()(
     (set) => ({
       selectedLevel: DEFAULT_POWER_LEVEL,
 
-      setSelectedLevel: (level) => set({ selectedLevel: level }),
+      setSelectedLevel: (level) => set({ selectedLevel: normalizePowerPreference(level) }),
     }),
     {
       name: 'chat-storage', // keep same key for backwards compat
       storage: createJSONStorage(() => AsyncStorage),
-      version: 5,
+      version: 6,
       /**
-       * v4 replaced the model picker with power levels. Every stored model
-       * becomes `auto`; the old `instant` / `max` efforts become `instant` /
-       * `ultra`; a device model survives (`model-store-migration.ts`). v5 dropped the web
-       * search switch: a stored `webSearch` is not carried over.
+       * v4 introduced power levels, v5 retired the web search switch and v6
+       * moves previous manual Instant choices to Auto.
        */
       migrate: (persisted, version) => migrateModelState(persisted, version) as ModelState,
     },

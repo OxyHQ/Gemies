@@ -1,3 +1,4 @@
+import { canSelectAliaPower } from './legacy-power-entitlement';
 import { useBillingActionScope } from './use-billing-action-scope';
 import type { ProductPlanCatalogue } from '@oxy.so/contracts';
 import { oxyAccountIdCheck, parseContract } from '@oxy.so/contracts/client';
@@ -369,6 +370,7 @@ const FREE_ENTITLEMENTS: Entitlements = {
 };
 
 export function useEntitlements() {
+  const queryClient = useQueryClient();
   const { user, activeSessionId, isAuthenticated } = useOxy();
   return useAuthQuery<Entitlements>(
     [...queryKeys.billing.entitlements, user?.id, activeSessionId],
@@ -382,8 +384,16 @@ export function useEntitlements() {
       placeholderData: FREE_ENTITLEMENTS,
       queryFn: async () => {
         const { data } = await apiClient.get('/billing/entitlements');
-        if (data.subjectAccountId !== user?.id) throw new Error('Entitlement account changed');
-        return data;
+        if (!user?.id || data.subjectAccountId !== user.id)
+          throw new Error('Entitlement account changed');
+        const powerSelector = await canSelectAliaPower(data, user.id, () =>
+          queryClient.fetchQuery({
+            queryKey: queryKeys.billing.plans('alia'),
+            queryFn: () => fetchPlans('alia'),
+            staleTime: 5 * 60_000,
+          }),
+        );
+        return { ...data, features: { ...data.features, 'power-selector': powerSelector } };
       },
     },
   );

@@ -1,6 +1,6 @@
+import { readAccountBillingEntitlements } from '../lib/account-billing-entitlements.js';
 import { readSharedOneCreditPacks, startSharedOnePackCheckout } from '../lib/shared-one-credits';
 import { configuredProductCheckout } from '../lib/product-credit-contract';
-import { effectiveCreditPlan, readCurrentProductAllowance } from '../lib/product-credit-read-model';
 import { ProductCreditAuthorityUnavailableError } from '../lib/product-credit-access';
 import { Router, type Request, type Response } from 'express';
 import Stripe from 'stripe';
@@ -33,7 +33,7 @@ import {
 } from '../lib/gateway-client.js';
 import { ensureStripePriceId } from '../lib/stripe-prices.js';
 import { getOrCreateUserCredits } from '../lib/user-credits-helpers.js';
-import { getUserEntitlements, invalidateEntitlementsCache } from '../lib/plan-access.js';
+import { invalidateEntitlementsCache } from '../lib/plan-access.js';
 import { isCompedSubscriptionId } from '../lib/seed-comped-accounts.js';
 import { z } from 'zod';
 import { log } from '../lib/logger.js';
@@ -619,18 +619,9 @@ router.post('/portal', authenticateToken, async (req: Request, res: Response) =>
 // Entitlements: returns allowed models + feature flags for the current user
 router.get('/entitlements', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const productAllowance = await readCurrentProductAllowance(req.user!.id, req.accessToken);
-    const entitlements = await getUserEntitlements(
-      req.user!.id,
-      productAllowance?.source === 'oxy_one' ? productAllowance.planId : null,
-    );
+    const entitlements = await readAccountBillingEntitlements(req.user!.id, req.accessToken);
     res.set('Cache-Control', 'no-store');
-    res.json({
-      ...entitlements,
-      subjectAccountId: req.user!.id,
-      productAllowance,
-      effectivePlanId: effectiveCreditPlan(entitlements.planId, productAllowance?.planId ?? null),
-    });
+    res.json(entitlements);
   } catch (error: unknown) {
     if (error instanceof ProductCreditAuthorityUnavailableError) {
       res.status(503).json({ error: { code: error.code, message: error.message } });

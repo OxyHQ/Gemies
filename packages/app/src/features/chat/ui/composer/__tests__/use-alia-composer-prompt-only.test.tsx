@@ -29,6 +29,10 @@ vi.mock('@/features/chat/ui/composer/add-menu', () => ({
     return { groups: [], onSelect: () => {} };
   },
 }));
+const billing = vi.hoisted(() => ({ paid: true }));
+vi.mock('@/features/billing/runtime/use-billing', () => ({
+  useEntitlements: () => ({ data: { features: { 'power-selector': billing.paid } } }),
+}));
 const levels = vi.hoisted(() => ({ calls: [] as Array<{ devices?: boolean }> }));
 vi.mock('@/features/chat/ui/composer/power-level-options', () => ({
   usePowerLevelSelector: (
@@ -38,7 +42,7 @@ vi.mock('@/features/chat/ui/composer/power-level-options', () => ({
   ) => {
     levels.calls.push(options);
     return {
-      modes: ['auto', 'instant', 'medium', 'high', 'xhigh', 'pro', 'ultra'].map((id) => ({
+      modes: ['auto', 'medium', 'high', 'xhigh', 'pro', 'ultra'].map((id) => ({
         id,
         label: id,
         description: id,
@@ -94,21 +98,28 @@ function render(options: AliaComposerOptions) {
 }
 
 beforeEach(() => {
+  billing.paid = true;
   addMenu.options = [];
   levels.calls = [];
 });
 
 describe('a surface that sends a whole turn', () => {
+  it('hides manual power and retains the other controls for a free account', () => {
+    billing.paid = false;
+    const { props } = render({ draft: 'surface:automations' });
+    expect(props.modes).toBeUndefined();
+    expect(props.onModeChange).toBeUndefined();
+    expect(props.onAddAttachment).toBeTypeOf('function');
+  });
   it('offers every control and hands the composer its list', () => {
     const { props } = render({ draft: 'surface:automations' });
 
     expect(addMenu.options[0]?.canAttach).toBe(true);
     expect(props.onAddAttachment).toBeTypeOf('function');
     expect(props.attachments).toEqual([]);
-    // The mode pill is the power level: the seven levels, and no model picker.
+    // The mode pill is the power level: the six levels, and no model picker.
     expect(props.modes?.map((mode) => mode.id)).toEqual([
       'auto',
-      'instant',
       'medium',
       'high',
       'xhigh',

@@ -1,3 +1,4 @@
+import { useEntitlements } from '@/features/billing/runtime/use-billing';
 import { type ComposerAddMenu, useComposerAddMenu } from '@/features/chat/ui/composer/add-menu';
 import type { GemieAttachment, ConversationInputProps } from '@gemies/sdk';
 import { useConnections } from '@gemies/sdk/connectors';
@@ -176,6 +177,8 @@ export function useAliaComposer({
   // The power levels (and the person's own device models), as Bloom's mode
   // pill takes them (`power-level-options.ts`). A screen that keeps its own
   // level passes it; `null` there is `auto`.
+  const { data: entitlements } = useEntitlements();
+  const canSelect = entitlements?.features['power-selector'] === true;
   const levels = usePowerLevelSelector(
     modelOverride !== undefined ? modelOverride : selectedLevel,
     onModelOverride ?? setSelectedLevel,
@@ -199,9 +202,9 @@ export function useAliaComposer({
         attachments,
         onAddAttachment: addAttachment,
         onRemoveAttachment: removeAttachment,
-        modes: levels.modes,
-        mode: levels.mode,
-        onModeChange: levels.onModeChange,
+        ...(canSelect
+          ? { modes: levels.modes, mode: levels.mode, onModeChange: levels.onModeChange }
+          : {}),
         addMenu: addMenu.groups,
         onAddMenuSelect: addMenu.onSelect,
       };

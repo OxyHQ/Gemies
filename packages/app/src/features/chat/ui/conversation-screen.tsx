@@ -1,3 +1,4 @@
+import { useEntitlements } from '@/features/billing/runtime/use-billing';
 import {
   type GemieChatChrome,
   type GemieChatState,
@@ -133,6 +134,7 @@ export const ConversationScreen = ({
   const globalLevel = useModelStore((s) => s.selectedLevel);
   const setGlobalLevel = useModelStore((s) => s.setSelectedLevel);
   const [conversationLevel, setConversationLevel] = useState<string | null>(null);
+  const { data: entitlements } = useEntitlements();
   const { send: model } = useModeSelection(
     conversationId === undefined ? globalLevel : (conversationLevel ?? globalLevel),
   );
@@ -303,6 +305,7 @@ export const ConversationScreen = ({
             : { gemieThread: { gemieId: thread.gemieId, threadId: null } })}
         ephemeral={ephemeral}
         model={model}
+        canSelectPowerLevel={entitlements?.features['power-selector'] === true}
         onModelChange={conversationId === undefined ? setGlobalLevel : setConversationLevel}
         deviceModels={deviceModels}
         addMenu={addMenu}

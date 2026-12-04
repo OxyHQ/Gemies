@@ -194,7 +194,7 @@ vi.mock('../../../lib/user-credits-helpers.js', () => ({
   getOrCreateUserCredits: vi.fn(async () => ({ creditsFree: 100, creditsPaid: 0 })),
 }));
 vi.mock('../../../lib/plan-access.js', () => ({
-  getUserEntitlements: vi.fn(async () => null),
+  getUserEntitlements: vi.fn(async () => ({ planId: 'pro', features: { 'power-selector': true } })),
 }));
 vi.mock('../../../lib/hooks/index.js', () => ({
   runBeforeChatHooks: vi.fn(async () => ({})),

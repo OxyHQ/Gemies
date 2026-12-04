@@ -77,6 +77,7 @@ import { type GemieFileDiffRenderer, GemieFileDiffRendererProvider } from './dif
 import { KeyboardSafeAreaFloor } from '../lib/keyboard';
 import { type GemieChatLabels, GemieChatLabelsProvider, useLabels } from '../lib/labels';
 import { type DeviceModel, buildPowerLevelOptions } from '../lib/power-level-options';
+import { normalizePowerPreference } from '../runtime/power-levels';
 import { GEMIE_FEATURES, featureOffer, useAgentFeatures, useAgentProfile } from '../runtime/agents';
 import { type GemieRuntimeHost, GemieRuntimeProvider, useGemieRuntime } from '../runtime/config';
 import { type GemieHostTools, APP_SLUG } from '../runtime/host-tools';
@@ -233,6 +234,8 @@ export interface GemieChatContentProps {
   model?: string;
   /** Makes the level selectable in the composer: the person picked `model`. Omitted, no selector. */
   onModelChange?: (model: string) => void;
+  /** Authenticated account's power-selector entitlement. Alia stays on Auto while unknown. */
+  canSelectPowerLevel?: boolean;
   /** Models on the person's own devices, offered after the levels in the selector. */
   deviceModels?: readonly DeviceModel[];
   // ── Words ──
@@ -396,8 +399,9 @@ function ConversationComposer({
 
 function GemieConversationView({
   clientContext,
-  model,
-  onModelChange,
+  model: requestedModel,
+  onModelChange: changeModel,
+  canSelectPowerLevel,
   deviceModels,
   conversationId,
   agent,
@@ -445,6 +449,15 @@ function GemieConversationView({
   const runtime = useGemieRuntime();
   const { user, isAuthenticated } = useOxy();
   const agentId = agent?.id;
+  const personalAlia = !group && !isGemieCall(agentId);
+  const allowed = personalAlia && isAuthenticated && canSelectPowerLevel === true;
+  const onModelChange = allowed ? changeModel : undefined;
+  const model =
+    changeModel && !allowed
+      ? 'auto'
+      : changeModel
+        ? normalizePowerPreference(requestedModel)
+        : requestedModel;
   const usesBubbles = group !== undefined || (bubbles ?? isGemieCall(agentId));
 
   // ── Who leads: the agent the chat was opened on, or Alia ──

@@ -17,15 +17,16 @@ vi.mock('@oxy.so/bloom/icons/RiVipCrownLine', icon('RiVipCrownLine'));
 
 import { buildPowerLevelOptions, POWER_LEVEL_ICONS } from '../../src/lib/power-level-options';
 
+import { englishCopy, spanishCopy } from '../../src/lib/copy';
+
 const t = (key: string, options?: Record<string, unknown>) =>
   options === undefined ? key : `${key}(${JSON.stringify(options)})`;
 
 describe('the power-level selector', () => {
-  it('offers the seven levels, Auto first, each with a label, a short description and an icon', () => {
+  it('offers the six levels, Auto first, each with a label, a short description and an icon', () => {
     const options = buildPowerLevelOptions(t, []);
     expect(options.map((option) => option.id)).toEqual([
       'auto',
-      'instant',
       'medium',
       'high',
       'xhigh',
@@ -39,12 +40,19 @@ describe('the power-level selector', () => {
     }
   });
 
+  it.each([englishCopy, spanishCopy])(
+    'labels the automatic option Auto in each supported language',
+    (translate) => {
+      expect(buildPowerLevelOptions(translate, [])[0]?.label).toBe('Auto');
+    },
+  );
+
   it("names no hosted model; a model on the person's own device follows the levels", () => {
     const options = buildPowerLevelOptions(t, [
       { id: 'local/ollama/llama3.1:8b', name: 'llama3.1:8b', deviceLabel: 'Laptop' },
     ]);
-    expect(options).toHaveLength(8);
-    expect(options[7]).toMatchObject({
+    expect(options).toHaveLength(7);
+    expect(options[6]).toMatchObject({
       id: 'local/ollama/llama3.1:8b',
       label: 'llama3.1:8b',
       description: 'powerLevels.onDevice({"device":"Laptop"})',
