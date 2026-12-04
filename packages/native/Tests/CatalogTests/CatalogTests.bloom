@@ -60,3 +60,28 @@ test("a name falls back to the handle") {
   let nameless = try JSON.decode(ApiAgent.self, from: "{\"id\":\"z\",\"handle\":\"zeta\"}")
   #expect(agentName(nameless) == "zeta")
 }
+
+func described(_ tagline: String, _ description: String, _ character: String) -> ApiAgent {
+  let text = "{\"id\":\"x\",\"tagline\":\"\(tagline)\",\"description\":\"\(description)\",\"character\":\(character)}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+test("a page shows the description once: the tagline is dropped when it is where the description starts") {
+  let cut = agentSummary(described("FIXTURE one two th", "FIXTURE one two three four.", "{}"))
+  #expect(cut.tagline == none)
+  #expect(cut.about == "FIXTURE one two three four.")
+  let own = agentSummary(described("A short line", "A longer text that says something else.", "{}"))
+  #expect(own.tagline == "A short line")
+  #expect(own.about == "A longer text that says something else.")
+  let only = agentSummary(described("Only a tagline", "", "{}"))
+  #expect(only.tagline == "Only a tagline")
+  #expect(only.about == none)
+}
+
+test("a gemie's character names a preset, or none, and keeps its parts unread") {
+  #expect(
+    described("t", "d", "{\"preset\":\"lime_frog\",\"shape\":\"star\"}").character?.preset ==
+      "lime_frog",
+  )
+  #expect(described("t", "d", "{\"shape\":\"star\",\"eyes\":\"oval\"}").character?.preset == none)
+}

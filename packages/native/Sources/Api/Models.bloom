@@ -3,6 +3,12 @@
 // fields without breaking the app. The shapes come from the API's routes (`packages/api/src/routes`) and,
 // for the public ones, from a real answer (`Tests/ApiTests`).
 
+/// A gemie's look as the API stores it (`agents.character`). Only the preset it names is read: the parts it
+/// overrides (`shape`, `eyes`, `eyewear`, `accessory`) stay on the wire, because the native app cannot draw them.
+public struct ApiCharacter: Codable, Equatable {
+  public let preset: String?
+}
+
 /// A gemie as `GET /agents` lists it (the public catalogue) and `GET /agents/:id` describes it.
 public struct ApiAgent: Codable, Equatable, Identifiable {
   public let id: String
@@ -11,6 +17,7 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let handle: String?
   /// A colour name of Bloom's presets ("teal").
   public let color: String?
+  public let character: ApiCharacter?
   public let tagline: String?
   public let description: String?
   public let category: String?

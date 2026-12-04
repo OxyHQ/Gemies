@@ -58,3 +58,21 @@ public func defaultGemie(_ mine: [ApiAgent], _ preference: String?) -> ApiAgent?
   }
   return first
 }
+
+/// What the page of a gemie says of it: the tagline under its name only when the description does not already say
+/// it (the API's tagline is the description's first hundred characters, cut where they end), and the description,
+/// as the React Native app's page shows only the description under "About".
+public struct AgentSummary: Equatable {
+  public let tagline: String?
+  public let about: String?
+}
+
+public func agentSummary(_ agent: ApiAgent) -> AgentSummary {
+  let tagline = (agent.tagline ?? "").trimmed()
+  let about = (agent.description ?? "").trimmed()
+  if about.isEmpty { return AgentSummary(tagline: tagline.isEmpty ? none : tagline, about: none) }
+  if tagline.isEmpty || about.hasPrefix(tagline) {
+    return AgentSummary(tagline: none, about: about)
+  }
+  return AgentSummary(tagline: tagline, about: about)
+}

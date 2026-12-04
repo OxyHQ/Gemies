@@ -13,7 +13,7 @@ import ChatRows
 import Session
 import Settings
 
-let CAT_AVATAR = 48.0
+let CAT_AVATAR = 64.0
 let CAT_AVATAR_LARGE = 88.0
 let CAT_COLUMN = 640.0
 
@@ -196,6 +196,21 @@ struct CatalogueBody: View {
   }
 }
 
+/// A gemie's picture: the portrait of the preset its character names (`AgentAvatar`), else its initial. The
+/// portrait is Bloom's own drawing and has no size of its own on Kotlin (64 points), so it sits in a disc of `size`.
+struct GemieMark: View {
+  let agent: ApiAgent
+  let size: Double
+
+  var body: some View {
+    if let preset = agent.character?.preset {
+      AgentAvatar({ preset: preset }).label(agentName(agent)).frame(width: size, height: size)
+    } else {
+      Avatar("", { name: agentName(agent) }).frame(width: size, height: size).corner(.full)
+    }
+  }
+}
+
 struct CatalogRow: View {
   let agent: ApiAgent
   let text: CatalogText
@@ -203,9 +218,7 @@ struct CatalogRow: View {
 
   var body: some View {
     HStack(alignment: .center, spacing: .md) {
-      Avatar("", { name: agentName(agent) })
-      .frame(width: CAT_AVATAR, height: CAT_AVATAR)
-      .corner(.full)
+      GemieMark(agent: agent, size: CAT_AVATAR)
       VStack(alignment: .leading, spacing: .xs) {
         Text(agentName(agent)).font(.md).weight(.bold).lineLimit(1)
         Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(2)
@@ -352,18 +365,15 @@ struct AgentDetail: View {
   var body: some View {
     VStack(alignment: .center) {
       VStack(alignment: .center, spacing: .lg) {
-        Avatar("", { name: agentName(agent) })
-        .frame(width: CAT_AVATAR_LARGE, height: CAT_AVATAR_LARGE)
-        .corner(.full)
+        GemieMark(agent: agent, size: CAT_AVATAR_LARGE)
         VStack(alignment: .center, spacing: .xs) {
           Text(agentName(agent)).font(.title1).weight(.bold)
           if let handle = agent.handle { Text("@\(handle)").foregroundStyle(.muted) }
           if let author = agent.authorName { Text(author).font(.sm).foregroundStyle(.muted) }
         }
-        if let tagline = agent.tagline { Text(tagline).font(.headline).textAlign(.center) }
-        if let description = agent.description {
-          Text(description).foregroundStyle(.muted).textAlign(.center)
-        }
+        let summary = agentSummary(agent)
+        if let tagline = summary.tagline { Text(tagline).font(.headline).textAlign(.center) }
+        if let about = summary.about { Text(about).foregroundStyle(.muted).textAlign(.center) }
         HStack(spacing: .sm) {
           if let category = agent.category { Chip(category).size(.sm) }
           if let usage = agent.usageCount {

@@ -9,21 +9,22 @@ public let CATALOG_FIXTURES = true
 
 func initialCatalogState() -> CatalogState { .ready }
 
-func fixtureAgent(_ id: String, _ name: String, _ category: String, _ created: String, _ tagline: String) -> ApiAgent {
-  let text = "{\"id\":\"\(id)\",\"name\":\"FIXTURE \(name)\",\"handle\":\"fixture-\(id)\",\"tagline\":\"\(tagline)\",\"description\":\"FIXTURE: an invented gemie to look at the page.\",\"category\":\"\(category)\",\"authorName\":\"Fixture Oxy\",\"usageCount\":12,\"createdAt\":\"\(created)\"}"
+func fixtureAgent(_ id: String, _ name: String, _ category: String, _ created: String, _ tagline: String, _ preset: String) -> ApiAgent {
+  let look = preset.isEmpty ? "{}" : "{\"preset\":\"\(preset)\"}"
+  let text = "{\"id\":\"\(id)\",\"name\":\"FIXTURE \(name)\",\"handle\":\"fixture-\(id)\",\"character\":\(look),\"tagline\":\"\(tagline)\",\"description\":\"FIXTURE: an invented gemie to look at the page.\",\"category\":\"\(category)\",\"authorName\":\"Fixture Oxy\",\"usageCount\":12,\"createdAt\":\"\(created)\"}"
   do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
 }
 
 func fixtureAgents() -> [ApiAgent] {
   [
-    fixtureAgent("f1", "Craft", "Developer", "2026-12-01T00:00:00.000Z", "A coding and engineering partner"),
-    fixtureAgent("f2", "Muse", "Creative", "2026-12-02T00:00:00.000Z", "Ideas, drafts and a second pair of eyes"),
-    fixtureAgent("f3", "Sophos", "Research", "2026-12-03T00:00:00.000Z", "Finds, reads and summarises"),
-    fixtureAgent("f4", "Clippo", "Assistant", "2026-12-04T00:00:00.000Z", "Small tasks, done"),
-    fixtureAgent("f5", "Marin", "Research", "2026-12-04T01:00:00.000Z", "Papers and sources"),
-    fixtureAgent("f6", "Eusebio", "Assistant", "2026-12-04T02:00:00.000Z", "A calm planner"),
-    fixtureAgent("f7", "Sindi", "housing", "2026-12-04T03:00:00.000Z", "Homes and rentals"),
-    fixtureAgent("f8", "Salina", "Assistant", "2026-12-04T04:00:00.000Z", "Notes and reminders"),
+    fixtureAgent("f1", "Craft", "Developer", "2026-12-01T00:00:00.000Z", "A coding and engineering partner", "blue_beret"),
+    fixtureAgent("f2", "Muse", "Creative", "2026-12-02T00:00:00.000Z", "Ideas, drafts and a second pair of eyes", "lime_frog"),
+    fixtureAgent("f3", "Sophos", "Research", "2026-12-03T00:00:00.000Z", "Finds, reads and summarises", ""),
+    fixtureAgent("f4", "Clippo", "Assistant", "2026-12-04T00:00:00.000Z", "Small tasks, done", "clippo"),
+    fixtureAgent("f5", "Marin", "Research", "2026-12-04T01:00:00.000Z", "Papers and sources", "gus"),
+    fixtureAgent("f6", "Eusebio", "Assistant", "2026-12-04T02:00:00.000Z", "A calm planner", ""),
+    fixtureAgent("f7", "Sindi", "housing", "2026-12-04T03:00:00.000Z", "Homes and rentals", ""),
+    fixtureAgent("f8", "Salina", "Assistant", "2026-12-04T04:00:00.000Z", "Notes and reminders", ""),
   ]
 }
 
