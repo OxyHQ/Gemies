@@ -85,7 +85,6 @@ export default function SettingsDialog({
       onPageChange={onPageChange}
       initialView={initialView}
       labels={{ dialog: t('settings.title') }}
-      headerPresentation="floating"
       onClose={onClose}
     />
   );

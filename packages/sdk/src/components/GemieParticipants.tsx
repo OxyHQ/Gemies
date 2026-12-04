@@ -116,7 +116,6 @@ export const GemieParticipants = memo(function GemieParticipants({
     <PageHeader
       {...gemieParticipantsTitle(participants, options)}
       onBack={null}
-      scrim="none"
       sticky={false}
       safeArea={false}
     />

@@ -465,9 +465,10 @@ describe('ShellPageHeader', () => {
       />,
     );
     const header = all(r, 'PageHeader')[0];
+    expect(header.props.presentation).toBeUndefined();
+    expect(header.props.scrim).toBeUndefined();
     expect(header.props).toMatchObject({
       backLabel: 'Open navigation',
-      presentation: 'floating',
       placement: 'inline',
       titleLayout: 'stacked',
       titleAlign: 'center',

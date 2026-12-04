@@ -64,7 +64,7 @@ function AliaWelcome({
 export function AliaWelcomeHeader({ reading, actions }: { reading: boolean; actions?: ReactNode }) {
   const viewport = useScreenViewport();
   const { t } = useTranslation();
-  if (!reading) return <ShellPageHeader actions={actions} />;
+  if (!reading) return <ShellPageHeader actions={actions} scrim="none" />;
   return (
     <PageHeader
       onBack={null}

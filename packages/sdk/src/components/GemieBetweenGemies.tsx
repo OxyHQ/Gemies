@@ -272,7 +272,6 @@ export function GemieExchangeTranscript({
                 })}
                 onBack={onBack}
                 backLabel={back}
-                scrim="none"
                 sticky={false}
                 safeArea={false}
               />

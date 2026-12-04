@@ -44,7 +44,6 @@ export const GemieParticipantsHeader = memo(function GemieParticipantsHeader({
         ) : undefined
       }
       onBack={null}
-      scrim="none"
       sticky={false}
       safeArea={false}
     />

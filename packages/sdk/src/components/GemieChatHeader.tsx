@@ -118,7 +118,6 @@ export const GemieChatHeader = memo(function GemieChatHeader({
           ) : null}
         </>
       }
-      scrim="none"
       sticky={false}
       safeArea={false}
     />

@@ -33,6 +33,7 @@ export interface PageHeaderOptions {
 export interface ShellPageHeaderProps
   extends Pick<
     PageHeaderProps,
+    | 'scrim'
     | 'title'
     | 'titleVisual'
     | 'titleLayout'
@@ -106,9 +107,7 @@ export function ShellPageHeader({
           {navigationButton === 'menu' ? panel : null}
         </>
       )}
-      presentation="floating"
       placement="inline"
-      scrim="none"
       sticky={false}
     />
   );
