@@ -2225,6 +2225,7 @@
     }
   },
   "composer": {
+    "keyboardEmojiHint": "Use the emoji key on your keyboard.",
     "rich": {
       "poll": "Poll",
       "contact": "Contact",

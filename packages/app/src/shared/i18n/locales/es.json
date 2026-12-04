@@ -2228,6 +2228,7 @@
     }
   },
   "composer": {
+    "keyboardEmojiHint": "Usa la tecla de emojis de tu teclado.",
     "rich": {
       "poll": "Encuesta",
       "contact": "Contacto",
