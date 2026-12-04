@@ -261,7 +261,7 @@ sin el tema de la persona. `bloom test` no registra `Resources/Localizable`: una
 
 40. **`App(...)` no declara tráfico en texto plano ni configuración de seguridad de red**: no se puede apuntar una compilación de prueba
     a un servidor local. Repro: `HTTPClient(...).get` a `http://10.0.2.2:8787` desde una app nativa: la petición no sale.
-41. **El campo del `ChatComposer` no coge el foco al tocarlo en Kotlin** (ver arriba).
+41. ~~**El campo del `ChatComposer` no coge el foco al tocarlo en Kotlin**~~: **cerrado** en Bloom `7613099a1` (un `.bottomToolbar` salía del árbol en el fotograma en que su campo tomaba el foco). Comprobado en emulador y en el Pixel: el teclado sube, el texto entra y el compositor queda visible sobre él.
 42. **`Icon(.store2)` y otros glifos de la lista de Bloom no existen en Kotlin** (`e: Unresolved reference 'store2'`; el conjunto de Kotlin tiene ~100). Se usó `.group`.
 43. **`.task` y `.onAppear` no se admiten donde la raíz del cuerpo es un `if`** (`B0431`), ni `.onAppear` en un `VirtualList`: hay que envolver la
     vista en otra cuya raíz sea la que lleva la tarea.

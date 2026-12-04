@@ -45,8 +45,7 @@ func loadAlia() async {
 }
 
 struct AliaContent: View {
-  @State private var draft: String = draftAfterSend(0)
-  @State private var sent: Int = 0
+  @State private var draft: String = ""
   @State private var needsSignIn: Bool = false
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
@@ -61,9 +60,7 @@ struct AliaContent: View {
       return
     }
     let words = draft
-    let next = sent + 1
-    sent = next
-    draft = draftAfterSend(next)
+    draft = ""
     notice = none
     running = Task.run { _ in await startTurn(store, words, agent: none) }
   }
