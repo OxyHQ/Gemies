@@ -55,10 +55,10 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@oxy.so/bloom": "24.3.0",
+    "@oxy.so/bloom": "24.5.0",
     "@oxy.so/bloom-data": "0.1.2",
-    "@oxy.so/core": "7.74.1",
-    "@oxy.so/services": "15.2.0",
+    "@oxy.so/core": "7.77.0",
+    "@oxy.so/services": "15.3.0",
     "zustand": "^5.1.0"
   },
   "overrides": {
@@ -83,10 +83,10 @@
     "expo-modules-core": "58.0.26",
     "expo-modules-jsi": "58.0.19",
     "react-native-safe-area-context": "5.10.1",
-    "@oxy.so/core": "7.74.1",
-    "@oxy.so/contracts": "7.17.0",
+    "@oxy.so/core": "7.77.0",
+    "@oxy.so/contracts": "7.20.0",
     "@oxy.so/protocol": "1.11.1",
-    "@oxy.so/services": "15.2.0",
+    "@oxy.so/services": "15.3.0",
     "@oxy.so/mcp": "1.4.3"
   }
 }
