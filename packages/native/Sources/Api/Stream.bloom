@@ -1,0 +1,81 @@
+// The chat turn's answer is a Server-Sent Events stream (`POST /v1/chat/completions` with `stream: true`,
+// docs/chat-runtime.mdx): `data:` lines of OpenAI-shaped chunks, each frame numbered by an `id:`, ended by
+// `data: [DONE]`. This is its reader, two pure steps: `SSEParser` cuts the text that has arrived into events
+// (a chunk may end mid-line or mid-event) and `ChatStreamState` folds the events into the reply.
+//
+// Nothing calls it from the app yet: `HTTPClient` answers once the body is complete, so there is no text
+// "as it arrives" to feed it (docs/native-migration.md, the streaming gap). The tests feed it a recorded
+// turn in uneven chunks, which is how it will be fed.
+
+/// One event of the stream.
+public struct SSEEvent: Equatable {
+  public let id: String?
+  public let event: String?
+  public let data: String
+}
+
+public struct SSEParser {
+  var buffer: String = ""
+  var lastId: String? = none
+
+  public init() {}
+
+  /// The events the text so far completes (an event ends at a blank line); the rest waits for the next chunk.
+  public mutating func feed(_ chunk: String) -> [SSEEvent] {
+    buffer += chunk.replacingOccurrences(of: "\u{0D}\n", with: "\n")
+    var events: [SSEEvent] = []
+    // Every piece but the last ends at a blank line; the last waits for what follows it.
+    let blocks = buffer.components(separatedBy: "\n\n")
+    buffer = blocks[blocks.count - 1]
+    for index in 0..<(blocks.count - 1) {
+      if let event = parseBlock(blocks[index]) { events.append(event) }
+    }
+    return events
+  }
+
+  mutating func parseBlock(_ block: String) -> SSEEvent? {
+    var id: String? = none
+    var name: String? = none
+    var data: [String] = []
+    for line in block.components(separatedBy: "\n") {
+      // A comment (`: keepalive`) is not an event and has no number.
+      if line.hasPrefix(":") || line.isEmpty { continue }
+      let parts = line.components(separatedBy: ":")
+      let field = parts[0]
+      var value = parts.dropFirst(1).joined(separator: ":")
+      if value.hasPrefix(" ") { value = String(value.dropFirst(1)) }
+      if field == "id" { id = value }
+      if field == "event" { name = value }
+      if field == "data" { data.append(value) }
+    }
+    if data.isEmpty { return none }
+    if let seen = id { lastId = seen }
+    return SSEEvent(id: id, event: name, data: data.joined(separator: "\n"))
+  }
+}
+
+/// The reply as the stream has built it.
+public struct ChatStreamState: Equatable {
+  /// The words so far, a paragraph separator (U+2029) where the model starts another bubble.
+  public private(set) var text: String = ""
+  public private(set) var finished: Bool = false
+  /// The API's typed error code (`error.code`), when the turn failed.
+  public private(set) var failure: String? = none
+
+  public init() {}
+
+  public mutating func apply(_ event: SSEEvent) {
+    if finished { return }
+    if event.data == "[DONE]" {
+      finished = true
+      return
+    }
+    guard let body = try? JSON.parse(event.data) else { return }
+    if let error = body["error"] {
+      failure = error["code"]?.string ?? error["message"]?.string ?? "error"
+      finished = true
+      return
+    }
+    if let delta = body["choices"]?[0]?["delta"]?["content"]?.string { text += delta }
+  }
+}

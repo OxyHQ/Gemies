@@ -1,0 +1,76 @@
+// The reads of the Gemies API. The public ones (the catalogue of gemies, the skills, the plans, a shared
+// conversation) need no session and go through `HTTPClient` here. The authenticated ones need a bearer the
+// session owns: this module takes it as a function (`fetch`: a path to its JSON body), so it knows nothing of
+// Oxy and builds for the web and for the tests; the Android app hands it `authenticatedGet` of OxyHost
+// (`Session.fetch`).
+//
+// There is no `send` of a chat turn here: the answer is a Server-Sent Events stream and Bloom's `HTTPClient`
+// reads the whole body before it returns (docs/native-migration.md, "Huecos de Bloom", the streaming gap),
+// so `Stream.bloom` has the parser for the day it can be read as it arrives, and nothing pretends.
+
+public let GEMIES_API_URL = "https://api.gemies.ai"
+
+public struct GemiesAPI {
+  public let baseURL: String
+
+  public init() { self.baseURL = GEMIES_API_URL }
+
+  public init(baseURL: String) { self.baseURL = baseURL }
+
+  func client() -> HTTPClient {
+    HTTPClient(baseURL: URL.parse(baseURL) ?? URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+  }
+
+  /// The public catalogue of gemies.
+  public func agents(limit: Int, page: Int = 1) async throws -> ApiAgentPage {
+    try await client().get(
+      "agents",
+      as: ApiAgentPage.self,
+      query: ["limit": "\(limit)", "page": "\(page)"],
+    )
+  }
+
+  /// The public skills.
+  public func skills(limit: Int) async throws -> ApiSkillPage {
+    try await client().get("skills", as: ApiSkillPage.self, query: ["limit": "\(limit)"])
+  }
+
+  /// The plans, with their prices and what each includes.
+  public func plans() async throws -> ApiPlanList {
+    try await client().get("billing/plans", as: ApiPlanList.self)
+  }
+
+  /// A shared conversation by the token of its link; a 404 (`httpStatus`) for an unknown, expired or revoked one.
+  public func shared(token: String) async throws -> ApiSharedConversation {
+    try await client().get("v1/shared/\(token)", as: ApiSharedConversation.self)
+  }
+}
+
+public enum ApiError: Error {
+  /// The call needs the person and nobody is signed in.
+  case noSession
+}
+
+/// A call that needs the person: the path (with its query) to the body's JSON, or none when there is no session.
+public struct AuthedAPI {
+  let fetch: (String) async throws -> JSONValue?
+
+  public init(fetch: (String) async throws -> JSONValue?) { self.fetch = fetch }
+
+  func decode<T>(_ path: String, _ codec: Codec<T>) async throws -> T {
+    guard let body = try await fetch(path) else { throw ApiError.noSession }
+    return try JSON.decode(codec, from: JSON.stringify(body))
+  }
+
+  public func conversations(limit: Int) async throws -> ApiConversationPage {
+    try await decode("conversations?limit=\(limit)", ApiConversationPage.self)
+  }
+
+  public func conversation(_ id: String) async throws -> ApiConversation {
+    try await decode("conversations/\(id)", ApiConversation.self)
+  }
+
+  public func notifications(limit: Int) async throws -> ApiNotificationPage {
+    try await decode("notifications?limit=\(limit)", ApiNotificationPage.self)
+  }
+}

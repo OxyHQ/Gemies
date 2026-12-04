@@ -1,0 +1,105 @@
+import Api
+
+let agentsJSON = "{\"agents\":[{\"_id\":\"a1\",\"id\":\"a1\",\"identity\":{\"source\":\"oxy\"},\"tagline\":\"A coding partner\",\"description\":\"Helps with code.\",\"starters\":[],\"category\":\"Developer\",\"tags\":[\"coding\",\"tech\"],\"rating\":0,\"usageCount\":3,\"isFeatured\":false,\"status\":\"active\",\"archetype\":\"general\",\"name\":\"Craft\",\"handle\":\"craftbot\",\"color\":\"teal\",\"authorName\":\"Oxy\"}],\"total\":1,\"page\":1,\"limit\":50}"
+
+test("decodes the catalogue and ignores what it does not name") {
+  let page = try JSON.decode(ApiAgentPage.self, from: agentsJSON)
+  #expect(page.agents.count == 1)
+  #expect(page.agents[0].id == "a1")
+  #expect(page.agents[0].name == "Craft")
+  #expect(page.agents[0].handle == "craftbot")
+  #expect(page.agents[0].tags == ["coding", "tech"])
+  #expect(page.total == 1)
+}
+
+test("decodes skills by their underscore id") {
+  let text = "{\"skills\":[{\"_id\":\"s1\",\"name\":\"meeting-notes\",\"displayName\":\"Meeting Notes\",\"description\":\"Never miss an action item.\",\"publisher\":\"Alia\",\"icon\":\"N\",\"visibility\":\"public\",\"installCount\":1,\"tags\":[\"community\"],\"allowedTools\":[]}]}"
+  let page = try JSON.decode(ApiSkillPage.self, from: text)
+  #expect(page.skills[0].id == "s1")
+  #expect(page.skills[0].displayName == "Meeting Notes")
+  #expect(page.skills[0].installCount == 1)
+}
+
+test("decodes plans with their feature groups") {
+  let text = "{\"plans\":[{\"id\":\"go\",\"name\":\"Go\",\"product\":\"alia\",\"creditsPerMonth\":4000,\"monthlyPrice\":399,\"annualPrice\":3830,\"currency\":\"usd\",\"features\":[{\"category\":\"Credits\",\"items\":[{\"label\":\"4,000 credits / month\",\"description\":\"Resets monthly\"}]}],\"isFeatured\":false,\"isFree\":false,\"sortOrder\":1}]}"
+  let list = try JSON.decode(ApiPlanList.self, from: text)
+  #expect(list.plans[0].monthlyPrice == 399)
+  #expect(list.plans[0].features?[0].items[0].label == "4,000 credits / month")
+}
+
+test("reads a message content as text or as parts") {
+  let plain = try JSON.decode(
+    ApiMessage.self,
+    from: "{\"id\":\"m1\",\"role\":\"user\",\"content\":\"Hello\",\"createdAt\":\"2026-12-04T10:00:00.000Z\"}",
+  )
+  #expect(messageText(plain.content) == "Hello")
+  let parts = try JSON.decode(
+    ApiMessage.self,
+    from: "{\"id\":\"m2\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Look\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://x/y.png\"}}],\"agentInfo\":{\"id\":\"a1\",\"name\":\"Craft\"}}",
+  )
+  #expect(messageText(parts.content) == "Look\n\n[image]")
+  #expect(parts.agentInfo?.name == "Craft")
+}
+
+test("decodes a shared conversation") {
+  let text = "{\"title\":\"Plan\",\"agent\":{\"id\":\"a1\",\"name\":\"Craft\",\"handle\":\"craftbot\",\"color\":\"teal\"},\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"},{\"role\":\"assistant\",\"content\":\"Hello\"}],\"expiresAt\":\"2026-12-31T00:00:00.000Z\"}"
+  let shared = try JSON.decode(ApiSharedConversation.self, from: text)
+  #expect(shared.title == "Plan")
+  #expect(shared.messages.count == 2)
+  #expect(messageText(shared.messages[1].content) == "Hello")
+}
+
+test("decodes conversation and notification pages") {
+  let list = try JSON.decode(
+    ApiConversationPage.self,
+    from: "{\"conversations\":[{\"id\":\"c1\",\"title\":\"Trip\",\"lastMessage\":\"ok\",\"agentId\":null,\"unreadCount\":2,\"kind\":\"person\",\"updatedAt\":\"2026-12-04T10:00:00.000Z\"}],\"nextCursor\":null,\"hasMore\":false,\"realtimeSeq\":9}",
+  )
+  #expect(list.conversations[0].unreadCount == 2)
+  #expect(list.conversations[0].agentId == none)
+  let notes = try JSON.decode(
+    ApiNotificationPage.self,
+    from: "{\"notifications\":[{\"id\":\"n1\",\"type\":\"task\",\"title\":\"Done\",\"body\":\"Your task ran\",\"status\":\"unread\",\"priority\":\"normal\"}],\"total\":1,\"unreadCount\":1}",
+  )
+  #expect(notes.notifications[0].title == "Done")
+  #expect(notes.unreadCount == 1)
+}
+
+test("the s s e parser waits for the end of an event") {
+  var parser = SSEParser()
+  #expect(parser.feed("id: 1\ndata: {\"a\":").count == 0)
+  let events = parser.feed("1}\n\n: keepalive\n\nid: 2\ndata: [DONE]\n\n")
+  #expect(events.count == 2)
+  #expect(events[0].id == "1")
+  #expect(events[0].data == "{\"a\":1}")
+  #expect(events[1].data == "[DONE]")
+}
+
+test("a recorded turn folds into its reply") {
+  let turn = "id: 1\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\nid: 2\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\nid: 3\ndata: {\"choices\":[{\"delta\":{\"content\":\"\\u2029Second\"}}]}\n\nid: 4\ndata: [DONE]\n\n"
+  var parser = SSEParser()
+  var state = ChatStreamState()
+  // Fed in uneven pieces, as a socket delivers it.
+  var rest = turn
+  while !rest.isEmpty {
+    let piece = String(rest.prefix(17))
+    rest = String(rest.dropFirst(17))
+    for event in parser.feed(piece) { state.apply(event) }
+  }
+  #expect(state.text == "Hello\u{2029}Second")
+  #expect(state.finished)
+  #expect(state.failure == none)
+}
+
+test("a failed turn carries its typed error") {
+  var state = ChatStreamState()
+  state
+  .apply(
+    SSEEvent(
+      id: "1",
+      event: none,
+      data: "{\"error\":{\"code\":\"insufficient_credits\",\"message\":\"No credits\"}}",
+    ),
+  )
+  #expect(state.failure == "insufficient_credits")
+  #expect(state.finished)
+}

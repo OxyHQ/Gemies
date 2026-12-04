@@ -62,9 +62,12 @@ let package = Package(
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
     // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
     // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
-    .module("Session", dependencies: ["OxyCore", "OxyHost"], nativeExclude: ["SessionBackend.bloom"]),
+    .module("Session", dependencies: ["OxyCore", "OxyHost", "Api"], nativeExclude: ["SessionBackend.bloom"]),
     // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out).
     .module("Account", dependencies: ["Session", "Settings"]),
+    // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's
+    // event stream. No session and no Oxy here: an authenticated read takes the fetch as a function.
+    .module("Api"),
     .module("AliaKit"),
     .module("Alia", dependencies: ["AliaKit", "Session", "Settings"]),
     .module("ActivityKit"),
@@ -80,6 +83,7 @@ let package = Package(
     // and the app draws the content inside its own navigation.
     .module("Settings", nativeExclude: ["PreferenceStorage.bloom", "GeneralSettingsPage.bloom"]),
     .tests("SettingsTests", dependencies: ["Settings"]),
+    .tests("ApiTests", dependencies: ["Api"]),
     .tests("AliaTests", dependencies: ["AliaKit", "Session"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Session"]),
