@@ -1003,6 +1003,7 @@ function GemieConversationView({
       >
         <MessageSelectionContext.Provider value={usesBubbles ? selection : null}>
           <AiChatContainer
+            scroll={renderWelcomeScreen && composer.firstTurn && !showsPast ? 'none' : 'auto'}
             header={
               selection.parts.size ? <MessageSelectionHeader selection={selection} /> : frame.header
             }
