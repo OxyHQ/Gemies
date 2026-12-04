@@ -29,6 +29,10 @@ struct GeneralText {
   let accentDescription: String
   let hapticsTitle: String
   let hapticsDescription: String
+  let aboutGroup: String
+  let versionTitle: String
+  let websiteTitle: String
+  let websiteDescription: String
 }
 
 func generalText(_ locale: String) -> GeneralText {
@@ -47,6 +51,10 @@ func generalText(_ locale: String) -> GeneralText {
     accentDescription: String(localized: "settings.accent.description", locale: locale),
     hapticsTitle: String(localized: "settings.haptics.title", locale: locale),
     hapticsDescription: String(localized: "settings.haptics.description", locale: locale),
+    aboutGroup: String(localized: "settings.groups.about", locale: locale),
+    versionTitle: String(localized: "settings.about.version", locale: locale),
+    websiteTitle: String(localized: "settings.about.website", locale: locale),
+    websiteDescription: String(localized: "settings.about.websiteDescription", locale: locale),
   )
 }
 
@@ -106,6 +114,7 @@ func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
 
 public struct GeneralSettings: View {
   private let prefs = Preferences.shared
+  @Environment(\.openURL) private var openURL
 
   func preference(
     _ label: String,
@@ -158,6 +167,16 @@ public struct GeneralSettings: View {
                   text.hapticsTitle,
                 ),
               )
+            }
+            .separator(.line)
+          }
+          SettingsSection(text.aboutGroup) {
+            GroupedSection {
+              GroupedSectionItem(text.versionTitle).value(APP_VERSION)
+              GroupedSectionItem(text.websiteTitle)
+              .description(text.websiteDescription)
+              .chevron(true)
+              .onPress { if let url = URL(string: WEBSITE_URL) { openURL(url) } }
             }
             .separator(.line)
           }

@@ -35,6 +35,38 @@ entre ellos `f9bb9756` (`bloom build android|ios` standalone) y `c5c68535` (`App
 probado este paquete con ese binario; para lo que hay aquí (NavigationStack, sin `AppLayout`) hace falta como
 mínimo `f9bb9756`.
 
+## Hito 2 (2026-12-04): se parece a Gemies
+
+Misma rama; sin sesión ni red. En el Pixel como `ai.gemies.app.nativedev`, capturas en
+`/Users/nate/Developer/OxyHQ/.android-build/gemies-bloom/claude-check/native/shots/v2/`.
+
+- **Navegación**: `NavigationStack(root:tabs:)` de Bloom dibuja la barra inferior flotante de cristal con
+  Alia · Gemies · Activity (iconos `sparkling`, `group`, `notification3`, el activo relleno, en el color de la
+  app y sobre una píldora), el mismo alto de controles y el gesto atrás predictivo. Todo declarativo.
+- **Alia**: saludo por la hora (`AliaKit/Greeting.bloom`), tarjeta de sugerencia y compositor (voz, campo y enviar
+  de 44 pt, en una línea, en la toolbar inferior encima de la barra de pestañas). Enviar sin sesión muestra
+  «Inicia sesión para chatear» y deja el mensaje; no hay respuesta, historial ni dato inventado.
+- **Activity**: anatomía de la de Mention (pestañas subrayadas con contador de no leídos, cabeceras de sección,
+  avatar con insignia por tipo, punto de no leído, fila sin leer teñida, esqueleto, estado vacío y «sesión
+  cerrada»). En la app solo se ve «sesión cerrada».
+- **Gemies**: catálogo (oficiales / tuyos / comunidad), con «sesión cerrada», esqueleto y vacío; los tipos
+  `Codable` (`Gemie`, `GemieOrigin`) están en `CatalogKit` para cuando haya red (los campos están por alinear con `GET /agents`).
+- **Ajustes → General**: se llega con el engranaje de cada pestaña; añade «Acerca de» (versión, gemies.ai). La app
+  RN no tiene más secciones sin sesión (límites, plan y cierre de sesión necesitan cuenta). Pendiente: licencias
+  y enlaces legales de Gemies (no hay URL decidida; no la he inventado).
+- **Fixtures**: solo en `packages/native/Fixtures/` y solo con `scripts/build-android.sh --fixtures`
+  (`Gemies-fixtures.apk`, debug, nunca con `--release`); `scripts/check-fixtures-absent.sh` falla si un APK lleva
+  el marcador `FIXTURE`. El APK de release lo pasa, el de fixtures no (como debe).
+- **Pruebas**: 17 con `bloom test` (Preferences, saludo, filtros y contadores de Activity, agrupación de gemies,
+  decodificación `Codable`); la lógica vive en módulos `*Kit` porque un target de pruebas compila las vistas
+  para el DOM (hueco 22).
+- **Binario**: APK de release arm64 1,57 MiB, un `.so`; `check-apk-purity.sh` en verde. No se añade ningún `.so`.
+- **Fluidez** (Pixel, 30 cambios de pestaña tocando, `dumpsys gfxinfo`, release): 1148 fotogramas, 1,74 % con jank
+  (20), p50 6 ms, p90 7 ms, p99 18 ms, 0 vsync perdidos. No hay «antes» comparable (el hito 1 no tenía pestañas) y no
+  medí la app RN; el número es solo del nativo.
+- **Web**: `bloom build web --renderer dom` sigue siendo Ajustes → General (+ Acerca de): 40,0 KiB (14,6 KiB gzip), sin
+  React. Las pestañas no se pueden construir para el DOM (hueco 21); la web real de Gemies sigue en gemies.ai.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
@@ -215,6 +247,30 @@ mantiene; **P2** deja la web por debajo de Android. Cada uno con reproducción m
     `Bloom DOM: .title() does nothing on this node`.
 11. **`.frame(maxWidth: "640")` en DOM da una columna de ~372 px**, centrada, no de 640; no sé qué token resuelve; en Android la columna
     llena el ancho hasta 640. Sin diagnosticar; es la diferencia visible principal entre `web-1024-light.png` y Android.
+
+**Huecos nuevos del hito 2** (Bloom `ce354145`; los de arriba siguen en pie):
+
+18. **El backend Kotlin no dibuja** `ChatComposer`, `CompactComposer`, `EmptyState`, `Skeleton`, `SkeletonGroup`, `Badge` ni
+    `Chip` (`kotlin-compose: the `Skeleton` node is not supported by this backend yet`). Repro: `Skeleton("circle")` en una vista y
+    `bloom-native emit --target kotlin-compose`. Rodeo: formas `VStack{}.background(.mutedFill).corner(.full)` y un estado vacío a
+    mano (`ActivityMessage`); el compositor es `TextField` + `Button` circulares. Además, `ComposerIconButton` pide un icono como
+    valor y no hay forma de escribir uno desde `.bloom` (`.sendPlane` da B0212).
+19. **`.safeAreaInset(.bottom, view)` compila y falla en Gradle** (`No parameter with name 'safeAreaInset' found`) sobre `ScrollView`.
+    Se resuelve con la toolbar de pantalla de Bloom (`.footer { … }.replacesBottomBar(false)`: sube sobre la barra de pestañas), que el
+    renombrado a «toolbar» de Bloom cambiará de nombre.
+20. **`ForEach(rowsFor(tab, rows)) { row in … }` no se dibuja en Kotlin** (`this expression as a view is not supported`), mientras que
+    `for row in rowsFor(tab, rows) { … }` sí. Y un método con parámetro que escribe `@State` llamado desde `.onPress` da
+    B0401 («written while the view draws»); escrito en el cierre, no.
+21. **El DOM no dibuja** `Tabs`, `Avatar`, `EmptyView`, `.alignment`, `.replacesBottomBar`, `.toolbarLeading` ni `NavigationStack`
+    (B0960 uno por uno): Activity, Gemies y Alia no tienen web desde el mismo `.bloom`.
+22. **`bloom test` compila las vistas del módulo para el DOM**: un target de pruebas que depende de un módulo con `Avatar` falla con B0960.
+    Rodeo: lógica en módulos `*Kit` sin vistas.
+23. **Detalles del lenguaje que cuestan tiempo**: un `public init` en un `struct` de vista no existe («cannot find `self`»); una propiedad
+    llamada `onPress` choca con el modificador (B0207); en una vista `String(localized:, locale:)` choca con el `locale` que el compilador
+    pasa (B0207), así que los textos se buscan en funciones fuera de la vista; `.frame(width: 40)` solo admite tokens o constantes `Double`
+    con nombre.
+24. **Faltan iconos en Kotlin**: el set tiene 100 glifos; `robot2` (el de Gemies en la app RN) no está y se usa `group`.
+25. **La versión de la app no se lee desde `.bloom`**: `APP_VERSION` es una copia que `scripts/check-version.sh` compara con `Package.bloom`.
 
 **Fuera del primer hito (necesarios después)**
 

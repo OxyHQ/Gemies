@@ -69,5 +69,9 @@
   "gemies.signedOut.message": "Your gemies and the catalogue come with your Oxy account.",
   "gemies.signedOut.action": "Sign in",
   "gemies.default": "Default",
-  "common.settings": "Settings"
+  "common.settings": "Settings",
+  "settings.groups.about": "About",
+  "settings.about.version": "Version",
+  "settings.about.website": "gemies.ai",
+  "settings.about.websiteDescription": "Open Gemies on the web"
 }

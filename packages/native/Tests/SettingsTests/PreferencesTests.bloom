@@ -34,3 +34,8 @@ test("the chosen language is the one the strings are written in") {
   #expect(prefs.locale == "es")
   #expect(generalSettingsTitle(prefs.locale) == "General")
 }
+
+test("About names the version and the web app") {
+  #expect(APP_VERSION.count > 0)
+  #expect(WEBSITE_URL.hasPrefix("https://"))
+}
