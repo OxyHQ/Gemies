@@ -400,6 +400,7 @@ function DemoThread({
   const silent = useSharedValue(0);
   const ambientPaused = voice.isActive && lead.id !== ALIA_GEMIE_ID;
   const wave = useAmbientWave({
+    synthesizeMotion: Platform.OS !== 'web',
     paused: ambientPaused,
     isGenerating: busy,
     isTTSPlaying: false,
@@ -521,6 +522,7 @@ function DemoThread({
       <GemieConversationFrame
         background={
           <AmbientField
+            ambientMotion={wave.mode === 'thinking' ? 'thinking' : 'idle'}
             waveAmplitude={wave.waveAmplitude}
             agentState={wave.agentState}
             intensity={wave.intensity}

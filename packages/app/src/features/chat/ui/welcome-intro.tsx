@@ -1,6 +1,6 @@
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { useColorScheme } from '@/shared/platform/useColorScheme';
-import { GemieAvatar, AmbientField, PARALLAX_DURATION, PARALLAX_EASE } from '@gemies/sdk';
+import { GemieAvatar, AmbientField } from '@gemies/sdk';
 import { Button } from '@oxy.so/bloom/button';
 import { useWindowBreakpoint } from '@oxy.so/bloom/hooks';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
@@ -257,14 +257,8 @@ export function WelcomeIntro({
       ? (event: PointerEvent) => {
           if (!stage.width || !stage.height) return;
           const { offsetX, offsetY } = event.nativeEvent;
-          pointerX.value = withTiming((offsetX / stage.width) * 2 - 1, {
-            duration: PARALLAX_DURATION,
-            easing: PARALLAX_EASE,
-          });
-          pointerY.value = withTiming((offsetY / stage.height) * 2 - 1, {
-            duration: PARALLAX_DURATION,
-            easing: PARALLAX_EASE,
-          });
+          pointerX.value = (offsetX / stage.width) * 2 - 1;
+          pointerY.value = (offsetY / stage.height) * 2 - 1;
         }
       : undefined;
 

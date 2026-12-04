@@ -27,6 +27,8 @@ export interface AmbientWaveVoice {
 export interface UseAmbientWaveOptions {
   /** Another route or the full-screen call is drawing its own field. */
   paused?: boolean;
+  /** Publish only real audio when the web field owns the decorative motion. */
+  synthesizeMotion?: boolean;
   /** Live voice-call amplitude + state (present only while a call is being set up / active). */
   voice?: AmbientWaveVoice;
   /** Whether TTS ("read aloud") is currently playing. */
@@ -69,17 +71,19 @@ export function useAmbientWave({
   ttsWaveAmplitude,
   isGenerating,
   paused = false,
+  synthesizeMotion = true,
 }: UseAmbientWaveOptions): UseAmbientWaveResult {
   const foreground = useAppForeground();
   const running = foreground && !paused;
   // Keep the resting level when nobody is drawing it, then resume from that value.
   const idleBreath = useSharedValue(0.04);
   useAnimatedReaction(
-    () => running,
+    () => running && synthesizeMotion,
     (visible, previous) => {
       if (visible === previous) return;
       if (!visible) {
         cancelAnimation(idleBreath);
+        if (!synthesizeMotion) idleBreath.value = 0;
         return;
       }
       idleBreath.value = withRepeat(
@@ -90,7 +94,7 @@ export function useAmbientWave({
         -1,
       );
     },
-    [running],
+    [running, synthesizeMotion],
   );
 
   // ── STT metering smoothing (floor 0.08, fast attack / slow decay, →0 on stop) ──
@@ -128,7 +132,7 @@ export function useAmbientWave({
   // ── Thinking/generating motion (text chat, no voice) — gentle oscillation ──
   const thinkingAmp = useSharedValue(0);
   useAnimatedReaction(
-    () => running && (isGenerating ?? false),
+    () => running && synthesizeMotion && (isGenerating ?? false),
     (generating, previous) => {
       if (generating === previous) return;
       if (generating) {
@@ -144,7 +148,7 @@ export function useAmbientWave({
         thinkingAmp.value = running ? withTiming(0, { duration: 300 }) : 0;
       }
     },
-    [running, isGenerating],
+    [running, isGenerating, synthesizeMotion],
   );
 
   // ── Combined amplitude — pure reads only (ticks on web) ──

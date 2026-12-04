@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { MessageSelectionHeader, useMessageSelection } from './thread/MessageSelection';
 import { MessageSelectionContext } from './thread/message-selection-context';
 import { useConversationActionApprovals } from '../runtime/action-approvals';
@@ -611,6 +612,7 @@ function GemieConversationView({
   const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
   const ambientPaused = !isFocused || inGemieCall;
   const wave = useAmbientWave({
+    synthesizeMotion: Platform.OS !== 'web',
     paused: ambientPaused,
     voice: voiceState
       ? {
@@ -631,6 +633,7 @@ function GemieConversationView({
     () => (
       <AmbientField
         layout={layout}
+        ambientMotion={wave.mode === 'thinking' ? 'thinking' : 'idle'}
         waveAmplitude={wave.waveAmplitude}
         agentState={wave.agentState}
         intensity={ambientIntensity}
@@ -639,7 +642,7 @@ function GemieConversationView({
         paused={ambientPaused}
       />
     ),
-    [layout, wave.waveAmplitude, wave.agentState, ambientIntensity, isDarkMode, ambientPaused],
+    [layout, wave.waveAmplitude, wave.agentState, wave.mode, ambientIntensity, isDarkMode, ambientPaused],
   );
 
   // ── The greeting of an empty chat ──
