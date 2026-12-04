@@ -117,6 +117,63 @@ cuando exista `.haptics(Bool)`: entonces basta `.haptics(prefs.haptics)` en la r
   (1,74 % con jank, p99 18 ms) eran de otra compilación.
 - No verificado: hápticos (no hay forma de observarlos), el Pixel con esta compilación, iOS.
 
+## Hito 4 (2026-12-05): lo reutilizable, la capa de datos y el chat
+
+Bloom `9653eaabf` (rama `claude/toolbar-rename`, commiteado: G3, `Concurrency`, `ForEach` en vistas Kotlin), compilado en
+`.android-build/bloom-toolchain/9653eaabf-target/release`. Rebanadas 1 y 2 del encargo; el resto (Gemies, Ajustes, Skills y
+Facturación, Activity con datos, horizontal) sigue por hacer.
+
+### Qué se puede reutilizar y qué no (evaluado)
+
+El «53k líneas del SDK» y los «35k de la app» son TypeScript. Lo que ya es `.bloom` es mucho menos: **1 017 líneas en
+`packages/sdk/bloom`**, ~1 360 en `packages/app/bloom` y `packages/app/src/features/*/ui/*.bloom` (los de las islas de React Native).
+Las interfaces del chat (burbujas, markdown, llamadas a herramientas, adjuntos con su aspecto) **son TSX, no `.bloom`**.
+
+| Módulo | Qué es | ¿Se importa tal cual? |
+|---|---|---|
+| SDK `ChatTimeline` | lógica pura: ventana de mensajes, saltos de día (`visitDateBreaks`), mensajes que llegan, índices | **Sí, por ruta.** Usado: `visitDateBreaks` |
+| SDK `MessageBubbleGroup` | `deliveredBubbleTexts` (corta una respuesta en burbujas por U+2029) y la vista del grupo | **Sí.** Usado: `deliveredBubbleTexts` |
+| SDK `ChatTranscript` | la etiqueta del día (píldora de cristal) | **Sí.** Usado |
+| SDK `ComposerSuggestions`, `WelcomeDeck` (`WelcomeHeading/Summary/Detail`), `GroupWelcome`, `ChatAttachments` (contacto, ubicación, encuesta), `Questions`, `GemieCallBody`, `ExchangePresentation` | trozos de vista pensados como islas dentro de pantallas de RN: reciben colores y cierres del anfitrión | **Se importan y compilan a Kotlin** (comprobado con `bloom build android --generate`); aún no usados: sus datos (sugerencias, preguntas, adjuntos) vienen de la capa de datos con sesión |
+| SDK `AliaSheet*`, `AliaLauncher`, `AliaCaption`, `AliaNativeControl` | la hoja de «Pregúntale a Alia» de RN | No: son de la superficie de RN. En esta rama aún llevan los nombres viejos (`Header`), así que `bloom-native emit` (carga todo el paquete) falla con `B0202 cannot find Header`; `bloom build android` solo carga lo que se importa y funciona |
+| app `GemiesService` | `GET /agents` y el cuerpo de un turno | Reescrito como `Api` (más modelos); su `sendGemiesTurn` delega en el transporte de Oxy de RN |
+| app `Notifications` (`NotificationsFeed`) | Activity de Mention, con `VirtualList` | No hace falta: Activity nativa ya está (hito 2) con la misma anatomía |
+| app `features/settings/ui/*.bloom` (General, Memoria, Personalización, Proactivo, Modelos locales), `connections/ui/Devices*.bloom` | filas de Ajustes que reciben datos por props | Sin evaluar a fondo: es la rebanada 4 |
+
+El paquete del SDK se llama `Gemies`, igual que esta app, y Bloom lo rechaza (`B0813 Gemies is also a package dependency`): aquí es
+`.package("GemiesSDK", path: "../sdk/bloom")` (la etiqueta es libre). La ruta `../sdk/bloom` es del mismo repositorio, así que se resuelve en
+cualquier worktree (a diferencia de la de oxy). **No se ha copiado nada.** Si más adelante la rama de integración (los renombres a «toolbar» del SDK, `a36faa403`…`8eca53ec2`)
+entra, el SDK de esta rama cambia con ella sin tocar nada aquí.
+
+### Capa de datos (`Sources/Api`, 9 pruebas)
+
+- Modelos `Codable` de lo público y lo autenticado: gemies (`GET /agents`), skills, planes (`/billing/plans`), conversación compartida (`/v1/shared/:token`),
+  conversaciones y mensajes, notificaciones. Escritos desde las rutas de `packages/api` y desde respuestas reales de los puntos públicos
+  (`https://api.gemies.ai/agents`, `/skills`, `/billing/plans`); campos opcionales y los desconocidos se ignoran. `content` de un mensaje es texto o lista de partes: `messageText`.
+- `GemiesAPI` (lecturas públicas con `HTTPClient`) y `AuthedAPI` (lecturas con sesión sobre una función `fetch` que da `Session`, con `authenticatedGet` de `OxyHost` y el `baseURL` de
+  `api.gemies.ai`); el módulo no sabe nada de Oxy y compila para la web y las pruebas.
+- `SSEParser` y `ChatStreamState`: leen el flujo de un turno (`id:` numerados, trozos cortados a mitad de línea, separador de burbujas U+2029, `[DONE]`, error tipado). Probados con un turno grabado
+  partido en trozos de 17 bytes. **Nada los llama**: ver el hueco 35.
+- Probado contra la API real (emulador con red): `gemies://shared/<43 caracteres>` hace `GET /v1/shared/<token>` y la API responde `404` (`{"error":"Shared conversation not found"}`); la
+  pantalla distingue el 404 («Este enlace ya no funciona») del fallo de red («No se pudo leer la conversación»; `shots/v5/04`, `05`). Un enlace compartido real no lo tengo (haría falta crearlo con una cuenta).
+
+### Chat (`ChatKit`, `ChatRows`, `Chat`)
+
+- `/chat/<id>` (`ChatScreen`): con sesión lee `GET /conversations/:id`; sin sesión, la tarjeta «Inicia sesión para leer tus conversaciones» (`shots/v5/07`). `gemies://shared/<token>` es la pantalla pública
+  de solo lectura. La pestaña Alia muestra el hilo si hay conversación y el saludo si no.
+- Hilo: `VirtualList` (virtualizado), abre en la línea más nueva (`scrollPosition`), etiquetas de día del SDK, respuestas cortadas en burbujas por `deliveredBubbleTexts`, esqueleto
+  de burbujas (nunca un spinner). Burbujas a mano: el backend Kotlin no tiene `MessageBubble` (hueco 34); el texto es plano, sin markdown.
+- Fixtures (`Fixtures/ChatSource.fixture.bloom`, 120 mensajes en tres días, `build-fixtures.sh`): `shots/v5/01-03` (el hilo abierto abajo, desplazado hasta la etiqueta «Dec 2, 2026», la ruta de conversación con Back
+  nativo). `check-fixtures-absent.sh`: el APK de release limpio, el de fixtures lo detecta.
+- **Enviar no está conectado** (hueco 35): el compositor lo dice («Las respuestas aún no están en la app nativa: necesitan una conexión en streaming») en vez de fingir.
+- Pruebas: `bloom test` 30 en verde (13 nuevas: API, SSE, modelo del chat). **Las filas del hilo (`chatRows`) no tienen prueba**: viven en `ChatRows`, que importa el SDK, y `bloom test` no puede cargar un módulo
+  que importa una dependencia por ruta (hueco 33); se vieron en el dispositivo con los fixtures.
+- Binario: release **1,76 MiB** (+0,03 MiB sobre la sesión), pureza en verde. Pixel: instalado con `adb install -r` (el de release, sin fixtures); **no abierto** (misma razón que antes). Capturas en el **emulador**.
+- Verificado a medias: `gemies://c/<id>` (la ruta de la web) **no** abre la conversación: los enlaces siguen el nombre del caso (`chat(id:)` es `/chat/<id>`), no el de la web (`/c/<id>`). Para que los App Links de gemies.ai
+  funcionen, los casos tendrían que llamarse `c`, `gemies`, `skills`, `subscribe`, `shared`: pendiente.
+- Cobertura de pantallas: de ~43 pantallas de la app RN (sin `_layout` ni pruebas), hay 6 nativas de verdad (Alia, Gemies solo el estado «sesión cerrada» y los datos sin cablear, Activity solo «sesión cerrada», Ajustes → General con Cuenta, Chat, Compartido): **~14 %**.
+  3 182 líneas de `.bloom` (hace un hito eran 2 050).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
@@ -494,6 +551,21 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
     con nombre.
 24. **Faltan iconos en Kotlin**: el set tiene 100 glifos; `robot2` (el de Gemies en la app RN) no está y se usa `group`.
 25. **La versión de la app no se lee desde `.bloom`**: `APP_VERSION` es una copia que `scripts/check-version.sh` compara con `Package.bloom`.
+
+33. **`bloom test` no carga un módulo que importa una dependencia por ruta**: `Cannot find module '../../../sdk/bloom/Sources/ChatTimeline/DateBreaks.bloom' from '…/.bloom/test/<pid>/Sources/ChatKit/ChatModel.bloom.ts'`
+    (el carril TypeScript escribe la ruta del import mal; el Android, la web de `bloom build android` y `bloom check` sí lo resuelven). Repro: un módulo que haga `import ChatTimeline` (SDK por `.package("X", path:)`)
+    y un `.tests` que dependa de él.
+34. **El backend Kotlin no dibuja**: `MessageBubble`, `TypingBubble`, `InlineMarkdown`, `Markdown`, `Skeleton`, `Badge`, `Chip`, `EmptyState`, `ChatEmptyState`, `AgentAvatar` (`kotlin-compose: the \`MessageBubble\` node is not supported by this backend yet`, uno por nodo;
+    repro: `MessageBubble("hi")` y `bloom-native emit --target kotlin-compose`). Sí dibuja `Composer(...).layout("chat")`, `VirtualList` (con `headerContent`, `footerContent`, `emptyState`, `onEndReached`, `scrollPosition`) y `Avatar`.
+35. **Sin streaming HTTP**: `HTTPClient` devuelve cuando el cuerpo está completo (`HttpExterns.kt`: `stream.use { it.readBytes() }` antes de volver; `HTTPReply` solo tiene `text`). La respuesta de un turno de chat
+    (`POST /v1/chat/completions`, `stream: true`) es SSE, así que no hay nada que leer «según llega»: el lector (`SSEParser`) está hecho y probado, la conexión no. Pedir la respuesta con `stream: false` sería un rodeo (no lo hago).
+    Repro mínima: cualquier endpoint SSE con `HTTPClient.get`: la llamada no vuelve hasta que el servidor cierra.
+36. **Kotlin: un `let` opcional asignado en el `init` no compila**: `final class S { public let id: String?; public init(id: String?) { self.id = id } }` emite `val id: String? = null` y `init { this.id = id }` →
+    `e: …/ChatStore.kt:40:10 'val' cannot be reassigned`. Rodeo sin truco: quitar el campo (no se usaba).
+37. **Un `VirtualList` dentro de un `VStack` de pantalla cuelga la app**: `IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints` (la pantalla ya es un desplazador).
+    El `VirtualList` tiene que ser la vista raíz de la pantalla, con lo de encima en `.headerContent`. Repro: `VStack { Text("t"); VirtualList(rows, { r in Text(r.item) }) }` como cuerpo de una pantalla de `NavigationStack`.
+38. **`bloom-native emit` carga todos los módulos de una dependencia por ruta; `bloom build android` solo los que se importan**: con el SDK de esta rama, el primero falla por `AliaSheetHeader` (`Header` ya no existe);
+    el segundo compila. Solo molesta si se usa `emit` suelto.
 
 **Fuera del primer hito (necesarios después)**
 
