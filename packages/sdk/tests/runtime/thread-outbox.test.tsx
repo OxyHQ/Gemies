@@ -315,10 +315,47 @@ it('queues confirmed media definitions in a group while keeping the reader’s p
   await finish(1, 'Done');
 });
 
-it('does not enqueue a malformed card or a card on Alia', async () => {
-  await open('one');
-  expect(thread.sendRichMessage({ type: 'location', latitude: 91, longitude: 0 })).toBe(false);
-  await open('one', false);
-  expect(thread.sendRichMessage({ type: 'location', latitude: 90, longitude: 0 })).toBe(false);
+it('rejects malformed cards in messaging and in Alia', async () => {
+  for (const queue of [true, false]) {
+    await open('one', queue);
+    expect(thread.sendRichMessage({ type: 'location', latitude: 91, longitude: 0 })).toBe(false);
+  }
   expect(world.requests).toHaveLength(0);
+});
+
+it('sends Alia a card with its quote and preserves her single active turn', async () => {
+  await open('one', false);
+  const location = { type: 'location' as const, latitude: 45, longitude: -71 };
+  await act(async () => {
+    expect(thread.sendRichMessage(location, { replyTo: question })).toBe(true);
+    expect(thread.sendRichMessage(location)).toBe(false);
+    expect(await thread.sendMessage('second turn')).toBe(false);
+  });
+  expect(world.requests).toHaveLength(1);
+  expect(world.requests[0].body).toMatchObject({
+    conversationId: 'one',
+    replyTo: { messageId: question.messageId, segmentIndex: 1 },
+  });
+  expect(world.requests[0].body.messages.at(-1)?.content).toEqual([location]);
+  expect(thread.sendRichMessage(location)).toBe(false);
+  await finish(0, 'I see it.');
+  expect(useGemieOutbox.getState().lanes.size).toBe(0);
+  await act(async () => {
+    expect(thread.sendRichMessage(location)).toBe(true);
+  });
+  await finish(1, 'Received again.');
+});
+
+it('creates a new Alia chat for the first card and sends it once after navigation', async () => {
+  await open(undefined, false);
+  const contact = { type: 'contact' as const, name: 'Example', email: 'user@example.com' };
+  await act(async () => {
+    expect(thread.sendRichMessage(contact)).toBe(true);
+  });
+  expect(host.openConversation).toHaveBeenCalledWith('created');
+  expect(world.requests).toHaveLength(0);
+  await open('created', false);
+  expect(world.requests).toHaveLength(1);
+  expect(world.requests[0].body.messages.at(-1)?.content).toEqual([contact]);
+  await finish(0, 'Done');
 });

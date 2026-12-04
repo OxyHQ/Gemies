@@ -117,6 +117,13 @@ function inFront(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
 
+// Read synchronously so two quick taps cannot both get ahead of the stream's loading render.
+const hasPendingCard = (key: string) =>
+  useGemieOutbox
+    .getState()
+    .lanes.get(key)
+    ?.some((turn) => turn.state !== 'failed') === true;
+
 export function useConversationThread({
   conversationId,
   replyLayout,
@@ -227,9 +234,9 @@ export function useConversationThread({
     recipient,
     ephemeral && !conversationId ? localThread : undefined,
   );
-  const outgoing = useGemieOutbox((state) =>
-    queueMessages ? (state.lanes.get(outboxKey) ?? NO_OUTGOING) : NO_OUTGOING,
-  );
+  // A card uses the same reliable delivery lane in either conversation. Only messaging
+  // conversations accept another turn before its predecessor has finished.
+  const outgoing = useGemieOutbox((state) => state.lanes.get(outboxKey) ?? NO_OUTGOING);
   const head = outgoing[0];
   const owner = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -375,7 +382,7 @@ export function useConversationThread({
       // was ever reached, and this guard ran on messages.length === 0, so the row
       // is provably empty. Undo it rather than leave a blank chat in the sidebar.
       // A failed delete still leaves the user whole — it only leaves the row.
-      if (queueMessages && useGemieOutbox.getState().lanes.get(outboxKey)?.length) {
+      if (useGemieOutbox.getState().lanes.get(outboxKey)?.length) {
         // Follow-ups were addressed to this conversation while its first request was out.
         // Keep its home and restore only the failed first turn to its own composer.
         useComposerDraftStore.getState().restoreFailed(
@@ -405,7 +412,6 @@ export function useConversationThread({
   }, [
     conversationId,
     pendingInitialMessage,
-    queueMessages,
     outboxKey,
     isLoading,
     messages.length,
@@ -418,7 +424,6 @@ export function useConversationThread({
   useEffect(() => {
     if (
       !head ||
-      !queueMessages ||
       isLoading ||
       conversationQueryLoading ||
       conversationQueryError ||
@@ -508,7 +513,6 @@ export function useConversationThread({
     agentId,
     user?.id,
     outgoing.length,
-    queueMessages,
     isLoading,
     conversationFetching,
     conversation,
@@ -537,7 +541,7 @@ export function useConversationThread({
       if (queueMessages) {
         return enqueueOutgoing(outboxKey, content, attachments, options);
       }
-      if (isLoading) return false;
+      if (isLoading || hasPendingCard(outboxKey)) return false;
       const draft = useComposerDraftStore.getState().address(conversationId ?? null);
 
       host.onTurnStart?.();
@@ -575,8 +579,9 @@ export function useConversationThread({
 
   const sendRichMessage = useCallback(
     (media: ChatMessageMedia, options?: SendOptions) => {
-      if (!queueMessages || !isChatMessageMedia(media)) return false;
+      if (!isChatMessageMedia(media)) return false;
       const destination = provisionalDestination.current;
+      if (!queueMessages && (isLoading || hasPendingCard(destination ?? outboxKey))) return false;
       return enqueueOutgoing(
         destination ?? outboxKey,
         '',
@@ -586,13 +591,17 @@ export function useConversationThread({
         media.type === 'poll' ? pollDefinition(media) : media,
       );
     },
-    [queueMessages, outboxKey, conversationId, ephemeral],
+    [queueMessages, isLoading, outboxKey, conversationId, ephemeral],
   );
 
   const startConversation = useStartConversation({ agentId });
   const createNewConversation = useCallback(
     (text: string, attachments?: GemieAttachment[], options?: SendOptions) => {
-      if (!queueMessages) return startConversation(text, { attachments, options });
+      if (!queueMessages) {
+        if (hasPendingCard(provisionalDestination.current ?? outboxKey))
+          return Promise.resolve(false);
+        return startConversation(text, { attachments, options });
+      }
       if (!text.trim() && !attachments?.length) return Promise.resolve(false);
       const destination = provisionalDestination.current;
       return Promise.resolve(
