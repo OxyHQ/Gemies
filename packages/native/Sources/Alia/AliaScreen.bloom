@@ -13,7 +13,6 @@ let ALIA_COLUMN = 640.0
 public struct AliaScreen: View {
   @State private var draft: String = ""
   @State private var needsSignIn: Bool = false
-  @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   let onSettings: () -> Void
 
@@ -23,7 +22,7 @@ public struct AliaScreen: View {
     if !Session.shared.signedIn { needsSignIn = true }
   }
 
-  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+  func signIn() { Task { await Session.shared.signIn() } }
 
   public var body: some View {
     let text = aliaText(prefs.locale)
@@ -59,7 +58,7 @@ public struct AliaScreen: View {
                   Icon(.lock).foregroundStyle(.muted)
                   Text(text.signInTitle).font(.headline).weight(.semibold)
                 }
-                Text(text.signInMessage).foregroundStyle(.muted)
+                Text(signInHint(prefs.locale, text.signInMessage)).foregroundStyle(.muted)
                 Button(text.signInAction).onPress { signIn() }
               }
               .padding(.lg)

@@ -13,12 +13,12 @@ let CAT_LINE_SHORT = 180.0
 /// Gemies, the middle tab: the catalogue of gemies. Without a session it says so, and shows no
 /// list: the skeleton is what a signed-in person sees while the first page loads.
 public struct CatalogScreen: View {
-  @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
+  private let session = Session.shared
   let onSettings: () -> Void
 
-  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+  func signIn() { Task { await Session.shared.signIn() } }
 
   public var body: some View {
     let text = catalogText(prefs.locale)
@@ -37,15 +37,15 @@ public struct CatalogScreen: View {
           .padding(.top, .lg)
           .padding(.bottom, .md)
           CatalogDebugBar()
-          if store.state == .signedOut {
+          if store.state == .signedOut && session.isSignedOut {
             CatalogMessage(
               icon: "group",
               title: text.signedOutTitle,
-              message: text.signedOutMessage,
+              message: signInHint(prefs.locale, text.signedOutMessage),
               action: text.signedOutAction,
               onAction: { signIn() },
             )
-          } else if store.state == .loading {
+          } else if store.state == .loading || (store.state == .signedOut && session.resolving) {
             CatalogSkeletonRows()
           } else if store.state == .empty || store.gemies.count == 0 {
             CatalogMessage(

@@ -2,9 +2,11 @@
 // The three tabs are native (Alia, Gemies, Activity) and so is Settings → General; every other
 // place opens its page on gemies.ai (docs/native-migration.md has the slices that replace them).
 
+import Account
 import Activity
 import Alia
 import Catalog
+import Session
 import Settings
 
 /// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens
@@ -62,6 +64,8 @@ public struct App: View {
     }
     // The person's accent and appearance are the theme of the whole app; the root view of `App`
     // is also what sets the system bars' icons for the scheme (`none` follows the device).
+    // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
+    .task { await Session.shared.start() }
     .colorPreset(prefs.colorPreset)
     .colorScope(prefs.colorScope)
   }

@@ -73,5 +73,15 @@
   "settings.groups.about": "Acerca de",
   "settings.about.version": "Versión",
   "settings.about.website": "gemies.ai",
-  "settings.about.websiteDescription": "Abrir Gemies en la web"
+  "settings.about.websiteDescription": "Abrir Gemies en la web",
+  "account.group": "Cuenta",
+  "account.resolving": "Comprobando tu cuenta…",
+  "account.signIn.title": "Inicia sesión con Oxy",
+  "account.signIn.description": "Usa el Oxy ID que ya tiene este dispositivo.",
+  "account.commonsMissing": "¿No tienes Commons? Descarga la app para iniciar sesión con tu Oxy ID.",
+  "account.signInFailed": "Algo ha ido mal. Inténtalo de nuevo.",
+  "account.signOut": "Cerrar sesión",
+  "account.signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo.",
+  "account.signedIn.fallback": "Sesión iniciada",
+  "account.signedIn.description": "Tu cuenta de Oxy"
 }

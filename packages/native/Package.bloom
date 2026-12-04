@@ -10,6 +10,12 @@ let package = Package(
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [
     .package("Bloom", from: "24.5.0"),
+    // The Oxy session, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore and
+    // OxyDeviceSession; `packages/core/bloom-android`: OxyHost). Bloom reads a path dependency relative
+    // to this directory, so the checkouts sit side by side: `OxyHQ/Gemies` and `OxyHQ/oxy`
+    // (docs/native-migration.md, "Sesión de Oxy": what that asks of another machine or CI).
+    .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
+    .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
   ],
   app: App(
     // The test id: it installs beside the React Native app (`ai.gemies.app`, and its `.dev`
@@ -50,9 +56,15 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["Activity", "Alia", "Catalog", "Settings"]),
-    // `Session`: whether the person is signed in. Never, until slice 3 of docs/native-migration.md.
-    .module("Session"),
+    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Catalog", "Session", "Settings"]),
+    // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
+    // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
+    // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
+    // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
+    // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
+    .module("Session", dependencies: ["OxyCore", "OxyHost"], nativeExclude: ["SessionBackend.bloom"]),
+    // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out).
+    .module("Account", dependencies: ["Session", "Settings"]),
     .module("AliaKit"),
     .module("Alia", dependencies: ["AliaKit", "Session", "Settings"]),
     .module("ActivityKit"),

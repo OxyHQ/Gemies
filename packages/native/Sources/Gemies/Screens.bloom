@@ -1,3 +1,4 @@
+import Account
 import Settings
 
 struct ScreenText {
@@ -59,14 +60,28 @@ struct ComingScreen: View {
   }
 }
 
-/// Settings → General in the app's navigation: the content from `Settings`, framed by the toolbar's
-/// title. A screen pushed over another draws Back itself, and the stack's predictive gesture goes
-/// with it, so the screen says nothing about going back but its name.
+/// Settings → General in the app's navigation: the Account section from `Account` above the settings
+/// from `Settings`, in the same column `GeneralSettings` draws, framed by the toolbar's title. A screen
+/// pushed over another draws Back itself, and the stack's predictive gesture goes with it, so the
+/// screen says nothing about going back but its name.
 struct GeneralSettingsScreen: View {
   private let prefs = Preferences.shared
 
   var body: some View {
     let text = screenText(prefs.locale)
-    GeneralSettings().title(generalSettingsTitle(prefs.locale)).backLabel(text.back)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(spacing: .lg) {
+          AccountSection()
+          GeneralSettingsSections()
+        }
+        .frame(maxWidth: "640")
+        .padding(.horizontal, .md)
+        .padding(.vertical, .lg)
+      }
+      .frame(width: .full)
+    }
+    .title(generalSettingsTitle(prefs.locale))
+    .backLabel(text.back)
   }
 }

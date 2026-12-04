@@ -1,15 +1,126 @@
-// Whether the person is signed in. Oxy's session arrives with slice 3 of docs/native-migration.md
-// (the ContentProvider `DEVICE_SESSION`/`IDENTITY` client); until then nobody is, and every screen that
-// needs an account says so instead of inventing data. There is deliberately no way to set it from here.
+// Whether the person is signed in, and who. One observable store, like `Preferences`: the screens read
+// it and call its three verbs; what answers them is `SessionBackend`, which is the Oxy session on Android
+// (`SessionBackend.native.bloom`, over `OxyNativeHost` of oxy's `OxyHost` package) and nobody anywhere
+// else (`SessionBackend.bloom`: the web page and the tests have no device session).
+//
+// The names are the ones of `AccountFlow` (OxyAccountUI: `phase`, `profile`, `pending`, `commonsMissing`,
+// `error`, `start()`, `signInWithOxy()`, `signOut()`), so the day OxyAccountUI can be imported beside
+// OxyCore (docs/native-migration.md, "Sesión de Oxy", G11 of oxy) this store hands its work to it.
+
+/// Where the session is. `resolving` is the cold boot, before anything is known: screens draw their
+/// skeleton, never a spinner.
+public enum SessionPhase: Equatable {
+  case resolving
+  case signedOut
+  case signedIn(String)
+}
+
+/// Who the signed-in account is, as `GET /users/me` says it.
+public struct SessionProfile: Equatable {
+  public let id: String
+  public let username: String?
+  /// The account's name when it has one; the screen falls back to the handle.
+  public let displayName: String?
+
+  public init(id: String, username: String?, displayName: String?) {
+    self.id = id
+    self.username = username
+    self.displayName = displayName
+  }
+}
+
+/// How "Sign in with Oxy" ended.
+public enum SignInOutcome: Equatable {
+  case done
+  /// Commons is not installed, holds no identity or refuses this app: not a failure, the person is told.
+  case commonsMissing
+  case failed
+}
 
 @Observable
 public final class Session {
   /// The app's one session.
   public static let shared = Session()
 
-  /// Always false until the session lands.
-  public private(set) var signedIn: Bool = false
+  public private(set) var phase: SessionPhase = .resolving
+  public private(set) var profile: SessionProfile? = none
+  /// A call is running: nothing else may be sent.
+  public private(set) var pending: Bool = false
+  /// The device has no way into "Sign in with Oxy".
+  public private(set) var commonsMissing: Bool = false
+  /// What went wrong, as a catalog key of the screen's one error line.
+  public private(set) var error: String? = none
 
-  /// The web page where a person signs in, which the app opens in the browser meanwhile.
-  public static let signInURL: String = "https://gemies.ai"
+  let backend = SessionBackend()
+
+  /// Someone is signed in.
+  public var signedIn: Bool {
+    if case .signedIn(_) = phase { return true }
+    return false
+  }
+
+  /// The boot has decided nobody is.
+  public var isSignedOut: Bool {
+    phase == .signedOut
+  }
+
+  public var resolving: Bool {
+    phase == .resolving
+  }
+
+  /// The cold boot: the account the device session names, or nobody. It never signs in by itself.
+  public func start() async {
+    if !resolving { return }
+    await settle(await backend.boot())
+  }
+
+  /// "Sign in with Oxy".
+  public func signIn() async {
+    if pending { return }
+    pending = true
+    error = none
+    commonsMissing = false
+    let outcome = await backend.signInWithOxy()
+    pending = false
+    switch outcome {
+    case .done:
+      await settle(await backend.boot())
+    case .commonsMissing:
+      commonsMissing = true
+    case .failed:
+      error = "account.signInFailed"
+    }
+  }
+
+  /// Signs the account out of the device. The screen changes once it has ended.
+  public func signOut() async {
+    if pending { return }
+    pending = true
+    error = none
+    let ended = await backend.signOut()
+    pending = false
+    if ended { await settle(await backend.boot()) } else { error = "account.signOutFailed" }
+  }
+
+  func settle(_ user: String?) async {
+    if let id = user {
+      phase = .signedIn(id)
+      profile = await backend.profile()
+    } else {
+      phase = .signedOut
+      profile = none
+    }
+  }
+}
+
+/// What a signed-out screen says under its title: the reason sign-in cannot work here when it
+/// cannot, else the screen's own line. Looked up outside the views (they cannot name `locale:`).
+public func signInHint(_ locale: String, _ own: String) -> String {
+  if Session.shared.commonsMissing {
+    return String(localized: "account.commonsMissing", locale: locale)
+  }
+  if Session.shared.error != none {
+    return String(localized: "account.signInFailed", locale: locale)
+  }
+  return own
 }

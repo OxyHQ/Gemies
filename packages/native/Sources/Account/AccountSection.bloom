@@ -1,0 +1,77 @@
+// Settings → Account: who is signed in, with the one row that signs in or out. The state is `Session`'s
+// (the Oxy session of the device); nothing is invented while it is unknown: the boot shows one muted row,
+// never a spinner. First-party: no scopes, consent or permission screens are asked of the person
+// (the Oxy apps sign in with the identity the device already holds).
+//
+// The strings are looked up outside the view (`accountText`): a view that names `locale:` itself
+// conflicts with the one the compiler passes, and the language that redraws them is the one read from
+// `Preferences`.
+
+import Session
+import Settings
+
+struct AccountText {
+  let group: String
+  let resolving: String
+  let signInTitle: String
+  let signInDescription: String
+  let signOut: String
+  let signedInFallback: String
+  let signedInDescription: String
+}
+
+func accountText(_ locale: String) -> AccountText {
+  AccountText(
+    group: String(localized: "account.group", locale: locale),
+    resolving: String(localized: "account.resolving", locale: locale),
+    signInTitle: String(localized: "account.signIn.title", locale: locale),
+    signInDescription: String(localized: "account.signIn.description", locale: locale),
+    signOut: String(localized: "account.signOut", locale: locale),
+    signedInFallback: String(localized: "account.signedIn.fallback", locale: locale),
+    signedInDescription: String(localized: "account.signedIn.description", locale: locale),
+  )
+}
+
+/// The error line's text for a key `Session` leaves in `error`.
+func accountError(_ key: String, _ locale: String) -> String {
+  if key == "account.signOutFailed" {
+    return String(localized: "account.signOutFailed", locale: locale)
+  }
+  return String(localized: "account.signInFailed", locale: locale)
+}
+
+/// A signed-in account's name as the row shows it: its own name, else its handle, else a plain word.
+func accountName(_ profile: SessionProfile?, _ fallback: String) -> String {
+  if let p = profile {
+    if let name = p.displayName { return name }
+    if let handle = p.username { return "@\(handle)" }
+  }
+  return fallback
+}
+
+public struct AccountSection: View {
+  private let session = Session.shared
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    let text = accountText(prefs.locale)
+    SettingsSection(text.group) {
+      GroupedSection {
+        if session.signedIn {
+          GroupedSectionItem(accountName(session.profile, text.signedInFallback))
+          .description(text.signedInDescription)
+          GroupedSectionItem(text.signOut).onPress { Task { await session.signOut() } }
+        } else if session.resolving {
+          GroupedSectionItem(text.resolving)
+        } else {
+          GroupedSectionItem(text.signInTitle)
+          .description(signInHint(prefs.locale, text.signInDescription))
+          .chevron(true)
+          .onPress { Task { await session.signIn() } }
+        }
+        if let key = session.error { GroupedSectionItem(accountError(key, prefs.locale)) }
+      }
+      .separator(.line)
+    }
+  }
+}

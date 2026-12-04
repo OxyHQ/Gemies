@@ -18,12 +18,12 @@ let ACT_STICKER = 72.0
 
 /// Activity, the third tab: what happened to you and your gemies. Without a session it says so.
 public struct ActivityScreen: View {
-  @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let store = ActivityStore.shared
+  private let session = Session.shared
   let onSettings: () -> Void
 
-  func signIn() { if let url = URL(string: Session.signInURL) { openURL(url) } }
+  func signIn() { Task { await Session.shared.signIn() } }
 
   public var body: some View {
     let text = activityText(prefs.locale)
@@ -38,11 +38,11 @@ public struct ActivityScreen: View {
           .padding(.top, .lg)
           .padding(.bottom, .sm)
           ActivityDebugBar()
-          if store.state == .signedOut {
+          if store.state == .signedOut && session.isSignedOut {
             ActivityMessage(
               icon: "lock",
               title: text.signedOutTitle,
-              message: text.signedOutMessage,
+              message: signInHint(prefs.locale, text.signedOutMessage),
               action: text.signedOutAction,
               onAction: { signIn() },
             )
@@ -53,7 +53,7 @@ public struct ActivityScreen: View {
               rows: store.rows,
               onTab: { id in store.setTab(id) },
             )
-            if store.state == .loading {
+            if store.state == .loading || (store.state == .signedOut && session.resolving) {
               ActivitySkeletonRows()
             } else if store.state == .empty || rowsFor(store.tab, store.rows).count == 0 {
               ActivityMessage(

@@ -73,5 +73,15 @@
   "settings.groups.about": "About",
   "settings.about.version": "Version",
   "settings.about.website": "gemies.ai",
-  "settings.about.websiteDescription": "Open Gemies on the web"
+  "settings.about.websiteDescription": "Open Gemies on the web",
+  "account.group": "Account",
+  "account.resolving": "Checking your account…",
+  "account.signIn.title": "Sign in with Oxy",
+  "account.signIn.description": "Use the Oxy ID this device already has.",
+  "account.commonsMissing": "Don't have Commons? Get the app to sign in with your Oxy ID.",
+  "account.signInFailed": "Something went wrong. Please try again.",
+  "account.signOut": "Sign Out",
+  "account.signOutFailed": "There was a problem signing you out. Please try again.",
+  "account.signedIn.fallback": "Signed in",
+  "account.signedIn.description": "Your Oxy account"
 }
