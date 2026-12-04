@@ -174,6 +174,101 @@ entra, el SDK de esta rama cambia con ella sin tocar nada aquí.
 - Cobertura de pantallas: de ~43 pantallas de la app RN (sin `_layout` ni pruebas), hay 6 nativas de verdad (Alia, Gemies solo el estado «sesión cerrada» y los datos sin cablear, Activity solo «sesión cerrada», Ajustes → General con Cuenta, Chat, Compartido): **~14 %**.
   3 182 líneas de `.bloom` (hace un hito eran 2 050).
 
+## Hito 5 (2026-12-05): Gemies y Ajustes, y el chat envía de verdad
+
+Bloom `b933e5965` (compilado en `.android-build/bloom-toolchain/b933e5965-target/release`; antes `46cc1c97b`). Ya
+hay: `Skeleton`, `Badge`, `Chip`, `EmptyState`, `ChatComposer`, `.haptics`, `HTTPClient.stream`, `MessageBubble`,
+`TypingBubble`, `Markdown` y `Bundle.main.version` en Kotlin. Se usan todos; lo hecho a mano antes se borró.
+
+### Pestaña Gemies (rebanada 3)
+
+- **La pestaña central abre el chat del gemie predeterminado** (el que la persona eligió en este dispositivo, o el primero que
+  creó: `defaultGemie`, la regla de `features/agents/model/default-gemie.ts` de la app RN; probada). Con él, una barra superior fija
+  (título = su nombre, botones redondos «explorar gemies» y Ajustes) sobre su hilo; sin sesión, o sin gemies propios, es el
+  catálogo público. La elección se guarda **en el dispositivo por cuenta** (`KeyValueStore`): la app RN la guarda en los datos de
+  app de Oxy, que la sesión nativa aún no alcanza.
+- **Catálogo** (`/agents`): `GET /agents` real, chips de categoría, búsqueda en la barra (cápsula que se despliega). **Página de un
+  gemie** (`/agents/<id>`): `GET /agents/:id` real; con sesión y siendo suyo, «Hacer mi predeterminado».
+- Los avatares son iniciales (`AgentAvatar` no se dibuja en Kotlin todavía) y los textos no usan `InlineMarkdown`.
+
+### Ajustes (rebanada 4)
+
+- Menú (`/settings`, y `/settings/<página>`): los grupos y páginas de la app RN (`SettingsNavigation.bloom` de RN, copiado porque
+  no está en un paquete), solo «General» sin sesión; barra superior del sistema (Back redondo, título, búsqueda que filtra). Una
+  página que la app nativa aún no dibuja dice «inicia sesión» o «aún no está en la app nativa» con «Abrir en gemies.ai»: **las
+  secciones con datos (Memoria, Personalización, Avisos, Dispositivos, Modelos locales…) no están hechas**: sus `.bloom` de RN
+  reciben datos por props de pantallas RN y la API autenticada no se ha podido probar sin cuenta.
+- La fila de **hápticos** vuelve, declarativa: `.haptics(prefs.haptics)` sobre toda la app. Sin Kotlin.
+- Búsqueda tipo HIG: cápsula entre el botón Atrás redondo y (al desplegarse) el de cerrar; la barra de tres zonas completa
+  (un botón redondo al final) solo existe donde hay una acción: el menú no tiene ninguna que no sea inventada.
+
+### Chat que envía (rebanada 1+2, ahora completa)
+
+- Enviar: el mensaje entra al hilo, se crea la conversación si no hay (`POST /conversations/new`), el turno va a
+  `POST /v1/chat/completions` con el bearer de la persona, `turnId` (también `Idempotency-Key`) **igual en cada reintento**,
+  `stream: true`, `replyLayout: "bubbles"`. La respuesta se lee con `HTTPClient.stream` + `SSEParser`, se pinta con
+  `Markdown(...).streaming()` (`TypingBubble` antes de la primera palabra), se corta en burbujas al terminar, y el botón de enviar es
+  «parar» mientras corre (cancelar cierra la conexión).
+- Fallos tipados (`TurnFailure`: el código de la API si lo da —`insufficient_credits`, `rate_limited`, `turn_interrupted`…—, si no
+  `network`, `unauthorized`), con «Reintentar» y «Descartar»; **nunca** una respuesta de relleno. Un 401 se contesta una vez con un
+  bearer nuevo. Sin sesión: «Inicia sesión».
+- Parar es local: la respuesta sigue en el servidor y está al recargar (no se llama a `/v1/chat/turns/:id/stop`).
+- **Probado** (emulador, `scripts/mock-chat-server.py` como API y una compilación de fixtures con sesión falsa, ver abajo): respuesta
+  de dos burbujas, Markdown (cabecera, lista, negrita, código), error antes del flujo (402 → «Te has quedado sin créditos»), error
+  dentro del flujo (`turn_interrupted`), conexión cortada (`network`), respuesta lenta parada por la persona (el servidor registra que
+  el cliente cerró la conexión), 401 (`unauthorized`) y reintento con el mismo `turnId` y el mismo id de mensaje (el log del servidor).
+  Capturas: `shots/v7/`.
+- **No probado**: ninguna respuesta de un modelo ni del servidor real (no hay sesión), el refresco real tras un 401, `alia.*` (eventos
+  con nombre: se ignoran, solo se lee texto), la reanudación de un flujo cortado (`GET /v1/chat/turns/:id/stream`), adjuntos, voz.
+- Dos aprendizajes de la API real: las lecturas con sesión de `OxyHost` (`authenticatedGet`) no admiten consulta y escapan el `?`
+  (`conversations?limit=20` llegaba como `conversations%3Flimit%3D20`); `Session.fetch` manda la consulta aparte y reintenta tras un 401.
+
+### Cómo se probó el flujo sin cuenta (y lo que no es limpio)
+
+Una compilación de **fixtures** cambia tres fuentes (`Fixtures/fixtures.list`): la URL de la API (`ApiBase`: `http://10.0.2.2:8787`), el
+respaldo de la sesión (`SessionBackend`: una persona «FIXTURE» con bearer `FIXTURE`) y el compositor (`ChatSource`:
+`draftAfterSend` pone un mensaje de prueba tras otro). Nada de eso está en el release (`check-fixtures-absent.sh`). Dos cosas no se
+pudieron hacer sin salirse del flujo oficial, y están como huecos:
+1. **Texto plano a `http://` no está permitido** por el manifiesto que genera Bloom y `App(...)` no tiene `usesCleartextTraffic` ni
+   `networkSecurityConfig`. Para esta prueba, **solo en una copia de trabajo y no en el repositorio**, se añadió
+   `android:usesCleartextTraffic="true"` al manifiesto generado y se reconstruyó con Gradle. Sin eso, la primera petición ni sale.
+2. **El campo del `ChatComposer` no recibe el foco al tocarlo** (emulador API 35): el teclado no sube, `uiautomator` ve un `EditText`
+   con `focused="false"` tras el toque, y `input text` no escribe nada. El campo de búsqueda de la barra superior, en la misma
+   pantalla, sí. Por eso el compositor de la compilación de fixtures se rellena solo (`draftAfterSend`) y se prueba el botón de enviar.
+   **Esto afecta al uso real**: hasta que se diagnostique en Bloom, escribir en el chat nativo puede no funcionar (no probado en el Pixel).
+
+### Web (DOM), `46cc1c97b`
+
+Pasa ya: `NavigationStack`, `.title`, `.backLabel`, `.task`, `.haptics`, `.topToolbar`, `KeyValueStore` (localStorage, sin
+`PreferenceStorage` en memoria), los catálogos de `Resources` (sin `WebCatalogs.bloom` ni script), el texto de Bloom sin
+`node_modules`. Se borró todo eso. **Sigue sin construirse la app entera** (`bloom build web --renderer dom --release`): 13 `EmptyState`,
+4 `.replacesBottomBar`, 3 `SkeletonGroup`, 2 `Skeleton`, 2 `Chip`, 2 `ChatComposer`, 2 `Card`, 2 `Avatar`, `Tabs`, `Badge`, `.footerContent`,
+`.dot`, `.axis`, `.alignment` y `.colorScope`/`.colorPreset` (B0960 uno a uno). La web sigue siendo `Settings/GeneralSettingsPage`,
+sin el tema de la persona. `bloom test` no registra `Resources/Localizable`: una clave se lee como su clave (hueco 39).
+
+### Otros cambios
+
+- **Rutas como las de la web** (`/c/<id>`, `/gemies`, `/agents[/<id>]`, `/notifications`, `/settings[/<página>]`, `/shared/<token>`,
+  `/skills`, `/subscribe`): `gemies://c/<id>` abre la conversación (comprobado en emulador).
+- **Horizontal**: el compositor de Bloom con `padding` y `frame(maxWidth:)` y centrado; la tarjeta de Alia ya no queda bajo el
+  compositor en 2400×1080 ni en 640 de alto (capturas `v6/08`, `09`).
+- **Versión**: `Bundle.main.version`; se borró `scripts/check-version.sh` y su paso de CI (hueco 25 cerrado).
+- **Gemies en el Pixel** (`ai.gemies.app.nativedev`, release sin fixtures, 1,84 MiB, pureza en verde, 39 pruebas): instalado y
+  abierto por mí, sin cierres en logcat. Alia, Gemies (catálogo real de api.gemies.ai), página de un gemie (`Craft`, real), menú de
+  Ajustes, General, Memoria (sin sesión), enlace compartido (404 real) y conversación sin sesión: `shots/v6/pixel-*.png`.
+
+### Huecos nuevos
+
+40. **`App(...)` no declara tráfico en texto plano ni configuración de seguridad de red**: no se puede apuntar una compilación de prueba
+    a un servidor local. Repro: `HTTPClient(...).get` a `http://10.0.2.2:8787` desde una app nativa: la petición no sale.
+41. **El campo del `ChatComposer` no coge el foco al tocarlo en Kotlin** (ver arriba).
+42. **`Icon(.store2)` y otros glifos de la lista de Bloom no existen en Kotlin** (`e: Unresolved reference 'store2'`; el conjunto de Kotlin tiene ~100). Se usó `.group`.
+43. **`.task` y `.onAppear` no se admiten donde la raíz del cuerpo es un `if`** (`B0431`), ni `.onAppear` en un `VirtualList`: hay que envolver la
+    vista en otra cuya raíz sea la que lleva la tarea.
+44. **Un cierre con dos parámetros como argumento con etiqueta no parsea** (`write: { path, body in … }` → `B0101 expected a line break, found ,`): se pasa una función con nombre.
+45. **Una propiedad guardada de tipo cierre llamada como función dentro de un método** solo se resuelve si el método no es genérico y
+    el nombre no choca con un método (`write(...)` con `self.write` falló hasta cambiar la declaración).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
@@ -550,14 +645,14 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
     pasa (B0207), así que los textos se buscan en funciones fuera de la vista; `.frame(width: 40)` solo admite tokens o constantes `Double`
     con nombre.
 24. **Faltan iconos en Kotlin**: el set tiene 100 glifos; `robot2` (el de Gemies en la app RN) no está y se usa `group`.
-25. **La versión de la app no se lee desde `.bloom`**: `APP_VERSION` es una copia que `scripts/check-version.sh` compara con `Package.bloom`.
+25. ~~La versión de la app no se lee desde `.bloom`~~: **cerrado** con `Bundle.main.version` (hito 5).
 
 33. **`bloom test` no carga un módulo que importa una dependencia por ruta**: `Cannot find module '../../../sdk/bloom/Sources/ChatTimeline/DateBreaks.bloom' from '…/.bloom/test/<pid>/Sources/ChatKit/ChatModel.bloom.ts'`
     (el carril TypeScript escribe la ruta del import mal; el Android, la web de `bloom build android` y `bloom check` sí lo resuelven). Repro: un módulo que haga `import ChatTimeline` (SDK por `.package("X", path:)`)
     y un `.tests` que dependa de él.
-34. **El backend Kotlin no dibuja**: `MessageBubble`, `TypingBubble`, `InlineMarkdown`, `Markdown`, `Skeleton`, `Badge`, `Chip`, `EmptyState`, `ChatEmptyState`, `AgentAvatar` (`kotlin-compose: the \`MessageBubble\` node is not supported by this backend yet`, uno por nodo;
+34. ~~**El backend Kotlin no dibuja**~~ (`MessageBubble`, `TypingBubble`, `Markdown`, `Skeleton`, `Badge`, `Chip`, `EmptyState` ya sí; faltan `InlineMarkdown` y `AgentAvatar`). Texto original: **El backend Kotlin no dibuja**: `MessageBubble`, `TypingBubble`, `InlineMarkdown`, `Markdown`, `Skeleton`, `Badge`, `Chip`, `EmptyState`, `ChatEmptyState`, `AgentAvatar` (`kotlin-compose: the \`MessageBubble\` node is not supported by this backend yet`, uno por nodo;
     repro: `MessageBubble("hi")` y `bloom-native emit --target kotlin-compose`). Sí dibuja `Composer(...).layout("chat")`, `VirtualList` (con `headerContent`, `footerContent`, `emptyState`, `onEndReached`, `scrollPosition`) y `Avatar`.
-35. **Sin streaming HTTP**: `HTTPClient` devuelve cuando el cuerpo está completo (`HttpExterns.kt`: `stream.use { it.readBytes() }` antes de volver; `HTTPReply` solo tiene `text`). La respuesta de un turno de chat
+35. ~~**Sin streaming HTTP**~~ (cerrado en Bloom `2d4a2adc9`; usado en el hito 5). Texto original: **Sin streaming HTTP**: `HTTPClient` devuelve cuando el cuerpo está completo (`HttpExterns.kt`: `stream.use { it.readBytes() }` antes de volver; `HTTPReply` solo tiene `text`). La respuesta de un turno de chat
     (`POST /v1/chat/completions`, `stream: true`) es SSE, así que no hay nada que leer «según llega»: el lector (`SSEParser`) está hecho y probado, la conexión no. Pedir la respuesta con `stream: false` sería un rodeo (no lo hago).
     Repro mínima: cualquier endpoint SSE con `HTTPClient.get`: la llamada no vuelve hasta que el servidor cierra.
 36. **Kotlin: un `let` opcional asignado en el `init` no compila**: `final class S { public let id: String?; public init(id: String?) { self.id = id } }` emite `val id: String? = null` y `init { this.id = id }` →
