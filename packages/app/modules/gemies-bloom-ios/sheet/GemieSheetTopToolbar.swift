@@ -1,13 +1,13 @@
-import AliaSheetHeaderActions
+import AliaSheetToolbarActions
 import BloomUI
 import Foundation
 import SwiftUI
 
-@MainActor @objc(GemieSheetHeader)
-public final class GemieSheetHeader: NSObject {
-  @objc public static func registerHeader() {
-    BloomIslands.register("AliaSheetHeader") { props, emit in
-      guard let actions = AliaSheetHeaderActions__island(props: props, emit: emit) else { return nil }
+@MainActor @objc(GemieSheetTopToolbar)
+public final class GemieSheetTopToolbar: NSObject {
+  @objc public static func registerTopToolbar() {
+    BloomIslands.register("AliaSheetTopToolbar") { props, emit in
+      guard let actions = AliaSheetToolbarActions__island(props: props, emit: emit) else { return nil }
       return AnyView(SheetToolbar(actions: actions))
     }
   }

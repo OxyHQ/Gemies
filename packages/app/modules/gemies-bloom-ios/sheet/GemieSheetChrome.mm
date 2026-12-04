@@ -8,7 +8,7 @@
 RCT_EXPORT_MODULE()
 + (BOOL)requiresMainQueueSetup { return YES; }
 - (NSDictionary *)constantsToExport {
-  [GemieSheetHeader registerHeader];
-  return @{@"headerVersion": @1};
+  [GemieSheetTopToolbar registerTopToolbar];
+  return @{@"topToolbarVersion": @1};
 }
 @end
