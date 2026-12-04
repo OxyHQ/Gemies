@@ -138,6 +138,7 @@ export interface GemieSystemCallAdapter {
     actions: {
       onEnd: () => void;
       onMute: (muted: boolean) => void;
+      onAudioRoute?: (speaker: boolean, canSwitch: boolean) => void;
     },
   ): GemieSystemCallHandle;
 }
@@ -147,12 +148,16 @@ export interface GemieSystemCallHandle {
   ready: Promise<void>;
   /** Play the outgoing tone on an OS-owned route. answer/end silence it. */
   playRingback?(): void;
+  /** Request the loudspeaker, or return to the system's personal listening route. */
+  setSpeaker?(enabled: boolean): void;
   answer(): void;
   setMuted(muted: boolean): void;
   end(): void;
 }
 
 export interface VoiceSessionProps {
+  /** Show an outbound Gemie call before a new thread is ready to receive its transcript. */
+  waitingForConversation?: boolean;
   /** A sheet can host the controls separately while the live room stays mounted above it. */
   onControlsChange?: (controls: ReactNode) => void;
   /** The person explicitly pressed End. A transport failure calls only onEnd. */

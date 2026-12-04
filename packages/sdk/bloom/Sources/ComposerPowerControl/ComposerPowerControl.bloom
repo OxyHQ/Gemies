@@ -1,0 +1,35 @@
+import Bloom
+
+/// The conversation owns its saved mode. Sliding only previews a choice until release.
+public struct ComposerPowerControl: View {
+  let labels: [String]
+  let selected: Int
+  let title: String
+  let onSelect: (Int) -> Void
+  @State private var choosing = false
+  @State private var pending = 0
+
+  var body: some View {
+    if !labels.isEmpty {
+      let current = min(max(selected, 0), labels.count - 1)
+      VStack(alignment: .leading, spacing: .none) {
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            Text(labels[current]).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
+            HStack {}.frame(width: "1", height: "14").background(.border).accessibilityHidden(true)
+            Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
+          }
+        )
+        .style(.plain).tint(.neutral).shape(.pill).size(.lg)
+        .label("\(title) \(labels[current])")
+        .onPress { pending = current; choosing = true }
+        KeyboardOverlay($choosing) {
+          PowerSelector($pending, labels, title, {
+            choosing = false
+            onSelect(pending)
+          })
+        }
+      }
+    }
+  }
+}

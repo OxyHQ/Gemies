@@ -29,8 +29,9 @@ export interface UseVoiceLauncherOptions {
    * will live in and returns its id, or `undefined` when it could not be made (the call then
    * does not open). Every call has a conversation, so its transcript has a home. The call opens
    * on the screen that shows that conversation: this one, or the one the host navigates to.
+   * A resolver that navigates should call beforeOpen(id) first and honour a cancelled attempt.
    */
-  resolveConversation?: () => Promise<string | undefined>;
+  resolveConversation?: (beforeOpen: (id: string) => boolean) => Promise<string | undefined>;
   /** Whose call it would be. A live call ends when the account, or the open conversation, changes. */
   accountId?: string | null;
   /** The agent the call talks to; omitted, Alia. */
@@ -61,6 +62,8 @@ export interface UseVoiceLauncherOptions {
 export interface VoiceLauncher {
   /** A call is open (or being opened). */
   isActive: boolean;
+  /** The dialling screen is visible while the new conversation is being created. */
+  isPreparing: boolean;
   /** What the call reports back; `null` until it is under way. */
   state: VoiceSessionState | null;
   /** Open a call, after the gate. Does nothing while one is open or the screen is not on show. */
@@ -97,6 +100,7 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     isFocused = true,
   } = options;
   const [isActive, setIsActive] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
   const [state, setState] = useState<VoiceSessionState | null>(null);
   const latest = useRef({
     canStartVoice,
@@ -125,7 +129,7 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     accountId: string | null;
     actorId: string;
   } | null>(null);
-  const creating = useRef(false);
+  const creating = useRef<AbortController | null>(null);
   const ringback = useRef<(() => void) | null>(null);
   const awaitingRingback = useRef(false);
   const playRingback = useCallback(() => {
@@ -155,11 +159,15 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
   }, [conversationId, accountId, agentId, actorId, deferRingbackUntilAudioActive, playRingback]);
 
   const end = useCallback(() => {
+    const wasOpen = openedIn.current !== null;
+    creating.current?.abort();
+    creating.current = null;
+    setIsPreparing(false);
     stopRingback();
     openedIn.current = null;
     setIsActive(false);
     setState(null);
-    latest.current.onCallEnded?.();
+    if (wasOpen) latest.current.onCallEnded?.();
   }, [stopRingback]);
 
   const start = useCallback(async () => {
@@ -178,15 +186,38 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
       open();
       return;
     }
-    // A new conversation opens the call on whichever screen the host navigates to.
-    creating.current = true;
+    const attempt = new AbortController();
+    creating.current = attempt;
+    setIsPreparing(isGemieCall(agentId));
+    let handedOff = false;
+    const beforeOpen = (id: string) => {
+      if (attempt.signal.aborted) return false;
+      if (!handedOff) {
+        handedOff = true;
+        useVoiceCallRequests.getState().ask(id, accountId, actorId);
+      }
+      return true;
+    };
     try {
-      const home = await latest.current.resolveConversation?.();
-      if (home !== undefined) useVoiceCallRequests.getState().ask(home, accountId, actorId);
+      const home = await latest.current.resolveConversation?.(beforeOpen);
+      if (home !== undefined && !handedOff) beforeOpen(home);
     } finally {
-      creating.current = false;
+      if (creating.current === attempt) {
+        creating.current = null;
+        setIsPreparing(false);
+      }
     }
-  }, [isActive, isFocused, conversationId, accountId, actorId, notify, open]);
+  }, [isActive, isFocused, conversationId, accountId, agentId, actorId, notify, open]);
+
+  // A request already handed to the destination survives the screen change. A pending one
+  // belongs to the original account and screen, including while the server creates its thread.
+  useEffect(() => {
+    setIsPreparing(false);
+    return () => {
+      creating.current?.abort();
+      creating.current = null;
+    };
+  }, [accountId, actorId, conversationId, isFocused]);
 
   const request = useVoiceCallRequests((store) => store.request);
   useEffect(() => {
@@ -212,6 +243,7 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
 
   const sessionProps = useMemo<VoiceSessionProps>(
     () => ({
+      ...(isPreparing && !isActive ? { waitingForConversation: true } : {}),
       ...(apiUrl === undefined ? {} : { apiUrl }),
       ...(conversationId === undefined ? {} : { conversationId }),
       ...(agentId === undefined ? {} : { agentId }),
@@ -226,6 +258,8 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     }),
     [
       apiUrl,
+      isActive,
+      isPreparing,
       conversationId,
       agentId,
       locale,
@@ -238,5 +272,5 @@ export function useVoiceLauncher(options: UseVoiceLauncherOptions = {}): VoiceLa
     ],
   );
 
-  return { isActive, state, start, end, sessionProps };
+  return { isActive, isPreparing, state, start, end, sessionProps };
 }

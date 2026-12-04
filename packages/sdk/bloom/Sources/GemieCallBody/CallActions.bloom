@@ -2,7 +2,8 @@
 struct CallActions: View {
   let answered: Bool
   let muted: Bool
-  let outputMuted: Bool
+  let audioSelected: Bool
+  let audioEnabled: Bool
   let audioCaption: String
   let audioLabel: String
   let endLabel: String
@@ -15,13 +16,13 @@ struct CallActions: View {
   var body: some View {
     HStack(alignment: .top, spacing: .lg) {
       VStack(alignment: .center, spacing: "6") {
-        Button(Icon(outputMuted ? .volumeMute : .volumeUp).size("31"))
+        Button(Icon(.volumeUp).size("31"))
           .style(.plain).tint(.neutral)
-          .pressed(outputMuted).label(audioLabel)
+          .pressed(audioSelected).label(audioLabel)
           .frame(width: "76", height: "76")
-          .background(outputMuted ? "foreground" : "card").corner(.full)
-          .foreground(outputMuted ? "background" : "foreground")
-          .disabled(!answered).onPress { onOutput() }
+          .background(audioSelected ? "foreground" : "card").corner(.full)
+          .foreground(audioSelected ? "background" : "foreground")
+          .disabled(!audioEnabled).onPress { onOutput() }
         Text(audioCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()
       VStack(alignment: .center, spacing: "6") {

@@ -121,6 +121,15 @@ vi.mock('@oxy.so/bloom/button', () => ({
     return React.createElement('Button', props);
   },
 }));
+vi.mock('@oxy.so/bloom/blur', () => ({
+  ScreenUnderlay: ({
+    content,
+    children,
+  }: {
+    content: React.ReactNode;
+    children: React.ReactNode;
+  }) => React.createElement(React.Fragment, null, content, children),
+}));
 vi.mock('@oxy.so/bloom/ai-chat', () => ({
   AiChatContainer: ({
     composer,
@@ -385,7 +394,7 @@ it('opens an existing group without greeting or suggesting a first turn during h
 
   world.detail = { value: { ...group, messages: [message] }, isLoading: false };
   update(props);
-  expect(thread()?.conversationLoading).toBe(true);
+  expect(thread()).toMatchObject({ conversationLoading: false, messages: [message] });
   expect(composer().suggestions.completions).toHaveLength(0);
   world.messages = [message];
   update(props);
@@ -494,6 +503,7 @@ describe('a call replaces dictation', () => {
       ],
     });
     expect(chrome.mock.lastCall?.[0].startVoice).toBeUndefined();
+    expect(composer().expandOnFocus).toBe(false);
     expect(composer().layout).toBe('chat');
     expect(composer().emptyAction).toBeUndefined();
   });
@@ -831,6 +841,13 @@ describe('sending', () => {
 describe('the power level', () => {
   const onModelChange = vi.fn();
 
+  it('keeps sheets and explicit bubble hosts compact', () => {
+    mount({ layout: 'sheet' });
+    expect(composer().expandOnFocus).toBe(false);
+    update({ bubbles: true });
+    expect(composer().expandOnFocus).toBe(false);
+  });
+
   it('offers the selector to a paid Alia account when the host can save its choice', () => {
     mount({ model: 'pro', canSelectPowerLevel: true });
     expect(composer().modes).toBeUndefined();
@@ -838,6 +855,7 @@ describe('the power level', () => {
     update({ model: 'pro', onModelChange, canSelectPowerLevel: true });
     expect(composer().modes).toEqual([{ id: 'auto' }]);
     expect(composer().mode).toBe('pro');
+    expect(composer().expandOnFocus).toBe(true);
     composer().onModeChange('ultra');
     expect(onModelChange).toHaveBeenCalledWith('ultra');
     update({ model: 'instant', onModelChange, canSelectPowerLevel: true });
@@ -846,6 +864,7 @@ describe('the power level', () => {
 
   it('keeps a regular Gemie on Auto even with the Alia entitlement', () => {
     mount({ agent: { id: 'pepe' }, model: 'pro', onModelChange, canSelectPowerLevel: true });
+    expect(composer().expandOnFocus).toBe(false);
     expect(composer().modes).toBeUndefined();
     expect(composer().onModeChange).toBeUndefined();
   });
@@ -860,6 +879,7 @@ describe('the power level', () => {
     expect(composer().modes).toBeUndefined();
     expect(composer().onModeChange).toBeUndefined();
     expect(composer().mode).not.toBe('ultra');
+    expect(composer().expandOnFocus).toBe(true);
   });
 });
 

@@ -70,12 +70,12 @@ let renderer: ReactTestRenderer | undefined;
 let rerender: () => Promise<void>;
 /** The store the tree reads: the signed-in account's. A switch opens another one. */
 let store: Store;
-function mount(probe: () => void) {
+function mount(probe: () => void, accountStore = new Store()) {
   function Probe() {
     probe();
     return null;
   }
-  store = new Store();
+  store = accountStore;
   const tree = () => (
     <DataProvider store={store}>
       <GemieRuntimeProvider apiUrl="http://api.test" offline={offline}>
@@ -203,6 +203,26 @@ const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
+
+it('reopens a retained list without reading the offline message archive', async () => {
+  server.respond = () => page('online');
+  let rows: readonly string[] = [];
+  const probe = () => {
+    rows = useConversations().conversations.map((row) => row.id);
+  };
+  await mount(probe);
+  await settle();
+  expect(rows).toEqual(['online']);
+  await act(async () => renderer?.unmount());
+  const readArchive = vi.spyOn(offline, 'getItem');
+  try {
+    await mount(probe, store);
+    expect(rows).toEqual(['online']);
+    expect(readArchive).not.toHaveBeenCalled();
+  } finally {
+    readArchive.mockRestore();
+  }
+});
 
 /** Signs another account in: Services closes the account's store and opens the next one's. */
 async function switchAccount() {

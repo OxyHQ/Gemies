@@ -81,11 +81,12 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let renderer: ReactTestRenderer | undefined;
 let draft: string;
 
-function Host() {
+function Host({ expandOnFocus }: { expandOnFocus?: boolean }) {
   const [value, setValue] = React.useState('Hola');
   draft = value;
   return (
     <ConversationInput
+      expandOnFocus={expandOnFocus}
       value={value}
       onValueChange={setValue}
       onSubmit={() => undefined}
@@ -111,6 +112,17 @@ afterEach(() => {
 });
 
 describe('ConversationInput dictation', () => {
+  it('forwards focus expansion independently of voice and manual power controls', async () => {
+    await act(async () => {
+      renderer = create(<Host expandOnFocus />);
+    });
+    expect(panel.props).toMatchObject({ expandOnFocus: true, permissions: [], voiceState: 'idle' });
+    await act(async () => {
+      renderer?.update(<Host />);
+    });
+    expect(panel.props?.expandOnFocus).toBeUndefined();
+    expect(panel.props?.voiceState).toBe('idle');
+  });
   it('records, then appends the transcription to the draft', async () => {
     const fetchMock = vi.fn(
       async (_url: string) => new Response(JSON.stringify({ text: 'qué tal' })),

@@ -91,6 +91,15 @@ vi.mock('@oxy.so/bloom/button', () => ({
     { Group: ({ children }: { children?: React.ReactNode }) => children },
   ),
 }));
+vi.mock('@oxy.so/bloom/blur', () => ({
+  ScreenUnderlay: ({
+    content,
+    children,
+  }: {
+    content: React.ReactNode;
+    children: React.ReactNode;
+  }) => React.createElement(React.Fragment, null, content, children),
+}));
 vi.mock('@oxy.so/bloom/ai-chat', () => ({
   AiChatContainer: ({
     actions,

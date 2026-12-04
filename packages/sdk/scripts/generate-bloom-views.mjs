@@ -4,6 +4,11 @@ import { buildBloomViews } from '../../../scripts/build-bloom-views.mjs';
 // loaded separately. This also tree-shakes the codecs used only by the Android bridge.
 const entries = [
   [
+    'ComposerPowerControl',
+    'ComposerPowerControl/ComposerPowerControl',
+    'components/ComposerPowerDOM',
+  ],
+  [
     'AliaLauncher, aliaLauncherTitle, aliaLauncherHint, aliaCaptionInset, aliaHandoffWidth, aliaPhraseLimit',
     'AliaLauncher/AliaLauncher',
     'components/AliaLauncherView',

@@ -9,6 +9,7 @@ let package = Package(
     .module("AliaSheetPresentation"),
     .module("AliaSheetHeader"),
     .module("AliaSheetHeaderActions"),
+    .module("ComposerPowerControl", native: .island),
     .module("ComposerSuggestions", native: .island),
     .module("WelcomeDeck"),
     .module("GroupWelcome"),

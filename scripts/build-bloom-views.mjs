@@ -3,15 +3,17 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Bundle a single public Bloom DOM view. Share its runtime and keep only the glyphs it draws. */
+/** Bundle one source file’s public Bloom views. Share its runtime and keep only the glyphs it draws. */
 export async function buildBloomViews(script, entries) {
   const entry = fileURLToPath(script);
   const root = fileURLToPath(new URL('../bloom/', script));
   const sources = fileURLToPath(new URL('../bloom/Sources/', script));
   process.chdir(root);
-  for (const [name, source, destination, reactExports = true, renderer = 'dom'] of entries) {
+  for (const [exports, source, destination, reactExports = true, renderer = 'dom'] of entries) {
+    const names = Array.isArray(exports) ? exports.join(', ') : exports;
     const output = new URL(`../src/${destination}.generated.js`, script);
     const build = await Bun.build({
+      external: ['react', 'react/jsx-runtime'],
       entrypoints: [entry],
       target: 'browser',
       plugins: [
@@ -19,7 +21,10 @@ export async function buildBloomViews(script, entries) {
           name: 'gemies-bloom',
           setup(builder) {
             builder.onResolve(
-              { filter: /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core|motion)$/ },
+              {
+                filter:
+                  /^@oxy\.so\/bloom-language\/(?:dom(?:\/react)?|core|motion|inputs|toolbar-group)$/,
+              },
               ({ path }) => ({ path, external: true }),
             );
             builder.onResolve({ filter: /^@oxy\.so\/bloom\/icons\// }, ({ path }) => ({
@@ -34,7 +39,7 @@ export async function buildBloomViews(script, entries) {
               },
             );
             builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
-              contents: `export { ${name} } from "../bloom/Sources/${source}.bloom";`,
+              contents: `export { ${names} } from "../bloom/Sources/${source}.bloom";`,
               loader: 'js',
             }));
             builder.onLoad({ filter: /\.bloom$/ }, async ({ path }) => ({

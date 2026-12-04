@@ -425,7 +425,7 @@ function GemieConversationView({
   isDarkMode,
   layout = 'screen',
   isFocused = true,
-  bottomInset = 0,
+  bottomInset,
   addMenu,
   composerStatus,
   onSignInRequired,
@@ -657,7 +657,8 @@ function GemieConversationView({
     isLoading,
   );
   const { state: voiceState } = voice;
-  const inVoice = VoiceCall !== null && voice.enabled && voice.isActive;
+  const inVoice =
+    VoiceCall !== null && voice.enabled && (voice.isActive || voice.launcher.isPreparing);
   const inGemieCall = inVoice && group === undefined && isGemieCall(agentId) && !leadPending;
   const separateVoice = presentContent !== undefined && !inGemieCall;
   const [liveControls, setLiveControls] = useState<ReactNode>(null);
@@ -988,6 +989,7 @@ function GemieConversationView({
           // aborted rather than landing here.
           key={composer.address.account ?? ''}
           layout={usesBubbles ? 'chat' : 'pill'}
+          expandOnFocus={personalAlia && layout === 'screen' && !usesBubbles}
           richMessageScope={conversationId ?? agentId}
           onSendRichMessage={editing ? undefined : composer.submitRichMessage}
           apiUrl={runtime.apiUrl}
@@ -1055,7 +1057,9 @@ function GemieConversationView({
           onError={onError}
         />
       ) : null}
-      {bottomInset > 0 ? <KeyboardSafeAreaFloor inset={bottomInset} /> : null}
+      {layout === 'sheet' && bottomInset !== undefined && bottomInset > 0 ? (
+        <KeyboardSafeAreaFloor inset={bottomInset} />
+      ) : null}
     </>
   );
 
@@ -1097,6 +1101,8 @@ function GemieConversationView({
               )
             }
             composer={composerNode}
+            composerKeyboard={layout === 'screen' ? 'follow' : 'host'}
+            composerBottomInset={bottomInset}
             composerScrimExtent={usesBubbles ? 'edge' : undefined}
             // The thread scrolls behind the header and composer, which fade in over it.
             floatingChrome

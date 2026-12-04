@@ -1,3 +1,4 @@
+import { ScreenUnderlay } from '@oxy.so/bloom/blur';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CallPane } from './voice/CallPresentation';
@@ -23,28 +24,22 @@ export function GemieConversationFrame({
     <View style={styles.frame}>
       <CallBackdropContext.Provider value={setCallBackdrop}>
         <CallPane>
-          {backdrop == null ? null : (
-            <View
-              aria-hidden
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              pointerEvents="none"
-              style={styles.background}
-              testID={callBackdrop == null ? undefined : 'gemie-minimised-call-backdrop'}
-            >
-              {backdrop}
-            </View>
-          )}
-          <InertWhen inert={reading}>
-            <View
-              testID="gemie-conversation-foreground"
-              pointerEvents={reading ? 'none' : undefined}
-              style={[styles.frame, reading && styles.hidden]}
-            >
-              {children}
-            </View>
-          </InertWhen>
-          {reading ? <View style={styles.readOnly}>{readOnlyContent}</View> : null}
+          <ScreenUnderlay
+            content={backdrop}
+            style={styles.background}
+            testID={callBackdrop == null ? undefined : 'gemie-minimised-call-backdrop'}
+          >
+            <InertWhen inert={reading}>
+              <View
+                testID="gemie-conversation-foreground"
+                pointerEvents={reading ? 'none' : undefined}
+                style={[styles.frame, reading && styles.hidden]}
+              >
+                {children}
+              </View>
+            </InertWhen>
+            {reading ? <View style={styles.readOnly}>{readOnlyContent}</View> : null}
+          </ScreenUnderlay>
         </CallPane>
       </CallBackdropContext.Provider>
     </View>

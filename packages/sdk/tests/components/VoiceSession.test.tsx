@@ -43,6 +43,7 @@ vi.mock('@oxy.so/bloom/toast', () => ({
 vi.mock('../../src/components/voice/GemieCallScreen', () => ({ GemieCallScreen: () => null }));
 vi.mock('../../src/components/voice/VoiceControls', () => ({ VoiceControls: () => null }));
 
+import { GemieCallScreen } from '../../src/components/voice/GemieCallScreen';
 import { VoiceSession } from '../../src/components/voice/VoiceSession';
 import { VOICE_ERROR_MESSAGES } from '../../src/lib/speech-messages';
 import { GemieChatLabelsProvider, DEFAULT_LABELS } from '../../src/lib/labels';
@@ -64,6 +65,18 @@ describe('VoiceSession', () => {
   beforeEach(() => {
     room.state = {};
     room.connect.mockClear();
+  });
+
+  it('keeps the microphone and transport idle until the new conversation is ready', () => {
+    const props = { onStateChange: vi.fn(), onEnd: vi.fn() };
+    let renderer!: ReturnType<typeof TestRenderer.create>;
+    act(() => {
+      renderer = TestRenderer.create(<VoiceSession {...props} waitingForConversation />);
+    });
+    expect(room.connect).not.toHaveBeenCalled();
+    act(() => renderer.update(<VoiceSession {...props} conversationId="created" />));
+    expect(room.connect).toHaveBeenCalledOnce();
+    act(() => renderer.unmount());
   });
 
   it('dials once it is mounted', () => {
@@ -194,6 +207,7 @@ describe('native outgoing Gemie calls', () => {
       ready: Promise.withResolvers<void>(),
       answer: vi.fn(),
       setMuted: vi.fn(),
+      setSpeaker: vi.fn(),
       end: vi.fn(),
     };
     const open = vi.fn<GemieSystemCallAdapter['open']>(() => ({
@@ -222,6 +236,28 @@ describe('native outgoing Gemie calls', () => {
     room.state = {};
     room.connect.mockClear();
     room.setMuted.mockClear();
+  });
+
+  it('displays the route confirmed by the OS and keeps playback and microphone mute independent', async () => {
+    const { open, props, handle } = prepare();
+    const toggleOutputMuted = vi.fn();
+    room.state = { toggleOutputMuted };
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<VoiceSession {...props} />);
+    });
+    const controls = () => renderer.root.findByType(GemieCallScreen).props.speakerRoute!;
+    expect(controls()).toMatchObject({ speaker: false, canSwitch: false });
+    const actions = open.mock.calls[0]![1];
+    act(() => actions.onAudioRoute?.(false, true));
+    act(() => controls().setSpeaker(true));
+    expect(handle.setSpeaker).toHaveBeenCalledExactlyOnceWith(true);
+    expect(controls().speaker).toBe(false);
+    act(() => actions.onAudioRoute?.(true, true));
+    expect(controls().speaker).toBe(true);
+    expect(toggleOutputMuted).not.toHaveBeenCalled();
+    expect(room.setMuted).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
   });
 
   it('opens just one OS call when React replays effects at mount', async () => {

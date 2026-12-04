@@ -11,6 +11,7 @@ import {
 import { Keyboard, View, type TextInputKeyPressEvent } from 'react-native';
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
 import { Composer } from '@oxy.so/bloom/composer';
+import { getComposerPowerControl } from './composer-power-control';
 import type {
   ComposerPanelAddMenuGroup,
   ComposerPanelAttachment,
@@ -105,6 +106,8 @@ export interface ConversationInputQuestions {
 export interface ConversationInputProps<T extends GemieSuggestion = GemieSuggestion> {
   /** Alia's prompt pill or the messaging bar used in direct and group Gemie chats. */
   layout?: 'pill' | 'chat';
+  /** Expand Alia’s prompt while its editor is focused. */
+  expandOnFocus?: boolean;
   replyTo?: MessageReply;
   onCancelReply?: () => void;
   value: string;
@@ -121,7 +124,7 @@ export interface ConversationInputProps<T extends GemieSuggestion = GemieSuggest
   placeholder?: string;
   /** Accessible name of the text field when its visible prompt is abbreviated. */
   inputLabel?: string;
-  /** The mode selector (the power levels). Omit to hide it. */
+  /** Available power levels for Alia's composer. Omit when the account uses Auto. */
   modes?: readonly ComposerPanelPermissionOption[];
   mode?: string;
   onModeChange?: (mode: string) => void;
@@ -186,6 +189,7 @@ export interface ConversationInputProps<T extends GemieSuggestion = GemieSuggest
 
 function ConversationInputBody<T extends GemieSuggestion>({
   layout = 'pill',
+  expandOnFocus,
   replyTo,
   onCancelReply,
   value,
@@ -496,9 +500,20 @@ function ConversationInputBody<T extends GemieSuggestion>({
     ),
     [phase],
   );
+  const PowerControl =
+    layout === 'pill' && modes?.length && onModeChange ? getComposerPowerControl() : null;
+  const powerLabels = useMemo(() => modes?.map((option) => option.label) ?? [], [modes]);
+  const selectPower = useCallback(
+    (index: number) => {
+      const option = modes?.[index];
+      if (option) onModeChange?.(option.id);
+    },
+    [modes, onModeChange],
+  );
   const pill = (
     <Composer
       layout={layout}
+      expandOnFocus={expandOnFocus}
       renderEmojiPicker={layout === 'chat' ? renderEmojiPicker : undefined}
       renderChatSurface={layout === 'chat' ? renderChatSurface : undefined}
       replyPreview={layout === 'chat' ? replyBanner : undefined}
@@ -520,6 +535,19 @@ function ConversationInputBody<T extends GemieSuggestion>({
       compactPlaceholder={layout === 'chat' ? placeholder : undefined}
       addMenu={shareMenu}
       onAddMenuSelect={canShare ? selectCommand : onAddMenuSelect}
+      modeControl={
+        PowerControl && modes ? (
+          <PowerControl
+            title={labels.t('composer.thinkingLevel')}
+            labels={powerLabels}
+            selected={Math.max(
+              0,
+              modes.findIndex((option) => option.id === mode),
+            )}
+            onSelect={selectPower}
+          />
+        ) : undefined
+      }
       permissions={modes ?? NO_MODES}
       permission={mode}
       onPermissionChange={onModeChange}

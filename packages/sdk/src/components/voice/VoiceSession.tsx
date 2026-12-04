@@ -9,7 +9,7 @@
  * surface that offers a call gets this one, so they cannot disagree.
  */
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVoiceRoom } from '../../hooks/useVoiceRoom';
 import { toastNotice } from '../../hooks/useVoiceLauncher';
 import { useAudioLevelMonitor } from '../../hooks/useAudioLevelMonitor';
@@ -23,6 +23,7 @@ import type { GemieSystemCallHandle, VoiceSessionProps } from '../../types';
 export function VoiceSession({
   apiUrl,
   conversationId,
+  waitingForConversation = false,
   agentId,
   participant: requestedParticipant,
   systemCalls,
@@ -42,6 +43,15 @@ export function VoiceSession({
     isGemieCall(agentId) && requestedParticipant?.id === agentId ? requestedParticipant : undefined;
   const systemHandle = useRef<GemieSystemCallHandle | null>(null);
   const systemMuted = useRef(false);
+  const [audioRoute, setAudioRoute] = useState({ speaker: false, canSwitch: false });
+  const setSpeaker = useCallback(
+    (enabled: boolean) => systemHandle.current?.setSpeaker?.(enabled),
+    [],
+  );
+  const speakerRoute = useMemo(
+    () => (systemCalls ? { ...audioRoute, setSpeaker } : undefined),
+    [audioRoute, setSpeaker, systemCalls],
+  );
   const reportAnswered = useCallback(() => {
     onAnswered?.();
     systemHandle.current?.answer();
@@ -88,6 +98,7 @@ export function VoiceSession({
   const handlers = useRef({ connect, setMuted, onEnd, onAudioActivated, labels, onNotice });
   handlers.current = { connect, setMuted, onEnd, onAudioActivated, labels, onNotice };
   useEffect(() => {
+    if (waitingForConversation) return;
     const { systemCalls, participant } = target.current;
     if (!systemCalls || !participant) {
       void handlers.current.connect();
@@ -106,6 +117,14 @@ export function VoiceSession({
             if (!live) return;
             live = false;
             handlers.current.onEnd();
+          },
+          onAudioRoute: (speaker, canSwitch) => {
+            if (live)
+              setAudioRoute((previous) =>
+                previous.speaker === speaker && previous.canSwitch === canSwitch
+                  ? previous
+                  : { speaker, canSwitch },
+              );
           },
           onMute: (muted) => {
             if (!live) return;
@@ -137,7 +156,7 @@ export function VoiceSession({
       systemMuted.current = false;
       handle?.end();
     };
-  }, []);
+  }, [waitingForConversation]);
 
   useEffect(() => {
     if (systemHandle.current && systemMuted.current !== isMuted) {
@@ -230,6 +249,7 @@ export function VoiceSession({
         waveAmplitude={waveAmplitude}
         reconnecting={roomState === 'reconnecting'}
         isMuted={isMuted}
+        speakerRoute={speakerRoute}
         outputMuted={outputMuted}
         onToggleOutput={toggleOutputMuted}
         onToggleMute={toggleMute}

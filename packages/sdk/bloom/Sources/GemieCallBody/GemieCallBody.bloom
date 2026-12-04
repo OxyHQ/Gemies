@@ -8,7 +8,8 @@ public struct GemieCallBody: View {
   let notice: String
   let short: Bool
   let muted: Bool
-  let outputMuted: Bool
+  let audioSelected: Bool
+  let audioEnabled: Bool
   let audioCaption: String
   let audioLabel: String
   let endLabel: String
@@ -22,7 +23,7 @@ public struct GemieCallBody: View {
     CallStage(answered: answered, reconnecting: reconnecting, duration: duration,
               callingLabel: callingLabel, reconnectingLabel: reconnectingLabel,
               notice: notice, short: short) {
-      CallActions(answered: answered, muted: muted, outputMuted: outputMuted,
+      CallActions(answered: answered, muted: muted, audioSelected: audioSelected, audioEnabled: audioEnabled,
                   audioCaption: audioCaption, audioLabel: audioLabel, endLabel: endLabel,
                   muteCaption: muteCaption, muteLabel: muteLabel,
                   onOutput: onOutput, onEnd: onEnd, onMute: onMute)

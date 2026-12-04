@@ -174,6 +174,41 @@ describe('outgoing Gemie ringback', () => {
 });
 
 describe('a call on a new-chat screen', () => {
+  it.each(['hangup', 'leave', 'switch-account'])(
+    'shows the caller immediately and discards a late thread on %s',
+    async (action) => {
+      let ready!: (id: string) => boolean;
+      let finish!: (id: string) => void;
+      const asking = mount({
+        agentId: 'pepe',
+        resolveConversation(beforeOpen) {
+          ready = beforeOpen;
+          return new Promise((resolve) => {
+            finish = resolve;
+          });
+        },
+      });
+      let pending!: Promise<void>;
+      act(() => {
+        pending = asking.api.start();
+      });
+      expect(asking.api.isPreparing).toBe(true);
+      expect(asking.api.sessionProps.waitingForConversation).toBe(true);
+      expect(startGemieRingback).not.toHaveBeenCalled();
+      act(() => {
+        if (action === 'hangup') asking.api.end();
+        else if (action === 'leave') asking.unmount();
+        else asking.set({ accountId: 'other' });
+      });
+      expect(ready('late-thread')).toBe(false);
+      await act(async () => {
+        finish('late-thread');
+        await pending;
+      });
+      expect(useVoiceCallRequests.getState().request).toBeNull();
+    },
+  );
+
   it('creates only one conversation for two quick presses', async () => {
     const creation = Promise.withResolvers<string>();
     const resolveConversation = vi.fn(() => creation.promise);

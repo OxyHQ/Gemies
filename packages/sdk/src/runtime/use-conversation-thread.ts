@@ -124,6 +124,8 @@ const hasPendingCard = (key: string) =>
     .lanes.get(key)
     ?.some((turn) => turn.state !== 'failed') === true;
 
+const EMPTY_TRANSCRIPT: Message[] = [];
+
 export function useConversationThread({
   conversationId,
   replyLayout,
@@ -251,7 +253,24 @@ export function useConversationThread({
 
   // Pending messages are projected into the visible timeline. They stay out of the active
   // request's private history and its token buffer until the previous turn has finished.
-  const visibleMessages = useOutgoingTimeline(outboxKey, messages, outgoing);
+  // A route can reuse a mounted conversation. Read only the destination's cached rows
+  // until its stream adopts them, so the first commit already has the right transcript.
+  const openingConversation = !!conversationId && lastConversationId.current !== conversationId;
+  const heldMessages = conversation?.messages;
+  const adoptHistory = openingConversation || (messages.length === 0 && !!heldMessages?.length);
+  const openingHistory = useMemo(() => {
+    if (!conversationId || !adoptHistory || !heldMessages) return undefined;
+    if (heldMessages.every((row) => row?.role && row.content !== undefined && row.id)) {
+      return heldMessages;
+    }
+    return heldMessages
+      .filter((row) => row?.role && row.content !== undefined)
+      .map((row, index) => (row.id ? row : { ...row, id: `db-${conversationId}-${index}` }));
+  }, [adoptHistory, conversationId, heldMessages]);
+  const transcriptMessages =
+    openingHistory ??
+    (openingConversation && lastConversationId.current !== null ? EMPTY_TRANSCRIPT : messages);
+  const visibleMessages = useOutgoingTimeline(outboxKey, transcriptMessages, outgoing);
 
   // The turn's lifecycle, published for every "Ask Alia" button (`useGemieActivity`).
   const activitySource = useId();
@@ -301,27 +320,20 @@ export function useConversationThread({
     const isNewConversation = lastConversationId.current !== conversationId;
     // A reused screen must retire the previous conversation before painting,
     // even when the new one's first history read is still pending.
-    if (conversationQueryLoading && (!isNewConversation || lastConversationId.current === null))
+    if (
+      conversationQueryLoading &&
+      !openingHistory &&
+      (!isNewConversation || lastConversationId.current === null)
+    )
       return;
-    const incomingMessages = conversation?.messages || [];
-    const isDataUpgrade =
-      !isNewConversation && incomingMessages.length > 0 && messages.length === 0;
-
-    if (!isNewConversation && !isDataUpgrade) return;
+    if (!isNewConversation && !openingHistory?.length) return;
 
     if (isNewConversation) {
       lastConversationId.current = conversationId;
       hasSentPendingMessage.current = false;
     }
-
-    const validMessages = incomingMessages
-      .filter((msg) => msg?.role && msg?.content !== undefined)
-      .map((msg, index) => ({
-        ...msg,
-        id: msg.id || `db-${conversationId}-${index}`,
-      }));
-    setMessages(validMessages);
-  }, [conversationId, conversation, conversationQueryLoading, setMessages, messages.length]);
+    setMessages(openingHistory ?? []);
+  }, [conversationId, conversationQueryLoading, openingHistory, setMessages]);
 
   // What this conversation gained elsewhere — a gemie writing on its own, a group member, another
   // device — arrives as the `conversation` event: merged by id, so the copy this device drew under
@@ -620,13 +632,16 @@ export function useConversationThread({
    * screen — a new one, created now and shown, so the transcript has a home
    * the moment the call starts. `undefined` when it could not be created.
    */
-  const ensureConversation = useCallback(async (): Promise<string | undefined> => {
-    if (conversationId) return conversationId;
-    // A refusal was already told (useCreateConversation's toast).
-    const created = await createConversation({ agentId }).catch(() => undefined);
-    if (created) host.openConversation?.(created.id);
-    return created?.id;
-  }, [conversationId, createConversation, agentId, host]);
+  const ensureConversation = useCallback(
+    async (beforeOpen?: (id: string) => boolean): Promise<string | undefined> => {
+      if (conversationId) return conversationId;
+      // A refusal was already told (useCreateConversation's toast).
+      const created = await createConversation({ agentId }).catch(() => undefined);
+      if (created && (beforeOpen?.(created.id) ?? true)) host.openConversation?.(created.id);
+      return created?.id;
+    },
+    [conversationId, createConversation, agentId, host],
+  );
 
   /** Leave this thread for an empty one. Nothing is deleted: the conversation stays in the list. */
   const startOver = useCallback(() => {
@@ -845,8 +860,7 @@ export function useConversationThread({
     outboxKey,
   ]);
 
-  // A cached or just-fetched transcript reaches the stream in the sync effect.
-  // Keep the thread skeleton until that hand-off has produced its first rows.
+  // A row preview alone cannot tell an empty conversation from a history still being fetched.
   const conversationLoading =
     visibleMessages.length === 0 &&
     (conversationQueryLoading ||
@@ -860,7 +874,7 @@ export function useConversationThread({
     conversationId,
     conversation,
     messages: visibleMessages,
-    transcriptMessages: messages,
+    transcriptMessages,
     queueMessages,
     isLoading,
     composerPhase,

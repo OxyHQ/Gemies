@@ -21,10 +21,9 @@
  */
 
 import { Platform } from 'react-native';
-import {
-  type AudioBufferQueueSourceNode,
+import type {
+  AudioBufferQueueSourceNode,
   AudioContext,
-  AudioManager,
   AudioRecorder,
 } from 'react-native-audio-api';
 import { floatToPcm16, levelOfPcm16, pcm16ToFloat } from './pcm';
@@ -52,6 +51,7 @@ interface Queued {
 
 export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): VoiceAudioEngine {
   const callKitOwnsSession = Platform.OS === 'ios' && options.systemAudioManaged === true;
+  let activeAudioManager: typeof import('react-native-audio-api').AudioManager | undefined;
   let context: AudioContext | null = null;
   let recorder: AudioRecorder | null = null;
   let player: AudioBufferQueueSourceNode | null = null;
@@ -148,17 +148,21 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
 
   return {
     async start(nextHandlers: VoiceAudioEngineHandlers): Promise<void> {
+      const { AudioContext, AudioManager, AudioRecorder } = await import('react-native-audio-api');
+      if (stopped) return;
       handlers = nextHandlers;
-      AudioManager.setAudioSessionOptions({
-        iosCategory: 'playAndRecord',
-        iosMode: 'voiceChat',
-        iosOptions: ['defaultToSpeaker', 'allowBluetoothHFP'],
-      });
+      if (!callKitOwnsSession)
+        AudioManager.setAudioSessionOptions({
+          iosCategory: 'playAndRecord',
+          iosMode: 'voiceChat',
+          iosOptions: ['defaultToSpeaker', 'allowBluetoothHFP'],
+        });
       const permission = await AudioManager.requestRecordingPermissions().catch(() => 'Denied');
       if (permission !== 'Granted') throw new VoiceAudioEngineError('mic-denied');
       if (stopped) return;
       if (!callKitOwnsSession) {
         try {
+          activeAudioManager = AudioManager;
           await AudioManager.setAudioSessionActivity(true);
         } catch {
           throw new VoiceAudioEngineError('mic-unavailable');
@@ -244,9 +248,8 @@ export function createVoiceAudioEngine(options: VoiceAudioEngineOptions = {}): V
       output?.disconnect();
       output = null;
       void context?.close().catch(() => undefined);
-      if (!callKitOwnsSession) {
-        void AudioManager.setAudioSessionActivity(false).catch(() => undefined);
-      }
+      void activeAudioManager?.setAudioSessionActivity(false).catch(() => undefined);
+      activeAudioManager = undefined;
       recorder = null;
       context = null;
       handlers = null;

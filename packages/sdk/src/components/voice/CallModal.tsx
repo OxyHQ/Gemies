@@ -1,6 +1,6 @@
 import { SurfaceLevelProvider, useSurfaceFill } from '@oxy.so/bloom/styles';
 import type { ReactNode } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, Platform, View } from 'react-native';
 
 export interface CallPresentationProps {
   name: string;
@@ -13,7 +13,7 @@ export function CallModal({ children, onMinimise }: CallPresentationProps) {
   return (
     <Modal
       visible
-      animationType="fade"
+      animationType={Platform.OS === 'android' ? 'none' : 'fade'}
       presentationStyle="fullScreen"
       backdropColor={fill}
       statusBarTranslucent

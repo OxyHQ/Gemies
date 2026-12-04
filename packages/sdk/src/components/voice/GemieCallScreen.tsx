@@ -31,6 +31,7 @@ export interface GemieCallScreenProps {
   waveAmplitude?: AmbientFieldProps['waveAmplitude'];
   reconnecting?: boolean;
   isMuted: boolean;
+  speakerRoute?: { speaker: boolean; canSwitch: boolean; setSpeaker: (enabled: boolean) => void };
   outputMuted: boolean;
   onToggleMute: () => void;
   onToggleOutput: () => void;
@@ -82,6 +83,7 @@ export function GemieCallScreen({
   reconnecting = false,
   isMuted,
   outputMuted,
+  speakerRoute,
   onToggleMute,
   onToggleOutput,
   onEnd,
@@ -121,24 +123,51 @@ export function GemieCallScreen({
 
   const controls = useMemo<CallControlsProps>(
     () => ({
-      controls: ['output', 'end', 'mute'],
-      disabledControls: answered ? [] : ['output', 'mute'],
+      controls: [speakerRoute ? 'speaker' : 'output', 'end', 'mute'],
+      disabledControls: [
+        ...(!answered ? ['mute' as const] : []),
+        ...(speakerRoute
+          ? speakerRoute.canSwitch
+            ? []
+            : ['speaker' as const]
+          : answered
+            ? []
+            : ['output' as const]),
+      ],
+      speaker: speakerRoute?.speaker,
+      onSpeakerChange: speakerRoute?.setSpeaker,
       outputMuted,
       onOutputMutedChange: onToggleOutput,
       muted: isMuted,
       onMutedChange: onToggleMute,
       onEndCall: onEnd,
-      captions: { output: t('voice.call.audio'), mute: voiceControls.mute },
+      captions: {
+        speaker: t('voice.call.audio'),
+        output: t('voice.call.audio'),
+        mute: voiceControls.mute,
+      },
       labels: {
         mute: voiceControls.mute,
         unmute: voiceControls.unmute,
         endCall: voiceControls.end,
+        speakerOn: t('voice.call.speakerOn'),
+        speakerOff: t('voice.call.speakerOff'),
         muteOutput: t('voice.call.muteOutput'),
         unmuteOutput: t('voice.call.unmuteOutput'),
       },
       showLabels: true,
     }),
-    [answered, isMuted, outputMuted, onEnd, onToggleOutput, onToggleMute, t, voiceControls],
+    [
+      answered,
+      isMuted,
+      outputMuted,
+      speakerRoute,
+      onEnd,
+      onToggleOutput,
+      onToggleMute,
+      t,
+      voiceControls,
+    ],
   );
 
   const minimise = useCallback(() => setMinimised(true), []);

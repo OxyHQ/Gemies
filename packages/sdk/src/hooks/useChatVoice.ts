@@ -37,7 +37,7 @@ export interface UseChatVoiceOptions {
   /** Whether the screen holding the chat is the one on show. A live call ends when it is not. */
   isFocused: boolean;
   /** Makes the conversation a call lives in when none is open (after the gate). */
-  ensureConversation: () => Promise<string | undefined>;
+  ensureConversation: NonNullable<UseVoiceLauncherOptions['resolveConversation']>;
   messages: Message[];
   setMessages: (messages: Message[]) => void;
   /** The conversation's stored messages: a call message shows as stored once it is. */
@@ -111,7 +111,7 @@ export function useChatVoice({
   const textBeforeCall = useRef<Message[]>([]);
   const voiceMessages = state?.messages;
   useEffect(() => {
-    if (!voiceMessages) return;
+    if (!voiceMessages?.length) return;
     setMessages(callThread(textBeforeCall.current, voiceMessages, storedMessages));
   }, [voiceMessages, storedMessages, setMessages]);
 
@@ -119,7 +119,7 @@ export function useChatVoice({
   latestMessages.current = messages;
   const activate = useCallback(() => {
     if (isActive) return;
-    textBeforeCall.current = [...latestMessages.current];
+    textBeforeCall.current = latestMessages.current;
     void start();
   }, [isActive, start]);
 

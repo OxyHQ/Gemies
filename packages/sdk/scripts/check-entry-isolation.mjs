@@ -4,11 +4,8 @@
  *
  * `@gemies/sdk` ships raw source, so a consumer's Metro compiles whatever the
  * root entry can reach. Since 16.0.0 the voice call is part of the conversation
- * screen (`GemieChatContent`), so the root entry reaches it — but only through
- * ONE lazy `import()` in `components/voice/GemieVoiceCall.tsx`, so nothing of the
- * call or its audio engine is evaluated until the first call. This check holds
- * that the root entry does reach the call that way (and that the walker works),
- * that `./voice` still reaches it, and the retired modules stay out of both.
+ * screen (`GemieChatContent`). The presentation is available at tap time and the native audio
+ * module loads only when a call starts its microphone. The text-only entries exclude both.
  *
  * It was built to keep `livekit-client` (~1.2 MB raw / ~250 KiB gzip) out of
  * text consumers. LiveKit is gone since 8.0.0, and device speech recognition
@@ -18,8 +15,7 @@
  *
  * This walks the real import graph from each entry and asserts:
  *   - neither entry reaches `livekit-client` or `expo-speech-recognition`
- *   - `src/index.ts` cannot reach the voice call (`hooks/useVoiceRoom.ts`) nor
- *     its audio engine (`react-native-audio-api`)
+ *   - native voice entries evaluate no audio engine before a call
  *   - `src/voice.ts` still reaches both (otherwise the voice surface has been
  *     gutted and the previous assertions would pass for the wrong reason)
  *
@@ -310,6 +306,12 @@ for (const forbidden of DICTATION_FORBIDDEN) {
       `src/dictation.ts reaches ${forbidden}. Dictation's request is a pure leaf entry (@gemies/sdk/dictation).\n` +
         hits.map((file) => `    ${chainTo(file, importedBy)}`).join('\n'),
     );
+  }
+}
+
+for (const entry of ['index.ts', 'ask-eager.ts', 'voice.ts']) {
+  if (walk(entry, AUDIO_ENGINE, { staticOnly: true }).hits.length) {
+    failures.push(`src/${entry} loads the native microphone engine before a call needs audio.`);
   }
 }
 

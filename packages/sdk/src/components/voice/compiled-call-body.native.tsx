@@ -11,18 +11,28 @@ function CompiledCallBody({ controls, ...state }: GemieCallBodyProps) {
   const colors = useColorTokens();
   const themeColors = useMemo(() => JSON.stringify(colors), [colors]);
   const { muted = false, outputMuted = false, labels, captions } = controls;
+  const routesAudio = controls.onSpeakerChange !== undefined;
+  const audioSelected = routesAudio ? controls.speaker === true : outputMuted;
+  const audioEnabled = !controls.disabledControls?.includes(routesAudio ? 'speaker' : 'output');
   const props = JSON.stringify({
     ...state,
     short: height < 520,
     muted,
-    outputMuted,
-    audioCaption: captions?.output,
-    audioLabel: outputMuted ? labels?.unmuteOutput : labels?.muteOutput,
+    audioSelected,
+    audioEnabled,
+    audioCaption: (routesAudio ? captions?.speaker : captions?.output) ?? '',
+    audioLabel: routesAudio
+      ? audioSelected
+        ? labels?.speakerOff
+        : labels?.speakerOn
+      : outputMuted
+        ? labels?.unmuteOutput
+        : labels?.muteOutput,
     endLabel: labels?.endCall,
     muteCaption: captions?.mute,
     muteLabel: muted ? labels?.unmute : labels?.mute,
   });
-  const { onOutputMutedChange, onMutedChange, onEndCall } = controls;
+  const { onOutputMutedChange, onMutedChange, onEndCall, onSpeakerChange } = controls;
   const onEvent = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<IslandIntent>) => {
       switch (nativeEvent.name) {
@@ -33,11 +43,20 @@ function CompiledCallBody({ controls, ...state }: GemieCallBodyProps) {
           if (state.answered) onMutedChange?.(!muted);
           break;
         case 'onOutput':
-          if (state.answered) onOutputMutedChange?.(!outputMuted);
+          if (audioEnabled) (onSpeakerChange ?? onOutputMutedChange)?.(!audioSelected);
           break;
       }
     },
-    [onEndCall, onMutedChange, onOutputMutedChange, state.answered, muted, outputMuted],
+    [
+      onEndCall,
+      onMutedChange,
+      onOutputMutedChange,
+      state.answered,
+      muted,
+      onSpeakerChange,
+      audioEnabled,
+      audioSelected,
+    ],
   );
   return Island ? (
     <Island

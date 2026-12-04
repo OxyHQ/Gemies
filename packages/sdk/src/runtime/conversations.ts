@@ -101,8 +101,11 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     accountId: string | undefined;
     rows: readonly Conversation[];
   } | null>(null);
+  // A retained server list already owns the rows. Reopening the drawer must
+  // not deserialize the offline message archive just to discard it again.
+  const needsOffline = isAuthenticated && key === 'all' && !view.list && !!offlineStore;
   useEffect(() => {
-    if (!isAuthenticated || key !== 'all') return;
+    if (!needsOffline) return;
     let current = true;
     void new OfflineConversations(offlineStore ?? null)
       .read()
@@ -117,7 +120,7 @@ export function useConversations(filter: ConversationsFilter = {}): Conversation
     return () => {
       current = false;
     };
-  }, [accountId, offlineStore, isAuthenticated, key]);
+  }, [accountId, offlineStore, needsOffline]);
 
   const conversations = useMemo(() => {
     const held = rows.filter((row): row is Conversation => row !== undefined);
