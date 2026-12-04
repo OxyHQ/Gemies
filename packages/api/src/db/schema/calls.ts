@@ -197,3 +197,23 @@ export const callAuditEvents = pgTable(
     checkOneOf('call_audit_events_event_check', t.event, CALL_AUDIT_EVENTS),
   ],
 );
+
+/**
+ * The telephone number a gemie has of its own: at most one each (docs/calls-api.md, "A gemie's own
+ * number"). Nothing reads or writes it yet: the channel is switched off, and a number is only ever
+ * bought by hand, with approval.
+ */
+export const gemieCallNumbers = pgTable(
+  'gemie_call_numbers',
+  {
+    /** An `agents` row. */
+    agentId: text().primaryKey(),
+    /** E.164. */
+    phoneNumber: text().notNull(),
+    /** The telephone provider's id of the number. */
+    providerSid: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('gemie_call_numbers_phone_number_key').on(t.phoneNumber)],
+);

@@ -32,7 +32,7 @@ vi.mock('../../lib/plan-access.js', async (original) => ({
 const { closePostgres, connectPostgres, getDb } = await import('../../db/index.js');
 const repository = await import('../../db/calls/callRepository.js');
 const { deleteAgent } = await import('../../db/agents/agentRepository.js');
-const { calls, callTranscriptEntries } = await import('../../db/schema/calls.js');
+const { calls, callTranscriptEntries, gemieCallNumbers } = await import('../../db/schema/calls.js');
 const { accountEvents } = await import('../../db/schema/realtime.js');
 const { notifications } = await import('../../db/schema/notifications.js');
 const service = await import('../../lib/calls/service.js');
@@ -246,6 +246,19 @@ describe('/calls', () => {
     ]);
     await repository.deleteConversationCallTranscripts(getDb(), owner, call.conversationId!);
     expect((await request(owner, 'GET', `/${call.id}/transcript`)).body.entries).toEqual([]);
+  });
+
+  it('gives a gemie one number of its own, and a number one gemie', async () => {
+    const give = (agentId: string, phoneNumber: string) =>
+      getDb().insert(gemieCallNumbers).values({ agentId, phoneNumber, providerSid: 'PN_1' });
+    const agentId = `gemie-${randomUUID()}`;
+    await give(agentId, '+34911000001');
+    await expect(give(agentId, '+34911000002')).rejects.toThrow();
+    await expect(give(`gemie-${randomUUID()}`, '+34911000001')).rejects.toThrow();
+    await deleteAgent(getDb(), agentId);
+    expect(
+      await getDb().select().from(gemieCallNumbers).where(eq(gemieCallNumbers.agentId, agentId)),
+    ).toEqual([]);
   });
 
   it('forgets a gemie’s calls with the gemie', async () => {

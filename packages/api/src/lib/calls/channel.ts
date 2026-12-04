@@ -5,7 +5,7 @@
  */
 
 import type { CallRow } from '../../db/calls/callRepository.js';
-import { CallRefusal, type CallChannel, type CallErrorCode } from '../../domain/call.js';
+import type { CallChannel } from '../../domain/call.js';
 import type { HydratedAgent } from '../agent-identity.js';
 
 export interface PlaceCallInput {
@@ -30,14 +30,4 @@ export interface CallChannelProvider {
   place(input: PlaceCallInput): Promise<CallRow>;
   /** Stop a call that is not over, and answer it as it is now. */
   hangUp(call: CallRow, by: HangUpBy): Promise<CallRow>;
-}
-
-/** A channel that cannot place a call here: every attempt is refused with the reason. */
-export function unavailableChannel(
-  channel: CallChannel,
-  code: Extract<CallErrorCode, 'not_enabled'>,
-  message: string,
-): CallChannelProvider {
-  const refuse = (): Promise<never> => Promise.reject(new CallRefusal(code, message));
-  return { channel, place: refuse, hangUp: refuse };
 }

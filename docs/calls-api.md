@@ -17,7 +17,7 @@ the status, end reason and error code lists). The server's copy is `packages/api
 |---|---|---|
 | `app` | The gemie rings the person inside the Gemies app; the audio is a realtime voice session | Works |
 | `phone` | The gemie calls a phone number under the person's own verified caller ID, once they approve | Works where Twilio is configured; otherwise `not_configured` |
-| `own_number` | The gemie calls from a phone number of its own | Refused with `not_enabled` |
+| `own_number` | The gemie calls, and is called, on a phone number of its own | Scaffold only, [switched off](#a-gemies-own-number-not-enabled): `not_enabled` |
 
 ## The `calls` tool
 
@@ -265,6 +265,43 @@ callbacks rather than under `/v1`, which is the public product API
 ([ADR 0004](./adr/0004-product-endpoints-versus-generic-inference-endpoints.md)). No phone number is
 bought.
 
+## A gemie's own number (not enabled)
+
+Scaffolding for a gemie with a telephone number of its own. **Nothing places or answers a call with
+one**, and nothing in this API searches for, buys or provisions a number (a test reads every source
+file to hold that).
+
+What exists:
+
+| Piece | Where |
+|---|---|
+| The gate, `OWN_NUMBER_ENABLED = false`: a constant, not a variable or a flag | `lib/calls/own-number-channel.ts` |
+| The channel behind the call service: `call` and hang-up answer `not_enabled` | same |
+| One number per gemie, one gemie per number | `gemie_call_numbers` (migration `0202`) |
+| Callbacks: `POST /webhooks/twilio/own-number/voice` (an incoming call) and `/own-number/status` | `routes/twilio-webhooks.ts`: signed like every callback, then `403 not_enabled` |
+| `direction: 'inbound'` and `speaker: 'third_party'` | already part of a call |
+
+### What turning it on requires
+
+1. **Nate's approval of the spend**: a number is rented monthly and calls are billed per minute in
+   both directions. Nothing below happens before it.
+2. **Twilio**: the credentials above (the same two; no new configuration), and the number bought
+   **by hand** in the Twilio console by somebody allowed to spend. Some countries ask for a local
+   address or identity documents before they sell one.
+3. **Point the number at Gemies**: its voice webhook to
+   `https://api.gemies.ai/webhooks/twilio/own-number/voice` and its status callback to
+   `/own-number/status`, both `POST`.
+4. **Record it**: a row in `gemie_call_numbers` (gemie, number, Twilio's number id).
+5. **Write the calling**, which is not written: opening the gate alone answers `not_enabled`.
+   - Outgoing: the proposal and approval of a [phone call](#phone-calls), with the gemie's number as
+     `from`.
+   - Incoming: which gemie and whose it is (`To`), who may call it, what the gemie may know or do
+     with a stranger on the line, who pays, and abuse limits for calls Gemies did not start. These
+     are product decisions to take first.
+   - Release the number at Twilio when its gemie is deleted: today only the row goes.
+6. **Law**: saying it is an AI and that the call is transcribed, in each country the number serves.
+7. Set the constant to `true` in the same change, and update this page.
+
 ## Ending a call
 
 The gemie hangs up by itself in two cases, both through the same path
@@ -302,7 +339,7 @@ voice call; ringing and being missed cost nothing.
 ## What is stored
 
 `calls` (one row per call) and `call_transcript_entries` (migrations `0198`, `0201`);
-`call_caller_ids` and `call_audit_events` (`0201`). Clearing or deleting a conversation removes the
+`call_caller_ids` and `call_audit_events` (`0201`); `gemie_call_numbers` (`0202`, empty). Clearing or deleting a conversation removes the
 transcripts of its calls; deleting a gemie removes its calls once their credits are settled. The
 audit trail stays.
 
