@@ -10,7 +10,7 @@ All notable changes to Alia are documented here.
   one of their computers, for sites that refuse datacenter addresses. Off for everybody; switched on
   per computer in Settings with a consent step, and allowed on the computer (`@gemies/cli` 1.10.0:
   `gemies connect <code> --cli network`, `gemies egress on|off`). It fails closed and never moves a
-  session to another address. Migration 0198.
+  session to another address. Migration 0200.
 
 ### Changed
 
