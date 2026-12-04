@@ -111,7 +111,9 @@ func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
   accentPresets.map { name in GeneralSettingChoice(value: name, label: accentLabel(name, locale)) }
 }
 
-public struct GeneralSettings: View {
+/// The settings themselves, with no scroll or column of their own: the screen that frames them (the
+/// app's, which puts the account above) and `GeneralSettings` do.
+public struct GeneralSettingsSections: View {
   private let prefs = Preferences.shared
   @Environment(\.openURL) private var openURL
 
@@ -130,48 +132,54 @@ public struct GeneralSettings: View {
 
   public var body: some View {
     let text = generalText(prefs.locale)
-    ScrollView {
-      // One column that stops growing at a comfortable measure: a phone fills it, a tablet or
-      // a window centres it and keeps the rows readable.
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          SettingsSection(text.appGroup) {
-            GroupedSection {
-              preference(
-                text.languageTitle,
-                text.languageDescription,
-                prefs.language,
-                languageChoices(text),
-                { value in prefs.setLanguage(value) },
-              )
-              preference(
-                text.appearanceTitle,
-                text.appearanceDescription,
-                prefs.appearance,
-                appearanceChoices(text),
-                { value in prefs.setAppearance(value) },
-              )
-              preference(
-                text.accentTitle,
-                text.accentDescription,
-                prefs.accent,
-                accentChoices(prefs.locale),
-                { value in prefs.setAccent(value) },
-              )
-            }
-            .separator(.line)
-          }
-          SettingsSection(text.aboutGroup) {
-            GroupedSection {
-              GroupedSectionItem(text.versionTitle).value(APP_VERSION)
-              GroupedSectionItem(text.websiteTitle)
-              .description(text.websiteDescription)
-              .chevron(true)
-              .onPress { if let url = URL(string: WEBSITE_URL) { openURL(url) } }
-            }
-            .separator(.line)
-          }
+    VStack(spacing: .lg) {
+      SettingsSection(text.appGroup) {
+        GroupedSection {
+          preference(
+            text.languageTitle,
+            text.languageDescription,
+            prefs.language,
+            languageChoices(text),
+            { value in prefs.setLanguage(value) },
+          )
+          preference(
+            text.appearanceTitle,
+            text.appearanceDescription,
+            prefs.appearance,
+            appearanceChoices(text),
+            { value in prefs.setAppearance(value) },
+          )
+          preference(
+            text.accentTitle,
+            text.accentDescription,
+            prefs.accent,
+            accentChoices(prefs.locale),
+            { value in prefs.setAccent(value) },
+          )
         }
+        .separator(.line)
+      }
+      SettingsSection(text.aboutGroup) {
+        GroupedSection {
+          GroupedSectionItem(text.versionTitle).value(APP_VERSION)
+          GroupedSectionItem(text.websiteTitle)
+          .description(text.websiteDescription)
+          .chevron(true)
+          .onPress { if let url = URL(string: WEBSITE_URL) { openURL(url) } }
+        }
+        .separator(.line)
+      }
+    }
+  }
+}
+
+/// The settings as a page: a scrolling column that stops growing at a comfortable measure (a phone
+/// fills it, a tablet or a window centres it and keeps the rows readable).
+public struct GeneralSettings: View {
+  public var body: some View {
+    ScrollView {
+      VStack(alignment: .center) {
+        GeneralSettingsSections()
         .frame(maxWidth: "640")
         .padding(.horizontal, .md)
         .padding(.vertical, .lg)
