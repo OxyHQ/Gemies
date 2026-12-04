@@ -71,7 +71,11 @@ function ampScaleFromSource(): (amp: number, configAmp: number, pulse: number) =
 
 /** The three blobs' `amp:` reaches, read from `FLOURISHES` rather than retyped. */
 function blobReaches(): number[] {
-  return [...SOURCE.matchAll(/^ {4}amp: ([\d.]+),$/gm)].map((match) => Number(match[1]));
+  const config = readFileSync(
+    new URL('../../src/components/ambient-field-shared.ts', import.meta.url),
+    'utf8',
+  );
+  return [...config.matchAll(/^ {4}amp: ([\d.]+),$/gm)].map((match) => Number(match[1]));
 }
 
 /** What `ampScale` was before #426 removed the beat, and is again after #429. */

@@ -1,9 +1,8 @@
 /**
  * The virtual clock that makes an animated screen screenshottable.
  *
- * `AmbientField` runs three `withRepeat(..., -1)` float loops of 8s, 11s and
- * 9.5s plus a 900ms pulse. They never settle, so "wait a bit, then shoot" is
- * not a baseline — it is a lottery over the loop phase. Reanimated 4 on web
+ * The field and intro run on CSS and Reanimated clocks. They never settle
+ * together, so each capture seeks both to the same instant. Reanimated 4 on web
  * steps every animation from the timestamp its `requestAnimationFrame`
  * callback is handed (`valueSetter.js`: `step(timestamp)`) and reads
  * `performance.now()` for an animation's start time
@@ -131,4 +130,15 @@ export async function playTo(page, ms) {
   // animated value needs a couple of motionless frames to reach the DOM. Ten is
   // generous and costs a sixth of a second.
   await page.evaluate(() => window.__visualClock.settle(10));
+  // These animations run on the browser timeline independently of requestAnimationFrame.
+  // A zero playback rate also keeps screenshot's animations:"disabled" from finishing
+  // the entry or canceling an infinite float after the capture has sought its pose.
+  await page.evaluate((at) => {
+    for (const field of document.querySelectorAll('.gemies-field')) {
+      for (const animation of field.getAnimations({ subtree: true })) {
+        animation.playbackRate = 0;
+        animation.currentTime = at;
+      }
+    }
+  }, ms);
 }
