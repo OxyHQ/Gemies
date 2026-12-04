@@ -4,6 +4,12 @@ All notable changes to Alia are documented here.
 
 ## [2026-12-04]
 
+### Changed
+
+- `gemies.ai/` and `/agents` carry their headline and what they are about in the HTML before the
+  app loads. `/download` leaves `sitemap.xml` and `llms.txt` until it has more to say.
+- `sitemap.xml` says when each page last changed, and `robots.txt` keeps training crawlers out.
+
 ### Fixed
 
 - `gemies.ai` answers a path that is no page, and a file it does not have, with a real 404. The

@@ -439,8 +439,12 @@ Además decide qué es cada ruta (`not_found_handling = "none"`):
 - Cualquier otra ruta o fichero que falte responde 404: el shell, que dibuja `+not-found`, con
   `noindex`.
 - `worker/seo.js` es el único sitio donde se escribe el `<head>` (canonical, descripción,
-  JSON-LD) y el contenido de `/` previo a la app. Las páginas indexables son `INDEXED_PAGES`;
-  `public/sitemap.xml` y `public/llms.txt` listan exactamente esas.
+  JSON-LD). Las páginas con título y descripción propios son `INDEXED_PAGES`.
+- `worker/preview.js` es el contenido que `/` y `/agents` llevan en el HTML antes de que arranque
+  la app, solo con textos de la app, `README.md` y `docs/`. `public/sitemap.xml` y
+  `public/llms.txt` listan exactamente esas páginas; si su texto cambia, cambia su `<lastmod>`.
+- `public/robots.txt` deja pasar a buscadores y respuestas, y cierra el paso a los rastreadores
+  de entrenamiento.
 
 Sus pruebas están en `packages/app/worker/__tests__/` (`bun run --filter @alia/app test`).
 

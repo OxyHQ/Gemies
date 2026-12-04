@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import worker from '../index.js';
+import { LISTED_PATHS } from '../preview.js';
 import { isAppRoute } from '../routes.js';
 import { INDEXED_PAGES, isPrivatePage } from '../seo.js';
 import { assets } from './assets';
@@ -54,17 +55,34 @@ describe("a page's head, written by the Worker", () => {
   });
 });
 
-describe('the home before the app', () => {
-  it('has the headline and the value proposition inside the root element', async () => {
-    const html = await page('/');
-    expect(html).toMatch(/<div id="root"><div id="home-preview">/);
-    expect(html).toContain('<h1>Create your Gemies</h1>');
-    expect(html).toContain('Let them work together. Gemies are AI teammates you shape');
+/** The words a reader without the app gets: the root element's, without markup, styles or scripts. */
+const wordsOf = (html: string) =>
+  html
+    .slice(html.indexOf('<div id="root">'))
+    .replace(/<(style|script)[^>]*>.*?<\/\1>/gs, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .match(/[\p{L}\p{N}@][^\s]*/gu) ?? [];
+
+describe('a listed page before the app', () => {
+  it.each(LISTED_PATHS)('%s has one h1 and at least 150 words inside the root', async (path) => {
+    const html = await page(path);
+    expect(html).toMatch(/<div id="root"><div id="preview">/);
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    expect(wordsOf(html).length).toBeGreaterThanOrEqual(150);
+    // Every string it is built from exists.
+    expect(html).not.toContain('undefined');
+    expect(html).not.toContain('..<');
+    expect(html).toContain(`if(location.pathname!=="${path}")`);
+  });
+
+  it('has a headline of its own on each', async () => {
+    expect(await page('/')).toContain('<h1>Create your Gemies</h1>');
+    expect(await page('/agents')).toContain('<h1>Discover Gemies</h1>');
   });
 
   it('is on no other page', async () => {
-    for (const path of ['/agents', '/download', '/c/abc', '/zzz']) {
-      expect(await page(path), path).not.toContain('home-preview');
+    for (const path of ['/download', '/agents/abc', '/c/abc', '/zzz', '/toString']) {
+      expect(await page(path), path).not.toContain('id="preview"');
     }
   });
 });
@@ -72,11 +90,12 @@ describe('the home before the app', () => {
 const publicFile = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../../public/${name}`, import.meta.url)), 'utf8');
 
-const indexedUrls = Object.keys(INDEXED_PAGES).map((path) => `https://gemies.ai${path}`);
+const listedUrls = LISTED_PATHS.map((path) => `https://gemies.ai${path}`);
 
 describe('what crawlers are told exists', () => {
   it('is only pages the app has and lets them index', () => {
-    for (const path of Object.keys(INDEXED_PAGES)) {
+    for (const path of LISTED_PATHS) {
+      expect(Object.hasOwn(INDEXED_PAGES, path), path).toBe(true);
       expect(isAppRoute(path), path).toBe(true);
       expect(isPrivatePage(path), path).toBe(false);
     }
@@ -84,14 +103,44 @@ describe('what crawlers are told exists', () => {
 
   it('lists exactly those in the sitemap', () => {
     const urls = [...publicFile('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-    expect(urls).toEqual(indexedUrls);
+    expect(urls).toEqual(listedUrls);
+  });
+
+  it('says in the sitemap when each last changed', () => {
+    const dates = [...publicFile('sitemap.xml').matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(
+      (m) => m[1],
+    );
+    expect(dates).toHaveLength(LISTED_PATHS.length);
+    for (const date of dates) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Date.parse(date)).toBeLessThanOrEqual(Date.now());
+    }
   });
 
   it('lists exactly those as the pages of llms.txt', () => {
     const text = publicFile('llms.txt');
     expect(text).toMatch(/^# Gemies\n\n> /);
     const section = text.split('## Pages')[1].split('\n## ')[0];
-    expect([...section.matchAll(/\]\((.*?)\)/g)].map((m) => m[1])).toEqual(indexedUrls);
+    expect([...section.matchAll(/\]\((.*?)\)/g)].map((m) => m[1])).toEqual(listedUrls);
+  });
+
+  it('keeps training crawlers out, and no search or answer crawler', () => {
+    const groups = publicFile('robots.txt')
+      .replace(/^#.*\n/gm, '')
+      .split(/\n\n+/);
+    const blocked = groups
+      .filter((group) => /^Disallow: \/$/m.test(group))
+      .flatMap((group) => [...group.matchAll(/^User-agent: (.*)$/gm)].map((m) => m[1]));
+    expect(blocked).toEqual([
+      'GPTBot',
+      'ClaudeBot',
+      'CCBot',
+      'Google-Extended',
+      'Applebot-Extended',
+      'Bytespider',
+      'meta-externalagent',
+    ]);
+    expect(groups).toContain('User-agent: *\nAllow: /');
   });
 
   it('points robots at that sitemap alone', () => {
