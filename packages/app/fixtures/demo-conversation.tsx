@@ -399,6 +399,7 @@ function DemoThread({
   const { isDark } = useTheme();
   const silent = useSharedValue(0);
   const wave = useAmbientWave({
+    synthesizeMotion: Platform.OS !== 'web',
     isGenerating: busy,
     isTTSPlaying: false,
     ttsWaveAmplitude: silent,
@@ -519,6 +520,7 @@ function DemoThread({
       <GemieConversationFrame
         background={
           <AmbientField
+            ambientMotion={wave.mode === 'thinking' ? 'thinking' : 'idle'}
             waveAmplitude={wave.waveAmplitude}
             agentState={wave.agentState}
             intensity={wave.intensity}

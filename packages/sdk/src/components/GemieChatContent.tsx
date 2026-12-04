@@ -45,7 +45,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAmbientWave } from '../hooks/useAmbientWave';
 import { useAtBottom } from '../hooks/useAtBottom';
@@ -605,6 +605,7 @@ function GemieConversationView({
   );
   const { state: voiceState } = voice;
   const wave = useAmbientWave({
+    synthesizeMotion: Platform.OS !== 'web',
     voice: voiceState
       ? {
           isActive: voice.isActive,
@@ -626,6 +627,7 @@ function GemieConversationView({
     () => (
       <AmbientField
         layout={layout}
+        ambientMotion={wave.mode === 'thinking' ? 'thinking' : 'idle'}
         waveAmplitude={wave.waveAmplitude}
         agentState={wave.agentState}
         intensity={ambientIntensity}
@@ -638,6 +640,7 @@ function GemieConversationView({
       layout,
       wave.waveAmplitude,
       wave.agentState,
+      wave.mode,
       ambientIntensity,
       isDarkMode,
       isFocused,

@@ -24,6 +24,8 @@ export interface AmbientWaveVoice {
 }
 
 export interface UseAmbientWaveOptions {
+  /** When the web field owns the decorative cycles, publish only measured audio to it. */
+  synthesizeMotion?: boolean;
   /** Live voice-call amplitude + state (present only while a call is being set up / active). */
   voice?: AmbientWaveVoice;
   /** Whether TTS ("read aloud") is currently playing. */
@@ -65,13 +67,19 @@ export function useAmbientWave({
   isTTSPlaying,
   ttsWaveAmplitude,
   isGenerating,
+  synthesizeMotion = true,
 }: UseAmbientWaveOptions): UseAmbientWaveResult {
   // ── Idle breath: subtle 0.04↔0.09 swell (~7s), started once on mount ──
   const idleBreath = useSharedValue(0.04);
   useAnimatedReaction(
-    () => true,
-    (_current, previous) => {
-      if (previous !== null) return; // fire only on the initial run
+    () => synthesizeMotion,
+    (enabled, previous) => {
+      if (enabled === previous) return;
+      if (!enabled) {
+        cancelAnimation(idleBreath);
+        idleBreath.value = 0;
+        return;
+      }
       idleBreath.value = withRepeat(
         withSequence(
           withTiming(0.09, { duration: 3500, easing: Easing.inOut(Easing.sin) }),
@@ -80,7 +88,7 @@ export function useAmbientWave({
         -1,
       );
     },
-    [],
+    [synthesizeMotion],
   );
 
   // ── STT metering smoothing (floor 0.08, fast attack / slow decay, →0 on stop) ──
@@ -114,7 +122,7 @@ export function useAmbientWave({
   // ── Thinking/generating motion (text chat, no voice) — gentle oscillation ──
   const thinkingAmp = useSharedValue(0);
   useAnimatedReaction(
-    () => isGenerating ?? false,
+    () => synthesizeMotion && (isGenerating ?? false),
     (generating, previous) => {
       if (generating === previous) return;
       if (generating) {
@@ -130,7 +138,7 @@ export function useAmbientWave({
         thinkingAmp.value = withTiming(0, { duration: 300 });
       }
     },
-    [isGenerating],
+    [isGenerating, synthesizeMotion],
   );
 
   // ── Combined amplitude — pure reads only (ticks on web) ──

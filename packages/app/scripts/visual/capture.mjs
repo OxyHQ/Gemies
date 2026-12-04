@@ -299,9 +299,8 @@ async function captureCase(browser, origin, testCase, copy) {
   }
 
   const png = await page.screenshot({
-    // Reanimated drives this screen from `requestAnimationFrame`, which the
-    // virtual clock owns. This setting covers the other half: CSS transitions
-    // and Web Animations, which NativeWind and Bloom do use.
+    // The field's CSS animations and the intro's Reanimated clock are already
+    // parked at the chosen pose. Finish incidental transitions in other controls.
     animations: 'disabled',
     caret: 'hide',
     scale: 'css',
