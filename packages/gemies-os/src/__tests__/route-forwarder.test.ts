@@ -10,13 +10,19 @@ const expected = `Basic ${Buffer.from(`${session.sessionId}:${session.secret}`).
 let proxy: http.Server;
 let forwarder: RouteForwarder;
 const seen: (string | undefined)[] = [];
+const targets: (string | undefined)[] = [];
 
 beforeEach(async () => {
   seen.length = 0;
+  targets.length = 0;
   proxy = http.createServer((request, response) => {
     seen.push(request.headers['proxy-authorization']);
-    response.writeHead(401, { 'www-authenticate': 'Basic realm="site"' });
-    response.end(request.url);
+    targets.push(request.url);
+    response.writeHead(401, {
+      'content-type': 'text/plain',
+      'www-authenticate': 'Basic realm="site"',
+    });
+    response.end('challenged');
   });
   proxy.on('connect', (request, socket: net.Socket) => {
     seen.push(request.headers['proxy-authorization']);
@@ -52,7 +58,8 @@ describe('a routed context’s forwarder', () => {
         })
         .end();
     });
-    expect(body).toBe('http://site.example/x');
+    expect(body).toBe('challenged');
+    expect(targets).toEqual(['http://site.example/x']);
     expect(seen).toEqual([expected]);
   });
 

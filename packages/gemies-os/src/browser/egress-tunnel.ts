@@ -18,7 +18,7 @@
  * connects to. What is checked here is the shape of the destination (ports 80 and 443, no local
  * name, no private literal).
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import {
   createServer,
@@ -218,14 +218,10 @@ export class TunnelStream extends Duplex {
 class Tunnel {
   private readonly streams = new Map<number, TunnelStream>();
   private nextId = 1;
-  readonly secretHash: Buffer;
-
   constructor(
     private readonly socket: WebSocket,
-    secret: string,
-  ) {
-    this.secretHash = createHash('sha256').update(secret).digest();
-  }
+    readonly secret: string,
+  ) {}
 
   async connect(host: string, port: number): Promise<TunnelStream> {
     if (this.streams.size >= EGRESS_MAX_STREAMS) throw new TunnelRefusal('limit');
@@ -294,7 +290,15 @@ export interface EgressTunnelServer {
   close(): Promise<void>;
 }
 
-const sha256 = (value: string) => createHash('sha256').update(value).digest();
+/**
+ * Constant-time equality for the two secrets here, both 256 random bits made for one session or one
+ * container's life: nothing to stretch, and their length is public.
+ */
+function sameSecret(presented: string, expected: string): boolean {
+  const a = Buffer.from(presented);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /** `user:password` of a Basic Proxy-Authorization header, or null. */
 function proxyCredentials(request: IncomingMessage): { user: string; password: string } | null {
@@ -310,7 +314,7 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
   const host = options.host ?? '127.0.0.1';
   const tunnels = new Map<string, Tunnel>();
   const sockets = new Set<Socket>();
-  const expectedBearer = sha256(`Bearer ${options.token}`);
+  const expectedBearer = `Bearer ${options.token}`;
 
   // ── the hub ──
 
@@ -319,7 +323,7 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
   });
   const upgrades = new WebSocketServer({ noServer: true, maxPayload: EGRESS_MAX_FRAME_BYTES });
   hub.on('upgrade', (request: IncomingMessage, socket, head) => {
-    if (!timingSafeEqual(sha256(request.headers.authorization ?? ''), expectedBearer)) {
+    if (!sameSecret(request.headers.authorization ?? '', expectedBearer)) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
@@ -371,7 +375,7 @@ export async function startEgressTunnel(options: EgressTunnelOptions): Promise<E
     if (!credentials) return 'auth';
     const tunnel = tunnels.get(credentials.user);
     if (!tunnel) return 'gone';
-    return timingSafeEqual(sha256(credentials.password), tunnel.secretHash) ? tunnel : 'auth';
+    return sameSecret(credentials.password, tunnel.secret) ? tunnel : 'auth';
   };
 
   const AUTHENTICATE = { 'proxy-authenticate': 'Basic realm="gemies-egress"' };
