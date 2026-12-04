@@ -6,6 +6,7 @@ import { NewSessionDialog } from '@/features/connections/ui/new-session-dialog';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { SettingsRowsSkeleton } from '@/shared/ui/skeletons';
 import { useChatgptRelaySection } from './chatgpt-relay-section';
+import { useEgressSection } from './egress-section';
 import { Button } from '@oxy.so/bloom/button';
 import { RiFileCopyLine } from '@oxy.so/bloom/icons/RiFileCopyLine';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
@@ -37,6 +38,8 @@ export function ExternalAgentsSection() {
   const { agents, loading, invite, inviteExpired, createInvite, remove } = external;
   // ChatGPT on the person's own computer (ADR 0047): `null` while the relay is off.
   const chatgptSection = useChatgptRelaySection(external);
+  // "Route traffic through this computer" (ADR 0053): `null` when the server does not offer it.
+  const egressSection = useEgressSection(external);
   const [creating, setCreating] = useState(false);
   /** The agent a new session is being opened with (ADR 0043). */
   const [sessionFor, setSessionFor] = useState<ExternalAgent | null>(null);
@@ -209,6 +212,7 @@ export function ExternalAgentsSection() {
                 }))
               : [{ key: 'empty', label: t('settings.connections.externalAgents.empty') }],
           },
+          ...(egressSection ? [egressSection] : []),
           ...(chatgptSection ? [chatgptSection] : []),
         ]}
       />
