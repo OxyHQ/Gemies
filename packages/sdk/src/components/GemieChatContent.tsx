@@ -243,6 +243,8 @@ export interface GemieChatContentProps {
   welcomeSuggestions?: GemieSuggestion[];
   /** Drawn under the empty chat's greeting — the sheet's recent conversations with its lead. */
   welcomeAccessory?: ReactNode;
+  /** Full-height content for an empty conversation. Its actions can prepare an editable draft. */
+  renderWelcomeScreen?: (insertDraft: (text: string) => void) => ReactNode;
   /** What the host found for the typed text (see `onSuggestionQuery`). */
   suggestionMatches?: GemieSuggestion[];
   /** The typed text, once typing has settled, for the host to search suggestions with. */
@@ -374,6 +376,7 @@ function GemieConversationView({
   welcomeSubtitle,
   welcomeSuggestions,
   welcomeAccessory,
+  renderWelcomeScreen,
   suggestionMatches,
   onSuggestionQuery,
   onSuggestionPicked,
@@ -547,7 +550,7 @@ function GemieConversationView({
     initialTurn,
     onSignInRequired,
     reportError,
-    welcomeSuggestions: welcomeSuggestions ?? starters,
+    welcomeSuggestions: renderWelcomeScreen ? undefined : (welcomeSuggestions ?? starters),
     suggestionMatches,
     onSuggestionQuery,
     onSuggestionPicked,
@@ -640,6 +643,14 @@ function GemieConversationView({
   );
 
   // ── The greeting of an empty chat ──
+  const { text: draft, setText, inputRef } = composer;
+  const insertWelcomeDraft = useCallback(
+    (text: string) => {
+      setText(draft.trim() ? `${draft}\n${text}` : text);
+      inputRef.current?.focus();
+    },
+    [draft, setText, inputRef],
+  );
   const greeting =
     welcomeGreeting ??
     lead.greeting ??
@@ -1045,6 +1056,7 @@ function GemieConversationView({
                     agentActivity={visibleRun === null ? null : agentActivity}
                     call={voice.isActive ? { agentState: voice.agentState } : undefined}
                     empty={welcome}
+                    emptyScreen={renderWelcomeScreen?.(insertWelcomeDraft)}
                     threadRef={threadRef}
                     onScroll={onScroll}
                     onReplyTarget={composer.startReply}

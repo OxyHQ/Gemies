@@ -131,6 +131,8 @@ export interface GemieThreadProps {
   call?: { agentState: AgentState | undefined };
   /** Shown, centred above the composer, while there is nothing to read and nothing on its way. */
   empty?: ReactNode;
+  /** An empty view that owns its viewport and scroll, such as the Alia home feed. */
+  emptyScreen?: ReactNode;
   /**
    * Bloom's thread handle, for a jump to a cursor and for a restore: `scrollToEnd`,
    * `scrollToOffset`, and `getScrollView()` for the one thing neither covers.
@@ -194,6 +196,7 @@ export const GemieThread = memo(function GemieThread({
   agentActivity,
   call,
   empty,
+  emptyScreen,
   threadRef,
   onScroll,
   onReply,
@@ -413,6 +416,7 @@ export const GemieThread = memo(function GemieThread({
   const nothingToShow =
     rows.length === 0 && !conversationLoading && !isLoading && !loadingHistory && !voiceThinking;
   if (nothingToShow) {
+    if (emptyScreen != null) return <View style={styles.thread}>{emptyScreen}</View>;
     return (
       // Screen reserves the composer; the empty state only owns its alignment.
       <View style={styles.empty}>
