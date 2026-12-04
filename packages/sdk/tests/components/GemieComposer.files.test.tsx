@@ -529,26 +529,29 @@ it.each(['chat', 'pill'] as const)(
 describe('rich message menu', () => {
   const hostMenu = [{ label: 'Files', rows: [{ id: 'file', label: 'File', icon: () => null }] }];
 
-  it('preserves the host menu and text draft and adds card actions to chat', () => {
-    const onSelect = vi.fn();
-    const changeDraft = vi.fn();
-    mount({
-      layout: 'chat',
-      value: 'Working draft',
-      onValueChange: changeDraft,
-      onSendRichMessage: vi.fn(),
-      addMenu: hostMenu,
-      onAddMenuSelect: onSelect,
-      richMessageScope: 'c1',
-    });
-    const props = panel.props as React.ComponentProps<typeof ComposerPill>;
-    expect(props.addMenu?.[0]).toBe(hostMenu[0]);
-    expect(props.addMenu?.[1]?.rows.map((r) => r.label)).toEqual(['Poll', 'Contact', 'Location']);
-    props.onAddMenuSelect?.('file');
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith('file');
-    expect(changeDraft).not.toHaveBeenCalled();
-    expect(props.value).toBe('Working draft');
-  });
+  it.each(['chat', 'pill'] as const)(
+    'preserves the host menu and draft while sharing cards in %s',
+    (layout) => {
+      const onSelect = vi.fn();
+      const changeDraft = vi.fn();
+      mount({
+        layout,
+        value: 'Working draft',
+        onValueChange: changeDraft,
+        onSendRichMessage: vi.fn(),
+        addMenu: hostMenu,
+        onAddMenuSelect: onSelect,
+        richMessageScope: 'c1',
+      });
+      const props = panel.props as React.ComponentProps<typeof ComposerPill>;
+      expect(props.addMenu?.[0]).toBe(hostMenu[0]);
+      expect(props.addMenu?.[1]?.rows.map((r) => r.label)).toEqual(['Poll', 'Contact', 'Location']);
+      props.onAddMenuSelect?.('file');
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('file');
+      expect(changeDraft).not.toHaveBeenCalled();
+      expect(props.value).toBe('Working draft');
+    },
+  );
 
   it('discards a cold form request when its chat closes before the import finishes', async () => {
     const props = {
@@ -622,7 +625,6 @@ describe('rich message menu', () => {
       mount({
         layout,
         addMenu: hostMenu,
-        onSendRichMessage: layout === 'pill' ? vi.fn() : undefined,
       });
       expect(panel.props?.addMenu).toBe(hostMenu);
     },

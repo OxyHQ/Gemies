@@ -229,7 +229,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   const labels = useLabels();
   const [form, setForm] = useState<{ kind: ChatMessageMedia['type']; scope?: string } | null>(null);
   const [RichMessageForm, setRichMessageForm] = useState<RichMessageFormComponent | null>(null);
-  const canShare = layout === 'chat' && onSendRichMessage !== undefined;
+  const canShare = onSendRichMessage !== undefined;
   const shareMenu = useMemo(() => {
     if (!canShare) return addMenu ?? EMPTY_ADD_MENU;
     return [
