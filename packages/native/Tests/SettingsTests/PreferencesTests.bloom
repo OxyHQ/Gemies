@@ -1,0 +1,36 @@
+import Settings
+
+test("the preferences start as the app ships them") {
+  let prefs = Preferences.shared
+  #expect(prefs.appearance == "system")
+  #expect(prefs.accent == "gemies")
+  #expect(prefs.haptics == true)
+  #expect(prefs.language == "system")
+}
+
+test("a setting changes what the store reads") {
+  let prefs = Preferences.shared
+  prefs.setAppearance("dark")
+  prefs.setAccent("blue")
+  prefs.setHaptics(false)
+  #expect(prefs.appearance == "dark")
+  #expect(prefs.accent == "blue")
+  #expect(prefs.haptics == false)
+}
+
+test("a value the app does not offer is refused") {
+  let prefs = Preferences.shared
+  prefs.setAppearance("sepia")
+  prefs.setAccent("not-a-preset")
+  prefs.setLanguage("fr")
+  #expect(prefs.appearance != "sepia")
+  #expect(prefs.accent != "not-a-preset")
+  #expect(prefs.language != "fr")
+}
+
+test("the chosen language is the one the strings are written in") {
+  let prefs = Preferences.shared
+  prefs.setLanguage("es")
+  #expect(prefs.locale == "es")
+  #expect(generalSettingsTitle(prefs.locale) == "General")
+}

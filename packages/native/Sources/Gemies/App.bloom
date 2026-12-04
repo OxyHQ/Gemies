@@ -1,0 +1,51 @@
+// Gemies without React Native: the app's root is Bloom's host, and every screen is `.bloom`.
+// Only Settings → General is native so far; every other place opens its page on gemies.ai
+// (docs/native-migration.md has the slices that replace them, in order).
+
+import Settings
+
+/// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link
+/// opens it here (`/settings`), and `href` writes the same paths. The first case is the root.
+public enum Route: Routable {
+  case home
+  case settings
+  // Places whose native screens are still to come: each is `ComingScreen` over its page on the web.
+  case chat(id: String?)
+  case gemies
+  case skills
+  case subscribe
+  case shared(token: String)
+}
+
+/// A chat's page on the web: `/c/<id>`, or the app's start for a new one.
+func chatPath(_ id: String?) -> String {
+  if let id = id { return "/c/\(id)" }
+  return "/"
+}
+
+public struct App: View {
+  public var body: some View {
+    NavigationStack(root: Route.home) {
+      route in
+      switch route {
+      case .home:
+        HomeScreen()
+      case .settings:
+        GeneralSettingsScreen()
+      case let .chat(id):
+        ComingScreen(title: screenText(Preferences.shared.locale).comingTitle, path: chatPath(id))
+      case .gemies:
+        ComingScreen(title: "Gemies", path: "/gemies")
+      case .skills:
+        ComingScreen(title: "Skills", path: "/skills")
+      case .subscribe:
+        ComingScreen(title: "Gemies Pro", path: "/subscribe")
+      case let .shared(token):
+        ComingScreen(
+          title: screenText(Preferences.shared.locale).comingTitle,
+          path: "/shared/\(token)",
+        )
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+// Gemies on Android and the web without React Native, Hermes, Expo or a JavaScript bundle
+// (docs/native-migration.md; Bloom ADR 0004, N-P3). The whole app is this package's `.bloom`
+// sources: `bloom build android` writes a plain Compose/Gradle project from them and
+// `bloom build web --renderer dom` compiles the same sources to DOM code with no React.
+//
+// There is no package.json here on purpose: nothing in this directory is JavaScript, and
+// scripts/check-apk-purity.sh holds the built APK to that.
+let package = Package(
+  name: "Gemies",
+  platforms: [.iOS(17), .android(26), .web],
+  dependencies: [
+    .package("Bloom", from: "24.5.0"),
+  ],
+  app: App(
+    // The test id: it installs beside the React Native app (`ai.gemies.app`, and its `.dev`
+    // copy) and never replaces them. The native app replaces `ai.gemies.app` itself with the same
+    // id once it covers the app (docs/native-migration.md, "Decisions"): that release's `version`
+    // must put `build` above every versionCode Play holds for the package (the React Native app is
+    // at 1.1.0, 1001000).
+    id: "ai.gemies.app.nativedev",
+    version: "0.1.0",
+    build: 1000,
+    displayName: "Gemies",
+    schemes: ["gemies"],
+    icon: "assets/icon-1024.png",
+    adaptiveIcon: AdaptiveIcon(
+      foreground: "assets/adaptive-icon-foreground.png",
+      background: "#004403",
+      monochrome: "assets/adaptive-icon-monochrome.png",
+    ),
+    splash: "#004403",
+  ),
+  targets: [
+    .app("Gemies", dependencies: ["Settings"]),
+    // `Settings`: what the person sets on the device (language, appearance, colour, haptics),
+    // kept in the app's own storage. No network and no session.
+    //
+    // `nativeExclude`: the DOM build keeps the settings in memory (`PreferenceStorage.bloom`: Bloom's
+    // DOM renderer cannot link `KeyValueStore` yet) and the Compose build in the app's storage
+    // (`PreferenceStorage.native.bloom`, which replaces it there); the page is the web's root view,
+    // and the app draws the content inside its own navigation.
+    .module("Settings", nativeExclude: ["PreferenceStorage.bloom", "GeneralSettingsPage.bloom"]),
+    .tests("SettingsTests", dependencies: ["Settings"]),
+  ]
+)

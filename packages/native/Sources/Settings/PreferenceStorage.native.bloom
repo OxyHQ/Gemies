@@ -1,0 +1,13 @@
+// Where the preferences are kept between launches on Android: the app's own storage
+// (`KeyValueStore`, SQLite). `PreferenceStorage.bloom` is the default (the DOM build's, kept for
+// the life of the page); this file replaces it on the native platforms.
+
+let preferencesStore = KeyValueStore(name: "gemies.preferences")
+
+func readPreference(_ key: String) -> String? { preferencesStore.string(key) }
+
+func readBoolPreference(_ key: String) -> Bool? { preferencesStore.bool(key) }
+
+func writePreference(_ key: String, _ value: String) { preferencesStore.set(value, for: key) }
+
+func writeBoolPreference(_ key: String, _ value: Bool) { preferencesStore.setBool(value, for: key) }

@@ -1,0 +1,172 @@
+// Settings → General (the content: the app's navigation frames it, `GeneralSettingsScreen` in the
+// app target, and the web page draws it as it is): the device's own settings (language, appearance, colour, haptics). The
+// React Native app's `GeneralSettings.bloom` also draws the plan, the limits and the sign-out
+// row; those need the session and come with it (docs/native-migration.md, slice 3). This view is
+// whole without them: its state is `Preferences`, kept on the device, and it touches no network.
+//
+// The strings are looked up outside the view, in `generalText(locale)`, and the view passes it the
+// language it reads from `Preferences`: the DOM renderer draws no view that reads the localization
+// hook (B0961), and an explicit locale is also what makes the strings redraw when the language
+// changes. Each key is still a literal, so the compiler checks it against the catalogs.
+
+public struct GeneralSettingChoice {
+  let value: String
+  let label: String
+}
+
+struct GeneralText {
+  let title: String
+  let appGroup: String
+  let languageTitle: String
+  let languageDescription: String
+  let languageSystem: String
+  let appearanceTitle: String
+  let appearanceDescription: String
+  let appearanceSystem: String
+  let appearanceLight: String
+  let appearanceDark: String
+  let accentTitle: String
+  let accentDescription: String
+  let hapticsTitle: String
+  let hapticsDescription: String
+}
+
+func generalText(_ locale: String) -> GeneralText {
+  GeneralText(
+    title: String(localized: "settings.title", locale: locale),
+    appGroup: String(localized: "settings.groups.app", locale: locale),
+    languageTitle: String(localized: "settings.language.title", locale: locale),
+    languageDescription: String(localized: "settings.language.description", locale: locale),
+    languageSystem: String(localized: "settings.language.system", locale: locale),
+    appearanceTitle: String(localized: "settings.appearance.title", locale: locale),
+    appearanceDescription: String(localized: "settings.appearance.description", locale: locale),
+    appearanceSystem: String(localized: "settings.appearance.system", locale: locale),
+    appearanceLight: String(localized: "settings.appearance.light", locale: locale),
+    appearanceDark: String(localized: "settings.appearance.dark", locale: locale),
+    accentTitle: String(localized: "settings.accent.title", locale: locale),
+    accentDescription: String(localized: "settings.accent.description", locale: locale),
+    hapticsTitle: String(localized: "settings.haptics.title", locale: locale),
+    hapticsDescription: String(localized: "settings.haptics.description", locale: locale),
+  )
+}
+
+/// The screen's title, for whoever frames it (the app's navigation draws it in the toolbar).
+public func generalSettingsTitle(_ locale: String) -> String {
+  String(localized: "settings.title", locale: locale)
+}
+
+/// A name of a colour preset as the person reads it. Gemies and Oxy are brands, not translated.
+func accentLabel(_ name: String, _ locale: String) -> String {
+  switch name {
+  case "gemies":
+    "Gemies"
+  case "oxy":
+    "Oxy"
+  case "blue":
+    String(localized: "settings.accent.blue", locale: locale)
+  case "teal":
+    String(localized: "settings.accent.teal", locale: locale)
+  case "green":
+    String(localized: "settings.accent.green", locale: locale)
+  case "purple":
+    String(localized: "settings.accent.purple", locale: locale)
+  case "pink":
+    String(localized: "settings.accent.pink", locale: locale)
+  case "orange":
+    String(localized: "settings.accent.orange", locale: locale)
+  case "red":
+    String(localized: "settings.accent.red", locale: locale)
+  case "mono":
+    String(localized: "settings.accent.mono", locale: locale)
+  default:
+    name
+  }
+}
+
+func languageChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
+  [
+    GeneralSettingChoice(value: "system", label: text.languageSystem),
+    // A language is named in itself, whatever the app shows now.
+    GeneralSettingChoice(value: "en", label: "English"),
+    GeneralSettingChoice(value: "es", label: "Español"),
+  ]
+}
+
+func appearanceChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
+  [
+    GeneralSettingChoice(value: "system", label: text.appearanceSystem),
+    GeneralSettingChoice(value: "light", label: text.appearanceLight),
+    GeneralSettingChoice(value: "dark", label: text.appearanceDark),
+  ]
+}
+
+func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
+  accentPresets.map { name in GeneralSettingChoice(value: name, label: accentLabel(name, locale)) }
+}
+
+public struct GeneralSettings: View {
+  private let prefs = Preferences.shared
+
+  func preference(
+    _ label: String,
+    _ description: String,
+    _ value: String,
+    _ choices: [GeneralSettingChoice],
+    _ change: (String) -> Void,
+  ) -> some View {
+    GroupedSectionItem(label)
+    .description(description)
+    .wrapControl()
+    .trailing(SettingsSelect(label, Binding(get: value, set: change), choices))
+  }
+
+  public var body: some View {
+    let text = generalText(prefs.locale)
+    ScrollView {
+      // One column that stops growing at a comfortable measure: a phone fills it, a tablet or
+      // a window centres it and keeps the rows readable.
+      VStack(alignment: .center) {
+        VStack(spacing: .lg) {
+          SettingsSection(text.appGroup) {
+            GroupedSection {
+              preference(
+                text.languageTitle,
+                text.languageDescription,
+                prefs.language,
+                languageChoices(text),
+                { value in prefs.setLanguage(value) },
+              )
+              preference(
+                text.appearanceTitle,
+                text.appearanceDescription,
+                prefs.appearance,
+                appearanceChoices(text),
+                { value in prefs.setAppearance(value) },
+              )
+              preference(
+                text.accentTitle,
+                text.accentDescription,
+                prefs.accent,
+                accentChoices(prefs.locale),
+                { value in prefs.setAccent(value) },
+              )
+              GroupedSectionItem(text.hapticsTitle)
+              .description(text.hapticsDescription)
+              .wrapControl()
+              .trailing(
+                Toggle(Binding(get: prefs.haptics, set: { on in prefs.setHaptics(on) })).label(
+                  text.hapticsTitle,
+                ),
+              )
+            }
+            .separator(.line)
+          }
+        }
+        .frame(maxWidth: "640")
+        .padding(.horizontal, .md)
+        .padding(.vertical, .lg)
+      }
+      .frame(width: .full)
+    }
+  }
+}

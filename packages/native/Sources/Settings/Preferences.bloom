@@ -1,0 +1,99 @@
+// What the person sets on this device, kept in the app's own storage (`KeyValueStore`: SQLite on
+// Android, localStorage on the web). One observable store: the screen that edits it, the app's
+// theme and the language all read the same values, so a change draws everywhere at once.
+//
+// The same keys the React Native app's Bloom preferences write for appearance, colour and
+// haptics are not shared yet: this app has its own namespace until the session (and with it the
+// account's saved colour) lands (docs/native-migration.md, slice 3).
+
+/// `system` follows the device; the other two pin the scheme.
+public enum AppearanceMode: String {
+  case system
+  case light
+  case dark
+}
+
+/// The app's languages. `system` follows the device's.
+public enum AppLanguage: String {
+  case system
+  case en
+  case es
+}
+
+/// The colour presets the app offers, Bloom's `AppColorName`s. `gemies` is the app's own.
+let accentPresets: [String] = [
+  "gemies",
+  "oxy",
+  "blue",
+  "teal",
+  "green",
+  "purple",
+  "pink",
+  "orange",
+  "red",
+  "mono",
+]
+
+@Observable
+public final class Preferences {
+  /// The app's one store.
+  public static let shared = Preferences()
+
+  /// `system`, `light` or `dark`.
+  public private(set) var appearance: String = "system"
+  /// A name of `accentPresets`.
+  public private(set) var accent: String = "gemies"
+  /// Whether presses give haptic feedback.
+  public private(set) var haptics: Bool = true
+  /// `system`, `en` or `es`.
+  public private(set) var language: String = "system"
+
+  /// The device's language as the app started, what `system` goes back to.
+  @ObservationIgnored private var deviceLocale: String = Locale.current.identifier
+
+  init() {
+    // The DOM build registers no string catalogs (Android registers the package's own); see WebCatalogs.bloom.
+    registerWebCatalogs()
+    let savedAppearance = readPreference("appearance")
+    if let value = savedAppearance, AppearanceMode(rawValue: value) != none { appearance = value }
+    let savedAccent = readPreference("accent")
+    if let value = savedAccent, accentPresets.contains(value) { accent = value }
+    haptics = readBoolPreference("haptics") ?? true
+    let savedLanguage = readPreference("language")
+    if let value = savedLanguage, AppLanguage(rawValue: value) != none { language = value }
+    applyLanguage()
+  }
+
+  /// The language the app's strings are written in now: the chosen one, or the device's. A view
+  /// that reads it redraws when the language changes (the strings take it as an argument).
+  public var locale: String {
+    language == "system" ? deviceLocale : language
+  }
+
+  /// Shows the app's strings in the chosen language (`system`: the device's).
+  private func applyLanguage() { Locale.prefer(Locale(identifier: locale)) }
+
+  public func setAppearance(_ value: String) {
+    if AppearanceMode(rawValue: value) == none { return }
+    appearance = value
+    writePreference("appearance", value)
+  }
+
+  public func setAccent(_ value: String) {
+    if !accentPresets.contains(value) { return }
+    accent = value
+    writePreference("accent", value)
+  }
+
+  public func setHaptics(_ value: Bool) {
+    haptics = value
+    writeBoolPreference("haptics", value)
+  }
+
+  public func setLanguage(_ value: String) {
+    if AppLanguage(rawValue: value) == none { return }
+    language = value
+    writePreference("language", value)
+    applyLanguage()
+  }
+}

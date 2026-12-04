@@ -1,0 +1,103 @@
+import Settings
+
+struct ScreenText {
+  let appName: String
+  let subtitle: String
+  let settings: String
+  let settingsDescription: String
+  let openWeb: String
+  let comingTitle: String
+  let comingMessage: String
+  let comingOpen: String
+  let back: String
+}
+
+func screenText(_ locale: String) -> ScreenText {
+  ScreenText(
+    appName: String(localized: "app.name", locale: locale),
+    subtitle: String(localized: "home.subtitle", locale: locale),
+    settings: String(localized: "home.settings", locale: locale),
+    settingsDescription: String(localized: "home.settingsDescription", locale: locale),
+    openWeb: String(localized: "home.openWeb", locale: locale),
+    comingTitle: String(localized: "coming.title", locale: locale),
+    comingMessage: String(localized: "coming.message", locale: locale),
+    comingOpen: String(localized: "coming.open", locale: locale),
+    back: String(localized: "common.back", locale: locale),
+  )
+}
+
+/// The first screen: the app's name and where to go. Settings is native; the rest is on the web.
+struct HomeScreen: View {
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let text = screenText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .lg) {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(text.appName).font(.largeTitle).weight(.bold)
+            Text(text.subtitle).foregroundStyle(.muted)
+          }
+          GroupedSection {
+            GroupedSectionItem(text.settings)
+            .description(text.settingsDescription)
+            .chevron(true)
+            .onPress { push(Route.settings) }
+            GroupedSectionItem(text.openWeb)
+            .chevron(true)
+            .onPress { if let url = URL(string: "https://gemies.ai") { openURL(url) } }
+          }
+          .separator(.line)
+        }
+        .frame(maxWidth: "640")
+        .padding(.horizontal, .md)
+        .padding(.vertical, .lg)
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A place whose native screen is still to come: its title, and the same place on gemies.ai.
+struct ComingScreen: View {
+  let title: String
+  let path: String
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let text = screenText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(text.comingMessage).foregroundStyle(.muted)
+          Button(text.comingOpen)
+          .onPress { if let url = URL(string: "https://gemies.ai\(path)") { openURL(url) } }
+          .tint(.neutral)
+        }
+        .frame(maxWidth: "640")
+        .padding(.md)
+      }
+      .frame(width: .full)
+    }
+    .title(title)
+    .toolbarLeading { Button(Icon(.arrowLeft)).label(text.back).onPress { dismiss() } }
+  }
+}
+
+/// Settings → General in the app's navigation: the content from `Settings`, framed by the toolbar's
+/// title and its Back. Bloom draws Back only for `.onBack`, and `.onBack` takes the system Back away
+/// from the stack's predictive handler (a back gesture then leaves the app), so the toolbar's own
+/// Back button is a leading control (docs/native-migration.md, "Huecos de Bloom", gap 8).
+struct GeneralSettingsScreen: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let text = screenText(prefs.locale)
+    GeneralSettings()
+    .title(generalSettingsTitle(prefs.locale))
+    .toolbarLeading { Button(Icon(.arrowLeft)).label(text.back).onPress { dismiss() } }
+  }
+}
