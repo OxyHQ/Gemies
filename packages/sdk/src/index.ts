@@ -95,12 +95,22 @@ export { GemieWelcomeMessage } from './components/GemieWelcomeMessage';
 export { PlanPreviewCard } from './components/PlanPreviewCard';
 export { AskedQuestions, QuestionCard } from './components/QuestionCard';
 export type { QuestionCardHandle } from './hooks/useQuestionKeyboard';
-export { GemieComposer } from './components/GemieComposer';
+export {
+  ConversationInput,
+  /** @deprecated Use ConversationInput. */
+  ConversationInput as GemieComposer,
+} from './components/ConversationInput';
 export type {
-  GemieComposerProps,
-  GemieComposerQuestions,
-  GemieComposerSuggestions,
-} from './components/GemieComposer';
+  ConversationInputProps,
+  ConversationInputQuestions,
+  ConversationInputSuggestions,
+  /** @deprecated Use ConversationInputProps. */
+  ConversationInputProps as GemieComposerProps,
+  /** @deprecated Use ConversationInputQuestions. */
+  ConversationInputQuestions as GemieComposerQuestions,
+  /** @deprecated Use ConversationInputSuggestions. */
+  ConversationInputSuggestions as GemieComposerSuggestions,
+} from './components/ConversationInput';
 export { ComposerSuggestions } from './components/ComposerSuggestions';
 export { usePendingQuestions } from './hooks/usePendingQuestions';
 export { useComposerSuggestions, useSuggestionQuery } from './hooks/useComposerSuggestions';

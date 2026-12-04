@@ -49,7 +49,7 @@ vi.mock('@/shared/platform/use-document-picker', () => ({
  *
  * `vitest.config.ts` inlines `@oxy.so/bloom` so a real Bloom component can be
  * mounted, and it works for every literal subpath in the package;
- * `composer-keys.test.tsx` next door mounts the real `ComposerPill` through
+ * `composer-keys.test.tsx` next door mounts the real `Composer` through
  * it. It does not work for `./icons/Ri*`, which is a WILDCARD export: vite
  * externalises the specifier before the inline pattern is consulted, node then
  * resolves the `react-native` condition to the raw `src/icons/remix/*.tsx`,

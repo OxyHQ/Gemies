@@ -1,4 +1,4 @@
-import { GemieComposer, GemieThread, GemieWelcomeMessage, useLabels } from '@gemies/sdk';
+import { ConversationInput, GemieThread, GemieWelcomeMessage, useLabels } from '@gemies/sdk';
 import type { Message } from '@gemies/sdk/model';
 import { AiChatContainer, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -180,7 +180,7 @@ export function NewChatPreview({
       composer={
         <>
           {voiceControls ?? (
-            <GemieComposer
+            <ConversationInput
               inputRef={inputRef}
               value={draft}
               onValueChange={setDraft}

@@ -25,8 +25,8 @@ vi.mock('react-native', async () => {
 });
 vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
 vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
-vi.mock('@oxy.so/bloom/composer-panel', () => ({
-  ComposerPill: (props: Record<string, unknown>) => {
+vi.mock('@oxy.so/bloom/composer', () => ({
+  Composer: (props: Record<string, unknown>) => {
     panel.props = props;
     return null;
   },
@@ -74,7 +74,7 @@ vi.mock('../../src/lib/dictation-recorder', async () => {
   return { ...types, useDictationRecorder: () => recorder };
 });
 
-import { GemieComposer } from '../../src/components/GemieComposer';
+import { ConversationInput } from '../../src/components/ConversationInput';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -85,7 +85,7 @@ function Host() {
   const [value, setValue] = React.useState('Hola');
   draft = value;
   return (
-    <GemieComposer
+    <ConversationInput
       value={value}
       onValueChange={setValue}
       onSubmit={() => undefined}
@@ -110,7 +110,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('GemieComposer dictation', () => {
+describe('ConversationInput dictation', () => {
   it('records, then appends the transcription to the draft', async () => {
     const fetchMock = vi.fn(
       async (_url: string) => new Response(JSON.stringify({ text: 'qué tal' })),

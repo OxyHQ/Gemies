@@ -91,7 +91,7 @@ import { useConversationThread } from '../runtime/use-conversation-thread';
 import { UsageLimitError } from '../runtime/usage-limit-error';
 import type { GemieSuggestion } from '../types';
 import type { GemieAvatarState } from './GemieAvatar';
-import { GemieComposer, type GemieComposerProps } from './GemieComposer';
+import { ConversationInput, type ConversationInputProps } from './ConversationInput';
 import { GemieGroupWelcome } from './GemieGroupWelcome';
 import { GemieWelcomeMessage } from './GemieWelcomeMessage';
 import { AmbientField } from './AmbientField';
@@ -372,7 +372,7 @@ function ConversationComposer({
   busy,
   ...props
 }: Omit<
-  GemieComposerProps,
+  ConversationInputProps,
   'value' | 'onValueChange' | 'onSubmit' | 'onKeyPress' | 'suggestions'
 > & {
   controller: ReturnType<typeof useChatComposer>;
@@ -382,7 +382,7 @@ function ConversationComposer({
   const feedback = field.text.trim();
   const declining = Boolean(onDecline && feedback);
   return (
-    <GemieComposer
+    <ConversationInput
       {...props}
       value={field.text}
       onValueChange={controller.setText}

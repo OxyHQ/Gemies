@@ -23,8 +23,8 @@ vi.mock('react-native', async () => ({
 }));
 vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
 vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
-vi.mock('@oxy.so/bloom/composer-panel', () => ({
-  ComposerPill: (props: typeof world.panel) => {
+vi.mock('@oxy.so/bloom/composer', () => ({
+  Composer: (props: typeof world.panel) => {
     world.panel = props;
     return null;
   },
@@ -58,7 +58,7 @@ vi.mock('../../src/hooks/useDictation', () => ({
   useDictation: () => ({ state: 'idle', errorCode: null, remainingMs: null }),
 }));
 
-import { GemieComposer } from '../../src/components/GemieComposer';
+import { ConversationInput } from '../../src/components/ConversationInput';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -75,10 +75,10 @@ afterEach(() => {
   renderer = undefined;
 });
 
-function mount(props: Partial<React.ComponentProps<typeof GemieComposer>> = {}) {
+function mount(props: Partial<React.ComponentProps<typeof ConversationInput>> = {}) {
   act(() => {
     renderer = create(
-      <GemieComposer
+      <ConversationInput
         value=""
         onValueChange={() => {}}
         onSubmit={() => {}}

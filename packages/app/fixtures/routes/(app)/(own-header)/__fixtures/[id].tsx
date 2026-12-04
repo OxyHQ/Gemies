@@ -29,7 +29,7 @@
 import { ChatHeaderActions } from '@/features/chat/ui/chat-header-actions';
 import { KeyboardFrame } from '@/features/chat/ui/chat-workspace';
 import { fixtureConversation, fixtureReply } from '../../../../conversation';
-import { GemieComposer, GemieThread } from '@gemies/sdk';
+import { ConversationInput, GemieThread } from '@gemies/sdk';
 import type { Message } from '@gemies/sdk/model';
 import { useComposerDraft, useComposerDraftStore, useTurnEdit } from '@gemies/sdk/runtime';
 import { AiChatContainer, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
@@ -242,7 +242,7 @@ export default function FixtureChatPage() {
         actions={actions}
         floatingChrome
         composer={
-          <GemieComposer
+          <ConversationInput
             value={draft.text}
             onValueChange={setText}
             onSubmit={() => void submit()}

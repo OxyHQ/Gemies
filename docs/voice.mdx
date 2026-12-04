@@ -12,7 +12,7 @@ no surface uses the browser's or the operating system's speech recognition.
 | Feature | Hook | What it does | Route |
 |---|---|---|---|
 | Voice call | `useVoiceRoom` (screen: `VoiceSession` / `useVoiceLauncher`) | A spoken conversation, full duplex, turn detection and barge-in on the server | `GET /v1/voice/session` (WebSocket) |
-| Dictation | `useDictation` (in `GemieComposer`) | The composer's microphone: one recorded clip becomes text in the draft | `POST /v1/audio/transcriptions` |
+| Dictation | `useDictation` (in `ConversationInput`) | The composer's microphone: one recorded clip becomes text in the draft | `POST /v1/audio/transcriptions` |
 | Read aloud | `useTTS` | A message, spoken on request (unchanged) | `POST /v1/audio/speech` |
 
 ## Status (ADR 0017 phase 1)

@@ -10,11 +10,11 @@ import {
 } from 'react';
 import { Keyboard, View, type TextInputKeyPressEvent } from 'react-native';
 import type { ComposerLoaderPhase } from '@oxy.so/bloom/composer-loader';
-import {
-  ComposerPill,
-  type ComposerPanelAddMenuGroup,
-  type ComposerPanelAttachment,
-  type ComposerPanelPermissionOption,
+import { Composer } from '@oxy.so/bloom/composer';
+import type {
+  ComposerPanelAddMenuGroup,
+  ComposerPanelAttachment,
+  ComposerPanelPermissionOption,
 } from '@oxy.so/bloom/composer-panel';
 import { ComposerBanner } from '@oxy.so/bloom/chat-composer';
 import { ComposerLoader } from '@oxy.so/bloom/composer-loader';
@@ -82,7 +82,7 @@ const NO_ATTACHMENTS: readonly GemieAttachment[] = [];
 const NO_DIFF_COMMENTS: readonly DiffComment[] = [];
 
 /** The rows over the field, as `useComposerSuggestions` hands them back. */
-export interface GemieComposerSuggestions<T extends GemieSuggestion = GemieSuggestion> {
+export interface ConversationInputSuggestions<T extends GemieSuggestion = GemieSuggestion> {
   completions: readonly Completion<T>[];
   /** The row the keyboard is on, or -1. */
   selected: number;
@@ -90,7 +90,7 @@ export interface GemieComposerSuggestions<T extends GemieSuggestion = GemieSugge
 }
 
 /** The questions Alia asked and the person has not answered (`usePendingQuestions`). */
-export interface GemieComposerQuestions {
+export interface ConversationInputQuestions {
   items: AskedQuestion[];
   /** Sends the answers as the next message. */
   onSubmit: (message: string) => void;
@@ -102,7 +102,7 @@ export interface GemieComposerQuestions {
   autoFocus?: boolean;
 }
 
-export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion> {
+export interface ConversationInputProps<T extends GemieSuggestion = GemieSuggestion> {
   /** Alia's prompt pill or the messaging bar used in direct and group Gemie chats. */
   layout?: 'pill' | 'chat';
   replyTo?: MessageReply;
@@ -147,9 +147,9 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   diffComments?: readonly DiffComment[];
   onRemoveDiffComment?: (id: string) => void;
   /** The suggestions drawn over the field. Their keys are the host's `onKeyPress`. */
-  suggestions?: GemieComposerSuggestions<T>;
+  suggestions?: ConversationInputSuggestions<T>;
   /** What Alia is waiting on, docked above the composer. */
-  questions?: GemieComposerQuestions;
+  questions?: ConversationInputQuestions;
   /**
    * A coding CLI's permission question (`ApprovalBar`), docked above the composer beside the
    * questions: where the person is about to type the reply that declines it.
@@ -184,7 +184,7 @@ export interface GemieComposerProps<T extends GemieSuggestion = GemieSuggestion>
   labels?: Partial<GemieChatLabels>;
 }
 
-function GemieComposerBody<T extends GemieSuggestion>({
+function ConversationInputBody<T extends GemieSuggestion>({
   layout = 'pill',
   replyTo,
   onCancelReply,
@@ -224,7 +224,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
   dictationDisabled = false,
   apiUrl,
   onError,
-}: Omit<GemieComposerProps<T>, 'labels'>) {
+}: Omit<ConversationInputProps<T>, 'labels'>) {
   const styles = useStyles();
   const labels = useLabels();
   const [form, setForm] = useState<{ kind: ChatMessageMedia['type']; scope?: string } | null>(null);
@@ -497,7 +497,7 @@ function GemieComposerBody<T extends GemieSuggestion>({
     [phase],
   );
   const pill = (
-    <ComposerPill
+    <Composer
       layout={layout}
       renderEmojiPicker={layout === 'chat' ? renderEmojiPicker : undefined}
       renderChatSurface={layout === 'chat' ? renderChatSurface : undefined}
@@ -624,13 +624,13 @@ function GemieComposerBody<T extends GemieSuggestion>({
   );
 }
 
-export function GemieComposer<T extends GemieSuggestion = GemieSuggestion>({
+export function ConversationInput<T extends GemieSuggestion = GemieSuggestion>({
   labels,
   ...props
-}: GemieComposerProps<T>) {
+}: ConversationInputProps<T>) {
   return (
     <GemieChatLabelsProvider labels={labels}>
-      <GemieComposerBody {...props} />
+      <ConversationInputBody {...props} />
     </GemieChatLabelsProvider>
   );
 }

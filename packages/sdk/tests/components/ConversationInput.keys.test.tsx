@@ -239,7 +239,8 @@ vi.mock('expo-blur', async () => {
   return { BlurView: View, BlurTargetView: View };
 });
 
-import { ComposerPanel, ComposerPill } from '@oxy.so/bloom/composer-panel';
+import { Composer } from '@oxy.so/bloom/composer';
+import { ComposerPanel } from '@oxy.so/bloom/composer-panel';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -262,14 +263,14 @@ afterEach(() => {
 /** The pill is Alia's composer; the model menu below is the PANEL's own, so that one test names it. */
 function mount(
   props: Partial<React.ComponentProps<typeof ComposerPanel>> &
-    Partial<React.ComponentProps<typeof ComposerPill>>,
-  Composer: React.ElementType = ComposerPill,
+    Partial<React.ComponentProps<typeof Composer>>,
+  Component: React.ElementType = Composer,
 ) {
   let next: ReactTestRenderer | undefined;
   act(() => {
     next = create(
       <BloomThemeProvider defaultMode="light" awaitHydration={false}>
-        <Composer {...props} />
+        <Component {...props} />
       </BloomThemeProvider>,
     );
   });

@@ -344,8 +344,8 @@ screen that shows it (`lib/voice-call-request.ts`). The full API, with examples 
 
 The runtime exposes `composerPhase` separately from `isLoading`. It moves through `idle`,
 `submitting`, `streaming`, `stopping`, `error` and `complete`; `isLoading` remains the business state that keeps
-the Stop action active. `GemieChatContent` passes the phase to `GemieComposer`, which forwards it to
-Bloom's `ComposerLoader`. Hosts using `GemieComposer` directly can pass `loaderPhase` themselves.
+the Stop action active. `GemieChatContent` passes the phase to `ConversationInput`, which forwards it to
+Bloom's `ComposerLoader`. Hosts using `ConversationInput` directly can pass `loaderPhase` themselves.
 
 ### The conversation screen is the SDK's too
 

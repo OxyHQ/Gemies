@@ -15,7 +15,7 @@ import type { GemieAgentProfile } from '../../src/runtime/agents';
  *
  * Both take the microphone — dictation records a clip for Kaana to transcribe, a call streams it to
  * Alia's realtime session — and there is one microphone. So the rule is structural rather than a
- * lock: dictation lives in the composer (`useDictation` inside `GemieComposer`), and a call REPLACES
+ * lock: dictation lives in the composer (`useDictation` inside `ConversationInput`), and a call REPLACES
  * the composer with the call bar. Starting a call therefore unmounts the composer, and an unmounted
  * `useDictation` cancels its recording, releases the microphone and clears the shared dictation
  * state (pinned in `useDictation.test.tsx`). During the call there is no composer and so no way to
@@ -179,8 +179,8 @@ vi.mock('../../src/components/thread/ThreadTurns', () => ({
 }));
 vi.mock('../../src/components/thread/FollowUpStatus', () => ({ FollowUpStatus: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
-vi.mock('../../src/components/GemieComposer', () => ({
-  GemieComposer: (props: Record<string, any>) => {
+vi.mock('../../src/components/ConversationInput', () => ({
+  ConversationInput: (props: Record<string, any>) => {
     React.useEffect(() => {
       world.composer.mounts += 1;
       return () => {

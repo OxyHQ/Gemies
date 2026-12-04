@@ -1,5 +1,5 @@
 import { type ComposerAddMenu, useComposerAddMenu } from '@/features/chat/ui/composer/add-menu';
-import type { GemieAttachment, GemieComposerProps } from '@gemies/sdk';
+import type { GemieAttachment, ConversationInputProps } from '@gemies/sdk';
 import { useConnections } from '@gemies/sdk/connectors';
 import {
   type DraftTarget,
@@ -25,7 +25,7 @@ import { useCallback, useMemo } from 'react';
  * Alia's composer, configured once for every screen that asks Alia something:
  * the chat, Automations, and the screens that create an agent or a skill.
  *
- * It returns the props the SDK's `GemieComposer` (Bloom's `ComposerPill`) takes
+ * It returns the props the SDK's `ConversationInput` (Bloom's `Composer`) takes
  * beyond the draft itself — the power-level selector (the panel's mode pill),
  * the add menu, the attachments — plus the per-turn choices a send
  * carries (connector and skills), so every screen offers the same controls
@@ -66,7 +66,7 @@ export interface AliaComposerOptions {
 }
 
 type AliaComposerHostProps = Pick<
-  GemieComposerProps,
+  ConversationInputProps,
   | 'attachments'
   | 'onAddAttachment'
   | 'onRemoveAttachment'

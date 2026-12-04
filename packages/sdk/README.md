@@ -129,7 +129,7 @@ and its config plugin, then a new native build:
 ```
 
 Dictation needs only `expo-audio` (already a peer). Pass `lang` to both hooks
-(`speechLanguage` to `GemieComposer`) to follow your app's language.
+(`speechLanguage` to `ConversationInput`) to follow your app's language.
 
 ## Use
 
@@ -332,10 +332,10 @@ a screen of the host's, so it is a link only where `runtime.openAutomation` says
 
 ## The composer
 
-The sheet and screen use `GemieComposer` for drafts, paste and drop, attachment progress,
-dictation and suggestions. Alia uses Bloom's `ComposerPill` and opens voice mode from the empty
-composer. Direct and group Gemie conversations use its `chat` layout, built on
-`ChatComposer.Bar`. A direct Gemie conversation offers its phone action in the header.
+The sheet and screen use `ConversationInput` for drafts, paste and drop, attachment progress,
+dictation and suggestions. It renders `Composer` from `@oxy.so/bloom/composer`. Alia opens voice
+mode from the empty field. Direct and group Gemie conversations use the same component's `chat`
+layout, built on `ChatComposer.Bar`. A direct Gemie conversation offers its phone action in the header.
 `GemieChatSheet` and `GemieChatScreen` render it with photos, voice and suggestions, and
 `GemieChatSheet` focuses it once the sheet has presented. The conversation also owns the draft
 (per conversation and account), sending, rewriting a question already sent, the questions Alia
@@ -345,9 +345,9 @@ give it an `addMenu` (rows and what pressing one does) and that menu replaces th
 pass what the surface has:
 
 ```tsx
-import { GemieComposer } from '@gemies/sdk';
+import { ConversationInput } from '@gemies/sdk';
 
-<GemieComposer
+<ConversationInput
   value={draft}
   onValueChange={setDraft}
   onSubmit={send}

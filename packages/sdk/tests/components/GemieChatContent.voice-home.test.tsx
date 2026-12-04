@@ -141,9 +141,9 @@ vi.mock('@oxy.so/bloom/typography', () => ({ Text: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiEditLine', () => ({ RiEditLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiImageLine', () => ({ RiImageLine: () => null }));
 vi.mock('../../src/components/GemieWelcomeMessage', () => ({ GemieWelcomeMessage: () => null }));
-vi.mock('../../src/components/GemieComposer', () => ({
+vi.mock('../../src/components/ConversationInput', () => ({
   // The mic button the chat offers an empty composer.
-  GemieComposer: ({
+  ConversationInput: ({
     emptyAction,
     dictationDisabled,
   }: {

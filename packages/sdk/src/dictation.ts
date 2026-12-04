@@ -2,7 +2,7 @@
 // `POST /v1/audio/transcriptions` (ADR 0017 §7) and the streaming dictation socket
 // `GET /v1/audio/transcriptions/stream` (ADR 0024) as plain functions: an app that records audio
 // its own way (Astro's browser shell) dictates from here and reaches no React, no native module
-// and no Oxy client. `useDictation` and `GemieComposer` use the same batch request.
+// and no Oxy client. `useDictation` and `ConversationInput` use the same batch request.
 
 export {
   DictationError,

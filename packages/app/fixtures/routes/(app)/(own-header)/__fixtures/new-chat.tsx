@@ -4,7 +4,7 @@ import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { useAliaComposer } from '@/features/chat/ui/composer/use-alia-composer';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { useColorScheme } from '@/shared/platform/useColorScheme';
-import { AmbientField, GemieComposer, GemieThread, useLabels } from '@gemies/sdk';
+import { AmbientField, ConversationInput, GemieThread, useLabels } from '@gemies/sdk';
 import type { Message } from '@gemies/sdk/model';
 import { AiChatContainer, type AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { useLocalSearchParams } from 'expo-router';
@@ -65,7 +65,7 @@ function NewChatDemo() {
       floatingChrome
       background={<AmbientField isDarkMode={isDarkColorScheme} intensity={1} />}
       composer={
-        <GemieComposer
+        <ConversationInput
           {...controls.props}
           value={draft}
           onValueChange={setDraft}

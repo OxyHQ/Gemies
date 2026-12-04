@@ -75,10 +75,10 @@ Paths are under `packages/app/`.
 | Thought panel and agent panel (steps, files, sources) | `packages/sdk/src/components/thought/`, `packages/app/src/features/chat/ui/workspace/agent-panel.tsx` | `agent-log` rows, `stat-bar`, `link-preview` | composition |
 | Right panel: canvas, agent terminal, gallery | `src/shell/workspace-panel.tsx` | `AiChatCodePanel` (`actions`, `browser`), `AiChatGalleryPanel` (`actions`, `onDownload`, `onMore`) | composition; Bloom change — 4.22.0 ([gap 7](#gap-7)) |
 | Credits, context and plan limits | `src/features/chat/ui/workspace/credits-limits.tsx`, `src/features/settings/ui/usage-section.tsx`, `src/features/billing/model/credits-limits.ts`, `src/features/chat/model/context-usage.ts` | `agent-limits-card`: `AgentLimitsCard` | composition |
-| Composer | `GemieChatContent` selects the layout. `GemieComposer` supplies drafts, dictation, model choices and attachment intake. | Bloom’s `ComposerPill` for Alia and its `chat` layout with `ChatComposer.Bar` for direct and group Gemie chats | composition |
+| Composer | `GemieChatContent` selects the layout. `ConversationInput` supplies drafts, dictation, model choices and attachment intake. | Bloom’s `Composer` for Alia and its `chat` layout with `ChatComposer.Bar` for direct and group Gemie chats | composition |
 | Code in the canvas, tool steps and agent sessions | `packages/sdk/src/components/canvas/CodeRenderer.tsx`, `components/thought/ToolStep.tsx`, `src/features/agents/ui/session/session-event-card.tsx` | `code`: `CodeBlock`, `Pre` | direct reuse |
 | Canvas renderers | `packages/sdk/src/components/canvas/` | `chart-cards`, `table`, `field`, `CodeBlock` | composition |
-| Dictation | `GemieComposer` transcribes a recorded clip via `POST /v1/audio/transcriptions`. | `ComposerPill.voiceState` and `onVoiceStateChange` | composition |
+| Dictation | `ConversationInput` transcribes a recorded clip via `POST /v1/audio/transcriptions`. | `Composer.voiceState` and `onVoiceStateChange` | composition |
 | Call | `packages/sdk/src/components/GemieChatContent.tsx` (the composer slot), `src/hooks/useChatVoice.ts`, `packages/app/src/features/chat/runtime/use-app-voice-options.ts` | none — `VoiceControls` from `@gemies/sdk` | not applicable (§2, `call-ui`) |
 | Error containment | `src/shell/error-boundary.tsx`, `packages/sdk/src/components/thread/MessageBlockBoundary.tsx` | `error-boundary`: `ErrorBoundary` | direct reuse |
 | Dialogs, confirms, toasts | throughout | `surfaces`, `dialog`, `toast`; the hosts are `OxyProvider`'s | direct reuse |

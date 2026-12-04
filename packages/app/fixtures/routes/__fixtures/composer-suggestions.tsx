@@ -1,7 +1,7 @@
 import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import { useTranslation } from '@/shared/i18n/use-translation';
 import {
-  GemieComposer,
+  ConversationInput,
   type GemieSuggestion,
   GemieThread,
   GemieWelcomeMessage,
@@ -85,7 +85,7 @@ function NewChatDemo() {
       title={t('chat.newChat')}
       floatingChrome
       composer={
-        <GemieComposer
+        <ConversationInput
           value={draft}
           onValueChange={setDraft}
           onSubmit={() => send(draft)}

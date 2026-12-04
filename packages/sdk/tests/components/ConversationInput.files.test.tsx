@@ -1,7 +1,7 @@
 import type React from 'react';
-import type { ComposerPill } from '@oxy.so/bloom/composer-panel';
+import type { Composer } from '@oxy.so/bloom/composer';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 /**
  * The composer as a place files arrive: dropped on it, sent on their own, and
@@ -40,8 +40,8 @@ vi.mock('../../src/components/RichMessageForm', async () => {
 });
 vi.mock('react-native-svg', () => ({ default: 'Svg', Svg: 'Svg', Path: 'Path' }));
 vi.mock('@oxy.so/bloom/chat-composer', () => ({ ComposerBanner: 'ComposerBanner' }));
-vi.mock('@oxy.so/bloom/composer-panel', () => ({
-  ComposerPill: (props: Record<string, unknown>) => {
+vi.mock('@oxy.so/bloom/composer', () => ({
+  Composer: (props: Record<string, unknown>) => {
     panel.props = props;
     return null;
   },
@@ -83,7 +83,7 @@ vi.mock('../../src/hooks/useDictation', () => ({
   }),
 }));
 
-import { GemieComposer } from '../../src/components/GemieComposer';
+import { ConversationInput } from '../../src/components/ConversationInput';
 import * as attachmentReader from '../../src/lib/deferred/image-data-url';
 import { buildMessageContent } from '../../src/runtime/attachment-utils';
 import { QuestionCard } from '../../src/components/QuestionCard';
@@ -162,10 +162,24 @@ function fire(type: string, files: File[] = []) {
   return event;
 }
 
-function mount(props: Partial<React.ComponentProps<typeof GemieComposer>> = {}) {
+it('preserves the SDK’s original component and prop types for existing consumers', () => {
+  type Public = typeof import('../../src/index');
+  expectTypeOf<Public['GemieComposer']>().toEqualTypeOf<Public['ConversationInput']>();
+  expectTypeOf<import('../../src/index').GemieComposerProps>().toEqualTypeOf<
+    import('../../src/index').ConversationInputProps
+  >();
+  expectTypeOf<import('../../src/index').GemieComposerQuestions>().toEqualTypeOf<
+    import('../../src/index').ConversationInputQuestions
+  >();
+  expectTypeOf<import('../../src/index').GemieComposerSuggestions>().toEqualTypeOf<
+    import('../../src/index').ConversationInputSuggestions
+  >();
+});
+
+function mount(props: Partial<React.ComponentProps<typeof ConversationInput>> = {}) {
   act(() => {
     renderer = create(
-      <GemieComposer value="" onValueChange={() => {}} onSubmit={() => {}} {...props} />,
+      <ConversationInput value="" onValueChange={() => {}} onSubmit={() => {}} {...props} />,
     );
   });
 }
@@ -186,7 +200,7 @@ describe('the composer while a turn runs', () => {
     const send = vi.fn();
     const stop = vi.fn();
     mount({ layout: 'chat', value: 'Un mensaje más', busy: true, onSubmit: send, onStop: stop });
-    const props = panel.props as React.ComponentProps<typeof ComposerPill>;
+    const props = panel.props as React.ComponentProps<typeof Composer>;
     expect(props).toMatchObject({ busy: false, disabled: false });
     expect(props.onStop).toBeUndefined();
     props.onSubmit?.('Un mensaje más');
@@ -318,8 +332,8 @@ describe('media selected on the system keyboard', () => {
         pick(image);
         pick({ ...image, uri: 'file:///cache/bloom/second.webp' });
       });
-      act(() => renderer?.update(<GemieComposer {...props} attachments={[...added]} />));
-      const panelProps = panel.props as React.ComponentProps<typeof ComposerPill>;
+      act(() => renderer?.update(<ConversationInput {...props} attachments={[...added]} />));
+      const panelProps = panel.props as React.ComponentProps<typeof Composer>;
       expect(panelProps.attachments).toHaveLength(2);
       const first = added[0];
       if (!first) throw new Error('The first selected image is missing');
@@ -675,7 +689,7 @@ describe('rich message menu', () => {
         onAddMenuSelect: onSelect,
         richMessageScope: 'c1',
       });
-      const props = panel.props as React.ComponentProps<typeof ComposerPill>;
+      const props = panel.props as React.ComponentProps<typeof Composer>;
       expect(props.addMenu?.[0]).toBe(hostMenu[0]);
       expect(props.addMenu?.[1]?.rows.map((r) => r.label)).toEqual(['Poll', 'Contact', 'Location']);
       props.onAddMenuSelect?.('file');
@@ -698,14 +712,14 @@ describe('rich message menu', () => {
     richFormModule.started = started.resolve;
     richFormModule.loading = loading.promise;
     const choose = (id: string) =>
-      (panel.props as React.ComponentProps<typeof ComposerPill>).onAddMenuSelect?.(id);
+      (panel.props as React.ComponentProps<typeof Composer>).onAddMenuSelect?.(id);
     const forms = () => renderer!.root.findAllByType('RichMessageForm' as never);
     try {
       mount({ ...props, richMessageScope: 'old' });
       act(() => choose('gemies-share-poll'));
       await started.promise;
       expect(forms()).toHaveLength(0);
-      act(() => renderer!.update(<GemieComposer {...props} richMessageScope="new" />));
+      act(() => renderer!.update(<ConversationInput {...props} richMessageScope="new" />));
     } finally {
       await act(async () => {
         loading.resolve();
@@ -731,13 +745,13 @@ describe('rich message menu', () => {
     mount({ ...props, richMessageScope: 'first' });
     const choose = async (id: string) => {
       await act(async () => {
-        (panel.props as React.ComponentProps<typeof ComposerPill>).onAddMenuSelect?.(id);
+        (panel.props as React.ComponentProps<typeof Composer>).onAddMenuSelect?.(id);
       });
     };
     const forms = () => renderer!.root.findAllByType('RichMessageForm' as never);
     await choose('gemies-share-poll');
     const closeFirst = forms()[0]!.props.onClose;
-    act(() => renderer!.update(<GemieComposer {...props} richMessageScope="second" />));
+    act(() => renderer!.update(<ConversationInput {...props} richMessageScope="second" />));
     expect(forms()).toHaveLength(0);
     await choose('gemies-share-location');
     act(() => {

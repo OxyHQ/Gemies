@@ -10,8 +10,8 @@ import { ChatLabelsProvider } from '@/features/chat/ui/chat-labels-provider';
 import type { Agent } from '@/shared/contracts/agents';
 import {
   ALIA_GEMIE_ID,
-  GemieComposer,
-  type GemieComposerProps,
+  ConversationInput,
+  type ConversationInputProps,
   type GemieAttachment,
   type GemieParticipant,
   GemieVoiceButton,
@@ -296,14 +296,14 @@ function DemoDraftComposer({
   visible,
   onSendDraft,
   ...props
-}: Omit<GemieComposerProps, 'value' | 'onValueChange' | 'onSubmit'> & {
+}: Omit<ConversationInputProps, 'value' | 'onValueChange' | 'onSubmit'> & {
   visible: boolean;
   onSendDraft: (text: string) => boolean;
 }) {
   const [draft, setDraft] = useState('');
   if (!visible) return null;
   return (
-    <GemieComposer
+    <ConversationInput
       {...props}
       value={draft}
       onValueChange={setDraft}
@@ -695,11 +695,7 @@ function DemoThread({
                           continuesAuthor={
                             dateLabel === undefined &&
                             messages[index - 1]?.id !== EXCHANGE_ROW &&
-                            continuesMessageAuthor(
-                              messages[index - 1],
-                              message,
-                              directAuthor,
-                            )
+                            continuesMessageAuthor(messages[index - 1], message, directAuthor)
                           }
                           isNew={index >= sample.messages.length}
                           isLastReply={index === messages.length - 1}

@@ -147,8 +147,8 @@ const stub = vi.hoisted(() => (name: string) => async () => {
     ReactModule.createElement(name, props, children);
 });
 vi.mock('../../../src/components/canvas/CanvasComponent', () => ({ CanvasComponent: () => null }));
-vi.mock('../../../src/components/GemieComposer', async () => ({
-  GemieComposer: await stub('Composer')(),
+vi.mock('../../../src/components/ConversationInput', async () => ({
+  ConversationInput: await stub('Composer')(),
 }));
 vi.mock('../../../src/components/AmbientField', async () => ({
   AmbientField: await stub('AmbientField')(),
