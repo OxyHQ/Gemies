@@ -523,6 +523,7 @@ function DemoThread({
           : []),
       ]
     : [];
+  const directAuthor = group ? undefined : participants.lead;
   const messaging = group !== undefined || isGemieCall(lead.id);
   const artwork = useDemoConversationMedia(locale);
   const selection = useMessageSelection(CONVERSATION_ID, messages);
@@ -669,7 +670,7 @@ function DemoThread({
                         )}
                         <ThreadRow
                           message={message}
-                          defaultAuthor={group ? undefined : lead}
+                          defaultAuthor={directAuthor}
                           linkPreview={message.linkPreview}
                           messageRail={showArtwork ? artwork.rail : undefined}
                           messageMedia={
@@ -697,7 +698,7 @@ function DemoThread({
                             continuesMessageAuthor(
                               messages[index - 1],
                               message,
-                              group ? undefined : lead,
+                              directAuthor,
                             )
                           }
                           isNew={index >= sample.messages.length}
