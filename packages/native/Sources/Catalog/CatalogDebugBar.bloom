@@ -1,7 +1,0 @@
-import CatalogKit
-
-struct CatalogDebugBar: View {
-  var body: some View {
-    EmptyView()
-  }
-}

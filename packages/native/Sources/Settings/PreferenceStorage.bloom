@@ -1,30 +1,13 @@
-// The preferences' storage where nothing persists: kept for the life of the page, which is what
-// the DOM build uses. Bloom's DOM renderer cannot bundle `KeyValueStore` (it reaches React
-// Native's TurboModule registry and the build fails with "the DOM build reaches React"), and it
-// does not select `X.web.bloom` alternatives, so the DOM-safe file is the default and
-// `PreferenceStorage.native.bloom` is the one that persists (docs/native-migration.md, "Huecos de
-// Bloom", gaps 6 and 7). The same four functions in both; the rest of the app does not know which
-// it has.
+// Where the preferences are kept between launches on Android: the app's own storage
+// (`KeyValueStore`, SQLite). `PreferenceStorage.bloom` is the default (the DOM build's, kept for
+// the life of the page); this file replaces it on the native platforms.
 
-@Observable
-final class PageMemory {
-  static let page = PageMemory()
-  var values: [String: String] = [:]
-}
+let preferencesStore = KeyValueStore(name: "gemies.preferences")
 
-func readPreference(_ key: String) -> String? { PageMemory.page.values[key] }
+func readPreference(_ key: String) -> String? { preferencesStore.string(key) }
 
-func readBoolPreference(_ key: String) -> Bool? {
-  if let value = PageMemory.page.values[key] { return value == "true" }
-  return none
-}
+func readBoolPreference(_ key: String) -> Bool? { preferencesStore.bool(key) }
 
-func writePreference(_ key: String, _ value: String) {
-  var next = PageMemory.page.values
-  next[key] = value
-  PageMemory.page.values = next
-}
+func writePreference(_ key: String, _ value: String) { preferencesStore.set(value, for: key) }
 
-func writeBoolPreference(_ key: String, _ value: Bool) {
-  writePreference(key, value ? "true" : "false")
-}
+func writeBoolPreference(_ key: String, _ value: Bool) { preferencesStore.setBool(value, for: key) }

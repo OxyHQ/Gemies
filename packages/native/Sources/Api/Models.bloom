@@ -20,6 +20,12 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let isFeatured: Bool?
   public let status: String?
   public let archetype: String?
+  public let createdAt: String?
+}
+
+/// `GET /agents/:id`: the gemie in an envelope.
+public struct ApiAgentEnvelope: Codable, Equatable {
+  public let agent: ApiAgent
 }
 
 public struct ApiAgentPage: Codable, Equatable {

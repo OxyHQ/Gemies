@@ -30,6 +30,11 @@ public struct GemiesAPI {
     )
   }
 
+  /// One gemie of the catalogue by its id; a 404 (`httpStatus`) for one that does not exist or is not public.
+  public func agent(id: String) async throws -> ApiAgent {
+    try await client().get("agents/\(id)", as: ApiAgentEnvelope.self).agent
+  }
+
   /// The public skills.
   public func skills(limit: Int) async throws -> ApiSkillPage {
     try await client().get("skills", as: ApiSkillPage.self, query: ["limit": "\(limit)"])
@@ -60,6 +65,16 @@ public struct AuthedAPI {
   func decode<T>(_ path: String, _ codec: Codec<T>) async throws -> T {
     guard let body = try await fetch(path) else { throw ApiError.noSession }
     return try JSON.decode(codec, from: JSON.stringify(body))
+  }
+
+  /// The person's own gemies (`GET /agents/me`), the most recently used first.
+  public func myAgents() async throws -> ApiAgentPage {
+    try await decode("agents/me", ApiAgentPage.self)
+  }
+
+  /// The person's conversations with one gemie, newest first (`?agentId=`); none for Alia.
+  public func conversations(agent id: String, limit: Int) async throws -> ApiConversationPage {
+    try await decode("conversations?agentId=\(id)&limit=\(limit)", ApiConversationPage.self)
   }
 
   public func conversations(limit: Int) async throws -> ApiConversationPage {

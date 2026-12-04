@@ -103,3 +103,11 @@ test("a failed turn carries its typed error") {
   #expect(state.failure == "insufficient_credits")
   #expect(state.finished)
 }
+
+test("a gemie of the catalogue arrives in an envelope, with its creation time") {
+  let text = "{\"agent\":{\"_id\":\"a1\",\"id\":\"a1\",\"name\":\"Craft\",\"handle\":\"craftbot\",\"createdAt\":\"2026-12-04T03:22:51.649Z\",\"capabilityGrants\":[\"web\"]}}"
+  let found = try JSON.decode(ApiAgentEnvelope.self, from: text)
+  #expect(found.agent.name == "Craft")
+  #expect(found.agent.createdAt == "2026-12-04T03:22:51.649Z")
+  #expect(found.agent.tagline == none)
+}
