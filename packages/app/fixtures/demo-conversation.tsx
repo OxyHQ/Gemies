@@ -64,7 +64,7 @@ import { useAmbientWave } from '../../sdk/src/hooks/useAmbientWave';
 import { useTimelineShape } from '../../sdk/src/hooks/useTimelineWindow';
 import { GemieConversationLink } from '../../sdk/src/components/thread/GemieConversationCard';
 import { GemieWorking, useStreamWriting } from '../../sdk/src/components/thread/GemieWorking';
-import type { TextInputHandle } from '../../sdk/src/lib/text-input';
+import { finishComposerSend, type TextInputHandle } from '../../sdk/src/lib/text-input';
 import {
   ThreadRow,
   continuesMessageAuthor,
@@ -453,6 +453,7 @@ function DemoThread({
 
   const submit = (text: string) => {
     if (!startTurn(text, replyTo, attachments)) return false;
+    finishComposerSend(inputRef.current);
     setAttachments([]);
     cancelReply();
     return true;

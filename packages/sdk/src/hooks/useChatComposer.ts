@@ -6,7 +6,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import { groupFirstSend } from '../components/GemieParticipants';
 import { leadToProfile } from '../lib/flights';
 import type { GemieLead, GemieParticipant } from '../lib/participants';
-import type { TextInputHandle } from '../lib/text-input';
+import { finishComposerSend, type TextInputHandle } from '../lib/text-input';
 import { imageUriToDataUrl } from '../lib/image-data-url';
 import {
   useComposerDraft,
@@ -122,6 +122,7 @@ export function useChatComposer({
   // ── The draft ──
   const target = conversationId ?? null;
   const draft = useDraftContext(target);
+  const inputRef = useRef<TextInputHandle | null>(null);
   const address = useDraftAddress(target);
   const photos = draft.attachments;
   const diffComments = draft.diffComments;
@@ -274,6 +275,7 @@ export function useChatComposer({
       // Enter and the send button can both fire before React has drawn the cleared field.
       if (drafts.account !== address.account) return;
       if (value === snapshot.text && drafts.drafts[address.target ?? ''] !== snapshot) return;
+      finishComposerSend(inputRef.current);
       drafts.clear(address);
       const options = draft.replyTo ? { ...turnOptions, replyTo: draft.replyTo } : turnOptions;
       try {
@@ -312,7 +314,6 @@ export function useChatComposer({
   }, []);
 
   // ── The field: focus, and its keys ──
-  const inputRef = useRef<TextInputHandle | null>(null);
   const insertWelcomeDraft = useCallback(
     (text: string) => {
       const drafts = useComposerDraftStore.getState();
