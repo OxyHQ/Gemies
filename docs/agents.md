@@ -83,6 +83,10 @@ no account.
   Behind `GEMIES_CHATGPT_RELAY_ENABLED` (off by default); consent to background use is recorded on the
   link and toggled in Settings; a turn it cannot answer falls back to the Gemies model with a notice.
 
+- **A computer can carry the person's gemies' browser (ADR 0053).** Off by default; switched on per
+  computer in Settings and allowed on the computer (`gemies egress on`, or `gemies connect <code>
+  --cli network` for a computer connected only for this, which is a link and not a gemie).
+
 ### An app's agent is an ordinary agent (ADR 0020)
 
 There is no product-agent lane. An app's agent — Homiio's Sindi, Clarity's
@@ -546,6 +550,10 @@ JavaScript-only pages and downloads.
   non-proxied WebRTC UDP are off; Chromium resolves no names itself. The shell
   computers stay `--network none`. Reasoning and the memory budget:
   `packages/gemies-os/src/browser-isolation.ts`.
+- **Through the person's computer (ADR 0053).** When the person switched it on, a session of their
+  own gemie opens with a context-level proxy and leaves through that computer. It keeps that route
+  for life and fails closed when the route goes. `lib/computer/browser-route.ts` decides, for the
+  tools and the live view alike.
 - **No caller JavaScript.** Input is click{x,y}, type (≤2000 chars), one key
   from a short list, scroll. `browser_read` returns the visible text and the
   clickable elements in view with their centre points (a fixed script in the
