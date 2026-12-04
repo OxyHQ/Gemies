@@ -29,6 +29,25 @@ let package = Package(
       monochrome: "assets/adaptive-icon-monochrome.png",
     ),
     splash: "#004403",
+    // What the Oxy session needs of the manifest (docs/native-migration.md, "Sesión de Oxy"): the
+    // two signature permissions the other Oxy apps' providers check, and the six provider
+    // authorities this app may see on Android 11+ (what `<queries>` does not list does not exist
+    // for it): `withOxySharedPermissions` of @oxy.so/services lists the same.
+    //
+    // `declaredPermissions: ["so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"]` is
+    // missing on purpose. Every Oxy app declares them, but a declaration under a key other than the
+    // ecosystem's cannot be installed beside Commons (INSTALL_FAILED_DUPLICATE_PERMISSION), and this
+    // test id is not signed with it. It goes in with the id `ai.gemies.app` and the ecosystem key,
+    // and a `--store` build of it then needs BLOOM_ANDROID_CERT_SHA256.
+    permissions: ["so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
+    queries: [
+      .provider("so.oxy.commons.identity"),
+      .provider("so.oxy.commons.dev.identity"),
+      .provider("so.oxy.commons.devicesession"),
+      .provider("so.oxy.commons.dev.devicesession"),
+      .provider("so.oxy.accounts.devicesession"),
+      .provider("so.oxy.accounts.dev.devicesession"),
+    ],
   ),
   targets: [
     .app("Gemies", dependencies: ["Activity", "Alia", "Catalog", "Settings"]),
