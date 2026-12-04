@@ -73,7 +73,7 @@ public struct AliaScreen: View {
       }
       .frame(width: .full)
     }
-    .footer { AliaComposer(draft: $draft, text: text, onSend: { send() }) }
+    .bottomToolbar { AliaComposer(draft: $draft, text: text, onSend: { send() }) }
     .replacesBottomBar(false)
   }
 }

@@ -55,21 +55,18 @@ struct ComingScreen: View {
       .frame(width: .full)
     }
     .title(title)
-    .toolbarLeading { Button(Icon(.arrowLeft)).label(text.back).onPress { dismiss() } }
+    .backLabel(text.back)
   }
 }
 
 /// Settings → General in the app's navigation: the content from `Settings`, framed by the toolbar's
-/// title and its Back. Bloom draws Back only for `.onBack`, and `.onBack` takes the system Back away
-/// from the stack's predictive handler (a back gesture then leaves the app), so the toolbar's own
-/// Back button is a leading control (docs/native-migration.md, "Huecos de Bloom", gap 8).
+/// title. A screen pushed over another draws Back itself, and the stack's predictive gesture goes
+/// with it, so the screen says nothing about going back but its name.
 struct GeneralSettingsScreen: View {
   private let prefs = Preferences.shared
 
   var body: some View {
     let text = screenText(prefs.locale)
-    GeneralSettings()
-    .title(generalSettingsTitle(prefs.locale))
-    .toolbarLeading { Button(Icon(.arrowLeft)).label(text.back).onPress { dismiss() } }
+    GeneralSettings().title(generalSettingsTitle(prefs.locale)).backLabel(text.back)
   }
 }
