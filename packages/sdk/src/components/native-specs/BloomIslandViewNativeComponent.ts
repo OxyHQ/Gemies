@@ -18,6 +18,8 @@ export interface NativeProps extends ViewProps {
   themeColors?: string;
   /** Measure ideal content height at the width assigned by Yoga, in logical points. */
   measureContent?: boolean;
+  /** Transfer assistive focus on reveal to an actual visible heading or action inside the island. */
+  focusFirstAccessibleChild?: boolean;
   /** Place the mounted Fabric children in the compiled view's indexed BloomHostedSlots. */
   hostContentSlots?: boolean;
   onIslandContentSizeChange?: CodegenTypes.DirectEventHandler<

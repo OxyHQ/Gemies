@@ -1,5 +1,6 @@
 /// Native island entry. The scroll host chooses a part and supplies its measured width.
 public struct WelcomeDeck: View {
+  let hidden: Bool?
   let part: String
   let title: String
   let bodyText: String
@@ -12,8 +13,10 @@ public struct WelcomeDeck: View {
       WelcomeHeading(greeting: title, subtitle: bodyText)
     } else if part == "summary" {
       WelcomeSummary(title: title, preview: bodyText, ornament: ornament)
+        .accessibilityHidden(hidden ?? false)
     } else {
       WelcomeDetail(title: title, bodyText: bodyText, ornament: ornament, actionLabel: actionLabel, onSelect: onSelect)
+        .accessibilityHidden(hidden ?? false)
     }
   }
 }

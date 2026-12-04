@@ -4,7 +4,10 @@ import {
   type IslandIntent,
 } from '@gemies/sdk/bloom-island';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
-import type { SuggestionStackItem } from '@oxy.so/bloom/suggestion-stack';
+import type {
+  SuggestionDetailAccessibility,
+  SuggestionStackItem,
+} from '@oxy.so/bloom/suggestion-stack';
 import { useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { createElement, useCallback, useMemo, useState } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
@@ -16,16 +19,19 @@ interface Content {
   bodyText: string;
   ornament: string;
   actionLabel: string;
+  hidden?: boolean;
 }
 
 function NativeContent({
   Island,
   content,
   select,
+  focusOnReveal,
 }: {
   Island: IslandComponent;
   content: Content;
   select?: () => void;
+  focusOnReveal?: boolean;
 }) {
   const [height, setHeight] = useState(0);
   const colors = useColorTokens();
@@ -50,6 +56,9 @@ function NativeContent({
   return createElement(Island, {
     island: 'WelcomeDeck',
     measureContent: true,
+    accessibilityElementsHidden: content.hidden,
+    importantForAccessibility: content.hidden ? 'no-hide-descendants' : 'auto',
+    focusFirstAccessibleChild: focusOnReveal,
     props,
     themeScheme: isDark ? 'dark' : 'light',
     themeColors: theme,
@@ -60,9 +69,9 @@ function NativeContent({
   });
 }
 
-function part(content: Content, select?: () => void) {
+function part(content: Content, select?: () => void, focusOnReveal?: boolean) {
   const Island = getGemiesBloomIsland('WelcomeDeck', { measureContent: true });
-  return Island ? createElement(NativeContent, { Island, content, select }) : null;
+  return Island ? createElement(NativeContent, { Island, content, select, focusOnReveal }) : null;
 }
 
 export function renderHeading(greeting: string, subtitle: string) {
@@ -86,9 +95,17 @@ function itemContent(kind: Part, item: SuggestionStackItem): Content {
 }
 
 export function renderSummary(item: SuggestionStackItem) {
-  return part(itemContent('summary', item));
+  return part({ ...itemContent('summary', item), hidden: true });
 }
 
-export function renderDetail(item: SuggestionStackItem, select: () => void) {
-  return part(itemContent('detail', item), select);
+export function renderDetail(
+  item: SuggestionStackItem,
+  select: () => void,
+  accessibility?: SuggestionDetailAccessibility,
+) {
+  return part(
+    { ...itemContent('detail', item), hidden: accessibility?.hidden },
+    select,
+    accessibility?.focusOnReveal,
+  );
 }
