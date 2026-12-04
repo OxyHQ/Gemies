@@ -10,12 +10,13 @@
  * tags) and the service worker registration are not here: `oxy-web-pwa` writes them into the
  * exported `index.html` at build time (`package.json` `build`).
  */
-import { agents, dialogs, gemies, subscribe, welcome } from '../src/shared/i18n/locales/en.json';
+import { agents, dialogs, gemies, subscribe } from '../src/shared/i18n/locales/en.json';
 import { WEB_ORIGIN } from '../src/shared/platform/web-origin';
+import { previewOf } from './preview.js';
 
 /**
- * The pages meant to be found: public, and with something to read when signed out. Each has its
- * own title and description. `public/sitemap.xml` and `public/llms.txt` list exactly these
+ * The public pages with a title and description of their own. Those that also have something to
+ * read before the app (`preview.js`) are the ones `public/sitemap.xml` and `public/llms.txt` list
  * (`__tests__/seo.test.ts`).
  */
 export const INDEXED_PAGES = {
@@ -101,29 +102,6 @@ function headTags(path) {
   ].join('');
 }
 
-/**
- * What the home says before the app is there, inside the root element: React replaces it with the
- * app when it mounts. Styled as a splash of the intro it precedes. The service worker keeps the
- * last shell it saw to answer any route offline, so the block takes itself out anywhere but `/`.
- */
-const HOME_PREVIEW = [
-  '<div id="home-preview">',
-  '<style>',
-  // The browser's own margin: the app's styles that drop it are not in yet.
-  'body{margin:0}',
-  '#home-preview{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#e6ffde;color:#0b1f05}',
-  '#home-preview img{border-radius:22%}',
-  '#home-preview h1{margin:8px 0 0;font-size:36px;line-height:40px;font-weight:600}',
-  '#home-preview p{margin:0;max-width:560px;font-size:18px;line-height:28px;opacity:.75}',
-  '@media (prefers-color-scheme:dark){#home-preview{background:#0b1f05;color:#e6ffde}}',
-  '</style>',
-  '<img src="/apple-touch-icon.png" alt="" width="72" height="72" />',
-  `<h1>${escapeHtml(welcome.gemiesIntro.headline)}</h1>`,
-  `<p>${escapeHtml(welcome.gemiesIntro.subtitle)}</p>`,
-  '</div>',
-  "<script>if(location.pathname!=='/')document.getElementById('home-preview').remove()</script>",
-].join('');
-
 const setTitle = (html, title) =>
   html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
 
@@ -135,9 +113,7 @@ export function renderPage(shell, pathname) {
   const path = canonicalPath(pathname);
   const title = INDEXED_PAGES[path]?.title;
   const html = appendToHead(title ? setTitle(shell, title) : shell, headTags(path));
-  return pathname === '/'
-    ? html.replace('<div id="root">', () => `<div id="root">${HOME_PREVIEW}`)
-    : html;
+  return html.replace('<div id="root">', () => `<div id="root">${previewOf(pathname)}`);
 }
 
 /** The shell for a path that is nothing: the app still draws what it draws for it. */
