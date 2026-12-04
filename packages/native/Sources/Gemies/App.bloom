@@ -9,6 +9,7 @@ import Catalog
 import Chat
 import Session
 import Settings
+import Shell
 
 /// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens it
 /// here (`/c/<id>`, `/gemies`, `/agents/<id>`, `/settings/<page>`, `/notifications`, `/skills`,
@@ -24,6 +25,8 @@ public enum Route: Routable {
   /// A conversation.
   case c(id: String)
   case shared(token: String)
+  /// `/connectors` (the menu's Connectors).
+  case connectors
   // Places whose native screens are still to come: each is `ComingScreen` over its page on the web.
   case skills
   case subscribe
@@ -34,47 +37,49 @@ public struct App: View {
 
   public var body: some View {
     let text = screenText(prefs.locale)
-    NavigationStack(
-      root: Route.alia,
-      tabs: [
-        Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
-        Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
-        Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
-      ],
-    ) {
-      route in
-      switch route {
-      case .alia:
-        AliaScreen(onSettings: { push(Route.settings(page: none)) })
-      case .gemies:
-        GemiesScreen(
-          onSettings: { push(Route.settings(page: none)) },
-          onCatalogue: { push(Route.agents(id: none)) },
-          onOpen: { id in push(Route.agents(id: id)) },
-        )
-      case .notifications:
-        ActivityScreen(onSettings: { push(Route.settings(page: none)) })
-      case let .settings(page):
-        if let name = page {
-          if name == "general" { GeneralSettingsScreen() } else { SettingsPageScreen(page: name) }
-        } else {
-          SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
+    ZStack {
+      NavigationStack(
+        root: Route.alia,
+        tabs: [
+          Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
+          Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
+          Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
+        ],
+      ) {
+        route in
+        switch route {
+        case .alia:
+          AliaScreen()
+        case .gemies:
+          GemiesScreen(onCatalogue: { push(Route.agents(id: none)) })
+        case .notifications:
+          ActivityScreen()
+        case let .settings(page):
+          if let name = page {
+            if name == "general" { GeneralSettingsScreen() } else { SettingsPageScreen(page: name) }
+          } else {
+            SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
+          }
+        case let .agents(id):
+          if let gemie = id {
+            AgentDetailScreen(id: gemie)
+          } else {
+            CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
+          }
+        case let .c(id):
+          ChatScreen(conversationId: id)
+        case let .shared(token):
+          SharedScreen(token: token)
+        case .connectors:
+          ComingScreen(title: "Connectors", path: "/connectors")
+        case .skills:
+          ComingScreen(title: "Skills", path: "/skills")
+        case .subscribe:
+          ComingScreen(title: "Gemies Pro", path: "/subscribe")
         }
-      case let .agents(id):
-        if let gemie = id {
-          AgentDetailScreen(id: gemie)
-        } else {
-          CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
-        }
-      case let .c(id):
-        ChatScreen(conversationId: id)
-      case let .shared(token):
-        SharedScreen(token: token)
-      case .skills:
-        ComingScreen(title: "Skills", path: "/skills")
-      case .subscribe:
-        ComingScreen(title: "Gemies Pro", path: "/subscribe")
       }
+      // The menu, over the whole app (the web's sidebar).
+      DrawerOverlay()
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
     .task { await Session.shared.start() }

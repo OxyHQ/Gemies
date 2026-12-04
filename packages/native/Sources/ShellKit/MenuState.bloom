@@ -1,0 +1,38 @@
+// The menu (the web's sidebar, as a drawer): whether it is open and what is typed in its search. One
+// observable store like `Preferences`: the menu button of every screen calls `show()`, and the drawer, drawn
+// once over the whole app (`Sources/Gemies/Drawer.bloom`), reads it.
+
+@Observable
+public final class MenuState {
+  /// The app's one menu.
+  public static let shared = MenuState()
+
+  public private(set) var open: Bool = false
+  /// The search field is out in place of the three pills.
+  public private(set) var searching: Bool = false
+  public private(set) var query: String = ""
+
+  public init() {}
+
+  public func show() { open = true }
+
+  public func hide() {
+    open = false
+    searching = false
+    query = ""
+  }
+
+  public func toggleSearch() {
+    searching = !searching
+    if !searching { query = "" }
+  }
+
+  public func setQuery(_ next: String) { query = next }
+}
+
+/// The gemies a search leaves in the menu: those whose name holds what was typed (ignoring case); all when nothing was.
+public func menuMatches(_ name: String, _ query: String) -> Bool {
+  let needle = query.trimmed().lowercased()
+  if needle.isEmpty { return true }
+  return name.lowercased().contains(needle)
+}

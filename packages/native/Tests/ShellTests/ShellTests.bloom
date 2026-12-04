@@ -1,0 +1,33 @@
+import ShellKit
+
+test("the menu starts closed, opens, and closes clearing its search") {
+  let menu = MenuState()
+  #expect(menu.open == false)
+  menu.show()
+  #expect(menu.open == true)
+  menu.toggleSearch()
+  menu.setQuery("mu")
+  #expect(menu.searching == true)
+  #expect(menu.query == "mu")
+  menu.hide()
+  #expect(menu.open == false)
+  #expect(menu.searching == false)
+  #expect(menu.query == "")
+}
+
+test("closing the search forgets what was typed") {
+  let menu = MenuState()
+  menu.toggleSearch()
+  menu.setQuery("alia")
+  menu.toggleSearch()
+  #expect(menu.searching == false)
+  #expect(menu.query == "")
+}
+
+test("a search keeps the gemies whose name holds it, ignoring case and the spaces around it") {
+  #expect(menuMatches("Alia", "") == true)
+  #expect(menuMatches("Alia", "  ") == true)
+  #expect(menuMatches("Muse", "us") == true)
+  #expect(menuMatches("Muse", " MU ") == true)
+  #expect(menuMatches("Craft", "mu") == false)
+}

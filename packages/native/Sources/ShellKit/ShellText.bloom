@@ -1,0 +1,45 @@
+public struct ShellText {
+  public let title: String
+  public let openMenu: String
+  public let closeMenu: String
+  public let search: String
+  public let searchPlaceholder: String
+  public let catalogue: String
+  public let newChat: String
+  public let connectors: String
+  public let support: String
+  public let privacy: String
+  public let terms: String
+  public let settings: String
+  public let signIn: String
+  public let yourGemies: String
+  public let aliaTagline: String
+  public let noResults: String
+  public let welcomeHeadline: String
+  public let welcomeSubtitle: String
+  public let welcomeCta: String
+}
+
+public func shellText(_ locale: String) -> ShellText {
+  ShellText(
+    title: String(localized: "shell.title", locale: locale),
+    openMenu: String(localized: "shell.menu.open", locale: locale),
+    closeMenu: String(localized: "shell.menu.close", locale: locale),
+    search: String(localized: "shell.menu.search", locale: locale),
+    searchPlaceholder: String(localized: "shell.menu.searchPlaceholder", locale: locale),
+    catalogue: String(localized: "shell.menu.catalogue", locale: locale),
+    newChat: String(localized: "shell.menu.newChat", locale: locale),
+    connectors: String(localized: "shell.menu.connectors", locale: locale),
+    support: String(localized: "shell.menu.support", locale: locale),
+    privacy: String(localized: "shell.menu.privacy", locale: locale),
+    terms: String(localized: "shell.menu.terms", locale: locale),
+    settings: String(localized: "shell.menu.settings", locale: locale),
+    signIn: String(localized: "shell.menu.signIn", locale: locale),
+    yourGemies: String(localized: "shell.menu.yourGemies", locale: locale),
+    aliaTagline: String(localized: "shell.menu.aliaTagline", locale: locale),
+    noResults: String(localized: "shell.menu.noResults", locale: locale),
+    welcomeHeadline: String(localized: "shell.welcome.headline", locale: locale),
+    welcomeSubtitle: String(localized: "shell.welcome.subtitle", locale: locale),
+    welcomeCta: String(localized: "shell.welcome.cta", locale: locale),
+  )
+}

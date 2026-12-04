@@ -1,6 +1,7 @@
 import ActivityKit
 import Session
 import Settings
+import Shell
 
 /// Anatomy of a row, from Mention's Activity (`NotificationItem`): a 40 avatar with a 20 badge of
 /// the kind hanging off its corner in a ring of the page, the byline and time, what they did, an
@@ -21,7 +22,6 @@ public struct ActivityScreen: View {
   private let prefs = Preferences.shared
   private let store = ActivityStore.shared
   private let session = Session.shared
-  let onSettings: () -> Void
 
   func signIn() { Task { await Session.shared.signIn() } }
 
@@ -30,13 +30,6 @@ public struct ActivityScreen: View {
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .none) {
-          HStack(alignment: .center, spacing: .md) {
-            Text(text.title).font(.title1).weight(.bold).grow()
-            SettingsButton(action: onSettings)
-          }
-          .padding(.horizontal, .md)
-          .padding(.top, .lg)
-          .padding(.bottom, .sm)
           ActivityDebugBar()
           if store.state == .signedOut && session.isSignedOut {
             EmptyState(text.signedOutTitle)
@@ -64,6 +57,7 @@ public struct ActivityScreen: View {
       }
       .frame(width: .full)
     }
+    .topToolbar(TopToolbar(text.title).toolbarLeading(MenuButton()))
   }
 }
 

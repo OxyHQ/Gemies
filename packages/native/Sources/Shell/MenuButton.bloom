@@ -1,0 +1,18 @@
+import Settings
+import ShellKit
+
+/// The round button at the start of a screen's top toolbar that opens the menu, as the web's top bar has it.
+public struct MenuButton: View {
+  private let prefs = Preferences.shared
+
+  public init() {}
+
+  public var body: some View {
+    Button(Icon(.menuLine))
+    .shape(.circle)
+    .style(.subtle)
+    .tint(.neutral)
+    .label(shellText(prefs.locale).openMenu)
+    .onPress { MenuState.shared.show() }
+  }
+}

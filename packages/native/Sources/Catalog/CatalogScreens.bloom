@@ -1,10 +1,12 @@
 // The gemies: the middle tab, the catalogue it opens, and one gemie's page.
 //
 // The middle tab opens the chat of the person's default gemie (the one they chose, else the first they
-// created); without a session, or with no gemies of their own, it is the public catalogue. The catalogue
-// is public (`GET /agents`), so it needs no session; the person's own gemies and their conversation come
-// with one. Nothing is invented: when the API cannot be read the screen says so.
+// created), as the web's Gemies page does; without a session, or with no gemies of their own, it is the home
+// (Alia's chat, or the welcome). The catalogue is behind the button at the end of its toolbar and the menu's
+// store button. It is public (`GET /agents`), so it needs no session; the person's own gemies and their
+// conversation come with one. Nothing is invented: when the API cannot be read the screen says so.
 
+import Alia
 import Api
 import CatalogKit
 import Chat
@@ -12,6 +14,7 @@ import ChatKit
 import ChatRows
 import Session
 import Settings
+import Shell
 
 let CAT_AVATAR = 64.0
 let CAT_AVATAR_LARGE = 88.0
@@ -52,13 +55,11 @@ func loadDefaultGemie() async {
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
 public struct GemiesScreen: View {
-  let onSettings: () -> Void
   let onCatalogue: () -> Void
-  let onOpen: (String) -> Void
   private let session = Session.shared
 
   public var body: some View {
-    GemiesContent(onSettings: onSettings, onCatalogue: onCatalogue, onOpen: onOpen)
+    GemiesContent(onCatalogue: onCatalogue)
     .task(id: session.signedIn) {
       await loadCatalogue()
       await loadDefaultGemie()
@@ -67,9 +68,7 @@ public struct GemiesScreen: View {
 }
 
 struct GemiesContent: View {
-  let onSettings: () -> Void
   let onCatalogue: () -> Void
-  let onOpen: (String) -> Void
   @State private var draft: String = ""
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
@@ -101,7 +100,6 @@ struct GemiesContent: View {
       ChatThread(
         rows: chatRows(chat.messages, prefs.locale),
         title: agentName(gemie),
-        onSettings: onSettings,
         secondLabel: text.catalogue,
         onSecond: onCatalogue,
         tail: chatTail(chat, prefs.locale, retry: { retry(gemie.id) }, dismiss: { chat.dismiss() }),
@@ -132,27 +130,8 @@ struct GemiesContent: View {
       }
       .replacesBottomBar(false)
     } else {
-      ScrollView {
-        VStack(alignment: .center) {
-          VStack(alignment: .leading, spacing: .none) {
-            HStack(alignment: .top, spacing: .md) {
-              VStack(alignment: .leading, spacing: .xs) {
-                Text(text.title).font(.title1).weight(.bold)
-                Text(text.subtitle).foregroundStyle(.muted)
-              }
-              .grow()
-              SettingsButton(action: onSettings)
-            }
-            .padding(.horizontal, .md)
-            .padding(.top, .lg)
-            .padding(.bottom, .md)
-            CatalogueBody(onOpen: onOpen)
-          }
-          .frame(maxWidth: CAT_COLUMN)
-          .padding(.bottom, "5xl")
-        }
-        .frame(width: .full)
-      }
+      // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
+      AliaScreen()
     }
   }
 }
@@ -192,21 +171,6 @@ struct CatalogueBody: View {
         .axis(.horizontal)
         for agent in store.visible { CatalogRow(agent: agent, text: text, onOpen: onOpen) }
       }
-    }
-  }
-}
-
-/// A gemie's picture: the portrait of the preset its character names (`AgentAvatar`), else its initial. The
-/// portrait is Bloom's own drawing and has no size of its own on Kotlin (64 points), so it sits in a disc of `size`.
-struct GemieMark: View {
-  let agent: ApiAgent
-  let size: Double
-
-  var body: some View {
-    if let preset = agent.character?.preset {
-      AgentAvatar({ preset: preset }).label(agentName(agent)).frame(width: size, height: size)
-    } else {
-      Avatar("", { name: agentName(agent) }).frame(width: size, height: size).corner(.full)
     }
   }
 }

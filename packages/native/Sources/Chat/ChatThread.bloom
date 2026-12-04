@@ -7,6 +7,7 @@ import ChatKit
 import ChatRows
 import ChatTranscript
 import Settings
+import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_SKELETON_LINE = 14.0
@@ -86,14 +87,13 @@ struct ChatLine: View {
 }
 
 /// The thread's lines, opening at the newest. It is the screen's root (a list inside another scroller
-/// has no height to measure). A tab's title and its round buttons are the screen's top toolbar, pinned over
-/// the lines (as a header of the list they would scroll away, the list opening at its end); `onSettings`
-/// none leaves the toolbar out.
+/// has no height to measure). A tab's title, the menu button before it and the round button after it are
+/// the screen's top toolbar, pinned over the lines (as a header of the list they would scroll away, the
+/// list opening at its end).
 public struct ChatThread: View {
   let rows: [ChatRow]
   var title: String = ""
-  var onSettings: (() -> Void)? = none
-  /// A second round button before Settings (the middle tab's: browse the gemies); none leaves it out.
+  /// A round button at the end (the middle tab's: browse the gemies); none leaves it out.
   var secondLabel: String = ""
   var onSecond: (() -> Void)? = none
   var tail: ChatTail = ChatTail()
@@ -107,9 +107,9 @@ public struct ChatThread: View {
     .scrollPosition(id: $current)
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
-      TopToolbar(title).toolbar(
-        ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onSettings: onSettings),
-      ),
+      TopToolbar(title)
+        .toolbarLeading(MenuButton())
+        .toolbar(ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond)),
     )
   }
 }
@@ -146,23 +146,19 @@ struct ChatTailView: View {
   }
 }
 
-/// The round buttons at the end of a tab's toolbar: a second one when the tab has it, and Settings.
+/// The round button at the end of a tab's toolbar, when the tab has one: the catalogue of gemies (the web's store button).
 struct ChatToolbarButtons: View {
   let secondLabel: String
   let onSecond: (() -> Void)?
-  let onSettings: (() -> Void)?
 
   var body: some View {
-    HStack(spacing: .sm) {
-      if let second = onSecond {
-        Button(Icon(.group))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(secondLabel)
-        .onPress { second() }
-      }
-      if let open = onSettings { SettingsButton(action: open) }
+    if let second = onSecond {
+      Button(Icon(.group))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(secondLabel)
+      .onPress { second() }
     }
   }
 }

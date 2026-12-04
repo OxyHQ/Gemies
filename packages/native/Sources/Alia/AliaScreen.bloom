@@ -5,6 +5,8 @@ import ChatKit
 import ChatRows
 import Session
 import Settings
+import Shell
+import ShellKit
 
 let ALIA_COLUMN = 640.0
 
@@ -12,11 +14,12 @@ let ALIA_COLUMN = 640.0
 /// (the person's last conversation with Alia, or the one they start by sending), the thread. Without a
 /// session sending says to sign in. Nothing is invented: no reply, no history.
 public struct AliaScreen: View {
-  let onSettings: () -> Void
   private let session = Session.shared
 
+  public init() {}
+
   public var body: some View {
-    AliaContent(onSettings: onSettings).task(id: session.signedIn) { await loadAlia() }
+    AliaContent().task(id: session.signedIn) { await loadAlia() }
   }
 }
 
@@ -51,7 +54,7 @@ struct AliaContent: View {
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let store = ChatStore.alia
-  let onSettings: () -> Void
+  private let session = Session.shared
 
   func send() {
     if draft.count == 0 { return }
@@ -77,12 +80,15 @@ struct AliaContent: View {
     if store.state == .ready {
       ChatThread(
         rows: chatRows(store.messages, prefs.locale),
-        title: text.tabTitle,
-        onSettings: onSettings,
+        title: shellText(prefs.locale).title,
         tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
       )
       .bottomToolbar { composer(text) }
       .replacesBottomBar(false)
+    } else if session.isSignedOut {
+      // The web's home without a session is its welcome, with no composer under it.
+      WelcomeHome()
+      .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
     } else {
       greeting(text, part).bottomToolbar { composer(text) }.replacesBottomBar(false)
     }
@@ -117,13 +123,9 @@ struct AliaContent: View {
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .xl) {
-          HStack(alignment: .top, spacing: .md) {
-            VStack(alignment: .leading, spacing: .xs) {
-              Text(greetingText(part, text)).font(.title1).weight(.bold)
-              Text(text.tagline).foregroundStyle(.muted)
-            }
-            .grow()
-            SettingsButton(action: onSettings)
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(greetingText(part, text)).font(.title1).weight(.bold)
+            Text(text.tagline).foregroundStyle(.muted)
           }
           Card {
             VStack(alignment: .leading, spacing: .xs) {
@@ -159,5 +161,6 @@ struct AliaContent: View {
       }
       .frame(width: .full)
     }
+    .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
   }
 }

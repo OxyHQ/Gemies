@@ -1,0 +1,35 @@
+import Session
+import Settings
+import ShellKit
+
+let WELCOME_ART_SIZE = 180.0
+let WELCOME_TEXT_WIDTH = 320.0
+
+/// The welcome of the Gemies home without a session (the web's `WelcomeIntro` for the `gemies` brand): the clover, the
+/// frog and the paperclip, the headline, the line under it and "Get started", which signs in with Oxy. It draws the
+/// still of the web's animation (as the React Native app does until its native app ships) and no ambient field.
+public struct WelcomeHome: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  public init() {}
+
+  func signIn() { Task { await Session.shared.signIn() } }
+
+  public var body: some View {
+    let text = shellText(prefs.locale)
+    VStack(alignment: .center, spacing: .lg) {
+      Spacer()
+      Image(WELCOME_ART, "").frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
+      Text(text.welcomeHeadline).font(.display4).weight(.semibold).textAlign(.center)
+      Text(signInHint(prefs.locale, text.welcomeSubtitle))
+      .foregroundStyle(.muted)
+      .textAlign(.center)
+      .frame(maxWidth: WELCOME_TEXT_WIDTH)
+      Button(text.welcomeCta).onPress { signIn() }
+      Spacer()
+    }
+    .frame(width: .full, height: .full)
+    .padding(.horizontal, .lg)
+  }
+}

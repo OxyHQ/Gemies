@@ -1,0 +1,17 @@
+import Api
+import CatalogKit
+
+/// A gemie's picture: the portrait of the preset its character names (`AgentAvatar`), else its initial. The
+/// portrait is Bloom's own drawing and has no size of its own on Kotlin (64 points), so it sits in a box of `size`.
+public struct GemieMark: View {
+  public let agent: ApiAgent
+  public let size: Double
+
+  public var body: some View {
+    if let preset = agent.character?.preset {
+      AgentAvatar({ preset: preset }).label(agentName(agent)).frame(width: size, height: size)
+    } else {
+      Avatar("", { name: agentName(agent) }).frame(width: size, height: size).corner(.full)
+    }
+  }
+}
