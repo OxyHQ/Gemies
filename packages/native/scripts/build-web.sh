@@ -5,10 +5,12 @@
 #
 #   packages/native/scripts/build-web.sh
 #
-# Needs `bloom` on PATH and bun (Bloom bundles with it). The DOM build also resolves
-# `@oxy.so/bloom-language/text` (the language's string helpers) from node_modules: Bloom's DOM
-# build does not embed it yet (docs/native-migration.md, "Huecos de Bloom", gap 5), so a
-# `node_modules/@oxy.so/bloom-language` must be reachable from this directory.
+# Needs `bloom` on PATH and bun (Bloom bundles with it). The bundle imports
+# `@oxy.so/bloom-language/text` and Bloom's DOM build does not write that module into `.bloom/std`
+# (docs/native-migration.md, "Huecos de Bloom", gap 5): it resolves from a `node_modules` above
+# this package. Inside the Gemies checkout that is the monorepo's own; in an isolated copy of the
+# package the build stops at `Could not resolve: "@oxy.so/bloom-language/text"`. This script does
+# nothing about it (no link, no install).
 #
 # The page is `Settings/GeneralSettingsPage`: the Android app draws the same `GeneralSettings`
 # inside a NavigationStack, which the DOM renderer does not draw yet (gap 4).
