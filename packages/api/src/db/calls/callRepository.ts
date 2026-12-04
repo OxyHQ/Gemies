@@ -4,13 +4,28 @@
  * other settle a call exactly once.
  */
 
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { isUniqueViolation } from '@oxy.so/db';
 import type { ApiDatabase, Executor } from '../index.js';
-import { callTranscriptEntries, calls } from '../schema/calls.js';
+import { callTranscriptEntries, calls, type StoredCreditReservation } from '../schema/calls.js';
 import { voiceCalls } from '../schema/voice.js';
 import {
   LIVE_CALL_STATUSES,
+  OPEN_CALL_STATUSES,
   statusesLeadingTo,
   type CallChannel,
   type CallDirection,
@@ -31,7 +46,16 @@ export interface NewCall {
   readonly direction: CallDirection;
   readonly purpose: string | null;
   readonly conversationId: string | null;
-  readonly ringTimeoutMs: number;
+  /** Ringing at once, or a proposal waiting for the person's approval. */
+  readonly opens:
+    | { readonly status: 'ringing'; readonly ringTimeoutMs: number }
+    | {
+        readonly status: 'proposed';
+        readonly proposalTtlMs: number;
+        readonly toNumber: string;
+        readonly fromNumber: string;
+        readonly language: string;
+      };
 }
 
 /** How many calls were placed since each window began, per person and per gemie. */
@@ -42,22 +66,29 @@ export interface CallPlacements {
   readonly gemieDay: number;
 }
 
+/** One writer at a time per person, so two requests at once cannot both slip under a limit. */
+async function lockPersonCalls(tx: Executor, oxyUserId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`gemies:call:${oxyUserId}`}, 0))`,
+  );
+}
+
+const fromNow = (ms: number) => sql`now() + (${ms} * interval '1 millisecond')`;
+
 /**
- * Insert a ringing call, or `null` when the person already has a live one (the partial unique
- * index). `admit` runs under a per-person lock with the counts of what was placed before, so two
- * calls placed at once cannot both slip under a limit.
+ * Insert a call, or `null` when the person already has a live one (the partial unique index).
+ * `admit` runs under the person's lock with the counts of what was asked for before.
  */
-export async function insertRingingCall(
+export async function insertCall(
   db: ApiDatabase,
   call: NewCall,
   admit: (placed: CallPlacements) => void,
 ): Promise<CallRow | null> {
+  const { opens } = call;
   try {
     return await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`gemies:call:${call.oxyUserId}`}, 0))`,
-      );
-      admit(await countCallPlacements(tx, call));
+      await lockPersonCalls(tx, call.oxyUserId);
+      admit(await countCalls(tx, call, calls.createdAt));
       const [row] = await tx
         .insert(calls)
         .values({
@@ -67,10 +98,17 @@ export async function insertRingingCall(
           oxyUserId: call.oxyUserId,
           channel: call.channel,
           direction: call.direction,
-          status: 'ringing',
+          status: opens.status,
           purpose: call.purpose,
           conversationId: call.conversationId,
-          ringExpiresAt: sql`now() + (${call.ringTimeoutMs} * interval '1 millisecond')`,
+          ...(opens.status === 'ringing'
+            ? { ringExpiresAt: fromNow(opens.ringTimeoutMs) }
+            : {
+                proposalExpiresAt: fromNow(opens.proposalTtlMs),
+                toNumber: opens.toNumber,
+                fromNumber: opens.fromNumber,
+                language: opens.language,
+              }),
         })
         .returning();
       return row ?? null;
@@ -81,19 +119,19 @@ export async function insertRingingCall(
   }
 }
 
-async function countCallPlacements(
+/** Calls of one channel the person's gemies placed, by when `at` happened. */
+async function countCalls(
   db: Executor,
   call: Pick<NewCall, 'oxyUserId' | 'agentId' | 'channel'>,
+  at: typeof calls.createdAt | typeof calls.approvedAt,
 ): Promise<CallPlacements> {
   const hour = sql`now() - interval '1 hour'`;
   const [row] = await db
     .select({
-      personHour: sql<number>`count(*) filter (where ${calls.createdAt} >= ${hour})`.mapWith(
-        Number,
-      ),
+      personHour: sql<number>`count(*) filter (where ${at} >= ${hour})`.mapWith(Number),
       personDay: count(),
       gemieHour:
-        sql<number>`count(*) filter (where ${calls.agentId} = ${call.agentId} and ${calls.createdAt} >= ${hour})`.mapWith(
+        sql<number>`count(*) filter (where ${calls.agentId} = ${call.agentId} and ${at} >= ${hour})`.mapWith(
           Number,
         ),
       gemieDay: sql<number>`count(*) filter (where ${calls.agentId} = ${call.agentId})`.mapWith(
@@ -106,10 +144,171 @@ async function countCallPlacements(
         eq(calls.oxyUserId, call.oxyUserId),
         eq(calls.channel, call.channel),
         eq(calls.direction, 'outbound'),
-        gte(calls.createdAt, sql`now() - interval '1 day'`),
+        gte(at, sql`now() - interval '1 day'`),
       ),
     );
   return row ?? { personHour: 0, personDay: 0, gemieHour: 0, gemieDay: 0 };
+}
+
+export interface CallApproval {
+  readonly id: string;
+  readonly oxyUserId: string;
+  readonly voice: 'male' | 'female';
+  readonly usdPerMinute: number;
+  readonly billing: StoredCreditReservation;
+  readonly ringTimeoutMs: number;
+}
+
+/**
+ * The person approved a proposal: it starts ringing. `'busy'` when they already have a live call,
+ * `null` when the proposal is not theirs, not waiting or expired. `admit` runs under the person's
+ * lock with the counts of the calls approved before, and those to this number today.
+ */
+export async function approveCall(
+  db: ApiDatabase,
+  approval: CallApproval,
+  admit: (approved: CallPlacements & { readonly numberDay: number }) => void,
+): Promise<CallRow | 'busy' | null> {
+  try {
+    return await db.transaction(async (tx) => {
+      await lockPersonCalls(tx, approval.oxyUserId);
+      const proposal = await findCall(tx, approval.oxyUserId, approval.id);
+      if (!proposal || proposal.status !== 'proposed') return null;
+      const [number] = await tx
+        .select({ total: count() })
+        .from(calls)
+        .where(
+          and(
+            eq(calls.oxyUserId, approval.oxyUserId),
+            eq(calls.toNumber, proposal.toNumber ?? ''),
+            gte(calls.approvedAt, sql`now() - interval '1 day'`),
+          ),
+        );
+      admit({
+        ...(await countCalls(tx, proposal, calls.approvedAt)),
+        numberDay: number?.total ?? 0,
+      });
+      const [row] = await tx
+        .update(calls)
+        .set({
+          status: 'ringing',
+          voice: approval.voice,
+          usdPerMinute: approval.usdPerMinute,
+          billing: approval.billing,
+          approvedAt: sql`now()`,
+          ringExpiresAt: fromNow(approval.ringTimeoutMs),
+          updatedAt: sql`now()`,
+        })
+        .where(
+          and(
+            eq(calls.id, approval.id),
+            inArray(calls.status, statusesLeadingTo('ringing')),
+            gte(calls.proposalExpiresAt, sql`now()`),
+          ),
+        )
+        .returning();
+      return row ?? null;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return 'busy';
+    throw error;
+  }
+}
+
+/** Keep the provider's id of the placed call. */
+export async function setProviderCallSid(db: Executor, id: string, sid: string): Promise<void> {
+  await db
+    .update(calls)
+    .set({ providerCallSid: sid, updatedAt: sql`now()` })
+    .where(eq(calls.id, id));
+}
+
+/** A call by id alone: for the provider's callbacks, which prove themselves another way. */
+export async function findCallById(db: Executor, id: string): Promise<CallRow | null> {
+  const [row] = await db.select().from(calls).where(eq(calls.id, id)).limit(1);
+  return row ?? null;
+}
+
+/** The media stream of a ringing phone call arrived: one stream wins. */
+export async function claimPhoneCall(db: Executor, id: string): Promise<CallRow | null> {
+  const [row] = await db
+    .update(calls)
+    .set({ status: 'active', answeredAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(eq(calls.id, id), eq(calls.channel, 'phone'), eq(calls.status, 'ringing')))
+    .returning();
+  return row ?? null;
+}
+
+/** Take the one right to settle a call's credit hold. */
+export async function claimCallBilling(db: Executor, id: string): Promise<CallRow | null> {
+  const [row] = await db
+    .update(calls)
+    .set({ billedAt: sql`now()` })
+    .where(and(eq(calls.id, id), isNull(calls.billedAt), isNotNull(calls.billing)))
+    .returning();
+  return row ?? null;
+}
+
+/** A settlement that did not happen is left to be tried again. */
+export async function releaseCallBilling(db: Executor, id: string): Promise<void> {
+  await db.update(calls).set({ billedAt: null }).where(eq(calls.id, id));
+}
+
+export async function setCallCreditsCharged(
+  db: Executor,
+  id: string,
+  creditsCharged: number,
+): Promise<void> {
+  await db.update(calls).set({ creditsCharged }).where(eq(calls.id, id));
+}
+
+/** Finished phone calls whose credit hold is still open `settleAfterMs` after they ended. */
+export async function listUnbilledCalls(db: Executor, settleAfterMs: number): Promise<CallRow[]> {
+  return db
+    .select()
+    .from(calls)
+    .where(
+      and(
+        isNotNull(calls.billing),
+        isNull(calls.billedAt),
+        notInArray(calls.status, [...OPEN_CALL_STATUSES]),
+        lt(calls.endedAt, fromNow(-settleAfterMs)),
+      ),
+    )
+    .limit(50);
+}
+
+/** Phone calls the provider should have finished: its callbacks may have been lost. */
+export async function listOverduePhoneCalls(
+  db: Executor,
+  maxDurationMs: number,
+  graceMs: number,
+): Promise<CallRow[]> {
+  return db
+    .select()
+    .from(calls)
+    .where(
+      and(
+        eq(calls.channel, 'phone'),
+        or(
+          and(eq(calls.status, 'ringing'), lt(calls.ringExpiresAt, fromNow(-graceMs))),
+          and(
+            eq(calls.status, 'active'),
+            lt(calls.answeredAt, fromNow(-(maxDurationMs + graceMs))),
+          ),
+        ),
+      ),
+    )
+    .limit(50);
+}
+
+/** Every proposal past its time becomes expired. */
+export async function expireProposals(db: Executor): Promise<CallRow[]> {
+  return db
+    .update(calls)
+    .set({ status: 'expired', endReason: 'expired', endedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(eq(calls.status, 'proposed'), lt(calls.proposalExpiresAt, sql`now()`)))
+    .returning();
 }
 
 /** The person's own call. Another person's id answers nothing. */
@@ -128,7 +327,10 @@ export async function findCall(
 
 export interface CallFilter {
   readonly agentId?: string;
+  /** Ringing or active. */
   readonly live?: boolean;
+  /** Not over: live, or a proposal waiting. */
+  readonly open?: boolean;
   readonly limit?: number;
 }
 
@@ -146,6 +348,7 @@ export async function listCalls(
         eq(calls.oxyUserId, oxyUserId),
         filter.agentId === undefined ? undefined : eq(calls.agentId, filter.agentId),
         filter.live ? inArray(calls.status, [...LIVE_CALL_STATUSES]) : undefined,
+        filter.open ? inArray(calls.status, [...OPEN_CALL_STATUSES]) : undefined,
       ),
     )
     .orderBy(desc(calls.createdAt), desc(calls.id))
@@ -208,12 +411,18 @@ export async function finishCallRow(
   return row ?? null;
 }
 
-/** Every ringing call past its ring becomes missed. */
+/** Every ringing app call past its ring becomes missed. A phone's ring is the provider's to end. */
 export async function expireRingingCalls(db: Executor): Promise<CallRow[]> {
   return db
     .update(calls)
     .set({ status: 'missed', endReason: 'missed', endedAt: sql`now()`, updatedAt: sql`now()` })
-    .where(and(eq(calls.status, 'ringing'), lt(calls.ringExpiresAt, sql`now()`)))
+    .where(
+      and(
+        eq(calls.channel, 'app'),
+        eq(calls.status, 'ringing'),
+        lt(calls.ringExpiresAt, sql`now()`),
+      ),
+    )
     .returning();
 }
 
@@ -296,7 +505,12 @@ export async function deleteConversationCallTranscripts(
     .where(inArray(callTranscriptEntries.callId, inConversation));
 }
 
-/** A deleted gemie's calls, and what was said in them, go with it. */
+/**
+ * A deleted gemie's calls, and what was said in them, go with it. One still holding credits stays
+ * until it is settled: deleting it would strand the hold.
+ */
 export async function deleteAgentCalls(db: Executor, agentId: string): Promise<void> {
-  await db.delete(calls).where(eq(calls.agentId, agentId));
+  await db
+    .delete(calls)
+    .where(and(eq(calls.agentId, agentId), or(isNull(calls.billing), isNotNull(calls.billedAt))));
 }

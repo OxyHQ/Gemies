@@ -1,6 +1,6 @@
 /**
- * `/calls`: the person's view of their gemies' calls, and the actions a call UI takes outside
- * the audio session (docs/calls-api.md).
+ * `/calls`: the person's view of their gemies' calls, the actions a call UI takes outside the audio
+ * session, the number they call from and their approval of phone calls (docs/calls-api.md).
  *
  * The person's own session only. A call is found by the person AND its id, so another person's id
  * answers `not_found`, the same as one that never existed.
@@ -10,7 +10,15 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { z } from 'zod';
 import { CallRefusal, type CallErrorCode } from '../domain/call.js';
 import { authenticateToken } from '../middleware/auth.js';
+import {
+  callerIdState,
+  removeCallerId,
+  startVerification,
+  verifiedNumberOf,
+} from '../lib/calls/caller-id.js';
 import { callToWire } from '../lib/calls/events.js';
+import { approvePhoneCall } from '../lib/calls/phone-channel.js';
+import { phoneProvider } from '../lib/calls/twilio/provider.js';
 import {
   callTranscript,
   declineCall,
@@ -27,11 +35,17 @@ const STATUS_OF_CODE: Readonly<Record<CallErrorCode, number>> = {
   not_found: 404,
   not_ringing: 409,
   not_live: 409,
+  not_pending: 409,
   call_in_progress: 409,
   rate_limited: 429,
   voice_plan_required: 402,
   not_configured: 503,
   not_enabled: 403,
+  caller_id_required: 409,
+  number_not_allowed: 422,
+  number_unavailable: 409,
+  credits_exhausted: 402,
+  provider_error: 502,
 };
 
 function ownerRoute(
@@ -81,6 +95,47 @@ router.get(
   }),
 );
 
+/** What the person can be called or call with here, for a settings screen. */
+router.get(
+  '/channels',
+  ownerRoute(async (owner, _req, res) => {
+    const phoneNumber = phoneProvider() ? await verifiedNumberOf(owner) : null;
+    res.json({
+      app: { status: 'available' },
+      phone: phoneProvider()
+        ? { status: phoneNumber ? 'available' : 'caller_id_required', phoneNumber }
+        : { status: 'not_configured', phoneNumber: null },
+      own_number: { status: 'not_enabled' },
+    });
+  }),
+);
+
+router.get(
+  '/caller-id',
+  ownerRoute(async (owner, _req, res) => {
+    res.json({ callerId: await callerIdState(owner) });
+  }),
+);
+
+const verificationBody = z.object({ phoneNumber: z.string().min(1).max(32) }).strict();
+
+router.post(
+  '/caller-id',
+  ownerRoute(async (owner, req, res) => {
+    const body = verificationBody.safeParse(req.body);
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { phoneNumber }');
+    res.status(201).json(await startVerification(owner, body.data.phoneNumber));
+  }),
+);
+
+router.delete(
+  '/caller-id',
+  ownerRoute(async (owner, _req, res) => {
+    await removeCallerId(owner);
+    res.status(204).end();
+  }),
+);
+
 router.get(
   '/:id',
   ownerRoute(async (owner, req, res) => {
@@ -100,6 +155,19 @@ router.get(
         ts: entry.createdAt.toISOString(),
       })),
     });
+  }),
+);
+
+const approvalBody = z.object({ voice: z.enum(['male', 'female']).optional() }).strict();
+
+/** The person's approval of a phone call. Only their own session reaches this: never a gemie. */
+router.post(
+  '/:id/approve',
+  ownerRoute(async (owner, req, res) => {
+    const body = approvalBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { voice? }');
+    const call = await approvePhoneCall(owner, idOf(req), { voice: body.data.voice ?? 'female' });
+    res.json({ call: callToWire(call) });
   }),
 );
 

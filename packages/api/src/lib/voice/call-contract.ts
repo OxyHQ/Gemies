@@ -145,6 +145,14 @@ export interface VoiceCallEnvironment {
   }): Promise<void>;
 }
 
+export type VoiceAudioFormat = 'pcm16_24khz' | 'g711_ulaw';
+
+/** How many bytes one millisecond of each format takes, mono. */
+export const BYTES_PER_MS: Readonly<Record<VoiceAudioFormat, number>> = {
+  pcm16_24khz: VOICE_BYTES_PER_MS,
+  g711_ulaw: 8,
+};
+
 export interface VoiceCallStart {
   readonly conversationId: string;
   readonly agentId?: string;
@@ -154,4 +162,6 @@ export interface VoiceCallStart {
   readonly surfaceApplicationId: string | null;
   /** The ringing call from the gemie that this session answers. */
   readonly callId?: string;
+  /** The audio both ways. Absent: the app's PCM16 at 24 kHz. A telephone line is µ-law at 8 kHz. */
+  readonly audio?: VoiceAudioFormat;
 }

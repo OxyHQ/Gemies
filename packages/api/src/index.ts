@@ -70,6 +70,8 @@ import webhooksRouter from './routes/webhooks.js';
 import referralsRouter from './routes/referrals.js';
 import automationsRouter from './routes/automations.js';
 import callsRouter from './routes/calls.js';
+import { phoneMediaRoute, shutdownPhoneCalls } from './lib/calls/twilio/media-socket.js';
+import twilioWebhooksRouter from './routes/twilio-webhooks.js';
 import agentsRouter from './routes/agents.js';
 import libraryRouter from './routes/library.js';
 import suggestionsRouter from './routes/suggestions.js';
@@ -172,6 +174,8 @@ routeWebSocketUpgrades(server, {
     voiceSessionRoute(observeAiSocket),
     voiceResumePeerRoute(),
     dictationStreamRoute(observeAiSocket),
+    // The audio of a placed phone call, from Twilio (docs/calls-api.md).
+    phoneMediaRoute(),
   ],
 });
 
@@ -384,6 +388,7 @@ app.use('/skills', skillsRouter);
 app.use('/analytics', analyticsRouter);
 app.use('/automations', automationsRouter);
 app.use('/webhooks/oxy', oxyServiceEventsRouter);
+app.use('/webhooks/twilio', twilioWebhooksRouter);
 app.use('/webhooks', webhooksRouter);
 app.use('/referrals', referralsRouter);
 app.use('/agents', agentsRouter);
@@ -600,6 +605,7 @@ const shutdown = async (signal: string) => {
     // Calls still open after the deploy's drain window end `server-shutdown`:
     // first, while Postgres and Redis can still store and announce their end.
     await shutdownVoiceSessions();
+    await shutdownPhoneCalls();
     await shutdownDictations();
 
     // Close Socket.IO connections

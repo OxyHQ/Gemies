@@ -1,22 +1,76 @@
 /**
- * The calls nobody else will end: one that rang and was not answered becomes `missed`, and an
- * answered one whose voice session died with its task becomes `failed`.
+ * The calls nobody else will end:
+ *
+ * - an app call that rang unanswered becomes `missed`, and an answered one whose voice session
+ *   died with its task becomes `failed`;
+ * - a phone proposal nobody approved becomes `expired`;
+ * - a phone call whose provider callbacks never arrived is read from the provider, and its credit
+ *   hold settled.
  *
  * Runs on every task: each transition is one conditional update, so exactly one task gets the row
  * and announces it.
  */
 
-import { expireRingingCalls, failOrphanedCalls } from '../../db/calls/callRepository.js';
+import {
+  expireProposals,
+  expireRingingCalls,
+  failOrphanedCalls,
+  listOverduePhoneCalls,
+  listUnbilledCalls,
+  type CallRow,
+} from '../../db/calls/callRepository.js';
 import { getDb } from '../../db/index.js';
+import { CALL_LIMITS } from '../../domain/call.js';
 import { log } from '../logger.js';
+import { auditCall } from './audit.js';
 import { publishCall } from './events.js';
+import { settlePhoneCall } from './phone-billing.js';
+import { applyProviderStatus, endPhoneCall } from './phone-channel.js';
+import { phoneProvider, type PhoneProvider } from './twilio/provider.js';
 
 const INTERVAL_MS = 5_000;
 /** A voice session may be resuming or settling: only a session gone this long has orphaned a call. */
 const ORPHAN_GRACE_MS = 60_000;
+/** How long the provider's own report is waited for before it is asked. */
+const CALLBACK_GRACE_MS = 2 * 60_000;
 
 let timer: NodeJS.Timeout | null = null;
 let running: Promise<void> | null = null;
+
+/** Ask the provider what became of a call it should have reported. */
+async function readBack(provider: PhoneProvider, call: CallRow): Promise<void> {
+  // Never placed: there is nothing to ask about, and nothing to pay.
+  if (!call.providerCallSid) {
+    await endPhoneCall(call.id, 'failed', 'error', 'system');
+    await settlePhoneCall(call.id, 0);
+    return;
+  }
+  const report = await provider.getCall(call.providerCallSid);
+  if (!report) return;
+  if (['queued', 'initiated', 'ringing', 'in-progress'].includes(report.status)) {
+    // Past its time limit and still up: take the line down.
+    await provider.hangUp(call.providerCallSid);
+    await endPhoneCall(call.id, 'ended', 'max_duration', 'system');
+    return;
+  }
+  await applyProviderStatus(call, report);
+  // A call already ended here still has its hold to settle.
+  await settlePhoneCall(call.id, report.durationSeconds);
+}
+
+async function sweepPhoneCalls(): Promise<void> {
+  const provider = phoneProvider();
+  if (!provider) return;
+  const db = getDb();
+  const behind = [
+    ...(await listOverduePhoneCalls(db, CALL_LIMITS.phoneMaxDurationMs, CALLBACK_GRACE_MS)),
+    ...(await listUnbilledCalls(db, CALLBACK_GRACE_MS)),
+  ];
+  for (const call of behind)
+    await readBack(provider, call).catch((err: unknown) =>
+      log.general.warn({ err, callId: call.id }, 'A phone call could not be read back'),
+    );
+}
 
 export async function sweepCalls(): Promise<void> {
   const db = getDb();
@@ -25,6 +79,11 @@ export async function sweepCalls(): Promise<void> {
     ...(await failOrphanedCalls(db, ORPHAN_GRACE_MS)),
   ];
   await Promise.all(settled.map(publishCall));
+  for (const expired of await expireProposals(db)) {
+    await auditCall(expired, 'system', 'call.expired');
+    await publishCall(expired);
+  }
+  await sweepPhoneCalls();
 }
 
 export function startCallSweep(): void {

@@ -20,26 +20,38 @@ export const CALL_DIRECTIONS = ['outbound', 'inbound'] as const;
 export type CallDirection = (typeof CALL_DIRECTIONS)[number];
 
 export const CALL_STATUSES = [
+  /** A phone call the gemie asked for, waiting for the person to approve it. */
+  'proposed',
   'ringing',
   'active',
   'ended',
   'failed',
   'declined',
   'missed',
+  /** A proposal nobody approved in time. */
+  'expired',
 ] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
 /** A person holds at most one call in these. */
 export const LIVE_CALL_STATUSES = ['ringing', 'active'] as const satisfies readonly CallStatus[];
 
+/** Not over yet: the live ones, and a proposal still waiting. */
+export const OPEN_CALL_STATUSES = [
+  'proposed',
+  ...LIVE_CALL_STATUSES,
+] as const satisfies readonly CallStatus[];
+
 /** The statuses a call may move to from each. A status with none is final. */
 export const CALL_TRANSITIONS: Readonly<Record<CallStatus, readonly CallStatus[]>> = {
+  proposed: ['ringing', 'declined', 'expired', 'ended', 'failed'],
   ringing: ['active', 'declined', 'missed', 'ended', 'failed'],
   active: ['ended', 'failed'],
   ended: [],
   failed: [],
   declined: [],
   missed: [],
+  expired: [],
 };
 
 export function canTransitionCall(from: CallStatus, to: CallStatus): boolean {
@@ -58,11 +70,17 @@ export const CALL_END_REASONS = [
   'conversation_ended',
   /** The person hung up. */
   'user_hangup',
+  /** Whoever was on the other end of a phone call hung up. */
+  'remote_hangup',
   'declined',
+  /** The number was busy. */
+  'busy',
   /** It rang and nobody answered. */
   'missed',
   /** The gemie gave up before it was answered. */
   'cancelled',
+  /** The proposal was not approved in time. */
+  'expired',
   'max_duration',
   'idle_timeout',
   'credits_exhausted',
@@ -87,6 +105,25 @@ export const CALL_LIMITS = {
   appCallsPerGemiePerHour: 3,
   appCallsPerGemiePerDay: 10,
   purposeMaxChars: 500,
+  /** How long a phone proposal waits for the person's approval. */
+  proposalTtlMs: 10 * 60_000,
+  phoneRingSeconds: 30,
+  /** Enforced by the telephone provider as well as by the voice session. */
+  phoneMaxDurationMs: 10 * 60_000,
+  phoneIdleTimeoutMs: 60_000,
+  phoneProposalsPerPersonPerHour: 10,
+  /** Calls the person approved. */
+  phoneCallsPerPersonPerHour: 5,
+  phoneCallsPerPersonPerDay: 15,
+  phoneCallsPerGemiePerHour: 3,
+  phoneCallsPerGemiePerDay: 8,
+  /** One person's approved calls to one number. */
+  phoneCallsPerNumberPerDay: 3,
+  /** Verification rings a telephone too, so it is limited like a call. */
+  verificationsPerPersonPerHour: 3,
+  verificationsPerPersonPerDay: 5,
+  verificationsPerNumberPerDay: 3,
+  verificationTtlMs: 10 * 60_000,
 } as const;
 
 /** Why something about a call was refused. The REST error codes and the tool's refusals. */
@@ -97,6 +134,8 @@ export const CALL_ERROR_CODES = [
   'not_ringing',
   /** The call is already over. */
   'not_live',
+  /** The proposal is not waiting for approval any more. */
+  'not_pending',
   /** The person already has a ringing or active call. */
   'call_in_progress',
   'rate_limited',
@@ -106,6 +145,15 @@ export const CALL_ERROR_CODES = [
   'not_configured',
   /** The channel is switched off in code. */
   'not_enabled',
+  /** The person has not verified a number to call from. */
+  'caller_id_required',
+  /** Not a number Gemies calls: malformed, premium rate, short, emergency or outside the allowed countries. */
+  'number_not_allowed',
+  /** The number is verified by another account, or being verified. */
+  'number_unavailable',
+  'credits_exhausted',
+  /** The telephone provider refused or could not be reached. */
+  'provider_error',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
@@ -138,6 +186,8 @@ export interface CallWire {
   readonly to: string | null;
   readonly from: string | null;
   readonly createdAt: string;
+  /** When a `proposed` call becomes `expired`. */
+  readonly proposalExpiresAt: string | null;
   /** When a ringing call becomes `missed`. */
   readonly ringExpiresAt: string | null;
   readonly answeredAt: string | null;
@@ -156,12 +206,14 @@ export interface CallTranscriptEntry {
 
 /** What changed, as the `call` realtime frame names it. */
 export const CALL_EVENTS = [
+  'call.proposed',
   'call.ringing',
   'call.accepted',
   'call.declined',
   'call.missed',
   'call.ended',
   'call.failed',
+  'call.expired',
 ] as const;
 export type CallEventName = (typeof CALL_EVENTS)[number];
 
@@ -173,10 +225,35 @@ export interface CallEventData {
 
 /** The event that says a call reached `status`. */
 export const CALL_EVENT_OF_STATUS: Readonly<Record<CallStatus, CallEventName>> = {
+  proposed: 'call.proposed',
   ringing: 'call.ringing',
   active: 'call.accepted',
   declined: 'call.declined',
   missed: 'call.missed',
   ended: 'call.ended',
   failed: 'call.failed',
+  expired: 'call.expired',
 };
+
+/** Who did what is recorded for every phone call and every number verification. */
+export const CALL_AUDIT_ACTORS = ['gemie', 'person', 'provider', 'system'] as const;
+export type CallAuditActor = (typeof CALL_AUDIT_ACTORS)[number];
+
+export const CALL_AUDIT_EVENTS = [
+  'caller_id.started',
+  'caller_id.verified',
+  'caller_id.failed',
+  'caller_id.removed',
+  'call.proposed',
+  'call.refused',
+  'call.approved',
+  'call.declined',
+  'call.cancelled',
+  'call.expired',
+  'call.placed',
+  'call.place_failed',
+  'call.provider_status',
+  'call.ended',
+  'call.billed',
+] as const;
+export type CallAuditEvent = (typeof CALL_AUDIT_EVENTS)[number];

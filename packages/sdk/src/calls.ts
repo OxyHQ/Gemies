@@ -16,12 +16,14 @@ export const CALL_DIRECTIONS = ['outbound', 'inbound'] as const;
 export type CallDirection = (typeof CALL_DIRECTIONS)[number];
 
 export const CALL_STATUSES = [
+  'proposed',
   'ringing',
   'active',
   'ended',
   'failed',
   'declined',
   'missed',
+  'expired',
 ] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
@@ -29,9 +31,12 @@ export const CALL_END_REASONS = [
   'gemie_hangup',
   'conversation_ended',
   'user_hangup',
+  'remote_hangup',
   'declined',
+  'busy',
   'missed',
   'cancelled',
+  'expired',
   'max_duration',
   'idle_timeout',
   'credits_exhausted',
@@ -49,21 +54,29 @@ export const CALL_ERROR_CODES = [
   'not_found',
   'not_ringing',
   'not_live',
+  'not_pending',
   'call_in_progress',
   'rate_limited',
   'voice_plan_required',
   'not_configured',
   'not_enabled',
+  'caller_id_required',
+  'number_not_allowed',
+  'number_unavailable',
+  'credits_exhausted',
+  'provider_error',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
 export const CALL_EVENTS = [
+  'call.proposed',
   'call.ringing',
   'call.accepted',
   'call.declined',
   'call.missed',
   'call.ended',
   'call.failed',
+  'call.expired',
 ] as const;
 export type CallEventName = (typeof CALL_EVENTS)[number];
 
@@ -82,6 +95,8 @@ export interface CallWire {
   readonly to: string | null;
   readonly from: string | null;
   readonly createdAt: string;
+  /** When a `proposed` call becomes `expired`. */
+  readonly proposalExpiresAt: string | null;
   readonly ringExpiresAt: string | null;
   readonly answeredAt: string | null;
   readonly endedAt: string | null;
@@ -104,4 +119,32 @@ export interface CallEventData {
 /** The body of a refused `/calls` request. */
 export interface CallErrorBody {
   readonly error: { readonly code: CallErrorCode; readonly message: string };
+}
+
+/** `GET /calls/channels`. */
+export interface CallChannelsState {
+  readonly app: { readonly status: 'available' };
+  readonly phone: {
+    readonly status: 'available' | 'caller_id_required' | 'not_configured';
+    readonly phoneNumber: string | null;
+  };
+  readonly own_number: { readonly status: 'not_enabled' };
+}
+
+/** `GET /calls/caller-id`'s `callerId`: the number the person calls from. */
+export interface CallerIdState {
+  readonly configured: boolean;
+  readonly phoneNumber: string | null;
+  readonly pendingPhoneNumber: string | null;
+  readonly pendingExpiresAt: string | null;
+}
+
+/**
+ * `POST /calls/caller-id { phoneNumber }`: the provider rings the number, and whoever answers types
+ * `validationCode` on its keypad. Show the code.
+ */
+export interface StartedCallerIdVerification {
+  readonly validationCode: string;
+  readonly phoneNumber: string;
+  readonly expiresAt: string;
 }

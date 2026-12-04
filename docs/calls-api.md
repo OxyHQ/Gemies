@@ -1,21 +1,22 @@
 ---
 title: "Calls"
-description: "How a gemie calls: the calls tool, the in-app ring, the voice session that answers it, events, states, errors and auth."
+description: "How a gemie calls: the calls tool, the in-app ring, phone calls the person approves, events, states, errors, auth and what a call UI still has to build."
 order: 6
 ---
 
 # Calls
 
-A gemie can call the person it works for. This page is the contract between the API and a call UI.
+A gemie can call the person it works for, and, with their approval of each call, somebody else's
+telephone. This page is the contract between the API and a call UI.
 
-Types: `@gemies/sdk/calls` (`CallWire`, `CallEventData`, `CallTranscriptEntry`, the status, end
-reason and error code lists). The server's copy is `packages/api/src/domain/call.ts`;
+Types: `@gemies/sdk/calls` (`CallWire`, `CallEventData`, `CallTranscriptEntry`, `CallerIdState`,
+the status, end reason and error code lists). The server's copy is `packages/api/src/domain/call.ts`;
 `call-contract.test.ts` holds the two equal.
 
 | Channel | What it is | Today |
 |---|---|---|
 | `app` | The gemie rings the person inside the Gemies app; the audio is a realtime voice session | Works |
-| `phone` | The gemie calls a phone number under the person's own verified caller ID | Refused with `not_configured` |
+| `phone` | The gemie calls a phone number under the person's own verified caller ID, once they approve | Works where Twilio is configured; otherwise `not_configured` |
 | `own_number` | The gemie calls from a phone number of its own | Refused with `not_enabled` |
 
 ## The `calls` tool
@@ -26,7 +27,9 @@ One tool, like `memory`, in `lib/calls/calls-tool.ts`:
 |---|---|
 | `action` | `call`, `hangup`, `status`, `transcript` |
 | `channel` | `app` (default), `phone`, `own_number`; read by `call` |
-| `purpose` | Required by `call`: why the gemie is calling. At most 500 characters. The person sees it on the ring, and the gemie is told it when they answer |
+| `purpose` | Required by `call`: why the gemie is calling. At most 500 characters. The person sees it on the ring or the proposal, and the gemie is told it when the call is answered |
+| `to` | `phone` only: the number to call, E.164 |
+| `language` | `phone` only: what whoever is called speaks, BCP 47 |
 | `callId` | For `hangup`, `status`, `transcript`. Without it: the live call, the last five calls, the latest answered call |
 
 A gemie has it when it holds the `calls` capability family (migration `0199` gave it to every gemie
@@ -35,23 +38,27 @@ or work done for them in the background. A turn for a contact, a shared channel,
 another gemie never has it. A gemie sees and ends only its own calls with that person.
 
 Inside a voice session `hangup` ends that session after the goodbye, and `call` on `app` is refused.
+`call` on `phone` never places anything: it writes a proposal the person approves ([phone
+calls](#phone-calls)).
 
 ## A call
 
 ```text
-ringing ──▶ active ──▶ ended | failed
-   │
-   └─────▶ declined | missed | ended (cancelled) | failed
+proposed (phone) ──▶ ringing ──▶ active ──▶ ended | failed
+    │                   │
+    │                   └─────▶ declined | missed | ended (cancelled) | failed
+    └─▶ declined | expired | ended (cancelled)
 ```
 
-Every other change is refused. `ended`, `failed`, `declined` and `missed` are final.
+Every other change is refused. `ended`, `failed`, `declined`, `missed` and `expired` are final.
 
 ```ts
 interface CallWire {
   id: string;                     // "call_…"
   channel: 'app' | 'phone' | 'own_number';
   direction: 'outbound' | 'inbound';  // from the gemie's side
-  status: 'ringing' | 'active' | 'ended' | 'failed' | 'declined' | 'missed';
+  status: 'proposed' | 'ringing' | 'active' | 'ended' | 'failed'
+        | 'declined' | 'missed' | 'expired';
   endReason: CallEndReason | null;
   agentId: string | null;         // null is Alia
   agentName: string | null;
@@ -60,6 +67,7 @@ interface CallWire {
   to: string | null;              // E.164 on phone channels, null on app
   from: string | null;
   createdAt: string;              // ISO 8601
+  proposalExpiresAt: string | null;
   ringExpiresAt: string | null;
   answeredAt: string | null;
   endedAt: string | null;
@@ -72,13 +80,16 @@ interface CallWire {
 | `gemie_hangup` | The gemie hung up with the tool |
 | `conversation_ended` | The person wrapped up, so the gemie said goodbye and hung up |
 | `user_hangup` | The person hung up |
+| `remote_hangup` | Whoever was on the other end of a phone call hung up |
 | `declined` | The person turned it down |
-| `missed` | It rang for 45 s and nobody answered |
-| `cancelled` | The gemie gave up while it rang |
+| `busy` | The number was busy |
+| `missed` | Nobody answered: 45 s in the app, 30 s on the phone |
+| `cancelled` | The gemie gave up before it was answered |
+| `expired` | A phone proposal nobody approved in 10 minutes |
 | `max_duration`, `idle_timeout`, `credits_exhausted`, `moved_elsewhere`, `server_shutdown` | The voice session's own endings ([voice](./voice.mdx)) |
 | `error` | The session failed (`status: 'failed'`) |
 
-A person has at most one call that is `ringing` or `active`.
+A person has at most one call that is `ringing` or `active`, on any channel. Proposals do not count.
 
 ## Events
 
@@ -89,8 +100,8 @@ sent to every device of the person:
 
 ```ts
 interface CallEventData {
-  event: 'call.ringing' | 'call.accepted' | 'call.declined'
-       | 'call.missed' | 'call.ended' | 'call.failed';
+  event: 'call.proposed' | 'call.ringing' | 'call.accepted' | 'call.declined'
+       | 'call.missed' | 'call.ended' | 'call.failed' | 'call.expired';
   call: CallWire;
 }
 ```
@@ -100,12 +111,15 @@ client that reconnects may replay an old `call.ringing` followed by its end; rin
 whose `status` is `ringing` and whose `ringExpiresAt` is in the future after applying everything. A
 client starting cold reads `GET /calls?live=true`.
 
-- `call.ringing`: show the incoming call.
-- `call.accepted`: another device (or this one) answered; stop ringing everywhere else.
-- `call.declined`, `call.missed`, `call.ended`, `call.failed`: stop ringing; `call.endReason` says why.
+- `call.proposed`: a phone call waits for approval (`channel: 'phone'`).
+- `call.ringing`: show the incoming call (`channel: 'app'`). On `phone` it means the approved call is
+  being dialled.
+- `call.accepted`: answered. For an app call, stop ringing on every other device.
+- `call.declined`, `call.missed`, `call.ended`, `call.failed`, `call.expired`: it is over;
+  `call.endReason` says why.
 
-A ring is also sent as a push notification when the person has a device that takes one, and a missed
-call leaves a notification. Both are `type: 'gemie_call'` with `data: { callId, event }` and the
+A ring is also sent as a push notification when the person has a device that takes one. A missed app
+call and a phone proposal leave a notification. Both are `type: 'gemie_call'` with `data: { callId, event }` and the
 call's `conversationId`.
 
 ### While it is live: the voice session
@@ -157,8 +171,13 @@ anybody else's request about it answers `404 not_found`.
 | `GET /calls?live=true&limit=20` | `{ calls: CallWire[] }`, newest first; `limit` 1–100 |
 | `GET /calls/:id` | `{ call: CallWire }` |
 | `GET /calls/:id/transcript` | `{ entries: { id, speaker: 'gemie' \| 'user' \| 'third_party', text, ts }[] }` |
-| `POST /calls/:id/decline` | Turns a ringing call down → `{ call }` |
-| `POST /calls/:id/hangup` | Declines a ringing call, or ends an active one from outside its session → `{ call }` |
+| `POST /calls/:id/decline` | Turns down a ringing app call or a phone proposal → `{ call }` |
+| `POST /calls/:id/hangup` | Declines what has not been answered, or ends a live call → `{ call }` |
+| `POST /calls/:id/approve` | `{ voice?: 'male' \| 'female' }`: places a proposed phone call → `{ call }` |
+| `GET /calls/channels` | `{ app: { status }, phone: { status, phoneNumber }, own_number: { status } }`; phone `status` is `available`, `caller_id_required` or `not_configured` |
+| `GET /calls/caller-id` | `{ callerId: { configured, phoneNumber, pendingPhoneNumber, pendingExpiresAt } }` |
+| `POST /calls/caller-id` | `{ phoneNumber }` → `201 { validationCode, phoneNumber, expiresAt }` |
+| `DELETE /calls/caller-id` | Stops calling from the number → `204` |
 
 A hang-up of a session held by another API task is delivered to it; the answer may still read
 `active`, and `call.ended` follows.
@@ -171,11 +190,77 @@ Errors are `{ error: { code, message } }`:
 | `voice_plan_required` | 402 | The person's plan has no voice calls |
 | `not_enabled` | 403 | The channel is switched off |
 | `not_found` | 404 | No such call of this person |
-| `not_ringing` | 409 | Declining a call that stopped ringing |
+| `not_ringing` | 409 | Declining an app call that stopped ringing |
+| `not_pending` | 409 | Approving or declining a proposal that is no longer waiting |
 | `not_live` | 409 | Hanging up a call that is over |
 | `call_in_progress` | 409 | The person already has a live call |
-| `rate_limited` | 429 | Too many calls |
+| `caller_id_required` | 409 | No verified number to call from |
+| `number_unavailable` | 409 | The number is verified by another account, or cannot be verified |
+| `number_not_allowed` | 422 | Not a number Gemies calls |
+| `credits_exhausted` | 402 | Not enough credits for the call |
+| `rate_limited` | 429 | Too many calls or verifications |
+| `provider_error` | 502 | Twilio refused or did not answer |
 | `not_configured` | 503 | The channel's provider credentials are not set |
+
+## Phone calls
+
+### The number to call from
+
+A gemie calls under the person's own number, verified with Twilio's Verified Outgoing Caller IDs:
+
+1. `POST /calls/caller-id { phoneNumber }` answers a `validationCode`. **Show it to the person.**
+2. Twilio rings that number; whoever answers types the code on the keypad.
+3. Twilio tells the API; `GET /calls/caller-id` then answers `phoneNumber` (read it again while
+   `pendingPhoneNumber` is set; there is no realtime event for it).
+
+A number belongs to one account, is checked again with Twilio at every approval, and is removed at
+Twilio when the person removes it. Nothing else can be a call's `from`.
+
+### Proposal, approval, call
+
+1. The gemie's `calls` tool writes a `proposed` call: number, purpose, language. Nothing is dialled.
+2. The person reads the number and purpose and calls `POST /calls/:id/approve`, or declines. This is
+   required for every call, whether or not the gemie uses approval cards, and only the person's own
+   session can do it: never a service token, a channel or a gemie.
+3. The API checks the number, the caller ID, the plan, the limits and the balance, and Twilio dials.
+4. When it is answered, Twilio streams the audio to `GET /v1/calls/twilio/media`
+   (`lib/calls/twilio/media-socket.ts`) and the gemie speaks.
+
+The person is not on the line. The transcript (`speaker: 'gemie' | 'third_party'`) is at
+`GET /calls/:id/transcript`.
+
+On the phone the gemie has **no memory, no conversation history, no apps and no tool but hanging
+up**. It says first that it is an AI assistant calling on the person's behalf and that the call is
+transcribed. Audio is not recorded.
+
+### Which numbers
+
+Strict E.164, an ordinary fixed line or mobile, in the EEA, Switzerland, the United Kingdom, the
+United States or Canada (`lib/calls/phone-numbers.ts`). Premium rate, shared cost, toll free,
+personal numbers, short codes and emergency numbers are refused. The same screen applies to
+verification. Twilio's own geographic permissions apply on top.
+
+### Credits
+
+Two things are charged. The gemie's AI minutes, as any voice call. And the telephone minutes, at
+Twilio's price for that number, read at approval: the longest call (10 minutes) is held, then
+settled from the duration Twilio reports, in whole minutes; a call that never connects is refunded.
+Other Twilio fees are not passed on.
+
+### Audit
+
+`call_audit_events` records every proposal, refusal, approval, decline, placement, Twilio status,
+end, charge and number verification, with who did it, the numbers, the purpose, the duration, Twilio's
+list price and the credits charged. It is append-only and outlives the call, its conversation and its gemie.
+
+### Setting it up
+
+Two secrets, `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (SSM `/oxy/alia/*`, bound by
+`deploy-aws.yml`); nothing else is configured. Without them every phone operation answers
+`not_configured` and the webhooks refuse. Twilio's callbacks (`POST /webhooks/twilio/caller-id/:id`
+and `/webhooks/twilio/status/:callId`) are accepted only with a valid `X-Twilio-Signature`; the media
+stream only with a token derived for that call, from Gemies' Twilio account, while it rings. No
+phone number is bought.
 
 ## Ending a call
 
@@ -191,22 +276,70 @@ Then the goodbye is allowed to finish and to play out, and the session closes wi
 `endedBy: 'gemie'`. Anything else the person says in the meantime calls the ending off, and the
 call never closes while they are speaking. If no goodbye comes within 10 s it closes anyway.
 
-This holds for every voice session, the ones the person started included.
+This holds for every voice session, the ones the person started included, and for phone calls, where
+it is whoever was called who wraps up.
 
 ## Limits
 
-| Limit | Value |
-|---|---|
-| Ring | 45 s |
-| Live calls per person | 1 |
-| Calls from one gemie to one person | 3 an hour, 10 a day |
-| Calls to one person from all gemies | 6 an hour, 20 a day |
-| Duration, idle time, credits | The voice session's ([voice](./voice.mdx)) |
+| Limit | App | Phone |
+|---|---|---|
+| Ring | 45 s | 30 s |
+| Live calls per person | 1 across both | |
+| From one gemie, for one person | 3 an hour, 10 a day | 3 an hour, 8 a day |
+| For one person, all gemies | 6 an hour, 20 a day | 5 an hour, 15 a day |
+| To one number, for one person | | 3 a day |
+| Proposals | | 10 an hour, each waiting 10 minutes |
+| Longest call | 30 minutes | 10 minutes |
+| Silence | 2 minutes | 1 minute |
+| Number verifications | | 3 an hour and 5 a day per person, 3 a day per number |
 
-Answering needs the plan's voice mode and costs credits per minute like any voice call. Ringing and
-being missed cost nothing.
+Both channels need the plan's voice mode. In the app, answering costs credits per minute like any
+voice call; ringing and being missed cost nothing.
 
 ## What is stored
 
-`calls` (one row per call) and `call_transcript_entries` (migration `0198`). Clearing or deleting a
-conversation removes the transcripts of its calls; deleting a gemie removes its calls.
+`calls` (one row per call) and `call_transcript_entries` (migrations `0198`, `0200`);
+`call_caller_ids` and `call_audit_events` (`0200`). Clearing or deleting a conversation removes the
+transcripts of its calls; deleting a gemie removes its calls once their credits are settled. The
+audit trail stays.
+
+## UI integration checklist
+
+What a client still has to build. The API side of each is live; none of it is drawn by the app on
+`main`.
+
+**Calls from a gemie (app channel)**
+
+- [ ] **Incoming call screen.** On a `call` frame with `channel: 'app'` and `status: 'ringing'` (and
+      from `GET /calls?live=true` on a cold start): show the gemie, `purpose`, accept and decline.
+      Stop on any later frame for that `call.id`. Decline is `POST /calls/:id/decline`.
+- [ ] **Native incoming calls.** The CallKit provider and Android service in #222
+      (`modules/gemie-system-call`) only place outgoing calls. Ringing a locked or closed device needs
+      incoming CallKit / `ConnectionService` and a VoIP-style push (PushKit, high-priority FCM). The
+      API sends a normal push today (`type: 'gemie_call'`); a VoIP push also needs API work.
+- [ ] **Pass `callId` through.** `useVoiceRoom` and `VoiceCall` accept it (SDK 10.15.0).
+      `VoiceSessionProps`, `VoiceSession` and `useVoiceLauncher` do not yet.
+- [ ] **No ringback when answering.** `useVoiceLauncher` in #222 plays the outgoing ringback when a
+      Gemie call opens; skip it when there is a `callId`.
+- [ ] **Alia calls too.** `isGemieCall` in #222 excludes Alia, so a call from Alia
+      (`agentId: null`) would draw the inline voice bar instead of the call screen.
+- [ ] Optionally show `endedBy: 'gemie'` on `session.closed` as "the gemie hung up".
+
+**Phone calls**
+
+- [ ] **Approve or decline a proposal.** On `call.proposed` (and `GET /calls`, `status: 'proposed'`,
+      linked from the `gemie_call` notification): show `to`, `from`, `purpose`, the gemie and
+      `proposalExpiresAt`; approve with `POST /calls/:id/approve { voice }`, decline with
+      `/decline`. Show `error.code` when approval is refused. Never approve without the person's tap.
+- [ ] **Verify a caller ID.** A settings screen over `GET /calls/channels` and `/calls/caller-id`:
+      enter a number, show the `validationCode` large with "answer the call and type this", poll
+      while pending, show the verified number, allow removing it. Hide it for `not_configured`.
+- [ ] **During and after a phone call.** Live status from the `call` frames, a hang-up button
+      (`POST /calls/:id/hangup`) and the transcript afterwards.
+
+**Before #222 merges**
+
+- [ ] Renumber its migrations (`0198`–`0200` there) after the ones on `main`, with
+      `oxy-db-rebase-migrations`.
+- [ ] Bump `@gemies/sdk` past the version on `main` (it also claims `10.15.0`) and merge the changes
+      in `useVoiceRoom.ts`, `voice-call.ts` and `voice-protocol.ts`.

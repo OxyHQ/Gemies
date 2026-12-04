@@ -54,6 +54,7 @@
         "express-rate-limit": "^8.6.2",
         "ffmpeg-static": "^5.3.0",
         "ioredis": "^5.11.1",
+        "libphonenumber-js": "1.13.18",
         "multer": "^2.2.0",
         "node-cron": "^4.6.0",
         "pino": "^10.3.1",
@@ -256,7 +257,7 @@
     },
     "packages/sdk": {
       "name": "@gemies/sdk",
-      "version": "10.15.0",
+      "version": "10.16.0",
       "dependencies": {
         "socket.io-client": "^4.8.3",
         "zustand": "^5.0.15",
@@ -1878,6 +1879,8 @@
     "lan-network": ["lan-network@0.2.1", "", { "bin": { "lan-network": "dist/lan-network-cli.js" } }, "sha512-ONPnazC96VKDntab9j9JKwIWhZ4ZUceB4A9Epu4Ssg0hYFmtHZSeQ+n15nIwTFmcBUKtExOer8WTJ4GF9MO64A=="],
 
     "leven": ["leven@3.1.0", "", {}, "sha512-qsda+H8jTaUaN/x5vzW2rzc+8Rw4TAQ/4KjB46IwK5VH+IlVeeeje/EoZRpiXvIqjFgK84QffqPztGI3VBLG1A=="],
+
+    "libphonenumber-js": ["libphonenumber-js@1.13.18", "", {}, "sha512-2Llz3WJHYERXg0S23G9oSK2FX2eVDwjJlNiCaujI7CPedP44tFfChBv6f63hzuHQJnkIXoMOxQZ0M+XmEKjc3Q=="],
 
     "libsignal": ["libsignal@github:whiskeysockets/libsignal-node#bcea72d", { "dependencies": { "curve25519-js": "^0.0.4", "protobufjs": "^7.5.5" } }, "WhiskeySockets-libsignal-node-bcea72d", "sha512-zKDaKfYGwQ/ALHPan2W2KZq/6njngElVNcqQQmQy0rl3fZbaqjiIchbPaJyCVwkTwHx1+s3Li1U/tf+f+AbCQA=="],
 
