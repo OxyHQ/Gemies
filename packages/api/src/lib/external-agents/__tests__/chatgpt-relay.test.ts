@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../../socket-session-auth.js', () => ({ authenticateSocketToken: async () => null }));
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('./egress-repository.fake.js')).fakeEgressRepository,
+}));
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   findExternalLink: async (_db: unknown, agentId: string) => state.links.get(agentId),
@@ -124,7 +127,7 @@ describe('ChatGPT link on the relay', () => {
     expect(frames[0]).toEqual({
       type: 'auth-ok',
       agentId: 'gpt-1',
-      features: ['approvals', 'checkpoints'],
+      features: ['approvals', 'checkpoints', 'egress'],
       consent: { active: true, version: CHATGPT_CONSENT_VERSION },
     });
   });

@@ -68,7 +68,13 @@ vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
           at: link.consentRevokedAt ?? link.consentAt,
         },
 }));
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('../../../lib/external-agents/__tests__/egress-repository.fake.js'))
+    .fakeEgressRepository,
+}));
 vi.mock('../../../lib/external-agents/relay.js', () => ({
+  externalEgressReadiness: async () => ({ online: false, allowed: false }),
+  refreshExternalEgress: vi.fn(),
   isExternalAgentReachable: async (id: string) => state.online.has(id),
   disconnectExternalAgent: state.disconnect,
   pushChatgptConsent: state.pushConsent,

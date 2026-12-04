@@ -7,6 +7,8 @@
  *   GET    /agents/external               the person's external agents, with live presence
  *   DELETE /agents/external/:agentId      revoke: the link dies and the daemon is cut off
  *   PUT    /agents/external/:agentId/consent   a `chatgpt` link's consent to background use (ADR 0047)
+ *   PUT    /agents/external/computers/:computerId/egress   route the person's gemies' browser through
+ *                                                          that computer, or stop (ADR 0053)
  *   POST   /agents/external/:agentId/approvals/:requestId     answer a CLI's permission question
  *   GET    /agents/external/:agentId/approval-grants          what was allowed for a session
  *   DELETE /agents/external/:agentId/approval-grants/:grantId take one allowance back
@@ -40,7 +42,15 @@ import {
   setChatgptConsent,
 } from '../../db/agents/externalAgentRepository.js';
 import {
+  computerIdOf,
+  disableComputerEgress,
+  enableComputerEgress,
+  listComputerEgress,
+  egressActive,
+} from '../../db/agents/externalEgressRepository.js';
+import {
   CHATGPT_CONSENT_VERSION,
+  EGRESS_CONSENT_VERSION,
   EXTERNAL_AGENT_CLI_COLORS,
   EXTERNAL_AGENT_CLI_LABELS,
   EXTERNAL_AGENT_CLIS,
@@ -52,6 +62,7 @@ import {
   EXTERNAL_PAIRING_TTL_MS,
   EXTERNAL_SESSION_CWD_MAX,
   type ExternalAgentCli,
+  isGemieCli,
 } from '../../domain/external-agent.js';
 import {
   listApprovalGrants,
@@ -76,9 +87,11 @@ import {
   answerExternalApproval,
   disconnectExternalAgent,
   ExternalAgentOfflineError,
+  externalEgressReadiness,
   isExternalAgentReachable,
   listExternalAgentSessions,
   pushChatgptConsent,
+  refreshExternalEgress,
 } from '../../lib/external-agents/relay.js';
 import { chatgptRelayEnabled } from '../../lib/external-agents/chatgpt-config.js';
 import { publishGemieChanged } from '../../lib/realtime/account.js';
@@ -95,8 +108,11 @@ const pairSchema = z
     locale: z.string().max(35).optional(),
     /** Reconnect this external agent (a new machine, a lost credential) instead of adding one. */
     agentId: z.string().min(1).max(64).optional(),
-    /** `chatgpt`: the person's own ChatGPT plan on their computer (ADR 0047), when it is switched on. */
-    kind: z.literal('chatgpt').optional(),
+    /**
+     * `chatgpt`: the person's own ChatGPT plan on their computer (ADR 0047), when it is switched on.
+     * `network`: a computer connected only to route their gemies' browser through (ADR 0053).
+     */
+    kind: z.enum(['chatgpt', 'network']).optional(),
   })
   .strict();
 
@@ -119,8 +135,9 @@ const redeemSchema = z
   .strict()
   .refine((body) => (body.cli === undefined) !== (body.clis === undefined))
   .refine((body) => body.clis === undefined || new Set(body.clis).size === body.clis.length)
-  // ChatGPT is its own connection (ADR 0047): never part of a machine of coding CLIs.
-  .refine((body) => body.clis === undefined || !body.clis.includes('chatgpt'))
+  // ChatGPT and a network-only computer are their own connections (ADR 0047, 0053): never part of a
+  // machine of coding CLIs.
+  .refine((body) => body.clis === undefined || body.clis.every(isGemieCli))
   .refine((body) => body.consent === undefined || body.cli === 'chatgpt');
 
 /** Five codes a minute per account is far more than a person pairing machines needs. */
@@ -153,10 +170,13 @@ router.post(
     if (kind === 'chatgpt' && (!chatgptRelayEnabled() || agentId !== undefined)) {
       return res.status(404).json({ error: 'Not found' });
     }
+    if (kind === 'network' && agentId !== undefined) {
+      return res.status(404).json({ error: 'Not found' });
+    }
     if (agentId !== undefined) {
-      // Only a live external agent of the caller's can be reconnected; anything else is not found.
+      // Only a live external gemie of the caller's can be reconnected; anything else is not found.
       const link = await findExternalLink(getDb(), agentId);
-      if (link === undefined || link.ownerOxyUserId !== userId) {
+      if (link === undefined || link.ownerOxyUserId !== userId || !isGemieCli(link.cli)) {
         return res.status(404).json({ error: 'Not found' });
       }
     }
@@ -175,9 +195,9 @@ router.post(
       code,
       expiresAt: expiresAt.toISOString(),
       prompt:
-        kind === 'chatgpt'
-          ? `npx -y @gemies/cli@latest connect ${code} --cli chatgpt`
-          : buildInvitePrompt({ code, locale: inviteLocaleOf(parsed.data.locale) }),
+        kind === undefined
+          ? buildInvitePrompt({ code, locale: inviteLocaleOf(parsed.data.locale) })
+          : `npx -y @gemies/cli@latest connect ${code} --cli ${kind}`,
     });
   }),
 );
@@ -322,6 +342,63 @@ async function redeemChatgpt(
   });
 }
 
+/**
+ * A computer connected only to carry its owner's gemies' browser (ADR 0053): a link and nothing else,
+ * no gemie and no turns. Pairing it switches nothing on; the person does that in Settings, and the
+ * computer allows it itself.
+ */
+async function redeemNetwork(
+  res: Response,
+  ip: string,
+  input: { code: string; hostName: string },
+): Promise<unknown> {
+  const credential = generateExternalAgentCredential();
+  const agentId = randomUUID();
+  const made = await getDb().transaction(async (tx) => {
+    const pairing = await redeemPairing(tx, {
+      codeHash: hashPairingCode(input.code),
+      now: new Date(),
+    });
+    // A code to reconnect a coding agent is not this.
+    if (pairing === null || pairing.agentId !== null) return null;
+    await createExternalLink(tx, {
+      agentId,
+      ownerOxyUserId: pairing.ownerOxyUserId,
+      cli: 'network',
+      hostName: input.hostName,
+      credentialHash: hashExternalAgentCredential(credential),
+    });
+    return { ownerOxyUserId: pairing.ownerOxyUserId };
+  });
+  if (made === null) {
+    log.general.warn({ ip }, 'Network connection code refused: unknown, used or expired');
+    return res.status(400).json({ error: 'invalid_or_expired_code' });
+  }
+  log.general.info(
+    { agentId, hostName: input.hostName, userId: made.ownerOxyUserId, ip },
+    'A computer connected for browser routing',
+  );
+  return res.status(201).json({
+    agentId,
+    name: EXTERNAL_AGENT_CLI_LABELS.network,
+    cli: 'network',
+    credential,
+    ownerUserId: made.ownerOxyUserId,
+  });
+}
+
+/** A computer reconnected is a different machine until proven otherwise: routing goes off there. */
+async function switchOffReconnected(ownerOxyUserId: string, agentId: string): Promise<void> {
+  const link = await findExternalLink(getDb(), agentId);
+  if (!link) return;
+  await disableComputerEgress(getDb(), {
+    ownerOxyUserId,
+    computerId: computerIdOf(link),
+    reason: 'reconnected',
+    now: new Date(),
+  });
+}
+
 router.post(
   '/external/redeem',
   route(async (req, res) => {
@@ -341,6 +418,9 @@ router.post(
         hostName,
         ...(parsed.data.consent ? { consent: parsed.data.consent } : {}),
       });
+    }
+    if (parsed.data.cli === 'network') {
+      return redeemNetwork(res, ip, { code: parsed.data.code, hostName });
     }
     const requested = parsed.data.clis ?? (parsed.data.cli === undefined ? [] : [parsed.data.cli]);
     // One credential per agent, shown once; only its hash is stored.
@@ -366,6 +446,7 @@ router.post(
     for (const agent of redemption.agents) {
       // The machine that held the previous credential is cut off now, not when it next reconnects.
       if (reconnected) {
+        await switchOffReconnected(ownerOxyUserId, agent.agentId);
         disconnectExternalAgent(agent.agentId, {
           reason: 'credential-replaced',
           credentialHash: agent.credentialHash,
@@ -407,9 +488,12 @@ router.get(
   route(async (req, res) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const enabled = chatgptRelayEnabled();
-    const links = (await listExternalLinks(getDb(), req.user.id)).filter(
-      // With ChatGPT switched off its connection does not exist for the person (ADR 0047).
-      (link) => link.cli !== 'chatgpt' || enabled,
+    const all = await listExternalLinks(getDb(), req.user.id);
+    const computers = await listComputers(req.user.id, all);
+    const links = all.filter(
+      // With ChatGPT switched off its connection does not exist for the person (ADR 0047). A
+      // network-only computer is not a gemie: it is listed with the computers (ADR 0053).
+      (link) => link.cli !== 'network' && (link.cli !== 'chatgpt' || enabled),
     );
     const agents = await Promise.all(
       links.map(async (link) => {
@@ -433,7 +517,111 @@ router.get(
         };
       }),
     );
-    res.json({ agents, chatgptRelay: { enabled } });
+    res.json({
+      agents,
+      chatgptRelay: { enabled },
+      computers,
+      egress: { consentVersion: EGRESS_CONSENT_VERSION },
+    });
+  }),
+);
+
+type ExternalLink = Awaited<ReturnType<typeof listExternalLinks>>[number];
+
+/** The person's computers a browser could leave through, and where routing stands on each. */
+async function listComputers(ownerOxyUserId: string, links: readonly ExternalLink[]) {
+  const grouped = new Map<string, ExternalLink[]>();
+  for (const link of links) {
+    if (link.cli === 'chatgpt' || link.credentialHash === null) continue;
+    const computerId = computerIdOf(link);
+    grouped.set(computerId, [...(grouped.get(computerId) ?? []), link]);
+  }
+  if (grouped.size === 0) return [];
+  const rows = new Map(
+    (await listComputerEgress(getDb(), ownerOxyUserId)).map((row) => [row.computerId, row]),
+  );
+  return Promise.all(
+    [...grouped].map(async ([computerId, members]) => {
+      const states = await Promise.all(
+        members.map((link) => externalEgressReadiness(link.agentId)),
+      );
+      const row = rows.get(computerId);
+      const active = egressActive(row);
+      return {
+        computerId,
+        hostName: members[0]?.hostName ?? '',
+        /** Connected only for routing: it has no gemie, and is removed as a computer. */
+        networkOnly: members.every((link) => link.cli === 'network'),
+        agentIds: members.map((link) => link.agentId),
+        online: states.some((state) => state.online),
+        allowedOnComputer: states.some((state) => state.allowed),
+        egress: { active, at: active ? (row?.consentAt ?? null) : null },
+      };
+    }),
+  );
+}
+
+/** Every daemon of a computer reads the switch again, and tunnels that may no longer run end. */
+function refreshComputers(links: readonly ExternalLink[], computerIds: readonly string[]): void {
+  for (const link of links) {
+    if (computerIds.includes(computerIdOf(link))) refreshExternalEgress(link.agentId);
+  }
+}
+
+const egressSchema = z.discriminatedUnion('active', [
+  /** Switching on carries the wording of the consent the person just accepted. */
+  z.object({ active: z.literal(true), consentVersion: z.string().min(1).max(40) }).strict(),
+  z.object({ active: z.literal(false) }).strict(),
+]);
+
+/**
+ * "Route traffic through this computer" (ADR 0053). Off by default for everybody; switching on takes
+ * the consent text's version and switches any other computer of the person off; switching off ends
+ * every open tunnel at once. The computer must allow it too (`gemies egress on`).
+ */
+router.put(
+  '/external/computers/:computerId/egress',
+  authenticateToken,
+  route(async (req, res) => {
+    // The person's own session only: an app acting for them never switches this.
+    if (!req.user?.id || req.serviceApp) return res.status(401).json({ error: 'Unauthorized' });
+    const parsed = egressSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
+    const userId = req.user.id;
+    const computerId = String(req.params.computerId);
+    const links = await listExternalLinks(getDb(), userId);
+    const members = links.filter(
+      (link) =>
+        link.cli !== 'chatgpt' && link.credentialHash !== null && computerIdOf(link) === computerId,
+    );
+    if (members.length === 0) return res.status(404).json({ error: 'Not found' });
+    const now = new Date();
+    let affected = [computerId];
+    if (parsed.data.active) {
+      if (parsed.data.consentVersion !== EGRESS_CONSENT_VERSION) {
+        return res.status(400).json({ error: 'consent_version_unsupported' });
+      }
+      const switched = await enableComputerEgress(getDb(), {
+        ownerOxyUserId: userId,
+        computerId,
+        now,
+      });
+      if (!switched) return res.status(404).json({ error: 'Not found' });
+      affected = [computerId, ...switched.switchedOff];
+    } else {
+      await disableComputerEgress(getDb(), {
+        ownerOxyUserId: userId,
+        computerId,
+        reason: 'settings',
+        now,
+      });
+    }
+    refreshComputers(links, affected);
+    log.general.info(
+      { userId, computerId, active: parsed.data.active },
+      'Browser routing through a computer changed',
+    );
+    res.json({ egress: { active: parsed.data.active, at: parsed.data.active ? now : null } });
   }),
 );
 
@@ -463,7 +651,7 @@ router.post(
     if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || !isGemieCli(link.cli)) {
       return res.status(404).json({ error: 'Not found' });
     }
     const session = await openExternalSession(getDb(), {
@@ -489,7 +677,7 @@ router.get(
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || !isGemieCli(link.cli)) {
       return res.status(404).json({ error: 'Not found' });
     }
     const folders = await recentExternalFolders(getDb(), {
@@ -513,7 +701,7 @@ router.get(
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || !isGemieCli(link.cli)) {
       return res.status(404).json({ error: 'Not found' });
     }
     try {
@@ -555,7 +743,7 @@ router.post(
     }
     const agentId = String(req.params.agentId);
     const link = await findExternalLink(getDb(), agentId);
-    if (link === undefined || link.ownerOxyUserId !== req.user.id || link.cli === 'chatgpt') {
+    if (link === undefined || link.ownerOxyUserId !== req.user.id || !isGemieCli(link.cli)) {
       return res.status(404).json({ error: 'Not found' });
     }
     const outcome = await decideExternalApproval(
@@ -659,8 +847,23 @@ router.delete(
     const revoked = await revokeExternalLink(getDb(), req.user.id, agentId);
     if (!revoked) return res.status(404).json({ error: 'Not found' });
     disconnectExternalAgent(agentId, { reason: 'revoked' });
-    // A ChatGPT connection has no agent row to delete (ADR 0047).
-    if (link?.cli === 'chatgpt') return res.status(204).end();
+    // A computer with no connection left keeps no routing (ADR 0053).
+    if (link && link.cli !== 'chatgpt') {
+      const computerId = computerIdOf(link);
+      const remaining = await listExternalLinks(getDb(), req.user.id);
+      if (
+        !remaining.some((other) => other.cli !== 'chatgpt' && computerIdOf(other) === computerId)
+      ) {
+        await disableComputerEgress(getDb(), {
+          ownerOxyUserId: req.user.id,
+          computerId,
+          reason: 'removed',
+          now: new Date(),
+        });
+      }
+    }
+    // A ChatGPT or network-only connection has no agent row to delete (ADR 0047, 0053).
+    if (link && !isGemieCli(link.cli)) return res.status(204).end();
     // What it was allowed for a session ends with it.
     await revokeAgentApprovalGrants(getDb(), agentId).catch((err: unknown) => {
       log.general.error({ err, agentId }, 'Could not end the session allowances of a revoked link');

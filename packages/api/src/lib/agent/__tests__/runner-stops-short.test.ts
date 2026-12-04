@@ -112,7 +112,10 @@ vi.mock('../work-delivery.js', () => ({
   requestedWorkPriorToolCalls: async () => [{ toolName: 'oxy_inbox__getUnreadEmails' }],
 }));
 vi.mock('../agent-memory-runtime.js', () => ({ agentMemoryPromptSection: async () => '' }));
-vi.mock('../../computer/computer-actor.js', () => ({ resolveComputerActor: () => null }));
+vi.mock('../../computer/computer-actor.js', () => ({
+  resolveComputerActor: () => null,
+  browserEgressUser: () => null,
+}));
 vi.mock('../context-compaction.js', () => ({ compactContext: async () => undefined }));
 vi.mock('../../../db/automation/automationDefinitionRepository.js', () => ({
   listAutomationRunActionSteps: async () => [],

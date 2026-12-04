@@ -79,6 +79,8 @@ export interface AgentRuntimeContext {
    * view name the same machine.
    */
   computerActorId: string;
+  /** Whose routing setting its browser follows (`browserEgressUser`, ADR 0053). */
+  computerEgressUserId: string | null;
   onComplete: (result: string) => void;
   onHireAgent?: (handle: string, task: string) => Promise<string>;
   /**
@@ -275,6 +277,7 @@ export function buildRuntimeTools(
       buildComputerTools({
         client: computer,
         actorId: ctx.computerActorId,
+        egressUserId: ctx.computerEgressUserId,
         scope: session._id,
       }),
     );

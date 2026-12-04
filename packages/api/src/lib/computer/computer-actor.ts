@@ -39,3 +39,15 @@ export function resolveComputerActor(input: {
   }
   return agentActorId(agent._id, oxyUserId);
 }
+
+/**
+ * Whose "route through my computer" setting applies to this agent's browser (ADR 0053): the person's,
+ * and only when the agent is their own. Someone using another person's gemie never sends that
+ * gemie's browsing out through their own computer.
+ */
+export function browserEgressUser(input: {
+  readonly agent: { readonly ownerOxyAccountId: string | null };
+  readonly oxyUserId: string;
+}): string | null {
+  return input.agent.ownerOxyAccountId === input.oxyUserId ? input.oxyUserId : null;
+}
