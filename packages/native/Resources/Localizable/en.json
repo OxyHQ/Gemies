@@ -469,5 +469,22 @@
   "voice.retry": "Try again",
   "voice.openSettings": "Open settings",
   "shell.menu.collapse": "Collapse sidebar",
-  "shell.menu.getApp": "Get the app"
+  "shell.menu.getApp": "Get the app",
+  "chat.menu.more": "Conversation actions",
+  "chat.menu.share": "Share link",
+  "chat.menu.stopSharing": "Stop sharing",
+  "chat.menu.export": "Copy as Markdown",
+  "chat.menu.clear": "Clear conversation",
+  "chat.menu.delete": "Delete conversation",
+  "chat.menu.linkCopied": "Link copied. It works for 24 hours.",
+  "chat.menu.markdownCopied": "Conversation copied as Markdown.",
+  "chat.menu.shareStopped": "The link no longer works.",
+  "chat.menu.failed": "That did not work. Try again.",
+  "chat.menu.clearTitle": "Clear this conversation?",
+  "chat.menu.clearMessage": "Every message goes and the conversation stays. This cannot be undone.",
+  "chat.menu.clearConfirm": "Clear",
+  "chat.menu.deleteTitle": "Delete this conversation?",
+  "chat.menu.deleteMessage": "It goes for good. This cannot be undone.",
+  "chat.menu.deleteConfirm": "Delete",
+  "chat.menu.cancel": "Cancel"
 }

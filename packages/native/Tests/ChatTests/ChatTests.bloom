@@ -301,3 +301,37 @@ test("dictated words join the draft with one space, and nothing for no words") {
   #expect(appendDictation("Dear Ana, ", "see you") == "Dear Ana, see you")
   #expect(appendDictation("Dear Ana,", "   ") == "Dear Ana,")
 }
+
+test("a conversation exports as Markdown with a heading per message and the days left out") {
+  let rows = [
+    ChatRow(id: "d", kind: "day", role: "", text: "Dec 3"),
+    ChatRow(
+      id: "1",
+      kind: "bubble",
+      role: "user",
+      text: "Plan the launch",
+      first: true,
+      last: true,
+    ),
+    ChatRow(
+      id: "2",
+      kind: "bubble",
+      role: "assistant",
+      text: "Checklist first.",
+      first: true,
+      last: false,
+      author: "Craft",
+    ),
+    ChatRow(
+      id: "3",
+      kind: "bubble",
+      role: "assistant",
+      text: "Then the dates.",
+      first: false,
+      last: true,
+    ),
+  ]
+  let text = conversationMarkdown(rows, you: "You", assistant: "Alia")
+  #expect(text == "## You\n\nPlan the launch\n\n## Craft\n\nChecklist first.\n\nThen the dates.\n")
+  #expect(conversationMarkdown([], you: "You", assistant: "Alia") == "\n")
+}

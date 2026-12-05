@@ -89,6 +89,12 @@ struct AliaContent: View {
         leadName: "Alia",
         plain: true,
         onReply: { target in reply = target },
+        conversationId: store.conversationId,
+        onCleared: { store.load([]) },
+        onDeleted: {
+          store.setConversation(none)
+          store.load([])
+        },
       )
       .bottomToolbar(
         composer(text),

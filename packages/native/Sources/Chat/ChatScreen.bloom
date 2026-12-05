@@ -108,6 +108,9 @@ public struct ChatScreen: View {
           onDetail: onDetail,
           onOpen: onOpen,
           onReply: { target in reply = target },
+          conversationId: conversationId,
+          onCleared: { store.load([]) },
+          onDeleted: { dismiss() },
           onSignIn: { Task { await session.signIn() } },
         )
         .bottomToolbar(
@@ -246,6 +249,9 @@ struct ChatBody: View {
   var onDetail: ((String) -> Void)? = none
   var onOpen: ((String) -> Void)? = none
   var onReply: ((ChatReply) -> Void)? = none
+  var conversationId: String? = none
+  var onCleared: (() -> Void)? = none
+  var onDeleted: (() -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
 
@@ -268,6 +274,9 @@ struct ChatBody: View {
         members: members,
         onOpen: onOpen,
         onReply: onReply,
+        conversationId: conversationId,
+        onCleared: onCleared,
+        onDeleted: onDeleted,
       )
     } else {
       ScrollView {

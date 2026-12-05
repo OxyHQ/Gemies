@@ -322,6 +322,10 @@ public struct ChatThread: View {
   var onOpen: ((String) -> Void)? = none
   /// Replies to a bubble: the screen keeps the quote over its composer. None leaves Reply out.
   var onReply: ((ChatReply) -> Void)? = none
+  /// The stored conversation the "…" menu acts on (none: a thread with no id yet has no menu), and what the screen does once it was emptied or deleted.
+  var conversationId: String? = none
+  var onCleared: (() -> Void)? = none
+  var onDeleted: (() -> Void)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
@@ -388,6 +392,11 @@ public struct ChatThread: View {
             detailLabel: detailLabel,
             onDetail: onDetail,
             leadAgent: leadAgent,
+            conversationId: conversationId,
+            rows: rows,
+            leadName: leadName,
+            onCleared: onCleared,
+            onDeleted: onDeleted,
             choosing: picked.count > 0,
             copyLabel: words.copy,
             onCopy: {
@@ -480,6 +489,11 @@ struct ChatToolbarButtons: View {
   let detailLabel: String
   let onDetail: (() -> Void)?
   let leadAgent: ApiAgent?
+  let conversationId: String?
+  let rows: [ChatRow]
+  let leadName: String
+  let onCleared: (() -> Void)?
+  let onDeleted: (() -> Void)?
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
@@ -502,6 +516,15 @@ struct ChatToolbarButtons: View {
         .tint(.neutral)
         .label(detailLabel)
         .onPress { open() }
+      }
+      if let id = conversationId, !choosing {
+        ConversationMenu(
+          conversationId: id,
+          rows: rows,
+          leadName: leadName,
+          onCleared: { onCleared?.() },
+          onDeleted: { onDeleted?.() },
+        )
       }
     }
   }

@@ -469,5 +469,22 @@
   "voice.retry": "Reintentar",
   "voice.openSettings": "Abrir ajustes",
   "shell.menu.collapse": "Contraer la barra lateral",
-  "shell.menu.getApp": "Obtener la app"
+  "shell.menu.getApp": "Obtener la app",
+  "chat.menu.more": "Acciones de la conversación",
+  "chat.menu.share": "Compartir enlace",
+  "chat.menu.stopSharing": "Dejar de compartir",
+  "chat.menu.export": "Copiar como Markdown",
+  "chat.menu.clear": "Vaciar la conversación",
+  "chat.menu.delete": "Eliminar la conversación",
+  "chat.menu.linkCopied": "Enlace copiado. Funciona durante 24 horas.",
+  "chat.menu.markdownCopied": "Conversación copiada como Markdown.",
+  "chat.menu.shareStopped": "El enlace ya no funciona.",
+  "chat.menu.failed": "No funcionó. Inténtalo de nuevo.",
+  "chat.menu.clearTitle": "¿Vaciar esta conversación?",
+  "chat.menu.clearMessage": "Se van todos los mensajes y la conversación se queda. No se puede deshacer.",
+  "chat.menu.clearConfirm": "Vaciar",
+  "chat.menu.deleteTitle": "¿Eliminar esta conversación?",
+  "chat.menu.deleteMessage": "Se va para siempre. No se puede deshacer.",
+  "chat.menu.deleteConfirm": "Eliminar",
+  "chat.menu.cancel": "Cancelar"
 }

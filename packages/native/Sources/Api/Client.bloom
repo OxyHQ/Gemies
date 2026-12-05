@@ -118,6 +118,31 @@ public struct AuthedAPI {
     try await decode("conversations/\(id)", [:], ApiConversation.self)
   }
 
+  /// Mints the conversation's read-only link (`POST conversations/:id/share`, 1 to 168 hours): its token, which `gemies.ai/shared/<token>` reads.
+  public func shareConversation(_ id: String, hours: Int) async throws -> String {
+    let fields = ["ttlHours": Int.encode(hours)]
+    guard let body = try await write("conversations/\(id)/share", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    guard let token = body["token"]?.string else { throw ApiError.noSession }
+    return token
+  }
+
+  /// Ends the conversation's link (`DELETE conversations/:id/share`): the token stops answering.
+  public func revokeConversationShare(_ id: String) async throws {
+    let _ = try await remove("conversations/\(id)/share")
+  }
+
+  /// Empties the thread and keeps the conversation (`DELETE conversations/:id/messages`).
+  public func clearConversation(_ id: String) async throws {
+    let _ = try await remove("conversations/\(id)/messages")
+  }
+
+  /// Deletes the conversation (`DELETE conversations/:id`).
+  public func deleteConversation(_ id: String) async throws {
+    let _ = try await remove("conversations/\(id)")
+  }
+
   /// The skills on the person's shelf (`GET /skills/installed`).
   public func installedSkills() async throws -> ApiSkillPage {
     try await decode("skills/installed", [:], ApiSkillPage.self)

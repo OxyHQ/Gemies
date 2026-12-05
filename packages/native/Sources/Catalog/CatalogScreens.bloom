@@ -227,6 +227,12 @@ struct GemieChat: View {
       leadAgent: gemie,
       members: [gemie],
       onReply: { target in reply = target },
+      conversationId: chat.conversationId,
+      onCleared: { chat.load([]) },
+      onDeleted: {
+        chat.setConversation(none)
+        chat.load([])
+      },
     )
     .bottomToolbar(
       GemieComposer(

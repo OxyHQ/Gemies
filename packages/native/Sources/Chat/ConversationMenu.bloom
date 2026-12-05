@@ -1,0 +1,144 @@
+// The "…" of a conversation's top toolbar (the SDK's `ChatTopToolbarActions`, the part of it a stored conversation has here): its
+// read-only link (minted for 24 hours, copied; ended), the conversation as Markdown, emptied, deleted. Bloom's `Menu` directly on a glass
+// button. Nothing is offered until the conversation exists on the server (a thread that has no id yet has nothing to share or delete).
+// There is no system share sheet in Bloom's standard library yet, so the link goes to the clipboard and the menu says so.
+
+import Api
+import ChatKit
+import Session
+import Settings
+
+let SHARE_HOURS = 24
+let SHARED_URL = "https://gemies.ai/shared"
+
+struct ConversationWords {
+  let more: String
+  let share: String
+  let stopSharing: String
+  let export: String
+  let clear: String
+  let delete: String
+  let linkCopied: String
+  let markdownCopied: String
+  let shareStopped: String
+  let failed: String
+  let clearTitle: String
+  let clearMessage: String
+  let clearConfirm: String
+  let deleteTitle: String
+  let deleteMessage: String
+  let deleteConfirm: String
+  let cancel: String
+  let you: String
+  let assistant: String
+}
+
+func conversationWords(_ locale: String) -> ConversationWords {
+  ConversationWords(
+    more: String(localized: "chat.menu.more", locale: locale),
+    share: String(localized: "chat.menu.share", locale: locale),
+    stopSharing: String(localized: "chat.menu.stopSharing", locale: locale),
+    export: String(localized: "chat.menu.export", locale: locale),
+    clear: String(localized: "chat.menu.clear", locale: locale),
+    delete: String(localized: "chat.menu.delete", locale: locale),
+    linkCopied: String(localized: "chat.menu.linkCopied", locale: locale),
+    markdownCopied: String(localized: "chat.menu.markdownCopied", locale: locale),
+    shareStopped: String(localized: "chat.menu.shareStopped", locale: locale),
+    failed: String(localized: "chat.menu.failed", locale: locale),
+    clearTitle: String(localized: "chat.menu.clearTitle", locale: locale),
+    clearMessage: String(localized: "chat.menu.clearMessage", locale: locale),
+    clearConfirm: String(localized: "chat.menu.clearConfirm", locale: locale),
+    deleteTitle: String(localized: "chat.menu.deleteTitle", locale: locale),
+    deleteMessage: String(localized: "chat.menu.deleteMessage", locale: locale),
+    deleteConfirm: String(localized: "chat.menu.deleteConfirm", locale: locale),
+    cancel: String(localized: "chat.menu.cancel", locale: locale),
+    you: String(localized: "chat.you", locale: locale),
+    assistant: "Alia",
+  )
+}
+
+struct ConversationMenu: View {
+  let conversationId: String
+  let rows: [ChatRow]
+  let leadName: String
+  let onCleared: () -> Void
+  let onDeleted: () -> Void
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+
+  func share(_ words: ConversationWords) {
+    Task {
+      do {
+        let token = try await session.api().shareConversation(conversationId, hours: SHARE_HOURS)
+        await Pasteboard.general.setString("\(SHARED_URL)/\(token)")
+        await alert(title: words.linkCopied)
+      } catch { await alert(title: words.failed) }
+    }
+  }
+
+  func stopSharing(_ words: ConversationWords) {
+    Task {
+      do {
+        try await session.api().revokeConversationShare(conversationId)
+        await alert(title: words.shareStopped)
+      } catch { await alert(title: words.failed) }
+    }
+  }
+
+  func export(_ words: ConversationWords) {
+    let name = leadName.isEmpty ? words.assistant : leadName
+    Task {
+      await Pasteboard.general.setString(
+        conversationMarkdown(rows, you: words.you, assistant: name),
+      )
+      await alert(title: words.markdownCopied)
+    }
+  }
+
+  func clear(_ words: ConversationWords) {
+    Task {
+      let sure = await confirm(
+        title: words.clearTitle,
+        message: words.clearMessage,
+        confirmLabel: words.clearConfirm,
+        cancelLabel: words.cancel,
+        destructive: true,
+      )
+      if sure {
+        do {
+          try await session.api().clearConversation(conversationId)
+          onCleared()
+        } catch { await alert(title: words.failed) }
+      }
+    }
+  }
+
+  func delete(_ words: ConversationWords) {
+    Task {
+      let sure = await confirm(
+        title: words.deleteTitle,
+        message: words.deleteMessage,
+        confirmLabel: words.deleteConfirm,
+        cancelLabel: words.cancel,
+        destructive: true,
+      )
+      if sure {
+        do {
+          try await session.api().deleteConversation(conversationId)
+          onDeleted()
+        } catch { await alert(title: words.failed) }
+      }
+    }
+  }
+
+  var body: some View {
+    let words = conversationWords(prefs.locale)
+    Menu(Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).label(words.more)) {
+      Item(words.share).icon(.share).onPress { share(words) }
+      Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
+      Item(words.export).icon(.fileCopy).onPress { export(words) }
+      Item(words.clear).icon(.closeCircle).onPress { clear(words) }
+      Item(words.delete).icon(.close).onPress { delete(words) }
+    }
+  }
+}

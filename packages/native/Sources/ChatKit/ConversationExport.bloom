@@ -1,0 +1,16 @@
+// A conversation as a Markdown document (the toolbar menu's "Copy as Markdown"; the web's export of `conversation-actions.tsx`): one heading per
+// message with its author, then its bubbles' words.
+
+/// The rows' bubbles as Markdown: `## <author>` over each message's first bubble, the text of every bubble, a blank line between them.
+public func conversationMarkdown(_ rows: [ChatRow], you: String, assistant: String) -> String {
+  var out = ""
+  for row in rows {
+    if row.kind != "bubble" { continue }
+    if row.first {
+      let name = row.role == "user" ? you : (row.author ?? assistant)
+      out += "## \(name)\n\n"
+    }
+    out += row.text + "\n\n"
+  }
+  return out.trimmed() + "\n"
+}
