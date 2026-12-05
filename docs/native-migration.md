@@ -621,6 +621,32 @@ las formas están escritas desde las rutas de `packages/api` y probadas con 25 p
 
 **Selector de potencia plegado**: se probó un modo `compact` de `ComposerPowerControl` (el destello ✦ en `compactModeControl`) y el dueño lo descartó: el selector ya está con su texto («Auto ⌄») en la tarjeta expandida. La píldora plegada queda «+ Ask me … enviar» y el modo compacto se borró del SDK (la app RN no cambia).
 
+### Color de fondo medido (claro y oscuro), contra el oráculo RN
+
+Muestreado con `png.mjs` en regiones vacías (`/tmp/px.mjs`) sobre capturas a 1080x2400 del mismo emulador (`shots/oracle/rn-dark-*.png`, `my-dark-*.png`) y de las referencias de Codex (`gemies-bienvenida-web-abierta.png`):
+
+| Zona (oscuro) | Referencia Codex | Oráculo RN | Mía (Bloom Kotlin) |
+|---|---|---|---|
+| Página (región vacía) | `#20381b`–`#253e1f` | `#203b19` | `#001200` |
+| Tarjeta del mazo | — | `#34512b` | `#25411d` |
+| Botón redondo de la barra | — | `#37572e` | `#1b321b` |
+| Compositor plegado | — | `#38592f` | varía con el campo (`#867b4a`/`#6d7035`) |
+
+En claro coincide: la página lisa es `#d5f8c6` en las dos (token `background` del preset `gemies`); en el hilo de RN sube a `#eaffe1` (tono de `card`, `#edffe1`, más el velo del campo).
+**Causa**: en el esquema oscuro del preset `gemies` el token `background` es `#001200` (`tokens.json`, `color/gemies/dark/background`, el mismo en el `@oxy.so/bloom` 24.3.0 de RN y en Bloom) y `card` es `#203b19`; lo que pinta la pantalla de RN en oscuro es `#203b19` (el token `card`), y el runtime Kotlin pinta `background`.
+No lo pisa la app (`AppBackground` solo pone el campo, sin colores propios). Pendiente de Bloom: decidir cuál es el fondo de página en oscuro del preset (la referencia pide `#203b19`) y cómo lo resuelve `Colors.page`/`screenBackground` en Kotlin; repro: `Text("x").colorPreset(.gemies).colorScope(.dark).screenBackground(.background)` sobre `#001200` frente a la `bg-background` de RN en `#203b19`.
+**Antes/después**: sin cambios todavía (`#001200`); no apliqué `.screenBackground(.card)` por pantalla para no esconder el hueco en la app.
+**Toolbar y burbujas (punto 4)**: en el oráculo RN el contenido pasa por detrás de la barra transparente sin difuminado ni borde (el código del chat se ve bajo los botones); así que el choque de la cápsula del título con el texto es el comportamiento de RN: no hay `.scrollEdge(.auto)` que lo evite sin teñir la barra de estado. El compositor de RN sí desenfoca el contenido de detrás (cristal esmerilado); el nuestro deja pasar los colores del campo sin desenfocar (Bloom).
+
+### Cámara en el menú «+» y adjuntos
+
+- **Menú «+»** como en RN (`add-menu.tsx`): Cámara, Fotos, Archivos y «Compartir ›» con Encuesta, Contacto y Ubicación. «Cámara» abre `CameraSheet` (`Chat/CameraSheet.bloom`): un panel inferior negro con atrás, disparo (desactivado) y «⋮», que dice «La cámara aún no está disponible en la app». **Diferencias con la captura del dueño**: el panel sale con el asa y los márgenes del `BottomSheet` de Bloom
+  (no a todo el ancho con solo las esquinas superiores redondeadas) y los botones salen como cuadrados redondeados con `shape(.circle)` dentro de un `frame` cuadrado. Falta el nodo de vista previa de la cámara, el permiso y el panel (los hace Bloom, rama `claude/dom-web`).
+- **Modelo de adjuntos**: `ChatKit/Attachment.bloom` (`ChatAttachment`, `attachmentVerdict`, `withAttachment`, `withoutAttachment`, portado de `attachment-intake.ts`: vacío, más de 20 MiB, imagen o documento) con 2 pruebas. **Cómo envía RN los adjuntos**: no hay ruta de subida: una imagen se mete en la petición como parte `image_url` con una URL `data:` (`attachment-utils.ts`; 20 MiB como tope por el base64 en memoria) y los documentos no se incluyen de la misma forma.
+  El turno nativo envía solo texto (`turnBody`: un `content` de cadena): hueco para enviar partes (`content` como lista de `{type: text}` e `{type: image_url}`); repro: elegir una foto y enviar, la foto no viaja.
+- **Estados del compositor de las capturas de ChatGPT (reposo, expandido con adjuntos, grabando)**: lo que Bloom no da en el compositor píldora de Kotlin: (1) fila de miniaturas de adjuntos con ✕ (`ChatComposer` tiene `attachments`, pero solo con `id/name/caption/progress`, sin imagen, y el pulsador no lo admite: `Composer({layout: "pill", attachments: …})` no está entre sus opciones); (2) sugerencias contextuales sobre la píldora (existe `suggestions` solo en `ChatComposer`);
+  (3) estado de grabación con ondas (puntos sin voz, barras con el volumen), cancelar ✕, parar ■ y enviar; (4) placeholder centrado en reposo; (5) la cápsula de la barra superior con dos iconos (voz y chat temporal) y la píldora verde con el micrófono al grabar. No dibujé nada de eso en la app.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

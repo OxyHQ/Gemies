@@ -195,3 +195,39 @@ test("a message sent as a reply carries the quote, and a retry keeps what it rep
   #expect(store.messages[1].quote == none)
   #expect(store.lastReply == none)
 }
+
+test("a file is turned away when it is empty or too large, and an image is told by its type or its name") {
+  #expect(attachmentVerdict(name: "a.png", mimeType: "image/png", size: 0) == "empty")
+  #expect(
+    attachmentVerdict(name: "a.png", mimeType: "image/png", size: MAX_ATTACHMENT_BYTES + 1) ==
+      "too-large",
+  )
+  #expect(attachmentVerdict(name: "photo", mimeType: "image/jpeg", size: 10) == "image")
+  #expect(attachmentVerdict(name: "dropped.PNG", mimeType: "", size: 10) == "image")
+  #expect(attachmentVerdict(name: "notes.pdf", mimeType: "application/pdf", size: 10) == "document")
+  #expect(attachmentVerdict(name: "README", mimeType: "", size: 10) == "document")
+}
+
+test("the draft's attachments keep their order, never repeat one and lose the one whose cross is pressed") {
+  let a = ChatAttachment(
+    id: "a",
+    name: "a.png",
+    kind: "image",
+    mimeType: "image/png",
+    size: 1,
+    uri: "file:///a",
+  )
+  let b = ChatAttachment(
+    id: "b",
+    name: "b.pdf",
+    kind: "document",
+    mimeType: "application/pdf",
+    size: 1,
+    uri: "file:///b",
+  )
+  let two = withAttachment(withAttachment([], a), b)
+  #expect(two.count == 2)
+  #expect(withAttachment(two, a).count == 2)
+  #expect(withoutAttachment(two, "a").count == 1)
+  #expect(withoutAttachment(two, "a")[0].id == "b")
+}

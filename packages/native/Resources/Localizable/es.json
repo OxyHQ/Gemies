@@ -434,5 +434,9 @@
   "gemie.connectors.toolCount.other": "%{count} herramientas",
   "gemie.connectors.trust.official": "Oficial",
   "gemie.connectors.trust.verified": "Verificado",
-  "gemie.connectors.trust.community": "Comunidad"
+  "gemie.connectors.trust.community": "Comunidad",
+  "attach.camera": "Cámara",
+  "camera.unavailable": "La cámara aún no está disponible en la app.",
+  "camera.back": "Atrás",
+  "camera.shutter": "Hacer una foto"
 }

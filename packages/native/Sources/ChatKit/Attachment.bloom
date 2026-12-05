@@ -1,0 +1,48 @@
+// What the composer holds to send with the next message: the draft's attachments, and the gate each one passes (ported from
+// `packages/sdk/src/lib/attachment-intake.ts`: `classifyIntake`, `intakeKind`, `MAX_ATTACHMENT_BYTES`). Pure. The native turn does not carry
+// them yet (docs/native-migration.md, "Adjuntos"): the model is here so the composer, the camera and the pickers have one thing to fill.
+
+/// A file or a picture waiting in the composer. `uri` is where its bytes are; the SDK's request inlines an image as a `data:` URL
+/// (`image_url` part), so no upload route is involved.
+public struct ChatAttachment: Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  /// `image` or `document`.
+  public let kind: String
+  public let mimeType: String
+  public let size: Int
+  public let uri: String
+}
+
+/// The most a request carries per file: 20 MiB, past which the base64 copy in memory stops being a message.
+public let MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+
+let imageExtensions: [String] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic", "heif"]
+
+/// `image` when the type says so, else by the name's extension when the type is empty; every other file is a `document`.
+public func attachmentKind(name: String, mimeType: String) -> String {
+  if mimeType.hasPrefix("image/") { return "image" }
+  let parts = name.components(separatedBy: ".")
+  let extensionName = parts.count > 1 ? parts[parts.count - 1].lowercased() : ""
+  return imageExtensions.contains(extensionName) ? "image" : "document"
+}
+
+/// The gate: `empty` for a zero-byte file (a dropped folder is one), `too-large` over the limit, else the kind it is (`image`/`document`).
+public func attachmentVerdict(name: String, mimeType: String, size: Int) -> String {
+  if size <= 0 { return "empty" }
+  if size > MAX_ATTACHMENT_BYTES { return "too-large" }
+  return attachmentKind(name: name, mimeType: mimeType)
+}
+
+/// The draft with `item` at its end (nothing is added twice).
+public func withAttachment(_ list: [ChatAttachment], _ item: ChatAttachment) -> [ChatAttachment] {
+  for existing in list { if existing.id == item.id { return list } }
+  return list + [item]
+}
+
+/// The draft without the attachment `id` (the thumbnail's ✕).
+public func withoutAttachment(_ list: [ChatAttachment], _ id: String) -> [ChatAttachment] {
+  var out: [ChatAttachment] = []
+  for existing in list { if existing.id != id { out.append(existing) } }
+  return out
+}

@@ -312,6 +312,7 @@ struct PowerSlot: View {
 /// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
 struct AddMenu: View {
   let onPick: () -> Void
+  let onCamera: () -> Void
   private let prefs = Preferences.shared
 
   var body: some View {
@@ -319,6 +320,7 @@ struct AddMenu: View {
     // ConversationInput.tsx:237-251, useAttachMenu.ts:36-45: the host's rows (photos, files) under "Add", and the rich messages (poll,
     // contact, location) under "Share", here a submenu.
     Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
+      Item(words.camera).onPress { onCamera() }.icon(.camera)
       Item(words.photos).onPress { onPick() }.icon(.mediaAttachment)
       Item(words.files).onPress { onPick() }.icon(.fileText)
       Submenu(words.share) {
@@ -332,6 +334,7 @@ struct AddMenu: View {
 }
 
 struct AttachWords {
+  let camera: String
   let add: String
   let addGroup: String
   let photos: String
@@ -345,6 +348,7 @@ struct AttachWords {
 
 func attachText(_ locale: String) -> AttachWords {
   AttachWords(
+    camera: String(localized: "attach.camera", locale: locale),
     add: String(localized: "attach.add", locale: locale),
     addGroup: String(localized: "attach.group", locale: locale),
     photos: String(localized: "attach.photos", locale: locale),
@@ -378,6 +382,8 @@ public struct ChatComposerBar: View {
   var alia: Bool = false
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
+  /// The camera panel the add menu's Camera opens (`CameraSheet`).
+  @State private var cameraOpen: Bool = false
   private let prefs = Preferences.shared
 
   public var body: some View {
@@ -406,7 +412,10 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
+              leading: AddMenu(
+                onPick: { attached = attachText(prefs.locale).soon },
+                onCamera: { cameraOpen = true },
+              ),
               modeControl: PowerSlot(),
             },
           )
@@ -420,7 +429,10 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
+              leading: AddMenu(
+                onPick: { attached = attachText(prefs.locale).soon },
+                onCamera: { cameraOpen = true },
+              ),
             },
           )
         }
@@ -429,6 +441,7 @@ public struct ChatComposerBar: View {
       .frame(maxWidth: CHAT_COLUMN)
     }
     .frame(width: .full)
+    .sheet(cameraOpen) { BottomSheet(CameraSheet(onClose: { cameraOpen = false })) }
   }
 }
 
