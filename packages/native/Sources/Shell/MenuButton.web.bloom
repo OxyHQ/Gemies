@@ -1,0 +1,24 @@
+import Settings
+import ShellKit
+
+/// The web's menu button: docked (a regular window, 768 and wider) the menu is on screen all the time, so there is no button to open it; on
+/// a narrow window it is the button of the phone's. (`Viewport.shared.regular` is also what Bloom docks the shell by.)
+public struct MenuButton: View {
+  private let prefs = Preferences.shared
+  private let viewport = Viewport.shared
+
+  public init() {}
+
+  public var body: some View {
+    if viewport.regular {
+      ZStack {}
+    } else {
+      Button(Icon(.menuLine))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(shellText(prefs.locale).openMenu)
+      .onPress { MenuState.shared.show() }
+    }
+  }
+}

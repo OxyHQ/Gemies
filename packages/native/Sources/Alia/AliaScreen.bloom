@@ -140,6 +140,6 @@ struct AliaContent: View {
     .topToolbarPlacement(.overlay)
     .scrollEdge(.soft)
     .underlay(AppBackground())
-    .topToolbar(TopToolbar("").toolbarLeading(MenuButton()))
+    .topToolbar(TopToolbar(homeTitle(prefs.locale)).toolbarLeading(MenuButton()))
   }
 }

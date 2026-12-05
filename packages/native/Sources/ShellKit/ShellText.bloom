@@ -24,6 +24,8 @@ public struct ShellText {
   public let welcomeHeadline: String
   public let welcomeSubtitle: String
   public let welcomeCta: String
+  public let collapseMenu: String
+  public let getApp: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -53,5 +55,7 @@ public func shellText(_ locale: String) -> ShellText {
     welcomeHeadline: String(localized: "shell.welcome.headline", locale: locale),
     welcomeSubtitle: String(localized: "shell.welcome.subtitle", locale: locale),
     welcomeCta: String(localized: "shell.welcome.cta", locale: locale),
+    collapseMenu: String(localized: "shell.menu.collapse", locale: locale),
+    getApp: String(localized: "shell.menu.getApp", locale: locale),
   )
 }

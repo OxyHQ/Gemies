@@ -144,18 +144,7 @@ struct DrawerPanel: View {
 
   func panelContent(_ text: ShellText) -> some View {
     VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Image("gemies-icon", "").frame(width: DRAWER_LOGO, height: DRAWER_LOGO).corner(.md)
-        Text(text.title).font(.headline).weight(.semibold).grow()
-        Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .size(.sm)
-        .label(text.closeMenu)
-        .onPress { menu.hide() }
-      }
-      .padding(.horizontal, .md)
+      DrawerHeader(text: text, onClose: { menu.hide() }).padding(.horizontal, .md)
       if menu.searching {
         Search(Binding(get: menu.query, set: { value in menu.setQuery(value) }))
         .placeholder(text.searchPlaceholder)
@@ -207,6 +196,7 @@ struct DrawerPanel: View {
       }
       .grow()
       VStack(alignment: .leading, spacing: .none) {
+        DrawerGetApp(text: text, onPress: { web("\(GEMIES_WEB)/download") })
         DrawerRow(kind: "support", label: text.support, action: { web(SUPPORT_URL) })
         DrawerRow(kind: "privacy", label: text.privacy, action: { web(PRIVACY_URL) })
         DrawerRow(kind: "terms", label: text.terms, action: { web(TERMS_URL) })
@@ -216,30 +206,12 @@ struct DrawerPanel: View {
           action: { go(Route.settings(page: none)) },
         )
       }
-      SidebarBottomToolbarControls(
-        createAction: Button(
-          HStack(alignment: .center, spacing: .sm) {
-            Icon(.edit)
-            Text(text.newItem).weight(.medium)
-          },
-        )
-          .style(.solid)
-          .tint(.vivid)
-          .shape(.pill)
-          .label(text.newChat)
-          .onPress { newChat() },
-        searchAction: Button(Icon(.search))
-          .style(.glass)
-          .tint(.neutral)
-          .shape(.circle)
-          .label(text.search)
-          .onPress { menu.toggleSearch() },
-        account: Button(Icon(.loginBox))
-          .style(.glass)
-          .tint(.neutral)
-          .shape(.circle)
-          .label(session.signedIn ? accountName() : text.signIn)
-          .onPress { accountPress() },
+      DrawerFooter(
+        text: text,
+        accountLabel: session.signedIn ? accountName() : text.signIn,
+        onNew: { newChat() },
+        onSearch: { menu.toggleSearch() },
+        onAccount: { accountPress() },
       )
       .padding(.horizontal, .md)
     }

@@ -1,0 +1,76 @@
+// The web's menu chrome (the file Bloom compiles for the DOM in place of `DrawerChrome.bloom`), as the web app draws it at 1280:
+// a 26 px mark and, once the sidebar is docked (`Viewport.shared.regular`: 768 and wider, the width Bloom docks the shell at), the "collapse
+// sidebar" glyph where the narrow drawer has the close button;
+// the row "Get the app" over Support; and a single "Sign In" row at the foot instead of the lime "New" with its capsule.
+
+import Settings
+import ShellKit
+
+let DRAWER_MARK = 26.0
+
+public struct DrawerHeader: View {
+  public let text: ShellText
+  public let onClose: () -> Void
+  private let viewport = Viewport.shared
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+      Text(text.title).font(.headline).weight(.semibold).grow()
+      if viewport.regular {
+        Button(Icon(.sideBar))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.sm)
+        .label(text.collapseMenu)
+        .onPress { onClose() }
+      } else {
+        Button(Icon(.close))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.sm)
+        .label(text.closeMenu)
+        .onPress { onClose() }
+      }
+    }
+  }
+}
+
+public struct DrawerGetApp: View {
+  public let text: ShellText
+  public let onPress: () -> Void
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Icon(.smartphone).foregroundStyle(.muted)
+      Text(text.getApp).font(.md).weight(.medium).foregroundStyle(.foreground).grow()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .role(.button)
+    .onPress { onPress() }
+  }
+}
+
+public struct DrawerFooter: View {
+  public let text: ShellText
+  public let accountLabel: String
+  public let onNew: () -> Void
+  public let onSearch: () -> Void
+  public let onAccount: () -> Void
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Icon(.loginBox).foregroundStyle(.primaryText)
+      Text(accountLabel).font(.sm).weight(.semibold).foregroundStyle(.primaryText).grow()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .role(.button)
+    .onPress { onAccount() }
+  }
+}

@@ -120,7 +120,9 @@ let package = Package(
     .module("SkillsKit", dependencies: ["Api"]),
     .module("Skills", dependencies: ["PreviewSession", "SkillsKit", "Api", "Session", "Settings", "Shell", "ShellKit"]),
     .tests("SkillsTests", dependencies: ["SkillsKit", "Api"]),
-    .module("Shell", dependencies: ["ShellKit", "Api", "CatalogKit", "Session", "Settings"]),
+    // `*.web.bloom` are the web's variants of the same names (the menu's header, foot and "Get the app", the home's title, the menu button):
+    // Bloom picks them for the DOM, and the Android build leaves them out (`nativeExclude`) as it does the stub of `Session`.
+    .module("Shell", dependencies: ["GemiesApp", "ShellKit", "Api", "CatalogKit", "Session", "Settings"], nativeExclude: ["DrawerChrome.web.bloom", "HomeTitle.web.bloom", "MenuButton.web.bloom"]),
     .tests("ShellTests", dependencies: ["ShellKit"]),
     .module("Catalog", dependencies: ["PreviewSession", "Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),

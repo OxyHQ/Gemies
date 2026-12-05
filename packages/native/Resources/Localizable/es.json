@@ -467,5 +467,7 @@
   "voice.error.too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo.",
   "voice.transcribing": "Transcribiendo…",
   "voice.retry": "Reintentar",
-  "voice.openSettings": "Abrir ajustes"
+  "voice.openSettings": "Abrir ajustes",
+  "shell.menu.collapse": "Contraer la barra lateral",
+  "shell.menu.getApp": "Obtener la app"
 }

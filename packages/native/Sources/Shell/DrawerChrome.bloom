@@ -1,0 +1,76 @@
+// The three places where the menu is not the same on every platform: its header, the row "Get the app" and its foot.
+// This file is the native app's (the reveal drawer: the close button, no "Get the app", the lime "New" with search and the account); the web's
+// is `DrawerChrome.web.bloom`, which Bloom picks instead of this one when it builds for the DOM (platform files: one compiled per platform).
+
+import AppNavigation
+import Settings
+import ShellKit
+
+let DRAWER_MARK = 28.0
+
+/// The Gemies mark, the name and the button that closes the drawer.
+public struct DrawerHeader: View {
+  public let text: ShellText
+  public let onClose: () -> Void
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+      Text(text.title).font(.headline).weight(.semibold).grow()
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.closeMenu)
+      .onPress { onClose() }
+    }
+  }
+}
+
+/// The row over Support that sends to the app's download page: the native app is the app, so it has none.
+public struct DrawerGetApp: View {
+  public let text: ShellText
+  public let onPress: () -> Void
+
+  public var body: some View {
+    ZStack {}
+  }
+}
+
+/// The foot: the lime "New" at the start, search and the account at the end.
+public struct DrawerFooter: View {
+  public let text: ShellText
+  public let accountLabel: String
+  public let onNew: () -> Void
+  public let onSearch: () -> Void
+  public let onAccount: () -> Void
+
+  public var body: some View {
+    SidebarBottomToolbarControls(
+      createAction: Button(
+        HStack(alignment: .center, spacing: .sm) {
+          Icon(.edit)
+          Text(text.newItem).weight(.medium)
+        },
+      )
+        .style(.solid)
+        .tint(.vivid)
+        .shape(.pill)
+        .label(text.newChat)
+        .onPress { onNew() },
+      searchAction: Button(Icon(.search))
+        .style(.glass)
+        .tint(.neutral)
+        .shape(.circle)
+        .label(text.search)
+        .onPress { onSearch() },
+      account: Button(Icon(.loginBox))
+        .style(.glass)
+        .tint(.neutral)
+        .shape(.circle)
+        .label(accountLabel)
+        .onPress { onAccount() },
+    )
+  }
+}
