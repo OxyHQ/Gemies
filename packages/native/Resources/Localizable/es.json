@@ -269,5 +269,6 @@
   "exchange.select": "Seleccionar",
   "exchange.done": "Hecho",
   "exchange.copy": "Copiar",
-  "exchange.title": "Conversación entre Gemies"
+  "exchange.title": "Conversación entre Gemies",
+  "chat.typingSuffix": "está escribiendo…"
 }

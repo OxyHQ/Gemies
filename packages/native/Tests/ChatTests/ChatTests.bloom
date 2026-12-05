@@ -73,3 +73,33 @@ test("a failed turn keeps the person's words, invents no reply, and a retry send
   #expect(store.turn == TurnPhase.idle)
   #expect(store.failure == none)
 }
+
+test("a reply's first bubble says who wrote it: the marked gemie, else the conversation's own") {
+  let own = ChatRow(id: "a", kind: "bubble", role: "assistant", text: "x", first: true, last: true)
+  let other = ChatRow(
+    id: "b",
+    kind: "bubble",
+    role: "assistant",
+    text: "x",
+    first: true,
+    last: true,
+    author: "Muse",
+  )
+  #expect(bubbleAuthor(own, lead: "Craft") == "Craft")
+  #expect(bubbleAuthor(other, lead: "Craft") == "Muse")
+  #expect(bubbleAuthor(own, lead: "") == none)
+}
+
+test("the person's bubbles and a message's later bubbles carry no name") {
+  let mine = ChatRow(id: "a", kind: "bubble", role: "user", text: "x", first: true, last: true)
+  let later = ChatRow(
+    id: "b",
+    kind: "bubble",
+    role: "assistant",
+    text: "x",
+    first: false,
+    last: true,
+  )
+  #expect(bubbleAuthor(mine, lead: "Craft") == none)
+  #expect(bubbleAuthor(later, lead: "Craft") == none)
+}

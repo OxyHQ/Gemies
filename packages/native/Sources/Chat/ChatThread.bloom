@@ -4,6 +4,7 @@
 // still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
 
 import AliaNativeControl
+import Api
 import ChatKit
 import ChatRows
 import ChatTranscript
@@ -11,6 +12,7 @@ import Settings
 import Shell
 
 let CHAT_COLUMN = 640.0
+let CHAT_MARK = 24.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
@@ -29,8 +31,29 @@ public struct ChatTail {
   public var retryLabel: String = ""
   public var dismissLabel: String = ""
   public var typingLabel: String = ""
+  /// "Craft is typing…": the line before the dots, when the conversation has a gemie to name.
+  public var workingLabel: String = ""
   public var onRetry: () -> Void = {}
   public var onDismiss: () -> Void = {}
+}
+
+/// A gemie's small picture beside its name: its portrait when the conversation's own gemie has one, else its initial.
+struct ChatAuthorMark: View {
+  let name: String
+  let leadName: String
+  let leadAgent: ApiAgent?
+
+  var body: some View {
+    if let agent = leadAgent {
+      if name == leadName {
+        GemieMark(agent: agent, size: CHAT_MARK)
+      } else {
+        Avatar("", { name: name }).frame(width: CHAT_MARK, height: CHAT_MARK).corner(.full)
+      }
+    } else {
+      Avatar("", { name: name }).frame(width: CHAT_MARK, height: CHAT_MARK).corner(.full)
+    }
+  }
 }
 
 /// A bubble of the thread, in its place in a run of one speaker's: the person's on the trailing side, the
@@ -38,12 +61,18 @@ public struct ChatTail {
 /// gemie wrote it.
 struct ChatBubble: View {
   let row: ChatRow
+  let leadName: String
+  let leadAgent: ApiAgent?
 
   var body: some View {
     let mine = row.role == "user"
     VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
-      if let name = row.author {
-        Text(name).font(.xs).weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .md)
+      if let name = bubbleAuthor(row, lead: leadName) {
+        HStack(alignment: .center, spacing: .xs) {
+          ChatAuthorMark(name: name, leadName: leadName, leadAgent: leadAgent)
+          Text(name).font(.sm).weight(.medium).foregroundStyle(.muted)
+        }
+        .padding(.horizontal, .md)
       }
       if mine {
         if row.first && row.last {
@@ -77,14 +106,16 @@ struct ChatBubble: View {
 struct ChatLine: View {
   let row: ChatRow
   let tail: ChatTail
+  let leadName: String
+  let leadAgent: ApiAgent?
 
   var body: some View {
     if row.kind == "tail" {
-      ChatTailView(tail: tail)
+      ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent)
     } else if row.kind == "day" {
       ChatTranscript(label: row.text)
     } else {
-      ChatBubble(row: row)
+      ChatBubble(row: row, leadName: leadName, leadAgent: leadAgent)
     }
   }
 }
@@ -102,13 +133,19 @@ public struct ChatThread: View {
   /// "Ask Alia" in the toolbar (the SDK's `AliaNativeControl`): the middle tab's, where the person talks to another gemie; none leaves it out.
   var onAsk: (() -> Void)? = none
   var tail: ChatTail = ChatTail()
+  /// The conversation's own gemie (its name, and its picture when it has one): over the first bubble of each of its replies.
+  var leadName: String = ""
+  var leadAgent: ApiAgent? = none
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
 
   public var body: some View {
     // The tail is the thread's last line, so the list can scroll to it as the reply grows.
     let lines = rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
-    VirtualList(lines, { row in ChatLine(row: row.item, tail: tail) })
+    VirtualList(
+      lines,
+      { row in ChatLine(row: row.item, tail: tail, leadName: leadName, leadAgent: leadAgent) },
+    )
     .scrollPosition(id: $current)
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
@@ -122,10 +159,18 @@ public struct ChatThread: View {
 /// The tail of the thread (see `ChatTail`).
 struct ChatTailView: View {
   let tail: ChatTail
+  let leadName: String
+  let leadAgent: ApiAgent?
 
   var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       if tail.phase == "sending" {
+        if !tail.workingLabel.isEmpty {
+          HStack(alignment: .center, spacing: .xs) {
+            ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent)
+            Text(tail.workingLabel).font(.sm).foregroundStyle(.muted)
+          }
+        }
         TypingBubble().label(tail.typingLabel)
       } else if tail.phase == "streaming" {
         MessageBubble("incoming", Markdown(tail.text).streaming()).groupPosition(.single)

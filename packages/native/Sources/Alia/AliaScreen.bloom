@@ -75,7 +75,14 @@ struct AliaContent: View {
       ChatThread(
         rows: chatRows(store.messages, prefs.locale),
         title: shellText(prefs.locale).title,
-        tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
+        tail: chatTail(
+          store,
+          prefs.locale,
+          lead: "Alia",
+          retry: { retry() },
+          dismiss: { store.dismiss() },
+        ),
+        leadName: "Alia",
       )
       .bottomToolbar { composer(text) }
       .replacesBottomBar(false)

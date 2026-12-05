@@ -123,7 +123,15 @@ struct GemiesContent: View {
         secondLabel: text.catalogue,
         onSecond: onCatalogue,
         onAsk: { askOpen = true },
-        tail: chatTail(chat, prefs.locale, retry: { retry(gemie.id) }, dismiss: { chat.dismiss() }),
+        tail: chatTail(
+          chat,
+          prefs.locale,
+          lead: agentName(gemie),
+          retry: { retry(gemie.id) },
+          dismiss: { chat.dismiss() },
+        ),
+        leadName: agentName(gemie),
+        leadAgent: gemie,
       )
       .bottomToolbar {
         ChatComposerBar(

@@ -438,6 +438,14 @@ Bloom `5c53f376a` (rama `claude/toolbar-rename`, compilado en `.android-build/bl
 - **Etiqueta de la vista previa**: ahora «Preview» / «Vista previa», dentro de la barra de estado entre el reloj y los iconos; ya no tapa la X del cajón.
 - **Sin hacer**: las secciones de Ajustes que piden cuenta con datos de ejemplo (Memoria, Personalización, Proactivo, Dispositivos) con los `.bloom` de `packages/app/src/features/settings/ui`; el menú «+» y «⋯».
 
+### Hilo 1:1 (S1): lo que ya es del SDK y lo que se ha añadido
+
+El hilo ya usaba del SDK `deliveredBubbleTexts` (las burbujas de una respuesta), `visitDateBreaks` y `ChatTranscript` (la etiqueta de día) y los nodos de Bloom `MessageBubble`, `Markdown` y `TypingBubble`; el stream
+lo lee mi lector SSE y se pinta en la última burbuja con parar, reintentar y errores tipados. S1 añade lo que dibuja Codex y faltaba: **el nombre del gemie con su retrato sobre la primera burbuja de cada respuesta**
+(`bubbleAuthor`, en `ChatKit`, con 2 pruebas) y la línea «<gemie> is typing…» antes de los puntos mientras responde. Captura: `shots/v10/pixel-s1-thread.png` (frente a `gemies-intercambio.png`, columna izquierda).
+Siguen sin estar (S2 en adelante): la cabecera con el avatar centrado y el nombre en una píldora, «N messages with Mira», selección, citar y copiar, tarjetas de agentes y aprobaciones, los nodos `AiChatUserMessage`/`AiChatAssistantMessage` (los hace Bloom).
+Los tres arreglos de Bloom que pediste esperar (`.role` condicional, `Skeleton` font/leading, `ToolbarGroup` vacío) aún no han llegado a `claude/toolbar-rename` (últimos commits: `2a003f32e`, `d46902a90`): `Notifications` y `SidebarBottomToolbar` se rehacen cuando lleguen.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

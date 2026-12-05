@@ -1,0 +1,11 @@
+// Who a bubble says wrote it. As the app's thread (Codex's `GemieThread`) draws a gemie's reply: its name, with its picture,
+// over the first bubble of each message, whether the gemie is the conversation's own or another's in a group. The person's
+// bubbles carry no name, nor do the bubbles that follow the first of a message.
+
+/// The name over a bubble: the gemie that wrote it when the thread marked another (`row.author`), else the conversation's
+/// own gemie (`lead`) for the first bubble of its reply; none for the person's bubbles, a later bubble, or a thread with no lead.
+public func bubbleAuthor(_ row: ChatRow, lead: String) -> String? {
+  if row.role != "assistant" || !row.first { return none }
+  if let name = row.author { return name }
+  return lead.isEmpty ? none : lead
+}
