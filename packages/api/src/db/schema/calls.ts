@@ -286,6 +286,12 @@ export const callCountries = pgTable(
     /** ISO 3166-1 alpha-2, upper case. */
     country: text().primaryKey(),
     pstnEnabled: boolean().notNull().default(false),
+    /**
+     * Calling a number in this country needs that number's own opt-in to calls from THAT gemie
+     * (`call_consents`), because the law treats an AI voice as an artificial voice (the US: TCPA, FCC
+     * 2024). It holds whether or not `pstn_enabled` is on: switching a country on never bypasses it.
+     */
+    requiresOutboundConsent: boolean().notNull().default(false),
     /** The provider this country's calls prefer; null: the default (LiveKit). */
     provider: text({
       enum: CALL_PROVIDERS as unknown as [string, ...string[]],
@@ -661,7 +667,7 @@ export const phoneChallenges = pgTable(
   'phone_challenges',
   {
     id: generatedId(),
-    purpose: text({ enum: ['trusted_number', 'caller_check'] }).notNull(),
+    purpose: text({ enum: ['trusted_number', 'caller_check', 'consent'] }).notNull(),
     ownerOxyUserId: text().notNull(),
     agentId: text(),
     callId: text(),
@@ -680,7 +686,7 @@ export const phoneChallenges = pgTable(
     index('phone_challenges_call_idx').on(t.callId).where(sql`${t.callId} is not null`),
     check(
       'phone_challenges_purpose_check',
-      sql`${t.purpose} in ('trusted_number', 'caller_check')`,
+      sql`${t.purpose} in ('trusted_number', 'caller_check', 'consent')`,
     ),
   ],
 );
@@ -759,5 +765,39 @@ export const phoneMessages = pgTable(
   (t) => [
     index('phone_messages_owner_idx').on(t.dataControllerOwnerId, t.createdAt),
     index('phone_messages_agent_idx').on(t.agentId, t.createdAt),
+  ],
+);
+
+/**
+ * A number's opt-in to being called by one gemie (docs/calls-api.md, "Consent to be called"). Scope:
+ * **one number, one gemie.** A number that agreed to hear from one gemie has agreed to nothing about
+ * another, so each row names the gemie and its owner (the data controller). Only the recipient can
+ * create one (`source`): they called the gemie first, or they confirmed in the signed-in app with
+ * a number they proved they hold. Nobody grants it for somebody else. Revoking is immediate and final
+ * for that row; a new opt-in is a new row, and the old ones stay as the record.
+ */
+export const callConsents = pgTable(
+  'call_consents',
+  {
+    id: generatedId(),
+    /** E.164: the number that agreed to be called. */
+    destinationNumber: text().notNull(),
+    agentId: text().notNull(),
+    ownerOxyUserId: text().notNull(),
+    source: text({ enum: ['inbound_call', 'app_confirm'] }).notNull(),
+    grantedAt: timestamptz().notNull(),
+    /** How it was given: the inbound call's id, or the account that confirmed and how it proved the number. */
+    evidence: jsonb().notNull(),
+    revokedAt: timestamptz(),
+    revokedReason: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('call_consents_active_key')
+      .on(t.destinationNumber, t.agentId)
+      .where(sql`${t.revokedAt} is null`),
+    index('call_consents_number_idx').on(t.destinationNumber),
+    index('call_consents_owner_idx').on(t.ownerOxyUserId, t.createdAt),
+    check('call_consents_source_check', sql`${t.source} in ('inbound_call', 'app_confirm')`),
   ],
 );

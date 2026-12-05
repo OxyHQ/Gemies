@@ -73,6 +73,7 @@ export const CALL_ERROR_CODES = [
   'phone_credit_required',
   'phone_spend_cap_reached',
   'emergency_number_not_supported',
+  'consent_required',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
@@ -288,4 +289,24 @@ export interface PhoneMemoryVisibilityItem {
   readonly content: string;
   readonly sensitivity: string | null;
   readonly visibility: PhoneVisibility;
+}
+
+/* ------------------------------- consent to be called ------------------------------- */
+
+export const CALL_CONSENT_SOURCES = ['inbound_call', 'app_confirm'] as const;
+export type CallConsentSource = (typeof CALL_CONSENT_SOURCES)[number];
+
+/**
+ * A number's opt-in to being called by one gemie (`GET /calls/consents`, `/calls/consents/mine`).
+ * In a country that requires it (the United States), a gemie may only call a number that has one;
+ * only the recipient creates it, and anybody named in it can end it with `DELETE /calls/consents/:id`.
+ */
+export interface CallConsent {
+  readonly id: string;
+  readonly destinationNumber: string;
+  readonly gemieId: string;
+  readonly source: CallConsentSource;
+  readonly grantedAt: string;
+  readonly revokedAt: string | null;
+  readonly revokedReason: string | null;
 }

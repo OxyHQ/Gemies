@@ -38,6 +38,7 @@ import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { settlePhoneCall } from './phone-billing.js';
+import { assertOutboundConsent } from './consent.js';
 import { assertNotEmergency } from './emergency.js';
 import { lineUsable } from './line-fees.js';
 import {
@@ -145,6 +146,8 @@ async function propose(channel: PhoneChannelId, input: PlaceCallInput): Promise<
   await assertPlan(oxyUserId);
   // Phone calls are off for a country until its row says otherwise (`gate.ts`).
   const gate = await assertCountryEnabled(classifyDestination(to)?.country ?? null);
+  // A country that needs the number's own opt-in: refused without it, whatever the switch says.
+  await assertOutboundConsent(agent._id, to, classifyDestination(to)?.country ?? '');
   const own = channel === 'own_number' ? await findNumberOfGemie(getDb(), agent._id) : null;
   const provider = await selectCallProvider({ preferred: [own?.provider, gate.provider] });
   const from = await numberToCallFrom(channel, provider, input, to);
@@ -255,8 +258,10 @@ export async function approvePhoneCall(
       throw new CallRefusal('not_enabled', 'This gemie does not have that phone number any more.');
   } else if (provider.id === 'twilio') await assertCallerId(oxyUserId, from);
   await assertPlan(oxyUserId);
-  // Countries are switched off as well as on: the gate is read again now.
+  // Countries are switched off as well as on: the gate is read again now, and so is the consent:
+  // a number that said "stop" since the proposal is not called.
   await assertCountryEnabled(classifyDestination(to)?.country ?? null);
+  await assertOutboundConsent(proposal.agentId, to, classifyDestination(to)?.country ?? '');
   await assertNotEmergency(to);
   const destination = classifyDestination(to);
   if (!destination) throw notAllowed();

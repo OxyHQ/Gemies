@@ -482,6 +482,46 @@ returns it, and `DELETE /calls/phone-data { gemieId?, callerNumber? }` deletes i
 and their transcripts, notes, messages, unlock log). The audit trail (`call_audit_events`) stays,
 append-only, as a record of what the service did.
 
+## Consent to be called
+
+A gemie's voice is an AI's, which the law treats as an **artificial voice** (in the United States the
+TCPA, as the FCC read it in 2024): calling a number needs **that number's own agreement**.
+
+**The gate.** `call_countries.requires_outbound_consent` says whether a country needs it (seeded
+**true for `US`, false for `ES` and `MX`**; `pstn_enabled` is untouched and still false everywhere).
+Before a call is proposed, and again when the person approves it, an outbound call to such a country
+is refused with `403 consent_required` ("This number has not agreed to receive a call from this
+gemie.") unless the destination has an active consent for **this gemie**. It runs whether or not the
+country is switched on: [switching a country on](#switching-a-country-on) never bypasses it.
+
+**Scope: one number, one gemie.** `call_consents` has a row per (number, gemie), with the gemie's owner
+(the data controller), the source, when it was granted and the evidence. A number that agreed to one
+gemie has agreed to nothing about another. There is at most one active row per (number, gemie).
+
+**Only the recipient creates a consent.** Nobody, the gemie's owner included, can grant it for a third
+party; there is no route that takes a number to grant one for.
+
+| Source | How | Evidence |
+|---|---|---|
+| `inbound_call` | The number called the gemie first and the call was admitted | The inbound call's id, its provider and attestation. A spoken "yes, call me back" is a stronger form and is not required in v1; the inbound call alone is the allowed source |
+| `app_confirm` | A signed-in person confirms in the app for a number they proved they hold: `POST /calls/consents/:gemieId/confirm` (their verified caller ID, no body) or `POST /calls/consents/:gemieId/code` then `/code/confirm` (a code texted to the number; `not_configured` while there is no SMS sender) | The confirming account, and whether the number was proved by caller ID or by code |
+
+**Revoking is immediate.**
+
+- **Spoken.** The first time the other end of a call with that gemie says stop, "do not call me", "no
+  me llames", "ne m'appelez plus" and their translations (en, es, ca, fr, de, it, pt;
+  `isStopRequest`), every consent that number gave the owner's gemies is revoked on the spot
+  (`revoked_reason: stop_request:<call id>`), the gemie says once that it will not call again, says
+  goodbye and hangs up. The word "stop" counts alone or inside a request to stop calling, not inside
+  other sentences. It applies to inbound and outbound calls.
+- **API.** `DELETE /calls/consents/:id`, by the recipient (the number is their verified one, or they
+  confirmed it) or by the gemie's owner: ending a consent is never the dangerous direction.
+  `GET /calls/consents` lists what was given to the owner's gemies, `GET /calls/consents/mine` what
+  the person's own number gave.
+
+A revoked row is never used again and stays as the record. A new opt-in is a new row. Nothing else
+creates a consent: there is no SMS or email consent channel beyond the code above.
+
 ## Switching a country on
 
 Phone calls are **off for every country** until somebody turns one on. It is a rollout switch, a row

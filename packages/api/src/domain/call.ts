@@ -210,6 +210,8 @@ export const CALL_ERROR_CODES = [
   'phone_spend_cap_reached',
   /** The number is an emergency or service number: Gemie phone does not place those. */
   'emergency_number_not_supported',
+  /** The number has not agreed to receive a call from this gemie (a country that requires it). */
+  'consent_required',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
