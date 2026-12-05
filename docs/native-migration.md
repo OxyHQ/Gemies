@@ -491,6 +491,26 @@ Huecos nuevos de Bloom (con su repro mínima):
 - **66** Glifos que `bloom check` acepta y Kotlin no resuelve: `Icon(.fileCopy)`, `Icon(.checkboxBlankCircle)` (`Unresolved reference 'fileCopy'`); el icono `.reply` de Android se dibuja como un aro.
 - **67** Falta en el `Composer` Kotlin: «+» (`leading`), `modeControl` (selector de potencia), micrófono y voz dentro de la píldora, y el estado expandido con foco (`expandOnFocus` no abre la tarjeta de cristal con «Ask me» arriba y la fila de controles abajo).
 
+### Port de la conversación: origen de cada elemento (Bloom `5f7e8be9d`)
+
+Leído línea a línea: `conversation-screen.tsx`, `GemieChatContent.tsx`, `ConversationInput.tsx`, `GemieParticipants.tsx`, `chat-top-toolbar-actions.tsx` (`agent-thread-screen.tsx` está en `features/agents/ui/`, y solo elige agente y grupo). Lo que dice el TSX y dónde está en `.bloom`:
+
+| Elemento | Origen en el TSX | En `.bloom` |
+|---|---|---|
+| Alia = compositor píldora, texto sin burbuja; gemie o grupo = compositor `chat`, burbujas | `GemieChatContent.tsx:461` (`usesBubbles`), `:991` (`layout`), `conversation-screen.tsx:301` | `ChatComposerBar(alia:)` y `ChatThread(plain:)` |
+| La píldora se expande al enfocar solo en la propia Alia | `GemieChatContent.tsx:992` (`expandOnFocus`) | `Composer({layout: "pill", expandOnFocus: true})` |
+| Selector de potencia dentro del compositor, solo en la propia Alia con el permiso `power-selector` | `GemieChatContent.tsx:453` (`allowed`), `:642` (`modes`), `ConversationInput.tsx:503-550` (`modeControl`) | `modeControl: PowerSlot()` (sin comprobar el permiso: la app no lo lee aún) |
+| «+» propio del compositor | `ConversationInput.tsx:536` (`addMenu`) | `leading: AddMenu(…)` |
+| Cita de respuesta sobre el campo | `ConversationInput.tsx:479-492` (`ComposerBanner kind="reply"`) | `ChatReplyBar` (aún no el nodo `ComposerBanner`) |
+| Barra superior transparente, líneas por detrás con borde de scroll, compositor en superposición | `GemieChatContent.tsx:1108-1112` (`floatingChrome`, `composerKeyboard="follow"`, `composerScrimExtent`) | `.topToolbarPlacement(.overlay)`, `.scrollEdge(.auto)`, `.bottomToolbar(…, {placement: "overlay", scrollEdge: "auto", keyboard: "follow"})` |
+| Título de la barra: retratos apilados y nombre en cápsula, centrado, siempre visible, pulsable | `GemieParticipants.tsx:84-110` (`titleVisual`, `titleAppearance: 'capsule'`, `titleLayout: 'stacked'`, `titleAlign: 'center'`, `titleReveal: 'always'`, `onPressTitle`) | **Aproximado**: `ChatHeaderTitle` como primer elemento de la lista (el `TopToolbar` de Kotlin no tiene `titleVisual/Appearance/Layout`, solo `titleAlign`, `titleReveal` y un título de vista que se recorta a la altura de la barra: hueco 68) |
+| Acciones de la barra: campana, menú de la conversación, llamada | `conversation-screen.tsx:240-253`, `chat-top-toolbar-actions.tsx` | **Pendiente** (menú con buscar, compartir, exportar, borrar, vaciar; llamada = S5) |
+| Selección de burbujas, copiar, responder | `MessageSelection.tsx`, `ReplyTargetMarker.tsx`, `useReplyTarget.ts` | `ChatKit/ChatSelection.bloom`, `ChatRowActions` (sin saltar a la burbuja citada ni marcarla) |
+| Preguntas de Alia sobre el compositor, barra de aprobación, estado «en cola», pestaña de estado, «volver a lo último», buscar, lista de turnos | `ConversationInput.tsx:589-604`, `GemieChatContent.tsx:1011-1031`, `:1159-1182` | **Pendiente** (S4 y siguientes) |
+| Fondo ambiental | `GemieChatContent.tsx:705-727` (`AmbientField`) | `Shell/AppBackground.bloom` (gancho; falta el nodo y `.underlay`) |
+
+Adoptado de Bloom `5f7e8be9d` (rama `claude/chat-nodes`): `Composer` con `leading`, `modeControl`, `trailing` y `emptyAction`. En Kotlin la píldora **colapsada** no dibuja `leading` ni `modeControl` (aparecen en la tarjeta expandida): en RN el «+» está dentro también colapsada (hueco 69). Capturas: `shots/oracle/my-01-alia.png`, `my-01b-alia-focus.png`, `my-03-group.png`. Faltan de esa rama los nodos `AiChat*`, la luz de Alia y el fondo ambiental (hay un `AiChatMessages.kt` sin commitear): adoptarlos cuando lleguen.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

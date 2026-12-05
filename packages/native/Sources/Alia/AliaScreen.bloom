@@ -117,6 +117,7 @@ struct AliaContent: View {
       onStop: { running?.cancel() },
       reply: reply,
       onClearReply: { reply = none },
+      alia: true,
     )
   }
 

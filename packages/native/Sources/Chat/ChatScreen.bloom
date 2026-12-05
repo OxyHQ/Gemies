@@ -108,6 +108,7 @@ public struct ChatScreen: View {
             onStop: { running?.cancel() },
             reply: reply,
             onClearReply: { reply = none },
+            alia: agent == none && members.isEmpty,
           ),
           { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
         )
@@ -292,6 +293,20 @@ func powerIndex(_ level: String) -> Int {
   return found
 }
 
+/// The power selector in the pill's `modeControl` slot: `ComposerPowerControl` of the SDK, over `Preferences.power`.
+struct PowerSlot: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    ComposerPowerControl(
+      labels: powerLabels(prefs.locale),
+      selected: powerIndex(prefs.power),
+      title: powerTitle(prefs.locale),
+      onSelect: { index in prefs.setPower(powerLevels[index]) },
+    )
+  }
+}
+
 /// The "+" before the composer: the web's Add menu (Files, Poll, Contact, Location) as Bloom's `Menu`. An item says the app sends
 /// text only for now: the turn it sends has no attachments or message parts, and a poll, a contact and a location need
 /// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
@@ -347,6 +362,8 @@ public struct ChatComposerBar: View {
   /// The bubble the next message replies to (its quote shows over the composer) and what drops it.
   var reply: ChatReply? = none
   var onClearReply: (() -> Void)? = none
+  /// Alia's own chat: the prompt pill with the power selector; a gemie's or a group's is the messaging bar.
+  var alia: Bool = false
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   private let prefs = Preferences.shared
@@ -361,20 +378,40 @@ public struct ChatComposerBar: View {
         .frame(maxWidth: CHAT_COLUMN)
       }
       if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
-      HStack(alignment: .bottom, spacing: .xs) {
-        AddMenu(onPick: { attached = attachText(prefs.locale).soon })
-        Composer(
-          $draft,
-          {
-            layout: "pill",
-            expandOnFocus: true,
-            placeholder: placeholder,
-            maxLines: 4,
-            busy: busy,
-            onSubmit: { _ in onSend() },
-            onStop: onStop,
-          },
-        )
+      // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
+      // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
+      // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
+      // The "+" is the app's own add button (`leading`, ConversationInput's `addMenu`).
+      VStack(alignment: .center, spacing: .none) {
+        if alia {
+          Composer(
+            $draft,
+            {
+              layout: "pill",
+              expandOnFocus: true,
+              placeholder: placeholder,
+              maxLines: 4,
+              busy: busy,
+              onSubmit: { _ in onSend() },
+              onStop: onStop,
+              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
+              modeControl: PowerSlot(),
+            },
+          )
+        } else {
+          Composer(
+            $draft,
+            {
+              layout: "chat",
+              placeholder: placeholder,
+              maxLines: 4,
+              busy: busy,
+              onSubmit: { _ in onSend() },
+              onStop: onStop,
+              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
+            },
+          )
+        }
       }
       .padding(.horizontal, .md)
       .frame(maxWidth: CHAT_COLUMN)
