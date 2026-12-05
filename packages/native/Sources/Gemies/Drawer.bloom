@@ -386,6 +386,12 @@ struct DrawerPanel: View {
     if let url = URL(string: address) { openURL(url) }
   }
 
+  /// The mark and the name: the home (`/`, Alia's tab). The reveal drawer closes; the docked one stays.
+  func goHome() {
+    menu.hide()
+    push(Route.alia)
+  }
+
   func newChat() {
     ChatStore.alia.setConversation(none)
     ChatStore.alia.load([])
@@ -426,7 +432,8 @@ struct DrawerPanel: View {
         )
         .padding(.horizontal, .md)
       } else {
-        DrawerHeader(text: text, onClose: { menu.hide() }).padding(.horizontal, .md)
+        DrawerHeader(text: text, onClose: { menu.hide() }, onHome: { goHome() })
+        .padding(.horizontal, .md)
       }
       if menu.searching {
         Search(

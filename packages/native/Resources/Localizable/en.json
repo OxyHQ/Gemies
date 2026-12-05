@@ -506,6 +506,7 @@
   "voice.retry": "Try again",
   "voice.openSettings": "Open settings",
   "shell.menu.collapse": "Collapse sidebar",
+  "shell.menu.home": "Go to home",
   "shell.menu.getApp": "Get the app",
   "chat.menu.more": "Conversation actions",
   "chat.menu.share": "Share link",

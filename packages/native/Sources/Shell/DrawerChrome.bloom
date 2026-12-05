@@ -28,11 +28,20 @@ public struct DrawerCloseButton: View {
 public struct DrawerHeader: View {
   public let text: ShellText
   public let onClose: () -> Void
+  /// The mark and the name are one button to the home (`/`).
+  public let onHome: () -> Void
 
   public var body: some View {
     HStack(alignment: .center, spacing: .sm) {
-      Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
-      Text(text.title).font(.headline).weight(.semibold).grow()
+      HStack(alignment: .center, spacing: .sm) {
+        Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+        Text(text.title).font(.headline).weight(.semibold).grow()
+      }
+      .frame(minHeight: "44")
+      .grow()
+      .role(.link)
+      .label(text.goHome)
+      .onPress { onHome() }
       DrawerCloseButton(text: text, onClose: onClose)
     }
   }

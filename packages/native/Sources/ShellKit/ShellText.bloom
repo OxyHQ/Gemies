@@ -2,6 +2,7 @@ public struct ShellText {
   public let title: String
   public let openMenu: String
   public let closeMenu: String
+  public let goHome: String
   public let search: String
   public let searchPlaceholder: String
   public let catalogue: String
@@ -49,6 +50,7 @@ public func shellText(_ locale: String) -> ShellText {
     title: String(localized: "shell.title", locale: locale),
     openMenu: String(localized: "shell.menu.open", locale: locale),
     closeMenu: String(localized: "shell.menu.close", locale: locale),
+    goHome: String(localized: "shell.menu.home", locale: locale),
     search: String(localized: "shell.menu.search", locale: locale),
     searchPlaceholder: String(localized: "shell.menu.searchPlaceholder", locale: locale),
     catalogue: String(localized: "shell.menu.catalogue", locale: locale),
