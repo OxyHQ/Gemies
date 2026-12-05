@@ -63,6 +63,10 @@ public struct ConversationMenu: View {
   let leadName: String
   let onCleared: () -> Void
   let onDeleted: () -> Void
+  /// The gemie's page also pins the gemie in the sidebar (its label says which way); none leaves the row out.
+  var pinLabel: String = ""
+  var pinned: Bool = false
+  var onPin: (() -> Void)? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -137,8 +141,10 @@ public struct ConversationMenu: View {
       Item(words.share).icon(.share).onPress { share(words) }
       Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
       Item(words.export).icon(.fileCopy).onPress { export(words) }
+      if let pin = onPin { Item(pinLabel).icon(.pushpin).onPress { pin() } }
       Item(words.clear).icon(.closeCircle).onPress { clear(words) }
       Item(words.delete).icon(.close).onPress { delete(words) }
     }
+    .id("pin-\(pinned)")
   }
 }

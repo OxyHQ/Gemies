@@ -13,6 +13,7 @@ import CatalogKit
 import Chat
 import ChatKit
 import ChatRows
+import GemieSidebar
 import PreviewSession
 import Session
 import Settings
@@ -441,6 +442,16 @@ public struct AgentDetailScreen: View {
     do { threads = try await session.api().agentThreads(id: id).threads } catch { threads = [] }
   }
 
+  /// The pinned gemies of the sidebar: the person's, or the demo's while the preview has none of its own.
+  func pins() -> [String] {
+    if let own = SidebarState.shared.pins { return own }
+    return PreviewState.shared.active ? previewPinned() : []
+  }
+
+  func isPinned() -> Bool { pins().contains(id) }
+
+  func togglePin() { SidebarState.shared.setPinned([id], !isPinned(), from: pins()) }
+
   /// There is no gemie editor in the app yet: the pencil opens the one of gemies.ai.
   func edit() { if let url = URL(string: "\(GEMIES_EDIT_URL)/\(id)") { openURL(url) } }
 
@@ -553,6 +564,11 @@ public struct AgentDetailScreen: View {
             conversationId: threadId,
             rows: threadRows,
             leadName: agent.flatMap { a in agentName(a) } ?? "",
+            pinLabel: isPinned() ? shellText(prefs.locale).unpinGemie : shellText(
+              prefs.locale,
+            ).pinGemie,
+            pinned: isPinned(),
+            onPin: { togglePin() },
             onChanged: { threadChanged() },
           ),
         ),
@@ -685,6 +701,9 @@ struct GemieThreadActions: View {
   let conversationId: String?
   let rows: [ChatRow]
   let leadName: String
+  let pinLabel: String
+  let pinned: Bool
+  let onPin: () -> Void
   let onChanged: () -> Void
 
   var body: some View {
@@ -696,6 +715,9 @@ struct GemieThreadActions: View {
           leadName: leadName,
           onCleared: { onChanged() },
           onDeleted: { onChanged() },
+          pinLabel: pinLabel,
+          pinned: pinned,
+          onPin: onPin,
         )
       }
     }
