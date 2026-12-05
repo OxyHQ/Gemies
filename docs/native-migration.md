@@ -394,6 +394,16 @@ palabra a palabra; y una etiqueta ámbar «Vista previa · datos de ejemplo» es
   y la prueba sintética del workflow.
 - `check-fixtures-absent.sh` y `check-preview-absent.sh` leen ahora el dex entero (`grep -c`): con `-q` y `pipefail` un acierto temprano se contaba como «no encontrado».
 
+### Portada de Alia con sesión: el mazo de bienvenida (MOCK)
+
+La home de Alia con sesión es `WelcomeHeading` + las tarjetas de `WelcomeDetail` del SDK (`packages/sdk/bloom/Sources/WelcomeDeck`), con el saludo y las cinco tarjetas de ejemplo de la
+app RN («Hey, night owl 🥱», «The TypeScript 7 migration passed CI», etc.). **Son datos de ejemplo y están en una sola fuente**: `Sources/WelcomeSuggestions/WelcomeSuggestions.bloom`
+(`welcomeCards`, con un `TODO(welcome-feed)`: se sustituye por la API cuando el backend exponga el feed proactivo; la pantalla solo lee esa función). Lo que he comprobado en
+la app RN: `alia-welcome.tsx` los declara como «Sample feed until the activity and news sources are connected» (cadenas `welcome.feed.*`), los muestra a cualquiera que ya esté dentro
+(sin sesión la RN enseña antes su intro, que es mi `WelcomeHome`), y **no hay saludo por franja horaria** en la RN (solo `welcome.feed.greeting`/`subtitle`): el mío («Good evening») y la tarjeta
+«Plan your week» inventada se borraron. El mazo con scroll y foco (`SuggestionStack` de Bloom) no es un nodo del backend Kotlin: las tarjetas van en columna. El mock usa las cadenas
+de la RN y no lleva la marca `FIXTURE`, de modo que `check-fixtures-absent.sh` lo deja pasar sin excepción; su razón queda aquí.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

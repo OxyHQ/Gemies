@@ -1,4 +1,3 @@
-import AliaKit
 import Api
 import Chat
 import ChatKit
@@ -7,6 +6,8 @@ import Session
 import Settings
 import Shell
 import ShellKit
+import WelcomeDeck
+import WelcomeSuggestions
 
 let ALIA_COLUMN = 640.0
 
@@ -49,7 +50,6 @@ func loadAlia() async {
 
 struct AliaContent: View {
   @State private var draft: String = ""
-  @State private var needsSignIn: Bool = false
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
@@ -58,10 +58,7 @@ struct AliaContent: View {
 
   func send() {
     if draft.count == 0 { return }
-    if !Session.shared.signedIn {
-      needsSignIn = true
-      return
-    }
+    if !Session.shared.signedIn { return }
     let words = draft
     draft = ""
     notice = none
@@ -70,11 +67,8 @@ struct AliaContent: View {
 
   func retry() { running = Task.run { _ in await retryTurn(store, agent: none) } }
 
-  func signIn() { Task { await Session.shared.signIn() } }
-
   public var body: some View {
     let text = aliaText(prefs.locale)
-    let part = currentDayPart()
     // With a conversation to show, the thread under a one-line title; with none, the greeting and the
     // suggestion.
     if store.state == .ready {
@@ -90,7 +84,7 @@ struct AliaContent: View {
       WelcomeHome()
       .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
     } else {
-      greeting(text, part).bottomToolbar { composer(text) }.replacesBottomBar(false)
+      greeting().bottomToolbar { composer(text) }.replacesBottomBar(false)
     }
   }
 
@@ -105,45 +99,32 @@ struct AliaContent: View {
     )
   }
 
-  func greeting(_ text: AliaText, _ part: DayPart) -> some View {
+  /// The home with a session: the SDK's welcome heading and the cards of `WelcomeSuggestions` (MOCK data for now, the
+  /// React Native app's own sample feed), each with its action writing its prompt in the composer. The deck's scroll
+  /// (`SuggestionStack`) is not a node of the Kotlin backend, so the cards come as a column of the module's own views.
+  func greeting() -> some View {
+    let feed = welcomeFeedText(prefs.locale)
     ScrollView {
       VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .xl) {
-          VStack(alignment: .leading, spacing: .xs) {
-            Text(greetingText(part, text)).font(.title1).weight(.bold)
-            Text(text.tagline).foregroundStyle(.muted)
-          }
-          Card {
-            VStack(alignment: .leading, spacing: .xs) {
-              Text(text.suggestionLabel).font(.sm).weight(.semibold).foregroundStyle(.muted)
-              Text(text.suggestionTitle).font(.headline).weight(.semibold)
-              Text(text.suggestionPrompt).foregroundStyle(.muted)
-            }
-            .padding(.lg)
-            .frame(width: .full)
-          }
-          .onPress {
-            draft = text.suggestionPrompt
-            needsSignIn = false
-          }
-          if needsSignIn {
+        VStack(alignment: .leading, spacing: .lg) {
+          WelcomeHeading(greeting: feed.greeting, subtitle: feed.subtitle)
+          for card in welcomeCards(prefs.locale) {
             Card {
-              VStack(alignment: .leading, spacing: .md) {
-                HStack(spacing: .sm) {
-                  Icon(.lock).foregroundStyle(.muted)
-                  Text(text.signInTitle).font(.headline).weight(.semibold)
-                }
-                Text(signInHint(prefs.locale, text.signInMessage)).foregroundStyle(.muted)
-                Button(text.signInAction).onPress { signIn() }
-              }
+              WelcomeDetail(
+                title: card.title,
+                bodyText: card.body,
+                ornament: card.ornament,
+                actionLabel: card.action,
+                onSelect: { draft = card.prompt },
+              )
               .padding(.lg)
-              .frame(width: .full)
             }
           }
         }
         .frame(maxWidth: ALIA_COLUMN)
         .padding(.horizontal, .md)
         .padding(.top, .lg)
+        .padding(.bottom, "5xl")
       }
       .frame(width: .full)
     }

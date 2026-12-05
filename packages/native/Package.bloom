@@ -79,8 +79,7 @@ let package = Package(
     .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
     .module("Chat", dependencies: ["PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
-    .module("AliaKit"),
-    .module("Alia", dependencies: ["PreviewSession", "AliaKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Alia", dependencies: ["GemiesSDK", "WelcomeSuggestions", "PreviewSession", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     .module("ActivityKit"),
     .module("Activity", dependencies: ["PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
     .module("CatalogKit", dependencies: ["Api"]),
@@ -89,6 +88,8 @@ let package = Package(
     // `PreviewSession`: the TEMPORARY "preview signed in" switch and its example data (docs/native-migration.md, "Vista previa").
     // scripts/build-store.sh builds a store APK with Stores/PreviewSession.store.bloom in its place.
     .module("PreviewSession", dependencies: ["Api", "ActivityKit", "ChatKit", "Settings"]),
+    // `WelcomeSuggestions`: the MOCK cards of Alia's welcome (the React Native app's sample feed), one source to swap for the API.
+    .module("WelcomeSuggestions"),
     .module("ShellKit"),
     .module("BillingKit", dependencies: ["Api"]),
     .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),
@@ -107,7 +108,7 @@ let package = Package(
     .tests("SettingsTests", dependencies: ["Settings"]),
     .tests("ApiTests", dependencies: ["Api"]),
     .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
-    .tests("AliaTests", dependencies: ["AliaKit", "Session"]),
+    .tests("AliaTests", dependencies: ["WelcomeSuggestions", "Session"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Api", "Session"]),
   ]

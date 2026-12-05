@@ -1,21 +1,14 @@
-import AliaKit
 import Session
-
-test("the greeting follows the hour") {
-  #expect(dayPart(hour: 5) == DayPart.morning)
-  #expect(dayPart(hour: 11) == DayPart.morning)
-  #expect(dayPart(hour: 12) == DayPart.afternoon)
-  #expect(dayPart(hour: 17) == DayPart.afternoon)
-  #expect(dayPart(hour: 18) == DayPart.evening)
-  #expect(dayPart(hour: 23) == DayPart.evening)
-  #expect(dayPart(hour: 3) == DayPart.evening)
-}
-
-test("the clock's part of the day is one of the three") {
-  let part = currentDayPart()
-  #expect(part == DayPart.morning || part == DayPart.afternoon || part == DayPart.evening)
-}
+import WelcomeSuggestions
 
 test("nobody is signed in until the session lands, so sending is refused") {
   #expect(Session.shared.signedIn == false)
+}
+
+test("the welcome has the sample feed's five cards, each with its ornament and a source to swap") {
+  let cards = welcomeCards("en")
+  #expect(cards.count == 5)
+  #expect(cards[0].id == "compiler")
+  #expect(cards[4].id == "health")
+  for card in cards { #expect(card.ornament.isEmpty == false) }
 }

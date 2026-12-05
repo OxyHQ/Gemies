@@ -1,0 +1,75 @@
+// MOCK DATA, and the only source of it. The cards of Alia's welcome deck are the React Native app's own sample feed
+// ("Sample feed until the activity and news sources are connected", packages/app/src/features/chat/ui/alia-welcome.tsx): five
+// cards with an emoji ornament, a title, a text, an action and the prompt the action writes, in the app's catalogue keys
+// (`welcome.feed.*`), as the web shows them. The backend does not expose them yet.
+//
+// TODO(welcome-feed): replace `welcomeCards` with the API's when the backend exposes the proactive feed; nothing else changes
+// (the screen only reads this function).
+
+public struct WelcomeCard: Equatable {
+  public let id: String
+  /// The emoji that stand in for the card's picture.
+  public let ornament: String
+  public let title: String
+  public let body: String
+  public let action: String
+  /// What the action writes in the composer.
+  public let prompt: String
+}
+
+public struct WelcomeFeedText {
+  public let greeting: String
+  public let subtitle: String
+}
+
+public func welcomeFeedText(_ locale: String) -> WelcomeFeedText {
+  WelcomeFeedText(
+    greeting: String(localized: "welcome.feed.greeting", locale: locale),
+    subtitle: String(localized: "welcome.feed.subtitle", locale: locale),
+  )
+}
+
+public func welcomeCards(_ locale: String) -> [WelcomeCard] {
+  [
+    WelcomeCard(
+      id: "compiler",
+      ornament: "🟦🟨✅",
+      title: String(localized: "welcome.feed.compiler.title", locale: locale),
+      body: String(localized: "welcome.feed.compiler.body", locale: locale),
+      action: String(localized: "welcome.feed.compiler.action", locale: locale),
+      prompt: String(localized: "welcome.feed.compiler.prompt", locale: locale),
+    ),
+    WelcomeCard(
+      id: "bundle",
+      ornament: "📦🔩🟦",
+      title: String(localized: "welcome.feed.bundle.title", locale: locale),
+      body: String(localized: "welcome.feed.bundle.body", locale: locale),
+      action: String(localized: "welcome.feed.bundle.action", locale: locale),
+      prompt: String(localized: "welcome.feed.bundle.prompt", locale: locale),
+    ),
+    WelcomeCard(
+      id: "jurors",
+      ornament: "🪪🟨🌐",
+      title: String(localized: "welcome.feed.jurors.title", locale: locale),
+      body: String(localized: "welcome.feed.jurors.body", locale: locale),
+      action: String(localized: "welcome.feed.jurors.action", locale: locale),
+      prompt: String(localized: "welcome.feed.jurors.prompt", locale: locale),
+    ),
+    WelcomeCard(
+      id: "week",
+      ornament: "🗓️🪢",
+      title: String(localized: "welcome.feed.week.title", locale: locale),
+      body: String(localized: "welcome.feed.week.body", locale: locale),
+      action: String(localized: "welcome.feed.week.action", locale: locale),
+      prompt: String(localized: "welcome.feed.week.prompt", locale: locale),
+    ),
+    WelcomeCard(
+      id: "health",
+      ornament: "🫀📗",
+      title: String(localized: "welcome.feed.health.title", locale: locale),
+      body: String(localized: "welcome.feed.health.body", locale: locale),
+      action: String(localized: "welcome.feed.health.action", locale: locale),
+      prompt: String(localized: "welcome.feed.health.prompt", locale: locale),
+    ),
+  ]
+}

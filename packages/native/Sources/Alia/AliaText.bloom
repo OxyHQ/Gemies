@@ -1,17 +1,9 @@
-import AliaKit
 import Settings
 
 /// Alia's strings, looked up outside the views with an explicit locale (the DOM renderer draws no
 /// view that reads the localization hook, and an explicit locale redraws them when the language
 /// changes). Each key is a literal, so the compiler checks it against the catalogs.
 struct AliaText {
-  let greetingMorning: String
-  let greetingAfternoon: String
-  let greetingEvening: String
-  let tagline: String
-  let suggestionLabel: String
-  let suggestionTitle: String
-  let suggestionPrompt: String
   let placeholder: String
   let send: String
   let voice: String
@@ -23,13 +15,6 @@ struct AliaText {
 
 func aliaText(_ locale: String) -> AliaText {
   AliaText(
-    greetingMorning: String(localized: "alia.greeting.morning", locale: locale),
-    greetingAfternoon: String(localized: "alia.greeting.afternoon", locale: locale),
-    greetingEvening: String(localized: "alia.greeting.evening", locale: locale),
-    tagline: String(localized: "alia.tagline", locale: locale),
-    suggestionLabel: String(localized: "alia.suggestion.label", locale: locale),
-    suggestionTitle: String(localized: "alia.suggestion.title", locale: locale),
-    suggestionPrompt: String(localized: "alia.suggestion.prompt", locale: locale),
     placeholder: String(localized: "alia.composer.placeholder", locale: locale),
     send: String(localized: "alia.composer.send", locale: locale),
     voice: String(localized: "alia.composer.voice", locale: locale),
@@ -38,15 +23,4 @@ func aliaText(_ locale: String) -> AliaText {
     signInAction: String(localized: "alia.signIn.action", locale: locale),
     tabTitle: String(localized: "tabs.alia", locale: locale),
   )
-}
-
-func greetingText(_ part: DayPart, _ text: AliaText) -> String {
-  switch part {
-  case .morning:
-    text.greetingMorning
-  case .afternoon:
-    text.greetingAfternoon
-  case .evening:
-    text.greetingEvening
-  }
 }
