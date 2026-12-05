@@ -513,18 +513,36 @@ public struct AgentDetailScreen: View {
     }
   }
 
-  func load() async {
+  /// The gemie among the lists the app has read (the person's own, the catalogue's), and the demo's official Alia.
+  func lookup() -> ApiAgent? {
     var known: ApiAgent? = none
     // The demo's official gemie: Alia, to see the badge of a gemie that is Oxy's own.
     if PreviewState.shared.active && id == "alia" { known = exampleOfficialAlia() }
     for candidate in store.agents { if candidate.id == id { known = candidate } }
     if known == none { for candidate in store.mine { if candidate.id == id { known = candidate } } }
+    return known
+  }
+
+  /// Opened by a link the lists have not been read for yet (a cold start on `/agents/<id>`): read them, and only then say there is no such gemie.
+  func load() async {
+    var known = lookup()
+    if known == none {
+      state = .loading
+      missing = false
+      await loadCatalogue()
+      await loadMyGemies()
+      known = lookup()
+    }
     if let found = known {
       agent = found
       state = .ready
       return
     }
-    state = .loading
+    if PreviewState.shared.active {
+      missing = true
+      state = .failed
+      return
+    }
     do {
       let found = try await GemiesAPI().agent(id: id)
       agent = found
@@ -586,7 +604,10 @@ public struct AgentDetailScreen: View {
         EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
       } else {
         ZStack {}.frame(width: .full, height: DETAIL_TOP)
-        EmptyState(text.failedTitle).icon(.alert).description(text.failedMessage)
+        EmptyState(text.failedTitle)
+        .icon(.alert)
+        .description(text.failedMessage)
+        .action(Button(text.retry).onPress { Task { await load() } })
       }
     }
     .topToolbarPlacement(.overlay)
@@ -597,12 +618,12 @@ public struct AgentDetailScreen: View {
         .titleAlign(.center)
         .titleReveal(.always)
         .titleLayout(.stacked)
-        .titleAppearance(.capsule)
+        .titleAppearance(agent == none ? .plain : .capsule)
         .titleVisual { ChatHeaderVisual(members: agent.map { a in [a] } ?? []) },
     )
     .scrollEdge(.soft)
     .underlay(AppBackground())
-    .task { await load() }
+    .task(id: "\(store.agents.count)-\(store.mine.count)") { await load() }
     .task(id: session.signedIn) {
       await loadThread()
       await loadThreads()

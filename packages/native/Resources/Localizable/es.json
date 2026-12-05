@@ -96,6 +96,7 @@
   "gemies.detail.editGemie": "Editar gemie",
   "gemies.detail.pin": "Fijar",
   "gemies.detail.unpin": "Quitar",
+  "gemies.retry": "Reintentar",
   "gemies.call.start": "Llamar",
   "gemies.call.unavailableTitle": "Las llamadas con un gemie aún no están disponibles en esta app.",
   "gemies.detail.makeDefault": "Hacer mi predeterminado",
