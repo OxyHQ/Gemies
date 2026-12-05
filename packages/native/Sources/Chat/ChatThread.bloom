@@ -16,6 +16,8 @@ import Shell
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 20.0
 let CHAT_LINK_MARK = 24.0
+let CHAT_MAP_HEIGHT = 130.0
+let CHAT_CONTACT_MARK = 40.0
 /// The most a bubble takes: 80% of a phone's reading column (the language has no fraction of the parent on Kotlin).
 let CHAT_BUBBLE_MAX = 304.0
 let CHAT_HEADER_MARK = 72.0
@@ -224,9 +226,10 @@ struct ChatBubbleWords: View {
       if mine {
         if row.pictures.count > 0 { ImageMessage(row.pictures) }
         if !row.text.isEmpty { Text(row.text).font(.body) }
-      } else {
+      } else if !row.text.isEmpty {
         Markdown(row.text)
       }
+      for card in row.media { ChatMediaCard(media: card, mine: mine) }
     }
   }
 }

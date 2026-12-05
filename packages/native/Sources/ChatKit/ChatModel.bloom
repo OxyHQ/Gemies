@@ -27,6 +27,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var pictures: [String] = []
   /// The emoji left on it.
   public var reactions: [String] = []
+  /// The cards it carries: polls, places, contacts.
+  public var media: [ChatMedia] = []
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -57,6 +59,8 @@ public struct ChatRow: Equatable, Identifiable {
   public var quotePreview: String = ""
   /// The emoji left on the message, under its last bubble.
   public var reactions: [String] = []
+  /// The cards of the message, in its last bubble.
+  public var media: [ChatMedia] = []
   /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
   public var continues: Bool = false
 }
@@ -87,7 +91,8 @@ public func chatMessages(_ conversation: ApiConversation) -> [ChatMessage] {
   for message in conversation.messages ?? [] {
     if message.role != "user" && message.role != "assistant" { continue }
     let text = messageText(message.content)
-    if text.trimmed().isEmpty { continue }
+    let cards = mediaParts(message.content, message.id)
+    if text.trimmed().isEmpty && cards.isEmpty { continue }
     out
     .append(
       ChatMessage(
@@ -96,6 +101,7 @@ public func chatMessages(_ conversation: ApiConversation) -> [ChatMessage] {
         text: text,
         createdAt: message.createdAt,
         author: message.agentInfo?.name,
+        media: cards,
       ),
     )
   }

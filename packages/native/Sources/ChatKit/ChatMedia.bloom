@@ -1,0 +1,141 @@
+// The cards a message carries beyond its words (`TurnRichMedia.tsx` and `chatMediaParts` of the SDK): a poll, a place, a contact.
+// They arrive as parts of the message's `content` (`{type: "poll" | "location" | "contact", …}`); the thread draws them with Codex's
+// `ChatAttachments` modules. Pure: the tests run it.
+
+import Api
+
+/// One option of a poll: its label, how many voted for it and whether the person did.
+public struct ChatMediaOption: Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let votes: Int
+  public let selected: Bool
+}
+
+/// A card of a message. `kind` is `poll`, `location` or `contact`.
+public struct ChatMedia: Equatable, Identifiable {
+  public let id: String
+  public let kind: String
+  /// The poll's question, the place's name, the contact's name.
+  public var title: String = ""
+  /// The place's address.
+  public var detail: String = ""
+  public var phone: String = ""
+  public var email: String = ""
+  public var latitude: Double = 0.0
+  public var longitude: Double = 0.0
+  public var options: [ChatMediaOption] = []
+}
+
+/// A card is drawn only if it is valid: a contact with a name and a phone or an address, a place with coordinates on the globe, a poll with a
+/// question and two to ten distinct options (the SDK's `isChatMessageMedia`).
+public func mediaParts(_ content: JSONValue?, _ messageId: String) -> [ChatMedia] {
+  guard let list = content?.array else { return [] }
+  var out: [ChatMedia] = []
+  for part in list {
+    guard let o = part.object else { continue }
+    let kind = o["type"]?.string ?? ""
+    let id = "\(messageId)-media-\(out.count)"
+    if kind == "contact" {
+      let name = o["name"]?.string ?? ""
+      let phone = o["phone"]?.string ?? ""
+      let email = o["email"]?.string ?? ""
+      if name.trimmed().isEmpty || (phone.isEmpty && email.isEmpty) { continue }
+      out.append(ChatMedia(id: id, kind: kind, title: name, phone: phone, email: email))
+    } else if kind == "location" {
+      guard let latitude = o["latitude"]?.number, let longitude = o["longitude"]?.number else { continue }
+      if latitude > 90.0 || latitude < -90.0 || longitude > 180.0 || longitude < -180.0 { continue }
+      out
+      .append(
+        ChatMedia(
+          id: id,
+          kind: kind,
+          title: o["title"]?.string ?? "",
+          detail: o["address"]?.string ?? "",
+          latitude: latitude,
+          longitude: longitude,
+        ),
+      )
+    } else if kind == "poll" {
+      let question = o["question"]?.string ?? ""
+      guard let raw = o["options"]?.array else { continue }
+      if question.trimmed().isEmpty || raw.count < 2 || raw.count > 10 { continue }
+      var options: [ChatMediaOption] = []
+      var seen: [String] = []
+      var valid = true
+      for entry in raw {
+        guard let option = entry.object else {
+          valid = false
+          continue
+        }
+        let optionId = option["id"]?.string ?? ""
+        let label = option["label"]?.string ?? ""
+        if optionId.isEmpty || label.trimmed().isEmpty || seen.contains(optionId) {
+          valid = false
+          continue
+        }
+        seen.append(optionId)
+        options
+        .append(
+          ChatMediaOption(
+            id: optionId,
+            label: label,
+            votes: option["votes"]?.int ?? 0,
+            selected: option["selected"]?.bool ?? false,
+          ),
+        )
+      }
+      if !valid { continue }
+      out.append(ChatMedia(id: id, kind: kind, title: question, options: options))
+    }
+  }
+  return out
+}
+
+/// The votes of a poll, all options together.
+public func pollVotes(_ media: ChatMedia) -> Int {
+  var total = 0
+  for option in media.options { total += option.votes }
+  return total
+}
+
+/// The share of a poll an option has, as "40%"; empty until the reader has voted (a poll shows its totals to those who took part).
+public func pollShare(_ media: ChatMedia, _ option: ChatMediaOption) -> String {
+  let total = pollVotes(media)
+  var voted = false
+  for each in media.options { if each.selected { voted = true } }
+  if total == 0 || !voted { return "" }
+  return "\(Int((Double(option.votes) * 100.0 / Double(total)).rounded()))%"
+}
+
+/// What a card says in a line (the text a copy of the message carries: `chatMediaText`).
+public func mediaText(_ media: ChatMedia) -> String {
+  if media.kind == "poll" {
+    var lines: [String] = [media.title]
+    for option in media.options { lines.append("- \(option.label)") }
+    return lines.joined(separator: "\n")
+  }
+  if media.kind == "contact" {
+    var parts: [String] = [media.title]
+    if !media.phone.isEmpty { parts.append(media.phone) }
+    if !media.email.isEmpty { parts.append(media.email) }
+    return parts.joined(separator: " · ")
+  }
+  var place: [String] = []
+  if !media.title.isEmpty { place.append(media.title) }
+  if !media.detail.isEmpty { place.append(media.detail) }
+  return place.isEmpty ? "\(media.latitude), \(media.longitude)" : place.joined(separator: ", ")
+}
+
+/// The ids of a poll's options, in order.
+public func pollOptionIds(_ media: ChatMedia) -> [String] {
+  var ids: [String] = []
+  for option in media.options { ids.append(option.id) }
+  return ids
+}
+
+/// An option of a poll by its id.
+public func pollOption(_ media: ChatMedia, _ id: String) -> ChatMediaOption? {
+  for option in media.options { if option.id == id { return option } }
+  return none
+}

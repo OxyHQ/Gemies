@@ -1,0 +1,172 @@
+// The cards a message carries (`TurnRichMedia.tsx`): a poll, a place and a contact, drawn with Codex's `ChatAttachments` modules inside the
+// bubble. A poll is read here (the votes the message carries); voting from the app needs the poll endpoint, which `Api` does not have yet.
+
+import ChatAttachments
+import ChatKit
+import Settings
+
+/// One card of a message.
+struct ChatMediaCard: View {
+  let media: ChatMedia
+  let mine: Bool
+
+  var body: some View {
+    if media.kind == "poll" {
+      ChatPollCard(media: media, mine: mine)
+    } else if media.kind == "location" {
+      ChatPlaceCard(media: media, mine: mine)
+    } else {
+      ChatContactCardView(media: media, mine: mine)
+    }
+  }
+}
+
+/// A poll: its question, "Select one", the options with their share once somebody voted, and the total.
+struct ChatPollCard: View {
+  let media: ChatMedia
+  let mine: Bool
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let words = mediaWords(prefs.locale)
+    ChatPoll(
+      question: media.title,
+      hint: words.selectOne,
+      optionIds: pollOptionIds(media),
+      footer: (pollVotes(media) == 1 ? words.voteOne : words.voteOther).replacingOccurrences(of: "%{count}", with: "\(pollVotes(media))"),
+      textColor: mine ? .onPrimary : .foreground,
+      mutedColor: mine ? .onPrimary : .muted,
+      choice: { id in ChatPollOption(media: media, id: id, mine: mine) },
+      hasAction: false,
+      action: { EmptyView() },
+    )
+  }
+}
+
+/// The words of the cards.
+struct MediaWords {
+  let selectOne: String
+  let voteOne: String
+  let voteOther: String
+  let call: String
+  let email: String
+}
+
+func mediaWords(_ locale: String) -> MediaWords {
+  MediaWords(
+    selectOne: String(localized: "chat.poll.selectOne", locale: locale),
+    voteOne: String(localized: "chat.poll.votes.one", locale: locale),
+    voteOther: String(localized: "chat.poll.votes.other", locale: locale),
+    call: String(localized: "chat.contact.call", locale: locale),
+    email: String(localized: "chat.contact.email", locale: locale),
+  )
+}
+
+/// An option of a poll (`ChatPollChoice`): a ring, or a check when the person chose it, the label and its share.
+struct ChatPollOption: View {
+  let media: ChatMedia
+  let id: String
+  let mine: Bool
+
+  var body: some View {
+    if let option = pollOption(media, id) {
+      ChatPollChoice(
+        label: option.label,
+        percentage: pollShare(media, option),
+        textColor: mine ? .onPrimary : .foreground,
+        mutedColor: mine ? .onPrimary : .muted,
+        selected: option.selected,
+        rail: mine ? .onPrimary : .border,
+        accent: mine ? .onPrimary : .primary,
+        onAccent: mine ? .primary : .onPrimary,
+        meter: { EmptyView() },
+      )
+    }
+  }
+}
+
+/// A place: a decorative map with the pin, the name and the address; pressing it opens the place in the maps app.
+struct ChatPlaceCard: View {
+  let media: ChatMedia
+  let mine: Bool
+  @Environment(\.openURL) private var openURL
+
+  func open() {
+    let label = media.title.isEmpty ? "" : "(\(media.title))"
+    if let url = URL(string: "geo:\(media.latitude),\(media.longitude)?q=\(media.latitude),\(media.longitude)\(label)") { openURL(url) }
+  }
+
+  var body: some View {
+    ChatLocation(
+      title: media.title,
+      address: media.detail,
+      accessibilityLabel: mediaText(media),
+      mapHeight: CHAT_MAP_HEIGHT,
+      titleColor: mine ? .onPrimary : .foreground,
+      addressColor: mine ? .onPrimary : .muted,
+      markerColor: .primary,
+      map: { ChatMapSurface() },
+      onOpen: { open() },
+      onHold: none,
+    )
+  }
+}
+
+/// A contact: its initial, name and number or address, and a Call and an Email button for what it has.
+struct ChatContactCardView: View {
+  let media: ChatMedia
+  let mine: Bool
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+
+  func open(_ what: String) {
+    let target = what == "call" ? "tel:\(media.phone)" : "mailto:\(media.email)"
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  var body: some View {
+    let detail = media.phone.isEmpty ? media.email : (media.email.isEmpty ? media.phone : "\(media.phone) · \(media.email)")
+    ChatContact(
+      name: media.title,
+      detail: detail,
+      textColor: mine ? .onPrimary : .foreground,
+      mutedColor: mine ? .onPrimary : .muted,
+      hasCall: !media.phone.isEmpty,
+      hasEmail: !media.email.isEmpty,
+      avatar: { ChatContactMark(name: media.title) },
+      action: { what in ChatContactButton(label: what == "call" ? mediaWords(prefs.locale).call : mediaWords(prefs.locale).email, mine: mine, onPress: { open(what) }) },
+    )
+  }
+}
+
+/// A contact's button: the label on a washed pill (`ChatContactAction` inside a platform button).
+struct ChatContactButton: View {
+  let label: String
+  let mine: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    ChatContactAction(label: label, color: mine ? .onPrimary : .primary)
+      .background(.black.opacity(0.05))
+      .corner(.full)
+      .role(.button)
+      .label(label)
+      .onPress { onPress() }
+  }
+}
+
+/// The decorative ground of a place's map.
+struct ChatMapSurface: View {
+  var body: some View {
+    ZStack {}.frame(width: .full, height: CHAT_MAP_HEIGHT).background(.black.opacity(0.05))
+  }
+}
+
+/// A contact's initial in a round mark.
+struct ChatContactMark: View {
+  let name: String
+
+  var body: some View {
+    Avatar("", { name: name }).frame(width: CHAT_CONTACT_MARK, height: CHAT_CONTACT_MARK).corner(.full)
+  }
+}

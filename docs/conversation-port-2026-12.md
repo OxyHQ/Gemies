@@ -46,7 +46,7 @@ Leyenda: **portado** = módulo `.bloom` nuevo en `packages/sdk/bloom/Sources/Gem
 | `GemieChatContent.tsx` («volver al último», `ScrollToBottomButton`, `backToLatest`) | botón redondo de 44 sobre el compositor cuando no se está al final | ausente | **falta**: el `VirtualList` de Kotlin no dice si está al final (hueco 7) | |
 | `NewConversationOffer.tsx`, separadores `newStretch`/`UnreadSeparator` | oferta de empezar de cero, «Nueva conversación», «Mensajes nuevos» | ausente | **falta** | |
 | `ToolResultCard`, `AgentWork`, `AgentTaskCard`, `AgentResultCard`, `ApprovalCard`, `ActionApprovalCard`, `CommandOutput`, `PlanPreviewCard`, `FileChangesCard`, `TurnDiffComments` | trabajo del turno, herramientas, aprobaciones, salida de comandos, planes, cambios de archivos | ausente | **falta** (S4): el modelo nativo (`ChatMessage`) no lleva `toolInvocations`, `plan`, `turnOutcome` y Bloom no tiene `TaskList`/`WebSearch`/`AgentProgress` en Kotlin (hueco 11) | |
-| `TurnRichMedia.tsx` + `ChatPollCard`, `ChatContactCard`, `ChatLocationCard` (módulos `ChatAttachments`) | encuesta, contacto y ubicación dentro de la burbuja | ausente | **falta** el análisis de las partes `poll/contact/location` de `content` y votar (los módulos de Codex existen) | |
+| `TurnRichMedia.tsx` + `ChatPollCard`, `ChatContactCard`, `ChatLocationCard` (módulos `ChatAttachments`) | encuesta, contacto y ubicación dentro de la burbuja | ausente | **usa** los módulos de Codex: `ChatKit/ChatMedia.bloom` lee las partes `poll`/`location`/`contact` de `content` (con prueba) y `Chat/ChatMediaCards.bloom` dibuja `ChatPoll`, `ChatLocation` y `ChatContact` dentro de la burbuja (abrir el lugar y llamar o escribir con `openURL`) | **no se puede votar** (falta el endpoint en `Api`), el mapa es un fondo liso sin la cuadrícula, la barra de porcentaje no se dibuja (solo el número) y «Call» sale en primary igual que «Email» |
 | `AskedQuestions`, `QuestionCard` (módulo `Questions`) | preguntas del agente | ausente | **falta** | |
 | `TurnAttachments.tsx`, `LinkPreviewMessage` | archivos adjuntos, vista previa de enlaces | fotos propias con `ImageMessage` | fotos del usuario con `ImageMessage` dentro de `ThreadUserBubble` | sin archivos ni vista previa de enlaces |
 | `ReplyMarkdown.tsx` / `AiChatCodePanel` | Markdown con panel de código (lenguaje, copiar, números de línea, desplazamiento lateral) | `Markdown` de Bloom (código sin panel) | igual: `Markdown.codeBlock` no compila en Kotlin (hueco 1) | el bloque de código no se parece |
@@ -96,7 +96,7 @@ del nativo (`#d5f8c6`): no es de la conversación, es del módulo de fondo de la
 5. Puntos de «escribiendo» y «Pensando»: estáticos (hueco 10).
 6. Sin entrada animada de burbujas, sin deslizar para responder, sin marca del mensaje citado.
 7. Sin «volver al último», sin buscar en el hilo, sin salto a mensaje citado, sin separador «Nueva conversación»/«Mensajes nuevos».
-8. Sin trabajo del turno (S4): `TaskList`/`WebSearch`/«Worked for…», tarjetas de agente y herramienta, aprobaciones, `CommandOutput`, preguntas, encuestas, contactos, ubicaciones, vista previa de enlaces, archivos.
+8. Sin trabajo del turno (S4): `TaskList`/`WebSearch`/«Worked for…», tarjetas de agente y herramienta, aprobaciones, `CommandOutput`, preguntas, vista previa de enlaces, archivos. Las encuestas, contactos y ubicaciones sí se dibujan (solo lectura, ver el inventario).
 9. Fondo ambiental: `#d5f8c6` liso frente a `#edffe1` con campo (módulo de fondo de la app, fuera de la conversación).
 10. Selección: casilla `Checkbox` de Bloom, no el círculo con marca de 22.
 11. Hora de la ficha en 12 h («11:00 AM»): igual que `Intl.DateTimeFormat('en')`; en `es` sale «11:00».
@@ -112,13 +112,16 @@ del nativo (`#d5f8c6`): no es de la conversación, es del módulo de fondo de la
 - `ThreadLink.bloom`: `ThreadExchangeLink`.
 - `ThreadRows.bloom`: `continuesAuthor`, `quoteExcerpt`, `threadDayLabel` (puro).
 
+Tarjetas: `packages/native/Sources/ChatKit/ChatMedia.bloom` (`mediaParts`, `pollShare`…, 1 prueba) y `Sources/Chat/ChatMediaCards.bloom`, sobre los
+módulos `ChatPoll`/`ChatLocation`/`ChatContact` de Codex (`packages/sdk/bloom/Sources/ChatAttachments`).
+
 `packages/native` (reescrituras sustituidas): `Chat/ChatThread.bloom` (`ChatBubble`, `ChatBubbleWords`, `ChatRowActions`, `ChatTailView`,
 `ChatExchangeLink`, `ChatSkeleton`) ya no dibuja burbujas con `MessageBubble`/`AiChat*Message` ni con nodos propios: usa `GemieThread`;
 `ChatRows` calcula `continues`, la cita partida, las reacciones y las fechas relativas; `ChatKit` gana `quoteParts` (con prueba) y los campos de
 fila; `PreviewData` gana la conversación demo de Codex (`gemies://c/preview-pepe`) y un hilo de Alia (`preview-alia`) para mirar; el turno de
 la vista previa espera 2,5 s antes de la primera palabra para poder ver «escribiendo».
 
-Comprobaciones: `bloom check` y `bloom test` en `packages/native` (109) y `packages/sdk/bloom` (4); build de Android con el toolchain Bloom `77e80d3ff`
+Comprobaciones: `bloom check` y `bloom test` en `packages/native` (110) y `packages/sdk/bloom` (4); build de Android con el toolchain Bloom `77e80d3ff`
 (`scripts/build-fixtures.sh`, 25 s); `bloom build web --renderer dom --view Chat/ChatThread` solo falla por la opción `attachments` del `Composer`
 (`GemieComposer`, preexistente), no por `GemieThread`. No se tocó TypeScript (no se ejecutó la suite de `@gemies/sdk`: sin `bun install`).
 
@@ -139,4 +142,5 @@ Comprobaciones: `bloom check` y `bloom test` en `packages/native` (109) y `packa
 ## 5. Qué queda distinto
 
 Todo lo de la lista numerada de la sección 2. Lo más visible para el dueño: el panel de código, los retratos sin color, las acciones largas del
-menú, y todo S4 (trabajo del turno y tarjetas), que no se ha portado porque el modelo nativo no trae esos datos y Bloom no tiene los nodos en Kotlin.
+menú, y de S4 el trabajo del turno (pasos, herramientas, aprobaciones, `CommandOutput`, preguntas), que no se ha portado porque el modelo nativo
+no trae esos datos y Bloom no tiene los nodos en Kotlin.

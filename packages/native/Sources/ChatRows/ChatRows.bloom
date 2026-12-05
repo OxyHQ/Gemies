@@ -79,6 +79,7 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String, _ showTime: Bo
           quoteSender: index == 0 && message.quote != none ? quoted[0] : "",
           quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],
+          media: index == bubbles.count - 1 ? message.media : [],
           continues: index > 0 || continuesRun,
         ),
       )

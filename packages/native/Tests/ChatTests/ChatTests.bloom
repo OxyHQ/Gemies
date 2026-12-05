@@ -344,3 +344,18 @@ test("a quote kept as `Name: words` is cut into the name and the words, and one 
   #expect(bare[0] == "")
   #expect(bare[1] == "Hello")
 }
+
+test("a message's cards are read from its parts, and an invalid one is left out") {
+  let text = "[{\"type\":\"text\",\"text\":\"Where?\"},{\"type\":\"location\",\"latitude\":41.38,\"longitude\":2.17,\"title\":\"Placa de Catalunya\",\"address\":\"Barcelona\"},{\"type\":\"location\",\"latitude\":120,\"longitude\":2},{\"type\":\"contact\",\"name\":\"Equipo\",\"phone\":\"+1 202 555 0143\"},{\"type\":\"contact\",\"name\":\"Nobody\"},{\"type\":\"poll\",\"question\":\"When?\",\"options\":[{\"id\":\"am\",\"label\":\"Morning\",\"votes\":3,\"selected\":true},{\"id\":\"pm\",\"label\":\"Afternoon\",\"votes\":1}]},{\"type\":\"poll\",\"question\":\"One?\",\"options\":[{\"id\":\"a\",\"label\":\"A\"}]}]"
+  let content = try JSON.decode(JSONValue.self, from: text)
+  let cards = mediaParts(content, "m1")
+  #expect(cards.count == 3)
+  #expect(cards[0].kind == "location")
+  #expect(cards[0].title == "Placa de Catalunya")
+  #expect(cards[1].kind == "contact")
+  #expect(cards[1].phone == "+1 202 555 0143")
+  #expect(cards[2].kind == "poll")
+  #expect(pollVotes(cards[2]) == 4)
+  #expect(pollShare(cards[2], cards[2].options[0]) == "75%")
+  #expect(cards[2].options[0].selected)
+}
