@@ -84,6 +84,7 @@ struct AliaContent: View {
         leadName: "Alia",
         plain: true,
         onReply: { target in reply = target },
+        onReact: { id, emoji in reactTo(store, id, emoji) },
         conversationId: store.conversationId,
         onCleared: { store.load([]) },
         onDeleted: {

@@ -282,6 +282,7 @@
   "chat.poll.votes.other": "%{count} votes",
   "chat.contact.call": "Call",
   "chat.contact.email": "Email",
+  "chat.quickReactions": "Quick reactions",
   "chat.reply": "Reply",
   "chat.more": "More",
   "chat.copy": "Copy",

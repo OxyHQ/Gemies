@@ -106,11 +106,13 @@ struct ChatHandlers {
   let onSelect: (String) -> Void
   let onReply: (ChatRow) -> Void
   let onCopy: (ChatRow) -> Void
+  let onReact: (ChatRow, String) -> Void
 }
 
 /// The words of the row's actions and of the selection.
 struct ChatActionWords {
   let reply: String
+  let quick: String
   let more: String
   let copy: String
   let select: String
@@ -125,6 +127,7 @@ struct ChatActionWords {
 func chatActionWords(_ locale: String) -> ChatActionWords {
   ChatActionWords(
     reply: String(localized: "chat.replyToMessage", locale: locale),
+    quick: String(localized: "chat.quickReactions", locale: locale),
     more: String(localized: "chat.moreActions", locale: locale),
     copy: String(localized: "chat.copy", locale: locale),
     select: String(localized: "chat.selectMessage", locale: locale),
@@ -182,6 +185,7 @@ struct ChatBubble: View {
           followsAuthor: named,
           maxBubbleWidth: CHAT_BUBBLE_MAX,
           selecting: handlers.selecting,
+          touch: true,
           highlighted: false,
           quoteSender: row.quoteSender,
           quotePreview: row.quotePreview,
@@ -240,6 +244,14 @@ struct ChatRowActions: View {
 
   var body: some View {
     Menu(ThreadActionsButton(label: words.more)) {
+      Submenu(words.quick) {
+        Item("👍").onPress { handlers.onReact(row, "👍") }
+        Item("❤️").onPress { handlers.onReact(row, "❤️") }
+        Item("😂").onPress { handlers.onReact(row, "😂") }
+        Item("😮").onPress { handlers.onReact(row, "😮") }
+        Item("😢").onPress { handlers.onReact(row, "😢") }
+        Item("🙏").onPress { handlers.onReact(row, "🙏") }
+      }
       Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
       Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
       Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
@@ -300,6 +312,8 @@ public struct ChatThread: View {
   var onOpen: ((String) -> Void)? = none
   /// Replies to a bubble: the screen keeps the quote over its composer. None leaves Reply out.
   var onReply: ((ChatReply) -> Void)? = none
+  /// Leaves an emoji on a message, or takes it back (the message's id and the emoji); none leaves out "Quick reactions".
+  var onReact: ((String, String) -> Void)? = none
   /// The stored conversation the "…" menu acts on (none: a thread with no id yet has no menu), and what the screen does once it was emptied or deleted.
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
@@ -331,6 +345,7 @@ public struct ChatThread: View {
         if let target = replyTo(row, author: author(row, words)) { onReply?.(target) }
       },
       onCopy: { row in copy(row.text) },
+      onReact: { row, emoji in onReact?(row.messageId, emoji) },
     )
     VirtualList(
       lines,
@@ -471,6 +486,7 @@ struct ChatTailPlain: View {
         followsAuthor: false,
         maxBubbleWidth: CHAT_BUBBLE_MAX,
         selecting: false,
+        touch: true,
         highlighted: false,
         quoteSender: "",
         quotePreview: "",
@@ -514,6 +530,7 @@ struct ChatTailBubbles: View {
             followsAuthor: !leadName.isEmpty,
             maxBubbleWidth: CHAT_BUBBLE_MAX,
             selecting: false,
+            touch: true,
             highlighted: false,
             quoteSender: "",
             quotePreview: "",

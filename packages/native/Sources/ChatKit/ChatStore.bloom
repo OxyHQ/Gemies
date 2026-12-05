@@ -41,6 +41,28 @@ public final class ChatStore {
 
   public func setConversation(_ id: String?) { conversationId = id }
 
+  /// Leaves `emoji` on a message, or takes it back if it was there (`ChatBubble.tsx`: a pick of the picker, a pill pressed): whether it is on the message now.
+  public func toggleReaction(_ messageId: String, _ emoji: String) -> Bool {
+    var out: [ChatMessage] = []
+    var on = false
+    for message in messages {
+      if message.id == messageId {
+        var next = message
+        if message.reactions.contains(emoji) {
+          next.reactions = message.reactions.filter { held in held != emoji }
+        } else {
+          next.reactions = message.reactions + [emoji]
+          on = true
+        }
+        out.append(next)
+      } else {
+        out.append(message)
+      }
+    }
+    messages = out
+    return on
+  }
+
   /// Whether a turn is on its way.
   public var busy: Bool {
     turn == .sending || turn == .streaming

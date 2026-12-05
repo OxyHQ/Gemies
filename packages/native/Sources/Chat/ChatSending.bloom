@@ -158,3 +158,18 @@ func startFailure(_ error: Error) -> String {
   }
   return "network"
 }
+
+/// Leaves an emoji on a message of `store`, or takes it back: on the screen at once, and on the account through the API when the thread is a
+/// stored conversation (the preview's is not). A reaction the API refused is taken back.
+public func reactTo(_ store: ChatStore, _ messageId: String, _ emoji: String) {
+  let active = store.toggleReaction(messageId, emoji)
+  if PreviewState.shared.active { return }
+  guard let conversation = store.conversationId else { return }
+  Task {
+    do {
+      try await Session.shared.api().reactToMessage(conversation, messageId, emoji: emoji, active: active, mutation: newUUID())
+    } catch {
+      let _ = store.toggleReaction(messageId, emoji)
+    }
+  }
+}

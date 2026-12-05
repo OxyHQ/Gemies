@@ -144,3 +144,43 @@ Comprobaciones: `bloom check` y `bloom test` en `packages/native` (110) y `packa
 Todo lo de la lista numerada de la sección 2. Lo más visible para el dueño: el panel de código, los retratos sin color, las acciones largas del
 menú, y de S4 el trabajo del turno (pasos, herramientas, aprobaciones, `CommandOutput`, preguntas), que no se ha portado porque el modelo nativo
 no trae esos datos y Bloom no tiene los nodos en Kotlin.
+
+## 6. Acciones por mensaje: qué hay en cada plataforma (Codex, 2026-12-05)
+
+Leído en `thread/ChatBubble.tsx`, `ThreadRow.tsx`, `TurnMenu.tsx` y `sdk/tests/components/thread/ChatBubble.test.tsx` de `ask-alia-integration`, y
+visto en el oráculo RN (`o-pepe-light.png`, `o-pepe-more2.png`, `o-pepe-longpress.png`) y en `gemies-sidebar-movil.png` (web con puntero fino:
+↩ y ··· junto a una burbuja propia).
+
+| Plataforma / entrada | Qué se ve | Cuándo | Tamaño | Lado | Qué hace |
+| --- | --- | --- | --- | --- | --- |
+| Web, puntero fino | **tres iconos en este orden: reaccionar, responder, más** (los de una pregunta propia no llevan reaccionar si no hay `onReact`: la captura muestra ↩ y ···) | solo con el ratón sobre la fila, o con el foco del teclado (`opacity 0` y `pointerEvents: 'none'` si no) | botones redondos de **24 px** con glifo de 16, 2 px entre ellos, lavado `backgroundSecondary` al pasar (no hay 36: `IconButton` de `ChatBubble.tsx`) | el propio, antes de la burbuja (hacia el hilo); una respuesta, después | reaccionar: abre `ReactionPicker` (barra de emojis; elegir deja o quita el emoji); responder: cita el turno en el compositor; más: `DropdownMenu` con leer en voz alta, copiar, regenerar, me gusta, no me gusta y «Seleccionar mensaje» |
+| Web táctil (puntero grueso) y **Android/iOS de RN** | **un solo «···»**, siempre visible | siempre (`shown = touch \|\| …\|\| Platform.OS !== 'web'`) | objetivo de **44 px** con `RiMoreDots` de 16 | igual que arriba | `MessageContextMenu`: «Quick reactions ›» (barra de emojis), Responder al mensaje, Leer en voz alta, Copiar, Me gusta, No me gusta, Seleccionar mensaje |
+| RN nativo, pulsación larga | el mismo menú de acciones del turno (`TurnMenu`, `ContextMenu` de Bloom) | pulsación larga en cualquier punto de la burbuja | filas regulares de 18, iconos en primary | sobre la burbuja | las acciones del turno **sin** Responder ni reacciones (Copiar y Seleccionar mensaje en el oráculo) |
+| Selección abierta | los iconos desaparecen y sale una casilla a un lado; la fila entera alterna con un toque | `selecting` | casilla de 22 | la contraria a la burbuja | alterna la selección |
+
+**Hallazgo sobre los tres puntos en nativo**: el oráculo RN en Android **sí muestra «···» junto a cada burbuja** (capturas `o-pepe-light.png`,
+`o-demo24.png`): es el «más» táctil de 44 px, y de él cuelga el menú con las reacciones rápidas. No es «solo pulsación larga». Por eso el nativo
+lo conserva, como RN, y la pulsación larga abre además `TurnMenu`. Si el dueño aun así lo quiere fuera, es una línea (`touch` de `ThreadBubble`
+más no dibujar `ThreadActionsButton` en `ChatRowActions`); no lo he quitado porque contradice a Codex y al oráculo.
+
+### Qué hace ahora el módulo `GemieThread`
+
+- `ThreadBubble` toma `touch: Bool` (la clase de entrada la decide quien lo aloja) y dibuja las acciones con `ThreadActionReveal`; `ThreadActionIcons`
+  es el grupo de puntero fino (reaccionar, responder, más: botones de 24, glifos de 16, `ThreadIconButton`).
+- Nativo (`touch: true`): el «más» de 44 px con **Reacciones rápidas ›** (👍 ❤️ 😂 😮 😢 🙏), Responder al mensaje, Copiar y Seleccionar mensaje; elegir un emoji lo deja o lo quita
+  en el mensaje (`ChatStore.toggleReaction`, con prueba) y, en una conversación guardada, lo envía a la API (`POST conversations/:id/messages/:id/reactions`, como
+  `useMessageReactions`; si la API lo rechaza, se retira). En la vista previa se queda en pantalla. Se ven los chips bajo la burbuja (`ThreadReactions`).
+- Web: `ThreadActions.web.bloom` es la variante web (Android la deja fuera con `nativeExclude`). **Todavía no oculta los iconos hasta el hover** porque
+  el renderizador DOM no dibuja `.onHover`, `.when("hovered")`, `.hoverGroup()` ni `.allowsHitTesting` (B0960) y `.when("hovered")` tampoco compila en Kotlin; el
+  grupo del puntero fino no se usa en ningún anfitrión hasta que Bloom tenga una condición de dispositivo de entrada. El DOM compila limpio
+  (`bloom build web --renderer dom --view Chat/ChatThread`, sin errores).
+
+### Huecos de Bloom nuevos (repro mínima)
+
+12. **Sin condición de dispositivo de entrada** (puntero fino frente a dedo): `.when("coarse")`, `@Environment(\.pointer)` o `Viewport.pointer` no existen (las
+    condiciones son `sm…2xl`, `dark`, `hovered`, `focused`, `pressed`, `disabled`, plataforma y booleanos). Bloom sí lo decide por dentro (`Button` de cristal: 44 con dedo, 36 con puntero fino).
+13. **El DOM no dibuja `.onHover`, `.when("hovered")`, `.when("focused")`, `.hoverGroup()` ni `.allowsHitTesting`**: `HStack { Text("a") }.opacity("transparent").when("hovered") { v in v.opacity("opaque") }` →
+    «B0960 the DOM renderer does not draw `.when` yet». Sin ellos no hay iconos «solo al pasar el ratón».
+14. **Kotlin no soporta `.when("hovered")` / `.when("focused")`** («a variant the view settles as it renders is not supported by this backend yet»), ni `.hoverGroup()` («No parameter with name 'hoverGroup'»).
+15. **`Icon(.emotionLine)` pasa `bloom check` y Kotlin no lo resuelve** («Unresolved reference 'emotionLine'», como el hueco 66 de `fileCopy`).
+16. **`Item` sin emoji como glifo y `Submenu` sin barra de emojis**: la barra horizontal de `MessageContextMenu` no existe en Kotlin; se emula con un `Submenu` de seis filas (no es la misma pieza).

@@ -133,6 +133,13 @@ public struct AuthedAPI {
     let _ = try await remove("conversations/\(id)/share")
   }
 
+  /// Leaves an emoji on a message, or takes it back (`POST conversations/:id/messages/:id/reactions`, as `useMessageReactions` of the SDK sends it).
+  public func reactToMessage(_ conversation: String, _ message: String, emoji: String, active: Bool, mutation: String) async throws {
+    let fields = ["emoji": String.encode(emoji), "active": Bool.encode(active), "mutationId": String.encode(mutation)]
+    let answer = try await write("conversations/\(conversation)/messages/\(message)/reactions", jsonObject(fields))
+    if answer == none { throw ApiError.noSession }
+  }
+
   /// Empties the thread and keeps the conversation (`DELETE conversations/:id/messages`).
   public func clearConversation(_ id: String) async throws {
     let _ = try await remove("conversations/\(id)/messages")

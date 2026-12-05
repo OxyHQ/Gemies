@@ -13,6 +13,8 @@ let THREAD_USER_INSET: Double = 7.0
 /// RiMoreDots at 16: three round dots of 2.3 with 1.5 between them (measured on the React Native app at 420 dpi: 6px and 4px).
 let THREAD_MORE_DOT: Double = 2.3
 let THREAD_MORE_GAP: Double = 1.5
+/// The side of a hover icon button.
+let THREAD_ICON_BUTTON: Double = 24.0
 let THREAD_QUOTE_PAD: Double = 5.0
 let THREAD_PILL_PAD: Double = 2.0
 /// A portrait beside a gemie's name.
@@ -30,6 +32,56 @@ public struct ThreadBubble: View {
   /// 80% of the reading column (the thread measures it: Bloom's frame has no fraction of the parent on Kotlin).
   let maxBubbleWidth: Double
   let selecting: Bool
+  /// The input is a finger (the app on a phone, the web with a coarse pointer): the actions are one 44px "more", always drawn. With a fine
+  /// pointer they are `ThreadActionIcons`, drawn while the row is hovered or holds the keyboard's focus (`ChatBubble.tsx`: `shown`).
+  let touch: Bool
+  /// The row is the find bar's current match or the target of a jump to a quoted message.
+  let highlighted: Bool
+  /// The words of the quoted message, when this turn replied to one: who said it and what, in one line.
+  let quoteSender: String
+  let quotePreview: String
+  /// The emoji left on this turn.
+  let reactions: [String]
+  let content: () -> View
+  let actions: () -> View
+  let selectionControl: () -> View
+  let onPressQuote: () -> Void
+  let onPressBubble: () -> Void
+
+  @State private var hovered: Bool = false
+
+  var body: some View {
+    ThreadHoverFrame(
+      onHover: { over in hovered = over },
+      inner: ThreadBubbleRow(
+        hovered: hovered,
+        mine: mine, plain: plain, continues: continues, followsAuthor: followsAuthor, maxBubbleWidth: maxBubbleWidth,
+        selecting: selecting, touch: touch, highlighted: highlighted, quoteSender: quoteSender, quotePreview: quotePreview,
+        reactions: reactions, content: content, actions: actions, selectionControl: selectionControl,
+        onPressQuote: onPressQuote, onPressBubble: onPressBubble,
+      ),
+    )
+  }
+}
+
+/// The row of a turn (see `ThreadBubble`), inside the frame the web hovers.
+struct ThreadBubbleRow: View {
+  /// The pointer is over the row (the web's, with a fine pointer).
+  let hovered: Bool
+  /// The person's turn (the theme's primary), not a reply.
+  let mine: Bool
+  /// A reply drawn with no surface (Alia's own thread).
+  let plain: Bool
+  /// A new bubble in the same speaker's run.
+  let continues: Bool
+  /// The author's name sits directly above this reply and gives it its top spacing.
+  let followsAuthor: Bool
+  /// 80% of the reading column (the thread measures it: Bloom's frame has no fraction of the parent on Kotlin).
+  let maxBubbleWidth: Double
+  let selecting: Bool
+  /// The input is a finger (the app on a phone, the web with a coarse pointer): the actions are one 44px "more", always drawn. With a fine
+  /// pointer they are `ThreadActionIcons`, drawn while the row is hovered or holds the keyboard's focus (`ChatBubble.tsx`: `shown`).
+  let touch: Bool
   /// The row is the find bar's current match or the target of a jump to a quoted message.
   let highlighted: Bool
   /// The words of the quoted message, when this turn replied to one: who said it and what, in one line.
@@ -50,7 +102,7 @@ public struct ThreadBubble: View {
         HStack(alignment: .center, spacing: .sm) {
           if mine {
             Spacer()
-            if !selecting { actions() }
+            if !selecting { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
             ThreadSurface(
               mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
               content: content, onPressQuote: onPressQuote,
@@ -62,7 +114,7 @@ public struct ThreadBubble: View {
               content: content, onPressQuote: onPressQuote,
             )
             .frame(maxWidth: maxBubbleWidth).onPress { onPressBubble() }
-            if !selecting { actions() }
+            if !selecting { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
             Spacer()
           }
         }
@@ -233,6 +285,41 @@ public struct ThreadReplyIdentity: View {
       row.role(.button).label(name).onPress { open() }
     } else {
       row
+    }
+  }
+}
+
+/// The three icons of a turn under a fine pointer, in the order of the chat `ChatBubble.tsx` is modelled on: react (a reply's only: it is a
+/// vote), reply (quotes the turn into the composer) and more (the rest of the turn's actions). Each is a 24px round button holding a
+/// 16px glyph, 2px apart, washed while hovered.
+public struct ThreadActionIcons: View {
+  let canReact: Bool
+  let canReply: Bool
+  let canMore: Bool
+  let reactLabel: String
+  let replyLabel: String
+  let moreLabel: String
+  let onReact: () -> Void
+  let onReply: () -> Void
+  let onMore: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: "2xs") {
+      if canReact { ThreadIconButton(kind: "react", label: reactLabel, onPress: onReact) }
+      if canReply { ThreadIconButton(kind: "reply", label: replyLabel, onPress: onReply) }
+      if canMore { ThreadIconButton(kind: "more", label: moreLabel, onPress: onMore) }
+    }
+  }
+}
+
+/// RiMoreDots at 16.
+struct ThreadMoreDots: View {
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      for i in [0, 1, 2] {
+        ZStack {}.frame(width: THREAD_MORE_DOT, height: THREAD_MORE_DOT).background(.muted).corner(.full)
+          .padding(.horizontal, THREAD_MORE_GAP / 2.0)
+      }
     }
   }
 }

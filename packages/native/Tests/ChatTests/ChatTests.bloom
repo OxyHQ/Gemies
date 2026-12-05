@@ -359,3 +359,15 @@ test("a message's cards are read from its parts, and an invalid one is left out"
   #expect(pollShare(cards[2], cards[2].options[0]) == "75%")
   #expect(cards[2].options[0].selected)
 }
+
+test("an emoji left on a message is on it, and pressing it again takes it back") {
+  let store = ChatStore()
+  store.load([ChatMessage(id: "a", role: "assistant", text: "Hi"), ChatMessage(id: "b", role: "assistant", text: "Yo")])
+  #expect(store.toggleReaction("a", "👍"))
+  #expect(store.messages[0].reactions == ["👍"])
+  #expect(store.messages[1].reactions.count == 0)
+  #expect(store.toggleReaction("a", "🎉"))
+  #expect(store.messages[0].reactions == ["👍", "🎉"])
+  #expect(store.toggleReaction("a", "👍") == false)
+  #expect(store.messages[0].reactions == ["🎉"])
+}

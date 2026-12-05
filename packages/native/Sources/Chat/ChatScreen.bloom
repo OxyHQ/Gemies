@@ -101,6 +101,11 @@ public struct ChatScreen: View {
     running = Task.run { _ in await startTurn(store, words, agent: gemie, reply: target) }
   }
 
+  /// A reaction: on the message at once, and on the account's if there is a conversation to put it in (the preview has none: it stays on the screen).
+  func react(_ messageId: String, _ emoji: String) {
+    reactTo(store, messageId, emoji)
+  }
+
   func retry() {
     let gemie = agent
     running = Task.run { _ in await retryTurn(store, agent: gemie) }
@@ -129,6 +134,7 @@ public struct ChatScreen: View {
           onDetail: onDetail,
           onOpen: onOpen,
           onReply: { target in reply = target },
+          onReact: { id, emoji in react(id, emoji) },
           conversationId: conversationId,
           onCleared: { store.load([]) },
           onDeleted: { dismiss() },
@@ -271,6 +277,7 @@ struct ChatBody: View {
   var onDetail: ((String) -> Void)? = none
   var onOpen: ((String) -> Void)? = none
   var onReply: ((ChatReply) -> Void)? = none
+  var onReact: ((String, String) -> Void)? = none
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
   var onDeleted: (() -> Void)? = none
@@ -299,6 +306,7 @@ struct ChatBody: View {
         plain: plain,
         onOpen: onOpen,
         onReply: onReply,
+        onReact: onReact,
         conversationId: conversationId,
         onCleared: onCleared,
         onDeleted: onDeleted,
