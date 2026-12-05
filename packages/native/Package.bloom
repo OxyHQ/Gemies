@@ -61,7 +61,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["GemiesApp", "Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession"]),
+    .app("Gemies", dependencies: ["GemiesApp", "Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession", "Assistant"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
@@ -99,6 +99,7 @@ let package = Package(
     // `AssistantKit`: the preferences Alia answers by, the email alerts and the connected phones: their shapes' rules and
     // the store the settings pages read. `Assistant` draws them (Memory, Personalization, Notifications, Devices).
     .module("AssistantKit", dependencies: ["Api"]),
+    .module("Assistant", dependencies: ["GemiesApp", "AssistantKit", "CatalogKit", "PreviewSession", "Api", "Session", "Settings", "Shell"]),
     .tests("AssistantTests", dependencies: ["AssistantKit", "Api"]),
     .module("BillingKit", dependencies: ["Api"]),
     .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),

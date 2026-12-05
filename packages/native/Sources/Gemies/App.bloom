@@ -5,6 +5,7 @@
 import Account
 import Activity
 import Alia
+import Assistant
 import Billing
 import Catalog
 import Chat
@@ -69,6 +70,16 @@ struct AppStack: View {
               onOpen: { skill in push(Route.skills(id: skill)) },
               onImport: { push(Route.skills(id: "import")) },
             )
+          } else if name == "memory" {
+            MemoryPage()
+          } else if name == "personalization" {
+            PersonalizationPage()
+          } else if name == "proactive" {
+            NotificationsPage()
+          } else if name == "devices" {
+            DevicesPage(onOpen: { device in push(Route.settings(page: "devices/\(device)")) })
+          } else if name.hasPrefix("devices/") {
+            DevicePage(id: String(name.dropFirst(8)))
           } else {
             SettingsPageScreen(page: name)
           }
