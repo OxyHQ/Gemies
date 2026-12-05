@@ -17,7 +17,6 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { findCallById, type CallRow } from '../../../db/calls/callRepository.js';
 import { isPhoneChannel } from '../../../domain/call.js';
-import { ownerRecognisedFor } from '../inbound.js';
 import { getDb } from '../../../db/index.js';
 import { log } from '../../logger.js';
 import type { VoiceClientSink } from '../../voice/call-contract.js';
@@ -112,10 +111,7 @@ function handleStream(ws: WebSocket, options: MediaSocketOptions): void {
       return refuse('call-sid');
     if (ws.readyState !== WebSocket.OPEN) return;
     streamSid = message.streamSid;
-    const session = voiceCallOf(
-      call,
-      call.direction === 'inbound' ? { ownerRecognised: await ownerRecognisedFor(call) } : {},
-    );
+    const session = voiceCallOf(call);
     voice = session.voice;
     live.add(voice);
     void voice.ended.finally(() => live.delete(session.voice));

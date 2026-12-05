@@ -33,7 +33,7 @@ import { countryOfNumber } from './phone-numbers.js';
 export type InboundRefusal = 'unknown_number' | 'not_enabled' | 'busy' | 'rate_limited';
 
 export type AdmittedInbound =
-  | { readonly admitted: true; readonly call: CallRow; readonly ownerRecognised: boolean }
+  | { readonly admitted: true; readonly call: CallRow; readonly callerIdMatchesOwner: boolean }
   /** The same provider call again (a replayed event): nothing new to do. */
   | { readonly admitted: false; readonly refusal: 'duplicate'; readonly call: CallRow }
   | { readonly admitted: false; readonly refusal: InboundRefusal };
@@ -61,14 +61,18 @@ export function languageOfCaller(callerNumber: string | null, calledNumber: stri
     : 'en-US';
 }
 
-/** Whether a caller ID is the owner's verified number. Context only: it can be spoofed. */
-async function isOwnersNumber(ownerId: string, callerNumber: string | null): Promise<boolean> {
+/**
+ * Whether a caller ID is the owner's verified number. A hint for the record and for how the call is
+ * shown to the owner, **never** a reason to tell the gemie anything or let it do anything: a caller
+ * ID is spoofable and authenticates nobody (`inbound-elevation.ts`).
+ */
+async function callerIdMatchesOwner(
+  ownerId: string,
+  callerNumber: string | null,
+): Promise<boolean> {
   if (callerNumber === null) return false;
   return (await findCallerIdOf(getDb(), ownerId))?.phoneNumber === callerNumber;
 }
-
-export const ownerRecognisedFor = (call: Pick<CallRow, 'oxyUserId' | 'fromNumber'>) =>
-  isOwnersNumber(call.oxyUserId, call.fromNumber);
 
 export async function admitInbound(input: {
   readonly provider: CallProviderId;
@@ -101,7 +105,7 @@ export async function admitInbound(input: {
   )
     return { admitted: false, refusal: 'rate_limited' };
 
-  const ownerRecognised = await isOwnersNumber(ownerId, input.callerNumber);
+  const callerIdHint = await callerIdMatchesOwner(ownerId, input.callerNumber);
 
   const call = await insertInboundCall(db, {
     id: `call_${randomUUID()}`,
@@ -123,10 +127,12 @@ export async function admitInbound(input: {
       : { admitted: false, refusal: 'busy' };
   }
   log.general.info(
-    { callId: call.id, provider: input.provider, ownerRecognised },
+    { callId: call.id, provider: input.provider, callerIdMatchesOwner: callerIdHint },
     'An inbound phone call was admitted',
   );
-  await auditCall(call, 'provider', 'call.placed', { detail: `inbound:${input.provider}` });
+  await auditCall(call, 'provider', 'call.placed', {
+    detail: `inbound:${input.provider}${callerIdHint ? ':caller_id_matches_owner' : ''}`,
+  });
   await publishCall(call);
-  return { admitted: true, call, ownerRecognised };
+  return { admitted: true, call, callerIdMatchesOwner: callerIdHint };
 }

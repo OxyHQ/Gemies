@@ -1,7 +1,8 @@
 /**
  * Inbound calls to a gemie's own number (docs/calls-api.md, "Inbound calls"), against a real
- * database: who is let in, who is recognised, and what the abuse limits do. Anyone may call; the
- * only thing the caller ID changes is what the gemie knows.
+ * database: who is let in and what the abuse limits do. Anyone may call. The caller ID matching the
+ * owner's verified number is a hint kept for the record: it changes nothing the gemie knows or does
+ * (`inbound-session.test.ts`).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -97,10 +98,10 @@ describe('who is let in', () => {
     });
   });
 
-  it('lets a stranger in and gives them none of the owner’s context', async () => {
+  it('lets a stranger in', async () => {
     await country(true);
     const admitted = await admitInbound(input(STRANGER));
-    expect(admitted).toMatchObject({ admitted: true, ownerRecognised: false });
+    expect(admitted).toMatchObject({ admitted: true, callerIdMatchesOwner: false });
     if (!admitted.admitted) return;
     expect(admitted.call).toMatchObject({
       channel: 'own_number',
@@ -118,15 +119,15 @@ describe('who is let in', () => {
     await country(true);
     expect(await admitInbound(input(null))).toMatchObject({
       admitted: true,
-      ownerRecognised: false,
+      callerIdMatchesOwner: false,
     });
   });
 
-  it('recognises the owner by their verified number, for context only', async () => {
+  it('notes, as a hint only, that the caller ID is the owner’s verified number', async () => {
     await country(true);
     expect(await admitInbound(input(OWNERS_PHONE))).toMatchObject({
       admitted: true,
-      ownerRecognised: true,
+      callerIdMatchesOwner: true,
     });
   });
 

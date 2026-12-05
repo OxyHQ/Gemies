@@ -352,13 +352,20 @@ Admission (`lib/calls/inbound.ts`) is the same for every provider and is all dat
    `call` frames, and the gemie answers: **saying first that it is an AI and that the call is
    transcribed**.
 
-**Who is calling decides only what the gemie knows.** When the caller ID is the owner's *verified*
-number (`/calls/caller-id`), the gemie is given the owner's context and memory, as in the app's
-voice. Anybody else gets none of it: the gemie shares nothing private about its owner and offers to
-take a message. A caller ID can be spoofed, so recognising it grants **context only, never
-authority**: whoever is calling, the gemie's only tool is hanging up, and its instructions forbid
-payments, purchases, commitments, changing a setting or account, and reading out a secret or a code.
-Those things happen in the app.
+**Nobody is recognised by their caller ID.** A caller ID is spoofable, so it authenticates nobody:
+every inbound call, including one from the owner's own verified number, gets the gemie's **public**
+side only. No memory, no conversation history, nothing the owner told it, no owner-private tool
+(its only tool is hanging up); the owner's profile is not even read. The gemie treats whoever it
+talks to as a stranger, says it cannot confirm anyone's identity on a phone line, shares nothing
+private (it offers to take a message), and, whoever calls, never makes a payment, a purchase or a
+commitment, changes a setting or an account, or reads out a secret. What the owner has with their
+gemie is in the app, where they are signed in.
+
+The call record notes, for the log and for how the call is shown, when the caller ID equals the
+owner's verified number (`call.placed` audit detail `caller_id_matches_owner`). That hint changes
+nothing the gemie is given or may do. `lib/calls/inbound-elevation.ts` is the documented place a
+stronger proof of who is on the line (for example the owner approving "that was me" in the app)
+would plug in: `elevateInboundSession(callId)` **denies every request today** and is not built.
 
 ### What turning a number on requires
 

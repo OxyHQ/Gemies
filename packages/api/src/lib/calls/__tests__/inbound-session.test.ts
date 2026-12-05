@@ -5,8 +5,11 @@ vi.mock('../../logger.js', () => {
   return { log: new Proxy({}, { get: () => quiet }) };
 });
 
-const MEMORY = { preferences: { tone: 'warm' } };
-const findUserMemory = vi.fn(async () => MEMORY);
+const OWNER_NAME = 'Ana García Private';
+const findUserMemory = vi.fn(async () => ({
+  preferences: { tone: 'warm' },
+  secret: 'MEMORY-SECRET',
+}));
 vi.mock('../../../db/memory/userMemoryRepository.js', () => ({ findUserMemory }));
 vi.mock('../../agent-account.js', () => ({
   loadUnattendedTurnAgent: vi.fn(async () => ({
@@ -14,9 +17,8 @@ vi.mock('../../agent-account.js', () => ({
     agent: { _id: 'gemie-1', name: 'Pepe', reach: 'grants' },
   })),
 }));
-vi.mock('../../oxy.js', () => ({
-  oxy: { users: { get: vi.fn(async () => ({ name: { full: 'Ana García', first: 'Ana' } })) } },
-}));
+const usersGet = vi.fn(async () => ({ name: { full: OWNER_NAME, first: 'Ana' } }));
+vi.mock('../../oxy.js', () => ({ oxy: { users: { get: usersGet } } }));
 vi.mock('../../../db/index.js', async (original) => ({
   ...(await original<typeof import('../../../db/index.js')>()),
   getDb: () => ({}),
@@ -25,21 +27,17 @@ vi.mock('../../kaana/transport.js', () => ({ getKaanaClient: () => null }));
 vi.mock('../../plan-access.js', () => ({
   getUserEntitlements: vi.fn(async () => ({ features: {} })),
 }));
-const loadConversationHistory = vi.fn(async () => [{ role: 'user', content: 'private plans' }]);
+const loadConversationHistory = vi.fn(async () => [{ role: 'user', content: 'HISTORY-SECRET' }]);
 vi.mock('../../voice/turn.js', async (original) => ({
   ...(await original<typeof import('../../voice/turn.js')>()),
   loadConversationHistory,
 }));
-vi.mock('../../system-prompt-builder.js', () => ({
-  SystemPromptBuilder: {
-    buildMeasured: vi.fn(async (options: { userMemory: unknown }) => ({
-      text: `CONTEXT[memory=${options.userMemory ? 'loaded' : 'none'}]`,
-    })),
-  },
-}));
+const buildMeasured = vi.fn(async () => ({ text: 'OWNER-PROMPT' }));
+vi.mock('../../system-prompt-builder.js', () => ({ SystemPromptBuilder: { buildMeasured } }));
 
 const { inboundCallInstructions, phoneEnvironment } = await import('../phone-session.js');
 const { openingFor } = await import('../disclosure.js');
+const { elevateInboundSession } = await import('../inbound-elevation.js');
 
 const INBOUND = {
   id: 'call_in',
@@ -56,85 +54,72 @@ const opening = openingFor({
   direction: 'inbound',
   language: 'en',
   gemieName: 'Pepe',
-  person: 'Ana García',
+  person: null,
 });
 
 describe('what the gemie is told when somebody calls its number', () => {
-  it('says it is an AI first, to everybody, owner or stranger', () => {
-    for (const owner of [undefined, { name: 'Ana', context: 'CTX' }]) {
-      const text = inboundCallInstructions({
-        language: 'en-US',
-        opening,
-        ...(owner ? { owner } : {}),
-      });
-      expect(text.indexOf('Before you say anything else')).toBeGreaterThan(-1);
-      expect(text.indexOf('Before you say anything else')).toBeLessThan(
-        text.indexOf('## This telephone call'),
-      );
-      expect(text).toContain('you have reached Pepe, an AI assistant');
-    }
+  const text = inboundCallInstructions({ language: 'en-US', opening });
+
+  it('says it is an AI first', () => {
+    expect(text.indexOf('Before you say anything else')).toBeGreaterThan(-1);
+    expect(text.indexOf('Before you say anything else')).toBeLessThan(
+      text.indexOf('## This telephone call'),
+    );
+    expect(text).toContain('you have reached Pepe, an AI assistant');
   });
 
-  it('gives a stranger nothing about the owner', () => {
-    const text = inboundCallInstructions({ language: 'en-US', opening });
-    expect(text).toContain('You do not know who is calling');
+  it('treats everybody as a stranger, because a caller ID can be faked', () => {
+    expect(text).toContain('caller IDs can be faked');
+    expect(text).toContain('Treat everybody as a stranger');
+    expect(text).toContain('you cannot confirm that on a phone line');
     expect(text).toContain('Nothing private about the person you work for');
-    expect(text).not.toContain('Ana');
   });
 
-  it('gives the owner their context, and no authority, because a caller ID can be spoofed', () => {
-    const text = inboundCallInstructions({
-      language: 'en-US',
-      opening,
-      owner: { name: 'Ana García', context: 'CONTEXT[memory=loaded]' },
-    });
-    expect(text).toContain('Caller IDs can be faked');
-    expect(text).toContain('CONTEXT[memory=loaded]');
+  it('forbids payments, setting changes and secrets for anybody', () => {
     expect(text).toMatch(
       /Make a payment, a purchase or a commitment, change any setting or account, or read out a secret/,
     );
   });
 });
 
-describe('the session of an inbound call', () => {
-  const turnInput = (oxyUser: unknown) =>
-    ({
-      linkedAgent: { _id: 'gemie-1', name: 'Pepe', reach: 'grants' },
-      oxyUser,
-      userMemory: oxyUser ? MEMORY : null,
-      language: 'en-US',
-      hangUp: vi.fn(),
-    }) as never;
-
-  it('loads nothing of the owner for a stranger', async () => {
+describe('an inbound call, whoever calls', () => {
+  /**
+   * The caller ID is the owner's verified number in the first case and nobody's in the second: the
+   * session is the same, because the number authenticates nobody.
+   */
+  it.each([
+    ['from the owner’s verified number', '+14155550199'],
+    ['from a stranger', '+14155550123'],
+  ])('loads no memory, no history and nothing of the owner, %s', async (_label, fromNumber) => {
     findUserMemory.mockClear();
     loadConversationHistory.mockClear();
-    const env = phoneEnvironment(INBOUND as never);
+    buildMeasured.mockClear();
+    usersGet.mockClear();
+    const env = phoneEnvironment({ ...INBOUND, fromNumber } as never);
     const prefetched = await env.prefetch({} as never);
     expect(prefetched.userMemory).toBeNull();
+    expect(prefetched.oxyUser).toBeNull();
     expect(await env.loadHistory('owner-1', 'c1')).toEqual([]);
+    const turn = await env.buildTurn({
+      linkedAgent: { _id: 'gemie-1', name: 'Pepe', reach: 'grants' },
+      oxyUser: prefetched.oxyUser,
+      userMemory: prefetched.userMemory,
+      language: 'en-US',
+      hangUp: vi.fn(),
+    } as never);
+    const instructions = await turn.instructions([]);
     expect(findUserMemory).not.toHaveBeenCalled();
     expect(loadConversationHistory).not.toHaveBeenCalled();
-    const turn = await env.buildTurn(turnInput(null));
-    expect(await turn.instructions([])).not.toContain('CONTEXT[');
+    expect(buildMeasured).not.toHaveBeenCalled();
+    expect(usersGet).not.toHaveBeenCalled();
+    for (const private_ of [OWNER_NAME, 'MEMORY-SECRET', 'HISTORY-SECRET', 'OWNER-PROMPT', 'Ana'])
+      expect(instructions).not.toContain(private_);
+    // No tool but hanging up.
+    expect(Object.keys(turn.tools)).toEqual(['calls']);
+    expect(turn.activeToolNames()).toEqual(['calls']);
   });
 
-  it('loads the owner’s memory and history when the caller ID is their verified number', async () => {
-    const env = phoneEnvironment(INBOUND as never, { ownerRecognised: true });
-    const prefetched = await env.prefetch({} as never);
-    expect(prefetched.userMemory).toEqual(MEMORY);
-    expect(await env.loadHistory('owner-1', 'c1')).toHaveLength(1);
-    const turn = await env.buildTurn(turnInput({ name: { full: 'Ana García' } }));
-    expect(await turn.instructions([])).toContain('CONTEXT[memory=loaded]');
+  it('has a hook for a stronger proof of who is calling, and it denies everything today', async () => {
+    expect(await elevateInboundSession('call_in')).toBe('denied');
   });
-
-  it.each([false, true])(
-    'has no tool but hanging up, owner recognised: %s',
-    async (ownerRecognised) => {
-      const env = phoneEnvironment(INBOUND as never, { ownerRecognised });
-      const turn = await env.buildTurn(turnInput(null));
-      expect(Object.keys(turn.tools)).toEqual(['calls']);
-      expect(turn.activeToolNames()).toEqual(['calls']);
-    },
-  );
 });

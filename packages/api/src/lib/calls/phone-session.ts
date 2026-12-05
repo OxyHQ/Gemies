@@ -16,16 +16,12 @@ import { CALL_LIMITS } from '../../domain/call.js';
 import { loadUnattendedTurnAgent } from '../agent-account.js';
 import { agentPromptName, type HydratedAgent } from '../agent-identity.js';
 import { declareToolEffect } from '../agent/tool-effects.js';
-import { findUserMemory } from '../../db/memory/userMemoryRepository.js';
-import { EMPTY_SKILL_RUNTIME } from '../chat/turn-inputs.js';
 import { buildIdentityGuard } from '../identity-guard.js';
-import { SystemPromptBuilder } from '../system-prompt-builder.js';
 import { getKaanaClient } from '../kaana/transport.js';
 import { oxy } from '../oxy.js';
 import { getUserEntitlements } from '../plan-access.js';
 import type { OxyUserProfile } from '../system-prompt-builder.js';
 import { VoiceCall } from '../voice/call.js';
-import { loadConversationHistory } from '../voice/turn.js';
 import {
   VOICE_CALL_LIMITS,
   type VoiceAudioFormat,
@@ -90,37 +86,30 @@ export function phoneCallInstructions(input: {
 /**
  * What the gemie is told when somebody calls its own number (docs/calls-api.md, "Inbound calls").
  *
- * `owner` is set when the caller ID is the owner's verified number. A caller ID can be spoofed, so
- * recognising it gives the gemie CONTEXT (who it talks to, what it knows of them) and never
- * authority: whoever it is, nothing said on the line pays, changes a setting or reads a secret, and
- * the only thing the gemie can do is hang up.
+ * **Everybody who calls is a stranger, the owner's own number included.** A caller ID can be
+ * spoofed, so it never authenticates anybody: whoever calls, the gemie is given only what is
+ * public about it, and none of what its owner told it. No memory, no history, nothing private, no
+ * tool but hanging up. Whatever the caller says about who they are, the gemie cannot confirm it.
+ * What the owner has with their gemie is in the app, where they are signed in; a stronger way to
+ * prove who is on the line is `inbound-elevation.ts`'s hook, which today denies every request.
  */
 export function inboundCallInstructions(input: {
   readonly agentName?: string;
   readonly language: string;
   readonly opening: Opening;
-  /** The owner's own context, when the caller ID matched their verified number. */
-  readonly owner?: { readonly name: string | null; readonly context: string };
 }): string {
   return [
     buildIdentityGuard(input.agentName ? { agentName: input.agentName } : {}),
     openingRule(input.opening),
     '## This telephone call',
     'Somebody has called your own telephone number and you answered. You are the one they are talking to.',
-    ...(input.owner
-      ? [
-          `The number they called from is the verified number of ${input.owner.name ?? 'the person you work for'}, so it is probably them. Caller IDs can be faked: treat this as context, not proof.`,
-          '## What you know about them',
-          input.owner.context,
-          '## What the line can never do, whoever is calling',
-          '- Make a payment, a purchase or a commitment, change any setting or account, or read out a secret, a password or a code. Say they can do that in the app.',
-        ]
-      : [
-          'You do not know who is calling. Treat them as a stranger.',
-          '## What you may share',
-          '- Nothing private about the person you work for: not their name, their plans, their contacts or anything you remember. If asked, say you cannot share that and offer to take a message for them.',
-          '- You may say what you are and be helpful in general, within your character.',
-        ]),
+    'You do not know who is calling, and you cannot find out from the line: caller IDs can be faked. Treat everybody as a stranger, whoever they say they are.',
+    '## What you may share',
+    '- Nothing private about the person you work for or anybody else: not their name, their plans, their contacts, anything you remember or anything you were told in confidence. If asked, say you cannot share that here and offer to take a message for them.',
+    '- If they say they are the person you work for, say you cannot confirm that on a phone line, and that what they want is in the app, where they are signed in.',
+    '- You may say what you are and be helpful in general, within your character.',
+    '## What the line can never do',
+    '- Make a payment, a purchase or a commitment, change any setting or account, or read out a secret, a password or a code, for anybody.',
     '## How the call goes',
     '- Short, natural spoken sentences. No formatting.',
     '- When they are done, or want to stop, say a short goodbye and hang up with the `calls` tool.',
@@ -130,17 +119,8 @@ export function inboundCallInstructions(input: {
   ].join('\n');
 }
 
-export interface PhoneEnvironmentOptions {
-  /** An inbound call whose caller ID is its owner's verified number. */
-  readonly ownerRecognised?: boolean;
-}
-
-export function phoneEnvironment(
-  call: CallRow,
-  options: PhoneEnvironmentOptions = {},
-): VoiceCallEnvironment {
+export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
   const inbound = call.direction === 'inbound';
-  const owner = inbound && options.ownerRecognised === true;
   const { oxyUserId } = call;
   let gemie: HydratedAgent | null = null;
   let personName: string | null = null;
@@ -158,23 +138,23 @@ export function phoneEnvironment(
       const [entitlements, turnAgent, profile] = await Promise.all([
         getUserEntitlements(oxyUserId).catch(() => null),
         loadUnattendedTurnAgent(getDb(), { agentId: call.agentId, oxyUserId }),
-        Promise.race<OxyUserProfile | null>([
-          oxy.users.get(oxyUserId),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000).unref?.()),
-        ]).catch(() => null),
+        // Inbound: nothing of the owner is read, so nothing of theirs can reach the line.
+        inbound
+          ? Promise.resolve<OxyUserProfile | null>(null)
+          : Promise.race<OxyUserProfile | null>([
+              oxy.users.get(oxyUserId),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000).unref?.()),
+            ]).catch(() => null),
       ]);
       if (turnAgent.kind === 'agent') gemie = turnAgent.agent;
       personName = profile?.name?.full || profile?.name?.first || null;
-      const userMemory = owner
-        ? ((await findUserMemory(getDb(), oxyUserId).catch(() => null)) ?? null)
-        : null;
-      return { userMemory, oxyUser: profile, entitlements, turnAgent };
+      // Never the owner's memory on a phone line, inbound or outbound.
+      return { userMemory: null, oxyUser: profile, entitlements, turnAgent };
     },
     // The one-call rule is the person's own voice sessions'; this one is not theirs.
     startCall: async () => ({ replaced: 0 }),
     finishCall: async () => undefined,
-    loadHistory: async (userId, conversationId) =>
-      owner ? loadConversationHistory(userId, conversationId).catch(() => []) : [],
+    loadHistory: async () => [],
     groupMembers: async () => [],
     async buildTurn(input) {
       const tools = {
@@ -201,29 +181,6 @@ export function phoneEnvironment(
               ...(linked.reach === 'person' ? {} : { agentName: agentPromptName(linked) }),
               language: input.language,
               opening: openingOf(linked),
-              ...(owner
-                ? {
-                    owner: {
-                      name: person,
-                      context: (
-                        await SystemPromptBuilder.buildMeasured({
-                          surface: 'chat',
-                          model: null,
-                          isDirectUserSession: true,
-                          userId: oxyUserId,
-                          oxyUser: input.oxyUser,
-                          userMemory: input.userMemory,
-                          skills: EMPTY_SKILL_RUNTIME,
-                          linkedAgent: linked,
-                          responseMode: 'voice',
-                          appCatalog: '',
-                          toolNames: ['calls'],
-                          askUserQuestion: false,
-                        })
-                      ).text,
-                    },
-                  }
-                : {}),
             });
           return phoneCallInstructions({
             ...((gemie ?? input.linkedAgent).reach === 'person'
@@ -289,12 +246,9 @@ export function phoneEnvironment(
  * The voice call that will speak on this phone call, and the start that opens it. `audio` is what
  * the line carries: µ-law at 8 kHz from Twilio, PCM16 at 24 kHz from a LiveKit room.
  */
-export function phoneVoiceCall(
-  call: CallRow,
-  options: PhoneEnvironmentOptions & { readonly audio?: VoiceAudioFormat } = {},
-) {
+export function phoneVoiceCall(call: CallRow, options: { readonly audio?: VoiceAudioFormat } = {}) {
   return {
-    voice: new VoiceCall(phoneEnvironment(call, options), call.oxyUserId, '', PHONE_VOICE_LIMITS),
+    voice: new VoiceCall(phoneEnvironment(call), call.oxyUserId, '', PHONE_VOICE_LIMITS),
     start: {
       conversationId: call.conversationId ?? call.id,
       agentId: call.agentId,

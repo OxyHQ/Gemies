@@ -62,7 +62,6 @@ export async function settleLiveKitCall(callId: string): Promise<void> {
 }
 
 export interface SpeakOptions {
-  readonly ownerRecognised?: boolean;
   /** Called once the call is over on the line, after the room is down. */
   readonly onEnded?: () => Promise<void>;
 }
@@ -77,10 +76,7 @@ export async function speakOnLine(
   options: SpeakOptions = {},
 ): Promise<void> {
   const deps = liveKitDeps();
-  const session = deps.voiceCall(call, {
-    audio: 'pcm16_24khz',
-    ...(options.ownerRecognised ? { ownerRecognised: true } : {}),
-  });
+  const session = deps.voiceCall(call, { audio: 'pcm16_24khz' });
   const voice = session.voice;
   let speaking: { itemId: string; since: number; sentMs: number } | null = null;
 

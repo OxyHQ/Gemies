@@ -162,7 +162,7 @@ async function handleInbound(input: InboundCallInput): Promise<InboundDecision> 
               : admitted.refusal,
         };
   }
-  const { call, ownerRecognised } = admitted;
+  const { call } = admitted;
   try {
     const link = await deps.connect({
       config,
@@ -173,7 +173,6 @@ async function handleInbound(input: InboundCallInput): Promise<InboundDecision> 
     });
     await link.waitForAnswer(ANSWER_WAIT_MS);
     await speakOnLine(call, link, {
-      ownerRecognised,
       onEnded: () => rooms.deleteRoom(roomName).catch(() => undefined),
     });
   } catch (error) {
