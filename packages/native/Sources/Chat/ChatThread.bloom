@@ -153,6 +153,10 @@ struct ChatBubble: View {
   private let prefs = Preferences.shared
 
   var body: some View {
+    if plain { ChatPlainTurn(row: row, handlers: handlers) } else { bubble() }
+  }
+
+  func bubble() -> some View {
     let words = chatActionWords(prefs.locale)
     let mine = row.role == "user"
     let name = bubbleAuthor(row, lead: leadName)
@@ -213,6 +217,88 @@ struct ChatBubble: View {
         Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
       )
     }
+  }
+}
+
+/// A turn of Alia's own thread, as ChatGPT's normal chat draws it: the person's words in a bubble on the right, the reply as plain text across the
+/// column with NO bubble, name or portrait (those are a gemie's: messaging), and under each reply its row of actions in icons. BloomUI's
+/// `AiChatUserMessage` and `AiChatAssistantMessage` are the two surfaces. The long press is the same whole menu as a bubble's.
+struct ChatPlainTurn: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let words = chatActionWords(prefs.locale)
+    let mine = row.role == "user"
+    ContextMenu(
+      VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
+        if !row.quotePreview.isEmpty {
+          Text("\(row.quoteSender): \(row.quotePreview)")
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lineLimit(2)
+        }
+        if mine {
+          if row.pictures.count > 0 { ImageMessage(row.pictures) }
+          if !row.text.isEmpty {
+            AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+          }
+        } else {
+          if !row.text.isEmpty {
+            AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
+          }
+          for card in row.media { ChatMediaCard(media: card, mine: false) }
+          if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
+        }
+      }
+        .frame(width: .full)
+        .padding(.horizontal, .lg)
+        .padding(.top, row.continues ? "xs" : "lg"),
+      Submenu(words.quick) {
+        Item("👍").onPress { handlers.onReact(row, "👍") }
+        Item("❤️").onPress { handlers.onReact(row, "❤️") }
+        Item("😂").onPress { handlers.onReact(row, "😂") }
+        Item("😮").onPress { handlers.onReact(row, "😮") }
+        Item("😢").onPress { handlers.onReact(row, "😢") }
+        Item("🙏").onPress { handlers.onReact(row, "🙏") }
+      },
+      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
+      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
+      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
+    )
+  }
+}
+
+/// The row of icons under a reply (ChatGPT's): copy and the "more". Like, dislike, read aloud and share are not here: the app has no vote route,
+/// no speech and no share link for a single message.
+struct ChatPlainActions: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.fileCopy))
+      .shape(.circle)
+      .style(.plain)
+      .tint(.neutral)
+      .label(words.copy)
+      .onPress { handlers.onCopy(row) }
+      Menu(Button(Icon(.more)).shape(.circle).style(.plain).tint(.neutral).label(words.more)) {
+        Submenu(words.quick) {
+          Item("👍").onPress { handlers.onReact(row, "👍") }
+          Item("❤️").onPress { handlers.onReact(row, "❤️") }
+          Item("😂").onPress { handlers.onReact(row, "😂") }
+          Item("😮").onPress { handlers.onReact(row, "😮") }
+          Item("😢").onPress { handlers.onReact(row, "😢") }
+          Item("🙏").onPress { handlers.onReact(row, "🙏") }
+        }
+        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+        Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
+      }
+    }
+    .padding(.top, .xs)
   }
 }
 
