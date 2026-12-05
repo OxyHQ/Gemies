@@ -377,3 +377,15 @@ test("an emoji left on a message is on it, and pressing it again takes it back")
   #expect(store.toggleReaction("a", "👍") == false)
   #expect(store.messages[0].reactions == ["🎉"])
 }
+
+test("plain words are plain text and anything Markdown draws is Markdown") {
+  #expect(hasMarkdown("Ya puedes probarlo.") == false)
+  #expect(hasMarkdown("¿Puedes revisar con Mira si la demo funciona sin conexión? 👍") == false)
+  #expect(hasMarkdown("Uses `cancel` in the cleanup") == true)
+  #expect(hasMarkdown("**Bold** move") == true)
+  #expect(hasMarkdown("One\ntwo") == true)
+  #expect(hasMarkdown("See https://gemies.ai") == true)
+  #expect(hasMarkdown("- first") == true)
+  #expect(hasMarkdown("2. second") == true)
+  #expect(hasMarkdown("") == false)
+}

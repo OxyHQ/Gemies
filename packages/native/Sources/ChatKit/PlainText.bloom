@@ -1,0 +1,33 @@
+// Whether a bubble's words need the Markdown view. Plain words are drawn as a `Text`, which takes the width its words need up to the bubble's
+// maximum (a short reply makes a short bubble); `Markdown` is a block that fills the width it is given, so a one-word reply in it was as wide as the
+// longest bubble. Bloom has no fraction-of-the-parent width yet (`.frame(maxWidth: "80%")` is B0502, claude/frame-fraction), so the maximum stays
+// a fixed one; what hugs is the content.
+
+/// True when `text` holds anything Markdown would draw differently: emphasis, code, headings, lists, quotes, tables, links, line breaks or HTML.
+public func hasMarkdown(_ text: String) -> Bool {
+  if text.contains("\n") || text.contains("://") { return true }
+  for mark in ["*", "_", "`", "~", "#", "[", "]", "|", "<", ">", "\\"] {
+    if text.contains(mark) { return true }
+  }
+  let lead = text.trimmed()
+  if lead.hasPrefix("- ") || lead.hasPrefix("+ ") { return true }
+  var digits = 0
+  for c in lead {
+    if c == "0" ||
+      c == "1" ||
+      c == "2" ||
+      c == "3" ||
+      c == "4" ||
+      c == "5" ||
+      c == "6" ||
+      c == "7" ||
+      c == "8" ||
+      c == "9" {
+      digits += 1
+    } else {
+      break
+    }
+  }
+  if digits > 0 && lead.dropFirst(digits).hasPrefix(". ") { return true }
+  return false
+}

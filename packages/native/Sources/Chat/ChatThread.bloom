@@ -240,7 +240,8 @@ struct ChatBubbleWords: View {
         if row.pictures.count > 0 { ImageMessage(row.pictures) }
         if !row.text.isEmpty { Text(row.text).font(.body) }
       } else if !row.text.isEmpty {
-        Markdown(row.text)
+        // Plain words hug their bubble; Markdown fills it (`hasMarkdown`, ChatKit).
+        if hasMarkdown(row.text) { Markdown(row.text) } else { Text(row.text).font(.body) }
       }
       for card in row.media { ChatMediaCard(media: card, mine: mine) }
     }
