@@ -13,6 +13,7 @@ import Settings
 import Shell
 
 let ACTIVITY_PAGE = 30
+let ACTIVITY_COLUMN = 640.0
 
 /// One page of the chosen filter into the store: the first replaces the list, a later one is added after it.
 func loadActivity(_ offset: Int) async {
@@ -205,26 +206,31 @@ struct ActivityBody: View {
       }
     } else {
       let filtering = !query.trimmed().isEmpty || filter != "all"
-      NotificationsFeed(
-        tabs: notificationTabs(text, unread),
-        active: filter,
-        rows: notificationRows(text, items, query),
-        empty: NotificationEmpty(
-          title: filtering ? text.noResults : text.emptyTitle,
-          subtitle: filtering ? text.emptyFilter : text.emptyMessage,
-        ),
-        paging: NotificationPaging(
-          state: paging,
-          label: paging == "retry" ? text.retry : text.older,
-          failed: text.loadFailed,
-        ),
-        refreshing: refreshing,
-        onTab: onTab,
-        onOpen: onOpen,
-        onDismiss: onDismiss,
-        onRefresh: onRefresh,
-        onMore: onMore,
-      )
+      HStack(alignment: .top, spacing: .none) {
+        Spacer()
+        NotificationsFeed(
+          tabs: notificationTabs(text, unread),
+          active: filter,
+          rows: notificationRows(text, items, query),
+          empty: NotificationEmpty(
+            title: filtering ? text.noResults : text.emptyTitle,
+            subtitle: filtering ? text.emptyFilter : text.emptyMessage,
+          ),
+          paging: NotificationPaging(
+            state: paging,
+            label: paging == "retry" ? text.retry : text.older,
+            failed: text.loadFailed,
+          ),
+          refreshing: refreshing,
+          onTab: onTab,
+          onOpen: onOpen,
+          onDismiss: onDismiss,
+          onRefresh: onRefresh,
+          onMore: onMore,
+        )
+        .frame(maxWidth: ACTIVITY_COLUMN)
+        Spacer()
+      }
     }
   }
 }
