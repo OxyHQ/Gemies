@@ -6,6 +6,12 @@ public struct ShellText {
   public let searchPlaceholder: String
   public let catalogue: String
   public let newChat: String
+  public let newItem: String
+  public let createLabel: String
+  public let createChat: String
+  public let createGemie: String
+  public let createGroup: String
+  public let createTeam: String
   public let connectors: String
   public let support: String
   public let privacy: String
@@ -29,6 +35,12 @@ public func shellText(_ locale: String) -> ShellText {
     searchPlaceholder: String(localized: "shell.menu.searchPlaceholder", locale: locale),
     catalogue: String(localized: "shell.menu.catalogue", locale: locale),
     newChat: String(localized: "shell.menu.newChat", locale: locale),
+    newItem: String(localized: "shell.menu.newItem", locale: locale),
+    createLabel: String(localized: "shell.menu.create", locale: locale),
+    createChat: String(localized: "shell.menu.create.chat", locale: locale),
+    createGemie: String(localized: "shell.menu.create.gemie", locale: locale),
+    createGroup: String(localized: "shell.menu.create.group", locale: locale),
+    createTeam: String(localized: "shell.menu.create.team", locale: locale),
     connectors: String(localized: "shell.menu.connectors", locale: locale),
     support: String(localized: "shell.menu.support", locale: locale),
     privacy: String(localized: "shell.menu.privacy", locale: locale),

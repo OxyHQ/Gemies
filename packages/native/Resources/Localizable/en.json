@@ -441,5 +441,11 @@
   "camera.shutter": "Take a photo",
   "voice.start": "Start voice mode",
   "voice.dictate": "Dictate",
-  "voice.soon": "Dictation and voice are not available in the app yet."
+  "voice.soon": "Dictation and voice are not available in the app yet.",
+  "shell.menu.newItem": "New",
+  "shell.menu.create": "Create",
+  "shell.menu.create.chat": "New chat",
+  "shell.menu.create.gemie": "Create a Gemie",
+  "shell.menu.create.group": "Group chat",
+  "shell.menu.create.team": "Build your team"
 }

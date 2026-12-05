@@ -14,6 +14,7 @@ import Settings
 import Shell
 import ShellKit
 
+let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 12.0
 let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
@@ -157,6 +158,17 @@ struct DrawerPanel: View {
         .placeholder(text.searchPlaceholder)
         .padding(.horizontal, .md)
       }
+      // The three buttons under the title, as Bloom's `ConversationSidebar` draws them in the React Native app: search, the catalogue and the
+      // lime "+" with its create menu. (`ConversationSidebar` is not a node of the Kotlin backend, so they are composed here:
+      // docs/native-migration.md.)
+      DrawerActions(
+        text: text,
+        onSearch: { menu.toggleSearch() },
+        onCatalogue: { go(Route.agents(id: none)) },
+        onNewChat: { newChat() },
+        onWeb: { web(GEMIES_WEB) },
+      )
+      .padding(.horizontal, .md)
       ScrollView {
         VStack(alignment: .leading, spacing: .xs) {
           if session.signedIn {
@@ -185,11 +197,6 @@ struct DrawerPanel: View {
               }
             }
           }
-          DrawerRow(
-            kind: "catalogue",
-            label: text.catalogue,
-            action: { go(Route.agents(id: none)) },
-          )
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
         }
       }
@@ -205,10 +212,15 @@ struct DrawerPanel: View {
         )
       }
       SidebarBottomToolbarControls(
-        createAction: Button(Icon(.add))
-          .style(.glass)
-          .tint(.accent)
-          .shape(.circle)
+        createAction: Button(
+          HStack(alignment: .center, spacing: .sm) {
+            Icon(.edit)
+            Text(text.newItem).weight(.medium)
+          },
+        )
+          .style(.solid)
+          .tint(.vivid)
+          .shape(.pill)
           .label(text.newChat)
           .onPress { newChat() },
         searchAction: Button(Icon(.search))
@@ -229,5 +241,50 @@ struct DrawerPanel: View {
     .padding(.top, insets.top + DRAWER_PAD)
     .padding(.bottom, insets.bottom + DRAWER_PAD)
     .frame(width: .full, height: .full)
+  }
+}
+
+/// Search, the catalogue and the lime "+" that opens the create menu: the sidebar's three buttons of the same height.
+struct DrawerActions: View {
+  let text: ShellText
+  let onSearch: () -> Void
+  let onCatalogue: () -> Void
+  let onNewChat: () -> Void
+  let onWeb: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.search))
+      .style(.glass)
+      .tint(.neutral)
+      .shape(.pill)
+      .size(.lg)
+      .label(text.search)
+      .grow()
+      .onPress { onSearch() }
+      Button(Icon(.store2))
+      .style(.glass)
+      .tint(.neutral)
+      .shape(.pill)
+      .size(.lg)
+      .label(text.catalogue)
+      .grow()
+      .onPress { onCatalogue() }
+      Menu(
+        Button(Icon(.add))
+          .style(.solid)
+          .tint(.vivid)
+          .shape(.pill)
+          .size(.lg)
+          .label(text.createLabel)
+          .frame(width: .full),
+      ) {
+        Item(text.createChat).icon(.sparkling).onPress { onNewChat() }
+        Item(text.createGemie).icon(.user).onPress { onWeb() }
+        Item(text.createGroup).icon(.group).onPress { onWeb() }
+        Item(text.createTeam).icon(.folder).onPress { onWeb() }
+      }
+      .grow()
+    }
   }
 }

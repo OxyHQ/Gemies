@@ -665,6 +665,15 @@ El compositor de Alia lleva a la derecha el micrófono (`onMicrophone`, el dicta
 Los chats de un gemie y de un grupo llevan el micrófono de la barra de mensajes; la llamada de un gemie es el botón del teléfono de la barra superior (S5) y un grupo no tiene voz (`GemieChatContent.tsx:902-908`). **Ninguno hace nada todavía**: tocarlos deja el aviso «El dictado y la voz aún no están disponibles en la app» sobre el compositor.
 Huecos: el dictado necesita el permiso del micrófono y la transcripción (`useDictation`, `/v1/audio`); la voz, la sala de llamada (S5). El glifo del botón de voz de RN (`VoiceModeIcon`, un altavoz con rayos) no está en el juego de Kotlin: uso el megáfono, el más cercano.
 
+### Cajón: los tres botones de arriba y el «New» de abajo (v54), y Bloom `17ccd35ae`
+
+Medido en el oráculo RN (`shots/oracle/rn-drawer-dark.png`, el cajón abierto en el emulador): bajo logo, «Gemies» y ✕ hay una fila de **tres botones de la misma altura** (≈113 px, 43 dp; 200 px de ancho cada uno y 22 px, 8 dp, entre ellos): buscar y catálogo en cristal oscuro, y «+» en lima (`#1dd406`) que abre el menú de crear
+(Chat nuevo «Habla con Alia», Crear un Gemie, Chat de grupo, Crear tu equipo); después «Connectors». **Abajo**: «Support, Privacy Policy, Terms of Service, Settings» y el pie `SidebarBottomToolbarControls` con **«New» en lima** (lápiz y texto, cápsula) a la izquierda y la cápsula buscar|cuenta a la derecha.
+Hecho: la fila superior (`DrawerActions`: búsqueda, catálogo y «+» con su `Menu`), «New» en lima en el pie (`createAction` del mismo `SidebarBottomToolbarControls`) y fuera mi fila «Gemies» del cuerpo del cajón (el catálogo es el botón de arriba). Lima = `.tint(.vivid)` (`#22da0a` medido frente a `#1dd206` del oráculo; `.action` y `.primary` salían magenta).
+**Hueco 77 (Bloom)**: `ConversationSidebar`, el componente que en RN dibuja esa fila, el listado y el pie, **no es un nodo del backend Kotlin** (`kotlin-compose: the ConversationSidebar node is not supported by this backend yet`; repro: `ConversationSidebar([Item(id: "a", title: "A")], $active, {})` en cualquier vista y `bloom build android --target native`), así que la fila está compuesta con `Button`/`Menu` de Bloom en `Drawer.bloom`
+(el aviso del dueño pedía «esos componentes»: hay que pedir el nodo). Las tres opciones de crear distintas de «Chat nuevo» abren `gemies.ai` en el navegador (no hay pantalla nativa de crear gemie, grupo ni equipo).
+Con Bloom `17ccd35ae` (contenido bajo la cámara): las burbujas pasan bajo la barra transparente y se ven desde la parte alta de la pantalla al hacer scroll (`v54-cutout-scroll.png`), pero **no pude medir y=0..172 con el recorte alto**: el emulador pone encima una banda del sistema de 192 px («No internet connection») que tapa justo esa zona; lo ha de ver el dueño en el Pixel.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
