@@ -38,6 +38,7 @@ const {
   callAuditEvents,
   callCountries,
   callRates,
+  callConsents,
   gemiePhoneHoldLots,
   gemiePhoneHolds,
   gemiePhoneLedger,
@@ -519,6 +520,61 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     expect((await approve(user, call.id)).body.error.code).toBe('provider_error');
     expect(await stored(call.id)).toMatchObject({ status: 'failed' });
     expect(await wallet()).toMatchObject({ held: 0, credits: FUNDED });
+  });
+});
+
+describe('a country that requires the number’s own opt-in', () => {
+  const US_NUMBER = '+16502530000';
+  const requireConsent = (required: boolean) =>
+    getDb()
+      .update(callCountries)
+      .set({ requiresOutboundConsent: required })
+      .where(eq(callCountries.country, 'US'));
+  const optIn = () =>
+    getDb()
+      .insert(callConsents)
+      .values({
+        destinationNumber: US_NUMBER,
+        agentId: AGENT,
+        ownerOxyUserId: 'owner',
+        source: 'inbound_call',
+        grantedAt: new Date(),
+        evidence: {
+          kind: 'inbound_call',
+          callId: 'call_x',
+          provider: 'twilio',
+          attestation: 'none',
+        },
+      });
+
+  it('refuses to propose a call without it, allows it with it, and refuses it again once revoked', async () => {
+    await requireConsent(true);
+    await getDb().delete(callConsents).where(eq(callConsents.destinationNumber, US_NUMBER));
+    try {
+      const user = person();
+      await verify(user);
+      await expect(propose(user, US_NUMBER)).rejects.toMatchObject({ code: 'consent_required' });
+      await optIn();
+      const call = await propose(user, US_NUMBER);
+      expect(call).toMatchObject({ status: 'proposed', toNumber: US_NUMBER });
+      // Revoked between the proposal and the person's approval: refused, and nothing is placed.
+      await getDb()
+        .update(callConsents)
+        .set({ revokedAt: new Date(), revokedReason: 'test' })
+        .where(eq(callConsents.destinationNumber, US_NUMBER));
+      expect((await approve(user, call.id)).body.error.code).toBe('consent_required');
+      expect(twilio.placed).toEqual([]);
+      expect(await wallet()).toMatchObject({ held: 0 });
+    } finally {
+      await requireConsent(false);
+      await getDb().delete(callConsents).where(eq(callConsents.destinationNumber, US_NUMBER));
+    }
+  });
+
+  it('asks nothing of Spain, where the flag is off', async () => {
+    const user = person();
+    await verify(user);
+    await expect(propose(user, mobile())).resolves.toMatchObject({ status: 'proposed' });
   });
 });
 

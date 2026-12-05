@@ -50,7 +50,7 @@ export interface SentCode {
 
 /** Send a code to a number. Refuses without a sender, past the limits, or for a number that is not one. */
 export async function sendCode(input: {
-  readonly purpose: 'trusted_number' | 'caller_check';
+  readonly purpose: 'trusted_number' | 'caller_check' | 'consent';
   readonly ownerOxyUserId: string;
   readonly agentId: string | null;
   readonly callId?: string;
@@ -97,7 +97,7 @@ export async function checkCode(
   challengeId: string,
   code: string,
   expect: {
-    readonly purpose: 'trusted_number' | 'caller_check';
+    readonly purpose: 'trusted_number' | 'caller_check' | 'consent';
     readonly ownerOxyUserId: string;
     readonly callId?: string;
   },

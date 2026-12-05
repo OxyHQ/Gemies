@@ -26,6 +26,7 @@ import type { Attestation } from '../../domain/phone-access.js';
 import { attachAgentIdentity } from '../agent-identity.js';
 import { log } from '../logger.js';
 import { auditCall } from './audit.js';
+import { grantInboundCallConsent } from './consent.js';
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { countryGate } from './gate.js';
@@ -170,6 +171,8 @@ export async function admitInbound(input: {
     { callId: call.id, provider: input.provider, callerIdMatchesOwner: callerIdHint },
     'An inbound phone call was admitted',
   );
+  // They called first: that is their opt-in to a call back from this gemie (`consent.ts`).
+  await grantInboundCallConsent(call);
   await auditCall(call, 'provider', 'call.placed', {
     detail: `inbound:${input.provider}${callerIdHint ? ':caller_id_matches_owner' : ''}`,
   });

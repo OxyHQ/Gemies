@@ -1,5 +1,15 @@
 # @gemies/sdk
 
+## 10.20.0
+
+### Consent to be called
+
+`@gemies/sdk/calls` gains the `consent_required` error code and `CallConsent`. Where a country needs it
+(the United States, for an AI voice), a gemie only calls a number that agreed to hear from that gemie:
+the recipient opts in by calling the gemie first or by confirming in the signed-in app
+(`POST /calls/consents/:gemieId/confirm`, or with a texted code), and withdraws it at once, in the
+app (`DELETE /calls/consents/:id`) or by saying so on a call.
+
 ## 10.19.0
 
 ### Who may call a gemie, and what they may hear

@@ -18,6 +18,14 @@ import {
 } from '../lib/calls/caller-id.js';
 import { callToWire } from '../lib/calls/events.js';
 import { approvePhoneCall } from '../lib/calls/phone-channel.js';
+import {
+  confirmConsentCode,
+  confirmConsentWithCallerId,
+  consentsOfOwner,
+  consentsOfPerson,
+  revokeConsent,
+  startConsentCode,
+} from '../lib/calls/consent.js';
 import { ownsGemie } from '../lib/calls/ownership.js';
 import { setPolicy } from '../lib/calls/phone-policy.js';
 import {
@@ -73,6 +81,7 @@ const STATUS_OF_CODE: Readonly<Record<CallErrorCode, number>> = {
   phone_credit_required: 402,
   phone_spend_cap_reached: 402,
   emergency_number_not_supported: 422,
+  consent_required: 403,
 };
 
 function ownerRoute(
@@ -238,6 +247,81 @@ const numberBody = z.object({ phoneNumber: z.string().min(1).max(32) }).strict()
 const confirmBody = z
   .object({ challengeId: z.string().min(1).max(128), code: z.string().min(1).max(12) })
   .strict();
+
+/* ------------------------------- consent to be called ------------------------------- */
+
+const consentWire = (row: Awaited<ReturnType<typeof consentsOfOwner>>[number]) => ({
+  id: row.id,
+  destinationNumber: row.destinationNumber,
+  gemieId: row.agentId,
+  source: row.source,
+  grantedAt: row.grantedAt.toISOString(),
+  revokedAt: row.revokedAt?.toISOString() ?? null,
+  revokedReason: row.revokedReason,
+});
+
+/** The consents given to the owner's gemies. Read-only: the owner cannot grant one. */
+router.get(
+  '/consents',
+  ownerRoute(async (owner, req, res) => {
+    const gemie = typeof req.query.gemieId === 'string' ? req.query.gemieId : undefined;
+    if (gemie) await ownsGemieOrThrow(owner, gemie);
+    res.json({ consents: (await consentsOfOwner(owner, gemie)).map(consentWire) });
+  }),
+);
+
+/** The consents given by the number the person verified as theirs. */
+router.get(
+  '/consents/mine',
+  ownerRoute(async (owner, _req, res) => {
+    res.json({ consents: (await consentsOfPerson(owner)).map(consentWire) });
+  }),
+);
+
+/**
+ * "Yes, this gemie may call me", for the number the person verified as theirs. It takes no number: it
+ * is the signed-in person's own, or it is nobody's.
+ */
+router.post(
+  '/consents/:gemieId/confirm',
+  ownerRoute(async (owner, req, res) => {
+    if (Object.keys(req.body ?? {}).length > 0)
+      throw new CallRefusal('invalid_request', 'Send nothing: the number is the one you verified.');
+    res
+      .status(201)
+      .json({ consent: consentWire(await confirmConsentWithCallerId(owner, gemieOf(req))) });
+  }),
+);
+
+/** The same, for a number the person proves with a code texted to it. */
+router.post(
+  '/consents/:gemieId/code',
+  ownerRoute(async (owner, req, res) => {
+    const body = numberBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { phoneNumber }');
+    res.status(201).json(await startConsentCode(owner, gemieOf(req), body.data.phoneNumber));
+  }),
+);
+
+router.post(
+  '/consents/:gemieId/code/confirm',
+  ownerRoute(async (owner, req, res) => {
+    const body = confirmBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { challengeId, code }');
+    res.status(201).json({
+      consent: consentWire(await confirmConsentCode(owner, body.data.challengeId, body.data.code)),
+    });
+  }),
+);
+
+/** Withdraw a consent, at once: the recipient, or the owner of the gemie. */
+router.delete(
+  '/consents/:consentId',
+  ownerRoute(async (owner, req, res) => {
+    await revokeConsent(owner, String(req.params.consentId));
+    res.status(204).end();
+  }),
+);
 
 /** Adding a trusted number: a code is texted to it, and entered here. */
 router.post(
