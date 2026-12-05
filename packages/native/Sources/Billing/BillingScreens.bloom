@@ -225,7 +225,7 @@ public struct SubscribeScreen: View {
       .frame(width: .full)
     }
     .title(text.title)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task(id: session.signedIn) { await loadBilling() }
   }
 }

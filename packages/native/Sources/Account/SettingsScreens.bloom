@@ -62,7 +62,7 @@ public struct SettingsIndexScreen: View {
         Search($query).collapsible().size(.lg).placeholder(text.search),
       ),
     )
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
   }
 }
 
@@ -110,6 +110,6 @@ public struct SettingsPageScreen: View {
       }
     }
     .title(title)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
   }
 }

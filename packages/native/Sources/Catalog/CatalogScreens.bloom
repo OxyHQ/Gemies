@@ -376,7 +376,7 @@ public struct CatalogueScreen: View {
           .placeholder(text.search),
       ),
     )
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task { await loadCatalogue() }
   }
 }
@@ -442,7 +442,7 @@ public struct AgentDetailScreen: View {
       }
     }
     .title(agent.flatMap { a in agentName(a) } ?? text.detailTitle)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task { await load() }
   }
 }

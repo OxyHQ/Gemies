@@ -99,7 +99,7 @@ struct AliaContent: View {
       // The web's home without a session is its welcome, with no composer under it.
       WelcomeHome()
       .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
-      .scrollEdge(.none)
+      .scrollEdge(.soft)
     } else {
       greeting()
       .bottomToolbar(

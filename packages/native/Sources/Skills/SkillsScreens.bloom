@@ -202,7 +202,7 @@ public struct SkillsScreen: View {
             .onPress { onImport() },
         ),
     )
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task(id: session.signedIn) { await loadSkills() }
   }
 }
@@ -271,7 +271,7 @@ public struct SkillDetailScreen: View {
       }
     }
     .title(detail.flatMap { d in skillName(d.skill) } ?? text.detailTitle)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task(id: session.signedIn) {
       await load()
       await loadSkills()
@@ -422,6 +422,6 @@ public struct SkillImportScreen: View {
       .frame(width: .full)
     }
     .title(text.importTitle)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
   }
 }

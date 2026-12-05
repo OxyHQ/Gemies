@@ -167,7 +167,7 @@ public struct ActivityScreen: View {
           ),
         ),
     )
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task(id: session.accountId ?? "") { await startActivity() }
     // No gemie's chat is in front: the menu marks none.
     .onScreenFocus { MenuState.shared.focusGemie("") }

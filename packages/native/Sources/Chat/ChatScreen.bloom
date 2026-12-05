@@ -228,7 +228,7 @@ public struct SharedScreen: View {
       onSignIn: {},
     )
     .title(text.sharedTitle)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .task { await load() }
   }
 }
