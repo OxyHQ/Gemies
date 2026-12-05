@@ -276,6 +276,7 @@
   "chat.replyToMessage": "Reply to message",
   "chat.moreActions": "More message actions",
   "chat.turnActions": "Message actions",
+  "chat.selectMessage": "Select message",
   "chat.reply": "Reply",
   "chat.more": "More",
   "chat.copy": "Copy",

@@ -291,7 +291,7 @@ struct ChatBody: View {
         detailLabel: lead.flatMap { g in agentName(g) } ?? "",
         onDetail: detail(),
         tail: tail,
-        leadName: lead.flatMap { g in agentName(g) } ?? "",
+        leadName: plain ? "Alia" : (lead.flatMap { g in agentName(g) } ?? ""),
         leadAgent: lead,
         members: members,
         plain: plain,
