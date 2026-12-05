@@ -29,8 +29,6 @@ public struct ThreadBubble: View {
   let continues: Bool
   /// The author's name sits directly above this reply and gives it its top spacing.
   let followsAuthor: Bool
-  /// 80% of the reading column (the thread measures it: Bloom's frame has no fraction of the parent on Kotlin).
-  let maxBubbleWidth: Double
   let selecting: Bool
   /// The input is a finger (the app on a phone, the web with a coarse pointer): the actions are one 44px "more", always drawn. With a fine
   /// pointer they are `ThreadActionIcons`, drawn while the row is hovered or holds the keyboard's focus (`ChatBubble.tsx`: `shown`).
@@ -55,7 +53,7 @@ public struct ThreadBubble: View {
       onHover: { over in hovered = over },
       inner: ThreadBubbleRow(
         hovered: hovered,
-        mine: mine, plain: plain, continues: continues, followsAuthor: followsAuthor, maxBubbleWidth: maxBubbleWidth,
+        mine: mine, plain: plain, continues: continues, followsAuthor: followsAuthor,
         selecting: selecting, touch: touch, highlighted: highlighted, quoteSender: quoteSender, quotePreview: quotePreview,
         reactions: reactions, content: content, actions: actions, selectionControl: selectionControl,
         onPressQuote: onPressQuote, onPressBubble: onPressBubble,
@@ -76,8 +74,6 @@ struct ThreadBubbleRow: View {
   let continues: Bool
   /// The author's name sits directly above this reply and gives it its top spacing.
   let followsAuthor: Bool
-  /// 80% of the reading column (the thread measures it: Bloom's frame has no fraction of the parent on Kotlin).
-  let maxBubbleWidth: Double
   let selecting: Bool
   /// The input is a finger (the app on a phone, the web with a coarse pointer): the actions are one 44px "more", always drawn. With a fine
   /// pointer they are `ThreadActionIcons`, drawn while the row is hovered or holds the keyboard's focus (`ChatBubble.tsx`: `shown`).
@@ -107,13 +103,13 @@ struct ThreadBubbleRow: View {
               mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
               content: content, onPressQuote: onPressQuote,
             )
-            .frame(maxWidth: maxBubbleWidth).onPress { onPressBubble() }
+            .frame(maxWidth: "4/5").onPress { onPressBubble() }
           } else {
             ThreadSurface(
               mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
               content: content, onPressQuote: onPressQuote,
             )
-            .frame(maxWidth: maxBubbleWidth).onPress { onPressBubble() }
+            .frame(maxWidth: "4/5").onPress { onPressBubble() }
             if !selecting { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
             Spacer()
           }

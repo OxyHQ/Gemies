@@ -137,7 +137,9 @@ public struct ConversationMenu: View {
 
   var body: some View {
     let words = conversationWords(prefs.locale)
-    Menu(Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).label(words.more)) {
+    Menu(
+      Button(Icon(.moreVertical)).shape(.circle).style(.subtle).tint(.neutral).label(words.more),
+    ) {
       Item(words.share).icon(.share).onPress { share(words) }
       Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
       Item(words.export).icon(.fileCopy).onPress { export(words) }

@@ -7,6 +7,9 @@
 /// overrides (`shape`, `eyes`, `eyewear`, `accessory`) stay on the wire, because the native app cannot draw them.
 public struct ApiCharacter: Codable, Equatable {
   public let preset: String?
+  /// The accessory and the body colour a gemie's look may carry (the runtime paints them over the preset's own).
+  public let accessory: String?
+  public let bodyColor: String?
 }
 
 /// A gemie as `GET /agents` lists it (the public catalogue) and `GET /agents/:id` describes it.

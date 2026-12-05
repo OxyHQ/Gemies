@@ -4,6 +4,16 @@
 import Api
 import ChatKit
 
+/// The colour each gemie of Codex's demo is painted in (`fixtures/routes/__fixtures/sidebar.tsx`: `portraits`).
+func exampleColor(_ preset: String) -> String {
+  if preset == "blue_beret" { return "violet" }
+  if preset == "purple_heart" { return "pink" }
+  if preset == "gus" { return "sky" }
+  if preset == "alfred" { return "amber" }
+  if preset == "lime_frog" { return "sage" }
+  return "coral"
+}
+
 func exampleAgent(
   _ id: String,
   _ name: String,
@@ -13,7 +23,7 @@ func exampleAgent(
   _ preset: String,
 ) -> ApiAgent {
   let look = preset.isEmpty ? "{}" : "{\"preset\":\"\(preset)\"}"
-  let text = "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"handle\":\"\(name.lowercased())\",\"character\":\(look),\"tagline\":\"\(tagline)\",\"description\":\"\(tagline).\",\"category\":\"\(category)\",\"authorName\":\"Example\",\"usageCount\":12,\"createdAt\":\"\(created)\"}"
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"handle\":\"\(name.lowercased())\",\"color\":\"\(exampleColor(preset))\",\"character\":\(look),\"tagline\":\"\(tagline)\",\"description\":\"\(tagline).\",\"category\":\"\(category)\",\"authorName\":\"Example\",\"usageCount\":12,\"createdAt\":\"\(created)\"}"
   do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("example") }
 }
 

@@ -1,17 +1,97 @@
 import Api
 import CatalogKit
 
-/// A gemie's picture: the portrait of the preset its character names (`AgentAvatar`), else its initial. The
-/// portrait is Bloom's own drawing and has no size of its own on Kotlin (64 points), so it sits in a box of `size`.
+/// A gemie as the avatars draw it: the flat fields of its look (`AvatarGroup` reads `preset`, `color`, `bodyColor` and `accessory`).
+public struct GemieFace: Identifiable {
+  public var id: String
+  public var name: String
+  public var preset: String
+  public var color: String? = none
+  public var bodyColor: String? = none
+  public var accessory: String? = none
+}
+
+public func gemieFace(_ agent: ApiAgent) -> GemieFace {
+  GemieFace(
+    id: agent.id,
+    name: agentName(agent),
+    preset: agent.character?.preset ?? "blue_beret",
+    color: agent.color,
+    bodyColor: agent.character?.bodyColor,
+    accessory: agent.character?.accessory,
+  )
+}
+
+private let markSizes = defineTokens({ avatarSize: { row: 36, header: 80 } })
+
+/// A gemie's picture: the character its look names, in its colour and accessory, alive (`AgentAvatar`: it idles, it plays a clip when `working` or `reaction`
+/// change and, `interactive`, when it is pressed), else its initial. The portrait has no size of its own on Kotlin, so it sits in a box of `size`.
 public struct GemieMark: View {
   public let agent: ApiAgent
   public let size: Double
+  /// A change of either plays that clip once: `working` (at the computer) and `reaction` (a gesture).
+  public var working: Int = 0
+  public var reaction: Int = 0
+  /// A press on the portrait plays a reaction (a mark that is not itself a button).
+  public var interactive: Bool = false
 
   public var body: some View {
     if let preset = agent.character?.preset {
-      AgentAvatar({ preset: preset }).label(agentName(agent)).frame(width: size, height: size)
+      AgentAvatar(
+        {
+          preset: preset,
+          color: agent.color,
+          bodyColor: agent.character?.bodyColor,
+          accessory: agent.character?.accessory,
+        },
+        { reactionKey: reaction, workingKey: working },
+      )
+      .label(agentName(agent))
+      .frame(width: size, height: size)
     } else {
       Avatar("", { name: agentName(agent) }).frame(width: size, height: size).corner(.full)
     }
+  }
+}
+
+/// A group's picture in a row (`SidebarGroupAvatar`): its gemies in one avatar slot, a diagonal, a triangle or a square by how many (`AvatarGroup`, `conversation`).
+public struct GemieGroupRow: View {
+  public let members: [ApiAgent]
+
+  public var body: some View {
+    AvatarGroup(faces()).layout(.conversation).size(markSizes.avatarSize.row).label(groupLabel())
+  }
+
+  func faces() -> [GemieFace] {
+    var out: [GemieFace] = []
+    for member in members { out.append(gemieFace(member)) }
+    return out
+  }
+
+  func groupLabel() -> String {
+    var names: [String] = []
+    for member in members { names.append(agentName(member)) }
+    return names.joined(separator: ", ")
+  }
+}
+
+/// A group's picture in the header of its chat (`GemieParticipantsVisual`): the same component, at 80.
+public struct GemieGroupHeader: View {
+  public let members: [ApiAgent]
+
+  public var body: some View {
+    AvatarGroup(faces()).layout(.conversation).size(markSizes.avatarSize.header).label(groupLabel())
+  }
+
+  func faces() -> [GemieFace] {
+    var out: [GemieFace] = []
+    for member in members { out.append(gemieFace(member)) }
+    return out
+  }
+
+  func groupLabel() -> String {
+    var names: [String] = []
+    for member in members { names.append(agentName(member)) }
+    return names.joined(separator: ", ")
   }
 }

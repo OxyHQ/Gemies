@@ -21,9 +21,6 @@ let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 12.0
 let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
-let DRAWER_GROUP_MARK = 20.0
-let DRAWER_GROUP_X: [Double] = [-7.0, 7.0, 0.0]
-let DRAWER_GROUP_Y: [Double] = [-7.0, -7.0, 8.0]
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
@@ -123,18 +120,19 @@ struct DrawerAvatar: View {
   }
 }
 
-/// A group's portrait (`SidebarGroupAvatar`): its first three members in a small cluster, in the one avatar slot.
+/// The first three of the demo's gemies: the group "Producto y diseño" (a triangle).
+func previewGroupFirstThree() -> [ApiAgent] {
+  var out: [ApiAgent] = []
+  for agent in previewMine() { if out.count < 3 { out.append(agent) } }
+  return out
+}
+
+/// A group's portrait: `AvatarGroup` in the conversation layout, in the one avatar slot.
 struct DrawerGroupMark: View {
   let members: [ApiAgent]
 
   var body: some View {
-    ZStack {
-      for i in 0..<min(members.count, 3) {
-        GemieMark(agent: members[i], size: DRAWER_GROUP_MARK)
-        .offset(x: DRAWER_GROUP_X[i], y: DRAWER_GROUP_Y[i])
-      }
-    }
-    .frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
+    GemieGroupRow(members: members)
   }
 }
 
@@ -475,7 +473,7 @@ struct DrawerPanel: View {
                 hasActions: true,
                 activity: "",
                 unread: 0,
-                avatar: { DrawerGroupMark(members: previewMine()) },
+                avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
                 actions: {
                   DrawerRowActions(
                     text: text,
