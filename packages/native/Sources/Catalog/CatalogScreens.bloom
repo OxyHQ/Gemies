@@ -88,9 +88,9 @@ public struct GemiesScreen: View {
 struct GemiesContent: View {
   let onCatalogue: () -> Void
   @State private var draft: String = ""
+  @State private var reply: ChatReply? = none
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
-  @State private var askOpen: Bool = false
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
   private let chat = ChatStore.gemie
@@ -105,7 +105,9 @@ struct GemiesContent: View {
     let words = draft
     draft = ""
     notice = none
-    running = Task.run { _ in await startTurn(chat, words, agent: gemie) }
+    let target = reply
+    reply = none
+    running = Task.run { _ in await startTurn(chat, words, agent: gemie, reply: target) }
   }
 
   func retry(_ gemie: String) { running = Task.run { _ in await retryTurn(chat, agent: gemie) } }
@@ -122,7 +124,6 @@ struct GemiesContent: View {
         title: agentName(gemie),
         secondLabel: text.catalogue,
         onSecond: onCatalogue,
-        onAsk: { askOpen = true },
         tail: chatTail(
           chat,
           prefs.locale,
@@ -133,8 +134,9 @@ struct GemiesContent: View {
         leadName: agentName(gemie),
         leadAgent: gemie,
         members: [gemie],
+        onReply: { target in reply = target },
       )
-      .bottomToolbar {
+      .bottomToolbar(
         ChatComposerBar(
           draft: $draft,
           notice: notice,
@@ -142,10 +144,12 @@ struct GemiesContent: View {
           busy: chat.busy,
           onSend: { send(gemie.id) },
           onStop: { running?.cancel() },
-        )
-      }
+          reply: reply,
+          onClearReply: { reply = none },
+        ),
+        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+      )
       .replacesBottomBar(false)
-      .sheet(askOpen) { BottomSheet(AliaScreen()) }
     } else {
       // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
       AliaScreen()

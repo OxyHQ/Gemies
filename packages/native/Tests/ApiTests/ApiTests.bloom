@@ -144,6 +144,24 @@ test("a turn's body is one user message, streamed, in bubbles, with the conversa
   #expect(bare["conversationId"] == none)
   #expect(bare["agentId"] == none)
   #expect(bare["model"] == none)
+  #expect(bare["replyTo"] == none)
+}
+
+test("a turn that replies to a bubble names its message and which bubble of it") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: "c1",
+      agentId: none,
+      messageId: "m3",
+      text: "Yes",
+      turnId: "t3",
+      model: none,
+      replyMessageId: "m1",
+      replySegment: 2,
+    ),
+  )
+  #expect(body["replyTo"]?["messageId"]?.string == "m1")
+  #expect(body["replyTo"]?["segmentIndex"]?.int == 2)
 }
 
 test("a refused turn has the API's code, else what the status says") {

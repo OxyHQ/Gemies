@@ -459,6 +459,38 @@ Toolchain de Bloom `14f8e65d8` (los tres arreglos y `SuggestionStack` ya están:
 - Los nodos `AiChatUserMessage`/`AiChatAssistantMessage` aún no existen en Bloom.
 - Pixel: instalado (`/tmp/Gemies-release-v31.apk`), pero el dueño lo estaba usando (Instagram en primer plano) y no lo he tocado; capturas en el emulador.
 
+### Hilo 1:1 (S3) y método del oráculo RN
+
+**S3**: seleccionar, responder, copiar. El «⋯» junto a cada burbuja es un `Menu` de Bloom (Responder, Copiar, Seleccionar); pulsación larga también selecciona; con selección abierta cada burbuja lleva un círculo (la marca de `checkboxCircleFill` o un aro vacío) y un toque alterna;
+la barra superior pasa a «N seleccionados» con cerrar y copiar (`Pasteboard.general.setString`). Responder deja la cita sobre el compositor (`ChatReplyBar`), el turno envía `replyTo: {messageId, segmentIndex}` (como `use-conversation-stream.ts`) y la burbuja enviada lleva la cita
+(`ChatMessage.quote`). Todo lo puro está en `ChatKit` (`toggled`, `selectedText`, `stillSelected`, `replyTo`, `ChatStore.begin(reply:)`) con 8 pruebas, más una de `turnBody` con `replyTo`. **No verificado contra la API real** (sin cuenta): el id de la burbuja es el del mensaje que la app conoce; los mensajes recién enviados llevan
+un id local que el servidor podría no resolver.
+
+**Oráculo RN** (el dueño: la pantalla de Codex es la app RN, no una aproximación mía): `ai.gemies.app.dev.aliapreview` (app RN con fixtures, `fixtures/android/local-preview`) en un emulador propio (`gemies-oracle`, puerto 5572; mi app va en el mismo, con `ai.gemies.app.nativedev`),
+rutas `gemies://__fixtures/demo-24`, `__fixtures/new-chat`… Las capturas están en `shots/oracle/rn-*.png` y las mías en `my-*.png`; `/tmp/diff.mjs` (con `png.mjs` del harness de Bloom) compara por franjas y escribe el lado a lado. **El APK de fixtures es de las 13:31 del 2026-12-04**; el de `localPreview` (21:19) es la app sin fixtures.
+
+Qué dice el oráculo y qué se hizo:
+
+| Pantalla | Oráculo | Mía | Diferencia (franjas: barra / contenido / compositor) | Falta |
+|---|---|---|---|---|
+| Portada de Alia con sesión | `rn-04-newchat.png` | `my-01-alia.png` | 97 % / 68 % / 67 % (casi todo es el fondo: ver abajo) | fondo ambiental (olas y velo de color), compositor con «+» dentro, micrófono y voz; la tarjeta del mazo con `renderDetail` |
+| Chat 1:1 | `rn-03-chat.png` | `my-02-chat.png` | 91 % / 96 % / 62 % | las respuestas de Alia son texto sin burbuja (hecho para el hilo de Alia con `plain`, falta verlo con datos), pasos de herramientas y fuentes (S4), «⋯» de la barra con las acciones de la conversación |
+| Grupo | (sin fixture de grupo) | `my-03-group.png` | — | oráculo de grupo |
+| Cajón, Ajustes, Activity | `rn-05-sidebar.png` (cargó la ruta de pruebas) | — | sin medir | capturar con las rutas `__fixtures/general`, `memory`, `devices`, `personalization` |
+
+Los porcentajes cuentan un píxel como distinto si algún canal difiere más de 24/255, y el fondo de la app RN es más claro que el liso mío (`#eaffe1` arriba frente a `#d7f8c6`: es `AmbientField`), así que un 60-70 % es solo eso hasta que llegue el nodo.
+
+Hecho con el oráculo delante: la barra superior es **transparente** (`.topToolbarPlacement(.overlay)` + `.scrollEdge(.auto)`: las líneas pasan por detrás con el borde de scroll de Bloom), el compositor es `.bottomToolbar(…, { placement: "overlay", scrollEdge: "auto", keyboard: "follow" })`
+(las líneas pasan por detrás del compositor y del área segura inferior), se quitó «Ask Alia» (`AliaNativeControl` y la hoja), el placeholder es «Ask me»/«Pregúntame» y el título de la barra desaparece en el chat y la portada, como en RN.
+**El selector de potencia ya no está fuera del compositor** (en RN va dentro, en `modeControl`): no se dibuja hasta que el `Composer` de Bloom tenga el hueco (la rama `claude/chat-nodes` lo está añadiendo con `leading`, `modeControl`, `trailing`); `Preferences.power` y el envío de `model` siguen.
+
+Huecos nuevos de Bloom (con su repro mínima):
+- **63** `Checkbox` no es un nodo del backend Kotlin: `kotlin-compose: the Checkbox node is not supported by this backend yet` (`HStack { Checkbox(Binding(get: a, set: { _ in })) }`).
+- **64** `.underlay(View)` no compila en Kotlin: `Unresolved reference 'bloomUnderlay'` (`Text("x").underlay(Text("y"))`); el gancho del fondo (`Shell/AppBackground.bloom`) espera a esto y al nodo del campo ambiental.
+- **65** `ContextMenu(content, Item(...))` no está soportado: `the ContextMenu node is not supported by this backend yet` (por eso el «⋯» es un `Menu` con disparador visible, no un menú de pulsación larga).
+- **66** Glifos que `bloom check` acepta y Kotlin no resuelve: `Icon(.fileCopy)`, `Icon(.checkboxBlankCircle)` (`Unresolved reference 'fileCopy'`); el icono `.reply` de Android se dibuja como un aro.
+- **67** Falta en el `Composer` Kotlin: «+» (`leading`), `modeControl` (selector de potencia), micrófono y voz dentro de la píldora, y el estado expandido con foco (`expandOnFocus` no abre la tarjeta de cristal con «Ask me» arriba y la fila de controles abajo).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

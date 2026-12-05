@@ -21,6 +21,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var exchangeWith: [String] = []
   public var exchangeCount: Int = 0
   public var exchangeId: String? = none
+  /// What a reply quotes ("Craft: I will take the checklist…"), for a message sent as a reply.
+  public var quote: String? = none
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -39,6 +41,11 @@ public struct ChatRow: Equatable, Identifiable {
   public var members: [String] = []
   public var count: Int = 0
   public var link: String? = none
+  /// A bubble's message, and which bubble of it this is (what a reply to it points at).
+  public var messageId: String = ""
+  public var segment: Int = 0
+  /// The quote over the first bubble of a message that replied to another.
+  public var quote: String? = none
 }
 
 /// What the thread is showing; never "loading" for ever and never invented.

@@ -29,6 +29,8 @@ public struct ChatScreen: View {
   @State private var exchange: Bool = false
   /// The members of a group conversation (those of the person's gemies the conversation names), for its header.
   @State private var members: [ApiAgent] = []
+  /// The bubble the next message replies to.
+  @State private var reply: ChatReply? = none
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -69,7 +71,9 @@ public struct ChatScreen: View {
     draft = ""
     notice = none
     let gemie = agent
-    running = Task.run { _ in await startTurn(store, words, agent: gemie) }
+    let target = reply
+    reply = none
+    running = Task.run { _ in await startTurn(store, words, agent: gemie, reply: target) }
   }
 
   func retry() {
@@ -91,9 +95,10 @@ public struct ChatScreen: View {
           title: members.isEmpty ? text.title : groupTitle(members),
           members: members,
           onOpen: onOpen,
+          onReply: { target in reply = target },
           onSignIn: { Task { await session.signIn() } },
         )
-        .bottomToolbar {
+        .bottomToolbar(
           ChatComposerBar(
             draft: $draft,
             notice: notice,
@@ -101,8 +106,11 @@ public struct ChatScreen: View {
             busy: store.busy,
             onSend: { send() },
             onStop: { running?.cancel() },
-          )
-        }
+            reply: reply,
+            onClearReply: { reply = none },
+          ),
+          { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+        )
         .replacesBottomBar(false)
       }
     }
@@ -221,6 +229,7 @@ struct ChatBody: View {
   var title: String = ""
   var members: [ApiAgent] = []
   var onOpen: ((String) -> Void)? = none
+  var onReply: ((ChatReply) -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
 
@@ -232,6 +241,7 @@ struct ChatBody: View {
         tail: tail,
         members: members,
         onOpen: onOpen,
+        onReply: onReply,
       )
     } else {
       ScrollView {
@@ -323,7 +333,10 @@ func attachText(_ locale: String) -> AttachWords {
 /// The composer of every conversation, with the line that says why nothing was sent over it. Bloom's `Composer` in its
 /// pill layout, which opens a second row while it has focus; the send button is a stop while a turn runs. Above it,
 /// the SDK's power control (`ComposerPowerControl`): how much power the next message asks for, kept on the device.
-/// The "+" menu, the microphone and the voice button of the Codex composer are not drawn: nothing behind them yet.
+/// The power selector ("High ⌄") belongs INSIDE the composer, in the `modeControl` slot of Bloom's `Composer`, as Codex draws it
+/// (`ConversationInput.tsx`): the Kotlin `Composer` has no such slot yet (branch `claude/chat-nodes`), so it is not drawn until it does
+/// (`powerLabels`/`powerIndex`/`powerTitle` and `Preferences.power` stay, ready for it). The "+" menu is beside the field for the
+/// same reason (its slot is `leading`), and the microphone and the voice button have nothing behind them yet.
 public struct ChatComposerBar: View {
   @Binding var draft: String
   let notice: String?
@@ -331,6 +344,9 @@ public struct ChatComposerBar: View {
   let busy: Bool
   let onSend: () -> Void
   let onStop: () -> Void
+  /// The bubble the next message replies to (its quote shows over the composer) and what drops it.
+  var reply: ChatReply? = none
+  var onClearReply: (() -> Void)? = none
   /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
   @State private var attached: String? = none
   private let prefs = Preferences.shared
@@ -344,17 +360,7 @@ public struct ChatComposerBar: View {
         .padding(.horizontal, .md)
         .frame(maxWidth: CHAT_COLUMN)
       }
-      HStack(alignment: .center, spacing: .none) {
-        ComposerPowerControl(
-          labels: powerLabels(prefs.locale),
-          selected: powerIndex(prefs.power),
-          title: powerTitle(prefs.locale),
-          onSelect: { index in prefs.setPower(powerLevels[index]) },
-        )
-        Spacer()
-      }
-      .padding(.horizontal, .lg)
-      .frame(maxWidth: CHAT_COLUMN)
+      if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
       HStack(alignment: .bottom, spacing: .xs) {
         AddMenu(onPick: { attached = attachText(prefs.locale).soon })
         Composer(
@@ -415,4 +421,34 @@ func agentNames(_ agents: [ApiAgent]) -> [String] {
   var names: [String] = []
   for agent in agents { names.append(agentName(agent)) }
   return names
+}
+
+/// The quote over the composer while a reply is open: who it answers, what it said (one line) and the button that drops it.
+struct ChatReplyBar: View {
+  let reply: ChatReply
+  let onClear: (() -> Void)?
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let words = chatActionWords(prefs.locale)
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.reply).size(.sm).foreground(.muted)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(words.replying.replacingOccurrences(of: "%{name}", with: reply.author))
+        .font(.sm)
+        .weight(.semibold)
+        .lineLimit(1)
+        Text(reply.text).font(.sm).foregroundStyle(.muted).lineLimit(1)
+      }
+      .grow()
+      Button(Icon(.close).size(.sm))
+      .style(.plain)
+      .tint(.neutral)
+      .size(.sm)
+      .label(words.cancel)
+      .onPress { onClear?.() }
+    }
+    .padding(.horizontal, .lg)
+    .frame(maxWidth: CHAT_COLUMN)
+  }
 }

@@ -140,3 +140,58 @@ test("only a message that opened a conversation has a link row under it") {
   #expect(row?.count == 2)
   #expect(row?.members.count == 1)
 }
+
+func bubble(_ id: String, _ text: String, message: String = "m", segment: Int = 0) -> ChatRow {
+  ChatRow(
+    id: id,
+    kind: "bubble",
+    role: "assistant",
+    text: text,
+    messageId: message,
+    segment: segment,
+  )
+}
+
+test("choosing a bubble twice un-chooses it") {
+  #expect(toggled([], "a") == ["a"])
+  #expect(toggled(["a", "b"], "a") == ["b"])
+  #expect(toggled(["a"], "b") == ["a", "b"])
+}
+
+test("the chosen bubbles copy in the order of the thread, one per line") {
+  let rows = [bubble("1", "First"), bubble("2", "Second"), bubble("3", "Third")]
+  #expect(selectedText(rows, ["3", "1"]) == "First\nThird")
+  #expect(selectedText(rows, []) == "")
+}
+
+test("a bubble that left the thread stops being chosen") {
+  let rows = [bubble("1", "First"), bubble("2", "Second")]
+  #expect(stillSelected(rows, ["2", "9"]) == ["2"])
+}
+
+test("a reply points at its bubble's message and segment, and only bubbles can be replied to") {
+  let row = bubble("m-1", "Hello", message: "m", segment: 1)
+  let reply = replyTo(row, author: "Craft")
+  #expect(reply?.messageId == "m")
+  #expect(reply?.segment == 1)
+  #expect(reply?.author == "Craft")
+  let day = ChatRow(id: "day-1", kind: "day", role: "", text: "Today")
+  #expect(replyTo(day, author: "x") == none)
+}
+
+test("a message sent as a reply carries the quote, and a retry keeps what it replied to") {
+  let store = ChatStore()
+  let target = ChatReply(
+    messageId: "m",
+    segment: 0,
+    role: "assistant",
+    author: "Craft",
+    text: "Hello",
+  )
+  store.begin(text: "Yes", messageId: "u1", turnId: "t1", reply: target)
+  #expect(store.messages[0].quote == "Craft: Hello")
+  #expect(store.lastReply?.messageId == "m")
+  store.begin(text: "Plain", messageId: "u2", turnId: "t2")
+  #expect(store.messages[1].quote == none)
+  #expect(store.lastReply == none)
+}

@@ -3,7 +3,6 @@
 // outgoing, the gemie's incoming, each with its place in a run), a reply is `Markdown`, and what is
 // still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
 
-import AliaNativeControl
 import Api
 import ChatKit
 import ChatRows
@@ -13,13 +12,12 @@ import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 24.0
+let CHAT_CHECK = 20.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
-let ASK_WIDTH = 124.0
-let ASK_HEIGHT = 40.0
 
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
 /// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
@@ -98,10 +96,113 @@ struct ChatAuthorMark: View {
 /// A bubble of the thread, in its place in a run of one speaker's: the person's on the trailing side, the
 /// gemie's on the leading side, with its name over the first when someone other than the conversation's
 /// gemie wrote it.
+/// What the reader can do with a bubble: reply to it, copy it, choose it (and with some chosen, tap to choose more).
+struct ChatHandlers {
+  let selecting: Bool
+  let chosen: [String]
+  let onToggle: (String) -> Void
+  let onSelect: (String) -> Void
+  let onReply: (ChatRow) -> Void
+  let onCopy: (ChatRow) -> Void
+}
+
+/// The words of the row's actions and of the selection.
+struct ChatActionWords {
+  let reply: String
+  let more: String
+  let copy: String
+  let select: String
+  let choose: String
+  let cancel: String
+  let you: String
+  let replying: String
+  let selectedOne: String
+  let selectedOther: String
+}
+
+func chatActionWords(_ locale: String) -> ChatActionWords {
+  ChatActionWords(
+    reply: String(localized: "chat.reply", locale: locale),
+    more: String(localized: "chat.more", locale: locale),
+    copy: String(localized: "chat.copy", locale: locale),
+    select: String(localized: "chat.select", locale: locale),
+    choose: String(localized: "chat.choose", locale: locale),
+    cancel: String(localized: "chat.cancelSelection", locale: locale),
+    you: String(localized: "chat.you", locale: locale),
+    replying: String(localized: "chat.replying", locale: locale),
+    selectedOne: String(localized: "chat.selected.one", locale: locale),
+    selectedOther: String(localized: "chat.selected.other", locale: locale),
+  )
+}
+
+/// A bubble: the author over the first of a reply, the quote over a message that replied, the bubble, and beside it Reply and the
+/// menu (Copy, Select). With a choice open the actions give way to a checkbox, and a tap chooses; a long press starts a choice.
 struct ChatBubble: View {
   let row: ChatRow
   let leadName: String
   let leadAgent: ApiAgent?
+  let handlers: ChatHandlers
+  var plain: Bool = false
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let mine = row.role == "user"
+    let words = chatActionWords(prefs.locale)
+    let picked = handlers.chosen.contains(row.id)
+    HStack(alignment: .center, spacing: .xs) {
+      if handlers.selecting {
+        // Bloom's `Checkbox` is not a node of the Kotlin backend (docs/native-migration.md, gap 63): a round mark, the check's glyph or an empty ring.
+        if picked {
+          Icon(.checkboxCircleFill).foreground(.primary).label(words.choose)
+        } else {
+          ZStack {}
+          .frame(width: CHAT_CHECK, height: CHAT_CHECK)
+          .corner(.full)
+          .border(.border, .thick)
+          .label(words.choose)
+        }
+      }
+      if mine {
+        Spacer()
+        if !handlers.selecting { ChatRowActions(row: row, handlers: handlers, words: words) }
+        ChatBubbleBody(row: row, leadName: leadName, leadAgent: leadAgent, plain: plain)
+      } else {
+        ChatBubbleBody(row: row, leadName: leadName, leadAgent: leadAgent, plain: plain)
+        if !handlers.selecting { ChatRowActions(row: row, handlers: handlers, words: words) }
+        Spacer()
+      }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.top, row.first ? .sm : .xs)
+    .background(picked ? .primary.opacity(0.05) : .clear)
+    .onPress { if handlers.selecting { handlers.onToggle(row.id) } }
+    .onLongPress { if !handlers.selecting { handlers.onSelect(row.id) } }
+  }
+}
+
+/// The "⋯" beside a bubble (the SDK's turn menu): Bloom's `Menu` with Reply, Copy and Select.
+struct ChatRowActions: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+
+  var body: some View {
+    Menu(Button(Icon(.more).size(.sm)).style(.plain).tint(.neutral).size(.sm).label(words.more)) {
+      Item(words.reply).icon(.reply).onPress { handlers.onReply(row) }
+      Item(words.copy).icon(.fileText).onPress { handlers.onCopy(row) }
+      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
+    }
+  }
+}
+
+/// The bubble itself, with the author over it and the quote of a reply.
+struct ChatBubbleBody: View {
+  let row: ChatRow
+  let leadName: String
+  let leadAgent: ApiAgent?
+  /// Alia's own thread draws a reply as plain text, without a bubble, as the web's chat does; a gemie's, as bubbles.
+  var plain: Bool = false
 
   var body: some View {
     let mine = row.role == "user"
@@ -113,6 +214,9 @@ struct ChatBubble: View {
         }
         .padding(.horizontal, .md)
       }
+      if let quoted = row.quote {
+        Text(quoted).font(.sm).foregroundStyle(.muted).lineLimit(2).padding(.horizontal, .md)
+      }
       if mine {
         if row.first && row.last {
           MessageBubble("outgoing", row.text).groupPosition(.single)
@@ -123,6 +227,8 @@ struct ChatBubble: View {
         } else {
           MessageBubble("outgoing", row.text).groupPosition(.middle)
         }
+      } else if plain {
+        Markdown(row.text).padding(.horizontal, .md)
       } else {
         if row.first && row.last {
           MessageBubble("incoming", Markdown(row.text)).groupPosition(.single)
@@ -135,9 +241,6 @@ struct ChatBubble: View {
         }
       }
     }
-    .frame(width: .full)
-    .padding(.horizontal, .md)
-    .padding(.top, row.first ? .sm : .xs)
   }
 }
 
@@ -148,6 +251,8 @@ struct ChatLine: View {
   let leadName: String
   let leadAgent: ApiAgent?
   let onOpen: ((String) -> Void)?
+  let handlers: ChatHandlers
+  var plain: Bool = false
 
   var body: some View {
     if row.kind == "tail" {
@@ -157,7 +262,13 @@ struct ChatLine: View {
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
     } else {
-      ChatBubble(row: row, leadName: leadName, leadAgent: leadAgent)
+      ChatBubble(
+        row: row,
+        leadName: leadName,
+        leadAgent: leadAgent,
+        handlers: handlers,
+        plain: plain,
+      )
     }
   }
 }
@@ -172,22 +283,46 @@ public struct ChatThread: View {
   /// A round button at the end (the middle tab's: browse the gemies); none leaves it out.
   var secondLabel: String = ""
   var onSecond: (() -> Void)? = none
-  /// "Ask Alia" in the toolbar (the SDK's `AliaNativeControl`): the middle tab's, where the person talks to another gemie; none leaves it out.
-  var onAsk: (() -> Void)? = none
   var tail: ChatTail = ChatTail()
   /// The conversation's own gemie (its name, and its picture when it has one): over the first bubble of each of its replies.
   var leadName: String = ""
   var leadAgent: ApiAgent? = none
   /// Whose header it is: the conversation's gemie, or the members of a group (their portraits stacked over the title).
   var members: [ApiAgent] = []
+  /// Replies as plain text (Alia's thread), not as bubbles.
+  var plain: Bool = false
   /// Opens a conversation by id (the link under a message to its gemies' own conversation); none draws the link as text.
   var onOpen: ((String) -> Void)? = none
+  /// Replies to a bubble: the screen keeps the quote over its composer. None leaves Reply out.
+  var onReply: ((ChatReply) -> Void)? = none
+  /// The bubbles chosen (their row ids): with any, the thread is choosing.
+  @State private var chosen: [String] = []
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
+
+  func author(_ row: ChatRow, _ words: ChatActionWords) -> String {
+    if row.role == "user" { return words.you }
+    return row.author ?? leadName
+  }
+
+  func copy(_ text: String) { Task { await Pasteboard.general.setString(text) } }
 
   public var body: some View {
     // The tail is the thread's last line, so the list can scroll to it as the reply grows.
     let lines = rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
+    let words = chatActionWords(Preferences.shared.locale)
+    let picked = stillSelected(rows, chosen)
+    let handlers = ChatHandlers(
+      selecting: picked.count > 0,
+      chosen: picked,
+      onToggle: { id in chosen = toggled(picked, id) },
+      onSelect: { id in chosen = toggled(picked, id) },
+      onReply: {
+        row in
+        if let target = replyTo(row, author: author(row, words)) { onReply?.(target) }
+      },
+      onCopy: { row in copy(row.text) },
+    )
     VirtualList(
       lines,
       {
@@ -198,6 +333,8 @@ public struct ChatThread: View {
           leadName: leadName,
           leadAgent: leadAgent,
           onOpen: onOpen,
+          handlers: handlers,
+          plain: plain,
         )
       },
     )
@@ -205,10 +342,51 @@ public struct ChatThread: View {
     .scrollPosition(id: $current)
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
-      TopToolbar(members.isEmpty ? title : "")
-        .toolbarLeading(MenuButton())
-        .toolbar(ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onAsk: onAsk)),
+      TopToolbar(
+        picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? title : ""),
+      )
+        .toolbarLeading(
+          ChatLeading(choosing: picked.count > 0, label: words.cancel, onClear: { chosen = [] }),
+        )
+        .toolbar(
+          ChatToolbarButtons(
+            secondLabel: secondLabel,
+            onSecond: onSecond,
+            choosing: picked.count > 0,
+            copyLabel: words.copy,
+            onCopy: {
+              copy(selectedText(rows, picked))
+              chosen = []
+            },
+          ),
+        ),
     )
+  }
+}
+
+/// "3 selected": the title of the toolbar while bubbles are chosen.
+func selectedLabel(_ count: Int, _ words: ChatActionWords) -> String {
+  (count == 1 ? words.selectedOne : words.selectedOther)
+  .replacingOccurrences(of: "%{count}", with: "\(count)")
+}
+
+/// The toolbar's first button: the menu, or while bubbles are chosen the one that drops the choice.
+struct ChatLeading: View {
+  let choosing: Bool
+  let label: String
+  let onClear: () -> Void
+
+  var body: some View {
+    if choosing {
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(label)
+      .onPress { onClear() }
+    } else {
+      MenuButton()
+    }
   }
 }
 
@@ -256,24 +434,22 @@ struct ChatTailView: View {
 struct ChatToolbarButtons: View {
   let secondLabel: String
   let onSecond: (() -> Void)?
-  let onAsk: (() -> Void)?
+  let choosing: Bool
+  let copyLabel: String
+  let onCopy: () -> Void
   private let prefs = Preferences.shared
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
-      if let ask = onAsk {
-        AliaNativeControl(
-          label: askLabel(prefs.locale),
-          size: "md",
-          width: ASK_WIDTH,
-          height: ASK_HEIGHT,
-          disabled: false,
-          light: { Spacer() },
-          caption: { Text(askCaption(prefs.locale)) },
-          onActivate: { ask() },
-        )
+      if choosing {
+        Button(Icon(.fileText))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(copyLabel)
+        .onPress { onCopy() }
       }
-      if let second = onSecond {
+      if let second = onSecond, !choosing {
         Button(Icon(.group))
         .shape(.circle)
         .style(.subtle)
@@ -284,10 +460,6 @@ struct ChatToolbarButtons: View {
     }
   }
 }
-
-func askLabel(_ locale: String) -> String { String(localized: "ask.label", locale: locale) }
-
-func askCaption(_ locale: String) -> String { String(localized: "ask.caption", locale: locale) }
 
 /// What a conversation looks like while it is on its way: bubbles' worth of grey, never a spinner.
 struct ChatSkeleton: View {

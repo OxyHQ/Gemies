@@ -49,6 +49,7 @@ func loadAlia() async {
 
 struct AliaContent: View {
   @State private var draft: String = ""
+  @State private var reply: ChatReply? = none
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
@@ -61,7 +62,9 @@ struct AliaContent: View {
     let words = draft
     draft = ""
     notice = none
-    running = Task.run { _ in await startTurn(store, words, agent: none) }
+    let target = reply
+    reply = none
+    running = Task.run { _ in await startTurn(store, words, agent: none, reply: target) }
   }
 
   func retry() { running = Task.run { _ in await retryTurn(store, agent: none) } }
@@ -82,15 +85,25 @@ struct AliaContent: View {
           dismiss: { store.dismiss() },
         ),
         leadName: "Alia",
+        plain: true,
+        onReply: { target in reply = target },
       )
-      .bottomToolbar { composer(text) }
+      .bottomToolbar(
+        composer(text),
+        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+      )
       .replacesBottomBar(false)
     } else if session.isSignedOut {
       // The web's home without a session is its welcome, with no composer under it.
       WelcomeHome()
       .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
     } else {
-      greeting().bottomToolbar { composer(text) }.replacesBottomBar(false)
+      greeting()
+      .bottomToolbar(
+        composer(text),
+        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+      )
+      .replacesBottomBar(false)
     }
   }
 
@@ -102,6 +115,8 @@ struct AliaContent: View {
       busy: store.busy,
       onSend: { send() },
       onStop: { running?.cancel() },
+      reply: reply,
+      onClearReply: { reply = none },
     )
   }
 
@@ -118,6 +133,8 @@ struct AliaContent: View {
         onSelect: { id in draft = welcomePrompt(id, locale) },
       },
     )
-    .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
+    .topToolbarPlacement(.overlay)
+    .scrollEdge(.auto)
+    .topToolbar(TopToolbar("").toolbarLeading(MenuButton()))
   }
 }

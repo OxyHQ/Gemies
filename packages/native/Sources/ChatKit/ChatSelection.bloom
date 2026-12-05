@@ -1,0 +1,48 @@
+// Choosing bubbles of the thread and replying to one (the SDK's `MessageSelection` and `useReplyTarget`): which bubbles are chosen,
+// the text they copy as, and what a reply points at. Pure: the tests run it, `Chat` draws the checkboxes, the menu and the quote.
+
+/// The bubble a reply answers: its message, which bubble of it, who said it and what it said (the quote above the composer).
+public struct ChatReply: Equatable {
+  public let messageId: String
+  public let segment: Int
+  public let role: String
+  public let author: String
+  public let text: String
+}
+
+/// What a reply to the bubble `row` points at; none for a line that is not a bubble. `author` is the name shown over the quote.
+public func replyTo(_ row: ChatRow, author: String) -> ChatReply? {
+  if row.kind != "bubble" || row.messageId.isEmpty { return none }
+  return ChatReply(
+    messageId: row.messageId,
+    segment: row.segment,
+    role: row.role,
+    author: author,
+    text: row.text,
+  )
+}
+
+/// `ids` with `id` taken out when it is in, and put in when it is not.
+public func toggled(_ ids: [String], _ id: String) -> [String] {
+  var out: [String] = []
+  var found = false
+  for item in ids { if item == id { found = true } else { out.append(item) } }
+  if !found { out.append(id) }
+  return out
+}
+
+/// The text of the chosen bubbles, in the order of the thread (not of the choosing), one per line.
+public func selectedText(_ rows: [ChatRow], _ ids: [String]) -> String {
+  var lines: [String] = []
+  for row in rows {
+    if row.kind == "bubble" && ids.contains(row.id) && !row.text.isEmpty { lines.append(row.text) }
+  }
+  return lines.joined(separator: "\n")
+}
+
+/// The ids of `ids` that are still in the thread (a bubble that went away stops being chosen).
+public func stillSelected(_ rows: [ChatRow], _ ids: [String]) -> [String] {
+  var out: [String] = []
+  for row in rows { if ids.contains(row.id) { out.append(row.id) } }
+  return out
+}

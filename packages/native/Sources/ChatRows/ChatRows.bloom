@@ -52,6 +52,9 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
           first: index == 0,
           last: index == bubbles.count - 1,
           author: index == 0 ? message.author : none,
+          messageId: message.id,
+          segment: index,
+          quote: index == 0 ? message.quote : none,
         ),
       )
       index += 1

@@ -13,8 +13,13 @@ import Settings
 
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
 /// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
-public func startTurn(_ store: ChatStore, _ text: String, agent: String?) async {
-  store.begin(text: text, messageId: newUUID(), turnId: newUUID())
+public func startTurn(
+  _ store: ChatStore,
+  _ text: String,
+  agent: String?,
+  reply: ChatReply? = none,
+) async {
+  store.begin(text: text, messageId: newUUID(), turnId: newUUID(), reply: reply)
   await runTurn(store, agent)
 }
 
@@ -61,6 +66,8 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
     text: store.lastText,
     turnId: store.turnId,
     model: powerModel(Preferences.shared.power),
+    replyMessageId: store.lastReply?.messageId,
+    replySegment: store.lastReply?.segment ?? 0,
   )
   var refreshed = false
   while true {
