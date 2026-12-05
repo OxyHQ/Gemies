@@ -70,6 +70,7 @@ struct DrawerRow: View {
 
 /// One gemie of the person's, with Alia first: its picture, its name and what it says of itself.
 struct DrawerGemie: View {
+  var active: Bool = false
   let agent: ApiAgent?
   let name: String
   let tagline: String
@@ -91,6 +92,8 @@ struct DrawerGemie: View {
     .padding(.horizontal, .md)
     .padding(.vertical, .xs)
     .frame(width: .full)
+    .background(active ? .primary.opacity(0.1) : .clear)
+    .corner(.lg)
     .role(.button)
     .onPress { action() }
   }
@@ -180,6 +183,7 @@ struct DrawerPanel: View {
             .padding(.top, .sm)
             if menuMatches("Alia", menu.query) {
               DrawerGemie(
+                active: menu.gemie == "alia",
                 agent: none,
                 name: "Alia",
                 tagline: text.aliaTagline,
@@ -189,10 +193,11 @@ struct DrawerPanel: View {
             for agent in catalogue.mine {
               if menuMatches(agentName(agent), menu.query) {
                 DrawerGemie(
+                  active: menu.gemie == agent.id,
                   agent: agent,
                   name: agentName(agent),
                   tagline: agent.tagline ?? "",
-                  action: { go(Route.agents(id: agent.id)) },
+                  action: { go(Route.gemie(id: agent.id)) },
                 )
               }
             }

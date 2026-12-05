@@ -278,3 +278,10 @@ test("a message sent with pictures keeps their local files for its bubble, never
   #expect(store.messages[0].pictures == ["file:///a.jpg"])
   #expect(store.lastImages == ["data:image/jpeg;base64,AA"])
 }
+
+test("Alia's own chat is the attached composer, a gemie's and a group's the detached one") {
+  #expect(composerMode(agentId: none, members: 0) == ComposerMode.attached)
+  #expect(composerMode(agentId: "g1", members: 0) == ComposerMode.detached)
+  #expect(composerMode(agentId: none, members: 2) == ComposerMode.detached)
+  #expect(composerMode(agentId: "g1", members: 1) == ComposerMode.detached)
+}

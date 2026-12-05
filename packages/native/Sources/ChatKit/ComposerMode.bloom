@@ -1,0 +1,14 @@
+// Which way the composer is drawn (see `GemieComposer`): `.attached` is the prompt pill with its buttons inside (Alia's own chat),
+// `.detached` the messaging bar with the action buttons outside the field (a gemie's chat, a group's). The same assignment as the
+// SDK's `GemieChatContent`: `usesBubbles = group !== undefined || bubbles ?? isGemieCall(agentId)` picks `layout: 'chat'`, else `'pill'`.
+
+public enum ComposerMode {
+  case attached
+  case detached
+}
+
+/// The mode for a conversation: Alia's own (no gemie, no group) is attached; one with a gemie, or a group of them, is detached.
+public func composerMode(agentId: String?, members: Int) -> ComposerMode {
+  if members > 0 { return .detached }
+  return agentId == none ? .attached : .detached
+}

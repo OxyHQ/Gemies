@@ -11,8 +11,13 @@ public final class MenuState {
   /// The search field is out in place of the three pills.
   public private(set) var searching: Bool = false
   public private(set) var query: String = ""
+  /// The gemie whose chat is on screen, for the drawer to mark ("alia" is Alia's tab, else a gemie's id; "" is none).
+  public private(set) var gemie: String = "alia"
 
   public init() {}
+
+  /// A screen with a gemie's chat is now the one in front.
+  public func focusGemie(_ id: String) { gemie = id }
 
   public func show() { open = true }
 

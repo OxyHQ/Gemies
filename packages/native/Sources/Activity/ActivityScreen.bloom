@@ -11,6 +11,7 @@ import PreviewSession
 import Session
 import Settings
 import Shell
+import ShellKit
 
 let ACTIVITY_PAGE = 30
 let ACTIVITY_COLUMN = 640.0
@@ -166,7 +167,10 @@ public struct ActivityScreen: View {
           ),
         ),
     )
+    .scrollEdge(.none)
     .task(id: session.accountId ?? "") { await startActivity() }
+    // No gemie's chat is in front: the menu marks none.
+    .onScreenFocus { MenuState.shared.focusGemie("") }
   }
 }
 

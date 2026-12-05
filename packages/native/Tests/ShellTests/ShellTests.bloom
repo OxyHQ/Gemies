@@ -31,3 +31,12 @@ test("a search keeps the gemies whose name holds it, ignoring case and the space
   #expect(menuMatches("Muse", " MU ") == true)
   #expect(menuMatches("Craft", "mu") == false)
 }
+
+test("the menu marks the gemie whose chat is in front, Alia's at the start") {
+  let menu = MenuState()
+  #expect(menu.gemie == "alia")
+  menu.focusGemie("g1")
+  #expect(menu.gemie == "g1")
+  menu.hide()
+  #expect(menu.gemie == "g1")
+}

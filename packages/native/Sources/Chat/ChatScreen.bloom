@@ -21,6 +21,8 @@ public struct ChatScreen: View {
   let conversationId: String
   /// Opens a conversation by id (the link under a message to its gemies' own conversation).
   var onOpen: ((String) -> Void)? = none
+  /// Opens a gemie's page by id (the avatar button of the toolbar, in a conversation with one gemie).
+  var onDetail: ((String) -> Void)? = none
   @State private var store: ChatStore = ChatStore()
   @State private var draft: String = ""
   @State private var notice: String? = none
@@ -61,6 +63,14 @@ public struct ChatScreen: View {
     } catch { store.show(.failed) }
   }
 
+  /// The conversation's gemie when it is one of the person's, for the avatar button of the toolbar.
+  func lead() -> ApiAgent? {
+    if let id = agent {
+      for candidate in CatalogStore.shared.mine { if candidate.id == id { return candidate } }
+    }
+    return none
+  }
+
   func send() {
     if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
@@ -94,12 +104,14 @@ public struct ChatScreen: View {
           tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
           title: members.isEmpty ? text.title : groupTitle(members),
           members: members,
+          lead: members.isEmpty ? lead() : none,
+          onDetail: onDetail,
           onOpen: onOpen,
           onReply: { target in reply = target },
           onSignIn: { Task { await session.signIn() } },
         )
         .bottomToolbar(
-          ChatComposerBar(
+          GemieComposer(
             draft: $draft,
             notice: notice,
             placeholder: text.placeholder,
@@ -108,7 +120,7 @@ public struct ChatScreen: View {
             onStop: { running?.cancel() },
             reply: reply,
             onClearReply: { reply = none },
-            alia: agent == none && members.isEmpty,
+            mode: composerMode(agentId: agent, members: members.count),
           ),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
         )
@@ -216,6 +228,7 @@ public struct SharedScreen: View {
       onSignIn: {},
     )
     .title(text.sharedTitle)
+    .scrollEdge(.none)
     .task { await load() }
   }
 }
@@ -229,17 +242,29 @@ struct ChatBody: View {
   var tail: ChatTail = ChatTail()
   var title: String = ""
   var members: [ApiAgent] = []
+  var lead: ApiAgent? = none
+  var onDetail: ((String) -> Void)? = none
   var onOpen: ((String) -> Void)? = none
   var onReply: ((ChatReply) -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
+
+  /// What the toolbar's avatar button does: open the conversation's gemie.
+  func detail() -> (() -> Void)? {
+    if let gemie = lead, let go = onDetail { return { go(gemie.id) } }
+    return none
+  }
 
   var body: some View {
     if state == .ready {
       ChatThread(
         rows: chatRows(messages, prefs.locale),
         title: title,
+        detailLabel: lead.flatMap { g in agentName(g) } ?? "",
+        onDetail: detail(),
         tail: tail,
+        leadName: lead.flatMap { g in agentName(g) } ?? "",
+        leadAgent: lead,
         members: members,
         onOpen: onOpen,
         onReply: onReply,
@@ -360,129 +385,6 @@ func attachText(_ locale: String) -> AttachWords {
     location: String(localized: "attach.location", locale: locale),
     soon: String(localized: "attach.soon", locale: locale),
   )
-}
-
-/// The composer of every conversation, with the line that says why nothing was sent over it. Bloom's `Composer` in its
-/// pill layout, which opens a second row while it has focus; the send button is a stop while a turn runs. Above it,
-/// the SDK's power control (`ComposerPowerControl`): how much power the next message asks for, kept on the device.
-/// The power selector ("High ⌄") belongs INSIDE the composer, in the `modeControl` slot of Bloom's `Composer`, as Codex draws it
-/// (`ConversationInput.tsx`): the Kotlin `Composer` has no such slot yet (branch `claude/chat-nodes`), so it is not drawn until it does
-/// (`powerLabels`/`powerIndex`/`powerTitle` and `Preferences.power` stay, ready for it). The "+" menu is beside the field for the
-/// same reason (its slot is `leading`), and the microphone and the voice button have nothing behind them yet.
-public struct ChatComposerBar: View {
-  @Binding var draft: String
-  let notice: String?
-  let placeholder: String
-  let busy: Bool
-  let onSend: () -> Void
-  let onStop: () -> Void
-  /// The bubble the next message replies to (its quote shows over the composer) and what drops it.
-  var reply: ChatReply? = none
-  var onClearReply: (() -> Void)? = none
-  /// Alia's own chat: the prompt pill with the power selector; a gemie's or a group's is the messaging bar.
-  var alia: Bool = false
-  /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
-  @State private var attached: String? = none
-  /// The camera panel the add menu's Camera opens (`CameraSheet`).
-  @State private var cameraOpen: Bool = false
-  private let draftFiles = ChatDraft.shared
-  private let prefs = Preferences.shared
-
-  /// The microphone: asks for the permission and says what is missing. There is no recorder in Bloom's standard library yet (no level of the
-  /// voice to draw, no audio to transcribe), so the recording state of the pill is never entered and no level is made up.
-  func dictate() {
-    Task {
-      let words = voiceWords(prefs.locale)
-      let answer = await Permissions.request(.microphone)
-      attached = answer == .granted ? words.soon : words.microphone
-    }
-  }
-
-  public var body: some View {
-    VStack(alignment: .center, spacing: .xs) {
-      if let line = attached ?? notice {
-        Text(line)
-        .font(.sm)
-        .foregroundStyle(.muted)
-        .padding(.horizontal, .md)
-        .frame(maxWidth: CHAT_COLUMN)
-      }
-      if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
-      // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
-      // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
-      // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
-      // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`).
-      VStack(alignment: .center, spacing: .none) {
-        if alia {
-          Composer(
-            $draft,
-            {
-              layout: "pill",
-              expandOnFocus: true,
-              placeholder: placeholder,
-              maxLines: 4,
-              busy: busy,
-              onSubmit: { _ in onSend() },
-              onStop: onStop,
-              leading: AddMenu(
-                onPick: { attached = attachText(prefs.locale).soon },
-                onCamera: { cameraOpen = true },
-              ),
-              modeControl: PowerSlot(),
-              attachments: draftTiles(draftFiles.attachments),
-              onRemoveAttachment: { id in draftFiles.remove(id) },
-              suggestions: draftHints(draftFiles.attachments, prefs.locale),
-              onSelectSuggestion: { hint, index in draft = hint.prompt },
-              onMicrophone: { dictate() },
-              microphoneLabel: voiceWords(prefs.locale).dictate,
-              emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
-            },
-          )
-          // Alia's light round the pill (`ask-alia-pixel.mp4`); it rests by itself when the system's animations are off (`paused` is not driven: no view modifier tells a composer that its screen left the front, docs/native-migration.md).
-          .aliaLight(.xl)
-        } else {
-          Composer(
-            $draft,
-            {
-              layout: "chat",
-              placeholder: placeholder,
-              maxLines: 4,
-              busy: busy,
-              onSubmit: { _ in onSend() },
-              onStop: onStop,
-              leading: AddMenu(
-                onPick: { attached = attachText(prefs.locale).soon },
-                onCamera: { cameraOpen = true },
-              ),
-              attachments: draftTiles(draftFiles.attachments),
-              onRemoveAttachment: { id in draftFiles.remove(id) },
-              suggestions: draftHints(draftFiles.attachments, prefs.locale),
-              onSelectSuggestion: { hint, index in draft = hint.prompt },
-              onMicrophone: { dictate() },
-              microphoneLabel: voiceWords(prefs.locale).dictate,
-            },
-          )
-        }
-      }
-      .padding(.horizontal, .md)
-      .frame(maxWidth: CHAT_COLUMN)
-    }
-    .frame(width: .full)
-    .sheet(
-      cameraOpen,
-      {
-        BottomSheet(
-          CameraPanel(onClose: { cameraOpen = false }, onPhoto: { photo in draftFiles.add(photo) }),
-        )
-        .detached(false)
-        .dragIndicator(.hidden)
-        .material(.flat)
-        .presentationCornerRadius(34)
-        .bleed()
-      },
-      { title: cameraText(prefs.locale).shutter, onDismiss: { cameraOpen = false } },
-    )
-  }
 }
 
 /// The gemies of a group, in the order the conversation names them, among those the catalogue holds.

@@ -180,6 +180,7 @@ public struct MemoryPage: View {
       .frame(width: .full)
     }
     .title(text.memoryTitle)
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadMemory() }
   }
@@ -345,6 +346,7 @@ public struct PersonalizationPage: View {
         ),
       ),
     )
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadMemory() }
   }
@@ -407,6 +409,7 @@ public struct NotificationsPage: View {
       .frame(width: .full)
     }
     .title(text.alertsTitle)
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadAlerts() }
   }
@@ -476,6 +479,7 @@ public struct DevicesPage: View {
       .frame(width: .full)
     }
     .title(text.devicesTitle)
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadDevices() }
   }
@@ -607,6 +611,7 @@ public struct DevicePage: View {
       .frame(width: .full)
     }
     .title(store.device(id)?.name ?? text.devicesTitle)
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadDevices() }
   }

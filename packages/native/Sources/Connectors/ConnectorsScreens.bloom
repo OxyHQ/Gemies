@@ -234,6 +234,7 @@ public struct ConnectorsScreen: View {
           .placeholder(text.search),
       ),
     )
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
       try? await sleep(for: .milliseconds(300))
@@ -375,6 +376,7 @@ public struct ConnectedPage: View {
       .frame(width: .full)
     }
     .title(text.connectedTitle)
+    .scrollEdge(.none)
     .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadConnected() }
   }

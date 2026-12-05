@@ -16,6 +16,7 @@ import PreviewSession
 import Session
 import Settings
 import Shell
+import ShellKit
 
 let CAT_AVATAR = 64.0
 let CAT_AVATAR_LARGE = 88.0
@@ -91,30 +92,104 @@ func loadDefaultGemie() async {
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
 public struct GemiesScreen: View {
-  let onCatalogue: () -> Void
+  /// Opens a gemie's page (the avatar button of its chat's toolbar).
+  let onDetail: (String) -> Void
+  private let menu = MenuState.shared
+  private let catalogue = CatalogStore.shared
   private let session = Session.shared
 
+  /// The gemie whose chat the tab shows: the default one, or Alia's home when there is none.
+  func shown() -> String {
+    if !session.signedIn { return "alia" }
+    let chosen = defaultGemie(
+      catalogue.mine,
+      session.accountId.flatMap { id in savedDefaultGemie(id) },
+    )
+    return chosen?.id ?? "alia"
+  }
+
   public var body: some View {
-    GemiesContent(onCatalogue: onCatalogue)
+    GemiesContent(onDetail: onDetail)
     .task(id: session.signedIn) {
       await loadCatalogue()
       await loadDefaultGemie()
     }
+    .onScreenFocus { menu.focusGemie(shown()) }
   }
 }
 
-struct GemiesContent: View {
-  let onCatalogue: () -> Void
+/// A gemie's chat as a screen of its own (the drawer's gemie rows): its latest conversation, or an empty thread
+/// that the first message starts. Its own store, so the middle tab's conversation is left as it was.
+public struct GemieChatScreen: View {
+  let id: String
+  let onDetail: (String) -> Void
+  @State private var store: ChatStore = ChatStore()
+  @State private var gemie: ApiAgent? = none
+  @State private var missing: Bool = false
+  private let menu = MenuState.shared
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let catalogue = CatalogStore.shared
+
+  func load() async {
+    var known: ApiAgent? = none
+    for candidate in catalogue.mine { if candidate.id == id { known = candidate } }
+    if known == none {
+      for candidate in catalogue.agents { if candidate.id == id { known = candidate } }
+    }
+    if known == none && !PreviewState.shared.active {
+      do { known = try await GemiesAPI().agent(id: id) } catch { missing = true }
+    }
+    gemie = known
+    if PreviewState.shared.active {
+      store.setConversation("preview-conversation")
+      store.load(previewMessages())
+      return
+    }
+    if !session.signedIn { return }
+    store.show(.loading)
+    do {
+      let list = try await session.api().conversations(agent: id, limit: 1)
+      if let latest = list.conversations.first {
+        let conversation = try await session.api().conversation(latest.id)
+        store.setConversation(latest.id)
+        store.load(chatMessages(conversation))
+      } else {
+        store.setConversation(none)
+        store.load([])
+      }
+    } catch { store.show(.failed) }
+  }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ZStack {
+      if let found = gemie {
+        GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) })
+      } else if missing {
+        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+      } else {
+        CatalogSkeletonRows()
+      }
+    }
+    .task(id: session.signedIn) { await load() }
+    .onScreenFocus { menu.focusGemie(id) }
+  }
+}
+
+/// One gemie's chat: the thread, its composer, and the avatar button in the toolbar that opens the gemie's page.
+struct GemieChat: View {
+  let chat: ChatStore
+  let gemie: ApiAgent
+  let onDetail: () -> Void
   @State private var draft: String = ""
   @State private var reply: ChatReply? = none
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
-  private let store = CatalogStore.shared
-  private let chat = ChatStore.gemie
   private let session = Session.shared
 
-  func send(_ gemie: String) {
+  func send() {
     if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
       notice = catalogText(prefs.locale).signedOut
@@ -125,49 +200,66 @@ struct GemiesContent: View {
     notice = none
     let target = reply
     reply = none
-    running = Task.run { _ in await startTurn(chat, words, agent: gemie, reply: target) }
+    let id = gemie.id
+    running = Task.run { _ in await startTurn(chat, words, agent: id, reply: target) }
   }
 
-  func retry(_ gemie: String) { running = Task.run { _ in await retryTurn(chat, agent: gemie) } }
+  func retry() {
+    let id = gemie.id
+    running = Task.run { _ in await retryTurn(chat, agent: id) }
+  }
 
   public var body: some View {
     let text = catalogText(prefs.locale)
+    ChatThread(
+      rows: chatRows(chat.messages, prefs.locale),
+      title: agentName(gemie),
+      detailLabel: agentName(gemie),
+      onDetail: onDetail,
+      tail: chatTail(
+        chat,
+        prefs.locale,
+        lead: agentName(gemie),
+        retry: { retry() },
+        dismiss: { chat.dismiss() },
+      ),
+      leadName: agentName(gemie),
+      leadAgent: gemie,
+      members: [gemie],
+      onReply: { target in reply = target },
+    )
+    .bottomToolbar(
+      GemieComposer(
+        draft: $draft,
+        notice: notice,
+        placeholder: text.placeholder,
+        busy: chat.busy,
+        onSend: { send() },
+        onStop: { running?.cancel() },
+        reply: reply,
+        onClearReply: { reply = none },
+        mode: composerMode(agentId: gemie.id, members: 1),
+      ),
+      { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+    )
+    .replacesBottomBar(false)
+  }
+}
+
+/// The middle tab's content: the chat of the person's default gemie (shared store, filled by `loadDefaultGemie`), or the home.
+struct GemiesContent: View {
+  let onDetail: (String) -> Void
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+  private let session = Session.shared
+
+  public var body: some View {
     let chosen = session.signedIn ? defaultGemie(
       store.mine,
       session.accountId.flatMap { id in savedDefaultGemie(id) },
     ) : none
     if let gemie = chosen {
-      ChatThread(
-        rows: chatRows(chat.messages, prefs.locale),
-        title: agentName(gemie),
-        secondLabel: text.catalogue,
-        onSecond: onCatalogue,
-        tail: chatTail(
-          chat,
-          prefs.locale,
-          lead: agentName(gemie),
-          retry: { retry(gemie.id) },
-          dismiss: { chat.dismiss() },
-        ),
-        leadName: agentName(gemie),
-        leadAgent: gemie,
-        members: [gemie],
-        onReply: { target in reply = target },
-      )
-      .bottomToolbar(
-        ChatComposerBar(
-          draft: $draft,
-          notice: notice,
-          placeholder: text.placeholder,
-          busy: chat.busy,
-          onSend: { send(gemie.id) },
-          onStop: { running?.cancel() },
-          reply: reply,
-          onClearReply: { reply = none },
-        ),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
-      )
-      .replacesBottomBar(false)
+      GemieChat(chat: ChatStore.gemie, gemie: gemie, onDetail: { onDetail(gemie.id) })
     } else {
       // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
       AliaScreen()
@@ -284,6 +376,7 @@ public struct CatalogueScreen: View {
           .placeholder(text.search),
       ),
     )
+    .scrollEdge(.none)
     .task { await loadCatalogue() }
   }
 }
@@ -301,6 +394,7 @@ public struct AgentDetailScreen: View {
   func load() async {
     var known: ApiAgent? = none
     for candidate in store.agents { if candidate.id == id { known = candidate } }
+    if known == none { for candidate in store.mine { if candidate.id == id { known = candidate } } }
     if let found = known {
       agent = found
       state = .ready
@@ -348,6 +442,7 @@ public struct AgentDetailScreen: View {
       }
     }
     .title(agent.flatMap { a in agentName(a) } ?? text.detailTitle)
+    .scrollEdge(.none)
     .task { await load() }
   }
 }

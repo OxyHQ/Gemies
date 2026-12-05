@@ -15,6 +15,7 @@ let CHAT_MARK = 24.0
 let BUBBLE_PICTURE = 180.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
+let CHAT_DETAIL_MARK = 32.0
 let CHAT_HEADER_SPACE = 132.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
@@ -306,9 +307,9 @@ struct ChatLine: View {
 public struct ChatThread: View {
   let rows: [ChatRow]
   var title: String = ""
-  /// A round button at the end (the middle tab's: browse the gemies); none leaves it out.
-  var secondLabel: String = ""
-  var onSecond: (() -> Void)? = none
+  /// The round button at the end, the gemie's portrait: its label, and what it does (open the gemie's page); none leaves it out.
+  var detailLabel: String = ""
+  var onDetail: (() -> Void)? = none
   var tail: ChatTail = ChatTail()
   /// The conversation's own gemie (its name, and its picture when it has one): over the first bubble of each of its replies.
   var leadName: String = ""
@@ -384,8 +385,9 @@ public struct ChatThread: View {
         )
         .toolbar(
           ChatToolbarButtons(
-            secondLabel: secondLabel,
-            onSecond: onSecond,
+            detailLabel: detailLabel,
+            onDetail: onDetail,
+            leadAgent: leadAgent,
             choosing: picked.count > 0,
             copyLabel: words.copy,
             onCopy: {
@@ -464,10 +466,20 @@ struct ChatTailView: View {
   }
 }
 
-/// The round button at the end of a tab's toolbar, when the tab has one: the catalogue of gemies (the web's store button).
+/// The portrait inside that button (a gemie without a picture is its initial).
+struct ChatDetailMark: View {
+  let agent: ApiAgent?
+
+  var body: some View {
+    if let gemie = agent { GemieMark(agent: gemie, size: CHAT_DETAIL_MARK) } else { Icon(.robot2) }
+  }
+}
+
+/// The round button at the end of a gemie's chat toolbar: its portrait, which opens the gemie's page.
 struct ChatToolbarButtons: View {
-  let secondLabel: String
-  let onSecond: (() -> Void)?
+  let detailLabel: String
+  let onDetail: (() -> Void)?
+  let leadAgent: ApiAgent?
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
@@ -483,13 +495,13 @@ struct ChatToolbarButtons: View {
         .label(copyLabel)
         .onPress { onCopy() }
       }
-      if let second = onSecond, !choosing {
-        Button(Icon(.group))
+      if let open = onDetail, !choosing {
+        Button(ChatDetailMark(agent: leadAgent))
         .shape(.circle)
         .style(.subtle)
         .tint(.neutral)
-        .label(secondLabel)
-        .onPress { second() }
+        .label(detailLabel)
+        .onPress { open() }
       }
     }
   }
