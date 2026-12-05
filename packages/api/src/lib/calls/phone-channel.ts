@@ -13,6 +13,7 @@ import {
   findCall,
   finishCallRow,
   insertCall,
+  setCallUsage,
   setProviderCallSid,
   type CallPlacements,
   type CallRow,
@@ -27,21 +28,14 @@ import {
 import { log } from '../logger.js';
 import { getUserEntitlements } from '../plan-access.js';
 import { audit, auditCall } from './audit.js';
-import {
-  assertCallerId,
-  fromProvider,
-  requirePhoneProvider,
-  verifiedNumberOf,
-} from './caller-id.js';
+import { assertCallerId, verifiedNumberOf } from './caller-id.js';
 import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { holdPhoneCredits, releasePhoneCredits, settlePhoneCall } from './phone-billing.js';
 import { callableNumber } from './phone-numbers.js';
-import { mediaStreamUrl, phoneCallTwiml } from './twilio/twiml.js';
-
-/** Where Twilio reports a placed call's progress, under the API's public origin. */
-export const STATUS_CALLBACK_PATH = '/webhooks/twilio/status';
+import { providerOfCall, selectCallProvider } from './providers/selection.js';
+import type { ProviderCallReport } from './providers/types.js';
 
 const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
@@ -75,7 +69,8 @@ function admitApproval(approved: CallPlacements & { readonly numberDay: number }
 
 async function propose(input: PlaceCallInput): Promise<CallRow> {
   const { oxyUserId, agent } = input;
-  const provider = requirePhoneProvider();
+  // Nothing is asked of a deployment that has no way to place the call.
+  const provider = await selectCallProvider();
   const to = callableNumber(input.to?.trim() ?? '');
   if (!to) throw notAllowed();
   const language = input.language?.trim() ?? '';
@@ -109,12 +104,13 @@ async function propose(input: PlaceCallInput): Promise<CallRow> {
         toNumber: to,
         fromNumber: from,
         language,
+        provider: provider.id,
       },
     },
     admitProposal,
   );
   // Proposals hold no line, so nothing else can refuse the row.
-  if (!call) throw new Error(`No phone proposal was written for ${provider.accountSid}`);
+  if (!call) throw new Error(`No phone proposal was written for ${input.agent._id}`);
   await auditCall(call, 'gemie', 'call.proposed');
   await publishCall(call);
   return call;
@@ -184,13 +180,15 @@ export async function approvePhoneCall(
     throw notPending();
 
   // Everything is checked again now: a proposal is minutes old.
-  const provider = requirePhoneProvider();
+  const provider = providerOfCall(proposal);
+  if ((await provider.availability()) !== 'available')
+    throw new CallRefusal('not_configured', 'Phone calls are not set up on Gemies yet.');
   const to = callableNumber(proposal.toNumber ?? '');
   const from = proposal.fromNumber ?? '';
   if (!to) throw notAllowed();
   await assertCallerId(oxyUserId, from);
   await assertPlan(oxyUserId);
-  const usdPerMinute = await fromProvider(provider.usdPerMinute(to, from));
+  const usdPerMinute = await provider.estimateCostPerMinute(to, from);
   if (usdPerMinute === null)
     throw new CallRefusal('provider_error', 'The price of that call could not be read.');
   const billing = await holdPhoneCredits(oxyUserId, usdPerMinute);
@@ -223,23 +221,19 @@ export async function approvePhoneCall(
   await auditCall(call, 'person', 'call.approved', { priceUsd: usdPerMinute });
   await publishCall(call);
   try {
-    const { sid } = await provider.createCall({
+    const { providerCallId } = await provider.placeOutbound({
+      callId: call.id,
       to,
       from,
-      twiml: phoneCallTwiml({
-        streamUrl: mediaStreamUrl(provider.publicUrl),
-        callId: call.id,
-        token: provider.mediaToken(call.id),
-      }),
-      statusCallback: `${provider.publicUrl}${STATUS_CALLBACK_PATH}/${call.id}`,
       ringSeconds: CALL_LIMITS.phoneRingSeconds,
       maxSeconds: CALL_LIMITS.phoneMaxDurationMs / 1000,
     });
-    await setProviderCallSid(getDb(), call.id, sid);
-    await auditCall(call, 'system', 'call.placed', { detail: sid });
+    await setProviderCallSid(getDb(), call.id, providerCallId);
+    await auditCall(call, 'system', 'call.placed', { detail: providerCallId });
     // Hung up while it was being dialled: there was no line to take down then.
     const now = await findCall(getDb(), oxyUserId, call.id);
-    if (now && now.status !== 'ringing' && now.status !== 'active') await provider.hangUp(sid);
+    if (now && now.status !== 'ringing' && now.status !== 'active')
+      await provider.hangup(providerCallId);
   } catch (error) {
     log.general.warn({ err: error, callId }, 'A phone call was not placed');
     await auditCall(call, 'system', 'call.place_failed');
@@ -262,40 +256,42 @@ async function hangUp(call: CallRow, by: HangUpBy): Promise<CallRow> {
   const live = await current();
   if (live.status !== 'ringing' && live.status !== 'active') return live;
   // Twilio first: the row is only ended once the line is.
-  if (live.providerCallSid) await fromProvider(requirePhoneProvider().hangUp(live.providerCallSid));
+  if (live.providerCallSid) await providerOfCall(live).hangup(live.providerCallSid);
   await endPhoneCall(live.id, 'ended', by === 'gemie' ? 'gemie_hangup' : 'user_hangup', by);
   return current();
 }
 
-/** What Twilio's final statuses make of a call. Others are progress, not an end. */
-const FINAL_STATUS: Readonly<
-  Record<string, { status: 'ended' | 'failed' | 'declined' | 'missed'; reason: CallEndReason }>
+/** What a provider's outcomes make of a call. */
+const FINAL_OUTCOME: Readonly<
+  Record<
+    Extract<ProviderCallReport, { state: 'ended' }>['outcome'],
+    { status: 'ended' | 'failed' | 'declined' | 'missed'; reason: CallEndReason }
+  >
 > = {
   completed: { status: 'ended', reason: 'remote_hangup' },
   busy: { status: 'declined', reason: 'busy' },
-  'no-answer': { status: 'missed', reason: 'missed' },
+  no_answer: { status: 'missed', reason: 'missed' },
   failed: { status: 'failed', reason: 'error' },
-  canceled: { status: 'ended', reason: 'cancelled' },
+  cancelled: { status: 'ended', reason: 'cancelled' },
 };
 
-/** Apply what Twilio says about a placed call, and settle it once it is over. */
-export async function applyProviderStatus(
+/** Apply what a provider says about a placed call, and settle it once it is over. */
+export async function applyProviderReport(
   call: CallRow,
-  report: { readonly status: string; readonly durationSeconds: number },
+  report: ProviderCallReport,
 ): Promise<void> {
-  const final = Object.hasOwn(FINAL_STATUS, report.status)
-    ? FINAL_STATUS[report.status]
-    : undefined;
-  if (!final) return;
+  if (report.state !== 'ended') return;
+  const final = FINAL_OUTCOME[report.outcome];
   // `declined` and `missed` are ends of a ring; an answered call just ends.
   const answered = call.answeredAt !== null;
+  await setCallUsage(getDb(), call.id, report.usage);
   await endPhoneCall(
     call.id,
     answered && final.status !== 'failed' ? 'ended' : final.status,
     final.reason,
     'provider',
   );
-  await settlePhoneCall(call.id, report.durationSeconds);
+  await settlePhoneCall(call.id, report.usage.billableSeconds);
 }
 
 export const phoneChannel: CallChannelProvider = { channel: 'phone', place, hangUp };

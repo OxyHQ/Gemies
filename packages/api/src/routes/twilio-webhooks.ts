@@ -12,7 +12,8 @@ import { CallRefusal } from '../domain/call.js';
 import { auditCall } from '../lib/calls/audit.js';
 import { applyVerificationResult } from '../lib/calls/caller-id.js';
 import { assertOwnNumberEnabled } from '../lib/calls/own-number-channel.js';
-import { applyProviderStatus } from '../lib/calls/phone-channel.js';
+import { applyProviderReport } from '../lib/calls/phone-channel.js';
+import { normalizeTwilioStatus } from '../lib/calls/providers/twilio.js';
 import { phoneProvider } from '../lib/calls/twilio/provider.js';
 import { log } from '../lib/logger.js';
 
@@ -79,7 +80,11 @@ router.post(
       const call = await findCallById(getDb(), req.params.callId);
       const sid = field(req, 'CallSid');
       // The signature covers the URL, so the call id is Twilio's echo of ours; the sid must agree.
-      if (call?.channel !== 'phone' || (call.providerCallSid && call.providerCallSid !== sid)) {
+      if (
+        call?.channel !== 'phone' ||
+        (call.provider !== null && call.provider !== 'twilio') ||
+        (call.providerCallSid && call.providerCallSid !== sid)
+      ) {
         res.sendStatus(404);
         return;
       }
@@ -90,7 +95,13 @@ router.post(
         detail: status,
         durationSeconds,
       });
-      await applyProviderStatus(call, { status, durationSeconds });
+      await applyProviderReport(
+        call,
+        normalizeTwilioStatus(
+          { status, durationSeconds },
+          { providerUsdPerMinute: call.usdPerMinute },
+        ),
+      );
       res.sendStatus(204);
     } catch (err) {
       log.webhook.error({ err }, 'A phone call status was not applied');

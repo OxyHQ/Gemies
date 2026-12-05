@@ -265,6 +265,62 @@ callbacks rather than under `/v1`, which is the public product API
 ([ADR 0004](./adr/0004-product-endpoints-versus-generic-inference-endpoints.md)). No phone number is
 bought.
 
+## Providers
+
+A phone call runs on one telephony **provider**, behind one interface
+(`lib/calls/providers/types.ts`, `CallProvider`). The call service never names Twilio or LiveKit: a
+provider only knows how a line is opened, taken down and reported on, and what it cost.
+
+| Method | What it does |
+|---|---|
+| `availability()` | `available` or `not_configured` (credentials, trunks) |
+| `estimateCostPerMinute(to, from)` | What a minute costs Gemies at the carrier, USD, read at approval |
+| `placeOutbound({ callId, to, from, ringSeconds, maxSeconds })` | Opens a line; answers the provider's id for it (`calls.provider_call_sid`) |
+| `hangup(providerCallId)` | Takes the line down; safe on one already down |
+| `fetchReport(providerCallId, price)` | What the provider says now, normalised: `in_progress`, or `ended` with an `outcome` and the usage |
+| `meter({ durationSeconds, providerUsdPerMinute })` | Billable seconds and the carrier cost, in the provider's own increments |
+| `handleInbound({ callerNumber, calledNumber, providerCallId })` | Accepts or refuses a call that reached one of our numbers |
+| `provisioning.request / release` | Hooks for a number. They always refuse `not_enabled`: numbers are added by hand |
+
+Providers report in **our** words. A provider's own statuses become `ProviderCallOutcome`
+(`completed`, `busy`, `no_answer`, `failed`, `cancelled`), and `applyProviderReport`
+(`phone-channel.ts`) is the one place that turns an outcome into a call state, an end reason and a
+settlement. Twilio's webhook (`/webhooks/twilio/status/:callId`) and the sweep that reads a call
+back both go through it.
+
+Which provider a call uses is data, never the environment. **LiveKit SIP is the default**
+(`DEFAULT_CALL_PROVIDER`), Twilio the other implementation; the first in that order that is
+`available` wins, so a deployment with no LiveKit trunk keeps working on Twilio, and one with
+neither answers `not_configured`. The choice is written to `calls.provider` when the call is
+proposed, and every later step (hang-up, a status, settlement) reads it back from the row.
+Telnyx, Plivo and Vonage are not providers of their own: they are **carriers** a LiveKit SIP
+trunk connects to.
+
+### Saying it is an AI
+
+Every phone call, outbound or inbound, on every provider, starts with the gemie saying that it is
+an AI assistant and that the call is transcribed (EU AI Act, art. 50), before anything else. It is
+not left to the model's judgement: the words are built by `lib/calls/disclosure.ts` (in the
+callee's language when there is a script for it: en, es, ca, fr, de, it, pt; otherwise English,
+said in that language), are the first section of the call's instructions, and are the instructions
+of the call's first response (`response.create`, `voice/call.ts`). `calls/__tests__/disclosure.test.ts`
+and `voice/__tests__/call-hangup.test.ts` hold it.
+
+### What a gemie's line never does
+
+The AI is always the one speaking. Nothing here lets a person talk **through** a number to somebody
+else, and nothing forwards a call or a text to a person's phone:
+
+- no bridge, conference, warm or cold transfer, `<Dial>`, SIP REFER or call-forward target;
+- no SMS relay to a person's phone, and no SMS at all;
+- no port-out and no way to assign or export a number to a person;
+- the media stream goes to the gemie's voice session and nothing else; the only TwiML is
+  `<Connect><Stream>` then `<Hangup/>`.
+
+`calls/__tests__/no-human-bridge.test.ts` is a census over every source file that fails if any of
+that appears. The owner calling their own gemie in the app is the person talking to the AI, and is
+not affected.
+
 ## A gemie's own number (not enabled)
 
 Scaffolding for a gemie with a telephone number of its own. **Nothing places or answers a call with

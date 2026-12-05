@@ -11,6 +11,17 @@
 export const CALL_CHANNELS = ['app', 'phone', 'own_number'] as const;
 export type CallChannel = (typeof CALL_CHANNELS)[number];
 
+/**
+ * The telephony providers a phone call can run on (docs/calls-api.md, "Providers"). LiveKit SIP is
+ * the default; Twilio is the same interface behind a different transport. Telnyx, Plivo and Vonage
+ * are carriers a LiveKit SIP trunk connects to, not providers of their own (`sip_trunks`).
+ */
+export const CALL_PROVIDERS = ['livekit', 'twilio'] as const;
+export type CallProviderId = (typeof CALL_PROVIDERS)[number];
+
+/** The provider a phone call runs on unless a number or a country says otherwise. */
+export const DEFAULT_CALL_PROVIDER: CallProviderId = 'livekit';
+
 /** What a gemie may do with the `calls` tool. */
 export const CALL_ACTIONS = ['call', 'hangup', 'status', 'transcript'] as const;
 export type CallAction = (typeof CALL_ACTIONS)[number];
@@ -62,6 +73,19 @@ export function canTransitionCall(from: CallStatus, to: CallStatus): boolean {
 export function statusesLeadingTo(to: CallStatus): CallStatus[] {
   return CALL_STATUSES.filter((from) => canTransitionCall(from, to));
 }
+
+/**
+ * How a provider says a call ended, in our words: what each provider's own statuses and
+ * disconnect reasons are normalised to (`lib/calls/providers`).
+ */
+export const PROVIDER_CALL_OUTCOMES = [
+  'completed',
+  'busy',
+  'no_answer',
+  'failed',
+  'cancelled',
+] as const;
+export type ProviderCallOutcome = (typeof PROVIDER_CALL_OUTCOMES)[number];
 
 export const CALL_END_REASONS = [
   /** The gemie hung up with the `calls` tool. */

@@ -155,6 +155,33 @@ describe('the gemie’s tool hangs up', () => {
   });
 });
 
+describe('saying it is an AI, first', () => {
+  const OPENING =
+    '## Your first words\nSay exactly: "Hello, an AI assistant. This call is transcribed."';
+
+  it('creates a phone call’s first response with the opening in its instructions', async () => {
+    const h = await opened(
+      { gemieCall: { id: 'call_1', purpose: 'Your flight moved', opening: OPENING } },
+      'call_1',
+    );
+    await until('greeting asked', () => h.commands('response.create').length === 1);
+    const [first] = h.commands('response.create');
+    expect(first).toMatchObject({
+      response: { instructions: expect.stringContaining('This call is transcribed.') },
+    });
+    // The session's own instructions come first, the opening last: nothing outranks it.
+    const { instructions } = (first as { response: { instructions: string } }).response;
+    expect(instructions.startsWith('INSTRUCTIONS(')).toBe(true);
+    expect(instructions.endsWith(OPENING)).toBe(true);
+  });
+
+  it('leaves a call with no opening (an app call) as it was', async () => {
+    const h = await opened({}, 'call_1');
+    await until('greeting asked', () => h.commands('response.create').length === 1);
+    expect(h.commands('response.create')[0]).not.toHaveProperty('response');
+  });
+});
+
 describe('a call the gemie placed', () => {
   it('claims the ringing call, speaks first, records both sides and ends it', async () => {
     const h = await opened({}, 'call_1');

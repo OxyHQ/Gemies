@@ -33,6 +33,7 @@ import {
   OPEN_CALL_STATUSES,
   statusesLeadingTo,
   type CallChannel,
+  type CallProviderId,
   type CallDirection,
   type CallEndReason,
   type CallSpeaker,
@@ -60,6 +61,8 @@ export interface NewCall {
         readonly toNumber: string;
         readonly fromNumber: string;
         readonly language: string;
+        /** The telephony provider the call will run on. */
+        readonly provider: CallProviderId;
       };
 }
 
@@ -113,6 +116,7 @@ export async function insertCall(
                 toNumber: opens.toNumber,
                 fromNumber: opens.fromNumber,
                 language: opens.language,
+                provider: opens.provider,
               }),
         })
         .returning();
@@ -218,6 +222,22 @@ export async function approveCall(
     if (isUniqueViolation(error)) return 'busy';
     throw error;
   }
+}
+
+/** What the provider says the call used. Written once, whichever report arrives first. */
+export async function setCallUsage(
+  db: Executor,
+  id: string,
+  usage: { readonly billableSeconds: number; readonly providerCostUsd: number | null },
+): Promise<void> {
+  await db
+    .update(calls)
+    .set({
+      billableSeconds: usage.billableSeconds,
+      providerCostUsd: usage.providerCostUsd,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(calls.id, id), isNull(calls.billableSeconds)));
 }
 
 /** Keep the provider's id of the placed call. */
