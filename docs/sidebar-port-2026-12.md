@@ -112,3 +112,55 @@ Diferencias que quedan (numeradas):
 ## 6. Qué queda distinto
 
 La lista numerada de la sección 3. Lo más visible: la silueta del personaje al elegir, el racimo del grupo, los retratos de las opciones del «+», y todo lo que depende de datos que el nativo aún no tiene (lista real de chats, no leídos, actividad, espacios, proyectos).
+
+## 7. El avatar que se vuelve casilla (comportamiento exacto de Codex) y la segunda auditoría
+
+Fuente: `Bloom/src/list/ListItemBase.tsx` y `list-style.ts` (`LIST_CSS`), que es lo que dibuja cada fila del `ConversationSidebar` de Gemies; los tests
+`SidebarTreeListSelection*`, `ListCompactSelection.web`, `ListLongPressRelease.web` y el uso en `app/src/shell/sidebar.tsx`.
+
+| Estado | Qué pasa |
+| --- | --- |
+| Reposo | la fila dibuja el retrato de **36** apilado con un `Checkbox` en la misma caja (`bloomListIdentity`); el checkbox está a `opacity 0`, el retrato (`aria-hidden`, sin eventos) a 1. |
+| **Hover con puntero** (`@media (any-hover:hover)`) | **al pasar el ratón por el propio retrato** (no por toda la fila): `[identity]:hover [selection]{opacity:1}` y `[identity]:hover [portrait]{opacity:0}`. Sin transición: es un cambio inmediato. El «checkbox» es el `renderSelectionIndicator` de la fila: la **silueta del personaje rellena de `textSecondary`** (`AvatarSelection`/`AgentAvatarSelection` con `checked: false`), un círculo en grupos, Alia y contactos. |
+| Foco de teclado | `[identity]:has(:focus-visible)` hace lo mismo que el hover (la casilla es un `Checkbox` enfocable con la etiqueta del nombre); la fila entera se lava (`:has(:focus-visible)`, anillo de 2 px en el enlace). |
+| Seleccionado | la casilla se queda a `opacity 1` con la silueta en `primary` y un ✓ (`primaryForeground`, 60 % del lado); el retrato desaparece. La fila se lava (`data-active`). |
+| Modo selección (hay alguna fila elegida) | **no todas las filas muestran casilla**: `showCheckbox = checked \|\| !leading \|\| (compactCheckbox && selecting)`. Las filas **con retrato** siguen mostrando su retrato y solo lo cambian al pasar el ratón o al estar elegidas; las de **solo título** («Chats», compactas) muestran su `Checkbox` (36) siempre mientras se selecciona. |
+| Clic en la casilla | alterna esa fila **sin abrir el chat** (el `Checkbox` es un hermano del enlace, que está debajo a pantalla completa). Clic en cualquier otro punto de la fila **con selección activa** alterna en lugar de navegar (`onPress: if (selecting && onCheckedChange) onCheckedChange(!checked)`); sin selección, abre. |
+| Táctil (`useTouchInput`) | **pulsación larga** elige la fila (`onLongPress`, solo si no hay selección ya); no hay hover; las acciones de la fila y la casilla del hover no se dibujan (`@media (hover:none), (max-width:600px)`: acciones fuera, hora dentro). |
+| Hover de la fila | fondo `selectedFill` (mezcla del texto al 6 % claro / 9 % oscuro sobre la superficie); **las acciones (⋯ de `GemieRowMenu`/`ConversationMenu`) sustituyen a la hora** (`[meta]` se oculta si la fila tiene acciones); en teclado ocurre al enfocar. |
+| Shift/Ctrl-clic y «seleccionar todo» | **no existen** en el sidebar de Gemies: `ListSelectionBar` de Bloom tiene `onSelectAll`, pero `sidebar.tsx` usa `contextualTopToolbar` (✕, título, ⋯) sin él; no hay selección por rango ni Cmd/Ctrl-clic. |
+| Tile fijado | **no** cambia al pasar el ratón (`PinnedGemies` es un `Button` con `pressed`): solo se vuelve la marca elegida (`checked ? AgentAvatarSelection : AgentAvatar`). Lo que sí tiene es la pulsación larga y el estado `pressed` al seleccionar. |
+
+### Qué está hecho
+
+- **`claude/sidebar-port`**: `SidebarIdentity` (la caja de identidad: retrato o marca elegida) con `onToggle`, `SidebarRow` con `actions` (las acciones sustituyen a la hora con el puntero), `activity` («Pepe is typing…» en lugar de la descripción) y `unread` (insignia, 99+), `SidebarRowsSkeleton`, y en el cajón nativo: opciones de fila (⋯: fijar/dejar de fijar, elegir), búsqueda que vacía la selección, «No results», sin título de sección vacía, esqueleto mientras cargan los gemies. DOM verde con el toolchain `5dd3f153a`.
+- **`claude/sidebar-port-hover`** (sale de la anterior, +1 commit): `SidebarHover.web.bloom`: el retrato pasa a la marca gris sin elegir mientras el puntero está **sobre él** (`SidebarIdentity` web con `.onHover`), una pulsación lo elige sin abrir la fila, y la fila se lava y muestra sus acciones al hover. **Necesita el DOM con `.onHover`** (Bloom `claude/web-app3`, commit `c611fd15f`); con el toolchain `5dd3f153a` el DOM da `B0960`. Con el de `web-app3` (`bloom-toolchain/web-app3-target/debug`) el DOM compila sin errores, y Android lo deja fuera con `nativeExclude`. **No he podido ver el hover en un navegador**: `bloom build web --view Gemies/DrawerPanel` no deja el cajón como página raíz de `index.html` (la página que sirve es la de pruebas del preset), así que la verificación es de compilación. Cuando el integrador fusione `web-app3`, basta fusionar esa rama.
+- Tile fijado: sin hover (Codex tampoco lo hace); si el dueño quiere que sí, es aplicar `SidebarIdentity` al tile (una línea).
+- Foco de teclado: la casilla web es `role(.checkbox)` y recibe el foco del navegador, pero **el cambio de retrato por foco** (`:has(:focus-visible)`) necesita un `onFocus`/`.when("focused")` que el DOM no dibuja (hueco 10).
+
+### Lista completa de lo que Codex tenía y falta (por valor) y qué se hizo
+
+| # | Pieza | Estado |
+| --- | --- | --- |
+| 1 | Avatar → casilla al hover; clic sin abrir | **hecho** en `claude/sidebar-port-hover` (espera a `web-app3`) |
+| 2 | Silueta del personaje en la marca (`AgentAvatarSelection`) | **hueco** (`claude/avatars` aún no tiene commits propios sobre `5dd3f153a`); el módulo usa el círculo con ✓ y el enganche es `AvatarSelectionMark`: cuando exista el nodo, se cambia ahí (un sitio) |
+| 3 | No leídos (`UnreadBadge`) | **hecho el dibujo** (`SidebarRow.unread`); falta el dato (`unreadCount` de la API en el cajón) |
+| 4 | «Escribiendo» en la fila | **hecho el dibujo** (`SidebarRow.activity`); falta la actividad de sala (socket) en el nativo |
+| 5 | Menú de fila (⋯ / clic derecho: página, editar, ordenador, compartir, mover, pausar, borrar; renombrar, favorito, mover a proyecto) | **parcial**: ⋯ con fijar/dejar de fijar y elegir. El resto necesita acciones que el nativo no tiene (editar/compartir/pausar/borrar gemies, renombrar/mover chats) y el clic derecho = `onLongPress` de Bloom (hueco 11) |
+| 6 | «Borrar» en lote con confirmación y efectos por tipo | **hueco**: no hay `confirm` en Kotlin ni endpoint de borrar gemies (hueco 9 de arriba) |
+| 7 | Espacios, proyectos, carpetas; arrastrar carpetas | **falta**: la API nativa no los lee; `SidebarChatIndex.bloom` ya está en Bloom y se puede importar cuando haya datos |
+| 8 | Estados vacíos y esqueleto | **hecho** («No results», `SidebarRowsSkeleton` mientras carga, sin título de sección vacía) |
+| 9 | Búsqueda con filtrado en vivo | ya estaba; **ahora** vacía la selección y oculta los fijados |
+| 10 | Atajos de teclado (⌘K paleta, ⌘⇧N, `Alt+Shift+flechas` para mover filas) | **hueco**: `.bloom` no tiene manejador de teclado (`onKeyDown`); es de la web |
+| 11 | Arrastrar para reordenar | **Codex no lo permitía para los fijados** ni para las filas de gemie (`sidebar.tsx` no pasa `onDrop`; solo carpetas y proyectos, con `Alt+Shift+flechas` y pulsación larga). Confirmado: no hay que portarlo |
+| 12 | Tooltips | **hueco**: `Tooltip` no es nodo de Kotlin; en la web los títulos son `label` accesibles |
+| 13 | Accesibilidad | filas = botones con su nombre, casilla `role(.checkbox)`; falta `aria-current` en el tile y el estado `expanded` (hueco: el DOM no dibuja `accessibilityState`, B0960) |
+| 14 | Hover prefetch (`onHoverIntent`) | no aplica: el nativo no precarga |
+| 15 | Reacción del avatar al pulsar la fila (`AgentRowAvatar`, `reactionKey`) | **hueco**: `AgentAvatar` de Kotlin no tiene `interactive`/`reactionKey` |
+
+### Huecos de Bloom nuevos (repro mínima)
+
+10. **Foco de teclado como estado**: `.when("focused")` / `onFocus` no se dibuja en el DOM ni en Kotlin; `HStack { Text("a") }.when("focused") { v in v.opacity("opaque") }` → B0960. Sin él el retrato no se vuelve casilla al tabular.
+11. **`.accessibilityState({ checked: checked })` no se dibuja en el DOM** (B0960): una casilla propia no puede decir su estado más que por `role` y `label`.
+12. **`onLongPress` como clic derecho en el DOM**: `claude/web-app3` lo trae («take a right click as the hold»), `5dd3f153a` no.
+13. **`.subtitle` no se dibuja en el DOM** (B0960): se resolvió con `DrawerCreate.web.bloom`, pero el menú «+» web pierde las descripciones.
