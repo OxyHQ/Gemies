@@ -13,6 +13,7 @@ struct ActivityText {
   let signedOutMessage: String
   let signedOutAction: String
   let unread: String
+  let dismiss: String
 }
 
 func activityText(_ locale: String) -> ActivityText {
@@ -29,6 +30,7 @@ func activityText(_ locale: String) -> ActivityText {
     signedOutMessage: String(localized: "activity.signedOut.message", locale: locale),
     signedOutAction: String(localized: "activity.signedOut.action", locale: locale),
     unread: String(localized: "activity.unread", locale: locale),
+    dismiss: String(localized: "activity.dismiss", locale: locale),
   )
 }
 

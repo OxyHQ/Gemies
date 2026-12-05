@@ -13,6 +13,8 @@ import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 24.0
+let CHAT_HEADER_MARK = 72.0
+let CHAT_HEADER_GROUP = 52.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
@@ -35,6 +37,43 @@ public struct ChatTail {
   public var workingLabel: String = ""
   public var onRetry: () -> Void = {}
   public var onDismiss: () -> Void = {}
+}
+
+/// The list's header: the conversation's head when it has members, nothing when it has none (Alia's home).
+struct ChatHeaderSlot: View {
+  let title: String
+  let members: [ApiAgent]
+
+  var body: some View {
+    if members.isEmpty { Text("") } else { ChatHeaderTitle(title: title, members: members) }
+  }
+}
+
+/// The head of a conversation as Codex draws it: the portrait of its gemie, or the portraits of a group's members, over the
+/// title in a pill. It is the first item of the list (it scrolls away with the lines, the list opening at the newest).
+struct ChatHeaderTitle: View {
+  let title: String
+  let members: [ApiAgent]
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      HStack(alignment: .center, spacing: .xs) {
+        for member in members {
+          GemieMark(agent: member, size: members.count > 1 ? CHAT_HEADER_GROUP : CHAT_HEADER_MARK)
+        }
+      }
+      Text(title)
+      .font(.md)
+      .weight(.semibold)
+      .foregroundStyle(.primaryText)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      .background(.mutedFill)
+      .corner(.full)
+    }
+    .frame(width: .full)
+    .padding(.vertical, .md)
+  }
 }
 
 /// A gemie's small picture beside its name: its portrait when the conversation's own gemie has one, else its initial.
@@ -108,12 +147,15 @@ struct ChatLine: View {
   let tail: ChatTail
   let leadName: String
   let leadAgent: ApiAgent?
+  let onOpen: ((String) -> Void)?
 
   var body: some View {
     if row.kind == "tail" {
       ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent)
     } else if row.kind == "day" {
       ChatTranscript(label: row.text)
+    } else if row.kind == "exchange" {
+      ChatExchangeLink(row: row, onOpen: onOpen)
     } else {
       ChatBubble(row: row, leadName: leadName, leadAgent: leadAgent)
     }
@@ -136,6 +178,10 @@ public struct ChatThread: View {
   /// The conversation's own gemie (its name, and its picture when it has one): over the first bubble of each of its replies.
   var leadName: String = ""
   var leadAgent: ApiAgent? = none
+  /// Whose header it is: the conversation's gemie, or the members of a group (their portraits stacked over the title).
+  var members: [ApiAgent] = []
+  /// Opens a conversation by id (the link under a message to its gemies' own conversation); none draws the link as text.
+  var onOpen: ((String) -> Void)? = none
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
 
@@ -144,12 +190,22 @@ public struct ChatThread: View {
     let lines = rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
     VirtualList(
       lines,
-      { row in ChatLine(row: row.item, tail: tail, leadName: leadName, leadAgent: leadAgent) },
+      {
+        row in
+        ChatLine(
+          row: row.item,
+          tail: tail,
+          leadName: leadName,
+          leadAgent: leadAgent,
+          onOpen: onOpen,
+        )
+      },
     )
+    .headerContent(ChatHeaderSlot(title: title, members: members))
     .scrollPosition(id: $current)
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
-      TopToolbar(title)
+      TopToolbar(members.isEmpty ? title : "")
         .toolbarLeading(MenuButton())
         .toolbar(ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onAsk: onAsk)),
     )
@@ -251,5 +307,30 @@ struct ChatSkeleton: View {
     }
     .frame(maxWidth: CHAT_COLUMN)
     .padding(.top, .lg)
+  }
+}
+
+/// The link under a message to the conversation its gemie had with others: the partners' portraits, "2 messages with Mira" and a
+/// chevron (the SDK's `GemieConversationLink`).
+struct ChatExchangeLink: View {
+  let row: ChatRow
+  let onOpen: ((String) -> Void)?
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let agents = membersOf(row.members)
+    let words = exchangeLinkWords(prefs.locale)
+    let caption = exchangeCaption(row.count, agentNames(agents), words)
+    HStack(alignment: .center, spacing: .sm) {
+      for agent in agents { GemieMark(agent: agent, size: CHAT_MARK) }
+      Text(caption).font(.sm).foregroundStyle(.muted)
+      Icon(.arrowRightS).size(.sm).foreground(.muted)
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .role(.button)
+    .label(caption)
+    .onPress { if let id = row.link { onOpen?.(id) } }
   }
 }

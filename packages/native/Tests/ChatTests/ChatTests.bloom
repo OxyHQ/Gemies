@@ -103,3 +103,40 @@ test("the person's bubbles and a message's later bubbles carry no name") {
   #expect(bubbleAuthor(mine, lead: "Craft") == none)
   #expect(bubbleAuthor(later, lead: "Craft") == none)
 }
+
+let linkWords = ExchangeLinkWords(
+  one: "%{count} message",
+  other: "%{count} messages",
+  with: "%{caption} with %{partner}",
+  group: "%{count} Gemies",
+  open: "See the conversation",
+)
+
+test("the link to a gemies' conversation counts the messages and names the partner") {
+  #expect(exchangeCaption(2, ["Mira"], linkWords) == "2 messages with Mira")
+  #expect(exchangeCaption(1, ["Mira"], linkWords) == "1 message with Mira")
+  #expect(exchangeCaption(8, ["Mira", "Luna"], linkWords) == "8 messages with 2 Gemies")
+}
+
+test("a link with no count offers to see the conversation, and one with no partner is only the count") {
+  #expect(exchangeCaption(0, ["Mira"], linkWords) == "See the conversation with Mira")
+  #expect(exchangeCaption(3, [], linkWords) == "3 messages")
+}
+
+test("only a message that opened a conversation has a link row under it") {
+  let plain = ChatMessage(id: "m1", role: "assistant", text: "Hi")
+  #expect(exchangeRow(plain) == none)
+  let opened = ChatMessage(
+    id: "m2",
+    role: "assistant",
+    text: "Asked",
+    exchangeWith: ["a"],
+    exchangeCount: 2,
+    exchangeId: "c9",
+  )
+  let row = exchangeRow(opened)
+  #expect(row?.kind == "exchange")
+  #expect(row?.link == "c9")
+  #expect(row?.count == 2)
+  #expect(row?.members.count == 1)
+}

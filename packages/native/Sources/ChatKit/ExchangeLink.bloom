@@ -1,0 +1,60 @@
+// The link under a message to the conversation its gemie had with others (the SDK's `GemieConversationLink`): the words
+// of "2 messages with Mira" or "3 messages with 2 Gemies", and the row that carries them in the thread. Pure.
+
+public struct ExchangeLinkWords: Equatable {
+  /// "%{count} message" and "%{count} messages".
+  public let one: String
+  public let other: String
+  /// "%{caption} with %{partner}", and "%{count} Gemies" for more than one partner.
+  public let with: String
+  public let group: String
+  /// "See the conversation", when the count is not known.
+  public let open: String
+
+  public init(one: String, other: String, with: String, group: String, open: String) {
+    self.one = one
+    self.other = other
+    self.with = with
+    self.group = group
+    self.open = open
+  }
+}
+
+/// The caption of the link: "2 messages with Mira", "1 message with 2 Gemies", or "See the conversation with Mira" with no count.
+public func exchangeCaption(
+  _ count: Int,
+  _ partners: [String],
+  _ words: ExchangeLinkWords,
+) -> String {
+  var caption = words.open
+  if count > 0 {
+    caption = (count == 1 ? words.one : words.other).replacingOccurrences(
+      of: "%{count}",
+      with: "\(count)",
+    )
+  }
+  var partner = ""
+  if partners.count > 1 {
+    partner = words.group.replacingOccurrences(of: "%{count}", with: "\(partners.count)")
+  } else if partners.count == 1 {
+    partner = partners[0]
+  }
+  if partner.isEmpty { return caption }
+  return words.with
+    .replacingOccurrences(of: "%{caption}", with: caption)
+    .replacingOccurrences(of: "%{partner}", with: partner)
+}
+
+/// The row under `message` that links to its gemies' conversation; none when it opened none.
+public func exchangeRow(_ message: ChatMessage) -> ChatRow? {
+  guard let id = message.exchangeId else { return none }
+  return ChatRow(
+    id: "exchange-\(message.id)",
+    kind: "exchange",
+    role: "assistant",
+    text: "",
+    members: message.exchangeWith,
+    count: message.exchangeCount,
+    link: id,
+  )
+}

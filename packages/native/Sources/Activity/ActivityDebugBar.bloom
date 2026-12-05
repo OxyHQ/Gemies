@@ -1,8 +1,0 @@
-import ActivityKit
-
-/// A strip of controls over the screen to look at each state. Nothing in the app.
-struct ActivityDebugBar: View {
-  var body: some View {
-    EmptyView()
-  }
-}

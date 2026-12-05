@@ -82,7 +82,7 @@ struct AppStack: View {
           CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
         }
       case let .c(id):
-        ChatScreen(conversationId: id)
+        ChatScreen(conversationId: id, onOpen: { conversation in push(Route.c(id: conversation)) })
       case let .shared(token):
         SharedScreen(token: token)
       case .connectors:

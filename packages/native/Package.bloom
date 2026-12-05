@@ -80,10 +80,10 @@ let package = Package(
     .module("ChatKit", dependencies: ["Api"]),
     .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
-    .module("Chat", dependencies: ["GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
+    .module("Chat", dependencies: ["CatalogKit", "GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
     .module("Alia", dependencies: ["GemiesSDK", "WelcomeSuggestions", "PreviewSession", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     .module("ActivityKit"),
-    .module("Activity", dependencies: ["PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Activity", dependencies: ["GemiesApp", "PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
     .module("CatalogKit", dependencies: ["Api"]),
     // `Shell`: what every screen shares of the web's frame: the menu button and its state, the picture of a gemie,
     // the welcome without a session and the app's two pictures (as `data:` URLs: gap 47).

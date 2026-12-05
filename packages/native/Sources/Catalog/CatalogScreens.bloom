@@ -132,6 +132,7 @@ struct GemiesContent: View {
         ),
         leadName: agentName(gemie),
         leadAgent: gemie,
+        members: [gemie],
       )
       .bottomToolbar {
         ChatComposerBar(

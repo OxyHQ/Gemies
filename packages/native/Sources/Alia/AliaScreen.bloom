@@ -6,7 +6,6 @@ import Session
 import Settings
 import Shell
 import ShellKit
-import WelcomeDeck
 import WelcomeSuggestions
 
 let ALIA_COLUMN = 640.0
@@ -106,35 +105,19 @@ struct AliaContent: View {
     )
   }
 
-  /// The home with a session: the SDK's welcome heading and the cards of `WelcomeSuggestions` (MOCK data for now, the
-  /// React Native app's own sample feed), each with its action writing its prompt in the composer. The deck's scroll
-  /// (`SuggestionStack`) is not a node of the Kotlin backend, so the cards come as a column of the module's own views.
+  /// The home with a session: Bloom's welcome deck (`SuggestionStack`) over the cards of `WelcomeSuggestions` (MOCK data for
+  /// now, the React Native app's own sample feed), each action writing its prompt in the composer.
   func greeting() -> some View {
     let feed = welcomeFeedText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .lg) {
-          WelcomeHeading(greeting: feed.greeting, subtitle: feed.subtitle)
-          for card in welcomeCards(prefs.locale) {
-            Card {
-              WelcomeDetail(
-                title: card.title,
-                bodyText: card.body,
-                ornament: card.ornament,
-                actionLabel: card.action,
-                onSelect: { draft = card.prompt },
-              )
-              .padding(.lg)
-            }
-          }
-        }
-        .frame(maxWidth: ALIA_COLUMN)
-        .padding(.horizontal, .md)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
-      }
-      .frame(width: .full)
-    }
+    let locale = prefs.locale
+    SuggestionStack(
+      welcomeSuggestions(locale),
+      {
+        greeting: feed.greeting,
+        subtitle: feed.subtitle,
+        onSelect: { id in draft = welcomePrompt(id, locale) },
+      },
+    )
     .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
   }
 }

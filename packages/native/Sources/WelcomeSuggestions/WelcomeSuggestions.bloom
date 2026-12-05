@@ -73,3 +73,35 @@ public func welcomeCards(_ locale: String) -> [WelcomeCard] {
     ),
   ]
 }
+
+/// A card as `SuggestionStack` takes it: its `icon` is the ornament, its `actionLabel` the action's words.
+public struct WelcomeSuggestion {
+  public let id: String
+  public let icon: String
+  public let title: String
+  public let body: String
+  public let actionLabel: String
+}
+
+public func welcomeSuggestions(_ locale: String) -> [WelcomeSuggestion] {
+  var out: [WelcomeSuggestion] = []
+  for card in welcomeCards(locale) {
+    out
+    .append(
+      WelcomeSuggestion(
+        id: card.id,
+        icon: card.ornament,
+        title: card.title,
+        body: card.body,
+        actionLabel: card.action,
+      ),
+    )
+  }
+  return out
+}
+
+/// What the action of the card with this id writes in the composer ("" when no card has it).
+public func welcomePrompt(_ id: String, _ locale: String) -> String {
+  for card in welcomeCards(locale) { if card.id == id { return card.prompt } }
+  return ""
+}

@@ -6,6 +6,7 @@
 // failure is typed and can be tried again; without a session the composer says to sign in.
 
 import Api
+import CatalogKit
 import ChatKit
 import ChatRows
 import ComposerPowerControl
@@ -18,12 +19,16 @@ import Settings
 
 public struct ChatScreen: View {
   let conversationId: String
+  /// Opens a conversation by id (the link under a message to its gemies' own conversation).
+  var onOpen: ((String) -> Void)? = none
   @State private var store: ChatStore = ChatStore()
   @State private var draft: String = ""
   @State private var notice: String? = none
   @State private var agent: String? = none
   /// A conversation between two gemies (`kind: "gemies"`): the person reads it and never writes in it.
   @State private var exchange: Bool = false
+  /// The members of a group conversation (those of the person's gemies the conversation names), for its header.
+  @State private var members: [ApiAgent] = []
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -34,8 +39,14 @@ public struct ChatScreen: View {
     // The preview's example conversations (PreviewSession): one between two gemies, any other a chat.
     if PreviewState.shared.active {
       let between = conversationId == "preview-exchange"
+      let group = conversationId == "preview-group"
       exchange = between
-      store.load(between ? previewExchangeMessages() : previewMessages())
+      let example = previewAgents()
+      members = group ? [example[0], example[1]] : []
+      store
+      .load(
+        between ? previewExchangeMessages() : (group ? previewGroupMessages() : previewMessages()),
+      )
       return
     }
     store.show(.loading)
@@ -43,6 +54,7 @@ public struct ChatScreen: View {
       let conversation = try await session.api().conversation(conversationId)
       agent = conversation.agentId
       exchange = conversation.kind == "gemies"
+      members = membersOf(conversation.memberAgentIds ?? [])
       store.load(chatMessages(conversation))
     } catch { store.show(.failed) }
   }
@@ -76,10 +88,11 @@ public struct ChatScreen: View {
           messages: store.messages,
           text: text,
           tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
-          title: text.title,
+          title: members.isEmpty ? text.title : groupTitle(members),
+          members: members,
+          onOpen: onOpen,
           onSignIn: { Task { await session.signIn() } },
         )
-        .title(text.title)
         .bottomToolbar {
           ChatComposerBar(
             draft: $draft,
@@ -206,12 +219,20 @@ struct ChatBody: View {
   var missing: Bool = false
   var tail: ChatTail = ChatTail()
   var title: String = ""
+  var members: [ApiAgent] = []
+  var onOpen: ((String) -> Void)? = none
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
 
   var body: some View {
     if state == .ready {
-      ChatThread(rows: chatRows(messages, prefs.locale), title: title, tail: tail)
+      ChatThread(
+        rows: chatRows(messages, prefs.locale),
+        title: title,
+        tail: tail,
+        members: members,
+        onOpen: onOpen,
+      )
     } else {
       ScrollView {
         if state == .loading {
@@ -261,6 +282,44 @@ func powerIndex(_ level: String) -> Int {
   return found
 }
 
+/// The "+" before the composer: the web's Add menu (Files, Poll, Contact, Location) as Bloom's `Menu`. An item says the app sends
+/// text only for now: the turn it sends has no attachments or message parts, and a poll, a contact and a location need
+/// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
+struct AddMenu: View {
+  let onPick: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let words = attachText(prefs.locale)
+    Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
+      Item(words.files).onPress { onPick() }.icon(.mediaAttachment)
+      Item(words.poll).onPress { onPick() }.icon(.barChartBox)
+      Item(words.contact).onPress { onPick() }.icon(.user)
+      Item(words.location).onPress { onPick() }.icon(.mapPin)
+    }
+  }
+}
+
+struct AttachWords {
+  let add: String
+  let files: String
+  let poll: String
+  let contact: String
+  let location: String
+  let soon: String
+}
+
+func attachText(_ locale: String) -> AttachWords {
+  AttachWords(
+    add: String(localized: "attach.add", locale: locale),
+    files: String(localized: "attach.files", locale: locale),
+    poll: String(localized: "attach.poll", locale: locale),
+    contact: String(localized: "attach.contact", locale: locale),
+    location: String(localized: "attach.location", locale: locale),
+    soon: String(localized: "attach.soon", locale: locale),
+  )
+}
+
 /// The composer of every conversation, with the line that says why nothing was sent over it. Bloom's `Composer` in its
 /// pill layout, which opens a second row while it has focus; the send button is a stop while a turn runs. Above it,
 /// the SDK's power control (`ComposerPowerControl`): how much power the next message asks for, kept on the device.
@@ -272,11 +331,13 @@ public struct ChatComposerBar: View {
   let busy: Bool
   let onSend: () -> Void
   let onStop: () -> Void
+  /// The line the "+" menu leaves when an item is chosen: the app sends text only for now.
+  @State private var attached: String? = none
   private let prefs = Preferences.shared
 
   public var body: some View {
     VStack(alignment: .center, spacing: .xs) {
-      if let line = notice {
+      if let line = attached ?? notice {
         Text(line)
         .font(.sm)
         .foregroundStyle(.muted)
@@ -294,21 +355,64 @@ public struct ChatComposerBar: View {
       }
       .padding(.horizontal, .lg)
       .frame(maxWidth: CHAT_COLUMN)
-      Composer(
-        $draft,
-        {
-          layout: "pill",
-          expandOnFocus: true,
-          placeholder: placeholder,
-          maxLines: 4,
-          busy: busy,
-          onSubmit: { _ in onSend() },
-          onStop: onStop,
-        },
-      )
+      HStack(alignment: .bottom, spacing: .xs) {
+        AddMenu(onPick: { attached = attachText(prefs.locale).soon })
+        Composer(
+          $draft,
+          {
+            layout: "pill",
+            expandOnFocus: true,
+            placeholder: placeholder,
+            maxLines: 4,
+            busy: busy,
+            onSubmit: { _ in onSend() },
+            onStop: onStop,
+          },
+        )
+      }
       .padding(.horizontal, .md)
       .frame(maxWidth: CHAT_COLUMN)
     }
     .frame(width: .full)
   }
+}
+
+/// The gemies of a group, in the order the conversation names them, among those the catalogue holds.
+func membersOf(_ ids: [String]) -> [ApiAgent] {
+  let store = CatalogStore.shared
+  var out: [ApiAgent] = []
+  for id in ids {
+    var found: ApiAgent? = none
+    for agent in store.agents { if agent.id == id { found = agent } }
+    for agent in store.mine { if agent.id == id { found = agent } }
+    if PreviewState.shared.active {
+      for agent in previewAgents() { if agent.id == id && found == none { found = agent } }
+    }
+    if let agent = found { out.append(agent) }
+  }
+  return out
+}
+
+/// "Craft + Muse": the title of a group's header.
+func groupTitle(_ members: [ApiAgent]) -> String {
+  var names: [String] = []
+  for member in members { names.append(agentName(member)) }
+  return names.joined(separator: " + ")
+}
+
+/// The words of the link to a gemies' conversation, in the reader's language.
+func exchangeLinkWords(_ locale: String) -> ExchangeLinkWords {
+  ExchangeLinkWords(
+    one: String(localized: "chat.exchange.one", locale: locale),
+    other: String(localized: "chat.exchange.other", locale: locale),
+    with: String(localized: "chat.exchange.with", locale: locale),
+    group: String(localized: "chat.exchange.group", locale: locale),
+    open: String(localized: "chat.exchange.open", locale: locale),
+  )
+}
+
+func agentNames(_ agents: [ApiAgent]) -> [String] {
+  var names: [String] = []
+  for agent in agents { names.append(agentName(agent)) }
+  return names
 }

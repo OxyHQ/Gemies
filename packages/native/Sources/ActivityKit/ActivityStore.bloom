@@ -17,6 +17,33 @@ public final class ActivityStore {
     state = loaded.count == 0 ? .empty : .ready
   }
 
+  /// A row read: its unread dot goes.
+  public func markRead(_ id: String) {
+    var next: [ActivityRow] = []
+    for row in rows {
+      var item = row
+      if item.id == id { item.unread = false }
+      next.append(item)
+    }
+    rows = next
+  }
+
+  /// A row dismissed (a header with nothing under it goes too).
+  public func dismiss(_ id: String) {
+    var next: [ActivityRow] = []
+    for row in rows { if row.id != id { next.append(row) } }
+    var kept: [ActivityRow] = []
+    var index = 0
+    for row in next {
+      var holds = row.header == none
+      if row.header != none && index + 1 < next.count { holds = next[index + 1].header == none }
+      if holds { kept.append(row) }
+      index = index + 1
+    }
+    rows = kept
+    if kept.count == 0 { state = .empty }
+  }
+
   /// Back to nobody signed in.
   public func clear() {
     rows = []

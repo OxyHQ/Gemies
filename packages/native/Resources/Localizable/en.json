@@ -270,5 +270,17 @@
   "exchange.done": "Done",
   "exchange.copy": "Copy",
   "exchange.title": "Conversation between Gemies",
-  "chat.typingSuffix": "is typing…"
+  "chat.typingSuffix": "is typing…",
+  "attach.add": "Add",
+  "attach.files": "Files",
+  "attach.poll": "Poll",
+  "attach.contact": "Contact",
+  "attach.location": "Location",
+  "activity.dismiss": "Dismiss",
+  "attach.soon": "Files, polls, contacts and locations are not available in the app yet.",
+  "chat.exchange.one": "%{count} message",
+  "chat.exchange.other": "%{count} messages",
+  "chat.exchange.with": "%{caption} with %{partner}",
+  "chat.exchange.group": "%{count} Gemies",
+  "chat.exchange.open": "See the conversation"
 }

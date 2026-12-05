@@ -203,6 +203,35 @@ public func previewReply(_ question: String) -> String {
   "This is an example reply: the preview has no network, so nothing you write here goes anywhere.\u{2029}Turn the preview off in Settings to use the real app."
 }
 
+/// A group chat (`gemies://c/preview-group`): the person with Craft and Muse.
+public func previewGroupMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "gr-0",
+      role: "user",
+      text: "Can the two of you plan the launch together?",
+      createdAt: "2026-12-04T09:00:00.000Z",
+    ),
+    ChatMessage(
+      id: "gr-1",
+      role: "assistant",
+      text: "I will take the checklist and the dates.",
+      createdAt: "2026-12-04T09:01:00.000Z",
+      author: "Craft",
+      exchangeWith: ["p2"],
+      exchangeCount: 2,
+      exchangeId: "preview-exchange",
+    ),
+    ChatMessage(
+      id: "gr-2",
+      role: "assistant",
+      text: "And I the announcement.\u{2029}I will draft it tonight.",
+      createdAt: "2026-12-04T09:02:00.000Z",
+      author: "Muse",
+    ),
+  ]
+}
+
 /// A conversation between two gemies (`gemies://c/preview-exchange`): Craft and Muse, over two days, one reply in two bubbles.
 public func previewExchangeMessages() -> [ChatMessage] {
   [

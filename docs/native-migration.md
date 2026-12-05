@@ -443,8 +443,21 @@ Bloom `5c53f376a` (rama `claude/toolbar-rename`, compilado en `.android-build/bl
 El hilo ya usaba del SDK `deliveredBubbleTexts` (las burbujas de una respuesta), `visitDateBreaks` y `ChatTranscript` (la etiqueta de día) y los nodos de Bloom `MessageBubble`, `Markdown` y `TypingBubble`; el stream
 lo lee mi lector SSE y se pinta en la última burbuja con parar, reintentar y errores tipados. S1 añade lo que dibuja Codex y faltaba: **el nombre del gemie con su retrato sobre la primera burbuja de cada respuesta**
 (`bubbleAuthor`, en `ChatKit`, con 2 pruebas) y la línea «<gemie> is typing…» antes de los puntos mientras responde. Captura: `shots/v10/pixel-s1-thread.png` (frente a `gemies-intercambio.png`, columna izquierda).
-Siguen sin estar (S2 en adelante): la cabecera con el avatar centrado y el nombre en una píldora, «N messages with Mira», selección, citar y copiar, tarjetas de agentes y aprobaciones, los nodos `AiChatUserMessage`/`AiChatAssistantMessage` (los hace Bloom).
-Los tres arreglos de Bloom que pediste esperar (`.role` condicional, `Skeleton` font/leading, `ToolbarGroup` vacío) aún no han llegado a `claude/toolbar-rename` (últimos commits: `2a003f32e`, `d46902a90`): `Notifications` y `SidebarBottomToolbar` se rehacen cuando lleguen.
+### Hilo 1:1 (S2): cabecera, «+» y enlace a la conversación entre gemies
+
+Toolchain de Bloom `14f8e65d8` (los tres arreglos y `SuggestionStack` ya están: `Notifications` y `SidebarBottomToolbar` adoptados, ver abajo).
+
+- **Cabecera** (`ChatHeaderTitle` en `Chat/ChatThread.bloom`): el retrato del gemie (o los de los miembros de un grupo, uno al lado del otro) y el nombre en una píldora, como el primer elemento de la lista (se va con las líneas: la lista abre por el final).
+  El título de grupo es «Craft + Muse» (los gemies del grupo que el catálogo conoce, en el orden de `memberAgentIds`). Sin miembros (la portada de Alia) sigue el título corto en la barra. Prueba: `emu-s2-header-group.png`; vista previa: `gemies://c/preview-group`.
+  Diferencias con `gemies-cabecera-*.png`: el botón de llamada de la derecha no está (las llamadas son S5) y la cabecera no queda fija sobre las líneas (en Codex sí).
+- **«+» del compositor** (`AddMenu`): `Menu` de Bloom anclado (Archivos, Encuesta, Contacto, Ubicación, con sus iconos). **Los elementos aún no adjuntan nada**: el turno que envía la app es solo texto y no tiene partes de mensaje, así que cada uno deja la línea
+  «Los archivos, las encuestas… aún no están disponibles en la app» sobre el compositor (no hay elementos muertos, pero tampoco tarjetas: `ChatPoll`/`ChatContact`/`ChatLocation` de `ChatAttachments` se usarán al pintar mensajes con esas partes y al poder enviarlas).
+- **«N messages with Mira»** (`ChatExchangeLink`, `ChatKit/ExchangeLink.bloom`): el enlace bajo un mensaje a la conversación que su gemie tuvo con otros (retratos, «2 messages with Muse», chevrón); abre la conversación entre gemies. `exchangeCaption`/`exchangeRow` son puras y tienen 3 pruebas (portadas de
+  `GemieConversationGroup.test.tsx`). **Falta el dato real**: la API no entrega aún en `ChatMessage` qué mensajes abrieron una conversación (`exchangeWith/Count/Id`); solo la vista previa los rellena.
+- **Adoptado de Bloom `14f8e65d8`**: la portada de Alia usa `SuggestionStack` con las cinco tarjetas mock de `WelcomeSuggestions` (hoy con la tarjeta por defecto del nodo, no la de Codex: falta `renderDetail`/`renderSummary`); Activity usa `NotificationsFeed` del paquete app (se borran `ActivityTabs/ActivityCell/ActivityItem/ActivityBadge`
+  y la barra de depuración de fixtures; los tipos `mention`/`gemie` pintan la campana por defecto de `NotificationBadge`); el cajón usa `SidebarBottomToolbarControls` (ya con buscar y cuenta).
+- Los nodos `AiChatUserMessage`/`AiChatAssistantMessage` aún no existen en Bloom.
+- Pixel: instalado (`/tmp/Gemies-release-v31.apk`), pero el dueño lo estaba usando (Instagram en primer plano) y no lo he tocado; capturas en el emulador.
 
 ## Decisiones
 
