@@ -37,13 +37,16 @@ public struct GemieByHandle: View {
           GemieChatScreen(id: target, onDetail: onDetail, onOpen: onOpen)
         }
       } else if missing {
-        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+        // The skeleton and the "not here" screen have no bar of their own: each gives itself the back button. The screens above declare theirs.
+        EmptyState(text.notFoundTitle)
+        .icon(.robot2)
+        .description(text.notFoundMessage)
+        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       } else {
         CatalogSkeletonRows()
+        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       }
     }
-    // The skeleton and the "not here" screen have no bar of their own: this one gives them the back button.
-    .topToolbar(TopToolbar("").titleAppearance(.plain))
     .task(id: "\(catalogue.agents.count)-\(catalogue.mine.count)") {
       if agentIdForHandle(handle, known()) == none {
         await loadCatalogue()

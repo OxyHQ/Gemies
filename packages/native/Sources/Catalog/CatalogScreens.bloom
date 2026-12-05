@@ -188,9 +188,13 @@ public struct GemieChatScreen: View {
       if let found = lookup() ?? gemie {
         GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
       } else if missing {
-        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+        EmptyState(text.notFoundTitle)
+        .icon(.robot2)
+        .description(text.notFoundMessage)
+        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       } else {
         CatalogSkeletonRows()
+        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       }
     }
     .task(id: "\(session.signedIn)-\(catalogue.threadEpoch)") { await load() }

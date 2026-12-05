@@ -982,6 +982,14 @@ Con `claude/toolbar-title` `a7631c8aa` (y `avatars` `e01230161`):
 - Nativo (`Shell/DrawerChrome.bloom`): se mantiene el botón con rol de enlace que cierra el cajón y va al home. Con `NavigationLink` en el dispositivo la ruta se empuja pero **el cajón reveal se queda abierto** (captura: Alia detrás, cajón delante) y `navigation-device.sh` ("the logo goes to the home") falla. Es un hueco de Bloom: un `NavigationLink` dentro de un cajón reveal debe cerrarlo, o aceptar una acción (`NavigationLink(route, then:)`/`.onNavigate`). Sin él, el de la app sería una mano de Kotlin o un medidor de ruta. Con el botón: las 10 comprobaciones de `navigation-device.sh` pasan.
 - Las puertas sobre el APK de tienda siguen pasando (preview, fixtures, pureza; 6,60 MiB).
 
+### v92: una pantalla, una barra
+
+- `Catalog/GemieByHandle.bloom`: el `.topToolbar(TopToolbar(""))` del `ZStack` exterior envolvía pantallas que ya declaran su barra y su composer (la causa de tres barras apiladas en `/@pepe` en la web). Fuera. Ahora el esqueleto y el estado «This gemie is not here» llevan cada uno su barra (`.topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })`); las pantallas de arriba declaran la suya. Lo mismo en `GemieChatScreen` (`agents/<id>`), que no tenía barra en esos dos estados.
+- Por qué `.onBack`: en el DOM, la flecha de atrás la pone el navegador (`giveBack`, `navigator.ts`) solo si la raíz de la pantalla es el anfitrión `bl-top-toolbar-screen`; con la barra dentro de una rama del `ZStack` no es la raíz y la barra salía sin flecha (medido en Chrome headless sobre el build DOM: 0 flechas en `/@zzz`; con `.onBack`, 1, igual que antes). Para Bloom: `giveBack` debería buscar el anfitrión a través de un contenedor condicional.
+- Revisado el patrón en `packages/native/Sources` y `packages/sdk/bloom`: no hay otro contenedor con `.topToolbar`/`.bottomToolbar` que envuelva pantallas con barra propia (`AliaScreen`, `ChatScreen`, `CatalogScreens`, `Skills`, `Settings`… declaran la suya sobre su propia pantalla; el SDK no declara ninguna).
+- Nativo: sin cambio visible (captura de `@zzz` igual a la de v88: flecha sola y el texto; una sola flecha en el árbol de accesibilidad), `navigation-device.sh` pasa las 10 comprobaciones, 120 tests.
+- Hallazgo previo, sin tocar: en `@zzz` el título y el icono del `EmptyState` no se ven en nativo (solo la descripción, a y≈310, igual en v88).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
