@@ -832,6 +832,62 @@ El «Hey, night owl» con tarjetas es el nodo `SuggestionStack` de Bloom (`Sugge
 
 Repro mínima para el agente de Bloom: `SuggestionStack` con 5 tarjetas (el módulo `WelcomeSuggestions` de este paquete), abrir con un arrastre de 600 px, volver con otro de 400 px en sentido contrario y soltar; o mantener el dedo a ~1/2 de la apertura y capturar. Propuesta: (a) el imán actúa siempre en `[0, stop]`, con `browsing` solo desde `stop` hacia arriba; (b) un `FlingBehavior` que decida por velocidad y posición y anime una sola vez; (c) fundir portada y contenido con un único progreso (`cover = 1 - content`) en vez de dos rampas que se separan, y no desplazar el contenido de las tarjetas bajo la primera mientras esté cubierto; (d) no alternar la altura del contenedor durante un gesto.
 
+## v75 (2026-12-05): ChatGPT frente a Gemies, la página del gemie, el pie del cajón y lo que Bloom no deja hacer
+
+### Comparación con medidas: ChatGPT (capturas `shots/chatgpt/`, 1080x2410) y Gemies (emulador 420 dpi, 1080x2400)
+
+Barra inferior (`01-launch`, `03-chat`, `21-wait-3` contra `oracle/v75-bar.png`):
+
+| | ChatGPT | Gemies | De quién es |
+|---|---|---|---|
+| Placa de la pestaña activa | 201x130 px (76,6x49,5 dp), `#1f1f1f` opaco sobre negro | 184x121 px (70x46 dp), negro al 30 % sobre el fondo ambiente (se ve parda/verdosa: `#5c534d`) | Bloom: `ChromeMetrics.bareHighlightWidth/Height` y `shade` fijos en `Chrome.kt` |
+| Distancia píldora del composer -> placa | 30 px (11 dp) | 7 px (2,7 dp) | Bloom: `bareBottomGap` 6 dp y el alto de la barra que reserva el composer |
+| Placa -> borde inferior | 128 px (gesto en y 2358) | 84 px (gesto en y 2369) | Bloom (misma causa) |
+| Icono activo | relleno, blanco | relleno, acento (`Colors.primary`, `#1dfc01`) | relleno: ya lo hace Bloom (`Icons.named` da línea y relleno); el color no se puede cambiar desde la app |
+| Icono inactivo | contorno gris claro | contorno en `foreground` | igual |
+| Tamaño del icono | 58-60 px | 50-55 px (`tabIcon` 21 dp) | Bloom |
+| Punto verde de aviso en la pestaña del dot | 20 px arriba a la derecha, aparece al llegar una respuesta | no hay | Bloom: `Tab(route:, title:, icon:)` de `NavigationStack` no tiene `.badge`; el `Tab` de `BottomBar` sí |
+
+Chat normal (Alia) tras enviar (`21-wait-3` contra `oracle/v75-sent1.png`):
+
+- Burbuja del usuario: ChatGPT `#232d02` (oliva oscuro), 771 px de ancho, 216 px de alto con dos líneas, texto blanco; la nuestra `#1b3717` (verde del tema) con texto verde claro. Es el color de la superficie del usuario en `ThreadBubble`; está pendiente decidir si se pasa a un tono del acento.
+- Estado de espera: ChatGPT «Thinking» gris bajo la burbuja; la nuestra igual.
+- Composer tras enviar: ChatGPT vuelve a la píldora con cuadrado lima de PARAR y «Follow up»; el nuestro vuelve a la píldora con un círculo claro con punto y «Ask me». No se cambió: el composer es el módulo `GemieComposer`/Bloom `ComposerBar`.
+- Composer escrito (`11` contra `oracle/v75-typed.png`): ChatGPT texto arriba y abajo «+ · 6.2 Instant · micro · enviar lima rellena»; el nuestro texto arriba y abajo «+ · Auto ⌄ · enviar (círculo de contorno)»: sin micro y sin enviar lima. Pendiente (módulo del compositor).
+- Texto: el interlineado de ChatGPT es de 79 px y el nuestro de 53 px con el mismo ancho de pantalla; el teléfono de las capturas parece tener la letra del sistema más grande (la barra de estado no cambia), así que no se ha tocado el tamaño.
+- Toolbar: ChatGPT lleva una cápsula de 258x126 px con voz y ⋮; el nuestro un círculo de 115 px con «⋯». El icono de tres puntos VERTICAL no existe en el conjunto de iconos de Kotlin (solo `.more`, horizontal), ni el teléfono de contorno (solo `.phoneFill`). Bloom.
+- Menú del mensaje (`30`): ChatGPT cabecera con hora, «Branch in new chat», «Used 6 Pro», «Retry», «Search the web»; el nuestro: reacciones, Responder, Copiar, Seleccionar (pulsación larga). Distinto: no hay ramas ni reintento de una respuesta suelta en nativo.
+- Menú de la toolbar (`32`): ChatGPT 10 filas (Nuevo chat, nombre, Compartir, Fijar, Bloquear, Añadir a proyecto, Archivos subidos, Buscar, Añadir al inicio, Archivar, Eliminar rojo); el nuestro 5 (compartir enlace, dejar de compartir, copiar como Markdown, vaciar, eliminar), ahora en el «⋯» de la página del gemie.
+- Diálogo de borrar (`33`): misma estructura (título, texto, «Delete» rojo a todo el ancho, «Cancel»); la superficie del diálogo de Bloom sale morada (`oracle/v75-delete.png`) y la de ChatGPT es gris `#2f2f2f`. Bloom: el color de `AlertDialog`.
+
+### El chat de un gemie y su página (petición del dueño)
+
+- Lo que tenía Codex (`conversation-screen.tsx`, `GemieChatTopToolbar.tsx`): en un gemie directo el botón de LLAMADA (`GemieVoiceButton`, `RiPhoneLine`) iba junto al «⋯» de la conversación; el título abría el perfil (`openAgent`), sin menú anclado. Aquí, por decisión del dueño, el teléfono sustituye al «⋯» y las acciones de la conversación pasan al «⋯» de la página del gemie. En grupo y en Alia no hay teléfono (en RN `isGemieCall` es falso sin gemie directo y Alia lleva la voz en el composer).
+- El teléfono (`ChatToolbarButtons`, `onCall`): abre un aviso honesto, «Las llamadas con un gemie aún no están disponibles en esta app» (`gemies.call.unavailableTitle`). `GemieCallBody` existe en el SDK pero la llamada necesita audio en tiempo real, que Bloom aún no ofrece.
+- La página (`AgentDetailScreen`): ✕ en lugar de la flecha, retrato grande (88 dp, 184 px visibles: ChatGPT 185 px) con el lápiz de editar (solo en los gemies propios; abre `gemies.ai/agents/edit/<id>` porque no hay editor nativo), nombre grande en negrita, manejador, resumen, chips, y debajo los hilos del gemie (`GET /agents/:id/threads`: título, estado «Open/Closed» y edad, y una pieza redondeada de 52 dp a la derecha, con separadores) como las tareas del dot. Arriba a la derecha el «⋯» con las acciones (`GemieThreadActions`, que lee la última conversación del gemie, la misma que muestra el chat). Al vaciar o eliminar, el chat vuelve a leer (`CatalogStore.threadEpoch`). No se dibujó el filtro de ChatGPT: RN no filtra los hilos.
+- Pendiente: el estado «Needs attention» de ChatGPT es de las tareas; aquí «Open» va en ámbar. La lista no se pudo comprobar con datos reales (la vista previa no trae hilos).
+
+### La fila «N mensajes con X»
+
+Faltaba el `onOpen` en los chats de gemie (`GemieChat`): el módulo de Codex lo recibe y la pantalla de `ChatScreen` ya abría el intercambio, pero `GemiesScreen`/`GemieChatScreen` no lo pasaban. Ahora `App.bloom` lo pasa (`Route.c(id:)`) y se abre la pantalla de solo lectura (`GemieExchangeScreen`), también por la ruta `gemie/p1` de la demo. Se quitó la segunda flecha de atrás (`navigationBarBackButtonHidden(exchange)`: la pantalla de Codex pone la suya). Faltan los retratos enfrentados en la cabecera: esperan el `AvatarGroup(layout: "conversation")` de Bloom.
+
+### Pie del cajón
+
+Cuatro botones redondos de cristal (36 dp, `.size(.md)`: soporte, privacidad, términos, ajustes; en la web, «Get the app» es el quinto) en una fila sobre «New» lima y la cápsula buscar|cuenta. La web dibuja ahora el mismo pie que el nativo (`DrawerChrome.web.bloom` ya no tiene la fila «Sign In»: el botón de cuenta abre la entrada y el menú de cuenta). Compila en DOM y se ve a 1280 (`oracle/v75-web-1280.png`). Los tres botones de arriba miden 43 dp (`.size(.lg)`) y el pie 36 dp: es la jerarquía de ChatGPT (controles secundarios más pequeños).
+
+### Degradados del cajón: lo que Bloom no deja hacer (con repro)
+
+Se probaron dos cosas en el emulador y se revirtieron:
+
+1. Cabecera como `TopToolbar` y pie como `bottomToolbar(..., { placement: "overlay", scrollEdge: "soft" })` con una `ScrollView` como raíz y `.scrollEdge(.softToolbar)`: el PIE funciona (anclado, la lista pasa por detrás), pero `TopToolbar(view)` coloca la vista como TÍTULO en una cápsula centrada entre los controles y la deja aplastada (los tres botones se apilan en y 270-340 y no se leen). No hay forma de declarar una barra superior con contenido propio.
+2. Dejar la cabecera fija y poner `.bottomToolbar(...)` sobre un `VStack { cabecera; ScrollView{...}.grow() }`: la lista desaparece (la `ScrollView` con `.grow()` queda sin alto) y la cabecera baja a y=330.
+
+Repro mínima para Bloom: un `AiChatShell` cuyo `sidebar:` es `VStack { Header; ScrollView { 40 filas }.grow() }.bottomToolbar(Foot, { placement: "overlay", scrollEdge: "soft" })` (lista en blanco), y el mismo `sidebar:` con `.topToolbar(TopToolbar(Header))` (cabecera aplastada). Hace falta o un `TopToolbar` con modo de contenido libre (`titleLayout(.custom)`) o que `bottomToolbar` no rompa el alto de una `ScrollView` hija. El DOM no dibuja `.scrollEdge`. Sin degradado arriba; abajo, hasta que Bloom lo permita, el pie queda fijo y la lista acaba antes de él.
+
+### Geometría del grupo de Codex (para el agente de avatares de Bloom)
+
+Medida en `gemies-sidebar-movil.png` (412 px de ancho = 1 px por dp), fila «Producto y diseño»: el racimo ocupa 29,4 x 31 dp dentro de la casilla de 36 dp (x 22,9-52,3; y 380-411). Tres miembros de 14,5-17 dp en TRIÁNGULO, no en dos filas: el primero (Pepe, 16 dp) arriba y centrado (centro x 38,1; y 388,8), el segundo (Mira, 17 dp) abajo a la izquierda (centro x 31,3; y 402,9) y el tercero (Luna, 14,5 dp) abajo a la derecha (centro x 45,0; y 402,9). Se solapan 2-3 dp; el de abajo tapa el borde inferior del de arriba y el último tapa el borde derecho del segundo (orden de dibujo: primero, segundo, tercero). El nuestro (`DrawerGroupMark`) pone dos arriba y uno debajo: distinto. No se corrige a mano: lo hará `AvatarGroup(layout: "conversation")`. No se pudo medir el oráculo RN con el grupo (la RN del emulador no tiene la demo con grupo en esta ruta).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
