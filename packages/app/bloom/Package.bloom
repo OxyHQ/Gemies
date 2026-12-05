@@ -1,12 +1,14 @@
 let package = Package(
   name: "GemiesApp",
   platforms: [.iOS(17), .android(26), .web],
+  // The SDK's Bloom modules (its manifest names itself `Gemies`, as the native app does, so here it is `GemiesSDK`):
+  // `ExchangePresentation` is the SDK's, and `GemieExchange` draws it.
+  dependencies: [.package("GemiesSDK", path: "../../sdk/bloom")],
   targets: [
     .module("AppNavigation"),
     .module("Notifications"),
     .module("GemiesService"),
-    .module("ExchangePresentation"),
-    .module("GemieExchange", dependencies: ["ExchangePresentation"]),
+    .module("GemieExchange", dependencies: ["GemiesSDK"]),
     .module("SkillImport", native: .island),
   ],
 )
