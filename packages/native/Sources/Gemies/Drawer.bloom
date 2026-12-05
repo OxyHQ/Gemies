@@ -1,10 +1,12 @@
-// The menu: the web's sidebar as a drawer over the whole app, with the same elements in the same order. At
-// the top the Gemies mark and name; the three pills (search, the catalogue of gemies, a new chat); the
-// person's gemies, Alia first, when there is a session; Connectors; and at the foot Get the app, Support,
-// the Privacy Policy, the Terms of Service, Settings and Sign In (a signed-in person has their account row
-// instead). The web's chat history, projects and spaces are not drawn: the native app has no list of them yet.
+// The menu: the web's sidebar, as the sidebar of Bloom's reveal drawer (`AiChatShell`, around the whole `NavigationStack`: the
+// page, with its tab bar and toolbar, is the card that slides over it). The same elements in the same order: the Gemies mark
+// and name; the person's gemies, Alia first, when there is a session; the catalogue and Connectors; and at the foot Support,
+// the Privacy Policy, the Terms of Service and Settings, then the app's own bottom toolbar (`SidebarBottomToolbarControls` of
+// packages/app/bloom: create at the start, search and the account in one group at the end). The web's chat history, projects
+// and spaces are not drawn: the native app has no list of them yet. "Get the app" is the web's alone.
 
 import Api
+import AppNavigation
 import CatalogKit
 import ChatKit
 import Session
@@ -12,10 +14,7 @@ import Settings
 import Shell
 import ShellKit
 
-let DRAWER_WIDTH = 304.0
 let DRAWER_PAD = 12.0
-/// The room the floating tab bar takes at the foot: Bloom draws the bar over anything drawn above the stack (gap 48).
-let DRAWER_BAR = 96.0
 let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
@@ -30,15 +29,15 @@ struct DrawerGlyph: View {
     if kind == "connectors" {
       Icon(.link).foregroundStyle(.muted)
     } else if kind == "support" {
-      Icon(.information).foregroundStyle(.muted)
+      Icon(.customerService).foregroundStyle(.muted)
     } else if kind == "privacy" {
-      Icon(.lock).foregroundStyle(.muted)
+      Icon(.shield).foregroundStyle(.muted)
     } else if kind == "terms" {
-      Icon(.bookmark).foregroundStyle(.muted)
+      Icon(.fileText).foregroundStyle(.muted)
     } else if kind == "settings" {
       Icon(.settings).foregroundStyle(.muted)
     } else if kind == "signIn" {
-      Icon(.user).foregroundStyle(.primaryText)
+      Icon(.loginBox).foregroundStyle(.primaryText)
     } else {
       Icon(.group).foregroundStyle(.muted)
     }
@@ -96,8 +95,8 @@ struct DrawerGemie: View {
   }
 }
 
-/// The drawer, drawn once over the app: a scrim that closes it and the panel from the leading edge.
-struct DrawerOverlay: View {
+/// The sidebar of the reveal drawer.
+struct DrawerPanel: View {
   private let menu = MenuState.shared
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -121,29 +120,25 @@ struct DrawerOverlay: View {
     go(Route.alia)
   }
 
+  func accountPress() {
+    if session.signedIn {
+      go(Route.settings(page: none))
+    } else {
+      menu.hide()
+      Task { await Session.shared.signIn() }
+    }
+  }
+
   func accountName() -> String {
     if let profile = session.profile { return profile.displayName ?? profile.username ?? "" }
     return ""
   }
 
   var body: some View {
-    if menu.open {
-      let text = shellText(prefs.locale)
-      ZStack {
-        VStack { Spacer() }
-        .frame(width: .full, height: .full)
-        .background(.black.opacity(0.4))
-        .role(.button)
-        .label(text.closeMenu)
-        .onPress { menu.hide() }
-        panel(text)
-      }
-      .alignment(.topLeading)
-      .frame(width: .full, height: .full)
-    }
+    panelContent(shellText(prefs.locale))
   }
 
-  func panel(_ text: ShellText) -> some View {
+  func panelContent(_ text: ShellText) -> some View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .center, spacing: .sm) {
         Image(BRAND_MARK, "").frame(width: DRAWER_LOGO, height: DRAWER_LOGO).corner(.md)
@@ -160,24 +155,6 @@ struct DrawerOverlay: View {
       if menu.searching {
         Search(Binding(get: menu.query, set: { value in menu.setQuery(value) }))
         .placeholder(text.searchPlaceholder)
-        .padding(.horizontal, .md)
-      } else {
-        HStack(alignment: .center, spacing: .sm) {
-          Button(Icon(.search))
-          .size(.sm)
-          .style(.subtle)
-          .tint(.neutral)
-          .label(text.search)
-          .grow()
-          .onPress { menu.toggleSearch() }
-          Button(Icon(.group))
-          .size(.sm)
-          .style(.subtle)
-          .label(text.catalogue)
-          .grow()
-          .onPress { go(Route.agents(id: none)) }
-          Button(Icon(.add)).size(.sm).label(text.newChat).grow().onPress { newChat() }
-        }
         .padding(.horizontal, .md)
       }
       ScrollView {
@@ -208,6 +185,11 @@ struct DrawerOverlay: View {
               }
             }
           }
+          DrawerRow(
+            kind: "catalogue",
+            label: text.catalogue,
+            action: { go(Route.agents(id: none)) },
+          )
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
         }
       }
@@ -221,26 +203,31 @@ struct DrawerOverlay: View {
           label: text.settings,
           action: { go(Route.settings(page: none)) },
         )
-        if session.signedIn {
-          DrawerRow(
-            kind: "signIn",
-            label: accountName(),
-            strong: true,
-            action: { go(Route.settings(page: none)) },
-          )
-        } else {
-          DrawerRow(
-            kind: "signIn",
-            label: text.signIn,
-            strong: true,
-            action: { Task { await Session.shared.signIn() } },
-          )
-        }
       }
+      SidebarBottomToolbarControls(
+        createAction: Button(Icon(.add))
+          .style(.glass)
+          .tint(.accent)
+          .shape(.circle)
+          .label(text.newChat)
+          .onPress { newChat() },
+        searchAction: Button(Icon(.search))
+          .style(.glass)
+          .tint(.neutral)
+          .shape(.circle)
+          .label(text.search)
+          .onPress { menu.toggleSearch() },
+        account: Button(Icon(.loginBox))
+          .style(.glass)
+          .tint(.neutral)
+          .shape(.circle)
+          .label(session.signedIn ? accountName() : text.signIn)
+          .onPress { accountPress() },
+      )
+      .padding(.horizontal, .md)
     }
     .padding(.top, insets.top + DRAWER_PAD)
-    .padding(.bottom, insets.bottom + DRAWER_BAR)
-    .frame(width: DRAWER_WIDTH, height: .full)
-    .background(.surface)
+    .padding(.bottom, insets.bottom + DRAWER_PAD)
+    .frame(width: .full, height: .full)
   }
 }

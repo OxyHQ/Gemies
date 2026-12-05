@@ -17,6 +17,8 @@ let package = Package(
     // The SDK's Bloom modules, in this repository (`packages/sdk/bloom`; its own manifest names it `Gemies`,
     // as this one is called, so here it is `GemiesSDK`).
     .package("GemiesSDK", path: "../sdk/bloom"),
+    // `packages/app/bloom` is called `GemiesApp`: its AppNavigation (the sidebar's bottom toolbar) and Notifications are the app's own.
+    .package("GemiesApp", path: "../app/bloom"),
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
   ],
@@ -59,7 +61,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession"]),
+    .app("Gemies", dependencies: ["GemiesApp", "Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android

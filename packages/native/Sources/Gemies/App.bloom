@@ -11,6 +11,7 @@ import Chat
 import Session
 import Settings
 import Shell
+import ShellKit
 import Skills
 
 /// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens it
@@ -35,72 +36,85 @@ public enum Route: Routable {
   case subscribe
 }
 
-public struct App: View {
+/// The tabs and the screens pushed over them: what the reveal drawer's card holds.
+struct AppStack: View {
   private let prefs = Preferences.shared
 
-  public var body: some View {
+  var body: some View {
     let text = screenText(prefs.locale)
-    ZStack {
-      NavigationStack(
-        root: Route.alia,
-        tabs: [
-          Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
-          Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
-          Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
-        ],
-      ) { route in
-        switch route {
-        case .alia:
-          AliaScreen()
-        case .gemies:
-          GemiesScreen(onCatalogue: { push(Route.agents(id: none)) })
-        case .notifications:
-          ActivityScreen()
-        case let .settings(page):
-          if let name = page {
-            if name == "general" {
-              GeneralSettingsScreen()
-            } else if name == "usage" {
-              // Settings → Billing: the plans and the person's own.
-              SubscribeScreen()
-            } else if name == "skills" {
-              SkillsScreen(
-                onOpen: { skill in push(Route.skills(id: skill)) },
-                onImport: { push(Route.skills(id: "import")) },
-              )
-            } else {
-              SettingsPageScreen(page: name)
-            }
-          } else {
-            SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
-          }
-        case let .agents(id):
-          if let gemie = id {
-            AgentDetailScreen(id: gemie)
-          } else {
-            CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
-          }
-        case let .c(id):
-          ChatScreen(conversationId: id)
-        case let .shared(token):
-          SharedScreen(token: token)
-        case .connectors:
-          ComingScreen(title: "Connectors", path: "/connectors")
-        case let .skills(id):
-          if let name = id {
-            if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }
-          } else {
+    NavigationStack(
+      root: Route.alia,
+      tabs: [
+        Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
+        Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
+        Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
+      ],
+    ) { route in
+      switch route {
+      case .alia:
+        AliaScreen()
+      case .gemies:
+        GemiesScreen(onCatalogue: { push(Route.agents(id: none)) })
+      case .notifications:
+        ActivityScreen()
+      case let .settings(page):
+        if let name = page {
+          if name == "general" {
+            GeneralSettingsScreen()
+          } else if name == "usage" {
+            // Settings → Billing: the plans and the person's own.
+            SubscribeScreen()
+          } else if name == "skills" {
             SkillsScreen(
               onOpen: { skill in push(Route.skills(id: skill)) },
               onImport: { push(Route.skills(id: "import")) },
             )
+          } else {
+            SettingsPageScreen(page: name)
           }
-        case .subscribe:
-          SubscribeScreen()
+        } else {
+          SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
         }
+      case let .agents(id):
+        if let gemie = id {
+          AgentDetailScreen(id: gemie)
+        } else {
+          CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
+        }
+      case let .c(id):
+        ChatScreen(conversationId: id)
+      case let .shared(token):
+        SharedScreen(token: token)
+      case .connectors:
+        ComingScreen(title: "Connectors", path: "/connectors")
+      case let .skills(id):
+        if let name = id {
+          if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }
+        } else {
+          SkillsScreen(
+            onOpen: { skill in push(Route.skills(id: skill)) },
+            onImport: { push(Route.skills(id: "import")) },
+          )
+        }
+      case .subscribe:
+        SubscribeScreen()
       }
-      // The menu, over the whole app (the web's sidebar).
-      DrawerOverlay()
+    }
+  }
+}
+
+public struct App: View {
+  private let prefs = Preferences.shared
+  private let menu = MenuState.shared
+
+  public var body: some View {
+    let text = screenText(prefs.locale)
+    ZStack {
+      AiChatShell(
+        AppStack(),
+        { sidebar: DrawerPanel(), labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
+      )
+      .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
       // TEMPORARY: says that the preview's example data is shown (Preview.bloom).
       PreviewBand()
     }

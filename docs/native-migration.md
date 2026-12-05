@@ -404,6 +404,22 @@ la app RN: `alia-welcome.tsx` los declara como «Sample feed until the activity 
 «Plan your week» inventada se borraron. El mazo con scroll y foco (`SuggestionStack` de Bloom) no es un nodo del backend Kotlin: las tarjetas van en columna. El mock usa las cadenas
 de la RN y no lleva la marca `FIXTURE`, de modo que `check-fixtures-absent.sh` lo deja pasar sin excepción; su razón queda aquí.
 
+## Hito 5d (2026-12-05): el cajón de revelado de Bloom y lo de `GemiesApp`
+
+Bloom `5c53f376a` (rama `claude/toolbar-rename`, compilado en `.android-build/bloom-toolchain/5c53f376a-target`).
+
+- **Cajón de revelado**: `AiChatShell(AppStack(), { sidebar: DrawerPanel(), labels: … }).navOpen(…)` envuelve todo el `NavigationStack`; la hamburguesa lo abre y cierra
+  (`MenuState` es el binding), la página con su barra de pestañas y su barra superior es la tarjeta que se desliza, y Atrás lo cierra. El panel propio (el velo, el ancho
+  fijo, la reserva para la barra de pestañas) se borró. Captura: `shots/v9/pixel-10-reveal-drawer-preview.png`. El arrastre desde el borde y el Atrás predictivo no se han probado.
+- **Iconos de la web** en el menú: `plug` (Connectors), `store2` (catálogo), `customerService` (Support), `shield` (Privacy), `fileText` (Terms), `loginBox` (cuenta): se quitaron los sustitutos.
+- **`GemiesApp` importable**: el symlink de `ExchangePresentation` se quitó y `GemiesApp` depende de `GemiesSDK` (commit `2067a3a99`); `AppNavigation` se importa por ruta.
+  `SidebarBottomToolbarControls` es la barra inferior del cajón. **En el host nativo solo dibuja `createAction`** (el «+» abajo a la izquierda): `ToolbarGroup(searchAction, account)` no aparece
+  (repro: el `HStack { createAction; Spacer(); ToolbarGroup(a, b) }` de `SidebarBottomToolbar.bloom`); la búsqueda y la cuenta se alcanzan por ahora con el botón de búsqueda del menú... que tampoco está: pendiente de Bloom.
+- **`GemieExchange` no compila** con esta Bloom: `bloom build android --target native` con `import GemieExchange`: `error[B0501]: `VirtualList` has no modifier `.topToolbarContent``
+  (`packages/app/bloom/Sources/GemieExchange/GemieExchange.bloom:80:6`; el compilador sugiere `.topToolbar`). Bloom lo conoce en `main` y no en `claude/toolbar-rename`. Por eso la pantalla de
+  conversación sigue siendo la mía (`Chat`, `ChatRows`, `ChatScreen`): sustituirla por `GemieExchangeScreen` (con un módulo `ExchangeRows` que porte el mapeo mensajes → `ExchangeRow` del SDK TS) queda **sin hacer**.
+- **Sin hacer todavía**: `Notifications` para Activity; los menús «+» y «⋯»; la reverificación en el Pixel de los selects de Ajustes con el `Menu` anclado.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
