@@ -64,7 +64,10 @@ struct AppStack: View {
       tabs: [
         Tab(route: Route.alia, title: text.tabAlia, icon: "sparkling"),
         Tab(route: Route.gemies, title: text.tabGemies, icon: "robot2"),
-        Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
+        // A dot on Activity while something in it is unread (ChatGPT's dot on the tab where a reply arrived).
+        Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3").badge(
+          ActivityStore.shared.unread > 0 ? TabBadge.dot : none,
+        ),
       ],
     ) { route in
       switch route {

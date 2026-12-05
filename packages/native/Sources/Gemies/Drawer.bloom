@@ -19,6 +19,8 @@ import ShellKit
 
 let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 12.0
+/// The room the list keeps under its last row for the foot that floats over it (the rows pass behind it, so at rest none is covered); the top toolbar's own inset keeps the first one clear.
+let DRAWER_FOOT_ROOM = 100.0
 let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
@@ -408,7 +410,8 @@ struct DrawerPanel: View {
     panelContent(shellText(prefs.locale))
   }
 
-  func panelContent(_ text: ShellText) -> some View {
+  /// The title and its three buttons: the toolbar over the list, drawn with no capsule (`presentation(.content)`); the rows pass behind it and fade into it.
+  func topBlock(_ text: ShellText) -> some View {
     VStack(alignment: .leading, spacing: .sm) {
       if sidebar.selecting {
         DrawerSelectionBar(
@@ -449,7 +452,40 @@ struct DrawerPanel: View {
         onWeb: { web(GEMIES_WEB) },
       )
       .padding(.horizontal, .md)
-      ScrollView {
+    }
+    .padding(.top, DRAWER_PAD)
+    .frame(width: .full)
+  }
+
+  /// The links, and the lime New with the search and the account: the toolbar under the list, over which the rows fade out.
+  func footBlock(_ text: ShellText) -> some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      // Support, the legal pages and Settings, as four icon buttons in one row over the foot (and, on the web alone, "Get the app").
+      DrawerLinks(
+        text: text,
+        onGetApp: { web("\(GEMIES_WEB)/download") },
+        onSupport: { web(SUPPORT_URL) },
+        onPrivacy: { web(PRIVACY_URL) },
+        onTerms: { web(TERMS_URL) },
+        onSettings: { go(Route.settings(page: none)) },
+      )
+      .padding(.horizontal, .md)
+      DrawerFooter(
+        text: text,
+        accountLabel: session.signedIn ? accountName() : text.signIn,
+        onNew: { newChat() },
+        onSearch: { menu.toggleSearch() },
+        onAccount: { accountPress() },
+      )
+      .padding(.horizontal, .md)
+    }
+    .padding(.bottom, insets.bottom + DRAWER_PAD)
+    .frame(width: .full)
+  }
+
+  func panelContent(_ text: ShellText) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
         VStack(alignment: .leading, spacing: .none) {
           if session.signedIn {
             // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
@@ -567,29 +603,13 @@ struct DrawerPanel: View {
           }
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
         }
+        ZStack {}.frame(width: .full, height: DRAWER_FOOT_ROOM + insets.bottom)
       }
-      .grow()
-      // Support, the legal pages and Settings, as four icon buttons in one row over the foot (and, on the web alone, "Get the app").
-      DrawerLinks(
-        text: text,
-        onGetApp: { web("\(GEMIES_WEB)/download") },
-        onSupport: { web(SUPPORT_URL) },
-        onPrivacy: { web(PRIVACY_URL) },
-        onTerms: { web(TERMS_URL) },
-        onSettings: { go(Route.settings(page: none)) },
-      )
-      .padding(.horizontal, .md)
-      DrawerFooter(
-        text: text,
-        accountLabel: session.signedIn ? accountName() : text.signIn,
-        onNew: { newChat() },
-        onSearch: { menu.toggleSearch() },
-        onAccount: { accountPress() },
-      )
-      .padding(.horizontal, .md)
     }
-    .padding(.top, insets.top + DRAWER_PAD)
-    .padding(.bottom, insets.bottom + DRAWER_PAD)
+    // The header and the foot are the screen's own bars, the list scrolls behind both and fades into them (56 dp over the bar's edge).
+    .topToolbar(TopToolbar(topBlock(text)).presentation(.content))
+    .scrollEdge(.softToolbar)
+    .bottomToolbar(footBlock(text), { placement: "overlay", scrollEdge: "softToolbar" })
     .frame(width: .full, height: .full)
   }
 }
