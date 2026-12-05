@@ -1,0 +1,227 @@
+// Plans and subscription, read only (`/subscribe`, and Settings → Billing): the plans and their prices are public
+// (`GET /billing/plans`); the person's own plan and credits come with a session. Buying, changing and cancelling
+// are not here: they open the page of the web app, which is where the payment is made.
+
+import Api
+import BillingKit
+import Session
+import Settings
+import ShellKit
+
+let BILLING_COLUMN = 640.0
+let SUBSCRIBE_URL = "https://gemies.ai/subscribe"
+let SECURITY_URL = "https://oxy.so/legal/privacy"
+
+/// The plans and, with a session, the person's subscription and credits.
+func loadBilling() async {
+  let store = BillingStore.shared
+  if store.state != .ready {
+    store.show(.loading)
+    do {
+      let list = try await GemiesAPI().plans()
+      store.load(list.plans)
+    } catch { store.show(.failed) }
+  }
+  if Session.shared.signedIn {
+    do {
+      let sub = try await Session.shared.api().subscription()
+      let left = try await Session.shared.api().credits()
+      store.loadAccount(sub, left)
+    } catch {
+
+      // What the person has stays as it was: the plans are still right.
+    }
+  } else {
+    store.clearAccount()
+  }
+}
+
+struct BillingSkeleton: View {
+  var body: some View {
+    VStack(spacing: .md) {
+      for i in [0, 1, 2] { Skeleton("rect").frame(width: .full, height: "5xl") }
+    }
+    .padding(.horizontal, .md)
+    .label("Loading")
+  }
+}
+
+/// The person's plan: its name, until when it runs, and the credits left.
+struct YourPlan: View {
+  let subscription: ApiSubscription?
+  let credits: ApiCredits?
+  let text: BillingText
+
+  var body: some View {
+    Card {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(text.yourPlan).font(.sm).weight(.semibold).foregroundStyle(.muted)
+        Text(subscription?.plan?.name ?? text.freePlan).font(.title2).weight(.bold)
+        if let end = periodEnd(subscription?.currentPeriodEnd) {
+          let cancelling = subscription?.cancelAtPeriodEnd ?? false
+          Text("\(cancelling ? text.endsOn : text.renews) \(end)").font(.sm).foregroundStyle(.muted)
+        }
+        if let left = creditsText(credits?.credits) {
+          Text("\(text.credits): \(left)").font(.sm).foregroundStyle(.muted)
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// One plan: what it is for, what it costs, what it includes.
+struct PlanCard: View {
+  let plan: ApiPlan
+  let annual: Bool
+  let current: Bool
+  let text: BillingText
+  let locale: String
+  let onOpen: () -> Void
+
+  var body: some View {
+    let free = plan.isFree ?? false
+    Card {
+      VStack(alignment: .leading, spacing: .md) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(plan.name).font(.title2).weight(.bold).grow()
+          if plan.isFeatured ?? false { Badge(text.popular) }
+          if current { Badge(text.currentPlan).tint(.success) }
+        }
+        Text(planPurpose(planTag(plan), text)).foregroundStyle(.muted)
+        HStack(alignment: .bottom, spacing: .xs) {
+          Text(
+            moneyText(monthlyCost(plan, annual: annual), currency: plan.currency, locale: locale),
+          )
+          .font(.title1)
+          .weight(.semibold)
+          Text(text.perMonth).foregroundStyle(.muted)
+        }
+        if annual && !free {
+          Text(
+            "\(text.billedYearly): \(moneyText(plan.annualPrice ?? 0, currency: plan.currency, locale: locale))\(text.perYear)",
+          )
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+        if let label = plan.creditsLabel { Text(label).weight(.medium) }
+        if !current {
+          Button(free ? text.getStarted : text.upgrade)
+          .style(.outline)
+          .frame(width: .full)
+          .onPress { onOpen() }
+        }
+        for group in plan.features ?? [] {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(group.category).font(.sm).weight(.semibold).foregroundStyle(.muted)
+            for item in group.items {
+              HStack(alignment: .top, spacing: .sm) {
+                Icon(.check).foregroundStyle(.primaryText)
+                Text(item.label).font(.sm).grow()
+              }
+            }
+          }
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The web's two banners under the plans: Team and Security and Compliance.
+struct InfoCard: View {
+  let title: String
+  let message: String
+  let action: String
+  let onPress: () -> Void
+
+  var body: some View {
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(title).font(.headline).weight(.semibold)
+        Text(message).foregroundStyle(.muted)
+        Button(action).style(.outline).frame(width: .full).onPress { onPress() }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The plans screen.
+public struct SubscribeScreen: View {
+  private let prefs = Preferences.shared
+  private let store = BillingStore.shared
+  private let session = Session.shared
+  @Environment(\.openURL) private var openURL
+
+  public init() {}
+
+  func web(_ address: String) { if let url = URL(string: address) { openURL(url) } }
+
+  func open() { web(SUBSCRIBE_URL) }
+
+  public var body: some View {
+    let text = billingText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .lg) {
+          if session.signedIn {
+            YourPlan(subscription: store.subscription, credits: store.credits, text: text)
+          }
+          HStack(spacing: .sm) {
+            Chip(text.monthly)
+            .toggle(Binding(get: !store.annual, set: { _ in store.setAnnual(false) }))
+            Chip(text.annual)
+            .toggle(Binding(get: store.annual, set: { _ in store.setAnnual(true) }))
+          }
+          if store.state == .loading {
+            BillingSkeleton()
+          } else if store.state == .failed {
+            EmptyState(text.failedTitle)
+            .icon(.alert)
+            .description(text.failedMessage)
+            .action(Button(text.retry).onPress { Task { await loadBilling() } })
+          } else {
+            for plan in store.plans {
+              PlanCard(
+                plan: plan,
+                annual: store.annual,
+                current: isCurrentPlan(plan, store.subscription) && session.signedIn,
+                text: text,
+                locale: prefs.locale,
+                onOpen: { open() },
+              )
+            }
+          }
+          if !session.signedIn {
+            Text(signInHint(prefs.locale, text.signInHint)).font(.sm).foregroundStyle(.muted)
+          }
+          InfoCard(
+            title: text.teamTitle,
+            message: text.teamDescription,
+            action: text.getTeam,
+            onPress: { open() },
+          )
+          InfoCard(
+            title: text.securityTitle,
+            message: text.securityDescription,
+            action: text.learnMore,
+            onPress: { web(SECURITY_URL) },
+          )
+          Text("\(text.helpText) \(text.helpCenter).").font(.sm).foregroundStyle(.muted)
+          Button(text.manage).style(.subtle).tint(.neutral).onPress { open() }
+        }
+        .frame(maxWidth: BILLING_COLUMN)
+        .padding(.horizontal, .md)
+        .padding(.top, .md)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .title(text.title)
+    .task(id: session.signedIn) { await loadBilling() }
+  }
+}

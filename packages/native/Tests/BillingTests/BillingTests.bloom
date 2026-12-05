@@ -1,0 +1,77 @@
+import Api
+import BillingKit
+
+// FIXTURE data: invented plans to exercise the order and the prices. Never shown by the app.
+func fixturePlan(_ id: String, _ order: Int, _ month: Int, _ year: Int, _ free: Bool) -> ApiPlan {
+  let json = "{\"id\":\"\(id)\",\"name\":\"\(id)\",\"monthlyPrice\":\(month),\"annualPrice\":\(year),\"currency\":\"usd\",\"isFree\":\(free),\"sortOrder\":\(order),\"subtitle\":\"subscribe.\(id)Usage\"}"
+  do { return try JSON.decode(ApiPlan.self, from: json) } catch { fatal("fixture") }
+}
+
+let fixturePlans: [ApiPlan] = [
+  fixturePlan("pro", 2, 999, 9590, false),
+  fixturePlan("free", 0, 0, 0, true),
+  fixturePlan("go", 1, 399, 3830, false),
+]
+
+test("the plans come in the order the web shows them") {
+  let ordered = plansInOrder(fixturePlans)
+  #expect(ordered[0].id == "free")
+  #expect(ordered[1].id == "go")
+  #expect(ordered[2].id == "pro")
+}
+
+test("an amount is written as the reader writes it, with its cents") {
+  #expect(moneyText(399, currency: "usd", locale: "en") == "$3.99")
+  #expect(moneyText(399, currency: "usd", locale: "es") == "3,99 $")
+  #expect(moneyText(4905, currency: "eur", locale: "en") == "€49.05")
+  #expect(moneyText(0, currency: "usd", locale: "en") == "$0.00")
+  #expect(moneyText(1250, currency: "chf", locale: "en") == "CHF12.50")
+}
+
+test("a plan costs a month as billed: its monthly price, or a twelfth of its annual one") {
+  #expect(monthlyCost(fixturePlans[2], annual: false) == 399)
+  #expect(monthlyCost(fixturePlans[2], annual: true) == 319)
+  #expect(monthlyCost(fixturePlans[1], annual: true) == 0)
+}
+
+test("without a subscription the free plan is the person's; with one, the plan it names") {
+  #expect(isCurrentPlan(fixturePlans[1], none) == true)
+  #expect(isCurrentPlan(fixturePlans[2], none) == false)
+  do {
+    let sub = try JSON.decode(
+      ApiSubscription.self,
+      from: "{\"status\":\"active\",\"plan\":{\"planId\":\"go\"}}",
+    )
+    #expect(isCurrentPlan(fixturePlans[2], sub) == true)
+    #expect(isCurrentPlan(fixturePlans[1], sub) == false)
+  } catch { fatal("decode") }
+}
+
+test("a period ends on its date; a missing or short one has none") {
+  #expect(periodEnd("2027-01-12T00:00:00.000Z") == "2027-01-12")
+  #expect(periodEnd("soon") == none)
+  #expect(periodEnd(none) == none)
+}
+
+test("the credits are shown whole") {
+  #expect(creditsText(299.0) == "299")
+  #expect(creditsText(10.9) == "10")
+  #expect(creditsText(none) == none)
+}
+
+test("a plan's subtitle key is told by its tail") {
+  #expect(planTag(fixturePlans[2]) == "goUsage")
+  #expect(planTag(fixturePlans[1]) == "freeUsage")
+}
+
+test("the plans decode as the API sends them, and the store orders them and starts loading") {
+  let store = BillingStore()
+  #expect(store.state == BillingState.loading)
+  store.load(fixturePlans)
+  #expect(store.state == BillingState.ready)
+  #expect(store.plans[0].id == "free")
+  store.load([])
+  #expect(store.state == BillingState.failed)
+  store.setAnnual(true)
+  #expect(store.annual == true)
+}

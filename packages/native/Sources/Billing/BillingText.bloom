@@ -1,0 +1,89 @@
+struct BillingText {
+  let title: String
+  let monthly: String
+  let annual: String
+  let perMonth: String
+  let perYear: String
+  let billedYearly: String
+  let currentPlan: String
+  let upgrade: String
+  let getStarted: String
+  let free: String
+  let popular: String
+  let freeUsage: String
+  let goUsage: String
+  let proUsage: String
+  let maxUsage: String
+  let ultraUsage: String
+  let failedTitle: String
+  let failedMessage: String
+  let retry: String
+  let yourPlan: String
+  let credits: String
+  let renews: String
+  let endsOn: String
+  let freePlan: String
+  let manage: String
+  let signInHint: String
+  let statusActive: String
+  let statusOther: String
+  let teamTitle: String
+  let teamDescription: String
+  let getTeam: String
+  let securityTitle: String
+  let securityDescription: String
+  let learnMore: String
+  let helpText: String
+  let helpCenter: String
+}
+
+func billingText(_ locale: String) -> BillingText {
+  BillingText(
+    title: String(localized: "billing.title", locale: locale),
+    monthly: String(localized: "billing.monthly", locale: locale),
+    annual: String(localized: "billing.annual", locale: locale),
+    perMonth: String(localized: "billing.perMonth", locale: locale),
+    perYear: String(localized: "billing.perYear", locale: locale),
+    billedYearly: String(localized: "billing.billedYearly", locale: locale),
+    currentPlan: String(localized: "billing.currentPlan", locale: locale),
+    upgrade: String(localized: "billing.upgrade", locale: locale),
+    getStarted: String(localized: "billing.getStarted", locale: locale),
+    free: String(localized: "billing.free", locale: locale),
+    popular: String(localized: "billing.popular", locale: locale),
+    freeUsage: String(localized: "billing.freeUsage", locale: locale),
+    goUsage: String(localized: "billing.goUsage", locale: locale),
+    proUsage: String(localized: "billing.proUsage", locale: locale),
+    maxUsage: String(localized: "billing.maxUsage", locale: locale),
+    ultraUsage: String(localized: "billing.ultraUsage", locale: locale),
+    failedTitle: String(localized: "billing.failed.title", locale: locale),
+    failedMessage: String(localized: "billing.failed.message", locale: locale),
+    retry: String(localized: "billing.retry", locale: locale),
+    yourPlan: String(localized: "billing.yourPlan", locale: locale),
+    credits: String(localized: "billing.credits", locale: locale),
+    renews: String(localized: "billing.renews", locale: locale),
+    endsOn: String(localized: "billing.endsOn", locale: locale),
+    freePlan: String(localized: "billing.freePlan", locale: locale),
+    manage: String(localized: "billing.manage", locale: locale),
+    signInHint: String(localized: "billing.signInHint", locale: locale),
+    statusActive: String(localized: "billing.statusActive", locale: locale),
+    statusOther: String(localized: "billing.statusOther", locale: locale),
+    teamTitle: String(localized: "billing.teamTitle", locale: locale),
+    teamDescription: String(localized: "billing.teamDescription", locale: locale),
+    getTeam: String(localized: "billing.getTeam", locale: locale),
+    securityTitle: String(localized: "billing.securityTitle", locale: locale),
+    securityDescription: String(localized: "billing.securityDescription", locale: locale),
+    learnMore: String(localized: "billing.learnMore", locale: locale),
+    helpText: String(localized: "billing.helpText", locale: locale),
+    helpCenter: String(localized: "billing.helpCenter", locale: locale),
+  )
+}
+
+/// What a plan is for, in the reader's words (the API sends a catalogue key of the web app: `subscribe.goUsage`).
+func planPurpose(_ tag: String, _ text: BillingText) -> String {
+  if tag == "freeUsage" { return text.freeUsage }
+  if tag == "goUsage" { return text.goUsage }
+  if tag == "proUsage" { return text.proUsage }
+  if tag == "maxUsage" { return text.maxUsage }
+  if tag == "ultraUsage" { return text.ultraUsage }
+  return ""
+}

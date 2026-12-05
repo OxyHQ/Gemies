@@ -5,11 +5,13 @@
 import Account
 import Activity
 import Alia
+import Billing
 import Catalog
 import Chat
 import Session
 import Settings
 import Shell
+import Skills
 
 /// The app's places. A case's path is the web app's for the same screen, so a gemies.ai link opens it
 /// here (`/c/<id>`, `/gemies`, `/agents/<id>`, `/settings/<page>`, `/notifications`, `/skills`,
@@ -27,8 +29,9 @@ public enum Route: Routable {
   case shared(token: String)
   /// `/connectors` (the menu's Connectors).
   case connectors
+  /// The skills catalogue (`/skills`), one skill (`/skills/<id>`) or the import form (`/skills/import`).
+  case skills(id: String?)
   // Places whose native screens are still to come: each is `ComingScreen` over its page on the web.
-  case skills
   case subscribe
 }
 
@@ -45,8 +48,7 @@ public struct App: View {
           Tab(route: Route.gemies, title: text.tabGemies, icon: "group"),
           Tab(route: Route.notifications, title: text.tabActivity, icon: "notification3"),
         ],
-      ) {
-        route in
+      ) { route in
         switch route {
         case .alia:
           AliaScreen()
@@ -56,7 +58,19 @@ public struct App: View {
           ActivityScreen()
         case let .settings(page):
           if let name = page {
-            if name == "general" { GeneralSettingsScreen() } else { SettingsPageScreen(page: name) }
+            if name == "general" {
+              GeneralSettingsScreen()
+            } else if name == "usage" {
+              // Settings → Billing: the plans and the person's own.
+              SubscribeScreen()
+            } else if name == "skills" {
+              SkillsScreen(
+                onOpen: { skill in push(Route.skills(id: skill)) },
+                onImport: { push(Route.skills(id: "import")) },
+              )
+            } else {
+              SettingsPageScreen(page: name)
+            }
           } else {
             SettingsIndexScreen(onOpen: { name in push(Route.settings(page: name)) })
           }
@@ -72,10 +86,17 @@ public struct App: View {
           SharedScreen(token: token)
         case .connectors:
           ComingScreen(title: "Connectors", path: "/connectors")
-        case .skills:
-          ComingScreen(title: "Skills", path: "/skills")
+        case let .skills(id):
+          if let name = id {
+            if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }
+          } else {
+            SkillsScreen(
+              onOpen: { skill in push(Route.skills(id: skill)) },
+              onImport: { push(Route.skills(id: "import")) },
+            )
+          }
         case .subscribe:
-          ComingScreen(title: "Gemies Pro", path: "/subscribe")
+          SubscribeScreen()
         }
       }
       // The menu, over the whole app (the web's sidebar).

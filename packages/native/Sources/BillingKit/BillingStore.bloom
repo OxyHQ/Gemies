@@ -1,0 +1,36 @@
+import Api
+
+@Observable
+public final class BillingStore {
+  /// The app's one store.
+  public static let shared = BillingStore()
+
+  public private(set) var state: BillingState = .loading
+  public private(set) var plans: [ApiPlan] = []
+  /// The person's subscription (none on the free floor, and without a session).
+  public private(set) var subscription: ApiSubscription? = none
+  public private(set) var credits: ApiCredits? = none
+  /// Prices as billed yearly.
+  public private(set) var annual: Bool = false
+
+  public init() {}
+
+  public func show(_ next: BillingState) { state = next }
+
+  public func load(_ loaded: [ApiPlan]) {
+    plans = plansInOrder(loaded)
+    state = loaded.count == 0 ? .failed : .ready
+  }
+
+  public func loadAccount(_ sub: ApiSubscription?, _ left: ApiCredits?) {
+    subscription = sub
+    credits = left
+  }
+
+  public func clearAccount() {
+    subscription = none
+    credits = none
+  }
+
+  public func setAnnual(_ next: Bool) { annual = next }
+}

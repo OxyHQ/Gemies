@@ -55,10 +55,44 @@ public struct ApiSkill: Codable, Equatable {
   public let visibility: String?
   public let installCount: Int?
   public let tags: [String]?
+  public let license: String?
+  public let sourceRepo: String?
+  public let sourceUrl: String?
 
   public var id: String {
     _id
   }
+}
+
+/// One file a skill bundles, as `GET /skills/:id` lists it.
+public struct ApiSkillFile: Codable, Equatable {
+  public let path: String
+  public let kind: String?
+  public let mime: String?
+  public let bytes: Int?
+}
+
+/// The version of a skill that is read: its instructions and the commit they were imported at.
+public struct ApiSkillVersion: Codable, Equatable {
+  public let version: Int?
+  public let body: String?
+  public let sourceCommit: String?
+  public let bytes: Int?
+  public let createdAt: String?
+}
+
+/// `GET /skills/:id`: the skill, its latest version and its files.
+public struct ApiSkillDetail: Codable, Equatable {
+  public let skill: ApiSkill
+  public let version: ApiSkillVersion?
+  public let files: [ApiSkillFile]?
+}
+
+/// What `POST /skills/import` answers (201): the skills it stored and how many of the repository's it could not read.
+public struct ApiSkillImport: Codable, Equatable {
+  public let commit: String?
+  public let skills: [ApiSkill]
+  public let rejected: [JSONValue]?
 }
 
 public struct ApiSkillPage: Codable, Equatable {
@@ -89,6 +123,8 @@ public struct ApiPlan: Codable, Equatable, Identifiable {
   public let isFeatured: Bool?
   public let isFree: Bool?
   public let sortOrder: Int?
+  /// A catalogue key of the web app (`subscribe.goUsage`): what the plan is for, in its words.
+  public let subtitle: String?
 }
 
 public struct ApiPlanList: Codable, Equatable {
@@ -188,4 +224,37 @@ public func messageText(_ content: JSONValue?) -> String {
     }
   }
   return out.joined(separator: "\n\n")
+}
+
+/// The plan of a subscription as `GET /billing/subscription` says it (frozen as it was sold).
+public struct ApiSubscriptionPlan: Codable, Equatable {
+  public let planId: String?
+  public let name: String?
+  public let product: String?
+  public let creditsPerMonth: Int?
+  public let price: Int?
+  public let currency: String?
+  public let billingPeriod: String?
+}
+
+public struct ApiSubscription: Codable, Equatable {
+  public let status: String?
+  public let currentPeriodEnd: String?
+  public let cancelAtPeriodEnd: Bool?
+  public let isComped: Bool?
+  public let plan: ApiSubscriptionPlan?
+}
+
+/// `GET /billing/subscription`: the subscription, or none (the free floor, or no session).
+public struct ApiSubscriptionEnvelope: Codable, Equatable {
+  public let subscription: ApiSubscription?
+}
+
+/// `GET /credits` (authenticated): what is left to spend.
+public struct ApiCredits: Codable, Equatable {
+  public let credits: Double?
+  public let freeCredits: Double?
+  public let freeLimit: Double?
+  public let paidCredits: Double?
+  public let dailyRefresh: Double?
 }

@@ -1,0 +1,71 @@
+// The plans (`GET /billing/plans`, public) and, with a session, the person's subscription and credits: what the
+// screens order, price and compare. Pure; the shapes are `Api`'s. Prices are in the smallest unit of the currency.
+
+import Api
+
+public enum BillingState: String {
+  case loading
+  case ready
+  /// The plans could not be read (or none came).
+  case failed
+}
+
+/// The plans in the order the web shows them (`sortOrder`, the cheaper first on a tie).
+public func plansInOrder(_ plans: [ApiPlan]) -> [ApiPlan] {
+  var out = plans
+  out
+  .sort { a, b in
+    let x = a.sortOrder ?? 0
+    let y = b.sortOrder ?? 0
+    if x != y { return x < y }
+    return (a.monthlyPrice ?? 0) < (b.monthlyPrice ?? 0)
+  }
+  return out
+}
+
+/// An amount as the reader writes it: `$3.99` in English, `3,99 $` in Spanish; the currency's symbol when it has one.
+public func moneyText(_ minor: Int, currency: String?, locale: String) -> String {
+  let code = (currency ?? "usd").lowercased()
+  var symbol = code.uppercased()
+  if code == "usd" { symbol = "$" }
+  if code == "eur" { symbol = "€" }
+  if code == "gbp" { symbol = "£" }
+  let whole = minor / 100
+  let cents = minor % 100
+  let tail = cents < 10 ? "0\(cents)" : "\(cents)"
+  let spanish = locale.hasPrefix("es")
+  let number = spanish ? "\(whole),\(tail)" : "\(whole).\(tail)"
+  return spanish ? "\(number) \(symbol)" : "\(symbol)\(number)"
+}
+
+/// What a plan costs a month when billed as asked: the monthly price, or a twelfth of the annual one.
+public func monthlyCost(_ plan: ApiPlan, annual: Bool) -> Int {
+  if annual { return (plan.annualPrice ?? 0) / 12 }
+  return plan.monthlyPrice ?? 0
+}
+
+/// Whether the plan is the one the person is on: the subscription's plan, or the free one when they have none.
+public func isCurrentPlan(_ plan: ApiPlan, _ subscription: ApiSubscription?) -> Bool {
+  if let sub = subscription { return sub.plan?.planId == plan.id }
+  return plan.isFree ?? false
+}
+
+/// The day a period ends, as the API writes it (`2027-01-12T00:00:00.000Z`): its date, or nothing when it has none.
+public func periodEnd(_ iso: String?) -> String? {
+  guard let value = iso else { return none }
+  if value.count < 10 { return none }
+  return String(value.prefix(10))
+}
+
+/// The credits left, whole (the API sends a number that may carry a fraction).
+public func creditsText(_ credits: Double?) -> String? {
+  guard let value = credits else { return none }
+  return "\(Int(value))"
+}
+
+/// The tail of a plan's `subtitle` key (`subscribe.goUsage` is `goUsage`): what picks its words.
+public func planTag(_ plan: ApiPlan) -> String {
+  guard let key = plan.subtitle else { return "" }
+  let parts = key.components(separatedBy: ".")
+  return parts.count < 2 ? "" : parts[parts.count - 1]
+}

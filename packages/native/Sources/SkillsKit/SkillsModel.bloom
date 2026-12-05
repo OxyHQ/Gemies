@@ -1,0 +1,71 @@
+// The skills catalogue (`GET /skills`, public) and what the person has installed (`GET /skills/installed`):
+// what the screens group, filter and check. Pure; the shapes are `Api`'s.
+
+import Api
+
+/// What the catalogue is showing; never "loading" for ever and never invented.
+public enum SkillsState: String {
+  case loading
+  case empty
+  case ready
+  /// The catalogue could not be read.
+  case failed
+}
+
+/// The name a skill is shown by: its display name, else its name.
+public func skillName(_ skill: ApiSkill) -> String { skill.displayName ?? skill.name }
+
+/// Whether the name, display name or description holds `query` (ignoring case); all of them match nothing typed.
+public func skillMatches(_ skill: ApiSkill, _ query: String) -> Bool {
+  let needle = query.trimmed().lowercased()
+  if needle.isEmpty { return true }
+  let haystack = "\(skill.name) \(skill.displayName ?? "") \(skill.description ?? "")".lowercased()
+  return haystack.contains(needle)
+}
+
+/// The skills Alia's team and the registry publish (as the React Native catalogue's "Official" shelf); the rest is the community's.
+public func isOfficialSkill(_ skill: ApiSkill) -> Bool {
+  skill.source == "builtin" || skill.source == "registry"
+}
+
+/// The catalogue as the screen shelves it: what the person installed first, then the official skills and the
+/// community's that are not installed (a skill on the shelf is not shown a second time), each narrowed by the search.
+public struct SkillShelves: Equatable {
+  public let installed: [ApiSkill]
+  public let official: [ApiSkill]
+  public let community: [ApiSkill]
+
+  public var isEmpty: Bool {
+    installed.count + official.count + community.count == 0
+  }
+}
+
+public func skillShelves(
+  _ skills: [ApiSkill],
+  installedIds: [String],
+  query: String,
+) -> SkillShelves {
+  var installed: [ApiSkill] = []
+  var official: [ApiSkill] = []
+  var community: [ApiSkill] = []
+  for skill in skills {
+    if !skillMatches(skill, query) { continue }
+    if installedIds.contains(skill._id) {
+      installed.append(skill)
+    } else if isOfficialSkill(skill) {
+      official.append(skill)
+    } else {
+      community.append(skill)
+    }
+  }
+  return SkillShelves(installed: installed, official: official, community: community)
+}
+
+/// Whether what was typed can be a source to import: `owner/repo`, a github.com link or a link into a skill's folder (no spaces,
+/// a slash, at most 500 characters: the API's own limits). The API says the rest.
+public func importSourceOk(_ text: String) -> Bool {
+  let source = text.trimmed()
+  if source.isEmpty || source.count > 500 { return false }
+  if source.contains(" ") { return false }
+  return source.contains("/")
+}

@@ -1,0 +1,86 @@
+import Api
+import SkillsKit
+
+// FIXTURE data: invented skills to exercise the shelves. Never shown by the app.
+func fixtureSkill(_ id: String, _ name: String, _ source: String, _ text: String) -> ApiSkill {
+  let json = "{\"_id\":\"\(id)\",\"name\":\"\(name)\",\"displayName\":\"Display \(name)\",\"description\":\"\(text)\",\"source\":\"\(source)\"}"
+  do { return try JSON.decode(ApiSkill.self, from: json) } catch { fatal("fixture") }
+}
+
+let fixtureSkills: [ApiSkill] = [
+  fixtureSkill("a", "alpha", "builtin", "Summarises meetings"),
+  fixtureSkill("b", "bravo", "registry", "Designs an API"),
+  fixtureSkill("c", "charlie", "github", "Reviews pull requests"),
+  fixtureSkill("d", "delta", "github", "Writes a blog post"),
+]
+
+test("a skill is shown by its display name, else its name") {
+  #expect(skillName(fixtureSkills[0]) == "Display alpha")
+  do {
+    let bare = try JSON.decode(ApiSkill.self, from: "{\"_id\":\"e\",\"name\":\"echo\"}")
+    #expect(skillName(bare) == "echo")
+  } catch { fatal("decode") }
+}
+
+test("the search reads the name, the display name and the description, ignoring case") {
+  #expect(skillMatches(fixtureSkills[0], "") == true)
+  #expect(skillMatches(fixtureSkills[0], "MEETINGS") == true)
+  #expect(skillMatches(fixtureSkills[0], "display alpha") == true)
+  #expect(skillMatches(fixtureSkills[0], "pull") == false)
+}
+
+test("official skills are the built-in and the registry's; the rest is the community's") {
+  #expect(isOfficialSkill(fixtureSkills[0]) == true)
+  #expect(isOfficialSkill(fixtureSkills[1]) == true)
+  #expect(isOfficialSkill(fixtureSkills[2]) == false)
+}
+
+test("a skill on the shelf is shown there and not a second time in its catalogue shelf") {
+  let shelves = skillShelves(fixtureSkills, installedIds: ["a", "c"], query: "")
+  #expect(shelves.installed.count == 2)
+  #expect(shelves.official.count == 1)
+  #expect(shelves.official[0]._id == "b")
+  #expect(shelves.community.count == 1)
+  #expect(shelves.community[0]._id == "d")
+}
+
+test("the search narrows every shelf") {
+  let shelves = skillShelves(fixtureSkills, installedIds: ["a"], query: "blog")
+  #expect(shelves.installed.count == 0)
+  #expect(shelves.official.count == 0)
+  #expect(shelves.community.count == 1)
+  #expect(skillShelves(fixtureSkills, installedIds: [], query: "zzz").isEmpty == true)
+}
+
+test("a source to import is owner/repo or a link, with no spaces, at most 500 characters") {
+  #expect(importSourceOk("anthropics/skills") == true)
+  #expect(importSourceOk("  https://github.com/anthropics/skills/tree/main/skills/pdf ") == true)
+  #expect(importSourceOk("") == false)
+  #expect(importSourceOk("skills") == false)
+  #expect(importSourceOk("my repo/skills") == false)
+}
+
+test("the store starts loading, loads, and remembers what was installed") {
+  let store = SkillsStore()
+  #expect(store.state == SkillsState.loading)
+  store.load([])
+  #expect(store.state == SkillsState.empty)
+  store.load(fixtureSkills)
+  #expect(store.state == SkillsState.ready)
+  store.loadInstalled([fixtureSkills[0]])
+  #expect(store.installedIds.count == 1)
+  store.markInstalled("b")
+  store.markInstalled("b")
+  #expect(store.installedIds.count == 2)
+  store.setQuery("api")
+  #expect(store.shelves.installed.count == 1)
+}
+
+test("the skills decode as the API sends them, with the fields the app does not read left out") {
+  let json = "{\"skills\":[{\"_id\":\"1\",\"name\":\"n\",\"source\":\"builtin\",\"extra\":true}]}"
+  do {
+    let page = try JSON.decode(ApiSkillPage.self, from: json)
+    #expect(page.skills.count == 1)
+    #expect(page.skills[0].id == "1")
+  } catch { fatal("decode") }
+}

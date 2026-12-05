@@ -38,6 +38,11 @@ public struct GemiesAPI {
     try await client().get("skills", as: ApiSkillPage.self, query: ["limit": "\(limit)"])
   }
 
+  /// One skill by its id or name, with its instructions and files; a 404 (`httpStatus`) for one that does not exist or is private.
+  public func skill(id: String) async throws -> ApiSkillDetail {
+    try await client().get("skills/\(id)", as: ApiSkillDetail.self)
+  }
+
   /// The plans, with their prices and what each includes.
   public func plans() async throws -> ApiPlanList {
     try await client().get("billing/plans", as: ApiPlanList.self)
@@ -102,6 +107,35 @@ public struct AuthedAPI {
 
   public func conversation(_ id: String) async throws -> ApiConversation {
     try await decode("conversations/\(id)", [:], ApiConversation.self)
+  }
+
+  /// The skills on the person's shelf (`GET /skills/installed`).
+  public func installedSkills() async throws -> ApiSkillPage {
+    try await decode("skills/installed", [:], ApiSkillPage.self)
+  }
+
+  /// Puts a skill on the person's shelf (`POST /skills/:id/install`, idempotent).
+  public func installSkill(_ id: String) async throws {
+    _ = try await write("skills/\(id)/install", none)
+  }
+
+  /// Imports the skills of a public GitHub repository into the person's own (`POST /skills/import`), pinned to a commit.
+  public func importSkills(source: String) async throws -> ApiSkillImport {
+    guard let body = try await write(
+      "skills/import",
+      jsonObject(["source": String.encode(source)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiSkillImport.self, from: JSON.stringify(body))
+  }
+
+  /// The person's subscription, or none on the free floor (`GET /billing/subscription`).
+  public func subscription() async throws -> ApiSubscription? {
+    try await decode("billing/subscription", [:], ApiSubscriptionEnvelope.self).subscription
+  }
+
+  /// What the person has left to spend (`GET /credits`).
+  public func credits() async throws -> ApiCredits {
+    try await decode("credits", [:], ApiCredits.self)
   }
 
   public func notifications(limit: Int) async throws -> ApiNotificationPage {

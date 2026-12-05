@@ -21,12 +21,13 @@ public struct WelcomeHome: View {
     VStack(alignment: .center, spacing: .lg) {
       Spacer()
       Image(WELCOME_ART, "").frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
-      Text(text.welcomeHeadline).font(.display4).weight(.semibold).textAlign(.center)
+      Text(text.welcomeHeadline).font(.display4).weight(.light).textAlign(.center)
       Text(signInHint(prefs.locale, text.welcomeSubtitle))
+      .font(.lg)
       .foregroundStyle(.muted)
       .textAlign(.center)
       .frame(maxWidth: WELCOME_TEXT_WIDTH)
-      Button(text.welcomeCta).onPress { signIn() }
+      Button(text.welcomeCta).tint(.action).onPress { signIn() }
       Spacer()
     }
     .frame(width: .full, height: .full)

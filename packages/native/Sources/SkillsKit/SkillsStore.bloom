@@ -1,0 +1,39 @@
+import Api
+
+@Observable
+public final class SkillsStore {
+  /// The app's one store.
+  public static let shared = SkillsStore()
+
+  public private(set) var state: SkillsState = .loading
+  public private(set) var skills: [ApiSkill] = []
+  /// The ids of the skills on the person's shelf (none without a session).
+  public private(set) var installedIds: [String] = []
+  public private(set) var query: String = ""
+
+  public init() {}
+
+  public func show(_ next: SkillsState) { state = next }
+
+  public func load(_ loaded: [ApiSkill]) {
+    skills = loaded
+    state = loaded.count == 0 ? .empty : .ready
+  }
+
+  public func loadInstalled(_ loaded: [ApiSkill]) {
+    var ids: [String] = []
+    for skill in loaded { ids.append(skill._id) }
+    installedIds = ids
+  }
+
+  /// A skill the person has just put on the shelf (or imported).
+  public func markInstalled(_ id: String) {
+    if !installedIds.contains(id) { installedIds.append(id) }
+  }
+
+  public func setQuery(_ next: String) { query = next }
+
+  public var shelves: SkillShelves {
+    skillShelves(skills, installedIds: installedIds, query: query)
+  }
+}
