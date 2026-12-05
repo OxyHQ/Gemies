@@ -9,32 +9,42 @@ import ShellKit
 
 let DRAWER_MARK = 26.0
 
-public struct DrawerHeader: View {
+/// Docked, the button at the end is the one that folds the sidebar (the glyph of the web app's sidebar); in a narrow window, the one that closes it.
+public struct DrawerCloseButton: View {
   public let text: ShellText
   public let onClose: () -> Void
   private let viewport = Viewport.shared
 
   public var body: some View {
+    if viewport.regular {
+      Button(Icon(.sideBar))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.collapseMenu)
+      .onPress { onClose() }
+    } else {
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.closeMenu)
+      .onPress { onClose() }
+    }
+  }
+}
+
+public struct DrawerHeader: View {
+  public let text: ShellText
+  public let onClose: () -> Void
+
+  public var body: some View {
     HStack(alignment: .center, spacing: .sm) {
       Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
       Text(text.title).font(.headline).weight(.semibold).grow()
-      if viewport.regular {
-        Button(Icon(.sideBar))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .size(.sm)
-        .label(text.collapseMenu)
-        .onPress { onClose() }
-      } else {
-        Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .size(.sm)
-        .label(text.closeMenu)
-        .onPress { onClose() }
-      }
+      DrawerCloseButton(text: text, onClose: onClose)
     }
   }
 }

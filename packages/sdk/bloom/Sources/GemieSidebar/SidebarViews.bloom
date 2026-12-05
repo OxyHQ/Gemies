@@ -17,11 +17,13 @@ public struct AvatarSelectionMark: View {
   let checked: Bool
 
   var body: some View {
+    // The check is a child of the disc: beside it (two siblings of a ZStack) the DOM paints the positioned disc over the static icon.
     ZStack {
-      ZStack {}.frame(width: size, height: size).background(checked ? "primary" : "muted").corner(.full)
-      if checked { Icon(.check).size(.md).foreground(.onPrimary) }
+      if checked { Icon(.check).size(.md).foreground(.onPrimary) } else { Text("") }
     }
     .frame(width: size, height: size)
+    .background(checked ? "primary" : "muted")
+    .corner(.full)
   }
 }
 

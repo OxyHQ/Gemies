@@ -1,2 +1,3 @@
-/// On the web the label is drawn by the app's root over everything, the narrow window's drawer included: it steps aside while the menu is open.
-public func previewBandHidden(menuOpen: Bool) -> Bool { menuOpen }
+/// On the web the label is left out: drawn by the app's root over everything it covered the portrait of a chat at 390 and touched the card's edge at 1280.
+/// (On the phone it sits in the status bar.)
+public func previewBandHidden(menuOpen: Bool) -> Bool { true }

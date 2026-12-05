@@ -8,6 +8,22 @@ import ShellKit
 
 let DRAWER_MARK = 28.0
 
+/// The button that closes the drawer: the header's and the selection bar's.
+public struct DrawerCloseButton: View {
+  public let text: ShellText
+  public let onClose: () -> Void
+
+  public var body: some View {
+    Button(Icon(.close))
+    .shape(.circle)
+    .style(.subtle)
+    .tint(.neutral)
+    .size(.sm)
+    .label(text.closeMenu)
+    .onPress { onClose() }
+  }
+}
+
 /// The Gemies mark, the name and the button that closes the drawer.
 public struct DrawerHeader: View {
   public let text: ShellText
@@ -17,13 +33,7 @@ public struct DrawerHeader: View {
     HStack(alignment: .center, spacing: .sm) {
       Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
       Text(text.title).font(.headline).weight(.semibold).grow()
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .size(.sm)
-      .label(text.closeMenu)
-      .onPress { onClose() }
+      DrawerCloseButton(text: text, onClose: onClose)
     }
   }
 }

@@ -181,13 +181,7 @@ struct DrawerSelectionBar: View {
         Item(text.clearSelection).icon(.close).onPress { onCancel() }
       }
       .id("options-\(count)-\(canPin)-\(pin)")
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .size(.sm)
-      .label(text.closeMenu)
-      .onPress { onClose() }
+      DrawerCloseButton(text: text, onClose: onClose)
     }
   }
 }
