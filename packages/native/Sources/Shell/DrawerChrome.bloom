@@ -41,8 +41,11 @@ public struct DrawerHomeContent: View {
 public struct DrawerHeader: View {
   public let text: ShellText
   public let onClose: () -> Void
-  /// The mark and the name are one button to the home (`/`). (A real `<a href="/">` on the web needs Bloom's `NavigationLink`, which is
-  /// documented in the standard library and not a node yet: docs/native-migration.md v89.)
+  /// The mark and the name are one link to the home (`/`): a real `<a href>` on the web, a push on Android. The app passes its home route; this
+  /// module does not know the app's `Route`.
+  public let home: Routable
+  /// The reveal drawer closes and then goes home. (A `NavigationLink` pushes the route and leaves the reveal drawer open, on the device: the link
+  /// is the web's, where the docked drawer stays; docs/native-migration.md v91.)
   public let onHome: () -> Void
 
   public var body: some View {

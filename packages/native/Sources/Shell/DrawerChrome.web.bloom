@@ -52,13 +52,15 @@ public struct DrawerHomeContent: View {
 public struct DrawerHeader: View {
   public let text: ShellText
   public let onClose: () -> Void
-  /// The mark and the name are one button to the home (`/`). (A real `<a href="/">` on the web needs Bloom's `NavigationLink`, which is
-  /// documented in the standard library and not a node yet: docs/native-migration.md v89.)
+  /// The mark and the name are one link to the home (`/`): a real `<a href>` on the web, a push on Android. The app passes its home route; this
+  /// module does not know the app's `Route`.
+  public let home: Routable
+  /// The native header closes the reveal drawer with it; here the docked drawer stays and the link alone goes.
   public let onHome: () -> Void
 
   public var body: some View {
     HStack(alignment: .center, spacing: .sm) {
-      DrawerHomeContent(text: text).grow().role(.link).label(text.goHome).onPress { onHome() }
+      NavigationLink(home) { DrawerHomeContent(text: text) }.grow().label(text.goHome)
       DrawerCloseButton(text: text, onClose: onClose)
     }
   }

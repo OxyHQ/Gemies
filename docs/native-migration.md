@@ -975,6 +975,13 @@ Con `claude/toolbar-title` `a7631c8aa` (y `avatars` `e01230161`):
   - Hueco de Bloom que apareció: el botón solo detecta «solo icono» si su contenido es literalmente `Icon(...)` (`native/src/kotlin.rs`, `Button(Icon(.x))`); un `View` propio que envuelve el `Icon` (`DetailActionGlyph`) lo esconde y el glifo cae a `sm`. En la app, `DetailAction` pone `Button(Icon(kind == … ? .chat3 : …))` y el envoltorio se borró. Para Bloom: detectar el icono a través de un `View` propio, o un modificador `.iconOnly()`.
 - Pendientes de Bloom, sin cambios: `NavigationLink` (enlace web real del logo), `claude/perf-declarative`.
 
+### v91: `NavigationLink` en el logo del cajón (web)
+
+- Bloom: `src-next` incorpora `claude/toolbar-title` (`c5a5cec3e`, con `NavigationLink`) y el commit `.iconOnly()` de `claude/chrome-match` (`84a62b09a`, cherry-pick: la rama está rebasada sobre `main` y su fusión daba cientos de conflictos con la base vieja; el intento en `src-next2` desde `main` tampoco cerró con `toolbar-title`, que sigue en la base vieja). En la fusión de `toolbar-title` quedaron marcas de conflicto en tres archivos del DOM (`navigator.ts`, `nodes.css`, un test) que rompían `bloom test`; resueltas y toolchain reconstruida.
+- Web (`Shell/DrawerChrome.web.bloom`): `DrawerHeader(text:onClose:home:onHome:)`, con `home: Routable` (la app pasa `Route.alia`), dibuja `NavigationLink(home) { DrawerHomeContent }`. Comprobado en Chrome headless sobre el build DOM: `<a class="bl-nav-link" href="/" aria-label="Go to home">` real.
+- Nativo (`Shell/DrawerChrome.bloom`): se mantiene el botón con rol de enlace que cierra el cajón y va al home. Con `NavigationLink` en el dispositivo la ruta se empuja pero **el cajón reveal se queda abierto** (captura: Alia detrás, cajón delante) y `navigation-device.sh` ("the logo goes to the home") falla. Es un hueco de Bloom: un `NavigationLink` dentro de un cajón reveal debe cerrarlo, o aceptar una acción (`NavigationLink(route, then:)`/`.onNavigate`). Sin él, el de la app sería una mano de Kotlin o un medidor de ruta. Con el botón: las 10 comprobaciones de `navigation-device.sh` pasan.
+- Las puertas sobre el APK de tienda siguen pasando (preview, fixtures, pureza; 6,60 MiB).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

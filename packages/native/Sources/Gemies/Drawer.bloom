@@ -393,7 +393,7 @@ struct DrawerPanel: View {
         )
         .padding(.horizontal, .md)
       } else {
-        DrawerHeader(text: text, onClose: { menu.hide() }, onHome: { goHome() })
+        DrawerHeader(text: text, onClose: { menu.hide() }, home: Route.alia, onHome: { goHome() })
         .padding(.horizontal, .md)
       }
       if menu.searching {
