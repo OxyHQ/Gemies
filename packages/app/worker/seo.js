@@ -99,6 +99,8 @@ function headTags(path) {
     `<meta name="twitter:description" content="${text.description}" />`,
     `<meta name="twitter:image" content="${SHARE_IMAGE}" />`,
     `<script type="application/ld+json">${JSON.stringify(STRUCTURED_DATA).replaceAll('<', '\\u003c')}</script>`,
+    '<style id="seo-prerender-hide">#preview{display:none!important}</style>',
+    '<noscript><style>#preview{display:flex!important}</style></noscript>',
   ].join('');
 }
 

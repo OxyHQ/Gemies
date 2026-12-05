@@ -87,6 +87,36 @@ describe('a listed page before the app', () => {
   });
 });
 
+describe('seo prerender hide style', () => {
+  it.each(LISTED_PATHS)('%s has the hide style in head before body', async (path) => {
+    const html = await page(path);
+    const headIndex = html.indexOf('<head>');
+    const bodyIndex = html.indexOf('<body');
+    const styleIndex = html.indexOf('id="seo-prerender-hide"');
+    const noscriptIndex = html.indexOf(
+      '<noscript><style>#preview{display:flex!important}</style></noscript>',
+    );
+    // Style tag is in <head>, before </head>
+    expect(styleIndex).toBeGreaterThan(headIndex);
+    expect(styleIndex).toBeLessThan(bodyIndex);
+    // Noscript override is also before <body>
+    expect(noscriptIndex).toBeGreaterThan(headIndex);
+    expect(noscriptIndex).toBeLessThan(bodyIndex);
+    // Prerender text still present
+    expect(html).toMatch(/<div id="root"><div id="preview">/);
+  });
+
+  it('is on every page, not just listed routes', async () => {
+    const html = await page('/c/abc');
+    const headIndex = html.indexOf('<head>');
+    const bodyIndex = html.indexOf('<body');
+    const styleIndex = html.indexOf('id="seo-prerender-hide"');
+    expect(styleIndex).toBeGreaterThan(headIndex);
+    expect(styleIndex).toBeLessThan(bodyIndex);
+    expect(styleIndex).toBeGreaterThan(0);
+  });
+});
+
 const publicFile = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../../public/${name}`, import.meta.url)), 'utf8');
 
