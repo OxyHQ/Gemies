@@ -8,6 +8,7 @@
 import Api
 import ChatKit
 import ChatRows
+import ComposerPowerControl
 import Session
 import Settings
 
@@ -66,7 +67,7 @@ public struct ChatScreen: View {
       ChatComposerBar(
         draft: $draft,
         notice: notice,
-        text: text,
+        placeholder: text.placeholder,
         busy: store.busy,
         onSend: { send() },
         onStop: { running?.cancel() },
@@ -147,18 +148,49 @@ struct ChatBody: View {
   }
 }
 
-/// The composer, with the line that says why nothing was sent over it. Bloom's `ChatComposer`: the field
-/// and the send button of one geometry, growing to four lines, the send button a stop while a turn runs.
+/// What a power level is called (looked up outside the views; the keys are the React Native app's `powerLevels.*`).
+func powerLabel(_ level: String, _ locale: String) -> String {
+  if level == "medium" { return String(localized: "power.medium", locale: locale) }
+  if level == "high" { return String(localized: "power.high", locale: locale) }
+  if level == "xhigh" { return String(localized: "power.xhigh", locale: locale) }
+  if level == "pro" { return String(localized: "power.pro", locale: locale) }
+  if level == "ultra" { return String(localized: "power.ultra", locale: locale) }
+  return String(localized: "power.auto", locale: locale)
+}
+
+func powerTitle(_ locale: String) -> String { String(localized: "power.title", locale: locale) }
+
+func powerLabels(_ locale: String) -> [String] {
+  var out: [String] = []
+  for level in powerLevels { out.append(powerLabel(level, locale)) }
+  return out
+}
+
+func powerIndex(_ level: String) -> Int {
+  var found = 0
+  var i = 0
+  for candidate in powerLevels {
+    if candidate == level { found = i }
+    i += 1
+  }
+  return found
+}
+
+/// The composer of every conversation, with the line that says why nothing was sent over it. Bloom's `Composer` in its
+/// pill layout, which opens a second row while it has focus; the send button is a stop while a turn runs. Above it,
+/// the SDK's power control (`ComposerPowerControl`): how much power the next message asks for, kept on the device.
+/// The "+" menu, the microphone and the voice button of the Codex composer are not drawn: nothing behind them yet.
 public struct ChatComposerBar: View {
   @Binding var draft: String
   let notice: String?
-  let text: ChatText
+  let placeholder: String
   let busy: Bool
   let onSend: () -> Void
   let onStop: () -> Void
+  private let prefs = Preferences.shared
 
   public var body: some View {
-    VStack(alignment: .center, spacing: .none) {
+    VStack(alignment: .center, spacing: .xs) {
       if let line = notice {
         Text(line)
         .font(.sm)
@@ -166,13 +198,26 @@ public struct ChatComposerBar: View {
         .padding(.horizontal, .md)
         .frame(maxWidth: CHAT_COLUMN)
       }
-      ChatComposer(
+      HStack(alignment: .center, spacing: .none) {
+        ComposerPowerControl(
+          labels: powerLabels(prefs.locale),
+          selected: powerIndex(prefs.power),
+          title: powerTitle(prefs.locale),
+          onSelect: { index in prefs.setPower(powerLevels[index]) },
+        )
+        Spacer()
+      }
+      .padding(.horizontal, .lg)
+      .frame(maxWidth: CHAT_COLUMN)
+      Composer(
         $draft,
         {
-          placeholder: text.placeholder,
-          onSend: { _ in onSend() },
+          layout: "pill",
+          expandOnFocus: true,
+          placeholder: placeholder,
           maxLines: 4,
           busy: busy,
+          onSubmit: { _ in onSend() },
           onStop: onStop,
         },
       )

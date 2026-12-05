@@ -120,6 +120,7 @@ test("a turn's body is one user message, streamed, in bubbles, with the conversa
       messageId: "m1",
       text: "Hi \"there\"",
       turnId: "t1",
+      model: "high",
     ),
   )
   #expect(body["stream"]?.bool == true)
@@ -127,13 +128,22 @@ test("a turn's body is one user message, streamed, in bubbles, with the conversa
   #expect(body["replyLayout"]?.string == "bubbles")
   #expect(body["conversationId"]?.string == "c1")
   #expect(body["agentId"]?.string == "a1")
+  #expect(body["model"]?.string == "high")
   #expect(body["messages"]?[0]?["role"]?.string == "user")
   #expect(body["messages"]?[0]?["content"]?.string == "Hi \"there\"")
   let bare = turnBody(
-    TurnRequest(conversationId: none, agentId: none, messageId: "m2", text: "x", turnId: "t2"),
+    TurnRequest(
+      conversationId: none,
+      agentId: none,
+      messageId: "m2",
+      text: "x",
+      turnId: "t2",
+      model: none,
+    ),
   )
   #expect(bare["conversationId"] == none)
   #expect(bare["agentId"] == none)
+  #expect(bare["model"] == none)
 }
 
 test("a refused turn has the API's code, else what the status says") {

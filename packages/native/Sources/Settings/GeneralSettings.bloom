@@ -113,6 +113,40 @@ func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
   accentPresets.map { name in GeneralSettingChoice(value: name, label: accentLabel(name, locale)) }
 }
 
+/// A choice among a few, as Apple's Picker in its menu style draws it: the current one on a button, and Bloom's glass
+/// `Menu` opening from that button with the current one checked. Not a sheet.
+struct SettingsMenuSelect: View {
+  let label: String
+  let value: String
+  let choices: [GeneralSettingChoice]
+  let change: (String) -> Void
+
+  func currentLabel() -> String {
+    var found = value
+    for choice in choices { if choice.value == value { found = choice.label } }
+    return found
+  }
+
+  var body: some View {
+    Menu(
+      Button(
+        HStack(alignment: .center, spacing: .xs) {
+          Text(currentLabel()).weight(.medium)
+          Icon(.arrowDownS).foregroundStyle(.muted)
+        },
+      )
+        .style(.subtle)
+        .tint(.neutral)
+        .shape(.pill)
+        .label(label),
+    ) {
+      for choice in choices {
+        Item(choice.label).checked(choice.value == value).onPress { change(choice.value) }
+      }
+    }
+  }
+}
+
 /// The settings themselves, with no scroll or column of their own: the screen that frames them (the
 /// app's, which puts the account above) and `GeneralSettings` do.
 public struct GeneralSettingsSections: View {
@@ -129,7 +163,7 @@ public struct GeneralSettingsSections: View {
     GroupedSectionItem(label)
     .description(description)
     .wrapControl()
-    .trailing(SettingsSelect(label, Binding(get: value, set: change), choices))
+    .trailing(SettingsMenuSelect(label: label, value: value, choices: choices, change: change))
   }
 
   public var body: some View {

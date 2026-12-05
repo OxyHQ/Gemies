@@ -232,5 +232,14 @@
   "billing.securityDescription": "Enterprise-grade security and industry-standard certifications.",
   "billing.learnMore": "Learn more",
   "billing.helpText": "Having a problem?",
-  "billing.helpCenter": "Go to Help center"
+  "billing.helpCenter": "Go to Help center",
+  "power.title": "Power",
+  "power.auto": "Auto",
+  "power.medium": "Medium",
+  "power.high": "High",
+  "power.xhigh": "XHigh",
+  "power.pro": "Pro",
+  "power.ultra": "Ultra",
+  "ask.label": "Ask Alia",
+  "ask.caption": "Ask Alia"
 }

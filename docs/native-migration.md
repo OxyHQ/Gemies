@@ -339,6 +339,40 @@ Por eso la app sigue con su cajón propio (un panel sobre un velo, que se abre c
 55. **`AiChatShell` y `AppLayout`**: el compilador no pasa `navOpen` a `AiChatShell` y no compila `AppLayout` a Kotlin (ver arriba); además el arrastre de apertura cae en la zona del gesto Atrás del sistema.
 53. **`AgentAvatar` solo dibuja presets**: 7 de los 10 gemies del catálogo real tienen un carácter con forma y ojos propios (sin `preset`) y se ven con su inicial; los que nombran un preset y cambian partes se dibujan como el preset.
 
+## Hito 5c (2026-12-05): lo que Codex ya hizo, reutilizado
+
+Regla del dueño: las capturas de Codex (`/Users/nate/Documents/Codex/2026-12-03/v/outputs/`) **solo verifican**; se reutiliza el código `.bloom` que ya existe
+(importado por ruta, G3) y lo que no compila se informa, no se redibuja. Esta sección es el inventario y lo adoptado.
+
+### Inventario (pieza de Codex · fuente · ¿compila a nativo? · estado)
+
+| Pieza (captura) | Fuente reutilizable | ¿Compila a Kotlin? | Estado en la app nativa |
+| --- | --- | --- | --- |
+| Composer de la conversación (`gemies-composer-*`, `alia-composer-pixel`) | nodo `Composer` de Bloom (`layout("pill")`, `expandOnFocus`) | sí | **Adoptado**: `ChatComposerBar` (`Sources/Chat/ChatScreen.bloom`) en Alia, la pestaña central y `/c/<id>`; el `ChatComposer` propio se borró. Falta el «+», el micrófono y la voz (ver abajo) |
+| Selector de potencia («High ▾», deslizador) | `packages/sdk/bloom/Sources/ComposerPowerControl` | sí (`PowerSelector`, `KeyboardOverlay`) | **Adoptado** sobre el compositor; el nivel se guarda en `Preferences.power` y viaja como `model` del turno (`Auto` no manda nada). Comprobado en emulador (`shots/v8/emu-23-power-selector.png`) |
+| «Ask Alia» (`ask-alia-*.mp4`) | `packages/sdk/bloom/Sources/AliaNativeControl` (+ `AliaLauncher`) | `AliaNativeControl` sí; `AliaLauncher` compila pero no se usa | **Adoptado a medias**: el botón de cristal «Ask Alia» en la barra de la pestaña central abre una `BottomSheet` con la conversación de Alia (`emu-21`, `emu-22`). **Sin la luz ni el borde animados ni la transición matched-geometry**: están en `AliaLightCanvas.kt`, `AliaRimHost.kt` y `AliaLauncherHost.kt` (puentes RN, ~880 líneas de Compose que pintan con `Canvas` y dependen de `SimpleViewManager`); para el host nativo hay que portarlos a un nodo de Bloom (o un `AliaLauncher` con su `light` en Kotlin) |
+| Hoja de Alia (`AliaSheet*`) | `sdk/bloom/Sources/AliaSheetPresentation`, `AliaSheetHeader`, `AliaSheetHeaderActions` | `AliaSheetPresentation` sí; **`AliaSheetHeader` no**: `cannot find `Header` in scope` y `.scrollEdge(.none)`: `which type's case is `.none``; `AliaSheetHeaderActions` no probado | La hoja es la `BottomSheet` de Bloom con el contenido de Alia, sin su cabecera |
+| Botones inferiores del sidebar (`gemies-pixel-tres-botones`, `gemies-barra-pixel`) | `packages/app/bloom/Sources/AppNavigation/SidebarFooter.bloom` (en esta rama; `SidebarBottomToolbar.bloom` solo en `ask-alia-integration`) | **no importable**: `module `ExchangePresentation` of the package `GemiesApp` has the name of another module of the program` (el paquete `GemiesApp` enlaza por symlink el `ExchangePresentation` del SDK, y los dos paquetes se importan a la vez) | Sigue la fila de tres botones propia del cajón (buscar, catálogo, «+»). Pendiente: que `GemiesApp` dependa del SDK en vez del symlink, o que el módulo se llame distinto |
+| Actividad (`Notifications`) | `packages/app/bloom/Sources/Notifications` | bloqueado por el mismo choque | La pantalla de Actividad es la mía (de Mention); se sustituirá cuando se pueda importar |
+| Menú de cristal (`Menu`) | nodo `Menu` de Bloom + `Item(...).checked` | sí, pero el host nativo lo dibuja como **hoja de cristal inferior**, no anclado al botón con su morph (`shots/v8/pixel-11-select-menu.png`) | **Adoptado** en los selects de Ajustes (idioma, apariencia, color) en lugar de `SettingsSelect`; la opción actual va marcada. Los demás menús (el «+», el «⋯» de la cabecera, los de fila del cajón) no están: nada que hacer detrás todavía |
+| Tarjetas de Alia («Hey, night owl») | `sdk/bloom/Sources/WelcomeDeck` (`WelcomeHeading`, `WelcomeSummary`, `WelcomeDetail`) | sí (compilan en una prueba) | No adoptadas: las tarjetas de la web son contenido de demostración y no hay un punto de la API que las dé; no se inventan |
+| Bienvenida de grupo, llamadas | `sdk/bloom/Sources/GroupWelcome`, `GemieCallBody` | sí (compilan en una prueba) | No adoptadas: la app nativa no tiene grupos ni llamadas (faltan datos y una sesión de voz) |
+| Cabecera de chat y de grupo (`gemies-cabecera-*`), pila de tarjetas (`gemies-pila-*`) | `ChatTimeline`, `MessageBubbleGroup`, host de scroll de la pila | `ChatTimeline` ya se usa (fechas); la pila es un host RN | Sin hacer |
+| Barra de pestañas inferior con blur, Ajustes | **la propia** (Bloom `NavigationStack(tabs:)`) | sí | Se conserva tal cual (decisión del dueño) |
+
+El composer completo de Codex (el «+» con Archivos, Encuesta, Contacto y Ubicación; el micrófono; el botón de voz) usa opciones que el `Composer` independiente
+no admite (`.model`, `.effort`, `.voiceState`, `.surface`, `.frosted` dan «the standalone Composer modifier») y adjuntos que el turno aún no envía: no se han dibujado botones sin función.
+
+### Huecos nuevos (reportados al agente de Bloom)
+
+56. **`GemiesApp` y `GemiesSDK` chocan**: `.package("GemiesApp", path: "../app/bloom")` junto a `GemiesSDK` falla al compilar: `module `ExchangePresentation` of the package `GemiesApp` has the name of another module of the program` (`packages/app/bloom/Sources/ExchangePresentation` es un symlink al del SDK). Impide importar `AppNavigation` (`SidebarFooterControls`), `Notifications`, `GemieExchange`.
+57. **`AliaSheetHeader` no compila**: `bloom build android --target native` con `import AliaSheetHeader`: `error[B0202]: cannot find `Header` in scope` (`AliaSheetHeader.bloom:6`) y `error[B0212]: which type's case is `.none`?` (`:11`).
+58. **`Menu` en el host nativo es una hoja de cristal inferior**, no un menú anclado al disparador con su morph. Repro: `Menu(Button(...)) { Item("A").checked(true) }` en una página empujada; captura `shots/v8/pixel-11-select-menu.png`.
+59. **`Composer` independiente**: sin `.busy`/`.onStop` como modificadores (solo en el registro de opciones) y sin modelo, esfuerzo ni voz; el «+» y el micrófono son `accessoryLabel`/`onAccessory` y `microphoneLabel`/`onMicrophone`.
+60. **`AliaNativeControl` sin luz**: `light: { … }` se compila pero la luz y el borde animados de Codex son Kotlin de host (`AliaLightCanvas.kt`, `AliaRimHost.kt`).
+61. **`.sheet(...)` en Kotlin** pide `BottomSheet(...)` como contenido y un `Bool`, no un `Binding`; sin `onDismiss` probado (el sistema la cierra con Atrás).
+62. **Un cierre que devuelve `HStack {}`** como valor de una vista se emite como `HStack({ })` y no compila (`Argument type mismatch: actual type is 'Function0<Unit>', but 'VAlign' was expected`): se usa `Spacer()`. Un `Text(...).font(.sm)` dentro de un cierre de vista: `Unresolved reference 'font'`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

@@ -21,6 +21,8 @@ public struct TurnRequest: Equatable {
   public let text: String
   /// The client's id of this action, kept across retries (also the `Idempotency-Key`).
   public let turnId: String
+  /// The power level the person asked for (`model` of the request), none for the API's default.
+  public let model: String?
 }
 
 /// The body of `POST /v1/chat/completions`: one user message, `stream: true`, bubbles on (a reply cut in
@@ -38,6 +40,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
     fields["conversationId"] = String.encode(conversation)
   }
   if let agent = request.agentId { fields["agentId"] = String.encode(agent) }
+  if let level = request.model { fields["model"] = String.encode(level) }
   return jsonObject(fields)
 }
 

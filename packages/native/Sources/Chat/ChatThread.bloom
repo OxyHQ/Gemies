@@ -3,6 +3,7 @@
 // outgoing, the gemie's incoming, each with its place in a run), a reply is `Markdown`, and what is
 // still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
 
+import AliaNativeControl
 import ChatKit
 import ChatRows
 import ChatTranscript
@@ -13,6 +14,8 @@ let CHAT_COLUMN = 640.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
+let ASK_WIDTH = 124.0
+let ASK_HEIGHT = 40.0
 
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
 /// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
@@ -96,6 +99,8 @@ public struct ChatThread: View {
   /// A round button at the end (the middle tab's: browse the gemies); none leaves it out.
   var secondLabel: String = ""
   var onSecond: (() -> Void)? = none
+  /// "Ask Alia" in the toolbar (the SDK's `AliaNativeControl`): the middle tab's, where the person talks to another gemie; none leaves it out.
+  var onAsk: (() -> Void)? = none
   var tail: ChatTail = ChatTail()
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
@@ -109,7 +114,7 @@ public struct ChatThread: View {
     .topToolbar(
       TopToolbar(title)
         .toolbarLeading(MenuButton())
-        .toolbar(ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond)),
+        .toolbar(ChatToolbarButtons(secondLabel: secondLabel, onSecond: onSecond, onAsk: onAsk)),
     )
   }
 }
@@ -150,18 +155,38 @@ struct ChatTailView: View {
 struct ChatToolbarButtons: View {
   let secondLabel: String
   let onSecond: (() -> Void)?
+  let onAsk: (() -> Void)?
+  private let prefs = Preferences.shared
 
   var body: some View {
-    if let second = onSecond {
-      Button(Icon(.group))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(secondLabel)
-      .onPress { second() }
+    HStack(alignment: .center, spacing: .sm) {
+      if let ask = onAsk {
+        AliaNativeControl(
+          label: askLabel(prefs.locale),
+          size: "md",
+          width: ASK_WIDTH,
+          height: ASK_HEIGHT,
+          disabled: false,
+          light: { Spacer() },
+          caption: { Text(askCaption(prefs.locale)) },
+          onActivate: { ask() },
+        )
+      }
+      if let second = onSecond {
+        Button(Icon(.group))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(secondLabel)
+        .onPress { second() }
+      }
     }
   }
 }
+
+func askLabel(_ locale: String) -> String { String(localized: "ask.label", locale: locale) }
+
+func askCaption(_ locale: String) -> String { String(localized: "ask.caption", locale: locale) }
 
 /// What a conversation looks like while it is on its way: bubbles' worth of grey, never a spinner.
 struct ChatSkeleton: View {

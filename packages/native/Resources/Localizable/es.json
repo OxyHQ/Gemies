@@ -232,5 +232,14 @@
   "billing.securityDescription": "Seguridad de nivel empresarial y certificaciones estándar de la industria.",
   "billing.learnMore": "Saber más",
   "billing.helpText": "¿Tienes un problema?",
-  "billing.helpCenter": "Ir al centro de ayuda"
+  "billing.helpCenter": "Ir al centro de ayuda",
+  "power.title": "Potencia",
+  "power.auto": "Auto",
+  "power.medium": "Medio",
+  "power.high": "Alto",
+  "power.xhigh": "Muy alto",
+  "power.pro": "Pro",
+  "power.ultra": "Ultra",
+  "ask.label": "Preguntar a Alia",
+  "ask.caption": "Pregunta a Alia"
 }

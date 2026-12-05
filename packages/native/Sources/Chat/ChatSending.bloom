@@ -8,6 +8,7 @@
 import Api
 import ChatKit
 import Session
+import Settings
 
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
 /// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
@@ -39,6 +40,7 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
     messageId: store.lastMessageId,
     text: store.lastText,
     turnId: store.turnId,
+    model: powerModel(Preferences.shared.power),
   )
   var refreshed = false
   while true {

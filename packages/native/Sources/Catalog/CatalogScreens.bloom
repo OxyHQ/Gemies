@@ -72,6 +72,7 @@ struct GemiesContent: View {
   @State private var draft: String = ""
   @State private var notice: String? = none
   @State private var running: Task<Unit>? = none
+  @State private var askOpen: Bool = false
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
   private let chat = ChatStore.gemie
@@ -102,33 +103,21 @@ struct GemiesContent: View {
         title: agentName(gemie),
         secondLabel: text.catalogue,
         onSecond: onCatalogue,
+        onAsk: { askOpen = true },
         tail: chatTail(chat, prefs.locale, retry: { retry(gemie.id) }, dismiss: { chat.dismiss() }),
       )
       .bottomToolbar {
-        VStack(alignment: .center, spacing: .none) {
-          if let line = notice {
-            Text(line)
-            .font(.sm)
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .md)
-            .frame(maxWidth: CAT_COLUMN)
-          }
-          ChatComposer(
-            $draft,
-            {
-              placeholder: text.placeholder,
-              onSend: { _ in send(gemie.id) },
-              maxLines: 4,
-              busy: chat.busy,
-              onStop: { running?.cancel() },
-            },
-          )
-          .padding(.horizontal, .md)
-          .frame(maxWidth: CAT_COLUMN)
-        }
-        .frame(width: .full)
+        ChatComposerBar(
+          draft: $draft,
+          notice: notice,
+          placeholder: text.placeholder,
+          busy: chat.busy,
+          onSend: { send(gemie.id) },
+          onStop: { running?.cancel() },
+        )
       }
       .replacesBottomBar(false)
+      .sheet(askOpen) { BottomSheet(AliaScreen()) }
     } else {
       // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
       AliaScreen()
