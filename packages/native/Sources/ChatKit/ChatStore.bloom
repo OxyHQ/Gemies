@@ -81,8 +81,14 @@ public final class ChatStore {
   }
 
   /// The reply ended: it is a message of the thread.
-  public func finish(messageId: String, text: String) {
-    messages = messages + [ChatMessage(id: messageId, role: "assistant", text: text)]
+  public func finish(
+    messageId: String,
+    text: String,
+    author: String? = none,
+    media: [ChatMedia] = [],
+  ) {
+    messages = messages +
+      [ChatMessage(id: messageId, role: "assistant", text: text, author: author, media: media)]
     pending = ""
     turn = .idle
   }

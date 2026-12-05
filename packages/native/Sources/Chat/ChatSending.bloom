@@ -40,29 +40,65 @@ public func retryTurn(_ store: ChatStore, agent: String?) async {
   await runTurn(store, agent)
 }
 
-/// The preview's answer (PreviewSession): a canned example reply painted word by word, with no network.
-func previewTurn(_ store: ChatStore) async {
-  let reply = previewReply(store.lastText)
+/// One scene of the demo on the store: the author "types" for a moment, says its chunks (each after its own wait, the thread painting the bubble as it
+/// grows) and the message joins the thread; or a card arrives after the wait. False when it was cancelled.
+func playDemoScene(_ store: ChatStore, _ scene: DemoScene, wait: Int) async -> Bool {
+  store.resume()
+  do { try await sleep(for: .milliseconds(Double(wait))) } catch { return false }
+  if let card = scene.card {
+    store.finish(messageId: scene.id, text: "", author: scene.author, media: [card])
+    return true
+  }
   var shown = ""
-  // The gemie is "typing" for a moment before its first word, as a real turn is (the thread draws it).
-  do { try await sleep(for: .milliseconds(2500)) } catch {
-    store.dismiss()
-    return
-  }
-  for word in reply.components(separatedBy: " ") {
-    shown = shown.isEmpty ? word : "\(shown) \(word)"
+  var i = 0
+  for chunk in scene.chunks {
+    do { try await sleep(for: .milliseconds(Double(scene.delays[i]))) } catch { return false }
+    shown += chunk
     store.stream(shown)
-    do { try await sleep(for: .milliseconds(45)) } catch {
-      store.dismiss()
-      return
-    }
+    i += 1
   }
-  store.finish(messageId: newUUID(), text: reply)
+  store.finish(messageId: scene.id, text: shown, author: scene.author)
+  return true
+}
+
+/// Codex's demo goes on by itself when its conversation opens (`demo-playback.ts`): the prompt, the opening line, then the meetup (the plan, the poll,
+/// the place, the contact), each author speaking after the reading pause of the one before. Leaving the screen cancels it (the `.task` that runs it).
+public func playPreviewDemo(_ store: ChatStore, _ lead: String, _ group: [String]) async {
+  let opening = demoOpeningLine(lead)
+  do { try await sleep(for: .milliseconds(1500)) } catch { return }
+  store.begin(text: PREVIEW_DEMO_PROMPT, messageId: "demo-prompt", turnId: newUUID())
+  if !(await playDemoScene(store, opening, wait: 700)) { return }
+  var pause = opening.pause
+  for scene in demoMeetup(lead, group) {
+    do { try await sleep(for: .milliseconds(Double(pause))) } catch { return }
+    if !(await playDemoScene(store, scene, wait: 900)) { return }
+    pause = scene.pause
+  }
+}
+
+/// The preview's answer to a message the person sends: Codex's `replyToDemoMessage`, a chunk at a time after the gemie "types" (the stop button of the
+/// composer cancels it), with no network.
+func previewTurn(_ store: ChatStore, _ agent: String?) async {
+  let lead = previewGemieName(agent)
+  let reply = demoReply(lead)
+  if !(await playDemoScene(
+    store,
+    DemoScene(
+      id: newUUID(),
+      author: reply.author,
+      chunks: reply.chunks,
+      delays: reply.delays,
+      pause: reply.pause,
+    ),
+    wait: 2500,
+  )) {
+    store.dismiss()
+  }
 }
 
 func runTurn(_ store: ChatStore, _ agent: String?) async {
   if PreviewState.shared.active {
-    await previewTurn(store)
+    await previewTurn(store, agent)
     return
   }
   let session = Session.shared

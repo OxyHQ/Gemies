@@ -26,6 +26,8 @@ public struct ShellText {
   public let welcomeCta: String
   public let collapseMenu: String
   public let getApp: String
+  public let pinned: String
+  public let chats: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -57,5 +59,7 @@ public func shellText(_ locale: String) -> ShellText {
     welcomeCta: String(localized: "shell.welcome.cta", locale: locale),
     collapseMenu: String(localized: "shell.menu.collapse", locale: locale),
     getApp: String(localized: "shell.menu.getApp", locale: locale),
+    pinned: String(localized: "shell.menu.pinned", locale: locale),
+    chats: String(localized: "shell.menu.chats", locale: locale),
   )
 }

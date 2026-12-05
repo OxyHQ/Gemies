@@ -27,6 +27,24 @@ public func previewMine() -> [ApiAgent] { [] }
 public func previewMessages() -> [ChatMessage] { [] }
 public func previewGroupMessages() -> [ChatMessage] { [] }
 public func previewExchangeMessages() -> [ChatMessage] { [] }
+public func previewAliaMessages() -> [ChatMessage] { [] }
+public func previewGemieMessages(_ lead: String, _ peer: String) -> [ChatMessage] { [] }
+public func previewPinned() -> [String] { [] }
+public let PREVIEW_GROUP_TITLE = ""
+public let PREVIEW_DEMO_PROMPT = ""
+public struct DemoScene {
+  public let id: String
+  public let author: String
+  public let chunks: [String]
+  public let delays: [Int]
+  public let pause: Int
+  public var card: ChatMedia? = none
+}
+public func demoOpeningLine(_ author: String) -> DemoScene { DemoScene(id: "", author: author, chunks: [], delays: [], pause: 0) }
+public func demoReply(_ author: String) -> DemoScene { DemoScene(id: "", author: author, chunks: [], delays: [], pause: 0) }
+public func demoMeetup(_ lead: String, _ group: [String]) -> [DemoScene] { [] }
+public func previewGroupMembers() -> [String] { [] }
+public func previewGemieName(_ id: String?) -> String { "Alia" }
 public func previewNotificationPage(_ type: String?) -> ApiNotificationPage { ApiNotificationPage(notifications: [], total: 0, unreadCount: 0) }
 public func previewSubscription() -> ApiSubscription? { none }
 public func previewCredits() -> ApiCredits? { none }

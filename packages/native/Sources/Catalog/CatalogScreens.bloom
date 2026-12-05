@@ -68,7 +68,7 @@ func loadDefaultGemie() async {
   let session = Session.shared
   if PreviewState.shared.active {
     ChatStore.gemie.setConversation("preview-conversation")
-    ChatStore.gemie.load(previewMessages())
+    ChatStore.gemie.load(previewGemieMessages("Pepe", "Mira"))
     return
   }
   guard let account = session.accountId else { return }
@@ -150,7 +150,10 @@ public struct GemieChatScreen: View {
     gemie = known
     if PreviewState.shared.active {
       store.setConversation("preview-conversation")
-      store.load(previewMessages())
+      let name = previewGemieName(id)
+      store.load(previewGemieMessages(name, name == "Mira" ? "Pepe" : "Mira"))
+      // Codex's demo goes on by itself: the prompt, its answer and the meetup (`demo-playback.ts`).
+      await playPreviewDemo(store, name, [])
       return
     }
     if !session.signedIn { return }

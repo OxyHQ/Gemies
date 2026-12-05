@@ -1,0 +1,284 @@
+// TEMPORARY, EXAMPLE DATA: Codex's conversation demo of the React Native app, in the preview. Nothing here is invented: the texts are the ones of
+//   * `packages/app/fixtures/demo-conversation.tsx` (`fixtureMessages`, `GROUP_LAST_MESSAGE`): the conversations a gemie, a group and a gemies' exchange open with;
+//   * `packages/app/fixtures/demo-script.ts` (`examplePrompt`, `openingLine`, `replyToDemoMessage`, `meetupScript`): what the demo says once it is open and
+//     what it answers to a message, chunk by chunk, with its polls, its place and its contact;
+//   * `packages/app/fixtures/routes/__fixtures/sidebar.tsx`: Pepe, Mira, Luna, Sol, Noa and Kai and the group "Producto y diseño" (`PreviewData.bloom`),
+// of the `integrate/ask-alia-local` worktree (`/Users/nate/Developer/OxyHQ/Gemies/.worktrees/ask-alia-integration`). It is removed with the rest of the preview.
+
+import Api
+import ChatKit
+
+/// What a gemie's conversation opens with (`fixtureMessages`, direct): the person asks `lead` to check with `peer`; `lead` answers in three bubbles, the
+/// first of which opened a conversation with `peer` (the 👍 of the demo is the reaction on that row).
+public func previewGemieMessages(_ lead: String, _ peer: String) -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "dm-0",
+      role: "user",
+      text: "¿Puedes revisar con \(peer) si la demo funciona sin conexión?",
+      createdAt: "2026-12-05T09:00:00.000Z",
+    ),
+    ChatMessage(
+      id: "dm-1",
+      role: "assistant",
+      text: "La demo está lista. El borrador se conserva y puedes reintentar el envío cuando vuelve la conexión.",
+      createdAt: "2026-12-05T09:01:00.000Z",
+      author: lead,
+      exchangeWith: ["p2"],
+      exchangeCount: 2,
+      exchangeId: "preview-exchange",
+      reactions: ["👍"],
+    ),
+    ChatMessage(
+      id: "dm-2",
+      role: "assistant",
+      text: "\(peer) me ha confirmado que en móvil también se puede escribir y reaccionar.",
+      createdAt: "2026-12-05T09:01:30.000Z",
+      author: lead,
+    ),
+    ChatMessage(
+      id: "dm-3",
+      role: "assistant",
+      text: "Ya puedes probarlo.",
+      createdAt: "2026-12-05T09:02:00.000Z",
+      author: lead,
+    ),
+  ]
+}
+
+/// The group "Producto y diseño" (`fixtureMessages`, group): Pepe, Mira and Luna.
+public func previewGroupMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "gr-0",
+      role: "user",
+      text: "¿Cómo va la revisión del nuevo chat?",
+      createdAt: "2026-12-05T09:00:00.000Z",
+    ),
+    ChatMessage(
+      id: "gr-1",
+      role: "assistant",
+      text: "La navegación ya está lista. Mira, ¿cómo ves las sugerencias?",
+      createdAt: "2026-12-05T09:01:00.000Z",
+      author: "Pepe",
+      exchangeWith: ["p2"],
+      exchangeCount: 2,
+      exchangeId: "preview-exchange",
+      reactions: ["👍"],
+    ),
+    ChatMessage(
+      id: "gr-2",
+      role: "assistant",
+      text: "Caben en una línea y se pueden recorrer con el teclado.",
+      createdAt: "2026-12-05T09:01:20.000Z",
+      author: "Mira",
+    ),
+    ChatMessage(
+      id: "gr-3",
+      role: "assistant",
+      text: "Os paso la última versión.",
+      createdAt: "2026-12-05T09:01:40.000Z",
+      author: "Mira",
+    ),
+    ChatMessage(
+      id: "gr-4",
+      role: "assistant",
+      text: "He probado el flujo en móvil. Ya podemos enseñarlo.",
+      createdAt: "2026-12-05T09:02:00.000Z",
+      author: "Luna",
+    ),
+  ]
+}
+
+/// The conversation the gemies had between themselves (`fixtureMessages`, `exchange`): Pepe asks Mira to test the send in airplane mode.
+public func previewExchangeMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "ex-0",
+      role: "assistant",
+      text: "¿Puedes probar el envío en modo avión y revisar cómo queda el chat en el móvil?",
+      createdAt: "2026-12-05T08:50:00.000Z",
+      author: "Pepe",
+    ),
+    ChatMessage(
+      id: "ex-1",
+      role: "assistant",
+      text: "El borrador se conservó. Al recuperar la conexión pude reintentar el envío y el chat se veía bien en el móvil.",
+      createdAt: "2026-12-05T08:52:00.000Z",
+      author: "Mira",
+    ),
+  ]
+}
+
+/// A line of the demo: who says it, in which chunks (each with the wait before it, in ms), or the card it sends; `pause` is the reading time before
+/// the next one (`demo-script.ts`, `Scene`).
+public struct DemoScene {
+  public let id: String
+  public let author: String
+  public let chunks: [String]
+  public let delays: [Int]
+  public let pause: Int
+  public var card: ChatMedia? = none
+}
+
+/// `examplePrompt`: what the demo asks when it opens.
+public let PREVIEW_DEMO_PROMPT = "¿Qué queda por comprobar en la demo?"
+
+/// `openingLine`: the answer to the prompt, its paragraph break (`U+2029`) in the middle.
+public func demoOpeningLine(_ author: String) -> DemoScene {
+  DemoScene(
+    id: "demo-opening",
+    author: author,
+    chunks: [
+      "Lo he añadido ",
+      "a la lista ",
+      "de comprobaciones.",
+      "\u{2029}",
+      "Después ",
+      "revisaré ",
+      "que los borradores ",
+      "sigan guardados ",
+      "al volver ",
+      "al chat.",
+    ],
+    delays: [430, 430, 480, 330, 1300, 420, 460, 380, 570, 480],
+    pause: 1000,
+  )
+}
+
+/// `replyToDemoMessage`: what the demo answers to a message the person sends (a plain text: "Tomo nota para la prueba." and the second paragraph of the opening).
+public func demoReply(_ author: String) -> DemoScene {
+  DemoScene(
+    id: "demo-reply",
+    author: author,
+    chunks: [
+      "Tomo nota ",
+      "para la prueba.",
+      "\u{2029}",
+      "Después ",
+      "revisaré ",
+      "que los borradores ",
+      "sigan guardados ",
+      "al volver ",
+      "al chat.",
+    ],
+    delays: [600, 600, 330, 1300, 420, 460, 380, 570, 480],
+    pause: 1000,
+  )
+}
+
+func sayScene(_ id: String, _ author: String, _ pause: Int, _ chunks: [String]) -> DemoScene {
+  var delays: [Int] = []
+  for _ in chunks { delays.append(600) }
+  return DemoScene(id: id, author: author, chunks: chunks, delays: delays, pause: pause)
+}
+
+func cardScene(_ id: String, _ author: String, _ pause: Int, _ card: ChatMedia) -> DemoScene {
+  DemoScene(id: id, author: author, chunks: [], delays: [], pause: pause, card: card)
+}
+
+/// `meetupScript(lead, group)`: the plan, the poll, the place, the contact and the wrap-up, said by the planner (the group's second member, else the
+/// lead), the guide (the third, else the lead) and the lead.
+public func demoMeetup(_ lead: String, _ group: [String]) -> [DemoScene] {
+  let planner = group.count > 1 ? group[1] : lead
+  let guide = group.count > 2 ? group[2] : lead
+  let hours = group.isEmpty ? "Te dejo dos horarios." : "Os dejo dos horarios."
+  return [
+    sayScene(
+      "meetup-plan",
+      planner,
+      1050,
+      ["¿Y si quedamos ", "para hacer la prueba ", "con nuestros móviles? ", hours],
+    ),
+    cardScene(
+      "meetup-poll",
+      planner,
+      1100,
+      ChatMedia(
+        id: "meetup-poll-media",
+        kind: "poll",
+        title: "¿Cuándo nos va bien probar la app juntos?",
+        options: [
+          ChatMediaOption(id: "morning", label: "Por la mañana", votes: 2, selected: false),
+          ChatMediaOption(id: "afternoon", label: "Por la tarde", votes: 1, selected: false),
+        ],
+      ),
+    ),
+    sayScene(
+      "meetup-directions",
+      guide,
+      1500,
+      [
+        "Propongo un sitio ",
+        "céntrico. ",
+        "Podemos encontrarnos ",
+        "junto a las fuentes ",
+        "de la plaza.",
+      ],
+    ),
+    cardScene(
+      "meetup-location",
+      guide,
+      1150,
+      ChatMedia(
+        id: "meetup-location-media",
+        kind: "location",
+        title: "Plaça de Catalunya",
+        detail: "Barcelona",
+        latitude: 41.387,
+        longitude: 2.17,
+      ),
+    ),
+    sayScene(
+      "meetup-logistics",
+      lead,
+      2000,
+      ["Perfecto. ", "Si alguien llega tarde, ", "puede escribir ", "al equipo de diseño."],
+    ),
+    cardScene(
+      "meetup-contact",
+      lead,
+      1150,
+      ChatMedia(
+        id: "meetup-contact-media",
+        kind: "contact",
+        title: "Equipo de diseño",
+        phone: "+1 202 555 0143",
+        email: "diseno@example.org",
+      ),
+    ),
+    sayScene(
+      "meetup-checklist",
+      planner,
+      1750,
+      [
+        "Para la prueba ",
+        "basta con traer el móvil. ",
+        "Podemos empezar ",
+        "escribiendo un borrador sin conexión.",
+      ],
+    ),
+    sayScene(
+      "meetup-wrap",
+      lead,
+      1400,
+      [
+        "Así que ya tenemos ",
+        "el sitio y el plan.",
+        "\u{2029}",
+        "Para abrir la demo: ",
+        "https://gemies.ai",
+      ],
+    ),
+  ]
+}
+
+/// The members of the demo's group by name.
+public func previewGroupMembers() -> [String] { ["Pepe", "Mira", "Luna"] }
+
+/// The name of a demo gemie by id ("Alia" for none).
+public func previewGemieName(_ id: String?) -> String {
+  guard let found = id else { return "Alia" }
+  for agent in previewAgents() { if agent.id == found { return agent.name ?? "" } }
+  return "Alia"
+}

@@ -17,66 +17,51 @@ func exampleAgent(
   do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("example") }
 }
 
-/// The catalogue the example person sees: eight gemies.
+/// The catalogue the example person sees: Codex's six gemies of the React Native demo (`packages/app/fixtures/routes/__fixtures/sidebar.tsx` of the
+/// ask-alia-integration worktree: `portraits`, their presets and colours; the first three are the group "Producto y diseño", the first four are
+/// pinned, the last, Kai, belongs to a guest).
 public func previewAgents() -> [ApiAgent] {
   [
     exampleAgent(
       "p1",
-      "Craft",
-      "Developer",
+      "Pepe",
+      "Assistant",
       "2026-12-01T00:00:00.000Z",
-      "A coding and engineering partner",
+      "Ready to help",
       "blue_beret",
     ),
     exampleAgent(
       "p2",
-      "Muse",
-      "Creative",
-      "2026-12-02T00:00:00.000Z",
-      "Ideas, drafts and a second pair of eyes",
-      "lime_frog",
-    ),
-    exampleAgent(
-      "p3",
-      "Sophos",
-      "Research",
-      "2026-12-03T00:00:00.000Z",
-      "Finds, reads and summarises",
-      "",
-    ),
-    exampleAgent(
-      "p4",
-      "Clippo",
+      "Mira",
       "Assistant",
-      "2026-12-04T00:00:00.000Z",
-      "Small tasks, done",
-      "clippo",
+      "2026-12-02T00:00:00.000Z",
+      "Ready to help",
+      "purple_heart",
     ),
+    exampleAgent("p3", "Luna", "Assistant", "2026-12-03T00:00:00.000Z", "Ready to help", "gus"),
+    exampleAgent("p4", "Sol", "Assistant", "2026-12-04T00:00:00.000Z", "Ready to help", "alfred"),
     exampleAgent(
       "p5",
-      "Marin",
-      "Research",
-      "2026-12-04T01:00:00.000Z",
-      "Papers and sources",
-      "gus",
-    ),
-    exampleAgent("p6", "Eusebio", "Assistant", "2026-12-04T02:00:00.000Z", "A calm planner", ""),
-    exampleAgent("p7", "Sindi", "housing", "2026-12-04T03:00:00.000Z", "Homes and rentals", ""),
-    exampleAgent(
-      "p8",
-      "Salina",
+      "Noa",
       "Assistant",
-      "2026-12-04T04:00:00.000Z",
-      "Notes and reminders",
-      "",
+      "2026-12-04T01:00:00.000Z",
+      "Ready to help",
+      "lime_frog",
     ),
+    exampleAgent("p6", "Kai", "Assistant", "2026-12-04T02:00:00.000Z", "Ready to help", "clippo"),
   ]
 }
 
-/// The example person's own gemies: the first three of the catalogue (the first is their default).
+/// The ids of the pinned gemies of the demo (the sidebar fixture pins the first four).
+public func previewPinned() -> [String] { ["p1", "p2", "p3", "p4"] }
+
+/// The group of the demo, "Producto y diseño": its members' ids (the first three gemies).
+public let PREVIEW_GROUP_TITLE = "Producto y diseño"
+
+/// The example person's own gemies: all but Kai, who belongs to a guest (the first, Pepe, is their default).
 public func previewMine() -> [ApiAgent] {
   let all = previewAgents()
-  return [all[0], all[1], all[2]]
+  return [all[0], all[1], all[2], all[3], all[4]]
 }
 
 /// A long conversation over three days: the person's and the gemie's alternating, a third of the replies in
@@ -154,164 +139,6 @@ public func previewCredits() -> ApiCredits? {
 /// What a message sent in the preview is answered with, whatever it said: an example, streamed by the caller.
 public func previewReply(_ question: String) -> String {
   "This is an example reply: the preview has no network, so nothing you write here goes anywhere.\u{2029}Turn the preview off in Settings to use the real app."
-}
-
-/// A group chat (`gemies://c/preview-group`): the person with Craft and Muse.
-public func previewGroupMessages() -> [ChatMessage] {
-  [
-    ChatMessage(
-      id: "gr-0",
-      role: "user",
-      text: "Can the two of you plan the launch together?",
-      createdAt: "2026-12-04T09:00:00.000Z",
-    ),
-    ChatMessage(
-      id: "gr-1",
-      role: "assistant",
-      text: "I will take the checklist and the dates.",
-      createdAt: "2026-12-04T09:01:00.000Z",
-      author: "Craft",
-      exchangeWith: ["p2"],
-      exchangeCount: 2,
-      exchangeId: "preview-exchange",
-    ),
-    ChatMessage(
-      id: "gr-2",
-      role: "assistant",
-      text: "And I the announcement.\u{2029}I will draft it tonight.",
-      createdAt: "2026-12-04T09:02:00.000Z",
-      author: "Muse",
-    ),
-  ]
-}
-
-/// A conversation between two gemies (`gemies://c/preview-exchange`): Craft and Muse, over two days, one reply in two bubbles.
-public func previewExchangeMessages() -> [ChatMessage] {
-  [
-    ChatMessage(
-      id: "ex-0",
-      role: "assistant",
-      text: "I finished the release notes draft. Can you look at the tone?",
-      createdAt: "2026-12-03T09:00:00.000Z",
-      author: "Craft",
-    ),
-    ChatMessage(
-      id: "ex-1",
-      role: "assistant",
-      text: "Happy to.\u{2029}It reads a little formal for the changelog; I would cut the second paragraph.",
-      createdAt: "2026-12-03T09:02:00.000Z",
-      author: "Muse",
-    ),
-    ChatMessage(
-      id: "ex-2",
-      role: "assistant",
-      text: "Done: two paragraphs became one.",
-      createdAt: "2026-12-03T09:05:00.000Z",
-      author: "Craft",
-    ),
-    ChatMessage(
-      id: "ex-3",
-      role: "assistant",
-      text: "Better. Send it to Ana for review.",
-      createdAt: "2026-12-04T08:30:00.000Z",
-      author: "Muse",
-    ),
-  ]
-}
-
-/// Codex's demo conversation with Pepe (`gemies://c/preview-pepe`, `fixtures/demo-conversation.tsx` of the React Native app): a day, the
-/// person's question, two replies of the gemie (the first opened a conversation with Mira), a reply to a reply and a long answer.
-public func previewPepeMessages() -> [ChatMessage] {
-  [
-    ChatMessage(
-      id: "pp-0",
-      role: "user",
-      text: "¿Puedes revisar con Mira si la demo funciona sin conexión?",
-      createdAt: "2026-12-05T09:00:00.000Z",
-    ),
-    ChatMessage(
-      id: "pp-1",
-      role: "assistant",
-      text: "La demo está lista. El borrador se conserva y puedes reintentar el envío cuando vuelve la conexión.",
-      createdAt: "2026-12-05T09:01:00.000Z",
-      author: "Craft",
-      exchangeWith: ["p2"],
-      exchangeCount: 2,
-      exchangeId: "preview-exchange",
-    ),
-    ChatMessage(
-      id: "pp-2",
-      role: "assistant",
-      text: "Mira me ha confirmado que en móvil también se puede escribir y reaccionar. Ya puedes probarlo.",
-      createdAt: "2026-12-05T09:01:30.000Z",
-      author: "Craft",
-    ),
-    ChatMessage(
-      id: "pp-3",
-      role: "user",
-      text: "Perfecto. ¿Y el aviso sin conexión?",
-      createdAt: "2026-12-05T09:03:00.000Z",
-      quote: "Craft: Mira me ha confirmado que en móvil también se puede escribir y reaccionar.",
-    ),
-    ChatMessage(
-      id: "pp-4",
-      role: "assistant",
-      text: "Aparece arriba del chat y desaparece solo al volver la conexión.\u{2029}Si envías algo mientras tanto, queda en el borrador.\u{2029}Pruébalo en modo avión.",
-      createdAt: "2026-12-05T09:03:30.000Z",
-      author: "Craft",
-    ),
-    ChatMessage(
-      id: "pp-5",
-      role: "assistant",
-      text: "Propongo un sitio céntrico. Podemos encontrarnos junto a las fuentes de la plaza.",
-      createdAt: "2026-12-05T09:04:00.000Z",
-      author: "Craft",
-      media: [
-        ChatMedia(
-          id: "pp-5-media-0",
-          kind: "location",
-          title: "Plaça de Catalunya",
-          detail: "Barcelona",
-          latitude: 41.3870,
-          longitude: 2.1700,
-        ),
-      ],
-    ),
-    ChatMessage(
-      id: "pp-6",
-      role: "assistant",
-      text: "",
-      createdAt: "2026-12-05T09:04:30.000Z",
-      author: "Craft",
-      media: [
-        ChatMedia(
-          id: "pp-6-media-0",
-          kind: "poll",
-          title: "¿Cuándo nos va bien probar la app juntos?",
-          options: [
-            ChatMediaOption(id: "am", label: "Por la mañana", votes: 2, selected: false),
-            ChatMediaOption(id: "pm", label: "Por la tarde", votes: 1, selected: false),
-          ],
-        ),
-      ],
-    ),
-    ChatMessage(
-      id: "pp-7",
-      role: "assistant",
-      text: "Si alguien llega tarde, puede escribir al equipo de diseño.",
-      createdAt: "2026-12-05T09:05:00.000Z",
-      author: "Craft",
-      media: [
-        ChatMedia(
-          id: "pp-7-media-0",
-          kind: "contact",
-          title: "Equipo de diseño",
-          phone: "+1 202 555 0143",
-          email: "diseno@example.com",
-        ),
-      ],
-    ),
-  ]
 }
 
 /// A thread of Alia's own (`gemies://c/preview-alia`): a question, a reply with Markdown and code, a reply to it and a short one.

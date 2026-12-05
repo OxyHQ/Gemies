@@ -50,15 +50,21 @@ public struct ChatScreen: View {
       let group = conversationId == "preview-group"
       exchange = between
       let example = previewAgents()
-      members = group ? [example[0], example[1]] : []
-      previewLead = conversationId == "preview-pepe" ? example[0] : none
-      agent = conversationId == "preview-pepe" ? example[0].id : none
+      let direct = conversationId == "preview-pepe"
+      members = group ? [example[0], example[1], example[2]] : []
+      previewLead = direct ? example[0] : none
+      agent = direct ? example[0].id : none
       store
       .load(
-        between ? previewExchangeMessages() : (group ? previewGroupMessages() : (conversationId ==
-          "preview-pepe" ? previewPepeMessages() : (conversationId ==
-          "preview-alia" ? previewAliaMessages() : previewMessages()))),
+        between ? previewExchangeMessages() : (group ? previewGroupMessages() : (direct ? previewGemieMessages(
+          "Pepe",
+          "Mira",
+        ) : (conversationId == "preview-alia" ? previewAliaMessages() : previewMessages()))),
       )
+      // Codex's demo goes on by itself in its gemie's and its group's conversations: the prompt, its answer and the meetup.
+      if direct || group {
+        await playPreviewDemo(store, direct ? "Pepe" : "Pepe", group ? previewGroupMembers() : [])
+      }
       return
     }
     store.show(.loading)

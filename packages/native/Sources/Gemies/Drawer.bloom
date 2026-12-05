@@ -9,6 +9,7 @@ import Api
 import AppNavigation
 import CatalogKit
 import ChatKit
+import PreviewSession
 import Session
 import Settings
 import Shell
@@ -164,6 +165,28 @@ struct DrawerPanel: View {
       ScrollView {
         VStack(alignment: .leading, spacing: .xs) {
           if session.signedIn {
+            // The preview's demo pins its first four gemies (the sidebar fixture of Codex's React Native demo), above "Your Gemies".
+            if PreviewState.shared.active {
+              Text(text.pinned)
+              .font(.sm)
+              .weight(.semibold)
+              .foregroundStyle(.muted)
+              .padding(.horizontal, .md)
+              .padding(.top, .sm)
+              for id in previewPinned() {
+                for agent in catalogue.mine {
+                  if agent.id == id && menuMatches(agentName(agent), menu.query) {
+                    DrawerGemie(
+                      active: menu.gemie == agent.id,
+                      agent: agent,
+                      name: agentName(agent),
+                      tagline: agent.tagline ?? "",
+                      action: { go(Route.gemie(id: agent.id)) },
+                    )
+                  }
+                }
+              }
+            }
             Text(text.yourGemies)
             .font(.sm)
             .weight(.semibold)
@@ -180,7 +203,8 @@ struct DrawerPanel: View {
               )
             }
             for agent in catalogue.mine {
-              if menuMatches(agentName(agent), menu.query) {
+              if menuMatches(agentName(agent), menu.query) &&
+                !(PreviewState.shared.active && previewPinned().contains(agent.id)) {
                 DrawerGemie(
                   active: menu.gemie == agent.id,
                   agent: agent,
@@ -189,6 +213,22 @@ struct DrawerPanel: View {
                   action: { go(Route.gemie(id: agent.id)) },
                 )
               }
+            }
+          }
+          if session.signedIn && PreviewState.shared.active {
+            Text(text.chats)
+            .font(.sm)
+            .weight(.semibold)
+            .foregroundStyle(.muted)
+            .padding(.horizontal, .md)
+            .padding(.top, .sm)
+            DrawerRow(
+              kind: "group",
+              label: PREVIEW_GROUP_TITLE,
+              action: { go(Route.c(id: "preview-group")) },
+            )
+            for chat in ["Travel plans", "Recipe ideas", "Pinned notes"] {
+              DrawerRow(kind: "chat", label: chat, action: { go(Route.c(id: "preview-1")) })
             }
           }
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })

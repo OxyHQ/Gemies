@@ -498,5 +498,7 @@
   "chat.menu.deleteTitle": "¿Eliminar esta conversación?",
   "chat.menu.deleteMessage": "Se va para siempre. No se puede deshacer.",
   "chat.menu.deleteConfirm": "Eliminar",
-  "chat.menu.cancel": "Cancelar"
+  "chat.menu.cancel": "Cancelar",
+  "shell.menu.pinned": "Fijados",
+  "shell.menu.chats": "Chats"
 }

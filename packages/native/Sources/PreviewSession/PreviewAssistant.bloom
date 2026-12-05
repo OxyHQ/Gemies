@@ -11,7 +11,7 @@ public func previewMemory() -> ApiMemory {
 
 /// Alia tells the example person about important mail; one of their gemies does not.
 public func previewEmailAlerts() -> ApiEmailAlerts {
-  let text = "{\"alia\":{\"enabled\":true},\"agents\":[{\"agentId\":\"p1\",\"name\":\"Craft\",\"handle\":\"craft\",\"color\":null,\"enabled\":false}]}"
+  let text = "{\"alia\":{\"enabled\":true},\"agents\":[{\"agentId\":\"p1\",\"name\":\"Pepe\",\"handle\":\"craft\",\"color\":null,\"enabled\":false}]}"
   do { return try JSON.decode(ApiEmailAlerts.self, from: text) } catch { fatal("example") }
 }
 
@@ -41,7 +41,7 @@ public func previewNotifications() -> [ApiNotification] {
     exampleNotification(
       "pn1",
       "chat_response_ready",
-      "Muse replied",
+      "Mira replied",
       "I drafted the announcement; take a look when you can.",
       660.0,
       "sent",
@@ -50,7 +50,7 @@ public func previewNotifications() -> [ApiNotification] {
     exampleNotification(
       "pn2",
       "agent_task_complete",
-      "Craft finished a task",
+      "Pepe finished a task",
       "Release notes draft is ready for review.",
       2520.0,
       "sent",
@@ -59,7 +59,7 @@ public func previewNotifications() -> [ApiNotification] {
     exampleNotification(
       "pn3",
       "chat_response_ready",
-      "Sophos replied",
+      "Luna replied",
       "Three sources agree; the fourth is older.",
       10800.0,
       "read",
@@ -130,7 +130,7 @@ public func previewConnectorPage(_ query: String, _ category: String?) -> ApiCon
 
 /// The accounts the example person connected: one working, one that needs reconnecting.
 public func previewConnections() -> [ApiConnection] {
-  let text = "{\"servers\":[{\"id\":\"pc1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"description\":null,\"accountLabel\":\"Work\",\"source\":\"registry\",\"registryId\":\"notion\",\"status\":\"running\",\"statusMessage\":null,\"tools\":[{\"name\":\"search\",\"description\":null},{\"name\":\"fetch\",\"description\":null}],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"},{\"id\":\"p1\",\"name\":\"Craft\"}]},{\"id\":\"pc2\",\"name\":\"linear\",\"displayName\":\"Linear\",\"description\":null,\"accountLabel\":null,\"source\":\"registry\",\"registryId\":\"linear\",\"status\":\"error\",\"statusMessage\":\"The sign-in expired\",\"tools\":[],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"}]}]}"
+  let text = "{\"servers\":[{\"id\":\"pc1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"description\":null,\"accountLabel\":\"Work\",\"source\":\"registry\",\"registryId\":\"notion\",\"status\":\"running\",\"statusMessage\":null,\"tools\":[{\"name\":\"search\",\"description\":null},{\"name\":\"fetch\",\"description\":null}],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"},{\"id\":\"p1\",\"name\":\"Pepe\"}]},{\"id\":\"pc2\",\"name\":\"linear\",\"displayName\":\"Linear\",\"description\":null,\"accountLabel\":null,\"source\":\"registry\",\"registryId\":\"linear\",\"status\":\"error\",\"statusMessage\":\"The sign-in expired\",\"tools\":[],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"}]}]}"
   do { return try JSON.decode(ApiConnectionList.self, from: text).servers } catch {
     fatal("example")
   }

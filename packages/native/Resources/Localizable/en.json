@@ -498,5 +498,7 @@
   "chat.menu.deleteTitle": "Delete this conversation?",
   "chat.menu.deleteMessage": "It goes for good. This cannot be undone.",
   "chat.menu.deleteConfirm": "Delete",
-  "chat.menu.cancel": "Cancel"
+  "chat.menu.cancel": "Cancel",
+  "shell.menu.pinned": "Pinned",
+  "shell.menu.chats": "Chats"
 }
