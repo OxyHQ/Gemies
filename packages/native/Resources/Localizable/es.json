@@ -438,5 +438,8 @@
   "attach.camera": "Cámara",
   "camera.unavailable": "La cámara aún no está disponible en la app.",
   "camera.back": "Atrás",
-  "camera.shutter": "Hacer una foto"
+  "camera.shutter": "Hacer una foto",
+  "voice.start": "Iniciar el modo de voz",
+  "voice.dictate": "Dictar",
+  "voice.soon": "El dictado y la voz aún no están disponibles en la app."
 }

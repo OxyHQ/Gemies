@@ -438,5 +438,8 @@
   "attach.camera": "Camera",
   "camera.unavailable": "The camera is not available in the app yet.",
   "camera.back": "Back",
-  "camera.shutter": "Take a photo"
+  "camera.shutter": "Take a photo",
+  "voice.start": "Start voice mode",
+  "voice.dictate": "Dictate",
+  "voice.soon": "Dictation and voice are not available in the app yet."
 }

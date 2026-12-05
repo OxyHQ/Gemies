@@ -418,6 +418,9 @@ public struct ChatComposerBar: View {
                 onCamera: { cameraOpen = true },
               ),
               modeControl: PowerSlot(),
+              onMicrophone: { attached = voiceWords(prefs.locale).soon },
+              microphoneLabel: voiceWords(prefs.locale).dictate,
+              emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
             },
           )
           // Alia's light round the pill (`ask-alia-pixel.mp4`); it rests by itself when the system's animations are off (`paused` is not driven: no view modifier tells a composer that its screen left the front, docs/native-migration.md).
@@ -436,6 +439,8 @@ public struct ChatComposerBar: View {
                 onPick: { attached = attachText(prefs.locale).soon },
                 onCamera: { cameraOpen = true },
               ),
+              onMicrophone: { attached = voiceWords(prefs.locale).soon },
+              microphoneLabel: voiceWords(prefs.locale).dictate,
             },
           )
         }
@@ -522,4 +527,35 @@ struct ChatReplyBar: View {
     .padding(.horizontal, .lg)
     .frame(maxWidth: CHAT_COLUMN)
   }
+}
+
+/// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
+/// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
+/// yet (S5), so it says so.
+struct VoiceButton: View {
+  let onPress: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    Button(Icon(.megaphone))
+    .style(.solid)
+    .tint(.action)
+    .shape(.circle)
+    .label(voiceWords(prefs.locale).voice)
+    .onPress { onPress() }
+  }
+}
+
+struct VoiceWords {
+  let voice: String
+  let dictate: String
+  let soon: String
+}
+
+func voiceWords(_ locale: String) -> VoiceWords {
+  VoiceWords(
+    voice: String(localized: "voice.start", locale: locale),
+    dictate: String(localized: "voice.dictate", locale: locale),
+    soon: String(localized: "voice.soon", locale: locale),
+  )
 }

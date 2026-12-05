@@ -659,6 +659,12 @@ Adoptado: `.menuWidth(361)` en el menú del «+» (la medida de la web); el `Cam
 `ContextMenu` (pulsación larga) en cada burbuja con Responder, Copiar y Seleccionar, como el `TurnMenu` de RN (`v50-longpress.png`), que sustituye a mi pulsación larga que iniciaba la selección; el `Checkbox` real en la selección y el glifo `fileCopy` en Copiar; `replyLine` para Responder. Los huecos de Bloom resueltos y ya cerrados en esta línea: 63 (`Checkbox`), 64 (`.underlay`), 65 (`ContextMenu`), 66 (glifos), 68 (bloque de título), 69 (píldora plegada), 75 (menú en `leading`) y 76 (`.tabBarStyle(.bare)`); el 67 sigue en lo que aún falta del compositor (adjuntos, grabación, sugerencias, placeholder centrado).
 `bloom test`: 98 pasan. Una mejora que sigue siendo nuestra: el panel de la cámara no cubre la franja bajo la barra de navegación del sistema (queda una tira clara abajo).
 
+### Micrófono y voz en el compositor (v51)
+
+El compositor de Alia lleva a la derecha el micrófono (`onMicrophone`, el dictado) y el botón de voz en coral (`emptyAction`, el `GemieVoiceButton` del SDK en `placement: composer`, tono `action`: `GemieChatContent.tsx:945-953`, `ConversationInput.tsx:571`), que cede su sitio al envío al haber texto, como en RN (`shots/oracle/v51-alia.png`).
+Los chats de un gemie y de un grupo llevan el micrófono de la barra de mensajes; la llamada de un gemie es el botón del teléfono de la barra superior (S5) y un grupo no tiene voz (`GemieChatContent.tsx:902-908`). **Ninguno hace nada todavía**: tocarlos deja el aviso «El dictado y la voz aún no están disponibles en la app» sobre el compositor.
+Huecos: el dictado necesita el permiso del micrófono y la transcripción (`useDictation`, `/v1/audio`); la voz, la sala de llamada (S5). El glifo del botón de voz de RN (`VoiceModeIcon`, un altavoz con rayos) no está en el juego de Kotlin: uso el megáfono, el más cercano.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
