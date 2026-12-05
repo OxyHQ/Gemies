@@ -510,5 +510,9 @@
   "shell.menu.create.gemieHint": "Customize a new teammate",
   "shell.menu.create.groupHint": "Bring your Gemies into one chat",
   "shell.menu.create.teamHint": "A folder where your Gemies work together",
+  "shell.menu.select": "Select",
+  "shell.menu.pinGemie": "Pin to the top",
+  "shell.menu.unpinGemie": "Unpin",
+  "shell.menu.rowOptions": "Options",
   "shell.menu.chats": "Chats"
 }

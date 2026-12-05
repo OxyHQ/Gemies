@@ -181,6 +181,25 @@ struct DrawerSelectionBar: View {
   }
 }
 
+/// A row's options under a fine pointer, where the time was (`GemieRowMenu`, the part the app can do): pin or unpin a gemie, and choose the row.
+struct DrawerRowActions: View {
+  let text: ShellText
+  let key: String
+  let canPin: Bool
+  let pinned: Bool
+  let pins: [String]
+  private let sidebar = SidebarState.shared
+
+  var body: some View {
+    Menu(Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).size(.sm).label(text.rowOptions)) {
+      if canPin {
+        Item(pinned ? text.unpinGemie : text.pinGemie).icon(.pushpin).onPress { sidebar.setPinned([key], !pinned, from: pins) }
+      }
+      Item(text.select).icon(.checkboxCircleFill).onPress { sidebar.choose(key) }
+    }
+  }
+}
+
 /// The pinned gemies in rows of three.
 struct DrawerPinnedGrid: View {
   let text: ShellText
@@ -391,7 +410,10 @@ struct DrawerPanel: View {
                 active: false,
                 selecting: sidebar.selecting,
                 checked: sidebar.chosen.contains("group"),
+                hasActions: true,
                 avatar: { DrawerGroupMark(members: previewMine()) },
+                actions: { DrawerRowActions(text: text, key: "group", canPin: false, pinned: false, pins: pinnedIds()) },
+                onToggle: { sidebar.toggle("group") },
                 onPress: { press("group", { go(Route.c(id: "preview-group")) }) },
                 onLongPress: { sidebar.choose("group") },
               )
@@ -404,7 +426,10 @@ struct DrawerPanel: View {
                 active: menu.gemie == "alia",
                 selecting: sidebar.selecting,
                 checked: sidebar.chosen.contains("alia"),
+                hasActions: true,
                 avatar: { DrawerAvatar(agent: none, name: "Alia") },
+                actions: { DrawerRowActions(text: text, key: "alia", canPin: false, pinned: false, pins: pinnedIds()) },
+                onToggle: { sidebar.toggle("alia") },
                 onPress: { press("alia", { go(Route.alia) }) },
                 onLongPress: { sidebar.choose("alia") },
               )
@@ -418,7 +443,10 @@ struct DrawerPanel: View {
                   active: menu.gemie == agent.id,
                   selecting: sidebar.selecting,
                   checked: sidebar.chosen.contains(agent.id),
+                  hasActions: true,
                   avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+                  actions: { DrawerRowActions(text: text, key: agent.id, canPin: true, pinned: isPinnedHere(agent.id), pins: pinnedIds()) },
+                  onToggle: { sidebar.toggle(agent.id) },
                   onPress: { press(agent.id, { go(Route.gemie(id: agent.id)) }) },
                   onLongPress: { sidebar.choose(agent.id) },
                 )
@@ -497,21 +525,7 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      Menu(
-        Button(Icon(.add))
-          .style(.solid)
-          .tint(.vivid)
-          .shape(.pill)
-          .size(.lg)
-          .label(text.createLabel)
-          .frame(width: .full),
-      ) {
-        Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
-        Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
-        Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
-        Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
-      }
-      .menuWidth(340.0)
+      DrawerCreateMenu(text: text, onNewChat: onNewChat, onWeb: onWeb)
       .grow()
     }
   }

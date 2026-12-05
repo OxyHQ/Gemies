@@ -38,6 +38,10 @@ public struct ShellText {
   public let createGemieHint: String
   public let createGroupHint: String
   public let createTeamHint: String
+  public let select: String
+  public let pinGemie: String
+  public let unpinGemie: String
+  public let rowOptions: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -81,5 +85,9 @@ public func shellText(_ locale: String) -> ShellText {
     createGemieHint: String(localized: "shell.menu.create.gemieHint", locale: locale),
     createGroupHint: String(localized: "shell.menu.create.groupHint", locale: locale),
     createTeamHint: String(localized: "shell.menu.create.teamHint", locale: locale),
+    select: String(localized: "shell.menu.select", locale: locale),
+    pinGemie: String(localized: "shell.menu.pinGemie", locale: locale),
+    unpinGemie: String(localized: "shell.menu.unpinGemie", locale: locale),
+    rowOptions: String(localized: "shell.menu.rowOptions", locale: locale),
   )
 }

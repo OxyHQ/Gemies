@@ -80,8 +80,11 @@ public struct SidebarPinnedGrid: View {
 }
 
 /// A row of a section (a gemie, a group, a chat): its portrait or a glyph at 36, its name, an optional second line and an optional time chip
-/// at the end; the row on screen is washed with the accent. While rows are chosen the portrait is the mark of the selection, and a pressed row
-/// is chosen or not instead of opened; a long press chooses it. The portrait of a row that is not chosen stays as it is.
+/// at the end; the row on screen is washed with the accent. The portrait is the row's checkbox (`ListItemBase.tsx`: a `Checkbox` and the portrait
+/// stacked in one 36 box): chosen, it is the selection mark; under a fine pointer it becomes the unchosen mark while the pointer is over it, and a
+/// press on it chooses the row without opening it; a row that is not chosen keeps its portrait while others are. Pressing the row while rows are
+/// chosen chooses or drops it instead of opening it; a long press chooses it. Under a fine pointer the row is washed while hovered and its actions
+/// (`actions`) take the place of the time, as `[data-bloom-list-row]:hover [data-bloom-list-actions]` does.
 public struct SidebarRow: View {
   let title: String
   let description: String
@@ -89,29 +92,61 @@ public struct SidebarRow: View {
   let active: Bool
   let selecting: Bool
   let checked: Bool
+  let hasActions: Bool
   let avatar: () -> View
+  let actions: () -> View
   let onPress: () -> Void
+  let onToggle: () -> Void
+  let onLongPress: () -> Void
+
+  @State private var hovered: Bool = false
+
+  var body: some View {
+    SidebarHoverFrame(
+      onHover: { over in hovered = over },
+      inner: SidebarRowBody(
+        title: title, description: description, time: time, active: active, selecting: selecting, checked: checked,
+        hasActions: hasActions, hovered: hovered, avatar: avatar, actions: actions,
+        onPress: onPress, onToggle: onToggle, onLongPress: onLongPress,
+      ),
+    )
+  }
+}
+
+struct SidebarRowBody: View {
+  let title: String
+  let description: String
+  let time: String
+  let active: Bool
+  let selecting: Bool
+  let checked: Bool
+  let hasActions: Bool
+  let hovered: Bool
+  let avatar: () -> View
+  let actions: () -> View
+  let onPress: () -> Void
+  let onToggle: () -> Void
   let onLongPress: () -> Void
 
   var body: some View {
     let lit = selecting ? checked : active
     HStack(alignment: .center, spacing: .md) {
-      if checked {
-        AvatarSelectionMark(size: SIDEBAR_ROW_AVATAR, checked: true)
-      } else {
-        ZStack { avatar() }.frame(width: SIDEBAR_ROW_AVATAR, height: SIDEBAR_ROW_AVATAR)
-      }
+      SidebarIdentity(size: SIDEBAR_ROW_AVATAR, checked: checked, avatar: avatar, onToggle: onToggle)
       VStack(alignment: .leading, spacing: .none) {
         Text(title).font(.body).weight(.medium).lines(1)
         if !description.isEmpty { Text(description).font(.body2).foreground(.muted).lines(1) }
       }
       .grow()
-      if !time.isEmpty { SidebarTimeChip(label: time) }
+      if hovered && hasActions {
+        actions()
+      } else if !time.isEmpty {
+        SidebarTimeChip(label: time)
+      }
     }
     .padding(.horizontal, .md)
     .padding(.vertical, .xs)
     .frame(width: .full)
-    .background(lit ? .primary.opacity(0.1) : .clear)
+    .background(lit || hovered ? .primary.opacity(0.1) : .clear)
     .corner(.full)
     .role(.button)
     .label(title)
