@@ -915,6 +915,12 @@ Repro para Bloom, el círculo de cristal de 56 dp: `Button(Icon(.phone)).style(.
 
 Se quitó el bloque de avatar grande, nombre y handle montado a mano. La página usa el mismo `TopToolbar` que `ChatThread` (título centrado, siempre visible, apilado, en cápsula, con `ChatHeaderVisual` como `titleVisual`), con la flecha de atrás sola y sin `titleAction`; `ChatHeaderVisual` y `ChatHeaderSpace` pasaron a ser públicos para compartirlos (el contenido empieza bajo la cápsula con `ChatHeaderSpace`). Debajo, como contenido, el `@handle` (y la insignia «Official gemie») y el resto como estaba. Medido por píxeles contra la conversación (`oracle/v83-chat.png` y `oracle/v83-detail.png`): cápsula de x=532, texto desde x=568, personaje de y=218 a 330, cápsula de y=349 a 454: idénticos. Web: mismo módulo, sin comprobar con este toolchain.
 
+## v84 (2026-12-05): un único sitio para los enlaces a gemies, y medidas del composer (rama `claude/gemies-native-next`)
+
+- `Sources/Gemies/GemieLink.bloom`: `gemieChatRoute(id)`, `gemieDetailRoute(id)`, `catalogueRoute()` y `gemieChatRoute(handle:)` (busca el handle en el catálogo con `agentIdForHandle`, que acepta `@pepe`, `pepe` y `alia`). Por ahí pasan el cajón (filas y fijados), las tarjetas, el botón Chat de la página, el detalle y las notificaciones. Hoy dan `gemie/<id>` y `agents/<id>`; cuando llegue el override de ruta de Bloom (`claude/route-override`) basta cambiar estas funciones y los casos de `Route`. Los grupos y Alia siguen en `/c/<id>`, como en producción.
+- Composer, gemie (separado) contra Alia (píldora), en reposo y a 420 dpi: píldora del gemie de y=2200 a 2337 (137 px, 52,2 dp); la de Alia de 1976 a 2108 (133 px, 50,7 dp). La isla de acción del gemie mide 144x129 px (55x49 dp): no es un círculo, es un rectángulo redondeado, como el cristal de 56 dp de los botones. Para Bloom: la isla de `layout: "chat"` debería ser un círculo de la altura de la píldora.
+- Bloom (toolchain scratch): `crates/lang/src/dom_runtime.rs` no incluye `agent-avatar-account-colors.generated.ts` en la lista de runtime del DOM, así que `bloom test` y `bloom build web` fallan con `becf84019`; se añadió la entrada solo en el scratch y los 115 tests pasan. Con ese arreglo la web sigue sin compilar con este toolchain (`./platform/glass-host` y `./platform/menu-host` no se resuelven desde `@oxy.so/bloom-language/lib`).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

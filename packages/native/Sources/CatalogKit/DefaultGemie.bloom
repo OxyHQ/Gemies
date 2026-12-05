@@ -1,3 +1,5 @@
+import Api
+
 // The gemie a person chose as their default, kept on the device by account (the React Native app keeps
 // it in Oxy's app data, which the native session does not reach yet: docs/native-migration.md). None
 // means they chose none, so the first they created is the default.
@@ -18,4 +20,15 @@ public func saveDefaultGemie(_ id: String, _ account: String) {
 public func ownGemiesSource(signedIn: Bool, preview: Bool) -> String {
   if preview { return "preview" }
   return signedIn ? "account" : "none"
+}
+
+/// The id of the gemie a handle names (`@pepe` or `pepe`, any case) among `agents`; Alia answers to `alia`. None when no gemie has it.
+public func agentIdForHandle(_ handle: String, _ agents: [ApiAgent]) -> String? {
+  var name = handle.lowercased()
+  if name.hasPrefix("@") { name = String(name.dropFirst(1)) }
+  if name == "alia" { return "alia" }
+  for agent in agents {
+    if let own = agent.handle { if own.lowercased() == name { return agent.id } }
+  }
+  return none
 }

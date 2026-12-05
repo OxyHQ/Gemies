@@ -51,7 +51,7 @@ struct AppStack: View {
     if target.kind == "settings" {
       push(Route.settings(page: target.id))
     } else if target.kind == "agent" {
-      push(Route.agents(id: target.id))
+      push(gemieDetailRoute(target.id))
     } else {
       push(Route.c(id: target.id))
     }
@@ -75,7 +75,7 @@ struct AppStack: View {
         AliaScreen()
       case .gemies:
         GemiesScreen(
-          onDetail: { id in push(Route.agents(id: id)) },
+          onDetail: { id in push(gemieDetailRoute(id)) },
           onOpen: { conversation in push(Route.c(id: conversation)) },
         )
       case .notifications:
@@ -115,22 +115,22 @@ struct AppStack: View {
           AgentDetailScreen(
             id: gemie,
             onOpen: { conversation in push(Route.c(id: conversation)) },
-            onChat: { target in push(Route.gemie(id: target)) },
+            onChat: { target in push(gemieChatRoute(target)) },
           )
         } else {
-          CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
+          CatalogueScreen(onOpen: { gemie in push(gemieDetailRoute(gemie)) })
         }
       case let .gemie(id):
         GemieChatScreen(
           id: id,
-          onDetail: { gemie in push(Route.agents(id: gemie)) },
+          onDetail: { gemie in push(gemieDetailRoute(gemie)) },
           onOpen: { conversation in push(Route.c(id: conversation)) },
         )
       case let .c(id):
         ChatScreen(
           conversationId: id,
           onOpen: { conversation in push(Route.c(id: conversation)) },
-          onDetail: { gemie in push(Route.agents(id: gemie)) },
+          onDetail: { gemie in push(gemieDetailRoute(gemie)) },
         )
       case let .shared(token):
         SharedScreen(token: token)

@@ -447,7 +447,7 @@ struct DrawerPanel: View {
       DrawerActions(
         text: text,
         onSearch: { menu.toggleSearch() },
-        onCatalogue: { go(Route.agents(id: none)) },
+        onCatalogue: { go(catalogueRoute()) },
         onNewChat: { newChat() },
         onWeb: { web(GEMIES_WEB) },
       )
@@ -494,7 +494,7 @@ struct DrawerPanel: View {
                 text: text,
                 agents: pinnedAgents(),
                 activeId: menu.gemie,
-                onOpen: { id in go(Route.gemie(id: id)) },
+                onOpen: { id in go(gemieChatRoute(id)) },
               )
             }
             if gemiesAny() { SidebarSectionTitle(title: text.yourGemies) }
@@ -573,7 +573,7 @@ struct DrawerPanel: View {
                     )
                   },
                   onToggle: { sidebar.toggle(agent.id) },
-                  onPress: { press(agent.id, { go(Route.gemie(id: agent.id)) }) },
+                  onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
                   onLongPress: { sidebar.choose(agent.id) },
                 )
               }
