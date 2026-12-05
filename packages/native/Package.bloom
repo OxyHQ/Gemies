@@ -48,7 +48,7 @@ let package = Package(
       "Resources/Fonts/BlomusModernus-Regular.ttf",
       "Resources/Fonts/BlomusModernus-Bold.ttf",
     ],
-    resources: ["Resources/Images/gemies-icon.png", "Resources/Images/gemies-welcome.webp"],
+    resources: ["Resources/Images/gemies-icon.png", "Resources/Images/gemies-welcome.webp", "Resources/Images/voice-mode.png"],
     // What the Oxy session needs of the manifest (docs/native-migration.md, "Sesión de Oxy"): the
     // two signature permissions the other Oxy apps' providers check, and the six provider
     // authorities this app may see on Android 11+ (what `<queries>` does not list does not exist

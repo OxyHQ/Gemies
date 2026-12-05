@@ -674,6 +674,13 @@ Hecho: la fila superior (`DrawerActions`: búsqueda, catálogo y «+» con su `M
 (el aviso del dueño pedía «esos componentes»: hay que pedir el nodo). Las tres opciones de crear distintas de «Chat nuevo» abren `gemies.ai` en el navegador (no hay pantalla nativa de crear gemie, grupo ni equipo).
 Con Bloom `17ccd35ae` (contenido bajo la cámara): las burbujas pasan bajo la barra transparente y se ven desde la parte alta de la pantalla al hacer scroll (`v54-cutout-scroll.png`), pero **no pude medir y=0..172 con el recorte alto**: el emulador pone encima una banda del sistema de 192 px («No internet connection») que tapa justo esa zona; lo ha de ver el dueño en el Pixel.
 
+### Botón de voz: glifo y color (v55)
+
+- **Glifo**: ya no es el megáfono: es el de `VoiceModeIcon.tsx` (el altavoz con rayos que lleva el botón en RN y en la captura de Codex), el mismo contorno renderizado en blanco a 96 px (`Resources/Images/voice-mode.png`, empaquetado con `App(resources:)`, dibujado con `Image("voice-mode")`). Comparado con el recorte de `gemies-bienvenida-web-abierta.png`: la misma forma y rayos.
+- **Color**: el token es el que usa RN, tono `action` (`GemieVoiceButton`, `placement: composer`; en la app, `.tint(.action)`). Medido: el botón de la referencia de Codex es `#a63875` (web, oscuro) y el mío en el Pixel `#c4408b` (v54, oscuro) y `#c04a8f` en claro en el emulador: es la misma familia (magenta), no coral; la diferencia viene de cómo Bloom Kotlin rellena el tono sólido (más claro) y del fondo, no de un color puesto a mano.
+  Si el dueño quiere el tono más oscuro de la referencia, es del relleno `solid` de `.action` en Kotlin (hueco de Bloom); no lo he tocado.
+- **Altura de la píldora**: ≈46 dp en el Pixel (y=2018–2145 a 2,75x): no la ajusto; se adopta con el hash de Bloom que la sube a 52 dp (`ComposerPillBase`).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

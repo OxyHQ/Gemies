@@ -532,12 +532,14 @@ struct ChatReplyBar: View {
 /// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
 /// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
 /// yet (S5), so it says so.
+let VOICE_GLYPH = 18.0
+
 struct VoiceButton: View {
   let onPress: () -> Void
   private let prefs = Preferences.shared
 
   var body: some View {
-    Button(Icon(.megaphone))
+    Button(Image("voice-mode", "").frame(width: VOICE_GLYPH, height: VOICE_GLYPH))
     .style(.solid)
     .tint(.action)
     .shape(.circle)
