@@ -67,6 +67,8 @@ public struct ConversationMenu: View {
   var pinLabel: String = ""
   var pinned: Bool = false
   var onPin: (() -> Void)? = none
+  /// The trigger as one of a page's round action buttons (glass, big) instead of a toolbar's.
+  var large: Bool = false
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -137,9 +139,7 @@ public struct ConversationMenu: View {
 
   var body: some View {
     let words = conversationWords(prefs.locale)
-    Menu(
-      Button(Icon(.moreVertical)).shape(.circle).style(.subtle).tint(.neutral).label(words.more),
-    ) {
+    Menu(ConversationMenuTrigger(large: large, label: words.more)) {
       Item(words.share).icon(.share).onPress { share(words) }
       Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
       Item(words.export).icon(.fileCopy).onPress { export(words) }
@@ -148,5 +148,19 @@ public struct ConversationMenu: View {
       Item(words.delete).icon(.close).onPress { delete(words) }
     }
     .id("pin-\(pinned)")
+  }
+}
+
+/// The "⋮" that opens the conversation's menu: a toolbar's subtle circle, or a page's big glass one.
+struct ConversationMenuTrigger: View {
+  let large: Bool
+  let label: String
+
+  var body: some View {
+    if large {
+      Button(Icon(.moreVertical)).shape(.circle).style(.glass).tint(.neutral).size(.lg).label(label)
+    } else {
+      Button(Icon(.moreVertical)).shape(.circle).style(.subtle).tint(.neutral).label(label)
+    }
   }
 }

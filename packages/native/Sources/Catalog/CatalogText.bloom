@@ -16,6 +16,19 @@ struct CatalogText {
   let edit: String
   let threadOpen: String
   let threadClosed: String
+  let chatAction: String
+  let moreAction: String
+  let sectionChats: String
+  let sectionInfo: String
+  let sectionActions: String
+  let official: String
+  let labelUsername: String
+  let labelAbout: String
+  let labelOwner: String
+  let labelType: String
+  let labelUses: String
+  let labelCreated: String
+  let editGemie: String
   let callLabel: String
   let callTitle: String
   let makeDefault: String
@@ -45,6 +58,19 @@ func catalogText(_ locale: String) -> CatalogText {
     edit: String(localized: "gemies.detail.edit", locale: locale),
     threadOpen: String(localized: "gemies.detail.threadOpen", locale: locale),
     threadClosed: String(localized: "gemies.detail.threadClosed", locale: locale),
+    chatAction: String(localized: "gemies.detail.chat", locale: locale),
+    moreAction: String(localized: "gemies.detail.more", locale: locale),
+    sectionChats: String(localized: "gemies.detail.sectionChats", locale: locale),
+    sectionInfo: String(localized: "gemies.detail.sectionInfo", locale: locale),
+    sectionActions: String(localized: "gemies.detail.sectionActions", locale: locale),
+    official: String(localized: "gemies.detail.official", locale: locale),
+    labelUsername: String(localized: "gemies.detail.username", locale: locale),
+    labelAbout: String(localized: "gemies.detail.about", locale: locale),
+    labelOwner: String(localized: "gemies.detail.owner", locale: locale),
+    labelType: String(localized: "gemies.detail.type", locale: locale),
+    labelUses: String(localized: "gemies.detail.uses", locale: locale),
+    labelCreated: String(localized: "gemies.detail.created", locale: locale),
+    editGemie: String(localized: "gemies.detail.editGemie", locale: locale),
     callLabel: String(localized: "gemies.call.start", locale: locale),
     callTitle: String(localized: "gemies.call.unavailableTitle", locale: locale),
     makeDefault: String(localized: "gemies.detail.makeDefault", locale: locale),

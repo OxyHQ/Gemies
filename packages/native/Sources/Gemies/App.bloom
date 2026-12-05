@@ -112,7 +112,11 @@ struct AppStack: View {
         }
       case let .agents(id):
         if let gemie = id {
-          AgentDetailScreen(id: gemie, onOpen: { conversation in push(Route.c(id: conversation)) })
+          AgentDetailScreen(
+            id: gemie,
+            onOpen: { conversation in push(Route.c(id: conversation)) },
+            onChat: { target in push(Route.gemie(id: target)) },
+          )
         } else {
           CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
         }

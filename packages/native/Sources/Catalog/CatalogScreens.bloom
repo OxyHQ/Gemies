@@ -25,7 +25,10 @@ let CAT_AVATAR_LARGE = 88.0
 let CAT_COLUMN = 640.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
-let DETAIL_TILE = 52.0
+let DETAIL_AVATAR = 120.0
+let DETAIL_COLUMN = 560.0
+let DETAIL_ACTION_WIDTH = 76.0
+let DETAIL_ROW_MARK = 36.0
 /// Where a gemie is edited: the web, until the app has an editor of its own.
 let GEMIES_EDIT_URL = "https://gemies.ai/agents/edit"
 
@@ -420,6 +423,8 @@ public struct AgentDetailScreen: View {
   let id: String
   /// Opens one of the gemie's threads (a conversation by its id); none leaves the rows as text.
   var onOpen: ((String) -> Void)? = none
+  /// Opens the gemie's chat (its id).
+  var onChat: ((String) -> Void)? = none
   @State private var agent: ApiAgent? = none
   @State private var state: CatalogState = .loading
   @State private var missing: Bool = false
@@ -435,7 +440,14 @@ public struct AgentDetailScreen: View {
 
   /// The gemie's threads (`GET /agents/:id/threads`); the preview lists the ones of its example conversation.
   func loadThreads() async {
-    if PreviewState.shared.active || !session.signedIn {
+    if PreviewState.shared.active {
+      // The example conversation as the one thread the demo has: its first words, open, a minute ago.
+      let first = threadRows.first.map { row in row.text } ?? ""
+      let json = "{\"id\":\"preview-conversation\",\"title\":\"\(first.replacingOccurrences(of: "\"", with: ""))\",\"status\":\"open\",\"updatedAt\":\"2026-12-05T11:00:00.000Z\"}"
+      do { threads = [try JSON.decode(ApiAgentThread.self, from: json)] } catch { threads = [] }
+      return
+    }
+    if !session.signedIn {
       threads = []
       return
     }
@@ -528,11 +540,29 @@ public struct AgentDetailScreen: View {
             session.accountId.flatMap { a in savedDefaultGemie(a) },
           )?.id ==
             gemie.id,
+          pinned: isPinned(),
+          pinLabel: isPinned() ? shellText(prefs.locale).unpinGemie : shellText(
+            prefs.locale,
+          ).pinGemie,
           threads: threads,
+          onChat: { onChat?.(gemie.id) },
+          onCall: { Task { await alert(title: text.callTitle) } },
+          onPin: { togglePin() },
           onMakeDefault: { makeDefault(gemie.id) },
           onSignIn: { Task { await session.signIn() } },
           onEdit: { edit() },
           onOpen: { thread in onOpen?.(thread) },
+          more: {
+            ConversationMenu(
+              conversationId: threadId ?? "",
+              rows: threadRows,
+              leadName: agentName(gemie),
+              onCleared: { threadChanged() },
+              onDeleted: { threadChanged() },
+              large: true,
+            )
+          },
+          hasThread: threadId != none,
         )
       } else if state == .loading {
         ZStack {}.frame(width: .full, height: DETAIL_TOP)
@@ -546,33 +576,8 @@ public struct AgentDetailScreen: View {
       }
     }
     .topToolbarPlacement(.overlay)
-    .navigationBarBackButtonHidden()
-    // ChatGPT's page of the dot: a close button where the back arrow was, and on the other side the "…" of the conversation.
-    .topToolbar(
-      TopToolbar("")
-        .titleAppearance(.plain)
-        .toolbarLeading(
-          Button(Icon(.close))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
-            .label(text.close)
-            .onPress { dismiss() },
-        )
-        .toolbar(
-          GemieThreadActions(
-            conversationId: threadId,
-            rows: threadRows,
-            leadName: agent.flatMap { a in agentName(a) } ?? "",
-            pinLabel: isPinned() ? shellText(prefs.locale).unpinGemie : shellText(
-              prefs.locale,
-            ).pinGemie,
-            pinned: isPinned(),
-            onPin: { togglePin() },
-            onChanged: { threadChanged() },
-          ),
-        ),
-    )
+    // Telegram's profile: a transparent bar with the back button alone, the avatar and the name below it.
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
     .scrollEdge(.soft)
     .underlay(AppBackground())
     .task { await load() }
@@ -594,132 +599,142 @@ struct AgentDetail: View {
   let signedIn: Bool
   let mine: Bool
   let isDefault: Bool
+  let pinned: Bool
+  let pinLabel: String
   let threads: [ApiAgentThread]
+  let onChat: () -> Void
+  let onCall: () -> Void
+  let onPin: () -> Void
   let onMakeDefault: () -> Void
   let onSignIn: () -> Void
   let onEdit: () -> Void
   let onOpen: (String) -> Void
+  let more: () -> View
+  let hasThread: Bool
 
   var body: some View {
     let now = Date()
+    let summary = agentSummary(agent)
     VStack(alignment: .center, spacing: .none) {
-      // The toolbar paints over the page and reserves no room: the portrait starts where its buttons do.
+      // The toolbar paints over the page and reserves no room: the avatar starts where the back button does.
       ZStack {}.frame(width: .full, height: DETAIL_TOP)
       VStack(alignment: .center, spacing: .lg) {
-        ZStack {
-          GemieMark(agent: agent, size: CAT_AVATAR_LARGE)
-          if mine {
-            Button(Icon(.pencil))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
-            .size(.sm)
-            .label(text.edit)
-            .onPress { onEdit() }
-          }
-        }
-        .alignment(.bottomTrailing)
+        GemieMark(agent: agent, size: DETAIL_AVATAR)
         VStack(alignment: .center, spacing: .xs) {
-          Text(agentName(agent)).font(.title1).weight(.bold)
-          if let handle = agent.handle { Text("@\(handle)").foregroundStyle(.muted) }
-          if let author = agent.authorName { Text(author).font(.sm).foregroundStyle(.muted) }
-        }
-        let summary = agentSummary(agent)
-        if let tagline = summary.tagline { Text(tagline).font(.headline).textAlign(.center) }
-        if let about = summary.about { Text(about).foregroundStyle(.muted).textAlign(.center) }
-        HStack(spacing: .sm) {
-          if let category = agent.category { Chip(category).size(.sm) }
-          if let usage = agent.usageCount {
-            if usage > 0 { Chip("\(usage) \(text.chats)").size(.sm).style(.subtle) }
+          HStack(alignment: .center, spacing: .sm) {
+            Text(agentName(agent)).font(.title1).weight(.bold)
+            if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
+          }
+          if let handle = agent.handle {
+            Text("@\(handle)").font(.sm).foregroundStyle(.muted)
+          } else if let tagline = summary.tagline {
+            Text(tagline).font(.sm).foregroundStyle(.muted)
           }
         }
-        if mine {
-          if isDefault {
-            Badge(text.isDefault).tint(.success)
-          } else {
-            Button(text.makeDefault).onPress { onMakeDefault() }
+        // The four actions of the profile: round glass buttons, each with its name under it.
+        HStack(alignment: .top, spacing: .lg) {
+          DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)
+          DetailAction(kind: "call", label: text.callLabel, onPress: onCall)
+          DetailAction(kind: "pin", label: pinLabel, onPress: onPin)
+          if hasThread {
+            VStack(alignment: .center, spacing: .xs) {
+              more()
+              Text(text.moreAction).font(.caption1).foregroundStyle(.muted).lines(1)
+            }
+            .frame(width: DETAIL_ACTION_WIDTH)
           }
-        } else if !signedIn {
-          Button(text.signInToChat).style(.outline).onPress { onSignIn() }
         }
+        VStack(alignment: .leading, spacing: .lg) {
+          if !threads.isEmpty {
+            SettingsSection(text.sectionChats) {
+              GroupedSection {
+                for thread in threads {
+                  GroupedSectionItem(thread.title)
+                  .description(thread.status == "open" ? text.threadOpen : text.threadClosed)
+                  .value(shortAge(thread.updatedAt, now: now))
+                  .leadingView(GemieMark(agent: agent, size: DETAIL_ROW_MARK))
+                  .lines(1)
+                  .onPress { onOpen(thread.id) }
+                }
+              }
+              .separator(.line)
+            }
+          }
+          SettingsSection(text.sectionInfo) {
+            GroupedSection {
+              if let handle = agent.handle {
+                GroupedSectionItem(text.labelUsername).value("@\(handle)")
+              }
+              if let about = summary.about {
+                GroupedSectionItem(text.labelAbout).description(about).descriptionLines(0)
+              }
+              if let author = agent.authorName { GroupedSectionItem(text.labelOwner).value(author) }
+              if let category = agent.category {
+                GroupedSectionItem(text.labelType).value(category)
+              }
+              if let usage = agent.usageCount {
+                if usage > 0 { GroupedSectionItem(text.labelUses).value("\(usage)") }
+              }
+              if let created = agent.createdAt {
+                GroupedSectionItem(text.labelCreated).value(String(created.prefix(10)))
+              }
+              if isDefault { GroupedSectionItem(text.isDefault) }
+            }
+            .separator(.line)
+          }
+          SettingsSection(text.sectionActions) {
+            GroupedSection {
+              if mine { GroupedSectionItem(text.editGemie).chevron(true).onPress { onEdit() } }
+              if mine && !isDefault {
+                GroupedSectionItem(text.makeDefault).onPress { onMakeDefault() }
+              }
+              if !signedIn { GroupedSectionItem(text.signInToChat).onPress { onSignIn() } }
+              GroupedSectionItem(pinLabel).onPress { onPin() }
+            }
+            .separator(.line)
+          }
+        }
+        .frame(width: .full)
       }
-      .frame(maxWidth: CAT_COLUMN)
-      .padding(.horizontal, .lg)
+      .frame(maxWidth: DETAIL_COLUMN)
+      .padding(.horizontal, .md)
       .padding(.bottom, .xl)
-      // Its threads, one under the other, as ChatGPT lists the tasks of the dot: title, state and age, and a tile on the right.
-      VStack(alignment: .leading, spacing: .none) {
-        for thread in threads {
-          Divider()
-          GemieThreadRow(
-            title: thread.title,
-            status: thread.status == "open" ? text.threadOpen : text.threadClosed,
-            open: thread.status == "open",
-            age: shortAge(thread.updatedAt, now: now),
-            onOpen: { onOpen(thread.id) },
-          )
-        }
-      }
-      .frame(maxWidth: CAT_COLUMN)
     }
     .frame(width: .full)
   }
 }
 
-/// One thread of the gemie's page: its title in bold, under it its state (amber while it is open) and age, and a rounded tile on the right.
-struct GemieThreadRow: View {
-  let title: String
-  let status: String
-  let open: Bool
-  let age: String
-  let onOpen: () -> Void
+/// One of the profile's round actions: a big glass button with its name under it.
+struct DetailAction: View {
+  let kind: String
+  let label: String
+  let onPress: () -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .lg) {
-      VStack(alignment: .leading, spacing: .xs) {
-        Text(title).font(.headline).weight(.semibold).lineLimit(2)
-        HStack(spacing: .xs) {
-          Text(status).font(.sm).foregroundStyle(open ? .warningText : .muted)
-          if age != "" { Text("· \(age)").font(.sm).foregroundStyle(.muted) }
-        }
-      }
-      .grow()
-      Icon(.chat3)
+    VStack(alignment: .center, spacing: .xs) {
+      Button(DetailActionGlyph(kind: kind))
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
       .size(.lg)
-      .foregroundStyle(.muted)
-      .frame(width: DETAIL_TILE, height: DETAIL_TILE)
-      .background(.mutedFill)
-      .corner(.lg)
+      .label(label)
+      .onPress { onPress() }
+      Text(label).font(.caption1).foregroundStyle(.muted).lines(1)
     }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .lg)
-    .onPress { onOpen() }
+    .frame(width: DETAIL_ACTION_WIDTH)
   }
 }
 
-/// The "…" of a gemie's page: the actions of its conversation (read-only link, Markdown, clear, delete). Where the gemie has no stored conversation yet there is nothing for them to act on.
-struct GemieThreadActions: View {
-  let conversationId: String?
-  let rows: [ChatRow]
-  let leadName: String
-  let pinLabel: String
-  let pinned: Bool
-  let onPin: () -> Void
-  let onChanged: () -> Void
+struct DetailActionGlyph: View {
+  let kind: String
 
   var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      if let id = conversationId {
-        ConversationMenu(
-          conversationId: id,
-          rows: rows,
-          leadName: leadName,
-          onCleared: { onChanged() },
-          onDeleted: { onChanged() },
-          pinLabel: pinLabel,
-          pinned: pinned,
-          onPin: onPin,
-        )
-      }
+    if kind == "chat" {
+      Icon(.chat3)
+    } else if kind == "call" {
+      Icon(.phone)
+    } else {
+      Icon(.pushpin)
     }
   }
 }
