@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.19.0
+
+### Who may call a gemie, and what they may hear
+
+`@gemies/sdk/calls` gains `PhoneAccessState` and `PhoneAccessChange` (access mode `owner_only | public
+| mixed` inherited gemie, group, owner; trusted numbers with a spoofing notice to acknowledge and a
+texted code to add; the unlock log with a one-tap "not me"; per-caller memory), and
+`PhoneVisibility` (`shareable | private | never_by_phone`) for each memory item of a gemie. A caller ID
+authenticates nobody: a call opens a gemie's private side only from a trusted number the carrier
+attests as A.
+
 ## 10.18.0
 
 ### A gemie's phone

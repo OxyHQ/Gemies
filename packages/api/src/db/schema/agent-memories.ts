@@ -10,6 +10,7 @@ import {
   type AgentMemorySource,
   type AgentMemoryType,
 } from '../../domain/agent-memory';
+import { PHONE_VISIBILITIES, type PhoneVisibility } from '../../domain/phone-access';
 import { checkOneOf } from './columns';
 
 export const agentMemories = pgTable(
@@ -35,6 +36,16 @@ export const agentMemories = pgTable(
     sensitivity: text({
       enum: AGENT_MEMORY_SENSITIVITIES as unknown as [string, ...string[]],
     }).$type<AgentMemorySensitivity>(),
+    /**
+     * What may be said of it on a phone line (docs/calls-api.md, "Who is calling"): `shareable` to
+     * anyone, `private` only to a trusted number the carrier vouches for, `never_by_phone` to
+     * nobody. Every record is `private` until its owner says otherwise, which is also what every
+     * record already kept became.
+     */
+    phoneVisibility: text({ enum: PHONE_VISIBILITIES as unknown as [string, ...string[]] })
+      .$type<PhoneVisibility>()
+      .notNull()
+      .default('private'),
     /** Until when it is true; null until it is changed. */
     validUntil: timestamptz(),
     followUpAt: timestamptz(),
@@ -70,6 +81,7 @@ export const agentMemories = pgTable(
     checkOneOf('agent_memories_type_check', t.type, AGENT_MEMORY_TYPES),
     checkOneOf('agent_memories_source_check', t.source, AGENT_MEMORY_SOURCES),
     checkOneOf('agent_memories_sensitivity_check', t.sensitivity, AGENT_MEMORY_SENSITIVITIES),
+    checkOneOf('agent_memories_phone_visibility_check', t.phoneVisibility, PHONE_VISIBILITIES),
     check('agent_memories_importance_check', sql`${t.importance} between 1 and 3`),
     check('agent_memories_confidence_check', sql`${t.confidence} between 0 and 1`),
     check('agent_memories_content_check', sql`length(${t.content}) > 0`),

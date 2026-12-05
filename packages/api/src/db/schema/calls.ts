@@ -101,6 +101,11 @@ export const calls = pgTable(
     billing: jsonb().$type<StoredCreditReservation>(),
     billedAt: timestamptz(),
     creditsCharged: integer(),
+    /**
+     * What the carrier vouched for about the caller's number on an inbound call (STIR/SHAKEN):
+     * `A`, `B`, `C`, or `none`. Only `A` ever unlocks anything (`lib/calls/inbound-elevation.ts`).
+     */
+    callerAttestation: text(),
     /** Seconds the provider counts as the line being up, once it says so. */
     billableSeconds: integer(),
     /** What the call cost Gemies at the carrier, in USD, once the provider says so. */
@@ -589,5 +594,170 @@ export const gemiePhonePeriods = pgTable(
       'gemie_phone_periods_check',
       sql`${t.allowanceSecondsUsed} >= 0 and ${t.creditsSpent} >= 0`,
     ),
+  ],
+);
+
+/* ------------------------- who is calling, and what they may hear ------------------------- */
+
+/**
+ * What a gemie's phone does with callers, at three levels that inherit downwards: the gemie, its
+ * group (its space) and its owner's defaults. A column left null is "ask the next level up".
+ */
+export const phonePolicies = pgTable(
+  'phone_policies',
+  {
+    scopeKind: text({ enum: ['gemie', 'group', 'owner'] }).notNull(),
+    /** The gemie's id, the space's id, or the owner's account id. */
+    scopeId: text().notNull(),
+    ownerOxyUserId: text().notNull(),
+    accessMode: text({ enum: ['owner_only', 'public', 'mixed'] }),
+    trustedNumbersEnabled: boolean(),
+    /** When the owner acknowledged that caller numbers can be spoofed, and which wording. */
+    trustedAcknowledgedAt: timestamptz(),
+    trustedNoticeVersion: text(),
+    perCallerMemory: boolean(),
+    recording: text({ enum: ['off', 'on'] }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.scopeKind, t.scopeId] }),
+    index('phone_policies_owner_idx').on(t.ownerOxyUserId),
+    check('phone_policies_scope_check', sql`${t.scopeKind} in ('gemie', 'group', 'owner')`),
+    check(
+      'phone_policies_mode_check',
+      sql`${t.accessMode} is null or ${t.accessMode} in ('owner_only', 'public', 'mixed')`,
+    ),
+    check(
+      'phone_policies_recording_check',
+      sql`${t.recording} is null or ${t.recording} in ('off', 'on')`,
+    ),
+  ],
+);
+
+/** A number its owner proved they hold (an SMS code entered in the app). Null `agent_id`: every gemie of the owner. */
+export const phoneTrustedNumbers = pgTable(
+  'phone_trusted_numbers',
+  {
+    id: generatedId(),
+    ownerOxyUserId: text().notNull(),
+    agentId: text(),
+    phoneNumber: text().notNull(),
+    verifiedAt: timestamptz().notNull(),
+    revokedAt: timestamptz(),
+    revokedReason: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('phone_trusted_numbers_active_key')
+      .on(t.ownerOxyUserId, sql`coalesce(${t.agentId}, '')`, t.phoneNumber)
+      .where(sql`${t.revokedAt} is null`),
+    index('phone_trusted_numbers_number_idx').on(t.phoneNumber).where(sql`${t.revokedAt} is null`),
+  ],
+);
+
+/** A one-time code sent to a number: to trust it, or to let a caller hear what is stored about them. */
+export const phoneChallenges = pgTable(
+  'phone_challenges',
+  {
+    id: generatedId(),
+    purpose: text({ enum: ['trusted_number', 'caller_check'] }).notNull(),
+    ownerOxyUserId: text().notNull(),
+    agentId: text(),
+    callId: text(),
+    phoneNumber: text().notNull(),
+    /** Never the code: a salted scrypt hash of it. */
+    codeHash: text().notNull(),
+    salt: text().notNull(),
+    expiresAt: timestamptz().notNull(),
+    attempts: integer().notNull().default(0),
+    consumedAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('phone_challenges_number_idx').on(t.phoneNumber, t.createdAt),
+    index('phone_challenges_owner_idx').on(t.ownerOxyUserId, t.createdAt),
+    index('phone_challenges_call_idx').on(t.callId).where(sql`${t.callId} is not null`),
+    check(
+      'phone_challenges_purpose_check',
+      sql`${t.purpose} in ('trusted_number', 'caller_check')`,
+    ),
+  ],
+);
+
+/** Every decision to give an inbound call the gemie's private side, or not to. Append-only. */
+export const phoneUnlocks = pgTable(
+  'phone_unlocks',
+  {
+    id: generatedId(),
+    callId: text().notNull(),
+    agentId: text().notNull(),
+    dataControllerOwnerId: text().notNull(),
+    callerNumber: text(),
+    attestation: text().notNull(),
+    /** `full`: the private side was opened. `public`: it was not, and `reason` says why. */
+    outcome: text({ enum: ['full', 'public'] }).notNull(),
+    reason: text().notNull(),
+    /** The owner said "not me": the number was removed and this is flagged. */
+    flaggedAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('phone_unlocks_call_key').on(t.callId),
+    index('phone_unlocks_owner_idx').on(t.dataControllerOwnerId, t.createdAt),
+    check('phone_unlocks_outcome_check', sql`${t.outcome} in ('full', 'public')`),
+  ],
+);
+
+/**
+ * What a gemie keeps about a CALLER, in their own words (per-caller memory, a switch per gemie).
+ * Personal data of a person who is not the owner: the owner is the data controller and Oxy the
+ * processor, so each row names the owner (`data_controller_owner_id`) and can be exported and deleted
+ * by them. `topic`/`preference` personalise; the other kinds are personal data and are read back to a
+ * caller only once they have proved they hold the number (an SMS code during the call).
+ */
+export const phoneCallerRecords = pgTable(
+  'phone_caller_records',
+  {
+    id: generatedId(),
+    agentId: text().notNull(),
+    dataControllerOwnerId: text().notNull(),
+    groupId: text(),
+    callerNumber: text().notNull(),
+    kind: text({
+      enum: ['topic', 'preference', 'name', 'order', 'address', 'appointment', 'contact'],
+    }).notNull(),
+    content: text().notNull(),
+    callId: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('phone_caller_records_caller_idx').on(t.agentId, t.callerNumber, t.createdAt),
+    index('phone_caller_records_owner_idx').on(t.dataControllerOwnerId),
+    check(
+      'phone_caller_records_kind_check',
+      sql`${t.kind} in ('topic', 'preference', 'name', 'order', 'address', 'appointment', 'contact')`,
+    ),
+  ],
+);
+
+/** A message a caller left for the owner. Same ownership as caller records. */
+export const phoneMessages = pgTable(
+  'phone_messages',
+  {
+    id: generatedId(),
+    agentId: text().notNull(),
+    dataControllerOwnerId: text().notNull(),
+    groupId: text(),
+    callerNumber: text(),
+    callerName: text(),
+    text: text().notNull(),
+    callId: text(),
+    readAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('phone_messages_owner_idx').on(t.dataControllerOwnerId, t.createdAt),
+    index('phone_messages_agent_idx').on(t.agentId, t.createdAt),
   ],
 );

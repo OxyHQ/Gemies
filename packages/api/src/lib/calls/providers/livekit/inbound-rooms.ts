@@ -12,6 +12,7 @@
 import { findCallByProviderId } from '../../../../db/calls/callRepository.js';
 import { getDb } from '../../../../db/index.js';
 import { log } from '../../../logger.js';
+import { attestationFromSipAttributes } from '../../../../domain/phone-access.js';
 import { e164Of } from '../../phone-numbers.js';
 import { liveKitDeps } from './deps.js';
 import { livekitCallProvider } from './provider.js';
@@ -53,7 +54,13 @@ export async function answerInboundRoom(
         .catch(() => undefined);
     return;
   }
-  await livekitCallProvider.handleInbound({ callerNumber, calledNumber, providerCallId: roomName });
+  await livekitCallProvider.handleInbound({
+    callerNumber,
+    calledNumber,
+    providerCallId: roomName,
+    // The carrier's STIR/SHAKEN header, mapped to attributes (docs/calls-api.md); not `A` unless it says so.
+    attestation: attestationFromSipAttributes(attributes),
+  });
 }
 
 /** Rooms of the dispatch rules that no call row names yet. */

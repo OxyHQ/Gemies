@@ -22,6 +22,7 @@ import { findGemieNumber } from '../../db/calls/sipRepository.js';
 import { findAgentById } from '../../db/agents/agentRepository.js';
 import { getDb } from '../../db/index.js';
 import { CALL_LIMITS, CallRefusal, type CallProviderId } from '../../domain/call.js';
+import type { Attestation } from '../../domain/phone-access.js';
 import { attachAgentIdentity } from '../agent-identity.js';
 import { log } from '../logger.js';
 import { auditCall } from './audit.js';
@@ -92,6 +93,8 @@ export async function admitInbound(input: {
   readonly providerCallId: string;
   readonly calledNumber: string;
   readonly callerNumber: string | null;
+  /** The carrier's attestation of the caller's number on this call. */
+  readonly attestation?: Attestation;
 }): Promise<AdmittedInbound> {
   const db = getDb();
   const existing = await findCallByProviderId(db, input.provider, input.providerCallId);
@@ -150,6 +153,7 @@ export async function admitInbound(input: {
     conversationId: await callConversation(ownerId, agent, undefined),
     calledNumber: input.calledNumber,
     callerNumber: input.callerNumber,
+    callerAttestation: input.attestation ?? 'none',
     provider: input.provider,
     providerCallId: input.providerCallId,
     language: languageOfCaller(input.callerNumber, input.calledNumber),
