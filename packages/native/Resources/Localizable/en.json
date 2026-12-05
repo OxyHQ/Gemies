@@ -97,6 +97,8 @@
   "gemies.detail.pin": "Pin",
   "gemies.detail.unpin": "Unpin",
   "gemies.retry": "Try again",
+  "chat.status.thinking": "Thinking…",
+  "chat.status.typing": "Typing…",
   "gemies.call.start": "Call",
   "gemies.call.unavailableTitle": "Calls with a gemie are not available in this app yet.",
   "gemies.detail.makeDefault": "Make my default",

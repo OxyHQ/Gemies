@@ -43,6 +43,19 @@ public struct ChatTail {
   public var onDismiss: () -> Void = {}
 }
 
+/// (Not drawn yet: `TopToolbar(...).subtitle(...)` is not supported by Bloom's Kotlin backend, docs/native-migration.md v86.) The live state under the name in the conversation's header: "Thinking…" before the first word of a reply, "Typing…" while it arrives (in a group the line that
+/// names who types), nothing at rest.
+func chatHeaderStatus(_ tail: ChatTail, _ members: [ApiAgent], _ locale: String) -> String? {
+  if tail.phase == "sending" && tail.text.isEmpty {
+    return String(localized: "chat.status.thinking", locale: locale)
+  }
+  if tail.phase == "sending" || tail.phase == "streaming" {
+    if members.count > 1 && !tail.workingLabel.isEmpty { return tail.workingLabel }
+    return String(localized: "chat.status.typing", locale: locale)
+  }
+  return none
+}
+
 /// The room the floating title block (portraits over the name's capsule) takes at the top of the lines: the toolbar paints over the content
 /// and reserves none (`.topToolbarPlacement(.overlay)`), so the first line of a short thread would sit under it.
 public struct ChatHeaderSpace: View {

@@ -921,6 +921,20 @@ Se quitó el bloque de avatar grande, nombre y handle montado a mano. La página
 - Composer, gemie (separado) contra Alia (píldora), en reposo y a 420 dpi: píldora del gemie de y=2200 a 2337 (137 px, 52,2 dp); la de Alia de 1976 a 2108 (133 px, 50,7 dp). La isla de acción del gemie mide 144x129 px (55x49 dp): no es un círculo, es un rectángulo redondeado, como el cristal de 56 dp de los botones. Para Bloom: la isla de `layout: "chat"` debería ser un círculo de la altura de la píldora.
 - Bloom (toolchain scratch): `crates/lang/src/dom_runtime.rs` no incluye `agent-avatar-account-colors.generated.ts` en la lista de runtime del DOM, así que `bloom test` y `bloom build web` fallan con `becf84019`; se añadió la entrada solo en el scratch y los 115 tests pasan. Con ese arreglo la web sigue sin compilar con este toolchain (`./platform/glass-host` y `./platform/menu-host` no se resuelven desde `@oxy.so/bloom-language/lib`).
 
+## v86 (2026-12-05): la cabecera completa y dónde se centra el título (rama `claude/gemies-native-next`)
+
+Con `claude/avatars` `fd1c184b4` (el velo de la barra de fuera ya no tapa la de dentro) el grupo de la cabecera se ve entero con el atrás y el menú (`oracle/v86-group.png`); el chat 1:1 y la página del gemie, igual. Settings conserva su flecha de atrás y su lupa (`v86-x-settings.png`). En el intercambio de solo lectura siguen DOS flechas (la de la pila y la de la pantalla de Codex, `v86-x-exchange.png`): `navigationBarBackButtonHidden(exchange)` no la quita; pendiente.
+
+Centro del título (cápsula del nombre), a 420 dpi y 1080 px (centro de la pantalla = 540), por filas de píxeles:
+
+| Caso | Cápsula | Centro | Desvío |
+|---|---|---|---|
+| Chat de gemie (☰ a la izquierda, teléfono a la derecha), nombre corto | 532-686 | 609 | +69 |
+| Grupo (☰ a la izquierda, nada a la derecha), nombre largo | 417-798 | 607,5 | +67,5 |
+| Página del gemie (← a la izquierda, nada a la derecha), nombre corto | 532-686 | 609 | +69 |
+
+El título queda en x≈608 en los tres, con botones a un lado, a los dos o a uno solo y con nombres de anchos distintos: no se centra en la pantalla ni en el hueco entre botones. Intercambio, segunda línea y la web (390 y 1280) no medidos: el intercambio dibuja el título a la izquierda como texto, `.subtitle` no existe en el backend de Kotlin, y la web no compila con este toolchain. Repro para Bloom: `TopToolbar("Pepe").titleAlign(.center).titleReveal(.always).titleLayout(.stacked).titleAppearance(.capsule).titleVisual { AgentAvatar(...) }` con `.toolbarLeading(Button(...))` y sin `.toolbar`: la cápsula queda en x≈608 con 1080 px, no en 540. El estado en vivo («Thinking…», «Typing…») está escrito (`chatHeaderStatus`) y sin dibujar a la espera de `TopToolbar(...).subtitle(...)` en Kotlin: el compilador responde «the top toolbar's `.subtitle` on the native host is not supported by this backend yet» (`kotlin.rs`).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
