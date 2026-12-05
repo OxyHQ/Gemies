@@ -7,6 +7,7 @@ import {
   CALL_END_REASONS,
   CALL_ERROR_CODES,
   CALL_EVENTS,
+  CALL_PROVIDERS,
   CALL_SPEAKERS,
   CALL_STATUSES,
   CALL_TRANSITIONS,
@@ -36,6 +37,7 @@ describe('calls, in the API and the SDK', () => {
     ['CALL_SPEAKERS', CALL_SPEAKERS],
     ['CALL_ERROR_CODES', CALL_ERROR_CODES],
     ['CALL_EVENTS', CALL_EVENTS],
+    ['CALL_PROVIDERS', CALL_PROVIDERS],
   ])('names the same %s', (name, values) => {
     expect(sdkTuple(name)).toEqual([...values]);
   });

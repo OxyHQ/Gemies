@@ -202,6 +202,14 @@ export const CALL_ERROR_CODES = [
   'provider_error',
   /** Phone calls are not switched on for that country (`call_countries.pstn_enabled`). */
   'pstn_not_enabled',
+  /** Nothing prices this call (`call_rates`), or the price would not cover what it costs. */
+  'rate_not_available',
+  /** The gemie's phone credit and plan allowance do not cover the call. */
+  'phone_credit_required',
+  /** The owner's monthly limit for this gemie's phone is reached. */
+  'phone_spend_cap_reached',
+  /** The number is an emergency or service number: Gemie phone does not place those. */
+  'emergency_number_not_supported',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
@@ -222,6 +230,8 @@ export interface CallWire {
   readonly direction: CallDirection;
   readonly status: CallStatus;
   readonly endReason: CallEndReason | null;
+  /** The telephony provider a phone call runs on; `null` on `app`. */
+  readonly provider: CallProviderId | null;
   /** The gemie, by its public id: `null` is Alia, as everywhere on the wire. */
   readonly agentId: string | null;
   /** The gemie's name when the call was placed. */

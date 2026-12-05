@@ -1,5 +1,16 @@
 # @gemies/sdk
 
+## 10.18.0
+
+### A gemie's phone
+
+`@gemies/sdk/calls` gains `CallWire.provider`, the `GemiePhoneState` of `GET /calls/phone/:gemieId`
+(the line, its "Gemie phone credit", the plan's fixed monthly allowance and the owner's monthly
+limit), and the error codes `rate_not_available`, `phone_credit_required`, `phone_spend_cap_reached`
+and `emergency_number_not_supported`. Emergency calls are not supported: show
+`GemiePhoneState.emergencyCalls.notice` where a phone is set up. Credit-pack checkout takes an
+optional `gemieId` to top up a gemie's phone credit instead of the buyer's own.
+
 ## 10.17.0
 
 ### Phone calls are switched on per country

@@ -1,3 +1,4 @@
+import { CALL_LIMITS } from '../../../../domain/call.js';
 import type { CallUsage } from '../types.js';
 
 /**
@@ -9,7 +10,11 @@ export function livekitMeter(input: {
   readonly durationSeconds: number;
   readonly providerUsdPerMinute: number | null;
 }): CallUsage {
-  const seconds = Math.max(0, Math.round(input.durationSeconds));
+  // A call cannot have been up longer than the line allows, whatever a lost report implies.
+  const seconds = Math.min(
+    Math.max(0, Math.round(input.durationSeconds)),
+    CALL_LIMITS.phoneMaxDurationMs / 1000,
+  );
   return {
     billableSeconds: seconds,
     providerCostUsd:

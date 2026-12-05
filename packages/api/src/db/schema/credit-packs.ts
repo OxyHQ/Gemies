@@ -28,6 +28,12 @@ export const creditPackOrders = pgTable(
     /** Which consent wording the buyer accepted, and when. */
     consentTextVersion: text().notNull(),
     consentedAt: timestamptz().notNull(),
+    /**
+     * The gemie whose phone credit this order tops up (docs/calls-api.md, "Paying for a gemie's
+     * phone"); null: the buyer's own credits, as always. The credits go to that gemie's lot, not to
+     * the buyer's balance, and only its owner may name it.
+     */
+    targetAgentId: text(),
     status: text({ enum: CREDIT_PACK_ORDER_STATUSES }).notNull().default('pending'),
     closedReason: text({ enum: CREDIT_PACK_CLOSED_REASONS }),
     /** When the credits were added to the balance. */

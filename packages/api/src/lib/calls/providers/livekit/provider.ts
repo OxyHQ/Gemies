@@ -156,10 +156,7 @@ async function handleInbound(input: InboundCallInput): Promise<InboundDecision> 
       ? { accept: true, callId: admitted.call.id }
       : {
           accept: false,
-          reason:
-            admitted.refusal === 'busy' || admitted.refusal === 'rate_limited'
-              ? 'busy'
-              : admitted.refusal,
+          reason: admitted.refusal === 'rate_limited' ? 'busy' : admitted.refusal,
         };
   }
   const { call } = admitted;

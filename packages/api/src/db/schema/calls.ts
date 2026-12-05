@@ -7,7 +7,9 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
+  check,
   doublePrecision,
   foreignKey,
   index,
@@ -244,10 +246,24 @@ export const gemieCallNumbers = pgTable(
     provider: text({
       enum: CALL_PROVIDERS as unknown as [string, ...string[]],
     }).$type<CallProviderId>(),
+    /**
+     * `active`: it answers and calls. `fee_failed`: the monthly line fee could not be taken and the
+     * number is flagged, so it neither calls nor answers until it is paid. `cancelled`: the owner
+     * cancelled the line and it stops renewing. Nothing here releases a number at a carrier.
+     */
+    lineStatus: text({ enum: ['active', 'fee_failed', 'cancelled'] })
+      .notNull()
+      .default('active'),
+    /** The line is paid for until this instant; the renewal job charges the next month at it. */
+    linePaidThrough: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    check(
+      'gemie_call_numbers_line_status_check',
+      sql`${t.lineStatus} in ('active', 'fee_failed', 'cancelled')`,
+    ),
     uniqueIndex('gemie_call_numbers_phone_number_key').on(t.phoneNumber),
     checkOneOf('gemie_call_numbers_provider_check', t.provider, CALL_PROVIDERS),
   ],
@@ -342,4 +358,236 @@ export const sipDispatchRules = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('sip_dispatch_rules_room_prefix_key').on(t.roomPrefix)],
+);
+
+/* ------------------------- paying for a gemie's phone ------------------------- */
+
+/**
+ * What a minute of a gemie's phone, or a month of its line, is sold for and what it costs
+ * (docs/calls-api.md, "Paying for a gemie's phone"). A rate is never edited: a change is a new row
+ * with a later `effective_from`, so what a person agreed to stays on the record, and a change to a
+ * price people already pay takes effect 30 days after it is written (`lib/calls/rates-admin.ts`).
+ *
+ * Retail is EUR, VAT-included, in micro-euros; the three costs are USD micro-dollars. The margin
+ * guard compares the retail price NET of VAT to the cost in EUR (`domain/phone-billing.ts`).
+ */
+export const callRates = pgTable(
+  'call_rates',
+  {
+    id: generatedId(),
+    /** `usage`: per minute. `line_fee`: per month. */
+    kind: text({ enum: ['usage', 'line_fee'] }).notNull(),
+    provider: text({ enum: CALL_PROVIDERS as unknown as [string, ...string[]] })
+      .$type<CallProviderId>()
+      .notNull(),
+    /** The carrier behind the route, for the record and for cost. */
+    carrier: text(),
+    /** ISO country: where the destination (usage) or the number (line fee) is. */
+    country: text().notNull(),
+    /** `landline`, `mobile`, `inbound`; null on a line fee. */
+    destinationType: text({ enum: ['landline', 'mobile', 'inbound'] }),
+    retailEurMicros: bigint({ mode: 'number' }).notNull(),
+    costPlatformUsdMicros: integer().notNull().default(0),
+    costVoiceModelUsdMicros: integer().notNull().default(0),
+    costCarrierUsdMicros: integer().notNull().default(0),
+    /** `proposal`: a placeholder awaiting Nate's price. `active`: a price he set. */
+    status: text({ enum: ['proposal', 'active'] })
+      .notNull()
+      .default('proposal'),
+    effectiveFrom: timestamptz().notNull(),
+    notes: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('call_rates_version_key').on(
+      t.kind,
+      t.provider,
+      t.country,
+      sql`coalesce(${t.destinationType}, '')`,
+      t.effectiveFrom,
+    ),
+    index('call_rates_lookup_idx').on(
+      t.kind,
+      t.provider,
+      t.country,
+      t.destinationType,
+      t.effectiveFrom,
+    ),
+    check('call_rates_kind_check', sql`${t.kind} in ('usage', 'line_fee')`),
+    check('call_rates_status_check', sql`${t.status} in ('proposal', 'active')`),
+    check(
+      'call_rates_destination_check',
+      sql`(${t.kind} = 'line_fee' and ${t.destinationType} is null) or (${t.kind} = 'usage' and ${t.destinationType} in ('landline', 'mobile', 'inbound'))`,
+    ),
+    check('call_rates_positive_check', sql`${t.retailEurMicros} > 0`),
+  ],
+);
+
+/** VAT per country, as a fraction. Only the margin guard reads it: the checkout charges the tax. */
+export const callVatRates = pgTable('call_vat_rates', {
+  country: text().primaryKey(),
+  rate: doublePrecision().notNull(),
+  notes: text(),
+  updatedAt: updatedAt(),
+});
+
+/** Exchange rates, as data, updated by hand: nothing here reads a live rate. */
+export const callFxRates = pgTable(
+  'call_fx_rates',
+  {
+    base: text().notNull(),
+    quote: text().notNull(),
+    /** `quote` per one `base`. */
+    rate: doublePrecision().notNull(),
+    notes: text(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.base, t.quote] })],
+);
+
+/** Small settings of the phone feature, by key (`min_margin`). */
+export const callSettings = pgTable('call_settings', {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  notes: text(),
+  updatedAt: updatedAt(),
+});
+
+/** Numbers Gemie phone never dials, by country: digits only, without a country code. */
+export const emergencyNumbers = pgTable(
+  'emergency_numbers',
+  {
+    /** ISO country, or `*` for every country. */
+    country: text().notNull(),
+    digits: text().notNull(),
+    notes: text(),
+  },
+  (t) => [primaryKey({ columns: [t.country, t.digits] })],
+);
+
+/** The mutex and the settings of one gemie's phone: one row per gemie, locked by every ledger write. */
+export const gemiePhoneAccounts = pgTable('gemie_phone_accounts', {
+  agentId: text().primaryKey(),
+  ownerOxyUserId: text().notNull(),
+  /** The owner's monthly limit on what this gemie's phone draws from its credit; null: none. */
+  spendCapCredits: integer(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * One top-up of a gemie's phone credit: a credit-pack order bought for this gemie. Consumed oldest
+ * first, at the price it was bought at.
+ */
+export const gemiePhoneLots = pgTable(
+  'gemie_phone_lots',
+  {
+    id: generatedId(),
+    agentId: text().notNull(),
+    ownerOxyUserId: text().notNull(),
+    /** The credit-pack order that bought it: one lot per order. */
+    orderId: text().notNull(),
+    credits: integer().notNull(),
+    remaining: integer().notNull(),
+    /** What a credit of it is worth, in micro-euros, VAT-included, from the pack's price. */
+    microsPerCredit: integer().notNull(),
+    amountMinorUnits: bigint({ mode: 'number' }).notNull(),
+    currency: text().notNull().default('eur'),
+    /** The rates that applied when it was bought, as the buyer saw them. */
+    ratesSnapshot: jsonb().notNull(),
+    purchasedAt: timestamptz().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('gemie_phone_lots_order_key').on(t.orderId),
+    index('gemie_phone_lots_agent_idx').on(t.agentId, t.purchasedAt),
+    check(
+      'gemie_phone_lots_remaining_check',
+      sql`${t.remaining} >= 0 and ${t.remaining} <= ${t.credits}`,
+    ),
+  ],
+);
+
+/** What a call (or a line fee) has set aside: allowance seconds, and credits from lots. */
+export const gemiePhoneHolds = pgTable(
+  'gemie_phone_holds',
+  {
+    id: text().primaryKey(),
+    agentId: text().notNull(),
+    /** The call it is for. One hold per call. */
+    callId: text().notNull(),
+    status: text({ enum: ['held', 'settled', 'released'] }).notNull(),
+    /** Seconds of the plan's allowance set aside, and the period they were taken in. */
+    allowanceSeconds: integer().notNull().default(0),
+    periodStart: timestamptz().notNull(),
+    /** Total credits set aside across lots. */
+    creditsHeld: integer().notNull().default(0),
+    createdAt: createdAt(),
+    settledAt: timestamptz(),
+  },
+  (t) => [
+    uniqueIndex('gemie_phone_holds_call_key').on(t.callId),
+    index('gemie_phone_holds_open_idx').on(t.createdAt).where(sql`${t.status} = 'held'`),
+    check('gemie_phone_holds_status_check', sql`${t.status} in ('held', 'settled', 'released')`),
+  ],
+);
+
+export const gemiePhoneHoldLots = pgTable(
+  'gemie_phone_hold_lots',
+  {
+    holdId: text().notNull(),
+    lotId: text().notNull(),
+    credits: integer().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.holdId, t.lotId] }),
+    check('gemie_phone_hold_lots_credits_check', sql`${t.credits} >= 0`),
+  ],
+);
+
+/** Every movement of a gemie's phone credit, append-only. `dedup_key` makes a replay a no-op. */
+export const gemiePhoneLedger = pgTable(
+  'gemie_phone_ledger',
+  {
+    id: generatedId(),
+    agentId: text().notNull(),
+    ownerOxyUserId: text().notNull(),
+    kind: text({ enum: ['top_up', 'usage', 'line_fee', 'allowance'] }).notNull(),
+    /** Credits added (positive) or spent (negative). */
+    credits: integer().notNull(),
+    lotId: text(),
+    callId: text(),
+    seconds: integer(),
+    eurMicros: bigint({ mode: 'number' }),
+    /** What the owner reads: "Gemie phone credit", "Gemie phone usage", "Gemie phone line (monthly)". */
+    description: text().notNull(),
+    dedupKey: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('gemie_phone_ledger_dedup_key').on(t.dedupKey),
+    index('gemie_phone_ledger_agent_idx').on(t.agentId, t.createdAt),
+    check(
+      'gemie_phone_ledger_kind_check',
+      sql`${t.kind} in ('top_up', 'usage', 'line_fee', 'allowance')`,
+    ),
+  ],
+);
+
+/** What a gemie's phone used in one calendar month (UTC): allowance seconds and credits spent. */
+export const gemiePhonePeriods = pgTable(
+  'gemie_phone_periods',
+  {
+    agentId: text().notNull(),
+    periodStart: timestamptz().notNull(),
+    allowanceSecondsUsed: integer().notNull().default(0),
+    creditsSpent: integer().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.agentId, t.periodStart] }),
+    check(
+      'gemie_phone_periods_check',
+      sql`${t.allowanceSecondsUsed} >= 0 and ${t.creditsSpent} >= 0`,
+    ),
+  ],
 );

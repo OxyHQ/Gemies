@@ -46,6 +46,9 @@ export const CALL_END_REASONS = [
 ] as const;
 export type CallEndReason = (typeof CALL_END_REASONS)[number];
 
+export const CALL_PROVIDERS = ['livekit', 'twilio'] as const;
+export type CallProvider = (typeof CALL_PROVIDERS)[number];
+
 export const CALL_SPEAKERS = ['gemie', 'user', 'third_party'] as const;
 export type CallSpeaker = (typeof CALL_SPEAKERS)[number];
 
@@ -66,6 +69,10 @@ export const CALL_ERROR_CODES = [
   'credits_exhausted',
   'provider_error',
   'pstn_not_enabled',
+  'rate_not_available',
+  'phone_credit_required',
+  'phone_spend_cap_reached',
+  'emergency_number_not_supported',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
@@ -88,6 +95,8 @@ export interface CallWire {
   readonly direction: CallDirection;
   readonly status: CallStatus;
   readonly endReason: CallEndReason | null;
+  /** The telephony provider a phone call runs on; `null` on `app`. */
+  readonly provider: CallProvider | null;
   /** The gemie; `null` is Alia. */
   readonly agentId: string | null;
   readonly agentName: string | null;
@@ -148,4 +157,59 @@ export interface StartedCallerIdVerification {
   readonly validationCode: string;
   readonly phoneNumber: string;
   readonly expiresAt: string;
+}
+
+/* ------------------------------- a gemie's phone ------------------------------- */
+
+export const GEMIE_PHONE_LINE_STATUSES = ['none', 'active', 'paused', 'cancelled'] as const;
+export type GemiePhoneLineStatus = (typeof GEMIE_PHONE_LINE_STATUSES)[number];
+
+export interface GemiePhoneRate {
+  /** ISO country of the other end. */
+  readonly country: string;
+  readonly destinationType: 'landline' | 'mobile' | 'inbound';
+  /** VAT included, in euros. */
+  readonly eurPerMinute: number;
+}
+
+export interface GemiePhoneLedgerEntry {
+  readonly id: string;
+  readonly kind: 'top_up' | 'usage' | 'line_fee' | 'allowance';
+  /** Credits added (positive) or spent (negative). */
+  readonly credits: number;
+  readonly description: string;
+  readonly at: string;
+}
+
+/**
+ * `GET /calls/phone/:gemieId`: a gemie's phone as its owner reads it. The line, the "Gemie phone
+ * credit", what the plan includes each month, and the owner's own monthly limit.
+ */
+export interface GemiePhoneState {
+  readonly gemieId: string;
+  readonly line: {
+    readonly phoneNumber: string | null;
+    readonly status: GemiePhoneLineStatus;
+    readonly paidThrough: string | null;
+    /** VAT included, in euros a month; null when no price is set. */
+    readonly monthlyFeeEur: number | null;
+    readonly feeWaivedByPlan: boolean;
+  };
+  readonly credit: { readonly credits: number; readonly held: number };
+  readonly allowance: {
+    /** A fixed number of minutes a month; 0 when the plan includes none. */
+    readonly includedMinutes: number;
+    readonly usedMinutes: number;
+    readonly remainingMinutes: number;
+    readonly resetsAt: string;
+  };
+  readonly spendCap: {
+    /** The owner's monthly limit on what this gemie's phone draws from its credit; null: none. */
+    readonly monthlyCapCredits: number | null;
+    readonly spentCredits: number;
+  };
+  readonly rates: readonly GemiePhoneRate[];
+  /** Always false: show `notice` where a phone is set up. */
+  readonly emergencyCalls: { readonly supported: false; readonly notice: string };
+  readonly ledger: readonly GemiePhoneLedgerEntry[];
 }

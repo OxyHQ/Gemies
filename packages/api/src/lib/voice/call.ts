@@ -111,7 +111,10 @@ export {
 function settledByKaana(): void {}
 
 /** Why the gemie itself hangs up. */
-type GemieHangupReason = Extract<CallEndReason, 'gemie_hangup' | 'conversation_ended'>;
+type GemieHangupReason = Extract<
+  CallEndReason,
+  'gemie_hangup' | 'conversation_ended' | 'credits_exhausted'
+>;
 
 /** How a session's close reason ends a gemie's call; a plain hang-up says who it was. */
 const CALL_END_REASON_OF_CLOSE: Readonly<
@@ -920,11 +923,30 @@ export class VoiceCall {
     this.settleHangup();
   }
 
+  /**
+   * The call must end now for a reason that is not the person's (a phone line's funds ran out): the
+   * gemie says `notice` in one short sentence, which is heard in full, and the line is hung up.
+   */
+  endWithNotice(notice: string): void {
+    if (this.isClosed || this.hangup) return;
+    this.command({
+      type: 'response.create',
+      response: {
+        instructions:
+          `${this.sessionInstructions}\n\n## The call must end now\n${notice}\nSay it in one short sentence, in the language of the call, and nothing more.`.slice(
+            0,
+            32_768,
+          ),
+      },
+    });
+    this.armHangup('credits_exhausted');
+  }
+
   /** The call is to end once the goodbye has been said and heard. */
   private armHangup(reason: GemieHangupReason): void {
     if (this.isClosed || this.hangup) return;
     // The tool's own turn still has its answer to give.
-    if (reason === 'gemie_hangup') this.repliedSinceUser = false;
+    if (reason !== 'conversation_ended') this.repliedSinceUser = false;
     this.hangup = { reason, heard: new Set(this.userItems), timer: null };
     this.settleHangup();
   }

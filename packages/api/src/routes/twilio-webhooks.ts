@@ -4,6 +4,7 @@
  * without Twilio configured there is nothing to check it with, and the routes refuse.
  */
 
+import { isPhoneChannel } from '../domain/call.js';
 import express, { type NextFunction, type Request, type Response, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { findCallById, findCallByProviderId } from '../db/calls/callRepository.js';
@@ -82,7 +83,9 @@ router.post(
       const sid = field(req, 'CallSid');
       // The signature covers the URL, so the call id is Twilio's echo of ours; the sid must agree.
       if (
-        call?.channel !== 'phone' ||
+        !call ||
+        !isPhoneChannel(call.channel) ||
+        call.direction === 'inbound' ||
         (call.provider !== null && call.provider !== 'twilio') ||
         (call.providerCallSid && call.providerCallSid !== sid)
       ) {

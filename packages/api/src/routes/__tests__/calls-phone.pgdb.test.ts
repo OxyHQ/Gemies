@@ -31,38 +31,20 @@ vi.mock('../../lib/plan-access.js', async (original) => ({
   getUserEntitlements: vi.fn(async () => ({ features: { 'voice-mode': H.voiceMode } })),
 }));
 
-const reserved: number[] = [];
-const settled: number[] = [];
-const refunded: number[] = [];
-vi.mock('../../lib/product-credit-access.js', async (original) => ({
-  ...(await original<typeof import('../../lib/product-credit-access.js')>()),
-  reserveBackgroundProductCredits: vi.fn(async (userId: string, credits: number) => {
-    if (!H.balance) return null;
-    reserved.push(credits);
-    return {
-      userId,
-      creditsReserved: credits,
-      initialFreeCredits: 0,
-      initialPaidCredits: 1_000,
-      grantKind: 'paid_balance',
-    };
-  }),
-}));
-vi.mock('../../lib/credits-manager.js', async (original) => ({
-  ...(await original<typeof import('../../lib/credits-manager.js')>()),
-  finalizeFixedCredits: vi.fn(async (_reservation: unknown, credits: number) => {
-    settled.push(credits);
-    return { creditsCharged: credits, creditsRemaining: 100 };
-  }),
-  refundReservation: vi.fn(async (reservation: { creditsReserved: number }) => {
-    refunded.push(reservation.creditsReserved);
-  }),
-}));
-
 const { closePostgres, connectPostgres, getDb } = await import('../../db/index.js');
-const { calls, callCallerIds, callAuditEvents, callCountries } = await import(
-  '../../db/schema/calls.js'
-);
+const {
+  calls,
+  callCallerIds,
+  callAuditEvents,
+  callCountries,
+  callRates,
+  gemiePhoneHoldLots,
+  gemiePhoneHolds,
+  gemiePhoneLedger,
+  gemiePhoneLots,
+  gemiePhonePeriods,
+} = await import('../../db/schema/calls.js');
+const { addLot, readBalance } = await import('../../db/calls/phoneWalletRepository.js');
 const { listCallAuditEvents } = await import('../../db/calls/callAuditRepository.js');
 const service = await import('../../lib/calls/service.js');
 const { sweepCalls } = await import('../../lib/calls/sweep.js');
@@ -149,6 +131,23 @@ beforeAll(async () => {
       target: callCountries.country,
       set: { pstnEnabled: true, provider: 'twilio' },
     });
+  // A price for Twilio's routes, costed like the seeded LiveKit ones.
+  for (const country of ['ES', 'US'])
+    for (const destinationType of ['landline', 'mobile'] as const)
+      await getDb()
+        .insert(callRates)
+        .values({
+          kind: 'usage',
+          provider: 'twilio',
+          country,
+          destinationType,
+          retailEurMicros: 250_000,
+          costVoiceModelUsdMicros: 80_000,
+          costCarrierUsdMicros: 12_000,
+          status: 'proposal',
+          effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+        })
+        .onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -157,15 +156,49 @@ afterAll(async () => {
   await closePostgres();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   H.voiceMode = true;
   H.balance = true;
-  reserved.length = 0;
-  settled.length = 0;
-  refunded.length = 0;
   twilio = fakeTwilio();
   setPhoneProviderForTests(twilio.provider);
+  await fund(H.balance);
 });
+
+const AGENT = aliaGemie()._id;
+const FUNDED = 100_000;
+
+/** The gemie's phone credit: one lot of 100,000 credits at EUR 4.99 per 1,000, or none. */
+async function fund(funded: boolean): Promise<void> {
+  const db = getDb();
+  for (const table of [
+    gemiePhoneHoldLots,
+    gemiePhoneHolds,
+    gemiePhoneLedger,
+    gemiePhonePeriods,
+    gemiePhoneLots,
+  ])
+    await db
+      .delete(table)
+      .where(
+        table === gemiePhoneHoldLots
+          ? sql`true`
+          : eq((table as typeof gemiePhoneLots).agentId, AGENT),
+      );
+  if (funded)
+    await addLot(db, {
+      agentId: AGENT,
+      ownerOxyUserId: 'owner',
+      orderId: `order-${randomUUID()}`,
+      credits: FUNDED,
+      amountMinorUnits: 49_900,
+      currency: 'eur',
+      microsPerCredit: 4_990,
+      ratesSnapshot: {},
+      purchasedAt: new Date('2026-12-01T00:00:00Z'),
+    });
+}
+
+const wallet = () => readBalance(getDb(), AGENT, new Date());
 
 const person = () => `phone-person-${randomUUID()}`;
 let next = 0;
@@ -339,12 +372,14 @@ describe('a phone call is only ever a proposal until the person approves it', ()
       fromNumber: phoneNumber,
     });
     expect(twilio.placed).toEqual([]);
-    expect(reserved).toEqual([]);
+    expect((await wallet()).held).toBe(0);
   });
 
   it.each([
     ['+34803123456', 'number_not_allowed'],
-    ['112', 'number_not_allowed'],
+    ['112', 'emergency_number_not_supported'],
+    ['+34 061', 'emergency_number_not_supported'],
+    ['911', 'emergency_number_not_supported'],
   ])('refuses to propose %s, and records the refusal', async (to, code) => {
     const user = person();
     await verify(user);
@@ -375,8 +410,15 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     expect(twilio.placed).toMatchObject([{ to: call.toNumber, from: phoneNumber }]);
     expect(twilio.placed[0]!.twiml).toContain('wss://api.gemies.test/webhooks/twilio/media');
     expect(twilio.placed[0]!.twiml).toContain(twilio.provider.mediaToken(call.id));
-    // Both attempts held credits; the one that lost gave its hold back.
-    expect(reserved.length - refunded.length).toBe(1);
+    // One call, one hold: the attempt that lost took none.
+    const { held, credits } = await wallet();
+    expect(held).toBeGreaterThan(0);
+    expect(held + credits).toBe(FUNDED);
+    const holds = await getDb()
+      .select()
+      .from(gemiePhoneHolds)
+      .where(eq(gemiePhoneHolds.agentId, AGENT));
+    expect(holds).toMatchObject([{ callId: call.id, status: 'held' }]);
   });
 
   it('cannot be approved after it expired', async () => {
@@ -416,12 +458,19 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     H.voiceMode = false;
     expect((await approve(user, call.id)).body.error.code).toBe('voice_plan_required');
     H.voiceMode = true;
-    twilio.state.price = null;
-    expect((await approve(user, call.id)).body.error.code).toBe('provider_error');
-    twilio.state.price = 0.02;
-    H.balance = false;
-    expect((await approve(user, call.id)).body.error.code).toBe('credits_exhausted');
-    H.balance = true;
+    // No price for the route, or a price that would not cover its cost: nothing is sold.
+    await getDb()
+      .update(callRates)
+      .set({ retailEurMicros: 150_000 })
+      .where(eq(callRates.provider, 'twilio'));
+    expect((await approve(user, call.id)).body.error.code).toBe('rate_not_available');
+    await getDb()
+      .update(callRates)
+      .set({ retailEurMicros: 250_000 })
+      .where(eq(callRates.provider, 'twilio'));
+    await fund(false);
+    expect((await approve(user, call.id)).body.error.code).toBe('phone_credit_required');
+    await fund(true);
     // The verified caller ID was removed at Twilio.
     twilio.callerIds.delete(sid);
     expect((await approve(user, call.id)).body.error.code).toBe('caller_id_required');
@@ -448,6 +497,20 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     expect(twilio.placed).toHaveLength(3);
   });
 
+  it('can be approved again when the first approval was turned away', async () => {
+    const user = person();
+    await verify(user);
+    const first = await propose(user, mobile());
+    const second = await propose(user, mobile());
+    expect((await approve(user, first.id)).status).toBe(200);
+    // Another call is live: the second approval is refused and its hold given back…
+    expect((await approve(user, second.id)).body.error.code).toBe('call_in_progress');
+    expect(await wallet()).toMatchObject({ held: expect.any(Number) });
+    await service.hangUpCall(await stored(first.id), 'person');
+    // …and the same proposal can be approved once the line is free.
+    expect((await approve(user, second.id)).status).toBe(200);
+  });
+
   it('refunds and fails a call Twilio would not place', async () => {
     const user = person();
     await verify(user);
@@ -455,7 +518,7 @@ describe('a phone call is only ever a proposal until the person approves it', ()
     twilio.state.refuseCalls = true;
     expect((await approve(user, call.id)).body.error.code).toBe('provider_error');
     expect(await stored(call.id)).toMatchObject({ status: 'failed' });
-    expect(refunded).toHaveLength(1);
+    expect(await wallet()).toMatchObject({ held: 0, credits: FUNDED });
   });
 });
 
@@ -479,9 +542,9 @@ describe('what Twilio reports', () => {
     expect(await callback(path, params)).toBe(204);
     expect(await callback(path, params)).toBe(204);
     expect(await stored(call.id)).toMatchObject({ status: 'ended', endReason: 'remote_hangup' });
-    // Two minutes at 0.02 USD, once.
-    expect(settled).toHaveLength(1);
-    expect((await stored(call.id)).creditsCharged).toBe(settled[0]);
+    // 61 seconds at EUR 0.25 a minute (EUR 0.254167), at EUR 0.00499 a credit: 51 credits, once.
+    expect((await stored(call.id)).creditsCharged).toBe(51);
+    expect(await wallet()).toMatchObject({ held: 0, credits: FUNDED - 51 });
     const trail = await listCallAuditEvents(getDb(), call.id);
     expect(trail.map((event) => event.event)).toEqual(
       expect.arrayContaining([
@@ -510,8 +573,7 @@ describe('what Twilio reports', () => {
       CallStatus: status,
     });
     expect(await stored(call.id)).toMatchObject({ status: ended, endReason: reason });
-    expect(settled).toEqual([]);
-    expect(refunded).toHaveLength(1);
+    expect(await wallet()).toMatchObject({ held: 0, credits: FUNDED });
   });
 
   it('refuses a forged report, and one about another call', async () => {
@@ -532,7 +594,8 @@ describe('what Twilio reports', () => {
       .where(eq(calls.id, call.id));
     await sweepCalls();
     expect(await stored(call.id)).toMatchObject({ status: 'ended' });
-    expect(settled).toHaveLength(1);
+    // 30 seconds at EUR 0.25 a minute: 26 credits.
+    expect(await wallet()).toMatchObject({ held: 0, credits: FUNDED - 26 });
   });
 
   it('takes the line down when it was hung up while still being dialled', async () => {

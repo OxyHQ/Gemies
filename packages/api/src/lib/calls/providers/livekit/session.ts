@@ -15,6 +15,7 @@ import type { CallRow } from '../../../../db/calls/callRepository.js';
 import { OPEN_CALL_STATUSES, type CallStatus } from '../../../../domain/call.js';
 import { settlePhoneCall } from '../../phone-billing.js';
 import { endPhoneCall } from '../../phone-channel.js';
+import { watchFunds } from '../../phone-ledger.js';
 import { liveKitDeps } from './deps.js';
 import type { RoomLink } from './link.js';
 import { livekitMeter } from './meter.js';
@@ -112,9 +113,12 @@ export async function speakOnLine(
     void voice.end('hangup', undefined, why === 'intruder' ? 'error' : 'remote_hangup');
   });
   voice.attach(sink);
+  // The hold is extended while the line is up; when it cannot be, the gemie says so and hangs up.
+  const stopWatching = watchFunds(call, voice);
   void voice.ended
     .catch(() => undefined)
     .then(async () => {
+      stopWatching();
       live.delete(call.id);
       await link.close();
       await options.onEnded?.();

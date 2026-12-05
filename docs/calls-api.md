@@ -243,10 +243,9 @@ verification. Twilio's own geographic permissions apply on top.
 
 ### Credits
 
-Two things are charged. The gemie's AI minutes, as any voice call. And the telephone minutes, at
-Twilio's price for that number, read at approval: the longest call (10 minutes) is held, then
-settled from the duration Twilio reports, in whole minutes; a call that never connects is refunded.
-Other Twilio fees are not passed on.
+A phone call is paid from the gemie's phone, not from the person's own credits: see [Paying for a
+gemie's phone](#paying-for-a-gemies-phone). The voice model's minutes are inside the price of a phone
+minute, so the person's own credits are not charged for the call as well.
 
 ### Audit
 
@@ -454,6 +453,155 @@ administers nothing; the dispatch rule routes each inbound call to its own room 
 person; and anybody who joins that is neither the gemie nor a SIP participant is removed and ends
 the call. The audio is the in-app voice path's: the same voice session on PCM16 at 24 kHz.
 
+## Paying for a gemie's phone
+
+The product calls it the gemie's phone: **Gemie phone credit**, **Gemie phone usage**, **Gemie phone
+line (monthly)**. Never a number bought, telephony minutes, a calling plan or a SIM
+(`gemie-phone-copy.test.ts` holds the words, and that no allowance is ever described as without limit).
+Legally it is prepaid service credit usable only on Oxy services: no cash-out, no transfers, no
+payment to a third party.
+
+### The balance is the gemie's
+
+Each gemie has its own phone credit. Its owner tops it up and calls draw from it, in both
+directions. It is a **gemie scope on the credit-pack purchases that already exist**, not a second
+checkout: `POST /billing/credit-packs/checkout` takes an optional `gemieId` (a gemie of the buyer's;
+anybody else's answers `403 gemie_unavailable`). When Oxy says the order is paid, the credits become
+a **lot** of that gemie's phone credit instead of credits of the buyer's own, under the same
+exactly-once rules as every credit-pack grant (the order's status transition, and one lot per order).
+
+| Table | What it holds |
+|---|---|
+| `gemie_phone_lots` | One lot per top-up: credits, what is left, what a credit cost (from the pack's price), and a snapshot of every price at the time it was bought |
+| `gemie_phone_holds`, `gemie_phone_hold_lots` | What a call has set aside, across which lots |
+| `gemie_phone_ledger` | Every movement, append-only, one row per event (`dedup_key`) |
+| `gemie_phone_periods` | What a calendar month (UTC) has used of the allowance, and of the credit |
+| `gemie_phone_accounts` | The gemie's mutex and the owner's monthly limit |
+
+**Oldest lot first, at its own price.** A call consumes the oldest lot first, at the per-minute price
+of the moment that lot was bought; when it runs out, the call continues in the next lot at that
+one's price. Reservation and settlement both cross lot boundaries.
+
+**Lots are EUR, VAT-included.** A credit is worth what its pack cost (EUR 4.99 for 1,000 credits is
+EUR 0.00499 a credit), so a minute at EUR 0.25 costs the same euros whichever pack paid for it.
+
+### Before, during and after a call
+
+1. **Before dialling** (`holdForCall`): the price is looked up and passed through the margin guard;
+   three minutes are held, from the plan's allowance first and then from the lots. Not enough:
+   `402 phone_credit_required`. The owner's monthly limit reached: `402 phone_spend_cap_reached`. No
+   price, or a price that does not cover its cost: `503 rate_not_available`. Nothing is dialled in
+   any of them.
+2. **During**: the hold is extended two minutes at a time before it runs out. When it cannot be,
+   the gemie says one short sentence (its credit has run out, or its monthly limit is reached) and
+   the line is hung up gracefully.
+3. **After**: the seconds the line was up are charged **by the second** at the per-minute price,
+   from the allowance first, then the lots; the rest of the hold goes back. A hold is settled once
+   however many report the end (the voice session, the provider's webhook, the sweep); the
+   gemie's lock row serialises every ledger write, a lot can never go below zero, and a call that
+   outruns its hold records what could not be collected instead of taking it from nowhere. A hold
+   nothing settles (a crash between holding and dialling) is given back by the sweep.
+
+Inbound calls are paid the same way, at the price of destination type `inbound`; a gemie with no
+funds and no allowance does not answer.
+
+### The plan's allowance and the line
+
+Plans include the gemie phone as data, in the existing plan features
+(`internal/providers/lib/seed-features.ts`):
+
+| Feature | Meaning |
+|---|---|
+| `gemie-phone-included` | The plan includes the gemie phone |
+| `gemie-phone-line-fee-waived` | The monthly line fee is part of the plan |
+| `gemie-phone-monthly-minutes` | A **fixed** number of minutes each gemie's phone includes every month |
+
+`max` and `ultra` carry the three with the allowance at `0` and the label "TBD - Nate sets"; the
+features are hidden from pricing. Cheaper plans have the gemie phone as an add-on, paid from the
+gemie's credit. The allowance is **in minutes** (kept in seconds), per gemie, per calendar month
+(UTC), and does not roll over; the credit is in credits. A call draws on the allowance first, then on
+the credit. The allowance is never open-ended: there is no sentinel and no copy that says so.
+
+The **line** has a monthly fee (`call_rates`, `kind = 'line_fee'`), charged from the gemie's credit
+once a month by the renewal job (`lib/calls/line-fees.ts`, started with the call sweep): waived when
+the plan waives it, not charged while the country is off or no price may be charged, and
+**flagged** (`gemie_call_numbers.line_status = 'fee_failed'`, owner notified) when the credit does
+not cover it: the line then neither calls nor answers until a top-up brings it back. Nothing is
+released at a carrier. The owner can **cancel at no cost** (`POST /calls/phone/:gemieId/line/cancel`):
+renewal stops and the month paid stays usable to its end.
+
+The owner's **monthly limit** (`PUT /calls/phone/:gemieId/spend-cap { monthlyCapCredits }`, `null`
+for none) bounds what the gemie's calls draw from its credit in a month, counted when credit is set
+aside; the line fee is not counted.
+
+### Prices, and the margin guard
+
+`call_rates` holds every price as **data, versioned**: provider, carrier, country, destination type
+(`landline`, `mobile`, `inbound`; none for a line fee), the retail price (EUR, **VAT included**, in
+micro-euros), the three costs in USD micro-dollars (the platform, the voice model, the carrier) and a
+`status` (`proposal` is a placeholder awaiting Nate's price). A change is a new row with a later
+`effective_from`; nothing is overwritten.
+
+**The guard** (`phone-rates.ts`, `domain/phone-billing.ts`): net of VAT, the retail price must be at
+least the cost in euros times `1 + min_margin`:
+
+```text
+retail_net = retail_incl_vat / (1 + vat_rate)      -- call_vat_rates, by the route's country
+cost_eur   = (platform + voice_model + carrier) × usd_to_eur   -- call_fx_rates, stored by hand
+require retail_net >= cost_eur × (1 + min_margin)  -- call_settings.min_margin, 1.0 = twice the cost
+```
+
+Everything it reads is data: no live exchange rate, no environment. It is enforced twice:
+
+- **When a price is written** (`writeCallRate`, or `bun src/scripts/set-call-rate.ts`): a price that
+  does not pass is refused, with the numbers.
+- **When a call is sold** (`sellableRate`): a price that does not pass, or a missing one, or a
+  missing exchange rate, refuses the paid call (`rate_not_available`) and raises an `error`-level
+  `calls.margin_breach` event (rate id, net retail, cost, required) that the log alerting reads. A
+  breach **never changes a price**.
+- **When a call is settled**: the cost is read from what the provider reported for the call
+  (`calls.provider_cost_usd`, the carrier's own record) and falls back to the stored cost when there
+  is none yet; if what was charged for the seconds paid from credit does not cover it with the
+  margin, `calls.margin_breach` is raised again.
+
+**A price people already pay changes with 30 days' notice**: `writeCallRate` refuses a retail change
+that takes effect in under 30 days, keeps the old version, and tells everybody who holds credit or a
+line (an `oxy_service` notification, "Gemie phone: a price is changing"). A first price, or a
+change of cost alone, may take effect at once. A lot keeps the prices it was bought at.
+
+The seeds (migration `0205`) are placeholders marked `proposal`: usage EUR 0.25 a minute and the line
+EUR 3 a month, VAT included, for US, ES and MX on LiveKit through Telnyx; the voice model's USD 0.08 a
+minute is as given, and the platform and carrier costs are placeholders to confirm against the price
+lists. With `min_margin = 1.0`, USD to EUR at 0.95 and Spain's 21% VAT, **every seeded row passes**,
+but the Spanish usage price only while the whole cost stays under about USD 0.1087 a minute: at the
+top of the range (USD 0.12) it would not (`phone-rates.pgdb.test.ts`).
+
+### VAT
+
+The price of a top-up is the credit pack's: sold by Oxy on its own Peable merchant, tax-inclusive,
+with automatic tax and the billing address collected at checkout
+([credit-purchases.md](./credit-purchases.md)). Gemies adds no tax system: the prices here are
+VAT-included, the guard removes VAT to judge them, and who is charged how much tax (consumers at
+their country's rate, a business with a valid VAT ID under reverse charge once VIES validates it)
+is the checkout's, on Oxy's side. What that checkout does about VIES, `tax_id_collection` and
+registrations is in the report of this change, not in this repository.
+
+### Emergency calls
+
+Gemie phone **never** dials an emergency or service number. A number matching a national emergency
+or short code for the United States, Spain or Mexico, with or without a country code, a `+`, a `00`
+or punctuation (`112`, `+34 112`, `911`, `1-911`, `988`, `933`, `061`, `091`, `066`, `089`, and the
+rest of `emergency_numbers`) is refused before anything is proposed: `422
+emergency_number_not_supported`, "Gemie phone does not support emergency calls". The list is data
+(`emergency_numbers`, by country, `*` for all) over a floor in code, so a missing table can never let
+one through. `GemiePhoneState.emergencyCalls` is always `{ supported: false, notice }`: a client
+shows the notice where a gemie's phone is set up, and the terms say the same.
+
+### The switch for a country
+
+See [Switching a country on](#switching-a-country-on). Seeded: `US`, `ES` and `MX`, all **off**. `US`
+is the first rollout candidate; `ES` stays off until Oxy has a Spanish address and a CIF.
+
 ## Ending a call
 
 The gemie hangs up by itself in two cases, both through the same path
@@ -491,7 +639,7 @@ voice call; ringing and being missed cost nothing.
 ## What is stored
 
 `calls` (one row per call) and `call_transcript_entries` (migrations `0198`, `0201`);
-`call_caller_ids` and `call_audit_events` (`0201`); `gemie_call_numbers` (`0202`, empty). Clearing or deleting a conversation removes the
+`call_caller_ids` and `call_audit_events` (`0201`); `gemie_call_numbers` (`0202`, empty); `sip_trunks`, `sip_dispatch_rules` and `call_countries` (`0204`); the gemie's phone credit, `call_rates` and their data (`0205`). Clearing or deleting a conversation removes the
 transcripts of its calls; deleting a gemie removes its calls once their credits are settled. The
 audit trail stays.
 
