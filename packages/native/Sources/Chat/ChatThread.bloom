@@ -12,6 +12,7 @@ import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 24.0
+let BUBBLE_PICTURE = 180.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
 let CHAT_HEADER_SPACE = 132.0
@@ -232,6 +233,18 @@ struct ChatBubbleBody: View {
         } else {
           AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
         }
+      } else if mine && row.pictures.count > 0 {
+        // A message that carried pictures: the pictures over its text, in the one bubble (`MessageBubble`'s view content).
+        MessageBubble(
+          "outgoing",
+          VStack(alignment: .leading, spacing: .xs) {
+            for picture in row.pictures {
+              Image(picture, "").frame(width: BUBBLE_PICTURE, height: BUBBLE_PICTURE).corner(.lg)
+            }
+            if !row.text.isEmpty { Text(row.text) }
+          },
+        )
+        .groupPosition(.single)
       } else if mine {
         if row.first && row.last {
           MessageBubble("outgoing", row.text).groupPosition(.single)

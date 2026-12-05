@@ -388,6 +388,16 @@ public struct ChatComposerBar: View {
   private let draftFiles = ChatDraft.shared
   private let prefs = Preferences.shared
 
+  /// The microphone: asks for the permission and says what is missing. There is no recorder in Bloom's standard library yet (no level of the
+  /// voice to draw, no audio to transcribe), so the recording state of the pill is never entered and no level is made up.
+  func dictate() {
+    Task {
+      let words = voiceWords(prefs.locale)
+      let answer = await Permissions.request(.microphone)
+      attached = answer == .granted ? words.soon : words.microphone
+    }
+  }
+
   public var body: some View {
     VStack(alignment: .center, spacing: .xs) {
       if let line = attached ?? notice {
@@ -398,9 +408,6 @@ public struct ChatComposerBar: View {
         .frame(maxWidth: CHAT_COLUMN)
       }
       if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
-      if draftFiles.attachments.count > 0 {
-        AttachmentStrip(items: draftFiles.attachments, onRemove: { id in draftFiles.remove(id) })
-      }
       // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
       // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
       // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
@@ -422,7 +429,11 @@ public struct ChatComposerBar: View {
                 onCamera: { cameraOpen = true },
               ),
               modeControl: PowerSlot(),
-              onMicrophone: { attached = voiceWords(prefs.locale).soon },
+              attachments: draftTiles(draftFiles.attachments),
+              onRemoveAttachment: { id in draftFiles.remove(id) },
+              suggestions: draftHints(draftFiles.attachments, prefs.locale),
+              onSelectSuggestion: { hint, index in draft = hint.prompt },
+              onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
               emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
             },
@@ -443,7 +454,11 @@ public struct ChatComposerBar: View {
                 onPick: { attached = attachText(prefs.locale).soon },
                 onCamera: { cameraOpen = true },
               ),
-              onMicrophone: { attached = voiceWords(prefs.locale).soon },
+              attachments: draftTiles(draftFiles.attachments),
+              onRemoveAttachment: { id in draftFiles.remove(id) },
+              suggestions: draftHints(draftFiles.attachments, prefs.locale),
+              onSelectSuggestion: { hint, index in draft = hint.prompt },
+              onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
             },
           )
@@ -543,7 +558,6 @@ struct ChatReplyBar: View {
 /// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
 /// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
 /// yet (S5), so it says so.
-let STRIP_SIZE = 72.0
 let VOICE_GLYPH = 18.0
 
 struct VoiceButton: View {
@@ -561,6 +575,7 @@ struct VoiceButton: View {
 }
 
 struct VoiceWords {
+  let microphone: String
   let voice: String
   let dictate: String
   let soon: String
@@ -568,38 +583,71 @@ struct VoiceWords {
 
 func voiceWords(_ locale: String) -> VoiceWords {
   VoiceWords(
+    microphone: String(localized: "voice.microphone", locale: locale),
     voice: String(localized: "voice.start", locale: locale),
     dictate: String(localized: "voice.dictate", locale: locale),
     soon: String(localized: "voice.soon", locale: locale),
   )
 }
 
-/// The thumbnails of what waits to be sent, each with its cross (the strip of the React Native composer's `attachments`; Bloom's Kotlin
-/// pill has no such row yet, so it is composed here from Bloom's own `Image` and `Button`).
-struct AttachmentStrip: View {
-  let items: [ChatAttachment]
-  let onRemove: (String) -> Void
-  private let prefs = Preferences.shared
+/// A tile of the composer's `attachments`: the picture is its local file (the camera's copy), never the data URL.
+struct DraftTile {
+  let id: String
+  let name: String
+  let kind: String
+  let src: String
+}
 
-  var body: some View {
-    ScrollArea {
-      HStack(alignment: .top, spacing: .sm) {
-        for item in items {
-          ZStack {
-            Image(item.uri, item.name).frame(width: STRIP_SIZE, height: STRIP_SIZE).corner(.lg)
-            Button(Icon(.close).size(.xs))
-            .style(.solid)
-            .tint(.neutral)
-            .shape(.circle)
-            .size(.xs)
-            .label(chatActionWords(prefs.locale).cancel)
-            .onPress { onRemove(item.id) }
-          }
-          .alignment(.topTrailing)
-        }
-      }
-      .padding(.horizontal, .md)
-    }
-    .frame(maxWidth: CHAT_COLUMN)
+func draftTiles(_ items: [ChatAttachment]) -> [DraftTile] {
+  var out: [DraftTile] = []
+  for item in items {
+    out.append(DraftTile(id: item.id, name: item.name, kind: item.kind, src: item.uri))
   }
+  return out
+}
+
+/// A suggestion over the card while files wait (the captures of ChatGPT's composer): its emoji, its label and the text it puts in the draft.
+struct DraftHint {
+  let id: String
+  let label: String
+  let emoji: String
+  let prompt: String
+}
+
+func draftHints(_ items: [ChatAttachment], _ locale: String) -> [DraftHint] {
+  var out: [DraftHint] = []
+  var images = 0
+  for item in items { if item.kind == "image" { images += 1 } }
+  let words = hintWords(locale)
+  if images > 1 {
+    out
+    .append(
+      DraftHint(id: "images", label: words.compareImages, emoji: "🔍", prompt: words.compareImages),
+    )
+  }
+  if items.count > 1 {
+    out
+    .append(
+      DraftHint(id: "files", label: words.compareFiles, emoji: "⚖️", prompt: words.compareFiles),
+    )
+  }
+  if items.count > 0 {
+    out
+    .append(DraftHint(id: "text", label: words.extractText, emoji: "🔠", prompt: words.extractText))
+  }
+  return out
+}
+
+struct HintWords {
+  let compareImages: String
+  let compareFiles: String
+  let extractText: String
+}
+
+func hintWords(_ locale: String) -> HintWords {
+  HintWords(
+    compareImages: String(localized: "hint.compareImages", locale: locale),
+    compareFiles: String(localized: "hint.compareFiles", locale: locale),
+    extractText: String(localized: "hint.extractText", locale: locale),
+  )
 }

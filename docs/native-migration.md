@@ -703,6 +703,16 @@ Cosas por hacer o que no pude comprobar: (1) **el envío**: el turno nativo sigu
 - **Cámara en el emulador**: con la escena virtual la vista previa se ve (cuadros de colores); el disparo vuelve como miniatura con ✕ (`v58-after-shot3.png`; si se toca el disparo antes de que la cámara esté lista no pasa nada). **La miniatura sale vacía** (el color de fondo): el `Image` no pinta la copia reducida (`file:`) que da `CapturedPhoto.thumbnail`; no está resuelto.
 - El `compactModeControl` no existe ya en mi código (se retiró con el destello); el «+» único y la barra sobre las pestañas son de Bloom `669ad46f0`.
 
+### Estados del compositor y burbuja con foto (v59, Bloom `ba6a3fdd2`)
+
+- **Adjuntos del compositor**: borré mi fila de miniaturas (`AttachmentStrip`) y uso las opciones del `Composer` píldora: `attachments` (mosaicos con ✕: `DraftTile{id,name,kind,src}`, con `src` = la copia local de la foto, no la URL `data:`) y `onRemoveAttachment`. **La miniatura sigue saliendo vacía** (`v59-attached.png`): con la imagen de la cámara en el emulador el mosaico no pinta la foto
+  (probé con la copia reducida `CapturedPhoto.thumbnail` y, si no hay, con `CapturedPhoto.url`). Repro para Bloom: `attachments: [Tile(id: "a", name: "p.jpg", kind: "image", src: photo.url.absoluteString)]` tras `await camera.capture()` (con `-camera-back virtualscene`): mosaico gris sin imagen.
+- **Sugerencias** sobre la tarjeta cuando hay adjuntos (`suggestions` + `onSelectSuggestion`): «Extract the text» con uno; con dos fotos también «Compare the images» y con dos adjuntos «Compare the files» (los textos de las capturas de ChatGPT, en/es). Elegir una **rellena el borrador** con su texto (no envía).
+- **Grabación**: el micrófono pide el permiso del micrófono (`Permissions.request(.microphone)`) y avisa («El dictado necesita el permiso del micrófono» / «aún no está disponible»), pero **no entra en el estado `recording` ni inventa niveles**: la biblioteca estándar de Bloom no tiene grabadora ni nivel de audio (`Permissions.microphone` es lo único; no hay `AudioRecorder`, ni `levels`, ni transcripción).
+  Repro para Bloom: no existe un `AudioRecorder`/`MicrophoneLevel` en `Bloom` que dé niveles `[Double]` y el audio grabado; hace falta eso (y la transcripción vía `/v1/audio`, que es de la API) para alimentar `levels` y `onSendRecording`.
+- **Placeholder centrado en reposo**, «+», micrófono y voz coral: como en el oráculo (`v59-attached.png`).
+- **Burbuja con la foto enviada**: `MessageBubble` admite contenido de vista; un mensaje con fotos se dibuja con las fotos (la copia local, 180 dp) sobre el texto en una sola burbuja (`ChatMessage.pictures`). Probado en la construcción del mensaje (`ChatTests`); **no la he visto en pantalla** (en la vista previa un envío no toma las fotos de la cámara porque el mosaico vacío no deja ver si se envió).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

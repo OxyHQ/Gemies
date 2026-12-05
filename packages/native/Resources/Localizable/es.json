@@ -451,5 +451,9 @@
   "camera.denied": "La cámara necesita tu permiso.",
   "camera.flip": "Girar la cámara",
   "camera.torch": "Linterna",
-  "camera.settings": "Abrir ajustes"
+  "camera.settings": "Abrir ajustes",
+  "hint.compareImages": "Compara las imágenes",
+  "hint.compareFiles": "Compara los archivos",
+  "hint.extractText": "Extrae el texto",
+  "voice.microphone": "El dictado necesita el permiso del micrófono."
 }

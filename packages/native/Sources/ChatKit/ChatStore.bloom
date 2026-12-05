@@ -53,10 +53,12 @@ public final class ChatStore {
     turnId: String,
     reply: ChatReply? = none,
     images: [String] = [],
+    pictures: [String] = [],
   ) {
     var quote: String? = none
     if let target = reply { quote = "\(target.author): \(target.text)" }
-    messages = messages + [ChatMessage(id: messageId, role: "user", text: text, quote: quote)]
+    messages = messages +
+      [ChatMessage(id: messageId, role: "user", text: text, quote: quote, pictures: pictures)]
     lastReply = reply
     lastImages = images
     state = .ready

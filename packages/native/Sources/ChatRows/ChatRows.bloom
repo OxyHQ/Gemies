@@ -55,6 +55,7 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
           messageId: message.id,
           segment: index,
           quote: index == 0 ? message.quote : none,
+          pictures: index == 0 ? message.pictures : [],
         ),
       )
       index += 1

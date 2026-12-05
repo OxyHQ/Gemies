@@ -23,6 +23,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var exchangeId: String? = none
   /// What a reply quotes ("Craft: I will take the checklist…"), for a message sent as a reply.
   public var quote: String? = none
+  /// The local files of the pictures it carried (the camera's copies), drawn in its bubble.
+  public var pictures: [String] = []
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -46,6 +48,8 @@ public struct ChatRow: Equatable, Identifiable {
   public var segment: Int = 0
   /// The quote over the first bubble of a message that replied to another.
   public var quote: String? = none
+  /// The pictures in the first bubble of a message that carried them.
+  public var pictures: [String] = []
 }
 
 /// What the thread is showing; never "loading" for ever and never invented.

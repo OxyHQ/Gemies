@@ -264,3 +264,17 @@ test("the draft hands its pictures to the turn in order and a retry keeps them")
   #expect(draft.attachments.count == 0)
   #expect(store.lastImages.count == 1)
 }
+
+test("a message sent with pictures keeps their local files for its bubble, never the data urls") {
+  let store = ChatStore()
+  store
+  .begin(
+    text: "Look",
+    messageId: "u1",
+    turnId: "t1",
+    images: ["data:image/jpeg;base64,AA"],
+    pictures: ["file:///a.jpg"],
+  )
+  #expect(store.messages[0].pictures == ["file:///a.jpg"])
+  #expect(store.lastImages == ["data:image/jpeg;base64,AA"])
+}

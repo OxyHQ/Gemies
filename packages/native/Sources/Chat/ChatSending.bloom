@@ -20,8 +20,17 @@ public func startTurn(
   reply: ChatReply? = none,
 ) async {
   let images = ChatDraft.shared.images()
+  let pictures = ChatDraft.shared.pictures()
   ChatDraft.shared.clear()
-  store.begin(text: text, messageId: newUUID(), turnId: newUUID(), reply: reply, images: images)
+  store
+  .begin(
+    text: text,
+    messageId: newUUID(),
+    turnId: newUUID(),
+    reply: reply,
+    images: images,
+    pictures: pictures,
+  )
   await runTurn(store, agent)
 }
 

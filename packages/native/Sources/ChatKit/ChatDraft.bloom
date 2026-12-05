@@ -22,5 +22,12 @@ public final class ChatDraft {
     return out
   }
 
+  /// The local files of the draft's pictures (what the sent bubble draws; never the data URLs).
+  public func pictures() -> [String] {
+    var out: [String] = []
+    for item in attachments { if item.kind == "image" { out.append(item.uri) } }
+    return out
+  }
+
   public func clear() { attachments = [] }
 }
