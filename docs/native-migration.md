@@ -518,6 +518,17 @@ Recompilado con `84dd9b747`: los selects de Ajustes son ahora el `SettingsSelect
 Repro: `.bottomToolbar(Composer($draft, {layout: "pill", expandOnFocus: true, placeholder: "Ask me", onSubmit: { _ in }, leading: Menu(Button(Icon(.add))) { Item("Files") }}), { placement: "overlay", scrollEdge: "auto", keyboard: "follow" })` en el hijo de una pantalla con `.topToolbar(...)`; `bloom build android --target native --release`, instalar y abrir; sin `leading` no cae (logcat: `FATAL EXCEPTION: main`).
 Mientras no se arregle, el «+» no se dibuja (no lo compenso con otra cosa); el hueco 69 (píldora plegada con «+» y selector) no se puede comprobar por esto, sí el selector «Auto ⌄» dentro de la tarjeta expandida.
 
+### Bloom `911817c18` (integración: menú de cristal, chat-nodes y arreglos)
+
+Recompilado con `911817c18`. Adoptado: el «+» vuelve dentro del `Composer` (`leading: AddMenu`, con «Compartir» como `Submenu`; **hueco 70 resuelto**, sin caída; la píldora plegada lo dibuja: **hueco 69 resuelto**); la cabecera de chat y de grupo es el bloque de título del `TopToolbar`
+(`titleAlign(.center)`, `titleLayout(.stacked)`, `titleAppearance(.capsule)`, `titleVisual { ChatHeaderVisual }`; **hueco 68 resuelto**, se borró mi cabecera dentro de la lista y queda un hueco en blanco, `ChatHeaderSpace`, porque la barra flota sin reservar sitio); el hilo de Alia dibuja los turnos con
+`AiChatUserMessage` y `AiChatAssistantMessage` (los de un gemie siguen siendo burbujas de mensajería, como en `GemieChatContent.tsx:461`); y el fondo es el campo ambiental de Bloom (`AmbientField`) en `Shell/AppBackground.bloom`.
+**`.underlay(...)` sigue sin compilar en Kotlin** (`Unresolved reference 'bloomUnderlay'`, hueco 64): el campo va en un `ZStack` detrás del contenido. Capturas: `shots/oracle/my-01-alia.png`, `my-03-group.png`.
+
+**Barra inferior `.bare` de Codex (hueco 71)**: la barra de pestañas de mi app es la del `NavigationStack(root:, tabs:)` del host, que dibuja `FloatingBottomBar` (cápsula de cristal con etiquetas) y no ofrece estilo; el nodo `BottomBar(...).style(.bare)` existe pero es independiente, y para usarlo habría que sacar las pestañas del `NavigationStack`
+y perder el apilado de pantallas empujadas sobre ellas. Falta en Bloom un modificador del `NavigationStack` (por ejemplo `.tabBarStyle(.bare)`) que pase `BottomBarStyle.bare` a `FloatingBottomBar` (`Navigation.kt:548`). Repro: `NavigationStack(root: Route.a, tabs: [Tab(route: Route.a, title: "A", icon: "sparkling"), Tab(route: Route.b, title: "B", icon: "robot2")]) { … }`
+no tiene dónde poner `.bare`; y el glifo `robot2` hay que comprobarlo en `Icons.kt`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

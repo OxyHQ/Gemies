@@ -15,6 +15,7 @@ let CHAT_MARK = 24.0
 let CHAT_CHECK = 20.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
+let CHAT_HEADER_SPACE = 132.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
 let CHAT_SKELETON_LONG = 220.0
@@ -37,40 +38,31 @@ public struct ChatTail {
   public var onDismiss: () -> Void = {}
 }
 
-/// The list's header: the conversation's head when it has members, nothing when it has none (Alia's home).
-struct ChatHeaderSlot: View {
-  let title: String
+/// The room the floating title block (portraits over the name's capsule) takes at the top of the lines: the toolbar paints over the content
+/// and reserves none (`.topToolbarPlacement(.overlay)`).
+struct ChatHeaderSpace: View {
   let members: [ApiAgent]
 
   var body: some View {
-    if members.isEmpty { Text("") } else { ChatHeaderTitle(title: title, members: members) }
+    if members.isEmpty {
+      Text("")
+    } else {
+      ZStack {}.frame(width: .full, height: CHAT_HEADER_SPACE)
+    }
   }
 }
 
-/// The head of a conversation as Codex draws it: the portrait of its gemie, or the portraits of a group's members, over the
-/// title in a pill. It is the first item of the list (it scrolls away with the lines, the list opening at the newest).
-struct ChatHeaderTitle: View {
-  let title: String
+/// The portraits of the conversation's gemie, or of a group's members, side by side: the `titleVisual` of the top toolbar
+/// (GemieParticipants.tsx:84-110, `GemieParticipantsVisual`), over the name in a capsule.
+struct ChatHeaderVisual: View {
   let members: [ApiAgent]
 
   var body: some View {
-    VStack(alignment: .center, spacing: .sm) {
-      HStack(alignment: .center, spacing: .xs) {
-        for member in members {
-          GemieMark(agent: member, size: members.count > 1 ? CHAT_HEADER_GROUP : CHAT_HEADER_MARK)
-        }
+    HStack(alignment: .center, spacing: .xs) {
+      for member in members {
+        GemieMark(agent: member, size: members.count > 1 ? CHAT_HEADER_GROUP : CHAT_HEADER_MARK)
       }
-      Text(title)
-      .font(.md)
-      .weight(.semibold)
-      .foregroundStyle(.primaryText)
-      .padding(.horizontal, .lg)
-      .padding(.vertical, .sm)
-      .background(.mutedFill)
-      .corner(.full)
     }
-    .frame(width: .full)
-    .padding(.vertical, .md)
   }
 }
 
@@ -217,7 +209,14 @@ struct ChatBubbleBody: View {
       if let quoted = row.quote {
         Text(quoted).font(.sm).foregroundStyle(.muted).lineLimit(2).padding(.horizontal, .md)
       }
-      if mine {
+      if plain {
+        // Alia's own thread: the AI chat's turns, not the messenger's bubbles (GemieChatContent.tsx:461, 1116).
+        if mine {
+          AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+        } else {
+          AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
+        }
+      } else if mine {
         if row.first && row.last {
           MessageBubble("outgoing", row.text).groupPosition(.single)
         } else if row.first {
@@ -227,8 +226,6 @@ struct ChatBubbleBody: View {
         } else {
           MessageBubble("outgoing", row.text).groupPosition(.middle)
         }
-      } else if plain {
-        Markdown(row.text).padding(.horizontal, .md)
       } else {
         if row.first && row.last {
           MessageBubble("incoming", Markdown(row.text)).groupPosition(.single)
@@ -323,28 +320,36 @@ public struct ChatThread: View {
       },
       onCopy: { row in copy(row.text) },
     )
-    VirtualList(
-      lines,
-      {
-        row in
-        ChatLine(
-          row: row.item,
-          tail: tail,
-          leadName: leadName,
-          leadAgent: leadAgent,
-          onOpen: onOpen,
-          handlers: handlers,
-          plain: plain,
-        )
-      },
-    )
-    .headerContent(ChatHeaderSlot(title: title, members: members))
-    .scrollPosition(id: $current)
+    ZStack {
+      AppBackground()
+      VirtualList(
+        lines,
+        {
+          row in
+          ChatLine(
+            row: row.item,
+            tail: tail,
+            leadName: leadName,
+            leadAgent: leadAgent,
+            onOpen: onOpen,
+            handlers: handlers,
+            plain: plain,
+          )
+        },
+      )
+      .headerContent(ChatHeaderSpace(members: members))
+      .scrollPosition(id: $current)
+    }
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
       TopToolbar(
-        picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? title : ""),
+        picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? "" : title),
       )
+        .titleAlign(.center)
+        .titleReveal(.always)
+        .titleLayout(.stacked)
+        .titleAppearance(.capsule)
+        .titleVisual { ChatHeaderVisual(members: members) }
         .toolbarLeading(
           ChatLeading(choosing: picked.count > 0, label: words.cancel, onClear: { chosen = [] }),
         )

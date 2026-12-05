@@ -1,13 +1,11 @@
-// The layer behind a screen: where the app's animated ambient field (the waves and the colour wash behind the content in the
-// React Native app, `AmbientField`) goes. Bloom's agent is porting it as a declarative node (branch `claude/chat-nodes`); until it
-// arrives this is empty, and every screen will hang it from its root with `.underlay(AppBackground())`, so adopting the node
-// is a change of this one file. (`.underlay(AppBackground())` does not compile on the Kotlin backend yet, `Unresolved reference bloomUnderlay`,
-// docs/native-migration.md gap 64: the hook waits, unused, for that and for the node.)
+// The layer behind a screen: the app's animated ambient field (the waves and the colour wash behind the content in the React Native
+// app, `AmbientField`, GemieChatContent.tsx:705-727), Bloom's own node. It fills what it is drawn in and takes no touch; every screen
+// puts it behind its content in a `ZStack` (`.underlay(...)` does not compile on the Kotlin backend yet: docs/native-migration.md, gap 64).
 
 public struct AppBackground: View {
   public init() {}
 
   public var body: some View {
-    ZStack {}.frame(width: .full, height: .full)
+    AmbientField({ intensity: 1.0 })
   }
 }

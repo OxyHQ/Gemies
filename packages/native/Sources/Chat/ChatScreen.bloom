@@ -393,9 +393,7 @@ public struct ChatComposerBar: View {
       // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
       // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
       // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
-      // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`). A `Menu` in that slot crashes the app
-      // at launch with Bloom 84dd9b747 ("layouts are not part of the same hierarchy", docs/native-migration.md gap 70), so it is left
-      // out until that is fixed; `AddMenu` below is the menu it will carry.
+      // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`).
       VStack(alignment: .center, spacing: .none) {
         if alia {
           Composer(
@@ -408,6 +406,7 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
+              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
               modeControl: PowerSlot(),
             },
           )
@@ -421,6 +420,7 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
+              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
             },
           )
         }
