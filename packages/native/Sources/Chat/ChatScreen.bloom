@@ -123,7 +123,8 @@ public struct ChatScreen: View {
             retry: { retry() },
             dismiss: { store.dismiss() },
           ),
-          title: members.isEmpty ? text.title : groupTitle(members),
+          title: members.isEmpty ? (lead().flatMap { g in agentName(g) } ??
+            text.title) : groupTitle(members),
           members: members,
           lead: members.isEmpty ? lead() : none,
           onDetail: onDetail,
@@ -279,6 +280,13 @@ struct ChatBody: View {
   let onSignIn: () -> Void
   private let prefs = Preferences.shared
 
+  /// Whose portraits and name the header shows: the group's members, or in a conversation with one gemie, that gemie.
+  func headerMembers() -> [ApiAgent] {
+    if !members.isEmpty { return members }
+    if let gemie = lead { return [gemie] }
+    return []
+  }
+
   /// What the toolbar's avatar button does: open the conversation's gemie.
   func detail() -> (() -> Void)? {
     if let gemie = lead, let go = onDetail { return { go(gemie.id) } }
@@ -295,7 +303,7 @@ struct ChatBody: View {
         tail: tail,
         leadName: plain ? "Alia" : (lead.flatMap { g in agentName(g) } ?? ""),
         leadAgent: lead,
-        members: members,
+        members: headerMembers(),
         plain: plain,
         onOpen: onOpen,
         onReply: onReply,

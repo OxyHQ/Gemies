@@ -40,3 +40,14 @@ test("the menu marks the gemie whose chat is in front, Alia's at the start") {
   menu.hide()
   #expect(menu.gemie == "g1")
 }
+
+test("the docked sidebar folds and unfolds, apart from the narrow drawer's open state") {
+  let menu = MenuState()
+  menu.expand()
+  #expect(menu.collapsed == false)
+  menu.collapse()
+  #expect(menu.collapsed == true)
+  #expect(menu.open == false)
+  menu.toggleCollapsed()
+  #expect(menu.collapsed == false)
+}
