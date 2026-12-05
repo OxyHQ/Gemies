@@ -499,6 +499,12 @@
   "chat.menu.deleteMessage": "Se va para siempre. No se puede deshacer.",
   "chat.menu.deleteConfirm": "Eliminar",
   "chat.menu.cancel": "Cancelar",
-  "shell.menu.pinned": "Fijados",
+  "shell.menu.pinned": "Gemies fijados",
+  "shell.menu.selectedCount": "%{count} seleccionados",
+  "shell.menu.pinSelected": "Fijar Gemies",
+  "shell.menu.unpinSelected": "Dejar de fijar Gemies",
+  "shell.menu.clearSelection": "Quitar la selección",
+  "shell.menu.cancelSelection": "Cancelar la selección",
+  "shell.menu.selectionOptions": "Opciones de la selección",
   "shell.menu.chats": "Chats"
 }

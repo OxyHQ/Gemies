@@ -1,0 +1,39 @@
+import GemieSidebar
+
+let sidebarStore = KeyValueStore(name: "gemies.sidebar")
+
+/// The sidebar's rows that are chosen and the gemies pinned (the web's `sidebar-selection` and `pinned-gemies-store`): a long press chooses a row,
+/// a press then chooses or drops it, and the bar asks what the chosen can be given. The pins are kept on this device (the web keeps them with
+/// the account), in the person's order; none stored yet is `none`, and the screen shows its own default.
+@Observable
+public final class SidebarState {
+  public static let shared = SidebarState()
+
+  /// The keys of the rows chosen, in the order they were chosen.
+  public private(set) var chosen: [String] = []
+  /// The pinned gemies' ids; none until the person pins or unpins one.
+  public private(set) var pins: [String]? = none
+
+  public init() {
+    if let text = sidebarStore.string("pins") {
+      pins = restoredGemiePins(text.isEmpty ? [] : text.components(separatedBy: ","))
+    }
+  }
+
+  public var selecting: Bool { !chosen.isEmpty }
+
+  public func choose(_ key: String) { if !chosen.contains(key) { chosen = chosen + [key] } }
+
+  public func toggle(_ key: String) { chosen = toggledKey(chosen, key) }
+
+  public func clear() { chosen = [] }
+
+  /// Pins or unpins each of `ids` on top of `current` (the pins the screen shows), and drops the choice. A full grid keeps what it had.
+  public func setPinned(_ ids: [String], _ pinned: Bool, from current: [String]) {
+    var next = current
+    for id in ids { next = updatedGemiePins(next, id, pinned) ?? next }
+    pins = next
+    sidebarStore.set(next.joined(separator: ","), for: "pins")
+    chosen = []
+  }
+}

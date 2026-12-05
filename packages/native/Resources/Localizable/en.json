@@ -499,6 +499,12 @@
   "chat.menu.deleteMessage": "It goes for good. This cannot be undone.",
   "chat.menu.deleteConfirm": "Delete",
   "chat.menu.cancel": "Cancel",
-  "shell.menu.pinned": "Pinned",
+  "shell.menu.pinned": "Pinned Gemies",
+  "shell.menu.selectedCount": "%{count} selected",
+  "shell.menu.pinSelected": "Pin Gemies",
+  "shell.menu.unpinSelected": "Unpin Gemies",
+  "shell.menu.clearSelection": "Clear selection",
+  "shell.menu.cancelSelection": "Cancel selection",
+  "shell.menu.selectionOptions": "Selection options",
   "shell.menu.chats": "Chats"
 }
