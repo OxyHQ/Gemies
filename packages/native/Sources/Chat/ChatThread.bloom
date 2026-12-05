@@ -368,7 +368,7 @@ public struct ChatThread: View {
     .headerContent(ChatHeaderSpace(members: members))
     .scrollPosition(id: $current)
     .topToolbarPlacement(.overlay)
-    .scrollEdge(.none)
+    .scrollEdge(.soft)
     .underlay(AppBackground())
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
