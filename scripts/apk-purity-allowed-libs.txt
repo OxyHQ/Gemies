@@ -3,3 +3,5 @@
 # lib/<abi>/*.so, so adding a line is a reviewed decision. Nothing here may be a JavaScript
 # engine, React Native or Expo library: those fail the gate before this list is read.
 libandroidx.graphics.path.so  # androidx.graphics:graphics-path, pulled in by Compose UI (path math for Canvas); C++ with no JS
+libimage_processing_util_jni.so  # androidx.camera:camera-core, behind the camera sheet's capture (image format conversion); C++ with no JS
+libsurface_util_jni.so  # androidx.camera:camera-core, behind the camera sheet's preview (surface copy); C++ with no JS

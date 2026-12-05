@@ -961,6 +961,20 @@ Con `claude/toolbar-title` `a7631c8aa` (y `avatars` `e01230161`):
 - Los cuatro botones de la página del gemie ya eran un grupo centrado de ancho fijo con hueco fijo, no repartidos (columnas de 72 dp con hueco `.lg`; a 720 dp, `oracle/v89-detail-720.png`, el grupo mide lo mismo y queda centrado; 4x72+3x16 = 336 dp caben a 360 dp).
 - Iconos de los botones de 56 dp: la tinta del icono mide 36 px (13,7 dp) dentro de un círculo de 147 px (56 dp): 0,25 del botón; el código de la app no fija tamaño de icono. Es de Bloom (`chrome-match`: el tamaño del icono por token para `xl`).
 
+### v90: estado en vivo real, limpieza y puerta de pureza
+
+- **Estado en vivo desde el SSE** (`Sources/Api/Stream.bloom`, `Turn.bloom`, `ChatSending.bloom`). `ChatStreamState` lleva ahora `openTools` (ids de llamadas abiertas) y `reasoning`. Eventos del API (`docs/chat-runtime.mdx`, `stream-runner.ts`, `room/engine.ts`, `turn-replay/fold.ts`):
+  - `delta.tool_calls[].id` del modelo y `alia.agent_tool` con `phase: call` (un gemie consultado) abren una herramienta; `alia.tool_result` (`tool_call_id`) y `alia.agent_tool` con `phase: result` la cierran. Mientras haya alguna abierta, `working` es verdadero: varias seguidas mantienen «Working…» hasta el último resultado.
+  - `alia.reasoning` con contenido pone `reasoning` (el subtítulo dice «Thinking…»); las primeras palabras del texto lo apagan.
+  - `[DONE]` y un error del API lo apagan todo (`settle()`); el fallo, el fin y el descarte (abort del usuario, `turn_cancelled`) lo apagan en `ChatStore` (`finish`, `fail`, `dismiss`).
+  - `StreamSink` avisa solo cuando cambia (`onActivity(working, thinking)`), no en cada trozo; `ChatStore.setWorking/setThinking` y `ChatTail.thinking` alimentan el subtítulo. Sin medir nada en ejecución.
+  - Tests: 3 de `ApiTests` (dos herramientas en fila, gemie consultado, razonamiento/`[DONE]`/error) y 1 de `ChatTests` (fin, fallo y descarte). Total 120 tests.
+- **Limpieza de `packages/native`**: fuera `SettingsButton`, `DrawerGemie`, `DrawerChatGlyph`, `previewReply` (y su stub de tienda), la ruta por handle sin uso de `GemieLink`, las constantes `ALIA_COLUMN`, `CHAT_HEADER_GROUP`, `CAMERA_SHUTTER`, `CAMERA_SIDE`, `CAT_AVATAR_LARGE`, `DRAWER_LOGO`, `RESPONSE_LENGTHS`, `ACTIVITY_FILTERS` y 26 claves de `Localizable` sin uso (en y es). `bloom check`: 0 errores, 0 avisos.
+- **Puertas sobre el APK de tienda** (`build-store`: stub de `PreviewSession`, release): `check-preview-absent`, `check-fixtures-absent` y `check-apk-purity` pasan; 6,60 MiB (límite 15). La puerta de pureza fallaba por dos bibliotecas de CameraX (`libimage_processing_util_jni.so`, `libsurface_util_jni.so`, C++ sin JS) que la hoja de cámara arrastra: se añaden a `scripts/apk-purity-allowed-libs.txt` con su motivo.
+- **Icono en los botones de 56 dp** (`claude/chrome-match`, `cd8b3ebab`, fusionado en `src-next` como `4795d2482`; conflictos solo en los dos `*.generated.ts` del DOM, tomado un lado). El glifo por defecto de un botón de solo icono es 14, 16, 20, 20, 24 dp (xs…xl). Medido en la página del gemie (`@pepe/details`, 420 dpi, tinta del glifo; el teléfono ocupa 0,745 de su caja): antes 13,7 / 12,2 / 12,6 dp; ahora chat 20,2, llamada 17,9, fijar 18,7, más 17,9 de alto, es decir caja de 24 dp (43 % del botón, referencia Telegram ~45 %); a la vista, proporcionado.
+  - Hueco de Bloom que apareció: el botón solo detecta «solo icono» si su contenido es literalmente `Icon(...)` (`native/src/kotlin.rs`, `Button(Icon(.x))`); un `View` propio que envuelve el `Icon` (`DetailActionGlyph`) lo esconde y el glifo cae a `sm`. En la app, `DetailAction` pone `Button(Icon(kind == … ? .chat3 : …))` y el envoltorio se borró. Para Bloom: detectar el icono a través de un `View` propio, o un modificador `.iconOnly()`.
+- Pendientes de Bloom, sin cambios: `NavigationLink` (enlace web real del logo), `claude/perf-declarative`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
