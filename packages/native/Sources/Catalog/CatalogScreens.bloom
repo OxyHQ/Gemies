@@ -115,7 +115,7 @@ struct GemiesContent: View {
   private let session = Session.shared
 
   func send(_ gemie: String) {
-    if draft.count == 0 { return }
+    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
       notice = catalogText(prefs.locale).signedOut
       return

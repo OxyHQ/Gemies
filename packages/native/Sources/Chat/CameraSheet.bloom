@@ -14,6 +14,7 @@ public struct CameraPanel: View {
   let onPhoto: (ChatAttachment) -> Void
   @State private var camera = CameraController()
   @State private var message: String? = none
+  @State private var blocked: Bool = false
   private let prefs = Preferences.shared
 
   func ask() async {
@@ -21,6 +22,7 @@ public struct CameraPanel: View {
     let answer = await Permissions.request(.camera)
     if answer == .blocked {
       message = words.blocked
+      blocked = true
     } else if answer == .denied {
       message = words.denied
     }
@@ -28,9 +30,10 @@ public struct CameraPanel: View {
 
   func shoot() {
     Task
-    .run {
-      _ in
+    .run { _ in
       if let photo = await camera.capture() {
+        // The picture the turn sends: scaled down, as a `data:` URL (never drawn as text).
+        let data = await photo.dataURL(maxSide: 2048, quality: 0.85) ?? ""
         onPhoto(
           ChatAttachment(
             id: photo.url.absoluteString,
@@ -39,6 +42,7 @@ public struct CameraPanel: View {
             mimeType: photo.mimeType,
             size: photo.size ?? 0,
             uri: (photo.thumbnail ?? photo.url).absoluteString,
+            dataURL: data,
           ),
         )
         onClose()
@@ -51,7 +55,16 @@ public struct CameraPanel: View {
     ZStack {
       CameraPreview(camera: camera).frame(maxWidth: .full, maxHeight: .full)
       if let line = message {
-        Text(line).font(.md).foregroundStyle(.white).textAlign(.center).padding(.horizontal, .lg)
+        VStack(alignment: .center, spacing: .md) {
+          Text(line).font(.md).foregroundStyle(.white).textAlign(.center)
+          if blocked {
+            Button(words.settings)
+            .style(.solid)
+            .tint(.neutral)
+            .onPress { Task { await Permissions.openSettings() } }
+          }
+        }
+        .padding(.horizontal, .lg)
       }
       VStack(spacing: .md) {
         Text("")
@@ -65,9 +78,9 @@ public struct CameraPanel: View {
           Button(Icon(.camera)).label(words.shutter).size(.lg).shape(.circle).onPress { shoot() }
           ZStack {}.grow()
           Menu(Button(Icon(.more)).label(words.more).style(.glass).shape(.circle)) {
-            Item(words.flip).icon(.repeat2).onPress { camera.flip() }
+            Item(words.flip).icon(.cameraSwitch).onPress { camera.flip() }
             Item(words.torch)
-            .icon(.lightbulb)
+            .icon(.flashlight)
             .checked(camera.torch)
             .onPress { camera.torch = !camera.torch }
           }
@@ -89,6 +102,7 @@ struct CameraWords {
   let more: String
   let flip: String
   let torch: String
+  let settings: String
 }
 
 func cameraText(_ locale: String) -> CameraWords {
@@ -100,5 +114,6 @@ func cameraText(_ locale: String) -> CameraWords {
     more: String(localized: "chat.more", locale: locale),
     flip: String(localized: "camera.flip", locale: locale),
     torch: String(localized: "camera.torch", locale: locale),
+    settings: String(localized: "camera.settings", locale: locale),
   )
 }

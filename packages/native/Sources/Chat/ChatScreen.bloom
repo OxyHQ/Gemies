@@ -62,7 +62,7 @@ public struct ChatScreen: View {
   }
 
   func send() {
-    if draft.count == 0 { return }
+    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
       notice = chatText(prefs.locale).signedOutMessage
       return
@@ -385,8 +385,7 @@ public struct ChatComposerBar: View {
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
   @State private var cameraOpen: Bool = false
-  /// The photos and files waiting to go with the next message (`ChatAttachment`).
-  @State private var attachments: [ChatAttachment] = []
+  private let draftFiles = ChatDraft.shared
   private let prefs = Preferences.shared
 
   public var body: some View {
@@ -399,11 +398,8 @@ public struct ChatComposerBar: View {
         .frame(maxWidth: CHAT_COLUMN)
       }
       if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
-      if attachments.count > 0 {
-        AttachmentStrip(
-          items: attachments,
-          onRemove: { id in attachments = withoutAttachment(attachments, id) },
-        )
+      if draftFiles.attachments.count > 0 {
+        AttachmentStrip(items: draftFiles.attachments, onRemove: { id in draftFiles.remove(id) })
       }
       // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
       // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
@@ -461,10 +457,7 @@ public struct ChatComposerBar: View {
       cameraOpen,
       {
         BottomSheet(
-          CameraPanel(
-            onClose: { cameraOpen = false },
-            onPhoto: { photo in attachments = withAttachment(attachments, photo) },
-          ),
+          CameraPanel(onClose: { cameraOpen = false }, onPhoto: { photo in draftFiles.add(photo) }),
         )
         .detached(false)
         .dragIndicator(.hidden)

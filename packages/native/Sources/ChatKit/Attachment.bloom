@@ -12,6 +12,8 @@ public struct ChatAttachment: Equatable, Identifiable {
   public let mimeType: String
   public let size: Int
   public let uri: String
+  /// The picture as a `data:` URL, scaled down, as the request carries it (`image_url`). Never drawn as text: it is megabytes long.
+  public var dataURL: String = ""
 }
 
 /// The most a request carries per file: 20 MiB, past which the base64 copy in memory stops being a message.

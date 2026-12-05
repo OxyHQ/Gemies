@@ -693,6 +693,16 @@ Al abrir pide el permiso (`Permissions.request(.camera)`): `.blocked` o `.denied
 Verificado en el emulador `gemies-oracle` (cámara trasera emulada): la hoja del permiso del sistema, el panel con los controles (`v57-camera.png`) y el disparo: la foto vuelve como un `ChatAttachment` y sale como una miniatura con ✕ sobre el compositor (`v57-after-shot.png`), que es una fila compuesta aquí (`AttachmentStrip`: el compositor píldora de Kotlin no tiene fila de adjuntos).
 Cosas por hacer o que no pude comprobar: (1) **el envío**: el turno nativo sigue enviando solo texto; falta mandar la foto como parte `image_url` con una URL `data:` (necesita leer el archivo en base64: no he encontrado API de lectura de ficheros en la biblioteca estándar de Bloom para eso), así que la miniatura no viaja todavía; (2) la vista previa salió en blanco en el emulador (la escena emulada no se distingue en esta captura) y no la he podido ver con imagen real: lo ha de mirar el dueño en el Pixel; (3) la miniatura sale centrada en lugar de empezar en el borde izquierdo; (4) el glifo de «Girar la cámara» es `repeat2` y el de la linterna `lightbulb` (no hay glifos de cámara frontal/linterna en el juego de Kotlin).
 
+### Foto con el mensaje, ajustes y glifos de la cámara (v58, Bloom `169aed7b3`)
+
+- **Envío de la foto**: la foto se convierte con `await photo.dataURL(maxSide: 2048, quality: 0.85)` en `ChatAttachment.dataURL` (nunca se dibuja como texto), el borrador de adjuntos es `ChatKit/ChatDraft.bloom` y el turno lleva la parte de imagen: `turnBody` pone en `content` el texto y, detrás, una parte `{type: "image_url", image_url: {url}}` por foto (como el SDK de RN), y un turno con foto vale sin texto. Un reintento conserva las fotos (`ChatStore.lastImages`).
+  Pruebas: `ApiTests` (el cuerpo con dos fotos: la parte `text` y las dos `image_url`, y el cuerpo sin fotos sigue siendo una cadena) y `ChatTests` (el borrador entrega sus imágenes en orden y se vacía). **No lo he comprobado contra un servidor**: la vista previa no manda nada a la red y no tengo un backend local con sesión; solo está probada la construcción del cuerpo, no que la API acepte esa foto.
+  La burbuja enviada no enseña todavía la foto (solo el texto). Los documentos adjuntos no viajan (RN tampoco los mete como `image_url`).
+- **Cámara bloqueada**: el aviso lleva el botón «Abrir ajustes» con `Permissions.openSettings()`; **no lo he podido probar** (no tengo cómo dejar el permiso en `.blocked` en el emulador).
+- **Glifos del menú «⋯» de la cámara**: `.cameraSwitch` (girar) y `.flashlight` (linterna).
+- **Cámara en el emulador**: con la escena virtual la vista previa se ve (cuadros de colores); el disparo vuelve como miniatura con ✕ (`v58-after-shot3.png`; si se toca el disparo antes de que la cámara esté lista no pasa nada). **La miniatura sale vacía** (el color de fondo): el `Image` no pinta la copia reducida (`file:`) que da `CapturedPhoto.thumbnail`; no está resuelto.
+- El `compactModeControl` no existe ya en mi código (se retiró con el destello); el «+» único y la barra sobre las pestañas son de Bloom `669ad46f0`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

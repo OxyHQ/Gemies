@@ -1,0 +1,26 @@
+// The attachments the next message carries: what the camera and the pickers put in, what the composer shows as thumbnails and what the next turn sends
+// (and empties). One draft for the app, as the composer has one.
+
+@Observable
+public final class ChatDraft {
+  public static let shared = ChatDraft()
+
+  public init() {}
+
+  public private(set) var attachments: [ChatAttachment] = []
+
+  public func add(_ item: ChatAttachment) { attachments = withAttachment(attachments, item) }
+
+  public func remove(_ id: String) { attachments = withoutAttachment(attachments, id) }
+
+  /// The `data:` URLs of the draft's pictures, in order (the `image_url` parts of the turn).
+  public func images() -> [String] {
+    var out: [String] = []
+    for item in attachments {
+      if item.kind == "image" && !item.dataURL.isEmpty { out.append(item.dataURL) }
+    }
+    return out
+  }
+
+  public func clear() { attachments = [] }
+}

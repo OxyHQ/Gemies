@@ -34,6 +34,8 @@ public final class ChatStore {
   public private(set) var lastMessageId: String = ""
   /// The bubble the last turn replied to, kept for a retry.
   public private(set) var lastReply: ChatReply? = none
+  /// The `data:` URLs of the pictures the last turn carried, kept for a retry.
+  public private(set) var lastImages: [String] = []
 
   public init() {}
 
@@ -45,11 +47,18 @@ public final class ChatStore {
   }
 
   /// The person's words join the thread at once and the reply is awaited.
-  public func begin(text: String, messageId: String, turnId: String, reply: ChatReply? = none) {
+  public func begin(
+    text: String,
+    messageId: String,
+    turnId: String,
+    reply: ChatReply? = none,
+    images: [String] = [],
+  ) {
     var quote: String? = none
     if let target = reply { quote = "\(target.author): \(target.text)" }
     messages = messages + [ChatMessage(id: messageId, role: "user", text: text, quote: quote)]
     lastReply = reply
+    lastImages = images
     state = .ready
     lastText = text
     lastMessageId = messageId

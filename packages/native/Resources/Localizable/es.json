@@ -450,5 +450,6 @@
   "camera.blocked": "La cámara está bloqueada: permítela en los ajustes del sistema.",
   "camera.denied": "La cámara necesita tu permiso.",
   "camera.flip": "Girar la cámara",
-  "camera.torch": "Linterna"
+  "camera.torch": "Linterna",
+  "camera.settings": "Abrir ajustes"
 }

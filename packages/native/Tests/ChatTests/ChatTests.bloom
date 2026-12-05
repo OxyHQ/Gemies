@@ -231,3 +231,36 @@ test("the draft's attachments keep their order, never repeat one and lose the on
   #expect(withoutAttachment(two, "a").count == 1)
   #expect(withoutAttachment(two, "a")[0].id == "b")
 }
+
+test("the draft hands its pictures to the turn in order and a retry keeps them") {
+  let draft = ChatDraft()
+  draft
+  .add(
+    ChatAttachment(
+      id: "a",
+      name: "a.jpg",
+      kind: "image",
+      mimeType: "image/jpeg",
+      size: 1,
+      uri: "file:///a",
+      dataURL: "data:image/jpeg;base64,AA",
+    ),
+  )
+  draft
+  .add(
+    ChatAttachment(
+      id: "b",
+      name: "b.pdf",
+      kind: "document",
+      mimeType: "application/pdf",
+      size: 1,
+      uri: "file:///b",
+    ),
+  )
+  #expect(draft.images() == ["data:image/jpeg;base64,AA"])
+  let store = ChatStore()
+  store.begin(text: "Look", messageId: "u1", turnId: "t1", images: draft.images())
+  draft.clear()
+  #expect(draft.attachments.count == 0)
+  #expect(store.lastImages.count == 1)
+}

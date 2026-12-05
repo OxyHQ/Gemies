@@ -189,3 +189,34 @@ test("a UUID has the version 4 shape") {
   #expect(parts[2].hasPrefix("4"))
   #expect(parts[0].count == 8 && parts[4].count == 12)
 }
+
+test("a turn with pictures sends the text and then one image_url part for each, never the text alone") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: "c1",
+      agentId: none,
+      messageId: "m4",
+      text: "What is this?",
+      turnId: "t4",
+      model: none,
+      images: ["data:image/jpeg;base64,AAAA", "data:image/jpeg;base64,BBBB"],
+    ),
+  )
+  let content = body["messages"]?[0]?["content"]
+  #expect(content?[0]?["type"]?.string == "text")
+  #expect(content?[0]?["text"]?.string == "What is this?")
+  #expect(content?[1]?["type"]?.string == "image_url")
+  #expect(content?[1]?["image_url"]?["url"]?.string == "data:image/jpeg;base64,AAAA")
+  #expect(content?[2]?["image_url"]?["url"]?.string == "data:image/jpeg;base64,BBBB")
+  let plain = turnBody(
+    TurnRequest(
+      conversationId: none,
+      agentId: none,
+      messageId: "m5",
+      text: "Hi",
+      turnId: "t5",
+      model: none,
+    ),
+  )
+  #expect(plain["messages"]?[0]?["content"]?.string == "Hi")
+}

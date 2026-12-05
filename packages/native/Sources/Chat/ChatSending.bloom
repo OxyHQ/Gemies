@@ -19,7 +19,9 @@ public func startTurn(
   agent: String?,
   reply: ChatReply? = none,
 ) async {
-  store.begin(text: text, messageId: newUUID(), turnId: newUUID(), reply: reply)
+  let images = ChatDraft.shared.images()
+  ChatDraft.shared.clear()
+  store.begin(text: text, messageId: newUUID(), turnId: newUUID(), reply: reply, images: images)
   await runTurn(store, agent)
 }
 
@@ -68,6 +70,7 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
     model: powerModel(Preferences.shared.power),
     replyMessageId: store.lastReply?.messageId,
     replySegment: store.lastReply?.segment ?? 0,
+    images: store.lastImages,
   )
   var refreshed = false
   while true {

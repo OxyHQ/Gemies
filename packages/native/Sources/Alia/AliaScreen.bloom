@@ -57,7 +57,7 @@ struct AliaContent: View {
   private let session = Session.shared
 
   func send() {
-    if draft.count == 0 { return }
+    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !Session.shared.signedIn { return }
     let words = draft
     draft = ""
