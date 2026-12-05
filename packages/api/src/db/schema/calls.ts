@@ -24,6 +24,7 @@ import {
   CALL_CHANNELS,
   CALL_DIRECTIONS,
   CALL_END_REASONS,
+  CALL_PROVIDERS,
   CALL_SPEAKERS,
   CALL_STATUSES,
   LIVE_CALL_STATUSES,
@@ -32,6 +33,7 @@ import {
   type CallChannel,
   type CallDirection,
   type CallEndReason,
+  type CallProviderId,
   type CallSpeaker,
   type CallStatus,
 } from '../../domain/call';
@@ -80,6 +82,13 @@ export const calls = pgTable(
     voice: text({ enum: ['male', 'female'] }),
     proposalExpiresAt: timestamptz(),
     approvedAt: timestamptz(),
+    /**
+     * The telephony provider the call runs on (`lib/calls/providers`), fixed when it is proposed;
+     * null on `app`. Every later step reads it from here, never from the current selection.
+     */
+    provider: text({
+      enum: CALL_PROVIDERS as unknown as [string, ...string[]],
+    }).$type<CallProviderId>(),
     /** The telephone provider's id of the placed call. */
     providerCallSid: text(),
     /** The provider's price for a minute of this call in USD, read when it was approved. */
@@ -87,6 +96,10 @@ export const calls = pgTable(
     billing: jsonb().$type<StoredCreditReservation>(),
     billedAt: timestamptz(),
     creditsCharged: integer(),
+    /** Seconds the provider counts as the line being up, once it says so. */
+    billableSeconds: integer(),
+    /** What the call cost Gemies at the carrier, in USD, once the provider says so. */
+    providerCostUsd: doublePrecision(),
     answeredAt: timestamptz(),
     endedAt: timestamptz(),
     createdAt: createdAt(),
@@ -109,6 +122,7 @@ export const calls = pgTable(
     checkOneOf('calls_direction_check', t.direction, CALL_DIRECTIONS),
     checkOneOf('calls_status_check', t.status, CALL_STATUSES),
     checkOneOf('calls_end_reason_check', t.endReason, CALL_END_REASONS),
+    checkOneOf('calls_provider_check', t.provider, CALL_PROVIDERS),
   ],
 );
 

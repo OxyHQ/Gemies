@@ -27,6 +27,7 @@ import {
   type VoiceCallEnvironment,
   type VoiceCallLimits,
 } from '../voice/call-contract.js';
+import { openingFor, openingRule, type Opening } from './disclosure.js';
 import { publishCall } from './events.js';
 import { endPhoneCall } from './phone-channel.js';
 import { recordCallTranscript } from './service.js';
@@ -46,16 +47,27 @@ export function phoneCallInstructions(input: {
   readonly person: string | null;
   readonly purpose: string;
   readonly language: string;
+  /** What is said first; built from the same inputs when absent. */
+  readonly opening?: Opening;
 }): string {
   const person = input.person ?? 'the person you work for';
+  const opening =
+    input.opening ??
+    openingFor({
+      direction: 'outbound',
+      language: input.language,
+      gemieName: input.agentName ?? 'Alia',
+      person: input.person,
+    });
   return [
     // Who it is has one owner (`lib/identity-guard.ts`).
     buildIdentityGuard(input.agentName ? { agentName: input.agentName } : {}),
+    // First, so nothing below can outrank it.
+    openingRule(opening),
     '## This telephone call',
     `You are on a telephone call you placed on behalf of ${person}, who approved it. You are not speaking to ${person}.`,
     '## How the call goes',
-    `- Your first words say that you are an AI assistant calling on behalf of ${person}, and that the call is transcribed. Then say why you are calling.`,
-    '- Never claim or imply that you are a human, even if asked to play along.',
+    '- After those first words, say why you are calling.',
     '- Short, natural spoken sentences. No formatting.',
     '- If you reach a recording or voicemail, leave one short message and hang up.',
     '- When the matter is settled, or they want to stop, say a short goodbye and hang up with the `calls` tool.',
@@ -73,6 +85,15 @@ export function phoneCallInstructions(input: {
 export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
   const { oxyUserId } = call;
   let gemie: HydratedAgent | null = null;
+  let personName: string | null = null;
+  /** What the gemie says first, the same for the instructions and for the first response. */
+  const openingOf = (linked: HydratedAgent | null): Opening =>
+    openingFor({
+      direction: call.direction,
+      language: call.language ?? 'en-US',
+      gemieName: linked ? agentPromptName(linked) : '',
+      person: personName,
+    });
   return {
     kaana: getKaanaClient(oxyUserId),
     async prefetch() {
@@ -85,6 +106,7 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
         ]).catch(() => null),
       ]);
       if (turnAgent.kind === 'agent') gemie = turnAgent.agent;
+      personName = profile?.name?.full || profile?.name?.first || null;
       return { userMemory: null, oxyUser: profile, entitlements, turnAgent };
     },
     // The one-call rule is the person's own voice sessions'; this one is not theirs.
@@ -118,6 +140,7 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
             person,
             purpose: call.purpose ?? '',
             language: input.language,
+            opening: openingOf(gemie ?? input.linkedAgent),
           }),
       };
     },
@@ -127,8 +150,14 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
     gemieCalls: {
       async answer() {
         const claimed = await claimPhoneCall(getDb(), call.id);
-        if (claimed) await publishCall(claimed);
-        return claimed;
+        if (!claimed) return null;
+        await publishCall(claimed);
+        return {
+          id: claimed.id,
+          purpose: claimed.purpose,
+          // The first words of every phone call, whichever provider carries it.
+          opening: openingRule(openingOf(gemie)),
+        };
       },
       record: (callId, entries) =>
         recordCallTranscript(

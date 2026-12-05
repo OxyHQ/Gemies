@@ -229,7 +229,12 @@ describe('what the gemie has on a phone call', () => {
       language: 'es-ES',
     });
     expect(instructions).toContain('You are Pepe');
-    expect(instructions).toContain('AI assistant calling on behalf of Ana García');
+    // The first words are a rule of their own (`calls/disclosure.ts`), in the callee's language.
+    expect(instructions).toContain('Before you say anything else, say exactly this');
+    expect(instructions).toContain(
+      'asistente de inteligencia artificial que llama de parte de Ana García',
+    );
+    expect(instructions).toContain('Esta llamada se transcribe');
     expect(instructions).toContain('Never claim or imply that you are a human');
     expect(instructions).toContain('"Move the booking to 9"');
     expect(instructions).toContain('es-ES');

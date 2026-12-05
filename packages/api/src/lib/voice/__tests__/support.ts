@@ -80,7 +80,7 @@ export interface HarnessOptions {
   /** The call's clock. */
   now?: () => number;
   /** The ringing call a start with `callId` finds; `null`: none to answer. */
-  gemieCall?: { id: string; purpose: string | null } | null;
+  gemieCall?: { id: string; purpose: string | null; opening?: string } | null;
 }
 
 export function weatherTools(execute?: (input: { city: string }) => Promise<unknown>): ToolSet {

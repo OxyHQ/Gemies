@@ -128,7 +128,12 @@ export interface VoiceCallEnvironment {
       readonly agentId: string;
       readonly conversationId: string;
       readonly voiceCallId: string;
-    }): Promise<{ readonly id: string; readonly purpose: string | null } | null>;
+    }): Promise<{
+      readonly id: string;
+      readonly purpose: string | null;
+      /** A phone call: the rule that makes the gemie say it is an AI first. */
+      readonly opening?: string;
+    } | null>;
     record(
       callId: string,
       entries: ReadonlyArray<{ id: string; speaker: CallSpeaker; text: string }>,

@@ -55,6 +55,7 @@ import type { AppendedMessage } from '../conversation-saver.js';
 import type { RealtimeServerEvent } from '@kaana.ai/contracts';
 import type { RealtimeClientEventInput, RealtimeSession } from '@kaana.ai/sdk';
 import type { CallEndReason } from '../../domain/call.js';
+import { withOpening } from '../calls/disclosure.js';
 import { log } from '../logger.js';
 import { rankRealtimeCandidates, type RealtimeCandidate } from '../models/voice-models.js';
 import { VoiceCreditMeter } from './credits.js';
@@ -169,7 +170,14 @@ export class VoiceCall {
   private endAfterResponse = false;
   private persisting: Promise<void> = Promise.resolve();
   /** The gemie's call this session answered. */
-  private gemieCall: { readonly id: string; readonly purpose: string | null } | null = null;
+  private gemieCall: {
+    readonly id: string;
+    readonly purpose: string | null;
+    /** A phone call: what the gemie says first (`calls/disclosure.ts`), as a rule. */
+    readonly opening?: string;
+  } | null = null;
+  /** The instructions the upstream session was opened with. */
+  private sessionInstructions = '';
   /** Set once the call is ending: why, and the person's items already heard by then. */
   private hangup: {
     readonly reason: GemieHangupReason;
@@ -449,6 +457,7 @@ export class VoiceCall {
     const start = this.start;
     if (!kaana || !turn || !start) throw new VoiceFailure('realtime-unavailable');
     const instructions = await turn.instructions(history);
+    this.sessionInstructions = instructions;
     this.sentToolNames = turn.activeToolNames();
     const tools = toRealtimeTools(turn.tools, this.sentToolNames);
     const elapsed = this.openedAt === null ? 0 : this.now() - this.openedAt;
@@ -744,7 +753,13 @@ export class VoiceCall {
     if (first) this.startTimers();
     this.activity();
     // A call the gemie placed: it speaks first, as whoever calls does.
-    if (first && this.gemieCall) this.command({ type: 'response.create' });
+    if (first && this.gemieCall)
+      this.command({
+        type: 'response.create',
+        ...(this.gemieCall.opening
+          ? withOpening(this.sessionInstructions, this.gemieCall.opening)
+          : {}),
+      });
   }
 
   private onUpstreamClosed(
