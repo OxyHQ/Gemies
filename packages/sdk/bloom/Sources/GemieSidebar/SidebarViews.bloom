@@ -5,6 +5,10 @@
 let SIDEBAR_PINNED_AVATAR: Double = 48.0
 let SIDEBAR_PINNED_TILE: Double = 76.0
 let SIDEBAR_ROW_AVATAR: Double = 36.0
+let SIDEBAR_SKELETON_NAME: Double = 120.0
+let SIDEBAR_SKELETON_NAME_HEIGHT: Double = 14.0
+let SIDEBAR_SKELETON_LINE: Double = 80.0
+let SIDEBAR_SKELETON_LINE_HEIGHT: Double = 12.0
 
 /// A portrait that is chosen (`AvatarSelection`, circle): filled with the primary and a check. A portrait that is not chosen stays as it is, also
 /// while others are (`PinnedGemies`: `checked ? AvatarSelection : AgentAvatar`). The gemies' own silhouettes (`AgentAvatarSelection`) need a node Kotlin does not have: every row is a circle here.
@@ -93,6 +97,10 @@ public struct SidebarRow: View {
   let selecting: Bool
   let checked: Bool
   let hasActions: Bool
+  /// What the gemie is doing now ("Pepe is typing…"): it takes the description's place, as `ofAgent` does in the web's rows; empty when nothing.
+  let activity: String
+  /// Messages not read (`UnreadBadge`): a badge with the number, 99+ from a hundred; none when 0.
+  let unread: Int
   let avatar: () -> View
   let actions: () -> View
   let onPress: () -> Void
@@ -106,7 +114,7 @@ public struct SidebarRow: View {
       onHover: { over in hovered = over },
       inner: SidebarRowBody(
         title: title, description: description, time: time, active: active, selecting: selecting, checked: checked,
-        hasActions: hasActions, hovered: hovered, avatar: avatar, actions: actions,
+        hasActions: hasActions, activity: activity, unread: unread, hovered: hovered, avatar: avatar, actions: actions,
         onPress: onPress, onToggle: onToggle, onLongPress: onLongPress,
       ),
     )
@@ -121,6 +129,8 @@ struct SidebarRowBody: View {
   let selecting: Bool
   let checked: Bool
   let hasActions: Bool
+  let activity: String
+  let unread: Int
   let hovered: Bool
   let avatar: () -> View
   let actions: () -> View
@@ -134,7 +144,11 @@ struct SidebarRowBody: View {
       SidebarIdentity(size: SIDEBAR_ROW_AVATAR, checked: checked, avatar: avatar, onToggle: onToggle)
       VStack(alignment: .leading, spacing: .none) {
         Text(title).font(.body).weight(.medium).lines(1)
-        if !description.isEmpty { Text(description).font(.body2).foreground(.muted).lines(1) }
+        if !activity.isEmpty {
+          Text(activity).font(.body2).foreground(.primaryText).lines(1)
+        } else if !description.isEmpty {
+          Text(description).font(.body2).foreground(.muted).lines(1)
+        }
       }
       .grow()
       if hovered && hasActions {
@@ -142,6 +156,7 @@ struct SidebarRowBody: View {
       } else if !time.isEmpty {
         SidebarTimeChip(label: time)
       }
+      if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success) }
     }
     .padding(.horizontal, .md)
     .padding(.vertical, .xs)
@@ -196,5 +211,28 @@ struct SidebarTimeChip: View {
     .padding(.vertical, "2xs")
     .background(.primary.opacity(0.1))
     .corner(.md)
+  }
+}
+
+/// The rows of a section that is on its way (`FolderRowsSkeleton`): a portrait and two lines each, never a spinner.
+public struct SidebarRowsSkeleton: View {
+  let rows: Int
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      for i in 0..<rows {
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("text").frame(width: SIDEBAR_ROW_AVATAR, height: SIDEBAR_ROW_AVATAR).corner(.full)
+          VStack(alignment: .leading, spacing: .xs) {
+            Skeleton("text").frame(width: SIDEBAR_SKELETON_NAME, height: SIDEBAR_SKELETON_NAME_HEIGHT).corner(.md)
+            Skeleton("text").frame(width: SIDEBAR_SKELETON_LINE, height: SIDEBAR_SKELETON_LINE_HEIGHT).corner(.md)
+          }
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .xs)
+      }
+    }
+    .frame(width: .full)
+    .label("Loading")
   }
 }
