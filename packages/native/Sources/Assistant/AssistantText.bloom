@@ -1,0 +1,200 @@
+// The strings of the assistant's settings pages, looked up outside the views (a view that names `locale:` itself conflicts
+// with the one the compiler passes) from the web app's own catalogue keys.
+
+import Settings
+
+struct AssistantText {
+  let back: String
+  let signedOut: String
+  let signIn: String
+  let tryAgain: String
+  let loadFailed: String
+  let cancel: String
+  let save: String
+  let saving: String
+  let saved: String
+  let saveFailed: String
+  // Memory.
+  let memoryTitle: String
+  let niloTitle: String
+  let niloDescription: String
+  let openNilo: String
+  let openNiloFailed: String
+  let recallLabel: String
+  let recallDescription: String
+  let recallFailed: String
+  // Personalization.
+  let personalizationTitle: String
+  let languageTitle: String
+  let languageDescription: String
+  let languageAuto: String
+  let lengthTitle: String
+  let lengthDescription: String
+  let lengthAuto: String
+  let lengthShort: String
+  let lengthMedium: String
+  let lengthLong: String
+  let styleTitle: String
+  // Notifications.
+  let alertsTitle: String
+  let alertsSection: String
+  let aliaAlertLabel: String
+  let aliaAlertDescription: String
+  let limitsLabel: String
+  let limitsDescription: String
+  let alertsLoadFailed: String
+  // Devices.
+  let devicesTitle: String
+  let devicesPaired: String
+  let devicesEmpty: String
+  let devicesEmptyInfo: String
+  let devicesLoadFailed: String
+  let deviceFailed: String
+  let deviceModel: String
+  let deviceOs: String
+  let deviceSeen: String
+  let devicePermissions: String
+  let deviceAgents: String
+  let deviceNoAgents: String
+  let deviceRemote: String
+  let deviceDisconnect: String
+  let deviceConfirm: String
+  let deviceConfirmInfo: String
+}
+
+func assistantText(_ locale: String) -> AssistantText {
+  AssistantText(
+    back: String(localized: "common.back", locale: locale),
+    signedOut: String(localized: "settings.page.signedOut", locale: locale),
+    signIn: String(localized: "account.signIn.title", locale: locale),
+    tryAgain: String(localized: "common.tryAgain", locale: locale),
+    loadFailed: String(localized: "settings.assistant.attention.loadFailed", locale: locale),
+    cancel: String(localized: "common.cancel", locale: locale),
+    save: String(localized: "settings.saveButton", locale: locale),
+    saving: String(localized: "settings.saving", locale: locale),
+    saved: String(localized: "settings.saveSuccess", locale: locale),
+    saveFailed: String(localized: "settings.saveFailed", locale: locale),
+    memoryTitle: String(localized: "settings.sections.memory", locale: locale),
+    niloTitle: String(localized: "settings.assistant.memory.niloTitle", locale: locale),
+    niloDescription: String(localized: "settings.assistant.memory.niloDescription", locale: locale),
+    openNilo: String(localized: "settings.assistant.memory.openNilo", locale: locale),
+    openNiloFailed: String(localized: "settings.assistant.memory.openNiloFailed", locale: locale),
+    recallLabel: String(localized: "memory.recallToggleLabel", locale: locale),
+    recallDescription: String(localized: "memory.recallToggleDescription", locale: locale),
+    recallFailed: String(localized: "memory.failedToSaveSettings", locale: locale),
+    personalizationTitle: String(localized: "settings.sections.personalization", locale: locale),
+    languageTitle: String(localized: "settings.aliaLanguage.title", locale: locale),
+    languageDescription: String(localized: "settings.aliaLanguage.description", locale: locale),
+    languageAuto: String(localized: "settings.aliaLanguage.auto", locale: locale),
+    lengthTitle: String(localized: "settings.responseLength.title", locale: locale),
+    lengthDescription: String(localized: "settings.responseLength.description", locale: locale),
+    lengthAuto: String(localized: "settings.responseLength.auto", locale: locale),
+    lengthShort: String(localized: "settings.responseLength.short", locale: locale),
+    lengthMedium: String(localized: "settings.responseLength.medium", locale: locale),
+    lengthLong: String(localized: "settings.responseLength.long", locale: locale),
+    styleTitle: String(localized: "settings.personalityStyle.title", locale: locale),
+    alertsTitle: String(localized: "settings.sections.proactive", locale: locale),
+    alertsSection: String(localized: "settings.assistant.proactive.emailTitle", locale: locale),
+    aliaAlertLabel: String(
+      localized: "settings.assistant.proactive.aliaEmailLabel",
+      locale: locale,
+    ),
+    aliaAlertDescription: String(
+      localized: "settings.assistant.proactive.aliaEmailDescription",
+      locale: locale,
+    ),
+    limitsLabel: String(localized: "settings.assistant.proactive.limitsLabel", locale: locale),
+    limitsDescription: String(
+      localized: "settings.assistant.proactive.limitsDescription",
+      locale: locale,
+    ),
+    alertsLoadFailed: String(localized: "settings.assistant.proactive.loadFailed", locale: locale),
+    devicesTitle: String(localized: "settings.devices.title", locale: locale),
+    devicesPaired: String(localized: "settings.devices.paired", locale: locale),
+    devicesEmpty: String(localized: "settings.devices.empty", locale: locale),
+    devicesEmptyInfo: String(localized: "settings.devices.emptyInfo", locale: locale),
+    devicesLoadFailed: String(localized: "settings.devices.loadFailed", locale: locale),
+    deviceFailed: String(localized: "settings.devices.failed", locale: locale),
+    deviceModel: String(localized: "settings.devices.model", locale: locale),
+    deviceOs: String(localized: "settings.devices.os", locale: locale),
+    deviceSeen: String(localized: "settings.devices.seen", locale: locale),
+    devicePermissions: String(localized: "settings.devices.permissions", locale: locale),
+    deviceAgents: String(localized: "settings.devices.agents", locale: locale),
+    deviceNoAgents: String(localized: "settings.devices.noAgents", locale: locale),
+    deviceRemote: String(localized: "settings.devices.remote", locale: locale),
+    deviceDisconnect: String(localized: "settings.devices.disconnect", locale: locale),
+    deviceConfirm: String(localized: "settings.devices.confirm", locale: locale),
+    deviceConfirmInfo: String(localized: "settings.devices.confirmInfo", locale: locale),
+  )
+}
+
+/// A personality's name as the person reads it.
+func personalityName(_ style: String, _ locale: String) -> String {
+  switch style {
+  case "brief":
+    String(localized: "settings.personalityStyle.styles.brief.name", locale: locale)
+  case "chill":
+    String(localized: "settings.personalityStyle.styles.chill.name", locale: locale)
+  case "sweet":
+    String(localized: "settings.personalityStyle.styles.sweet.name", locale: locale)
+  case "witty":
+    String(localized: "settings.personalityStyle.styles.witty.name", locale: locale)
+  case "mentor":
+    String(localized: "settings.personalityStyle.styles.mentor.name", locale: locale)
+  case "bold":
+    String(localized: "settings.personalityStyle.styles.bold.name", locale: locale)
+  default:
+    String(localized: "settings.personalityStyle.styles.alia.name", locale: locale)
+  }
+}
+
+/// How a personality greets: the line under the picker says what choosing it sounds like.
+func personalityGreeting(_ style: String, _ locale: String) -> String {
+  switch style {
+  case "brief":
+    String(localized: "settings.personalityStyle.styles.brief.greeting", locale: locale)
+  case "chill":
+    String(localized: "settings.personalityStyle.styles.chill.greeting", locale: locale)
+  case "sweet":
+    String(localized: "settings.personalityStyle.styles.sweet.greeting", locale: locale)
+  case "witty":
+    String(localized: "settings.personalityStyle.styles.witty.greeting", locale: locale)
+  case "mentor":
+    String(localized: "settings.personalityStyle.styles.mentor.greeting", locale: locale)
+  case "bold":
+    String(localized: "settings.personalityStyle.styles.bold.greeting", locale: locale)
+  default:
+    String(localized: "settings.personalityStyle.styles.alia.greeting", locale: locale)
+  }
+}
+
+/// What a phone is allowed to do, named for the person (`settings.devices.<capability>`).
+func capabilityLabel(_ id: String, _ locale: String) -> String {
+  switch id {
+  case "calls":
+    String(localized: "settings.devices.calls", locale: locale)
+  case "location":
+    String(localized: "settings.devices.location", locale: locale)
+  case "calendar":
+    String(localized: "settings.devices.calendar", locale: locale)
+  case "messages":
+    String(localized: "settings.devices.messages", locale: locale)
+  default:
+    String(localized: "settings.devices.contacts", locale: locale)
+  }
+}
+
+func capabilityInfo(_ id: String, _ locale: String) -> String {
+  switch id {
+  case "calls":
+    String(localized: "settings.devices.callsInfo", locale: locale)
+  case "location":
+    String(localized: "settings.devices.locationInfo", locale: locale)
+  case "calendar":
+    String(localized: "settings.devices.calendarInfo", locale: locale)
+  case "messages":
+    String(localized: "settings.devices.messagesInfo", locale: locale)
+  default:
+    String(localized: "settings.devices.contactsInfo", locale: locale)
+  }
+}

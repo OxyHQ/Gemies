@@ -70,7 +70,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["GemiesApp", "Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession"]),
+    .app("Gemies", dependencies: ["GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession", "Assistant", "Connectors"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
@@ -91,8 +91,8 @@ let package = Package(
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
     .module("Chat", dependencies: ["CatalogKit", "GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
     .module("Alia", dependencies: ["GemiesSDK", "WelcomeSuggestions", "PreviewSession", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
-    .module("ActivityKit"),
-    .module("Activity", dependencies: ["GemiesApp", "PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("ActivityKit", dependencies: ["Api"]),
+    .module("Activity", dependencies: ["GemiesApp", "PreviewSession", "ActivityKit", "Api", "Session", "Settings", "Shell", "ShellKit"]),
     .module("CatalogKit", dependencies: ["Api"]),
     // `Shell`: what every screen shares of the web's frame: the menu button and its state, the picture of a gemie,
     // the welcome without a session and the app's two pictures (as `data:` URLs: gap 47).
@@ -105,6 +105,15 @@ let package = Package(
     .module("ExchangeKit", dependencies: ["ChatKit"]),
     .tests("ExchangeTests", dependencies: ["ExchangeKit", "ChatKit"]),
     .module("ShellKit"),
+    // `AssistantKit`: the preferences Alia answers by, the email alerts and the connected phones: their shapes' rules and
+    // the store the settings pages read. `Assistant` draws them (Memory, Personalization, Notifications, Devices).
+    .module("AssistantKit", dependencies: ["Api"]),
+    .module("Assistant", dependencies: ["GemiesApp", "AssistantKit", "CatalogKit", "PreviewSession", "Api", "Session", "Settings", "Shell"]),
+    .tests("AssistantTests", dependencies: ["AssistantKit", "Api"]),
+    // `ConnectorsKit`: the connectors store and the accounts the person connected (their shapes' rules and the store); `Connectors` draws them.
+    .module("ConnectorsKit", dependencies: ["Api"]),
+    .module("Connectors", dependencies: ["ConnectorsKit", "PreviewSession", "Api", "Session", "Settings", "Shell"]),
+    .tests("ConnectorsTests", dependencies: ["ConnectorsKit", "Api"]),
     .module("BillingKit", dependencies: ["Api"]),
     .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),
     .tests("BillingTests", dependencies: ["BillingKit", "Api"]),
@@ -123,7 +132,7 @@ let package = Package(
     .tests("ApiTests", dependencies: ["Api"]),
     .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
     .tests("AliaTests", dependencies: ["WelcomeSuggestions", "Session"]),
-    .tests("ActivityTests", dependencies: ["ActivityKit", "Session"]),
+    .tests("ActivityTests", dependencies: ["ActivityKit", "Api", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Api", "Session"]),
   ]
 )

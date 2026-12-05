@@ -3,7 +3,6 @@
 // scripts/check-preview-absent.sh.
 
 import Api
-import ActivityKit
 import ChatKit
 import Settings
 
@@ -28,7 +27,12 @@ public func previewMine() -> [ApiAgent] { [] }
 public func previewMessages() -> [ChatMessage] { [] }
 public func previewGroupMessages() -> [ChatMessage] { [] }
 public func previewExchangeMessages() -> [ChatMessage] { [] }
-public func previewActivityRows() -> [ActivityRow] { [] }
+public func previewNotificationPage(_ type: String?) -> ApiNotificationPage { ApiNotificationPage(notifications: [], total: 0, unreadCount: 0) }
 public func previewSubscription() -> ApiSubscription? { none }
 public func previewCredits() -> ApiCredits? { none }
 public func previewReply(_ question: String) -> String { "" }
+public func previewMemory() -> ApiMemory { ApiMemory(settings: none, preferences: none) }
+public func previewEmailAlerts() -> ApiEmailAlerts { ApiEmailAlerts(alia: ApiEmailAlia(enabled: false), agents: none) }
+public func previewDevices() -> [ApiDevice] { [] }
+public func previewConnectorPage(_ query: String, _ category: String?) -> ApiConnectorPage { ApiConnectorPage(servers: [], total: 0, nextOffset: none, categories: none) }
+public func previewConnections() -> [ApiConnection] { [] }

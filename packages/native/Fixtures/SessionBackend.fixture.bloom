@@ -30,6 +30,21 @@ final class SessionBackend {
     return JSON.parse(response.text)
   }
 
+  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    let response = try await client().send(.put, path, json: body)
+    return JSON.parse(response.text)
+  }
+
+  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    let response = try await client().send(.patch, path, json: body)
+    return JSON.parse(response.text)
+  }
+
+  func remove(_ path: String) async throws -> JSONValue? {
+    let response = try await client().send(.delete, path)
+    return JSON.parse(response.text)
+  }
+
   func authorization() async -> String? { "Bearer FIXTURE" }
 
   func refresh() async -> Bool { false }

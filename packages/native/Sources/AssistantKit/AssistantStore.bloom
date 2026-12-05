@@ -1,0 +1,135 @@
+// What the assistant's settings pages show: the profile Alia answers by, the email alerts and the connected phones, each
+// with the state of its read, and the person's unsaved choices. One observable store like `BillingStore`; it only holds
+// and changes state, the screens read and write through the API.
+
+import Api
+
+/// What a page tells the person after a change they made.
+public enum AssistantNotice: String {
+  case saved
+  case saveFailed
+  case recallFailed
+  case alertFailed
+  case deviceFailed
+}
+
+@Observable
+public final class AssistantStore {
+  /// The app's one store.
+  public static let shared = AssistantStore()
+
+  public private(set) var memoryState: AssistantState = .loading
+  public private(set) var memory: ApiMemory? = none
+  /// The preferences as the person is editing them.
+  public private(set) var draft: PreferenceDraft = PreferenceDraft(
+    language: "",
+    tone: "",
+    length: "",
+  )
+  public private(set) var saving: Bool = false
+  /// The recall switch is being written.
+  public private(set) var updating: Bool = false
+
+  public private(set) var alertsState: AssistantState = .loading
+  public private(set) var alerts: ApiEmailAlerts? = none
+  public private(set) var alertsSaving: Bool = false
+
+  public private(set) var devicesState: AssistantState = .loading
+  public private(set) var devices: [ApiDevice] = []
+  public private(set) var disconnecting: Bool = false
+
+  public private(set) var notice: AssistantNotice? = none
+
+  public init() {}
+
+  public func say(_ next: AssistantNotice?) { notice = next }
+
+  // Memory and preferences.
+
+  public func showMemory(_ next: AssistantState) { memoryState = next }
+
+  /// The profile as it was read: the draft starts from it unless the person has already begun to change it.
+  public func loadMemory(_ read: ApiMemory) {
+    let pristine = !preferencesChanged(draft, memory)
+    memory = read
+    memoryState = .ready
+    if pristine { draft = preferenceDraft(read) }
+  }
+
+  public func edit(_ id: String, _ value: String) {
+    draft = draft.with(id, value)
+    notice = none
+  }
+
+  /// Drops what was edited and not saved.
+  public func cancelEdits() {
+    draft = preferenceDraft(memory)
+    notice = none
+  }
+
+  public func setSaving(_ on: Bool) { saving = on }
+
+  /// The preferences were saved: the answer is the profile now, and the draft is what it holds.
+  public func saved(_ answer: ApiMemory) {
+    memory = answer
+    draft = preferenceDraft(answer)
+    notice = .saved
+  }
+
+  public func setUpdating(_ on: Bool) { updating = on }
+
+  public func recallChanged(_ on: Bool) {
+    memory = settingRecall(memory, on)
+    notice = none
+  }
+
+  // Email alerts.
+
+  public func showAlerts(_ next: AssistantState) { alertsState = next }
+
+  public func loadAlerts(_ read: ApiEmailAlerts) {
+    alerts = read
+    alertsState = .ready
+  }
+
+  public func setAlertsSaving(_ on: Bool) { alertsSaving = on }
+
+  public func aliaAlertChanged(_ on: Bool) {
+    alerts = settingAliaAlert(alerts, on)
+    notice = none
+  }
+
+  // Connected phones.
+
+  public func showDevices(_ next: AssistantState) { devicesState = next }
+
+  public func loadDevices(_ read: [ApiDevice]) {
+    devices = read
+    devicesState = .ready
+  }
+
+  public func setDisconnecting(_ on: Bool) { disconnecting = on }
+
+  public func deviceGone(_ id: String) { devices = devices.filter { device in device.id != id } }
+
+  public func device(_ id: String) -> ApiDevice? {
+    for device in devices where device.id == id { return device }
+    return none
+  }
+
+  /// Back to nothing read: a new account (or the preview turned on or off) must not see the last one's.
+  public func reset() {
+    memoryState = .loading
+    memory = none
+    draft = PreferenceDraft(language: "", tone: "", length: "")
+    saving = false
+    updating = false
+    alertsState = .loading
+    alerts = none
+    alertsSaving = false
+    devicesState = .loading
+    devices = []
+    disconnecting = false
+    notice = none
+  }
+}

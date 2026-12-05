@@ -1,5 +1,4 @@
 # fixture file -> the source it replaces in the fixtures build (scripts/build-fixtures.sh). One pair a line.
-ActivitySource.fixture.bloom Sources/ActivityKit/ActivitySource.bloom
 CatalogSource.fixture.bloom Sources/CatalogKit/CatalogSource.bloom
 ChatSource.fixture.bloom Sources/ChatKit/ChatSource.bloom
 ApiBase.fixture.bloom Sources/Api/ApiBase.bloom

@@ -1,44 +1,53 @@
-import ActivityKit
+// Activity's strings, from the web app's own keys (`pages.notifications.*`), looked up outside the views.
 
 struct ActivityText {
   let title: String
   let tabAll: String
-  let tabMentions: String
-  let tabGemies: String
+  let tabChats: String
+  let tabTasks: String
   let today: String
-  let thisWeek: String
+  let week: String
+  let earlier: String
+  let search: String
   let emptyTitle: String
   let emptyMessage: String
+  let noResults: String
+  let emptyFilter: String
   let signedOutTitle: String
   let signedOutMessage: String
   let signedOutAction: String
-  let unread: String
+  let loadFailed: String
+  let actionFailed: String
+  let retry: String
+  let older: String
+  let markAllRead: String
   let dismiss: String
+  let settings: String
 }
 
 func activityText(_ locale: String) -> ActivityText {
   ActivityText(
-    title: String(localized: "activity.title", locale: locale),
-    tabAll: String(localized: "activity.tab.all", locale: locale),
-    tabMentions: String(localized: "activity.tab.mentions", locale: locale),
-    tabGemies: String(localized: "activity.tab.gemies", locale: locale),
-    today: String(localized: "activity.section.today", locale: locale),
-    thisWeek: String(localized: "activity.section.thisWeek", locale: locale),
-    emptyTitle: String(localized: "activity.empty.title", locale: locale),
-    emptyMessage: String(localized: "activity.empty.message", locale: locale),
-    signedOutTitle: String(localized: "activity.signedOut.title", locale: locale),
-    signedOutMessage: String(localized: "activity.signedOut.message", locale: locale),
-    signedOutAction: String(localized: "activity.signedOut.action", locale: locale),
-    unread: String(localized: "activity.unread", locale: locale),
-    dismiss: String(localized: "activity.dismiss", locale: locale),
+    title: String(localized: "notifications.title", locale: locale),
+    tabAll: String(localized: "common.all", locale: locale),
+    tabChats: String(localized: "pages.notifications.chats", locale: locale),
+    tabTasks: String(localized: "pages.notifications.tasks", locale: locale),
+    today: String(localized: "pages.notifications.today", locale: locale),
+    week: String(localized: "pages.notifications.week", locale: locale),
+    earlier: String(localized: "pages.notifications.earlier", locale: locale),
+    search: String(localized: "pages.notifications.search", locale: locale),
+    emptyTitle: String(localized: "pages.notifications.emptyTitle", locale: locale),
+    emptyMessage: String(localized: "pages.notifications.emptyDescription", locale: locale),
+    noResults: String(localized: "common.noResults", locale: locale),
+    emptyFilter: String(localized: "pages.notifications.emptyFilter", locale: locale),
+    signedOutTitle: String(localized: "pages.notifications.signInTitle", locale: locale),
+    signedOutMessage: String(localized: "pages.notifications.signInTitle", locale: locale),
+    signedOutAction: String(localized: "pages.notifications.signIn", locale: locale),
+    loadFailed: String(localized: "pages.notifications.loadFailed", locale: locale),
+    actionFailed: String(localized: "pages.notifications.actionFailed", locale: locale),
+    retry: String(localized: "pages.notifications.retry", locale: locale),
+    older: String(localized: "pages.notifications.older", locale: locale),
+    markAllRead: String(localized: "pages.notifications.markAllRead", locale: locale),
+    dismiss: String(localized: "pages.notifications.dismissItem", locale: locale),
+    settings: String(localized: "notifications.subtitle", locale: locale),
   )
-}
-
-/// The filter tabs, with their labels in the reader's language.
-func activityTabs(_ text: ActivityText) -> [ActivityTab] {
-  [
-    ActivityTab(id: "all", label: text.tabAll),
-    ActivityTab(id: "mentions", label: text.tabMentions),
-    ActivityTab(id: "gemies", label: text.tabGemies),
-  ]
 }

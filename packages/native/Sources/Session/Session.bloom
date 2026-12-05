@@ -148,6 +148,24 @@ public final class Session {
     try await backend.post(path, body)
   }
 
+  /// A write that replaces (`PUT path` with a JSON body): the answer's body, or none.
+  public func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    try await backend.put(path, body)
+  }
+
+  /// `PATCH path`: the answer's body, or none.
+  public func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    try await backend.patch(path, body)
+  }
+
+  /// `DELETE path`: the answer's body, or none (the API answers `204`).
+  public func remove(_ path: String) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    try await backend.remove(path)
+  }
+
   /// The bearer a request carries now (the session refreshes it when it is due), or none with no session.
   public func authorization() async -> String? {
     if PreviewState.shared.active { return none }
@@ -158,7 +176,15 @@ public final class Session {
   public func refresh() async -> Bool { await backend.refresh() }
 
   /// The API's calls that need the person, over `fetch` and `post`.
-  public func api() -> AuthedAPI { AuthedAPI(fetch: sessionFetch, write: sessionPost) }
+  public func api() -> AuthedAPI {
+    AuthedAPI(
+      fetch: sessionFetch,
+      write: sessionPost,
+      put: sessionPut,
+      patch: sessionPatch,
+      remove: sessionDelete,
+    )
+  }
 
   func settle(_ user: String?) async {
     if let id = user {
@@ -189,4 +215,16 @@ func sessionFetch(_ path: String, _ query: [String: String]) async throws -> JSO
 
 func sessionPost(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
   try await Session.shared.post(path, body)
+}
+
+func sessionPut(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+  try await Session.shared.put(path, body)
+}
+
+func sessionDelete(_ path: String) async throws -> JSONValue? {
+  try await Session.shared.remove(path)
+}
+
+func sessionPatch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+  try await Session.shared.patch(path, body)
 }

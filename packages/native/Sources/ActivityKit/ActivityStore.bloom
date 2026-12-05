@@ -1,52 +1,103 @@
+// What Activity shows: the notifications of the chosen filter, how many are unread, where the next page starts, the search
+// text and the state of the read. One observable store; it holds and changes state, the screen reads and writes through
+// the API. The filter is the API's own (`type`), so changing it reads again from the first page.
+
+import Api
+
 @Observable
 public final class ActivityStore {
   /// The app's one store.
   public static let shared = ActivityStore()
 
-  public private(set) var state: ActivityState = initialActivityState()
-  public private(set) var rows: [ActivityRow] = initialActivityRows()
-  public private(set) var tab: String = "all"
+  public private(set) var state: ActivityState = .signedOut
+  public private(set) var filter: String = "all"
+  public private(set) var items: [ApiNotification] = []
+  /// Unread notifications of the account (the API counts all of them whatever the filter).
+  public private(set) var unread: Int = 0
+  /// Where the next page starts, or none at the end.
+  public private(set) var next: Int? = none
+  /// `idle`, `loading`, `more` (a button for older ones) or `retry`: what lies under the last row.
+  public private(set) var paging: String = "idle"
+  public private(set) var query: String = ""
+  public private(set) var refreshing: Bool = false
+  /// The last action (read, dismiss) failed.
+  public private(set) var actionFailed: Bool = false
 
-  public func setTab(_ id: String) { tab = id }
+  public init() {}
 
   public func show(_ next: ActivityState) { state = next }
 
-  /// Rows to show (the preview's example ones); none is the empty state.
-  public func load(_ loaded: [ActivityRow]) {
-    rows = loaded
-    state = loaded.count == 0 ? .empty : .ready
+  public func setQuery(_ text: String) { query = text }
+
+  /// A new filter: the list starts over.
+  public func choose(_ id: String) {
+    filter = id
+    items = []
+    next = none
+    paging = "idle"
+    state = .loading
   }
 
-  /// A row read: its unread dot goes.
+  public func setRefreshing(_ on: Bool) { refreshing = on }
+
+  public func setPaging(_ value: String) { paging = value }
+
+  public func failAction(_ on: Bool) { actionFailed = on }
+
+  /// A page of the API: the first one replaces the list, a later one is merged after it.
+  public func load(_ page: ApiNotificationPage, offset: Int) {
+    let fresh = visible(page.notifications)
+    items = offset == 0 ? fresh : mergeNotifications(items, fresh)
+    unread = page.unreadCount ?? unread
+    next = nextOffset(offset: offset, received: page.notifications.count, total: page.total ?? 0)
+    paging = next == none ? "idle" : "more"
+    state = .ready
+  }
+
+  /// A row read: its dot goes and the count with it.
   public func markRead(_ id: String) {
-    var next: [ActivityRow] = []
-    for row in rows {
-      var item = row
-      if item.id == id { item.unread = false }
-      next.append(item)
+    var changed = false
+    var out: [ApiNotification] = []
+    for item in items {
+      if item.id == id && item.status != "read" {
+        changed = true
+        out.append(item.with(status: "read"))
+      } else {
+        out.append(item)
+      }
     }
-    rows = next
+    items = out
+    if changed && unread > 0 { unread = unread - 1 }
   }
 
-  /// A row dismissed (a header with nothing under it goes too).
+  public func markAllRead() {
+    var out: [ApiNotification] = []
+    for item in items { out.append(item.with(status: "read")) }
+    items = out
+    unread = 0
+  }
+
+  /// A row dismissed: it leaves the list, and the count when it was unread.
   public func dismiss(_ id: String) {
-    var next: [ActivityRow] = []
-    for row in rows { if row.id != id { next.append(row) } }
-    var kept: [ActivityRow] = []
-    var index = 0
-    for row in next {
-      var holds = row.header == none
-      if row.header != none && index + 1 < next.count { holds = next[index + 1].header == none }
-      if holds { kept.append(row) }
-      index = index + 1
+    var out: [ApiNotification] = []
+    for item in items {
+      if item.id == id {
+        if item.status != "read" && unread > 0 { unread = unread - 1 }
+      } else {
+        out.append(item)
+      }
     }
-    rows = kept
-    if kept.count == 0 { state = .empty }
+    items = out
   }
 
-  /// Back to nobody signed in.
+  /// Back to nobody signed in (or to another account's start).
   public func clear() {
-    rows = []
+    items = []
+    unread = 0
+    next = none
+    paging = "idle"
+    filter = "all"
+    query = ""
     state = .signedOut
   }
 }

@@ -1,0 +1,381 @@
+// Connectors: the store (`/connectors`: every provider's MCP server the person can connect, searched and sorted into
+// categories by the API) and what the person connected (Settings → Connected: each account with its state, which gemies
+// may use it, and the way to disconnect it). Both read `GET /mcp/registry` and `GET /mcp/installed`, which need a session;
+// with the preview on they read example data. Signing in at a provider is the web page's: «Connect» opens it.
+// Nothing is invented: when a read fails the page says so and offers «Retry».
+
+import Api
+import ConnectorsKit
+import PreviewSession
+import Session
+import Settings
+import Shell
+
+let CONNECTORS_COLUMN = 640.0
+let CONNECTORS_URL = "https://gemies.ai/connectors"
+
+/// A page of the store for the search and category in the store: the first replaces the entries, a later one is added.
+func loadStore(_ offset: Int) async {
+  let store = ConnectorsStore.shared
+  if PreviewState.shared.active {
+    store.loadStore(previewConnectorPage(store.query, store.category), offset: 0)
+    return
+  }
+  if !Session.shared.signedIn { return }
+  if offset == 0 && store.entries.isEmpty { store.showStore(.loading) }
+  do {
+    store
+    .loadStore(
+      try await Session.shared
+        .api()
+        .connectorStore(
+          query: store.query,
+          category: store.category,
+          offset: offset,
+          limit: CONNECTOR_PAGE_SIZE,
+        ),
+      offset: offset,
+    )
+  } catch {
+    store.setPaging(false)
+    if store.entries.isEmpty { store.showStore(.failed) }
+  }
+}
+
+/// `GET /mcp/installed` into the store.
+func loadConnected() async {
+  let store = ConnectorsStore.shared
+  if PreviewState.shared.active {
+    store.loadConnected(previewConnections())
+    return
+  }
+  if !Session.shared.signedIn { return }
+  if store.connections.isEmpty { store.showConnected(.loading) }
+  do { store.loadConnected(try await Session.shared.api().connections().servers) } catch {
+    if store.connections.isEmpty { store.showConnected(.failed) }
+  }
+}
+
+/// Rows of a list that is on its way: a mark, two lines, never a spinner.
+struct ConnectorsSkeleton: View {
+  var body: some View {
+    VStack(spacing: .none) {
+      for i in [0, 1, 2, 3, 4] {
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("circle").frame(width: "3xl", height: "3xl")
+          SkeletonGroup(
+            Skeleton("text").frame(width: "xl"),
+            Skeleton("text").frame(width: i % 2 == 0 ? "2xl" : "xl"),
+          )
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+      }
+    }
+    .label("Loading")
+  }
+}
+
+/// A provider's mark: its logo from the API's origin, else its initial.
+struct ConnectorMark: View {
+  let logo: String?
+  let name: String
+
+  var body: some View {
+    Avatar(
+      logo.flatMap {
+        path in
+        "\(GEMIES_API_URL)\(path.hasPrefix("/") ? String(path.dropFirst()) : path)"
+      } ??
+        "",
+      { name: name },
+    )
+    .frame(width: "3xl", height: "3xl")
+    .corner(.md)
+  }
+}
+
+/// One connector of the store.
+struct ConnectorRow: View {
+  let entry: ApiConnectorEntry
+  let connected: Int
+  let text: ConnectorsText
+  let locale: String
+  let onConnect: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      ConnectorMark(logo: entry.logoUrl, name: entry.name)
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(entry.name).font(.md).weight(.bold).lineLimit(1)
+          if let trust = entry.trust { Badge(trustName(trust, locale)) }
+        }
+        Text(entry.description ?? "").font(.sm).foregroundStyle(.muted).lineLimit(3)
+        if let tools = entry.toolCount {
+          Text(toolsText(tools, text)).font(.xs).foregroundStyle(.muted)
+        }
+      }
+      .grow()
+      Button(connected > 0 ? text.connectAnother : text.connect)
+      .size(.sm)
+      .style(.outline)
+      .tint(.neutral)
+      .onPress { onConnect() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// The connectors store (`/connectors`).
+public struct ConnectorsScreen: View {
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = ConnectorsStore.shared
+
+  func more() {
+    if let at = store.next {
+      if !store.paging {
+        store.setPaging(true)
+        Task { await loadStore(at) }
+      }
+    }
+  }
+
+  func open() { if let url = URL(string: CONNECTORS_URL) { openURL(url) } }
+
+  func chips(_ text: ConnectorsText) -> some View {
+    ScrollArea {
+      HStack(spacing: .sm) {
+        Chip(text.all)
+        .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
+        for entry in storeCategories(store.categories) {
+          Chip(categoryName(entry.id, prefs.locale))
+          .toggle(
+            Binding(get: store.category == entry.id, set: { _ in store.setCategory(entry.id) }),
+          )
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+  }
+
+  public var body: some View {
+    let text = connectorsText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .md) {
+          if !session.signedIn {
+            EmptyState(text.storeTitle)
+            .icon(.lock)
+            .description(text.signedOut)
+            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+          } else {
+            Text(text.storeDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+            if store.storeState == .ready || !store.categories.isEmpty { chips(text) }
+            if store.storeState == .loading {
+              ConnectorsSkeleton()
+            } else if store.storeState == .failed {
+              EmptyState(text.loadFailed)
+              .icon(.alert)
+              .action(Button(text.retry).onPress { Task { await loadStore(0) } })
+            } else if store.entries.isEmpty {
+              EmptyState(
+                store.query.trimmed().isEmpty ? text.empty : text.noResults.replacingOccurrences(
+                  of: "%{query}",
+                  with: store.query.trimmed(),
+                ),
+              )
+              .icon(.search)
+            } else {
+              for entry in store.entries {
+                ConnectorRow(
+                  entry: entry,
+                  connected: connectedCount(entry.id, store.connections),
+                  text: text,
+                  locale: prefs.locale,
+                  onConnect: { open() },
+                )
+              }
+              if store.next != none {
+                Button(
+                  (store.total - store.entries.count ==
+                    1 ? text.moreOne : text.moreOther).replacingOccurrences(
+                    of: "%{count}",
+                    with: "\(store.total - store.entries.count)",
+                  ),
+                )
+                .style(.plain)
+                .tint(.neutral)
+                .loading(store.paging)
+                .onPress { more() }
+              }
+            }
+          }
+        }
+        .frame(maxWidth: CONNECTORS_COLUMN)
+        .padding(.top, .lg)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(text.storeTitle).search(
+        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+          .collapsible()
+          .size(.lg)
+          .placeholder(text.search),
+      ),
+    )
+    .backLabel(text.back)
+    .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
+      try? await sleep(for: .milliseconds(300))
+      await loadStore(0)
+      await loadConnected()
+    }
+  }
+}
+
+/// One connected account: its mark, name and account, its state, which gemies use it and the way to disconnect it.
+struct ConnectionRow: View {
+  let connection: ApiConnection
+  let text: ConnectorsText
+  let locale: String
+  let busy: Bool
+  let onDisconnect: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .md) {
+        ConnectorMark(logo: connection.logoUrl, name: connection.displayName)
+        VStack(alignment: .leading, spacing: .xs) {
+          HStack(alignment: .center, spacing: .sm) {
+            Text(connection.displayName).font(.md).weight(.bold).lineLimit(1)
+            Badge(statusName(connection.status, locale))
+            .tint(connection.status == "running" ? .success : .warning)
+          }
+          if let line = accountLine(connection) { Text(line).font(.sm).foregroundStyle(.muted) }
+        }
+        .grow()
+      }
+      let users = usedByNames(connection.usedBy)
+      if !users.isEmpty {
+        Text(text.usedBy.replacingOccurrences(of: "%{names}", with: users))
+        .font(.sm)
+        .foregroundStyle(.muted)
+      }
+      if connection.status != "running", let why = connection.statusMessage {
+        Text(why).font(.sm).foregroundStyle(.muted)
+      }
+      Button(text.disconnect)
+      .size(.sm)
+      .style(.outline)
+      .tint(.danger)
+      .disabled(busy)
+      .onPress { onDisconnect() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// Settings → Connected: the accounts the person connected.
+public struct ConnectedPage: View {
+  let onBrowse: () -> Void
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = ConnectorsStore.shared
+
+  func disconnect(_ connection: ApiConnection, _ text: ConnectorsText) {
+    if store.disconnecting { return }
+    Task {
+      let ok = await confirm(
+        title: text.disconnectTitle.replacingOccurrences(
+          of: "%{name}",
+          with: connection.displayName,
+        ),
+        message: text.disconnectDescription.replacingOccurrences(
+          of: "%{name}",
+          with: connection.displayName,
+        ),
+        confirmLabel: text.disconnect,
+        cancelLabel: text.cancel,
+        destructive: true,
+      )
+      if ok {
+        store.setDisconnecting(true)
+        store.failDisconnect(false)
+        var gone = true
+        if !PreviewState.shared.active {
+          do { try await session.api().disconnectConnector(connection.id) } catch { gone = false }
+        }
+        if gone { store.connectionGone(connection.id) } else { store.failDisconnect(true) }
+        store.setDisconnecting(false)
+      }
+    }
+  }
+
+  public var body: some View {
+    let text = connectorsText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .md) {
+          if !session.signedIn {
+            EmptyState(text.connectedTitle)
+            .icon(.lock)
+            .description(text.signedOut)
+            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+          } else if store.connectedState == .loading {
+            ConnectorsSkeleton()
+          } else if store.connectedState == .failed {
+            EmptyState(text.connectedLoadFailed)
+            .icon(.alert)
+            .action(Button(text.retry).onPress { Task { await loadConnected() } })
+          } else if store.connections.isEmpty {
+            EmptyState(text.connectedEmptyTitle)
+            .icon(.link)
+            .description(text.connectedEmptyDescription)
+            .action(Button(text.browse).onPress { onBrowse() })
+          } else {
+            Text(text.connectedDescription)
+            .font(.sm)
+            .foregroundStyle(.muted)
+            .padding(.horizontal, .md)
+            for connection in store.connections {
+              ConnectionRow(
+                connection: connection,
+                text: text,
+                locale: prefs.locale,
+                busy: store.disconnecting,
+                onDisconnect: { disconnect(connection, text) },
+              )
+            }
+            if store.disconnectFailed {
+              Text(text.disconnectFailed)
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .padding(.horizontal, .md)
+            }
+            Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
+          }
+        }
+        .frame(maxWidth: CONNECTORS_COLUMN)
+        .padding(.top, .lg)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .title(text.connectedTitle)
+    .backLabel(text.back)
+    .task(id: session.accountId ?? "") { await loadConnected() }
+  }
+}

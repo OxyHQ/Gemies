@@ -1,0 +1,137 @@
+// TEMPORARY, EXAMPLE DATA: what the assistant's settings pages show with the preview on. Invented, like the rest of this
+// module's data (PreviewData.bloom says how it is removed); the shapes are the API's, so the pages read them as they read it.
+
+import Api
+
+/// Alia's profile for the example person: Spanish, the brief personality, short answers, recall switched on.
+public func previewMemory() -> ApiMemory {
+  let text = "{\"settings\":{\"autoSaveEnabled\":true,\"recallEnabled\":true},\"preferences\":{\"language\":\"es-ES\",\"tone\":\"brief\",\"responseLength\":\"short\"}}"
+  do { return try JSON.decode(ApiMemory.self, from: text) } catch { fatal("example") }
+}
+
+/// Alia tells the example person about important mail; one of their gemies does not.
+public func previewEmailAlerts() -> ApiEmailAlerts {
+  let text = "{\"alia\":{\"enabled\":true},\"agents\":[{\"agentId\":\"p1\",\"name\":\"Craft\",\"handle\":\"craft\",\"color\":null,\"enabled\":false}]}"
+  do { return try JSON.decode(ApiEmailAlerts.self, from: text) } catch { fatal("example") }
+}
+
+/// Two phones the example person connected.
+public func previewDevices() -> [ApiDevice] {
+  let text = "{\"devices\":[{\"id\":\"pd1\",\"name\":\"Ana's Pixel\",\"model\":\"Pixel 10 Pro\",\"os\":\"Android 16\",\"agentIds\":[\"p1\",\"p2\"],\"capabilities\":[\"contacts\",\"location\",\"calendar\"],\"lastSeenAt\":\"2026-12-05T08:12:00.000Z\",\"createdAt\":\"2026-11-20T10:00:00.000Z\"},{\"id\":\"pd2\",\"name\":\"Old tablet\",\"model\":\"Galaxy Tab S9\",\"os\":\"Android 15\",\"agentIds\":[],\"capabilities\":[\"messages\"],\"lastSeenAt\":\"2026-11-28T19:40:00.000Z\",\"createdAt\":\"2026-11-02T18:00:00.000Z\"}]}"
+  do { return try JSON.decode(ApiDeviceList.self, from: text).devices } catch { fatal("example") }
+}
+
+func exampleNotification(
+  _ id: String,
+  _ type: String,
+  _ title: String,
+  _ body: String,
+  _ ago: Double,
+  _ status: String,
+  _ data: String,
+) -> ApiNotification {
+  let at = Date.now.addingTimeInterval(0.0 - ago).iso8601
+  let text = "{\"id\":\"\(id)\",\"type\":\"\(type)\",\"title\":\"\(title)\",\"body\":\"\(body)\",\"status\":\"\(status)\",\"priority\":\"normal\",\"data\":\(data),\"createdAt\":\"\(at)\"}"
+  do { return try JSON.decode(ApiNotification.self, from: text) } catch { fatal("example") }
+}
+
+/// Activity for the example person: a few replies and finished tasks over three days, two unread, one that opens a settings page.
+public func previewNotifications() -> [ApiNotification] {
+  [
+    exampleNotification(
+      "pn1",
+      "chat_response_ready",
+      "Muse replied",
+      "I drafted the announcement; take a look when you can.",
+      660.0,
+      "sent",
+      "{\"conversationId\":\"preview-conversation\"}",
+    ),
+    exampleNotification(
+      "pn2",
+      "agent_task_complete",
+      "Craft finished a task",
+      "Release notes draft is ready for review.",
+      2520.0,
+      "sent",
+      "{\"agentId\":\"p1\"}",
+    ),
+    exampleNotification(
+      "pn3",
+      "chat_response_ready",
+      "Sophos replied",
+      "Three sources agree; the fourth is older.",
+      10800.0,
+      "read",
+      "{\"conversationId\":\"preview-conversation\"}",
+    ),
+    exampleNotification(
+      "pn4",
+      "reminder",
+      "Turn on email alerts",
+      "Alia can tell you about important mail.",
+      172800.0,
+      "read",
+      "{\"path\":\"/settings/proactive\"}",
+    ),
+    exampleNotification(
+      "pn5",
+      "agent_task_complete",
+      "Alia completed a task",
+      "Summarised the inbox: 12 messages, 2 need you.",
+      345600.0,
+      "read",
+      "{}",
+    ),
+    exampleNotification(
+      "pn6",
+      "chat_response_ready",
+      "Clippo replied",
+      "Done: the reminders are set.",
+      1296000.0,
+      "read",
+      "{}",
+    ),
+  ]
+}
+
+/// The page of `previewNotifications` a filter asks for (`type` none is all of them); the unread count is of all.
+public func previewNotificationPage(_ type: String?) -> ApiNotificationPage {
+  let all = previewNotifications()
+  var unread = 0
+  var shown: [ApiNotification] = []
+  for item in all {
+    if item.status != "read" { unread = unread + 1 }
+    if type == none || item.type == type { shown.append(item) }
+  }
+  return ApiNotificationPage(notifications: shown, total: shown.count, unreadCount: unread)
+}
+
+/// A page of the connectors store for the example person: a few providers, filtered by the search and the category as the API would.
+public func previewConnectorPage(_ query: String, _ category: String?) -> ApiConnectorPage {
+  let text = "{\"servers\":[{\"id\":\"notion\",\"name\":\"Notion\",\"description\":\"Read and write the pages and databases of your workspace.\",\"category\":\"productivity\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":14,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"linear\",\"name\":\"Linear\",\"description\":\"Issues, projects and cycles.\",\"category\":\"development\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":9,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"slack\",\"name\":\"Slack\",\"description\":\"Search and post in your channels.\",\"category\":\"communication\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":7,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"weather\",\"name\":\"Open Weather\",\"description\":\"Forecasts for any city, from a community server.\",\"category\":\"data\",\"featured\":false,\"trust\":\"community\",\"source\":\"mcp_registry\",\"signIn\":\"none\",\"toolCount\":3,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"figma\",\"name\":\"Figma\",\"description\":\"Read frames and components from your files.\",\"category\":\"design\",\"featured\":false,\"trust\":\"verified\",\"source\":\"mcp_registry\",\"signIn\":\"oauth\",\"toolCount\":null,\"docsUrl\":null,\"logoUrl\":null}],\"total\":5,\"nextOffset\":null,\"categories\":[{\"id\":\"productivity\",\"count\":1},{\"id\":\"development\",\"count\":1},{\"id\":\"communication\",\"count\":1},{\"id\":\"data\",\"count\":1},{\"id\":\"design\",\"count\":1}]}"
+  do {
+    let page = try JSON.decode(ApiConnectorPage.self, from: text)
+    let needle = query.trimmed().lowercased()
+    var shown: [ApiConnectorEntry] = []
+    for entry in page.servers {
+      if category != none && entry.category != category { continue }
+      if !needle.isEmpty && !entry.name.lowercased().contains(needle) { continue }
+      shown.append(entry)
+    }
+    return ApiConnectorPage(
+      servers: shown,
+      total: shown.count,
+      nextOffset: none,
+      categories: page.categories,
+    )
+  } catch { fatal("example") }
+}
+
+/// The accounts the example person connected: one working, one that needs reconnecting.
+public func previewConnections() -> [ApiConnection] {
+  let text = "{\"servers\":[{\"id\":\"pc1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"description\":null,\"accountLabel\":\"Work\",\"source\":\"registry\",\"registryId\":\"notion\",\"status\":\"running\",\"statusMessage\":null,\"tools\":[{\"name\":\"search\",\"description\":null},{\"name\":\"fetch\",\"description\":null}],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"},{\"id\":\"p1\",\"name\":\"Craft\"}]},{\"id\":\"pc2\",\"name\":\"linear\",\"displayName\":\"Linear\",\"description\":null,\"accountLabel\":null,\"source\":\"registry\",\"registryId\":\"linear\",\"status\":\"error\",\"statusMessage\":\"The sign-in expired\",\"tools\":[],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"}]}]}"
+  do { return try JSON.decode(ApiConnectionList.self, from: text).servers } catch {
+    fatal("example")
+  }
+}

@@ -202,7 +202,24 @@ public struct ApiNotification: Codable, Equatable, Identifiable {
   public let status: String?
   public let priority: String?
   public let conversationId: String?
+  /// What the notice carries for its tap: `path` (a page of the app), `agentId`, `agentHandle`, `conversationId`.
+  public let data: JSONValue?
   public let createdAt: String?
+
+  /// The same notification with another status (`read`).
+  public func with(status next: String) -> ApiNotification {
+    ApiNotification(
+      id: id,
+      type: type,
+      title: title,
+      body: body,
+      status: next,
+      priority: priority,
+      conversationId: conversationId,
+      data: data,
+      createdAt: createdAt,
+    )
+  }
 }
 
 public struct ApiNotificationPage: Codable, Equatable {
@@ -260,4 +277,123 @@ public struct ApiCredits: Codable, Equatable {
   public let freeLimit: Double?
   public let paidCredits: Double?
   public let dailyRefresh: Double?
+}
+
+/// What Alia answers by (`GET /memory`, and the answer of `PUT /memory/preferences`): the preferences the person
+/// chose and the memory switches. A preference the person never set is left out by the API.
+public struct ApiMemoryPreferences: Codable, Equatable {
+  public let language: String?
+  public let tone: String?
+  public let responseLength: String?
+}
+
+public struct ApiMemorySettings: Codable, Equatable {
+  public let autoSaveEnabled: Bool?
+  /// "Use in AI responses"; on when the API says nothing.
+  public let recallEnabled: Bool?
+}
+
+public struct ApiMemory: Codable, Equatable {
+  public let settings: ApiMemorySettings?
+  public let preferences: ApiMemoryPreferences?
+}
+
+/// One of the person's own gemies in `GET /notifications/email-alerts`, and whether it tells them about important mail.
+public struct ApiEmailAgent: Codable, Equatable {
+  public let agentId: String
+  public let name: String?
+  public let handle: String?
+  public let color: String?
+  public let enabled: Bool
+}
+
+public struct ApiEmailAlia: Codable, Equatable {
+  public let enabled: Bool
+}
+
+/// `GET /notifications/email-alerts`: Alia about the person's Inbox, each gemie about its own mailbox.
+public struct ApiEmailAlerts: Codable, Equatable {
+  public let alia: ApiEmailAlia
+  public let agents: [ApiEmailAgent]?
+}
+
+/// A phone the person connected (`GET /devices`). What each gemie may do on it (`agentIds`, `capabilities`) is
+/// changed only from that phone, with its own key.
+public struct ApiDevice: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let model: String
+  public let os: String
+  public let agentIds: [String]?
+  public let capabilities: [String]?
+  public let lastSeenAt: String?
+  public let createdAt: String?
+}
+
+public struct ApiDeviceList: Codable, Equatable {
+  public let devices: [ApiDevice]
+}
+
+/// A connector of the store (`GET /mcp/registry`): a remote MCP server this deployment can connect.
+public struct ApiConnectorEntry: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let description: String?
+  public let category: String?
+  public let featured: Bool?
+  /// `official`, `verified` or `community`.
+  public let trust: String?
+  public let source: String?
+  /// `oauth` opens the provider's sign-in; `none` connects at once.
+  public let signIn: String?
+  public let toolCount: Int?
+  public let docsUrl: String?
+  /// A path on the API's origin (`/mcp/logos/<id>`); none draws a monogram.
+  public let logoUrl: String?
+}
+
+public struct ApiConnectorCategory: Codable, Equatable {
+  public let id: String
+  public let count: Int
+}
+
+/// One page of the store, and each category's count under the same search.
+public struct ApiConnectorPage: Codable, Equatable {
+  public let servers: [ApiConnectorEntry]
+  public let total: Int?
+  public let nextOffset: Int?
+  public let categories: [ApiConnectorCategory]?
+}
+
+public struct ApiConnectionTool: Codable, Equatable {
+  public let name: String
+  public let description: String?
+}
+
+public struct ApiConnectionUser: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// One account the person connected (`GET /mcp/installed`).
+public struct ApiConnection: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let displayName: String
+  public let description: String?
+  /// Which account of the provider (`ana@acme.com`, "Work"), when the person named it.
+  public let accountLabel: String?
+  public let source: String?
+  public let registryId: String?
+  /// `running` is connected; `error` needs reconnecting; `installed` never finished connecting.
+  public let status: String
+  public let statusMessage: String?
+  public let tools: [ApiConnectionTool]?
+  public let logoUrl: String?
+  /// The person's gemies that may use it: Alia every one, the others as granted.
+  public let usedBy: [ApiConnectionUser]?
+}
+
+public struct ApiConnectionList: Codable, Equatable {
+  public let servers: [ApiConnection]
 }

@@ -190,6 +190,7 @@ public struct SkillsScreen: View {
         .search(
           Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
             .collapsible()
+            .size(.lg)
             .placeholder(text.search),
         )
         .toolbar(

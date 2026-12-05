@@ -1,57 +1,193 @@
+// Activity, the third tab: the person's notifications (`GET /notifications`), drawn by the app's own `NotificationsFeed`
+// (packages/app/bloom, the same view the web app's Activity uses) with what the API says: the filters Chats and Tasks as the
+// API's `type`, pages of 30 as the list ends, pull to refresh, search over what is loaded, mark one read when opened,
+// dismiss one, mark all read. Without a session it says so; while it reads, a skeleton; if it cannot, one line and «Retry».
+// With the preview on it reads example notifications and nothing leaves the device.
+
 import ActivityKit
+import Api
 import Notifications
 import PreviewSession
 import Session
 import Settings
 import Shell
 
-/// The rows of the preview's example person (PreviewSession) while it is on, and nobody's when it goes off. The real
-/// notifications are not read yet (docs/native-migration.md, slice 6).
-func syncActivity() {
+let ACTIVITY_PAGE = 30
+
+/// One page of the chosen filter into the store: the first replaces the list, a later one is added after it.
+func loadActivity(_ offset: Int) async {
   let store = ActivityStore.shared
   if PreviewState.shared.active {
-    store.load(previewActivityRows())
-  } else if store.state == .ready && !ACTIVITY_FIXTURES {
+    store.load(previewNotificationPage(filterType(store.filter)), offset: 0)
+    return
+  }
+  if !Session.shared.signedIn { return }
+  do {
+    let page = try await Session.shared
+      .api()
+      .notifications(limit: ACTIVITY_PAGE, offset: offset, type: filterType(store.filter))
+    store.load(page, offset: offset)
+  } catch {
+    if offset > 0 { store.setPaging("retry") } else if store.items.isEmpty { store.show(.failed) }
+  }
+}
+
+/// The first read for whoever is signed in now (and nothing for nobody).
+func startActivity() async {
+  let store = ActivityStore.shared
+  if Session.shared.signedIn {
+    if store.state == .signedOut { store.choose(store.filter) }
+    await loadActivity(0)
+  } else {
     store.clear()
   }
 }
 
-/// Activity, the third tab: what happened to you and your gemies, drawn by the app's own `NotificationsFeed` (packages/app/bloom,
-/// Mention's Activity). Without a session it says so.
+/// The two actions of the toolbar: mark everything read (offered only with something unread) and the notification settings.
+struct ActivityActions: View {
+  let unread: Int
+  let markLabel: String
+  let settingsLabel: String
+  let onMarkAll: () -> Void
+  let onSettings: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      if unread > 0 {
+        Button(Icon(.check))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(markLabel)
+        .onPress { onMarkAll() }
+      }
+      Button(Icon(.settings))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(settingsLabel)
+      .onPress { onSettings() }
+    }
+  }
+}
+
 public struct ActivityScreen: View {
+  let onNavigate: (NotificationTarget) -> Void
   private let prefs = Preferences.shared
   private let store = ActivityStore.shared
   private let session = Session.shared
 
   func signIn() { Task { await Session.shared.signIn() } }
 
+  func choose(_ id: String) {
+    store.choose(id)
+    Task { await loadActivity(0) }
+  }
+
+  func refresh() {
+    store.setRefreshing(true)
+    Task {
+      await loadActivity(0)
+      store.setRefreshing(false)
+    }
+  }
+
+  func more() {
+    if let at = store.next {
+      if store.paging != "loading" {
+        store.setPaging("loading")
+        Task { await loadActivity(at) }
+      }
+    }
+  }
+
+  func failed(_ words: ActivityText) { Task { await alert(title: words.actionFailed) } }
+
+  func open(_ id: String, _ words: ActivityText) {
+    var picked: ApiNotification? = none
+    for item in store.items { if item.id == id { picked = item } }
+    guard let item = picked else { return }
+    if item.status != "read" {
+      store.markRead(id)
+      Task { do { try await session.api().markNotificationRead(id) } catch { failed(words) } }
+    }
+    if let target = notificationTarget(item) { onNavigate(target) }
+  }
+
+  func dismissRow(_ id: String, _ words: ActivityText) {
+    store.dismiss(id)
+    Task { do { try await session.api().dismissNotification(id) } catch { failed(words) } }
+  }
+
+  func markAll(_ words: ActivityText) {
+    store.markAllRead()
+    Task { do { try await session.api().markAllNotificationsRead() } catch { failed(words) } }
+  }
+
   public var body: some View {
     let text = activityText(prefs.locale)
     ActivityBody(
       text: text,
       state: store.state,
-      tab: store.tab,
-      rows: store.rows,
+      filter: store.filter,
+      items: store.items,
+      unread: store.unread,
+      query: store.query,
+      paging: store.paging,
+      refreshing: store.refreshing,
       signedOut: session.isSignedOut,
       resolving: session.resolving,
       hint: signInHint(prefs.locale, text.signedOutMessage),
       onSignIn: { signIn() },
+      onTab: { id in choose(id) },
+      onOpen: { id in open(id, text) },
+      onDismiss: { id in dismissRow(id, text) },
+      onRefresh: { refresh() },
+      onMore: { more() },
+      onRetry: { Task { await startActivity() } },
     )
-    .topToolbar(TopToolbar(text.title).toolbarLeading(MenuButton()))
-    .task(id: session.signedIn) { syncActivity() }
+    .topToolbar(
+      TopToolbar(text.title)
+        .toolbarLeading(MenuButton())
+        .search(
+          Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+            .collapsible()
+            .size(.lg)
+            .placeholder(text.search),
+        )
+        .toolbar(
+          ActivityActions(
+            unread: store.unread,
+            markLabel: text.markAllRead,
+            settingsLabel: text.settings,
+            onMarkAll: { markAll(text) },
+            onSettings: { onNavigate(NotificationTarget(kind: "settings", id: "proactive")) },
+          ),
+        ),
+    )
+    .task(id: session.accountId ?? "") { await startActivity() }
   }
 }
 
 struct ActivityBody: View {
   let text: ActivityText
   let state: ActivityState
-  let tab: String
-  let rows: [ActivityRow]
+  let filter: String
+  let items: [ApiNotification]
+  let unread: Int
+  let query: String
+  let paging: String
+  let refreshing: Bool
   let signedOut: Bool
   let resolving: Bool
   let hint: String
   let onSignIn: () -> Void
-  private let store = ActivityStore.shared
+  let onTab: (String) -> Void
+  let onOpen: (String) -> Void
+  let onDismiss: (String) -> Void
+  let onRefresh: () -> Void
+  let onMore: () -> Void
+  let onRetry: () -> Void
 
   var body: some View {
     if state == .signedOut && signedOut {
@@ -63,53 +199,77 @@ struct ActivityBody: View {
       }
     } else if state == .loading || (state == .signedOut && resolving) {
       ScrollView { NotificationSkeleton(count: 6.0) }
+    } else if state == .failed {
+      ScrollView {
+        EmptyState(text.loadFailed).icon(.alert).action(Button(text.retry).onPress { onRetry() })
+      }
     } else {
+      let filtering = !query.trimmed().isEmpty || filter != "all"
       NotificationsFeed(
-        tabs: notificationTabs(text, rows),
-        active: tab,
-        rows: notificationRows(text, rowsFor(tab, rows)),
-        empty: NotificationEmpty(title: text.emptyTitle, subtitle: text.emptyMessage),
-        paging: NotificationPaging(),
-        refreshing: false,
-        onTab: { id in store.setTab(id) },
-        onOpen: { id in store.markRead(id) },
-        onDismiss: { id in store.dismiss(id) },
-        onRefresh: {},
-        onMore: {},
+        tabs: notificationTabs(text, unread),
+        active: filter,
+        rows: notificationRows(text, items, query),
+        empty: NotificationEmpty(
+          title: filtering ? text.noResults : text.emptyTitle,
+          subtitle: filtering ? text.emptyFilter : text.emptyMessage,
+        ),
+        paging: NotificationPaging(
+          state: paging,
+          label: paging == "retry" ? text.retry : text.older,
+          failed: text.loadFailed,
+        ),
+        refreshing: refreshing,
+        onTab: onTab,
+        onOpen: onOpen,
+        onDismiss: onDismiss,
+        onRefresh: onRefresh,
+        onMore: onMore,
       )
     }
   }
 }
 
-/// The filter tabs with their unread counts.
-func notificationTabs(_ text: ActivityText, _ rows: [ActivityRow]) -> [NotificationTab] {
-  var out: [NotificationTab] = []
-  for tab in activityTabs(text) {
-    out.append(NotificationTab(id: tab.id, label: tab.label, count: unreadIn(tab.id, rows)))
+/// The filter tabs; the unread count is the account's and sits on All.
+func notificationTabs(_ text: ActivityText, _ unread: Int) -> [NotificationTab] {
+  [
+    NotificationTab(id: "all", label: text.tabAll, count: unread),
+    NotificationTab(id: "chat_response_ready", label: text.tabChats, count: 0),
+    NotificationTab(id: "agent_task_complete", label: text.tabTasks, count: 0),
+  ]
+}
+
+/// The notifications as the feed draws them: a header for each day, then its rows.
+func notificationRows(
+  _ text: ActivityText,
+  _ items: [ApiNotification],
+  _ query: String,
+) -> [NotificationRow] {
+  let now = Date.now
+  var out: [NotificationRow] = []
+  for entry in feedEntries(items, query: query, now: now) {
+    if let section = entry.section {
+      out.append(NotificationRow(id: entry.key, header: sectionLabel(text, section)))
+    } else if let item = entry.item {
+      out
+      .append(
+        NotificationRow(
+          id: item.id,
+          kind: item.type ?? "",
+          priority: item.priority ?? "normal",
+          title: item.title,
+          body: item.body,
+          time: shortAge(item.createdAt, now: now),
+          unread: item.status != "read",
+          openable: notificationTarget(item) != none,
+          dismissLabel: text.dismiss.replacingOccurrences(of: "%{title}", with: item.title),
+        ),
+      )
+    }
   }
   return out
 }
 
-/// An `ActivityRow` as the feed draws it: the name is the byline, the action the line under it, the kind the badge's.
-func notificationRows(_ text: ActivityText, _ rows: [ActivityRow]) -> [NotificationRow] {
-  var out: [NotificationRow] = []
-  for row in rows {
-    let kind = row.kind == "task" ? "agent_task_complete" : (row.kind ==
-      "reply" ? "chat_response_ready" : row.kind)
-    out
-    .append(
-      NotificationRow(
-        id: row.id,
-        header: row.header,
-        kind: kind,
-        title: row.name,
-        body: row.preview ?? row.action,
-        time: row.time,
-        unread: row.unread,
-        openable: row.unread,
-        dismissLabel: text.dismiss,
-      ),
-    )
-  }
-  return out
+func sectionLabel(_ text: ActivityText, _ section: String) -> String {
+  if section == "today" { return text.today }
+  return section == "week" ? text.week : text.earlier
 }

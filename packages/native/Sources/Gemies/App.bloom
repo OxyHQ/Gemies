@@ -4,10 +4,13 @@
 
 import Account
 import Activity
+import ActivityKit
 import Alia
+import Assistant
 import Billing
 import Catalog
 import Chat
+import Connectors
 import Session
 import Settings
 import Shell
@@ -40,6 +43,17 @@ public enum Route: Routable {
 struct AppStack: View {
   private let prefs = Preferences.shared
 
+  /// Where a notification goes when it is opened: a settings page, a gemie or a conversation.
+  func openTarget(_ target: NotificationTarget) {
+    if target.kind == "settings" {
+      push(Route.settings(page: target.id))
+    } else if target.kind == "agent" {
+      push(Route.agents(id: target.id))
+    } else {
+      push(Route.c(id: target.id))
+    }
+  }
+
   var body: some View {
     let text = screenText(prefs.locale)
     NavigationStack(
@@ -56,7 +70,7 @@ struct AppStack: View {
       case .gemies:
         GemiesScreen(onCatalogue: { push(Route.agents(id: none)) })
       case .notifications:
-        ActivityScreen()
+        ActivityScreen(onNavigate: { target in openTarget(target) })
       case let .settings(page):
         if let name = page {
           if name == "general" {
@@ -69,6 +83,18 @@ struct AppStack: View {
               onOpen: { skill in push(Route.skills(id: skill)) },
               onImport: { push(Route.skills(id: "import")) },
             )
+          } else if name == "connectors" {
+            ConnectedPage(onBrowse: { push(Route.connectors) })
+          } else if name == "memory" {
+            MemoryPage()
+          } else if name == "personalization" {
+            PersonalizationPage()
+          } else if name == "proactive" {
+            NotificationsPage()
+          } else if name == "devices" {
+            DevicesPage(onOpen: { device in push(Route.settings(page: "devices/\(device)")) })
+          } else if name.hasPrefix("devices/") {
+            DevicePage(id: String(name.dropFirst(8)))
           } else {
             SettingsPageScreen(page: name)
           }
@@ -86,7 +112,7 @@ struct AppStack: View {
       case let .shared(token):
         SharedScreen(token: token)
       case .connectors:
-        ComingScreen(title: "Connectors", path: "/connectors")
+        ConnectorsScreen()
       case let .skills(id):
         if let name = id {
           if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }

@@ -1,70 +1,147 @@
 import ActivityKit
+import Api
 import Session
 
-// FIXTURE data: invented rows to exercise the filters. Never shown by the app.
-let fixtureRows: [ActivityRow] = [
-  ActivityRow(id: "h1", header: "Today"),
-  ActivityRow(
-    id: "1",
-    kind: "mention",
-    name: "Fixture Ana",
-    time: "11m",
-    action: "mentioned you",
-    unread: true,
-  ),
-  ActivityRow(
-    id: "2",
-    kind: "gemie",
-    name: "Fixture Codea",
-    time: "42m",
-    action: "finished a task",
-    unread: true,
-  ),
-  ActivityRow(id: "3", kind: "reply", name: "Fixture Luis", time: "3h", action: "replied"),
-  ActivityRow(id: "h2", header: "This week"),
-  ActivityRow(id: "4", kind: "mention", name: "Fixture Marta", time: "4d", action: "mentioned you"),
-]
+// FIXTURE data: notifications as `GET /notifications` writes them, with invented values. Never shown by the app.
+func notice(
+  _ id: String,
+  _ type: String,
+  _ title: String,
+  _ body: String,
+  _ at: String,
+  _ status: String = "sent",
+  _ data: String = "null",
+) -> ApiNotification {
+  let text = "{\"id\":\"\(id)\",\"type\":\"\(type)\",\"title\":\"\(title)\",\"body\":\"\(body)\",\"status\":\"\(status)\",\"priority\":\"normal\",\"data\":\(data),\"createdAt\":\"\(at)\"}"
+  do { return try JSON.decode(ApiNotification.self, from: text) } catch { fatal("fixture") }
+}
+
+// Noon on 2026-12-04, UTC; the sections are by the device's calendar, so each date below sits well inside its day.
+let now = Date.parse(iso8601: "2026-12-04T12:00:00Z") ?? Date.now
+
+let today = notice("today", "reminder", "Reunión", "Crédito listo", "2026-12-04T11:00:00Z")
+let week = notice("week", "reminder", "Otra", "Reunión de equipo", "2026-12-01T12:00:00Z")
+let old = notice("old", "reminder", "Otra", "Distinta", "2026-11-23T12:00:00Z")
 
 test("the app starts signed out, with no rows and nothing invented") {
   let store = ActivityStore.shared
   #expect(store.state == ActivityState.signedOut)
-  #expect(store.rows.count == 0)
-  #expect(ACTIVITY_FIXTURES == false)
+  #expect(store.items.count == 0)
   #expect(Session.shared.signedIn == false)
 }
 
-test("the All tab keeps every row") {
-  #expect(rowsFor("all", fixtureRows).count == 6)
+test("the filters ask the API for their type, and All for none") {
+  #expect(filterType("all") == none)
+  #expect(filterType("agent_task_complete") == "agent_task_complete")
 }
 
-test("a tab keeps its kind and the header over it") {
-  let mentions = rowsFor("mentions", fixtureRows)
-  #expect(mentions.count == 4)
-  #expect(mentions[0].header == "Today")
-  #expect(mentions[1].id == "1")
-  #expect(mentions[2].header == "This week")
-  #expect(mentions[3].id == "4")
+test("the next page starts past what the API sent, dismissed entries included, and stops at the total") {
+  #expect(nextOffset(offset: 0, received: 3, total: 4) == 3)
+  #expect(nextOffset(offset: 3, received: 0, total: 4) == none)
+  #expect(nextOffset(offset: 0, received: 4, total: 4) == none)
 }
 
-test("a header with nothing under it is dropped") {
-  let gemies = rowsFor("gemies", fixtureRows)
-  #expect(gemies.count == 2)
-  #expect(gemies[0].header == "Today")
-  #expect(gemies[1].id == "2")
+test("a dismissed notification is not shown, and a page merged keeps the first place of a row") {
+  let gone = notice("gone", "reminder", "x", "y", "2026-12-04T11:00:00Z", "dismissed")
+  #expect(visible([today, gone]).count == 1)
+  let merged = mergeNotifications([today, week], [week, old])
+  #expect(merged.count == 3)
+  #expect(merged[2].id == "old")
 }
 
-test("the unread count of a tab counts rows, not headers") {
-  #expect(unreadIn("all", fixtureRows) == 2)
-  #expect(unreadIn("mentions", fixtureRows) == 1)
-  #expect(unreadIn("gemies", fixtureRows) == 1)
+test("the feed groups by calendar day: today, the previous seven days, earlier") {
+  let keys = feedEntries([today, week, old], query: "", now: now).map { entry in entry.key }
+  #expect(keys == ["section-today", "today", "section-week", "week", "section-earlier", "old"])
 }
 
-test("a row decodes from what the wire will send") {
-  let json = "{\"id\":\"9\",\"kind\":\"task\",\"name\":\"Fixture\",\"time\":\"1h\",\"action\":\"done\",\"unread\":true}"
-  do {
-    let row = try JSON.decode(ActivityRow.self, from: json)
-    #expect(row.id == "9")
-    #expect(row.unread == true)
-    #expect(row.header == none)
-  } catch { #expect(false) }
+test("search looks in the title and the body, ignoring case and accents") {
+  let keys = feedEntries([today, week, old], query: " reunion ", now: now).map {
+    entry in
+    entry.key
+  }
+  #expect(keys == ["section-today", "today", "section-week", "week"])
+  let credit = feedEntries([today, week, old], query: "CREDITO", now: now).map {
+    entry in
+    entry.key
+  }
+  #expect(credit == ["section-today", "today"])
+}
+
+test("an age is now, minutes, hours or days") {
+  #expect(shortAge("2026-12-04T11:59:40Z", now: now) == "now")
+  #expect(shortAge("2026-12-04T11:25:00Z", now: now) == "35m")
+  #expect(shortAge("2026-12-04T09:00:00Z", now: now) == "3h")
+  #expect(shortAge("2026-12-01T12:00:00Z", now: now) == "3d")
+  #expect(shortAge(none, now: now) == "")
+}
+
+test("a tap goes to the page the notice names, else its gemie, else its conversation") {
+  let page = notice(
+    "a",
+    "reminder",
+    "t",
+    "b",
+    "2026-12-04T11:00:00Z",
+    "sent",
+    "{\"path\":\"/settings/memory\",\"agentId\":\"abc\"}",
+  )
+  #expect(notificationTarget(page) == NotificationTarget(kind: "settings", id: "memory"))
+  let agent = notice(
+    "b",
+    "reminder",
+    "t",
+    "b",
+    "2026-12-04T11:00:00Z",
+    "sent",
+    "{\"agentId\":\"abc\"}",
+  )
+  #expect(notificationTarget(agent) == NotificationTarget(kind: "agent", id: "abc"))
+  let chat = notice(
+    "c",
+    "reminder",
+    "t",
+    "b",
+    "2026-12-04T11:00:00Z",
+    "sent",
+    "{\"conversationId\":\"xyz\",\"path\":\"//example.org\"}",
+  )
+  #expect(notificationTarget(chat) == NotificationTarget(kind: "conversation", id: "xyz"))
+  #expect(notificationTarget(today) == none)
+}
+
+test("reading a row lowers the unread count once, and dismissing an unread one lowers it too") {
+  let store = ActivityStore()
+  let page = try JSON.decode(
+    ApiNotificationPage.self,
+    from: "{\"notifications\":[{\"id\":\"1\",\"title\":\"a\",\"body\":\"b\",\"status\":\"sent\"},{\"id\":\"2\",\"title\":\"c\",\"body\":\"d\",\"status\":\"sent\"}],\"total\":2,\"unreadCount\":2}",
+  )
+  store.load(page, offset: 0)
+  #expect(store.unread == 2)
+  store.markRead("1")
+  store.markRead("1")
+  #expect(store.unread == 1)
+  store.dismiss("2")
+  #expect(store.unread == 0)
+  #expect(store.items.count == 1)
+}
+
+test("a new filter starts the list over; a later page is merged after the first") {
+  let store = ActivityStore()
+  let first = try JSON.decode(
+    ApiNotificationPage.self,
+    from: "{\"notifications\":[{\"id\":\"1\",\"title\":\"a\",\"body\":\"b\",\"status\":\"read\"}],\"total\":2,\"unreadCount\":0}",
+  )
+  store.load(first, offset: 0)
+  #expect(store.next == 1)
+  #expect(store.paging == "more")
+  let second = try JSON.decode(
+    ApiNotificationPage.self,
+    from: "{\"notifications\":[{\"id\":\"2\",\"title\":\"c\",\"body\":\"d\",\"status\":\"read\"}],\"total\":2,\"unreadCount\":0}",
+  )
+  store.load(second, offset: 1)
+  #expect(store.items.count == 2)
+  #expect(store.next == none)
+  store.choose("agent_task_complete")
+  #expect(store.items.count == 0)
+  #expect(store.state == ActivityState.loading)
 }

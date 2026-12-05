@@ -1,0 +1,129 @@
+// What the assistant's settings pages hold and decide, apart from how they are drawn: the preferences Alia answers by
+// (a draft the person edits and saves as a whole), the closed sets they choose from, and the state of each page's read.
+// Pure; the shapes are `Api`'s. The rules are the React Native app's (`personalization-section.tsx`).
+
+import Api
+
+/// Where a page's read is.
+public enum AssistantState: String {
+  case loading
+  case ready
+  case failed
+}
+
+/// One choice of a preference: what is stored and what the person reads.
+public struct PreferenceOption: Equatable {
+  public let value: String
+  public let label: String
+
+  public init(value: String, label: String) {
+    self.value = value
+    self.label = label
+  }
+}
+
+/// The languages Alia may answer in (`LANGUAGES` of the app), each named in itself.
+public func responseLanguages() -> [PreferenceOption] {
+  [
+    PreferenceOption(value: "en-US", label: "English"),
+    PreferenceOption(value: "es-ES", label: "Español"),
+    PreferenceOption(value: "fr-FR", label: "Français"),
+    PreferenceOption(value: "de-DE", label: "Deutsch"),
+    PreferenceOption(value: "it-IT", label: "Italiano"),
+    PreferenceOption(value: "pt-BR", label: "Português"),
+    PreferenceOption(value: "zh-CN", label: "中文"),
+    PreferenceOption(value: "ja-JP", label: "日本語"),
+    PreferenceOption(value: "ko-KR", label: "한국어"),
+    PreferenceOption(value: "ru-RU", label: "Русский"),
+    PreferenceOption(value: "ar-SA", label: "العربية"),
+    PreferenceOption(value: "hi-IN", label: "हिन्दी"),
+  ]
+}
+
+/// How much Alia says by default: the closed set the API stores.
+public let RESPONSE_LENGTHS: [String] = ["short", "medium", "long"]
+
+/// The personalities Alia can answer in (the API's `personality-styles`); the first is her own.
+public let PERSONALITY_STYLES: [String] = [
+  "alia",
+  "brief",
+  "chill",
+  "sweet",
+  "witty",
+  "mentor",
+  "bold",
+]
+
+/// The personality a stored tone means: the one it names, else Alia's own.
+public func personalityStyle(_ tone: String) -> String {
+  PERSONALITY_STYLES.contains(tone) ? tone : "alia"
+}
+
+/// What the person has chosen and not saved yet. An empty choice is "no choice": Alia's own measure.
+public struct PreferenceDraft: Equatable {
+  public var language: String
+  public var tone: String
+  public var length: String
+
+  public init(language: String, tone: String, length: String) {
+    self.language = language
+    self.tone = tone
+    self.length = length
+  }
+
+  public func with(_ id: String, _ value: String) -> PreferenceDraft {
+    var next = self
+    if id == "language" { next.language = value }
+    if id == "tone" { next.tone = value }
+    if id == "length" { next.length = value }
+    return next
+  }
+}
+
+/// The draft a stored profile starts from (every choice empty when there is none).
+public func preferenceDraft(_ memory: ApiMemory?) -> PreferenceDraft {
+  PreferenceDraft(
+    language: memory?.preferences?.language ?? "",
+    tone: memory?.preferences?.tone ?? "",
+    length: memory?.preferences?.responseLength ?? "",
+  )
+}
+
+/// Whether the draft differs from what is stored, so the toolbar offers Save only when there is a change. With nothing
+/// stored yet there is nothing to compare, and nothing to save.
+public func preferencesChanged(_ draft: PreferenceDraft, _ memory: ApiMemory?) -> Bool {
+  guard let stored = memory else { return false }
+  return draft != preferenceDraft(stored)
+}
+
+/// "Use in AI responses": on unless the API says otherwise.
+public func recallEnabled(_ memory: ApiMemory?) -> Bool { memory?.settings?.recallEnabled ?? true }
+
+/// The profile with its recall switch changed (what the page shows once the API has accepted it).
+public func settingRecall(_ memory: ApiMemory?, _ on: Bool) -> ApiMemory {
+  ApiMemory(
+    settings: ApiMemorySettings(
+      autoSaveEnabled: memory?.settings?.autoSaveEnabled,
+      recallEnabled: on,
+    ),
+    preferences: memory?.preferences,
+  )
+}
+
+/// Whether Alia tells the person about important mail: off until the page has read it (the RN app's `?? false`).
+public func aliaAlertsOn(_ alerts: ApiEmailAlerts?) -> Bool { alerts?.alia.enabled ?? false }
+
+/// The alerts with Alia's switch changed.
+public func settingAliaAlert(_ alerts: ApiEmailAlerts?, _ on: Bool) -> ApiEmailAlerts {
+  ApiEmailAlerts(alia: ApiEmailAlia(enabled: on), agents: alerts?.agents)
+}
+
+/// What a phone may do for the gemies (the API's `DEVICE_CAPABILITIES`), in the order the page lists them.
+public let DEVICE_CAPABILITIES: [String] = ["contacts", "calls", "location", "calendar", "messages"]
+
+/// The day a phone was last seen, as the API writes it (`2026-12-04T10:00:00.000Z`): its date and time to the minute.
+public func lastSeenText(_ iso: String?) -> String? {
+  guard let value = iso else { return none }
+  if value.count < 16 { return none }
+  return "\(String(value.prefix(10))) \(String(value.dropFirst(11).prefix(5)))"
+}

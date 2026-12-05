@@ -75,6 +75,44 @@ final class SessionBackend {
     )
   }
 
+  /// `PUT path` of the Gemies API with the person's bearer, refreshed once on a 401.
+  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try authPayload(
+      await authenticatedSend(
+        HTTPMethod.put,
+        path,
+        json: body,
+        session: host.session,
+        baseURL: GEMIES_API_URL,
+      ),
+    )
+  }
+
+  /// `PATCH path` of the Gemies API with the person's bearer, refreshed once on a 401.
+  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try authPayload(
+      await authenticatedSend(
+        HTTPMethod.patch,
+        path,
+        json: body,
+        session: host.session,
+        baseURL: GEMIES_API_URL,
+      ),
+    )
+  }
+
+  /// `DELETE path` of the Gemies API with the person's bearer, refreshed once on a 401.
+  func remove(_ path: String) async throws -> JSONValue? {
+    try authPayload(
+      await authenticatedSend(
+        HTTPMethod.delete,
+        path,
+        session: host.session,
+        baseURL: GEMIES_API_URL,
+      ),
+    )
+  }
+
   /// The bearer a request carries now (Oxy's session refreshes it when it is due).
   func authorization() async -> String? { await host.session.authorization() }
 
