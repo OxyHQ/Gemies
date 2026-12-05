@@ -316,17 +316,26 @@ struct AddMenu: View {
 
   var body: some View {
     let words = attachText(prefs.locale)
+    // ConversationInput.tsx:237-251, useAttachMenu.ts:36-45: the host's rows (photos, files) under "Add", and the rich messages (poll,
+    // contact, location) under "Share", here a submenu.
     Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
-      Item(words.files).onPress { onPick() }.icon(.mediaAttachment)
-      Item(words.poll).onPress { onPick() }.icon(.barChartBox)
-      Item(words.contact).onPress { onPick() }.icon(.user)
-      Item(words.location).onPress { onPick() }.icon(.mapPin)
+      Item(words.photos).onPress { onPick() }.icon(.mediaAttachment)
+      Item(words.files).onPress { onPick() }.icon(.fileText)
+      Submenu(words.share) {
+        Item(words.poll).onPress { onPick() }.icon(.barChartBox)
+        Item(words.contact).onPress { onPick() }.icon(.user)
+        Item(words.location).onPress { onPick() }.icon(.mapPin)
+      }
+      .icon(.share)
     }
   }
 }
 
 struct AttachWords {
   let add: String
+  let addGroup: String
+  let photos: String
+  let share: String
   let files: String
   let poll: String
   let contact: String
@@ -337,6 +346,9 @@ struct AttachWords {
 func attachText(_ locale: String) -> AttachWords {
   AttachWords(
     add: String(localized: "attach.add", locale: locale),
+    addGroup: String(localized: "attach.group", locale: locale),
+    photos: String(localized: "attach.photos", locale: locale),
+    share: String(localized: "attach.share", locale: locale),
     files: String(localized: "attach.files", locale: locale),
     poll: String(localized: "attach.poll", locale: locale),
     contact: String(localized: "attach.contact", locale: locale),
@@ -381,7 +393,9 @@ public struct ChatComposerBar: View {
       // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
       // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
       // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
-      // The "+" is the app's own add button (`leading`, ConversationInput's `addMenu`).
+      // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`). A `Menu` in that slot crashes the app
+      // at launch with Bloom 84dd9b747 ("layouts are not part of the same hierarchy", docs/native-migration.md gap 70), so it is left
+      // out until that is fixed; `AddMenu` below is the menu it will carry.
       VStack(alignment: .center, spacing: .none) {
         if alia {
           Composer(
@@ -394,7 +408,6 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
               modeControl: PowerSlot(),
             },
           )
@@ -408,7 +421,6 @@ public struct ChatComposerBar: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
             },
           )
         }

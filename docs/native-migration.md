@@ -511,6 +511,13 @@ Leído línea a línea: `conversation-screen.tsx`, `GemieChatContent.tsx`, `Conv
 
 Adoptado de Bloom `5f7e8be9d` (rama `claude/chat-nodes`): `Composer` con `leading`, `modeControl`, `trailing` y `emptyAction`. En Kotlin la píldora **colapsada** no dibuja `leading` ni `modeControl` (aparecen en la tarjeta expandida): en RN el «+» está dentro también colapsada (hueco 69). Capturas: `shots/oracle/my-01-alia.png`, `my-01b-alia-focus.png`, `my-03-group.png`. Faltan de esa rama los nodos `AiChat*`, la luz de Alia y el fondo ambiental (hay un `AiChatMessages.kt` sin commitear): adoptarlos cuando lleguen.
 
+### Bloom `84dd9b747` (rama unificada)
+
+Recompilado con `84dd9b747`: los selects de Ajustes son ahora el `SettingsSelect` de Bloom (se borró mi `SettingsMenuSelect`), con el `Menu` de cristal anclado a su control y la opción actual marcada (`shots/oracle/my-05-select.png`; Atrás lo cierra). El «+» pasó a `Menu` con «Compartir» como `Submenu` (`AddMenu`).
+**Hueco 70 (regresión de `84dd9b747`)**: un `Menu` en la ranura `leading` del `Composer` hace caer la app al arrancar, `java.lang.IllegalArgumentException: layouts are not part of the same hierarchy` (con `5f7e8be9d` funcionaba).
+Repro: `.bottomToolbar(Composer($draft, {layout: "pill", expandOnFocus: true, placeholder: "Ask me", onSubmit: { _ in }, leading: Menu(Button(Icon(.add))) { Item("Files") }}), { placement: "overlay", scrollEdge: "auto", keyboard: "follow" })` en el hijo de una pantalla con `.topToolbar(...)`; `bloom build android --target native --release`, instalar y abrir; sin `leading` no cae (logcat: `FATAL EXCEPTION: main`).
+Mientras no se arregle, el «+» no se dibuja (no lo compenso con otra cosa); el hueco 69 (píldora plegada con «+» y selector) no se puede comprobar por esto, sí el selector «Auto ⌄» dentro de la tarjeta expandida.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

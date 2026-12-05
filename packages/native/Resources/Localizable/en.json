@@ -292,5 +292,8 @@
   "chat.you": "You",
   "chat.replying": "Replying to %{name}",
   "chat.selected.one": "%{count} selected",
-  "chat.selected.other": "%{count} selected"
+  "chat.selected.other": "%{count} selected",
+  "attach.group": "Add",
+  "attach.photos": "Photos",
+  "attach.share": "Share"
 }
