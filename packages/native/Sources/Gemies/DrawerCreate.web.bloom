@@ -1,12 +1,13 @@
+// The "+" and its create menu. The web's: the same without the hints (the DOM renderer does not draw `.subtitle` yet, B0960).
+
 import ShellKit
 
-/// The web's create menu: the same items with no hint under them.
-public struct DrawerCreateMenu: View {
-  public let text: ShellText
-  public let onNewChat: () -> Void
-  public let onWeb: () -> Void
+struct DrawerCreateMenu: View {
+  let text: ShellText
+  let onNewChat: () -> Void
+  let onWeb: () -> Void
 
-  public var body: some View {
+  var body: some View {
     Menu(
       Button(Icon(.add))
         .style(.solid)
@@ -21,6 +22,6 @@ public struct DrawerCreateMenu: View {
       Item(text.createGroup).icon(.group).onPress { onWeb() }
       Item(text.createTeam).icon(.folder).onPress { onWeb() }
     }
-    .grow()
+    .menuWidth(340.0)
   }
 }

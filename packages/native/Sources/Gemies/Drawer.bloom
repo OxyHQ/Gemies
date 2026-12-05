@@ -192,6 +192,34 @@ struct DrawerSelectionBar: View {
   }
 }
 
+/// A row's options under a fine pointer, where the time was (`GemieRowMenu`, the part the app can do): pin or unpin a gemie, and choose the row.
+struct DrawerRowActions: View {
+  let text: ShellText
+  let key: String
+  let canPin: Bool
+  let pinned: Bool
+  let pins: [String]
+  private let sidebar = SidebarState.shared
+
+  var body: some View {
+    Menu(
+      Button(Icon(.more))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.sm)
+        .label(text.rowOptions),
+    ) {
+      if canPin {
+        Item(pinned ? text.unpinGemie : text.pinGemie)
+        .icon(.pushpin)
+        .onPress { sidebar.setPinned([key], !pinned, from: pins) }
+      }
+      Item(text.select).icon(.checkboxCircleFill).onPress { sidebar.choose(key) }
+    }
+  }
+}
+
 /// The pinned gemies in rows of three.
 struct DrawerPinnedGrid: View {
   let text: ShellText
@@ -323,6 +351,30 @@ struct DrawerPanel: View {
     return out
   }
 
+  /// Whether a section has a row for the search: a section with none draws no title (the web's tree hides an empty section).
+  func gemiesAny() -> Bool {
+    if menuMatches("Alia", menu.query) { return true }
+    for agent in catalogue.mine { if menuMatches(agentName(agent), menu.query) { return true } }
+    return PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query)
+  }
+
+  func chatsAny() -> Bool {
+    if !PreviewState.shared.active { return false }
+    for chat in previewChats() { if menuMatches(chat.title, menu.query) { return true } }
+    return false
+  }
+
+  /// Whether anything in the lists answers the search (the demo's group and chats count while the preview is on).
+  func anyMatch() -> Bool {
+    if menuMatches("Alia", menu.query) { return true }
+    for agent in catalogue.mine { if menuMatches(agentName(agent), menu.query) { return true } }
+    if PreviewState.shared.active {
+      if menuMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
+      for chat in previewChats() { if menuMatches(chat.title, menu.query) { return true } }
+    }
+    return false
+  }
+
   func plan() -> SelectionPlan {
     var ids: [String] = []
     for agent in catalogue.mine { ids.append(agent.id) }
@@ -381,7 +433,15 @@ struct DrawerPanel: View {
         DrawerHeader(text: text, onClose: { menu.hide() }).padding(.horizontal, .md)
       }
       if menu.searching {
-        Search(Binding(get: menu.query, set: { value in menu.setQuery(value) }))
+        Search(
+          Binding(
+            get: menu.query,
+            set: { value in
+              sidebar.clear()
+              menu.setQuery(value)
+            },
+          ),
+        )
         .placeholder(text.searchPlaceholder)
         .padding(.horizontal, .md)
       }
@@ -408,7 +468,7 @@ struct DrawerPanel: View {
                 onOpen: { id in go(Route.gemie(id: id)) },
               )
             }
-            SidebarSectionTitle(title: text.yourGemies)
+            if gemiesAny() { SidebarSectionTitle(title: text.yourGemies) }
             if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
               SidebarRow(
                 title: PREVIEW_GROUP_TITLE,
@@ -417,7 +477,20 @@ struct DrawerPanel: View {
                 active: false,
                 selecting: sidebar.selecting,
                 checked: sidebar.chosen.contains("group"),
+                hasActions: true,
+                activity: "",
+                unread: 0,
                 avatar: { DrawerGroupMark(members: previewMine()) },
+                actions: {
+                  DrawerRowActions(
+                    text: text,
+                    key: "group",
+                    canPin: false,
+                    pinned: false,
+                    pins: pinnedIds(),
+                  )
+                },
+                onToggle: { sidebar.toggle("group") },
                 onPress: { press("group", { go(Route.c(id: "preview-group")) }) },
                 onLongPress: { sidebar.choose("group") },
               )
@@ -430,7 +503,20 @@ struct DrawerPanel: View {
                 active: menu.gemie == "alia",
                 selecting: sidebar.selecting,
                 checked: sidebar.chosen.contains("alia"),
+                hasActions: true,
+                activity: "",
+                unread: 0,
                 avatar: { DrawerAvatar(agent: none, name: "Alia") },
+                actions: {
+                  DrawerRowActions(
+                    text: text,
+                    key: "alia",
+                    canPin: false,
+                    pinned: false,
+                    pins: pinnedIds(),
+                  )
+                },
+                onToggle: { sidebar.toggle("alia") },
                 onPress: { press("alia", { go(Route.alia) }) },
                 onLongPress: { sidebar.choose("alia") },
               )
@@ -444,7 +530,20 @@ struct DrawerPanel: View {
                   active: menu.gemie == agent.id,
                   selecting: sidebar.selecting,
                   checked: sidebar.chosen.contains(agent.id),
+                  hasActions: true,
+                  activity: "",
+                  unread: 0,
                   avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+                  actions: {
+                    DrawerRowActions(
+                      text: text,
+                      key: agent.id,
+                      canPin: true,
+                      pinned: isPinnedHere(agent.id),
+                      pins: pinnedIds(),
+                    )
+                  },
+                  onToggle: { sidebar.toggle(agent.id) },
                   onPress: { press(agent.id, { go(Route.gemie(id: agent.id)) }) },
                   onLongPress: { sidebar.choose(agent.id) },
                 )
@@ -452,7 +551,7 @@ struct DrawerPanel: View {
             }
           }
           if session.signedIn && PreviewState.shared.active {
-            SidebarSectionTitle(title: text.chats)
+            if chatsAny() { SidebarSectionTitle(title: text.chats) }
             for chat in previewChats() {
               if menuMatches(chat.title, menu.query) {
                 SidebarChatRow(
@@ -466,6 +565,12 @@ struct DrawerPanel: View {
                 )
               }
             }
+          }
+          if session.signedIn && catalogue.state == .loading && catalogue.mine.isEmpty {
+            SidebarRowsSkeleton(rows: 4)
+          }
+          if session.signedIn && menu.searching && !menu.query.trimmed().isEmpty && !anyMatch() {
+            Text(text.noResults).font(.body2).foregroundStyle(.muted).padding(.all, .lg)
           }
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
         }

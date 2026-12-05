@@ -517,5 +517,9 @@
   "shell.menu.create.gemieHint": "Personaliza a un nuevo compañero",
   "shell.menu.create.groupHint": "Reúne a tus Gemies en un chat",
   "shell.menu.create.teamHint": "Una carpeta donde tus Gemies trabajan juntos",
+  "shell.menu.select": "Seleccionar",
+  "shell.menu.pinGemie": "Fijar arriba",
+  "shell.menu.unpinGemie": "Dejar de fijar",
+  "shell.menu.rowOptions": "Opciones",
   "shell.menu.chats": "Chats"
 }

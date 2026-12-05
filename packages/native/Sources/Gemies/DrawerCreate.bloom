@@ -1,13 +1,14 @@
+// The "+" and its create menu. This file is the native app's (each option has its hint: `Item.subtitle`); the web's is `DrawerCreate.web.bloom`, which
+// Bloom picks for the DOM (the DOM renderer does not draw `.subtitle` yet, B0960).
+
 import ShellKit
 
-/// The "+" of the menu and its create menu: on the phone each item has its hint and the menu a width that holds it (`Item.subtitle`, which the DOM does not
-/// draw yet: `DrawerCreateMenu.web.bloom` has the items without it).
-public struct DrawerCreateMenu: View {
-  public let text: ShellText
-  public let onNewChat: () -> Void
-  public let onWeb: () -> Void
+struct DrawerCreateMenu: View {
+  let text: ShellText
+  let onNewChat: () -> Void
+  let onWeb: () -> Void
 
-  public var body: some View {
+  var body: some View {
     Menu(
       Button(Icon(.add))
         .style(.solid)
@@ -23,6 +24,5 @@ public struct DrawerCreateMenu: View {
       Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
     }
     .menuWidth(340.0)
-    .grow()
   }
 }
