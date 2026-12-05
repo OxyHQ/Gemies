@@ -8,28 +8,43 @@ public struct ComposerPowerControl: View {
   let onSelect: (Int) -> Void
   @State private var choosing = false
   @State private var pending = 0
+  private let viewport = Viewport.shared
 
   var body: some View {
     if !labels.isEmpty {
       let current = min(max(selected, 0), labels.count - 1)
       VStack(alignment: .leading, spacing: .none) {
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            Text(labels[current]).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
-            HStack {}.frame(width: "1", height: "14").background(.border).accessibilityHidden(true)
-            Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
+        if viewport.regular {
+          // A desktop window with a pointer: the choices in a menu under the control, the current one marked.
+          Menu(chip(labels[current], "\(title) \(labels[current])")) {
+            for index in 0..<labels.count {
+              Item(labels[index]).checked(index == current).onPress { onSelect(index) }
+            }
           }
-        )
-        .style(.plain).tint(.neutral).shape(.pill).size(.lg)
-        .label("\(title) \(labels[current])")
-        .onPress { pending = current; choosing = true }
-        KeyboardOverlay($choosing) {
-          PowerSelector($pending, labels, title, {
-            choosing = false
-            onSelect(pending)
-          })
+        } else {
+          chip(labels[current], "\(title) \(labels[current])")
+          .onPress { pending = current; choosing = true }
+          KeyboardOverlay($choosing) {
+            PowerSelector($pending, labels, title, {
+              choosing = false
+              onSelect(pending)
+            })
+          }
         }
       }
     }
+  }
+
+  /// The control: the current choice, a hairline and a chevron.
+  func chip(_ name: String, _ label: String) -> some View {
+    Button(
+      HStack(alignment: .center, spacing: .xs) {
+        Text(name).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
+        HStack {}.frame(width: "1", height: "14").background(.border).accessibilityHidden(true)
+        Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
+      }
+    )
+    .style(.plain).tint(.neutral).shape(.pill).size(.lg)
+    .label(label)
   }
 }
