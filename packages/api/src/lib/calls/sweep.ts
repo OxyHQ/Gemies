@@ -26,6 +26,7 @@ import { auditCall } from './audit.js';
 import { publishCall } from './events.js';
 import { settlePhoneCall } from './phone-billing.js';
 import { applyProviderReport, endPhoneCall } from './phone-channel.js';
+import { sweepInboundRooms } from './providers/livekit/inbound-rooms.js';
 import { providerOfCall } from './providers/selection.js';
 
 const INTERVAL_MS = 5_000;
@@ -50,6 +51,8 @@ async function readBack(call: CallRow): Promise<void> {
   if ((await provider.availability()) !== 'available') return;
   const report = await provider.fetchReport(call.providerCallSid, {
     providerUsdPerMinute: call.usdPerMinute,
+    answeredAt: call.answeredAt,
+    endedAt: call.endedAt,
   });
   if (!report) return;
   if (report.state === 'in_progress') {
@@ -87,6 +90,9 @@ export async function sweepCalls(): Promise<void> {
     await publishCall(expired);
   }
   await sweepPhoneCalls();
+  await sweepInboundRooms().catch((err: unknown) =>
+    log.general.warn({ err }, 'Inbound LiveKit rooms could not be swept'),
+  );
 }
 
 export function startCallSweep(): void {

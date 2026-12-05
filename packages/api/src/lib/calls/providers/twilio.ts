@@ -101,9 +101,9 @@ export const twilioCallProvider: CallProvider = {
   async hangup(providerCallId) {
     await fromProvider(required(phoneProvider()).hangUp(providerCallId));
   },
-  async fetchReport(providerCallId, price) {
+  async fetchReport(providerCallId, call) {
     const report = await fromProvider(required(phoneProvider()).getCall(providerCallId));
-    return report ? normalizeTwilioStatus(report, price) : null;
+    return report ? normalizeTwilioStatus(report, call) : null;
   },
   meter: twilioUsage,
   async handleInbound() {

@@ -65,6 +65,7 @@ export const CALL_ERROR_CODES = [
   'number_unavailable',
   'credits_exhausted',
   'provider_error',
+  'pstn_not_enabled',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 
@@ -128,7 +129,7 @@ export interface CallChannelsState {
     readonly status: 'available' | 'caller_id_required' | 'not_configured';
     readonly phoneNumber: string | null;
   };
-  readonly own_number: { readonly status: 'not_enabled' };
+  readonly own_number: { readonly status: 'available' | 'not_configured' };
 }
 
 /** `GET /calls/caller-id`'s `callerId`: the number the person calls from. */

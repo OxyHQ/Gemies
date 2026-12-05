@@ -29,6 +29,15 @@ export type ProviderCallReport =
       readonly usage: CallUsage;
     };
 
+/** What a provider is told about a call it is asked to report on. */
+export interface CallReportContext {
+  /** The carrier's price for a minute, as it was read at approval. */
+  readonly providerUsdPerMinute: number | null;
+  /** When the line was answered and, if it has ended on our side, when. */
+  readonly answeredAt: Date | null;
+  readonly endedAt: Date | null;
+}
+
 export interface PlaceOutboundInput {
   /** Our call id, so a report can be matched back to its row. */
   readonly callId: string;
@@ -82,10 +91,7 @@ export interface CallProvider {
   /** Take a line down. Safe on one that is already down. */
   hangup(providerCallId: string): Promise<void>;
   /** What the provider says about a call now, or `null` when it holds no such call. */
-  fetchReport(
-    providerCallId: string,
-    price: { readonly providerUsdPerMinute: number | null },
-  ): Promise<ProviderCallReport | null>;
+  fetchReport(providerCallId: string, call: CallReportContext): Promise<ProviderCallReport | null>;
   /** The usage of a call that lasted `durationSeconds`, in this provider's increments. */
   meter(input: {
     readonly durationSeconds: number;

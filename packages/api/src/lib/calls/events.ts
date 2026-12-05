@@ -11,7 +11,7 @@ import {
   hasActiveWebPushSubscription,
 } from '../../db/notifications/notificationRepository.js';
 import { publicAgentId } from '../../domain/alia-gemie.js';
-import { CALL_EVENT_OF_STATUS, type CallWire } from '../../domain/call.js';
+import { CALL_EVENT_OF_STATUS, isPhoneChannel, type CallWire } from '../../domain/call.js';
 import { log } from '../logger.js';
 import { sendNotification } from '../notification-service.js';
 import { publishAccountEvent } from '../realtime/publish.js';
@@ -46,7 +46,13 @@ const NOTIFICATION_BODY_CHARS = 200;
 
 function notificationBody(row: CallRow): string {
   // Numbers and the gemie's own words: nothing here needs the person's language.
-  const body = ['📞', row.channel === 'phone' ? `${row.toNumber} ·` : '', row.purpose ?? '']
+  const body = [
+    '📞',
+    isPhoneChannel(row.channel)
+      ? `${row.direction === 'inbound' ? row.fromNumber : row.toNumber} ·`
+      : '',
+    row.purpose ?? '',
+  ]
     .filter(Boolean)
     .join(' ');
   return body.length > NOTIFICATION_BODY_CHARS

@@ -60,7 +60,9 @@ vi.mock('../../lib/credits-manager.js', async (original) => ({
 }));
 
 const { closePostgres, connectPostgres, getDb } = await import('../../db/index.js');
-const { calls, callCallerIds, callAuditEvents } = await import('../../db/schema/calls.js');
+const { calls, callCallerIds, callAuditEvents, callCountries } = await import(
+  '../../db/schema/calls.js'
+);
 const { listCallAuditEvents } = await import('../../db/calls/callAuditRepository.js');
 const service = await import('../../lib/calls/service.js');
 const { sweepCalls } = await import('../../lib/calls/sweep.js');
@@ -137,6 +139,16 @@ beforeAll(async () => {
   server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // Phone calls are off for every country until its row says so (`lib/calls/gate.ts`).
+  await getDb()
+    .insert(callCountries)
+    .values(
+      ['ES', 'US'].map((country) => ({ country, pstnEnabled: true, provider: 'twilio' as const })),
+    )
+    .onConflictDoUpdate({
+      target: callCountries.country,
+      set: { pstnEnabled: true, provider: 'twilio' },
+    });
 });
 
 afterAll(async () => {

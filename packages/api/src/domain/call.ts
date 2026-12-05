@@ -22,6 +22,22 @@ export type CallProviderId = (typeof CALL_PROVIDERS)[number];
 /** The provider a phone call runs on unless a number or a country says otherwise. */
 export const DEFAULT_CALL_PROVIDER: CallProviderId = 'livekit';
 
+/** The carriers a SIP trunk reaches. Data, not code: a new carrier is a row. */
+export const SIP_CARRIERS = ['telnyx', 'plivo', 'vonage', 'twilio', 'other'] as const;
+export type SipCarrier = (typeof SIP_CARRIERS)[number];
+
+export const SIP_TRUNK_DIRECTIONS = ['inbound', 'outbound', 'both'] as const;
+export type SipTrunkDirection = (typeof SIP_TRUNK_DIRECTIONS)[number];
+
+/** What a destination number is, as a rate and a route are keyed. `inbound` is a call to a gemie. */
+export const DESTINATION_TYPES = ['landline', 'mobile', 'inbound'] as const;
+export type DestinationType = (typeof DESTINATION_TYPES)[number];
+
+/** The channels that are a telephone line: both end in the telephone network. */
+export const PHONE_CHANNELS = ['phone', 'own_number'] as const satisfies readonly CallChannel[];
+export const isPhoneChannel = (channel: CallChannel): boolean =>
+  (PHONE_CHANNELS as readonly CallChannel[]).includes(channel);
+
 /** What a gemie may do with the `calls` tool. */
 export const CALL_ACTIONS = ['call', 'hangup', 'status', 'transcript'] as const;
 export type CallAction = (typeof CALL_ACTIONS)[number];
@@ -135,6 +151,12 @@ export const CALL_LIMITS = {
   /** Enforced by the telephone provider as well as by the voice session. */
   phoneMaxDurationMs: 10 * 60_000,
   phoneIdleTimeoutMs: 60_000,
+  /** Calls to a gemie's own number that may be live at once, and in an hour, per gemie. */
+  inboundLivePerGemie: 3,
+  inboundPerGemiePerHour: 30,
+  /** From one caller. */
+  inboundPerCallerPerHour: 4,
+  inboundPerCallerPerDay: 10,
   phoneProposalsPerPersonPerHour: 10,
   /** Calls the person approved. */
   phoneCallsPerPersonPerHour: 5,
@@ -178,6 +200,8 @@ export const CALL_ERROR_CODES = [
   'credits_exhausted',
   /** The telephone provider refused or could not be reached. */
   'provider_error',
+  /** Phone calls are not switched on for that country (`call_countries.pstn_enabled`). */
+  'pstn_not_enabled',
 ] as const;
 export type CallErrorCode = (typeof CALL_ERROR_CODES)[number];
 

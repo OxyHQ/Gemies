@@ -16,6 +16,7 @@ import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { findCallById, type CallRow } from '../../../db/calls/callRepository.js';
+import { isPhoneChannel } from '../../../domain/call.js';
 import { getDb } from '../../../db/index.js';
 import { log } from '../../logger.js';
 import type { VoiceClientSink } from '../../voice/call-contract.js';
@@ -104,7 +105,7 @@ function handleStream(ws: WebSocket, options: MediaSocketOptions): void {
     if (message.start.accountSid !== provider.accountSid) return refuse('account');
     if (!safeEqual(token, provider.mediaToken(callId))) return refuse('token');
     const call = await findCall(callId);
-    if (call?.channel !== 'phone' || call.status !== 'ringing') return refuse('call');
+    if (!call || !isPhoneChannel(call.channel) || call.status !== 'ringing') return refuse('call');
     // Twilio may connect before `createCall` has answered with the sid.
     if (call.providerCallSid && call.providerCallSid !== message.start.callSid)
       return refuse('call-sid');

@@ -6,14 +6,15 @@
 
 import express, { type NextFunction, type Request, type Response, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { findCallById } from '../db/calls/callRepository.js';
+import { findCallById, findCallByProviderId } from '../db/calls/callRepository.js';
 import { getDb } from '../db/index.js';
-import { CallRefusal } from '../domain/call.js';
 import { auditCall } from '../lib/calls/audit.js';
 import { applyVerificationResult } from '../lib/calls/caller-id.js';
-import { assertOwnNumberEnabled } from '../lib/calls/own-number-channel.js';
+import { admitInbound } from '../lib/calls/inbound.js';
 import { applyProviderReport } from '../lib/calls/phone-channel.js';
+import { e164Of } from '../lib/calls/phone-numbers.js';
 import { normalizeTwilioStatus } from '../lib/calls/providers/twilio.js';
+import { mediaStreamUrl, phoneCallTwiml } from '../lib/calls/twilio/twiml.js';
 import { phoneProvider } from '../lib/calls/twilio/provider.js';
 import { log } from '../lib/logger.js';
 
@@ -111,21 +112,73 @@ router.post(
 );
 
 /**
- * A gemie's own number: where Twilio would announce an incoming call and report one's progress.
- * Stubs behind the channel's gate (`own-number-channel.ts`): signed like every callback, and
- * answered `not_enabled`.
+ * A gemie's own number. Twilio announces an incoming call here: it is admitted like any inbound
+ * call (`lib/calls/inbound.ts`, the same for every provider), and answered with the media stream
+ * to the gemie, or turned away. The AI speaks; nobody is ever dialled in.
  */
-function ownNumberStub(_req: Request, res: Response): void {
-  try {
-    assertOwnNumberEnabled();
-    res.sendStatus(501);
-  } catch (error) {
-    if (!(error instanceof CallRefusal)) throw error;
-    res.status(403).json({ error: { code: error.code, message: error.message } });
+router.post('/own-number/voice', refusedCallbackLimit, signedByTwilio, async (req, res) => {
+  const provider = phoneProvider();
+  const callSid = field(req, 'CallSid');
+  const called = field(req, 'To');
+  if (!provider || !callSid || !called) {
+    res.sendStatus(400);
+    return;
   }
-}
+  try {
+    const admitted = await admitInbound({
+      provider: 'twilio',
+      providerCallId: callSid,
+      calledNumber: called,
+      callerNumber: e164Of(field(req, 'From')),
+    });
+    res.type('text/xml');
+    if (!admitted.admitted) {
+      res.send(
+        admitted.refusal === 'duplicate' ? '<Response><Hangup/></Response>' : REJECTED_TWIML,
+      );
+      return;
+    }
+    res.send(
+      phoneCallTwiml({
+        streamUrl: mediaStreamUrl(provider.publicUrl),
+        callId: admitted.call.id,
+        token: provider.mediaToken(admitted.call.id),
+      }),
+    );
+  } catch (err) {
+    log.webhook.error({ err }, 'An inbound phone call was not admitted');
+    res.sendStatus(503);
+  }
+});
 
-router.post('/own-number/voice', refusedCallbackLimit, signedByTwilio, ownNumberStub);
-router.post('/own-number/status', refusedCallbackLimit, signedByTwilio, ownNumberStub);
+router.post('/own-number/status', refusedCallbackLimit, signedByTwilio, async (req, res) => {
+  try {
+    const sid = field(req, 'CallSid');
+    const call = sid ? await findCallByProviderId(getDb(), 'twilio', sid) : null;
+    if (call?.direction !== 'inbound') {
+      res.sendStatus(404);
+      return;
+    }
+    const status = field(req, 'CallStatus') ?? '';
+    const duration = Number(field(req, 'CallDuration') ?? 0);
+    const durationSeconds = Number.isFinite(duration) && duration > 0 ? duration : 0;
+    await auditCall(call, 'provider', 'call.provider_status', { detail: status, durationSeconds });
+    await applyProviderReport(
+      call,
+      // An inbound call's carrier cost is read from the rate table, not from Twilio's list price.
+      normalizeTwilioStatus(
+        { status, durationSeconds },
+        { providerUsdPerMinute: call.usdPerMinute },
+      ),
+    );
+    res.sendStatus(204);
+  } catch (err) {
+    log.webhook.error({ err }, 'An inbound phone call status was not applied');
+    res.sendStatus(503);
+  }
+});
+
+/** Twilio's answer to a call we will not take. */
+const REJECTED_TWIML = '<Response><Reject reason="busy"/></Response>';
 
 export default router;

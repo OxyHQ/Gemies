@@ -1,5 +1,12 @@
 # @gemies/sdk
 
+## 10.17.0
+
+### Phone calls are switched on per country
+
+`@gemies/sdk/calls` gains the `pstn_not_enabled` error code (phone calls are not available in that
+country yet), and `CallChannelsState.own_number.status` is now `available` or `not_configured`.
+
 ## 10.16.0
 
 ### Phone calls a person approves

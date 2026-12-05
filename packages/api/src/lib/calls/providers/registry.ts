@@ -8,18 +8,15 @@
 
 import type { CallProviderId } from '../../../domain/call.js';
 import type { CallProvider } from './types.js';
+import { livekitCallProvider } from './livekit/provider.js';
 import { twilioCallProvider } from './twilio.js';
 
 const PROVIDERS: Partial<Record<CallProviderId, CallProvider>> = {
+  livekit: livekitCallProvider,
   twilio: twilioCallProvider,
 };
 
 let overrides: Partial<Record<CallProviderId, CallProvider>> | undefined;
-
-/** Register a provider. The LiveKit provider does so when it is imported (`./index.ts`). */
-export function registerCallProvider(provider: CallProvider): void {
-  PROVIDERS[provider.id] = provider;
-}
 
 /** The provider with this id, or `null` when this build has none. */
 export function callProviderById(id: CallProviderId): CallProvider | null {

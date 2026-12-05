@@ -129,14 +129,11 @@ describe('placing a call', () => {
     await expect(place(user)).rejects.toMatchObject({ code: 'rate_limited' });
   });
 
-  it('has no phone or own-number calls yet', async () => {
-    for (const [channel, code] of [
-      ['phone', 'not_configured'],
-      ['own_number', 'not_enabled'],
-    ] as const)
+  it('has no phone or own-number calls where no provider is configured', async () => {
+    for (const channel of ['phone', 'own_number'] as const)
       await expect(
         service.placeCall({ oxyUserId: person(), agent: aliaGemie(), channel, purpose: 'x' }),
-      ).rejects.toMatchObject({ code });
+      ).rejects.toMatchObject({ code: 'not_configured' });
   });
 });
 
@@ -316,7 +313,7 @@ describe('the calls tool', () => {
       /^Error \(not_configured\)/,
     );
     expect(await run(tool, { action: 'call', channel: 'own_number', purpose: 'x' })).toMatch(
-      /^Error \(not_enabled\)/,
+      /^Error \(not_configured\)/,
     );
   });
 });
