@@ -295,8 +295,6 @@ func powerIndex(_ level: String) -> Int {
 
 /// The power selector in the pill's `modeControl` slot: `ComposerPowerControl` of the SDK, over `Preferences.power`.
 struct PowerSlot: View {
-  /// The folded pill's form (its `compactModeControl` slot): the sparkle alone, which opens the same selector.
-  var compact: Bool = false
   private let prefs = Preferences.shared
 
   var body: some View {
@@ -305,7 +303,6 @@ struct PowerSlot: View {
       selected: powerIndex(prefs.power),
       title: powerTitle(prefs.locale),
       onSelect: { index in prefs.setPower(powerLevels[index]) },
-      compact: compact,
     )
   }
 }
@@ -411,7 +408,6 @@ public struct ChatComposerBar: View {
               onStop: onStop,
               leading: AddMenu(onPick: { attached = attachText(prefs.locale).soon }),
               modeControl: PowerSlot(),
-              compactModeControl: PowerSlot(compact: true),
             },
           )
         } else {
