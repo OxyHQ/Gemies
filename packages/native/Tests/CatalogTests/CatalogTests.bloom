@@ -107,3 +107,9 @@ test("a handle names its gemie, with or without the @ and in any case, and Alia 
   #expect(agentIdForHandle("@alia", fixtureAgents) == "alia")
   #expect(agentIdForHandle("@nobody", fixtureAgents) == none)
 }
+
+test("a gemie's handle comes from its id, Alia's is alia, and one with no handle has none") {
+  #expect(handleForAgentId("b", fixtureAgents) == "bbot")
+  #expect(handleForAgentId("alia", fixtureAgents) == "alia")
+  #expect(handleForAgentId("zzz", fixtureAgents) == none)
+}

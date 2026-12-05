@@ -765,7 +765,7 @@ struct DetailAction: View {
       .shape(.circle)
       .style(.glass)
       .tint(.neutral)
-      .size(.lg)
+      .size(.xl)
       .label(label)
       .onPress { onPress() }
       Text(label).font(.caption1).foregroundStyle(.muted).lines(1)

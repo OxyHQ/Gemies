@@ -1,26 +1,36 @@
 // The one place that says where a gemie is. Every link to a gemie in the app (the drawer, its rows and tiles, the cards, the exchange, the Chat
-// button of its page, the notifications) goes through these, so that moving them to `/@handle` and `/@handle/details` (Bloom's `claude/route-override`:
-// an override of the path of a case) is a change of these four functions and of the `Route` cases, and nothing else. Until then they are the routes
-// the router has: `gemie/<id>` for the chat and `agents/<id>` for the page. The conversations that are `/c/<id>` are Alia's and the groups'.
+// button of its page, the notifications) goes through these. As in production a gemie's chat is `/@handle` and its page `/@handle/details`
+// (`gemies://@pepe`, `https://gemies.ai/@pepe`); a gemie with no handle is `/agents/<id>`. The conversations that are `/c/<id>` are Alia's and the groups'.
 
 import Api
 import CatalogKit
 import ChatKit
 
-/// A gemie's chat.
-func gemieChatRoute(_ id: String) -> Route { Route.gemie(id: id) }
+/// Every gemie the app has read (the person's own and the catalogue's).
+func knownGemies() -> [ApiAgent] {
+  var known: [ApiAgent] = []
+  for agent in CatalogStore.shared.mine { known.append(agent) }
+  for agent in CatalogStore.shared.agents { known.append(agent) }
+  return known
+}
 
-/// A gemie's page.
-func gemieDetailRoute(_ id: String) -> Route { Route.agents(id: id) }
+/// A gemie's chat: `/@handle`, or `/agents/<id>` for a gemie that has no handle (as production's `agents/[id]`).
+func gemieChatRoute(_ id: String) -> Route {
+  if let handle = handleForAgentId(id, knownGemies()) { return Route.gemie(handle: handle) }
+  return Route.agents(id: id)
+}
+
+/// A gemie's page: `/@handle/details`, or `/agents/<id>`.
+func gemieDetailRoute(_ id: String) -> Route {
+  if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieDetail(handle: handle) }
+  return Route.agents(id: id)
+}
 
 /// The catalogue of gemies.
 func catalogueRoute() -> Route { Route.agents(id: none) }
 
 /// The route of the gemie a `@handle` names (the person's own and the catalogue's, and Alia), or none when no gemie has it.
 func gemieChatRoute(handle: String) -> Route? {
-  var known: [ApiAgent] = []
-  for agent in CatalogStore.shared.mine { known.append(agent) }
-  for agent in CatalogStore.shared.agents { known.append(agent) }
-  if let id = agentIdForHandle(handle, known) { return gemieChatRoute(id) }
+  if agentIdForHandle(handle, knownGemies()) != none { return Route.gemie(handle: handle) }
   return none
 }

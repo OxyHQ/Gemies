@@ -1,0 +1,53 @@
+// A gemie's screen reached by its handle (`/@handle`, `/@handle/details`): the lists are read first if the link is a cold start, so the screen shows the
+// skeleton while they are, and says "not here" only when no gemie has the handle. `alia` is Alia: her chat is her home, her page the official one.
+
+import Alia
+import Api
+import CatalogKit
+import Settings
+import Shell
+
+public struct GemieByHandle: View {
+  public let handle: String
+  /// The gemie's page rather than its chat.
+  public let detail: Bool
+  public let onDetail: (String) -> Void
+  public let onOpen: (String) -> Void
+  public let onChat: (String) -> Void
+  @State private var missing: Bool = false
+  private let catalogue = CatalogStore.shared
+  private let prefs = Preferences.shared
+
+  func known() -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for agent in catalogue.mine { out.append(agent) }
+    for agent in catalogue.agents { out.append(agent) }
+    return out
+  }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ZStack {
+      if let target = agentIdForHandle(handle, known()) {
+        if detail {
+          AgentDetailScreen(id: target, onOpen: onOpen, onChat: onChat)
+        } else if target == "alia" {
+          AliaScreen()
+        } else {
+          GemieChatScreen(id: target, onDetail: onDetail, onOpen: onOpen)
+        }
+      } else if missing {
+        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+      } else {
+        CatalogSkeletonRows()
+      }
+    }
+    .task(id: "\(catalogue.agents.count)-\(catalogue.mine.count)") {
+      if agentIdForHandle(handle, known()) == none {
+        await loadCatalogue()
+        await loadMyGemies()
+        missing = agentIdForHandle(handle, known()) == none
+      }
+    }
+  }
+}

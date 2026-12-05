@@ -176,7 +176,7 @@ struct ConversationMenuTrigger: View {
 
   var body: some View {
     if large {
-      Button(Icon(.moreVertical)).shape(.circle).style(.glass).tint(.neutral).size(.lg).label(label)
+      Button(Icon(.moreVertical)).shape(.circle).style(.glass).tint(.neutral).size(.xl).label(label)
     } else {
       Button(Icon(.moreVertical)).shape(.circle).style(.subtle).tint(.neutral).label(label)
     }

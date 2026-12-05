@@ -32,3 +32,10 @@ public func agentIdForHandle(_ handle: String, _ agents: [ApiAgent]) -> String? 
   }
   return none
 }
+
+/// The handle of the gemie with this id among `agents` (Alia's is `alia`), or none when it has none: its page then lives at `/agents/<id>`.
+public func handleForAgentId(_ id: String, _ agents: [ApiAgent]) -> String? {
+  if id == "alia" { return "alia" }
+  for agent in agents { if agent.id == id { return agent.handle } }
+  return none
+}

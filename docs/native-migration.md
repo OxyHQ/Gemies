@@ -935,6 +935,13 @@ Centro del título (cápsula del nombre), a 420 dpi y 1080 px (centro de la pant
 
 El título queda en x≈608 en los tres, con botones a un lado, a los dos o a uno solo y con nombres de anchos distintos: no se centra en la pantalla ni en el hueco entre botones. Intercambio, segunda línea y la web (390 y 1280) no medidos: el intercambio dibuja el título a la izquierda como texto, `.subtitle` no existe en el backend de Kotlin, y la web no compila con este toolchain. Repro para Bloom: `TopToolbar("Pepe").titleAlign(.center).titleReveal(.always).titleLayout(.stacked).titleAppearance(.capsule).titleVisual { AgentAvatar(...) }` con `.toolbarLeading(Button(...))` y sin `.toolbar`: la cápsula queda en x≈608 con 1080 px, no en 540. El estado en vivo («Thinking…», «Typing…») está escrito (`chatHeaderStatus`) y sin dibujar a la espera de `TopToolbar(...).subtitle(...)` en Kotlin: el compilador responde «the top toolbar's `.subtitle` on the native host is not supported by this backend yet» (`kotlin.rs`).
 
+## v87 (2026-12-05): rutas `/@handle`, botones de 56 dp e isla circular (rama `claude/gemies-native-next`)
+
+- Con `claude/route-override`: `@route("/@:handle") case gemie(handle:)` y `@route("/@:handle/details") case gemieDetail(handle:)`. `GemieLink` decide: `/@handle` si el gemie tiene handle, `/agents/<id>` si no (como `agents/[id]` de producción); `Route.agents`, `settings/*` y `c/<id>` (Alia y grupos) no cambian. `GemieByHandle` (módulo `Catalog`) resuelve el handle con `agentIdForHandle` y, en un arranque en frío, lee antes las listas y enseña el esqueleto; `alia` es su pantalla de inicio y su página oficial. Comprobado en el emulador: `gemies://@pepe` (chat), `gemies://@pepe/details` (página), `gemies://agents/alia` (sigue abriendo la página de Alia, no redirige) y `gemies://@zzz` («This gemie is not here»). Tests: `agentIdForHandle` y `handleForAgentId` (116 en total); no hay tests de navegación de la app (`Route` vive en el módulo de la app, sin pruebas) ni de «atrás desde un deep link».
+- Con `claude/chrome-match` `454c363c8`: los botones de la página del gemie son `.size(.xl)`, círculos de 56 dp (147 px); la isla de acción del composer del gemie, de 144x129 px antes, mide ahora 135x137 px (un círculo de 52 dp, la altura de la píldora, que mide 137 px).
+- Merge del toolchain scratch: se regeneró `PortableComposer` con `generate-portable-composer.mjs` (no a mano); `structure.generated.ts` y `styles.generated.ts` se tomaron del lado de `route-override` porque su generador necesita dependencias de Node que no se pueden instalar aquí.
+- Pendiente: la pantalla «not here» no tiene botón de atrás (no declara cabecera).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

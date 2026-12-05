@@ -25,8 +25,12 @@ public enum Route: Routable {
   case alia
   case gemies
   case notifications
-  /// A gemie's chat (from the menu); native only, the web's is `/@handle`.
-  case gemie(id: String)
+  /// A gemie's chat, as production has it: `/@handle` (`gemies://@pepe`). The conversations that are `/c/<id>` are Alia's and the groups'.
+  @route("/@:handle")
+  case gemie(handle: String)
+  /// A gemie's page: `/@handle/details`.
+  @route("/@:handle/details")
+  case gemieDetail(handle: String)
   /// `/settings`, or `/settings/<page>`.
   case settings(page: String?)
   /// The catalogue (`/agents`) or one gemie of it (`/agents/<id>`).
@@ -120,11 +124,21 @@ struct AppStack: View {
         } else {
           CatalogueScreen(onOpen: { gemie in push(gemieDetailRoute(gemie)) })
         }
-      case let .gemie(id):
-        GemieChatScreen(
-          id: id,
+      case let .gemie(handle):
+        GemieByHandle(
+          handle: handle,
+          detail: false,
           onDetail: { gemie in push(gemieDetailRoute(gemie)) },
           onOpen: { conversation in push(Route.c(id: conversation)) },
+          onChat: { gemie in push(gemieChatRoute(gemie)) },
+        )
+      case let .gemieDetail(handle):
+        GemieByHandle(
+          handle: handle,
+          detail: true,
+          onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+          onOpen: { conversation in push(Route.c(id: conversation)) },
+          onChat: { gemie in push(gemieChatRoute(gemie)) },
         )
       case let .c(id):
         ChatScreen(
