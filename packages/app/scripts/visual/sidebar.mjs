@@ -177,10 +177,10 @@ async function verifyReducedMotionCreation(context, origin) {
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${origin}/__fixtures/sidebar`);
-    const header = page.getByTestId('demo-conversation-header');
+    const topToolbar = page.getByTestId('demo-conversation-top-toolbar');
     const dialog = page.getByRole('dialog');
     const open = async (action) => {
-      await header.getByRole('button', { name: 'Open navigation' }).click();
+      await topToolbar.getByRole('button', { name: 'Open navigation' }).click();
       await page.getByRole('button', { name: 'Create bot or chat' }).last().click();
       await page.getByText(action, { exact: true }).last().click();
     };
@@ -190,17 +190,17 @@ async function verifyReducedMotionCreation(context, origin) {
       await dialog.getByRole('checkbox', { name, exact: true }).first().click();
     }
     await dialog.getByRole('button', { name: 'Start the group (6)' }).click();
-    await header.getByText(names.join(', '), { exact: true }).waitFor();
+    await topToolbar.getByText(names.join(', '), { exact: true }).waitFor();
     await page.setViewportSize({ width: 320, height: 740 });
-    const visual = header.getByTestId('gemie-participants-visual');
+    const visual = topToolbar.getByTestId('gemie-participants-visual');
     await visual.getByText('+3', { exact: true }).waitFor();
     const portraits = visual.locator('[data-bloom-vector-avatar], [data-bloom-vector-portrait]');
     await portraits.nth(2).waitFor();
     assert.equal(await portraits.count(), 3);
     const bounds = await Promise.all([
-      header.getByRole('button', { name: 'Open navigation' }).boundingBox(),
+      topToolbar.getByRole('button', { name: 'Open navigation' }).boundingBox(),
       visual.boundingBox(),
-      header.getByTestId('demo-conversation-header-title-capsule').boundingBox(),
+      topToolbar.getByTestId('demo-conversation-top-toolbar-title-capsule').boundingBox(),
     ]);
     const [back, group, title] = bounds;
     assert.ok(back && group && title && back.x + back.width < group.x);
@@ -271,14 +271,14 @@ async function verifyDemoPlayback(context, origin) {
 
     await page.goto(`${fixture}?chat=alia`);
     await thread
-      .getByTestId('demo-conversation-header')
+      .getByTestId('demo-conversation-top-toolbar')
       .getByText('Alia', { exact: true })
       .waitFor();
-    const header = thread.getByTestId('demo-conversation-header');
+    const topToolbar = thread.getByTestId('demo-conversation-top-toolbar');
     await thread.getByRole('button', { name: 'Stop generating', exact: true }).click();
     const voiceAction = { name: 'Start voice', exact: true };
     const voice = thread.getByRole('button', voiceAction);
-    assert.equal(await header.getByRole('button', voiceAction).count(), 0);
+    assert.equal(await topToolbar.getByRole('button', voiceAction).count(), 0);
     assert.equal(await thread.locator('[data-bloom-chat-composer-bar]').count(), 0);
     const [voiceBox, draftBox] = await Promise.all([voice.boundingBox(), draft.boundingBox()]);
     assert.ok(voiceBox && draftBox);
@@ -305,7 +305,7 @@ async function verifyDemoPlayback(context, origin) {
         position: { x: 125, y: 20 },
       });
     await thread
-      .getByTestId('demo-conversation-header')
+      .getByTestId('demo-conversation-top-toolbar')
       .getByText('Mira', { exact: true })
       .waitFor();
     await question.waitFor();
@@ -341,7 +341,7 @@ try {
     await page.waitForFunction(() => window.__aliaFixture?.sidebar);
     const conversation = page.getByTestId('demo-gemie-conversation');
     await conversation
-      .getByTestId('demo-conversation-header')
+      .getByTestId('demo-conversation-top-toolbar')
       .getByText('Pepe', { exact: true })
       .waitFor();
     assert.equal(await conversation.getByText('Mira', { exact: true }).count(), 0);
@@ -363,11 +363,11 @@ try {
     await verifyMessageRunSelection(page, conversation, { touch });
     await verifyComposerEmojiPicker(conversation);
     await draft.fill('Keep this draft');
-    const chatHeader = conversation.getByTestId('demo-conversation-header');
-    const backButton = chatHeader.getByRole('button', { name: 'Open navigation' });
-    const callButton = chatHeader.getByRole('button', { name: 'Start voice call' });
-    const portrait = chatHeader.getByTestId('gemie-participants-visual');
-    const capsule = chatHeader.getByTestId('demo-conversation-header-title-capsule');
+    const chatTopToolbar = conversation.getByTestId('demo-conversation-top-toolbar');
+    const backButton = chatTopToolbar.getByRole('button', { name: 'Open navigation' });
+    const callButton = chatTopToolbar.getByRole('button', { name: 'Start voice call' });
+    const portrait = chatTopToolbar.getByTestId('gemie-participants-visual');
+    const capsule = chatTopToolbar.getByTestId('demo-conversation-top-toolbar-title-capsule');
     const conversationPanel = page.getByTestId('ai-chat-shell-panels-conversation-surface-bounds');
     const [backBox, phoneBox, avatarBox] = await Promise.all(
       [backButton, callButton, portrait].map((element) => element.boundingBox()),
@@ -380,7 +380,7 @@ try {
       const logo = await page.getByTestId('sidebar-logo').filter({ visible: true }).boundingBox();
       assert.ok(logo && Math.abs(centerY(backBox) - centerY(logo)) <= 1);
     }
-    const checkIdentityHeader = async (kind) => {
+    const checkIdentityTopToolbar = async (kind) => {
       await portrait
         .locator('svg[viewBox]')
         .nth(kind === 'group' ? 2 : 0)
@@ -415,11 +415,11 @@ try {
       assert.ok(overlap > 0 && overlap <= visual.height / 4);
       assert.equal(await capsule.locator('svg').count(), 0);
       if (touch) {
-        await page.screenshot({ path: `${output}/touch-dark-header-${kind}.png` });
+        await page.screenshot({ path: `${output}/touch-dark-top-toolbar-${kind}.png` });
       }
     };
-    await checkIdentityHeader('direct');
-    assert.equal(await chatHeader.getByRole('button', { name: 'Invite' }).count(), 0);
+    await checkIdentityTopToolbar('direct');
+    assert.equal(await chatTopToolbar.getByRole('button', { name: 'Invite' }).count(), 0);
     const call = page.getByTestId('gemie-call-screen');
     const pill = page.getByTestId('gemie-call-pill');
     const restore = pill.getByTestId('gemie-call-pill-expand');
@@ -452,7 +452,7 @@ try {
         await call.evaluate((element) => Boolean(element.closest('[data-bloom-panel-content]'))),
       );
       assert.ok(
-        await chatHeader.evaluate((element) => {
+        await chatTopToolbar.evaluate((element) => {
           const covered = element.closest('[inert]');
           return covered != null && getComputedStyle(covered).opacity === '0';
         }),
@@ -581,15 +581,17 @@ try {
     const button = (name) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true }).last();
     const checkToolbar = async () => {
-      const footer = page.getByTestId('conversation-sidebar-footer').filter({ visible: true });
+      const bottomToolbar = page
+        .getByTestId('conversation-sidebar-bottom-toolbar')
+        .filter({ visible: true });
       const tools = ['Search chats', 'Devices', 'New'].map((name) =>
-        footer.getByRole('button', { name, exact: true }),
+        bottomToolbar.getByRole('button', { name, exact: true }),
       );
       await tools[0].click({ trial: true });
       const bounds = await Promise.all(tools.map((tool) => tool.boundingBox()));
       assert.ok(
         bounds.every(Boolean),
-        'New, search and the account slot must be visible in the footer',
+        'New, search and the account slot must be visible in the bottom toolbar',
       );
       assert.ok(
         bounds.every(
@@ -730,13 +732,13 @@ try {
     await page.waitForTimeout(600);
     assert.equal(await page.getByRole('button', { name: /Options for/ }).count(), 0);
     assert.equal(await check(0).getAttribute('aria-checked'), 'false');
-    const fixedHeader = page.getByTestId('sidebar-fixed-header').filter({ visible: true });
-    const header = fixedHeader.getByTestId('sidebar-header');
-    const headerBar = header.getByTestId('sidebar-header-bar');
-    await headerBar.waitFor();
-    await header.getByTestId('sidebar-logo').click({ trial: true });
+    const fixedTopToolbar = page.getByTestId('sidebar-fixed-top-toolbar').filter({ visible: true });
+    const topToolbar = fixedTopToolbar.getByTestId('sidebar-top-toolbar');
+    const topToolbarBar = topToolbar.getByTestId('sidebar-top-toolbar-bar');
+    await topToolbarBar.waitFor();
+    await topToolbar.getByTestId('sidebar-logo').click({ trial: true });
     assert.ok(
-      await header
+      await topToolbar
         .getByRole('button')
         .evaluateAll(
           (controls) =>
@@ -744,34 +746,36 @@ try {
         ),
       'The brand and the panel command both use Bloom Button',
     );
-    assert.equal(await header.innerText(), 'Gemies');
-    const mountedHeader = await header.elementHandle();
-    const headerLayout = async () => {
+    assert.equal(await topToolbar.innerText(), 'Gemies');
+    const mountedTopToolbar = await topToolbar.elementHandle();
+    const topToolbarLayout = async () => {
       const toolbarButton = button('Search chats');
       const [container, bar, tool] = await Promise.all([
-        fixedHeader.boundingBox(),
-        header.boundingBox(),
+        fixedTopToolbar.boundingBox(),
+        topToolbar.boundingBox(),
         toolbarButton.boundingBox(),
       ]);
       assert.ok(container && bar && tool);
-      assert.ok(bar.y + bar.height <= tool.y + 1, 'The tools sit below the header');
+      assert.ok(bar.y + bar.height <= tool.y + 1, 'The tools sit below the top toolbar');
       return [bar.y - container.y, bar.height, tool.y - container.y];
     };
-    const restingLayout = await headerLayout();
-    const checkHeader = async (title, expectedHeader = mountedHeader) => {
-      assert.equal(await fixedHeader.getByTestId('sidebar-header').count(), 1);
-      if (expectedHeader)
-        assert.ok(await header.evaluate((node, initial) => node === initial, expectedHeader));
-      assert.equal(await header.innerText(), title);
-      const controls = header.getByRole('button');
+    const restingLayout = await topToolbarLayout();
+    const checkTopToolbar = async (title, expectedTopToolbar = mountedTopToolbar) => {
+      assert.equal(await fixedTopToolbar.getByTestId('sidebar-top-toolbar').count(), 1);
+      if (expectedTopToolbar)
+        assert.ok(
+          await topToolbar.evaluate((node, initial) => node === initial, expectedTopToolbar),
+        );
+      assert.equal(await topToolbar.innerText(), title);
+      const controls = topToolbar.getByRole('button');
       assert.ok((await controls.count()) >= 2);
       assert.ok(
         await controls.evaluateAll((elements) =>
           elements.every((el) => el.matches('button.bloom-btn')),
         ),
-        'Every interactive sidebar-header control uses a Bloom Button',
+        'Every interactive sidebar-top-toolbar control uses a Bloom Button',
       );
-      const escapedActions = await header.evaluate((element) => {
+      const escapedActions = await topToolbar.evaluate((element) => {
         const bar = element.getBoundingClientRect();
         return [...element.querySelectorAll('button,[role="button"]')]
           .filter((action) => {
@@ -780,8 +784,8 @@ try {
           })
           .map((action) => action.getAttribute('aria-label') ?? action.textContent);
       });
-      assert.deepEqual(escapedActions, [], 'Every header action stays inside the sidebar');
-      const layout = await headerLayout();
+      assert.deepEqual(escapedActions, [], 'Every topToolbar action stays inside the sidebar');
+      const layout = await topToolbarLayout();
       assert.ok(
         layout.every((value, i) => Math.abs(value - restingLayout[i]) <= 1),
         JSON.stringify({ restingLayout, layout }),
@@ -840,7 +844,7 @@ try {
     assert.equal((await navigation()).length, 0);
     assert.equal(await page.getByRole('menu').count(), 0);
     await checkToolbar();
-    await checkHeader('Pepe');
+    await checkTopToolbar('Pepe');
     if (!touch) {
       await verifyPinHover();
       for (const id of ['product-team', 5, 1, 'person-alex']) await verifyAvatarHover(id);
@@ -848,11 +852,11 @@ try {
     await row(1).getByRole('button', { name: /Mira/ }).first().click();
     assert.equal(await check(0).getAttribute('aria-checked'), 'true');
     assert.equal(await check(1).getAttribute('aria-checked'), 'true');
-    await checkHeader('2 selected');
+    await checkTopToolbar('2 selected');
     const chat = row('chat-travel');
     await chat.getByRole('checkbox').click();
     assert.equal(await chat.getByRole('checkbox').getAttribute('aria-checked'), 'true');
-    await checkHeader('3 selected');
+    await checkTopToolbar('3 selected');
     await pins.nth(1).click();
     assert.equal(await check(1).getAttribute('aria-checked'), 'false');
     assert.equal(await check(0).getAttribute('aria-checked'), 'true');
@@ -874,7 +878,7 @@ try {
     assert.equal((await events()).filter((e) => e === 'edit:fixture-0').length, touch ? 1 : 2);
     assert.equal(await check(0).getAttribute('aria-checked'), 'true');
     await button('Cancel').click();
-    await checkHeader('Gemies');
+    await checkTopToolbar('Gemies');
     await row(1).locator('[data-bloom-list-identity]').click();
     assert.equal(await check(1).getAttribute('aria-checked'), 'true');
     assert.equal((await navigation()).length, 0);
@@ -982,9 +986,9 @@ try {
     }
     if (touch) await longPress(team);
     else await team.locator('[data-bloom-list-identity]').click();
-    await checkHeader('Producto y diseño', null);
+    await checkTopToolbar('Producto y diseño', null);
     await paperclip.getByRole('checkbox').click();
-    await checkHeader('2 selected', null);
+    await checkTopToolbar('2 selected', null);
     const controls = [team, paperclip].map((item) => [
       item.getByRole('checkbox'),
       'aria-checked',
@@ -1034,13 +1038,13 @@ try {
       .getByText('He probado el flujo en móvil. Ya podemos enseñarlo.', { exact: true })
       .waitFor();
     await conversation
-      .getByTestId('demo-conversation-header')
+      .getByTestId('demo-conversation-top-toolbar')
       .getByText('Producto y diseño', { exact: true })
       .waitFor();
     for (const member of ['Pepe', 'Mira', 'Luna']) {
       assert.ok((await conversation.getByText(member, { exact: true }).count()) > 0);
     }
-    await checkIdentityHeader('group');
+    await checkIdentityTopToolbar('group');
     if (touch) {
       for (const text of [
         'Caben en una línea y se pueden recorrer con el teclado.',
@@ -1067,7 +1071,7 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     );
-    await mountedHeader.dispose();
+    await mountedTopToolbar.dispose();
     await page.screenshot({
       path: `${output}/${touch ? 'touch-dark' : 'desktop-light'}-final.png`,
       fullPage: true,
@@ -1079,7 +1083,10 @@ try {
       if (touch) await longPress(target);
       else await target.locator('[data-bloom-list-identity]').click();
     };
-    const selectionOptions = header.getByRole('button', { name: 'Selection options', exact: true });
+    const selectionOptions = topToolbar.getByRole('button', {
+      name: 'Selection options',
+      exact: true,
+    });
     const deletionEvents = async () =>
       (await events()).filter((event) => event.startsWith('delete:'));
     const navigationBeforeDelete = await navigation();
@@ -1096,7 +1103,7 @@ try {
         await page.getByRole('menuitem', { name: 'Select chat', exact: true }).click();
       }
       await recipes.getByRole('checkbox').click();
-      await checkHeader('2 selected', null);
+      await checkTopToolbar('2 selected', null);
     };
     assert.deepEqual(await chatOrder(), ['pinned', 'travel', 'recipes']);
     for (const [action, order] of [
@@ -1106,7 +1113,7 @@ try {
       await selectHistoryPair();
       await selectionOptions.click();
       await page.getByRole('menuitem', { name: action, exact: true }).click();
-      await header.getByText('Gemies', { exact: true }).waitFor();
+      await topToolbar.getByText('Gemies', { exact: true }).waitFor();
       assert.deepEqual(await chatOrder(), order);
     }
     assert.deepEqual((await events()).filter((event) => event.startsWith('pin-chat:')).sort(), [
@@ -1151,7 +1158,7 @@ try {
       'delete:fixture-2',
       'delete:fixture-chat-travel',
     ]);
-    await checkHeader('Gemies', null);
+    await checkTopToolbar('Gemies', null);
 
     await beginSelection(paperclip);
     await alex.getByRole('checkbox').click();
@@ -1159,7 +1166,7 @@ try {
     const selectionMenu = page.getByRole('menu').filter({ visible: true });
     assert.equal(await selectionMenu.getByRole('menuitem', { name: /^Delete\b/ }).count(), 0);
     await selectionMenu.getByRole('menuitem', { name: 'Clear selection', exact: true }).click();
-    await checkHeader('Gemies', null);
+    await checkTopToolbar('Gemies', null);
     assert.ok(await paperclip.isVisible());
     assert.ok(await alex.isVisible());
 
@@ -1206,7 +1213,7 @@ try {
         'release without navigation',
         'avatar selection',
         'multi-select across pinned tiles, chat and Gemie rows without navigation',
-        'one stationary Bloom header shows brand, selected name, count and brand on cancel',
+        'one stationary Bloom topToolbar shows brand, selected name, count and brand on cancel',
         'direct and group chats preserve their panel frame and navigation alignment',
         'three toolbar controls stay aligned, with the search icon centered',
         'pinned Gemies share the other section heading style and keep their portrait on hover',
@@ -1223,7 +1230,7 @@ try {
             ]),
         'a group in Your Gemies opens a three-speaker thread with a two-person exchange',
         'a selected group and a selected paperclip both show a full-circle check',
-        'selected header menu callback once',
+        'selected topToolbar menu callback once',
         'clear selection',
         'row navigation once',
         'folder disclosure and grouped avatars',

@@ -8,7 +8,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
  * An agent's computer — its live browser, its files, what it ran — as the
  * signed-in person's own computer with that agent. The page is
  * `src/features/agents/ui/computer/agent-computer.tsx`; reached from the
- * agent's page (`agent-header-actions.tsx`).
+ * agent's page (`agent-toolbar-actions.tsx`).
  */
 export default function AgentComputerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

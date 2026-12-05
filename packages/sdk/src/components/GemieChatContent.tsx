@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
-import { MessageSelectionHeader, useMessageSelection } from './thread/MessageSelection';
+import { MessageSelectionTopToolbar, useMessageSelection } from './thread/MessageSelection';
 import { MessageSelectionContext } from './thread/message-selection-context';
 import { useConversationActionApprovals } from '../runtime/action-approvals';
 import { optionOfKind } from '../runtime/approvals';
 import { useApprovalActions } from '../runtime/use-approval-actions';
 import { ApprovalBar } from './ApprovalBar';
 /**
- * The conversation: header, thread and composer, with its voice call. The one screen of the
+ * The conversation: top toolbar, thread and composer, with its voice call. The one screen of the
  * bottom sheet, `GemieChatScreen` and the Alia app — they are frames around this.
  *
  * It is the top of three layers, each depending only on the one before it: the runtime
@@ -121,14 +121,14 @@ export interface GemieChatState {
   startOver: () => void;
   /** Empty the open conversation, on the server and on screen. */
   clearMessages: () => Promise<unknown>;
-  /** What the lead is doing; the header's avatar shows it. */
+  /** What the lead is doing; the top toolbar's avatar shows it. */
   markState: GemieAvatarState;
   /**
    * Who is in the conversation — the lead, and the agents it consulted once they have joined.
    * Pass it to `gemieParticipantsTitle` wherever the chrome puts the conversation's title.
    */
   participants: GemieChatParticipants;
-  /** Header action for a one-to-one Gemie call. Alia offers voice in her composer. */
+  /** Top toolbar action for a one-to-one Gemie call. Alia offers voice in her composer. */
   startVoice?: () => void;
   /** Keep the call action visible but disabled until this chat is ready to place a call. */
   voiceBusy?: boolean;
@@ -145,15 +145,15 @@ export interface GemieChatState {
 /** What the container draws around the thread. */
 export interface GemieChatChrome {
   /** The top bar. */
-  header?: ReactNode;
+  topToolbar?: ReactNode;
   /** The crumb of the container's breadcrumb row. */
   title?: string;
   /** The project the chat is filed under, in the breadcrumb. */
   project?: string;
   /** The chat's own actions, at the end of the breadcrumb row. */
   actions?: ReactNode;
-  /** The host supplies the Gemie call action in its header or header actions. */
-  voiceInHeader?: boolean;
+  /** The host supplies the Gemie call action in its top toolbar or top toolbar actions. */
+  voiceInTopToolbar?: boolean;
 }
 
 export interface GemieChatContentProps {
@@ -167,7 +167,7 @@ export interface GemieChatContentProps {
   conversationId?: string;
   /**
    * The agent this chat is with, any agent the person can reach: it leads the conversation — its
-   * greeting, name, character and starters, and the header's first avatar. Omitted, Alia.
+   * greeting, name, character and starters, and the top toolbar's first avatar. Omitted, Alia.
    */
   agent?: GemieChatAgentRef;
   /**
@@ -269,7 +269,7 @@ export interface GemieChatContentProps {
   bubbles?: boolean;
   /**
    * The conversation is a GROUP: its members, in the order they answer (two or more). Nobody leads
-   * it, so the header lists them all, the empty chat shows them together, and every reply is a
+   * it, so the top toolbar lists them all, the empty chat shows them together, and every reply is a
    * bubble under its author's name. The host reads them from the conversation's `memberAgentIds`.
    */
   group?: readonly GemieParticipant[];
@@ -332,7 +332,7 @@ export interface GemieChatContentProps {
   onStart?: (turn: GemieTurn) => void;
   /**
    * The avatar flights this chat takes part in, when a sheet shares them across its chats (the
-   * greeting's avatar flies into a header in another sheet). Omitted, the chat has its own.
+   * greeting's avatar flies into a top toolbar in another sheet). Omitted, the chat has its own.
    */
   flights?: AvatarFlights;
   /** A turn sent once as this chat mounts: the conversation a sheet was opened for. */
@@ -903,9 +903,9 @@ function GemieConversationView({
     !voice.enabled || (loading && agentId === undefined)
       ? undefined
       : isGemieCall(agentId)
-        ? 'header'
+        ? 'topToolbar'
         : 'composer';
-  const startVoice = voicePlacement === 'header' ? activateVoice : undefined;
+  const startVoice = voicePlacement === 'topToolbar' ? activateVoice : undefined;
   const state = useMemo<GemieChatState>(
     () => ({
       conversationId,
@@ -1085,13 +1085,17 @@ function GemieConversationView({
       >
         <MessageSelectionContext.Provider value={selection}>
           <AiChatContainer
-            header={
-              selection.parts.size ? <MessageSelectionHeader selection={selection} /> : frame.header
+            topToolbar={
+              selection.parts.size ? (
+                <MessageSelectionTopToolbar selection={selection} />
+              ) : (
+                frame.topToolbar
+              )
             }
             title={frame.title}
             project={frame.project}
             actions={
-              startVoice && frame.header == null && !frame.voiceInHeader ? (
+              startVoice && frame.topToolbar == null && !frame.voiceInTopToolbar ? (
                 <>
                   {frame.actions}
                   <GemieVoiceButton agentId={agentId} disabled={voiceBusy} onPress={startVoice} />
@@ -1104,7 +1108,7 @@ function GemieConversationView({
             composerKeyboard={layout === 'screen' ? 'follow' : 'host'}
             composerBottomInset={bottomInset}
             composerScrimExtent={usesBubbles ? 'edge' : undefined}
-            // The thread scrolls behind the header and composer, which fade in over it.
+            // The thread scrolls behind the top toolbar and composer, which fade in over it.
             floatingChrome
             // The shared conversation frame paints the backdrop behind both transcripts.
             surface={false}
@@ -1193,7 +1197,7 @@ function GemieConversationView({
 }
 
 /**
- * The chat: header, thread and composer, with the host's labels in reach of all of it.
+ * The chat: top toolbar, thread and composer, with the host's labels in reach of all of it.
  *
  * It is a conversation view over the shared runtime. The conversation open in it is the host's
  * when `conversationId` is given, and its own otherwise.

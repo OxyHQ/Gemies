@@ -28,7 +28,7 @@ vi.mock('@oxy.so/bloom/avatar-flight', () => ({
   AvatarFlightLayer: () => null,
 }));
 vi.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({ TopToolbar: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiArrowDownSLine', () => ({ RiArrowDownSLine: () => null }));
 vi.mock('../../src/lib/labels', () => ({
@@ -52,8 +52,8 @@ vi.mock('../../src/components/AliaLight', () => ({
 vi.mock('../../src/components/AliaButtonCaption', () => ({ AliaCaptionLabel: () => null }));
 vi.mock('../../src/components/AliaMorphLight', () => ({ AliaMorphLight: () => null }));
 vi.mock('../../src/components/AliaAquaSurface', () => ({ AliaAquaSurface: () => null }));
-vi.mock('../../src/components/GemieChatHeader', () => ({ GemieChatHeader: () => null }));
-vi.mock('../../src/components/AliaSheetHeader', () => ({ AliaSheetHeader: 'header' }));
+vi.mock('../../src/components/GemieChatTopToolbar', () => ({ GemieChatTopToolbar: () => null }));
+vi.mock('../../src/components/AliaSheetTopToolbar', () => ({ AliaSheetTopToolbar: 'header' }));
 vi.mock('../../src/components/GemieRecentConversations', () => ({
   GemieRecentConversations: () => null,
   useRecentConversations: () => [{ id: 'saved', title: 'Saved' }],
@@ -211,7 +211,7 @@ describe('chat sheet presentation', () => {
     }
   });
 
-  it('keeps recents reachable from the header when the custom welcome owns the viewport', () => {
+  it('keeps recents reachable from the top toolbar when the custom welcome owns the viewport', () => {
     const ref = createRef<GemieChatSheetRef>();
     const renderWelcomeScreen = vi.fn(() => <span>Welcome feed</span>);
     act(() => {
@@ -223,15 +223,15 @@ describe('chat sheet presentation', () => {
     const chat = chats()[0];
     expect(chat.props.renderWelcomeScreen).toBe(renderWelcomeScreen);
     expect(chat.props.welcomeAccessory).toBeUndefined();
-    const { header } = chat.props.chrome({ hasMessages: false });
-    let headerTree: ReactTestRenderer | undefined;
+    const { topToolbar } = chat.props.chrome({ hasMessages: false });
+    let topToolbarTree: ReactTestRenderer | undefined;
     act(() => {
-      headerTree = create(header);
+      topToolbarTree = create(topToolbar);
     });
-    const menu = headerTree?.root.findByType('header');
+    const menu = topToolbarTree?.root.findByType('header');
     expect(menu?.props.recentChats).toEqual([{ id: 'saved', title: 'Saved' }]);
     act(() => menu?.props.onOpen('saved'));
-    act(() => headerTree?.unmount());
+    act(() => topToolbarTree?.unmount());
     expect(chats()[0].props.conversationId).toBe('saved');
   });
 

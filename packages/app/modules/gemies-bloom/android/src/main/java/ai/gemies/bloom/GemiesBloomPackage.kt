@@ -41,7 +41,7 @@ class GemiesBloomPackage : BaseReactPackage(), ViewManagerOnDemandReactPackage {
 
     init {
         GemieSettingsPanels.register()
-        GemieSheetHeader.register()
+        GemieSheetTopToolbar.register()
     }
 
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

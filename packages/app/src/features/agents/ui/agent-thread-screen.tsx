@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { ShellPageHeader } from '@/shared/ui/page-chrome';
+import { ShellTopToolbar } from '@/shared/ui/page-chrome';
 import type { GemieThreadAddress } from '@gemies/sdk/runtime';
-import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
+import { AiChatMobileTopToolbar } from '@oxy.so/bloom/ai-chat';
 import { View, StyleSheet } from 'react-native';
 import { agentDisplayName } from '@/features/agents/model/identity';
 import { useAgentThread } from '@/features/agents/runtime/use-agent-thread';
@@ -30,10 +30,10 @@ export function AgentThreadScreen({
   thread,
   threadId,
   resolving = false,
-  headerAction,
+  toolbarAction,
 }: {
   thread: GemieThreadAddress;
-  headerAction?: ReactNode;
+  toolbarAction?: ReactNode;
   /** One stretch of the thread (`?threadId=`), when the link named one. */
   threadId?: string;
   /**
@@ -65,11 +65,11 @@ export function AgentThreadScreen({
   if (isError && !resolving) {
     return (
       <ChatWorkspace
-        header={
-          headerAction ? (
-            <ShellPageHeader title="Gemies" actions={headerAction} />
+        topToolbar={
+          toolbarAction ? (
+            <ShellTopToolbar title="Gemies" actions={toolbarAction} />
           ) : (
-            <AiChatMobileHeader title="Gemies" />
+            <AiChatMobileTopToolbar title="Gemies" />
           )
         }
       >
@@ -86,7 +86,7 @@ export function AgentThreadScreen({
     return (
       <ConversationScreen
         loading
-        headerAction={headerAction}
+        toolbarAction={toolbarAction}
         agentId={known?._id}
         agentName={known && agentDisplayName(known)}
       />
@@ -94,22 +94,22 @@ export function AgentThreadScreen({
   }
 
   /**
-   * The name the header shows. `agentDisplayName` ends at the generic word "Agent", which is right
+   * The name the top toolbar shows. `agentDisplayName` ends at the generic word "Agent", which is right
    * for a listing where nothing else is known about the row. Here the handle in the URL is what this
    * person followed, so a gemie whose Oxy account resolved nothing is still called what they
    * called it rather than being renamed to a noun.
    */
-  const headerName =
+  const topToolbarName =
     data.agent.name?.trim() ||
     data.agent.handle?.trim() ||
     ('handle' in thread ? thread.handle : agentDisplayName(data.agent));
 
   return (
     <ConversationScreen
-      headerAction={headerAction}
+      toolbarAction={toolbarAction}
       conversationId={data.conversationId}
       agentId={data.agent._id}
-      agentName={headerName}
+      agentName={topToolbarName}
       /**
        * The address is what makes this screen a THREAD rather than one conversation: it is what the
        * history is paged from, and what is re-read when a new stretch begins. Without it the screen

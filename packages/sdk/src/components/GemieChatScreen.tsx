@@ -28,7 +28,7 @@ import {
   GemieChatContent,
   type GemieChatContentProps,
 } from './GemieChatContent';
-import { GemieChatHeader } from './GemieChatHeader';
+import { GemieChatTopToolbar } from './GemieChatTopToolbar';
 import type { GemieSuggestion } from '../types';
 import type { GemieChatLabels } from '../lib/labels';
 import type { GemieToolRenderers } from '../lib/tool-renderers';
@@ -54,18 +54,18 @@ export interface GemieChatScreenProps {
   model?: string;
   /** API URL override */
   apiUrl?: string;
-  /** Draws the header's back button; omit where there is nowhere to go back to. */
+  /** Draws the top toolbar's back button; omit where there is nowhere to go back to. */
   onBack?: () => void;
-  /** Optional header left content instead of the back button (e.g. a drawer's menu button) */
+  /** Optional top toolbar left content instead of the back button (e.g. a drawer's menu button) */
   headerLeft?: React.ReactNode;
   /**
-   * Draws the header's share button once there is a conversation; omitted, no share button.
+   * Draws the top toolbar's share button once there is a conversation; omitted, no share button.
    * Pressed, the conversation's read-only link is minted and handed here for the app to show.
    */
   onShare?: (share: GemieConversationShare) => void;
-  /** More rows for the header's menu (`DropdownMenuItem`s from `@oxy.so/bloom/dropdown-menu`). */
-  headerMenu?: React.ReactNode;
-  /** Optional header right action (e.g., settings button) */
+  /** More rows for the top toolbar's menu (`DropdownMenuItem`s from `@oxy.so/bloom/dropdown-menu`). */
+  topToolbarMenu?: React.ReactNode;
+  /** Optional top toolbar right action (e.g., settings button) */
   headerRight?: React.ReactNode;
   /** Welcome screen greeting */
   welcomeGreeting?: string;
@@ -81,7 +81,7 @@ export interface GemieChatScreenProps {
   isDarkMode?: boolean;
   /** The chat's voice call: on by default, `false` for text only, an object for the host's callbacks. */
   voice?: GemieChatContentProps['voice'];
-  /** Overrides for the chat's own copy (header, composer, plan, research…); omitted, English. */
+  /** Overrides for the chat's own copy (top toolbar, composer, plan, research…); omitted, English. */
   labels?: Partial<GemieChatLabels>;
 }
 
@@ -97,7 +97,7 @@ export function GemieChatScreen({
   onBack,
   headerLeft,
   onShare,
-  headerMenu,
+  topToolbarMenu,
   headerRight,
   welcomeGreeting,
   welcomeSubtitle,
@@ -123,9 +123,9 @@ export function GemieChatScreen({
   const share = useShareHandler(onShare);
   const chrome = useCallback<NonNullable<GemieChatContentProps['chrome']>>(
     ({ hasMessages, startOver, participants, conversationId, startVoice, voiceBusy }) => ({
-      voiceInHeader: startVoice !== undefined,
-      header: (
-        <GemieChatHeader
+      voiceInTopToolbar: startVoice !== undefined,
+      topToolbar: (
+        <GemieChatTopToolbar
           hasMessages={hasMessages}
           participants={participants}
           onClear={startOver}
@@ -133,13 +133,13 @@ export function GemieChatScreen({
           startVoice={startVoice}
           voiceBusy={voiceBusy}
           onShare={share && conversationId !== undefined ? () => share(conversationId) : undefined}
-          menu={headerMenu}
+          menu={topToolbarMenu}
           leading={headerLeft}
           trailing={headerRight}
         />
       ),
     }),
-    [onBack, share, headerMenu, headerLeft, headerRight],
+    [onBack, share, topToolbarMenu, headerLeft, headerRight],
   );
 
   return (

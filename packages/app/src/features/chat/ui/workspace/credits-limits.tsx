@@ -9,7 +9,7 @@ import { AgentLimitsCard } from '@oxy.so/bloom/agent-limits-card';
 import { useAiChatShell } from '@oxy.so/bloom/ai-chat';
 import { Button } from '@oxy.so/bloom/button';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useRouter } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
@@ -46,7 +46,7 @@ export function CreditsLimits() {
   return (
     <View style={styles.fill}>
       {shell?.compact ? null : (
-        <PageHeader
+        <TopToolbar
           title={t('credits.title')}
           actions={
             <Button

@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import ConversationPage from '../(own-header)/c/[id]/index';
+import ConversationPage from '../(own-toolbar)/c/[id]/index';
 
 const route = vi.hoisted(() => ({
   agentId: undefined as string | undefined,
@@ -37,7 +37,7 @@ vi.mock('@/features/agents/runtime/use-my-agents', () => ({
   },
 }));
 vi.mock('@/features/chat/ui/conversation-screen', () => ({ ConversationScreen: 'Conversation' }));
-vi.mock('@/shared/ui/page-chrome', () => ({ ShellPageHeader: 'ShellPageHeader' }));
+vi.mock('@/shared/ui/page-chrome', () => ({ ShellTopToolbar: 'ShellTopToolbar' }));
 vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -118,7 +118,7 @@ describe('the conversation deep link', () => {
     route.conversation = { id: 'chat', title: 'Team chat', memberAgentIds: ['missing'] };
     const page = openConversation();
     expect(route.readAgents).toHaveBeenLastCalledWith(true);
-    expect(page.root.findByType('ShellPageHeader' as never).props).toMatchObject({
+    expect(page.root.findByType('ShellTopToolbar' as never).props).toMatchObject({
       title: 'Team chat',
       navigationButton: 'back',
     });
@@ -138,7 +138,7 @@ describe('the conversation deep link', () => {
   it('does not mount a direct composer for a deleted conversation', () => {
     route.status = 'error';
     const page = openConversation();
-    expect(page.root.findByType('ShellPageHeader' as never).props).toMatchObject({
+    expect(page.root.findByType('ShellTopToolbar' as never).props).toMatchObject({
       title: undefined,
       navigationButton: 'back',
     });

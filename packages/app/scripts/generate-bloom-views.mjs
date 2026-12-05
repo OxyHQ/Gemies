@@ -9,9 +9,9 @@ await buildBloomViews(import.meta.url, [
     'react',
   ],
   [
-    'SidebarFooterControls',
-    'AppNavigation/SidebarFooter',
-    'shell/SidebarFooterControls',
+    'SidebarBottomToolbarControls',
+    'AppNavigation/SidebarBottomToolbar',
+    'shell/SidebarBottomToolbarControls',
     false,
     'react',
   ],

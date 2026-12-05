@@ -92,8 +92,8 @@ vi.mock('@/features/chat/runtime/ui-store', () => ({
     getState: () => world.ui,
   }),
 }));
-vi.mock('@/features/chat/ui/chat-header-actions', () => ({
-  ChatHeaderActions: (props: Record<string, any>) => {
+vi.mock('@/features/chat/ui/chat-top-toolbar-actions', () => ({
+  ChatTopToolbarActions: (props: Record<string, any>) => {
     world.menu = props;
     return null;
   },
@@ -205,14 +205,14 @@ describe('sharing the conversation', () => {
     await act(async () => menu.onShare());
     expect(world.shared).toEqual(['c1']);
     expect(world.links).toEqual([
-      ['https://alia.onl/shared/t1', 'Trip to Lugo', 'chatHeader.shareText'],
+      ['https://alia.onl/shared/t1', 'Trip to Lugo', 'chatTopToolbar.shareText'],
     ]);
   });
 
   it('says the link was copied, and what a reader can see, only when it was copied', async () => {
     const menu = mount();
     await act(async () => menu.onShare());
-    expect(world.toastSuccesses).toEqual(['chatHeader.shareCopied']);
+    expect(world.toastSuccesses).toEqual(['chatTopToolbar.shareCopied']);
 
     world.toastSuccesses = [];
     world.linkOutcome = 'shared';
@@ -235,22 +235,22 @@ describe('sharing the conversation', () => {
     world.linkFails = true;
     const menu = mount();
     await act(async () => menu.onShare());
-    expect(world.toastErrors).toEqual(['chatHeader.shareDeliverFailed']);
+    expect(world.toastErrors).toEqual(['chatTopToolbar.shareDeliverFailed']);
   });
 
   it('ends the link, and tells a conversation with none apart from a failure', async () => {
     const menu = mount();
     await act(async () => menu.onStopSharing());
     expect(world.revoked).toEqual(['c1']);
-    expect(world.toastSuccesses).toEqual(['chatHeader.sharingStopped']);
+    expect(world.toastSuccesses).toEqual(['chatTopToolbar.sharingStopped']);
 
     world.revokeStatus = 404;
     await act(async () => menu.onStopSharing());
-    expect(world.toastInfos).toEqual(['chatHeader.notShared']);
+    expect(world.toastInfos).toEqual(['chatTopToolbar.notShared']);
 
     world.revokeStatus = 500;
     await act(async () => menu.onStopSharing());
-    expect(world.toastErrors).toEqual(['chatHeader.stopSharingFailed']);
+    expect(world.toastErrors).toEqual(['chatTopToolbar.stopSharingFailed']);
   });
 
   it('offers no sharing for a temporary chat, which is never stored', () => {

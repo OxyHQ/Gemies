@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import PersonalGemiePage from '../(own-header)/(tabs)/gemies';
+import PersonalGemiePage from '../(own-toolbar)/(tabs)/gemies';
 
 type Gemie = { _id: string; handle: string | null; createdAt: string };
 const state = vi.hoisted(() => ({
@@ -36,25 +36,25 @@ vi.mock('@/shared/i18n/use-translation', () => ({
 vi.mock('@/features/agents/ui/agent-thread-screen', () => ({
   AgentThreadScreen: ({
     thread,
-    headerAction,
+    toolbarAction,
   }: {
     thread: { handle?: string; gemieId?: string };
-    headerAction: ReactNode;
-  }) => <article title={thread.handle ?? thread.gemieId}>{headerAction}</article>,
+    toolbarAction: ReactNode;
+  }) => <article title={thread.handle ?? thread.gemieId}>{toolbarAction}</article>,
 }));
 vi.mock('@/features/agents/ui/agent-catalogue-screen', () => ({
   AgentCatalogueScreen: () => <section title="catalogue" />,
 }));
 vi.mock('@/features/chat/ui/chat-workspace', () => ({
-  ChatWorkspace: ({ header, children }: { header: ReactNode; children: ReactNode }) => (
+  ChatWorkspace: ({ topToolbar, children }: { topToolbar: ReactNode; children: ReactNode }) => (
     <main>
-      {header}
+      {topToolbar}
       {children}
     </main>
   ),
 }));
 vi.mock('@/shared/ui/page-chrome', () => ({
-  ShellPageHeader: ({ actions }: { actions: ReactNode }) => <header>{actions}</header>,
+  ShellTopToolbar: ({ actions }: { actions: ReactNode }) => <header>{actions}</header>,
 }));
 vi.mock('@oxy.so/bloom/skeleton', () => ({ Region: 'section', Text: 'span' }));
 vi.mock('@/shared/ui/empty-state', () => ({

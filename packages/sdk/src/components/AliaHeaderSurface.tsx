@@ -1,1 +1,0 @@
-export { AliaHeaderSurface } from './AliaHeaderCompat';

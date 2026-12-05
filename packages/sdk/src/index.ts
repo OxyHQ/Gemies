@@ -19,14 +19,14 @@ export type {
 } from './components/GemieParticipants';
 export { GemieBetweenGemies, GemieExchangeFrame } from './components/GemieBetweenGemies';
 export type { GemieBetweenGemiesProps } from './components/GemieBetweenGemies';
-export { GemieParticipantsHeader } from './components/GemieParticipantsHeader';
+export { GemieParticipantsTopToolbar } from './components/GemieParticipantsTopToolbar';
 export {
   GemieActivityLine,
   activityText,
   useConversationActivityText,
 } from './components/GemieActivityLine';
 export type { GemieActivityLineProps } from './components/GemieActivityLine';
-export type { GemieParticipantsHeaderProps } from './components/GemieParticipantsHeader';
+export type { GemieParticipantsTopToolbarProps } from './components/GemieParticipantsTopToolbar';
 export { ALIA_GEMIE_ID } from './lib/alia-gemie';
 export { ALIA_LEAD, agentCharacterOf, leadOf } from './lib/participants';
 export type { GemieChatParticipants, GemieLead, GemieParticipant } from './lib/participants';

@@ -25,7 +25,7 @@ import {
   type AliaButtonSuggestion,
   type SubscribeAliaSuggestions,
 } from '../hooks/useAliaSuggestions';
-import { usePageHeaderActionWidth } from '@oxy.so/bloom/page-header';
+import { useTopToolbarActionWidth } from '@oxy.so/bloom/top-toolbar';
 import { AliaTriggerButton, useTriggerWidth } from './alia-trigger-width';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import {
@@ -126,7 +126,7 @@ export interface AliaTriggerProps
   subscribeSuggestions?: SubscribeAliaSuggestions;
   /** Reading motion for live voice captions on the minimized web launcher. */
   captionMotion?: AliaCaptionMotion;
-  /** Width limit for spoken phrases in a Bloom header, in layout points. Zero keeps the compact button. */
+  /** Width limit for spoken phrases in a Bloom top toolbar, in layout points. Zero keeps the compact button. */
   maxVoiceCaptionWidth?: number;
   userCaptionLabel?: string;
   voiceActivity?: AliaVoiceActivity & { caption?: AliaVoiceCaption };
@@ -267,7 +267,7 @@ export function AliaLightTrigger({
     else if (lastPrompt.current?.scope !== scope || hasVoice) lastPrompt.current = undefined;
   }, [scope, suggestion, prompt, hasVoice]);
   const hasReading = hasVoice || !!suggestion;
-  const available = usePageHeaderActionWidth(
+  const available = useTopToolbarActionWidth(
     host,
     adapts && (hasReading || (covered && widthOnPress.current !== undefined)),
   );

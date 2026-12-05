@@ -1,16 +1,16 @@
-import type { PageHeaderProps } from '@oxy.so/bloom/page-header';
+import type { TopToolbarProps } from '@oxy.so/bloom/top-toolbar';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The header's participants: the lead, then the others in the conversation, drawn as they are when
+ * The top toolbar's participants: the lead, then the others in the conversation, drawn as they are when
  * it opens (ADR 0020 §7, ADR 0042): nobody joins a chat mid-turn.
  */
 
 const seen = vi.hoisted(() => ({
   avatars: [] as Array<{ size: number; character: unknown }>,
   groups: [] as Array<{ size: number; items: Array<{ id: string }> }>,
-  headers: [] as PageHeaderProps[],
+  headers: [] as TopToolbarProps[],
 }));
 
 vi.mock('@oxy.so/bloom/agent-avatar', () => ({
@@ -25,8 +25,8 @@ vi.mock('@oxy.so/bloom/avatar-group', () => ({
     return null;
   },
 }));
-vi.mock('@oxy.so/bloom/page-header', () => ({
-  PageHeader: (props: PageHeaderProps) => {
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({
+  TopToolbar: (props: TopToolbarProps) => {
     seen.headers.push(props);
     return props.titleVisual;
   },
@@ -52,7 +52,7 @@ async function render(element: React.ReactElement) {
     else renderer.update(element);
   });
 }
-const header = () => seen.headers.at(-1);
+const topToolbar = () => seen.headers.at(-1);
 
 beforeEach(() => {
   seen.avatars = [];
@@ -74,22 +74,22 @@ describe('GemieParticipants', () => {
         onPress={vi.fn()}
       />,
     );
-    expect(header()?.title).toBe('Team');
-    expect(header()?.titleVisual).toBeUndefined();
-    expect(header()?.onPressTitle).toBeUndefined();
+    expect(topToolbar()?.title).toBe('Team');
+    expect(topToolbar()?.titleVisual).toBeUndefined();
+    expect(topToolbar()?.onPressTitle).toBeUndefined();
   });
 
   it('does not display Alia for a group whose profiles are unavailable', async () => {
     await render(<GemieParticipants participants={groupParticipants([])} />);
     expect(seen.avatars).toEqual([]);
-    expect(header()?.title).toBeUndefined();
+    expect(topToolbar()?.title).toBeUndefined();
   });
 
   it('draws a single animated lead above the canonical title capsule', async () => {
     const lead = { ...ALIA_LEAD, id: 'sindi', name: 'Sindi', isAlia: false };
     await render(<GemieParticipants participants={{ lead, joined: [] }} />);
     expect(seen.avatars.at(-1)).toEqual({ character: lead.character, size: 80 });
-    expect(header()).toMatchObject({
+    expect(topToolbar()).toMatchObject({
       title: 'Sindi',
       titleAccessibilityLabel: 'Sindi',
       titleLayout: 'stacked',
@@ -99,7 +99,7 @@ describe('GemieParticipants', () => {
     });
   });
 
-  it('keeps a direct header on its lead, regardless of who is active in the thread', async () => {
+  it('keeps a direct topToolbar on its lead, regardless of who is active in the thread', async () => {
     const lead = { ...ALIA_LEAD, id: 'pepe', name: 'Pepe', isAlia: false };
     const lumen = { ...lead, id: 'lumen', name: 'Lumen' };
     const conversationId = 'direct';
@@ -113,7 +113,7 @@ describe('GemieParticipants', () => {
         ttlMs: 1_000,
       });
     });
-    expect(header()?.title).toBe('Pepe');
+    expect(topToolbar()?.title).toBe('Pepe');
     expect(seen.groups).toEqual([]);
     act(() => {
       useRealtimeActivityStore.getState().apply({
@@ -123,8 +123,8 @@ describe('GemieParticipants', () => {
         ttlMs: 1_000,
       });
     });
-    expect(header()?.title).toBe('Pepe');
-    expect(header()?.subtitle).toBeUndefined();
+    expect(topToolbar()?.title).toBe('Pepe');
+    expect(topToolbar()?.subtitle).toBeUndefined();
   });
 
   it('keeps every member in order and uses the real group title and one profile target', async () => {
@@ -140,9 +140,9 @@ describe('GemieParticipants', () => {
       layout: 'conversation',
       overflow: 'count',
     });
-    expect(header()?.title).toBe(title.title);
-    expect(header()?.titleAccessibilityLabel).toBe('Ver equipo');
-    act(() => header()?.onPressTitle?.());
+    expect(topToolbar()?.title).toBe(title.title);
+    expect(topToolbar()?.titleAccessibilityLabel).toBe('Ver equipo');
+    act(() => topToolbar()?.onPressTitle?.());
     expect(onPress).toHaveBeenCalledOnce();
   });
 });

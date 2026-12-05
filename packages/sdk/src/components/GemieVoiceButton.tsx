@@ -4,19 +4,19 @@ import { isGemieCall } from '../lib/alia-gemie';
 import { useLabels } from '../lib/labels';
 import { VoiceModeIcon } from './VoiceModeIcon';
 
-/** The entry to a Gemie's call or Alia's voice mode, in the header or the empty composer. */
+/** The entry to a Gemie's call or Alia's voice mode, in the top toolbar or the empty composer. */
 export function GemieVoiceButton({
   agentId,
   onPress,
   disabled,
   testID,
-  placement = 'header',
+  placement = 'topToolbar',
 }: {
   agentId?: string;
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
-  placement?: 'header' | 'composer';
+  placement?: 'topToolbar' | 'composer';
 }) {
   const labels = useLabels();
   const call = isGemieCall(agentId);
@@ -32,7 +32,7 @@ export function GemieVoiceButton({
       testID={testID}
     />
   );
-  return placement === 'header' ? (
+  return placement === 'topToolbar' ? (
     <Button.Group accessibilityLabel={label}>{button}</Button.Group>
   ) : (
     button

@@ -1,10 +1,10 @@
-import { MessageSelectionHeader, useMessageSelection } from './thread/MessageSelection';
+import { MessageSelectionTopToolbar, useMessageSelection } from './thread/MessageSelection';
 import { MessageSelectionContext } from './thread/message-selection-context';
 import { AgentAvatarProvider } from '@oxy.so/bloom/agent-avatar';
 import * as AiChat from '@oxy.so/bloom/ai-chat';
 import type { AiChatThreadHandle } from '@oxy.so/bloom/ai-chat';
 import { Button } from '@oxy.so/bloom/button';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { Text } from '@oxy.so/bloom/typography';
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -29,8 +29,8 @@ import { ExchangeThread } from './thread/ExchangeThread';
 import type { GemieThreadProps } from './thread/GemieThread';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 
-// Earlier hosts inset the complete panel and therefore already clear this header.
-const HeaderInset = 'AiChatHeaderInset' in AiChat ? AiChat.AiChatHeaderInset : Fragment;
+// Earlier hosts inset the complete panel and therefore already clear this top toolbar.
+const TopToolbarInset = 'AiChatTopToolbarInset' in AiChat ? AiChat.AiChatTopToolbarInset : Fragment;
 
 export interface GemieBetweenGemiesProps extends GemieExchangeAddress {
   /** Back to wherever it was opened from. */
@@ -258,11 +258,11 @@ export function GemieExchangeTranscript({
     <MessageSelectionContext.Provider value={selection}>
       <AgentAvatarProvider>
         <View style={styles.screen} testID={testID}>
-          <HeaderInset>
+          <TopToolbarInset>
             {selection.parts.size ? (
-              <MessageSelectionHeader selection={selection} />
+              <MessageSelectionTopToolbar selection={selection} />
             ) : (
-              <PageHeader
+              <TopToolbar
                 {...gemieParticipantsTitle(participants, {
                   title:
                     title?.trim() ||
@@ -276,7 +276,7 @@ export function GemieExchangeTranscript({
                 safeArea={false}
               />
             )}
-          </HeaderInset>
+          </TopToolbarInset>
           <Text style={styles.footnote}>{t('chat.betweenGemiesNotice')}</Text>
           {onRetryHistory ? <Button onPress={onRetryHistory}>{t('chat.retry')}</Button> : null}
           {onRetry !== undefined ? (

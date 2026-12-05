@@ -53,8 +53,8 @@ vi.mock('@oxy.so/bloom/toast', () => ({
 vi.mock('@/features/billing/ui/subscribe-shared', () => ({
   BillingToggle: () => null,
   InfoBanners: () => null,
-  PageFooter: () => null,
-  SubscribeHeader: () => null,
+  SubscribeFooter: () => null,
+  SubscribeTopToolbar: () => null,
   PlanGrid: ({ onSubscribe }: { onSubscribe(id: string): void }) => (
     <button onClick={() => onSubscribe('pro')}>Subscribe</button>
   ),

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Personalization saves language, tone and voice only: no occupation, location, bio or interests.
- * Its Save and Cancel are the page header's (`SettingsPageActions`), never a row of the body.
+ * Its Save and Cancel are the top toolbar's (`SettingsPageActions`), never a row of the body.
  */
 
 const { hosts } = vi.hoisted(() => ({

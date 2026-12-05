@@ -141,7 +141,7 @@ export function usePreviewChat(locale: string, initialDraft = '', resumeKey?: st
 
 export function NewChatPreview({
   chat,
-  header,
+  topToolbar,
   background,
   voiceButton,
   voiceControls,
@@ -149,7 +149,7 @@ export function NewChatPreview({
   detached,
 }: {
   chat: ReturnType<typeof usePreviewChat>;
-  header?: ReactNode;
+  topToolbar?: ReactNode;
   background?: ReactNode;
   voiceButton?: ReactNode;
   voiceControls?: ReactNode;
@@ -172,10 +172,10 @@ export function NewChatPreview({
   );
   return (
     <AiChatContainer
-      title={header ? undefined : t('chat.newChat')}
-      header={header}
+      title={topToolbar ? undefined : t('chat.newChat')}
+      topToolbar={topToolbar}
       background={background}
-      surface={!header}
+      surface={!topToolbar}
       floatingChrome
       composer={
         <>

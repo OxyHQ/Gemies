@@ -5,7 +5,7 @@ import type { GemieParticipant } from './participants';
 
 /**
  * Where the conversation's avatars are: the lead's, large in the greeting; everybody's, small in
- * the header's participants; and a consulted agent's, beside the reply it is writing.
+ * the top toolbar's participants; and a consulted agent's, beside the reply it is writing.
  */
 export const ANCHORS = {
   welcome: 'lead:welcome',
@@ -13,7 +13,7 @@ export const ANCHORS = {
   reply: (agentId: string) => `reply:${agentId}`,
 } as const;
 
-/** The greeting's avatar flies up into the header's participants as the conversation begins. */
+/** The greeting's avatar flies up into the top toolbar's participants as the conversation begins. */
 export function leadToProfile(lead: GemieParticipant): AvatarFlightSpec {
   return {
     key: 'lead',
@@ -26,8 +26,8 @@ export function leadToProfile(lead: GemieParticipant): AvatarFlightSpec {
 
 const FlightsContext = createContext<AvatarFlights | null>(null);
 
-/** The chat's avatar flights, for the greeting, the thread and the header that share them. */
+/** The chat's avatar flights, for the greeting, the thread and the top toolbar that share them. */
 export const GemieFlightsProvider = FlightsContext.Provider;
 
-/** `null` outside a chat: the greeting, the replies and the header then draw their avatars without flying. */
+/** `null` outside a chat: the greeting, the replies and the top toolbar then draw their avatars without flying. */
 export const useGemieFlights = () => useContext(FlightsContext);

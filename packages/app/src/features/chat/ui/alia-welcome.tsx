@@ -3,9 +3,9 @@ import { SuggestionStack } from '@oxy.so/bloom/suggestion-stack';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { Button } from '@oxy.so/bloom/button';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { useScreenViewport } from '@oxy.so/bloom/screen';
-import { ShellPageHeader } from '@/shared/ui/page-chrome';
+import { ShellTopToolbar } from '@/shared/ui/page-chrome';
 import { renderHeading, renderSummary, renderDetail } from './welcome-deck-content';
 
 // Sample feed until the activity and news sources are connected.
@@ -61,12 +61,18 @@ function AliaWelcome({
   );
 }
 
-export function AliaWelcomeHeader({ reading, actions }: { reading: boolean; actions?: ReactNode }) {
+export function AliaWelcomeTopToolbar({
+  reading,
+  actions,
+}: {
+  reading: boolean;
+  actions?: ReactNode;
+}) {
   const viewport = useScreenViewport();
   const { t } = useTranslation();
-  if (!reading) return <ShellPageHeader actions={actions} scrim="none" />;
+  if (!reading) return <ShellTopToolbar actions={actions} scrim="none" />;
   return (
-    <PageHeader
+    <TopToolbar
       onBack={null}
       safeArea={false}
       sticky={false}

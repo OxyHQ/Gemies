@@ -224,10 +224,10 @@ describe('the code panel', () => {
     expect(drawn).not.toContain('Browser preview');
     expect(drawn).not.toContain('-0');
     expect(labels(r)).not.toContain('Undo changes');
-    // The header: only the glyph that closes the panel.
+    // The top toolbar: only the glyph that closes the panel.
     expect(labels(r)).not.toContain('Open terminal');
     expect(labels(r)).not.toContain('Expand panel');
-    expect(labels(r)).toContain('chatHeader.hidePanel');
+    expect(labels(r)).toContain('chatTopToolbar.hidePanel');
     expectEveryControlActs(r);
   });
 
@@ -257,10 +257,10 @@ describe('the code panel', () => {
     expectEveryControlActs(r);
   });
 
-  it('closes from its header glyph', async () => {
+  it('closes from its top toolbar glyph', async () => {
     useUIStore.setState({ canvasArtifacts: [code] });
     const r = await render();
-    await act(async () => labelled(r, 'chatHeader.hidePanel')[0]!.props.onPress());
+    await act(async () => labelled(r, 'chatTopToolbar.hidePanel')[0]!.props.onPress());
     expect(useUIStore.getState().rightPanel).toBeNull();
   });
 });
@@ -283,7 +283,7 @@ describe('the gallery panel', () => {
     return render();
   }
 
-  it('has no Styles tab, no style presets and no demo header glyphs', async () => {
+  it('has no Styles tab, no style presets and no demo topToolbar glyphs', async () => {
     library.files = [libraryImage];
     const r = await renderGallery();
     const drawn = texts(r);
@@ -292,7 +292,7 @@ describe('the gallery panel', () => {
     expect(drawn).not.toContain('Style presets');
     expect(labels(r)).not.toContain('New generation');
     expect(labels(r)).not.toContain('Expand panel');
-    expect(labels(r)).toContain('chatHeader.hidePanel');
+    expect(labels(r)).toContain('chatTopToolbar.hidePanel');
     expectEveryControlActs(r);
   });
 

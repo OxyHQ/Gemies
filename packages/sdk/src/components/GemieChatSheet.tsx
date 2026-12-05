@@ -33,7 +33,7 @@ import {
   GemieChatContent,
   type GemieChatContentProps,
 } from './GemieChatContent';
-import { GemieChatHeader } from './GemieChatHeader';
+import { GemieChatTopToolbar } from './GemieChatTopToolbar';
 import { GemieRecentConversations } from './GemieRecentConversations';
 import { ThoughtPanel } from './thought/ThoughtPanel';
 import type { GemieSuggestion } from '../types';
@@ -90,15 +90,15 @@ export interface GemieChatSheetProps {
   isDarkMode?: boolean;
   /** The chat's voice call: on by default, `false` for text only, an object for the host's callbacks. */
   voice?: GemieChatContentProps['voice'];
-  /** Overrides for the chat's own copy (header, composer, plan, research…); omitted, English. */
+  /** Overrides for the chat's own copy (top toolbar, composer, plan, research…); omitted, English. */
   labels?: Partial<GemieChatLabels>;
   /**
-   * Draws the header's share button once there is a conversation; omitted, no share button.
+   * Draws the top toolbar's share button once there is a conversation; omitted, no share button.
    * Pressed, the conversation's read-only link is minted and handed here for the app to show.
    */
   onShare?: (share: GemieConversationShare) => void;
-  /** More rows for the header's menu (`DropdownMenuItem`s from `@oxy.so/bloom/dropdown-menu`). */
-  headerMenu?: React.ReactNode;
+  /** More rows for the top toolbar's menu (`DropdownMenuItem`s from `@oxy.so/bloom/dropdown-menu`). */
+  topToolbarMenu?: React.ReactNode;
   /** The person's latest conversations with the lead, under the greeting. Default `true`. */
   recentConversations?: boolean;
 }
@@ -151,7 +151,7 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
       voice,
       labels,
       onShare,
-      headerMenu,
+      topToolbarMenu,
       recentConversations = true,
       onAliaVoiceChange,
     },
@@ -281,10 +281,10 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
     const share = useShareHandler(onShare);
     const conversationChrome = useCallback<NonNullable<GemieChatContentProps['chrome']>>(
       ({ participants, conversationId, startVoice, voiceBusy }) => ({
-        voiceInHeader: startVoice !== undefined,
-        header: (
-          <View style={styles.header}>
-            <GemieChatHeader
+        voiceInTopToolbar: startVoice !== undefined,
+        topToolbar: (
+          <View style={styles.topToolbar}>
+            <GemieChatTopToolbar
               participants={participants}
               hasMessages
               onClear={closeConversation}
@@ -294,12 +294,12 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
               onShare={
                 share && conversationId !== undefined ? () => share(conversationId) : undefined
               }
-              menu={headerMenu}
+              menu={topToolbarMenu}
             />
           </View>
         ),
       }),
-      [closeConversation, share, headerMenu],
+      [closeConversation, share, topToolbarMenu],
     );
     const shared = {
       flights,
@@ -420,5 +420,5 @@ const GemieChatSheetBody = forwardRef<GemieChatSheetRef, GemieChatSheetProps>(
 GemieChatSheet.displayName = 'GemieChatSheet';
 
 const styles = StyleSheet.create({
-  header: { paddingTop: 32 },
+  topToolbar: { paddingTop: 32 },
 });

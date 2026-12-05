@@ -14,7 +14,7 @@ vi.mock('@oxy.so/bloom/agent-avatar', () => ({
   resolveAvatarCharacter: (character: unknown) => character,
   avatarBodyHex: () => '#ff9940',
 }));
-vi.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+vi.mock('@oxy.so/bloom/top-toolbar', () => ({ TopToolbar: () => null }));
 vi.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiCollapseDiagonalLine', () => ({
   RiCollapseDiagonalLine: () => null,

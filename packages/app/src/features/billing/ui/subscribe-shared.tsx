@@ -6,7 +6,7 @@ import { Chip } from '@oxy.so/bloom/chip';
 import { RiBuilding2Line } from '@oxy.so/bloom/icons/RiBuilding2Line';
 import { RiCheckLine } from '@oxy.so/bloom/icons/RiCheckLine';
 import { RiShieldLine } from '@oxy.so/bloom/icons/RiShieldLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -72,13 +72,13 @@ function formatPrice(cents: number): string {
 // ─── Header ──────────────────────────────────────────────────────────
 
 /**
- * The page's header: Bloom's `PageHeader` with the way back. A page opened
+ * The page's header: Bloom's `TopToolbar` with the way back. A page opened
  * straight from a link has nothing to go back to, so it goes home instead.
  */
-export function SubscribeHeader({ title, t }: { title?: string; t: Translate }) {
+export function SubscribeTopToolbar({ title, t }: { title?: string; t: Translate }) {
   const router = useRouter();
   return (
-    <PageHeader
+    <TopToolbar
       title={title}
       backLabel={t('subscribe.back')}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/(app)'))}
@@ -467,7 +467,7 @@ export function InfoBanners({ t }: { t: Translate }) {
   );
 }
 
-export function PageFooter({ t }: { t: Translate }) {
+export function SubscribeFooter({ t }: { t: Translate }) {
   const router = useRouter();
 
   return (

@@ -48,7 +48,7 @@ const surfaces = [
   path.join(sdk, 'bloom/Sources/ComposerSuggestions'),
   path.join(sdk, 'bloom/Sources/AliaCaption'),
   path.join(sdk, 'bloom/Sources/AliaNativeControl'),
-  path.join(sdk, 'bloom/Sources/AliaSheetHeaderActions'),
+  path.join(sdk, 'bloom/Sources/AliaSheetToolbarActions'),
   path.join(sdk, 'bloom/Sources/WelcomeDeck'),
   path.join(sdk, 'bloom/Sources/GroupWelcome'),
   path.join(sdk, 'bloom/Sources/Questions'),

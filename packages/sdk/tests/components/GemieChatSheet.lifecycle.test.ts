@@ -51,8 +51,8 @@ describe('GemieChatSheet stacking', () => {
     expect(source).not.toMatch(/onBack=\{handleDismiss\}/);
   });
 
-  it('has no header over the main screen: only the conversation sheet draws one', () => {
-    expect(source.match(/<GemieChatHeader/g)).toHaveLength(1);
+  it('has no topToolbar over the main screen: only the conversation sheet draws one', () => {
+    expect(source.match(/<GemieChatTopToolbar/g)).toHaveLength(1);
   });
 
   it("hands an empty chat's first turn to the host and sends the initial turn once", () => {
@@ -86,7 +86,7 @@ describe('GemieChatSheet avatar flights', () => {
     expect(source).toMatch(/const shared = \{\s*flights,/);
   });
 
-  it('launches the greeting avatar into the header with the first turn, once the conversation sheet is open', () => {
+  it('launches the greeting avatar into the top toolbar with the first turn, once the conversation sheet is open', () => {
     expect(composer).toMatch(
       /onStart\(\{ text, \.\.\.\(images\.length > 0 \? \{ images \} : \{\}\) \}\);\s*await flights\.launch\(firstFlights\)/,
     );
@@ -101,7 +101,7 @@ describe('GemieChatSheet avatar flights', () => {
     );
   });
 
-  it('anchors the greeting avatar and the header participants under the same keys the flight names', () => {
+  it('anchors the greeting avatar and the top toolbar participants under the same keys the flight names', () => {
     const flights = read('../lib/flights.ts');
     expect(flights).toMatch(/welcome: 'lead:welcome'/);
     expect(flights).toMatch(/profile: 'participants'/);

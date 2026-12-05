@@ -64,14 +64,14 @@ run(compiler, ['build', 'android', '--generate'], {
   env: { ...process.env, BLOOM_NATIVE: backend },
 });
 // The pinned compiler predates embedded header glass. Keep older generated runtimes source-compatible
-// until Gemies consumes Bloom's in-page PageHeader. New backends use their native implementation.
+// until Gemies consumes Bloom's in-page TopToolbar. New backends use their native implementation.
 const ui = path.join(
   stage,
   '.bloom/build/native/bloom-islands/android/src/main/kotlin/so/oxy/bloom/ui',
 );
 const chrome = readFileSync(path.join(ui, 'Chrome.kt'), 'utf8');
-const headerCompat = path.join(ui, 'InPageHeaderCompat.kt');
-const headerSignature = chrome.match(/fun PageHeader\([\s\S]*?\n\) \{/u)?.[0];
+const headerCompat = path.join(ui, 'InTopToolbarCompat.kt');
+const headerSignature = chrome.match(/fun TopToolbar\([\s\S]*?\n\) \{/u)?.[0];
 if (headerSignature?.includes('inPage: Boolean')) {
   rmSync(headerCompat, { force: true });
 } else {
@@ -83,8 +83,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
-fun PageHeader(title: String, inPage: Boolean, toolbar: @Composable () -> Unit) {
-  PageHeader(title = title, toolbar = {
+fun TopToolbar(title: String, inPage: Boolean, toolbar: @Composable () -> Unit) {
+  TopToolbar(title = title, toolbar = {
     CompositionLocalProvider(LocalFloatingRegion provides !inPage, content = toolbar)
   })
 }

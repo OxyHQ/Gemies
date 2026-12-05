@@ -59,9 +59,9 @@ vi.mock('@oxy.so/bloom/ai-chat', async (importOriginal) => {
     background,
     children,
     composer,
-    header,
+    topToolbar,
   }: Record<string, React.ReactNode>) =>
-    ReactModule.createElement('Container', null, background, header, children, composer);
+    ReactModule.createElement('Container', null, background, topToolbar, children, composer);
   return { ...original, AiChatThread, AiChatContainer, useAiChatChromeInsets: () => null };
 });
 vi.mock('@oxy.so/bloom/avatar-flight', () => ({
@@ -83,7 +83,7 @@ vi.mock('@oxy.so/bloom/chat-screen', async () => {
   return {
     ScrollToBottomButton: () => null,
     ChatDateHeader: ({ label }: { label: string }) =>
-      ReactModule.createElement('DayHeader', null, label),
+      ReactModule.createElement('DayTopToolbar', null, label),
   };
 });
 
@@ -298,7 +298,7 @@ describe('a sheet and the app, over the same conversation', () => {
     // And they are Bloom's turns with the thread's day line, not an empty comparison.
     expect(app).toContain('first answer');
     expect(app).toContain('second question');
-    expect(app).toContain('DayHeader');
+    expect(app).toContain('DayTopToolbar');
   });
 
   it('give a reply the same actions, for the same replies', async () => {
@@ -379,7 +379,7 @@ describe('one place draws the thread', () => {
       files
         .filter((file) => pattern.test(code(file)))
         .map((file) => file.slice(PACKAGES.length + 1));
-    /** The visual for the PageHeader titleVisual slot. */
+    /** The visual for the TopToolbar titleVisual slot. */
     const PROFILE = /\bfunction\s+GemieParticipantsVisual\s*\(/;
     /**
      * Joining agents to it: Bloom's join (`useAvatarJoin`, `avatarJoinFlights`), or a join flight

@@ -53,7 +53,7 @@ export interface UseChatVoiceOptions {
  * (for the ambient wave, the cues and the transcript); the call itself loads on the first one.
  * The transcript is merged into the thread: the text messages the chat held when the call
  * started, then the call's, so the conversation reads as one. And what Alia is doing — the
- * header's mark — follows the call while one is open and the text turn otherwise.
+ * top toolbar's mark — follows the call while one is open and the text turn otherwise.
  */
 export function useChatVoice({
   options,
@@ -123,7 +123,7 @@ export function useChatVoice({
     void start();
   }, [isActive, start]);
 
-  // What Alia is doing, which the header's mark shows.
+  // What Alia is doing, which the top toolbar's mark shows.
   const markState = useMemo<GemieAvatarState>(() => {
     if (isActive) {
       if (agentState === 'speaking') return 'writing';

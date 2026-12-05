@@ -1343,7 +1343,7 @@
     "successMessage": "Tu contraseña ha sido restablecida exitosamente. Por favor inicia sesión con tu nueva contraseña.",
     "failedToReset": "Error al restablecer la contraseña. Por favor, intenta de nuevo."
   },
-  "chatHeader": {
+  "chatTopToolbar": {
     "conversationMenu": "Conversación",
     "sharingMenu": "Compartir",
     "chatActions": "Acciones del chat",

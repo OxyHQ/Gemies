@@ -1,5 +1,5 @@
 import { GemieSharedConversation, type GemieChatLabels } from '@gemies/sdk';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { Screen } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -33,8 +33,8 @@ export default function SharedConversationScreen() {
       <Screen
         scroll="content"
         documentScroll
-        header={
-          <PageHeader
+        topToolbar={
+          <TopToolbar
             title={t('sharedConversation.title')}
             backLabel={t('sharedConversation.open')}
             onBack={() => router.replace('/(app)')}

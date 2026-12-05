@@ -14,7 +14,7 @@ import { ComposerPanelStatusTab } from '@oxy.so/bloom/composer-panel';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { ShellPageHeader } from '@/shared/ui/page-chrome';
+import { ShellTopToolbar } from '@/shared/ui/page-chrome';
 import { useCreditsFallbackNotice } from '@/features/billing/runtime/credits-fallback';
 import { CreditsFallbackBanner } from '@/features/billing/ui/credits-fallback-banner';
 import { UsageLimitDialog } from '@/features/billing/ui/usage-limit-dialog';
@@ -30,7 +30,7 @@ import {
   useSearchSuggestions,
   useWelcomeSuggestions,
 } from '@/features/chat/runtime/use-suggestions';
-import { AliaWelcomeHeader, renderAliaWelcome } from './alia-welcome';
+import { AliaWelcomeTopToolbar, renderAliaWelcome } from './alia-welcome';
 import { useComposerMenu } from '@/features/chat/ui/composer/use-alia-composer';
 import { useModeSelection } from '@/features/chat/ui/composer/power-level-options';
 import { ConversationActions } from '@/features/chat/ui/conversation-actions';
@@ -43,7 +43,7 @@ import { useColorScheme } from '@/shared/platform/useColorScheme';
 import { useScreenOnShow } from '@/shared/platform/use-screen-on-show';
 
 interface ConversationScreenProps {
-  headerAction?: ReactNode;
+  toolbarAction?: ReactNode;
   /** The conversation open, or omitted on the new-chat screen: the first turn creates it. */
   conversationId?: string;
   /** The agent answering, when this thread belongs to one. */
@@ -61,7 +61,7 @@ interface ConversationScreenProps {
   thread?: GemieThreadAddress;
   /**
    * The route is still resolving which conversation this is (an agent's thread is looked up by its
-   * handle). The frame, the header and the composer are drawn at once and the thread shows its
+   * handle). The frame, the top toolbar and the composer are drawn at once and the thread shows its
    * skeleton, rather than a page that waits.
    */
   loading?: boolean;
@@ -100,7 +100,7 @@ export const ConversationScreen = ({
   thread,
   loading = false,
   group,
-  headerAction,
+  toolbarAction,
 }: ConversationScreenProps) => {
   const { t } = useTranslation();
   const { isAuthenticated, signIn } = useAuth();
@@ -194,15 +194,15 @@ export const ConversationScreen = ({
   const openNotifications = useCallback(() => router.push('/notifications'), [router]);
   const chrome = useCallback(
     (chat: GemieChatState): GemieChatChrome => {
-      const showHeader =
-        headerAction !== undefined ||
+      const showTopToolbar =
+        toolbarAction !== undefined ||
         chat.hasMessages ||
         conversationId !== undefined ||
         loading ||
         (agentId !== undefined && chat.startVoice !== undefined);
       const participants =
         group?.length === 0 || (loading && agentId === undefined) ? undefined : chat.participants;
-      const headerTitle =
+      const topToolbarTitle =
         group === undefined
           ? !participants || participants.leadPending
             ? agentName
@@ -226,17 +226,20 @@ export const ConversationScreen = ({
         />
       );
       return {
-        // An open conversation shows Bloom's header immediately, even while its messages load.
+        // An open conversation shows Bloom's top toolbar immediately, even while its messages load.
         // A direct Gemie's call belongs here from the greeting. Alia keeps her voice control in the composer.
-        header: showHeader ? (
-          <ShellPageHeader
-            {...gemieParticipantsTitle(participants, { title: headerTitle, onPress: openAgent })}
+        topToolbar: showTopToolbar ? (
+          <ShellTopToolbar
+            {...gemieParticipantsTitle(participants, {
+              title: topToolbarTitle,
+              onPress: openAgent,
+            })}
             navigationButton="back"
             onBack={goBack}
-            testID="conversation-page-header"
+            testID="conversation-top-toolbar"
             actions={({ compact }) => (
               <>
-                {headerAction}
+                {toolbarAction}
                 {compact ? null : <NotificationsBell />}
                 {actions(compact)}
                 {chat.startVoice ? (
@@ -251,9 +254,9 @@ export const ConversationScreen = ({
             )}
           />
         ) : showAliaWelcome && (agentName === undefined || agentId === ALIA_GEMIE_ID) ? (
-          <AliaWelcomeHeader reading={readingWelcome} actions={actions(true)} />
+          <AliaWelcomeTopToolbar reading={readingWelcome} actions={actions(true)} />
         ) : undefined,
-        voiceInHeader: showHeader && chat.startVoice !== undefined,
+        voiceInTopToolbar: showTopToolbar && chat.startVoice !== undefined,
         title: title || t('chat.newChat'),
         project: projectName,
         // The container's own row (the empty chat) carries the bell beside the actions.
@@ -283,7 +286,7 @@ export const ConversationScreen = ({
       openNotifications,
       showAliaWelcome,
       readingWelcome,
-      headerAction,
+      toolbarAction,
     ],
   );
 

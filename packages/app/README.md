@@ -40,17 +40,17 @@ permission, enforced by Oxy per call.
 
 ## Main Routes
 
-- `app/(app)/(own-header)/(tabs)/index.tsx` - entry chat
-- `app/(app)/(own-header)/c/[id]/index.tsx` - conversation view
-- `app/(app)/(own-header)/[username]/index.tsx`, `agents/[id].tsx` - an agent's thread (or a person's profile)
+- `app/(app)/(own-toolbar)/(tabs)/index.tsx` - entry chat
+- `app/(app)/(own-toolbar)/c/[id]/index.tsx` - conversation view
+- `app/(app)/(own-toolbar)/[username]/index.tsx`, `agents/[id].tsx` - an agent's thread (or a person's profile)
 - `app/(app)/agents.tsx` - agent directory
 
-A screen that draws its own frame and header (a chat, the agent editor's screen) lives in the
-`(own-header)` route group, which adds nothing to its URL; the layout gives every other screen the
-shell's container and header. `app/(app)/__tests__/one-header.test.ts` fails when a file is on the
+A screen that draws its own frame and top toolbar (a chat, the agent editor's screen) lives in the
+`(own-toolbar)` route group, which adds nothing to its URL; the layout gives every other screen the
+shell's container and top toolbar. `app/(app)/__tests__/one-toolbar.test.ts` fails when a file is on the
 wrong side.
 - `app/(app)/automations.tsx` - automation list and controls
-- `app/(app)/(own-header)/(tabs)/notifications.tsx` - notification feed
+- `app/(app)/(own-toolbar)/(tabs)/notifications.tsx` - notification feed
 - `app/(app)/settings/*` - settings area
 
 ## Development

@@ -1,4 +1,4 @@
-import { ChatHeader } from '@oxy.so/bloom/chat-screen';
+import { ChatTopToolbar } from '@oxy.so/bloom/chat-screen';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { copyText } from '../../lib/clipboard';
@@ -90,10 +90,10 @@ export function useMessageSelection(
   return useMemo(() => ({ parts, toggle, clear, copy }), [parts, toggle, clear, copy]);
 }
 
-export function MessageSelectionHeader({ selection }: { selection: Selection }) {
+export function MessageSelectionTopToolbar({ selection }: { selection: Selection }) {
   const { t } = useLabels();
   return (
-    <ChatHeader
+    <ChatTopToolbar
       title=""
       selectionCount={selection.parts.size}
       onClearSelection={selection.clear}

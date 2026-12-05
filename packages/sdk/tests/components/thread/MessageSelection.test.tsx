@@ -5,7 +5,7 @@ import type { Message } from '../../../src/runtime/types';
 
 const mocks = vi.hoisted(() => ({ copy: vi.fn(async () => true), t: (key: string) => key }));
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
-vi.mock('@oxy.so/bloom/chat-screen', () => ({ ChatHeader: () => null }));
+vi.mock('@oxy.so/bloom/chat-screen', () => ({ ChatTopToolbar: () => null }));
 vi.mock('../../../src/lib/labels', () => ({ useLabels: () => ({ t: mocks.t }) }));
 vi.mock('../../../src/lib/clipboard', () => ({ copyText: mocks.copy }));
 

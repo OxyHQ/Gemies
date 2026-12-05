@@ -16,7 +16,7 @@ export interface GemieParticipant {
   color?: string;
 }
 
-/** The conversation's lead: who greets, whose name is on the composer, who the header shows first. */
+/** The conversation's lead: who greets, whose name is on the composer, who the top toolbar shows first. */
 export interface GemieLead extends GemieParticipant {
   /** Alia herself, rather than an agent the chat was opened on. */
   isAlia: boolean;
@@ -26,17 +26,17 @@ export interface GemieLead extends GemieParticipant {
   starters: Array<{ title: string; prompt: string }>;
 }
 
-/** Who is in the conversation, as the header draws it: the lead, then whoever has joined. */
+/** Who is in the conversation, as the top toolbar draws it: the lead, then whoever has joined. */
 export interface GemieChatParticipants {
   lead: GemieLead;
   /** The sole actor of a direct conversation, including while its profile is loading. */
   directGemieId?: string;
   /** The others in it: a group's other members, or the gemie the lead talks to. */
   joined: GemieParticipant[];
-  /** The header has no resolved Gemie profile to display. */
+  /** The top toolbar has no resolved Gemie profile to display. */
   leadPending?: boolean;
   /**
-   * The conversation they are in, so the header can say live what one of them is doing
+   * The conversation they are in, so the top toolbar can say live what one of them is doing
    * ("Pepe is typing…") in place of their names. Absent before the first turn creates one.
    */
   conversationId?: string;
@@ -44,7 +44,7 @@ export interface GemieChatParticipants {
 
 /**
  * The participants of a GROUP conversation: nobody leads it, so the first member stands in as the
- * lead the chat's frame needs (the header lists them all) and the rest are already in it. Members
+ * lead the chat's frame needs (the top toolbar lists them all) and the rest are already in it. Members
  * do not join through flights: they were there when the conversation was made.
  */
 export function groupParticipants(members: readonly GemieParticipant[]): GemieChatParticipants {

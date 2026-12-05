@@ -15,7 +15,7 @@ import { useCallback, useMemo } from 'react';
 import { deliverShareLink } from '@/features/chat/runtime/conversation-share';
 import { useOpenAgentEditor } from '@/features/chat/runtime/use-open-agent-editor';
 import { useUIStore } from '@/features/chat/runtime/ui-store';
-import { ChatHeaderActions } from '@/features/chat/ui/chat-header-actions';
+import { ChatTopToolbarActions } from '@/features/chat/ui/chat-top-toolbar-actions';
 import { useTranslation } from '@/shared/i18n/use-translation';
 
 interface ConversationActionsProps {
@@ -103,14 +103,14 @@ export function ConversationActions({
     const held = withStore(store, () => Conversations.get(conversationId));
     const title = held?.title?.trim() || agentName || t('chat.newChat');
     try {
-      const outcome = await deliverShareLink(url, title, t('chatHeader.shareText'));
+      const outcome = await deliverShareLink(url, title, t('chatTopToolbar.shareText'));
       if (outcome === 'copied') {
-        toast.success(t('chatHeader.shareCopied'), {
-          description: t('chatHeader.shareCopiedDescription'),
+        toast.success(t('chatTopToolbar.shareCopied'), {
+          description: t('chatTopToolbar.shareCopiedDescription'),
         });
       }
     } catch {
-      toast.error(t('chatHeader.shareDeliverFailed'));
+      toast.error(t('chatTopToolbar.shareDeliverFailed'));
     }
   }, [share, conversationId, store, agentName, t]);
 
@@ -119,12 +119,12 @@ export function ConversationActions({
     if (conversationId === undefined) return;
     try {
       await revoke(conversationId);
-      toast.success(t('chatHeader.sharingStopped'), {
-        description: t('chatHeader.sharingStoppedDescription'),
+      toast.success(t('chatTopToolbar.sharingStopped'), {
+        description: t('chatTopToolbar.sharingStoppedDescription'),
       });
     } catch (error: unknown) {
-      if (hasStatus(error, 404)) toast(t('chatHeader.notShared'));
-      else toast.error(t('chatHeader.stopSharingFailed'));
+      if (hasStatus(error, 404)) toast(t('chatTopToolbar.notShared'));
+      else toast.error(t('chatTopToolbar.stopSharingFailed'));
     }
   }, [revoke, conversationId, t]);
 
@@ -174,7 +174,7 @@ export function ConversationActions({
     [openAgentEditor],
   );
   const startGroup = useCallback(() => useUIStore.getState().setGroupPickerOpen(true), []);
-  // The agents taking part, as the header shows them, each opening its editor from the menu. Alia's
+  // The agents taking part, as the top toolbar shows them, each opening its editor from the menu. Alia's
   // opens on her gemie's id (her identity locked, her accounts the person's own: ADR 0035).
   const { lead, joined, leadPending } = chat.participants;
   const agents = useMemo(
@@ -190,7 +190,7 @@ export function ConversationActions({
   // What needs a stored conversation is offered once there is one.
   const stored = conversationId !== undefined;
   return (
-    <ChatHeaderActions
+    <ChatTopToolbarActions
       compact={compact}
       onOpenNotifications={onOpenNotifications}
       onSearch={stored ? openSearch : undefined}

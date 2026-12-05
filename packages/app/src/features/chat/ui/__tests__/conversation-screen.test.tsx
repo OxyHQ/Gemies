@@ -72,7 +72,7 @@ vi.mock('@gemies/sdk', async () => {
 vi.mock('@/shared/ui/page-chrome', async () => {
   const ReactModule = await import('react');
   return {
-    ShellPageHeader: (props: object) => ReactModule.createElement('ShellPageHeader', props),
+    ShellTopToolbar: (props: object) => ReactModule.createElement('ShellTopToolbar', props),
   };
 });
 vi.mock('@gemies/sdk/model', async (importOriginal) => ({
@@ -155,7 +155,7 @@ vi.mock('@/features/chat/runtime/use-suggestions', () => ({
 }));
 vi.mock('@/features/chat/ui/alia-welcome', () => ({
   renderAliaWelcome: () => null,
-  AliaWelcomeHeader: () => null,
+  AliaWelcomeTopToolbar: () => null,
 }));
 vi.mock('@/features/chat/ui/composer/use-alia-composer', () => ({
   useComposerMenu: (options: object) => ({ groups: [], onSelect: () => {}, options }),
@@ -200,10 +200,10 @@ function mount(props: React.ComponentProps<typeof ConversationScreen> = {}) {
   return (renderer as unknown as ReactTestRenderer).root;
 }
 const content = () => world.props as Record<string, any>;
-const headerOf = (chat: object = {}) =>
-  content().chrome(chat).header as
+const topToolbarOf = (chat: object = {}) =>
+  content().chrome(chat).topToolbar as
     | React.ReactElement<
-        React.ComponentProps<typeof import('@/shared/ui/page-chrome').ShellPageHeader>
+        React.ComponentProps<typeof import('@/shared/ui/page-chrome').ShellTopToolbar>
       >
     | undefined;
 
@@ -326,19 +326,19 @@ describe('the breadcrumb', () => {
     expect(content().chrome({}).title).toBe('chat.newChat');
   });
 
-  it('uses the SDK’s centered, stacked identity and keeps the chat actions in the header', () => {
+  it('uses the SDK’s centered, stacked identity and keeps the chat actions in the top toolbar', () => {
     mount({ conversationId: 'c1', agentName: 'Atlas' });
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
     const chat = { participants, hasMessages: true };
-    const header = headerOf(chat);
-    expect(header?.props).toMatchObject({
+    const topToolbar = topToolbarOf(chat);
+    expect(topToolbar?.props).toMatchObject({
       title: 'Atlas',
       titleAlign: 'center',
       titleLayout: 'stacked',
       navigationButton: 'back',
       titleVisual: { props: { participants } },
     });
-    const slot = header?.props.actions;
+    const slot = topToolbar?.props.actions;
     const actions =
       typeof slot === 'function'
         ? (slot({ compact: false, spacious: true }) as React.ReactElement<React.PropsWithChildren>)
@@ -355,37 +355,37 @@ describe('the breadcrumb', () => {
     ] as never;
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
     mount({ conversationId: 'c1', group });
-    expect(headerOf({ participants })?.props).toMatchObject({
+    expect(topToolbarOf({ participants })?.props).toMatchObject({
       title: 'Trip to Lugo',
       titleVisual: { props: { participants } },
     });
 
     mount({ conversationId: 'c1', group: [] });
-    expect(headerOf({ participants })?.props).toMatchObject({
+    expect(topToolbarOf({ participants })?.props).toMatchObject({
       title: 'Trip to Lugo',
       titleVisual: undefined,
     });
     expect(content().group).toEqual([]);
   });
 
-  it('opens the lead’s editor from the header avatar: an agent’s, Alia’s on her gemie, no group’s', () => {
+  it('opens the lead’s editor from the top toolbar avatar: an agent’s, Alia’s on her gemie, no group’s', () => {
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
     mount({ conversationId: 'c1', agentId: 'a1', agentName: 'Atlas' });
-    headerOf({ participants })?.props.onPressTitle?.();
+    topToolbarOf({ participants })?.props.onPressTitle?.();
     expect(openAgentEditor).toHaveBeenCalledWith('a1');
 
     mount({ conversationId: 'c1' });
-    headerOf({ participants })?.props.onPressTitle?.();
+    topToolbarOf({ participants })?.props.onPressTitle?.();
     // Her identity locked, the person's own accounts on her (ADR 0035).
     expect(openAgentEditor).toHaveBeenLastCalledWith(ALIA_GEMIE_ID);
 
     mount({ conversationId: 'c1', group: [{ id: 'a1', name: 'Atlas' }] as never });
-    expect(headerOf({ participants })?.props.onPressTitle).toBeUndefined();
+    expect(topToolbarOf({ participants })?.props.onPressTitle).toBeUndefined();
   });
 
   it('returns to the preceding route or takes a direct link back to the app', () => {
     mount({ conversationId: 'c1' });
-    const onBack = headerOf()?.props.onBack;
+    const onBack = topToolbarOf()?.props.onBack;
     expect(onBack).toBeDefined();
     router.canGoBack.mockReturnValueOnce(true);
     onBack?.();
@@ -401,7 +401,7 @@ describe('the breadcrumb', () => {
     mount({ conversationId: 'c1', agentId: 'a1' });
     const chat = { startVoice };
     const chrome = content().chrome(chat);
-    const slot = headerOf(chat)?.props.actions;
+    const slot = topToolbarOf(chat)?.props.actions;
     expect(typeof slot).toBe('function');
     const actions = (slot as (options: object) => React.ReactElement<React.PropsWithChildren>)({
       compact: true,
@@ -422,21 +422,21 @@ describe('the breadcrumb', () => {
       testID: 'conversation-start-voice',
     });
     phone.props.onPress();
-    expect(chrome.voiceInHeader).toBe(true);
+    expect(chrome.voiceInTopToolbar).toBe(true);
     expect(startVoice).toHaveBeenCalledOnce();
-    expect(content().chrome({}).voiceInHeader).toBe(false);
+    expect(content().chrome({}).voiceInTopToolbar).toBe(false);
     mount();
-    expect(content().chrome(chat).voiceInHeader).toBe(false);
+    expect(content().chrome(chat).voiceInTopToolbar).toBe(false);
   });
 
-  it('shows the phone in the header before the first turn of a direct Gemie chat', () => {
+  it('shows the phone in the top toolbar before the first turn of a direct Gemie chat', () => {
     mount({ agentId: 'a1', agentName: 'Atlas' });
     const chat = { hasMessages: false, startVoice: vi.fn() };
-    expect(headerOf(chat)).toBeDefined();
-    expect(content().chrome(chat).voiceInHeader).toBe(true);
+    expect(topToolbarOf(chat)).toBeDefined();
+    expect(content().chrome(chat).voiceInTopToolbar).toBe(true);
     mount();
-    expect(headerOf({ hasMessages: false })?.props).toMatchObject({ reading: false });
-    expect(content().chrome({ hasMessages: false }).voiceInHeader).toBe(false);
+    expect(topToolbarOf({ hasMessages: false })?.props).toMatchObject({ reading: false });
+    expect(content().chrome({ hasMessages: false }).voiceInTopToolbar).toBe(false);
   });
 
   it('keeps the phone in the same position when the SDK reports a busy conversation', () => {
@@ -444,8 +444,8 @@ describe('the breadcrumb', () => {
     const startVoice = vi.fn();
     const trailingButton = (voiceBusy: boolean) => {
       const chat = { startVoice, voiceBusy };
-      expect(content().chrome(chat).voiceInHeader).toBe(true);
-      const slot = headerOf(chat)?.props.actions;
+      expect(content().chrome(chat).voiceInTopToolbar).toBe(true);
+      const slot = topToolbarOf(chat)?.props.actions;
       const actions = (slot as (options: object) => React.ReactElement<React.PropsWithChildren>)({
         compact: true,
         spacious: false,
@@ -465,21 +465,21 @@ describe('the breadcrumb', () => {
     expect(idle.props.disabled).toBe(false);
   });
 
-  it('uses cached participants in the header while the route resolves the conversation', () => {
+  it('uses cached participants in the top toolbar while the route resolves the conversation', () => {
     mount({ agentId: 'a1', agentName: 'Atlas', loading: true });
     expect(content().loading).toBe(true);
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
-    expect(headerOf({ participants })?.props.titleVisual).toMatchObject({
+    expect(topToolbarOf({ participants })?.props.titleVisual).toMatchObject({
       props: { participants },
     });
   });
 
   it('uses the known route name until there is an agent id', () => {
     mount({ agentName: 'Atlas', loading: true });
-    const header = content().chrome({ hasMessages: false }).header as React.ReactElement<{
+    const topToolbar = content().chrome({ hasMessages: false }).topToolbar as React.ReactElement<{
       title: unknown;
     }>;
-    expect(header.props.title).toBe('Atlas');
+    expect(topToolbar.props.title).toBe('Atlas');
   });
 
   it('hands a group’s members to the chat and does not offer to share it', () => {
@@ -507,16 +507,16 @@ describe('the breadcrumb', () => {
     expect(shareableOf({ conversationId: 'c1', agentId: 'a1', agentName: 'Atlas' })).toBe(false);
   });
 
-  it('has no participants header on the empty chat: its greeting carries the mark', () => {
+  it('has no participants topToolbar on the empty chat: its greeting carries the mark', () => {
     mount({ agentName: 'Atlas' });
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
-    expect(content().chrome({ participants, hasMessages: false }).header).toBeUndefined();
+    expect(content().chrome({ participants, hasMessages: false }).topToolbar).toBeUndefined();
   });
 
-  it('has the header from the first frame of an open conversation, before its messages load', () => {
+  it('has the top toolbar from the first frame of an open conversation, before its messages load', () => {
     mount({ conversationId: 'c1', agentName: 'Atlas' });
     const participants = { lead: { id: 'a1', name: 'Atlas' }, joined: [] };
-    expect(content().chrome({ participants, hasMessages: false }).header).toBeDefined();
+    expect(content().chrome({ participants, hasMessages: false }).topToolbar).toBeDefined();
   });
 
   it('files a chat under the project that holds it, else its folder, else the tree', () => {

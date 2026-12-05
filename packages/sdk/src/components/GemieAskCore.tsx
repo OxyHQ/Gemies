@@ -56,7 +56,7 @@ export interface GemieAskProviderProps
     | 'onShare'
     | 'model'
     | 'apiUrl'
-    | 'headerMenu'
+    | 'topToolbarMenu'
     | 'recentConversations'
     | 'renderWelcomeScreen'
   > {

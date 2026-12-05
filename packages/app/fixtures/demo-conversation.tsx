@@ -1,7 +1,7 @@
 import { useDemoConversationMedia } from './demo-conversation-media';
 import { threadReadingColumn } from '../../sdk/src/components/thread/thread-reading-layout';
 import {
-  MessageSelectionHeader,
+  MessageSelectionTopToolbar,
   useMessageSelection,
 } from '../../sdk/src/components/thread/MessageSelection';
 import { MessageSelectionContext } from '../../sdk/src/components/thread/message-selection-context';
@@ -37,7 +37,7 @@ import { ThreadDateStamp } from '../../sdk/src/components/thread/ThreadDateStamp
 import { GemieCallScreen, VoiceControls } from '@gemies/sdk/voice';
 import { FileMessage } from '@oxy.so/bloom/message-media';
 import { RiAttachment2 } from '@oxy.so/bloom/icons/RiAttachment2';
-import { PageHeader } from '@oxy.so/bloom/page-header';
+import { TopToolbar } from '@oxy.so/bloom/top-toolbar';
 import { useTheme } from '@oxy.so/bloom/theme';
 import {
   Fragment,
@@ -575,18 +575,18 @@ function DemoThread({
             surface={false}
             floatingChrome
             composerScrimExtent={messaging ? 'edge' : undefined}
-            header={
+            topToolbar={
               selection.parts.size ? (
-                <MessageSelectionHeader selection={selection} />
+                <MessageSelectionTopToolbar selection={selection} />
               ) : (
-                <PageHeader
+                <TopToolbar
                   {...gemieParticipantsTitle(participants, {
                     title: groupTitle,
                     onPress: group ? undefined : () => onOpenProfile(lead.name),
                   })}
                   onBack={onOpenNavigation}
                   backLabel="Open navigation"
-                  testID="demo-conversation-header"
+                  testID="demo-conversation-top-toolbar"
                   actions={
                     group || !messaging ? undefined : (
                       <GemieVoiceButton
