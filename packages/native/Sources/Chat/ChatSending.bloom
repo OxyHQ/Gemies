@@ -67,7 +67,12 @@ public func playPreviewDemo(_ store: ChatStore, _ lead: String, _ group: [String
   let opening = demoOpeningLine(lead)
   do { try await sleep(for: .milliseconds(1500)) } catch { return }
   store.begin(text: PREVIEW_DEMO_PROMPT, messageId: "demo-prompt", turnId: newUUID())
-  if !(await playDemoScene(store, opening, wait: 700)) { return }
+  // Codex's script: "Thinking…" for two and a half seconds, then "Working…" (a tool runs), then the words arrive ("Typing…").
+  do { try await sleep(for: .milliseconds(2500)) } catch { return }
+  store.setWorking(true)
+  do { try await sleep(for: .milliseconds(2500)) } catch { return }
+  store.setWorking(false)
+  if !(await playDemoScene(store, opening, wait: 300)) { return }
   var pause = opening.pause
   for scene in demoMeetup(lead, group) {
     do { try await sleep(for: .milliseconds(Double(pause))) } catch { return }

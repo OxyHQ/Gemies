@@ -26,7 +26,7 @@ let CAT_COLUMN = 640.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
 let DETAIL_COLUMN = 560.0
-let DETAIL_ACTION_WIDTH = 76.0
+let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
 /// Where a gemie is edited: the web, until the app has an editor of its own.
 let GEMIES_EDIT_URL = "https://gemies.ai/agents/edit"

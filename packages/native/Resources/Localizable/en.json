@@ -97,6 +97,7 @@
   "gemies.detail.pin": "Pin",
   "gemies.detail.unpin": "Unpin",
   "gemies.retry": "Try again",
+  "chat.status.working": "Working…",
   "chat.status.thinking": "Thinking…",
   "chat.status.typing": "Typing…",
   "gemies.call.start": "Call",

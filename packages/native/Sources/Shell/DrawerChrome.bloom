@@ -25,23 +25,29 @@ public struct DrawerCloseButton: View {
 }
 
 /// The Gemies mark, the name and the button that closes the drawer.
+/// The mark and the name of the header: what the home link wraps (`DrawerHeader`).
+public struct DrawerHomeContent: View {
+  public let text: ShellText
+
+  public var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+      Text(text.title).font(.headline).weight(.semibold).grow()
+    }
+    .frame(minHeight: "44")
+  }
+}
+
 public struct DrawerHeader: View {
   public let text: ShellText
   public let onClose: () -> Void
-  /// The mark and the name are one button to the home (`/`).
+  /// The mark and the name are one button to the home (`/`). (A real `<a href="/">` on the web needs Bloom's `NavigationLink`, which is
+  /// documented in the standard library and not a node yet: docs/native-migration.md v89.)
   public let onHome: () -> Void
 
   public var body: some View {
     HStack(alignment: .center, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
-        Text(text.title).font(.headline).weight(.semibold).grow()
-      }
-      .frame(minHeight: "44")
-      .grow()
-      .role(.link)
-      .label(text.goHome)
-      .onPress { onHome() }
+      DrawerHomeContent(text: text).grow().role(.link).label(text.goHome).onPress { onHome() }
       DrawerCloseButton(text: text, onClose: onClose)
     }
   }

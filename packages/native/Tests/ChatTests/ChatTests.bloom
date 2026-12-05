@@ -389,3 +389,20 @@ test("plain words are plain text and anything Markdown draws is Markdown") {
   #expect(hasMarkdown("2. second") == true)
   #expect(hasMarkdown("") == false)
 }
+
+test("a tool running is a state of the turn: set by the script, cleared when words arrive, the turn ends or fails") {
+  let store = ChatStore()
+  store.begin(text: "hi", messageId: "u1", turnId: "t1")
+  #expect(store.working == false)
+  store.setWorking(true)
+  #expect(store.working)
+  store.stream("He")
+  #expect(store.working == false)
+  store.setWorking(true)
+  store.finish(messageId: "a1", text: "Hello")
+  #expect(store.working == false)
+  store.begin(text: "again", messageId: "u2", turnId: "t2")
+  store.setWorking(true)
+  store.fail("network")
+  #expect(store.working == false)
+}
