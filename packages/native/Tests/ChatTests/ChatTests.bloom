@@ -335,3 +335,12 @@ test("a conversation exports as Markdown with a heading per message and the days
   #expect(text == "## You\n\nPlan the launch\n\n## Craft\n\nChecklist first.\n\nThen the dates.\n")
   #expect(conversationMarkdown([], you: "You", assistant: "Alia") == "\n")
 }
+
+test("a quote kept as `Name: words` is cut into the name and the words, and one with no name is all words") {
+  let named = quoteParts("Craft: Hello: world")
+  #expect(named[0] == "Craft")
+  #expect(named[1] == "Hello: world")
+  let bare = quoteParts("Hello")
+  #expect(bare[0] == "")
+  #expect(bare[1] == "Hello")
+}

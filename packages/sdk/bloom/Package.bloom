@@ -20,5 +20,7 @@ let package = Package(
     .module("Questions"),
     .module("GemieCallBody", native: .island),
     .module("ChatAttachments"),
+    .module("GemieThread"),
+    .tests("GemieThreadTests", dependencies: ["GemieThread"]),
   ],
 )

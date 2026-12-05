@@ -218,3 +218,78 @@ public func previewExchangeMessages() -> [ChatMessage] {
     ),
   ]
 }
+
+/// Codex's demo conversation with Pepe (`gemies://c/preview-pepe`, `fixtures/demo-conversation.tsx` of the React Native app): a day, the
+/// person's question, two replies of the gemie (the first opened a conversation with Mira), a reply to a reply and a long answer.
+public func previewPepeMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "pp-0",
+      role: "user",
+      text: "¿Puedes revisar con Mira si la demo funciona sin conexión?",
+      createdAt: "2026-12-05T09:00:00.000Z",
+    ),
+    ChatMessage(
+      id: "pp-1",
+      role: "assistant",
+      text: "La demo está lista. El borrador se conserva y puedes reintentar el envío cuando vuelve la conexión.",
+      createdAt: "2026-12-05T09:01:00.000Z",
+      author: "Craft",
+      exchangeWith: ["p2"],
+      exchangeCount: 2,
+      exchangeId: "preview-exchange",
+    ),
+    ChatMessage(
+      id: "pp-2",
+      role: "assistant",
+      text: "Mira me ha confirmado que en móvil también se puede escribir y reaccionar. Ya puedes probarlo.",
+      createdAt: "2026-12-05T09:01:30.000Z",
+      author: "Craft",
+    ),
+    ChatMessage(
+      id: "pp-3",
+      role: "user",
+      text: "Perfecto. ¿Y el aviso sin conexión?",
+      createdAt: "2026-12-05T09:03:00.000Z",
+      quote: "Craft: Mira me ha confirmado que en móvil también se puede escribir y reaccionar.",
+    ),
+    ChatMessage(
+      id: "pp-4",
+      role: "assistant",
+      text: "Aparece arriba del chat y desaparece solo al volver la conexión.\u{2029}Si envías algo mientras tanto, queda en el borrador.\u{2029}Pruébalo en modo avión.",
+      createdAt: "2026-12-05T09:03:30.000Z",
+      author: "Craft",
+    ),
+  ]
+}
+
+/// A thread of Alia's own (`gemies://c/preview-alia`): a question, a reply with Markdown and code, a reply to it and a short one.
+public func previewAliaMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "pa-0",
+      role: "user",
+      text: "Write a TypeScript debounce that cancels on unmount.",
+      createdAt: "2026-12-05T08:00:00.000Z",
+    ),
+    ChatMessage(
+      id: "pa-1",
+      role: "assistant",
+      text: "Here is a small one. It keeps the timer in a closure and exposes `cancel`.\n\n```ts\nexport function debounce<T extends (...args: never[]) => void>(fn: T, ms: number) {\n  let timer: ReturnType<typeof setTimeout> | null = null;\n  const run = (...args: Parameters<T>) => {\n    if (timer) clearTimeout(timer);\n    timer = setTimeout(() => fn(...args), ms);\n  };\n  run.cancel = () => timer && clearTimeout(timer);\n  return run;\n}\n```\n\nCall `run.cancel()` in the effect's cleanup:\n\n- It stops a pending call.\n- It is safe to call twice.",
+      createdAt: "2026-12-05T08:00:30.000Z",
+    ),
+    ChatMessage(
+      id: "pa-2",
+      role: "user",
+      text: "And with a leading call?",
+      createdAt: "2026-12-05T08:02:00.000Z",
+      quote: "Alia: Call run.cancel() in the effect's cleanup",
+    ),
+    ChatMessage(
+      id: "pa-3",
+      role: "assistant",
+      text: "Add a `leading` flag: call `fn` at once when no timer is pending, then start the timer as before.",
+      createdAt: "2026-12-05T08:02:30.000Z",
+    ),
+  ]
+}

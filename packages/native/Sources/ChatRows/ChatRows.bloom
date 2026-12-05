@@ -8,17 +8,25 @@
 
 import ChatKit
 import ChatTimeline
+import GemieThread
 import MessageBubbleGroup
 
-/// The label of a day in the reader's language: "Dec 4, 2026" (the time of day when it starts an hour break
-/// inside the day is not drawn).
-func dayLabel(_ date: Date, _ locale: String) -> String {
-  date.formatted(date: .abbreviated, time: .omitted, locale: locale)
+/// The label of a day in the reader's language (`threadDateReader`): "Today", "Yesterday" or the date, and in a bubble thread the time after it.
+func dayLabel(_ date: Date, _ locale: String, _ showTime: Bool) -> String {
+  threadDayLabel(
+    date,
+    now: Date.now,
+    locale: locale,
+    today: String(localized: "chat.today", locale: locale),
+    yesterday: String(localized: "chat.yesterday", locale: locale),
+    showTime: showTime,
+  )
 }
 
 /// The thread's lines for `messages`: a day label where a day starts, then the message's bubbles. A reply's
-/// bubbles are the SDK's cut of its text; the user's message is one bubble.
-public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
+/// bubbles are the SDK's cut of its text; the user's message is one bubble. `showTime` is the bubble threads': a label
+/// also where an hour of silence passed, with the time of day after it (Alia's own thread dates the day only).
+public func chatRows(_ messages: [ChatMessage], _ locale: String, _ showTime: Bool = false) -> [ChatRow] {
   var dated: [DatedThreadMessage] = []
   for message in messages {
     dated.append(DatedThreadMessage(id: message.id, createdAt: message.createdAt))
@@ -26,15 +34,27 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
   var days: [String: String] = [:]
   let _ = visitDateBreaks(
     dated,
-    false,
+    showTime,
     after: none,
-    { id, date in days[id] = dayLabel(date, locale) },
+    { id, date in days[id] = dayLabel(date, locale, showTime) },
   )
   var rows: [ChatRow] = []
+  var previous: ThreadSpeaker? = none
   for message in messages {
-    if let label = days[message.id] {
+    let dayStart = days[message.id]
+    if let label = dayStart {
       rows.append(ChatRow(id: "day-\(message.id)", kind: "day", role: "", text: label))
     }
+    let turn = ThreadSpeaker(
+      role: message.role,
+      authorId: message.author ?? "",
+      hasWork: false,
+      hasText: !message.text.trimmed().isEmpty,
+    )
+    // A day label between two turns starts a new run (GemieThread.tsx: `dayLabel === undefined && …`).
+    let continuesRun = dayStart == none && continuesAuthor(previous, turn)
+    previous = turn
+    let quoted = quoteParts(message.quote ?? "")
     var bubbles: [String] = [message.text]
     if message.role == "assistant" {
       let cut = deliveredBubbleTexts(message.text, false)
@@ -56,6 +76,10 @@ public func chatRows(_ messages: [ChatMessage], _ locale: String) -> [ChatRow] {
           segment: index,
           quote: index == 0 ? message.quote : none,
           pictures: index == 0 ? message.pictures : [],
+          quoteSender: index == 0 && message.quote != none ? quoted[0] : "",
+          quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
+          reactions: index == bubbles.count - 1 ? message.reactions : [],
+          continues: index > 0 || continuesRun,
         ),
       )
       index += 1

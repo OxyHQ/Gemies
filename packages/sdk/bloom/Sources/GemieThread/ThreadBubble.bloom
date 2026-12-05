@@ -1,0 +1,228 @@
+/// One turn of the thread as a chat bubble: a port of `thread/ChatBubble.tsx` (and of the bubble `ThreadRow.tsx` puts in it).
+///
+/// The row is a line with an 8px gap: the person's bubble hugs the end with its actions on the side facing the thread, a reply
+/// hugs the start with its actions after it, and both fit within 80% of the column. The person's bubble takes the theme's primary,
+/// a reply Bloom's popover surface (`AgentReplyBubble`: radius 20, 12px of side padding and 9 above and below, which is the 12 of
+/// the eye less half of the leading of a 14 on 20 line) and Alia's own reply (`plain`) the same box with no surface. The row's
+/// gutter is the thread's reading column: 16px. A reply under its author's name takes no top space (`followsAuthor`), a bubble
+/// that continues a run 4 and any other 16. With a selection open the actions give way to the selection control, on the side
+/// the bubble is not.
+/// The inset of the reply bubble above and below its words: 12, the side padding, less half of the leading of a 14 on 20 line.
+let THREAD_BUBBLE_INSET: Double = 9.0
+let THREAD_USER_INSET: Double = 7.0
+let THREAD_QUOTE_PAD: Double = 5.0
+let THREAD_PILL_PAD: Double = 2.0
+/// A portrait beside a gemie's name.
+let THREAD_MARK: Double = 20.0
+
+public struct ThreadBubble: View {
+  /// The person's turn (the theme's primary), not a reply.
+  let mine: Bool
+  /// A reply drawn with no surface (Alia's own thread).
+  let plain: Bool
+  /// A new bubble in the same speaker's run.
+  let continues: Bool
+  /// The author's name sits directly above this reply and gives it its top spacing.
+  let followsAuthor: Bool
+  /// 80% of the reading column (the thread measures it: Bloom's frame has no fraction of the parent on Kotlin).
+  let maxBubbleWidth: Double
+  let selecting: Bool
+  /// The row is the find bar's current match or the target of a jump to a quoted message.
+  let highlighted: Bool
+  /// The words of the quoted message, when this turn replied to one: who said it and what, in one line.
+  let quoteSender: String
+  let quotePreview: String
+  /// The emoji left on this turn.
+  let reactions: [String]
+  let content: () -> View
+  let actions: () -> View
+  let selectionControl: () -> View
+  let onPressQuote: () -> Void
+  let onPressBubble: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: "6") {
+        if selecting && !mine { selectionControl() }
+        HStack(alignment: .center, spacing: .sm) {
+          if mine {
+            Spacer()
+            if !selecting { actions() }
+            ThreadSurface(
+              mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
+              content: content, onPressQuote: onPressQuote,
+            )
+            .frame(maxWidth: maxBubbleWidth).onPress { onPressBubble() }
+          } else {
+            ThreadSurface(
+              mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
+              content: content, onPressQuote: onPressQuote,
+            )
+            .frame(maxWidth: maxBubbleWidth).onPress { onPressBubble() }
+            if !selecting { actions() }
+            Spacer()
+          }
+        }
+        .grow()
+        if selecting && mine { selectionControl() }
+      }
+      .frame(width: .full)
+      if !reactions.isEmpty { ThreadReactions(reactions: reactions, mine: mine) }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .lg)
+    .padding(.top, continues ? "xs" : (followsAuthor ? "none" : "lg"))
+  }
+}
+
+/// The surface a turn is drawn on, and the quote and the words in it.
+struct ThreadSurface: View {
+  let mine: Bool
+  let plain: Bool
+  let quoteSender: String
+  let quotePreview: String
+  let content: () -> View
+  let onPressQuote: () -> Void
+
+  var body: some View {
+    if mine {
+      ThreadUserBubble(inner: ThreadTurnBody(quoteSender: quoteSender, quotePreview: quotePreview, mine: mine, content: content, onPressQuote: onPressQuote))
+    } else if plain {
+      ThreadPlainBubble(inner: ThreadTurnBody(quoteSender: quoteSender, quotePreview: quotePreview, mine: mine, content: content, onPressQuote: onPressQuote))
+    } else {
+      ThreadReplyBubble(inner: ThreadTurnBody(quoteSender: quoteSender, quotePreview: quotePreview, mine: mine, content: content, onPressQuote: onPressQuote))
+    }
+  }
+}
+
+/// What is inside the surface: the quote of the message it replied to, then the words.
+struct ThreadTurnBody: View {
+  let quoteSender: String
+  let quotePreview: String
+  let mine: Bool
+  let content: () -> View
+  let onPressQuote: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      if !quotePreview.isEmpty {
+        ThreadQuote(sender: quoteSender, preview: quotePreview, mine: mine, onPress: onPressQuote)
+      }
+      content()
+    }
+  }
+}
+
+/// The person's bubble (`MessageBubble` `material` `shape="rounded"` outgoing): the theme's primary with its on-colour, 12 at the sides and 7
+/// above and below.
+struct ThreadUserBubble: View {
+  let inner: View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) { inner }
+    .foreground("onPrimary")
+    .padding(.horizontal, .md)
+    .padding(.vertical, THREAD_USER_INSET)
+    .background("primary")
+    .corner(.xl)
+  }
+}
+
+/// `AgentReplyBubble` (`appearance: 'surface'`): the tinted box a reply is set on.
+struct ThreadReplyBubble: View {
+  let inner: View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) { inner }
+    .padding(.horizontal, .md)
+    .padding(.vertical, THREAD_BUBBLE_INSET)
+    .background("popover")
+    .corner(.xl)
+  }
+}
+
+/// `AgentReplyBubble` (`appearance: 'plain'`): the same box with no surface, so the words keep the bubble's inset.
+struct ThreadPlainBubble: View {
+  let inner: View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) { inner }
+    .padding(.horizontal, .md)
+    .padding(.vertical, THREAD_BUBBLE_INSET)
+  }
+}
+
+/// The quoted message inside a bubble (`ReplyQuote` of Bloom's `MessageBubble`): a washed block with the sender in medium weight and
+/// one line of what they said.
+struct ThreadQuote: View {
+  let sender: String
+  let preview: String
+  let mine: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: "1") {
+      Text(sender).font(.body2).weight(.medium).lines(1).foreground(mine ? "onPrimary" : "primary")
+      Text(preview).font(.body2).lines(1).foreground(mine ? "onPrimary" : "foreground")
+    }
+    .padding(.horizontal, THREAD_QUOTE_PAD)
+    .padding(.vertical, THREAD_QUOTE_PAD)
+    .background(.black.opacity(0.1))
+    .corner(.md)
+    .role(.button)
+    .label(sender)
+    .onPress { onPress() }
+  }
+}
+
+/// The emoji left on a turn, as small pills under its bubble (`ReactionDock`).
+struct ThreadReactions: View {
+  let reactions: [String]
+  let mine: Bool
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      if mine { Spacer() }
+      for emoji in reactions {
+        Text(emoji).font(.body2)
+          .padding(.horizontal, .sm).padding(.vertical, THREAD_PILL_PAD)
+          .background("popover").corner(.full).border(.border, .thin)
+      }
+      if !mine { Spacer() }
+    }
+    .frame(width: .full)
+    .padding(.top, .xs)
+  }
+}
+
+/// The "more" of a turn on a touch screen: a 44px target holding a 16px glyph (`IconButton touchTarget` of `ChatBubble.tsx`).
+public struct ThreadActionsButton: View {
+  let label: String
+
+  var body: some View {
+    ZStack { Icon(.more).size(.sm).foreground(.muted) }
+    .frame(width: "44", height: "44")
+    .label(label)
+  }
+}
+
+/// A gemie's name over its reply (`AgentReplyIdentity`): its portrait at 20 and the name in the secondary text colour, 4px apart.
+public struct ThreadReplyIdentity: View {
+  let name: String
+  let avatar: () -> View
+  /// Opens the gemie's own chat; none leaves the row plain.
+  let onPress: (() -> Void)?
+
+  var body: some View {
+    let row = HStack(alignment: .center, spacing: .xs) {
+      ZStack { avatar() }.frame(width: THREAD_MARK, height: THREAD_MARK)
+      Text(name).font(.body2).weight(.medium).foreground(.muted)
+    }
+    .padding(.vertical, .xs)
+    if let open = onPress {
+      row.role(.button).label(name).onPress { open() }
+    } else {
+      row
+    }
+  }
+}

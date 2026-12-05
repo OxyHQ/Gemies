@@ -25,6 +25,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var quote: String? = none
   /// The local files of the pictures it carried (the camera's copies), drawn in its bubble.
   public var pictures: [String] = []
+  /// The emoji left on it.
+  public var reactions: [String] = []
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -50,6 +52,20 @@ public struct ChatRow: Equatable, Identifiable {
   public var quote: String? = none
   /// The pictures in the first bubble of a message that carried them.
   public var pictures: [String] = []
+  /// The quote, cut into who said it and what: the block over the words of a message that replied.
+  public var quoteSender: String = ""
+  public var quotePreview: String = ""
+  /// The emoji left on the message, under its last bubble.
+  public var reactions: [String] = []
+  /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
+  public var continues: Bool = false
+}
+
+/// A quote kept as "Craft: Hello" cut into the name and the words; a quote with no name is all words.
+public func quoteParts(_ quote: String) -> [String] {
+  let pieces = quote.components(separatedBy: ": ")
+  if pieces.count < 2 { return ["", quote] }
+  return [pieces[0], pieces.dropFirst().joined(separator: ": ")]
 }
 
 /// What the thread is showing; never "loading" for ever and never invented.
