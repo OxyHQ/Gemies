@@ -11,3 +11,11 @@ public func savedDefaultGemie(_ account: String) -> String? {
 public func saveDefaultGemie(_ id: String, _ account: String) {
   defaultGemieStore.set(id, for: "default.\(account)")
 }
+
+/// Where the person's own gemies (the drawer's "Your Gemies", the middle tab's thread) come from: the preview's examples, the
+/// account's, or nowhere (nobody is signed in). They are read when the app starts and when the session or the preview changes,
+/// not when the middle tab opens: the drawer lists them from the first screen.
+public func ownGemiesSource(signedIn: Bool, preview: Bool) -> String {
+  if preview { return "preview" }
+  return signedIn ? "account" : "none"
+}

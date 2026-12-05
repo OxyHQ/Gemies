@@ -514,18 +514,18 @@ Adoptado de Bloom `5f7e8be9d` (rama `claude/chat-nodes`): `Composer` con `leadin
 ### Bloom `84dd9b747` (rama unificada)
 
 Recompilado con `84dd9b747`: los selects de Ajustes son ahora el `SettingsSelect` de Bloom (se borró mi `SettingsMenuSelect`), con el `Menu` de cristal anclado a su control y la opción actual marcada (`shots/oracle/my-05-select.png`; Atrás lo cierra). El «+» pasó a `Menu` con «Compartir» como `Submenu` (`AddMenu`).
-**Hueco 70 (regresión de `84dd9b747`)**: un `Menu` en la ranura `leading` del `Composer` hace caer la app al arrancar, `java.lang.IllegalArgumentException: layouts are not part of the same hierarchy` (con `5f7e8be9d` funcionaba).
+**Hueco 75 (regresión de `84dd9b747`, resuelto en `99ea8aae3`; numerado 70 antes de la fusión con la rama de Ajustes, que usa 71 a 74)**: un `Menu` en la ranura `leading` del `Composer` hace caer la app al arrancar, `java.lang.IllegalArgumentException: layouts are not part of the same hierarchy` (con `5f7e8be9d` funcionaba).
 Repro: `.bottomToolbar(Composer($draft, {layout: "pill", expandOnFocus: true, placeholder: "Ask me", onSubmit: { _ in }, leading: Menu(Button(Icon(.add))) { Item("Files") }}), { placement: "overlay", scrollEdge: "auto", keyboard: "follow" })` en el hijo de una pantalla con `.topToolbar(...)`; `bloom build android --target native --release`, instalar y abrir; sin `leading` no cae (logcat: `FATAL EXCEPTION: main`).
 Mientras no se arregle, el «+» no se dibuja (no lo compenso con otra cosa); el hueco 69 (píldora plegada con «+» y selector) no se puede comprobar por esto, sí el selector «Auto ⌄» dentro de la tarjeta expandida.
 
 ### Bloom `911817c18` (integración: menú de cristal, chat-nodes y arreglos)
 
-Recompilado con `911817c18`. Adoptado: el «+» vuelve dentro del `Composer` (`leading: AddMenu`, con «Compartir» como `Submenu`; **hueco 70 resuelto**, sin caída; la píldora plegada lo dibuja: **hueco 69 resuelto**); la cabecera de chat y de grupo es el bloque de título del `TopToolbar`
+Recompilado con `911817c18`. Adoptado: el «+» vuelve dentro del `Composer` (`leading: AddMenu`, con «Compartir» como `Submenu`; **hueco 75 resuelto**, sin caída; la píldora plegada lo dibuja: **hueco 69 resuelto**); la cabecera de chat y de grupo es el bloque de título del `TopToolbar`
 (`titleAlign(.center)`, `titleLayout(.stacked)`, `titleAppearance(.capsule)`, `titleVisual { ChatHeaderVisual }`; **hueco 68 resuelto**, se borró mi cabecera dentro de la lista y queda un hueco en blanco, `ChatHeaderSpace`, porque la barra flota sin reservar sitio); el hilo de Alia dibuja los turnos con
 `AiChatUserMessage` y `AiChatAssistantMessage` (los de un gemie siguen siendo burbujas de mensajería, como en `GemieChatContent.tsx:461`); y el fondo es el campo ambiental de Bloom (`AmbientField`) en `Shell/AppBackground.bloom`.
 **`.underlay(...)` sigue sin compilar en Kotlin** (`Unresolved reference 'bloomUnderlay'`, hueco 64): el campo va en un `ZStack` detrás del contenido. Capturas: `shots/oracle/my-01-alia.png`, `my-03-group.png`.
 
-**Barra inferior `.bare` de Codex (hueco 71)**: la barra de pestañas de mi app es la del `NavigationStack(root:, tabs:)` del host, que dibuja `FloatingBottomBar` (cápsula de cristal con etiquetas) y no ofrece estilo; el nodo `BottomBar(...).style(.bare)` existe pero es independiente, y para usarlo habría que sacar las pestañas del `NavigationStack`
+**Barra inferior `.bare` de Codex (hueco 76, resuelto en `a37a60005`; numerado 71 antes de la fusión)**: la barra de pestañas de mi app es la del `NavigationStack(root:, tabs:)` del host, que dibuja `FloatingBottomBar` (cápsula de cristal con etiquetas) y no ofrece estilo; el nodo `BottomBar(...).style(.bare)` existe pero es independiente, y para usarlo habría que sacar las pestañas del `NavigationStack`
 y perder el apilado de pantallas empujadas sobre ellas. Falta en Bloom un modificador del `NavigationStack` (por ejemplo `.tabBarStyle(.bare)`) que pase `BottomBarStyle.bare` a `FloatingBottomBar` (`Navigation.kt:548`). Repro: `NavigationStack(root: Route.a, tabs: [Tab(route: Route.a, title: "A", icon: "sparkling"), Tab(route: Route.b, title: "B", icon: "robot2")]) { … }`
 no tiene dónde poner `.bare`; y el glifo `robot2` hay que comprobarlo en `Icons.kt`.
 
@@ -604,6 +604,12 @@ las formas están escritas desde las rutas de `packages/api` y probadas con 25 p
 73. **`.frame(maxWidth:)` sobre un `VirtualList` lo deja pegado al borde de inicio**, no centrado; hay que ponerlo entre dos `Spacer()` de un `HStack`. No hay `.frame(alignment:)` ni un contenedor que centre.
 74. **En un worktree de Git de Gemies, `../../../oxy` cae en `Gemies/.worktrees/oxy`** (hueco ya conocido de «Sesión de Oxy»): para compilar aquí se enlazó ese directorio, ignorado por git
     (`.worktrees/`), al worktree de oxy; no se tocó ningún archivo del repositorio.
+
+### Línea fusionada (`claude/native-merged`), Bloom `f878b0d82`
+
+- **Regresión del cajón** («Your Gemies» solo mostraba Alia): no venía de la fusión. Las gemies propias (`CatalogStore.mine`) solo se leían al abrir la pestaña de en medio, así que con otra pestaña al arrancar el cajón no las tenía (las capturas anteriores se hicieron con esa pestaña ya abierta). Ahora las lee la raíz de la app al arrancar y cuando cambia la sesión o la vista previa
+  (`loadMyGemies`, `.task(id:)` de `App`), con `ownGemiesSource` en `CatalogKit` y una prueba que fija de dónde salen. Captura: `shots/oracle/my-07-drawer.png` (Alia, Craft, Muse y Sophos con retratos al abrir en la portada).
+- **Barra de pestañas `.bare`**: `.tabBarStyle(.bare)` en el `NavigationStack` (hueco 76 resuelto): tres iconos (destello, robot `robot2`, campana), sin cápsula ni etiquetas, una placa en la pestaña activa. Captura: `shots/oracle/my-06-bar.png`. Sin medir la etiqueta flotante al arrastrar ni minimizar con scroll.
 
 ## Decisiones
 

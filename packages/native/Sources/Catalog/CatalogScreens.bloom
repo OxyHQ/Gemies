@@ -44,6 +44,24 @@ func loadCatalogue() async {
   } catch { store.show(.failed) }
 }
 
+/// The person's own gemies into the store, from the preview's examples or the account (`ownGemiesSource`), or none with nobody signed
+/// in. The app root calls it when it starts and when the session or the preview changes: the drawer's "Your Gemies" lists them from
+/// the first screen, whichever tab is open.
+public func loadMyGemies() async {
+  let store = CatalogStore.shared
+  let source = ownGemiesSource(
+    signedIn: Session.shared.signedIn,
+    preview: PreviewState.shared.active,
+  )
+  if source == "preview" {
+    store.loadMine(previewMine())
+  } else if source == "account" {
+    do { store.loadMine(try await Session.shared.api().myAgents().agents) } catch {}
+  } else {
+    store.loadMine([])
+  }
+}
+
 /// The person's own gemies, the default among them and its conversation, into the stores.
 func loadDefaultGemie() async {
   let session = Session.shared

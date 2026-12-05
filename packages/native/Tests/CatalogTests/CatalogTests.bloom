@@ -85,3 +85,10 @@ test("a gemie's character names a preset, or none, and keeps its parts unread") 
   )
   #expect(described("t", "d", "{\"shape\":\"star\",\"eyes\":\"oval\"}").character?.preset == none)
 }
+
+test("the person's own gemies are read from the preview, the account, or nowhere, whichever tab is open") {
+  #expect(ownGemiesSource(signedIn: false, preview: true) == "preview")
+  #expect(ownGemiesSource(signedIn: true, preview: false) == "account")
+  #expect(ownGemiesSource(signedIn: false, preview: false) == "none")
+  #expect(ownGemiesSource(signedIn: true, preview: true) == "preview")
+}
