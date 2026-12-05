@@ -911,6 +911,10 @@ Filas de Información con la etiqueta pequeña gris arriba y el valor debajo (`D
 
 Repro para Bloom, el círculo de cristal de 56 dp: `Button(Icon(.phone)).style(.glass).tint(.neutral).shape(.circle).size(.lg).frame(width: "56", height: "56")` dibuja un cuadrado redondeado (el cristal conserva el radio de 44); `.size(.xl)` es B0502 («`.size` takes controlSize tokens»: solo `xs sm md lg`). Mientras, los cuatro botones miden 44 dp.
 
+## v83 (2026-12-05): la página del gemie usa la cabecera de la conversación (rama `claude/gemies-native-next`)
+
+Se quitó el bloque de avatar grande, nombre y handle montado a mano. La página usa el mismo `TopToolbar` que `ChatThread` (título centrado, siempre visible, apilado, en cápsula, con `ChatHeaderVisual` como `titleVisual`), con la flecha de atrás sola y sin `titleAction`; `ChatHeaderVisual` y `ChatHeaderSpace` pasaron a ser públicos para compartirlos (el contenido empieza bajo la cápsula con `ChatHeaderSpace`). Debajo, como contenido, el `@handle` (y la insignia «Official gemie») y el resto como estaba. Medido por píxeles contra la conversación (`oracle/v83-chat.png` y `oracle/v83-detail.png`): cápsula de x=532, texto desde x=568, personaje de y=218 a 330, cápsula de y=349 a 454: idénticos. Web: mismo módulo, sin comprobar con este toolchain.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

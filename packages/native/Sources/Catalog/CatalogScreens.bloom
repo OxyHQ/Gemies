@@ -25,7 +25,6 @@ let CAT_AVATAR_LARGE = 88.0
 let CAT_COLUMN = 640.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
-let DETAIL_AVATAR = 120.0
 let DETAIL_COLUMN = 560.0
 let DETAIL_ACTION_WIDTH = 76.0
 let DETAIL_ROW_MARK = 36.0
@@ -592,7 +591,15 @@ public struct AgentDetailScreen: View {
     }
     .topToolbarPlacement(.overlay)
     // Telegram's profile: a transparent bar with the back button alone, the avatar and the name below it.
-    .topToolbar(TopToolbar("").titleAppearance(.plain))
+    // The same header as the conversation with the gemie (`ChatThread`): its portrait standing out over the capsule with its name, the back button alone.
+    .topToolbar(
+      TopToolbar(agent.flatMap { a in agentName(a) } ?? "")
+        .titleAlign(.center)
+        .titleReveal(.always)
+        .titleLayout(.stacked)
+        .titleAppearance(.capsule)
+        .titleVisual { ChatHeaderVisual(members: agent.map { a in [a] } ?? []) },
+    )
     .scrollEdge(.soft)
     .underlay(AppBackground())
     .task { await load() }
@@ -633,20 +640,16 @@ struct AgentDetail: View {
     let now = Date()
     let summary = agentSummary(agent)
     VStack(alignment: .center, spacing: .none) {
-      // The toolbar paints over the page and reserves no room: the avatar starts where the back button does.
-      ZStack {}.frame(width: .full, height: DETAIL_TOP)
+      // The toolbar paints over the page and reserves no room: the content starts under the portrait and the name's capsule.
+      ChatHeaderSpace(members: [agent])
       VStack(alignment: .center, spacing: .lg) {
-        GemieMark(agent: agent, size: DETAIL_AVATAR)
-        VStack(alignment: .center, spacing: .xs) {
-          HStack(alignment: .center, spacing: .sm) {
-            Text(agentName(agent)).font(.title1).weight(.bold)
-            if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
-          }
+        HStack(alignment: .center, spacing: .sm) {
           if let handle = agent.handle {
             Text("@\(handle)").font(.sm).foregroundStyle(.muted)
           } else if let tagline = summary.tagline {
             Text(tagline).font(.sm).foregroundStyle(.muted)
           }
+          if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
         }
         // The four actions of the profile: round glass buttons, each with its name under it.
         HStack(alignment: .top, spacing: .lg) {

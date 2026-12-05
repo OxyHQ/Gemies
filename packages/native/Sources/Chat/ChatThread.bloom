@@ -45,8 +45,8 @@ public struct ChatTail {
 
 /// The room the floating title block (portraits over the name's capsule) takes at the top of the lines: the toolbar paints over the content
 /// and reserves none (`.topToolbarPlacement(.overlay)`), so the first line of a short thread would sit under it.
-struct ChatHeaderSpace: View {
-  let members: [ApiAgent]
+public struct ChatHeaderSpace: View {
+  public let members: [ApiAgent]
 
   var body: some View {
     if members.isEmpty {
@@ -59,11 +59,11 @@ struct ChatHeaderSpace: View {
 
 /// The portraits of the conversation's gemie, or of a group's members, side by side: the `titleVisual` of the top toolbar
 /// (GemieParticipants.tsx:84-110, `GemieParticipantsVisual`), over the name in a capsule.
-struct ChatHeaderVisual: View {
-  let members: [ApiAgent]
+public struct ChatHeaderVisual: View {
+  public let members: [ApiAgent]
   /// The gemie is working or answering (the work clip plays), and how many turns there are (a new one makes it react).
-  var working: Int = 0
-  var turns: Int = 0
+  public var working: Int = 0
+  public var turns: Int = 0
 
   var body: some View {
     if members.count > 1 {
