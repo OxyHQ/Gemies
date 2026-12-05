@@ -16,14 +16,13 @@ public struct ComposerPowerControl: View {
       VStack(alignment: .leading, spacing: .none) {
         if viewport.regular {
           // A desktop window with a pointer: the choices in a menu under the control, the current one marked.
-          Menu(chip(labels[current], "\(title) \(labels[current])")) {
+          Menu(chip(labels[current], "\(title) \(labels[current])", {})) {
             for index in 0..<labels.count {
               Item(labels[index]).checked(index == current).onPress { onSelect(index) }
             }
           }
         } else {
-          chip(labels[current], "\(title) \(labels[current])")
-          .onPress { pending = current; choosing = true }
+          chip(labels[current], "\(title) \(labels[current])", { pending = current; choosing = true })
           KeyboardOverlay($choosing) {
             PowerSelector($pending, labels, title, {
               choosing = false
@@ -35,8 +34,9 @@ public struct ComposerPowerControl: View {
     }
   }
 
-  /// The control: the current choice, a hairline and a chevron.
-  func chip(_ name: String, _ label: String) -> some View {
+  /// The control: the current choice, a hairline and a chevron. `press` is the BUTTON's own action: a `.onPress` chained on what this returns is
+  /// not the button's, and the button, with none, takes the touch and does nothing (the slider never opened on a phone).
+  func chip(_ name: String, _ label: String, _ press: () -> Void) -> some View {
     Button(
       HStack(alignment: .center, spacing: .xs) {
         Text(name).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
@@ -46,5 +46,6 @@ public struct ComposerPowerControl: View {
     )
     .style(.plain).tint(.neutral).shape(.pill).size(.lg)
     .label(label)
+    .onPress { press() }
   }
 }
