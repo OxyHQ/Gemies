@@ -611,6 +611,14 @@ las formas están escritas desde las rutas de `packages/api` y probadas con 25 p
   (`loadMyGemies`, `.task(id:)` de `App`), con `ownGemiesSource` en `CatalogKit` y una prueba que fija de dónde salen. Captura: `shots/oracle/my-07-drawer.png` (Alia, Craft, Muse y Sophos con retratos al abrir en la portada).
 - **Barra de pestañas `.bare`**: `.tabBarStyle(.bare)` en el `NavigationStack` (hueco 76 resuelto): tres iconos (destello, robot `robot2`, campana), sin cápsula ni etiquetas, una placa en la pestaña activa. Captura: `shots/oracle/my-06-bar.png`. Sin medir la etiqueta flotante al arrastrar ni minimizar con scroll.
 
+### Dos avisos del Pixel con la v46 (investigados en el emulador)
+
+1. **Teclado y selector de potencia abiertos al arrancar (`shots/v46/01-alia.png`)**: **no se reproduce**. Arranque en frío tras `force-stop`, 3 veces con el tema claro y 2 con el oscuro (`cmd uimode night yes`): la app abre con el compositor plegado, `mInputShown=false` y sin selector. El código no enfoca nada al arrancar (no hay `autoFocus` en `Chat`, `Alia` ni `Catalog`) y `ComposerPowerControl` arranca con `choosing = false`.
+   La captura muestra el selector («Power XHigh», el panel de elegir) abierto, que solo se abre al pulsar el control; la hipótesis es un toque que cayó sobre el compositor al abrirla, que lo despliega y abre el teclado (el compositor se expande al enfocarlo, `expandOnFocus`) y el control está dentro de la tarjeta expandida. Si vuelve a pasar sin tocar nada, hace falta el `logcat` de ese arranque.
+2. **Compositor plegado sin «Ask me» ni selector (`02-gemies.png`)**: en el emulador el plegado **sí dibuja el placeholder** «Ask me», en claro y en oscuro (`shots/oracle/cold-dark.png`, `my-06-bar.png`); no lo dibuja en la captura del Pixel, que no consigo explicar con el mismo APK (¿el texto, de color atenuado, sobre el fondo ambiental de ese momento?).
+   **Hueco 77 (Bloom)**: lo que sí falta es el icono del selector de potencia en la píldora plegada. El `Composer` de Kotlin dibuja `compactModeControl` (una vista) junto al «+» cuando se le da, pero no dibuja `modeControl` plegado, y el SDK no tiene una forma compacta de `ComposerPowerControl` (RN dibuja ✦). Repro: `Composer($d, {layout: "pill", expandOnFocus: true, placeholder: "Ask me", modeControl: Text("High")})` plegado muestra solo «+», el campo y enviar.
+   No inventé un icono propio: hace falta que Bloom defina qué es el selector plegado (o que el SDK dé `compactModeControl`).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
