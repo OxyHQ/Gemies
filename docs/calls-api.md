@@ -17,7 +17,7 @@ the status, end reason and error code lists). The server's copy is `packages/api
 |---|---|---|
 | `app` | The gemie rings the person inside the Gemies app; the audio is a realtime voice session | Works |
 | `phone` | The gemie calls a phone number under the person's own verified caller ID, once they approve | Works where Twilio is configured; otherwise `not_configured` |
-| `own_number` | The gemie calls, and is called, on a phone number of its own | Scaffold only, [switched off](#a-gemies-own-number-not-enabled): `not_enabled` |
+| `own_number` | The gemie calls, and is called, on a phone number of its own | Works for a number recorded by hand, in a country that is [switched on](#switching-a-country-on) |
 
 ## The `calls` tool
 
@@ -174,7 +174,7 @@ anybody else's request about it answers `404 not_found`.
 | `POST /calls/:id/decline` | Turns down a ringing app call or a phone proposal → `{ call }` |
 | `POST /calls/:id/hangup` | Declines what has not been answered, or ends a live call → `{ call }` |
 | `POST /calls/:id/approve` | `{ voice?: 'male' \| 'female' }`: places a proposed phone call → `{ call }` |
-| `GET /calls/channels` | `{ app: { status }, phone: { status, phoneNumber }, own_number: { status } }`; phone `status` is `available`, `caller_id_required` or `not_configured` |
+| `GET /calls/channels` | `{ app: { status }, phone: { status, phoneNumber }, own_number: { status } }`; phone `status` is `available`, `caller_id_required` (only when Twilio is the provider) or `not_configured`; `own_number` is `available` or `not_configured` |
 | `GET /calls/caller-id` | `{ callerId: { configured, phoneNumber, pendingPhoneNumber, pendingExpiresAt } }` |
 | `POST /calls/caller-id` | `{ phoneNumber }` → `201 { validationCode, phoneNumber, expiresAt }` |
 | `DELETE /calls/caller-id` | Stops calling from the number → `204` |
@@ -188,7 +188,8 @@ Errors are `{ error: { code, message } }`:
 |---|---|---|
 | `invalid_request` | 400 | A bad query or an empty purpose |
 | `voice_plan_required` | 402 | The person's plan has no voice calls |
-| `not_enabled` | 403 | The channel is switched off |
+| `not_enabled` | 403 | The channel is switched off, or the gemie has no phone number |
+| `pstn_not_enabled` | 403 | Phone calls are not switched on for that country |
 | `not_found` | 404 | No such call of this person |
 | `not_ringing` | 409 | Declining an app call that stopped ringing |
 | `not_pending` | 409 | Approving or declining a proposal that is no longer waiting |
@@ -321,42 +322,130 @@ else, and nothing forwards a call or a text to a person's phone:
 that appears. The owner calling their own gemie in the app is the person talking to the AI, and is
 not affected.
 
-## A gemie's own number (not enabled)
+## A gemie's own number
 
-Scaffolding for a gemie with a telephone number of its own. **Nothing places or answers a call with
-one**, and nothing in this API searches for, buys or provisions a number (a test reads every source
-file to hold that).
+Each gemie may have a telephone number of its own, and both directions are product features:
 
-What exists:
+- **Outbound** (`channel: 'own_number'`): the gemie calls a person or a business on its owner's
+  request, from its own number. The same proposal and approval as a [phone call](#phone-calls) (the
+  owner approves the exact number and purpose), with the gemie's number as `from`; no verified
+  caller ID is involved.
+- **Inbound**: anyone, the owner included, may call the gemie's number and the gemie answers.
 
-| Piece | Where |
-|---|---|
-| The gate, `OWN_NUMBER_ENABLED = false`: a constant, not a variable or a flag | `lib/calls/own-number-channel.ts` |
-| The channel behind the call service: `call` and hang-up answer `not_enabled` | same |
-| One number per gemie, one gemie per number | `gemie_call_numbers` (migration `0202`) |
-| Callbacks: `POST /webhooks/twilio/own-number/voice` (an incoming call) and `/own-number/status` | `routes/twilio-webhooks.ts`: signed like every callback, then `403 not_enabled` |
-| `direction: 'inbound'` and `speaker: 'third_party'` | already part of a call |
+A number is a row in `gemie_call_numbers` (one per gemie, one gemie per number). **Nothing in this
+API searches for, buys, ports or releases a number** (`own-number.test.ts` reads every source file
+to hold that): a number is bought by hand, in the carrier's console, by somebody allowed to spend, and
+recorded. `provider` on the row names the provider that carries its calls when it is not the
+country's or the default.
 
-### What turning it on requires
+### Inbound calls
 
-1. **Nate's approval of the spend**: a number is rented monthly and calls are billed per minute in
-   both directions. Nothing below happens before it.
-2. **Twilio**: the credentials above (the same two; no new configuration), and the number bought
-   **by hand** in the Twilio console by somebody allowed to spend. Some countries ask for a local
-   address or identity documents before they sell one.
-3. **Point the number at Gemies**: its voice webhook to
-   `https://api.gemies.ai/webhooks/twilio/own-number/voice` and its status callback to
+Admission (`lib/calls/inbound.ts`) is the same for every provider and is all data:
+
+1. The called number is a gemie's (`gemie_call_numbers`), else the call is turned away.
+2. Its country is switched on ([Switching a country on](#switching-a-country-on)), else turned away.
+3. The abuse limits have room: three live calls per gemie, thirty an hour, and four an hour and ten
+   a day from one caller number (`CALL_LIMITS.inbound*`). A withheld caller ID is a stranger like any
+   other and counts under no number.
+4. A `calls` row is written (`channel: 'own_number'`, `direction: 'inbound'`, one row per provider
+   call: `calls_provider_call_sid_key` makes a replayed event a no-op), the owner's devices see the
+   `call` frames, and the gemie answers: **saying first that it is an AI and that the call is
+   transcribed**.
+
+**Who is calling decides only what the gemie knows.** When the caller ID is the owner's *verified*
+number (`/calls/caller-id`), the gemie is given the owner's context and memory, as in the app's
+voice. Anybody else gets none of it: the gemie shares nothing private about its owner and offers to
+take a message. A caller ID can be spoofed, so recognising it grants **context only, never
+authority**: whoever is calling, the gemie's only tool is hanging up, and its instructions forbid
+payments, purchases, commitments, changing a setting or account, and reading out a secret or a code.
+Those things happen in the app.
+
+### What turning a number on requires
+
+1. **A carrier number, bought by hand** by somebody allowed to spend (Nate's approval of the spend).
+   Some countries ask for a local address or identity documents before they sell one.
+2. **A provider route**: for LiveKit, [wire the carrier into LiveKit](#wiring-a-carrier-into-livekit);
+   for Twilio, point the number's voice webhook at
+   `https://api.gemies.ai/webhooks/twilio/own-number/voice` and its status callback at
    `/own-number/status`, both `POST`.
-4. **Record it**: a row in `gemie_call_numbers` (gemie, number, Twilio's number id).
-5. **Write the calling**, which is not written: opening the gate alone answers `not_enabled`.
-   - Outgoing: the proposal and approval of a [phone call](#phone-calls), with the gemie's number as
-     `from`.
-   - Incoming: which gemie and whose it is (`To`), who may call it, what the gemie may know or do
-     with a stranger on the line, who pays, and abuse limits for calls Gemies did not start. These
-     are product decisions to take first.
-   - Release the number at Twilio when its gemie is deleted: today only the row goes.
-6. **Law**: saying it is an AI and that the call is transcribed, in each country the number serves.
-7. Set the constant to `true` in the same change, and update this page.
+3. **Record it**: a row in `gemie_call_numbers` (gemie, number, the carrier's id for it).
+4. **Switch its country on** ([below](#switching-a-country-on)).
+
+## Switching a country on
+
+Phone calls are **off for every country** until somebody turns one on. It is a rollout switch, a row
+in `call_countries`, and it gates every phone call in both directions: outbound calls to numbers in
+the country, and inbound calls to a gemie's number in it. No row means off. The code, the metering
+and the top-ups are ready; a country going live is a data change, not a deploy.
+
+```sql
+-- Switch the United States on (the first rollout candidate):
+INSERT INTO call_countries (country, pstn_enabled, notes)
+VALUES ('US', true, 'Switched on <date> by <who>')
+ON CONFLICT (country) DO UPDATE SET pstn_enabled = true, notes = EXCLUDED.notes;
+
+-- Switch it off again:
+UPDATE call_countries SET pstn_enabled = false WHERE country = 'US';
+```
+
+`provider` on the same row (`livekit` or `twilio`) names the provider that country's calls prefer;
+null is the default, LiveKit. The setting is read on every proposal, at approval and on every inbound
+call, so a change takes effect at once.
+
+## Wiring a carrier into LiveKit
+
+LiveKit is the default provider. It needs the project's three credentials (`LIVEKIT_URL`,
+`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, bound to the API task as secrets) and, as **data**, trunk
+rows. Without an enabled outbound trunk the provider is `not_configured` and calls fall through to
+Twilio, and without that to `not_configured`.
+
+The first carrier is Telnyx; Plivo may be added later as an outbound-only trunk for the cheapest
+routes. Telnyx and Plivo are *carriers behind a LiveKit SIP trunk*, never providers of their own.
+(The steps follow LiveKit's SIP guides for Telnyx; check them against the current guide before
+doing it.)
+
+1. **At Telnyx** (nothing here is done by code): create a SIP connection for outbound with
+   credential authentication (a username and password) and an outbound voice profile that allows the
+   destination countries; create one for inbound whose destination is your LiveKit SIP host
+   (`<project>.sip.livekit.cloud`); assign the purchased numbers to it.
+2. **In LiveKit** (project *Settings → SIP*, or `lk sip …`):
+   - an **outbound trunk**: `address: sip.telnyx.com`, the numbers it may present as caller,
+     the connection's `authUsername` and `authPassword`;
+   - an **inbound trunk**: the numbers it receives, optionally limited to Telnyx's signalling
+     addresses;
+   - a **dispatch rule** of type *individual* with `roomPrefix: "gemie-in-"` for the inbound trunk,
+     so every inbound call is a room of its own;
+   - a **webhook** to `https://api.gemies.ai/webhooks/livekit` (project *Settings → Webhooks*): it
+     is how a call to a gemie's number is announced, and it is checked with the project's API secret.
+     (A sweep also looks for dispatch rooms nobody announced, a few seconds late.)
+3. **Insert the rows** that tell Gemies about them:
+
+```sql
+INSERT INTO sip_trunks (carrier, direction, livekit_trunk_id, countries, destination_types,
+                        numbers, priority, enabled, carrier_usd_per_minute, notes)
+VALUES ('telnyx', 'outbound', 'ST_…', '{US,ES,MX}', '{landline,mobile}',
+        '{+1…}', 10, true, 0.0, 'Telnyx outbound, set up <date>'),
+       ('telnyx', 'inbound', 'ST_…', '{}', '{}', '{+1…}', 10, true, NULL, 'Telnyx inbound');
+
+INSERT INTO sip_dispatch_rules (livekit_dispatch_rule_id, room_prefix, enabled)
+VALUES ('SDR_…', 'gemie-in-', true);
+```
+
+Routing is a lookup over `sip_trunks`: the enabled outbound trunks whose `countries` and
+`destination_types` serve the destination (empty means any), lowest `priority` first. The next
+trunk is tried only when one is *down* (a 5xx, or a refusal of our credentials), never because the
+callee was busy or did not answer. `numbers` are the E.164 numbers a trunk presents as the caller;
+`carrier_usd_per_minute` is the carrier's price on it. **Nothing is seeded**: with no enabled row
+there is no LiveKit route, and every trunk starts disabled. A second carrier for a country is
+another row with another `priority`.
+
+### What a LiveKit room holds
+
+The gemie and **one** telephone participant, and nobody else. The room is created with
+`maxParticipants: 2`; the gemie's token can join that room only, to speak and listen, and
+administers nothing; the dispatch rule routes each inbound call to its own room and never to a
+person; and anybody who joins that is neither the gemie nor a SIP participant is removed and ends
+the call. The audio is the in-app voice path's: the same voice session on PCM16 at 24 kHz.
 
 ## Ending a call
 

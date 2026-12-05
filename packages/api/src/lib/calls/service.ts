@@ -20,6 +20,7 @@ import {
   CALL_LIMITS,
   CallRefusal,
   OPEN_CALL_STATUSES,
+  isPhoneChannel,
   type CallChannel,
   type CallEndReason,
   type CallSpeaker,
@@ -29,8 +30,7 @@ import { log } from '../logger.js';
 import { appChannel } from './app-channel.js';
 import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
 import { publishCall } from './events.js';
-import { ownNumberChannel } from './own-number-channel.js';
-import { endPhoneCall, phoneChannel } from './phone-channel.js';
+import { endPhoneCall, ownNumberChannel, phoneChannel } from './phone-channel.js';
 
 const CHANNELS: Readonly<Record<CallChannel, CallChannelProvider>> = {
   app: appChannel,
@@ -78,7 +78,7 @@ export async function hangUpCall(call: CallRow, by: HangUpBy): Promise<CallRow> 
 /** The person turns down a ringing app call, or a phone call the gemie proposed. */
 export async function declineCall(oxyUserId: string, id: string): Promise<CallRow> {
   const call = await ownCall(oxyUserId, id);
-  if (call.channel === 'phone') {
+  if (isPhoneChannel(call.channel)) {
     const turnedDown = await endPhoneCall(call.id, 'declined', 'declined', 'person', ['proposed']);
     if (!turnedDown)
       throw new CallRefusal('not_pending', 'That call is not waiting for your approval.');

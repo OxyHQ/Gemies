@@ -18,7 +18,7 @@ import {
 } from '../lib/calls/caller-id.js';
 import { callToWire } from '../lib/calls/events.js';
 import { approvePhoneCall } from '../lib/calls/phone-channel.js';
-import { phoneProvider } from '../lib/calls/twilio/provider.js';
+import { selectCallProvider } from '../lib/calls/providers/selection.js';
 import {
   callTranscript,
   declineCall,
@@ -46,6 +46,7 @@ const STATUS_OF_CODE: Readonly<Record<CallErrorCode, number>> = {
   number_unavailable: 409,
   credits_exhausted: 402,
   provider_error: 502,
+  pstn_not_enabled: 403,
 };
 
 function ownerRoute(
@@ -99,13 +100,17 @@ router.get(
 router.get(
   '/channels',
   ownerRoute(async (owner, _req, res) => {
-    const phoneNumber = phoneProvider() ? await verifiedNumberOf(owner) : null;
+    const provider = await selectCallProvider().catch(() => null);
+    // Only Twilio presents the person's own number, so only it asks them to verify one.
+    const phoneNumber = provider?.id === 'twilio' ? await verifiedNumberOf(owner) : null;
     res.json({
       app: { status: 'available' },
-      phone: phoneProvider()
-        ? { status: phoneNumber ? 'available' : 'caller_id_required', phoneNumber }
-        : { status: 'not_configured', phoneNumber: null },
-      own_number: { status: 'not_enabled' },
+      phone: !provider
+        ? { status: 'not_configured', phoneNumber: null }
+        : provider.id === 'twilio' && !phoneNumber
+          ? { status: 'caller_id_required', phoneNumber: null }
+          : { status: 'available', phoneNumber },
+      own_number: { status: provider ? 'available' : 'not_configured' },
     });
   }),
 );

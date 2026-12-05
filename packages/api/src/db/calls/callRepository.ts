@@ -31,6 +31,7 @@ import { voiceCalls } from '../schema/voice.js';
 import {
   LIVE_CALL_STATUSES,
   OPEN_CALL_STATUSES,
+  PHONE_CHANNELS,
   statusesLeadingTo,
   type CallChannel,
   type CallProviderId,
@@ -259,7 +260,13 @@ export async function claimPhoneCall(db: Executor, id: string): Promise<CallRow 
   const [row] = await db
     .update(calls)
     .set({ status: 'active', answeredAt: sql`now()`, updatedAt: sql`now()` })
-    .where(and(eq(calls.id, id), eq(calls.channel, 'phone'), eq(calls.status, 'ringing')))
+    .where(
+      and(
+        eq(calls.id, id),
+        inArray(calls.channel, [...PHONE_CHANNELS]),
+        eq(calls.status, 'ringing'),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -540,4 +547,109 @@ export async function deleteAgentCalls(db: Executor, agentId: string): Promise<v
   await db
     .delete(calls)
     .where(and(eq(calls.agentId, agentId), or(isNull(calls.billing), isNotNull(calls.billedAt))));
+}
+
+export interface InboundCallInput {
+  readonly id: string;
+  readonly agentId: string;
+  readonly agentName: string | null;
+  /** The gemie's owner: whose gemie was called. */
+  readonly oxyUserId: string;
+  readonly conversationId: string | null;
+  readonly calledNumber: string;
+  readonly callerNumber: string | null;
+  readonly provider: CallProviderId;
+  /** The provider's id for the call: LiveKit's room. One row per it. */
+  readonly providerCallId: string;
+  readonly language: string;
+  readonly ringTimeoutMs: number;
+}
+
+/** Somebody called a gemie's number. `null` when this call already has its row (a replayed event). */
+export async function insertInboundCall(
+  db: Executor,
+  input: InboundCallInput,
+): Promise<CallRow | null> {
+  try {
+    const [row] = await db
+      .insert(calls)
+      .values({
+        id: input.id,
+        agentId: input.agentId,
+        agentName: input.agentName,
+        oxyUserId: input.oxyUserId,
+        channel: 'own_number',
+        direction: 'inbound',
+        status: 'ringing',
+        toNumber: input.calledNumber,
+        fromNumber: input.callerNumber,
+        conversationId: input.conversationId,
+        provider: input.provider,
+        providerCallSid: input.providerCallId,
+        language: input.language,
+        ringExpiresAt: fromNow(input.ringTimeoutMs),
+      })
+      .returning();
+    return row ?? null;
+  } catch (error) {
+    if (isUniqueViolation(error)) return null;
+    throw error;
+  }
+}
+
+export interface InboundLoad {
+  /** Inbound calls of this gemie that are ringing or active. */
+  readonly live: number;
+  readonly gemieHour: number;
+  readonly callerHour: number;
+  readonly callerDay: number;
+}
+
+/** What a gemie's number has been asked in the last day, for the abuse limits. */
+export async function countInboundCalls(
+  db: Executor,
+  input: { readonly agentId: string; readonly callerNumber: string | null },
+): Promise<InboundLoad> {
+  const hour = sql`now() - interval '1 hour'`;
+  const caller = input.callerNumber;
+  const [row] = await db
+    .select({
+      live: sql<number>`count(*) filter (where ${calls.status} in ('ringing', 'active') and ${calls.createdAt} >= now() - interval '2 hours')`.mapWith(
+        Number,
+      ),
+      gemieHour: sql<number>`count(*) filter (where ${calls.createdAt} >= ${hour})`.mapWith(Number),
+      callerHour:
+        caller === null
+          ? sql<number>`0`.mapWith(Number)
+          : sql<number>`count(*) filter (where ${calls.fromNumber} = ${caller} and ${calls.createdAt} >= ${hour})`.mapWith(
+              Number,
+            ),
+      callerDay:
+        caller === null
+          ? sql<number>`0`.mapWith(Number)
+          : sql<number>`count(*) filter (where ${calls.fromNumber} = ${caller})`.mapWith(Number),
+    })
+    .from(calls)
+    .where(
+      and(
+        eq(calls.agentId, input.agentId),
+        eq(calls.direction, 'inbound'),
+        gte(calls.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+  return row ?? { live: 0, gemieHour: 0, callerHour: 0, callerDay: 0 };
+}
+
+/** The call a provider's id names. */
+export async function findCallByProviderId(
+  db: Executor,
+  provider: CallProviderId,
+  providerCallId: string,
+): Promise<CallRow | null> {
+  const [row] = await db
+    .select()
+    .from(calls)
+    .where(and(eq(calls.provider, provider), eq(calls.providerCallSid, providerCallId)))
+    .limit(1);
+  return row ?? null;
 }

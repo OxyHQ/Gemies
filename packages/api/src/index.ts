@@ -70,7 +70,9 @@ import webhooksRouter from './routes/webhooks.js';
 import referralsRouter from './routes/referrals.js';
 import automationsRouter from './routes/automations.js';
 import callsRouter from './routes/calls.js';
+import { shutdownLiveKitCalls } from './lib/calls/providers/livekit/session.js';
 import { phoneMediaRoute, shutdownPhoneCalls } from './lib/calls/twilio/media-socket.js';
+import livekitWebhooksRouter from './routes/livekit-webhooks.js';
 import twilioWebhooksRouter from './routes/twilio-webhooks.js';
 import agentsRouter from './routes/agents.js';
 import libraryRouter from './routes/library.js';
@@ -389,6 +391,7 @@ app.use('/analytics', analyticsRouter);
 app.use('/automations', automationsRouter);
 app.use('/webhooks/oxy', oxyServiceEventsRouter);
 app.use('/webhooks/twilio', twilioWebhooksRouter);
+app.use('/webhooks/livekit', livekitWebhooksRouter);
 app.use('/webhooks', webhooksRouter);
 app.use('/referrals', referralsRouter);
 app.use('/agents', agentsRouter);
@@ -606,6 +609,7 @@ const shutdown = async (signal: string) => {
     // first, while Postgres and Redis can still store and announce their end.
     await shutdownVoiceSessions();
     await shutdownPhoneCalls();
+    await shutdownLiveKitCalls();
     await shutdownDictations();
 
     // Close Socket.IO connections

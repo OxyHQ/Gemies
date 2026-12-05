@@ -1429,6 +1429,13 @@
       "when": 1796480190026,
       "tag": "0203_gemie_call_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1796480713139,
+      "tag": "0204_gemie_phone_sip_trunks",
+      "breakpoints": true
     }
   ]
 }

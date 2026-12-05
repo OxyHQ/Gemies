@@ -22,18 +22,24 @@ import { getDb } from '../../db/index.js';
 import {
   CALL_LIMITS,
   CallRefusal,
+  isPhoneChannel,
+  type CallChannel,
   type CallEndReason,
   type CallStatus,
 } from '../../domain/call.js';
+import type { CallProvider } from './providers/types.js';
 import { log } from '../logger.js';
 import { getUserEntitlements } from '../plan-access.js';
 import { audit, auditCall } from './audit.js';
+import { findNumberOfGemie, listEnabledTrunks } from '../../db/calls/sipRepository.js';
 import { assertCallerId, verifiedNumberOf } from './caller-id.js';
+import { assertCountryEnabled } from './gate.js';
 import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { holdPhoneCredits, releasePhoneCredits, settlePhoneCall } from './phone-billing.js';
-import { callableNumber } from './phone-numbers.js';
+import { callableNumber, classifyDestination } from './phone-numbers.js';
+import { routeOutbound } from './providers/livekit/routing.js';
 import { providerOfCall, selectCallProvider } from './providers/selection.js';
 import type { ProviderCallReport } from './providers/types.js';
 
@@ -67,10 +73,49 @@ function admitApproval(approved: CallPlacements & { readonly numberDay: number }
     throw new CallRefusal('rate_limited', 'Too many phone calls for now. Try again later.');
 }
 
-async function propose(input: PlaceCallInput): Promise<CallRow> {
+/** A phone channel's two flavours: the person's own number, or the gemie's. */
+type PhoneChannelId = Extract<CallChannel, 'phone' | 'own_number'>;
+
+/**
+ * The number the callee sees. On `phone` it is the person's verified number when the provider is
+ * Twilio (the only provider that can present it), and a number of ours on the trunk that carries
+ * the call when it is LiveKit; on `own_number` it is the gemie's own.
+ */
+async function numberToCallFrom(
+  channel: PhoneChannelId,
+  provider: CallProvider,
+  input: PlaceCallInput,
+  to: string,
+): Promise<string> {
+  if (channel === 'own_number') {
+    const own = await findNumberOfGemie(getDb(), input.agent._id);
+    if (!own)
+      throw new CallRefusal('not_enabled', 'This gemie does not have a phone number of its own.');
+    return own.phoneNumber;
+  }
+  if (provider.id === 'twilio') {
+    const from = await verifiedNumberOf(input.oxyUserId);
+    if (!from)
+      throw new CallRefusal(
+        'caller_id_required',
+        'They have not verified a phone number to call from. Ask them to do it in the app first.',
+      );
+    return from;
+  }
+  const destination = classifyDestination(to);
+  const [trunk] = destination
+    ? routeOutbound(await listEnabledTrunks(getDb(), 'outbound'), destination)
+    : [];
+  const presented = trunk?.numbers[0];
+  if (!presented)
+    throw new CallRefusal('not_configured', 'No phone number is set up to call from yet.');
+  return presented;
+}
+
+async function propose(channel: PhoneChannelId, input: PlaceCallInput): Promise<CallRow> {
   const { oxyUserId, agent } = input;
   // Nothing is asked of a deployment that has no way to place the call.
-  const provider = await selectCallProvider();
+  await selectCallProvider();
   const to = callableNumber(input.to?.trim() ?? '');
   if (!to) throw notAllowed();
   const language = input.language?.trim() ?? '';
@@ -80,12 +125,11 @@ async function propose(input: PlaceCallInput): Promise<CallRow> {
       'Say which language the person you are calling speaks, as a BCP 47 tag like es-ES.',
     );
   await assertPlan(oxyUserId);
-  const from = await verifiedNumberOf(oxyUserId);
-  if (!from)
-    throw new CallRefusal(
-      'caller_id_required',
-      'They have not verified a phone number to call from. Ask them to do it in the app first.',
-    );
+  // Phone calls are off for a country until its row says otherwise (`gate.ts`).
+  const gate = await assertCountryEnabled(classifyDestination(to)?.country ?? null);
+  const own = channel === 'own_number' ? await findNumberOfGemie(getDb(), agent._id) : null;
+  const provider = await selectCallProvider({ preferred: [own?.provider, gate.provider] });
+  const from = await numberToCallFrom(channel, provider, input, to);
   const conversationId = await callConversation(oxyUserId, agent, input.conversationId);
   const call = await insertCall(
     getDb(),
@@ -94,7 +138,7 @@ async function propose(input: PlaceCallInput): Promise<CallRow> {
       agentId: agent._id,
       agentName: agent.name ?? agent.handle ?? null,
       oxyUserId,
-      channel: 'phone',
+      channel,
       direction: 'outbound',
       purpose: input.purpose,
       conversationId,
@@ -117,9 +161,9 @@ async function propose(input: PlaceCallInput): Promise<CallRow> {
 }
 
 /** A refused proposal is on the record too. */
-async function place(input: PlaceCallInput): Promise<CallRow> {
+async function place(channel: PhoneChannelId, input: PlaceCallInput): Promise<CallRow> {
   try {
-    return await propose(input);
+    return await propose(channel, input);
   } catch (error) {
     if (error instanceof CallRefusal)
       await audit({
@@ -173,7 +217,7 @@ export async function approvePhoneCall(
   const proposal = await findCall(getDb(), oxyUserId, callId);
   if (!proposal) throw new CallRefusal('not_found', 'There is no such call.');
   if (
-    proposal.channel !== 'phone' ||
+    !isPhoneChannel(proposal.channel) ||
     proposal.status !== 'proposed' ||
     (proposal.proposalExpiresAt?.getTime() ?? 0) <= Date.now()
   )
@@ -186,8 +230,15 @@ export async function approvePhoneCall(
   const to = callableNumber(proposal.toNumber ?? '');
   const from = proposal.fromNumber ?? '';
   if (!to) throw notAllowed();
-  await assertCallerId(oxyUserId, from);
+  if (proposal.channel === 'own_number') {
+    // Still the gemie's own number, and the gemie's.
+    const own = await findNumberOfGemie(getDb(), proposal.agentId);
+    if (own?.phoneNumber !== from)
+      throw new CallRefusal('not_enabled', 'This gemie does not have that phone number any more.');
+  } else if (provider.id === 'twilio') await assertCallerId(oxyUserId, from);
   await assertPlan(oxyUserId);
+  // Countries are switched off as well as on: the gate is read again now.
+  await assertCountryEnabled(classifyDestination(to)?.country ?? null);
   const usdPerMinute = await provider.estimateCostPerMinute(to, from);
   if (usdPerMinute === null)
     throw new CallRefusal('provider_error', 'The price of that call could not be read.');
@@ -294,4 +345,12 @@ export async function applyProviderReport(
   await settlePhoneCall(call.id, report.usage.billableSeconds);
 }
 
-export const phoneChannel: CallChannelProvider = { channel: 'phone', place, hangUp };
+const channelOf = (channel: PhoneChannelId): CallChannelProvider => ({
+  channel,
+  place: (input) => place(channel, input),
+  hangUp,
+});
+
+export const phoneChannel = channelOf('phone');
+/** A gemie calling from a number of its own. Inbound calls to it are `inbound.ts`. */
+export const ownNumberChannel = channelOf('own_number');
