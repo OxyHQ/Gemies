@@ -647,6 +647,12 @@ No lo pisa la app (`AppBackground` solo pone el campo, sin colores propios). Pen
 - **Estados del compositor de las capturas de ChatGPT (reposo, expandido con adjuntos, grabando)**: lo que Bloom no da en el compositor píldora de Kotlin: (1) fila de miniaturas de adjuntos con ✕ (`ChatComposer` tiene `attachments`, pero solo con `id/name/caption/progress`, sin imagen, y el pulsador no lo admite: `Composer({layout: "pill", attachments: …})` no está entre sus opciones); (2) sugerencias contextuales sobre la píldora (existe `suggestions` solo en `ChatComposer`);
   (3) estado de grabación con ondas (puntos sin voz, barras con el volumen), cancelar ✕, parar ■ y enviar; (4) placeholder centrado en reposo; (5) la cápsula de la barra superior con dos iconos (voz y chat temporal) y la píldora verde con el micrófono al grabar. No dibujé nada de eso en la app.
 
+### Bloom `a931debc4` (v49)
+
+Adoptado el commit `a931debc4` (página oscura con `card`, hueco de 8 dp entre la barra que sigue al teclado y el teclado, el `underlay` bajo la barra de estado y el recorte de cámara, `.aliaLight()`, `ContextMenu`, medidas del menú de cristal). Medido en el emulador con `shots/oracle/v49-*.png`:
+página oscura `#203b19` (antes `#001200`; el oráculo RN y la referencia: `#203b19`), la tarjeta del compositor plegado sobre ella sin franja negra arriba (el recorte de cámara no se mide en el emulador: no tiene recorte), hueco entre el compositor y el teclado ≈ 22 px (8 dp a 2,6 px/dp, `v49-dark-keyboard.png`).
+La app no tenía rellenos de color ni de hueco que quitar. `.aliaLight(.xl)` va en el compositor píldora de Alia (la pestaña Alia). **No gobierno `paused`**: ninguna modificación de vista dice a un compositor que su pantalla dejó de estar delante (`.onScreenFocus/.onScreenBlur` solo existen en pantallas, `B0501` en un `HStack`); la luz descansa sola con las animaciones del sistema apagadas.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

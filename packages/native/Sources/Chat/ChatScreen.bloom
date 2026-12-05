@@ -419,6 +419,8 @@ public struct ChatComposerBar: View {
               modeControl: PowerSlot(),
             },
           )
+          // Alia's light round the pill (`ask-alia-pixel.mp4`); it rests by itself when the system's animations are off (`paused` is not driven: no view modifier tells a composer that its screen left the front, docs/native-migration.md).
+          .aliaLight(.xl)
         } else {
           Composer(
             $draft,
