@@ -74,6 +74,7 @@ struct GeneralSettingsScreen: View {
         VStack(spacing: .lg) {
           AccountSection()
           GeneralSettingsSections()
+          PreviewSection()
         }
         .frame(maxWidth: "640")
         .padding(.horizontal, .md)

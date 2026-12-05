@@ -71,3 +71,4 @@ packages/app/.expo/
 # scratch copies of packages/native that scripts/build-fixtures.sh and local builds make beside it
 packages/native-fixtures/
 packages/native-verify/
+packages/native-store/

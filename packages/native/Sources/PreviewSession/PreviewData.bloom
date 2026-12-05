@@ -1,0 +1,204 @@
+// TEMPORARY, EXAMPLE DATA: what the screens show with the preview on (this note says how it is removed).
+// Every name and text here is invented to see the app with a session; none of it is the person's or the API's.
+
+import ActivityKit
+import Api
+import ChatKit
+
+func exampleAgent(
+  _ id: String,
+  _ name: String,
+  _ category: String,
+  _ created: String,
+  _ tagline: String,
+  _ preset: String,
+) -> ApiAgent {
+  let look = preset.isEmpty ? "{}" : "{\"preset\":\"\(preset)\"}"
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"handle\":\"\(name.lowercased())\",\"character\":\(look),\"tagline\":\"\(tagline)\",\"description\":\"\(tagline).\",\"category\":\"\(category)\",\"authorName\":\"Example\",\"usageCount\":12,\"createdAt\":\"\(created)\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("example") }
+}
+
+/// The catalogue the example person sees: eight gemies.
+public func previewAgents() -> [ApiAgent] {
+  [
+    exampleAgent(
+      "p1",
+      "Craft",
+      "Developer",
+      "2026-12-01T00:00:00.000Z",
+      "A coding and engineering partner",
+      "blue_beret",
+    ),
+    exampleAgent(
+      "p2",
+      "Muse",
+      "Creative",
+      "2026-12-02T00:00:00.000Z",
+      "Ideas, drafts and a second pair of eyes",
+      "lime_frog",
+    ),
+    exampleAgent(
+      "p3",
+      "Sophos",
+      "Research",
+      "2026-12-03T00:00:00.000Z",
+      "Finds, reads and summarises",
+      "",
+    ),
+    exampleAgent(
+      "p4",
+      "Clippo",
+      "Assistant",
+      "2026-12-04T00:00:00.000Z",
+      "Small tasks, done",
+      "clippo",
+    ),
+    exampleAgent(
+      "p5",
+      "Marin",
+      "Research",
+      "2026-12-04T01:00:00.000Z",
+      "Papers and sources",
+      "gus",
+    ),
+    exampleAgent("p6", "Eusebio", "Assistant", "2026-12-04T02:00:00.000Z", "A calm planner", ""),
+    exampleAgent("p7", "Sindi", "housing", "2026-12-04T03:00:00.000Z", "Homes and rentals", ""),
+    exampleAgent(
+      "p8",
+      "Salina",
+      "Assistant",
+      "2026-12-04T04:00:00.000Z",
+      "Notes and reminders",
+      "",
+    ),
+  ]
+}
+
+/// The example person's own gemies: the first three of the catalogue (the first is their default).
+public func previewMine() -> [ApiAgent] {
+  let all = previewAgents()
+  return [all[0], all[1], all[2]]
+}
+
+/// A long conversation over three days: the person's and the gemie's alternating, a third of the replies in
+/// two or three bubbles (U+2029 between them) and one long.
+public func previewMessages() -> [ChatMessage] {
+  var out: [ChatMessage] = []
+  for i in 0..<60 {
+    let day = 1 + i / 20
+    let hour = 10 + (i % 20) / 4
+    let stamp = "2026-12-0\(day)T\(hour):0\(i % 4):00.000Z"
+    if i % 2 == 0 {
+      out
+      .append(
+        ChatMessage(
+          id: "pv-\(i)",
+          role: "user",
+          text: "Question \(i / 2 + 1): what should I do first this week?",
+          createdAt: stamp,
+        ),
+      )
+    } else if i % 6 == 1 {
+      out
+      .append(
+        ChatMessage(
+          id: "pv-\(i)",
+          role: "assistant",
+          text: "Start with the thing that unblocks others.\u{2029}Then batch the small tasks into one block.\u{2029}Leave the afternoon free for what comes up.",
+          createdAt: stamp,
+        ),
+      )
+    } else if i == 31 {
+      out
+      .append(
+        ChatMessage(
+          id: "pv-\(i)",
+          role: "assistant",
+          text: "A longer answer that keeps going so the bubble has to wrap across several lines on a narrow phone and still read well on a wide tablet: plan the week in three passes, first what is fixed, then what is flexible, and last what you would like to happen if everything goes well.",
+          createdAt: stamp,
+        ),
+      )
+    } else {
+      out
+      .append(
+        ChatMessage(
+          id: "pv-\(i)",
+          role: "assistant",
+          text: "Short and to the point.",
+          createdAt: stamp,
+        ),
+      )
+    }
+  }
+  return out
+}
+
+/// Activity: two buckets and six rows, two unread.
+public func previewActivityRows() -> [ActivityRow] {
+  [
+    ActivityRow(id: "h1", header: "Today"),
+    ActivityRow(
+      id: "1",
+      kind: "mention",
+      name: "Ana Torres",
+      time: "11m",
+      action: "mentioned you in Weekly plan",
+      preview: "Can you check the numbers before Friday?",
+      unread: true,
+    ),
+    ActivityRow(
+      id: "2",
+      kind: "gemie",
+      name: "Craft",
+      time: "42m",
+      action: "finished a task: Release notes draft",
+      unread: true,
+    ),
+    ActivityRow(
+      id: "3",
+      kind: "reply",
+      name: "Luis Pérez",
+      time: "3h",
+      action: "replied to your question",
+    ),
+    ActivityRow(id: "h2", header: "This week"),
+    ActivityRow(
+      id: "4",
+      kind: "task",
+      name: "Alia",
+      time: "2d",
+      action: "completed: Summarise the inbox",
+    ),
+    ActivityRow(
+      id: "5",
+      kind: "mention",
+      name: "Marta Gil",
+      time: "4d",
+      action: "mentioned you in Design review",
+    ),
+  ]
+}
+
+/// The example person's subscription (the Go plan) and credits.
+public func previewSubscription() -> ApiSubscription? {
+  do {
+    return try JSON.decode(
+      ApiSubscription.self,
+      from: "{\"status\":\"active\",\"currentPeriodEnd\":\"2027-01-12T00:00:00.000Z\",\"cancelAtPeriodEnd\":false,\"plan\":{\"planId\":\"go\",\"name\":\"Go\",\"product\":\"alia\"}}",
+    )
+  } catch { return none }
+}
+
+public func previewCredits() -> ApiCredits? {
+  do {
+    return try JSON.decode(
+      ApiCredits.self,
+      from: "{\"credits\":3120,\"freeCredits\":300,\"freeLimit\":300,\"paidCredits\":2820,\"dailyRefresh\":300}",
+    )
+  } catch { return none }
+}
+
+/// What a message sent in the preview is answered with, whatever it said: an example, streamed by the caller.
+public func previewReply(_ question: String) -> String {
+  "This is an example reply: the preview has no network, so nothing you write here goes anywhere.\u{2029}Turn the preview off in Settings to use the real app."
+}

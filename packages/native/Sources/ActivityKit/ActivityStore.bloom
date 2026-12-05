@@ -10,4 +10,16 @@ public final class ActivityStore {
   public func setTab(_ id: String) { tab = id }
 
   public func show(_ next: ActivityState) { state = next }
+
+  /// Rows to show (the preview's example ones); none is the empty state.
+  public func load(_ loaded: [ActivityRow]) {
+    rows = loaded
+    state = loaded.count == 0 ? .empty : .ready
+  }
+
+  /// Back to nobody signed in.
+  public func clear() {
+    rows = []
+    state = .signedOut
+  }
 }

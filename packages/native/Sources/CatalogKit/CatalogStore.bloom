@@ -12,6 +12,8 @@ public final class CatalogStore {
   /// The chosen category, or none for all.
   public private(set) var category: String? = none
   public private(set) var query: String = ""
+  /// What is held is the preview's example data (PreviewSession), not the API's.
+  public private(set) var example: Bool = false
 
   public init() {}
 
@@ -23,6 +25,8 @@ public final class CatalogStore {
   }
 
   public func loadMine(_ loaded: [ApiAgent]) { mine = loaded }
+
+  public func markExample(_ on: Bool) { example = on }
 
   public func setCategory(_ next: String?) { category = next }
 

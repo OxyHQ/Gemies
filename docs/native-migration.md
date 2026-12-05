@@ -373,6 +373,27 @@ no admite (`.model`, `.effort`, `.voiceState`, `.surface`, `.frosted` dan «the 
 61. **`.sheet(...)` en Kotlin** pide `BottomSheet(...)` como contenido y un `Bool`, no un `Binding`; sin `onDismiss` probado (el sistema la cierra con Atrás).
 62. **Un cierre que devuelve `HStack {}`** como valor de una vista se emite como `HStack({ })` y no compila (`Argument type mismatch: actual type is 'Function0<Unit>', but 'VAlign' was expected`): se usa `Spacer()`. Un `Text(...).font(.sm)` dentro de un cierre de vista: `Unresolved reference 'font'`.
 
+## Vista previa con sesión (TEMPORAL)
+
+Mientras el inicio de sesión no funciona, Ajustes → General tiene el interruptor **«Vista previa con sesión iniciada»** (en/es, con el aviso «Temporal: datos de
+ejemplo»). Encendido, `Session` responde `signedIn` con una persona de ejemplo (`Ana Example`) y las pantallas leen **datos de ejemplo** en lugar de la API:
+las pestañas Alia (saludo y compositor), Gemies (el catálogo y la conversación del gemie por defecto, que es el primero de los tres «suyos»), Activity
+(dos grupos de filas, dos sin leer), Ajustes (la cuenta con su perfil y las secciones que piden sesión, que siguen siendo las páginas «aún no nativas»), Skills
+(dos instaladas), Facturación (plan Go y créditos). Un mensaje enviado en la vista previa **no sale a la red**: se contesta con una respuesta de ejemplo pintada
+palabra a palabra; y una etiqueta ámbar «Vista previa · datos de ejemplo» está sobre toda la app mientras dure. Cerrar la sesión de ejemplo apaga la vista previa.
+
+- **Dónde está**: el módulo `PreviewSession` (`Sources/PreviewSession/`: `PreviewState` y `PreviewData`), un único punto de entrada en `Session` (`phase`,
+  `profile`, `fetch`, `post`, `authorization`, `signOut`), la sección de Ajustes (`Sources/Gemies/Preview.bloom`) y cuatro lecturas (`loadCatalogue`/`loadDefaultGemie`,
+  `syncActivity`, `loadBilling`, `loadSkills`) y el envío (`previewTurn` en `ChatSending.bloom`). Se guarda en `Preferences.previewSession` y sobrevive al cierre.
+- **En el APK de prueba del Pixel sí; en uno de tienda nunca**: `scripts/build-store.sh` construye con `Stores/PreviewSession.store.bloom` en lugar del módulo
+  (mismos nombres, nunca activo, sin datos) y `scripts/check-preview-absent.sh` falla un APK que lleve la cadena de la cuenta de ejemplo en su dex; la prueba sintética
+  del script corre en `native-purity.yml`. Bloom no tiene un destino «store» ni `nativeExclude` por destino, de modo que la exclusión es la sustitución del módulo.
+  Comprobado: el APK de prueba «carries the preview» (código de salida 1) y el de tienda «has no preview» (0).
+- **Cómo se borra** (un solo commit): quitar `Sources/PreviewSession/`, `Stores/`, `Sources/Gemies/Preview.bloom` (con su uso en `GeneralSettingsScreen` y `App`),
+  los usos de `PreviewState` (`grep -rn PreviewState Sources`), `Preferences.previewSession`, las dependencias `PreviewSession` de `Package.bloom`, los dos scripts
+  y la prueba sintética del workflow.
+- `check-fixtures-absent.sh` y `check-preview-absent.sh` leen ahora el dex entero (`grep -c`): con `-q` y `pipefail` un acierto temprano se contaba como «no encontrado».
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

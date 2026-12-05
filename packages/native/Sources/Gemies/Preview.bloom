@@ -1,0 +1,61 @@
+// TEMPORARY: the "Preview signed in" switch of Settings → General (PreviewSession): the example person and example data, to
+// see the app with a session while sign-in does not work yet. It is not drawn in a store build (PREVIEW_AVAILABLE is false
+// there), and deleting it is deleting this file, its use in `GeneralSettingsScreen` and the PreviewSession module.
+
+import PreviewSession
+import Settings
+
+struct PreviewText {
+  let group: String
+  let title: String
+  let description: String
+  let subtitle: String
+}
+
+func previewText(_ locale: String) -> PreviewText {
+  PreviewText(
+    group: String(localized: "preview.group", locale: locale),
+    title: String(localized: "preview.title", locale: locale),
+    description: String(localized: "preview.description", locale: locale),
+    subtitle: String(localized: "preview.subtitle", locale: locale),
+  )
+}
+
+struct PreviewSection: View {
+  private let prefs = Preferences.shared
+  private let preview = PreviewState.shared
+
+  var body: some View {
+    if PREVIEW_AVAILABLE {
+      let text = previewText(prefs.locale)
+      SettingsSection(text.group) {
+        GroupedSection {
+          GroupedSectionItem(text.title)
+          .description(text.description)
+          .wrapControl()
+          .trailing(
+            Toggle(Binding(get: preview.active, set: { on in preview.set(on) })).label(text.title),
+          )
+        }
+      }
+    }
+  }
+}
+
+/// The label that says, over the whole app, that what is shown is the preview's example data (and not the person's).
+struct PreviewBand: View {
+  private let prefs = Preferences.shared
+  private let preview = PreviewState.shared
+  @Environment(\.safeAreaInsets) private var insets
+
+  var body: some View {
+    if preview.active {
+      VStack(alignment: .center, spacing: .none) {
+        Badge(previewText(prefs.locale).subtitle).tint(.warning)
+        Spacer()
+      }
+      .frame(width: .full, height: .full)
+      .padding(.top, insets.top)
+    }
+  }
+}

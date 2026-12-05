@@ -241,5 +241,9 @@
   "power.pro": "Pro",
   "power.ultra": "Ultra",
   "ask.label": "Ask Alia",
-  "ask.caption": "Ask Alia"
+  "ask.caption": "Ask Alia",
+  "preview.group": "Preview",
+  "preview.title": "Preview signed in",
+  "preview.description": "Temporary: example data, to see the app with a session. Nothing goes to the API.",
+  "preview.subtitle": "Preview · example data"
 }

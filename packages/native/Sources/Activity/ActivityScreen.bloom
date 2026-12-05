@@ -1,4 +1,5 @@
 import ActivityKit
+import PreviewSession
 import Session
 import Settings
 import Shell
@@ -16,6 +17,17 @@ let ACT_LINE_SHORT = 200.0
 let ACT_COLUMN = 640.0
 let ACT_SKELETON_LINE = 14.0
 let ACT_STICKER = 72.0
+
+/// The rows of the preview's example person (PreviewSession) while it is on, and nobody's when it goes off. The real
+/// notifications are not read yet (docs/native-migration.md, slice 6).
+func syncActivity() {
+  let store = ActivityStore.shared
+  if PreviewState.shared.active {
+    store.load(previewActivityRows())
+  } else if store.state == .ready && !ACTIVITY_FIXTURES {
+    store.clear()
+  }
+}
 
 /// Activity, the third tab: what happened to you and your gemies. Without a session it says so.
 public struct ActivityScreen: View {
@@ -58,6 +70,7 @@ public struct ActivityScreen: View {
       .frame(width: .full)
     }
     .topToolbar(TopToolbar(text.title).toolbarLeading(MenuButton()))
+    .task(id: session.signedIn) { syncActivity() }
   }
 }
 

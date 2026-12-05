@@ -7,6 +7,7 @@
 
 import Api
 import ChatKit
+import PreviewSession
 import Session
 import Settings
 
@@ -23,7 +24,26 @@ public func retryTurn(_ store: ChatStore, agent: String?) async {
   await runTurn(store, agent)
 }
 
+/// The preview's answer (PreviewSession): a canned example reply painted word by word, with no network.
+func previewTurn(_ store: ChatStore) async {
+  let reply = previewReply(store.lastText)
+  var shown = ""
+  for word in reply.components(separatedBy: " ") {
+    shown = shown.isEmpty ? word : "\(shown) \(word)"
+    store.stream(shown)
+    do { try await sleep(for: .milliseconds(45)) } catch {
+      store.dismiss()
+      return
+    }
+  }
+  store.finish(messageId: newUUID(), text: reply)
+}
+
 func runTurn(_ store: ChatStore, _ agent: String?) async {
+  if PreviewState.shared.active {
+    await previewTurn(store)
+    return
+  }
   let session = Session.shared
   if store.conversationId == none {
     do {

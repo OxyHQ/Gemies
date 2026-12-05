@@ -59,13 +59,13 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing"]),
+    .app("Gemies", dependencies: ["Account", "Activity", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
     // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
     // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
-    .module("Session", dependencies: ["OxyCore", "OxyHost", "Api"], nativeExclude: ["SessionBackend.bloom"]),
+    .module("Session", dependencies: ["OxyCore", "OxyHost", "Api", "PreviewSession"], nativeExclude: ["SessionBackend.bloom"]),
     // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out).
     .module("Account", dependencies: ["Session", "Settings"]),
     // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's
@@ -78,24 +78,27 @@ let package = Package(
     .module("ChatKit", dependencies: ["Api"]),
     .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
-    .module("Chat", dependencies: ["ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
+    .module("Chat", dependencies: ["PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
     .module("AliaKit"),
-    .module("Alia", dependencies: ["AliaKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Alia", dependencies: ["PreviewSession", "AliaKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     .module("ActivityKit"),
-    .module("Activity", dependencies: ["ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Activity", dependencies: ["PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
     .module("CatalogKit", dependencies: ["Api"]),
     // `Shell`: what every screen shares of the web's frame: the menu button and its state, the picture of a gemie,
     // the welcome without a session and the app's two pictures (as `data:` URLs: gap 47).
+    // `PreviewSession`: the TEMPORARY "preview signed in" switch and its example data (docs/native-migration.md, "Vista previa").
+    // scripts/build-store.sh builds a store APK with Stores/PreviewSession.store.bloom in its place.
+    .module("PreviewSession", dependencies: ["Api", "ActivityKit", "ChatKit", "Settings"]),
     .module("ShellKit"),
     .module("BillingKit", dependencies: ["Api"]),
-    .module("Billing", dependencies: ["BillingKit", "Api", "Session", "Settings", "ShellKit"]),
+    .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),
     .tests("BillingTests", dependencies: ["BillingKit", "Api"]),
     .module("SkillsKit", dependencies: ["Api"]),
-    .module("Skills", dependencies: ["SkillsKit", "Api", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Skills", dependencies: ["PreviewSession", "SkillsKit", "Api", "Session", "Settings", "Shell", "ShellKit"]),
     .tests("SkillsTests", dependencies: ["SkillsKit", "Api"]),
     .module("Shell", dependencies: ["ShellKit", "Api", "CatalogKit", "Session", "Settings"]),
     .tests("ShellTests", dependencies: ["ShellKit"]),
-    .module("Catalog", dependencies: ["Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
+    .module("Catalog", dependencies: ["PreviewSession", "Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),
     // kept in the app's own storage (`KeyValueStore`: SQLite on Android, localStorage on the web). No
     // network and no session. `nativeExclude`: the page is the web's root view; the app draws the content

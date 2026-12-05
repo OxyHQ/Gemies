@@ -4,6 +4,7 @@
 
 import Api
 import BillingKit
+import PreviewSession
 import Session
 import Settings
 import ShellKit
@@ -22,7 +23,9 @@ func loadBilling() async {
       store.load(list.plans)
     } catch { store.show(.failed) }
   }
-  if Session.shared.signedIn {
+  if PreviewState.shared.active {
+    store.loadAccount(previewSubscription(), previewCredits())
+  } else if Session.shared.signedIn {
     do {
       let sub = try await Session.shared.api().subscription()
       let left = try await Session.shared.api().credits()

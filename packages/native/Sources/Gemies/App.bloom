@@ -101,6 +101,8 @@ public struct App: View {
       }
       // The menu, over the whole app (the web's sidebar).
       DrawerOverlay()
+      // TEMPORARY: says that the preview's example data is shown (Preview.bloom).
+      PreviewBand()
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
     .task { await Session.shared.start() }

@@ -12,6 +12,7 @@ import CatalogKit
 import Chat
 import ChatKit
 import ChatRows
+import PreviewSession
 import Session
 import Settings
 import Shell
@@ -23,6 +24,18 @@ let CAT_COLUMN = 640.0
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {
   let store = CatalogStore.shared
+  // The preview's example gemies (PreviewSession), or the API's.
+  if PreviewState.shared.active {
+    store.load(previewAgents())
+    store.loadMine(previewMine())
+    store.markExample(true)
+    return
+  }
+  if store.example {
+    store.load([])
+    store.loadMine([])
+    store.markExample(false)
+  }
   if store.state == .ready { return }
   store.show(.loading)
   do {
@@ -34,6 +47,11 @@ func loadCatalogue() async {
 /// The person's own gemies, the default among them and its conversation, into the stores.
 func loadDefaultGemie() async {
   let session = Session.shared
+  if PreviewState.shared.active {
+    ChatStore.gemie.setConversation("preview-conversation")
+    ChatStore.gemie.load(previewMessages())
+    return
+  }
   guard let account = session.accountId else { return }
   do {
     let page = try await session.api().myAgents()
@@ -94,10 +112,11 @@ struct GemiesContent: View {
 
   public var body: some View {
     let text = catalogText(prefs.locale)
-    if let gemie = defaultGemie(
+    let chosen = session.signedIn ? defaultGemie(
       store.mine,
       session.accountId.flatMap { id in savedDefaultGemie(id) },
-    ) {
+    ) : none
+    if let gemie = chosen {
       ChatThread(
         rows: chatRows(chat.messages, prefs.locale),
         title: agentName(gemie),

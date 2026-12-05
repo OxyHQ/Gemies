@@ -3,6 +3,7 @@
 // need a session. Nothing is invented: when the API cannot be read the screen says so.
 
 import Api
+import PreviewSession
 import Session
 import Settings
 import Shell
@@ -23,7 +24,12 @@ func loadSkills() async {
       store.load(page.skills)
     } catch { store.show(.failed) }
   }
-  if Session.shared.signedIn {
+  if PreviewState.shared.active {
+    // The example person has the first two skills of the catalogue on their shelf.
+    var shelf: [ApiSkill] = []
+    for skill in store.skills.prefix(2) { shelf.append(skill) }
+    store.loadInstalled(shelf)
+  } else if Session.shared.signedIn {
     do {
       let shelf = try await Session.shared.api().installedSkills()
       store.loadInstalled(shelf.skills)
@@ -31,6 +37,8 @@ func loadSkills() async {
 
       // The shelf stays as it was: the catalogue is still right.
     }
+  } else {
+    store.loadInstalled([])
   }
 }
 

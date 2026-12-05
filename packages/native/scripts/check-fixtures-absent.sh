@@ -5,7 +5,8 @@ set -uo pipefail
 apk="${1:?usage: check-fixtures-absent.sh <apk>}"
 [ -f "$apk" ] || { echo "check-fixtures-absent: $apk is not a file" >&2; exit 2; }
 for dex in $(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$'); do
-  if unzip -p "$apk" "$dex" | LC_ALL=C grep -a -q 'FIXTURE'; then
+  hits="$(unzip -p "$apk" "$dex" | LC_ALL=C grep -a -c 'FIXTURE' || true)"
+  if [ "${hits:-0}" -gt 0 ]; then
     echo "check-fixtures-absent: $apk carries fixture data ($dex)" >&2
     exit 1
   fi

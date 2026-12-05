@@ -1,0 +1,32 @@
+// The store build's PreviewSession (scripts/build-store.sh puts this file in the module's place): the same names, never
+// active, with no example data and none of the preview's marker. A store APK that has the preview fails
+// scripts/check-preview-absent.sh.
+
+import Api
+import ActivityKit
+import ChatKit
+import Settings
+
+public let PREVIEW_AVAILABLE = false
+public let PREVIEW_ACCOUNT = ""
+public let PREVIEW_USERNAME = ""
+public let PREVIEW_NAME = ""
+
+@Observable
+public final class PreviewState {
+  public static let shared = PreviewState()
+
+  public init() {}
+
+  public var active: Bool { false }
+
+  public func set(_ on: Bool) {}
+}
+
+public func previewAgents() -> [ApiAgent] { [] }
+public func previewMine() -> [ApiAgent] { [] }
+public func previewMessages() -> [ChatMessage] { [] }
+public func previewActivityRows() -> [ActivityRow] { [] }
+public func previewSubscription() -> ApiSubscription? { none }
+public func previewCredits() -> ApiCredits? { none }
+public func previewReply(_ question: String) -> String { "" }

@@ -1,0 +1,37 @@
+// TEMPORARY: the "Preview signed in" toggle (Settings → General), while sign-in does not work yet. With it on, `Session`
+// answers `signedIn` with an example person and the screens read the example data of this module instead of the API;
+// a message sent in the preview is answered by a canned reply, with no network. It is kept in `Preferences`, so it
+// survives the app being closed.
+//
+// A release for the stores must not have any of this: scripts/build-store.sh builds with this module replaced by
+// Stores/PreviewSession.store.bloom (the same names, never active, no example data), and scripts/check-preview-absent.sh
+// fails an APK that carries `PREVIEW_ACCOUNT`. To delete the preview altogether (docs/native-migration.md, "Vista previa"):
+// remove this module, its three uses (grep `PreviewState`), the toggle's section and the exception in the scripts.
+
+import Settings
+
+/// Whether this build has the preview at all (a store build's stub says false).
+public let PREVIEW_AVAILABLE = true
+
+/// The account the example person has. It is a string the app really uses, so it is in the dex of a build that has the preview:
+/// scripts/check-preview-absent.sh looks for it in a store build.
+public let PREVIEW_ACCOUNT = "gemies-preview-session-example-data"
+public let PREVIEW_USERNAME = "ana"
+public let PREVIEW_NAME = "Ana Example"
+
+@Observable
+public final class PreviewState {
+  /// The app's one switch.
+  public static let shared = PreviewState()
+
+  private let prefs = Preferences.shared
+
+  public init() {}
+
+  /// The preview is on: the person is the example person and the data is the example's.
+  public var active: Bool {
+    PREVIEW_AVAILABLE && prefs.previewSession
+  }
+
+  public func set(_ on: Bool) { prefs.setPreviewSession(on) }
+}

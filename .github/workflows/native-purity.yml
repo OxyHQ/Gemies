@@ -54,6 +54,16 @@ jobs:
           if [ -n "$bad" ]; then echo "::error::JavaScript in packages/native:"; echo "$bad"; exit 1; fi
       - name: The gate passes and fails what it should (synthetic archives)
         run: scripts/test-check-apk-purity.sh
+      - name: The temporary preview gate fails what carries the preview (synthetic archives)
+        run: |
+          set -euo pipefail
+          # TEMPORARY, with PreviewSession (docs/native-migration.md, "Vista previa"): a store build must not have it.
+          tmp="$(mktemp -d)"
+          printf 'dex\n035\0gemies-preview-session-example-data\0' > "$tmp/classes.dex"
+          printf 'dex\n035\0nothing here\0' > "$tmp/clean.dex"
+          (cd "$tmp" && zip -q with.apk classes.dex && cp clean.dex classes.dex && zip -q without.apk classes.dex)
+          if packages/native/scripts/check-preview-absent.sh "$tmp/with.apk"; then echo "::error::the gate let the preview through"; exit 1; fi
+          packages/native/scripts/check-preview-absent.sh "$tmp/without.apk"
       - name: An artifact given by hand
         if: inputs.artifact != ''
         env:
