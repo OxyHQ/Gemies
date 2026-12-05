@@ -63,19 +63,8 @@ struct ChatHeaderSpace: View {
 /// (GemieParticipants.tsx:84-110, `GemieParticipantsVisual`), over the name in a capsule.
 struct ChatHeaderVisual: View {
   let members: [ApiAgent]
-  /// What a press on the portraits does (open the gemie's page), and how it is named for accessibility; none leaves them plain.
-  var onDetail: (() -> Void)? = none
-  var detailLabel: String = ""
 
   var body: some View {
-    if let open = onDetail {
-      portraits().role(.button).label(detailLabel).onPress { open() }
-    } else {
-      portraits()
-    }
-  }
-
-  func portraits() -> some View {
     HStack(alignment: .center, spacing: .xs) {
       for member in members {
         GemieMark(agent: member, size: members.count > 1 ? CHAT_HEADER_GROUP : CHAT_HEADER_MARK)
@@ -171,7 +160,14 @@ struct ChatBubble: View {
         if let author = name {
           ThreadReplyIdentity(
             name: author,
-            avatar: { ChatAuthorMark(name: author, leadName: leadName, leadAgent: leadAgent, members: members) },
+            avatar: {
+              ChatAuthorMark(
+                name: author,
+                leadName: leadName,
+                leadAgent: leadAgent,
+                members: members,
+              )
+            },
             onPress: none,
           )
           .padding(.horizontal, .lg)
@@ -192,7 +188,9 @@ struct ChatBubble: View {
           reactions: row.reactions,
           content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
           actions: { ChatRowActions(row: row, handlers: handlers, words: words) },
-          selectionControl: { ChatSelectionMark(row: row, handlers: handlers, label: words.choose) },
+          selectionControl: {
+            ChatSelectionMark(row: row, handlers: handlers, label: words.choose)
+          },
           onPressQuote: {},
           onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
         ),
@@ -365,9 +363,7 @@ public struct ChatThread: View {
         .titleLayout(.stacked)
         // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
         .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
-        .titleVisual {
-          ChatHeaderVisual(members: members, onDetail: onDetail, detailLabel: detailLabel)
-        }
+        .titleVisual { ChatHeaderVisual(members: members) }
         .toolbarLeading(
           ChatLeading(choosing: picked.count > 0, label: words.cancel, onClear: { chosen = [] }),
         )
@@ -385,7 +381,9 @@ public struct ChatThread: View {
               chosen = []
             },
           ),
-        ),
+        )
+        // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
+        .titleAction(detailLabel) { onDetail?.() },
     )
   }
 }
@@ -459,7 +457,9 @@ struct ChatTailPlain: View {
 
   var body: some View {
     if tail.text.isEmpty {
-      Text(tail.thinkingLabel).font(.body).foreground(.muted)
+      Text(tail.thinkingLabel)
+      .font(.body)
+      .foreground(.muted)
       .padding(.horizontal, .xl)
       .padding(.vertical, .md)
       .liveRegion(.polite)
@@ -475,9 +475,11 @@ struct ChatTailPlain: View {
         quoteSender: "",
         quotePreview: "",
         reactions: [],
-        content: { ChatStreamingWords(text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n")) },
-        actions: { EmptyView() },
-        selectionControl: { EmptyView() },
+        content: {
+          ChatStreamingWords(text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n"))
+        },
+        actions: { Text("") },
+        selectionControl: { Text("") },
         onPressQuote: {},
         onPressBubble: {},
       )
@@ -517,8 +519,8 @@ struct ChatTailBubbles: View {
             quotePreview: "",
             reactions: [],
             content: { ChatStreamingWords(text: ready[i]) },
-            actions: { EmptyView() },
-            selectionControl: { EmptyView() },
+            actions: { Text("") },
+            selectionControl: { Text("") },
             onPressQuote: {},
             onPressBubble: {},
           )
@@ -594,7 +596,9 @@ struct ChatLinkAvatars: View {
 struct ChatStreamingWords: View {
   let text: String
 
-  var body: some View { Markdown(text).streaming() }
+  var body: some View {
+    Markdown(text).streaming()
+  }
 }
 
 /// The link under a message to the conversation its gemie had with others (`GemieConversationLink`, in `GemieThread` of the SDK): the partners'
@@ -614,7 +618,7 @@ struct ChatExchangeLink: View {
       talking: false,
       selecting: false,
       avatars: { ChatLinkAvatars(agents: agents) },
-      onPress: { if let id = row.link { onOpen?(id) } },
+      onPress: { if let id = row.link { onOpen?.(id) } },
     )
   }
 }

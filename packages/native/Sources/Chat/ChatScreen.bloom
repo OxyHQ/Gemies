@@ -55,13 +55,9 @@ public struct ChatScreen: View {
       agent = conversationId == "preview-pepe" ? example[0].id : none
       store
       .load(
-        between
-          ? previewExchangeMessages()
-          : (group
-            ? previewGroupMessages()
-            : (conversationId == "preview-pepe"
-              ? previewPepeMessages()
-              : (conversationId == "preview-alia" ? previewAliaMessages() : previewMessages()))),
+        between ? previewExchangeMessages() : (group ? previewGroupMessages() : (conversationId ==
+          "preview-pepe" ? previewPepeMessages() : (conversationId ==
+          "preview-alia" ? previewAliaMessages() : previewMessages()))),
       )
       return
     }

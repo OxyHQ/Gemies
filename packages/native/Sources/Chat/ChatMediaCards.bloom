@@ -33,12 +33,15 @@ struct ChatPollCard: View {
       question: media.title,
       hint: words.selectOne,
       optionIds: pollOptionIds(media),
-      footer: (pollVotes(media) == 1 ? words.voteOne : words.voteOther).replacingOccurrences(of: "%{count}", with: "\(pollVotes(media))"),
+      footer: (pollVotes(media) == 1 ? words.voteOne : words.voteOther).replacingOccurrences(
+        of: "%{count}",
+        with: "\(pollVotes(media))",
+      ),
       textColor: mine ? .onPrimary : .foreground,
       mutedColor: mine ? .onPrimary : .muted,
       choice: { id in ChatPollOption(media: media, id: id, mine: mine) },
       hasAction: false,
-      action: { EmptyView() },
+      action: { Text("") },
     )
   }
 }
@@ -79,7 +82,7 @@ struct ChatPollOption: View {
         rail: mine ? .onPrimary : .border,
         accent: mine ? .onPrimary : .primary,
         onAccent: mine ? .primary : .onPrimary,
-        meter: { EmptyView() },
+        meter: { Text("") },
       )
     }
   }
@@ -93,7 +96,11 @@ struct ChatPlaceCard: View {
 
   func open() {
     let label = media.title.isEmpty ? "" : "(\(media.title))"
-    if let url = URL(string: "geo:\(media.latitude),\(media.longitude)?q=\(media.latitude),\(media.longitude)\(label)") { openURL(url) }
+    if let url = URL(
+      string: "geo:\(media.latitude),\(media.longitude)?q=\(media.latitude),\(media.longitude)\(label)",
+    ) {
+      openURL(url)
+    }
   }
 
   var body: some View {
@@ -134,7 +141,14 @@ struct ChatContactCardView: View {
       hasCall: !media.phone.isEmpty,
       hasEmail: !media.email.isEmpty,
       avatar: { ChatContactMark(name: media.title) },
-      action: { what in ChatContactButton(label: what == "call" ? mediaWords(prefs.locale).call : mediaWords(prefs.locale).email, mine: mine, onPress: { open(what) }) },
+      action: {
+        what in
+        ChatContactButton(
+          label: what == "call" ? mediaWords(prefs.locale).call : mediaWords(prefs.locale).email,
+          mine: mine,
+          onPress: { open(what) },
+        )
+      },
     )
   }
 }
@@ -147,11 +161,11 @@ struct ChatContactButton: View {
 
   var body: some View {
     ChatContactAction(label: label, color: mine ? .onPrimary : .primary)
-      .background(.black.opacity(0.05))
-      .corner(.full)
-      .role(.button)
-      .label(label)
-      .onPress { onPress() }
+    .background(.black.opacity(0.05))
+    .corner(.full)
+    .role(.button)
+    .label(label)
+    .onPress { onPress() }
   }
 }
 
@@ -167,6 +181,8 @@ struct ChatContactMark: View {
   let name: String
 
   var body: some View {
-    Avatar("", { name: name }).frame(width: CHAT_CONTACT_MARK, height: CHAT_CONTACT_MARK).corner(.full)
+    Avatar("", { name: name })
+    .frame(width: CHAT_CONTACT_MARK, height: CHAT_CONTACT_MARK)
+    .corner(.full)
   }
 }

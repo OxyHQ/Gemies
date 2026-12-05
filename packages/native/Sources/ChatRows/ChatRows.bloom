@@ -26,7 +26,11 @@ func dayLabel(_ date: Date, _ locale: String, _ showTime: Bool) -> String {
 /// The thread's lines for `messages`: a day label where a day starts, then the message's bubbles. A reply's
 /// bubbles are the SDK's cut of its text; the user's message is one bubble. `showTime` is the bubble threads': a label
 /// also where an hour of silence passed, with the time of day after it (Alia's own thread dates the day only).
-public func chatRows(_ messages: [ChatMessage], _ locale: String, _ showTime: Bool = false) -> [ChatRow] {
+public func chatRows(
+  _ messages: [ChatMessage],
+  _ locale: String,
+  _ showTime: Bool = false,
+) -> [ChatRow] {
   var dated: [DatedThreadMessage] = []
   for message in messages {
     dated.append(DatedThreadMessage(id: message.id, createdAt: message.createdAt))

@@ -80,12 +80,7 @@ struct AliaContent: View {
       ChatThread(
         rows: chatRows(store.messages, prefs.locale),
         title: shellText(prefs.locale).title,
-        tail: chatTail(
-          store,
-          prefs.locale,
-          retry: { retry() },
-          dismiss: { store.dismiss() },
-        ),
+        tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
         leadName: "Alia",
         plain: true,
         onReply: { target in reply = target },

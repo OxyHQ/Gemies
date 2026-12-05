@@ -43,7 +43,9 @@ public func mediaParts(_ content: JSONValue?, _ messageId: String) -> [ChatMedia
       if name.trimmed().isEmpty || (phone.isEmpty && email.isEmpty) { continue }
       out.append(ChatMedia(id: id, kind: kind, title: name, phone: phone, email: email))
     } else if kind == "location" {
-      guard let latitude = o["latitude"]?.number, let longitude = o["longitude"]?.number else { continue }
+      guard let latitude = o["latitude"]?.number, let longitude = o["longitude"]?.number else {
+        continue
+      }
       if latitude > 90.0 || latitude < -90.0 || longitude > 180.0 || longitude < -180.0 { continue }
       out
       .append(

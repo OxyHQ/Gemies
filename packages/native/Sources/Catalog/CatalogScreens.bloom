@@ -131,12 +131,19 @@ public struct GemieChatScreen: View {
   private let session = Session.shared
   private let catalogue = CatalogStore.shared
 
-  func load() async {
-    var known: ApiAgent? = none
-    for candidate in catalogue.mine { if candidate.id == id { known = candidate } }
-    if known == none {
-      for candidate in catalogue.agents { if candidate.id == id { known = candidate } }
+  /// The gemie among the person's own and the catalogue's: read on every draw, so it shows as soon as the lists arrive (they are
+  /// read by the app's root at the same time this screen opens).
+  func lookup() -> ApiAgent? {
+    var found: ApiAgent? = none
+    for candidate in catalogue.mine { if candidate.id == id { found = candidate } }
+    if found == none {
+      for candidate in catalogue.agents { if candidate.id == id { found = candidate } }
     }
+    return found
+  }
+
+  func load() async {
+    var known: ApiAgent? = lookup()
     if known == none && !PreviewState.shared.active {
       do { known = try await GemiesAPI().agent(id: id) } catch { missing = true }
     }
@@ -164,7 +171,7 @@ public struct GemieChatScreen: View {
   public var body: some View {
     let text = catalogText(prefs.locale)
     ZStack {
-      if let found = gemie {
+      if let found = lookup() ?? gemie {
         GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) })
       } else if missing {
         EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)

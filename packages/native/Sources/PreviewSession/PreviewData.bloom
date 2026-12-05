@@ -266,7 +266,16 @@ public func previewPepeMessages() -> [ChatMessage] {
       text: "Propongo un sitio céntrico. Podemos encontrarnos junto a las fuentes de la plaza.",
       createdAt: "2026-12-05T09:04:00.000Z",
       author: "Craft",
-      media: [ChatMedia(id: "pp-5-media-0", kind: "location", title: "Plaça de Catalunya", detail: "Barcelona", latitude: 41.3870, longitude: 2.1700)],
+      media: [
+        ChatMedia(
+          id: "pp-5-media-0",
+          kind: "location",
+          title: "Plaça de Catalunya",
+          detail: "Barcelona",
+          latitude: 41.3870,
+          longitude: 2.1700,
+        ),
+      ],
     ),
     ChatMessage(
       id: "pp-6",
@@ -292,7 +301,15 @@ public func previewPepeMessages() -> [ChatMessage] {
       text: "Si alguien llega tarde, puede escribir al equipo de diseño.",
       createdAt: "2026-12-05T09:05:00.000Z",
       author: "Craft",
-      media: [ChatMedia(id: "pp-7-media-0", kind: "contact", title: "Equipo de diseño", phone: "+1 202 555 0143", email: "diseno@example.com")],
+      media: [
+        ChatMedia(
+          id: "pp-7-media-0",
+          kind: "contact",
+          title: "Equipo de diseño",
+          phone: "+1 202 555 0143",
+          email: "diseno@example.com",
+        ),
+      ],
     ),
   ]
 }
