@@ -28,6 +28,16 @@ public struct ShellText {
   public let getApp: String
   public let pinned: String
   public let chats: String
+  public let selectedCount: String
+  public let pinSelected: String
+  public let unpinSelected: String
+  public let clearSelection: String
+  public let cancelSelection: String
+  public let selectionOptions: String
+  public let createChatHint: String
+  public let createGemieHint: String
+  public let createGroupHint: String
+  public let createTeamHint: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -61,5 +71,15 @@ public func shellText(_ locale: String) -> ShellText {
     getApp: String(localized: "shell.menu.getApp", locale: locale),
     pinned: String(localized: "shell.menu.pinned", locale: locale),
     chats: String(localized: "shell.menu.chats", locale: locale),
+    selectedCount: String(localized: "shell.menu.selectedCount", locale: locale),
+    pinSelected: String(localized: "shell.menu.pinSelected", locale: locale),
+    unpinSelected: String(localized: "shell.menu.unpinSelected", locale: locale),
+    clearSelection: String(localized: "shell.menu.clearSelection", locale: locale),
+    cancelSelection: String(localized: "shell.menu.cancelSelection", locale: locale),
+    selectionOptions: String(localized: "shell.menu.selectionOptions", locale: locale),
+    createChatHint: String(localized: "shell.menu.create.chatHint", locale: locale),
+    createGemieHint: String(localized: "shell.menu.create.gemieHint", locale: locale),
+    createGroupHint: String(localized: "shell.menu.create.groupHint", locale: locale),
+    createTeamHint: String(localized: "shell.menu.create.teamHint", locale: locale),
   )
 }

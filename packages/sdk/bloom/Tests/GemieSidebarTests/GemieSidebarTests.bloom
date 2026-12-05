@@ -1,0 +1,43 @@
+import GemieSidebar
+
+test("a full grid refuses a seventh pin and removing keeps the order") {
+  var pins: [String] = []
+  for id in ["a", "b", "c", "d", "e", "f"] { pins = updatedGemiePins(pins, id, true) ?? pins }
+  #expect(pins.count == 6)
+  #expect(updatedGemiePins(pins, "g", true) == none)
+  #expect(updatedGemiePins(pins, "c", false) == ["a", "b", "d", "e", "f"])
+  #expect(updatedGemiePins(pins, "a", true) == pins)
+}
+
+test("saved pins keep the person's order without repeats, up to the limit") {
+  #expect(restoredGemiePins(["a", "", "b", "a", "c"]) == ["a", "b", "c"])
+  #expect(restoredGemiePins(["1", "2", "3", "4", "5", "6", "7"]).count == 6)
+}
+
+test("a key is chosen and taken back by the same press") {
+  #expect(toggledKey(["a"], "b") == ["a", "b"])
+  #expect(toggledKey(["a", "b"], "a") == ["b"])
+}
+
+test("the bar names one row and counts several") {
+  #expect(selectionTitle(["Pepe"], "%{count} selected") == "Pepe")
+  #expect(selectionTitle(["Pepe", "Mira", "Luna"], "%{count} selected") == "3 selected")
+}
+
+test("several gemies can be pinned together, or unpinned when all are; a chat among them stops it") {
+  let pinnable = ["p1", "p2", "p3"]
+  let some = selectionPlan(["p1", "p2"], pinnable, ["p1"])
+  #expect(some.canPin)
+  #expect(some.pin)
+  let all = selectionPlan(["p1", "p2"], pinnable, ["p1", "p2"])
+  #expect(all.canPin)
+  #expect(all.pin == false)
+  #expect(selectionPlan(["p1", "chat"], pinnable, []).canPin == false)
+  #expect(selectionPlan(["p1"], pinnable, []).canPin == false)
+}
+
+test("a search keeps what holds the words, ignoring case") {
+  #expect(sidebarMatches("Producto y diseño", "DISE"))
+  #expect(sidebarMatches("Pepe", "  "))
+  #expect(sidebarMatches("Pepe", "mira") == false)
+}

@@ -9,6 +9,7 @@ import Api
 import AppNavigation
 import CatalogKit
 import ChatKit
+import GemieSidebar
 import PreviewSession
 import Session
 import Settings
@@ -19,6 +20,9 @@ let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 12.0
 let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
+let DRAWER_GROUP_MARK = 20.0
+let DRAWER_GROUP_X: [Double] = [-7.0, 7.0, 0.0]
+let DRAWER_GROUP_Y: [Double] = [-7.0, -7.0, 8.0]
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
@@ -100,14 +104,209 @@ struct DrawerGemie: View {
   }
 }
 
+/// A gemie's portrait in the sidebar: its own, or Alia's mark (blue_beret, drawn with its own colours) when there is no agent.
+struct DrawerAvatar: View {
+  let agent: ApiAgent?
+  let name: String
+
+  var body: some View {
+    if let gemie = agent {
+      GemieMark(agent: gemie, size: DRAWER_AVATAR)
+    } else if name == "Alia" {
+      AgentAvatar({ preset: "blue_beret" }).label(name).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
+    } else {
+      Avatar("", { name: name }).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR).corner(.full)
+    }
+  }
+}
+
+/// A group's portrait (`SidebarGroupAvatar`): its first three members in a small cluster, in the one avatar slot.
+struct DrawerGroupMark: View {
+  let members: [ApiAgent]
+
+  var body: some View {
+    ZStack {
+      for i in 0..<min(members.count, 3) {
+        GemieMark(agent: members[i], size: DRAWER_GROUP_MARK)
+        .offset(x: DRAWER_GROUP_X[i], y: DRAWER_GROUP_Y[i])
+      }
+    }
+    .frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
+  }
+}
+
+/// A row of the "Chats" section's own glyph: a group chat's people.
+struct DrawerChatGlyph: View {
+  var body: some View { Icon(.group).foregroundStyle(.muted) }
+}
+
+/// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and the
+/// options of what is chosen.
+struct DrawerSelectionBar: View {
+  let title: String
+  let text: ShellText
+  let canPin: Bool
+  let pin: Bool
+  /// How many rows are chosen: the options' menu is read again when it changes (a menu reads its items once).
+  let count: Int
+  let onCancel: () -> Void
+  let onPin: () -> Void
+  let onClose: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.cancelSelection)
+      .onPress { onCancel() }
+      Text(title).font(.headline).weight(.semibold).lines(1).grow()
+      Menu(Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).size(.sm).label(text.selectionOptions)) {
+        if canPin {
+          Item(pin ? text.pinSelected : text.unpinSelected).icon(.pushpin).onPress { onPin() }
+        }
+        Item(text.clearSelection).icon(.close).onPress { onCancel() }
+      }
+      .id("options-\(count)-\(canPin)-\(pin)")
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.closeMenu)
+      .onPress { onClose() }
+    }
+  }
+}
+
+/// The pinned gemies in rows of three.
+struct DrawerPinnedGrid: View {
+  let text: ShellText
+  let agents: [ApiAgent]
+  let activeId: String
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    SidebarPinnedGrid(title: text.pinned, tiles: { DrawerPinnedRows(agents: agents, activeId: activeId, onOpen: onOpen) })
+  }
+}
+
+struct DrawerPinnedRows: View {
+  let agents: [ApiAgent]
+  let activeId: String
+  let onOpen: (String) -> Void
+  private let sidebar = SidebarState.shared
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      for start in stride(from: 0, to: agents.count, by: 3) {
+        DrawerPinnedRow(
+          first: agents[start],
+          second: start + 1 < agents.count ? agents[start + 1] : none,
+          third: start + 2 < agents.count ? agents[start + 2] : none,
+          activeId: activeId,
+          onOpen: onOpen,
+        )
+      }
+    }
+  }
+}
+
+/// A row of the grid: three equal cells, the empty ones left blank.
+struct DrawerPinnedRow: View {
+  let first: ApiAgent
+  let second: ApiAgent?
+  let third: ApiAgent?
+  let activeId: String
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      DrawerPinnedCell(agent: first, active: activeId == first.id, onOpen: onOpen).flex("1")
+      if let b = second {
+        DrawerPinnedCell(agent: b, active: activeId == b.id, onOpen: onOpen).flex("1")
+      } else {
+        Spacer().flex("1")
+      }
+      if let c = third {
+        DrawerPinnedCell(agent: c, active: activeId == c.id, onOpen: onOpen).flex("1")
+      } else {
+        Spacer().flex("1")
+      }
+    }
+    .padding(.horizontal, .xs)
+  }
+}
+
+struct DrawerPinnedCell: View {
+  let agent: ApiAgent
+  let active: Bool
+  let onOpen: (String) -> Void
+  private let sidebar = SidebarState.shared
+
+  var body: some View {
+    SidebarPinnedTile(
+      name: agentName(agent),
+      active: active,
+      selecting: sidebar.selecting,
+      checked: sidebar.chosen.contains(agent.id),
+      avatar: { GemieMark(agent: agent, size: 48.0) },
+      onPress: { if sidebar.selecting { sidebar.toggle(agent.id) } else { onOpen(agent.id) } },
+      onLongPress: { sidebar.choose(agent.id) },
+    )
+    .padding(.horizontal, "2xs")
+  }
+}
+
 /// The sidebar of the reveal drawer.
 struct DrawerPanel: View {
   private let menu = MenuState.shared
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let catalogue = CatalogStore.shared
+  private let sidebar = SidebarState.shared
   @Environment(\.openURL) private var openURL
   @Environment(\.safeAreaInsets) private var insets
+
+  /// The pinned gemies' ids: the person's, or the demo's four while the preview has none of its own.
+  func pinnedIds() -> [String] {
+    if let own = sidebar.pins { return own }
+    return PreviewState.shared.active ? previewPinned() : []
+  }
+
+  func isPinnedHere(_ id: String) -> Bool { pinnedIds().contains(id) }
+
+  /// The pinned gemies the person has, in their order.
+  func pinnedAgents() -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for id in pinnedIds() { for agent in catalogue.mine { if agent.id == id { out.append(agent) } } }
+    return out
+  }
+
+  /// A press: opens the row, or while rows are chosen chooses or drops it.
+  func press(_ key: String, _ open: () -> Void) {
+    if sidebar.selecting { sidebar.toggle(key) } else { open() }
+  }
+
+  /// What the chosen rows are called, for the bar.
+  func chosenLabels() -> [String] {
+    var out: [String] = []
+    for key in sidebar.chosen {
+      if key == "alia" { out.append("Alia") }
+      else if key == "group" { out.append(PREVIEW_GROUP_TITLE) }
+      else if key.hasPrefix("chat:") { out.append(String(key.dropFirst(5))) }
+      else { for agent in catalogue.mine { if agent.id == key { out.append(agentName(agent)) } } }
+    }
+    return out
+  }
+
+  func plan() -> SelectionPlan {
+    var ids: [String] = []
+    for agent in catalogue.mine { ids.append(agent.id) }
+    return selectionPlan(sidebar.chosen, ids, pinnedIds())
+  }
 
   func go(_ route: Route) {
     menu.hide()
@@ -145,7 +344,21 @@ struct DrawerPanel: View {
 
   func panelContent(_ text: ShellText) -> some View {
     VStack(alignment: .leading, spacing: .sm) {
-      DrawerHeader(text: text, onClose: { menu.hide() }).padding(.horizontal, .md)
+      if sidebar.selecting {
+        DrawerSelectionBar(
+          title: selectionTitle(chosenLabels(), text.selectedCount),
+          text: text,
+          canPin: plan().canPin,
+          pin: plan().pin,
+          count: sidebar.chosen.count,
+          onCancel: { sidebar.clear() },
+          onPin: { sidebar.setPinned(sidebar.chosen, plan().pin, from: pinnedIds()) },
+          onClose: { menu.hide() },
+        )
+        .padding(.horizontal, .md)
+      } else {
+        DrawerHeader(text: text, onClose: { menu.hide() }).padding(.horizontal, .md)
+      }
       if menu.searching {
         Search(Binding(get: menu.query, set: { value in menu.setQuery(value) }))
         .placeholder(text.searchPlaceholder)
@@ -163,72 +376,69 @@ struct DrawerPanel: View {
       )
       .padding(.horizontal, .md)
       ScrollView {
-        VStack(alignment: .leading, spacing: .xs) {
+        VStack(alignment: .leading, spacing: .none) {
           if session.signedIn {
-            // The preview's demo pins its first four gemies (the sidebar fixture of Codex's React Native demo), above "Your Gemies".
-            if PreviewState.shared.active {
-              Text(text.pinned)
-              .font(.sm)
-              .weight(.semibold)
-              .foregroundStyle(.muted)
-              .padding(.horizontal, .md)
-              .padding(.top, .sm)
-              for id in previewPinned() {
-                for agent in catalogue.mine {
-                  if agent.id == id && menuMatches(agentName(agent), menu.query) {
-                    DrawerGemie(
-                      active: menu.gemie == agent.id,
-                      agent: agent,
-                      name: agentName(agent),
-                      tagline: agent.tagline ?? "",
-                      action: { go(Route.gemie(id: agent.id)) },
-                    )
-                  }
-                }
-              }
+            // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
+            if !pinnedAgents().isEmpty && !menu.searching {
+              DrawerPinnedGrid(text: text, agents: pinnedAgents(), activeId: menu.gemie, onOpen: { id in go(Route.gemie(id: id)) })
             }
-            Text(text.yourGemies)
-            .font(.sm)
-            .weight(.semibold)
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .md)
-            .padding(.top, .sm)
+            SidebarSectionTitle(title: text.yourGemies)
+            if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
+              SidebarRow(
+                title: PREVIEW_GROUP_TITLE,
+                description: previewGroupLast(),
+                time: "",
+                active: false,
+                selecting: sidebar.selecting,
+                checked: sidebar.chosen.contains("group"),
+                avatar: { DrawerGroupMark(members: previewMine()) },
+                onPress: { press("group", { go(Route.c(id: "preview-group")) }) },
+                onLongPress: { sidebar.choose("group") },
+              )
+            }
             if menuMatches("Alia", menu.query) {
-              DrawerGemie(
+              SidebarRow(
+                title: "Alia",
+                description: text.aliaTagline,
+                time: "",
                 active: menu.gemie == "alia",
-                agent: none,
-                name: "Alia",
-                tagline: text.aliaTagline,
-                action: { go(Route.alia) },
+                selecting: sidebar.selecting,
+                checked: sidebar.chosen.contains("alia"),
+                avatar: { DrawerAvatar(agent: none, name: "Alia") },
+                onPress: { press("alia", { go(Route.alia) }) },
+                onLongPress: { sidebar.choose("alia") },
               )
             }
             for agent in catalogue.mine {
-              if menuMatches(agentName(agent), menu.query) &&
-                !(PreviewState.shared.active && previewPinned().contains(agent.id)) {
-                DrawerGemie(
+              if menuMatches(agentName(agent), menu.query) {
+                SidebarRow(
+                  title: agentName(agent),
+                  description: agent.tagline ?? "",
+                  time: "",
                   active: menu.gemie == agent.id,
-                  agent: agent,
-                  name: agentName(agent),
-                  tagline: agent.tagline ?? "",
-                  action: { go(Route.gemie(id: agent.id)) },
+                  selecting: sidebar.selecting,
+                  checked: sidebar.chosen.contains(agent.id),
+                  avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+                  onPress: { press(agent.id, { go(Route.gemie(id: agent.id)) }) },
+                  onLongPress: { sidebar.choose(agent.id) },
                 )
               }
             }
           }
           if session.signedIn && PreviewState.shared.active {
-            Text(text.chats)
-            .font(.sm)
-            .weight(.semibold)
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .md)
-            .padding(.top, .sm)
-            DrawerRow(
-              kind: "group",
-              label: PREVIEW_GROUP_TITLE,
-              action: { go(Route.c(id: "preview-group")) },
-            )
-            for chat in ["Travel plans", "Recipe ideas", "Pinned notes"] {
-              DrawerRow(kind: "chat", label: chat, action: { go(Route.c(id: "preview-1")) })
+            SidebarSectionTitle(title: text.chats)
+            for chat in previewChats() {
+              if menuMatches(chat.title, menu.query) {
+                SidebarChatRow(
+                  title: chat.title,
+                  time: chat.time,
+                  pinned: chat.pinned,
+                  selecting: sidebar.selecting,
+                  checked: sidebar.chosen.contains("chat:\(chat.title)"),
+                  onPress: { press("chat:\(chat.title)", { go(Route.c(id: "preview-1")) }) },
+                  onLongPress: { sidebar.choose("chat:\(chat.title)") },
+                )
+              }
             }
           }
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
@@ -296,11 +506,12 @@ struct DrawerActions: View {
           .label(text.createLabel)
           .frame(width: .full),
       ) {
-        Item(text.createChat).icon(.sparkling).onPress { onNewChat() }
-        Item(text.createGemie).icon(.user).onPress { onWeb() }
-        Item(text.createGroup).icon(.group).onPress { onWeb() }
-        Item(text.createTeam).icon(.folder).onPress { onWeb() }
+        Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
+        Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
+        Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
+        Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
       }
+      .menuWidth(340.0)
       .grow()
     }
   }

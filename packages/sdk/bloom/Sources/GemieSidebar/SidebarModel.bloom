@@ -1,0 +1,70 @@
+// What the sidebar decides without drawing: which gemies are pinned, which rows are chosen and what the chosen can be given. Pure, held by tests.
+// The pins are `features/agents/model/GemiePins.bloom` of the app (the same rules: six at most, a full grid refuses a seventh, removing keeps
+// the order) and the batch rules are the pure part of `useSidebarSelectionBatch` (`sidebar-selection-actions.ts`).
+
+public let gemiePinLimit: Int = 6
+
+/// The pins of an older version of the shortcuts, in the person's order, without repeats or more than the grid holds.
+public func restoredGemiePins(_ ids: [String]) -> [String] {
+  var pins: [String] = []
+  for id in ids {
+    if !id.isEmpty && !pins.contains(id) {
+      pins.append(id)
+      if pins.count == gemiePinLimit { break }
+    }
+  }
+  return pins
+}
+
+/// A full grid refuses a new shortcut (none). Removing a shortcut leaves the others in order.
+public func updatedGemiePins(_ pins: [String], _ id: String, _ pinned: Bool) -> [String]? {
+  if pins.contains(id) == pinned { return pins }
+  if !pinned { return pins.filter { held in held != id } }
+  if pins.count >= gemiePinLimit { return none }
+  return pins + [id]
+}
+
+/// `ids` with `id` taken out when it is in and put at the end when it is not (a row's checkbox, a long press).
+public func toggledKey(_ ids: [String], _ id: String) -> [String] {
+  if ids.contains(id) { return ids.filter { held in held != id } }
+  return ids + [id]
+}
+
+/// The title of the bar while rows are chosen: the row's own name when one is, "N selected" when several.
+public func selectionTitle(_ labels: [String], _ many: String) -> String {
+  if labels.count == 1 { return labels[0] }
+  return many.replacingOccurrences(of: "%{count}", with: "\(labels.count)")
+}
+
+/// What several chosen rows can be given at once: pinned together when every one is a gemie that can be pinned (more than one), and the pin
+/// is taken off instead when all of them are pinned already.
+public struct SelectionPlan: Equatable {
+  public let canPin: Bool
+  /// The action is to pin (some are not pinned); false: to unpin.
+  public let pin: Bool
+  public let count: Int
+}
+
+public func selectionPlan(_ chosen: [String], _ pinnable: [String], _ pinned: [String]) -> SelectionPlan {
+  var eligible = 0
+  var allPinned = true
+  for key in chosen {
+    if pinnable.contains(key) {
+      eligible += 1
+      if !pinned.contains(key) { allPinned = false }
+    }
+  }
+  return SelectionPlan(canPin: eligible > 1 && eligible == chosen.count, pin: !allPinned, count: chosen.count)
+}
+
+/// The keys of `chosen` that are still in the list (a row that went away stops being chosen).
+public func stillChosen(_ chosen: [String], _ present: [String]) -> [String] {
+  chosen.filter { key in present.contains(key) }
+}
+
+/// The name a pinned tile or a row answers a search by (ignoring case); all when nothing was typed.
+public func sidebarMatches(_ name: String, _ query: String) -> Bool {
+  let needle = query.trimmed().lowercased()
+  if needle.isEmpty { return true }
+  return name.lowercased().contains(needle)
+}

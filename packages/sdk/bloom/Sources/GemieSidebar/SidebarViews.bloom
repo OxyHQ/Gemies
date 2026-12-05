@@ -1,0 +1,165 @@
+// The sidebar's parts (`app/src/shell/pinned-gemies.tsx`, `sidebar-group-avatar.tsx`, the rows of Bloom's `ConversationSidebar`): the pinned
+// gemies in a grid of three, a row with its avatar, name, description and time, and the mark a portrait takes while rows are chosen
+// (`AvatarSelection`). Shared by the web and the app; a screen gives them its avatars as slots and keeps the selection.
+
+let SIDEBAR_PINNED_AVATAR: Double = 48.0
+let SIDEBAR_PINNED_TILE: Double = 76.0
+let SIDEBAR_ROW_AVATAR: Double = 36.0
+
+/// A portrait that is chosen (`AvatarSelection`, circle): filled with the primary and a check. A portrait that is not chosen stays as it is, also
+/// while others are (`PinnedGemies`: `checked ? AvatarSelection : AgentAvatar`). The gemies' own silhouettes (`AgentAvatarSelection`) need a node Kotlin does not have: every row is a circle here.
+public struct AvatarSelectionMark: View {
+  let size: Double
+  let checked: Bool
+
+  var body: some View {
+    ZStack {
+      ZStack {}.frame(width: size, height: size).background(checked ? "primary" : "muted").corner(.full)
+      if checked { Icon(.check).size(.md).foreground(.onPrimary) }
+    }
+    .frame(width: size, height: size)
+  }
+}
+
+/// A section's title ("Pinned Gemies", "Your Gemies", "Chats").
+public struct SidebarSectionTitle: View {
+  let title: String
+
+  var body: some View {
+    Text(title).font(.body2).weight(.medium).foreground(.muted).lines(1)
+    .padding(.horizontal, .md)
+    .padding(.top, .md)
+    .padding(.bottom, .xs)
+    .role(.header)
+  }
+}
+
+/// One pinned gemie: a tile 76 tall of a third of the row, its portrait at 48 and its name at 12 on 16 medium. The tile of the gemie on screen is
+/// washed with the accent; while rows are chosen the portrait is the selection mark.
+public struct SidebarPinnedTile: View {
+  let name: String
+  let active: Bool
+  let selecting: Bool
+  let checked: Bool
+  let avatar: () -> View
+  let onPress: () -> Void
+  let onLongPress: () -> Void
+
+  var body: some View {
+    let lit = selecting ? checked : active
+    VStack(alignment: .center, spacing: .xs) {
+      if checked {
+        AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: true)
+      } else {
+        ZStack { avatar() }.frame(width: SIDEBAR_PINNED_AVATAR, height: SIDEBAR_PINNED_AVATAR)
+      }
+      Text(name).font(.caption1).weight(.medium).foreground(lit ? .primaryText : .foreground).lines(1)
+    }
+    .frame(width: .full, height: SIDEBAR_PINNED_TILE)
+    .background(lit ? .primary.opacity(0.1) : .clear)
+    .corner(.lg)
+    .role(.button)
+    .label(name)
+    .onPress { onPress() }
+    .onLongPress { onLongPress() }
+  }
+}
+
+/// The pinned gemies in rows of three (a third of the width each, 4px between rows).
+public struct SidebarPinnedGrid: View {
+  let title: String
+  let tiles: () -> View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      SidebarSectionTitle(title: title)
+      tiles()
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A row of a section (a gemie, a group, a chat): its portrait or a glyph at 36, its name, an optional second line and an optional time chip
+/// at the end; the row on screen is washed with the accent. While rows are chosen the portrait is the mark of the selection, and a pressed row
+/// is chosen or not instead of opened; a long press chooses it. The portrait of a row that is not chosen stays as it is.
+public struct SidebarRow: View {
+  let title: String
+  let description: String
+  let time: String
+  let active: Bool
+  let selecting: Bool
+  let checked: Bool
+  let avatar: () -> View
+  let onPress: () -> Void
+  let onLongPress: () -> Void
+
+  var body: some View {
+    let lit = selecting ? checked : active
+    HStack(alignment: .center, spacing: .md) {
+      if checked {
+        AvatarSelectionMark(size: SIDEBAR_ROW_AVATAR, checked: true)
+      } else {
+        ZStack { avatar() }.frame(width: SIDEBAR_ROW_AVATAR, height: SIDEBAR_ROW_AVATAR)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        Text(title).font(.body).weight(.medium).lines(1)
+        if !description.isEmpty { Text(description).font(.body2).foreground(.muted).lines(1) }
+      }
+      .grow()
+      if !time.isEmpty { SidebarTimeChip(label: time) }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .xs)
+    .frame(width: .full)
+    .background(lit ? .primary.opacity(0.1) : .clear)
+    .corner(.full)
+    .role(.button)
+    .label(title)
+    .onPress { onPress() }
+    .onLongPress { onLongPress() }
+  }
+}
+
+/// A title-only row of "Chats" (`compactChats`): a glyph, the title and the time; while rows are chosen a checkbox takes the glyph's place.
+public struct SidebarChatRow: View {
+  let title: String
+  let time: String
+  let pinned: Bool
+  let selecting: Bool
+  let checked: Bool
+  let onPress: () -> Void
+  let onLongPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      if selecting {
+        Checkbox(Binding(get: checked, set: { _ in onPress() })).label(title)
+      } else if pinned {
+        Icon(.pushpin).size(.md).foreground(.muted)
+      }
+      Text(title).font(.body).weight(.medium).lines(1).grow()
+      if !time.isEmpty { SidebarTimeChip(label: time) }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .corner(.full)
+    .role(.button)
+    .label(title)
+    .onPress { onPress() }
+    .onLongPress { onLongPress() }
+  }
+}
+
+/// "2h": the time of a chat's last message, a small chip at the end of its row.
+struct SidebarTimeChip: View {
+  let label: String
+
+  var body: some View {
+    Text(label).font(.caption1).weight(.medium).foreground(.muted)
+    .padding(.horizontal, .sm)
+    .padding(.vertical, "2xs")
+    .background(.primary.opacity(0.1))
+    .corner(.md)
+  }
+}

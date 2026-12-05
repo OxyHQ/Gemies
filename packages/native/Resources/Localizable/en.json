@@ -499,6 +499,16 @@
   "chat.menu.deleteMessage": "It goes for good. This cannot be undone.",
   "chat.menu.deleteConfirm": "Delete",
   "chat.menu.cancel": "Cancel",
-  "shell.menu.pinned": "Pinned",
+  "shell.menu.pinned": "Pinned Gemies",
+  "shell.menu.selectedCount": "%{count} selected",
+  "shell.menu.pinSelected": "Pin Gemies",
+  "shell.menu.unpinSelected": "Unpin Gemies",
+  "shell.menu.clearSelection": "Clear selection",
+  "shell.menu.cancelSelection": "Cancel selection",
+  "shell.menu.selectionOptions": "Selection options",
+  "shell.menu.create.chatHint": "Talk to Alia",
+  "shell.menu.create.gemieHint": "Customize a new teammate",
+  "shell.menu.create.groupHint": "Bring your Gemies into one chat",
+  "shell.menu.create.teamHint": "A folder where your Gemies work together",
   "shell.menu.chats": "Chats"
 }
