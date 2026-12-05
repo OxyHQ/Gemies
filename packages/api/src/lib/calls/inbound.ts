@@ -21,16 +21,29 @@ import { findCallerIdOf } from '../../db/calls/callerIdRepository.js';
 import { findGemieNumber } from '../../db/calls/sipRepository.js';
 import { findAgentById } from '../../db/agents/agentRepository.js';
 import { getDb } from '../../db/index.js';
-import { CALL_LIMITS, type CallProviderId } from '../../domain/call.js';
+import { CALL_LIMITS, CallRefusal, type CallProviderId } from '../../domain/call.js';
 import { attachAgentIdentity } from '../agent-identity.js';
 import { log } from '../logger.js';
 import { auditCall } from './audit.js';
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
 import { countryGate } from './gate.js';
+import { lineUsable } from './line-fees.js';
+import {
+  carrierUsdPerMinute,
+  holdForCall,
+  releaseCallHold,
+  type CallHold,
+} from './phone-ledger.js';
 import { countryOfNumber } from './phone-numbers.js';
 
-export type InboundRefusal = 'unknown_number' | 'not_enabled' | 'busy' | 'rate_limited';
+export type InboundRefusal =
+  | 'unknown_number'
+  | 'not_enabled'
+  | 'busy'
+  | 'rate_limited'
+  /** The gemie's phone credit, and its plan's allowance, do not cover the call; or no price covers it. */
+  | 'no_funds';
 
 export type AdmittedInbound =
   | { readonly admitted: true; readonly call: CallRow; readonly callerIdMatchesOwner: boolean }
@@ -86,8 +99,10 @@ export async function admitInbound(input: {
 
   const number = await findGemieNumber(db, input.calledNumber);
   if (!number) return { admitted: false, refusal: 'unknown_number' };
-  if (!(await countryGate(countryOfNumber(input.calledNumber))).enabled)
-    return { admitted: false, refusal: 'not_enabled' };
+  const country = countryOfNumber(input.calledNumber);
+  if (!(await countryGate(country)).enabled) return { admitted: false, refusal: 'not_enabled' };
+  // A line whose fee could not be paid, or that its owner cancelled, answers nobody.
+  if (!lineUsable(number, new Date())) return { admitted: false, refusal: 'not_enabled' };
   const record = await findAgentById(db, number.agentId);
   if (!record) return { admitted: false, refusal: 'unknown_number' };
   const agent = await attachAgentIdentity(record);
@@ -107,8 +122,28 @@ export async function admitInbound(input: {
 
   const callerIdHint = await callerIdMatchesOwner(ownerId, input.callerNumber);
 
+  // The call is paid for from the gemie's phone (plan allowance first, then its credit) like an
+  // outbound one, at the rate for calls to its number: no funds, nobody is answered.
+  const callId = `call_${randomUUID()}`;
+  let held: CallHold;
+  try {
+    held = await holdForCall({
+      agentId: agent._id,
+      ownerOxyUserId: ownerId,
+      callId,
+      provider: input.provider,
+      country: country ?? '',
+      destinationType: 'inbound',
+    });
+  } catch (error) {
+    if (error instanceof CallRefusal) return { admitted: false, refusal: 'no_funds' };
+    throw error;
+  }
+
   const call = await insertInboundCall(db, {
-    id: `call_${randomUUID()}`,
+    id: callId,
+    billing: held.billing,
+    usdPerMinute: carrierUsdPerMinute(held.rate),
     agentId: agent._id,
     agentName: agent.name ?? agent.handle ?? null,
     oxyUserId: ownerId,
@@ -121,6 +156,7 @@ export async function admitInbound(input: {
     ringTimeoutMs: CALL_LIMITS.phoneRingSeconds * 1000,
   });
   if (!call) {
+    await releaseCallHold(held.billing);
     const raced = await findCallByProviderId(db, input.provider, input.providerCallId);
     return raced
       ? { admitted: false, refusal: 'duplicate', call: raced }

@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import { SipCallError } from 'livekit-server-sdk';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +179,7 @@ async function trunk(overrides: Partial<typeof sipTrunks.$inferInsert> = {}) {
       numbers: ['+34911000000'],
       enabled: true,
       carrierUsdPerMinute: 0.01,
+      notes: 'test:livekit.pgdb',
       ...overrides,
     });
   return livekitTrunkId;
@@ -212,16 +213,16 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await getDb().delete(sipTrunks);
-  await getDb().delete(sipDispatchRules);
+  await getDb().delete(sipTrunks).where(like(sipTrunks.notes, 'test:livekit.pgdb%'));
+  await getDb().delete(sipDispatchRules).where(like(sipDispatchRules.notes, 'test:livekit.pgdb%'));
   lk = world();
 });
 
 afterAll(async () => {
   setLiveKitDepsForTests(undefined);
   setLiveKitConfigForTests(undefined);
-  await getDb().delete(sipTrunks);
-  await getDb().delete(sipDispatchRules);
+  await getDb().delete(sipTrunks).where(like(sipTrunks.notes, 'test:livekit.pgdb%'));
+  await getDb().delete(sipDispatchRules).where(like(sipDispatchRules.notes, 'test:livekit.pgdb%'));
   if (agentIds.length)
     await getDb().delete(gemieCallNumbers).where(inArray(gemieCallNumbers.agentId, agentIds));
   await closePostgres();

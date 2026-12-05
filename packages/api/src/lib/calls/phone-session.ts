@@ -21,6 +21,7 @@ import { getKaanaClient } from '../kaana/transport.js';
 import { oxy } from '../oxy.js';
 import { getUserEntitlements } from '../plan-access.js';
 import type { OxyUserProfile } from '../system-prompt-builder.js';
+import type { VoiceCreditDeps } from '../voice/credits.js';
 import { VoiceCall } from '../voice/call.js';
 import {
   VOICE_CALL_LIMITS,
@@ -119,6 +120,23 @@ export function inboundCallInstructions(input: {
   ].join('\n');
 }
 
+/**
+ * A phone call is paid for from the gemie's phone credit, whose per-minute price already contains the
+ * voice model's minutes (`phone-ledger.ts`): the person's own credits are not charged for it a
+ * second time, so the voice session's meter holds and settles nothing.
+ */
+const PHONE_VOICE_CREDITS: VoiceCreditDeps = {
+  reserve: async (userId) => ({
+    userId,
+    creditsReserved: 0,
+    initialFreeCredits: 0,
+    initialPaidCredits: 0,
+    grantKind: 'paid_balance',
+  }),
+  finalize: async () => undefined,
+  refund: async () => undefined,
+};
+
 export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
   const inbound = call.direction === 'inbound';
   const { oxyUserId } = call;
@@ -134,6 +152,7 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
     });
   return {
     kaana: getKaanaClient(oxyUserId),
+    credits: PHONE_VOICE_CREDITS,
     async prefetch() {
       const [entitlements, turnAgent, profile] = await Promise.all([
         getUserEntitlements(oxyUserId).catch(() => null),

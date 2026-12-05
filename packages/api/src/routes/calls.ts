@@ -18,6 +18,11 @@ import {
 } from '../lib/calls/caller-id.js';
 import { callToWire } from '../lib/calls/events.js';
 import { approvePhoneCall } from '../lib/calls/phone-channel.js';
+import {
+  cancelGemiePhoneLine,
+  gemiePhoneState,
+  setGemiePhoneSpendCap,
+} from '../lib/calls/phone-account.js';
 import { selectCallProvider } from '../lib/calls/providers/selection.js';
 import {
   callTranscript,
@@ -47,6 +52,10 @@ const STATUS_OF_CODE: Readonly<Record<CallErrorCode, number>> = {
   credits_exhausted: 402,
   provider_error: 502,
   pstn_not_enabled: 403,
+  rate_not_available: 503,
+  phone_credit_required: 402,
+  phone_spend_cap_reached: 402,
+  emergency_number_not_supported: 422,
 };
 
 function ownerRoute(
@@ -75,6 +84,12 @@ function ownerRoute(
 const idOf = (req: Request): string => {
   const id = z.string().min(1).max(128).safeParse(req.params.id);
   if (!id.success) throw new CallRefusal('not_found', 'There is no such call.');
+  return id.data;
+};
+
+const gemieOf = (req: Request): string => {
+  const id = z.string().min(1).max(128).safeParse(req.params.gemieId);
+  if (!id.success) throw new CallRefusal('not_found', 'There is no such gemie.');
   return id.data;
 };
 
@@ -112,6 +127,37 @@ router.get(
           : { status: 'available', phoneNumber },
       own_number: { status: provider ? 'available' : 'not_configured' },
     });
+  }),
+);
+
+/** A gemie's phone: its line, credit, the plan's allowance and the owner's limit (docs/calls-api.md). */
+router.get(
+  '/phone/:gemieId',
+  ownerRoute(async (owner, req, res) => {
+    res.json({ phone: await gemiePhoneState(owner, gemieOf(req)) });
+  }),
+);
+
+const spendCapBody = z
+  .object({ monthlyCapCredits: z.number().int().min(0).max(100_000_000).nullable() })
+  .strict();
+
+router.put(
+  '/phone/:gemieId/spend-cap',
+  ownerRoute(async (owner, req, res) => {
+    const body = spendCapBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { monthlyCapCredits }');
+    await setGemiePhoneSpendCap(owner, gemieOf(req), body.data.monthlyCapCredits);
+    res.json({ phone: await gemiePhoneState(owner, gemieOf(req)) });
+  }),
+);
+
+/** Cancelling the line costs nothing and stops its renewal. */
+router.post(
+  '/phone/:gemieId/line/cancel',
+  ownerRoute(async (owner, req, res) => {
+    await cancelGemiePhoneLine(owner, gemieOf(req));
+    res.json({ phone: await gemiePhoneState(owner, gemieOf(req)) });
   }),
 );
 

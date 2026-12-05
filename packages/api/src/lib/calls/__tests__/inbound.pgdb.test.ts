@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../logger.js', () => {
@@ -14,6 +14,9 @@ vi.mock('../../logger.js', () => {
   return { log: new Proxy({}, { get: () => quiet }) };
 });
 
+vi.mock('../../plan-access.js', () => ({
+  getUserEntitlements: vi.fn(async () => ({ features: {} })),
+}));
 const OWNER = `owner-${randomUUID()}`;
 const AGENT = `agent-${randomUUID()}`;
 vi.mock('../../../db/agents/agentRepository.js', async (original) => ({
@@ -38,12 +41,21 @@ vi.mock('../events.js', async (original) => ({
 }));
 
 const { closePostgres, connectPostgres, getDb } = await import('../../../db/index.js');
-const { calls, callCallerIds, callCountries, gemieCallNumbers } = await import(
-  '../../../db/schema/calls.js'
-);
+const {
+  calls,
+  callCallerIds,
+  callRates,
+  callCountries,
+  gemieCallNumbers,
+  gemiePhoneHoldLots,
+  gemiePhoneHolds,
+  gemiePhoneLedger,
+  gemiePhoneLots,
+  gemiePhonePeriods,
+} = await import('../../../db/schema/calls.js');
 const { admitInbound, languageOfCaller } = await import('../inbound.js');
 
-const NUMBER = `+1415555${String(1000 + Math.floor(Math.random() * 8000))}`;
+const NUMBER = `+4420718${String(10000 + Math.floor(Math.random() * 89999))}`;
 const STRANGER = '+14155550101';
 const OWNERS_PHONE = '+14155550199';
 let sid = 0;
@@ -57,8 +69,24 @@ const input = (callerNumber: string | null = STRANGER) => ({
 async function country(enabled: boolean) {
   await getDb()
     .insert(callCountries)
-    .values({ country: 'US', pstnEnabled: enabled })
+    .values({ country: 'GB', pstnEnabled: enabled })
     .onConflictDoUpdate({ target: callCountries.country, set: { pstnEnabled: enabled } });
+}
+
+async function fundGemie(): Promise<void> {
+  await getDb()
+    .insert(gemiePhoneLots)
+    .values({
+      agentId: AGENT,
+      ownerOxyUserId: OWNER,
+      orderId: `order-${randomUUID()}`,
+      credits: 100_000,
+      remaining: 100_000,
+      microsPerCredit: 4_990,
+      amountMinorUnits: 49_900,
+      ratesSnapshot: {},
+      purchasedAt: new Date('2026-12-01T00:00:00Z'),
+    });
 }
 
 beforeAll(async () => {
@@ -69,14 +97,48 @@ beforeAll(async () => {
   await getDb()
     .insert(callCallerIds)
     .values({ oxyUserId: OWNER, phoneNumber: OWNERS_PHONE, verifiedAt: new Date() });
+  await fundGemie();
+  // A price for the route, and a country of this file's own: other files switch US and ES on and off.
+  await getDb()
+    .insert(callRates)
+    .values({
+      kind: 'usage',
+      provider: 'livekit',
+      country: 'GB',
+      destinationType: 'inbound',
+      retailEurMicros: 250_000,
+      costVoiceModelUsdMicros: 80_000,
+      costCarrierUsdMicros: 5_000,
+      status: 'proposal',
+      effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+    })
+    .onConflictDoNothing();
 });
 
 beforeEach(async () => {
   await getDb().delete(calls).where(eq(calls.agentId, AGENT));
+  // Holds of calls that no longer exist: give the credit back so every test starts funded.
+  await getDb()
+    .delete(gemiePhoneHoldLots)
+    .where(
+      sql`${gemiePhoneHoldLots.holdId} in (select id from gemie_phone_holds where agent_id = ${AGENT})`,
+    );
+  await getDb().delete(gemiePhoneHolds).where(eq(gemiePhoneHolds.agentId, AGENT));
+  await getDb()
+    .update(gemiePhoneLots)
+    .set({ remaining: 100_000 })
+    .where(eq(gemiePhoneLots.agentId, AGENT));
 });
 
 afterAll(async () => {
   await getDb().delete(calls).where(eq(calls.agentId, AGENT));
+  await getDb()
+    .delete(gemiePhoneHoldLots)
+    .where(
+      sql`${gemiePhoneHoldLots.holdId} in (select id from gemie_phone_holds where agent_id = ${AGENT})`,
+    );
+  for (const table of [gemiePhoneHolds, gemiePhoneLedger, gemiePhonePeriods, gemiePhoneLots])
+    await getDb().delete(table).where(eq(table.agentId, AGENT));
   await getDb().delete(gemieCallNumbers).where(eq(gemieCallNumbers.agentId, AGENT));
   await getDb().delete(callCallerIds).where(eq(callCallerIds.oxyUserId, OWNER));
   await closePostgres();
@@ -161,6 +223,6 @@ describe('what the caller speaks', () => {
   it('follows where they call from, and the gemie follows them from there', () => {
     expect(languageOfCaller('+34612345678', NUMBER)).toBe('es-ES');
     expect(languageOfCaller('+525512345678', NUMBER)).toBe('es-MX');
-    expect(languageOfCaller(null, NUMBER)).toBe('en-US');
+    expect(languageOfCaller(null, NUMBER)).toBe('en-GB');
   });
 });

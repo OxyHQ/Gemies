@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import express from 'express';
 import { AccessToken } from 'livekit-server-sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,9 @@ vi.mock('../../logger.js', () => {
   const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   return { log: new Proxy({}, { get: () => quiet }) };
 });
+vi.mock('../../plan-access.js', () => ({
+  getUserEntitlements: vi.fn(async () => ({ features: {} })),
+}));
 const OWNER = `owner-${randomUUID()}`;
 const AGENT = `agent-${randomUUID()}`;
 vi.mock('../../../db/agents/agentRepository.js', async (original) => ({
@@ -34,9 +37,18 @@ vi.mock('../events.js', async (original) => ({
 }));
 
 const { closePostgres, connectPostgres, getDb } = await import('../../../db/index.js');
-const { calls, callCountries, gemieCallNumbers, sipDispatchRules } = await import(
-  '../../../db/schema/calls.js'
-);
+const {
+  calls,
+  callCountries,
+  callRates,
+  gemieCallNumbers,
+  gemiePhoneHoldLots,
+  gemiePhoneHolds,
+  gemiePhoneLedger,
+  gemiePhoneLots,
+  gemiePhonePeriods,
+  sipDispatchRules,
+} = await import('../../../db/schema/calls.js');
 const { createTwilioProvider, setPhoneProviderForTests, twilioSignature } = await import(
   '../twilio/provider.js'
 );
@@ -45,7 +57,7 @@ const twilioWebhooks = (await import('../../../routes/twilio-webhooks.js')).defa
 const livekitWebhooks = (await import('../../../routes/livekit-webhooks.js')).default;
 
 const PUBLIC_URL = 'https://api.gemies.test';
-const NUMBER = `+1415556${String(1000 + Math.floor(Math.random() * 8000))}`;
+const NUMBER = `+4420719${String(10000 + Math.floor(Math.random() * 89999))}`;
 const KEY = 'lk-key';
 const SECRET = 'lk-secret-lk-secret-lk-secret-lk-secret';
 
@@ -54,15 +66,61 @@ let base: string;
 const deleted: string[] = [];
 const connected: string[] = [];
 
+async function fundGemie(): Promise<void> {
+  await getDb()
+    .insert(gemiePhoneLots)
+    .values({
+      agentId: AGENT,
+      ownerOxyUserId: OWNER,
+      orderId: `order-${randomUUID()}`,
+      credits: 100_000,
+      remaining: 100_000,
+      microsPerCredit: 4_990,
+      amountMinorUnits: 49_900,
+      ratesSnapshot: {},
+      purchasedAt: new Date('2026-12-01T00:00:00Z'),
+    });
+}
+
 beforeAll(async () => {
   if (!connectPostgres(process.env.DATABASE_URL)) throw new Error('DATABASE_URL is not set');
   await getDb()
     .insert(callCountries)
-    .values({ country: 'US', pstnEnabled: true })
+    .values({ country: 'GB', pstnEnabled: true })
     .onConflictDoUpdate({ target: callCountries.country, set: { pstnEnabled: true } });
   await getDb()
     .insert(gemieCallNumbers)
     .values({ agentId: AGENT, phoneNumber: NUMBER, providerSid: 'sid' });
+  await fundGemie();
+  // Twilio's price for a call to a gemie's number, costed like the seeded LiveKit one.
+  await getDb()
+    .insert(callRates)
+    .values({
+      kind: 'usage',
+      provider: 'twilio',
+      country: 'GB',
+      destinationType: 'inbound',
+      retailEurMicros: 250_000,
+      costVoiceModelUsdMicros: 80_000,
+      costCarrierUsdMicros: 5_000,
+      status: 'proposal',
+      effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+    })
+    .onConflictDoNothing();
+  await getDb()
+    .insert(callRates)
+    .values({
+      kind: 'usage',
+      provider: 'livekit',
+      country: 'GB',
+      destinationType: 'inbound',
+      retailEurMicros: 250_000,
+      costVoiceModelUsdMicros: 80_000,
+      costCarrierUsdMicros: 5_000,
+      status: 'proposal',
+      effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+    })
+    .onConflictDoNothing();
   await getDb()
     .insert(sipDispatchRules)
     .values({ livekitDispatchRuleId: `SDR_${randomUUID()}`, roomPrefix: 'wh-in-', enabled: true });
@@ -96,6 +154,13 @@ afterAll(async () => {
   setLiveKitDepsForTests(undefined);
   await new Promise((resolve) => server.close(resolve));
   await getDb().delete(calls).where(eq(calls.agentId, AGENT));
+  await getDb()
+    .delete(gemiePhoneHoldLots)
+    .where(
+      sql`${gemiePhoneHoldLots.holdId} in (select id from gemie_phone_holds where agent_id = ${AGENT})`,
+    );
+  for (const table of [gemiePhoneHolds, gemiePhoneLedger, gemiePhonePeriods, gemiePhoneLots])
+    await getDb().delete(table).where(eq(table.agentId, AGENT));
   await getDb().delete(gemieCallNumbers).where(eq(gemieCallNumbers.agentId, AGENT));
   await closePostgres();
 });
@@ -142,7 +207,7 @@ describe('Twilio’s voice webhook for a gemie’s number', () => {
   it('turns away a call to a number that is no gemie’s', async () => {
     const answer = await twilio(path, {
       CallSid: `CA_${randomUUID()}`,
-      To: '+14155550000',
+      To: '+442071800000',
       From: '+14155550123',
     });
     expect(answer.body).toBe('<Response><Reject reason="busy"/></Response>');
@@ -181,7 +246,7 @@ describe('LiveKit’s webhook', () => {
     });
     expect(await post(sip('mention-room'))).toBe(200);
     expect(await post(sip('wh-in-abc'))).toBe(200);
-    for (let i = 0; i < 100 && connected.length === 0; i++)
+    for (let i = 0; i < 1000 && connected.length === 0; i++)
       await new Promise((resolve) => setTimeout(resolve, 10));
     // Admitted (a row exists) and the gemie went to join the room; the other room was never touched.
     expect(connected).toEqual(['wh-in-abc']);

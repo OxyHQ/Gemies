@@ -11,7 +11,11 @@
  * and announces it.
  */
 
+import { listStaleHolds, settleHold } from '../../db/calls/phoneWalletRepository.js';
+import { startLineRenewals, stopLineRenewals } from './line-fees.js';
+import { isPhoneBilling, planTerms } from './phone-ledger.js';
 import {
+  findCallById,
   expireProposals,
   expireRingingCalls,
   failOrphanedCalls,
@@ -78,6 +82,51 @@ async function sweepPhoneCalls(): Promise<void> {
     );
 }
 
+/**
+ * A hold nothing is going to settle: its call ended, or never got as far as dialling, and the call's
+ * own billing is settled or was never recorded. Held longer than any call can last, it is given back.
+ */
+async function sweepStaleHolds(): Promise<void> {
+  const db = getDb();
+  const stale = await listStaleHolds(db, CALL_LIMITS.phoneMaxDurationMs + 2 * CALLBACK_GRACE_MS);
+  for (const hold of stale) {
+    const call = await findCallById(db, hold.callId);
+    // The call's own settlement (`listUnbilledCalls`) owns a hold its row still points at, until it
+    // has been claimed for long enough that whoever claimed it must have died.
+    if (
+      call &&
+      isPhoneBilling(call.billing) &&
+      call.billedAt === null &&
+      call.billing.holdId === hold.id
+    )
+      continue;
+    // A call that was answered is charged for the time it was up, never released for free; one that
+    // never was gives its hold back.
+    const billing = call && isPhoneBilling(call.billing) ? call.billing : null;
+    const seconds =
+      call?.answeredAt && billing
+        ? Math.min(
+            Math.max(
+              0,
+              ((call.endedAt ?? new Date()).getTime() - call.answeredAt.getTime()) / 1000,
+            ),
+            CALL_LIMITS.phoneMaxDurationMs / 1000,
+          )
+        : 0;
+    const terms = billing && seconds > 0 ? await planTerms(call!.oxyUserId) : null;
+    await settleHold(db, {
+      holdId: hold.id,
+      seconds,
+      rateKey: billing?.rateKey ?? '',
+      retailEurMicrosPerMinute: billing?.retailEurMicrosPerMinute ?? 1,
+      allowanceSecondsPerPeriod: terms?.allowanceSecondsPerPeriod ?? 0,
+      final: seconds > 0 ? 'settled' : 'released',
+    }).catch((err: unknown) =>
+      log.credits.error({ err, holdId: hold.id }, 'A stale phone hold could not be released'),
+    );
+  }
+}
+
 export async function sweepCalls(): Promise<void> {
   const db = getDb();
   const settled = [
@@ -90,6 +139,9 @@ export async function sweepCalls(): Promise<void> {
     await publishCall(expired);
   }
   await sweepPhoneCalls();
+  await sweepStaleHolds().catch((err: unknown) =>
+    log.credits.warn({ err }, 'Stale phone holds could not be swept'),
+  );
   await sweepInboundRooms().catch((err: unknown) =>
     log.general.warn({ err }, 'Inbound LiveKit rooms could not be swept'),
   );
@@ -97,6 +149,8 @@ export async function sweepCalls(): Promise<void> {
 
 export function startCallSweep(): void {
   if (timer) return;
+  // The monthly line fees are renewed on the same lifecycle (`line-fees.ts`).
+  startLineRenewals();
   timer = setInterval(() => {
     if (running) return;
     running = sweepCalls()
@@ -109,6 +163,7 @@ export function startCallSweep(): void {
 }
 
 export async function stopCallSweep(): Promise<void> {
+  stopLineRenewals();
   if (timer) clearInterval(timer);
   timer = null;
   await running;

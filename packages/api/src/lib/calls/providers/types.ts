@@ -61,7 +61,10 @@ export interface InboundCallInput {
 /** What to do with an inbound call. The provider turns it into its own answer (TwiML, a room). */
 export type InboundDecision =
   | { readonly accept: true; readonly callId: string }
-  | { readonly accept: false; readonly reason: 'unknown_number' | 'not_enabled' | 'busy' };
+  | {
+      readonly accept: false;
+      readonly reason: 'unknown_number' | 'not_enabled' | 'busy' | 'no_funds';
+    };
 
 /**
  * Numbers are added by hand, in the carrier's console, by somebody allowed to spend: nothing here

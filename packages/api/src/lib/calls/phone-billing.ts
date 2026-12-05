@@ -25,6 +25,13 @@ import {
 import { log } from '../logger.js';
 import { reserveBackgroundProductCredits } from '../product-credit-access.js';
 import { auditCall } from './audit.js';
+import {
+  checkSettlementMargin,
+  isPhoneBilling,
+  settleCallHold,
+  type PhoneBilling,
+} from './phone-ledger.js';
+import { rateById } from './phone-rates.js';
 
 /** Twilio bills whole minutes. */
 const minutesOf = (seconds: number) => Math.ceil(seconds / 60);
@@ -52,11 +59,29 @@ export async function releasePhoneCredits(stored: StoredCreditReservation): Prom
   await refundReservation(reservationOf(stored));
 }
 
+/**
+ * Settle a gemie-phone call from the seconds its line was up (`phone-ledger.ts`): the plan's
+ * allowance first, then the gemie's credit, oldest lot first, prorated by the second.
+ */
+async function settleGemiePhone(
+  call: CallRow,
+  billing: PhoneBilling,
+  durationSeconds: number,
+): Promise<void> {
+  const settlement = await settleCallHold(call, billing, durationSeconds);
+  if (!settlement.settled) return;
+  await setCallCreditsCharged(getDb(), call.id, settlement.creditsCharged);
+  const rate = await rateById(getDb(), billing.rateId);
+  if (rate) await checkSettlementMargin(call, rate, settlement);
+}
+
 /** Settle a call's hold from its duration. Safe to call again: only one call settles it. */
 export async function settlePhoneCall(callId: string, durationSeconds: number): Promise<void> {
   const call = await claimCallBilling(getDb(), callId);
   if (!call?.billing) return;
   try {
+    if (isPhoneBilling(call.billing))
+      return await settleGemiePhone(call, call.billing, durationSeconds);
     const { credits, priceUsd } = await charge(call, reservationOf(call.billing), durationSeconds);
     await setCallCreditsCharged(getDb(), call.id, credits);
     await auditCall(call, 'system', 'call.billed', { durationSeconds, priceUsd, credits });

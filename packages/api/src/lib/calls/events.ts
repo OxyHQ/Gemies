@@ -23,6 +23,7 @@ export function callToWire(row: CallRow): CallWire {
     direction: row.direction,
     status: row.status,
     endReason: row.endReason,
+    provider: row.provider,
     agentId: publicAgentId(row.agentId),
     agentName: row.agentName,
     conversationId: row.conversationId,

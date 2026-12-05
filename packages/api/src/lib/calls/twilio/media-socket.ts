@@ -23,6 +23,7 @@ import type { VoiceClientSink } from '../../voice/call-contract.js';
 import type { VoiceCall } from '../../voice/call.js';
 import { decodeAssistantAudioFrame, type SequencedVoiceEvent } from '../../voice/protocol.js';
 import type { WebSocketRoute } from '../../websocket-upgrades.js';
+import { watchFunds } from '../phone-ledger.js';
 import { phoneVoiceCall } from '../phone-session.js';
 import { phoneProvider, safeEqual, type PhoneProvider } from './provider.js';
 import { MEDIA_STREAM_PATH, mediaStreamUrl } from './twiml.js';
@@ -116,6 +117,9 @@ function handleStream(ws: WebSocket, options: MediaSocketOptions): void {
     live.add(voice);
     void voice.ended.finally(() => live.delete(session.voice));
     voice.attach(sink);
+    // The hold is extended while the line is up; when it cannot be, the gemie says so and hangs up.
+    const stopWatching = watchFunds(call, voice);
+    void voice.ended.finally(stopWatching);
     await voice.open(session.start);
   }
 

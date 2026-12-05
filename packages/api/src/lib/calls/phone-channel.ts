@@ -37,7 +37,14 @@ import { assertCountryEnabled } from './gate.js';
 import type { CallChannelProvider, HangUpBy, PlaceCallInput } from './channel.js';
 import { callConversation } from './conversation.js';
 import { publishCall } from './events.js';
-import { holdPhoneCredits, releasePhoneCredits, settlePhoneCall } from './phone-billing.js';
+import { settlePhoneCall } from './phone-billing.js';
+import { assertNotEmergency } from './emergency.js';
+import { lineUsable } from './line-fees.js';
+import {
+  carrierUsdPerMinute as priceCarrierUsdPerMinute,
+  holdForCall,
+  releaseHoldUnlessPlaced,
+} from './phone-ledger.js';
 import { callableNumber, classifyDestination } from './phone-numbers.js';
 import { routeOutbound } from './providers/livekit/routing.js';
 import { providerOfCall, selectCallProvider } from './providers/selection.js';
@@ -112,10 +119,21 @@ async function numberToCallFrom(
   return presented;
 }
 
+/** A gemie's number answers and calls only while its line is paid for (`gemie_call_numbers.line_status`). */
+export async function assertLineActive(agentId: string): Promise<void> {
+  const own = await findNumberOfGemie(getDb(), agentId);
+  if (own && !lineUsable(own, new Date()))
+    throw new CallRefusal(
+      'not_enabled',
+      'This gemie’s phone line is not active. Top up its phone credit to bring it back.',
+    );
+}
+
 async function propose(channel: PhoneChannelId, input: PlaceCallInput): Promise<CallRow> {
   const { oxyUserId, agent } = input;
   // Nothing is asked of a deployment that has no way to place the call.
   await selectCallProvider();
+  await assertNotEmergency(input.to?.trim() ?? '');
   const to = callableNumber(input.to?.trim() ?? '');
   if (!to) throw notAllowed();
   const language = input.language?.trim() ?? '';
@@ -239,12 +257,24 @@ export async function approvePhoneCall(
   await assertPlan(oxyUserId);
   // Countries are switched off as well as on: the gate is read again now.
   await assertCountryEnabled(classifyDestination(to)?.country ?? null);
-  const usdPerMinute = await provider.estimateCostPerMinute(to, from);
-  if (usdPerMinute === null)
-    throw new CallRefusal('provider_error', 'The price of that call could not be read.');
-  const billing = await holdPhoneCredits(oxyUserId, usdPerMinute);
-  if (!billing)
-    throw new CallRefusal('credits_exhausted', 'There are not enough credits for this call.');
+  await assertNotEmergency(to);
+  const destination = classifyDestination(to);
+  if (!destination) throw notAllowed();
+  if (proposal.channel === 'own_number') await assertLineActive(proposal.agentId);
+  // What the carrier says a minute costs is a second opinion on what the price table says.
+  const carrierUsdPerMinute = await provider.estimateCostPerMinute(to, from);
+  // Priced, checked against the margin guard and held, from the allowance and then the gemie's
+  // credit, before anything is dialled (`phone-ledger.ts`).
+  const held = await holdForCall({
+    agentId: proposal.agentId,
+    ownerOxyUserId: oxyUserId,
+    callId,
+    provider: provider.id,
+    country: destination.country,
+    destinationType: destination.type,
+  });
+  const billing = held.billing;
+  const usdPerMinute = carrierUsdPerMinute ?? priceCarrierUsdPerMinute(held.rate);
 
   let call: CallRow;
   try {
@@ -256,16 +286,19 @@ export async function approvePhoneCall(
         voice: choice.voice,
         usdPerMinute,
         billing,
+        holdId: billing.holdId,
         ringTimeoutMs: CALL_LIMITS.phoneRingSeconds * 1000,
       },
       admitApproval,
     );
+    if (approved === 'hold_lost')
+      throw new CallRefusal('provider_error', 'The call could not be started. Try again.');
     if (approved === 'busy')
       throw new CallRefusal('call_in_progress', 'Finish your current call first.');
     if (!approved) throw notPending();
     call = approved;
   } catch (error) {
-    await releasePhoneCredits(billing);
+    await releaseHoldUnlessPlaced(callId, billing);
     throw error;
   }
 

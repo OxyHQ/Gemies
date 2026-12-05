@@ -27,6 +27,7 @@ import {
   gemieCallNumbers,
   type StoredCreditReservation,
 } from '../schema/calls.js';
+import { gemiePhoneHolds } from '../schema/calls.js';
 import { voiceCalls } from '../schema/voice.js';
 import {
   LIVE_CALL_STATUSES,
@@ -167,6 +168,8 @@ export interface CallApproval {
   readonly usdPerMinute: number;
   readonly billing: StoredCreditReservation;
   readonly ringTimeoutMs: number;
+  /** The hold that pays for it: it must still be held when the call starts ringing. */
+  readonly holdId?: string;
 }
 
 /**
@@ -178,12 +181,20 @@ export async function approveCall(
   db: ApiDatabase,
   approval: CallApproval,
   admit: (approved: CallPlacements & { readonly numberDay: number }) => void,
-): Promise<CallRow | 'busy' | null> {
+): Promise<CallRow | 'busy' | 'hold_lost' | null> {
   try {
     return await db.transaction(async (tx) => {
       await lockPersonCalls(tx, approval.oxyUserId);
       const proposal = await findCall(tx, approval.oxyUserId, approval.id);
       if (!proposal || proposal.status !== 'proposed') return null;
+      if (approval.holdId !== undefined) {
+        // A concurrent approval that failed may have given the hold back: no call without money set aside.
+        const [hold] = await tx
+          .select({ status: gemiePhoneHolds.status })
+          .from(gemiePhoneHolds)
+          .where(eq(gemiePhoneHolds.id, approval.holdId));
+        if (hold?.status !== 'held') return 'hold_lost';
+      }
       const [number] = await tx
         .select({ total: count() })
         .from(calls)
@@ -321,7 +332,7 @@ export async function listOverduePhoneCalls(
     .from(calls)
     .where(
       and(
-        eq(calls.channel, 'phone'),
+        inArray(calls.channel, [...PHONE_CHANNELS]),
         or(
           and(eq(calls.status, 'ringing'), lt(calls.ringExpiresAt, fromNow(-graceMs))),
           and(
@@ -563,6 +574,9 @@ export interface InboundCallInput {
   readonly providerCallId: string;
   readonly language: string;
   readonly ringTimeoutMs: number;
+  /** What is held for the call, and the carrier's price per minute it was costed with. */
+  readonly billing: StoredCreditReservation;
+  readonly usdPerMinute: number;
 }
 
 /** Somebody called a gemie's number. `null` when this call already has its row (a replayed event). */
@@ -588,6 +602,8 @@ export async function insertInboundCall(
         providerCallSid: input.providerCallId,
         language: input.language,
         ringExpiresAt: fromNow(input.ringTimeoutMs),
+        billing: input.billing,
+        usdPerMinute: input.usdPerMinute,
       })
       .returning();
     return row ?? null;
