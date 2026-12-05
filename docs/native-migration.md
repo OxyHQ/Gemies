@@ -681,6 +681,11 @@ Con Bloom `17ccd35ae` (contenido bajo la cámara): las burbujas pasan bajo la ba
   Si el dueño quiere el tono más oscuro de la referencia, es del relleno `solid` de `.action` en Kotlin (hueco de Bloom); no lo he tocado.
 - **Altura de la píldora**: ≈46 dp en el Pixel (y=2018–2145 a 2,75x): no la ajusto; se adopta con el hash de Bloom que la sube a 52 dp (`ComposerPillBase`).
 
+### Bloom `b0a83182a` (v56): la píldora a 52 dp
+
+Adoptado: la píldora del compositor mide 52 dp con los controles (+, micrófono, voz) de 36 dp a 8 dp del borde (`ComposerPillBase.tsx`). Medido en el emulador (`shots/oracle/v56-alia.png`): píldora ≈134 px de alto a 2,6 px/dp ≈ 51 dp; disco de los controles ≈92 px ≈ 35 dp. El «+», el micrófono y el botón de voz quedan en la misma fila, con la misma forma que RN.
+Color del botón de voz: se mantiene el tono `action` que RN pasa a `GemieVoiceButton` (la referencia de Codex mide `#a63875`, magenta, no coral; no hay otro tono con el que RN lo dé).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
