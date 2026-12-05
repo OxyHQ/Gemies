@@ -77,8 +77,9 @@ struct GeneralSettingsScreen: View {
           PreviewSection()
         }
         .frame(maxWidth: "640")
-        .padding(.horizontal, .md)
-        .padding(.vertical, .lg)
+        .padding(.horizontal, .xl)
+        .padding(.top, .lg)
+        .padding(.bottom, "5xl")
       }
       .frame(width: .full)
     }

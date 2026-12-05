@@ -262,6 +262,7 @@ public struct CatalogueScreen: View {
       TopToolbar(text.title).search(
         Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
           .collapsible()
+          .size(.lg)
           .placeholder(text.search),
       ),
     )
