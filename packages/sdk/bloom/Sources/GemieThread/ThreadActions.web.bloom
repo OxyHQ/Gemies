@@ -1,0 +1,46 @@
+/// The web's variant of the actions beside a bubble: the same as `ThreadActions.bloom` with the react glyph (Kotlin has no `emotionLine`).
+///
+/// What `ChatBubble.tsx` does with a fine pointer and this cannot say yet: the group is invisible (`opacity` 0, `pointerEvents: 'none'`) until the
+/// row is hovered or holds the keyboard's focus, and each button is washed while hovered. The DOM renderer draws none of `.onHover`,
+/// `.when("hovered")`, `.hoverGroup()` and `.allowsHitTesting` (B0960), and Bloom has no condition for the input device (a fine pointer
+/// against a finger: docs/native-migration.md, gaps of the conversation), so the group is drawn always, as under a finger.
+
+struct ThreadActionReveal: View {
+  let touch: Bool
+  let shown: Bool
+  let actions: () -> View
+
+  var body: some View { actions() }
+}
+
+/// A 24px round button holding a 16px glyph.
+struct ThreadIconButton: View {
+  let kind: String
+  let label: String
+  let onPress: () -> Void
+
+  var body: some View {
+    ZStack {
+      if kind == "react" {
+        Icon(.emotionLine).size(.sm).foreground(.muted)
+      } else if kind == "reply" {
+        Icon(.replyLine).size(.sm).foreground(.muted)
+      } else {
+        ThreadMoreDots()
+      }
+    }
+    .frame(width: THREAD_ICON_BUTTON, height: THREAD_ICON_BUTTON)
+    .corner(.full)
+    .role(.button)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// The frame a turn's row hovers in: nothing until the DOM draws `.onHover`.
+struct ThreadHoverFrame: View {
+  let onHover: (Bool) -> Void
+  let inner: View
+
+  var body: some View { inner }
+}
