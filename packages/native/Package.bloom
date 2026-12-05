@@ -89,7 +89,7 @@ let package = Package(
     .module("ChatKit", dependencies: ["Api"]),
     .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
-    .module("Chat", dependencies: ["CatalogKit", "GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
+    .module("Chat", dependencies: ["CatalogKit", "GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"], nativeExclude: ["ChatRowActions.web.bloom"]),
     .module("Alia", dependencies: ["GemiesSDK", "WelcomeSuggestions", "PreviewSession", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     .module("ActivityKit", dependencies: ["Api"]),
     .module("Activity", dependencies: ["GemiesApp", "PreviewSession", "ActivityKit", "Api", "Session", "Settings", "Shell", "ShellKit"]),
@@ -122,7 +122,7 @@ let package = Package(
     .tests("SkillsTests", dependencies: ["SkillsKit", "Api"]),
     // `*.web.bloom` are the web's variants of the same names (the menu's header, foot and "Get the app", the home's title, the menu button):
     // Bloom picks them for the DOM, and the Android build leaves them out (`nativeExclude`) as it does the stub of `Session`.
-    .module("Shell", dependencies: ["GemiesApp", "ShellKit", "Api", "CatalogKit", "Session", "Settings"], nativeExclude: ["DrawerChrome.web.bloom", "HomeTitle.web.bloom", "MenuButton.web.bloom", "PreviewBandRule.web.bloom"]),
+    .module("Shell", dependencies: ["GemiesApp", "ShellKit", "Api", "CatalogKit", "Session", "Settings"], nativeExclude: ["DrawerChrome.web.bloom", "HomeTitle.web.bloom", "MenuButton.web.bloom", "PreviewBandRule.web.bloom", "DrawerCreateMenu.web.bloom"]),
     .tests("ShellTests", dependencies: ["ShellKit"]),
     .module("Catalog", dependencies: ["PreviewSession", "Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),

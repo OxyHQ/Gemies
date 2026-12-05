@@ -102,9 +102,7 @@ public struct ChatScreen: View {
   }
 
   /// A reaction: on the message at once, and on the account's if there is a conversation to put it in (the preview has none: it stays on the screen).
-  func react(_ messageId: String, _ emoji: String) {
-    reactTo(store, messageId, emoji)
-  }
+  func react(_ messageId: String, _ emoji: String) { reactTo(store, messageId, emoji) }
 
   func retry() {
     let gemie = agent

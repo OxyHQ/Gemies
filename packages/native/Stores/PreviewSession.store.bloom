@@ -54,3 +54,10 @@ public func previewEmailAlerts() -> ApiEmailAlerts { ApiEmailAlerts(alia: ApiEma
 public func previewDevices() -> [ApiDevice] { [] }
 public func previewConnectorPage(_ query: String, _ category: String?) -> ApiConnectorPage { ApiConnectorPage(servers: [], total: 0, nextOffset: none, categories: none) }
 public func previewConnections() -> [ApiConnection] { [] }
+public struct PreviewChat {
+  public let title: String
+  public let time: String
+  public let pinned: Bool
+}
+public func previewGroupLast() -> String { "" }
+public func previewChats() -> [PreviewChat] { [] }

@@ -1,0 +1,26 @@
+import ChatKit
+import ChatRows
+import GemieThread
+
+/// The web's actions beside a bubble (shown when the pointer is over it): the "more" menu, with the quick reactions, Reply, Copy and Select.
+struct ChatRowActions: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+
+  var body: some View {
+    Menu(ThreadActionsButton(label: words.more)) {
+      Submenu(words.quick) {
+        Item("👍").onPress { handlers.onReact(row, "👍") }
+        Item("❤️").onPress { handlers.onReact(row, "❤️") }
+        Item("😂").onPress { handlers.onReact(row, "😂") }
+        Item("😮").onPress { handlers.onReact(row, "😮") }
+        Item("😢").onPress { handlers.onReact(row, "😢") }
+        Item("🙏").onPress { handlers.onReact(row, "🙏") }
+      }
+      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
+      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
+    }
+  }
+}

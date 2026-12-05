@@ -20,7 +20,9 @@ public final class SidebarState {
     }
   }
 
-  public var selecting: Bool { !chosen.isEmpty }
+  public var selecting: Bool {
+    !chosen.isEmpty
+  }
 
   public func choose(_ key: String) { if !chosen.contains(key) { chosen = chosen + [key] } }
 

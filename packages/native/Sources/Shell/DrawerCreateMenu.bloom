@@ -1,0 +1,28 @@
+import ShellKit
+
+/// The "+" of the menu and its create menu: on the phone each item has its hint and the menu a width that holds it (`Item.subtitle`, which the DOM does not
+/// draw yet: `DrawerCreateMenu.web.bloom` has the items without it).
+public struct DrawerCreateMenu: View {
+  public let text: ShellText
+  public let onNewChat: () -> Void
+  public let onWeb: () -> Void
+
+  public var body: some View {
+    Menu(
+      Button(Icon(.add))
+        .style(.solid)
+        .tint(.vivid)
+        .shape(.pill)
+        .size(.lg)
+        .label(text.createLabel)
+        .frame(width: .full),
+    ) {
+      Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
+      Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
+      Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
+      Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
+    }
+    .menuWidth(340.0)
+    .grow()
+  }
+}

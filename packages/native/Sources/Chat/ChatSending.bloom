@@ -167,9 +167,9 @@ public func reactTo(_ store: ChatStore, _ messageId: String, _ emoji: String) {
   guard let conversation = store.conversationId else { return }
   Task {
     do {
-      try await Session.shared.api().reactToMessage(conversation, messageId, emoji: emoji, active: active, mutation: newUUID())
-    } catch {
-      let _ = store.toggleReaction(messageId, emoji)
-    }
+      try await Session.shared
+        .api()
+        .reactToMessage(conversation, messageId, emoji: emoji, active: active, mutation: newUUID())
+    } catch { let _ = store.toggleReaction(messageId, emoji) }
   }
 }

@@ -113,7 +113,9 @@ struct DrawerAvatar: View {
     if let gemie = agent {
       GemieMark(agent: gemie, size: DRAWER_AVATAR)
     } else if name == "Alia" {
-      AgentAvatar({ preset: "blue_beret" }).label(name).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
+      AgentAvatar({ preset: "blue_beret" })
+      .label(name)
+      .frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
     } else {
       Avatar("", { name: name }).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR).corner(.full)
     }
@@ -137,7 +139,9 @@ struct DrawerGroupMark: View {
 
 /// A row of the "Chats" section's own glyph: a group chat's people.
 struct DrawerChatGlyph: View {
-  var body: some View { Icon(.group).foregroundStyle(.muted) }
+  var body: some View {
+    Icon(.group).foregroundStyle(.muted)
+  }
 }
 
 /// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and the
@@ -163,7 +167,14 @@ struct DrawerSelectionBar: View {
       .label(text.cancelSelection)
       .onPress { onCancel() }
       Text(title).font(.headline).weight(.semibold).lines(1).grow()
-      Menu(Button(Icon(.more)).shape(.circle).style(.subtle).tint(.neutral).size(.sm).label(text.selectionOptions)) {
+      Menu(
+        Button(Icon(.more))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .size(.sm)
+          .label(text.selectionOptions),
+      ) {
         if canPin {
           Item(pin ? text.pinSelected : text.unpinSelected).icon(.pushpin).onPress { onPin() }
         }
@@ -189,7 +200,10 @@ struct DrawerPinnedGrid: View {
   let onOpen: (String) -> Void
 
   var body: some View {
-    SidebarPinnedGrid(title: text.pinned, tiles: { DrawerPinnedRows(agents: agents, activeId: activeId, onOpen: onOpen) })
+    SidebarPinnedGrid(
+      title: text.pinned,
+      tiles: { DrawerPinnedRows(agents: agents, activeId: activeId, onOpen: onOpen) },
+    )
   }
 }
 
@@ -281,7 +295,9 @@ struct DrawerPanel: View {
   /// The pinned gemies the person has, in their order.
   func pinnedAgents() -> [ApiAgent] {
     var out: [ApiAgent] = []
-    for id in pinnedIds() { for agent in catalogue.mine { if agent.id == id { out.append(agent) } } }
+    for id in pinnedIds() {
+      for agent in catalogue.mine { if agent.id == id { out.append(agent) } }
+    }
     return out
   }
 
@@ -294,10 +310,15 @@ struct DrawerPanel: View {
   func chosenLabels() -> [String] {
     var out: [String] = []
     for key in sidebar.chosen {
-      if key == "alia" { out.append("Alia") }
-      else if key == "group" { out.append(PREVIEW_GROUP_TITLE) }
-      else if key.hasPrefix("chat:") { out.append(String(key.dropFirst(5))) }
-      else { for agent in catalogue.mine { if agent.id == key { out.append(agentName(agent)) } } }
+      if key == "alia" {
+        out.append("Alia")
+      } else if key == "group" {
+        out.append(PREVIEW_GROUP_TITLE)
+      } else if key.hasPrefix("chat:") {
+        out.append(String(key.dropFirst(5)))
+      } else {
+        for agent in catalogue.mine { if agent.id == key { out.append(agentName(agent)) } }
+      }
     }
     return out
   }
@@ -380,7 +401,12 @@ struct DrawerPanel: View {
           if session.signedIn {
             // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
             if !pinnedAgents().isEmpty && !menu.searching {
-              DrawerPinnedGrid(text: text, agents: pinnedAgents(), activeId: menu.gemie, onOpen: { id in go(Route.gemie(id: id)) })
+              DrawerPinnedGrid(
+                text: text,
+                agents: pinnedAgents(),
+                activeId: menu.gemie,
+                onOpen: { id in go(Route.gemie(id: id)) },
+              )
             }
             SidebarSectionTitle(title: text.yourGemies)
             if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
@@ -497,22 +523,7 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      Menu(
-        Button(Icon(.add))
-          .style(.solid)
-          .tint(.vivid)
-          .shape(.pill)
-          .size(.lg)
-          .label(text.createLabel)
-          .frame(width: .full),
-      ) {
-        Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
-        Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
-        Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
-        Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
-      }
-      .menuWidth(340.0)
-      .grow()
+      DrawerCreateMenu(text: text, onNewChat: onNewChat, onWeb: onWeb).grow()
     }
   }
 }

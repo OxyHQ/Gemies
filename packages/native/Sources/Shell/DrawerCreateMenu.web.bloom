@@ -1,0 +1,26 @@
+import ShellKit
+
+/// The web's create menu: the same items with no hint under them.
+public struct DrawerCreateMenu: View {
+  public let text: ShellText
+  public let onNewChat: () -> Void
+  public let onWeb: () -> Void
+
+  public var body: some View {
+    Menu(
+      Button(Icon(.add))
+        .style(.solid)
+        .tint(.vivid)
+        .shape(.pill)
+        .size(.lg)
+        .label(text.createLabel)
+        .frame(width: .full),
+    ) {
+      Item(text.createChat).icon(.sparkling).onPress { onNewChat() }
+      Item(text.createGemie).icon(.user).onPress { onWeb() }
+      Item(text.createGroup).icon(.group).onPress { onWeb() }
+      Item(text.createTeam).icon(.folder).onPress { onWeb() }
+    }
+    .grow()
+  }
+}

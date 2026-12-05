@@ -185,7 +185,9 @@ struct ChatBubble: View {
           followsAuthor: named,
           maxBubbleWidth: CHAT_BUBBLE_MAX,
           selecting: handlers.selecting,
-          touch: true,
+          // The three dots are gone on a phone (the owner's decision: every action is the long press, whose menu is the whole one); a pointer that
+          // hovers still reveals the actions' group (`ThreadActions.web.bloom`).
+          touch: false,
           highlighted: false,
           quoteSender: row.quoteSender,
           quotePreview: row.quotePreview,
@@ -198,6 +200,15 @@ struct ChatBubble: View {
           onPressQuote: {},
           onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
         ),
+        Submenu(words.quick) {
+          Item("👍").onPress { handlers.onReact(row, "👍") }
+          Item("❤️").onPress { handlers.onReact(row, "❤️") }
+          Item("😂").onPress { handlers.onReact(row, "😂") }
+          Item("😮").onPress { handlers.onReact(row, "😮") }
+          Item("😢").onPress { handlers.onReact(row, "😢") }
+          Item("🙏").onPress { handlers.onReact(row, "🙏") }
+        },
+        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
         Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
         Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
       )
@@ -232,29 +243,6 @@ struct ChatBubbleWords: View {
         Markdown(row.text)
       }
       for card in row.media { ChatMediaCard(media: card, mine: mine) }
-    }
-  }
-}
-
-/// The "more" beside a bubble (the touch screen's one button of `ChatBubble.tsx`): Bloom's `Menu` with Reply, Copy and Select.
-struct ChatRowActions: View {
-  let row: ChatRow
-  let handlers: ChatHandlers
-  let words: ChatActionWords
-
-  var body: some View {
-    Menu(ThreadActionsButton(label: words.more)) {
-      Submenu(words.quick) {
-        Item("👍").onPress { handlers.onReact(row, "👍") }
-        Item("❤️").onPress { handlers.onReact(row, "❤️") }
-        Item("😂").onPress { handlers.onReact(row, "😂") }
-        Item("😮").onPress { handlers.onReact(row, "😮") }
-        Item("😢").onPress { handlers.onReact(row, "😢") }
-        Item("🙏").onPress { handlers.onReact(row, "🙏") }
-      }
-      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
-      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
-      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
     }
   }
 }
@@ -345,7 +333,7 @@ public struct ChatThread: View {
         if let target = replyTo(row, author: author(row, words)) { onReply?.(target) }
       },
       onCopy: { row in copy(row.text) },
-      onReact: { row, emoji in onReact?(row.messageId, emoji) },
+      onReact: { row, emoji in onReact?.(row.messageId, emoji) },
     )
     VirtualList(
       lines,
