@@ -34,6 +34,10 @@ public struct ShellText {
   public let clearSelection: String
   public let cancelSelection: String
   public let selectionOptions: String
+  public let createChatHint: String
+  public let createGemieHint: String
+  public let createGroupHint: String
+  public let createTeamHint: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -73,5 +77,9 @@ public func shellText(_ locale: String) -> ShellText {
     clearSelection: String(localized: "shell.menu.clearSelection", locale: locale),
     cancelSelection: String(localized: "shell.menu.cancelSelection", locale: locale),
     selectionOptions: String(localized: "shell.menu.selectionOptions", locale: locale),
+    createChatHint: String(localized: "shell.menu.create.chatHint", locale: locale),
+    createGemieHint: String(localized: "shell.menu.create.gemieHint", locale: locale),
+    createGroupHint: String(localized: "shell.menu.create.groupHint", locale: locale),
+    createTeamHint: String(localized: "shell.menu.create.teamHint", locale: locale),
   )
 }

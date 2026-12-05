@@ -497,11 +497,12 @@ struct DrawerActions: View {
           .label(text.createLabel)
           .frame(width: .full),
       ) {
-        Item(text.createChat).icon(.sparkling).onPress { onNewChat() }
-        Item(text.createGemie).icon(.user).onPress { onWeb() }
-        Item(text.createGroup).icon(.group).onPress { onWeb() }
-        Item(text.createTeam).icon(.folder).onPress { onWeb() }
+        Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
+        Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
+        Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
+        Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
       }
+      .menuWidth(340.0)
       .grow()
     }
   }

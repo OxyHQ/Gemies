@@ -506,5 +506,9 @@
   "shell.menu.clearSelection": "Clear selection",
   "shell.menu.cancelSelection": "Cancel selection",
   "shell.menu.selectionOptions": "Selection options",
+  "shell.menu.create.chatHint": "Talk to Alia",
+  "shell.menu.create.gemieHint": "Customize a new teammate",
+  "shell.menu.create.groupHint": "Bring your Gemies into one chat",
+  "shell.menu.create.teamHint": "A folder where your Gemies work together",
   "shell.menu.chats": "Chats"
 }
