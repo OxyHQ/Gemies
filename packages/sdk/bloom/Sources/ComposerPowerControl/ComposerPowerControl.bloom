@@ -44,7 +44,8 @@ public struct ComposerPowerControl: View {
         Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
       }
     )
-    .style(.plain).tint(.neutral).shape(.pill).size(.lg)
+    // No `.size`: the control takes the composer's (the scale's `md`, 36), as the add, microphone and send buttons beside it do.
+    .style(.plain).tint(.neutral).shape(.pill)
     .label(label)
     .onPress { press() }
   }

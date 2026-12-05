@@ -35,7 +35,7 @@ function observeViewport2(onChange) {
 class Viewport extends Observable {
   regular = viewportRegular2();
 }
-var Viewport$$shared = Viewport$$start();
+var Viewport$$shared = Viewport$$launch();
 function Viewport$$init() {
   const self = new Viewport;
   return self;
@@ -43,26 +43,27 @@ function Viewport$$init() {
 function Viewport$update(self) {
   self.$set("regular", viewportRegular2());
 }
-function Viewport$$start() {
+function Viewport$$launch() {
   const window = Viewport$$init();
   observeViewport2(() => Viewport$update(window));
   return window;
 }
 
 // Sources/ComposerPowerControl/ComposerPowerControl.bloom
+var $fn0 = () => {};
 function ComposerPowerControl(props) {
   const [choosing, setChoosing] = $signal(false);
   const [pending, setPending] = $signal(0);
   const viewport = Viewport$$shared;
-  const chip = (name, label) => {
-    return m$label(m$size(m$shape(m$tint(m$style(Button(m$spacing(m$align(HStack(m$shrink(m$lines(m$foreground(m$weight(m$font(Text(name), "body-2"), "medium"), "foreground"), 1), "normal"), m$accessibilityHidden(m$background(m$frame(HStack(), { width: "1", height: "14" }), "border"), true), m$accessibilityHidden(m$foreground(m$size(Icon(RiArrowDownSLine), "14"), "muted"), true)), "center"), "xs")), "plain"), "neutral"), "pill"), "lg"), label);
+  const chip = (name, label, press) => {
+    return m$onPress(m$label(m$shape(m$tint(m$style(Button(m$spacing(m$align(HStack(m$shrink(m$lines(m$foreground(m$weight(m$font(Text(name), "body-2"), "medium"), "foreground"), 1), "normal"), m$accessibilityHidden(m$background(m$frame(HStack(), { width: "1", height: "14" }), "border"), true), m$accessibilityHidden(m$foreground(m$size(Icon(RiArrowDownSLine), "14"), "muted"), true)), "center"), "xs")), "plain"), "neutral"), "pill"), label), () => press());
   };
   const viewport$observed = $observed(() => viewport, ["regular"]);
   const $view = $r(() => {
     viewport$observed();
     return $switch(() => !(props.labels.length === 0) ? 0 : 1, [() => {
       const current = $derive(() => Math.min(Math.max(props.selected, 0), props.labels.length - 1));
-      return m$spacing(m$align(VStack($switch(() => viewport$observed().regular ? 0 : 1, [() => Menu($r(() => chip(props.labels[current()], `${props.title} ${props.labels[current()]}`)), $each(() => Array.from({ length: props.labels.length }, ($_, i) => i), (index, $index) => m$onPress(m$checked(Item($r(() => props.labels[index()])), $r(() => index() === current())), () => props.onSelect(index())))), () => [$r(() => m$onPress(chip(props.labels[current()], `${props.title} ${props.labels[current()]}`), () => {
+      return m$spacing(m$align(VStack($switch(() => viewport$observed().regular ? 0 : 1, [() => Menu($r(() => chip(props.labels[current()], `${props.title} ${props.labels[current()]}`, $fn0)), $each(() => Array.from({ length: props.labels.length }, ($_, i) => i), (index, $index) => m$onPress(m$checked(Item($r(() => props.labels[index()])), $r(() => index() === current())), () => props.onSelect(index())))), () => [$r(() => chip(props.labels[current()], `${props.title} ${props.labels[current()]}`, () => {
         setPending(current());
         setChoosing(true);
       })), KeyboardOverlay([choosing, setChoosing], PowerSelector([pending, setPending], $r(() => props.labels), $r(() => props.title), () => {
