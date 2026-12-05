@@ -23,7 +23,10 @@ set -- $bounds; $ADB shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); slee
 dump | grep -q 'class="android.widget.SeekBar"' || { echo "FAIL: the slider did not open" >&2; exit 1; }
 echo "slider: open"
 # the knob starts at the first stop, in the panel's row; drag it to the third
-$ADB shell input swipe $((W * 16 / 100)) $((H * 59 / 100)) $((W * 57 / 100)) $((H * 59 / 100)) 600; sleep 2
+# the saved level survives runs: from the first stop (Auto) go to the third, from any other go back to the first
+stop=57; case "$before" in *Auto*) stop=57 ;; *) stop=16 ;; esac
+start=16; case "$before" in *Auto*) start=16 ;; *Medium*) start=30 ;; *XHigh*) start=72 ;; *) start=44 ;; esac
+$ADB shell input swipe $((W * start / 100)) $((H * 59 / 100)) $((W * stop / 100)) $((H * 59 / 100)) 600; sleep 2
 after=$(dump | grep -o 'content-desc="Power [A-Za-z ]*"' | head -1 || true)
 echo "chip after: ${after:-none}"
 [ -n "$after" ] && [ "$after" != "$before" ] || { echo "FAIL: the level did not change" >&2; exit 1; }
