@@ -1,11 +1,14 @@
 import Bloom
 
 /// The conversation owns its saved mode. Sliding only previews a choice until release.
+/// `compact` is the control as the folded composer pill draws it, in the pill's `compactModeControl` slot: only the sparkle, which
+/// opens the same selector (the web's pill shows "+ ✦ Ask me" folded and "High ⌄" once expanded).
 public struct ComposerPowerControl: View {
   let labels: [String]
   let selected: Int
   let title: String
   let onSelect: (Int) -> Void
+  var compact: Bool = false
   @State private var choosing = false
   @State private var pending = 0
 
@@ -13,16 +16,23 @@ public struct ComposerPowerControl: View {
     if !labels.isEmpty {
       let current = min(max(selected, 0), labels.count - 1)
       VStack(alignment: .leading, spacing: .none) {
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            Text(labels[current]).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
-            HStack {}.frame(width: "1", height: "14").background(.border).accessibilityHidden(true)
-            Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
-          }
-        )
-        .style(.plain).tint(.neutral).shape(.pill).size(.lg)
-        .label("\(title) \(labels[current])")
-        .onPress { pending = current; choosing = true }
+        if compact {
+          Button(Icon(.sparkling).size(.sm).foreground(.muted))
+          .style(.plain).tint(.neutral).shape(.circle).size(.lg)
+          .label("\(title) \(labels[current])")
+          .onPress { pending = current; choosing = true }
+        } else {
+          Button(
+            HStack(alignment: .center, spacing: .xs) {
+              Text(labels[current]).font(.body2).weight(.medium).foreground(.foreground).lines(1).shrink(.normal)
+              HStack {}.frame(width: "1", height: "14").background(.border).accessibilityHidden(true)
+              Icon(.arrowDownS).size("14").foreground(.muted).accessibilityHidden(true)
+            }
+          )
+          .style(.plain).tint(.neutral).shape(.pill).size(.lg)
+          .label("\(title) \(labels[current])")
+          .onPress { pending = current; choosing = true }
+        }
         KeyboardOverlay($choosing) {
           PowerSelector($pending, labels, title, {
             choosing = false

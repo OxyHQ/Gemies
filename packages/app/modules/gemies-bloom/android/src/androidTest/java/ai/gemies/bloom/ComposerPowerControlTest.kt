@@ -162,4 +162,28 @@ class ComposerPowerControlTest {
         ui.onNodeWithContentDescription("Thinking Auto").assertDoesNotExist()
         ui.onNodeWithContentDescription("Thinking High").assertExists()
     }
+
+    @Test fun theCompactControlOfTheFoldedPillOpensTheSameSelectorAndCommitsTheSameWay() {
+        val cursor = mutableIntStateOf(0)
+        val automation = instrumentation.uiAutomation
+        ui.setContent {
+            ComposerPowerControl__island(model(cursor.intValue).replace("}", ",\"compact\":true}")) { name, payload ->
+                events.add(name to payload)
+                cursor.intValue = payload.toInt()
+            }
+        }
+        // Folded, the control is its sparkle alone: the same name as the full control, so the same button to find.
+        ui.onNodeWithContentDescription("Thinking Auto").assertExists()
+        ui.onNodeWithContentDescription("Thinking Auto").performClick()
+        ui.waitUntil(5_000) { slider(automation.rootInActiveWindow) != null }
+        val track = requireNotNull(slider(automation.rootInActiveWindow))
+        assertEquals(5f, track.rangeInfo.max, 0f)
+        val value = Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 3f) }
+        assertTrue(track.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, value))
+        ui.waitUntil(5_000) { slider(automation.rootInActiveWindow)?.stateDescription == "Extra High" }
+        assertTrue(requireNotNull(slider(automation.rootInActiveWindow)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        ui.waitUntil(5_000) { events.isNotEmpty() }
+        ui.runOnIdle { assertEquals(listOf("onSelect" to "3"), events) }
+        ui.onNodeWithContentDescription("Thinking Extra High").assertExists()
+    }
 }
