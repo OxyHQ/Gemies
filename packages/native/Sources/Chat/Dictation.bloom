@@ -1,0 +1,178 @@
+// The composer's dictation (the SDK's `useDictation`, `lib/dictation.ts`): the microphone's button records with Bloom's `AudioRecorder`
+// (its level drawn in the pill's wave), the square stops it, the clip goes to `POST /v1/audio/transcriptions` (`transcribeClip`) and
+// the text comes back to the draft once, never partial. A failure is typed (`transcription-unavailable`, `-limited`, `-rejected`,
+// `-failed`, `too-long`, `not-authenticated`), says what happened, and keeps the clip for a retry. At five minutes the recording stops
+// by itself and is transcribed. Nothing is recognised on the device.
+
+import Api
+import ChatKit
+import PreviewSession
+import Session
+
+/// One composer's dictation: what it is doing, the voice's levels, and the last failure with the clip kept for a retry.
+@Observable
+final class Dictation {
+  /// `idle`, `recording` or `transcribing`.
+  var phase: String = "idle"
+  /// The voice's levels, newest last (`pushLevel`).
+  var levels: [Double] = []
+  /// The voice code of the last failure, none when it went well.
+  var failure: String? = none
+  /// The microphone is blocked: only the system's settings can allow it.
+  var blocked: Bool = false
+  /// The clip a failed transcription leaves, for one retry.
+  var kept: RecordedAudio? = none
+  var recorder: AudioRecorder? = none
+  var limit: Task<Unit>? = none
+
+  func hear(_ level: Double) { levels = pushLevel(levels, level) }
+
+  func clear() {
+    phase = "idle"
+    levels = []
+    failure = none
+    blocked = false
+    kept = none
+    limit?.cancel()
+    limit = none
+    recorder = none
+  }
+}
+
+/// Starts recording: the permission when it can still be asked, then the microphone. `onLimit` runs at five minutes.
+func startDictation(_ d: Dictation, onLimit: () -> Void) async {
+  if d.phase != "idle" { return }
+  d.clear()
+  let recorder = AudioRecorder(onLevel: { level in d.hear(level) }, maxDuration: 300)
+  let started = await recorder.start()
+  if started == .started {
+    d.recorder = recorder
+    d.phase = "recording"
+    d.limit = Task.run { _ in
+      try? await sleep(for: .seconds(300))
+      onLimit()
+    }
+  } else if started == .blocked {
+    d.blocked = true
+    d.failure = "mic-blocked"
+  } else if started == .denied {
+    d.failure = "mic-denied"
+  } else {
+    d.failure = "mic-unavailable"
+  }
+}
+
+/// Throws the recording away.
+func cancelDictation(_ d: Dictation) {
+  d.recorder?.cancel()
+  d.clear()
+}
+
+/// Stops the recording and transcribes it: `onText` hears the words once. True when there were words.
+func finishDictation(_ d: Dictation, locale: String, onText: (String) -> Void) async -> Bool {
+  guard d.phase == "recording", let recorder = d.recorder else { return false }
+  d.limit?.cancel()
+  d.limit = none
+  d.phase = "transcribing"
+  d.levels = []
+  guard let clip = await recorder.stop() else {
+    d.recorder = none
+    d.phase = "idle"
+    d.failure = "transcription-failed"
+    return false
+  }
+  d.recorder = none
+  return await transcribeDictation(d, clip, locale: locale, onText: onText)
+}
+
+/// The retry of a clip a failure kept.
+func retryDictation(_ d: Dictation, locale: String, onText: (String) -> Void) async -> Bool {
+  guard d.phase == "idle", let clip = d.kept else { return false }
+  d.failure = none
+  return await transcribeDictation(d, clip, locale: locale, onText: onText)
+}
+
+func transcribeDictation(
+  _ d: Dictation,
+  _ clip: RecordedAudio,
+  locale: String,
+  onText: (String) -> Void,
+) async -> Bool {
+  d.phase = "transcribing"
+  do {
+    let text = try await transcribeRecording(clip, locale: locale)
+    d.kept = none
+    d.phase = "idle"
+    if text.trimmed().isEmpty { return false }
+    onText(text)
+    return true
+  } catch let failed as TranscriptionFailure {
+    d.kept = clip
+    d.failure = failed.code
+    d.phase = "idle"
+    return false
+  } catch {
+    d.kept = clip
+    d.failure = "transcription-failed"
+    d.phase = "idle"
+    return false
+  }
+}
+
+/// The clip to the route with the person's bearer (one new bearer after a 401). With the preview on nothing leaves the device: the
+/// upload fails as `transcription-unavailable`, said as it is, not a made-up text.
+func transcribeRecording(_ clip: RecordedAudio, locale: String) async throws -> String {
+  if PreviewState.shared.active {
+    throw TranscriptionFailure(code: "transcription-unavailable", status: 0)
+  }
+  let session = Session.shared
+  var refreshed = false
+  var answer: String? = none
+  while answer == none {
+    guard let bearer = await session.authorization() else {
+      throw TranscriptionFailure(code: "not-authenticated", status: 0)
+    }
+    do {
+      let result = try await transcribeClip(
+        file: clip.url,
+        name: clip.name,
+        mimeType: clip.mimeType,
+        language: locale,
+        durationMs: clip.durationMs,
+        authorization: bearer,
+      )
+      answer = result.text
+    } catch let failed as TranscriptionFailure {
+      if failed.status == 401 && !refreshed {
+        refreshed = true
+        if await session.refresh() { continue }
+      }
+      throw failed
+    }
+  }
+  return answer ?? ""
+}
+
+/// What a failure says, in the reader's language (the SDK's `VOICE_ERROR_MESSAGES`).
+func dictationNotice(_ code: String, _ locale: String) -> String {
+  switch code {
+  case "mic-denied":
+    return String(localized: "voice.error.mic-denied", locale: locale)
+  case "mic-blocked":
+    return String(localized: "voice.error.mic-blocked", locale: locale)
+  case "mic-unavailable":
+    return String(localized: "voice.error.mic-unavailable", locale: locale)
+  case "not-authenticated":
+    return String(localized: "voice.error.not-authenticated", locale: locale)
+  case "transcription-unavailable":
+    return String(localized: "voice.error.transcription-unavailable", locale: locale)
+  case "transcription-limited":
+    return String(localized: "voice.error.transcription-limited", locale: locale)
+  case "transcription-rejected":
+    return String(localized: "voice.error.transcription-rejected", locale: locale)
+  case "too-long":
+    return String(localized: "voice.error.too-long", locale: locale)
+  default:
+    return String(localized: "voice.error.transcription-failed", locale: locale)
+  }
+}

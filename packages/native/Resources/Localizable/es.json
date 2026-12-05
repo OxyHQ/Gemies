@@ -455,5 +455,17 @@
   "hint.compareImages": "Compara las imágenes",
   "hint.compareFiles": "Compara los archivos",
   "hint.extractText": "Extrae el texto",
-  "voice.microphone": "El dictado necesita el permiso del micrófono."
+  "voice.microphone": "El dictado necesita el permiso del micrófono.",
+  "voice.error.mic-denied": "El dictado necesita el permiso del micrófono.",
+  "voice.error.mic-blocked": "El micrófono está bloqueado: permítelo en los ajustes del sistema.",
+  "voice.error.mic-unavailable": "No se pudo usar el micrófono. Revisa tus entradas de audio.",
+  "voice.error.not-authenticated": "Inicia sesión para usar el dictado.",
+  "voice.error.transcription-unavailable": "El dictado no está disponible ahora mismo.",
+  "voice.error.transcription-limited": "El dictado ha llegado a su límite por ahora. Inténtalo más tarde.",
+  "voice.error.transcription-rejected": "No se pudo transcribir esa grabación.",
+  "voice.error.transcription-failed": "El dictado falló. Inténtalo de nuevo.",
+  "voice.error.too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo.",
+  "voice.transcribing": "Transcribiendo…",
+  "voice.retry": "Reintentar",
+  "voice.openSettings": "Abrir ajustes"
 }

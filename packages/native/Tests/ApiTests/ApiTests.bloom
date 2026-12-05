@@ -220,3 +220,34 @@ test("a turn with pictures sends the text and then one image_url part for each, 
   )
   #expect(plain["messages"]?[0]?["content"]?.string == "Hi")
 }
+
+test("a refused transcription is said with the app's voice codes, by the route's code first and the status after") {
+  #expect(
+    transcriptionCode(status: 503, body: "{\"error\":{\"code\":\"TRANSCRIPTION_UNAVAILABLE\"}}") ==
+      "transcription-unavailable",
+  )
+  #expect(
+    transcriptionCode(status: 429, body: "{\"error\":{\"code\":\"TRANSCRIPTION_LIMITED\"}}") ==
+      "transcription-limited",
+  )
+  #expect(
+    transcriptionCode(status: 400, body: "{\"error\":{\"code\":\"INVALID_REQUEST\"}}") ==
+      "transcription-rejected",
+  )
+  #expect(
+    transcriptionCode(status: 413, body: "{\"error\":{\"code\":\"CLIP_TOO_LONG\"}}") == "too-long",
+  )
+  #expect(transcriptionCode(status: 401, body: "") == "not-authenticated")
+  #expect(transcriptionCode(status: 413, body: "") == "too-long")
+  #expect(transcriptionCode(status: 500, body: "not json") == "transcription-failed")
+}
+
+test("the route's answer is its text, and nothing without one") {
+  let found = readTranscription(
+    "{\"text\":\"hello there\",\"language\":\"en\",\"model\":\"kaana-stt\"}",
+  )
+  #expect(found?.text == "hello there")
+  #expect(found?.language == "en")
+  #expect(readTranscription("{\"language\":\"en\"}") == none)
+  #expect(readTranscription("oops") == none)
+}

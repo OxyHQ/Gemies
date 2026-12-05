@@ -1,0 +1,93 @@
+// Dictation's network half (`POST /v1/audio/transcriptions`, ADR 0017 §7; the SDK's `lib/dictation.ts`): a recorded clip
+// as `multipart/form-data` (`file`, the spoken `language`, the clip's `durationMs`), answered with `{ text }`. Batch, not
+// streaming: the text arrives once the person stops. Free on every plan, five minutes per clip at most. Nothing is
+// recognised on the device.
+
+/// Why a transcription did not come: the voice error code the app says it with (`transcription-unavailable`,
+/// `-limited`, `-rejected`, `-failed`, `too-long`, `not-authenticated`) and the HTTP status (0: no answer came).
+public struct TranscriptionFailure: Error, Equatable {
+  public let code: String
+  public let status: Int
+}
+
+/// What the route answered: the words, and the language and model when it says them.
+public struct Transcription: Equatable {
+  public let text: String
+  public let language: String?
+  public let model: String?
+}
+
+/// The code of a refused transcription: the route's `{error: {code}}` as the app's voice code, else what the status says (the SDK's
+/// `dictationFailureCode`). `INVALID_REQUEST` is a rejected recording; the unknown ones are a failed transcription.
+public func transcriptionCode(status: Int, body: String) -> String {
+  if let parsed = try? JSON.parse(body) {
+    if let code = parsed["error"]?["code"]?.string {
+      switch code {
+      case "TRANSCRIPTION_UNAVAILABLE":
+        return "transcription-unavailable"
+      case "TRANSCRIPTION_LIMITED":
+        return "transcription-limited"
+      case "TRANSCRIPTION_REJECTED", "INVALID_REQUEST":
+        return "transcription-rejected"
+      case "CLIP_TOO_LONG":
+        return "too-long"
+      case "NOT_AUTHENTICATED", "CREDENTIAL_NOT_SUPPORTED":
+        return "not-authenticated"
+      default:
+        break
+      }
+    }
+  }
+  if status == 401 { return "not-authenticated" }
+  if status == 413 { return "too-long" }
+  return "transcription-failed"
+}
+
+/// The words of a route's answer, or none when it holds no `text`.
+public func readTranscription(_ body: String) -> Transcription? {
+  guard let parsed = try? JSON.parse(body), let text = parsed["text"]?.string else { return none }
+  return Transcription(
+    text: text,
+    language: parsed["language"]?.string,
+    model: parsed["model"]?.string,
+  )
+}
+
+/// Sends one clip with the person's bearer. `onProgress` hears the share sent (0 to 1); cancelling `cancellation` stops the upload.
+/// Throws a `TranscriptionFailure`, whose status 401 the caller answers once with a new bearer.
+public func transcribeClip(
+  file: URL,
+  name: String,
+  mimeType: String,
+  language: String,
+  durationMs: Int,
+  authorization: String,
+  cancellation: TaskSignal? = none,
+  onProgress: ((Double) -> Void)? = none,
+) async throws -> Transcription {
+  let client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+    .adding(header: "authorization", value: authorization)
+    .timeout(.seconds(120))
+  do {
+    let response = try await client.upload(
+      .post,
+      "v1/audio/transcriptions",
+      file: file,
+      name: name,
+      field: "file",
+      mimeType: mimeType,
+      fields: ["language": language, "durationMs": "\(durationMs)"],
+      cancellation: cancellation,
+      onProgress: onProgress,
+    )
+    guard let found = readTranscription(response.text) else {
+      throw TranscriptionFailure(code: "transcription-failed", status: 200)
+    }
+    return found
+  } catch let failed as HTTPError {
+    throw TranscriptionFailure(
+      code: transcriptionCode(status: failed.status, body: failed.body),
+      status: failed.status,
+    )
+  }
+}

@@ -481,6 +481,9 @@ struct VoiceWords {
   let voice: String
   let dictate: String
   let soon: String
+  let transcribing: String
+  let retry: String
+  let openSettings: String
 }
 
 func voiceWords(_ locale: String) -> VoiceWords {
@@ -489,6 +492,9 @@ func voiceWords(_ locale: String) -> VoiceWords {
     voice: String(localized: "voice.start", locale: locale),
     dictate: String(localized: "voice.dictate", locale: locale),
     soon: String(localized: "voice.soon", locale: locale),
+    transcribing: String(localized: "voice.transcribing", locale: locale),
+    retry: String(localized: "voice.retry", locale: locale),
+    openSettings: String(localized: "voice.openSettings", locale: locale),
   )
 }
 

@@ -34,25 +34,77 @@ public struct GemieComposer: View {
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
   @State private var cameraOpen: Bool = false
+  /// The microphone's recording and transcription.
+  @State private var dictation: Dictation = Dictation()
   private let draftFiles = ChatDraft.shared
   private let prefs = Preferences.shared
 
-  /// The microphone: asks for the permission and says what is missing. There is no recorder in Bloom's standard library yet (no level of the
-  /// voice to draw, no audio to transcribe), so the recording state of the pill is never entered and no level is made up.
+  /// The microphone: `AudioRecorder` records (its level is the pill's wave), the square stops and transcribes, the text joins the draft.
   func dictate() {
     Task {
-      let words = voiceWords(prefs.locale)
-      let answer = await Permissions.request(.microphone)
-      attached = answer == .granted ? words.soon : words.microphone
+      await startDictation(
+        dictation,
+        onLimit: {
+          Task {
+            _ = await finishDictation(
+              dictation,
+              locale: prefs.locale,
+              onText: { text in draft = appendDictation(draft, text) },
+            )
+          }
+        },
+      )
     }
+  }
+
+  /// The square: stop and transcribe; with `send` the message goes once its words are in.
+  func finish(send: Bool) {
+    Task {
+      let words = await finishDictation(
+        dictation,
+        locale: prefs.locale,
+        onText: { text in draft = appendDictation(draft, text) },
+      )
+      if send && words { onSend() }
+    }
+  }
+
+  func retry() {
+    Task {
+      _ = await retryDictation(
+        dictation,
+        locale: prefs.locale,
+        onText: { text in draft = appendDictation(draft, text) },
+      )
+    }
+  }
+
+  /// The line over the composer: what the dictation is doing or why it failed, else what the "+" menu said, else the screen's notice.
+  func line() -> String? {
+    if dictation.phase == "transcribing" { return voiceWords(prefs.locale).transcribing }
+    if let code = dictation.failure { return dictationNotice(code, prefs.locale) }
+    return attached ?? notice
   }
 
   public var body: some View {
     VStack(alignment: .center, spacing: .xs) {
-      if let line = attached ?? notice {
-        Text(line)
-        .font(.sm)
-        .foregroundStyle(.muted)
+      if let said = line() {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(said).font(.sm).foregroundStyle(.muted)
+          if dictation.blocked {
+            Button(voiceWords(prefs.locale).openSettings)
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { Task { await Permissions.openSettings() } }
+          } else if dictation.kept != none && dictation.phase == "idle" {
+            Button(voiceWords(prefs.locale).retry)
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { retry() }
+          }
+        }
         .padding(.horizontal, .md)
         .frame(maxWidth: CHAT_COLUMN)
       }
@@ -84,6 +136,11 @@ public struct GemieComposer: View {
               onSelectSuggestion: { hint, index in draft = hint.prompt },
               onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
+              recording: dictation.phase == "recording",
+              levels: dictation.levels,
+              onCancelRecording: { cancelDictation(dictation) },
+              onStopRecording: { finish(send: false) },
+              onSendRecording: { finish(send: true) },
               emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
             },
           )
@@ -109,6 +166,11 @@ public struct GemieComposer: View {
               onSelectSuggestion: { hint, index in draft = hint.prompt },
               onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
+              recording: dictation.phase == "recording",
+              levels: dictation.levels,
+              onCancelRecording: { cancelDictation(dictation) },
+              onStopRecording: { finish(send: false) },
+              onSendRecording: { finish(send: true) },
             },
           )
         }

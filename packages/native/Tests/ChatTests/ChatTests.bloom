@@ -285,3 +285,19 @@ test("Alia's own chat is the attached composer, a gemie's and a group's the deta
   #expect(composerMode(agentId: none, members: 2) == ComposerMode.detached)
   #expect(composerMode(agentId: "g1", members: 1) == ComposerMode.detached)
 }
+
+test("the wave keeps the newest forty levels, the newest last") {
+  var levels: [Double] = []
+  for i in 0..<45 { levels = pushLevel(levels, Double(i)) }
+  #expect(levels.count == 40)
+  #expect(levels[0] == 5.0)
+  #expect(levels[39] == 44.0)
+  #expect(pushLevel([], 0.5) == [0.5])
+}
+
+test("dictated words join the draft with one space, and nothing for no words") {
+  #expect(appendDictation("", "hello") == "hello")
+  #expect(appendDictation("Dear Ana,", " see you ") == "Dear Ana, see you")
+  #expect(appendDictation("Dear Ana, ", "see you") == "Dear Ana, see you")
+  #expect(appendDictation("Dear Ana,", "   ") == "Dear Ana,")
+}

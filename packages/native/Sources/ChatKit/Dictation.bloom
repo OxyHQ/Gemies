@@ -1,0 +1,29 @@
+// The composer's dictation, the pure half (the SDK's `useDictation`): the tail of the voice's levels the pill draws, and the
+// words each failure is said with. The recorder and the upload are `Chat/Dictation.bloom`.
+//
+//   idle → recording → transcribing → idle (text)
+//                                   ↘ idle with a failure, the clip kept for ONE retry
+
+/// How many levels the wave holds, the newest last (the SDK keeps ~40).
+public let DICTATION_LEVELS = 40
+
+/// The levels with the newest at the end, the oldest dropped past `DICTATION_LEVELS`.
+public func pushLevel(_ levels: [Double], _ level: Double) -> [Double] {
+  var out: [Double] = []
+  let skip = levels.count + 1 - DICTATION_LEVELS
+  var index = 0
+  for value in levels {
+    if index >= skip { out.append(value) }
+    index += 1
+  }
+  out.append(level)
+  return out
+}
+
+/// The dictated words after the draft: a space between them, none when the draft is empty or already ends in one.
+public func appendDictation(_ draft: String, _ text: String) -> String {
+  let words = text.trimmed()
+  if words.isEmpty { return draft }
+  if draft.isEmpty || draft.hasSuffix(" ") || draft.hasSuffix("\n") { return draft + words }
+  return draft + " " + words
+}

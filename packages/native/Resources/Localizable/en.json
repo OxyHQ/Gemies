@@ -455,5 +455,17 @@
   "hint.compareImages": "Compare the images",
   "hint.compareFiles": "Compare the files",
   "hint.extractText": "Extract the text",
-  "voice.microphone": "Dictation needs the microphone permission."
+  "voice.microphone": "Dictation needs the microphone permission.",
+  "voice.error.mic-denied": "Dictation needs the microphone permission.",
+  "voice.error.mic-blocked": "The microphone is blocked: allow it in the system settings.",
+  "voice.error.mic-unavailable": "The microphone could not be used. Check your input devices.",
+  "voice.error.not-authenticated": "Sign in to use dictation.",
+  "voice.error.transcription-unavailable": "Dictation is not available right now.",
+  "voice.error.transcription-limited": "Dictation has reached its limit for now. Try again later.",
+  "voice.error.transcription-rejected": "That recording could not be transcribed.",
+  "voice.error.transcription-failed": "Dictation failed. Try again.",
+  "voice.error.too-long": "That dictation was too long: five minutes at most.",
+  "voice.transcribing": "Transcribing…",
+  "voice.retry": "Try again",
+  "voice.openSettings": "Open settings"
 }
