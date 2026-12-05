@@ -21,7 +21,6 @@ import Shell
 import ShellKit
 
 let CAT_AVATAR = 64.0
-let CAT_AVATAR_LARGE = 88.0
 let CAT_COLUMN = 640.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
@@ -756,7 +755,7 @@ struct DetailAction: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .xs) {
-      Button(DetailActionGlyph(kind: kind))
+      Button(Icon(kind == "chat" ? .chat3 : kind == "call" ? .phone : .pushpin))
       .shape(.circle)
       .style(.glass)
       .tint(.neutral)
@@ -766,20 +765,6 @@ struct DetailAction: View {
       Text(label).font(.caption1).foregroundStyle(.muted).lines(1)
     }
     .frame(width: DETAIL_ACTION_WIDTH)
-  }
-}
-
-struct DetailActionGlyph: View {
-  let kind: String
-
-  var body: some View {
-    if kind == "chat" {
-      Icon(.chat3)
-    } else if kind == "call" {
-      Icon(.phone)
-    } else {
-      Icon(.pushpin)
-    }
   }
 }
 

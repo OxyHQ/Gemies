@@ -48,7 +48,6 @@ public func previewGemieName(_ id: String?) -> String { "Alia" }
 public func previewNotificationPage(_ type: String?) -> ApiNotificationPage { ApiNotificationPage(notifications: [], total: 0, unreadCount: 0) }
 public func previewSubscription() -> ApiSubscription? { none }
 public func previewCredits() -> ApiCredits? { none }
-public func previewReply(_ question: String) -> String { "" }
 public func previewMemory() -> ApiMemory { ApiMemory(settings: none, preferences: none) }
 public func previewEmailAlerts() -> ApiEmailAlerts { ApiEmailAlerts(alia: ApiEmailAlia(enabled: false), agents: none) }
 public func previewDevices() -> [ApiDevice] { [] }

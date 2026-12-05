@@ -146,11 +146,6 @@ public func previewCredits() -> ApiCredits? {
   } catch { return none }
 }
 
-/// What a message sent in the preview is answered with, whatever it said: an example, streamed by the caller.
-public func previewReply(_ question: String) -> String {
-  "This is an example reply: the preview has no network, so nothing you write here goes anywhere.\u{2029}Turn the preview off in Settings to use the real app."
-}
-
 /// A thread of Alia's own (`gemies://c/preview-alia`): a question, a reply with Markdown and code, a reply to it and a short one.
 public func previewAliaMessages() -> [ChatMessage] {
   [

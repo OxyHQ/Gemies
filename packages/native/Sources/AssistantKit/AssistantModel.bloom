@@ -40,9 +40,6 @@ public func responseLanguages() -> [PreferenceOption] {
   ]
 }
 
-/// How much Alia says by default: the closed set the API stores.
-public let RESPONSE_LENGTHS: [String] = ["short", "medium", "long"]
-
 /// The personalities Alia can answer in (the API's `personality-styles`); the first is her own.
 public let PERSONALITY_STYLES: [String] = [
   "alia",

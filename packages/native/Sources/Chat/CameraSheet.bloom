@@ -6,9 +6,6 @@
 import ChatKit
 import Settings
 
-let CAMERA_SHUTTER = 72.0
-let CAMERA_SIDE = 52.0
-
 public struct CameraPanel: View {
   let onClose: () -> Void
   let onPhoto: (ChatAttachment) -> Void

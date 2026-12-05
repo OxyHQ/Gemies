@@ -21,7 +21,6 @@ let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 12.0
 /// The room the list keeps under its last row for the foot that floats over it (the rows pass behind it, so at rest none is covered); the top toolbar's own inset keeps the first one clear.
 let DRAWER_FOOT_ROOM = 100.0
-let DRAWER_LOGO = 28.0
 let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
@@ -73,37 +72,6 @@ struct DrawerRow: View {
   }
 }
 
-/// One gemie of the person's, with Alia first: its picture, its name and what it says of itself.
-struct DrawerGemie: View {
-  var active: Bool = false
-  let agent: ApiAgent?
-  let name: String
-  let tagline: String
-  let action: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      if let gemie = agent {
-        GemieMark(agent: gemie, size: DRAWER_AVATAR)
-      } else {
-        Avatar("", { name: name }).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR).corner(.full)
-      }
-      VStack(alignment: .leading, spacing: .none) {
-        Text(name).font(.md).weight(.semibold).lineLimit(1)
-        Text(tagline).font(.sm).foregroundStyle(.muted).lineLimit(1)
-      }
-      .grow()
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .xs)
-    .frame(width: .full)
-    .background(active ? .primary.opacity(0.1) : .clear)
-    .corner(.lg)
-    .role(.button)
-    .onPress { action() }
-  }
-}
-
 /// A gemie's portrait in the sidebar: its own, or Alia's mark (blue_beret, drawn with its own colours) when there is no agent.
 struct DrawerAvatar: View {
   let agent: ApiAgent?
@@ -135,13 +103,6 @@ struct DrawerGroupMark: View {
 
   var body: some View {
     GemieGroupRow(members: members)
-  }
-}
-
-/// A row of the "Chats" section's own glyph: a group chat's people.
-struct DrawerChatGlyph: View {
-  var body: some View {
-    Icon(.group).foregroundStyle(.muted)
   }
 }
 

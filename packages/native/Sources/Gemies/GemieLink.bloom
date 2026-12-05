@@ -28,9 +28,3 @@ func gemieDetailRoute(_ id: String) -> Route {
 
 /// The catalogue of gemies.
 func catalogueRoute() -> Route { Route.agents(id: none) }
-
-/// The route of the gemie a `@handle` names (the person's own and the catalogue's, and Alia), or none when no gemie has it.
-func gemieChatRoute(handle: String) -> Route? {
-  if agentIdForHandle(handle, knownGemies()) != none { return Route.gemie(handle: handle) }
-  return none
-}

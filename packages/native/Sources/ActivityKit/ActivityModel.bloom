@@ -17,9 +17,6 @@ public enum ActivityState: String {
   case ready
 }
 
-/// The filters, in the order of the tabs: every notification, or the ones of a type (the API's `type`).
-public let ACTIVITY_FILTERS: [String] = ["all", "chat_response_ready", "agent_task_complete"]
-
 /// The API's `type` of a filter: none for all of them.
 public func filterType(_ filter: String) -> String? { filter == "all" ? none : filter }
 

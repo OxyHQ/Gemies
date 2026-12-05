@@ -9,8 +9,6 @@ import ShellKit
 import WelcomeDeck
 import WelcomeSuggestions
 
-let ALIA_COLUMN = 640.0
-
 /// Alia, the first tab: a greeting for the hour, one suggestion and the composer; once there is a thread
 /// (the person's last conversation with Alia, or the one they start by sending), the thread. Without a
 /// session sending says to sign in. Nothing is invented: no reply, no history.
