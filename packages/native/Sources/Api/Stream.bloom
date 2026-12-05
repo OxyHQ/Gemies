@@ -61,21 +61,66 @@ public struct ChatStreamState: Equatable {
   public private(set) var finished: Bool = false
   /// The API's typed error code (`error.code`), when the turn failed.
   public private(set) var failure: String? = none
+  /// The tool calls that have started and not ended (their ids): the model's `delta.tool_calls` and a consulted gemie's `alia.agent_tool` (`phase: call`) open one, `alia.tool_result`
+  /// and `alia.agent_tool` (`phase: result`) close it. While any is open a tool is working for the reply.
+  public private(set) var openTools: [String] = []
+  /// The model is reasoning (`alia.reasoning`) and has not said words since.
+  public private(set) var reasoning: Bool = false
 
   public init() {}
+
+  /// A tool is running for the reply.
+  public var working: Bool {
+    !openTools.isEmpty
+  }
+
+  mutating func openTool(_ id: String) {
+    if !id.isEmpty && !openTools.contains(id) { openTools = openTools + [id] }
+  }
+
+  mutating func closeTool(_ id: String) {
+    var kept: [String] = []
+    for open in openTools { if open != id { kept.append(open) } }
+    openTools = kept
+  }
+
+  /// The turn is over (or never will be): nothing is running or thinking any more.
+  mutating func settle() {
+    openTools = []
+    reasoning = false
+  }
 
   public mutating func apply(_ event: SSEEvent) {
     if finished { return }
     if event.data == "[DONE]" {
       finished = true
+      settle()
       return
     }
     guard let body = try? JSON.parse(event.data) else { return }
     if let error = body["error"] {
       failure = error["code"]?.string ?? error["message"]?.string ?? "error"
       finished = true
+      settle()
       return
     }
-    if let delta = body["choices"]?[0]?["delta"]?["content"]?.string { text += delta }
+    if let name = event.event {
+      if name == "alia.tool_result" {
+        closeTool(body["tool_call_id"]?.string ?? "")
+      } else if name == "alia.agent_tool" {
+        let id = body["toolCallId"]?.string ?? ""
+        if body["phase"]?.string == "result" { closeTool(id) } else { openTool(id) }
+      } else if name == "alia.reasoning" {
+        if !(body["content"]?.string ?? "").isEmpty { reasoning = true }
+      }
+      return
+    }
+    if let calls = body["choices"]?[0]?["delta"]?["tool_calls"]?.array {
+      for call in calls { openTool(call["id"]?.string ?? "") }
+    }
+    if let delta = body["choices"]?[0]?["delta"]?["content"]?.string {
+      if !delta.isEmpty { reasoning = false }
+      text += delta
+    }
   }
 }

@@ -94,12 +94,24 @@ final class StreamSink {
   var parser = SSEParser()
   var state = ChatStreamState()
   let onText: (String) -> Void
+  /// Told when a tool starts or ends working for the reply, or the model starts or stops reasoning: (working, thinking).
+  let onActivity: (Bool, Bool) -> Void
+  var working = false
+  var thinking = false
 
-  init(onText: (String) -> Void) { self.onText = onText }
+  init(onText: (String) -> Void, onActivity: (Bool, Bool) -> Void) {
+    self.onText = onText
+    self.onActivity = onActivity
+  }
 
   func push(_ chunk: String) {
     for event in parser.feed(chunk) { state.apply(event) }
     onText(state.text)
+    if state.working != working || state.reasoning != thinking {
+      working = state.working
+      thinking = state.reasoning
+      onActivity(working, thinking)
+    }
   }
 }
 
@@ -110,8 +122,9 @@ public func streamTurn(
   _ request: TurnRequest,
   authorization: String,
   onText: (String) -> Void,
+  onActivity: (Bool, Bool) -> Void,
 ) async throws -> ChatStreamState {
-  let sink = StreamSink(onText: onText)
+  let sink = StreamSink(onText: onText, onActivity: onActivity)
   let client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")

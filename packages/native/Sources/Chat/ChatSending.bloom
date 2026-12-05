@@ -138,6 +138,10 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
         request,
         authorization: bearer,
         onText: { text in store.stream(text) },
+        onActivity: { working, thinking in
+          store.setWorking(working)
+          store.setThinking(thinking)
+        },
       )
       store.finish(messageId: newUUID(), text: reply.text)
       return

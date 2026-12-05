@@ -28,6 +28,8 @@ public final class ChatStore {
   public private(set) var pending: String = ""
   /// A tool is running for the reply (the stream's `alia.agent_tool` until its `alia.tool_result`); the preview's script sets it, the API's stream does not yet.
   public private(set) var working: Bool = false
+  /// The model is reasoning before it says words (`alia.reasoning`).
+  public private(set) var thinking: Bool = false
   /// The typed code of the failure (`insufficient_credits`, `network`…), while `turn` is `failed`.
   public private(set) var failure: String? = none
   /// What was sent last and under which turn id: a retry sends the same, so the API runs it once.
@@ -101,9 +103,10 @@ public final class ChatStore {
 
   public func setWorking(_ on: Bool) { working = on }
 
+  public func setThinking(_ on: Bool) { thinking = on }
+
   public func stream(_ text: String) {
     turn = .streaming
-    working = false
     pending = text
   }
 
@@ -118,6 +121,7 @@ public final class ChatStore {
       [ChatMessage(id: messageId, role: "assistant", text: text, author: author, media: media)]
     pending = ""
     working = false
+    thinking = false
     turn = .idle
   }
 
@@ -126,12 +130,15 @@ public final class ChatStore {
   public func fail(_ code: String) {
     pending = ""
     working = false
+    thinking = false
     failure = code
     turn = .failed
   }
 
   /// The person dismissed the failure: the thread is as it was.
   public func dismiss() {
+    working = false
+    thinking = false
     failure = none
     turn = .idle
   }

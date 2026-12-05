@@ -19,7 +19,6 @@ let CHAT_LINK_MARK = 24.0
 let CHAT_MAP_HEIGHT = 130.0
 let CHAT_CONTACT_MARK = 40.0
 let CHAT_HEADER_MARK = 72.0
-let CHAT_HEADER_GROUP = 52.0
 let CHAT_HEADER_SPACE = 32.0
 let CHAT_SKELETON_WIDTH = 360.0
 
@@ -39,6 +38,8 @@ public struct ChatTail {
   public var thinkingLabel: String = ""
   /// A tool is running for the reply.
   public var working: Bool = false
+  /// The model reasons before its words.
+  public var thinking: Bool = false
   /// "Craft is typing…": the line before the dots, when the conversation has a gemie to name.
   public var workingLabel: String = ""
   public var onRetry: () -> Void = {}
@@ -49,7 +50,7 @@ public struct ChatTail {
 /// names who types), nothing at rest.
 func chatHeaderStatus(_ tail: ChatTail, _ members: [ApiAgent], _ locale: String) -> String? {
   if tail.working { return String(localized: "chat.status.working", locale: locale) }
-  if tail.phase == "sending" && tail.text.isEmpty {
+  if tail.thinking || (tail.phase == "sending" && tail.text.isEmpty) {
     return String(localized: "chat.status.thinking", locale: locale)
   }
   if tail.phase == "sending" || tail.phase == "streaming" {

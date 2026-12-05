@@ -93,6 +93,7 @@ public func chatTail(
     typingLabel: text.typing,
     thinkingLabel: text.thinking,
     working: store.working,
+    thinking: store.thinking,
     // "Craft is typing" with the dots after it (the ellipsis of the string is the dots' job in `GemieWorking`).
     workingLabel: lead.isEmpty ? "" : "\(lead) \(text.typingSuffix.replacingOccurrences(of: "…", with: ""))".trimmed(),
     onRetry: retry,

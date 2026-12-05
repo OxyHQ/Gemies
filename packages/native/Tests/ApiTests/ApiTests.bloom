@@ -251,3 +251,75 @@ test("the route's answer is its text, and nothing without one") {
   #expect(readTranscription("{\"language\":\"en\"}") == none)
   #expect(readTranscription("oops") == none)
 }
+
+func frame(_ event: String?, _ data: String) -> SSEEvent {
+  SSEEvent(id: "1", event: event, data: data)
+}
+
+let CALL_A = "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-a\",\"type\":\"function\",\"function\":{\"name\":\"webSearch\",\"arguments\":\"{}\"}}]}}]}"
+let CALL_B = "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call-b\",\"type\":\"function\",\"function\":{\"name\":\"webScraper\",\"arguments\":\"{}\"}}]}}]}"
+
+test("a tool is working from its call until its result, and several in a row keep it working until the last result") {
+  var state = ChatStreamState()
+  #expect(state.working == false)
+  state.apply(frame(none, CALL_A))
+  #expect(state.working)
+  state.apply(frame(none, CALL_B))
+  state
+  .apply(
+    frame(
+      "alia.tool_result",
+      "{\"eventVersion\":1,\"tool_call_id\":\"call-a\",\"name\":\"webSearch\",\"output\":{}}",
+    ),
+  )
+  #expect(state.working)
+  state
+  .apply(
+    frame(
+      "alia.tool_result",
+      "{\"eventVersion\":1,\"tool_call_id\":\"call-b\",\"name\":\"webScraper\",\"output\":{}}",
+    ),
+  )
+  #expect(state.working == false)
+  state.apply(frame(none, "{\"choices\":[{\"delta\":{\"content\":\"Done.\"}}]}"))
+  #expect(state.text == "Done.")
+}
+
+test("a consulted gemie's tool counts too, by its phases") {
+  var state = ChatStreamState()
+  state
+  .apply(
+    frame(
+      "alia.agent_tool",
+      "{\"consultId\":\"c1\",\"phase\":\"call\",\"toolCallId\":\"t1\",\"name\":\"x\"}",
+    ),
+  )
+  #expect(state.working)
+  state
+  .apply(
+    frame(
+      "alia.agent_tool",
+      "{\"consultId\":\"c1\",\"phase\":\"result\",\"toolCallId\":\"t1\",\"name\":\"x\"}",
+    ),
+  )
+  #expect(state.working == false)
+}
+
+test("reasoning is thinking until the first words, and the turn's end, an error or [DONE] stop everything") {
+  var state = ChatStreamState()
+  state.apply(frame("alia.reasoning", "{\"eventVersion\":1,\"content\":\"weighing\"}"))
+  #expect(state.reasoning)
+  state.apply(frame(none, "{\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}"))
+  #expect(state.reasoning == false)
+  state.apply(frame(none, CALL_A))
+  state.apply(frame("alia.reasoning", "{\"eventVersion\":1,\"content\":\"more\"}"))
+  #expect(state.working)
+  #expect(state.reasoning)
+  state.apply(frame(none, "[DONE]"))
+  #expect(state.working == false)
+  #expect(state.reasoning == false)
+  var failed = ChatStreamState()
+  failed.apply(frame(none, CALL_A))
+  failed.apply(frame(none, "{\"error\":{\"code\":\"turn_failed\"}}"))
+  #expect(failed.working == false)
+}
