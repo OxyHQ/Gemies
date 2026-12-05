@@ -136,7 +136,7 @@ describe('deploy-aws.yml migration wiring', () => {
       'arn:aws:ssm:$AWS_REGION:237343248947:parameter/oxy/$APP/OXY_SERVICE_API_SECRET',
     );
     expect(workflow).toContain(
-      'TASK_SECRET_REMOVALS_JSON: \'["SERVICE_SECRET","INTEGRATIONS_SECRET","DISCORD_BOT_SECRET","SLACK_BOT_SECRET","WHATSAPP_BOT_SECRET","WHATSAPP_GATEWAY_SECRET","SIGNAL_BOT_SECRET","AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","KAANA_EDGE_SIGNING_PRIVATE_KEY","ALIA_RELAY_CREDENTIAL_KEY","ALIA_RELAY_CREDENTIAL_SECRET","ALIA_KAANA_CREDENTIAL_KEY","ALIA_KAANA_CREDENTIAL_SECRET","OXY_SERVICE_API_KEY","OXY_SERVICE_API_SECRET","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"]\'',
+      'TASK_SECRET_REMOVALS_JSON: \'["SERVICE_SECRET","INTEGRATIONS_SECRET","DISCORD_BOT_SECRET","SLACK_BOT_SECRET","WHATSAPP_BOT_SECRET","WHATSAPP_GATEWAY_SECRET","SIGNAL_BOT_SECRET","AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","KAANA_EDGE_SIGNING_PRIVATE_KEY","ALIA_RELAY_CREDENTIAL_KEY","ALIA_RELAY_CREDENTIAL_SECRET","ALIA_KAANA_CREDENTIAL_KEY","ALIA_KAANA_CREDENTIAL_SECRET","OXY_SERVICE_API_KEY","OXY_SERVICE_API_SECRET"]\'',
     );
 
     const removals = workflow.match(/TASK_SECRET_REMOVALS_JSON: '(\[[^\]]*\])'/)?.[1];
@@ -427,9 +427,6 @@ describe('the deploy removes retired credentials and runtime configuration', () 
       'DISCORD_BOT_SECRET',
       'INTEGRATIONS_SECRET',
       'KAANA_EDGE_SIGNING_PRIVATE_KEY',
-      // Voice runs on the device (ADR 0013); nothing reads LiveKit.
-      'LIVEKIT_API_KEY',
-      'LIVEKIT_API_SECRET',
       'OXY_SERVICE_API_KEY',
       'OXY_SERVICE_API_SECRET',
       'SERVICE_SECRET',
@@ -483,8 +480,6 @@ describe('the deploy removes retired credentials and runtime configuration', () 
       'ALIA_RELAY_INFERENCE_SCOPES',
       'KAANA_BASE_URL',
       'KAANA_EDGE_KEY_ID',
-      // Voice runs on the device (ADR 0013); nothing reads LiveKit.
-      'LIVEKIT_URL',
       // Unset publishes on an ECS task all the same (`deployedOnly`, docs/platform-activity.md).
       'OXY_ECOSYSTEM_ACTIVITY_ENABLED',
       'RELAY_BASE_URL',
