@@ -9,19 +9,19 @@ import ChatKit
 import ChatRows
 import ChatTranscript
 import GemieThread
+import MessageBubbleGroup
 import Settings
 import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 20.0
+let CHAT_LINK_MARK = 24.0
 /// The most a bubble takes: 80% of a phone's reading column (the language has no fraction of the parent on Kotlin).
 let CHAT_BUBBLE_MAX = 304.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
 let CHAT_HEADER_SPACE = 132.0
-let CHAT_SKELETON_LINE = 14.0
-let CHAT_SKELETON_SHORT = 120.0
-let CHAT_SKELETON_LONG = 220.0
+let CHAT_SKELETON_WIDTH = 360.0
 
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
 /// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
@@ -35,6 +35,8 @@ public struct ChatTail {
   public var retryLabel: String = ""
   public var dismissLabel: String = ""
   public var typingLabel: String = ""
+  /// "Thinking": Alia's line before her first word.
+  public var thinkingLabel: String = ""
   /// "Craft is typing…": the line before the dots, when the conversation has a gemie to name.
   public var workingLabel: String = ""
   public var onRetry: () -> Void = {}
@@ -255,7 +257,7 @@ struct ChatLine: View {
 
   var body: some View {
     if row.kind == "tail" {
-      ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent)
+      ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
     } else if row.kind == "day" {
       ChatTranscript(label: row.text)
     } else if row.kind == "exchange" {
@@ -409,25 +411,17 @@ struct ChatLeading: View {
   }
 }
 
-/// The tail of the thread (see `ChatTail`).
+/// The tail of the thread (see `ChatTail`): the reply arriving in its bubbles as each is delivered (the open one belongs to the typing
+/// line), the gemie working (`GemieWorking`) or, in Alia's own thread, her thinking; or why the turn failed.
 struct ChatTailView: View {
   let tail: ChatTail
   let leadName: String
   let leadAgent: ApiAgent?
+  var plain: Bool = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .sm) {
-      if tail.phase == "sending" {
-        if !tail.workingLabel.isEmpty {
-          HStack(alignment: .center, spacing: .xs) {
-            ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent)
-            Text(tail.workingLabel).font(.sm).foregroundStyle(.muted)
-          }
-        }
-        TypingBubble().label(tail.typingLabel)
-      } else if tail.phase == "streaming" {
-        MessageBubble("incoming", Markdown(tail.text).streaming()).groupPosition(.single)
-      } else if tail.phase == "failed" {
+    VStack(alignment: .leading, spacing: .none) {
+      if tail.phase == "failed" {
         VStack(alignment: .leading, spacing: .sm) {
           Text(tail.failure).font(.sm).foregroundStyle(.errorText)
           HStack(spacing: .sm) {
@@ -439,13 +433,102 @@ struct ChatTailView: View {
             .onPress { tail.onDismiss() }
           }
         }
-        .padding(.horizontal, .sm)
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .sm)
+      } else if tail.phase == "sending" || tail.phase == "streaming" {
+        if plain {
+          ChatTailPlain(tail: tail)
+        } else {
+          ChatTailBubbles(tail: tail, leadName: leadName, leadAgent: leadAgent)
+        }
       }
     }
     .frame(width: .full)
-    .padding(.horizontal, .md)
-    .padding(.top, .sm)
     .padding(.bottom, .md)
+  }
+}
+
+/// Alia's reply while it arrives: the words with no surface, and before the first one her thinking line.
+struct ChatTailPlain: View {
+  let tail: ChatTail
+
+  var body: some View {
+    if tail.text.isEmpty {
+      Text(tail.thinkingLabel).font(.body).foreground(.muted)
+      .padding(.horizontal, .xl)
+      .padding(.vertical, .md)
+      .liveRegion(.polite)
+    } else {
+      ThreadBubble(
+        mine: false,
+        plain: true,
+        continues: false,
+        followsAuthor: false,
+        maxBubbleWidth: CHAT_BUBBLE_MAX,
+        selecting: false,
+        highlighted: false,
+        quoteSender: "",
+        quotePreview: "",
+        reactions: [],
+        content: { ChatStreamingWords(text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n")) },
+        actions: { EmptyView() },
+        selectionControl: { EmptyView() },
+        onPressQuote: {},
+        onPressBubble: {},
+      )
+    }
+  }
+}
+
+/// A gemie's reply while it arrives: its name, each bubble the model has finished, and the line that says it is typing.
+struct ChatTailBubbles: View {
+  let tail: ChatTail
+  let leadName: String
+  let leadAgent: ApiAgent?
+
+  var body: some View {
+    let ready = tail.phase == "streaming" ? deliveredBubbleTexts(tail.text, true) : []
+    VStack(alignment: .leading, spacing: .none) {
+      if !ready.isEmpty {
+        if !leadName.isEmpty {
+          ThreadReplyIdentity(
+            name: leadName,
+            avatar: { ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent) },
+            onPress: none,
+          )
+          .padding(.horizontal, .lg)
+          .padding(.top, .lg)
+        }
+        for i in 0..<ready.count {
+          ThreadBubble(
+            mine: false,
+            plain: false,
+            continues: i > 0,
+            followsAuthor: !leadName.isEmpty,
+            maxBubbleWidth: CHAT_BUBBLE_MAX,
+            selecting: false,
+            highlighted: false,
+            quoteSender: "",
+            quotePreview: "",
+            reactions: [],
+            content: { ChatStreamingWords(text: ready[i]) },
+            actions: { EmptyView() },
+            selectionControl: { EmptyView() },
+            onPressQuote: {},
+            onPressBubble: {},
+          )
+        }
+      }
+      if tail.workingLabel.isEmpty {
+        TypingBubble().label(tail.typingLabel).padding(.horizontal, .lg).padding(.vertical, .sm)
+      } else {
+        ThreadWorking(
+          label: tail.workingLabel,
+          writing: true,
+          avatar: { ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent) },
+        )
+      }
+    }
   }
 }
 
@@ -484,29 +567,33 @@ struct ChatToolbarButtons: View {
   }
 }
 
-/// What a conversation looks like while it is on its way: bubbles' worth of grey, never a spinner.
+/// What a conversation looks like while it is on its way (`ThreadSkeleton`): bubbles' worth of grey, never a spinner.
 struct ChatSkeleton: View {
   var body: some View {
-    VStack(spacing: .md) {
-      for i in [0, 1, 2, 3] {
-        VStack(alignment: i % 2 == 0 ? .leading : .trailing, spacing: .sm) {
-          SkeletonGroup(
-            Skeleton("text").frame(width: i % 2 == 0 ? CHAT_SKELETON_LONG : CHAT_SKELETON_SHORT),
-            Skeleton("text").frame(width: CHAT_SKELETON_SHORT),
-          )
-          .label("Loading")
-        }
-        .frame(width: .full)
-        .padding(.horizontal, .md)
-      }
-    }
-    .frame(maxWidth: CHAT_COLUMN)
-    .padding(.top, .lg)
+    ThreadSkeleton(width: CHAT_SKELETON_WIDTH).frame(maxWidth: CHAT_COLUMN)
   }
 }
 
-/// The link under a message to the conversation its gemie had with others: the partners' portraits, "2 messages with Mira" and a
-/// chevron (the SDK's `GemieConversationLink`).
+/// The partners' portraits of the link under a message, side by side.
+struct ChatLinkAvatars: View {
+  let agents: [ApiAgent]
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      for agent in agents { GemieMark(agent: agent, size: CHAT_LINK_MARK) }
+    }
+  }
+}
+
+/// The words of the reply that is still arriving.
+struct ChatStreamingWords: View {
+  let text: String
+
+  var body: some View { Markdown(text).streaming() }
+}
+
+/// The link under a message to the conversation its gemie had with others (`GemieConversationLink`, in `GemieThread` of the SDK): the partners'
+/// portraits, "2 messages with Mira" and a chevron, centred.
 struct ChatExchangeLink: View {
   let row: ChatRow
   let onOpen: ((String) -> Void)?
@@ -516,16 +603,13 @@ struct ChatExchangeLink: View {
     let agents = membersOf(row.members)
     let words = exchangeLinkWords(prefs.locale)
     let caption = exchangeCaption(row.count, agentNames(agents), words)
-    HStack(alignment: .center, spacing: .sm) {
-      for agent in agents { GemieMark(agent: agent, size: CHAT_MARK) }
-      Text(caption).font(.sm).foregroundStyle(.muted)
-      Icon(.arrowRightS).size(.sm).foreground(.muted)
-    }
-    .frame(width: .full)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .role(.button)
-    .label(caption)
-    .onPress { if let id = row.link { onOpen?.(id) } }
+    ThreadExchangeLink(
+      caption: caption,
+      label: caption,
+      talking: false,
+      selecting: false,
+      avatars: { ChatLinkAvatars(agents: agents) },
+      onPress: { if let id = row.link { onOpen?(id) } },
+    )
   }
 }

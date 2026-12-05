@@ -83,7 +83,6 @@ struct AliaContent: View {
         tail: chatTail(
           store,
           prefs.locale,
-          lead: "Alia",
           retry: { retry() },
           dismiss: { store.dismiss() },
         ),

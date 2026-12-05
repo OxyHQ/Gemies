@@ -120,6 +120,7 @@
   "chat.error.generic": "The message could not be sent.",
   "chat.retry": "Try again",
   "chat.dismiss": "Dismiss",
+  "chat.thinking": "Thinking",
   "chat.typing": "Replying",
   "shell.menu.open": "Open navigation",
   "shell.menu.close": "Close navigation",

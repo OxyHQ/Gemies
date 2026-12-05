@@ -44,6 +44,11 @@ public func retryTurn(_ store: ChatStore, agent: String?) async {
 func previewTurn(_ store: ChatStore) async {
   let reply = previewReply(store.lastText)
   var shown = ""
+  // The gemie is "typing" for a moment before its first word, as a real turn is (the thread draws it).
+  do { try await sleep(for: .milliseconds(2500)) } catch {
+    store.dismiss()
+    return
+  }
   for word in reply.components(separatedBy: " ") {
     shown = shown.isEmpty ? word : "\(shown) \(word)"
     store.stream(shown)

@@ -1,0 +1,38 @@
+/// The row under a message that opened a conversation between gemies (`GemieConversationLink` of `thread/GemieConversationCard.tsx`): the
+/// partners' portraits, "2 messages with Mira" in the secondary colour at 13 and a chevron, centred in the column, 36px tall at least, with
+/// a radius of 12 and 8 by 4 of padding, and 6px between its parts. While the gemies talk the chevron gives way to the typing dots; a group
+/// of several (`expanded`) turns the chevron a quarter.
+public struct ThreadExchangeLink: View {
+  let caption: String
+  let label: String
+  let talking: Bool
+  let selecting: Bool
+  let avatars: () -> View
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      Spacer()
+      HStack(alignment: .center, spacing: "6") {
+        avatars()
+        Text(caption).font(.body2).foreground(.muted).lines(1)
+        if talking {
+          ThreadDots()
+        } else {
+          Icon(.arrowRightS).size(.sm).foreground(.primary)
+        }
+      }
+      .frame(minHeight: "36")
+      .padding(.horizontal, .sm)
+      .padding(.vertical, .xs)
+      .corner(.md)
+      .role(.button)
+      .label(label)
+      .disabled(selecting)
+      .onPress { onPress() }
+      Spacer()
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .lg)
+  }
+}

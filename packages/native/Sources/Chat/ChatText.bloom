@@ -17,6 +17,7 @@ struct ChatText {
   let retry: String
   let dismiss: String
   let typing: String
+  let thinking: String
   let typingSuffix: String
   let placeholder: String
   let send: String
@@ -39,6 +40,7 @@ func chatText(_ locale: String) -> ChatText {
     retry: String(localized: "chat.retry", locale: locale),
     dismiss: String(localized: "chat.dismiss", locale: locale),
     typing: String(localized: "chat.typing", locale: locale),
+    thinking: String(localized: "chat.thinking", locale: locale),
     typingSuffix: String(localized: "chat.typingSuffix", locale: locale),
     placeholder: String(localized: "alia.composer.placeholder", locale: locale),
     send: String(localized: "alia.composer.send", locale: locale),
@@ -89,7 +91,9 @@ public func chatTail(
     retryLabel: text.retry,
     dismissLabel: text.dismiss,
     typingLabel: text.typing,
-    workingLabel: lead.isEmpty ? "" : "\(lead) \(text.typingSuffix)",
+    thinkingLabel: text.thinking,
+    // "Craft is typing" with the dots after it (the ellipsis of the string is the dots' job in `GemieWorking`).
+    workingLabel: lead.isEmpty ? "" : "\(lead) \(text.typingSuffix.replacingOccurrences(of: "…", with: ""))".trimmed(),
     onRetry: retry,
     onDismiss: dismiss,
   )
