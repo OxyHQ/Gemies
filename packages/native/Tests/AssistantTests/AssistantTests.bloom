@@ -1,0 +1,108 @@
+import Api
+import AssistantKit
+
+// FIXTURE data: shapes of `GET /memory`, `GET /notifications/email-alerts` and `GET /devices` as the API's routes write them,
+// with invented values. Never shown by the app.
+let memoryJSON = "{\"_id\":\"m1\",\"oxyUserId\":\"u1\",\"settings\":{\"autoSaveEnabled\":true,\"recallEnabled\":false},\"preferences\":{\"language\":\"es-ES\",\"tone\":\"brief\",\"responseLength\":\"short\"},\"writingStyle\":null,\"createdAt\":\"2026-12-01T00:00:00.000Z\",\"updatedAt\":\"2026-12-01T00:00:00.000Z\"}"
+let blankMemoryJSON = "{\"_id\":\"m2\",\"settings\":{\"autoSaveEnabled\":true,\"recallEnabled\":true},\"preferences\":{}}"
+
+func profile(_ text: String) -> ApiMemory {
+  do { return try JSON.decode(ApiMemory.self, from: text) } catch { fatal("fixture") }
+}
+
+test("decodes the profile and ignores what the page does not read") {
+  let memory = profile(memoryJSON)
+  #expect(memory.preferences?.language == "es-ES")
+  #expect(memory.preferences?.tone == "brief")
+  #expect(memory.preferences?.responseLength == "short")
+  #expect(memory.settings?.recallEnabled == false)
+}
+
+test("a profile with no preferences starts every choice empty, and recall is on") {
+  let memory = profile(blankMemoryJSON)
+  let draft = preferenceDraft(memory)
+  #expect(draft.language == "")
+  #expect(draft.tone == "")
+  #expect(draft.length == "")
+  #expect(recallEnabled(memory) == true)
+  #expect(recallEnabled(none) == true)
+}
+
+test("the draft is changed only when it differs from what is stored") {
+  let memory = profile(memoryJSON)
+  let start = preferenceDraft(memory)
+  #expect(preferencesChanged(start, memory) == false)
+  #expect(preferencesChanged(start.with("language", "fr-FR"), memory) == true)
+  #expect(preferencesChanged(start.with("length", ""), memory) == true)
+  #expect(preferencesChanged(start.with("tone", "brief"), memory) == false)
+  #expect(preferencesChanged(start.with("language", "en-US"), none) == false)
+}
+
+test("a tone that is not one of the styles reads as Alia's own") {
+  #expect(personalityStyle("") == "alia")
+  #expect(personalityStyle("sarcastic") == "alia")
+  #expect(personalityStyle("witty") == "witty")
+}
+
+test("saving recall changes the switch and keeps the preferences") {
+  let memory = profile(memoryJSON)
+  let next = settingRecall(memory, true)
+  #expect(recallEnabled(next) == true)
+  #expect(next.preferences?.tone == "brief")
+  #expect(next.settings?.autoSaveEnabled == true)
+}
+
+test("the store starts the draft from the profile, keeps an edit across a reload, and drops it on cancel") {
+  let store = AssistantStore()
+  store.loadMemory(profile(memoryJSON))
+  #expect(store.draft.language == "es-ES")
+  store.edit("language", "de-DE")
+  #expect(preferencesChanged(store.draft, store.memory) == true)
+  store.loadMemory(profile(memoryJSON))
+  #expect(store.draft.language == "de-DE")
+  store.cancelEdits()
+  #expect(store.draft.language == "es-ES")
+}
+
+test("a save makes the answer the profile and the draft with it") {
+  let store = AssistantStore()
+  store.loadMemory(profile(memoryJSON))
+  store.edit("tone", "witty")
+  store
+  .saved(
+    profile(
+      "{\"settings\":{\"recallEnabled\":false},\"preferences\":{\"language\":\"es-ES\",\"tone\":\"witty\",\"responseLength\":\"short\"}}",
+    ),
+  )
+  #expect(store.draft.tone == "witty")
+  #expect(preferencesChanged(store.draft, store.memory) == false)
+  #expect(store.notice == AssistantNotice.saved)
+}
+
+test("decodes the email alerts: Alia's switch and the person's gemies") {
+  let text = "{\"alia\":{\"enabled\":true},\"agents\":[{\"agentId\":\"a1\",\"name\":\"Craft\",\"handle\":\"craft\",\"color\":null,\"enabled\":false}]}"
+  let alerts = try JSON.decode(ApiEmailAlerts.self, from: text)
+  #expect(aliaAlertsOn(alerts) == true)
+  #expect(aliaAlertsOn(none) == false)
+  #expect(alerts.agents?[0].enabled == false)
+  #expect(aliaAlertsOn(settingAliaAlert(alerts, false)) == false)
+}
+
+test("decodes the connected phones and writes the time they were last seen") {
+  let text = "{\"devices\":[{\"id\":\"d1\",\"name\":\"Pixel\",\"model\":\"Pixel 10 Pro\",\"os\":\"Android 16\",\"agentIds\":[\"a1\"],\"capabilities\":[\"contacts\",\"location\"],\"lastSeenAt\":\"2026-12-04T10:30:12.000Z\",\"createdAt\":\"2026-11-20T08:00:00.000Z\"}]}"
+  let list = try JSON.decode(ApiDeviceList.self, from: text)
+  #expect(list.devices[0].name == "Pixel")
+  #expect(list.devices[0].capabilities == ["contacts", "location"])
+  #expect(lastSeenText(list.devices[0].lastSeenAt) == "2026-12-04 10:30")
+  #expect(lastSeenText(none) == none)
+}
+
+test("a disconnected phone leaves the list") {
+  let store = AssistantStore()
+  let text = "{\"devices\":[{\"id\":\"d1\",\"name\":\"A\",\"model\":\"m\",\"os\":\"o\"},{\"id\":\"d2\",\"name\":\"B\",\"model\":\"m\",\"os\":\"o\"}]}"
+  store.loadDevices(try JSON.decode(ApiDeviceList.self, from: text).devices)
+  store.deviceGone("d1")
+  #expect(store.devices.count == 1)
+  #expect(store.device("d2")?.name == "B")
+  #expect(store.device("d1") == none)
+}

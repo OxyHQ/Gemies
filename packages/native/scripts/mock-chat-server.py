@@ -26,6 +26,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SEP = " "
 SEEN_TURNS = {}
 
+# The assistant's settings (Settings -> Memory, Personalization, Notifications, Devices): shapes of `GET /memory`,
+# `GET /notifications/email-alerts` and `GET /devices` as packages/api/src/routes write them, with invented values;
+# the PUTs and the DELETE change them so a second read shows what the app wrote.
+MEMORY = {"_id": "m-fixture", "settings": {"autoSaveEnabled": True, "recallEnabled": True}, "preferences": {"language": "es-ES"}}
+ALERTS = {"alia": {"enabled": True}, "agents": []}
+DEVICES = [
+    {"id": "d-fixture-1", "name": "FIXTURE Pixel", "model": "Pixel 10 Pro", "os": "Android 16", "agentIds": [],
+     "capabilities": ["contacts", "location"], "lastSeenAt": "2026-12-05T08:12:00.000Z", "createdAt": "2026-11-20T10:00:00.000Z"},
+]
+
 
 def frame(n, payload):
     return f"id: {n}\ndata: {json.dumps(payload) if not isinstance(payload, str) else payload}\n\n"
@@ -56,10 +66,42 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         print("GET", self.path, "authorization=" + str(self.headers.get("Authorization")), flush=True)
+        if self.path == "/memory":
+            return self._json(200, MEMORY)
+        if self.path == "/notifications/email-alerts":
+            return self._json(200, ALERTS)
+        if self.path == "/devices":
+            return self._json(200, {"devices": DEVICES})
         if self.path.startswith("/agents/me"):
             return self._json(200, {"agents": []})
         if self.path.startswith("/conversations"):
             return self._json(200, {"conversations": [], "nextCursor": None, "hasMore": False})
+        self._json(404, {"error": "not found"})
+
+    def do_PUT(self):
+        body = self._read()
+        print("PUT", self.path, "authorization=" + str(self.headers.get("Authorization")), json.dumps(body), flush=True)
+        if self.path == "/memory/settings":
+            MEMORY["settings"]["recallEnabled"] = bool(body.get("recallEnabled"))
+            return self._json(200, MEMORY["settings"])
+        if self.path == "/memory/preferences":
+            # Replaces the block: what is not named is cleared, as the API does.
+            MEMORY["preferences"] = {k: body[k] for k in ("language", "tone", "responseLength") if body.get(k) is not None}
+            return self._json(200, MEMORY)
+        if self.path == "/notifications/email-alerts":
+            if body.get("agentId") is None:
+                ALERTS["alia"]["enabled"] = bool(body.get("enabled"))
+            return self._json(200, {"agentId": body.get("agentId"), "enabled": bool(body.get("enabled"))})
+        self._json(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        print("DELETE", self.path, "authorization=" + str(self.headers.get("Authorization")), flush=True)
+        if self.path.startswith("/devices/"):
+            DEVICES[:] = [d for d in DEVICES if d["id"] != self.path.split("/")[2]]
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         self._json(404, {"error": "not found"})
 
     def do_POST(self):

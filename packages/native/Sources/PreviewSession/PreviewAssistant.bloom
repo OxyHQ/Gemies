@@ -1,0 +1,22 @@
+// TEMPORARY, EXAMPLE DATA: what the assistant's settings pages show with the preview on. Invented, like the rest of this
+// module's data (PreviewData.bloom says how it is removed); the shapes are the API's, so the pages read them as they read it.
+
+import Api
+
+/// Alia's profile for the example person: Spanish, the brief personality, short answers, recall switched on.
+public func previewMemory() -> ApiMemory {
+  let text = "{\"settings\":{\"autoSaveEnabled\":true,\"recallEnabled\":true},\"preferences\":{\"language\":\"es-ES\",\"tone\":\"brief\",\"responseLength\":\"short\"}}"
+  do { return try JSON.decode(ApiMemory.self, from: text) } catch { fatal("example") }
+}
+
+/// Alia tells the example person about important mail; one of their gemies does not.
+public func previewEmailAlerts() -> ApiEmailAlerts {
+  let text = "{\"alia\":{\"enabled\":true},\"agents\":[{\"agentId\":\"p1\",\"name\":\"Craft\",\"handle\":\"craft\",\"color\":null,\"enabled\":false}]}"
+  do { return try JSON.decode(ApiEmailAlerts.self, from: text) } catch { fatal("example") }
+}
+
+/// Two phones the example person connected.
+public func previewDevices() -> [ApiDevice] {
+  let text = "{\"devices\":[{\"id\":\"pd1\",\"name\":\"Ana's Pixel\",\"model\":\"Pixel 10 Pro\",\"os\":\"Android 16\",\"agentIds\":[\"p1\",\"p2\"],\"capabilities\":[\"contacts\",\"location\",\"calendar\"],\"lastSeenAt\":\"2026-12-05T08:12:00.000Z\",\"createdAt\":\"2026-11-20T10:00:00.000Z\"},{\"id\":\"pd2\",\"name\":\"Old tablet\",\"model\":\"Galaxy Tab S9\",\"os\":\"Android 15\",\"agentIds\":[],\"capabilities\":[\"messages\"],\"lastSeenAt\":\"2026-11-28T19:40:00.000Z\",\"createdAt\":\"2026-11-02T18:00:00.000Z\"}]}"
+  do { return try JSON.decode(ApiDeviceList.self, from: text).devices } catch { fatal("example") }
+}

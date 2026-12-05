@@ -261,3 +261,58 @@ public struct ApiCredits: Codable, Equatable {
   public let paidCredits: Double?
   public let dailyRefresh: Double?
 }
+
+/// What Alia answers by (`GET /memory`, and the answer of `PUT /memory/preferences`): the preferences the person
+/// chose and the memory switches. A preference the person never set is left out by the API.
+public struct ApiMemoryPreferences: Codable, Equatable {
+  public let language: String?
+  public let tone: String?
+  public let responseLength: String?
+}
+
+public struct ApiMemorySettings: Codable, Equatable {
+  public let autoSaveEnabled: Bool?
+  /// "Use in AI responses"; on when the API says nothing.
+  public let recallEnabled: Bool?
+}
+
+public struct ApiMemory: Codable, Equatable {
+  public let settings: ApiMemorySettings?
+  public let preferences: ApiMemoryPreferences?
+}
+
+/// One of the person's own gemies in `GET /notifications/email-alerts`, and whether it tells them about important mail.
+public struct ApiEmailAgent: Codable, Equatable {
+  public let agentId: String
+  public let name: String?
+  public let handle: String?
+  public let color: String?
+  public let enabled: Bool
+}
+
+public struct ApiEmailAlia: Codable, Equatable {
+  public let enabled: Bool
+}
+
+/// `GET /notifications/email-alerts`: Alia about the person's Inbox, each gemie about its own mailbox.
+public struct ApiEmailAlerts: Codable, Equatable {
+  public let alia: ApiEmailAlia
+  public let agents: [ApiEmailAgent]?
+}
+
+/// A phone the person connected (`GET /devices`). What each gemie may do on it (`agentIds`, `capabilities`) is
+/// changed only from that phone, with its own key.
+public struct ApiDevice: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let model: String
+  public let os: String
+  public let agentIds: [String]?
+  public let capabilities: [String]?
+  public let lastSeenAt: String?
+  public let createdAt: String?
+}
+
+public struct ApiDeviceList: Codable, Equatable {
+  public let devices: [ApiDevice]
+}

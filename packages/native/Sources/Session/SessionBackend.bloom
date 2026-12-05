@@ -17,6 +17,10 @@ final class SessionBackend {
 
   func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
 
+  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
+
+  func remove(_ path: String) async throws -> JSONValue? { none }
+
   func authorization() async -> String? { none }
 
   func refresh() async -> Bool { false }

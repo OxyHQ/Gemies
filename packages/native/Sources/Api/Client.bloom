@@ -63,13 +63,19 @@ public enum ApiError: Error {
 public struct AuthedAPI {
   let fetch: (String, [String: String]) async throws -> JSONValue?
   let write: (String, JSONValue?) async throws -> JSONValue?
+  let put: (String, JSONValue?) async throws -> JSONValue?
+  let remove: (String) async throws -> JSONValue?
 
   public init(
     fetch: (String, [String: String]) async throws -> JSONValue?,
     write: (String, JSONValue?) async throws -> JSONValue?,
+    put: (String, JSONValue?) async throws -> JSONValue?,
+    remove: (String) async throws -> JSONValue?,
   ) {
     self.fetch = fetch
     self.write = write
+    self.put = put
+    self.remove = remove
   }
 
   func decode<T>(_ path: String, _ query: [String: String], _ codec: Codec<T>) async throws -> T {
@@ -141,4 +147,55 @@ public struct AuthedAPI {
   public func notifications(limit: Int) async throws -> ApiNotificationPage {
     try await decode("notifications", ["limit": "\(limit)"], ApiNotificationPage.self)
   }
+
+  /// What Alia answers by and the memory switches (`GET /memory`).
+  public func memory() async throws -> ApiMemory { try await decode("memory", [:], ApiMemory.self) }
+
+  /// Replaces the preferences Alia answers by as a whole (`PUT /memory/preferences`), so a choice not named is cleared (an
+  /// empty one is not named); the answer is the whole profile.
+  public func savePreferences(
+    language: String,
+    tone: String,
+    length: String,
+  ) async throws -> ApiMemory {
+    var fields: [String: JSONValue] = [:]
+    if !language.isEmpty { fields["language"] = String.encode(language) }
+    if !tone.isEmpty { fields["tone"] = String.encode(tone) }
+    if !length.isEmpty { fields["responseLength"] = String.encode(length) }
+    guard let body = try await put("memory/preferences", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiMemory.self, from: JSON.stringify(body))
+  }
+
+  /// "Use in AI responses" (`PUT /memory/settings`); the answer is the settings.
+  public func setRecall(_ on: Bool) async throws -> ApiMemorySettings {
+    guard let body = try await put(
+      "memory/settings",
+      jsonObject(["recallEnabled": Bool.encode(on)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiMemorySettings.self, from: JSON.stringify(body))
+  }
+
+  /// Whether Alia and the person's own gemies tell them about important mail (`GET /notifications/email-alerts`).
+  public func emailAlerts() async throws -> ApiEmailAlerts {
+    try await decode("notifications/email-alerts", [:], ApiEmailAlerts.self)
+  }
+
+  /// Turns one of those on or off (`PUT /notifications/email-alerts`): `agent` none is Alia on the wire.
+  public func setEmailAlert(agent id: String?, enabled: Bool) async throws {
+    var payload = "{\"agentId\":null,\"enabled\":\(enabled)}"
+    if let agent = id {
+      payload = "{\"agentId\":\(JSON.stringify(String.encode(agent))),\"enabled\":\(enabled)}"
+    }
+    _ = try await put("notifications/email-alerts", JSON.parse(payload))
+  }
+
+  /// The phones the person connected (`GET /devices`), oldest first.
+  public func devices() async throws -> ApiDeviceList {
+    try await decode("devices", [:], ApiDeviceList.self)
+  }
+
+  /// Disconnects a phone (`DELETE /devices/:id`): its gemies lose access to it.
+  public func disconnectDevice(_ id: String) async throws { _ = try await remove("devices/\(id)") }
 }

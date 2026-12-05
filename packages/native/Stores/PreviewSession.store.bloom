@@ -32,3 +32,6 @@ public func previewActivityRows() -> [ActivityRow] { [] }
 public func previewSubscription() -> ApiSubscription? { none }
 public func previewCredits() -> ApiCredits? { none }
 public func previewReply(_ question: String) -> String { "" }
+public func previewMemory() -> ApiMemory { ApiMemory(settings: none, preferences: none) }
+public func previewEmailAlerts() -> ApiEmailAlerts { ApiEmailAlerts(alia: ApiEmailAlia(enabled: false), agents: none) }
+public func previewDevices() -> [ApiDevice] { [] }

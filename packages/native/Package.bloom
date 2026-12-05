@@ -96,6 +96,10 @@ let package = Package(
     .module("ExchangeKit", dependencies: ["ChatKit"]),
     .tests("ExchangeTests", dependencies: ["ExchangeKit", "ChatKit"]),
     .module("ShellKit"),
+    // `AssistantKit`: the preferences Alia answers by, the email alerts and the connected phones: their shapes' rules and
+    // the store the settings pages read. `Assistant` draws them (Memory, Personalization, Notifications, Devices).
+    .module("AssistantKit", dependencies: ["Api"]),
+    .tests("AssistantTests", dependencies: ["AssistantKit", "Api"]),
     .module("BillingKit", dependencies: ["Api"]),
     .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),
     .tests("BillingTests", dependencies: ["BillingKit", "Api"]),
