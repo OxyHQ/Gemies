@@ -12,6 +12,12 @@ struct CatalogText {
   let defaultBadge: String
   let catalogue: String
   let detailTitle: String
+  let close: String
+  let edit: String
+  let threadOpen: String
+  let threadClosed: String
+  let callLabel: String
+  let callTitle: String
   let makeDefault: String
   let isDefault: String
   let signInToChat: String
@@ -35,6 +41,12 @@ func catalogText(_ locale: String) -> CatalogText {
     defaultBadge: String(localized: "gemies.default", locale: locale),
     catalogue: String(localized: "gemies.catalogue", locale: locale),
     detailTitle: String(localized: "gemies.detail.title", locale: locale),
+    close: String(localized: "gemies.detail.close", locale: locale),
+    edit: String(localized: "gemies.detail.edit", locale: locale),
+    threadOpen: String(localized: "gemies.detail.threadOpen", locale: locale),
+    threadClosed: String(localized: "gemies.detail.threadClosed", locale: locale),
+    callLabel: String(localized: "gemies.call.start", locale: locale),
+    callTitle: String(localized: "gemies.call.unavailableTitle", locale: locale),
     makeDefault: String(localized: "gemies.detail.makeDefault", locale: locale),
     isDefault: String(localized: "gemies.detail.isDefault", locale: locale),
     signInToChat: String(localized: "gemies.detail.signInToChat", locale: locale),

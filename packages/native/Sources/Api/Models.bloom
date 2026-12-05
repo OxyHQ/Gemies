@@ -35,6 +35,19 @@ public struct ApiAgentEnvelope: Codable, Equatable {
   public let agent: ApiAgent
 }
 
+/// One of the person's threads with a gemie (`GET /agents/:id/threads`): what the gemie's page lists under its name.
+public struct ApiAgentThread: Codable, Equatable, Identifiable {
+  public let id: String
+  public let title: String
+  /// "open" or "closed".
+  public let status: String
+  public let updatedAt: String?
+}
+
+public struct ApiAgentThreadPage: Codable, Equatable {
+  public let threads: [ApiAgentThread]
+}
+
 public struct ApiAgentPage: Codable, Equatable {
   public let agents: [ApiAgent]
   public let total: Int?

@@ -96,6 +96,11 @@ public struct AuthedAPI {
     return try JSON.decode(ApiConversationSummary.self, from: JSON.stringify(body))
   }
 
+  /// The person's threads with one gemie (`GET /agents/:id/threads`), the most recent first.
+  public func agentThreads(id: String) async throws -> ApiAgentThreadPage {
+    try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)
+  }
+
   /// The person's own gemies (`GET /agents/me`), the most recently used first.
   public func myAgents() async throws -> ApiAgentPage {
     try await decode("agents/me", [:], ApiAgentPage.self)

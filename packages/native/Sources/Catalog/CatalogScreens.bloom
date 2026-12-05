@@ -6,6 +6,7 @@
 // store button. It is public (`GET /agents`), so it needs no session; the person's own gemies and their
 // conversation come with one. Nothing is invented: when the API cannot be read the screen says so.
 
+import ActivityKit
 import Alia
 import Api
 import CatalogKit
@@ -21,6 +22,11 @@ import ShellKit
 let CAT_AVATAR = 64.0
 let CAT_AVATAR_LARGE = 88.0
 let CAT_COLUMN = 640.0
+/// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
+let DETAIL_TOP = 8.0
+let DETAIL_TILE = 52.0
+/// Where a gemie is edited: the web, until the app has an editor of its own.
+let GEMIES_EDIT_URL = "https://gemies.ai/agents/edit"
 
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {
@@ -92,6 +98,8 @@ func loadDefaultGemie() async {
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
 public struct GemiesScreen: View {
+  /// Opens a conversation by its id: the link under a message to the gemies' own exchange.
+  var onOpen: ((String) -> Void)? = none
   /// Opens a gemie's page (the avatar button of its chat's toolbar).
   let onDetail: (String) -> Void
   private let menu = MenuState.shared
@@ -109,7 +117,7 @@ public struct GemiesScreen: View {
   }
 
   public var body: some View {
-    GemiesContent(onDetail: onDetail)
+    GemiesContent(onDetail: onDetail, onOpen: onOpen)
     .task(id: session.signedIn) {
       await loadCatalogue()
       await loadDefaultGemie()
@@ -123,6 +131,7 @@ public struct GemiesScreen: View {
 public struct GemieChatScreen: View {
   let id: String
   let onDetail: (String) -> Void
+  var onOpen: ((String) -> Void)? = none
   @State private var store: ChatStore = ChatStore()
   @State private var gemie: ApiAgent? = none
   @State private var missing: Bool = false
@@ -175,14 +184,14 @@ public struct GemieChatScreen: View {
     let text = catalogText(prefs.locale)
     ZStack {
       if let found = lookup() ?? gemie {
-        GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) })
+        GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
       } else if missing {
         EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
       } else {
         CatalogSkeletonRows()
       }
     }
-    .task(id: session.signedIn) { await load() }
+    .task(id: "\(session.signedIn)-\(catalogue.threadEpoch)") { await load() }
     .onScreenFocus { menu.focusGemie(id) }
   }
 }
@@ -192,6 +201,7 @@ struct GemieChat: View {
   let chat: ChatStore
   let gemie: ApiAgent
   let onDetail: () -> Void
+  var onOpen: ((String) -> Void)? = none
   @State private var draft: String = ""
   @State private var reply: ChatReply? = none
   @State private var notice: String? = none
@@ -236,13 +246,12 @@ struct GemieChat: View {
       leadName: agentName(gemie),
       leadAgent: gemie,
       members: [gemie],
+      onOpen: onOpen,
       onReply: { target in reply = target },
-      conversationId: chat.conversationId,
-      onCleared: { chat.load([]) },
-      onDeleted: {
-        chat.setConversation(none)
-        chat.load([])
-      },
+      // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
+      // in the "…" of the gemie's page, as in ChatGPT's dot.
+      callLabel: text.callLabel,
+      onCall: { Task { await alert(title: text.callTitle) } },
     )
     .bottomToolbar(
       GemieComposer(
@@ -265,6 +274,7 @@ struct GemieChat: View {
 /// The middle tab's content: the chat of the person's default gemie (shared store, filled by `loadDefaultGemie`), or the home.
 struct GemiesContent: View {
   let onDetail: (String) -> Void
+  var onOpen: ((String) -> Void)? = none
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
   private let session = Session.shared
@@ -275,7 +285,14 @@ struct GemiesContent: View {
       session.accountId.flatMap { id in savedDefaultGemie(id) },
     ) : none
     if let gemie = chosen {
-      GemieChat(chat: ChatStore.gemie, gemie: gemie, onDetail: { onDetail(gemie.id) })
+      GemieChat(
+        chat: ChatStore.gemie,
+        gemie: gemie,
+        onDetail: { onDetail(gemie.id) },
+        onOpen: onOpen,
+      )
+      // The gemie's page emptied or deleted its conversation: the tab reads it again.
+      .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }
     } else {
       // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
       AliaScreen()
@@ -400,12 +417,66 @@ public struct CatalogueScreen: View {
 /// One gemie of the catalogue: who it is, what it does, and what the person can do with it.
 public struct AgentDetailScreen: View {
   let id: String
+  /// Opens one of the gemie's threads (a conversation by its id); none leaves the rows as text.
+  var onOpen: ((String) -> Void)? = none
   @State private var agent: ApiAgent? = none
   @State private var state: CatalogState = .loading
   @State private var missing: Bool = false
+  /// The gemie's stored conversation (its latest one) and its rows, which the "…" menu of the toolbar acts on.
+  @State private var threadId: String? = none
+  @State private var threadRows: [ChatRow] = []
+  /// The person's threads with the gemie, listed under its name.
+  @State private var threads: [ApiAgentThread] = []
+  @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let store = CatalogStore.shared
+
+  /// The gemie's threads (`GET /agents/:id/threads`); the preview lists the ones of its example conversation.
+  func loadThreads() async {
+    if PreviewState.shared.active || !session.signedIn {
+      threads = []
+      return
+    }
+    do { threads = try await session.api().agentThreads(id: id).threads } catch { threads = [] }
+  }
+
+  /// There is no gemie editor in the app yet: the pencil opens the one of gemies.ai.
+  func edit() { if let url = URL(string: "\(GEMIES_EDIT_URL)/\(id)") { openURL(url) } }
+
+  /// The conversation the gemie's chat shows, read the way the chat reads it, so that the menu acts on the same one.
+  func loadThread() async {
+    if PreviewState.shared.active {
+      let name = previewGemieName(id)
+      threadId = "preview-conversation"
+      threadRows = chatRows(
+        previewGemieMessages(name, name == "Mira" ? "Pepe" : "Mira"),
+        prefs.locale,
+      )
+      return
+    }
+    if !session.signedIn {
+      threadId = none
+      return
+    }
+    do {
+      let list = try await session.api().conversations(agent: id, limit: 1)
+      if let latest = list.conversations.first {
+        let conversation = try await session.api().conversation(latest.id)
+        threadId = latest.id
+        threadRows = chatRows(chatMessages(conversation), prefs.locale)
+      } else {
+        threadId = none
+        threadRows = []
+      }
+    } catch { threadId = none }
+  }
+
+  /// The conversation was emptied or deleted here: this page and the chats that show it start again from the server.
+  func threadChanged() {
+    store.touchThread()
+    Task { await loadThread() }
+  }
 
   func load() async {
     var known: ApiAgent? = none
@@ -446,20 +517,53 @@ public struct AgentDetailScreen: View {
             session.accountId.flatMap { a in savedDefaultGemie(a) },
           )?.id ==
             gemie.id,
+          threads: threads,
           onMakeDefault: { makeDefault(gemie.id) },
           onSignIn: { Task { await session.signIn() } },
+          onEdit: { edit() },
+          onOpen: { thread in onOpen?.(thread) },
         )
       } else if state == .loading {
+        ZStack {}.frame(width: .full, height: DETAIL_TOP)
         CatalogSkeletonRows()
       } else if missing {
+        ZStack {}.frame(width: .full, height: DETAIL_TOP)
         EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
       } else {
+        ZStack {}.frame(width: .full, height: DETAIL_TOP)
         EmptyState(text.failedTitle).icon(.alert).description(text.failedMessage)
       }
     }
-    .title(agent.flatMap { a in agentName(a) } ?? text.detailTitle)
+    .topToolbarPlacement(.overlay)
+    .navigationBarBackButtonHidden()
+    // ChatGPT's page of the dot: a close button where the back arrow was, and on the other side the "…" of the conversation.
+    .topToolbar(
+      TopToolbar("")
+        .titleAppearance(.plain)
+        .toolbarLeading(
+          Button(Icon(.close))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .label(text.close)
+            .onPress { dismiss() },
+        )
+        .toolbar(
+          GemieThreadActions(
+            conversationId: threadId,
+            rows: threadRows,
+            leadName: agent.flatMap { a in agentName(a) } ?? "",
+            onChanged: { threadChanged() },
+          ),
+        ),
+    )
     .scrollEdge(.soft)
+    .underlay(AppBackground())
     .task { await load() }
+    .task(id: session.signedIn) {
+      await loadThread()
+      await loadThreads()
+    }
   }
 }
 
@@ -474,13 +578,31 @@ struct AgentDetail: View {
   let signedIn: Bool
   let mine: Bool
   let isDefault: Bool
+  let threads: [ApiAgentThread]
   let onMakeDefault: () -> Void
   let onSignIn: () -> Void
+  let onEdit: () -> Void
+  let onOpen: (String) -> Void
 
   var body: some View {
-    VStack(alignment: .center) {
+    let now = Date()
+    VStack(alignment: .center, spacing: .none) {
+      // The toolbar paints over the page and reserves no room: the portrait starts where its buttons do.
+      ZStack {}.frame(width: .full, height: DETAIL_TOP)
       VStack(alignment: .center, spacing: .lg) {
-        GemieMark(agent: agent, size: CAT_AVATAR_LARGE)
+        ZStack {
+          GemieMark(agent: agent, size: CAT_AVATAR_LARGE)
+          if mine {
+            Button(Icon(.pencil))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .size(.sm)
+            .label(text.edit)
+            .onPress { onEdit() }
+          }
+        }
+        .alignment(.bottomTrailing)
         VStack(alignment: .center, spacing: .xs) {
           Text(agentName(agent)).font(.title1).weight(.bold)
           if let handle = agent.handle { Text("@\(handle)").foregroundStyle(.muted) }
@@ -507,8 +629,75 @@ struct AgentDetail: View {
       }
       .frame(maxWidth: CAT_COLUMN)
       .padding(.horizontal, .lg)
-      .padding(.vertical, .xl)
+      .padding(.bottom, .xl)
+      // Its threads, one under the other, as ChatGPT lists the tasks of the dot: title, state and age, and a tile on the right.
+      VStack(alignment: .leading, spacing: .none) {
+        for thread in threads {
+          Divider()
+          GemieThreadRow(
+            title: thread.title,
+            status: thread.status == "open" ? text.threadOpen : text.threadClosed,
+            open: thread.status == "open",
+            age: shortAge(thread.updatedAt, now: now),
+            onOpen: { onOpen(thread.id) },
+          )
+        }
+      }
+      .frame(maxWidth: CAT_COLUMN)
     }
     .frame(width: .full)
+  }
+}
+
+/// One thread of the gemie's page: its title in bold, under it its state (amber while it is open) and age, and a rounded tile on the right.
+struct GemieThreadRow: View {
+  let title: String
+  let status: String
+  let open: Bool
+  let age: String
+  let onOpen: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(title).font(.headline).weight(.semibold).lineLimit(2)
+        HStack(spacing: .xs) {
+          Text(status).font(.sm).foregroundStyle(open ? .warningText : .muted)
+          if age != "" { Text("· \(age)").font(.sm).foregroundStyle(.muted) }
+        }
+      }
+      .grow()
+      Icon(.chat3)
+      .size(.lg)
+      .foregroundStyle(.muted)
+      .frame(width: DETAIL_TILE, height: DETAIL_TILE)
+      .background(.mutedFill)
+      .corner(.lg)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .lg)
+    .onPress { onOpen() }
+  }
+}
+
+/// The "…" of a gemie's page: the actions of its conversation (read-only link, Markdown, clear, delete). Where the gemie has no stored conversation yet there is nothing for them to act on.
+struct GemieThreadActions: View {
+  let conversationId: String?
+  let rows: [ChatRow]
+  let leadName: String
+  let onChanged: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      if let id = conversationId {
+        ConversationMenu(
+          conversationId: id,
+          rows: rows,
+          leadName: leadName,
+          onCleared: { onChanged() },
+          onDeleted: { onChanged() },
+        )
+      }
+    }
   }
 }

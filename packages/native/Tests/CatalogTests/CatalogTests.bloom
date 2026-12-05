@@ -92,3 +92,11 @@ test("the person's own gemies are read from the preview, the account, or nowhere
   #expect(ownGemiesSource(signedIn: false, preview: false) == "none")
   #expect(ownGemiesSource(signedIn: true, preview: true) == "preview")
 }
+
+test("a conversation emptied or deleted from a gemie's page is counted, so the chats that show it read it again") {
+  let store = CatalogStore()
+  #expect(store.threadEpoch == 0)
+  store.touchThread()
+  store.touchThread()
+  #expect(store.threadEpoch == 2)
+}

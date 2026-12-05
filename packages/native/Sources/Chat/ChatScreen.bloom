@@ -157,6 +157,8 @@ public struct ChatScreen: View {
         .replacesBottomBar(false)
       }
     }
+    // The exchange draws its own back button (`GemieExchangeScreen.onBack`): the stack's would be a second one.
+    .navigationBarBackButtonHidden(exchange)
     .task(id: session.signedIn) { await load() }
   }
 

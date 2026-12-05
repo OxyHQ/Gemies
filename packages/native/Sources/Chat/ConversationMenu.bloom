@@ -57,7 +57,7 @@ func conversationWords(_ locale: String) -> ConversationWords {
   )
 }
 
-struct ConversationMenu: View {
+public struct ConversationMenu: View {
   let conversationId: String
   let rows: [ChatRow]
   let leadName: String

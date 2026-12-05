@@ -393,6 +393,9 @@ public struct ChatThread: View {
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
   var onDeleted: (() -> Void)? = none
+  /// The call button of a direct gemie's toolbar (its label and what it does); none in Alia's thread and in groups, which have no call.
+  var callLabel: String = ""
+  var onCall: (() -> Void)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
@@ -464,6 +467,8 @@ public struct ChatThread: View {
             leadName: leadName,
             onCleared: onCleared,
             onDeleted: onDeleted,
+            callLabel: callLabel,
+            onCall: onCall,
             choosing: picked.count > 0,
             copyLabel: words.copy,
             onCopy: {
@@ -631,13 +636,15 @@ struct ChatTailBubbles: View {
   }
 }
 
-/// The buttons at the end of the conversation's toolbar: the "…" menu (and, choosing bubbles, Copy). The gemie's page opens from the portraits in the middle.
+/// The buttons at the end of the conversation's toolbar: a direct gemie's call, the "…" menu where there is one (Alia's thread, groups) and, choosing bubbles, Copy. The gemie's page opens from the portraits in the middle.
 struct ChatToolbarButtons: View {
   let conversationId: String?
   let rows: [ChatRow]
   let leadName: String
   let onCleared: (() -> Void)?
   let onDeleted: (() -> Void)?
+  let callLabel: String
+  let onCall: (() -> Void)?
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
@@ -652,6 +659,14 @@ struct ChatToolbarButtons: View {
         .tint(.neutral)
         .label(copyLabel)
         .onPress { onCopy() }
+      }
+      if let call = onCall, !choosing {
+        Button(Icon(.phoneFill))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(callLabel)
+        .onPress { call() }
       }
       if let id = conversationId, !choosing {
         ConversationMenu(

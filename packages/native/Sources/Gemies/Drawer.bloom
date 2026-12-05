@@ -471,17 +471,16 @@ struct DrawerPanel: View {
         }
       }
       .grow()
-      VStack(alignment: .leading, spacing: .none) {
-        DrawerGetApp(text: text, onPress: { web("\(GEMIES_WEB)/download") })
-        DrawerRow(kind: "support", label: text.support, action: { web(SUPPORT_URL) })
-        DrawerRow(kind: "privacy", label: text.privacy, action: { web(PRIVACY_URL) })
-        DrawerRow(kind: "terms", label: text.terms, action: { web(TERMS_URL) })
-        DrawerRow(
-          kind: "settings",
-          label: text.settings,
-          action: { go(Route.settings(page: none)) },
-        )
-      }
+      // Support, the legal pages and Settings, as four icon buttons in one row over the foot (and, on the web alone, "Get the app").
+      DrawerLinks(
+        text: text,
+        onGetApp: { web("\(GEMIES_WEB)/download") },
+        onSupport: { web(SUPPORT_URL) },
+        onPrivacy: { web(PRIVACY_URL) },
+        onTerms: { web(TERMS_URL) },
+        onSettings: { go(Route.settings(page: none)) },
+      )
+      .padding(.horizontal, .md)
       DrawerFooter(
         text: text,
         accountLabel: session.signedIn ? accountName() : text.signIn,
@@ -494,6 +493,60 @@ struct DrawerPanel: View {
     .padding(.top, insets.top + DRAWER_PAD)
     .padding(.bottom, insets.bottom + DRAWER_PAD)
     .frame(width: .full, height: .full)
+  }
+}
+
+/// One of the foot's links: a round glass button, named for whoever cannot see it.
+struct DrawerLink: View {
+  let kind: String
+  let label: String
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(DrawerLinkGlyph(kind: kind))
+    .style(.glass)
+    .tint(.neutral)
+    .shape(.circle)
+    .size(.md)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// The glyph of a footer link, by its kind.
+struct DrawerLinkGlyph: View {
+  let kind: String
+
+  var body: some View {
+    if kind == "support" {
+      Icon(.customerService)
+    } else if kind == "privacy" {
+      Icon(.shield)
+    } else if kind == "terms" {
+      Icon(.fileText)
+    } else {
+      Icon(.settings)
+    }
+  }
+}
+
+/// The row of links over the foot's buttons: Support, the Privacy Policy, the Terms of Service and Settings (and "Get the app" on the web).
+struct DrawerLinks: View {
+  let text: ShellText
+  let onGetApp: () -> Void
+  let onSupport: () -> Void
+  let onPrivacy: () -> Void
+  let onTerms: () -> Void
+  let onSettings: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      DrawerLink(kind: "support", label: text.support, onPress: onSupport)
+      DrawerLink(kind: "privacy", label: text.privacy, onPress: onPrivacy)
+      DrawerLink(kind: "terms", label: text.terms, onPress: onTerms)
+      DrawerLink(kind: "settings", label: text.settings, onPress: onSettings)
+      DrawerGetApp(text: text, onPress: onGetApp)
+    }
   }
 }
 

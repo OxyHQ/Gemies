@@ -15,7 +15,12 @@ public final class CatalogStore {
   /// What is held is the preview's example data (PreviewSession), not the API's.
   public private(set) var example: Bool = false
 
+  /// Counts the times a gemie's stored conversation was emptied or deleted from the gemie's page: the chats that show it read it again.
+  public private(set) var threadEpoch: Int = 0
+
   public init() {}
+
+  public func touchThread() { threadEpoch += 1 }
 
   public func show(_ next: CatalogState) { state = next }
 

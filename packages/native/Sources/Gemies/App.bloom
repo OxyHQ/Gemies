@@ -71,7 +71,10 @@ struct AppStack: View {
       case .alia:
         AliaScreen()
       case .gemies:
-        GemiesScreen(onDetail: { id in push(Route.agents(id: id)) })
+        GemiesScreen(
+          onDetail: { id in push(Route.agents(id: id)) },
+          onOpen: { conversation in push(Route.c(id: conversation)) },
+        )
       case .notifications:
         ActivityScreen(onNavigate: { target in openTarget(target) })
       case let .settings(page):
@@ -106,12 +109,16 @@ struct AppStack: View {
         }
       case let .agents(id):
         if let gemie = id {
-          AgentDetailScreen(id: gemie)
+          AgentDetailScreen(id: gemie, onOpen: { conversation in push(Route.c(id: conversation)) })
         } else {
           CatalogueScreen(onOpen: { gemie in push(Route.agents(id: gemie)) })
         }
       case let .gemie(id):
-        GemieChatScreen(id: id, onDetail: { gemie in push(Route.agents(id: gemie)) })
+        GemieChatScreen(
+          id: id,
+          onDetail: { gemie in push(Route.agents(id: gemie)) },
+          onOpen: { conversation in push(Route.c(id: conversation)) },
+        )
       case let .c(id):
         ChatScreen(
           conversationId: id,

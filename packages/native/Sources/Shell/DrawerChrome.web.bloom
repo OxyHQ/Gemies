@@ -1,8 +1,9 @@
 // The web's menu chrome (the file Bloom compiles for the DOM in place of `DrawerChrome.bloom`), as the web app draws it at 1280:
 // a 26 px mark and, once the sidebar is docked (`Viewport.shared.regular`: 768 and wider, the width Bloom docks the shell at), the "collapse
 // sidebar" glyph where the narrow drawer has the close button;
-// the row "Get the app" over Support; and a single "Sign In" row at the foot instead of the lime "New" with its capsule.
+// "Get the app" as one more icon button in the row of links; and the same foot as the native app's: the lime "New" with search and the account.
 
+import AppNavigation
 import Settings
 import ShellKit
 
@@ -43,14 +44,12 @@ public struct DrawerGetApp: View {
   public let onPress: () -> Void
 
   public var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      Icon(.smartphone).foregroundStyle(.muted)
-      Text(text.getApp).font(.md).weight(.medium).foregroundStyle(.foreground).grow()
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-    .role(.button)
+    Button(Icon(.smartphone))
+    .style(.glass)
+    .tint(.neutral)
+    .shape(.circle)
+    .size(.md)
+    .label(text.getApp)
     .onPress { onPress() }
   }
 }
@@ -63,14 +62,30 @@ public struct DrawerFooter: View {
   public let onAccount: () -> Void
 
   public var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      Icon(.loginBox).foregroundStyle(.primaryText)
-      Text(accountLabel).font(.sm).weight(.semibold).foregroundStyle(.primaryText).grow()
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-    .role(.button)
-    .onPress { onAccount() }
+    SidebarBottomToolbarControls(
+      createAction: Button(
+        HStack(alignment: .center, spacing: .sm) {
+          Icon(.edit)
+          Text(text.newItem).weight(.medium)
+        },
+      )
+        .style(.solid)
+        .tint(.vivid)
+        .shape(.pill)
+        .label(text.newChat)
+        .onPress { onNew() },
+      searchAction: Button(Icon(.search))
+        .style(.glass)
+        .tint(.neutral)
+        .shape(.circle)
+        .label(text.search)
+        .onPress { onSearch() },
+      account: Button(Icon(.loginBox))
+        .style(.glass)
+        .tint(.neutral)
+        .shape(.circle)
+        .label(accountLabel)
+        .onPress { onAccount() },
+    )
   }
 }
