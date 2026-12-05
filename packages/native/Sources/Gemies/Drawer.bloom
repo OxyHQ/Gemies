@@ -151,6 +151,7 @@ struct DrawerSelectionBar: View {
   let count: Int
   let onCancel: () -> Void
   let onPin: () -> Void
+  let onClose: () -> Void
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -169,6 +170,13 @@ struct DrawerSelectionBar: View {
         Item(text.clearSelection).icon(.close).onPress { onCancel() }
       }
       .id("options-\(count)-\(canPin)-\(pin)")
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .label(text.closeMenu)
+      .onPress { onClose() }
     }
   }
 }
@@ -345,6 +353,7 @@ struct DrawerPanel: View {
           count: sidebar.chosen.count,
           onCancel: { sidebar.clear() },
           onPin: { sidebar.setPinned(sidebar.chosen, plan().pin, from: pinnedIds()) },
+          onClose: { menu.hide() },
         )
         .padding(.horizontal, .md)
       } else {
@@ -401,7 +410,7 @@ struct DrawerPanel: View {
               )
             }
             for agent in catalogue.mine {
-              if menuMatches(agentName(agent), menu.query) && !isPinnedHere(agent.id) {
+              if menuMatches(agentName(agent), menu.query) {
                 SidebarRow(
                   title: agentName(agent),
                   description: agent.tagline ?? "",

@@ -6,8 +6,8 @@ let SIDEBAR_PINNED_AVATAR: Double = 48.0
 let SIDEBAR_PINNED_TILE: Double = 76.0
 let SIDEBAR_ROW_AVATAR: Double = 36.0
 
-/// A portrait while rows are chosen (`AvatarSelection`, circle): filled with the primary and a check when chosen, with the secondary text colour
-/// when not. The gemies' own silhouettes (`AgentAvatarSelection`) need a node Kotlin does not have: every row is a circle here.
+/// A portrait that is chosen (`AvatarSelection`, circle): filled with the primary and a check. A portrait that is not chosen stays as it is, also
+/// while others are (`PinnedGemies`: `checked ? AvatarSelection : AgentAvatar`). The gemies' own silhouettes (`AgentAvatarSelection`) need a node Kotlin does not have: every row is a circle here.
 public struct AvatarSelectionMark: View {
   let size: Double
   let checked: Bool
@@ -48,8 +48,8 @@ public struct SidebarPinnedTile: View {
   var body: some View {
     let lit = selecting ? checked : active
     VStack(alignment: .center, spacing: .xs) {
-      if selecting {
-        AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: checked)
+      if checked {
+        AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: true)
       } else {
         ZStack { avatar() }.frame(width: SIDEBAR_PINNED_AVATAR, height: SIDEBAR_PINNED_AVATAR)
       }
@@ -81,7 +81,7 @@ public struct SidebarPinnedGrid: View {
 
 /// A row of a section (a gemie, a group, a chat): its portrait or a glyph at 36, its name, an optional second line and an optional time chip
 /// at the end; the row on screen is washed with the accent. While rows are chosen the portrait is the mark of the selection, and a pressed row
-/// is chosen or not instead of opened; a long press chooses it.
+/// is chosen or not instead of opened; a long press chooses it. The portrait of a row that is not chosen stays as it is.
 public struct SidebarRow: View {
   let title: String
   let description: String
@@ -96,8 +96,8 @@ public struct SidebarRow: View {
   var body: some View {
     let lit = selecting ? checked : active
     HStack(alignment: .center, spacing: .md) {
-      if selecting {
-        AvatarSelectionMark(size: SIDEBAR_ROW_AVATAR, checked: checked)
+      if checked {
+        AvatarSelectionMark(size: SIDEBAR_ROW_AVATAR, checked: true)
       } else {
         ZStack { avatar() }.frame(width: SIDEBAR_ROW_AVATAR, height: SIDEBAR_ROW_AVATAR)
       }
