@@ -1,0 +1,2 @@
+/// On the web the label is drawn by the app's root over everything, the narrow window's drawer included: it steps aside while the menu is open.
+public func previewBandHidden(menuOpen: Bool) -> Bool { menuOpen }

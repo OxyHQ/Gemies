@@ -4,6 +4,8 @@
 
 import PreviewSession
 import Settings
+import Shell
+import ShellKit
 
 struct PreviewText {
   let group: String
@@ -49,9 +51,10 @@ let PREVIEW_BAND_TOP = 12.0
 struct PreviewBand: View {
   private let prefs = Preferences.shared
   private let preview = PreviewState.shared
+  private let menu = MenuState.shared
 
   var body: some View {
-    if preview.active {
+    if preview.active && !previewBandHidden(menuOpen: menu.open) {
       VStack(alignment: .center, spacing: .none) {
         Badge(previewText(prefs.locale).subtitle).tint(.warning).size(.sm)
         Spacer()

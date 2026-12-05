@@ -1,0 +1,2 @@
+/// Whether the preview's label steps aside while the menu is open: never on the phone's app (it sits in the status bar, as it always did).
+public func previewBandHidden(menuOpen: Bool) -> Bool { false }
