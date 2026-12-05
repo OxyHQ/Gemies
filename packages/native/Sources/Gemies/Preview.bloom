@@ -42,20 +42,22 @@ struct PreviewSection: View {
   }
 }
 
+/// Where the label sits: inside the status bar, between its clock and its icons, clear of every toolbar and of the drawer's buttons.
+let PREVIEW_BAND_TOP = 12.0
+
 /// The label that says, over the whole app, that what is shown is the preview's example data (and not the person's).
 struct PreviewBand: View {
   private let prefs = Preferences.shared
   private let preview = PreviewState.shared
-  @Environment(\.safeAreaInsets) private var insets
 
   var body: some View {
     if preview.active {
       VStack(alignment: .center, spacing: .none) {
-        Badge(previewText(prefs.locale).subtitle).tint(.warning)
+        Badge(previewText(prefs.locale).subtitle).tint(.warning).size(.sm)
         Spacer()
       }
       .frame(width: .full, height: .full)
-      .padding(.top, insets.top)
+      .padding(.top, PREVIEW_BAND_TOP)
     }
   }
 }

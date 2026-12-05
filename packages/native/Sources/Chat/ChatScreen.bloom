@@ -9,6 +9,10 @@ import Api
 import ChatKit
 import ChatRows
 import ComposerPowerControl
+import ExchangeKit
+import ExchangePresentation
+import GemieExchange
+import PreviewSession
 import Session
 import Settings
 
@@ -18,6 +22,8 @@ public struct ChatScreen: View {
   @State private var draft: String = ""
   @State private var notice: String? = none
   @State private var agent: String? = none
+  /// A conversation between two gemies (`kind: "gemies"`): the person reads it and never writes in it.
+  @State private var exchange: Bool = false
   @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -25,10 +31,18 @@ public struct ChatScreen: View {
   func load() async {
     if !session.signedIn { return }
     store.setConversation(conversationId)
+    // The preview's example conversations (PreviewSession): one between two gemies, any other a chat.
+    if PreviewState.shared.active {
+      let between = conversationId == "preview-exchange"
+      exchange = between
+      store.load(between ? previewExchangeMessages() : previewMessages())
+      return
+    }
     store.show(.loading)
     do {
       let conversation = try await session.api().conversation(conversationId)
       agent = conversation.agentId
+      exchange = conversation.kind == "gemies"
       store.load(chatMessages(conversation))
     } catch { store.show(.failed) }
   }
@@ -53,28 +67,99 @@ public struct ChatScreen: View {
 
   public var body: some View {
     let text = chatText(prefs.locale)
-    ChatBody(
-      state: store.state == .signedOut && session.signedIn ? .loading : store.state,
-      messages: store.messages,
-      text: text,
-      tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
-      title: text.title,
-      onSignIn: { Task { await session.signIn() } },
-    )
-    .title(text.title)
+    ZStack {
+      if exchange {
+        exchangeScreen()
+      } else {
+        ChatBody(
+          state: store.state == .signedOut && session.signedIn ? .loading : store.state,
+          messages: store.messages,
+          text: text,
+          tail: chatTail(store, prefs.locale, retry: { retry() }, dismiss: { store.dismiss() }),
+          title: text.title,
+          onSignIn: { Task { await session.signIn() } },
+        )
+        .title(text.title)
+        .bottomToolbar {
+          ChatComposerBar(
+            draft: $draft,
+            notice: notice,
+            placeholder: text.placeholder,
+            busy: store.busy,
+            onSend: { send() },
+            onStop: { running?.cancel() },
+          )
+        }
+        .replacesBottomBar(false)
+      }
+    }
     .task(id: session.signedIn) { await load() }
-    .bottomToolbar {
-      ChatComposerBar(
-        draft: $draft,
-        notice: notice,
-        placeholder: text.placeholder,
-        busy: store.busy,
-        onSend: { send() },
-        onStop: { running?.cancel() },
+  }
+
+  /// The app's read-only exchange screen (`GemieExchangeScreen`, packages/app/bloom), over the rows of this thread.
+  func exchangeScreen() -> some View {
+    let words = exchangeText(prefs.locale)
+    let lines = exchangeLines(chatRows(store.messages, prefs.locale))
+    var rows: [ExchangeRow] = []
+    for line in lines {
+      rows
+      .append(
+        ExchangeRow(
+          id: line.id,
+          text: line.text,
+          day: line.day,
+          author: line.author,
+          authorId: "",
+          mine: line.mine,
+          continues: line.continues,
+          canCopy: line.canCopy,
+          quote: "",
+          quoteId: "",
+        ),
       )
     }
-    .replacesBottomBar(false)
+    return GemieExchangeScreen(
+      title: words.title,
+      labels: GemieExchangeLabels(
+        notice: words.notice,
+        empty: words.empty,
+        back: words.back,
+        more: words.more,
+        select: words.select,
+        done: words.done,
+        copy: words.copy,
+      ),
+      rows: rows,
+      portrait: { id in Text("") },
+      onBack: { dismiss() },
+      onAuthor: { id in },
+      onCopy: { copied in Task { await Pasteboard.general.setString(copied) } },
+    )
   }
+}
+
+struct ExchangeWords {
+  let title: String
+  let notice: String
+  let empty: String
+  let back: String
+  let more: String
+  let select: String
+  let done: String
+  let copy: String
+}
+
+func exchangeText(_ locale: String) -> ExchangeWords {
+  ExchangeWords(
+    title: String(localized: "exchange.title", locale: locale),
+    notice: String(localized: "exchange.notice", locale: locale),
+    empty: String(localized: "exchange.empty", locale: locale),
+    back: String(localized: "exchange.back", locale: locale),
+    more: String(localized: "exchange.more", locale: locale),
+    select: String(localized: "exchange.select", locale: locale),
+    done: String(localized: "exchange.done", locale: locale),
+    copy: String(localized: "exchange.copy", locale: locale),
+  )
 }
 
 /// A conversation somebody shared, read from its link: public, read-only, no composer.

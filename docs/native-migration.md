@@ -420,6 +420,24 @@ Bloom `5c53f376a` (rama `claude/toolbar-rename`, compilado en `.android-build/bl
   conversación sigue siendo la mía (`Chat`, `ChatRows`, `ChatScreen`): sustituirla por `GemieExchangeScreen` (con un módulo `ExchangeRows` que porte el mapeo mensajes → `ExchangeRow` del SDK TS) queda **sin hacer**.
 - **Sin hacer todavía**: `Notifications` para Activity; los menús «+» y «⋯»; la reverificación en el Pixel de los selects de Ajustes con el `Menu` anclado.
 
+### Hito 5e: `GemieExchange`, `Notifications` y lo que dijo el compilador
+
+- **`GemieExchangeScreen` compila y se ve en el Pixel** (`shots/v9/pixel-20-exchange.png`, referencia `gemies-intercambio.png`), pero **no es la pantalla de la conversación 1:1**: en la app RN
+  `c/[id]/index.tsx` decide por `conversationDestination` (`ConversationDestination.bloom`): `kind == "gemies"` → `GemieBetweenGemies` (la conversación entre dos gemies, de solo lectura, ADR 0042, que
+  monta `ExchangeThread`); con `memberAgentIds` → un grupo; si no, `ConversationScreen` (`GemieThread`, las burbujas con cabecera centrada, «Today», «2 messages with Mira», «Pepe is working…»,
+  el compositor con micrófono: la columna izquierda de la captura). La nativa hace lo mismo: `/c/<id>` carga la conversación y, si es `gemies`, dibuja `GemieExchangeScreen` con las filas de `ExchangeKit`
+  (`exchangeLines`, un port de `textExchange` de `sdk/src/components/thread/exchange-rows.ts` sobre las filas del hilo, con 4 pruebas); si no, mi hilo. En la vista previa, `gemies://c/preview-exchange` abre un intercambio de ejemplo.
+  Lo que no sigue la captura: la cabecera apila dos botones Atrás (el de la pantalla empujada y el `toolbarLeading` del módulo; el módulo debería poner `.onBack(null)`), sin retratos (el `portrait` es vacío: la API no da el
+  carácter del gemie por mensaje) y el grupo y el hilo 1:1 de Codex (`GemieThread`) siguen siendo míos: no hay un `.bloom` equivalente (`GemieThread` es TSX).
+- **`Notifications` no compila a Kotlin** (Bloom `5c53f376a`): `bloom build android --target native` con `import Notifications` en Activity: `Notifications.kt:150: No parameter with name 'role' found`
+  (`Notifications.bloom:199`: `.role(row.openable || row.unread ? .button : .none)` sobre un `HStack` se emite como argumento del constructor, con `Tokens.button`/`Tokens.none` sin resolver) y
+  `Notifications.kt:215-216: No parameter with name 'font' found / 'leading'` (`Notifications.bloom:254-255`: `Skeleton("text").font(.md).leading("20px")`). Activity sigue siendo la mía hasta que Bloom lo arregle.
+- **`SidebarBottomToolbarControls` solo dibuja el «+»**: el Kotlin generado de `SidebarBottomToolbar.bloom` es `ButtonGroup(content = { })`: `ToolbarGroup(searchAction, account)` con las dos vistas guardadas como
+  propiedades `View` se emite **vacío** (el `createAction` suelto sí se llama). Repro mínima: `public struct T: View { let a: View; let b: View; var body: some View { HStack { Spacer(); ToolbarGroup(a, b) } } }` compilado con
+  `bloom build android --target native` y mirando `.bloom/native/android/app/src/main/kotlin/bloom/gemies/<módulo>/T.kt`.
+- **Etiqueta de la vista previa**: ahora «Preview» / «Vista previa», dentro de la barra de estado entre el reloj y los iconos; ya no tapa la X del cajón.
+- **Sin hacer**: las secciones de Ajustes que piden cuenta con datos de ejemplo (Memoria, Personalización, Proactivo, Dispositivos) con los `.bloom` de `packages/app/src/features/settings/ui`; el menú «+» y «⋯».
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

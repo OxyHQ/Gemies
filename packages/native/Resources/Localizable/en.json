@@ -239,7 +239,7 @@
   "preview.group": "Preview",
   "preview.title": "Preview signed in",
   "preview.description": "Temporary: example data, to see the app with a session. Nothing goes to the API.",
-  "preview.subtitle": "Preview · example data",
+  "preview.subtitle": "Preview",
   "welcome.feed.greeting": "Hey, night owl 🥱",
   "welcome.feed.subtitle": "What’s keeping you up?",
   "welcome.feed.compiler.title": "The TypeScript 7 migration passed CI",
@@ -261,5 +261,13 @@
   "welcome.feed.health.title": "Summarize your health history",
   "welcome.feed.health.body": "Get an overview of diagnoses, treatments, and test results from your health records.",
   "welcome.feed.health.action": "Get an overview",
-  "welcome.feed.health.prompt": "Help me organize the health records I choose to share."
+  "welcome.feed.health.prompt": "Help me organize the health records I choose to share.",
+  "exchange.notice": "Conversation between Gemies. Read only.",
+  "exchange.empty": "No messages yet",
+  "exchange.back": "Back",
+  "exchange.more": "More",
+  "exchange.select": "Select",
+  "exchange.done": "Done",
+  "exchange.copy": "Copy",
+  "exchange.title": "Conversation between Gemies"
 }

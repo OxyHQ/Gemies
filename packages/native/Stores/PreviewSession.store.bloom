@@ -26,6 +26,7 @@ public final class PreviewState {
 public func previewAgents() -> [ApiAgent] { [] }
 public func previewMine() -> [ApiAgent] { [] }
 public func previewMessages() -> [ChatMessage] { [] }
+public func previewExchangeMessages() -> [ChatMessage] { [] }
 public func previewActivityRows() -> [ActivityRow] { [] }
 public func previewSubscription() -> ApiSubscription? { none }
 public func previewCredits() -> ApiCredits? { none }

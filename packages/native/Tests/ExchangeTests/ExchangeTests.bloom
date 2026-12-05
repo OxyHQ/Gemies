@@ -1,0 +1,68 @@
+import ChatKit
+import ExchangeKit
+
+func bubble(
+  _ id: String,
+  _ role: String,
+  _ text: String,
+  _ first: Bool,
+  _ last: Bool,
+  _ author: String?,
+) -> ChatRow {
+  ChatRow(id: id, kind: "bubble", role: role, text: text, first: first, last: last, author: author)
+}
+
+test("a bubble is a row, with the author on the first of a gemie's message and a copy on the last") {
+  let rows = [
+    bubble("a-0", "assistant", "One", true, false, "Craft"),
+    bubble("a-1", "assistant", "Two", false, true, "Craft"),
+  ]
+  let lines = exchangeLines(rows)
+  #expect(lines.count == 2)
+  #expect(lines[0].author == "Craft")
+  #expect(lines[0].continues == false)
+  #expect(lines[0].canCopy == false)
+  #expect(lines[1].author == "")
+  #expect(lines[1].continues == true)
+  #expect(lines[1].canCopy == true)
+}
+
+test("a day label goes on the first bubble of the message it stood before, and breaks the run") {
+  let rows = [
+    bubble("a-0", "assistant", "Hi", true, true, "Craft"),
+    ChatRow(id: "day-b", kind: "day", role: "", text: "Today"),
+    bubble("b-0", "assistant", "Again", true, true, "Craft"),
+  ]
+  let lines = exchangeLines(rows)
+  #expect(lines.count == 2)
+  #expect(lines[1].day == "Today")
+  #expect(lines[1].continues == false)
+  #expect(lines[1].author == "Craft")
+}
+
+test("the same gemie speaking again continues its run; another gemie starts a new one") {
+  let rows = [
+    bubble("a-0", "assistant", "One", true, true, "Craft"),
+    bubble("b-0", "assistant", "Two", true, true, "Craft"),
+    bubble("c-0", "assistant", "Three", true, true, "Muse"),
+  ]
+  let lines = exchangeLines(rows)
+  #expect(lines[1].continues == true)
+  #expect(lines[1].author == "")
+  #expect(lines[2].continues == false)
+  #expect(lines[2].author == "Muse")
+}
+
+test("the person's bubbles are mine and carry no author; tool and system rows are not part of an exchange") {
+  let rows = [
+    bubble("u-0", "user", "Question", true, true, none),
+    bubble("t-0", "tool", "ignored", true, true, none),
+    bubble("a-0", "assistant", "Answer", true, true, "Craft"),
+  ]
+  let lines = exchangeLines(rows)
+  #expect(lines.count == 2)
+  #expect(lines[0].mine == true)
+  #expect(lines[0].author == "")
+  #expect(lines[1].mine == false)
+  #expect(lines[1].continues == false)
+}

@@ -172,6 +172,9 @@ public struct ApiConversation: Codable, Equatable, Identifiable {
   public let id: String
   public let title: String?
   public let agentId: String?
+  /// `gemies` for a conversation between two gemies (read only: ADR 0042).
+  public let kind: String?
+  public let memberAgentIds: [String]?
   public let messages: [ApiMessage]?
   public let updatedAt: String?
 }

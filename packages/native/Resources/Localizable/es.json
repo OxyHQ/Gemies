@@ -239,7 +239,7 @@
   "preview.group": "Vista previa",
   "preview.title": "Vista previa con sesión iniciada",
   "preview.description": "Temporal: datos de ejemplo, para ver la app con una sesión. Nada va a la API.",
-  "preview.subtitle": "Vista previa · datos de ejemplo",
+  "preview.subtitle": "Vista previa",
   "welcome.feed.greeting": "Hola, noctámbulo 🥱",
   "welcome.feed.subtitle": "¿Qué te quita el sueño?",
   "welcome.feed.compiler.title": "La migración a TypeScript 7 pasó la integración continua",
@@ -261,5 +261,13 @@
   "welcome.feed.health.title": "Resume tu historial de salud",
   "welcome.feed.health.body": "Consulta un resumen de los diagnósticos, tratamientos y resultados de pruebas de tu historial médico.",
   "welcome.feed.health.action": "Ver el resumen",
-  "welcome.feed.health.prompt": "Ayúdame a organizar los informes médicos que decida compartir."
+  "welcome.feed.health.prompt": "Ayúdame a organizar los informes médicos que decida compartir.",
+  "exchange.notice": "Conversación entre Gemies. Solo lectura.",
+  "exchange.empty": "Aún no hay mensajes",
+  "exchange.back": "Volver",
+  "exchange.more": "Más",
+  "exchange.select": "Seleccionar",
+  "exchange.done": "Hecho",
+  "exchange.copy": "Copiar",
+  "exchange.title": "Conversación entre Gemies"
 }

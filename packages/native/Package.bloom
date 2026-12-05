@@ -80,7 +80,7 @@ let package = Package(
     .module("ChatKit", dependencies: ["Api"]),
     .module("ChatRows", dependencies: ["ChatKit", "GemiesSDK"]),
     // `Chat`: the thread, the composer, a conversation's screen and a shared one's (a session, no network of its own).
-    .module("Chat", dependencies: ["PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
+    .module("Chat", dependencies: ["GemiesApp", "ExchangeKit", "PreviewSession", "ChatKit", "ChatRows", "Api", "Session", "Settings", "Shell", "GemiesSDK"]),
     .module("Alia", dependencies: ["GemiesSDK", "WelcomeSuggestions", "PreviewSession", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     .module("ActivityKit"),
     .module("Activity", dependencies: ["PreviewSession", "ActivityKit", "Session", "Settings", "Shell", "ShellKit"]),
@@ -92,6 +92,9 @@ let package = Package(
     .module("PreviewSession", dependencies: ["Api", "ActivityKit", "ChatKit", "Settings"]),
     // `WelcomeSuggestions`: the MOCK cards of Alia's welcome (the React Native app's sample feed), one source to swap for the API.
     .module("WelcomeSuggestions"),
+    // `ExchangeKit`: the rows of a conversation between two gemies (a port of the SDK's `textExchange`).
+    .module("ExchangeKit", dependencies: ["ChatKit"]),
+    .tests("ExchangeTests", dependencies: ["ExchangeKit", "ChatKit"]),
     .module("ShellKit"),
     .module("BillingKit", dependencies: ["Api"]),
     .module("Billing", dependencies: ["PreviewSession", "BillingKit", "Api", "Session", "Settings", "ShellKit"]),

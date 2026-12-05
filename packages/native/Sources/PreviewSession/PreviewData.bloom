@@ -202,3 +202,37 @@ public func previewCredits() -> ApiCredits? {
 public func previewReply(_ question: String) -> String {
   "This is an example reply: the preview has no network, so nothing you write here goes anywhere.\u{2029}Turn the preview off in Settings to use the real app."
 }
+
+/// A conversation between two gemies (`gemies://c/preview-exchange`): Craft and Muse, over two days, one reply in two bubbles.
+public func previewExchangeMessages() -> [ChatMessage] {
+  [
+    ChatMessage(
+      id: "ex-0",
+      role: "assistant",
+      text: "I finished the release notes draft. Can you look at the tone?",
+      createdAt: "2026-12-03T09:00:00.000Z",
+      author: "Craft",
+    ),
+    ChatMessage(
+      id: "ex-1",
+      role: "assistant",
+      text: "Happy to.\u{2029}It reads a little formal for the changelog; I would cut the second paragraph.",
+      createdAt: "2026-12-03T09:02:00.000Z",
+      author: "Muse",
+    ),
+    ChatMessage(
+      id: "ex-2",
+      role: "assistant",
+      text: "Done: two paragraphs became one.",
+      createdAt: "2026-12-03T09:05:00.000Z",
+      author: "Craft",
+    ),
+    ChatMessage(
+      id: "ex-3",
+      role: "assistant",
+      text: "Better. Send it to Ana for review.",
+      createdAt: "2026-12-04T08:30:00.000Z",
+      author: "Muse",
+    ),
+  ]
+}
