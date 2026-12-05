@@ -518,6 +518,74 @@ Recompilado con `84dd9b747`: los selects de Ajustes son ahora el `SettingsSelect
 Repro: `.bottomToolbar(Composer($draft, {layout: "pill", expandOnFocus: true, placeholder: "Ask me", onSubmit: { _ in }, leading: Menu(Button(Icon(.add))) { Item("Files") }}), { placement: "overlay", scrollEdge: "auto", keyboard: "follow" })` en el hijo de una pantalla con `.topToolbar(...)`; `bloom build android --target native --release`, instalar y abrir; sin `leading` no cae (logcat: `FATAL EXCEPTION: main`).
 Mientras no se arregle, el «+» no se dibuja (no lo compenso con otra cosa); el hueco 69 (píldora plegada con «+» y selector) no se puede comprobar por esto, sí el selector «Auto ⌄» dentro de la tarjeta expandida.
 
+## Hito 6 (2026-12-05): Ajustes con cuenta, Activity y Connectors
+
+Rama `claude/native-settings` (desde `claude/gemies-native` `3a97df340`). Bloom `e073ba633` (rama `claude/bloom-integration`, compilado en
+`.android-build/bloom-toolchain/e073ba633-target`). Emulador propio `gemies-settings` (`emulator-5574`); el Pixel solo recibió `adb install -r`, sin abrir.
+Capturas en `.android-build/gemies-bloom/claude-check/native-settings/shots/v11/` (`rn-*.png` es el oráculo, la app RN con fixtures; `b-*`, `d-*`, `k-*`, `l-*`,
+`n-land-*`, `o2-*` son la nativa). Todo lo de abajo se vio **con la vista previa** (datos de ejemplo); **nada de lo autenticado se ha probado contra la API real** (sin cuenta):
+las formas están escritas desde las rutas de `packages/api` y probadas con 25 pruebas nuevas.
+
+### Ajustes con cuenta (rebanada 1)
+
+- **Se importan los `.bloom` de la app RN, no se copian.** `packages/app/bloom/Package.bloom` declara dos módulos con `path:`
+  (`SettingsSurfaces` = `src/features/settings/ui`, `DeviceSurfaces` = `src/features/connections/ui`): un módulo es un directorio de `.bloom`, así que los
+  archivos siguen donde los lee Metro. Compilan a Kotlin tal cual (`MemorySettings`, `PersonalizationSettings`, `ProactiveSettings`, `DevicesOverview`, `DeviceDetails`)
+  y `bloom check` de `packages/app/bloom` sigue en verde.
+- Módulos nuevos: `AssistantKit` (borrador de preferencias con su «cambiado», conjuntos cerrados, store; 10 pruebas), `Assistant` (las páginas), `Api` (formas `ApiMemory`,
+  `ApiEmailAlerts`, `ApiDevice`, y las llamadas), `Session` con `put`, `patch` y `remove` (`authenticatedSend` de OxyHost, con el refresco tras un 401).
+- **Memoria** (`GET /memory`, `PUT /memory/settings`): el interruptor «Use in AI responses» y «Open Nilo». **Personalización** (`PUT /memory/preferences`, que
+  reemplaza el bloque entero): idioma, longitud y personalidad; guardar y cancelar son dos botones redondos de la barra superior que solo aparecen con un cambio. La
+  descripción de la personalidad es el saludo del catálogo, no la frase en streaming de la web. **No hay fila de voz**: la API no guarda la voz (`PUT /memory/preferences`
+  nombra solo `language`, `tone` y `responseLength`), y una fila que no hace nada es peor que no tenerla. **Notificaciones** (`/notifications/email-alerts`): el interruptor de Alia.
+  **Dispositivos** (`GET /devices`, `DELETE /devices/:id`): lista, ficha y «Disconnect device» con confirmación; los permisos y los gemies permitidos se ven y no se cambian
+  (`PATCH /devices/:id` exige la clave del propio teléfono) y «Este dispositivo» no está (emparejar es un `extern native`: contactos, llamadas, ubicación, calendario y mensajes).
+- **Modelos locales no está**: ofrecer los modelos de este dispositivo necesita el relé por WebSocket (hueco 16) y que el manifiesto admita `http://` del servidor local (hueco 40);
+  un interruptor de consentimiento sin eso no haría nada. Sigue la página «aún no está en la app nativa».
+- **Skills, Facturación y Cuenta** ya estaban y se miraron con la vista previa (`h-settings*.png`, `m-*.png`): sin cambios salvo el margen. Los textos del catálogo nativo
+  coinciden con los de la web salvo `settings.title` («General» frente a «Settings»), `billing.title` y `billing.credits`, que son del modelo propio de cada pantalla.
+- Cadenas: las claves `settings.*`, `memory.*`, `common.*` y `gemie.connectors.*` de la web, con los `{{x}}` convertidos a `%{x}`.
+
+### Búsqueda y barras (rebanada 2)
+
+- La búsqueda de una barra superior flotante es una cápsula entre dos botones redondos; el campo medio medía 36 pt entre botones de 44. `Search(...).size(.lg)` (44 pt) la
+  iguala: menú de Ajustes, catálogo, Skills, Activity y Connectors (`j-search.png`). Los selects de Ajustes ya eran el `SettingsSelect` de Bloom con el `Menu` de cristal.
+- Las páginas de Ajustes toman el margen de 20 pt de la app RN y holgura abajo para la barra de gestos.
+
+### Activity (rebanada 3)
+
+- Lee `GET /notifications` como la bandeja de la web: Chats y Tasks son el `type` de la API, páginas de 30 al llegar al final de la lista (`nextOffset` cuenta lo que mandó la API, descartadas
+  incluidas), tirar para refrescar, búsqueda sobre lo cargado (sin acentos), marcar leída al abrir (`PATCH /:id/read`) y abrir su destino (página de Ajustes, gemie o conversación; el
+  `data.path` solo si es una ruta de esta app), descartar (`PATCH /:id/dismiss`), «marcar todas» (`POST /read-all`) y el engranaje a Notificaciones. Un fallo de acción abre un diálogo del
+  sistema (`alert`); una primera lectura fallida ofrece «Retry»; mientras lee, el esqueleto de Bloom. Se usa `NotificationsFeed` del paquete app, que ahora **sí compila** a Kotlin.
+- Las reglas (secciones por día local, edad corta, offset, búsqueda, destino) son un port de `notification-feed.ts` / `notification-center-items.ts` con 10 pruebas; los textos son
+  `pages.notifications.*` de la web en lugar de los de Mention. Se borraron `ActivitySource`, su fixture y las filas de Mention.
+- Con la vista previa el estado no persiste entre pestañas (cambiar de filtro vuelve a leer los datos de ejemplo): es de la vista previa, no de la pantalla.
+
+### Connectors y pantallas pequeñas (rebanada 4)
+
+- `/connectors` es la tienda (`GET /mcp/registry`: búsqueda, chips de categoría con los recuentos de la API, insignia de confianza, herramientas, «Show more») y Ajustes → Connected
+  lista las cuentas (`GET /mcp/installed`: estado, quién la usa) con «Disconnect» (`DELETE /mcp/:id`, que puede dar 502 si el proveedor no revoca). **Conectar abre la web**: el
+  inicio de sesión en el proveedor es OAuth y no está en la app. El logo de un proveedor (`Avatar` con la URL de la API) **no se ha visto** (la vista previa no lleva logos).
+- Onboarding: las pantallas de `features/onboarding` son de la cuenta de Oxy (clave, invitaciones); la app nativa entra con «Sign in with Oxy», así que no hay equivalente. Skills (importar)
+  ya estaba y se ve bien (`m-import.png`).
+
+### Adaptativo (rebanada 5)
+
+- Todas las pantallas de esta rama guardan una columna de 640 pt centrada en horizontal (`n-land-*.png`: Memoria, Connectors, Skills, Facturación); la lista de Activity, que es un
+  `VirtualList` y debe ser la raíz de su pantalla, se centra con `Spacer()` a cada lado (`o2-land-activity.png`). **No hay rejilla de dos columnas** (p. ej. los planes) porque no
+  encontré cómo leer el ancho de la ventana desde `.bloom`.
+
+### Huecos nuevos de Bloom (`e073ba633`)
+
+71. **Un argumento de vista opcional con un condicional no compila en Kotlin**: `DeviceDetails(..., feedback: cond ? Text("x") : none, ...)` emite `(if (cond) … else null)` y Gradle falla
+    con `Argument type mismatch: actual type is 'Unit?', but '@Composable() ComposableFunction0<Unit>?' was expected`. Se pasa siempre una vista (`AssistantNoticeLine`, que no dibuja
+    nada con la línea vacía).
+72. **`return` dentro de un cierre `Task { }` se emite tal cual y no compila**: `Task { let ok = await confirm(...); if !ok { return }; ... }` da `'return' is prohibited here`. Se reescribe con `if ok { … }`.
+73. **`.frame(maxWidth:)` sobre un `VirtualList` lo deja pegado al borde de inicio**, no centrado; hay que ponerlo entre dos `Spacer()` de un `HStack`. No hay `.frame(alignment:)` ni un contenedor que centre.
+74. **En un worktree de Git de Gemies, `../../../oxy` cae en `Gemies/.worktrees/oxy`** (hueco ya conocido de «Sesión de Oxy»): para compilar aquí se enlazó ese directorio, ignorado por git
+    (`.worktrees/`), al worktree de oxy; no se tocó ningún archivo del repositorio.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
