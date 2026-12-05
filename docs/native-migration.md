@@ -686,6 +686,13 @@ Con Bloom `17ccd35ae` (contenido bajo la cámara): las burbujas pasan bajo la ba
 Adoptado: la píldora del compositor mide 52 dp con los controles (+, micrófono, voz) de 36 dp a 8 dp del borde (`ComposerPillBase.tsx`). Medido en el emulador (`shots/oracle/v56-alia.png`): píldora ≈134 px de alto a 2,6 px/dp ≈ 51 dp; disco de los controles ≈92 px ≈ 35 dp. El «+», el micrófono y el botón de voz quedan en la misma fila, con la misma forma que RN.
 Color del botón de voz: se mantiene el tono `action` que RN pasa a `GemieVoiceButton` (la referencia de Codex mide `#a63875`, magenta, no coral; no hay otro tono con el que RN lo dé).
 
+### Cámara real (v57, Bloom `487e08732`)
+
+`CameraSheet` es ahora el panel real (`CameraPanel`, `Chat/CameraSheet.bloom`): `CameraController` + `CameraPreview` de Bloom en un `BottomSheet` `.detached(false).dragIndicator(.hidden).material(.flat).presentationCornerRadius(34).bleed()` (el `.edgeToEdge()` desapareció), con los controles encima y `.safeAreaPadding(.bottom)`: atrás (círculo con flecha), disparo y «⋮» (Linterna con marca, Girar la cámara).
+Al abrir pide el permiso (`Permissions.request(.camera)`): `.blocked` o `.denied` dejan un aviso sobre la vista previa («La cámara está bloqueada: permítela en los ajustes del sistema»); **no hay botón que abra los ajustes** (la API de Bloom no ofrece un `openSettings`, el ejemplo del repo lo usa como pseudocódigo). El manifiesto recibe `CAMERA` solo (`aapt dump permissions`: `android.permission.CAMERA`).
+Verificado en el emulador `gemies-oracle` (cámara trasera emulada): la hoja del permiso del sistema, el panel con los controles (`v57-camera.png`) y el disparo: la foto vuelve como un `ChatAttachment` y sale como una miniatura con ✕ sobre el compositor (`v57-after-shot.png`), que es una fila compuesta aquí (`AttachmentStrip`: el compositor píldora de Kotlin no tiene fila de adjuntos).
+Cosas por hacer o que no pude comprobar: (1) **el envío**: el turno nativo sigue enviando solo texto; falta mandar la foto como parte `image_url` con una URL `data:` (necesita leer el archivo en base64: no he encontrado API de lectura de ficheros en la biblioteca estándar de Bloom para eso), así que la miniatura no viaja todavía; (2) la vista previa salió en blanco en el emulador (la escena emulada no se distingue en esta captura) y no la he podido ver con imagen real: lo ha de mirar el dueño en el Pixel; (3) la miniatura sale centrada en lugar de empezar en el borde izquierdo; (4) el glifo de «Girar la cámara» es `repeat2` y el de la linterna `lightbulb` (no hay glifos de cámara frontal/linterna en el juego de Kotlin).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

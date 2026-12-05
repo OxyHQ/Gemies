@@ -1,78 +1,104 @@
-// The camera panel the add menu's "Camera" opens: the live view across the lower part of the screen under very rounded top corners, the
-// shutter in the middle, a round back button on the left and "⋮" on the right (the owner's capture of the React Native app).
-// Bloom has no camera preview node yet (CameraX, the permission and the panel are being made on its side), so the live view is a black
-// field that says so; nothing here takes a picture or asks for the camera.
+// The camera panel the add menu's "Camera" opens: Bloom's live preview (`CameraPreview`, CameraX) across the lower part of the screen under very
+// rounded top corners, with the controls over it: a round back button on the left, the shutter in the middle and "⋮" on the right (flash, torch, flip
+// camera), as in the owner's capture of the React Native app. The panel asks for the camera's permission when it opens; a refusal is said and
+// the preview stays empty. A photo becomes a `ChatAttachment` the composer holds.
 
 import ChatKit
 import Settings
 
 let CAMERA_SHUTTER = 72.0
 let CAMERA_SIDE = 52.0
-let CAMERA_HEIGHT = 560.0
 
-public struct CameraSheet: View {
+public struct CameraPanel: View {
   let onClose: () -> Void
+  let onPhoto: (ChatAttachment) -> Void
+  @State private var camera = CameraController()
+  @State private var message: String? = none
   private let prefs = Preferences.shared
+
+  func ask() async {
+    let words = cameraText(prefs.locale)
+    let answer = await Permissions.request(.camera)
+    if answer == .blocked {
+      message = words.blocked
+    } else if answer == .denied {
+      message = words.denied
+    }
+  }
+
+  func shoot() {
+    Task
+    .run {
+      _ in
+      if let photo = await camera.capture() {
+        onPhoto(
+          ChatAttachment(
+            id: photo.url.absoluteString,
+            name: photo.name,
+            kind: "image",
+            mimeType: photo.mimeType,
+            size: photo.size ?? 0,
+            uri: (photo.thumbnail ?? photo.url).absoluteString,
+          ),
+        )
+        onClose()
+      }
+    }
+  }
 
   public var body: some View {
     let words = cameraText(prefs.locale)
-    VStack(alignment: .center, spacing: .none) {
-      ZStack {
-        Text(words.unavailable)
-        .font(.md)
-        .foregroundStyle(.white)
-        .textAlign(.center)
-        .padding(.horizontal, .lg)
+    ZStack {
+      CameraPreview(camera: camera).frame(maxWidth: .full, maxHeight: .full)
+      if let line = message {
+        Text(line).font(.md).foregroundStyle(.white).textAlign(.center).padding(.horizontal, .lg)
       }
-      .frame(width: .full, height: CAMERA_HEIGHT)
-      .background(.black)
-      HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.arrowLeftS))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(words.back)
-        .frame(width: CAMERA_SIDE, height: CAMERA_SIDE)
-        .corner(.full)
-        .onPress { onClose() }
-        ZStack {}.grow()
-        Button(Icon(.camera))
-        .shape(.circle)
-        .style(.solid)
-        .tint(.neutral)
-        .label(words.shutter)
-        .disabled()
-        .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
-        .corner(.full)
-        ZStack {}.grow()
-        Button(Icon(.more))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(words.more)
-        .frame(width: CAMERA_SIDE, height: CAMERA_SIDE)
-        .corner(.full)
+      VStack(spacing: .md) {
+        Text("")
+        HStack(alignment: .center, spacing: .md) {
+          Button(Icon(.arrowLeft))
+          .label(words.back)
+          .style(.glass)
+          .shape(.circle)
+          .onPress { onClose() }
+          ZStack {}.grow()
+          Button(Icon(.camera)).label(words.shutter).size(.lg).shape(.circle).onPress { shoot() }
+          ZStack {}.grow()
+          Menu(Button(Icon(.more)).label(words.more).style(.glass).shape(.circle)) {
+            Item(words.flip).icon(.repeat2).onPress { camera.flip() }
+            Item(words.torch)
+            .icon(.lightbulb)
+            .checked(camera.torch)
+            .onPress { camera.torch = !camera.torch }
+          }
+        }
       }
-      .padding(.horizontal, .lg)
-      .padding(.vertical, .md)
-      .background(.black)
+      .padding(.lg)
+      .safeAreaPadding(.bottom)
     }
-    .background(.black)
+    .aspectRatio(0.75)
+    .task { await ask() }
   }
 }
 
 struct CameraWords {
-  let unavailable: String
+  let blocked: String
+  let denied: String
   let back: String
   let shutter: String
   let more: String
+  let flip: String
+  let torch: String
 }
 
 func cameraText(_ locale: String) -> CameraWords {
   CameraWords(
-    unavailable: String(localized: "camera.unavailable", locale: locale),
+    blocked: String(localized: "camera.blocked", locale: locale),
+    denied: String(localized: "camera.denied", locale: locale),
     back: String(localized: "camera.back", locale: locale),
     shutter: String(localized: "camera.shutter", locale: locale),
     more: String(localized: "chat.more", locale: locale),
+    flip: String(localized: "camera.flip", locale: locale),
+    torch: String(localized: "camera.torch", locale: locale),
   )
 }

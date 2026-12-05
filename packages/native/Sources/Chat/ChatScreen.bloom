@@ -385,6 +385,8 @@ public struct ChatComposerBar: View {
   @State private var attached: String? = none
   /// The camera panel the add menu's Camera opens (`CameraSheet`).
   @State private var cameraOpen: Bool = false
+  /// The photos and files waiting to go with the next message (`ChatAttachment`).
+  @State private var attachments: [ChatAttachment] = []
   private let prefs = Preferences.shared
 
   public var body: some View {
@@ -397,6 +399,12 @@ public struct ChatComposerBar: View {
         .frame(maxWidth: CHAT_COLUMN)
       }
       if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
+      if attachments.count > 0 {
+        AttachmentStrip(
+          items: attachments,
+          onRemove: { id in attachments = withoutAttachment(attachments, id) },
+        )
+      }
       // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
       // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
       // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
@@ -449,13 +457,23 @@ public struct ChatComposerBar: View {
       .frame(maxWidth: CHAT_COLUMN)
     }
     .frame(width: .full)
-    .sheet(cameraOpen) {
-      BottomSheet(CameraSheet(onClose: { cameraOpen = false }))
-      .edgeToEdge()
-      .presentationCornerRadius(40)
-      .presentationBackground(.card)
-      .dragIndicator(.hidden)
-    }
+    .sheet(
+      cameraOpen,
+      {
+        BottomSheet(
+          CameraPanel(
+            onClose: { cameraOpen = false },
+            onPhoto: { photo in attachments = withAttachment(attachments, photo) },
+          ),
+        )
+        .detached(false)
+        .dragIndicator(.hidden)
+        .material(.flat)
+        .presentationCornerRadius(34)
+        .bleed()
+      },
+      { title: cameraText(prefs.locale).shutter, onDismiss: { cameraOpen = false } },
+    )
   }
 }
 
@@ -532,6 +550,7 @@ struct ChatReplyBar: View {
 /// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
 /// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
 /// yet (S5), so it says so.
+let STRIP_SIZE = 72.0
 let VOICE_GLYPH = 18.0
 
 struct VoiceButton: View {
@@ -560,4 +579,34 @@ func voiceWords(_ locale: String) -> VoiceWords {
     dictate: String(localized: "voice.dictate", locale: locale),
     soon: String(localized: "voice.soon", locale: locale),
   )
+}
+
+/// The thumbnails of what waits to be sent, each with its cross (the strip of the React Native composer's `attachments`; Bloom's Kotlin
+/// pill has no such row yet, so it is composed here from Bloom's own `Image` and `Button`).
+struct AttachmentStrip: View {
+  let items: [ChatAttachment]
+  let onRemove: (String) -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    ScrollArea {
+      HStack(alignment: .top, spacing: .sm) {
+        for item in items {
+          ZStack {
+            Image(item.uri, item.name).frame(width: STRIP_SIZE, height: STRIP_SIZE).corner(.lg)
+            Button(Icon(.close).size(.xs))
+            .style(.solid)
+            .tint(.neutral)
+            .shape(.circle)
+            .size(.xs)
+            .label(chatActionWords(prefs.locale).cancel)
+            .onPress { onRemove(item.id) }
+          }
+          .alignment(.topTrailing)
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .frame(maxWidth: CHAT_COLUMN)
+  }
 }

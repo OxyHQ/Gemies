@@ -436,7 +436,6 @@
   "gemie.connectors.trust.verified": "Verificado",
   "gemie.connectors.trust.community": "Comunidad",
   "attach.camera": "Cámara",
-  "camera.unavailable": "La cámara aún no está disponible en la app.",
   "camera.back": "Atrás",
   "camera.shutter": "Hacer una foto",
   "voice.start": "Iniciar el modo de voz",
@@ -447,5 +446,9 @@
   "shell.menu.create.chat": "Chat nuevo",
   "shell.menu.create.gemie": "Crear un Gemie",
   "shell.menu.create.group": "Chat de grupo",
-  "shell.menu.create.team": "Crear tu equipo"
+  "shell.menu.create.team": "Crear tu equipo",
+  "camera.blocked": "La cámara está bloqueada: permítela en los ajustes del sistema.",
+  "camera.denied": "La cámara necesita tu permiso.",
+  "camera.flip": "Girar la cámara",
+  "camera.torch": "Linterna"
 }
