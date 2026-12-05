@@ -154,6 +154,12 @@ public final class Session {
     try await backend.put(path, body)
   }
 
+  /// `PATCH path`: the answer's body, or none.
+  public func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    try await backend.patch(path, body)
+  }
+
   /// `DELETE path`: the answer's body, or none (the API answers `204`).
   public func remove(_ path: String) async throws -> JSONValue? {
     if PreviewState.shared.active { return none }
@@ -171,7 +177,13 @@ public final class Session {
 
   /// The API's calls that need the person, over `fetch` and `post`.
   public func api() -> AuthedAPI {
-    AuthedAPI(fetch: sessionFetch, write: sessionPost, put: sessionPut, remove: sessionDelete)
+    AuthedAPI(
+      fetch: sessionFetch,
+      write: sessionPost,
+      put: sessionPut,
+      patch: sessionPatch,
+      remove: sessionDelete,
+    )
   }
 
   func settle(_ user: String?) async {
@@ -211,4 +223,8 @@ func sessionPut(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
 
 func sessionDelete(_ path: String) async throws -> JSONValue? {
   try await Session.shared.remove(path)
+}
+
+func sessionPatch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+  try await Session.shared.patch(path, body)
 }

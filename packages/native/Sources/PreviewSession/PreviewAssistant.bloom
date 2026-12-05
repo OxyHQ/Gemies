@@ -20,3 +20,89 @@ public func previewDevices() -> [ApiDevice] {
   let text = "{\"devices\":[{\"id\":\"pd1\",\"name\":\"Ana's Pixel\",\"model\":\"Pixel 10 Pro\",\"os\":\"Android 16\",\"agentIds\":[\"p1\",\"p2\"],\"capabilities\":[\"contacts\",\"location\",\"calendar\"],\"lastSeenAt\":\"2026-12-05T08:12:00.000Z\",\"createdAt\":\"2026-11-20T10:00:00.000Z\"},{\"id\":\"pd2\",\"name\":\"Old tablet\",\"model\":\"Galaxy Tab S9\",\"os\":\"Android 15\",\"agentIds\":[],\"capabilities\":[\"messages\"],\"lastSeenAt\":\"2026-11-28T19:40:00.000Z\",\"createdAt\":\"2026-11-02T18:00:00.000Z\"}]}"
   do { return try JSON.decode(ApiDeviceList.self, from: text).devices } catch { fatal("example") }
 }
+
+func exampleNotification(
+  _ id: String,
+  _ type: String,
+  _ title: String,
+  _ body: String,
+  _ ago: Double,
+  _ status: String,
+  _ data: String,
+) -> ApiNotification {
+  let at = Date.now.addingTimeInterval(0.0 - ago).iso8601
+  let text = "{\"id\":\"\(id)\",\"type\":\"\(type)\",\"title\":\"\(title)\",\"body\":\"\(body)\",\"status\":\"\(status)\",\"priority\":\"normal\",\"data\":\(data),\"createdAt\":\"\(at)\"}"
+  do { return try JSON.decode(ApiNotification.self, from: text) } catch { fatal("example") }
+}
+
+/// Activity for the example person: a few replies and finished tasks over three days, two unread, one that opens a settings page.
+public func previewNotifications() -> [ApiNotification] {
+  [
+    exampleNotification(
+      "pn1",
+      "chat_response_ready",
+      "Muse replied",
+      "I drafted the announcement; take a look when you can.",
+      660.0,
+      "sent",
+      "{\"conversationId\":\"preview-conversation\"}",
+    ),
+    exampleNotification(
+      "pn2",
+      "agent_task_complete",
+      "Craft finished a task",
+      "Release notes draft is ready for review.",
+      2520.0,
+      "sent",
+      "{\"agentId\":\"p1\"}",
+    ),
+    exampleNotification(
+      "pn3",
+      "chat_response_ready",
+      "Sophos replied",
+      "Three sources agree; the fourth is older.",
+      10800.0,
+      "read",
+      "{\"conversationId\":\"preview-conversation\"}",
+    ),
+    exampleNotification(
+      "pn4",
+      "reminder",
+      "Turn on email alerts",
+      "Alia can tell you about important mail.",
+      172800.0,
+      "read",
+      "{\"path\":\"/settings/proactive\"}",
+    ),
+    exampleNotification(
+      "pn5",
+      "agent_task_complete",
+      "Alia completed a task",
+      "Summarised the inbox: 12 messages, 2 need you.",
+      345600.0,
+      "read",
+      "{}",
+    ),
+    exampleNotification(
+      "pn6",
+      "chat_response_ready",
+      "Clippo replied",
+      "Done: the reminders are set.",
+      1296000.0,
+      "read",
+      "{}",
+    ),
+  ]
+}
+
+/// The page of `previewNotifications` a filter asks for (`type` none is all of them); the unread count is of all.
+public func previewNotificationPage(_ type: String?) -> ApiNotificationPage {
+  let all = previewNotifications()
+  var unread = 0
+  var shown: [ApiNotification] = []
+  for item in all {
+    if item.status != "read" { unread = unread + 1 }
+    if type == none || item.type == type { shown.append(item) }
+  }
+  return ApiNotificationPage(notifications: shown, total: shown.count, unreadCount: unread)
+}

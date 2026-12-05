@@ -202,7 +202,24 @@ public struct ApiNotification: Codable, Equatable, Identifiable {
   public let status: String?
   public let priority: String?
   public let conversationId: String?
+  /// What the notice carries for its tap: `path` (a page of the app), `agentId`, `agentHandle`, `conversationId`.
+  public let data: JSONValue?
   public let createdAt: String?
+
+  /// The same notification with another status (`read`).
+  public func with(status next: String) -> ApiNotification {
+    ApiNotification(
+      id: id,
+      type: type,
+      title: title,
+      body: body,
+      status: next,
+      priority: priority,
+      conversationId: conversationId,
+      data: data,
+      createdAt: createdAt,
+    )
+  }
 }
 
 public struct ApiNotificationPage: Codable, Equatable {

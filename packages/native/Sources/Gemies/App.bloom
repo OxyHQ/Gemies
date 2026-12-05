@@ -4,6 +4,7 @@
 
 import Account
 import Activity
+import ActivityKit
 import Alia
 import Assistant
 import Billing
@@ -41,6 +42,17 @@ public enum Route: Routable {
 struct AppStack: View {
   private let prefs = Preferences.shared
 
+  /// Where a notification goes when it is opened: a settings page, a gemie or a conversation.
+  func openTarget(_ target: NotificationTarget) {
+    if target.kind == "settings" {
+      push(Route.settings(page: target.id))
+    } else if target.kind == "agent" {
+      push(Route.agents(id: target.id))
+    } else {
+      push(Route.c(id: target.id))
+    }
+  }
+
   var body: some View {
     let text = screenText(prefs.locale)
     NavigationStack(
@@ -57,7 +69,7 @@ struct AppStack: View {
       case .gemies:
         GemiesScreen(onCatalogue: { push(Route.agents(id: none)) })
       case .notifications:
-        ActivityScreen()
+        ActivityScreen(onNavigate: { target in openTarget(target) })
       case let .settings(page):
         if let name = page {
           if name == "general" {

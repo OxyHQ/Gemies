@@ -1,69 +1,177 @@
-// What Activity lists, as Codable types for the day there is a network (`api.gemies.ai`'s
-// notifications). Nothing here is fetched yet: the screen draws what its state holds, and in the
-// app that is "signed out" (Activity/ActivitySource.bloom).
+// What Activity lists: the person's notifications (`GET /notifications`), as the web app's inbox orders and words them
+// (`features/notifications/model/notification-feed.ts`, `notification-center-items.ts`): the filters the API takes as a
+// `type`, rows grouped by the local calendar day (today, the previous seven days, earlier), a short age, search over what
+// is loaded, the next page's offset, and where a tap goes. Pure; the shapes are `Api`'s.
 
-/// A filter tab and its unread count.
-public struct ActivityTab: Codable, Equatable {
-  public let id: String
-  public let label: String
-  public var count: Int = 0
-}
+import Api
 
-/// A row of the list: a time bucket's header (`header` set), or something that happened.
-public struct ActivityRow: Codable, Identifiable, Equatable {
-  public let id: String
-  /// "Today", "This week": a header row's label.
-  public var header: String? = none
-  /// `mention`, `reply`, `task` or `gemie`: the badge's glyph and colour.
-  public var kind: String = ""
-  /// Who (a person or a gemie), by name.
-  public var name: String = ""
-  /// The gemie's or person's picture, when it has one; otherwise the initials draw.
-  public var avatar: String? = none
-  /// "11m": the relative time.
-  public var time: String = ""
-  /// What they did: "mentioned you in Weekly plan".
-  public var action: String = ""
-  /// A text for the kinds that quote one.
-  public var preview: String? = none
-  public var unread: Bool = false
-}
-
-/// What the screen is showing: it is never "loading" for ever and never invents rows.
+/// What the screen is showing. It is never "loading" for ever and never invents rows.
 public enum ActivityState: String {
   /// No session: the screen says so and offers to sign in.
   case signedOut
   /// A session, and the first page is on its way: skeleton rows.
   case loading
-  /// A session, nothing yet: the empty state.
-  case empty
-  /// A session, and rows.
+  /// The first page could not be read.
+  case failed
+  /// A session and its notifications (possibly none: the feed's own empty state).
   case ready
 }
 
-/// The rows a tab shows: all of them, or the kind it names (a header stays with the rows under it).
-public func rowsFor(_ tab: String, _ rows: [ActivityRow]) -> [ActivityRow] {
-  if tab == "all" { return rows }
-  let kind = tab == "mentions" ? "mention" : "gemie"
-  var out: [ActivityRow] = []
-  var pending: ActivityRow? = none
-  for row in rows {
-    if row.header != none {
-      pending = row
-    } else if row.kind == kind {
-      if let header = pending {
-        out.append(header)
-        pending = none
-      }
-      out.append(row)
+/// The filters, in the order of the tabs: every notification, or the ones of a type (the API's `type`).
+public let ACTIVITY_FILTERS: [String] = ["all", "chat_response_ready", "agent_task_complete"]
+
+/// The API's `type` of a filter: none for all of them.
+public func filterType(_ filter: String) -> String? { filter == "all" ? none : filter }
+
+/// One line of the feed: a day's header (`section` set) or a notification.
+public struct FeedEntry: Equatable {
+  public let key: String
+  /// `today`, `week` or `earlier` for a header.
+  public let section: String?
+  public let item: ApiNotification?
+}
+
+/// The page that follows one: the offset to ask for, or none at the end. The offset counts what the API sent, dismissed
+/// entries included, so it moves past them.
+public func nextOffset(offset: Int, received: Int, total: Int) -> Int? {
+  let end = offset + received
+  return end > offset && end < total ? end : none
+}
+
+/// What the person sees: a notification they dismissed is not shown.
+public func visible(_ items: [ApiNotification]) -> [ApiNotification] {
+  var out: [ApiNotification] = []
+  for item in items where item.status != "dismissed" { out.append(item) }
+  return out
+}
+
+/// A page merged after the ones before it: a row that moved across an offset keeps its first place.
+public func mergeNotifications(
+  _ before: [ApiNotification],
+  _ page: [ApiNotification],
+) -> [ApiNotification] {
+  var seen: Set<String> = []
+  var out: [ApiNotification] = []
+  for item in before {
+    if !seen.contains(item.id) {
+      seen.insert(item.id)
+      out.append(item)
+    }
+  }
+  for item in page {
+    if !seen.contains(item.id) {
+      seen.insert(item.id)
+      out.append(item)
     }
   }
   return out
 }
 
-/// How many unread rows a tab has.
-public func unreadIn(_ tab: String, _ rows: [ActivityRow]) -> Int {
-  var n = 0
-  for row in rowsFor(tab, rows) { if row.header == none && row.unread { n = n + 1 } }
-  return n
+/// Lower case without the accents of the languages the app speaks, so «reunion» finds «Reunión».
+public func folded(_ text: String) -> String {
+  var out = ""
+  for ch in text.lowercased() {
+    switch String(ch) {
+    case "á", "à", "â", "ä":
+      out += "a"
+    case "é", "è", "ê", "ë":
+      out += "e"
+    case "í", "ì", "î", "ï":
+      out += "i"
+    case "ó", "ò", "ô", "ö":
+      out += "o"
+    case "ú", "ù", "û", "ü":
+      out += "u"
+    case "ñ":
+      out += "n"
+    case "ç":
+      out += "c"
+    default:
+      out += String(ch)
+    }
+  }
+  return out
+}
+
+/// Days since a fixed day for a calendar date (the civil-day number): two dates' difference is the days between them.
+public func dayNumber(year: Int, month: Int, day: Int) -> Int {
+  let y = month <= 2 ? year - 1 : year
+  let era = y / 400
+  let yoe = y - era * 400
+  let shifted = month > 2 ? month - 3 : month + 9
+  let doy = (153 * shifted + 2) / 5 + day - 1
+  let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+  return era * 146097 + doe
+}
+
+/// The day (`today`, `week`, `earlier`) a notification belongs to, by the local calendar: today, or within the seven days before.
+func sectionOf(_ createdAt: String?, today: Int) -> String {
+  guard let iso = createdAt, let date = Date.parse(iso8601: iso) else { return "earlier" }
+  let parts = date.components()
+  let days = today - dayNumber(year: parts.year, month: parts.month, day: parts.day)
+  if days <= 0 { return "today" }
+  return days <= 7 ? "week" : "earlier"
+}
+
+/// The feed's lines: the notifications (those that match `query` in their title or body) under a header for each day they
+/// fall on, in the order they come. `now` is the current instant (a parameter so the rule can be tested).
+public func feedEntries(_ items: [ApiNotification], query: String, now: Date) -> [FeedEntry] {
+  let needle = folded(query.trimmed())
+  let nowParts = now.components()
+  let today = dayNumber(year: nowParts.year, month: nowParts.month, day: nowParts.day)
+  var out: [FeedEntry] = []
+  var opened: Set<String> = []
+  for item in items {
+    if !needle.isEmpty &&
+      !folded(item.title).contains(needle) &&
+      !folded(item.body).contains(needle) {
+      continue
+    }
+    let section = sectionOf(item.createdAt, today: today)
+    if !opened.contains(section) {
+      opened.insert(section)
+      out.append(FeedEntry(key: "section-\(section)", section: section, item: none))
+    }
+    out.append(FeedEntry(key: item.id, section: none, item: item))
+  }
+  return out
+}
+
+/// `now`, `5m`, `3h`, `2d`: the chip beside a title.
+public func shortAge(_ createdAt: String?, now: Date) -> String {
+  guard let iso = createdAt, let date = Date.parse(iso8601: iso) else { return "" }
+  let seconds = now.timeIntervalSince(date)
+  let minutes = seconds < 0.0 ? 0 : Int(seconds / 60.0)
+  if minutes < 1 { return "now" }
+  if minutes < 60 { return "\(minutes)m" }
+  let hours = minutes / 60
+  if hours < 24 { return "\(hours)h" }
+  return "\(hours / 24)d"
+}
+
+/// Where tapping a notification goes: `kind` is `settings` (a page of the app), `agent` or `conversation`, and `id` names it.
+public struct NotificationTarget: Equatable {
+  public let kind: String
+  public let id: String
+}
+
+/// The page a notice names in `data.path` when it is a path of this app (`/settings/<page>`, `/c/<id>`), else its agent
+/// (`agentId`), else its conversation; none when it opens nothing.
+public func notificationTarget(_ item: ApiNotification) -> NotificationTarget? {
+  let data = item.data?.object
+  if let path = data?["path"]?.string {
+    if path.hasPrefix("/settings/") && !path.dropFirst(10).contains("/") {
+      return NotificationTarget(kind: "settings", id: String(path.dropFirst(10)))
+    }
+    if path.hasPrefix("/c/") && !path.dropFirst(3).contains("/") {
+      return NotificationTarget(kind: "conversation", id: String(path.dropFirst(3)))
+    }
+  }
+  if let agent = data?["agentId"]?.string {
+    if !agent.isEmpty { return NotificationTarget(kind: "agent", id: agent) }
+  }
+  if let chat = item.conversationId ?? data?["conversationId"]?.string {
+    if !chat.isEmpty { return NotificationTarget(kind: "conversation", id: chat) }
+  }
+  return none
 }

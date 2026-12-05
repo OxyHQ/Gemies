@@ -64,17 +64,20 @@ public struct AuthedAPI {
   let fetch: (String, [String: String]) async throws -> JSONValue?
   let write: (String, JSONValue?) async throws -> JSONValue?
   let put: (String, JSONValue?) async throws -> JSONValue?
+  let patch: (String, JSONValue?) async throws -> JSONValue?
   let remove: (String) async throws -> JSONValue?
 
   public init(
     fetch: (String, [String: String]) async throws -> JSONValue?,
     write: (String, JSONValue?) async throws -> JSONValue?,
     put: (String, JSONValue?) async throws -> JSONValue?,
+    patch: (String, JSONValue?) async throws -> JSONValue?,
     remove: (String) async throws -> JSONValue?,
   ) {
     self.fetch = fetch
     self.write = write
     self.put = put
+    self.patch = patch
     self.remove = remove
   }
 
@@ -144,8 +147,31 @@ public struct AuthedAPI {
     try await decode("credits", [:], ApiCredits.self)
   }
 
-  public func notifications(limit: Int) async throws -> ApiNotificationPage {
-    try await decode("notifications", ["limit": "\(limit)"], ApiNotificationPage.self)
+  /// A page of the person's notifications, newest first (`GET /notifications?limit=&offset=`), only of one `type` when it
+  /// names one. The answer carries the total and how many are unread.
+  public func notifications(
+    limit: Int,
+    offset: Int,
+    type: String?,
+  ) async throws -> ApiNotificationPage {
+    var query = ["limit": "\(limit)", "offset": "\(offset)"]
+    if let kind = type { query["type"] = kind }
+    return try await decode("notifications", query, ApiNotificationPage.self)
+  }
+
+  /// Marks one notification read (`PATCH /notifications/:id/read`).
+  public func markNotificationRead(_ id: String) async throws {
+    _ = try await patch("notifications/\(id)/read", none)
+  }
+
+  /// Dismisses one (`PATCH /notifications/:id/dismiss`).
+  public func dismissNotification(_ id: String) async throws {
+    _ = try await patch("notifications/\(id)/dismiss", none)
+  }
+
+  /// Marks every notification read (`POST /notifications/read-all`).
+  public func markAllNotificationsRead() async throws {
+    _ = try await write("notifications/read-all", none)
   }
 
   /// What Alia answers by and the memory switches (`GET /memory`).

@@ -88,6 +88,19 @@ final class SessionBackend {
     )
   }
 
+  /// `PATCH path` of the Gemies API with the person's bearer, refreshed once on a 401.
+  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try authPayload(
+      await authenticatedSend(
+        HTTPMethod.patch,
+        path,
+        json: body,
+        session: host.session,
+        baseURL: GEMIES_API_URL,
+      ),
+    )
+  }
+
   /// `DELETE path` of the Gemies API with the person's bearer, refreshed once on a 401.
   func remove(_ path: String) async throws -> JSONValue? {
     try authPayload(
