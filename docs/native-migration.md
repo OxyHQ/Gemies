@@ -895,6 +895,10 @@ Medida en `gemies-sidebar-movil.png` (412 px de ancho = 1 px por dp), fila «Pro
 - Página del gemie: «Fijar/Quitar» (acción real: los fijados del cajón) junto a compartir, copiar, vaciar y eliminar. Con acción real no hay más filas del menú de ChatGPT: «Retry», «Search the web», «Branch», archivar, bloquear, añadir al inicio y archivos subidos no existen aquí.
 - Se fusionó `claude/sidebar-port` actualizada (identidad de fila, no leídos, esqueleto, «sin resultados»); `SidebarState` pasó de `Gemies` a `Catalog` para que la página del gemie pueda fijar. No se fusionó `claude/sidebar-port-hover` (necesita `web-app3`) ni se aplicó `gemies-web-check4.patch` (`sidebarCollapsed` y `.onHover` no existen en `5dd3f153a`).
 
+## v77 (2026-12-05): la respuesta de Alia ocupa la columna de lectura
+
+La respuesta plana de Alia ya no lleva el tope de burbuja (`CHAT_BUBBLE_MAX`, 304): ni la terminada (`ChatPlainTurn`) ni la que llega (`ChatTailPlain`, que dibujaba un `ThreadBubble` plano de 304 y daba un salto al terminar) usan el tope; ambas son `AiChatAssistantMessage` en una columna centrada de `CHAT_COLUMN` (640). El tope queda solo para las burbujas de mensajería (gemie y grupo) hasta que llegue `.frame(maxWidth: "4/5")` (`claude/frame-fraction`). Comprobado a 1280 en la web (`oracle/v77-web-alia.png`: columna centrada de 640) y en el emulador (sin cambios en 420 dpi). El rótulo «Preview» no se dibuja en la web (v76), así que lo que el agente web vio con él ya no aparece. Los parches `gemies-web-check4.patch` y `gemies-sidebar-fold.patch` siguen sin aplicar hasta que `web-app3` esté en la línea.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
