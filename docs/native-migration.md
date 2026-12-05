@@ -905,6 +905,12 @@ Referencia del dueño (`Downloads/2026-12-05 16.02.11.jpg`). `AgentDetailScreen`
 
 Diferencias con la referencia: los botones miden 44 dp (`.size(.lg)`, el mayor token de control de Bloom; con `.frame` de 56 el cristal se vuelve un cuadrado redondeado), las filas de información llevan la etiqueta a la izquierda y el valor a la derecha (la referencia las apila), y no hay fila roja de eliminar: eliminar la conversación está en «More». «Silenciar», QR, «propietario» con enlace, modelo/potencia no existen aquí. No comprobado en la web ni contra el detalle del gemie de RN en el oráculo.
 
+## v81 (2026-12-05): la página del gemie, afinada (rama `claude/gemies-native-next`)
+
+Filas de Información con la etiqueta pequeña gris arriba y el valor debajo (`DetailInfoRow`); filas rojas «Clear conversation» y «Delete conversation» en la tarjeta de Acciones, con la confirmación destructiva del menú «More» (las dos comparten `clearConversationFlow`/`deleteConversationFlow`, ahora públicas en `ConversationMenu.bloom`); «More» centrado en su columna de 76 dp como los otros tres botones (el `Menu` se alineaba al borde de su columna: va entre dos `Spacer`); etiquetas cortas «Pin/Unpin» (la de `pinGemie`, «Pin to the top», se cortaba). Comprobado con el scroll hasta el final: la tarjeta de Acciones se ve entera con el degradado inferior. El caso oficial, en la vista previa: `gemies://agents/alia` abre la página de Alia con la insignia «Official gemie» (`isFeatured`).
+
+Repro para Bloom, el círculo de cristal de 56 dp: `Button(Icon(.phone)).style(.glass).tint(.neutral).shape(.circle).size(.lg).frame(width: "56", height: "56")` dibuja un cuadrado redondeado (el cristal conserva el radio de 44); `.size(.xl)` es B0502 («`.size` takes controlSize tokens»: solo `xs sm md lg`). Mientras, los cuatro botones miden 44 dp.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

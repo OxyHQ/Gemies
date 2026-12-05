@@ -11,29 +11,29 @@ import Settings
 let SHARE_HOURS = 24
 let SHARED_URL = "https://gemies.ai/shared"
 
-struct ConversationWords {
-  let more: String
-  let share: String
-  let stopSharing: String
-  let export: String
-  let clear: String
-  let delete: String
-  let linkCopied: String
-  let markdownCopied: String
-  let shareStopped: String
-  let failed: String
-  let clearTitle: String
-  let clearMessage: String
-  let clearConfirm: String
-  let deleteTitle: String
-  let deleteMessage: String
-  let deleteConfirm: String
-  let cancel: String
-  let you: String
-  let assistant: String
+public struct ConversationWords {
+  public let more: String
+  public let share: String
+  public let stopSharing: String
+  public let export: String
+  public let clear: String
+  public let delete: String
+  public let linkCopied: String
+  public let markdownCopied: String
+  public let shareStopped: String
+  public let failed: String
+  public let clearTitle: String
+  public let clearMessage: String
+  public let clearConfirm: String
+  public let deleteTitle: String
+  public let deleteMessage: String
+  public let deleteConfirm: String
+  public let cancel: String
+  public let you: String
+  public let assistant: String
 }
 
-func conversationWords(_ locale: String) -> ConversationWords {
+public func conversationWords(_ locale: String) -> ConversationWords {
   ConversationWords(
     more: String(localized: "chat.menu.more", locale: locale),
     share: String(localized: "chat.menu.share", locale: locale),
@@ -55,6 +55,52 @@ func conversationWords(_ locale: String) -> ConversationWords {
     you: String(localized: "chat.you", locale: locale),
     assistant: "Alia",
   )
+}
+
+/// Empties a conversation after asking (the menu's row and the page's red one): the server's `DELETE`-less clear, then `onDone`.
+public func clearConversationFlow(
+  _ conversationId: String,
+  _ words: ConversationWords,
+  _ onDone: () -> Void,
+) {
+  Task {
+    let sure = await confirm(
+      title: words.clearTitle,
+      message: words.clearMessage,
+      confirmLabel: words.clearConfirm,
+      cancelLabel: words.cancel,
+      destructive: true,
+    )
+    if sure {
+      do {
+        try await Session.shared.api().clearConversation(conversationId)
+        onDone()
+      } catch { await alert(title: words.failed) }
+    }
+  }
+}
+
+/// Deletes a conversation after asking, then `onDone`.
+public func deleteConversationFlow(
+  _ conversationId: String,
+  _ words: ConversationWords,
+  _ onDone: () -> Void,
+) {
+  Task {
+    let sure = await confirm(
+      title: words.deleteTitle,
+      message: words.deleteMessage,
+      confirmLabel: words.deleteConfirm,
+      cancelLabel: words.cancel,
+      destructive: true,
+    )
+    if sure {
+      do {
+        try await Session.shared.api().deleteConversation(conversationId)
+        onDone()
+      } catch { await alert(title: words.failed) }
+    }
+  }
 }
 
 public struct ConversationMenu: View {
@@ -102,39 +148,11 @@ public struct ConversationMenu: View {
   }
 
   func clear(_ words: ConversationWords) {
-    Task {
-      let sure = await confirm(
-        title: words.clearTitle,
-        message: words.clearMessage,
-        confirmLabel: words.clearConfirm,
-        cancelLabel: words.cancel,
-        destructive: true,
-      )
-      if sure {
-        do {
-          try await session.api().clearConversation(conversationId)
-          onCleared()
-        } catch { await alert(title: words.failed) }
-      }
-    }
+    clearConversationFlow(conversationId, words, { onCleared() })
   }
 
   func delete(_ words: ConversationWords) {
-    Task {
-      let sure = await confirm(
-        title: words.deleteTitle,
-        message: words.deleteMessage,
-        confirmLabel: words.deleteConfirm,
-        cancelLabel: words.cancel,
-        destructive: true,
-      )
-      if sure {
-        do {
-          try await session.api().deleteConversation(conversationId)
-          onDeleted()
-        } catch { await alert(title: words.failed) }
-      }
-    }
+    deleteConversationFlow(conversationId, words, { onDeleted() })
   }
 
   var body: some View {

@@ -501,8 +501,23 @@ public struct AgentDetailScreen: View {
     Task { await loadThread() }
   }
 
+  /// The red rows of the page's actions: the conversation emptied or deleted after asking, as the "⋮" menu does.
+  func clearThread() {
+    if let id = threadId {
+      clearConversationFlow(id, conversationWords(prefs.locale), { threadChanged() })
+    }
+  }
+
+  func deleteThread() {
+    if let id = threadId {
+      deleteConversationFlow(id, conversationWords(prefs.locale), { threadChanged() })
+    }
+  }
+
   func load() async {
     var known: ApiAgent? = none
+    // The demo's official gemie: Alia, to see the badge of a gemie that is Oxy's own.
+    if PreviewState.shared.active && id == "alia" { known = exampleOfficialAlia() }
     for candidate in store.agents { if candidate.id == id { known = candidate } }
     if known == none { for candidate in store.mine { if candidate.id == id { known = candidate } } }
     if let found = known {
@@ -541,9 +556,7 @@ public struct AgentDetailScreen: View {
           )?.id ==
             gemie.id,
           pinned: isPinned(),
-          pinLabel: isPinned() ? shellText(prefs.locale).unpinGemie : shellText(
-            prefs.locale,
-          ).pinGemie,
+          pinLabel: isPinned() ? text.unpinShort : text.pinShort,
           threads: threads,
           onChat: { onChat?.(gemie.id) },
           onCall: { Task { await alert(title: text.callTitle) } },
@@ -563,6 +576,8 @@ public struct AgentDetailScreen: View {
             )
           },
           hasThread: threadId != none,
+          onClear: { clearThread() },
+          onDelete: { deleteThread() },
         )
       } else if state == .loading {
         ZStack {}.frame(width: .full, height: DETAIL_TOP)
@@ -611,6 +626,8 @@ struct AgentDetail: View {
   let onOpen: (String) -> Void
   let more: () -> View
   let hasThread: Bool
+  let onClear: () -> Void
+  let onDelete: () -> Void
 
   var body: some View {
     let now = Date()
@@ -638,7 +655,11 @@ struct AgentDetail: View {
           DetailAction(kind: "pin", label: pinLabel, onPress: onPin)
           if hasThread {
             VStack(alignment: .center, spacing: .xs) {
-              more()
+              HStack(alignment: .center, spacing: .none) {
+                Spacer()
+                more()
+                Spacer()
+              }
               Text(text.moreAction).font(.caption1).foregroundStyle(.muted).lines(1)
             }
             .frame(width: DETAIL_ACTION_WIDTH)
@@ -663,22 +684,22 @@ struct AgentDetail: View {
           SettingsSection(text.sectionInfo) {
             GroupedSection {
               if let handle = agent.handle {
-                GroupedSectionItem(text.labelUsername).value("@\(handle)")
+                DetailInfoRow(label: text.labelUsername, value: "@\(handle)")
               }
-              if let about = summary.about {
-                GroupedSectionItem(text.labelAbout).description(about).descriptionLines(0)
+              if let about = summary.about { DetailInfoRow(label: text.labelAbout, value: about) }
+              if let author = agent.authorName {
+                DetailInfoRow(label: text.labelOwner, value: author)
               }
-              if let author = agent.authorName { GroupedSectionItem(text.labelOwner).value(author) }
               if let category = agent.category {
-                GroupedSectionItem(text.labelType).value(category)
+                DetailInfoRow(label: text.labelType, value: category)
               }
               if let usage = agent.usageCount {
-                if usage > 0 { GroupedSectionItem(text.labelUses).value("\(usage)") }
+                if usage > 0 { DetailInfoRow(label: text.labelUses, value: "\(usage)") }
               }
               if let created = agent.createdAt {
-                GroupedSectionItem(text.labelCreated).value(String(created.prefix(10)))
+                DetailInfoRow(label: text.labelCreated, value: String(created.prefix(10)))
               }
-              if isDefault { GroupedSectionItem(text.isDefault) }
+              if isDefault { DetailInfoRow(label: text.isDefault, value: "") }
             }
             .separator(.line)
           }
@@ -690,6 +711,10 @@ struct AgentDetail: View {
               }
               if !signedIn { GroupedSectionItem(text.signInToChat).onPress { onSignIn() } }
               GroupedSectionItem(pinLabel).onPress { onPin() }
+              if hasThread {
+                GroupedSectionItem(text.clearConversation).destructive().onPress { onClear() }
+                GroupedSectionItem(text.deleteConversation).destructive().onPress { onDelete() }
+              }
             }
             .separator(.line)
           }
@@ -737,4 +762,26 @@ struct DetailActionGlyph: View {
       Icon(.pushpin)
     }
   }
+}
+
+/// A row of the information card as Telegram draws it: the small grey label, and under it the value.
+struct DetailInfoRow: View {
+  let label: String
+  let value: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(label).font(.caption1).foregroundStyle(.muted)
+      if value != "" { Text(value).font(.body) }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+  }
+}
+
+/// Alia as the demo shows her page: Oxy's own, so `isFeatured`.
+func exampleOfficialAlia() -> ApiAgent? {
+  let json = "{\"id\":\"alia\",\"name\":\"Alia\",\"handle\":\"alia\",\"color\":\"violet\",\"character\":{\"preset\":\"blue_beret\"},\"tagline\":\"Oxy's assistant\",\"description\":\"Oxy's assistant, one of your gemies.\",\"category\":\"Assistant\",\"authorName\":\"Oxy\",\"isFeatured\":true,\"usageCount\":1200,\"createdAt\":\"2026-11-12T00:00:00.000Z\"}"
+  do { return try JSON.decode(ApiAgent.self, from: json) } catch { return none }
 }
