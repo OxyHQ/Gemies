@@ -110,7 +110,7 @@ public struct ChatScreen: View {
             onClearReply: { reply = none },
             alia: agent == none && members.isEmpty,
           ),
-          { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+          { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
         )
         .replacesBottomBar(false)
       }

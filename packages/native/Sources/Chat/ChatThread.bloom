@@ -39,7 +39,7 @@ public struct ChatTail {
 }
 
 /// The room the floating title block (portraits over the name's capsule) takes at the top of the lines: the toolbar paints over the content
-/// and reserves none (`.topToolbarPlacement(.overlay)`).
+/// and reserves none (`.topToolbarPlacement(.overlay)`), so the first line of a short thread would sit under it.
 struct ChatHeaderSpace: View {
   let members: [ApiAgent]
 
@@ -320,26 +320,26 @@ public struct ChatThread: View {
       },
       onCopy: { row in copy(row.text) },
     )
-    ZStack {
-      AppBackground()
-      VirtualList(
-        lines,
-        {
-          row in
-          ChatLine(
-            row: row.item,
-            tail: tail,
-            leadName: leadName,
-            leadAgent: leadAgent,
-            onOpen: onOpen,
-            handlers: handlers,
-            plain: plain,
-          )
-        },
-      )
-      .headerContent(ChatHeaderSpace(members: members))
-      .scrollPosition(id: $current)
-    }
+    VirtualList(
+      lines,
+      {
+        row in
+        ChatLine(
+          row: row.item,
+          tail: tail,
+          leadName: leadName,
+          leadAgent: leadAgent,
+          onOpen: onOpen,
+          handlers: handlers,
+          plain: plain,
+        )
+      },
+    )
+    .headerContent(ChatHeaderSpace(members: members))
+    .scrollPosition(id: $current)
+    .topToolbarPlacement(.overlay)
+    .scrollEdge(.none)
+    .underlay(AppBackground())
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
     .topToolbar(
       TopToolbar(

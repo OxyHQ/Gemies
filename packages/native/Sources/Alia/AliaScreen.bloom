@@ -90,7 +90,7 @@ struct AliaContent: View {
       )
       .bottomToolbar(
         composer(text),
-        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
       )
       .replacesBottomBar(false)
     } else if session.isSignedOut {
@@ -101,7 +101,7 @@ struct AliaContent: View {
       greeting()
       .bottomToolbar(
         composer(text),
-        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
       )
       .replacesBottomBar(false)
     }
@@ -126,19 +126,17 @@ struct AliaContent: View {
   func greeting() -> some View {
     let feed = welcomeFeedText(prefs.locale)
     let locale = prefs.locale
-    ZStack {
-      AppBackground()
-      SuggestionStack(
-        welcomeSuggestions(locale),
-        {
-          greeting: feed.greeting,
-          subtitle: feed.subtitle,
-          onSelect: { id in draft = welcomePrompt(id, locale) },
-        },
-      )
-    }
+    SuggestionStack(
+      welcomeSuggestions(locale),
+      {
+        greeting: feed.greeting,
+        subtitle: feed.subtitle,
+        onSelect: { id in draft = welcomePrompt(id, locale) },
+      },
+    )
     .topToolbarPlacement(.overlay)
-    .scrollEdge(.auto)
+    .scrollEdge(.none)
+    .underlay(AppBackground())
     .topToolbar(TopToolbar("").toolbarLeading(MenuButton()))
   }
 }

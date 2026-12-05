@@ -20,7 +20,7 @@ public struct WelcomeHome: View {
     let text = shellText(prefs.locale)
     VStack(alignment: .center, spacing: .lg) {
       Spacer()
-      Image(WELCOME_ART, "").frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
+      Image("gemies-welcome", "").frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
       Text(text.welcomeHeadline).font(.display4).weight(.light).textAlign(.center)
       Text(signInHint(prefs.locale, text.welcomeSubtitle))
       .font(.lg)

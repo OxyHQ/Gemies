@@ -141,7 +141,7 @@ struct DrawerPanel: View {
   func panelContent(_ text: ShellText) -> some View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .center, spacing: .sm) {
-        Image(BRAND_MARK, "").frame(width: DRAWER_LOGO, height: DRAWER_LOGO).corner(.md)
+        Image("gemies-icon", "").frame(width: DRAWER_LOGO, height: DRAWER_LOGO).corner(.md)
         Text(text.title).font(.headline).weight(.semibold).grow()
         Button(Icon(.close))
         .shape(.circle)

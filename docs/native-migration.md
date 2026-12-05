@@ -529,6 +529,14 @@ Recompilado con `911817c18`. Adoptado: el «+» vuelve dentro del `Composer` (`l
 y perder el apilado de pantallas empujadas sobre ellas. Falta en Bloom un modificador del `NavigationStack` (por ejemplo `.tabBarStyle(.bare)`) que pase `BottomBarStyle.bare` a `FloatingBottomBar` (`Navigation.kt:548`). Repro: `NavigationStack(root: Route.a, tabs: [Tab(route: Route.a, title: "A", icon: "sparkling"), Tab(route: Route.b, title: "B", icon: "robot2")]) { … }`
 no tiene dónde poner `.bare`; y el glifo `robot2` hay que comprobarlo en `Icons.kt`.
 
+### Bloom `e073ba633`: `.underlay`, fuentes e imágenes empaquetadas, contenido bajo las barras
+
+- **`.underlay(AppBackground())`** (hueco 64 resuelto): el campo ambiental ya no va en un `ZStack`, es el fondo de la pantalla (hilo y portada de Alia).
+- **Contenido bajo las barras**: `.topToolbarPlacement(.overlay)` + `.scrollEdge(.none)` arriba y `.bottomToolbar(…, {placement: "overlay", scrollEdge: "none", keyboard: "follow"})` abajo, en todas las pantallas de chat: las líneas pasan por detrás de la barra transparente y del compositor y del área segura inferior, y el borde de scroll ya no pinta la barra de estado con el color de la página.
+  `ChatHeaderSpace` se queda: es el hueco del bloque de título (retratos y cápsula) sobre la primera línea de un hilo corto, no una compensación del borde. El bloque sigue algo a la derecha del centro de la pantalla en el grupo (Bloom lo centra en lo que queda tras los botones de la izquierda); es de Bloom.
+- **Fuentes e imágenes empaquetadas**: `App(fonts:, resources:)` en `Package.bloom` empaqueta Inter (`InterVariable.ttf`), la cara de display (`BlomusModernus-Regular/Bold.ttf`) desde `@oxy.so/bloom/src/fonts/assets` (como la web) y `gemies-icon.png` y `gemies-welcome.webp` desde `packages/app/assets/images`; `Image("gemies-icon", "")`. Se borraron `Shell/BrandMark.bloom` y `Shell/WelcomeArt.bloom` (los `data:` de gaps 47).
+  Nota para construir: las rutas de fuentes suben a `node_modules` de la raíz del monorepo (`../../node_modules/...`); mi copia de comprobación fuera del repo las reescribe, porque este worktree no tiene `node_modules`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

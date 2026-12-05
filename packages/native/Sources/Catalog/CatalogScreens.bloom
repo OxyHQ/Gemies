@@ -147,7 +147,7 @@ struct GemiesContent: View {
           reply: reply,
           onClearReply: { reply = none },
         ),
-        { placement: "overlay", scrollEdge: "auto", keyboard: "follow" },
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
       )
       .replacesBottomBar(false)
     } else {
