@@ -12,7 +12,6 @@ import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 24.0
-let CHAT_CHECK = 20.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
 let CHAT_HEADER_SPACE = 132.0
@@ -138,21 +137,39 @@ struct ChatBubble: View {
   private let prefs = Preferences.shared
 
   var body: some View {
+    let words = chatActionWords(prefs.locale)
+    // The turn's long-press menu (`TurnMenu.tsx`): Bloom's `ContextMenu`, opening from the press.
+    ContextMenu(
+      ChatBubbleRow(
+        row: row,
+        leadName: leadName,
+        leadAgent: leadAgent,
+        handlers: handlers,
+        plain: plain,
+      ),
+      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
+      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
+      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
+    )
+  }
+}
+
+/// The bubble's row: the selection mark, the bubble and its actions.
+struct ChatBubbleRow: View {
+  let row: ChatRow
+  let leadName: String
+  let leadAgent: ApiAgent?
+  let handlers: ChatHandlers
+  var plain: Bool = false
+  private let prefs = Preferences.shared
+
+  var body: some View {
     let mine = row.role == "user"
     let words = chatActionWords(prefs.locale)
     let picked = handlers.chosen.contains(row.id)
     HStack(alignment: .center, spacing: .xs) {
       if handlers.selecting {
-        // Bloom's `Checkbox` is not a node of the Kotlin backend (docs/native-migration.md, gap 63): a round mark, the check's glyph or an empty ring.
-        if picked {
-          Icon(.checkboxCircleFill).foreground(.primary).label(words.choose)
-        } else {
-          ZStack {}
-          .frame(width: CHAT_CHECK, height: CHAT_CHECK)
-          .corner(.full)
-          .border(.border, .thick)
-          .label(words.choose)
-        }
+        Checkbox(Binding(get: picked, set: { _ in handlers.onToggle(row.id) })).label(words.choose)
       }
       if mine {
         Spacer()
@@ -169,7 +186,6 @@ struct ChatBubble: View {
     .padding(.top, row.first ? .sm : .xs)
     .background(picked ? .primary.opacity(0.05) : .clear)
     .onPress { if handlers.selecting { handlers.onToggle(row.id) } }
-    .onLongPress { if !handlers.selecting { handlers.onSelect(row.id) } }
   }
 }
 
@@ -181,8 +197,8 @@ struct ChatRowActions: View {
 
   var body: some View {
     Menu(Button(Icon(.more).size(.sm)).style(.plain).tint(.neutral).size(.sm).label(words.more)) {
-      Item(words.reply).icon(.reply).onPress { handlers.onReply(row) }
-      Item(words.copy).icon(.fileText).onPress { handlers.onCopy(row) }
+      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
       Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
     }
   }

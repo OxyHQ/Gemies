@@ -33,6 +33,7 @@ public struct CameraSheet: View {
         .tint(.neutral)
         .label(words.back)
         .frame(width: CAMERA_SIDE, height: CAMERA_SIDE)
+        .corner(.full)
         .onPress { onClose() }
         ZStack {}.grow()
         Button(Icon(.camera))
@@ -42,6 +43,7 @@ public struct CameraSheet: View {
         .label(words.shutter)
         .disabled()
         .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
+        .corner(.full)
         ZStack {}.grow()
         Button(Icon(.more))
         .shape(.circle)
@@ -49,13 +51,13 @@ public struct CameraSheet: View {
         .tint(.neutral)
         .label(words.more)
         .frame(width: CAMERA_SIDE, height: CAMERA_SIDE)
+        .corner(.full)
       }
       .padding(.horizontal, .lg)
       .padding(.vertical, .md)
       .background(.black)
     }
     .background(.black)
-    .corner(.xl)
   }
 }
 

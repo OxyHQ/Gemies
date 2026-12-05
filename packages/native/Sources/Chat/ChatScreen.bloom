@@ -330,6 +330,7 @@ struct AddMenu: View {
       }
       .icon(.share)
     }
+    .menuWidth(361)
   }
 }
 
@@ -443,7 +444,13 @@ public struct ChatComposerBar: View {
       .frame(maxWidth: CHAT_COLUMN)
     }
     .frame(width: .full)
-    .sheet(cameraOpen) { BottomSheet(CameraSheet(onClose: { cameraOpen = false })) }
+    .sheet(cameraOpen) {
+      BottomSheet(CameraSheet(onClose: { cameraOpen = false }))
+      .edgeToEdge()
+      .presentationCornerRadius(40)
+      .presentationBackground(.card)
+      .dragIndicator(.hidden)
+    }
   }
 }
 
@@ -496,7 +503,7 @@ struct ChatReplyBar: View {
   var body: some View {
     let words = chatActionWords(prefs.locale)
     HStack(alignment: .center, spacing: .sm) {
-      Icon(.reply).size(.sm).foreground(.muted)
+      Icon(.replyLine).size(.sm).foreground(.muted)
       VStack(alignment: .leading, spacing: .none) {
         Text(words.replying.replacingOccurrences(of: "%{name}", with: reply.author))
         .font(.sm)

@@ -653,6 +653,12 @@ Adoptado el commit `a931debc4` (página oscura con `card`, hueco de 8 dp entre l
 página oscura `#203b19` (antes `#001200`; el oráculo RN y la referencia: `#203b19`), la tarjeta del compositor plegado sobre ella sin franja negra arriba (el recorte de cámara no se mide en el emulador: no tiene recorte), hueco entre el compositor y el teclado ≈ 22 px (8 dp a 2,6 px/dp, `v49-dark-keyboard.png`).
 La app no tenía rellenos de color ni de hueco que quitar. `.aliaLight(.xl)` va en el compositor píldora de Alia (la pestaña Alia). **No gobierno `paused`**: ninguna modificación de vista dice a un compositor que su pantalla dejó de estar delante (`.onScreenFocus/.onScreenBlur` solo existen en pantallas, `B0501` en un `HStack`); la luz descansa sola con las animaciones del sistema apagadas.
 
+### Bloom `61384e8a2` (v50, integración definitiva)
+
+Adoptado: `.menuWidth(361)` en el menú del «+» (la medida de la web); el `CameraSheet` a sangre (`.edgeToEdge()`, `.presentationCornerRadius(40)`, `.presentationBackground(.card)`, `.dragIndicator(.hidden)`) con botones circulares (`.corner(.full)`): se acabó el asa y los márgenes (`shots/oracle/v50-camera.png`; sigue sin vista previa, dice que la cámara no está disponible);
+`ContextMenu` (pulsación larga) en cada burbuja con Responder, Copiar y Seleccionar, como el `TurnMenu` de RN (`v50-longpress.png`), que sustituye a mi pulsación larga que iniciaba la selección; el `Checkbox` real en la selección y el glifo `fileCopy` en Copiar; `replyLine` para Responder. Los huecos de Bloom resueltos y ya cerrados en esta línea: 63 (`Checkbox`), 64 (`.underlay`), 65 (`ContextMenu`), 66 (glifos), 68 (bloque de título), 69 (píldora plegada), 75 (menú en `leading`) y 76 (`.tabBarStyle(.bare)`); el 67 sigue en lo que aún falta del compositor (adjuntos, grabación, sugerencias, placeholder centrado).
+`bloom test`: 98 pasan. Una mejora que sigue siendo nuestra: el panel de la cámara no cubre la franja bajo la barra de navegación del sistema (queda una tira clara abajo).
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
