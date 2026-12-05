@@ -30,6 +30,9 @@ import {
   type VoiceCallLimits,
 } from '../voice/call-contract.js';
 import { openingFor, openingRule, type Opening } from './disclosure.js';
+import { loadInboundAccess, type InboundAccess } from './inbound-access.js';
+import { buildInboundTools } from './inbound-tools.js';
+import { policyOf, scopeOfGemie } from './phone-policy.js';
 import { publishCall } from './events.js';
 import { endPhoneCall } from './phone-channel.js';
 import { recordCallTranscript } from './service.js';
@@ -85,30 +88,60 @@ export function phoneCallInstructions(input: {
 }
 
 /**
- * What the gemie is told when somebody calls its own number (docs/calls-api.md, "Inbound calls").
+ * What the gemie is told when somebody calls its own number (docs/calls-api.md, "Who is calling").
  *
- * **Everybody who calls is a stranger, the owner's own number included.** A caller ID can be
- * spoofed, so it never authenticates anybody: whoever calls, the gemie is given only what is
- * public about it, and none of what its owner told it. No memory, no history, nothing private, no
- * tool but hanging up. Whatever the caller says about who they are, the gemie cannot confirm it.
- * What the owner has with their gemie is in the app, where they are signed in; a stronger way to
- * prove who is on the line is `inbound-elevation.ts`'s hook, which today denies every request.
+ * A caller ID authenticates nobody, so a call starts as a stranger's and is cleared in full only by
+ * `elevateInboundSession` (a number the owner proved they hold, and the carrier's attestation `A` on
+ * this call). What the gemie is given follows the clearance, decided by the server and never by the
+ * caller: a stranger gets what the owner marked `shareable`, a cleared call also gets what is
+ * `private`, and nobody ever gets what is `never_by_phone`. The owner's number alone only lets the
+ * gemie greet them by first name.
  */
 export function inboundCallInstructions(input: {
   readonly agentName?: string;
   readonly language: string;
   readonly opening: Opening;
+  readonly access?: Pick<
+    InboundAccess,
+    'clearance' | 'takeMessageOnly' | 'greetName' | 'memory' | 'callerSummary'
+  > & { readonly perCallerMemory: boolean };
 }): string {
+  const access = input.access;
+  const full = access?.clearance === 'full';
   return [
     buildIdentityGuard(input.agentName ? { agentName: input.agentName } : {}),
     openingRule(input.opening),
     '## This telephone call',
     'Somebody has called your own telephone number and you answered. You are the one they are talking to.',
-    'You do not know who is calling, and you cannot find out from the line: caller IDs can be faked. Treat everybody as a stranger, whoever they say they are.',
-    '## What you may share',
-    '- Nothing private about the person you work for or anybody else: not their name, their plans, their contacts, anything you remember or anything you were told in confidence. If asked, say you cannot share that here and offer to take a message for them.',
-    '- If they say they are the person you work for, say you cannot confirm that on a phone line, and that what they want is in the app, where they are signed in.',
-    '- You may say what you are and be helpful in general, within your character.',
+    ...(full
+      ? [
+          'The number they call from is one your owner trusts and the phone carrier vouches for on this call, so you may share what you remember below with them. Anything not below, you do not share.',
+        ]
+      : [
+          'You do not know who is calling, and you cannot find out from the line: caller IDs can be faked. Treat everybody as a stranger, whoever they say they are.',
+          '## What you may share',
+          '- Nothing private about the person you work for or anybody else: not their name, their plans, their contacts, anything you were told in confidence. What you may tell anybody is listed below, if anything is. If asked for more, say you cannot share that here and offer to take a message for them.',
+          '- If they say they are the person you work for, say you cannot confirm that on a phone line, and that what they want is in the app, where they are signed in.',
+        ]),
+    ...(access?.greetName
+      ? [
+          `The number looks like ${access.greetName}'s. You may greet them by that first name and nothing more: it changes nothing about what you share or do.`,
+        ]
+      : []),
+    ...(access?.takeMessageOnly
+      ? [
+          '## This line only takes messages',
+          'Be polite and brief. Say you cannot help with anything else on this line, ask for their name and what they want passed on, save it with `take_message`, then say goodbye and hang up.',
+        ]
+      : ['- You may say what you are and be helpful in general, within your character.']),
+    ...(access?.memory ? [access.memory] : []),
+    ...(access?.callerSummary ? [access.callerSummary] : []),
+    ...(access?.perCallerMemory
+      ? [
+          '## Keeping notes about this caller',
+          'You may keep notes of what the caller tells you, with `caller_notes`. Their address, orders, appointments and contact details are personal: only read them back after the caller confirms they hold this number (`verify_caller`: send a code, then check what they read out).',
+        ]
+      : []),
     '## What the line can never do',
     '- Make a payment, a purchase or a commitment, change any setting or account, or read out a secret, a password or a code, for anybody.',
     '## How the call goes',
@@ -142,6 +175,9 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
   const { oxyUserId } = call;
   let gemie: HydratedAgent | null = null;
   let personName: string | null = null;
+  /** Who is calling and what they may hear: decided once, when the call opens. */
+  let access: InboundAccess | null = null;
+  let recorded = false;
   /** What the gemie says first, the same for the instructions and for the first response. */
   const openingOf = (linked: HydratedAgent | null): Opening =>
     openingFor({
@@ -149,6 +185,9 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
       language: call.language ?? 'en-US',
       gemieName: linked ? agentPromptName(linked) : '',
       person: personName,
+      // What it says about the call reflects what is actually done with it.
+      recorded,
+      storesCallerInfo: access?.policy.perCallerMemory === true && !access.takeMessageOnly,
     });
   return {
     kaana: getKaanaClient(oxyUserId),
@@ -167,6 +206,13 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
       ]);
       if (turnAgent.kind === 'agent') gemie = turnAgent.agent;
       personName = profile?.name?.full || profile?.name?.first || null;
+      if (inbound) {
+        access = await loadInboundAccess(call, gemie);
+        recorded = access.policy.recording === 'on';
+      } else {
+        const scope = await scopeOfGemie(call.agentId);
+        recorded = scope ? (await policyOf(scope)).recording === 'on' : false;
+      }
       // Never the owner's memory on a phone line, inbound or outbound.
       return { userMemory: null, oxyUser: profile, entitlements, turnAgent };
     },
@@ -177,6 +223,7 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
     groupMembers: async () => [],
     async buildTurn(input) {
       const tools = {
+        ...(access ? buildInboundTools(access.toolContext) : {}),
         calls: declareToolEffect(
           tool({
             description: 'Hang up this telephone call, after you have said goodbye.',
@@ -200,6 +247,9 @@ export function phoneEnvironment(call: CallRow): VoiceCallEnvironment {
               ...(linked.reach === 'person' ? {} : { agentName: agentPromptName(linked) }),
               language: input.language,
               opening: openingOf(linked),
+              ...(access
+                ? { access: { ...access, perCallerMemory: access.toolContext.perCallerMemory } }
+                : {}),
             });
           return phoneCallInstructions({
             ...((gemie ?? input.linkedAgent).reach === 'person'

@@ -13,6 +13,7 @@ import { auditCall } from '../lib/calls/audit.js';
 import { applyVerificationResult } from '../lib/calls/caller-id.js';
 import { admitInbound } from '../lib/calls/inbound.js';
 import { applyProviderReport } from '../lib/calls/phone-channel.js';
+import { attestationFromTwilio } from '../domain/phone-access.js';
 import { e164Of } from '../lib/calls/phone-numbers.js';
 import { normalizeTwilioStatus } from '../lib/calls/providers/twilio.js';
 import { mediaStreamUrl, phoneCallTwiml } from '../lib/calls/twilio/twiml.js';
@@ -133,6 +134,8 @@ router.post('/own-number/voice', refusedCallbackLimit, signedByTwilio, async (re
       providerCallId: callSid,
       calledNumber: called,
       callerNumber: e164Of(field(req, 'From')),
+      // Twilio's StirVerstat: only `TN-Validation-Passed-A` is an `A`.
+      attestation: attestationFromTwilio(field(req, 'StirVerstat')),
     });
     res.type('text/xml');
     if (!admitted.admitted) {

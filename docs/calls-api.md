@@ -312,7 +312,8 @@ The AI is always the one speaking. Nothing here lets a person talk **through** a
 else, and nothing forwards a call or a text to a person's phone:
 
 - no bridge, conference, warm or cold transfer, `<Dial>`, SIP REFER or call-forward target;
-- no SMS relay to a person's phone, and no SMS at all;
+- no SMS relay to or from a person's phone: the only texts are one-time codes to a number, behind
+  `SmsSender` (`lib/calls/sms.ts`), and none is configured;
 - no port-out and no way to assign or export a number to a person;
 - the media stream goes to the gemie's voice session and nothing else; the only TwiML is
   `<Connect><Stream>` then `<Hangup/>`.
@@ -351,20 +352,9 @@ Admission (`lib/calls/inbound.ts`) is the same for every provider and is all dat
    `call` frames, and the gemie answers: **saying first that it is an AI and that the call is
    transcribed**.
 
-**Nobody is recognised by their caller ID.** A caller ID is spoofable, so it authenticates nobody:
-every inbound call, including one from the owner's own verified number, gets the gemie's **public**
-side only. No memory, no conversation history, nothing the owner told it, no owner-private tool
-(its only tool is hanging up); the owner's profile is not even read. The gemie treats whoever it
-talks to as a stranger, says it cannot confirm anyone's identity on a phone line, shares nothing
-private (it offers to take a message), and, whoever calls, never makes a payment, a purchase or a
-commitment, changes a setting or an account, or reads out a secret. What the owner has with their
-gemie is in the app, where they are signed in.
-
-The call record notes, for the log and for how the call is shown, when the caller ID equals the
-owner's verified number (`call.placed` audit detail `caller_id_matches_owner`). That hint changes
-nothing the gemie is given or may do. `lib/calls/inbound-elevation.ts` is the documented place a
-stronger proof of who is on the line (for example the owner approving "that was me" in the app)
-would plug in: `elevateInboundSession(callId)` **denies every request today** and is not built.
+**A caller ID authenticates nobody.** It can be spoofed, so a call starts as a stranger's, the owner's
+own number included. How much more it gets is decided by the server, never by what the caller says,
+in [Who is calling](#who-is-calling).
 
 ### What turning a number on requires
 
@@ -376,6 +366,121 @@ would plug in: `elevateInboundSession(callId)` **denies every request today** an
    `/own-number/status`, both `POST`.
 3. **Record it**: a row in `gemie_call_numbers` (gemie, number, the carrier's id for it).
 4. **Switch its country on** ([below](#switching-a-country-on)).
+
+## Who is calling
+
+A gemie's phone answers anybody; what the caller gets depends on three things the **owner** sets in
+their signed-in session, and on one thing the phone carrier says about the call.
+
+### Access mode, inherited
+
+`phone_policies` holds the settings at three levels, and a setting left null is "ask the next level
+up": **the gemie**, then **its group** (its space), then **the owner's defaults**, then the system's
+(which is the safest: `public`, no trusted numbers, no notes about callers, no recording).
+
+| Setting | Values | Effect |
+|---|---|---|
+| `accessMode` | `public` | Anyone calls and gets only what is public. Trusted numbers change nothing |
+| | `mixed` | Anyone calls and gets what is public; a trusted number the carrier vouches for gets more |
+| | `owner_only` | Only a trusted number the carrier vouches for is served. Everybody else is told, politely and without anything private, that the gemie takes a message (`take_message`, listed at `GET /calls/phone/:gemieId/messages`) |
+| `trustedNumbersEnabled` | boolean | Turns the feature on. Needs the acknowledgement below |
+| `perCallerMemory` | boolean | The gemie keeps notes about callers ([below](#callers)) |
+| `recording` | `off` | Nothing records audio, so `on` is refused. The opening says "recorded" only when this says so |
+
+`PUT /calls/phone/:gemieId/access`, `PUT /calls/phone-defaults` (the owner's) and
+`PUT /calls/phone-groups/:groupId` (a space) set them; `GET /calls/phone/:gemieId/access` answers the
+resolved policy, each level, the trusted numbers and the recent unlocks (`PhoneAccessState`). Only
+the owner may change any of it.
+
+### Trusted numbers
+
+A number the owner proved they hold. **Only the owner turns the feature on**, and the enable request
+must carry `acknowledgedNoticeVersion`, the version of the notice that caller numbers can be faked
+(`TRUSTED_NUMBERS_NOTICE`, shown by `GET …/access`); the acknowledgement, when it was given and which
+wording are stored. A number joins the list only after a one-time code:
+
+1. `POST /calls/phone/:gemieId/trusted-numbers { phoneNumber }` texts a six-digit code to the number
+   (`201 { challengeId, expiresAt }`). Without a sender it answers `503 not_configured` and nothing
+   becomes trusted; there is no SMS sender today and none is created.
+2. `POST …/trusted-numbers/confirm { challengeId, code }` enters it.
+
+Codes are stored only as a salted scrypt hash, last ten minutes, are sent at most three an hour to
+one number and ten a day for one owner, and allow five guesses. A number can be for one gemie or for
+all of the owner's. `DELETE …/trusted-numbers/:id` removes one. The sender is the `SmsSender` interface
+(`lib/calls/sms.ts`); registering one is code, and paying for one is a decision.
+
+### The carrier's attestation
+
+A trusted number is not enough. The call must also carry STIR/SHAKEN attestation **`A`**: the
+originating carrier vouches that the caller is entitled to the number. **Missing, unknown, `B` or `C`
+is "not A"**, and the call is a stranger's.
+
+| Carrier / path | Where it is read |
+|---|---|
+| LiveKit SIP | The SIP participant's attributes, which carry the carrier's header when the trunk or dispatch rule maps headers (`include_headers`): `sip.h.p-attestation-indicator`, `sip.h.attestation-info`, `sip.h.x-attestation` or `sip.h.x-telnyx-attestation`, a value of `A`, `B`, `C` or `attest=A` (`attestationFromSipAttributes`) |
+| Twilio | The webhook's `StirVerstat`: only `TN-Validation-Passed-A` is `A` (`attestationFromTwilio`) |
+| Telnyx | Through LiveKit, as the header above. Check the header name Telnyx actually sends for your numbers and add it to the list in `domain/phone-access.ts` if it differs |
+
+It is stored on the call (`calls.caller_attestation`) when the call is admitted. The header is only as
+trustworthy as who can send it: **limit the LiveKit inbound trunk to the carrier's signalling
+addresses** (`allowed_addresses`) so nobody else can present one, and turn on header mapping
+(`include_headers`) for the inbound trunk or dispatch rule, or no call will ever be `A`.
+
+### The one gate
+
+`elevateInboundSession(callId)` (`lib/calls/inbound-elevation.ts`) decides, with
+`decideTrust` (`domain/phone-access.ts`), whether a call gets the gemie's private side: the mode is
+not `public`, trusted numbers are on, the caller's number is trusted, **and** the attestation is `A`.
+Every decision about a trusted number is written to `phone_unlocks` (call, number, attestation,
+outcome, reason); the owner reads them in `GET …/access` (`recentUnlocks`) and one call,
+`POST /calls/phone-unlocks/:id/revoke` ("not me"), removes the number from the trusted list and flags
+the event. A caller whose number is the owner's own verified one (`/calls/caller-id`) and who is not
+cleared in full is **greeted by first name and nothing more**: it changes nothing the gemie knows or
+may do.
+
+### What the gemie remembers on a call
+
+Each item of a gemie's memory (`agent_memories.phone_visibility`) is labelled by its owner
+(`PUT /calls/phone/:gemieId/memory/:memoryId/visibility`; `GET …/memory` lists them):
+
+| Label | Said to |
+|---|---|
+| `shareable` | Anyone who calls |
+| `private` | Only a call cleared in full. **Every item is `private` until its owner says otherwise**, and so is every item that existed before |
+| `never_by_phone` | Nobody, on any call, a cleared one included |
+
+A record in a special category of personal data (health, religion …) is never `shareable`, whatever
+its label. A new item is classified conservatively (`classifyPhoneVisibility`: everything is
+`private`, which includes what is personal, health, financial, an address or a contact, and whatever
+is unsure), and a revised record keeps its label. This is enforced where memory reaches the call
+(`lib/calls/phone-memory.ts`): items above the caller's clearance are never read into the prompt,
+and **a phone call has no memory tool** to get around that. A gemie whose memory is Alia's own
+(`memoryStore: 'nilo'`) has none of it on a phone line.
+
+### Callers
+
+With `perCallerMemory` on, the gemie may note what a caller tells it (`caller_notes`), keyed by the
+caller's number, and says so in its opening. Topics and preferences personalise a later call (they are
+in its prompt). **Personal data about a caller** (`name`, `order`, `address`, `appointment`,
+`contact`) is never in a prompt and is returned by the tool only once the caller has proved they hold
+the number **on this call**: `verify_caller` texts a code to the number they call from and takes what
+they read out, or the business's own check says so (`registerBusinessCheck`; none by default).
+Unverified callers are never read anything back. Without an SMS sender nobody is verified.
+
+### The opening reflects what is done
+
+The first words (`lib/calls/disclosure.ts`) say it is an AI and that the call is transcribed; they add
+"and recorded" when the gemie's `recording` is `on` (never today) and that the gemie may keep notes
+when `perCallerMemory` is on, in en, es, ca, fr, de, it and pt.
+
+### Whose data it is
+
+Caller data (notes, messages, unlocks and the inbound calls with their transcripts) belongs to the
+**owner**, who is its controller; Oxy is the processor. Each record names the owner
+(`data_controller_owner_id`) and, where there is one, the group. `GET /calls/phone-data/export?gemieId=`
+returns it, and `DELETE /calls/phone-data { gemieId?, callerNumber? }` deletes it (ended inbound calls
+and their transcripts, notes, messages, unlock log). The audit trail (`call_audit_events`) stays,
+append-only, as a record of what the service did.
 
 ## Switching a country on
 
@@ -664,6 +769,18 @@ What a client still has to build. The API side of each is live; none of it is dr
 - [ ] **Alia calls too.** `isGemieCall` in #222 excludes Alia, so a call from Alia
       (`agentId: null`) would draw the inline voice bar instead of the call screen.
 - [ ] Optionally show `endedBy: 'gemie'` on `session.closed` as "the gemie hung up".
+
+**A gemie's phone, owner side** (all live in the API, none drawn by the app)
+
+- [ ] **Access.** Per gemie, group and owner: mode, trusted numbers, notes about callers. The enable
+      switch shows `notice.text` and sends `notice.version` back.
+- [ ] **Trusted numbers.** Enter a number, a code arrives by text, enter it. Show `not_configured`
+      while there is no SMS sender. List with "remove".
+- [ ] **Unlocks.** Recent calls from trusted numbers with the attestation and the outcome, and a
+      one-tap "not me" (`POST /calls/phone-unlocks/:id/revoke`).
+- [ ] **Memory labels.** Each memory item `shareable`, `private` or `never_by_phone`.
+- [ ] **Messages** callers left, and **export / delete** of what callers left.
+- [ ] The **emergency notice** (`emergencyCalls.notice`) where a phone is set up.
 
 **Phone calls**
 

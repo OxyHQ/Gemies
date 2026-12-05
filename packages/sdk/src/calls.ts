@@ -213,3 +213,79 @@ export interface GemiePhoneState {
   readonly emergencyCalls: { readonly supported: false; readonly notice: string };
   readonly ledger: readonly GemiePhoneLedgerEntry[];
 }
+
+/* ------------------------------ who may call a gemie ------------------------------ */
+
+export const PHONE_ACCESS_MODES = ['owner_only', 'public', 'mixed'] as const;
+export type PhoneAccessMode = (typeof PHONE_ACCESS_MODES)[number];
+
+/** What a memory item may be said to on a phone line, set by its owner. */
+export const PHONE_VISIBILITIES = ['shareable', 'private', 'never_by_phone'] as const;
+export type PhoneVisibility = (typeof PHONE_VISIBILITIES)[number];
+
+/** One level of the policy; `null` is "ask the level above": gemie, then its group, then the owner. */
+export interface PhonePolicyLevelState {
+  readonly accessMode: PhoneAccessMode | null;
+  readonly trustedNumbersEnabled: boolean | null;
+  readonly perCallerMemory: boolean | null;
+  readonly recording: 'off' | 'on' | null;
+  readonly trustedAcknowledgedAt: string | null;
+  readonly trustedNoticeVersion: string | null;
+}
+
+/**
+ * `GET /calls/phone/:gemieId/access`. A caller ID authenticates nobody: a call is cleared in full only
+ * from a trusted number (proved with a texted code in the app) AND with the carrier's attestation A.
+ * Show `notice.text` and send `notice.version` back as `acknowledgedNoticeVersion` to turn trusted
+ * numbers on.
+ */
+export interface PhoneAccessState {
+  readonly gemieId: string;
+  readonly policy: {
+    readonly accessMode: PhoneAccessMode;
+    readonly trustedNumbersEnabled: boolean;
+    readonly perCallerMemory: boolean;
+    readonly recording: 'off' | 'on';
+  };
+  readonly levels: {
+    readonly gemie: PhonePolicyLevelState | null;
+    readonly group: PhonePolicyLevelState | null;
+    readonly owner: PhonePolicyLevelState | null;
+  };
+  readonly notice: { readonly version: string; readonly text: string };
+  readonly trustedNumbers: ReadonlyArray<{
+    readonly id: string;
+    readonly phoneNumber: string;
+    readonly appliesTo: 'this_gemie' | 'all_gemies';
+    readonly verifiedAt: string;
+  }>;
+  readonly recentUnlocks: ReadonlyArray<{
+    readonly id: string;
+    readonly callId: string;
+    readonly callerNumber: string | null;
+    readonly attestation: string;
+    readonly outcome: 'full' | 'public';
+    readonly reason: string;
+    /** The owner said "not me" (`POST /calls/phone-unlocks/:id/revoke`). */
+    readonly flagged: boolean;
+    readonly at: string;
+  }>;
+}
+
+/** `PUT /calls/phone/:gemieId/access`, `/calls/phone-defaults` and `/calls/phone-groups/:groupId`. */
+export interface PhoneAccessChange {
+  readonly accessMode?: PhoneAccessMode | null;
+  readonly trustedNumbersEnabled?: boolean | null;
+  readonly acknowledgedNoticeVersion?: string;
+  readonly perCallerMemory?: boolean | null;
+  /** Only `off`: nothing records audio. */
+  readonly recording?: 'off' | null;
+}
+
+/** `GET /calls/phone/:gemieId/memory`. */
+export interface PhoneMemoryVisibilityItem {
+  readonly id: string;
+  readonly content: string;
+  readonly sensitivity: string | null;
+  readonly visibility: PhoneVisibility;
+}

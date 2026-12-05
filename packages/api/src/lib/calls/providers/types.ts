@@ -11,6 +11,7 @@
  */
 
 import type { CallProviderId, ProviderCallOutcome } from '../../../domain/call.js';
+import type { Attestation } from '../../../domain/phone-access.js';
 
 /** What a finished call used, as the provider measured it. */
 export interface CallUsage {
@@ -56,6 +57,8 @@ export interface InboundCallInput {
   /** E.164 of the number that was called. */
   readonly calledNumber: string;
   readonly providerCallId: string;
+  /** What the carrier vouches for about `callerNumber` on this call (STIR/SHAKEN); absent is not `A`. */
+  readonly attestation?: Attestation;
 }
 
 /** What to do with an inbound call. The provider turns it into its own answer (TwiML, a room). */

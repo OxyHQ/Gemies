@@ -149,6 +149,7 @@ async function handleInbound(input: InboundCallInput): Promise<InboundDecision> 
     providerCallId: roomName,
     calledNumber: input.calledNumber,
     callerNumber: input.callerNumber,
+    attestation: input.attestation ?? 'none',
   });
   if (!admitted.admitted) {
     if (admitted.refusal !== 'duplicate') await rooms.deleteRoom(roomName).catch(() => undefined);

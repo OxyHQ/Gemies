@@ -18,6 +18,23 @@ import {
 } from '../lib/calls/caller-id.js';
 import { callToWire } from '../lib/calls/events.js';
 import { approvePhoneCall } from '../lib/calls/phone-channel.js';
+import { ownsGemie } from '../lib/calls/ownership.js';
+import { setPolicy } from '../lib/calls/phone-policy.js';
+import {
+  changeGemiePolicy,
+  deleteOwnerCallerData,
+  exportOwnerCallerData,
+  gemieMemoryVisibilities,
+  gemieMessages,
+  gemiePhoneAccess,
+  revokeGemieUnlock,
+  setGemieMemoryVisibility,
+} from '../lib/calls/phone-trust-account.js';
+import {
+  confirmTrustedNumber,
+  removeTrustedNumber,
+  startTrustedNumber,
+} from '../lib/calls/trusted-numbers.js';
 import {
   cancelGemiePhoneLine,
   gemiePhoneState,
@@ -79,6 +96,11 @@ function ownerRoute(
         .json({ error: { code: error.code, message: error.message } });
     }
   };
+}
+
+async function ownsGemieOrThrow(owner: string, gemieId: string): Promise<void> {
+  if (!(await ownsGemie(owner, gemieId)))
+    throw new CallRefusal('not_found', 'There is no such gemie.');
 }
 
 const idOf = (req: Request): string => {
@@ -158,6 +180,157 @@ router.post(
   ownerRoute(async (owner, req, res) => {
     await cancelGemiePhoneLine(owner, gemieOf(req));
     res.json({ phone: await gemiePhoneState(owner, gemieOf(req)) });
+  }),
+);
+
+/* ---------------------- who may call, and what they may hear ---------------------- */
+
+const policyBody = z
+  .object({
+    accessMode: z.enum(['owner_only', 'public', 'mixed']).nullable().optional(),
+    trustedNumbersEnabled: z.boolean().nullable().optional(),
+    acknowledgedNoticeVersion: z.string().max(40).optional(),
+    perCallerMemory: z.boolean().nullable().optional(),
+    recording: z.enum(['off', 'on']).nullable().optional(),
+  })
+  .strict();
+
+router.get(
+  '/phone/:gemieId/access',
+  ownerRoute(async (owner, req, res) => {
+    res.json({ access: await gemiePhoneAccess(owner, gemieOf(req)) });
+  }),
+);
+
+router.put(
+  '/phone/:gemieId/access',
+  ownerRoute(async (owner, req, res) => {
+    const body = policyBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Invalid access settings');
+    res.json({ access: await changeGemiePolicy(owner, gemieOf(req), body.data) });
+  }),
+);
+
+/** The owner's defaults for every gemie, and a group's (a space's). */
+router.put(
+  '/phone-defaults',
+  ownerRoute(async (owner, req, res) => {
+    const body = policyBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Invalid access settings');
+    await setPolicy(owner, 'owner', owner, body.data);
+    res.status(204).end();
+  }),
+);
+
+router.put(
+  '/phone-groups/:groupId',
+  ownerRoute(async (owner, req, res) => {
+    const body = policyBody.safeParse(req.body ?? {});
+    const group = z.string().min(1).max(128).safeParse(req.params.groupId);
+    if (!body.success || !group.success)
+      throw new CallRefusal('invalid_request', 'Invalid access settings');
+    await setPolicy(owner, 'group', group.data, body.data);
+    res.status(204).end();
+  }),
+);
+
+const numberBody = z.object({ phoneNumber: z.string().min(1).max(32) }).strict();
+const confirmBody = z
+  .object({ challengeId: z.string().min(1).max(128), code: z.string().min(1).max(12) })
+  .strict();
+
+/** Adding a trusted number: a code is texted to it, and entered here. */
+router.post(
+  '/phone/:gemieId/trusted-numbers',
+  ownerRoute(async (owner, req, res) => {
+    const body = numberBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { phoneNumber }');
+    res.status(201).json(await startTrustedNumber(owner, gemieOf(req), body.data.phoneNumber));
+  }),
+);
+
+router.post(
+  '/phone/:gemieId/trusted-numbers/confirm',
+  ownerRoute(async (owner, req, res) => {
+    const body = confirmBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { challengeId, code }');
+    await ownsGemieOrThrow(owner, gemieOf(req));
+    const row = await confirmTrustedNumber(owner, body.data.challengeId, body.data.code);
+    res.json({ trustedNumber: { id: row.id, phoneNumber: row.phoneNumber } });
+  }),
+);
+
+router.delete(
+  '/phone/:gemieId/trusted-numbers/:numberId',
+  ownerRoute(async (owner, req, res) => {
+    await ownsGemieOrThrow(owner, gemieOf(req));
+    if (!(await removeTrustedNumber(owner, String(req.params.numberId))))
+      throw new CallRefusal('not_found', 'There is no such number.');
+    res.status(204).end();
+  }),
+);
+
+/** One tap on "not me": the number stops being trusted and the unlock is flagged. */
+router.post(
+  '/phone-unlocks/:unlockId/revoke',
+  ownerRoute(async (owner, req, res) => {
+    await revokeGemieUnlock(owner, String(req.params.unlockId));
+    res.status(204).end();
+  }),
+);
+
+router.get(
+  '/phone/:gemieId/messages',
+  ownerRoute(async (owner, req, res) => {
+    res.json({ messages: await gemieMessages(owner, gemieOf(req)) });
+  }),
+);
+
+router.get(
+  '/phone/:gemieId/memory',
+  ownerRoute(async (owner, req, res) => {
+    res.json({ memories: await gemieMemoryVisibilities(owner, gemieOf(req)) });
+  }),
+);
+
+const visibilityBody = z
+  .object({ visibility: z.enum(['shareable', 'private', 'never_by_phone']) })
+  .strict();
+
+router.put(
+  '/phone/:gemieId/memory/:memoryId/visibility',
+  ownerRoute(async (owner, req, res) => {
+    const body = visibilityBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { visibility }');
+    await setGemieMemoryVisibility(
+      owner,
+      gemieOf(req),
+      String(req.params.memoryId),
+      body.data.visibility,
+    );
+    res.status(204).end();
+  }),
+);
+
+/** What callers left with the owner's gemies, to export or delete: the owner is the data controller. */
+router.get(
+  '/phone-data/export',
+  ownerRoute(async (owner, req, res) => {
+    const gemie = typeof req.query.gemieId === 'string' ? req.query.gemieId : undefined;
+    res.json({ data: await exportOwnerCallerData(owner, gemie) });
+  }),
+);
+
+const deleteBody = z
+  .object({ gemieId: z.string().max(128).optional(), callerNumber: z.string().max(32).optional() })
+  .strict();
+
+router.delete(
+  '/phone-data',
+  ownerRoute(async (owner, req, res) => {
+    const body = deleteBody.safeParse(req.body ?? {});
+    if (!body.success) throw new CallRefusal('invalid_request', 'Send { gemieId?, callerNumber? }');
+    res.json({ deleted: await deleteOwnerCallerData(owner, body.data) });
   }),
 );
 

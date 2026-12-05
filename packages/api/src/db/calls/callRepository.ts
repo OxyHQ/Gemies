@@ -569,6 +569,8 @@ export interface InboundCallInput {
   readonly conversationId: string | null;
   readonly calledNumber: string;
   readonly callerNumber: string | null;
+  /** `A`, `B`, `C` or `none`, as the carrier vouched for it. */
+  readonly callerAttestation: string;
   readonly provider: CallProviderId;
   /** The provider's id for the call: LiveKit's room. One row per it. */
   readonly providerCallId: string;
@@ -597,6 +599,7 @@ export async function insertInboundCall(
         status: 'ringing',
         toNumber: input.calledNumber,
         fromNumber: input.callerNumber,
+        callerAttestation: input.callerAttestation,
         conversationId: input.conversationId,
         provider: input.provider,
         providerCallSid: input.providerCallId,

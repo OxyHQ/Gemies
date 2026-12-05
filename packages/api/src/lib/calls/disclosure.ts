@@ -17,52 +17,73 @@ const MAX_INSTRUCTIONS_CHARS = 32_768;
 type Language = 'en' | 'es' | 'ca' | 'fr' | 'de' | 'it' | 'pt';
 
 interface Script {
+  /** Who is speaking and for whom, without the sentence about the call. */
   readonly outbound: (name: string, person: string) => string;
   readonly inbound: (name: string) => string;
+  /** What is done with the call: `transcribed`, `transcribed and recorded`, and what is remembered. */
+  readonly transcribed: string;
+  readonly transcribedAndRecorded: string;
+  readonly remembers: string;
 }
 
 const SCRIPTS: Readonly<Record<Language, Script>> = {
   en: {
     outbound: (name, person) =>
-      `Hello, this is ${name}, an AI assistant calling on behalf of ${person}. This call is transcribed.`,
-    inbound: (name) =>
-      `Hello, you have reached ${name}, an AI assistant. This call is transcribed.`,
+      `Hello, this is ${name}, an AI assistant calling on behalf of ${person}.`,
+    inbound: (name) => `Hello, you have reached ${name}, an AI assistant.`,
+    transcribed: 'This call is transcribed.',
+    transcribedAndRecorded: 'This call is transcribed and recorded.',
+    remembers: 'I may keep notes of what you tell me for your next call.',
   },
   es: {
     outbound: (name, person) =>
-      `Hola, soy ${name}, un asistente de inteligencia artificial que llama de parte de ${person}. Esta llamada se transcribe.`,
-    inbound: (name) =>
-      `Hola, has llamado a ${name}, un asistente de inteligencia artificial. Esta llamada se transcribe.`,
+      `Hola, soy ${name}, un asistente de inteligencia artificial que llama de parte de ${person}.`,
+    inbound: (name) => `Hola, has llamado a ${name}, un asistente de inteligencia artificial.`,
+    transcribed: 'Esta llamada se transcribe.',
+    transcribedAndRecorded: 'Esta llamada se transcribe y se graba.',
+    remembers: 'Puedo guardar notas de lo que me cuentes para tu próxima llamada.',
   },
   ca: {
     outbound: (name, person) =>
-      `Hola, sóc ${name}, un assistent d’intel·ligència artificial que truca de part de ${person}. Aquesta trucada es transcriu.`,
-    inbound: (name) =>
-      `Hola, has trucat a ${name}, un assistent d’intel·ligència artificial. Aquesta trucada es transcriu.`,
+      `Hola, sóc ${name}, un assistent d’intel·ligència artificial que truca de part de ${person}.`,
+    inbound: (name) => `Hola, has trucat a ${name}, un assistent d’intel·ligència artificial.`,
+    transcribed: 'Aquesta trucada es transcriu.',
+    transcribedAndRecorded: 'Aquesta trucada es transcriu i s’enregistra.',
+    remembers: 'Puc guardar notes del que m’expliquis per a la teva propera trucada.',
   },
   fr: {
     outbound: (name, person) =>
-      `Bonjour, je suis ${name}, un assistant d’intelligence artificielle qui appelle de la part de ${person}. Cet appel est transcrit.`,
+      `Bonjour, je suis ${name}, un assistant d’intelligence artificielle qui appelle de la part de ${person}.`,
     inbound: (name) =>
-      `Bonjour, vous avez joint ${name}, un assistant d’intelligence artificielle. Cet appel est transcrit.`,
+      `Bonjour, vous avez joint ${name}, un assistant d’intelligence artificielle.`,
+    transcribed: 'Cet appel est transcrit.',
+    transcribedAndRecorded: 'Cet appel est transcrit et enregistré.',
+    remembers: 'Je peux garder des notes de ce que vous me dites pour votre prochain appel.',
   },
   de: {
     outbound: (name, person) =>
-      `Guten Tag, hier ist ${name}, ein KI-Assistent, der im Auftrag von ${person} anruft. Dieses Gespräch wird transkribiert.`,
-    inbound: (name) =>
-      `Guten Tag, Sie sprechen mit ${name}, einem KI-Assistenten. Dieses Gespräch wird transkribiert.`,
+      `Guten Tag, hier ist ${name}, ein KI-Assistent, der im Auftrag von ${person} anruft.`,
+    inbound: (name) => `Guten Tag, Sie sprechen mit ${name}, einem KI-Assistenten.`,
+    transcribed: 'Dieses Gespräch wird transkribiert.',
+    transcribedAndRecorded: 'Dieses Gespräch wird transkribiert und aufgezeichnet.',
+    remembers: 'Ich kann mir Notizen zu dem machen, was Sie mir sagen, für Ihren nächsten Anruf.',
   },
   it: {
     outbound: (name, person) =>
-      `Buongiorno, sono ${name}, un assistente di intelligenza artificiale che chiama per conto di ${person}. Questa chiamata viene trascritta.`,
+      `Buongiorno, sono ${name}, un assistente di intelligenza artificiale che chiama per conto di ${person}.`,
     inbound: (name) =>
-      `Buongiorno, ha chiamato ${name}, un assistente di intelligenza artificiale. Questa chiamata viene trascritta.`,
+      `Buongiorno, ha chiamato ${name}, un assistente di intelligenza artificiale.`,
+    transcribed: 'Questa chiamata viene trascritta.',
+    transcribedAndRecorded: 'Questa chiamata viene trascritta e registrata.',
+    remembers: 'Posso tenere appunti di ciò che mi dice per la sua prossima chiamata.',
   },
   pt: {
     outbound: (name, person) =>
-      `Olá, sou ${name}, um assistente de inteligência artificial a ligar em nome de ${person}. Esta chamada é transcrita.`,
-    inbound: (name) =>
-      `Olá, ligou para ${name}, um assistente de inteligência artificial. Esta chamada é transcrita.`,
+      `Olá, sou ${name}, um assistente de inteligência artificial a ligar em nome de ${person}.`,
+    inbound: (name) => `Olá, ligou para ${name}, um assistente de inteligência artificial.`,
+    transcribed: 'Esta chamada é transcrita.',
+    transcribedAndRecorded: 'Esta chamada é transcrita e gravada.',
+    remembers: 'Posso guardar notas do que me disser para a sua próxima chamada.',
   },
 };
 
@@ -90,14 +111,26 @@ export function openingFor(input: {
   readonly language: string;
   readonly gemieName: string;
   readonly person: string | null;
+  /** The gemie's recording setting: say so when the call is recorded. */
+  readonly recorded?: boolean;
+  /** Per-caller memory is on: say so when the gemie keeps notes about the caller. */
+  readonly storesCallerInfo?: boolean;
 }): Opening {
   const known = languageOf(input.language);
   const script = SCRIPTS[known ?? 'en'];
   const name = spoken(input.gemieName) || 'an assistant';
   const person = spoken(input.person ?? '') || 'someone';
+  const intro =
+    input.direction === 'outbound' ? script.outbound(name, person) : script.inbound(name);
   return {
-    disclosure:
-      input.direction === 'outbound' ? script.outbound(name, person) : script.inbound(name),
+    disclosure: [
+      intro,
+      input.recorded === true ? script.transcribedAndRecorded : script.transcribed,
+      // Only an inbound caller is ever remembered: that is who per-caller memory is about.
+      ...(input.storesCallerInfo === true && input.direction === 'inbound'
+        ? [script.remembers]
+        : []),
+    ].join(' '),
     translateInto: known ? null : input.language.trim() || null,
   };
 }
