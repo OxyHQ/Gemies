@@ -41,14 +41,14 @@ let package = Package(
     ),
     splash: "#004403",
     // The web's faces, packed for Android: Inter and the display face, the files of `@oxy.so/bloom` (`src/fonts/assets`, the ones the web
-    // loads) kept in `Resources/Fonts` with their licences, and the two pictures the app draws offline (the React Native app's own
-    // files, in this repository), drawn by name with `Image("gemies-icon")`.
+    // loads) kept in `Resources/Fonts` with their licences, and the two pictures the app draws offline (`Resources/Images`, drawn by name
+    // with `Image("gemies-icon")`).
     fonts: [
       "Resources/Fonts/InterVariable.ttf",
       "Resources/Fonts/BlomusModernus-Regular.ttf",
       "Resources/Fonts/BlomusModernus-Bold.ttf",
     ],
-    resources: ["../app/assets/images/gemies-icon.png", "../app/assets/images/gemies-welcome.webp"],
+    resources: ["Resources/Images/gemies-icon.png", "Resources/Images/gemies-welcome.webp"],
     // What the Oxy session needs of the manifest (docs/native-migration.md, "Sesión de Oxy"): the
     // two signature permissions the other Oxy apps' providers check, and the six provider
     // authorities this app may see on Android 11+ (what `<queries>` does not list does not exist
