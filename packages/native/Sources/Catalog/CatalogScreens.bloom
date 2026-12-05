@@ -183,18 +183,11 @@ public struct GemieChatScreen: View {
   }
 
   public var body: some View {
-    let text = catalogText(prefs.locale)
     ZStack {
       if let found = lookup() ?? gemie {
         GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
-      } else if missing {
-        EmptyState(text.notFoundTitle)
-        .icon(.robot2)
-        .description(text.notFoundMessage)
-        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       } else {
-        CatalogSkeletonRows()
-        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
+        GemieMissingScreen(missing: missing)
       }
     }
     .task(id: "\(session.signedIn)-\(catalogue.threadEpoch)") { await load() }
@@ -370,6 +363,26 @@ struct CatalogRow: View {
 }
 
 /// The first page on its way: rows' shapes where the avatar and the text will be.
+/// What a gemie's screen shows while its gemie is not known yet (the skeleton) or is not there ("not here"): a scroll of its own, so the content starts
+/// below the bar and not under it, and a bar of its own with the back button (the screens above declare theirs; the DOM gives Back to the screen's root
+/// only, hence the explicit `onBack`).
+struct GemieMissingScreen: View {
+  let missing: Bool
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let text = catalogText(prefs.locale)
+    ScrollView {
+      if missing {
+        EmptyState(text.notFoundTitle).icon(.robot2).description(text.notFoundMessage)
+      } else {
+        CatalogSkeletonRows()
+      }
+    }
+    .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
+  }
+}
+
 struct CatalogSkeletonRows: View {
   var body: some View {
     VStack(spacing: .none) {

@@ -16,7 +16,6 @@ public struct GemieByHandle: View {
   public let onChat: (String) -> Void
   @State private var missing: Bool = false
   private let catalogue = CatalogStore.shared
-  private let prefs = Preferences.shared
 
   func known() -> [ApiAgent] {
     var out: [ApiAgent] = []
@@ -26,7 +25,6 @@ public struct GemieByHandle: View {
   }
 
   public var body: some View {
-    let text = catalogText(prefs.locale)
     ZStack {
       if let target = agentIdForHandle(handle, known()) {
         if detail {
@@ -36,15 +34,8 @@ public struct GemieByHandle: View {
         } else {
           GemieChatScreen(id: target, onDetail: onDetail, onOpen: onOpen)
         }
-      } else if missing {
-        // The skeleton and the "not here" screen have no bar of their own: each gives itself the back button. The screens above declare theirs.
-        EmptyState(text.notFoundTitle)
-        .icon(.robot2)
-        .description(text.notFoundMessage)
-        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
       } else {
-        CatalogSkeletonRows()
-        .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
+        GemieMissingScreen(missing: missing)
       }
     }
     .task(id: "\(catalogue.agents.count)-\(catalogue.mine.count)") {
