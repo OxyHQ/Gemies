@@ -1,12 +1,12 @@
 import Api
 import CatalogKit
 
-/// A gemie as the avatars draw it: the flat fields of its look (`AvatarGroup` reads `preset`, `color`, `bodyColor` and `accessory`).
+/// A gemie as the avatars draw it: the flat fields of its look (`AvatarGroup` reads `preset`, `accountColor`, `bodyColor` and `accessory`).
 public struct GemieFace: Identifiable {
   public var id: String
   public var name: String
   public var preset: String
-  public var color: String? = none
+  public var accountColor: String? = none
   public var bodyColor: String? = none
   public var accessory: String? = none
 }
@@ -16,7 +16,7 @@ public func gemieFace(_ agent: ApiAgent) -> GemieFace {
     id: agent.id,
     name: agentName(agent),
     preset: agent.character?.preset ?? "blue_beret",
-    color: agent.color,
+    accountColor: agent.color,
     bodyColor: agent.character?.bodyColor,
     accessory: agent.character?.accessory,
   )
@@ -40,7 +40,7 @@ public struct GemieMark: View {
       AgentAvatar(
         {
           preset: preset,
-          color: agent.color,
+          accountColor: agent.color,
           bodyColor: agent.character?.bodyColor,
           accessory: agent.character?.accessory,
         },
