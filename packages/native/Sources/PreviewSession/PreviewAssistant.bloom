@@ -106,3 +106,32 @@ public func previewNotificationPage(_ type: String?) -> ApiNotificationPage {
   }
   return ApiNotificationPage(notifications: shown, total: shown.count, unreadCount: unread)
 }
+
+/// A page of the connectors store for the example person: a few providers, filtered by the search and the category as the API would.
+public func previewConnectorPage(_ query: String, _ category: String?) -> ApiConnectorPage {
+  let text = "{\"servers\":[{\"id\":\"notion\",\"name\":\"Notion\",\"description\":\"Read and write the pages and databases of your workspace.\",\"category\":\"productivity\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":14,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"linear\",\"name\":\"Linear\",\"description\":\"Issues, projects and cycles.\",\"category\":\"development\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":9,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"slack\",\"name\":\"Slack\",\"description\":\"Search and post in your channels.\",\"category\":\"communication\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":7,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"weather\",\"name\":\"Open Weather\",\"description\":\"Forecasts for any city, from a community server.\",\"category\":\"data\",\"featured\":false,\"trust\":\"community\",\"source\":\"mcp_registry\",\"signIn\":\"none\",\"toolCount\":3,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"figma\",\"name\":\"Figma\",\"description\":\"Read frames and components from your files.\",\"category\":\"design\",\"featured\":false,\"trust\":\"verified\",\"source\":\"mcp_registry\",\"signIn\":\"oauth\",\"toolCount\":null,\"docsUrl\":null,\"logoUrl\":null}],\"total\":5,\"nextOffset\":null,\"categories\":[{\"id\":\"productivity\",\"count\":1},{\"id\":\"development\",\"count\":1},{\"id\":\"communication\",\"count\":1},{\"id\":\"data\",\"count\":1},{\"id\":\"design\",\"count\":1}]}"
+  do {
+    let page = try JSON.decode(ApiConnectorPage.self, from: text)
+    let needle = query.trimmed().lowercased()
+    var shown: [ApiConnectorEntry] = []
+    for entry in page.servers {
+      if category != none && entry.category != category { continue }
+      if !needle.isEmpty && !entry.name.lowercased().contains(needle) { continue }
+      shown.append(entry)
+    }
+    return ApiConnectorPage(
+      servers: shown,
+      total: shown.count,
+      nextOffset: none,
+      categories: page.categories,
+    )
+  } catch { fatal("example") }
+}
+
+/// The accounts the example person connected: one working, one that needs reconnecting.
+public func previewConnections() -> [ApiConnection] {
+  let text = "{\"servers\":[{\"id\":\"pc1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"description\":null,\"accountLabel\":\"Work\",\"source\":\"registry\",\"registryId\":\"notion\",\"status\":\"running\",\"statusMessage\":null,\"tools\":[{\"name\":\"search\",\"description\":null},{\"name\":\"fetch\",\"description\":null}],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"},{\"id\":\"p1\",\"name\":\"Craft\"}]},{\"id\":\"pc2\",\"name\":\"linear\",\"displayName\":\"Linear\",\"description\":null,\"accountLabel\":null,\"source\":\"registry\",\"registryId\":\"linear\",\"status\":\"error\",\"statusMessage\":\"The sign-in expired\",\"tools\":[],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"}]}]}"
+  do { return try JSON.decode(ApiConnectionList.self, from: text).servers } catch {
+    fatal("example")
+  }
+}

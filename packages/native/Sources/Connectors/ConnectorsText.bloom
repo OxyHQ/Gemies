@@ -1,0 +1,139 @@
+// The connectors pages' strings, from the web app's own keys (`gemie.connectors.*`), looked up outside the views.
+
+import Settings
+
+struct ConnectorsText {
+  let back: String
+  let signedOut: String
+  let signIn: String
+  let storeTitle: String
+  let storeDescription: String
+  let search: String
+  let all: String
+  let connect: String
+  let connectAnother: String
+  let empty: String
+  let loadFailed: String
+  let retry: String
+  let noResults: String
+  let moreOne: String
+  let moreOther: String
+  let connectedTitle: String
+  let connectedDescription: String
+  let connectedEmptyTitle: String
+  let connectedEmptyDescription: String
+  let connectedLoadFailed: String
+  let browse: String
+  let disconnect: String
+  let disconnectTitle: String
+  let disconnectDescription: String
+  let disconnectFailed: String
+  let usedBy: String
+  let cancel: String
+  let toolsZero: String
+  let toolsOne: String
+  let toolsOther: String
+}
+
+func connectorsText(_ locale: String) -> ConnectorsText {
+  ConnectorsText(
+    back: String(localized: "common.back", locale: locale),
+    signedOut: String(localized: "settings.page.signedOut", locale: locale),
+    signIn: String(localized: "account.signIn.title", locale: locale),
+    storeTitle: String(localized: "gemie.connectors.store.title", locale: locale),
+    storeDescription: String(localized: "gemie.connectors.store.description", locale: locale),
+    search: String(localized: "gemie.connectors.store.search", locale: locale),
+    all: String(localized: "gemie.connectors.store.all", locale: locale),
+    connect: String(localized: "gemie.connectors.store.connect", locale: locale),
+    connectAnother: String(localized: "gemie.connectors.store.connectAnother", locale: locale),
+    empty: String(localized: "gemie.connectors.store.empty", locale: locale),
+    loadFailed: String(localized: "gemie.connectors.store.loadFailed", locale: locale),
+    retry: String(localized: "gemie.connectors.store.retry", locale: locale),
+    noResults: String(localized: "gemie.connectors.store.noResults", locale: locale),
+    moreOne: String(localized: "gemie.connectors.store.more.one", locale: locale),
+    moreOther: String(localized: "gemie.connectors.store.more.other", locale: locale),
+    connectedTitle: String(localized: "gemie.connectors.connected.title", locale: locale),
+    connectedDescription: String(
+      localized: "gemie.connectors.connected.description",
+      locale: locale,
+    ),
+    connectedEmptyTitle: String(localized: "gemie.connectors.connected.emptyTitle", locale: locale),
+    connectedEmptyDescription: String(
+      localized: "gemie.connectors.connected.emptyDescription",
+      locale: locale,
+    ),
+    connectedLoadFailed: String(localized: "gemie.connectors.connected.loadFailed", locale: locale),
+    browse: String(localized: "gemie.connectors.connected.browse", locale: locale),
+    disconnect: String(localized: "gemie.connectors.disconnect", locale: locale),
+    disconnectTitle: String(localized: "gemie.connectors.disconnectTitle", locale: locale),
+    disconnectDescription: String(
+      localized: "gemie.connectors.disconnectDescription",
+      locale: locale,
+    ),
+    disconnectFailed: String(localized: "gemie.connectors.disconnectFailed", locale: locale),
+    usedBy: String(localized: "gemie.connectors.usedBy", locale: locale),
+    cancel: String(localized: "common.cancel", locale: locale),
+    toolsZero: String(localized: "gemie.connectors.toolCount.zero", locale: locale),
+    toolsOne: String(localized: "gemie.connectors.toolCount.one", locale: locale),
+    toolsOther: String(localized: "gemie.connectors.toolCount.other", locale: locale),
+  )
+}
+
+/// A category's name as the person reads it.
+func categoryName(_ id: String, _ locale: String) -> String {
+  switch id {
+  case "productivity":
+    String(localized: "gemie.connectors.category.productivity", locale: locale)
+  case "development":
+    String(localized: "gemie.connectors.category.development", locale: locale)
+  case "communication":
+    String(localized: "gemie.connectors.category.communication", locale: locale)
+  case "data":
+    String(localized: "gemie.connectors.category.data", locale: locale)
+  case "design":
+    String(localized: "gemie.connectors.category.design", locale: locale)
+  case "finance":
+    String(localized: "gemie.connectors.category.finance", locale: locale)
+  case "marketing":
+    String(localized: "gemie.connectors.category.marketing", locale: locale)
+  case "commerce":
+    String(localized: "gemie.connectors.category.commerce", locale: locale)
+  case "search":
+    String(localized: "gemie.connectors.category.search", locale: locale)
+  default:
+    String(localized: "gemie.connectors.category.other", locale: locale)
+  }
+}
+
+/// Who stands behind a connector (`official`, `verified`, `community`).
+func trustName(_ id: String, _ locale: String) -> String {
+  switch id {
+  case "official":
+    String(localized: "gemie.connectors.trust.official", locale: locale)
+  case "verified":
+    String(localized: "gemie.connectors.trust.verified", locale: locale)
+  default:
+    String(localized: "gemie.connectors.trust.community", locale: locale)
+  }
+}
+
+/// What state an account is in (`running`, `error`, `installed`).
+func statusName(_ id: String, _ locale: String) -> String {
+  switch id {
+  case "running":
+    String(localized: "gemie.connectors.status.running", locale: locale)
+  case "error":
+    String(localized: "gemie.connectors.status.error", locale: locale)
+  default:
+    String(localized: "gemie.connectors.status.installed", locale: locale)
+  }
+}
+
+/// «3 tools», «1 tool», «No tools».
+func toolsText(_ count: Int, _ text: ConnectorsText) -> String {
+  if count == 0 { return text.toolsZero }
+  return (count == 1 ? text.toolsOne : text.toolsOther).replacingOccurrences(
+    of: "%{count}",
+    with: "\(count)",
+  )
+}

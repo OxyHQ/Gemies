@@ -1,0 +1,59 @@
+import Api
+import ConnectorsKit
+
+// FIXTURE data: the shapes of `GET /mcp/registry` and `GET /mcp/installed` as the routes write them, with invented values.
+let pageJSON = "{\"servers\":[{\"id\":\"notion\",\"name\":\"Notion\",\"description\":\"Pages\",\"category\":\"productivity\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":12,\"docsUrl\":null,\"logoUrl\":\"/mcp/logos/abc\"}],\"total\":31,\"nextOffset\":1,\"categories\":[{\"id\":\"other\",\"count\":4},{\"id\":\"productivity\",\"count\":9},{\"id\":\"design\",\"count\":0}]}"
+
+test("decodes a page of the store and its category counts") {
+  let page = try JSON.decode(ApiConnectorPage.self, from: pageJSON)
+  #expect(page.servers[0].name == "Notion")
+  #expect(page.servers[0].trust == "official")
+  #expect(page.servers[0].logoUrl == "/mcp/logos/abc")
+  #expect(page.total == 31)
+  #expect(page.nextOffset == 1)
+}
+
+test("the categories are the ones with entries, in the web's order") {
+  let page = try JSON.decode(ApiConnectorPage.self, from: pageJSON)
+  let ids = storeCategories(page.categories ?? []).map { c in c.id }
+  #expect(ids == ["productivity", "other"])
+}
+
+test("a later page of the store is added after the first and the first one's counts stay") {
+  let store = ConnectorsStore()
+  let page = try JSON.decode(ApiConnectorPage.self, from: pageJSON)
+  store.loadStore(page, offset: 0)
+  #expect(store.entries.count == 1)
+  #expect(store.next == 1)
+  let more = try JSON.decode(
+    ApiConnectorPage.self,
+    from: "{\"servers\":[{\"id\":\"linear\",\"name\":\"Linear\"}],\"total\":31,\"nextOffset\":null,\"categories\":[]}",
+  )
+  store.loadStore(more, offset: 1)
+  #expect(store.entries.count == 2)
+  #expect(store.next == none)
+  #expect(store.categories.count == 3)
+}
+
+test("decodes the connected accounts, who uses them and what state they are in") {
+  let text = "{\"servers\":[{\"_id\":\"s1\",\"id\":\"s1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"description\":null,\"accountLabel\":\"Work\",\"source\":\"registry\",\"registryId\":\"notion\",\"status\":\"error\",\"statusMessage\":\"expired\",\"tools\":[{\"name\":\"search\",\"description\":null}],\"logoUrl\":null,\"usedBy\":[{\"id\":\"alia\",\"name\":\"Alia\"},{\"id\":\"a1\",\"name\":\"Craft\"}]}]}"
+  let list = try JSON.decode(ApiConnectionList.self, from: text)
+  let account = list.servers[0]
+  #expect(account.status == "error")
+  #expect(accountLine(account) == "Work")
+  #expect(usedByNames(account.usedBy) == "Alia, Craft")
+  #expect(connectedCount("notion", list.servers) == 1)
+  #expect(connectedCount("linear", list.servers) == 0)
+}
+
+test("a disconnected account leaves the list") {
+  let store = ConnectorsStore()
+  let list = try JSON.decode(
+    ApiConnectionList.self,
+    from: "{\"servers\":[{\"id\":\"a\",\"name\":\"a\",\"displayName\":\"A\",\"status\":\"running\"},{\"id\":\"b\",\"name\":\"b\",\"displayName\":\"B\",\"status\":\"running\"}]}",
+  )
+  store.loadConnected(list.servers)
+  store.connectionGone("a")
+  #expect(store.connections.count == 1)
+  #expect(store.connections[0].id == "b")
+}

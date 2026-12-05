@@ -224,4 +224,26 @@ public struct AuthedAPI {
 
   /// Disconnects a phone (`DELETE /devices/:id`): its gemies lose access to it.
   public func disconnectDevice(_ id: String) async throws { _ = try await remove("devices/\(id)") }
+
+  /// A page of the connectors store (`GET /mcp/registry`), searched and filtered by the API.
+  public func connectorStore(
+    query: String,
+    category: String?,
+    offset: Int,
+    limit: Int,
+  ) async throws -> ApiConnectorPage {
+    var params = ["offset": "\(offset)", "limit": "\(limit)"]
+    let text = query.trimmed()
+    if !text.isEmpty { params["q"] = text }
+    if let kind = category { params["category"] = kind }
+    return try await decode("mcp/registry", params, ApiConnectorPage.self)
+  }
+
+  /// The accounts the person connected (`GET /mcp/installed`).
+  public func connections() async throws -> ApiConnectionList {
+    try await decode("mcp/installed", [:], ApiConnectionList.self)
+  }
+
+  /// Disconnects one account (`DELETE /mcp/:id`): the provider is asked to revoke it first, so this can fail with a 502 to try again.
+  public func disconnectConnector(_ id: String) async throws { _ = try await remove("mcp/\(id)") }
 }

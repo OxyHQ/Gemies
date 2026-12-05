@@ -1,0 +1,58 @@
+// What the connectors pages hold and decide: the store's page and the accounts the person connected, as the web app reads
+// them (`@gemies/sdk` `runtime/connectors.ts`). Pure; the shapes are `Api`'s. Connecting an account is a provider's sign-in
+// and stays with the web page: this reads the store and the connected list and disconnects.
+
+import Api
+
+/// Where a page's read is.
+public enum ConnectorsState: String {
+  case loading
+  case ready
+  case failed
+}
+
+/// How many entries one page of the store asks for (`CONNECTOR_STORE_PAGE_SIZE`).
+public let CONNECTOR_PAGE_SIZE = 30
+
+/// The connector categories in the web's order (`CONNECTOR_CATEGORIES`).
+public let CONNECTOR_CATEGORIES: [String] = [
+  "productivity",
+  "development",
+  "communication",
+  "data",
+  "design",
+  "finance",
+  "marketing",
+  "commerce",
+  "search",
+  "other",
+]
+
+/// The categories the store has entries in, in the web's order, with their counts.
+public func storeCategories(_ counts: [ApiConnectorCategory]) -> [ApiConnectorCategory] {
+  var out: [ApiConnectorCategory] = []
+  for id in CONNECTOR_CATEGORIES {
+    for entry in counts where entry.id == id && entry.count > 0 { out.append(entry) }
+  }
+  return out
+}
+
+/// «Used by Alia, Craft»: the gemies that may use an account, by name.
+public func usedByNames(_ users: [ApiConnectionUser]?) -> String {
+  var names: [String] = []
+  for user in users ?? [] { names.append(user.name) }
+  return names.joined(separator: ", ")
+}
+
+/// The line under an account's name: the account it is, when the person named it.
+public func accountLine(_ connection: ApiConnection) -> String? {
+  guard let label = connection.accountLabel else { return none }
+  return label.trimmed().isEmpty ? none : label
+}
+
+/// How many accounts of one catalogue entry the person has connected.
+public func connectedCount(_ registryId: String, _ connections: [ApiConnection]) -> Int {
+  var n = 0
+  for connection in connections where connection.registryId == registryId { n = n + 1 }
+  return n
+}

@@ -333,3 +333,67 @@ public struct ApiDevice: Codable, Equatable, Identifiable {
 public struct ApiDeviceList: Codable, Equatable {
   public let devices: [ApiDevice]
 }
+
+/// A connector of the store (`GET /mcp/registry`): a remote MCP server this deployment can connect.
+public struct ApiConnectorEntry: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let description: String?
+  public let category: String?
+  public let featured: Bool?
+  /// `official`, `verified` or `community`.
+  public let trust: String?
+  public let source: String?
+  /// `oauth` opens the provider's sign-in; `none` connects at once.
+  public let signIn: String?
+  public let toolCount: Int?
+  public let docsUrl: String?
+  /// A path on the API's origin (`/mcp/logos/<id>`); none draws a monogram.
+  public let logoUrl: String?
+}
+
+public struct ApiConnectorCategory: Codable, Equatable {
+  public let id: String
+  public let count: Int
+}
+
+/// One page of the store, and each category's count under the same search.
+public struct ApiConnectorPage: Codable, Equatable {
+  public let servers: [ApiConnectorEntry]
+  public let total: Int?
+  public let nextOffset: Int?
+  public let categories: [ApiConnectorCategory]?
+}
+
+public struct ApiConnectionTool: Codable, Equatable {
+  public let name: String
+  public let description: String?
+}
+
+public struct ApiConnectionUser: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// One account the person connected (`GET /mcp/installed`).
+public struct ApiConnection: Codable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let displayName: String
+  public let description: String?
+  /// Which account of the provider (`ana@acme.com`, "Work"), when the person named it.
+  public let accountLabel: String?
+  public let source: String?
+  public let registryId: String?
+  /// `running` is connected; `error` needs reconnecting; `installed` never finished connecting.
+  public let status: String
+  public let statusMessage: String?
+  public let tools: [ApiConnectionTool]?
+  public let logoUrl: String?
+  /// The person's gemies that may use it: Alia every one, the others as granted.
+  public let usedBy: [ApiConnectionUser]?
+}
+
+public struct ApiConnectionList: Codable, Equatable {
+  public let servers: [ApiConnection]
+}

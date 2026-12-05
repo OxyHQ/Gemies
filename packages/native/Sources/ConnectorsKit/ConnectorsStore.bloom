@@ -1,0 +1,76 @@
+// What the connectors pages show: the store's entries for the chosen search and category with how to ask for the next page,
+// and the accounts the person connected, each with the state of its read.
+
+import Api
+
+@Observable
+public final class ConnectorsStore {
+  /// The app's one store.
+  public static let shared = ConnectorsStore()
+
+  public private(set) var storeState: ConnectorsState = .loading
+  public private(set) var entries: [ApiConnectorEntry] = []
+  public private(set) var total: Int = 0
+  public private(set) var categories: [ApiConnectorCategory] = []
+  public private(set) var next: Int? = none
+  /// More of the store is on its way.
+  public private(set) var paging: Bool = false
+  public private(set) var query: String = ""
+  public private(set) var category: String? = none
+
+  public private(set) var connectedState: ConnectorsState = .loading
+  public private(set) var connections: [ApiConnection] = []
+  public private(set) var disconnecting: Bool = false
+  public private(set) var disconnectFailed: Bool = false
+
+  public init() {}
+
+  public func setQuery(_ text: String) { query = text }
+
+  public func setCategory(_ next: String?) { category = next }
+
+  public func showStore(_ next: ConnectorsState) { storeState = next }
+
+  /// A page of the store: the first replaces the entries, a later one is added after them.
+  public func loadStore(_ page: ApiConnectorPage, offset: Int) {
+    var merged: [ApiConnectorEntry] = offset == 0 ? [] : entries
+    for entry in page.servers { merged.append(entry) }
+    entries = merged
+    total = page.total ?? merged.count
+    if offset == 0 { categories = page.categories ?? [] }
+    next = page.nextOffset
+    paging = false
+    storeState = .ready
+  }
+
+  public func setPaging(_ on: Bool) { paging = on }
+
+  public func showConnected(_ next: ConnectorsState) { connectedState = next }
+
+  public func loadConnected(_ read: [ApiConnection]) {
+    connections = read
+    connectedState = .ready
+  }
+
+  public func setDisconnecting(_ on: Bool) { disconnecting = on }
+
+  public func failDisconnect(_ on: Bool) { disconnectFailed = on }
+
+  public func connectionGone(_ id: String) {
+    connections = connections.filter { connection in connection.id != id }
+  }
+
+  /// Back to nothing read: another account must not see the last one's.
+  public func reset() {
+    storeState = .loading
+    entries = []
+    total = 0
+    categories = []
+    next = none
+    paging = false
+    connectedState = .loading
+    connections = []
+    disconnecting = false
+    disconnectFailed = false
+  }
+}

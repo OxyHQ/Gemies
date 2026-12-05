@@ -10,6 +10,7 @@ import Assistant
 import Billing
 import Catalog
 import Chat
+import Connectors
 import Session
 import Settings
 import Shell
@@ -82,6 +83,8 @@ struct AppStack: View {
               onOpen: { skill in push(Route.skills(id: skill)) },
               onImport: { push(Route.skills(id: "import")) },
             )
+          } else if name == "connectors" {
+            ConnectedPage(onBrowse: { push(Route.connectors) })
           } else if name == "memory" {
             MemoryPage()
           } else if name == "personalization" {
@@ -109,7 +112,7 @@ struct AppStack: View {
       case let .shared(token):
         SharedScreen(token: token)
       case .connectors:
-        ComingScreen(title: "Connectors", path: "/connectors")
+        ConnectorsScreen()
       case let .skills(id):
         if let name = id {
           if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }
