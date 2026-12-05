@@ -42,6 +42,8 @@ public struct GemieByHandle: View {
         CatalogSkeletonRows()
       }
     }
+    // The skeleton and the "not here" screen have no bar of their own: this one gives them the back button.
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
     .task(id: "\(catalogue.agents.count)-\(catalogue.mine.count)") {
       if agentIdForHandle(handle, known()) == none {
         await loadCatalogue()

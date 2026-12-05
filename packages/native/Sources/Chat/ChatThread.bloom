@@ -20,7 +20,7 @@ let CHAT_MAP_HEIGHT = 130.0
 let CHAT_CONTACT_MARK = 40.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
-let CHAT_HEADER_SPACE = 132.0
+let CHAT_HEADER_SPACE = 32.0
 let CHAT_SKELETON_WIDTH = 360.0
 
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
@@ -43,7 +43,7 @@ public struct ChatTail {
   public var onDismiss: () -> Void = {}
 }
 
-/// (Not drawn yet: `TopToolbar(...).subtitle(...)` is not supported by Bloom's Kotlin backend, docs/native-migration.md v86.) The live state under the name in the conversation's header: "Thinking…" before the first word of a reply, "Typing…" while it arrives (in a group the line that
+/// The live state under the name in the conversation's header: "Thinking…" before the first word of a reply, "Typing…" while it arrives (in a group the line that
 /// names who types), nothing at rest.
 func chatHeaderStatus(_ tail: ChatTail, _ members: [ApiAgent], _ locale: String) -> String? {
   if tail.phase == "sending" && tail.text.isEmpty {
@@ -474,6 +474,9 @@ public struct ChatThread: View {
         .titleLayout(.stacked)
         // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
         .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
+        .subtitle(
+          members.isEmpty ? none : chatHeaderStatus(tail, members, Preferences.shared.locale),
+        )
         .titleVisual {
           ChatHeaderVisual(
             members: members,

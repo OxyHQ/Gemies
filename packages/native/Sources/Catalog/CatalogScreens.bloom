@@ -619,6 +619,8 @@ public struct AgentDetailScreen: View {
         .titleReveal(.always)
         .titleLayout(.stacked)
         .titleAppearance(agent == none ? .plain : .capsule)
+        // The handle under the name, in the capsule itself (the conversation shows the live state there).
+        .subtitle(agent.flatMap { a in a.handle.map { h in "@\(h)" } ?? a.tagline })
         .titleVisual { ChatHeaderVisual(members: agent.map { a in [a] } ?? []) },
     )
     .scrollEdge(.soft)
@@ -664,14 +666,7 @@ struct AgentDetail: View {
       // The toolbar paints over the page and reserves no room: the content starts under the portrait and the name's capsule.
       ChatHeaderSpace(members: [agent])
       VStack(alignment: .center, spacing: .lg) {
-        HStack(alignment: .center, spacing: .sm) {
-          if let handle = agent.handle {
-            Text("@\(handle)").font(.sm).foregroundStyle(.muted)
-          } else if let tagline = summary.tagline {
-            Text(tagline).font(.sm).foregroundStyle(.muted)
-          }
-          if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
-        }
+        if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
         // The four actions of the profile: round glass buttons, each with its name under it.
         HStack(alignment: .top, spacing: .lg) {
           DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)

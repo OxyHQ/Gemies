@@ -942,6 +942,17 @@ El título queda en x≈608 en los tres, con botones a un lado, a los dos o a un
 - Merge del toolchain scratch: se regeneró `PortableComposer` con `generate-portable-composer.mjs` (no a mano); `structure.generated.ts` y `styles.generated.ts` se tomaron del lado de `route-override` porque su generador necesita dependencias de Node que no se pueden instalar aquí.
 - Pendiente: la pantalla «not here» no tiene botón de atrás (no declara cabecera).
 
+## v88 (2026-12-05): el título centrado, la segunda línea de la cápsula y el logo al inicio (rama `claude/gemies-native-next`)
+
+Con `claude/toolbar-title` `a7631c8aa` (y `avatars` `e01230161`):
+
+- Título centrado sin medir. Centro de la cápsula a 1080 px (centro = 540): chat de gemie con ☰ a la izquierda y teléfono a la derecha 469-611 -> 540; página del gemie (solo ←) 452-627 -> 539,5; grupo 346-734 -> 540 (`oracle/v88-title-center-*.png`). Antes 608-609 en los tres.
+- `.subtitle` en la cápsula: en la conversación el estado en vivo («Thinking…» antes de la primera palabra, «Typing…» mientras llega, en un grupo la línea que nombra quién escribe); en la página del gemie su `@handle` (el texto suelto bajo la cabecera se quitó). El estado «Working…» no existe: `ChatStore` solo distingue enviando, llegando y fallo, y la API real no manda un estado de herramienta; queda para cuando la haya.
+- Intercambio: una sola flecha de atrás. La pantalla «This gemie is not here» y el esqueleto tienen cabecera con la flecha (`GemieByHandle`).
+- La cabecera reserva ahora ella misma la banda del título: `CHAT_HEADER_SPACE` bajó de 132 dp a 32 dp (con la segunda línea el contenido bajaba 77 px de más); es una constante, no una medida.
+- El logo y «Gemies» del cajón son un único botón (`DrawerHeader`, `onHome`, 44 dp de alto, rol de enlace, etiqueta «Go to home»/«Ir al inicio»): cierra el cajón y va al inicio (la pestaña de Alia). Comprobado en el emulador desde `@pepe`. En web no es un `<a href="/">` real: `Shell` no conoce `Route`; haría falta pasar un `NavigationLink` desde el cajón. Sin test de navegación (la app no tiene).
+- Auditoría perf: sin mediciones en tiempo de ejecución en `packages/native/Sources` ni `packages/sdk/bloom/Sources` (ni `GeometryReader`, `onLayout` ni `onSizeChanged`); el hilo es un `VirtualList`; Activity, catálogo y los listados de Settings son `ScrollView` de columnas cortas. Sin cambios ni medidas de `gfxinfo` todavía: espero `claude/perf-declarative`.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
