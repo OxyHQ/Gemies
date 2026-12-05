@@ -723,6 +723,33 @@ Cosas por hacer o que no pude comprobar: (1) **el envío**: el turno nativo sigu
 - **Menús**: todos los disparadores son `Menu`/`Submenu`/`ContextMenu` de Bloom puestos directamente (`AddMenu` del compositor, «+» del cajón, `⋯` de cada burbuja, `⋮` de la cámara, `SettingsSelect`): ninguno envuelve el disparador en una vista propia; `AddMenu` y `DrawerActions` son structs que solo devuelven el `Menu`. Lo único propio es `.menuWidth(361)`.
 - Probado: `bloom test` 103 en verde (`MenuState.focusGemie`, `composerMode`); emulador `emulator-5572` (noche): Activity y Settings sin barra, cajón → Muse abre su chat con el retrato a la derecha y el compositor separado, retrato → detalle. Detalle de un gemie que no está en el catálogo cargado y sin red: ahora lo busca también entre los propios (`CatalogStore.mine`) y no se queda en el esqueleto. Sin ver en el Pixel (lo prueba el dueño).
 
+### Inventario de lo que Codex ya hizo de la conversación y qué usa el nativo (v69)
+
+Alcance (el dueño): el CONTENIDO de la conversación; la toolbar no se toca (solo el avatar central, que ahora abre el detalle y ya no hay avatar pequeño al final). El nativo no puede usar los TSX/RN de Codex (no hay React); lo que sí existe como código de Codex reutilizable es lo compilado de Bloom en `packages/sdk/bloom/Sources` y `packages/app/bloom/Sources` (importados como paquetes `GemiesSDK`/`GemiesApp`, sin copiar: ADR 0018). Fechas y commits: `git log -1 -- <módulo>`.
+
+| Pieza (módulo Bloom o TSX de Codex) | Último commit en Codex | Estado en `packages/native` | Qué se sustituyó |
+| --- | --- | --- | --- |
+| `ChatTranscript` (sello de fecha) | `130ef2130` 2026-12-04 | lo usa tal cual (`ChatThread`) | nada que sustituir |
+| `ChatTimeline` (cortes de fecha locales, índice del hilo) | `52db20b17` 2026-12-04 | lo usa tal cual (`ChatRows`) | nada |
+| `MessageBubbleGroup` (grupos de burbujas entregadas) | `a7cc27291` 2026-12-03 | lo usa en `ChatRows` (texto de las burbujas) | nada |
+| `GemieExchange`, `ExchangePresentation` (intercambio entre gemies) | `e366b9488` 2026-12-05, `6246204d1` | los usa tal cual | nada |
+| `ComposerPowerControl` | `2ddcd300a` 2026-12-05 | lo usa tal cual (`PowerSlot`) | nada (arreglado el `.onPress`, v65) |
+| `WelcomeDeck` (`WelcomeHeading`/`WelcomeSummary`/`WelcomeDetail`) | `82e893708` 2026-12-04 | **estaba reescrito** con las piezas por defecto de `SuggestionStack` | **sustituido (v69)**: la portada de Alia pasa a `SuggestionStack(…, { heading:, summary:, detail: })` con las piezas de Codex (`v69-deck-open.png`: títulos `xl` a dos líneas con el adorno, cuerpo `18`, botón «Check compiler resolution» a ancho completo, como la referencia) |
+| `GroupWelcome` (bienvenida de un grupo vacío) | `4a3540983` 2026-12-04 | **ausente** (texto de estado vacío) | **añadido (v69)** en `ChatBody` para un grupo sin mensajes (compila para Android y DOM; no visto: la vista previa no tiene un grupo vacío) |
+| `ComposerSuggestions` (filas de sugerencias del compositor) | `efd791a93` 2026-12-03 | reescrito con la opción `suggestions` de `Composer` (nodo de Bloom, hecho a partir de las capturas de ChatGPT/Codex) | sin cambio: es un nodo de Bloom y no el módulo; queda para comparar |
+| `ChatAttachments` (encuesta, contacto, ubicación) | `0e9136a24` 2026-12-03 | **ausente** (la API nativa no trae esos mensajes) | pendiente: necesita sus tipos en `Api` |
+| `Questions` (preguntas del agente y su historial) | `456f609be` 2026-12-04 | **ausente** | pendiente (preguntas y aprobaciones) |
+| `GemieCallBody` | `6246204d1` 2026-12-04 | **ausente** | pendiente (S5, llamadas) |
+| `GemiesService` (catálogo y turnos enlazados) | `3713db845` 2026-12-04 | **reescrito** en `Api` (`Client`, `Turn`) | no sustituido: usa otro contrato de sesión; queda como diferencia |
+| `AliaLauncher`, `AliaCaption`, `AliaNativeControl`, `AliaSheet*` | `969fb2f3c`, `c9e4ab3b4`, `a36faa403` 2026-12-04 | ausentes (son la hoja «Ask Alia» flotante, no la pantalla) | fuera de alcance |
+| TSX (la especificación viva, sin portar): `GemieThread`, `ThreadRow`/`ChatBubble`, `TurnMenu`, `GemieWorking`, `ThreadSkeleton`, `ReplyTargetMarker`, `MessageSelection`, `ApprovalCard`/`ActionApprovalCard`/`AgentTaskCard`/`AgentResultCard`/`ToolResultCard`/`CommandOutput`/`AgentWork`, `ThreadFindBar`/`ThreadSearch` | varios, 2026-12-03/05 | burbujas, menú de pulsación larga, escribiendo, esqueleto, citas y selección **reescritos** con nodos de Bloom (`MessageBubble`, `TypingBubble`, `ContextMenu`, `Skeleton`); las tarjetas de agente/herramienta/aprobación, `CommandOutput`, búsqueda en el hilo y «volver al final» **ausentes** | no hay equivalente compilado de estas piezas en Codex (son TSX): hay que portarlas a `.bloom` (S4) |
+
+Nodos que el original de Codex usa y que no están en la línea de Bloom (para el agente de consolidación): los de las ramas citadas por el coordinador (medidor del micrófono #1650, controles de mensaje accesibles #1651, marco reservado de medios #1648, onda de escribiendo #1655/#1656, elevación de la fecha del chat). No los he comprobado uno a uno en este inventario.
+
+**Navegación de la cabecera (v69)**: quitado el botón del avatar al final; el retrato del centro (`titleVisual`) es pulsable (`.role(.button)`, etiqueta con el nombre) y abre el detalle del gemie (verificado en el emulador). La cápsula con el nombre NO es pulsable: `TopToolbar` no tiene acción de título (repro para Bloom: no existe `.onTitlePress`/`titleAction`; hoy solo se puede dar un `titleVisual` pulsable). En un grupo el retrato no abre nada (RN no tiene detalle de grupo en la cabecera).
+
+**Comparación lado a lado**: NO hecha por regiones y con medidas para cada estado de la conversación; solo la portada (baraja) contra RN. No marco ninguna pantalla de conversación como «igual».
+
 ### Bloom `77e80d3ff` (v68): el morph del menú viene del host
 
 `GlassMenu.kt:296` pone `view.core.surfaceMorph = true` en cada menú de Bloom, así que **no hay nada que activar en la app**: todos mis `Menu` (el «+» del compositor, el «+» lima del cajón, el «⋯» de la conversación, los selectores) lo heredan. Comprobado en el emulador a 420 dpi con `animator_duration_scale` 10 y capturas seguidas (sin ffmpeg no pude medir rectángulos como `menu-morph-device.mjs`): del «+» del compositor sale UNA superficie que crece desde el rectángulo del botón, con las filas entrando en la segunda mitad (`v68-morph-3.png`, `v68-morph-5.png`); el «+» lima del cajón igual (`v68-lime-3.png`): el botón se apaga en su sitio y la superficie nace de su esquina. El selector de potencia no usa `Menu` en el teléfono (es el deslizador). Sin cambios de código; 108 pruebas. La v68 no se instaló en el Pixel: la app estaba en primer plano con la pantalla encendida.

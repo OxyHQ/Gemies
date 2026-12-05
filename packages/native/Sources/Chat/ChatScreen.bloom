@@ -13,9 +13,11 @@ import ComposerPowerControl
 import ExchangeKit
 import ExchangePresentation
 import GemieExchange
+import GroupWelcome
 import PreviewSession
 import Session
 import Settings
+import Shell
 
 public struct ChatScreen: View {
   let conversationId: String
@@ -287,6 +289,15 @@ struct ChatBody: View {
           .icon(.lock)
           .description(text.signedOutMessage)
           .action(Button(text.signedOutAction).onPress { onSignIn() })
+        } else if state == .empty && members.count > 1 {
+          // A group with nothing said yet: Codex's own welcome (`GroupWelcome`, GemieGroupWelcome.tsx) over the members' portraits.
+          GroupWelcome(
+            heading: groupTitle(members),
+            portraits: HStack(alignment: .center, spacing: .xs) {
+              for member in members { GemieMark(agent: member, size: CHAT_HEADER_MARK) }
+            },
+          )
+          .padding(.top, .xl)
         } else if state == .empty {
           EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
         } else if missing {

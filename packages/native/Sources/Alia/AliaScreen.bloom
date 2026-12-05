@@ -6,6 +6,7 @@ import Session
 import Settings
 import Shell
 import ShellKit
+import WelcomeDeck
 import WelcomeSuggestions
 
 let ALIA_COLUMN = 640.0
@@ -141,6 +142,22 @@ struct AliaContent: View {
         greeting: feed.greeting,
         subtitle: feed.subtitle,
         onSelect: { id in draft = welcomePrompt(id, locale) },
+        // Codex's own parts of the deck (`WelcomeDeck` of packages/sdk/bloom), not Bloom's defaults.
+        heading: WelcomeHeading(greeting: feed.greeting, subtitle: feed.subtitle),
+        summary: {
+          card in
+          WelcomeSummary(title: card.title, preview: card.body, ornament: card.icon)
+        },
+        detail: {
+          card, select in
+          WelcomeDetail(
+            title: card.title,
+            bodyText: card.body,
+            ornament: card.icon,
+            actionLabel: card.actionLabel,
+            onSelect: select,
+          )
+        },
       },
     )
     .topToolbarPlacement(.overlay)

@@ -14,7 +14,6 @@ let CHAT_COLUMN = 640.0
 let CHAT_MARK = 24.0
 let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_GROUP = 52.0
-let CHAT_DETAIL_MARK = 32.0
 let CHAT_HEADER_SPACE = 132.0
 let CHAT_SKELETON_LINE = 14.0
 let CHAT_SKELETON_SHORT = 120.0
@@ -56,8 +55,19 @@ struct ChatHeaderSpace: View {
 /// (GemieParticipants.tsx:84-110, `GemieParticipantsVisual`), over the name in a capsule.
 struct ChatHeaderVisual: View {
   let members: [ApiAgent]
+  /// What a press on the portraits does (open the gemie's page), and how it is named for accessibility; none leaves them plain.
+  var onDetail: (() -> Void)? = none
+  var detailLabel: String = ""
 
   var body: some View {
+    if let open = onDetail {
+      portraits().role(.button).label(detailLabel).onPress { open() }
+    } else {
+      portraits()
+    }
+  }
+
+  func portraits() -> some View {
     HStack(alignment: .center, spacing: .xs) {
       for member in members {
         GemieMark(agent: member, size: members.count > 1 ? CHAT_HEADER_GROUP : CHAT_HEADER_MARK)
@@ -382,15 +392,14 @@ public struct ChatThread: View {
         .titleLayout(.stacked)
         // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
         .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
-        .titleVisual { ChatHeaderVisual(members: members) }
+        .titleVisual {
+          ChatHeaderVisual(members: members, onDetail: onDetail, detailLabel: detailLabel)
+        }
         .toolbarLeading(
           ChatLeading(choosing: picked.count > 0, label: words.cancel, onClear: { chosen = [] }),
         )
         .toolbar(
           ChatToolbarButtons(
-            detailLabel: detailLabel,
-            onDetail: onDetail,
-            leadAgent: leadAgent,
             conversationId: conversationId,
             rows: rows,
             leadName: leadName,
@@ -474,20 +483,8 @@ struct ChatTailView: View {
   }
 }
 
-/// The portrait inside that button (a gemie without a picture is its initial).
-struct ChatDetailMark: View {
-  let agent: ApiAgent?
-
-  var body: some View {
-    if let gemie = agent { GemieMark(agent: gemie, size: CHAT_DETAIL_MARK) } else { Icon(.robot2) }
-  }
-}
-
-/// The round button at the end of a gemie's chat toolbar: its portrait, which opens the gemie's page.
+/// The buttons at the end of the conversation's toolbar: the "…" menu (and, choosing bubbles, Copy). The gemie's page opens from the portraits in the middle.
 struct ChatToolbarButtons: View {
-  let detailLabel: String
-  let onDetail: (() -> Void)?
-  let leadAgent: ApiAgent?
   let conversationId: String?
   let rows: [ChatRow]
   let leadName: String
@@ -507,14 +504,6 @@ struct ChatToolbarButtons: View {
         .tint(.neutral)
         .label(copyLabel)
         .onPress { onCopy() }
-      }
-      if let open = onDetail, !choosing {
-        Button(ChatDetailMark(agent: leadAgent))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(detailLabel)
-        .onPress { open() }
       }
       if let id = conversationId, !choosing {
         ConversationMenu(
