@@ -46,6 +46,11 @@ export const PRODUCTION_ORIGINS: readonly string[] = [
   'https://console.alia.onl',
   'https://mention.earth',
   'https://mention.org',
+  // TEMPORARY: the beta hosts of the new Bloom web apps, until each app moves to its apex
+  // (`gemies.ai`, `mention.org`) and the beta host is retired. Remove both with it.
+  // `beta.mention.org` reads the public model catalogue like `mention.org` above.
+  'https://beta.gemies.ai',
+  'https://beta.mention.org',
   // Inbosh (the Oxy email client). inbox.oxy.so rides the `*.oxy.so` family; inbo.sh does not.
   'https://inbo.sh',
 ];
