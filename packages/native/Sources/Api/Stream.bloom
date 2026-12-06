@@ -92,6 +92,30 @@ public struct ChatStreamState: Equatable {
     reasoning = false
   }
 
+  /// A `alia.snapshot` (the cursor was older than the server's buffer, or the turn finished while the reader was away): the turn's state as the server holds it. The words
+  /// and the reasoning are replaced by its own and the tool calls by its calls (an open one is one without a result), so applying one twice leaves the same reply
+  /// (`parseTurnSnapshot`, `expandSnapshot`). The frames it stands for come back, for the caller to apply when they are newer than its cursor.
+  public mutating func applySnapshot(_ body: JSONValue) -> [(Int, SSEEvent)] {
+    guard body["eventVersion"]?.int == 1 else { return [] }
+    guard let content = body["content"]?.string else { return [] }
+    guard let calls = body["toolInvocations"]?.array else { return [] }
+    guard let frames = body["frames"]?.array else { return [] }
+    text = content
+    reasoning = !(body["reasoning"]?.string ?? "").isEmpty
+    var open: [String] = []
+    for call in calls {
+      if call["state"]?.string != "result" { open.append(call["toolCallId"]?.string ?? "") }
+    }
+    openTools = open
+    var out: [(Int, SSEEvent)] = []
+    for frame in frames {
+      guard let seq = frame["seq"]?.int, let data = frame["data"]?.string else { continue }
+      let name = frame["event"]?.string ?? ""
+      out.append((seq, SSEEvent(id: none, event: name.isEmpty ? none : name, data: data)))
+    }
+    return out
+  }
+
   public mutating func apply(_ event: SSEEvent) {
     if finished { return }
     if event.data == "[DONE]" {

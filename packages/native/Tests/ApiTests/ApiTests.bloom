@@ -400,3 +400,42 @@ test("a page of the thread's history keys a message the server wrote by its curs
   #expect(page.messages[1].message.id == "m2")
   #expect(page.nextCursor == none)
 }
+
+test("a reconnect waits longer each time, half of it kept and half random, up to eight seconds") {
+  #expect(resumeDelay(0, 0.0) == 250)
+  #expect(resumeDelay(0, 1.0) == 500)
+  #expect(resumeDelay(1, 0.0) == 500)
+  #expect(resumeDelay(3, 1.0) == 4000)
+  #expect(resumeDelay(4, 0.0) == 4000)
+  #expect(resumeDelay(9, 1.0) == 8000)
+}
+
+test("a frame already applied is dropped by its number, so a resume that overlaps does not repeat a word") {
+  let sink = StreamSink(onText: { text in }, onActivity: { working, thinking in })
+  let first = "id: 1\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\nid: 2\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n"
+  #expect(sink.push(first))
+  #expect(sink.state.text == "Hello")
+  #expect(sink.cursor == 2)
+  // The reconnect starts again at 2: nothing new, then the third frame and the end.
+  #expect(sink.push("id: 2\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n") == false)
+  #expect(
+    sink.push(
+      "id: 3\ndata: {\"choices\":[{\"delta\":{\"content\":\"!\"}}]}\n\nid: 4\ndata: [DONE]\n\n",
+    ),
+  )
+  #expect(sink.state.text == "Hello!")
+  #expect(sink.state.finished)
+}
+
+test("a snapshot replaces the words and the open tools, and the frames newer than the cursor follow it") {
+  let sink = StreamSink(onText: { text in }, onActivity: { working, thinking in })
+  #expect(sink.push("id: 1\ndata: {\"choices\":[{\"delta\":{\"content\":\"Old\"}}]}\n\n"))
+  let snapshot = "{\"eventVersion\":1,\"content\":\"Whole answer\",\"toolInvocations\":[{\"toolCallId\":\"t1\",\"toolName\":\"web\",\"state\":\"call\",\"arguments\":\"{}\"},{\"toolCallId\":\"t2\",\"toolName\":\"web\",\"state\":\"result\",\"arguments\":\"{}\"}],\"frames\":[{\"seq\":1,\"event\":\"\",\"data\":\"{\\\"choices\\\":[{\\\"delta\\\":{\\\"content\\\":\\\"IGNORED\\\"}}]}\"},{\"seq\":6,\"event\":\"\",\"data\":\"{\\\"choices\\\":[{\\\"delta\\\":{\\\"content\\\":\\\"!\\\"}}]}\"}]}"
+  let event = "id: 7\nevent: alia.snapshot\ndata: \(snapshot)\n\n"
+  #expect(sink.push(event))
+  #expect(sink.cursor == 7)
+  #expect(sink.state.text == "Whole answer!")
+  #expect(sink.state.openTools == ["t1"])
+  // The same snapshot again changes nothing.
+  #expect(sink.push(event) == false)
+}

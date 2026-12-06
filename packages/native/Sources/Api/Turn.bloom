@@ -97,34 +97,80 @@ public func failureCode(status: Int, body: String) -> String {
 }
 
 /// Folds what arrives into the reply and tells the caller each time the text grew.
-final class StreamSink {
+public final class StreamSink {
   var parser = SSEParser()
-  var state = ChatStreamState()
+  public private(set) var state = ChatStreamState()
   let onText: (String) -> Void
   /// Told when a tool starts or ends working for the reply, or the model starts or stops reasoning: (working, thinking).
   let onActivity: (Bool, Bool) -> Void
   var working = false
   var thinking = false
+  /// The number of the newest numbered frame applied: a frame at or below it (a replay that overlaps, the same frame on two connections) is dropped, so a delta is applied once.
+  public private(set) var cursor = 0
 
-  init(onText: (String) -> Void, onActivity: (Bool, Bool) -> Void) {
+  public init(onText: (String) -> Void, onActivity: (Bool, Bool) -> Void) {
     self.onText = onText
     self.onActivity = onActivity
   }
 
-  func push(_ chunk: String) {
-    for event in parser.feed(chunk) { state.apply(event) }
+  /// Folds a chunk; whether it carried a frame the reply did not have.
+  public func push(_ chunk: String) -> Bool {
+    var fresh = false
+    for event in parser.feed(chunk) {
+      if let id = Int(event.id ?? "") {
+        if id <= cursor { continue }
+        let before = cursor
+        cursor = id
+        fresh = true
+        if event.event == "alia.snapshot" {
+          if let body = try? JSON.parse(event.data) {
+            for frame in state.applySnapshot(body) { if frame.0 > before { state.apply(frame.1) } }
+          }
+          continue
+        }
+      } else {
+        fresh = true
+      }
+      state.apply(event)
+    }
     onText(state.text)
     if state.working != working || state.reasoning != thinking {
       working = state.working
       thinking = state.reasoning
       onActivity(working, thinking)
     }
+    return fresh
   }
+}
+
+/// How long to wait before the `attempt`th reconnect (0-based): exponential from 0.5 s to 8 s, half of the step kept and half random, so clients cut together do not
+/// return together (`resumeDelayMs`). `random` is 0 to 1.
+public func resumeDelay(_ attempt: Int, _ random: Double) -> Int {
+  var step = 500
+  var i = 0
+  while i < attempt && step < 8000 {
+    step = step * 2
+    i += 1
+  }
+  if step > 8000 { step = 8000 }
+  return Int((Double(step) / 2.0 + random * Double(step) / 2.0).rounded())
+}
+
+/// The most reconnects a turn spends without the stream delivering a frame in between (`DEFAULT_MAX_ATTEMPTS`).
+let RESUME_ATTEMPTS = 6
+
+/// A status that will not change by asking again: the turn is not this person's, or is gone (`isFinalStatus`).
+func finalStatus(_ status: Int) -> Bool {
+  status >= 400 && status < 500 && status != 408 && status != 429
 }
 
 /// Runs a turn: the request with the person's bearer, the stream folded as it arrives (`onText` gets the
 /// reply so far each time it grows). Returns the finished reply, or throws the `TurnFailure`. Cancelling
 /// the task that runs it closes the connection (the reply goes on in the server and is stored there).
+///
+/// A connection that ends without the terminator, or breaks, does not end the turn: it runs on in the server, which numbers every frame it writes. The stream is opened
+/// again from the last frame applied (`GET /v1/chat/turns/:id/stream`, docs/chat-runtime.mdx, "Resuming a stream") with a growing wait, and the turn is only given up when
+/// the server refuses it for good or the attempts are spent (`createResumableFrameSource`).
 public func streamTurn(
   _ request: TurnRequest,
   authorization: String,
@@ -137,28 +183,70 @@ public func streamTurn(
     .adding(header: "accept", value: "text/event-stream")
     .adding(header: "idempotency-key", value: request.turnId)
     .timeout(.seconds(300))
+  var broke = false
   do {
     let _ = try await client.stream(.post, "v1/chat/completions", json: turnBody(request)) {
       chunk in
-      sink.push(chunk)
+      let _ = sink.push(chunk)
     }
   } catch let failed as HTTPError {
     let info = failureInfo(status: failed.status, body: failed.body)
     throw TurnFailure(code: info.code, status: failed.status, info: info, text: sink.state.text)
   } catch {
-    let code = isCancelled(error) ? "turn_cancelled" : "network"
-    throw TurnFailure(code: code, status: 0, info: FailureInfo(code: code), text: sink.state.text)
+    if isCancelled(error) {
+      throw TurnFailure(
+        code: "turn_cancelled",
+        status: 0,
+        info: FailureInfo(code: "turn_cancelled"),
+        text: sink.state.text,
+      )
+    }
+    broke = true
+  }
+  var attempts = 0
+  while !sink.state.finished && attempts < RESUME_ATTEMPTS {
+    do {
+      try await sleep(
+        for: .milliseconds(Double(resumeDelay(attempts, Double.random(in: 0.0, to: 1.0)))),
+      )
+    } catch {
+      throw TurnFailure(
+        code: "turn_cancelled",
+        status: 0,
+        info: FailureInfo(code: "turn_cancelled"),
+        text: sink.state.text,
+      )
+    }
+    attempts += 1
+    var query = ["cursor": "\(sink.cursor)", "assistantMessageId": request.assistantMessageId ?? ""]
+    if let conversation = request.conversationId { query["conversationId"] = conversation }
+    do {
+      let _ = try await client.stream(
+        .get,
+        "v1/chat/turns/\(request.turnId)/stream",
+        query: query,
+      ) { chunk in
+        // A connection that delivers is a fresh budget: only drops that deliver nothing are spent.
+        if sink.push(chunk) { attempts = 0 }
+      }
+    } catch let refused as HTTPError { if finalStatus(refused.status) { break } } catch {
+      if isCancelled(error) {
+        throw TurnFailure(
+          code: "turn_cancelled",
+          status: 0,
+          info: FailureInfo(code: "turn_cancelled"),
+          text: sink.state.text,
+        )
+      }
+    }
   }
   if let info = sink.state.failureInfo {
     throw TurnFailure(code: info.code, status: 200, info: info, text: sink.state.text)
   }
   if !sink.state.finished {
-    throw TurnFailure(
-      code: "turn_interrupted",
-      status: 200,
-      info: FailureInfo(code: "turn_interrupted"),
-      text: sink.state.text,
-    )
+    // Every attempt is spent, or the server no longer knows the turn: the stream ended early, as a cut one always did.
+    let code = broke && attempts >= RESUME_ATTEMPTS ? "network" : "turn_interrupted"
+    throw TurnFailure(code: code, status: 200, info: FailureInfo(code: code), text: sink.state.text)
   }
   return sink.state
 }
