@@ -120,14 +120,14 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 105 ficheros `.bloom`, 14897 líneas; 12 ficheros de prueba (150 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 108 ficheros `.bloom`, 15050 líneas; 13 ficheros de prueba (162 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 607, es 607 claves. Claves del nativo que no existen en el original: 361.
+- Catálogos de cadenas: original en 2324, es 2324; nativo en 608, es 608 claves. Claves del nativo que no existen en el original: 362.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
-| Account | 2 | 194 |
+| Account | 2 | 213 |
 | Activity | 2 | 340 |
 | ActivityKit | 2 | 279 |
 | Alia | 2 | 209 |
@@ -137,21 +137,21 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | Billing | 4 | 876 |
 | BillingKit | 2 | 337 |
 | Catalog | 5 | 1326 |
-| CatalogKit | 4 | 286 |
+| CatalogKit | 4 | 292 |
 | Chat | 11 | 2815 |
-| ChatKit | 15 | 886 |
+| ChatKit | 15 | 911 |
 | ChatRows | 1 | 96 |
 | Connectors | 2 | 524 |
-| ConnectorsKit | 2 | 136 |
+| ConnectorsKit | 2 | 144 |
 | ExchangeKit | 1 | 61 |
-| Gemies | 7 | 1142 |
+| Gemies | 8 | 1182 |
 | PreviewSession | 5 | 661 |
-| Session | 3 | 413 |
+| Session | 5 | 465 |
 | Settings | 6 | 549 |
 | Shell | 11 | 432 |
 | ShellKit | 2 | 158 |
 | Skills | 2 | 514 |
-| SkillsKit | 2 | 112 |
+| SkillsKit | 2 | 115 |
 | WelcomeSuggestions | 1 | 108 |
 
 ## Rutas del original, una a una
