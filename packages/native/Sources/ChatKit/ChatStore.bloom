@@ -271,6 +271,9 @@ public final class ChatStore {
   /// Back to a thread nobody has opened: the previous account's conversation, reply and failure are gone
   /// (`resetAccountSession`, when the signed-in account changes).
   public func reset() {
+    // A turn of the previous account still arriving stops: its words are not the next account's.
+    running?.cancel()
+    running = none
     state = initialChatState()
     messages = initialChatMessages()
     conversationId = none
@@ -278,12 +281,16 @@ public final class ChatStore {
     pending = ""
     working = false
     thinking = false
-    failure = none
+    failureInfo = none
+    partialId = none
+    stopping = false
     lastText = ""
     turnId = ""
+    replyId = newUUID()
     lastMessageId = ""
     lastReply = none
     lastImages = []
+    votes = [:]
   }
 
   public func show(_ next: ChatState) { state = next }

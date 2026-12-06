@@ -514,6 +514,7 @@ test("a retry's reply is stored under a new id, the first turn's under the one i
   let first = store.replyId
   store.resume(turnId: "t2")
   #expect(store.replyId != first)
+}
 
 test("a thread of the previous account is gone after reset: its conversation, messages, failure and what a retry would resend") {
   let store = ChatStore()
