@@ -130,6 +130,12 @@ struct ChatHandlers {
   let onReply: (ChatRow) -> Void
   let onCopy: (ChatRow) -> Void
   let onReact: (ChatRow, String) -> Void
+  /// Likes or dislikes a reply (`up` or `down`), where the screen takes votes.
+  let canVote: Bool
+  let onVote: (ChatRow, String) -> Void
+  /// Asks for the last reply again: the id of the message that may be (empty: none), and what it does.
+  let regenerateId: String
+  let onRegenerate: (ChatRow) -> Void
 }
 
 /// The words of the row's actions and of the selection.
@@ -145,6 +151,9 @@ struct ChatActionWords {
   let replying: String
   let selectedOne: String
   let selectedOther: String
+  let like: String
+  let dislike: String
+  let regenerate: String
 }
 
 func chatActionWords(_ locale: String) -> ChatActionWords {
@@ -160,7 +169,60 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
     replying: String(localized: "chat.replying", locale: locale),
     selectedOne: String(localized: "chat.selected.one", locale: locale),
     selectedOther: String(localized: "chat.selected.other", locale: locale),
+    like: String(localized: "chat.like", locale: locale),
+    dislike: String(localized: "chat.dislike", locale: locale),
+    regenerate: String(localized: "chat.regenerate", locale: locale),
   )
+}
+
+/// The rows of a menu a finished reply adds to the turn's (the SDK's `moreActions` when `hasFeedback`): ask for it again, only the last reply of the thread
+/// with no turn on its way, and like or dislike it, only where a server holds the conversation. Rows of a menu flatten into it.
+struct ChatFeedbackRows: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+
+  var body: some View {
+    let finished = row.role == "assistant" && row.last && !row.text.isEmpty
+    Group {
+      if finished && !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
+        Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
+      }
+      if finished && handlers.canVote {
+        Item(words.like).icon(.like).onPress { handlers.onVote(row, "up") }
+        Item(words.dislike).onPress { handlers.onVote(row, "down") }
+      }
+    }
+  }
+}
+
+/// The long-press menu of a turn (`TurnMenu.tsx`: Bloom's `ContextMenu`), with the actions the SDK's `ThreadRow` offers where each can be done: the quick
+/// reactions, reply, copy; and on the last bubble of a finished reply the ones `hasFeedback` gives it: ask for it again (only the last reply of the thread,
+/// with no turn on its way) and like or dislike it (only in a conversation a server holds). "Read aloud" and "Edit" are not here yet (no speech in the app;
+/// editing a sent question has no banner or route).
+struct ChatTurnMenu: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+  let content: () -> View
+
+  var body: some View {
+    ContextMenu(
+      content(),
+      Submenu(words.quick) {
+        Item("👍").onPress { handlers.onReact(row, "👍") }
+        Item("❤️").onPress { handlers.onReact(row, "❤️") }
+        Item("😂").onPress { handlers.onReact(row, "😂") }
+        Item("😮").onPress { handlers.onReact(row, "😮") }
+        Item("😢").onPress { handlers.onReact(row, "😢") }
+        Item("🙏").onPress { handlers.onReact(row, "🙏") }
+      },
+      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
+      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
+      ChatFeedbackRows(row: row, handlers: handlers, words: words),
+      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
+    )
+  }
 }
 
 /// One turn of the thread (`ThreadRow.tsx`): a gemie's name with its portrait over the first bubble of a run of its replies, and the bubble
@@ -204,39 +266,33 @@ struct ChatBubble: View {
           .padding(.top, .lg)
         }
       }
-      ContextMenu(
-        ThreadBubble(
-          mine: mine,
-          plain: plain,
-          continues: row.continues,
-          followsAuthor: named,
-          selecting: handlers.selecting,
-          // The three dots are gone on a phone (the owner's decision: every action is the long press, whose menu is the whole one); a pointer that
-          // hovers still reveals the actions' group (`ThreadActions.web.bloom`).
-          touch: false,
-          highlighted: false,
-          quoteSender: row.quoteSender,
-          quotePreview: row.quotePreview,
-          reactions: row.reactions,
-          content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
-          actions: { ChatRowActions(row: row, handlers: handlers, words: words) },
-          selectionControl: {
-            ChatSelectionMark(row: row, handlers: handlers, label: words.choose)
-          },
-          onPressQuote: {},
-          onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
-        ),
-        Submenu(words.quick) {
-          Item("👍").onPress { handlers.onReact(row, "👍") }
-          Item("❤️").onPress { handlers.onReact(row, "❤️") }
-          Item("😂").onPress { handlers.onReact(row, "😂") }
-          Item("😮").onPress { handlers.onReact(row, "😮") }
-          Item("😢").onPress { handlers.onReact(row, "😢") }
-          Item("🙏").onPress { handlers.onReact(row, "🙏") }
+      ChatTurnMenu(
+        row: row,
+        handlers: handlers,
+        words: words,
+        content: {
+          ThreadBubble(
+            mine: mine,
+            plain: plain,
+            continues: row.continues,
+            followsAuthor: named,
+            selecting: handlers.selecting,
+            // The three dots are gone on a phone (the owner's decision: every action is the long press, whose menu is the whole one); a pointer that
+            // hovers still reveals the actions' group (`ThreadActions.web.bloom`).
+            touch: false,
+            highlighted: false,
+            quoteSender: row.quoteSender,
+            quotePreview: row.quotePreview,
+            reactions: row.reactions,
+            content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
+            actions: { ChatRowActions(row: row, handlers: handlers, words: words) },
+            selectionControl: {
+              ChatSelectionMark(row: row, handlers: handlers, label: words.choose)
+            },
+            onPressQuote: {},
+            onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
+          )
         },
-        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
-        Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
-        Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
       )
     }
   }
@@ -253,44 +309,38 @@ struct ChatPlainTurn: View {
   var body: some View {
     let words = chatActionWords(prefs.locale)
     let mine = row.role == "user"
-    ContextMenu(
-      VStack(alignment: .center, spacing: .none) {
-        VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
-          if !row.quotePreview.isEmpty {
-            Text("\(row.quoteSender): \(row.quotePreview)")
-            .font(.sm)
-            .foregroundStyle(.muted)
-            .lineLimit(2)
-          }
-          if mine {
-            if row.pictures.count > 0 { ImageMessage(row.pictures) }
-            if !row.text.isEmpty {
-              AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+    ChatTurnMenu(
+      row: row,
+      handlers: handlers,
+      words: words,
+      content: {
+        VStack(alignment: .center, spacing: .none) {
+          VStack(alignment: mine ? .trailing : .leading, spacing: .xs) {
+            if !row.quotePreview.isEmpty {
+              Text("\(row.quoteSender): \(row.quotePreview)")
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .lineLimit(2)
             }
-          } else {
-            if !row.text.isEmpty {
-              AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
+            if mine {
+              if row.pictures.count > 0 { ImageMessage(row.pictures) }
+              if !row.text.isEmpty {
+                AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
+              }
+            } else {
+              if !row.text.isEmpty {
+                AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
+              }
+              for card in row.media { ChatMediaCard(media: card, mine: false) }
+              if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
             }
-            for card in row.media { ChatMediaCard(media: card, mine: false) }
-            if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
           }
+          .frame(maxWidth: CHAT_COLUMN)
         }
-        .frame(maxWidth: CHAT_COLUMN)
-      }
         .frame(width: .full)
         .padding(.horizontal, .lg)
-        .padding(.top, row.continues ? "xs" : "lg"),
-      Submenu(words.quick) {
-        Item("👍").onPress { handlers.onReact(row, "👍") }
-        Item("❤️").onPress { handlers.onReact(row, "❤️") }
-        Item("😂").onPress { handlers.onReact(row, "😂") }
-        Item("😮").onPress { handlers.onReact(row, "😮") }
-        Item("😢").onPress { handlers.onReact(row, "😢") }
-        Item("🙏").onPress { handlers.onReact(row, "🙏") }
+        .padding(.top, row.continues ? "xs" : "lg")
       },
-      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
-      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
-      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
     )
   }
 }
@@ -320,6 +370,13 @@ struct ChatPlainActions: View {
           Item("🙏").onPress { handlers.onReact(row, "🙏") }
         }
         Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+        if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
+          Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
+        }
+        if handlers.canVote {
+          Item(words.like).icon(.like).onPress { handlers.onVote(row, "up") }
+          Item(words.dislike).onPress { handlers.onVote(row, "down") }
+        }
         Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
       }
     }
@@ -414,6 +471,11 @@ public struct ChatThread: View {
   var onReply: ((ChatReply) -> Void)? = none
   /// Leaves an emoji on a message, or takes it back (the message's id and the emoji); none leaves out "Quick reactions".
   var onReact: ((String, String) -> Void)? = none
+  /// Likes (`up`) or dislikes (`down`) a reply, or takes the vote back (the message's id and the vote); none leaves both out.
+  var onVote: ((String, String) -> Void)? = none
+  /// Asks for the reply again (the message's id), which only the last reply of the thread may; none leaves it out, as does an empty `regenerateId`.
+  var onRegenerate: ((String) -> Void)? = none
+  var regenerateId: String = ""
   /// The stored conversation the "…" menu acts on (none: a thread with no id yet has no menu), and what the screen does once it was emptied or deleted.
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
@@ -449,6 +511,10 @@ public struct ChatThread: View {
       },
       onCopy: { row in copy(row.text) },
       onReact: { row, emoji in onReact?.(row.messageId, emoji) },
+      canVote: onVote != none,
+      onVote: { row, vote in onVote?.(row.messageId, vote) },
+      regenerateId: onRegenerate == none ? "" : regenerateId,
+      onRegenerate: { row in onRegenerate?.(row.messageId) },
     )
     VirtualList(
       lines,

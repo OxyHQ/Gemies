@@ -30,6 +30,8 @@ public struct TurnRequest: Equatable {
   /// The bubble this turn replies to (its message and which bubble of it): `replyTo` of the request. None for a plain turn.
   public var replyMessageId: String? = none
   public var replySegment: Int = 0
+  /// The id the reply is stored under, which the thread draws it under too, so a vote or a reaction on it needs no reload to find it (`assistantMessageId`).
+  public var assistantMessageId: String? = none
   /// The pictures this turn carries as `data:` URLs: each is an `image_url` part of the message, after its text.
   public var images: [String] = []
 }
@@ -61,6 +63,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
   }
   if let agent = request.agentId { fields["agentId"] = String.encode(agent) }
   if let level = request.model { fields["model"] = String.encode(level) }
+  if let reply = request.assistantMessageId { fields["assistantMessageId"] = String.encode(reply) }
   if let target = request.replyMessageId {
     fields["replyTo"] = JSON.parse(
       "{\"messageId\":\(JSON.stringify(String.encode(target))),\"segmentIndex\":\(request.replySegment)}",

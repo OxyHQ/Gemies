@@ -41,6 +41,8 @@ public final class ChatStore {
   /// What was sent last and under which turn id: a retry sends the same, so the API runs it once.
   public private(set) var lastText: String = ""
   public private(set) var turnId: String = ""
+  /// The id the coming reply is stored and drawn under.
+  public private(set) var replyId: String = newUUID()
   public private(set) var lastMessageId: String = ""
   /// The bubble the last turn replied to, kept for a retry.
   public private(set) var lastReply: ChatReply? = none
@@ -93,6 +95,51 @@ public final class ChatStore {
     return on
   }
 
+  /// The reply that can be asked for again (`canRegenerate`): the last thing in the thread, an answer, with a question of the person's before it, and no turn on its way
+  /// or failed. Its message id, or empty.
+  public var regenerable: String {
+    if turn != .idle || messages.count < 2 { return "" }
+    let last = messages[messages.count - 1]
+    if last.role != "assistant" { return "" }
+    var i = messages.count - 2
+    while i >= 0 {
+      if messages[i].role == "user" { return last.id }
+      i -= 1
+    }
+    return ""
+  }
+
+  /// Cuts the thread back to before the question that produced the reply `replyId` and hands that question back, to be sent again (`regenerateMessage`: the
+  /// turn goes through whole, and the thread is truncated first so the new answer lands where the old one was). None when the reply cannot be asked for again.
+  public func cutBackToPrompt(of replyId: String) -> ChatMessage? {
+    if regenerable != replyId { return none }
+    var i = messages.count - 2
+    while i >= 0 {
+      if messages[i].role == "user" {
+        let prompt = messages[i]
+        messages = Array(messages.prefix(i))
+        return prompt
+      }
+      i -= 1
+    }
+    return none
+  }
+
+  /// The vote the person has on each reply this screen, to decide whether a press casts one or takes it back.
+  public private(set) var votes: [String: String] = [:]
+
+  /// A press on like or dislike: the vote now on the reply (none: taken back). Pressing the same vote again retracts it (`useMessageVote`).
+  public func castVote(_ messageId: String, _ tapped: String) -> String? {
+    let next = nextVote(votes[messageId], tapped)
+    restoreVote(messageId, next)
+    return next
+  }
+
+  /// The vote the server refused goes back to what it held.
+  public func restoreVote(_ messageId: String, _ held: String?) {
+    if let vote = held { votes[messageId] = vote } else { votes.removeValue(forKey: messageId) }
+  }
+
   /// Whether a turn is on its way.
   public var busy: Bool {
     turn == .sending || turn == .streaming
@@ -110,13 +157,24 @@ public final class ChatStore {
     var quote: String? = none
     if let target = reply { quote = "\(target.author): \(target.text)" }
     messages = messages +
-      [ChatMessage(id: messageId, role: "user", text: text, quote: quote, pictures: pictures)]
+      [
+        ChatMessage(
+          id: messageId,
+          role: "user",
+          text: text,
+          quote: quote,
+          pictures: pictures,
+          images: images,
+          reply: reply,
+        ),
+      ]
     lastReply = reply
     lastImages = images
     state = .ready
     lastText = text
     lastMessageId = messageId
     self.turnId = turnId
+    replyId = newUUID()
     resume()
   }
 
@@ -125,7 +183,10 @@ public final class ChatStore {
   public func resume(turnId next: String? = none) {
     if let kept = partialId { messages = messages.filter { message in message.id != kept } }
     partialId = none
-    if let id = next { turnId = id }
+    if let id = next {
+      turnId = id
+      replyId = newUUID()
+    }
     turn = .sending
     failureInfo = none
     stopping = false

@@ -452,3 +452,66 @@ test("a tool running is a state of the turn: set by the stream, cleared when the
   store.dismiss()
   #expect(store.working == false)
 }
+
+test("only the last reply of an idle thread, with a question before it, can be asked for again") {
+  let store = ChatStore()
+  store
+  .load(
+    [
+      ChatMessage(id: "u1", role: "user", text: "Q1"),
+      ChatMessage(id: "a1", role: "assistant", text: "A1"),
+    ],
+  )
+  #expect(store.regenerable == "a1")
+  store.begin(text: "Q2", messageId: "u2", turnId: "t2")
+  #expect(store.regenerable == "")
+  store.finish(messageId: "a2", text: "A2")
+  #expect(store.regenerable == "a2")
+  #expect(store.cutBackToPrompt(of: "a1") == none)
+  let prompt = store.cutBackToPrompt(of: "a2")
+  #expect(prompt?.id == "u2")
+  #expect(prompt?.text == "Q2")
+  #expect(store.messages.count == 2)
+  store.load([ChatMessage(id: "a0", role: "assistant", text: "Hello")])
+  #expect(store.regenerable == "")
+}
+
+test("the pictures and the quote of a question go again with it") {
+  let store = ChatStore()
+  let target = ChatReply(messageId: "x", segment: 1, role: "assistant", author: "Craft", text: "It")
+  store
+  .begin(
+    text: "Q",
+    messageId: "u1",
+    turnId: "t1",
+    reply: target,
+    images: ["data:image/png;base64,AA"],
+    pictures: ["/p.png"],
+  )
+  store.finish(messageId: "a1", text: "A")
+  let prompt = store.cutBackToPrompt(of: "a1")
+  #expect(prompt?.images.count == 1)
+  #expect(prompt?.pictures[0] == "/p.png")
+  #expect(prompt?.reply?.messageId == "x")
+}
+
+test("pressing the same vote again takes it back, the other one changes it") {
+  #expect(nextVote(none, "up") == "up")
+  #expect(nextVote("up", "up") == none)
+  #expect(nextVote("up", "down") == "down")
+  let store = ChatStore()
+  #expect(store.castVote("a1", "up") == "up")
+  #expect(store.votes["a1"] == "up")
+  #expect(store.castVote("a1", "up") == none)
+  #expect(store.votes["a1"] == none)
+  store.restoreVote("a1", "down")
+  #expect(store.votes["a1"] == "down")
+}
+
+test("a retry's reply is stored under a new id, the first turn's under the one it was drawn with") {
+  let store = ChatStore()
+  store.begin(text: "Q", messageId: "u1", turnId: "t1")
+  let first = store.replyId
+  store.resume(turnId: "t2")
+  #expect(store.replyId != first)
+}

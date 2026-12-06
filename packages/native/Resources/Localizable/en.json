@@ -601,5 +601,9 @@
   "usageLimit.modelLockedDesc": "Upgrade your plan to use this model.",
   "usageLimit.providerTitle": "Usage limit reached",
   "usageLimit.providerDescription": "The model reached its usage limit. It resets at %{time}.",
-  "usageLimit.autoResumeDescription": "Your message is saved. It will be answered automatically after %{time}."
+  "usageLimit.autoResumeDescription": "Your message is saved. It will be answered automatically after %{time}.",
+  "chat.feedbackFailed": "Your feedback couldn't be saved.",
+  "chat.like": "Like",
+  "chat.dislike": "Dislike",
+  "chat.regenerate": "Regenerate"
 }

@@ -1,0 +1,5 @@
+/// Like or dislike a reply; pressing the same vote again retracts it (`useMessageVote`): the vote after `tapped`, given the one held (none: no vote).
+public func nextVote(_ held: String?, _ tapped: String) -> String? {
+  if held == tapped { return none }
+  return tapped
+}

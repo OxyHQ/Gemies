@@ -245,6 +245,17 @@ struct GemieChat: View {
     )
   }
 
+  func regenerate(_ replyId: String) {
+    let id = gemie.id
+    chat
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await regenerateTurn(chat, replyId, agent: id) { draft = back }
+      },
+    )
+  }
+
   func retry() {
     let id = gemie.id
     chat
@@ -270,6 +281,11 @@ struct GemieChat: View {
       members: [gemie],
       onOpen: onOpen,
       onReply: { target in reply = target },
+      onReact: { id, emoji in reactTo(chat, id, emoji) },
+      onVote: { id, vote in Task { notice = await voteOn(chat, id, vote) } },
+      onRegenerate: { id in regenerate(id) },
+      regenerateId: chat.regenerable,
+      conversationId: chat.conversationId,
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,

@@ -171,6 +171,17 @@ public struct AuthedAPI {
     if answer == none { throw ApiError.noSession }
   }
 
+  /// Likes or dislikes a reply, or takes the vote back (`PATCH /v1/conversations/:id/messages/:id/vote`, as `useMessageVote` sends it): `up`, `down` or none.
+  public func voteOnMessage(_ conversation: String, _ message: String, vote: String?) async throws {
+    let value: JSONValue = vote.map { word in String.encode(word) } ?? JSONValue.null
+    let fields = ["vote": value]
+    let answer = try await patch(
+      "v1/conversations/\(conversation)/messages/\(message)/vote",
+      jsonObject(fields),
+    )
+    if answer == none { throw ApiError.noSession }
+  }
+
   /// Stops a running turn (`POST /v1/chat/turns/:id/cancel`, as `createChatTurnControl` sends it): the state the server answers with. Only `cancelled`
   /// means the stream is cut; a turn already past its commit point (`finishing`, `completed`, `failed`) is not stopped and its stream goes on to its end.
   public func cancelTurn(_ turnId: String, conversationId: String?) async throws -> String {

@@ -109,6 +109,17 @@ public struct ChatScreen: View {
   /// A reaction: on the message at once, and on the account's if there is a conversation to put it in (the preview has none: it stays on the screen).
   func react(_ messageId: String, _ emoji: String) { reactTo(store, messageId, emoji) }
 
+  func regenerate(_ id: String) {
+    let gemie = agent
+    store
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await regenerateTurn(store, id, agent: gemie) { draft = back }
+      },
+    )
+  }
+
   func retry() {
     let gemie = agent
     store
@@ -142,6 +153,9 @@ public struct ChatScreen: View {
           onOpen: onOpen,
           onReply: { target in reply = target },
           onReact: { id, emoji in react(id, emoji) },
+          onVote: { id, vote in Task { notice = await voteOn(store, id, vote) } },
+          onRegenerate: { id in regenerate(id) },
+          regenerateId: store.regenerable,
           conversationId: conversationId,
           onCleared: { store.load([]) },
           onDeleted: { dismiss() },
@@ -287,6 +301,9 @@ struct ChatBody: View {
   var onOpen: ((String) -> Void)? = none
   var onReply: ((ChatReply) -> Void)? = none
   var onReact: ((String, String) -> Void)? = none
+  var onVote: ((String, String) -> Void)? = none
+  var onRegenerate: ((String) -> Void)? = none
+  var regenerateId: String = ""
   var conversationId: String? = none
   var onCleared: (() -> Void)? = none
   var onDeleted: (() -> Void)? = none
@@ -323,6 +340,9 @@ struct ChatBody: View {
         onOpen: onOpen,
         onReply: onReply,
         onReact: onReact,
+        onVote: onVote,
+        onRegenerate: onRegenerate,
+        regenerateId: regenerateId,
         conversationId: conversationId,
         onCleared: onCleared,
         onDeleted: onDeleted,

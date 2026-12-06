@@ -25,6 +25,9 @@ public struct ChatMessage: Equatable, Identifiable {
   public var quote: String? = none
   /// The local files of the pictures it carried (the camera's copies), drawn in its bubble.
   public var pictures: [String] = []
+  /// The `data:` URLs of the pictures it carried, and the bubble it replied to: what asking its reply again sends once more (`regenerateMessage`).
+  public var images: [String] = []
+  public var reply: ChatReply? = none
   /// The emoji left on it.
   public var reactions: [String] = []
   /// The cards it carries: polls, places, contacts.

@@ -601,5 +601,9 @@
   "usageLimit.modelLockedDesc": "Mejora tu plan para usar este modelo.",
   "usageLimit.providerTitle": "Límite de uso alcanzado",
   "usageLimit.providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las %{time}.",
-  "usageLimit.autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}."
+  "usageLimit.autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}.",
+  "chat.feedbackFailed": "No se ha podido guardar tu opinión.",
+  "chat.like": "Me gusta",
+  "chat.dislike": "No me gusta",
+  "chat.regenerate": "Volver a generar"
 }

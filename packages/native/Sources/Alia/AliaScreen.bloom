@@ -73,6 +73,13 @@ struct AliaContent: View {
     )
   }
 
+  func regenerate(_ id: String) {
+    store
+    .setRunning(
+      Task.run { _ in if let back = await regenerateTurn(store, id, agent: none) { draft = back } },
+    )
+  }
+
   func retry() {
     store
     .setRunning(
@@ -93,6 +100,9 @@ struct AliaContent: View {
         plain: true,
         onReply: { target in reply = target },
         onReact: { id, emoji in reactTo(store, id, emoji) },
+        onVote: { id, vote in Task { notice = await voteOn(store, id, vote) } },
+        onRegenerate: { id in regenerate(id) },
+        regenerateId: store.regenerable,
         conversationId: store.conversationId,
         onCleared: { store.load([]) },
         onDeleted: {
