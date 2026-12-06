@@ -74,8 +74,8 @@ Vienen del entorno (`.env`, secretos de ECS), nunca se imprimen ni se commitean;
 
 ## El Mac del dueño
 
-- Nunca instales ni arranques emuladores, AVDs, imágenes de sistema de Android ni runtimes del Simulador de iOS, ni SDKs, toolchains, cachés o herramientas globales que la tarea no necesite y el dueño no haya aprobado. Los emuladores y simuladores corren en CI.
-- Para probar una app en un dispositivo usa el Pixel 10 Pro del dueño por adb inalámbrico (`adb devices`; si no aparece, pídele que lo conecte; nunca caigas en un emulador). Sin dispositivo, di qué no se pudo verificar.
+- Nunca instales ni arranques emuladores, AVDs, imágenes de sistema de Android ni runtimes del Simulador de iOS, ni navegadores descargados para automatizar (Playwright, Puppeteer, chrome-headless-shell), ni SDKs, toolchains, cachés o herramientas globales que la tarea no necesite y el dueño no haya aprobado. Emuladores, simuladores y navegadores automatizados corren en CI.
+- Para probar una app en un dispositivo usa el Pixel 10 Pro del dueño por adb inalámbrico (`adb devices`; si no aparece, pídele que lo conecte; nunca caigas en un emulador). La web se prueba en el Chrome del Pixel por el mismo adb (depuración remota) o se pide al dueño que la mire. Sin dispositivo, di qué no se pudo verificar.
 - Lo que crea una tarea (worktrees, servidores de desarrollo, directorios de build, copias de prueba, logs) se nombra, se borra al terminar y se informa.
 
 Owner: OxyHQ. Last reviewed: 2026-11-14.
