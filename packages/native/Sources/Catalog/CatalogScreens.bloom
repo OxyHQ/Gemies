@@ -137,7 +137,7 @@ public struct GemiesScreen: View {
 
   public var body: some View {
     GemiesContent(onDetail: onDetail, onOpen: onOpen, onChat: onChat, onCreate: onCreate)
-    .task(id: session.signedIn) {
+    .task(id: session.accountId ?? "") {
       await loadCatalogue()
       await loadDefaultGemie()
     }
@@ -207,7 +207,7 @@ public struct GemieChatScreen: View {
         GemieMissingScreen(missing: missing)
       }
     }
-    .task(id: "\(session.signedIn)-\(catalogue.threadEpoch)") { await load() }
+    .task(id: "\(session.accountId ?? "")-\(catalogue.threadEpoch)") { await load() }
     .onScreenFocus { menu.focusGemie(id) }
   }
 }
@@ -624,7 +624,7 @@ public struct AgentDetailScreen: View {
     .scrollEdge(.soft)
     .underlay(AppBackground())
     .task(id: "\(store.agents.count)-\(store.mine.count)") { await load() }
-    .task(id: session.signedIn) {
+    .task(id: session.accountId ?? "") {
       await loadThread()
       await loadThreads()
     }

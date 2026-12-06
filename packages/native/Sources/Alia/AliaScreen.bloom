@@ -19,7 +19,7 @@ public struct AliaScreen: View {
 
   public var body: some View {
     AliaContent()
-    .task(id: session.signedIn) { await loadAlia() }
+    .task(id: session.accountId ?? "") { await loadAlia() }
     .onScreenFocus { MenuState.shared.focusGemie("alia") }
   }
 }

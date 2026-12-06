@@ -181,7 +181,7 @@ public struct ChatScreen: View {
     }
     // The exchange draws its own back button (`GemieExchangeScreen.onBack`): the stack's would be a second one.
     .navigationBarBackButtonHidden(exchange)
-    .task(id: session.signedIn) { await load() }
+    .task(id: session.accountId ?? "") { await load() }
   }
 
   /// The app's read-only exchange screen (`GemieExchangeScreen`, packages/app/bloom), over the rows of this thread.

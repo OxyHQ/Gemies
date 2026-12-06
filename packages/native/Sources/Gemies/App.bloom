@@ -198,7 +198,7 @@ public struct App: View {
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
     .task { await Session.shared.start() }
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
-    .task(id: "\(Session.shared.signedIn)-\(PreviewState.shared.active)") { await loadMyGemies() }
+    .task(id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)") { await loadMyGemies() }
     // The previous account's in-memory state ends when the account changes (never on a first sign-in).
     .onChange(of: Session.shared.accountId) {
       before, now in

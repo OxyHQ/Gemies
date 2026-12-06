@@ -203,7 +203,7 @@ public struct SkillsScreen: View {
         ),
     )
     .scrollEdge(.soft)
-    .task(id: session.signedIn) { await loadSkills() }
+    .task(id: session.accountId ?? "") { await loadSkills() }
   }
 }
 
@@ -272,7 +272,7 @@ public struct SkillDetailScreen: View {
     }
     .title(detail.flatMap { d in skillName(d.skill) } ?? text.detailTitle)
     .scrollEdge(.soft)
-    .task(id: session.signedIn) {
+    .task(id: session.accountId ?? "") {
       await load()
       await loadSkills()
     }
