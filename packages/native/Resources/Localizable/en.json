@@ -642,5 +642,11 @@
   "tasks.tool.pill.loadTools": "Loading tools",
   "tasks.tool.pill.userMemory": "Remembering",
   "tasks.tool.pill.webScraper": "Reading page",
-  "tasks.tool.pill.webSearch": "Web search"
+  "tasks.tool.pill.webSearch": "Web search",
+  "question.other": "Other",
+  "question.otherPlaceholder": "Enter your custom answer here",
+  "question.previous": "Previous",
+  "question.next": "Next",
+  "question.done": "Done",
+  "question.dismiss": "Dismiss"
 }

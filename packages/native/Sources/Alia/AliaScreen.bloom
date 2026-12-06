@@ -56,10 +56,10 @@ struct AliaContent: View {
   private let store = ChatStore.alia
   private let session = Session.shared
 
-  func send() {
-    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
+  /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
+  func sendWords(_ words: String) {
+    if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !Session.shared.signedIn { return }
-    let words = draft
     draft = ""
     notice = none
     let target = reply
@@ -72,6 +72,8 @@ struct AliaContent: View {
       },
     )
   }
+
+  func send() { sendWords(draft) }
 
   func regenerate(_ id: String) {
     store
@@ -111,7 +113,11 @@ struct AliaContent: View {
         },
       )
       .bottomToolbar(
-        composer(text),
+        ChatDock(
+          questions: pendingQuestions(store.messages, streaming: store.busy),
+          onAnswer: { text in sendWords(text) },
+          composer: { composer(text) },
+        ),
         { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
       )
       .replacesBottomBar(false)

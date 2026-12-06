@@ -947,3 +947,9 @@ test("a stream records the tool calls its reply made: their names, the arguments
   #expect(state.toolCalls[0].state == "result")
   #expect(state.toolCalls[0].result?["ok"]?.bool == true)
 }
+
+test("the options of a multiple question are kept in option order, whatever the order they were pressed in") {
+  #expect(toggledIndexes([], 2) == [2])
+  #expect(toggledIndexes([2], 0) == [0, 2])
+  #expect(toggledIndexes([0, 2], 2) == [0])
+}

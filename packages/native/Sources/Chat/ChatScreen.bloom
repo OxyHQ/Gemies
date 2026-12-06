@@ -85,13 +85,13 @@ public struct ChatScreen: View {
     return none
   }
 
-  func send() {
-    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
+  /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
+  func sendWords(_ words: String) {
+    if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
       notice = chatText(prefs.locale).signedOutMessage
       return
     }
-    let words = draft
     draft = ""
     notice = none
     let gemie = agent
@@ -105,6 +105,8 @@ public struct ChatScreen: View {
       },
     )
   }
+
+  func send() { sendWords(draft) }
 
   /// A reaction: on the message at once, and on the account's if there is a conversation to put it in (the preview has none: it stays on the screen).
   func react(_ messageId: String, _ emoji: String) { reactTo(store, messageId, emoji) }
@@ -163,16 +165,22 @@ public struct ChatScreen: View {
           onSignIn: { Task { await session.signIn() } },
         )
         .bottomToolbar(
-          GemieComposer(
-            draft: $draft,
-            notice: notice,
-            placeholder: text.placeholder,
-            busy: store.busy,
-            onSend: { send() },
-            onStop: { Task { notice = await stopTurn(store) } },
-            reply: reply,
-            onClearReply: { reply = none },
-            mode: composerMode(agentId: agent, members: members.count),
+          ChatDock(
+            questions: pendingQuestions(store.messages, streaming: store.busy),
+            onAnswer: { text in sendWords(text) },
+            composer: {
+              GemieComposer(
+                draft: $draft,
+                notice: notice,
+                placeholder: text.placeholder,
+                busy: store.busy,
+                onSend: { send() },
+                onStop: { Task { notice = await stopTurn(store) } },
+                reply: reply,
+                onClearReply: { reply = none },
+                mode: composerMode(agentId: agent, members: members.count),
+              )
+            },
           ),
           { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
         )

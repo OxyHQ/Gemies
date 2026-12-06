@@ -233,13 +233,13 @@ struct GemieChat: View {
   private let prefs = Preferences.shared
   private let session = Session.shared
 
-  func send() {
-    if draft.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
+  /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
+  func sendWords(_ words: String) {
+    if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
     if !session.signedIn {
       notice = catalogText(prefs.locale).signedOut
       return
     }
-    let words = draft
     draft = ""
     notice = none
     let target = reply
@@ -253,6 +253,8 @@ struct GemieChat: View {
       },
     )
   }
+
+  func send() { sendWords(draft) }
 
   func regenerate(_ replyId: String) {
     let id = gemie.id
@@ -327,16 +329,22 @@ struct GemieChat: View {
       onCall: { Task { await alert(title: text.callTitle) } },
     )
     .bottomToolbar(
-      GemieComposer(
-        draft: $draft,
-        notice: notice,
-        placeholder: text.placeholder,
-        busy: chat.busy,
-        onSend: { send() },
-        onStop: { Task { notice = await stopTurn(chat) } },
-        reply: reply,
-        onClearReply: { reply = none },
-        mode: composerMode(agentId: gemie.id, members: 1),
+      ChatDock(
+        questions: pendingQuestions(chat.messages, streaming: chat.busy),
+        onAnswer: { text in sendWords(text) },
+        composer: {
+          GemieComposer(
+            draft: $draft,
+            notice: notice,
+            placeholder: text.placeholder,
+            busy: chat.busy,
+            onSend: { send() },
+            onStop: { Task { notice = await stopTurn(chat) } },
+            reply: reply,
+            onClearReply: { reply = none },
+            mode: composerMode(agentId: gemie.id, members: 1),
+          )
+        },
       ),
       { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
     )

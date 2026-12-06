@@ -1,0 +1,183 @@
+// The questions Alia asked, docked above the composer while the person can still answer (`QuestionCard.tsx`: Bloom's `Questionnaire`, one question at a time, an "Other" row, Previous
+// and Next, "Done" on the last), and the thread's plain record of them once they are answered (`AskedQuestions`). The answers go as the person's next message (`formatAnswers`). The
+// Android backend has no `Questionnaire` node and the composer no `question` slot, so the card is built here from Bloom's plain nodes and docks over the composer in `ChatDock`.
+
+import ChatKit
+import Settings
+
+/// The words of the card, in the reader's language (Bloom's `Questionnaire` strings).
+struct QuestionWords {
+  let other: String
+  let otherPlaceholder: String
+  let previous: String
+  let next: String
+  let done: String
+  let dismiss: String
+}
+
+func questionWords(_ locale: String) -> QuestionWords {
+  QuestionWords(
+    other: String(localized: "question.other", locale: locale),
+    otherPlaceholder: String(localized: "question.otherPlaceholder", locale: locale),
+    previous: String(localized: "question.previous", locale: locale),
+    next: String(localized: "question.next", locale: locale),
+    done: String(localized: "question.done", locale: locale),
+    dismiss: String(localized: "question.dismiss", locale: locale),
+  )
+}
+
+/// One row of answers: a mark, the option, and the line under it.
+struct QuestionOptionRow: View {
+  let option: ChatQuestionOption
+  let picked: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Icon(picked ? .checkboxCircleFill : .checkboxBlankCircle)
+      .foreground(picked ? .primary : .muted)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(option.label).weight(.medium)
+        if !option.detail.isEmpty { Text(option.detail).font(.sm).foregroundStyle(.muted) }
+      }
+      .grow()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .border(picked ? .primary : .border, .thin)
+    .corner(.md)
+    .role(.button)
+    .label(option.label)
+    .onPress { onPress() }
+  }
+}
+
+/// The card: the question in front, its options, the free-text row, and the way on.
+struct ChatQuestionCard: View {
+  let questions: [ChatQuestion]
+  let onSubmit: (String) -> Void
+  let onDismiss: () -> Void
+  @State private var step: Int = 0
+  @State private var answers: [ChatAnswer] = []
+  private let prefs = Preferences.shared
+
+  func answer(_ index: Int) -> ChatAnswer { index < answers.count ? answers[index] : ChatAnswer() }
+
+  /// The answers padded to one per question.
+  func padded() -> [ChatAnswer] {
+    var out = answers
+    while out.count < questions.count { out.append(ChatAnswer()) }
+    return out
+  }
+
+  func pick(_ option: Int) {
+    var next = padded()
+    var current = next[step]
+    if questions[step].multiSelect {
+      current.picked = toggledIndexes(current.picked, option)
+    } else {
+      current.picked = current.picked == [option] ? [] : [option]
+    }
+    next[step] = current
+    answers = next
+  }
+
+  func typeOther(_ text: String) {
+    var next = padded()
+    var current = next[step]
+    current.other = text
+    next[step] = current
+    answers = next
+  }
+
+  func advance() {
+    if step + 1 < questions.count {
+      step += 1
+    } else {
+      onSubmit(formatAnswers(questions, padded()))
+    }
+  }
+
+  var body: some View {
+    let words = questionWords(prefs.locale)
+    let at = min(step, questions.count - 1)
+    let question = questions[at]
+    let current = answer(at)
+    let ready = !current.picked.isEmpty || !current.other.trimmed().isEmpty
+    Card(
+      VStack(alignment: .leading, spacing: .md) {
+        HStack(alignment: .top, spacing: .sm) {
+          Text(question.question).weight(.semibold).grow()
+          Button(Icon(.close).size(.sm))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .label(words.dismiss)
+          .onPress { onDismiss() }
+        }
+        VStack(alignment: .leading, spacing: .xs) {
+          for i in 0..<question.options.count {
+            QuestionOptionRow(
+              option: question.options[i],
+              picked: current.picked.contains(i),
+              onPress: { pick(i) },
+            )
+          }
+          TextField(
+            Binding(get: current.other, set: { text in typeOther(text) }),
+            words.otherPlaceholder,
+          )
+          .label(words.other)
+        }
+        HStack(alignment: .center, spacing: .sm) {
+          Spacer()
+          if at > 0 {
+            Button(words.previous).style(.subtle).tint(.neutral).size(.sm).onPress { step = at - 1 }
+          }
+          Button(at + 1 < questions.count ? words.next : words.done)
+          .size(.sm)
+          .disabled(!ready)
+          .onPress { advance() }
+        }
+      }.padding(.lg),
+    )
+    .style(.outline)
+    .frame(maxWidth: CHAT_COLUMN)
+    .padding(.horizontal, .md)
+  }
+}
+
+/// The composer, with the questions Alia asked docked above it while there are any to answer and the person has not dismissed them.
+public struct ChatDock: View {
+  public let questions: [ChatQuestion]
+  public let onAnswer: (String) -> Void
+  public let composer: () -> View
+  @State private var dismissed: Bool = false
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      if !questions.isEmpty && !dismissed {
+        ChatQuestionCard(
+          questions: questions,
+          onSubmit: { text in onAnswer(text) },
+          onDismiss: { dismissed = true },
+        )
+      }
+      composer()
+    }
+  }
+}
+
+/// The record of what Alia asked, under her reply: one muted line per question (`AskedQuestions`).
+struct ChatAskedLines: View {
+  let row: ChatRow
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      for tool in row.tools {
+        for question in tool.questions { Text(question.question).font(.sm).foregroundStyle(.muted) }
+      }
+    }
+    .padding(.vertical, .sm)
+  }
+}

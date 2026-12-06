@@ -642,5 +642,11 @@
   "tasks.tool.pill.loadTools": "Cargando herramientas",
   "tasks.tool.pill.userMemory": "Recordando",
   "tasks.tool.pill.webScraper": "Leyendo la página",
-  "tasks.tool.pill.webSearch": "Búsqueda web"
+  "tasks.tool.pill.webSearch": "Búsqueda web",
+  "question.other": "Otra",
+  "question.otherPlaceholder": "Escribe aquí tu respuesta",
+  "question.previous": "Anterior",
+  "question.next": "Siguiente",
+  "question.done": "Hecho",
+  "question.dismiss": "Descartar"
 }

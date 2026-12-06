@@ -207,3 +207,10 @@ public func turnElapsed(_ messages: [ChatMessage]) -> [String: Int] {
   }
   return out
 }
+
+/// `indexes` with `index` taken out when it is in and put in when it is not, kept in option order (the answers list the picked options in OPTION order, not press order).
+public func toggledIndexes(_ indexes: [Int], _ index: Int) -> [Int] {
+  var out = indexes
+  if out.contains(index) { out = out.filter { held in held != index } } else { out.append(index) }
+  return out.sorted(by: { a, b in a < b })
+}

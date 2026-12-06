@@ -96,7 +96,7 @@ public func chatRows(
           quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],
           media: index == bubbles.count - 1 ? message.media : [],
-          tools: index == 0 ? message.tools : [],
+          tools: message.tools,
           workMs: index == 0 ? (worked[message.id] ?? -1) : -1,
           conversationId: message.conversationId,
           continues: index > 0 || continuesRun,

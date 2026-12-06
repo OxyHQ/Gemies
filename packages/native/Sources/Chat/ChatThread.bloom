@@ -361,6 +361,7 @@ struct ChatPlainTurn: View {
                 )
               }
               for card in row.media { ChatMediaCard(media: card, mine: false) }
+              if row.last { ChatAskedLines(row: row) }
               if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
             }
           }
