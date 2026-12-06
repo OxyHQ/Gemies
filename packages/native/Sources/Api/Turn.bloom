@@ -11,6 +11,10 @@
 public struct TurnFailure: Error, Equatable {
   public let code: String
   public let status: Int
+  /// The error the API sent (`Failure.bloom`), or the transport's code alone.
+  public let info: FailureInfo
+  /// What had arrived of the reply when it ended: kept in the thread, as the SDK keeps a half-streamed turn (`hasUsableStreamOutput`).
+  public var text: String = ""
 }
 
 /// What the person sends: their words, in a conversation, to a gemie (none: Alia).
@@ -136,13 +140,23 @@ public func streamTurn(
       sink.push(chunk)
     }
   } catch let failed as HTTPError {
+    let info = failureInfo(status: failed.status, body: failed.body)
+    throw TurnFailure(code: info.code, status: failed.status, info: info, text: sink.state.text)
+  } catch {
+    let code = isCancelled(error) ? "turn_cancelled" : "network"
+    throw TurnFailure(code: code, status: 0, info: FailureInfo(code: code), text: sink.state.text)
+  }
+  if let info = sink.state.failureInfo {
+    throw TurnFailure(code: info.code, status: 200, info: info, text: sink.state.text)
+  }
+  if !sink.state.finished {
     throw TurnFailure(
-      code: failureCode(status: failed.status, body: failed.body),
-      status: failed.status,
+      code: "turn_interrupted",
+      status: 200,
+      info: FailureInfo(code: "turn_interrupted"),
+      text: sink.state.text,
     )
-  } catch { throw TurnFailure(code: isCancelled(error) ? "turn_cancelled" : "network", status: 0) }
-  if let code = sink.state.failure { throw TurnFailure(code: code, status: 200) }
-  if !sink.state.finished { throw TurnFailure(code: "turn_interrupted", status: 200) }
+  }
   return sink.state
 }
 

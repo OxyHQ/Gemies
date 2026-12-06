@@ -52,7 +52,6 @@ struct AliaContent: View {
   @State private var draft: String = ""
   @State private var reply: ChatReply? = none
   @State private var notice: String? = none
-  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let store = ChatStore.alia
   private let session = Session.shared
@@ -65,10 +64,21 @@ struct AliaContent: View {
     notice = none
     let target = reply
     reply = none
-    running = Task.run { _ in await startTurn(store, words, agent: none, reply: target) }
+    store
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await startTurn(store, words, agent: none, reply: target) { draft = back }
+      },
+    )
   }
 
-  func retry() { running = Task.run { _ in await retryTurn(store, agent: none) } }
+  func retry() {
+    store
+    .setRunning(
+      Task.run { _ in if let back = await retryTurn(store, agent: none) { draft = back } },
+    )
+  }
 
   public var body: some View {
     let text = aliaText(prefs.locale)
@@ -117,7 +127,7 @@ struct AliaContent: View {
       placeholder: text.placeholder,
       busy: store.busy,
       onSend: { send() },
-      onStop: { running?.cancel() },
+      onStop: { Task { notice = await stopTurn(store) } },
       reply: reply,
       onClearReply: { reply = none },
       mode: .attached,

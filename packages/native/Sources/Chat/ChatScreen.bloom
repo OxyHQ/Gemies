@@ -37,7 +37,6 @@ public struct ChatScreen: View {
   @State private var previewLead: ApiAgent? = none
   /// The bubble the next message replies to.
   @State private var reply: ChatReply? = none
-  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -98,7 +97,13 @@ public struct ChatScreen: View {
     let gemie = agent
     let target = reply
     reply = none
-    running = Task.run { _ in await startTurn(store, words, agent: gemie, reply: target) }
+    store
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await startTurn(store, words, agent: gemie, reply: target) { draft = back }
+      },
+    )
   }
 
   /// A reaction: on the message at once, and on the account's if there is a conversation to put it in (the preview has none: it stays on the screen).
@@ -106,7 +111,10 @@ public struct ChatScreen: View {
 
   func retry() {
     let gemie = agent
-    running = Task.run { _ in await retryTurn(store, agent: gemie) }
+    store
+    .setRunning(
+      Task.run { _ in if let back = await retryTurn(store, agent: gemie) { draft = back } },
+    )
   }
 
   public var body: some View {
@@ -147,7 +155,7 @@ public struct ChatScreen: View {
             placeholder: text.placeholder,
             busy: store.busy,
             onSend: { send() },
-            onStop: { running?.cancel() },
+            onStop: { Task { notice = await stopTurn(store) } },
             reply: reply,
             onClearReply: { reply = none },
             mode: composerMode(agentId: agent, members: members.count),

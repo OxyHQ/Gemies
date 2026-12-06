@@ -1,3 +1,5 @@
+import Api
+
 /// Where a turn the person sent is.
 public enum TurnPhase: String {
   case idle
@@ -30,8 +32,12 @@ public final class ChatStore {
   public private(set) var working: Bool = false
   /// The model is reasoning before it says words (`alia.reasoning`).
   public private(set) var thinking: Bool = false
-  /// The typed code of the failure (`insufficient_credits`, `network`…), while `turn` is `failed`.
-  public private(set) var failure: String? = none
+  /// The typed error of the failure (`Failure.bloom`), while `turn` is `failed`.
+  public private(set) var failureInfo: FailureInfo? = none
+  /// The reply that had arrived when the turn failed, kept in the thread (its message id): the card says "interrupted" under it, and a retry cuts it back.
+  public private(set) var partialId: String? = none
+  /// Stop was pressed and the server has not answered yet: pressing it again asks nothing more (`createChatTurnControl`'s `stopping`).
+  public private(set) var stopping: Bool = false
   /// What was sent last and under which turn id: a retry sends the same, so the API runs it once.
   public private(set) var lastText: String = ""
   public private(set) var turnId: String = ""
@@ -41,7 +47,27 @@ public final class ChatStore {
   /// The `data:` URLs of the pictures the last turn carried, kept for a retry.
   public private(set) var lastImages: [String] = []
 
+  /// The turn's task (sending it, reading its stream): cancelling it closes the connection. Held here so Stop reaches it from any screen.
+  public private(set) var running: Task<Unit>? = none
+
+  public func setRunning(_ job: Task<Unit>?) { running = job }
+
   public init() {}
+
+  /// The typed code of the failure (`insufficient_credits`, `network`…), while `turn` is `failed`.
+  public var failure: String? {
+    failureInfo?.code
+  }
+
+  /// A reply had begun to arrive, or the turn failed with part of it kept: output a rollback would destroy.
+  public var failedPartialOrStreaming: Bool {
+    partialId != none || !pending.trimmed().isEmpty
+  }
+
+  /// Real output arrived before the turn failed.
+  public var failedPartial: Bool {
+    partialId != none
+  }
 
   public func setConversation(_ id: String?) { conversationId = id }
 
@@ -94,11 +120,33 @@ public final class ChatStore {
     resume()
   }
 
-  /// Sends the same turn again (after a failure): nothing is added to the thread.
-  public func resume() {
+  /// Sends the turn again (after a failure): the thread is cut back to the person's words, so the reply that had arrived goes and the new one lands in
+  /// its place (`retryFailedTurn`). `turnId` is the new attempt's: the API keeps a receipt of the one that failed and would answer it again.
+  public func resume(turnId next: String? = none) {
+    if let kept = partialId { messages = messages.filter { message in message.id != kept } }
+    partialId = none
+    if let id = next { turnId = id }
     turn = .sending
-    failure = none
+    failureInfo = none
+    stopping = false
     pending = ""
+  }
+
+  /// Stop was pressed.
+  public func setStopping(_ on: Bool) { stopping = on }
+
+  /// The person's last words leave the thread and are handed back (a gate refused the turn before anything was spent: `rollback`).
+  public func rollback() -> String {
+    let words = lastText
+    messages = messages.filter { message in message.id != lastMessageId }
+    pending = ""
+    working = false
+    thinking = false
+    failureInfo = none
+    stopping = false
+    turn = .idle
+    state = messages.count == 0 ? .empty : .ready
+    return words
   }
 
   public func setWorking(_ on: Bool) { working = on }
@@ -108,6 +156,11 @@ public final class ChatStore {
   public func stream(_ text: String) {
     turn = .streaming
     pending = text
+  }
+
+  /// The turn was stopped: the words that had arrived are the person's to keep.
+  public func stopped(messageId: String) {
+    if pending.trimmed().isEmpty { dismiss() } else { finish(messageId: messageId, text: pending) }
   }
 
   /// The reply ended: it is a message of the thread.
@@ -122,24 +175,35 @@ public final class ChatStore {
     pending = ""
     working = false
     thinking = false
+    stopping = false
     turn = .idle
   }
 
-  /// The turn did not end, for this reason. The reply that had arrived is dropped (the API stores the
-  /// whole turn: it is there on reload); no text is invented in its place.
-  public func fail(_ code: String) {
+  /// The turn did not end, for this reason. What had arrived of the reply stays in the thread under `partialMessageId`, with the failure under it
+  /// (`keepFailedTurn`: destroying real output is worse than showing the error); no text is invented in its place.
+  public func failTurn(_ info: FailureInfo, partialMessageId: String = "") {
+    let kept = pending
+    if !kept.trimmed().isEmpty && !partialMessageId.isEmpty {
+      messages = messages + [ChatMessage(id: partialMessageId, role: "assistant", text: kept)]
+      partialId = partialMessageId
+    }
     pending = ""
     working = false
     thinking = false
-    failure = code
+    stopping = false
+    failureInfo = info
     turn = .failed
   }
+
+  /// A failure of the transport that has only its code (`network`, `unauthorized`).
+  public func fail(_ code: String) { failTurn(FailureInfo(code: code)) }
 
   /// The person dismissed the failure: the thread is as it was.
   public func dismiss() {
     working = false
     thinking = false
-    failure = none
+    stopping = false
+    failureInfo = none
     turn = .idle
   }
 

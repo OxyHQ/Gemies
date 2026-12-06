@@ -221,7 +221,6 @@ struct GemieChat: View {
   @State private var draft: String = ""
   @State private var reply: ChatReply? = none
   @State private var notice: String? = none
-  @State private var running: Task<Unit>? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
 
@@ -237,12 +236,19 @@ struct GemieChat: View {
     let target = reply
     reply = none
     let id = gemie.id
-    running = Task.run { _ in await startTurn(chat, words, agent: id, reply: target) }
+    chat
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await startTurn(chat, words, agent: id, reply: target) { draft = back }
+      },
+    )
   }
 
   func retry() {
     let id = gemie.id
-    running = Task.run { _ in await retryTurn(chat, agent: id) }
+    chat
+    .setRunning(Task.run { _ in if let back = await retryTurn(chat, agent: id) { draft = back } })
   }
 
   public var body: some View {
@@ -276,7 +282,7 @@ struct GemieChat: View {
         placeholder: text.placeholder,
         busy: chat.busy,
         onSend: { send() },
-        onStop: { running?.cancel() },
+        onStop: { Task { notice = await stopTurn(chat) } },
         reply: reply,
         onClearReply: { reply = none },
         mode: composerMode(agentId: gemie.id, members: 1),

@@ -1,0 +1,131 @@
+// What a turn that did not get its answer says about itself: the typed error of the API (`{error: {code, retryable, reference, message,
+// feature, retryAfter, details}}`), whether it came before the stream opened (an HTTP refusal) or on it (an `error` frame). A port of what
+// the SDK reads of it: `failureDetail` and `traceIdOf` (`runtime/turn-failure.ts`), `lockedFeatureOf` (`runtime/stream-events.ts`) and the
+// refusals `use-conversation-stream.ts` tells apart (a usage limit, a gate, a failed run). Pure: the tests run it.
+
+/// The error code of a gate that refuses a feature the plan does not include (`FEATURE_ENTITLEMENT_REQUIRED`).
+public let FEATURE_LOCKED = "feature_entitlement_required"
+
+/// The `details.limitType` of a provider's own usage limit (`PROVIDER_USAGE_LIMIT_TYPE`).
+public let PROVIDER_LIMIT = "provider_usage_limit"
+
+/// A failed turn's error as the API sent it.
+public struct FailureInfo: Equatable {
+  /// The stable code (`insufficient_credits`, `turn_interrupted`…), or the transport's (`network`, `unauthorized`).
+  public var code: String
+  /// Sending the same turn again is worth a try (`retryable !== false`: true unless the server said it is not).
+  public var retryable: Bool = true
+  /// The run's reference, which support traces a failed turn by.
+  public var reference: String = ""
+  /// The id of a refused request.
+  public var traceId: String = ""
+  /// The server's words: kept only for a refusal with no reference, which says what to change.
+  public var message: String = ""
+  /// The feature a gate refused, when the code is `FEATURE_LOCKED`.
+  public var feature: String = ""
+  /// When to try again, in seconds, for a limit to wait out; 0 when the server said nothing.
+  public var retryAfter: Int = 0
+  /// `details.limitType` of a limit (the provider's, the plan's window).
+  public var limit: String = ""
+  /// When a limit frees up (ISO 8601, `resetsAt`), and whether the server keeps the message and answers it then (`autoResume`: `usageResetOf`).
+  public var resetsAt: String = ""
+  public var autoResume: Bool = false
+  /// An HTTP status the refusal came with (0 on a stream's error frame or no answer).
+  public var status: Int = 0
+}
+
+/// The id of a refused request: `error.traceId` of the OpenAI shape, or `traceId` beside an `error` that is a string.
+func traceIdOf(_ body: JSONValue) -> String {
+  if let inner = body["error"]?["traceId"]?.string { if !inner.isEmpty { return inner } }
+  return body["traceId"]?.string ?? ""
+}
+
+/// The error object of an answer or a frame as a `FailureInfo`; `code` is the one `failureCode` chose when the body names none.
+func readFailure(_ error: JSONValue, code: String, trace: String, status: Int) -> FailureInfo {
+  FailureInfo(
+    code: error["code"]?.string ?? code,
+    retryable: error["retryable"]?.bool ?? true,
+    reference: error["reference"]?.string ?? "",
+    traceId: trace,
+    message: error["message"]?.string ?? "",
+    feature: error["feature"]?.string ?? "",
+    retryAfter: error["retryAfter"]?.int ?? 0,
+    limit: error["details"]?["limitType"]?.string ?? "",
+    resetsAt: error["resetsAt"]?.string ?? "",
+    autoResume: error["autoResume"]?.bool ?? false,
+    status: status,
+  )
+}
+
+/// A refused request's answer (`status`, `body`) as a failure: the envelope's fields when the body is the API's JSON, else what the status says.
+public func failureInfo(status: Int, body: String) -> FailureInfo {
+  let code = failureCode(status: status, body: body)
+  guard let parsed = try? JSON.parse(body) else { return FailureInfo(code: code, status: status) }
+  guard let error = parsed["error"] else {
+    return FailureInfo(code: code, traceId: traceIdOf(parsed), status: status)
+  }
+  if error.object == none {
+    // The older routes: `{error: "text"}`.
+    return FailureInfo(
+      code: code,
+      traceId: traceIdOf(parsed),
+      message: error.string ?? "",
+      status: status,
+    )
+  }
+  return readFailure(error, code: code, trace: traceIdOf(parsed), status: status)
+}
+
+/// The error frame of a stream (`{error: {…}}`) as a failure.
+public func streamFailure(_ body: JSONValue) -> FailureInfo? {
+  guard let error = body["error"] else { return none }
+  if error.object == none {
+    return FailureInfo(code: error.string ?? "error", traceId: traceIdOf(body))
+  }
+  return readFailure(error, code: "error", trace: traceIdOf(body), status: 0)
+}
+
+/// The line under a failed turn's card: what failed and the id support can trace it by (`failureDetail`). A turn that failed carries a
+/// run `reference`: its line is the stable code and that reference, never the server's prose. A refusal has none: its `message` says what
+/// to change, so it is kept, followed by the id of the request when the server sent one. Empty when there is nothing to say.
+public func failureDetail(_ info: FailureInfo) -> String {
+  var parts: [String] = []
+  let lead = info.reference.isEmpty && !info.message.isEmpty ? info.message : info.code
+  if !lead.isEmpty { parts.append(lead) }
+  let id = info.reference.isEmpty ? info.traceId : info.reference
+  if !id.isEmpty { parts.append("Ref \(id)") }
+  return parts.joined(separator: " · ")
+}
+
+/// How the thread tells a failure apart (`use-conversation-stream.ts`): a limit to wait out or an upgrade (the dialog), a gate (the person's words
+/// go back to the composer), or a failed turn (the card with Retry). `credits`, `rate`, `model` and `provider` are the SDK's `UsageLimitError` types.
+public enum FailureKind: String {
+  case failed
+  case credits
+  case rate
+  case model
+  case provider
+  case locked
+  case signIn
+}
+
+public func failureKind(_ info: FailureInfo) -> FailureKind {
+  if info.code == FEATURE_LOCKED { return .locked }
+  if info.limit == PROVIDER_LIMIT { return .provider }
+  if info.code == "MODEL_NOT_IN_PLAN" || (info.status == 403 && info.code == "model_not_in_plan") {
+    return .model
+  }
+  if info.status == 402 ||
+    info.code == "INSUFFICIENT_CREDITS" ||
+    info.code == "insufficient_credits" {
+    return .credits
+  }
+  if info.status == 429 ||
+    info.code == "rate_limited" ||
+    info.code == "rate_limit_error" ||
+    info.code == "RATE_LIMIT_EXCEEDED" {
+    return .rate
+  }
+  if info.code == "unauthorized" { return .signIn }
+  return .failed
+}

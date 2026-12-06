@@ -323,3 +323,59 @@ test("reasoning is thinking until the first words, and the turn's end, an error 
   failed.apply(frame(none, "{\"error\":{\"code\":\"turn_failed\"}}"))
   #expect(failed.working == false)
 }
+
+test("a refusal's envelope gives the code, whether to retry, the reference and the request id") {
+  let body = "{\"error\":{\"code\":\"provider_unavailable\",\"retryable\":false,\"reference\":\"run_9\",\"message\":\"All models are busy\"},\"traceId\":\"tr_1\"}"
+  let info = failureInfo(status: 503, body: body)
+  #expect(info.code == "provider_unavailable")
+  #expect(info.retryable == false)
+  #expect(info.reference == "run_9")
+  #expect(info.traceId == "tr_1")
+  // A failed run says its code and reference, never the server's prose.
+  #expect(failureDetail(info) == "provider_unavailable · Ref run_9")
+  #expect(failureInfo(status: 503, body: "").retryable)
+}
+
+test("a refusal with no reference keeps its message, followed by the request id") {
+  let body = "{\"error\":{\"code\":\"invalid_turn\",\"message\":\"Too long\",\"traceId\":\"tr_2\"}}"
+  let info = failureInfo(status: 400, body: body)
+  #expect(failureDetail(info) == "Too long · Ref tr_2")
+  let old = failureInfo(status: 400, body: "{\"error\":\"Nope\"}")
+  #expect(old.message == "Nope")
+  #expect(failureDetail(old) == "Nope")
+  #expect(failureDetail(FailureInfo(code: "network")) == "network")
+}
+
+test("a failure is a limit, a gate, a sign-in or a failed turn") {
+  #expect(failureKind(failureInfo(status: 402, body: "")) == FailureKind.credits)
+  #expect(failureKind(failureInfo(status: 429, body: "")) == FailureKind.rate)
+  #expect(failureKind(failureInfo(status: 401, body: "")) == FailureKind.signIn)
+  let gate = failureInfo(
+    status: 403,
+    body: "{\"error\":{\"code\":\"feature_entitlement_required\",\"feature\":\"voice\"}}",
+  )
+  #expect(failureKind(gate) == FailureKind.locked)
+  #expect(gate.feature == "voice")
+  let provider = failureInfo(
+    status: 503,
+    body: "{\"error\":{\"code\":\"limit\",\"resetsAt\":\"2026-12-07T10:00:00Z\",\"autoResume\":true,\"details\":{\"limitType\":\"provider_usage_limit\"}}}",
+  )
+  #expect(failureKind(provider) == FailureKind.provider)
+  #expect(provider.autoResume)
+  #expect(provider.resetsAt == "2026-12-07T10:00:00Z")
+  #expect(failureKind(failureInfo(status: 500, body: "")) == FailureKind.failed)
+}
+
+test("an error frame of the stream is the same failure") {
+  var state = ChatStreamState()
+  state
+  .apply(
+    SSEEvent(
+      id: "1",
+      event: none,
+      data: "{\"error\":{\"code\":\"turn_interrupted\",\"retryable\":true,\"reference\":\"r1\"}}",
+    ),
+  )
+  #expect(state.failureInfo?.reference == "r1")
+  #expect(state.failure == "turn_interrupted")
+}

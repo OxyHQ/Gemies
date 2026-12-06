@@ -1,3 +1,4 @@
+import Api
 import ChatKit
 import Settings
 
@@ -49,30 +50,90 @@ func chatText(_ locale: String) -> ChatText {
   )
 }
 
-/// Why a turn failed, in the reader's language: the code the API (or the transport) gave.
-func chatFailureText(_ code: String, _ locale: String) -> String {
-  switch code {
-  case "network":
-    String(localized: "chat.error.network", locale: locale)
-  case "insufficient_credits":
-    String(localized: "chat.error.insufficient_credits", locale: locale)
-  case "rate_limited":
-    String(localized: "chat.error.rate_limited", locale: locale)
-  case "unauthorized":
-    String(localized: "chat.error.unauthorized", locale: locale)
-  case "forbidden":
-    String(localized: "chat.error.forbidden", locale: locale)
-  case "not_found":
-    String(localized: "chat.error.not_found", locale: locale)
-  case "turn_conflict":
-    String(localized: "chat.error.turn_conflict", locale: locale)
-  case "server_error":
-    String(localized: "chat.error.server_error", locale: locale)
-  case "turn_interrupted":
-    String(localized: "chat.error.turn_interrupted", locale: locale)
-  default:
-    String(localized: "chat.error.generic", locale: locale)
+/// A failed turn's card, in the reader's language (`useFailedTurnToast`, and the dialog of `usage-limit-dialog.tsx` for a limit): the headline, what is
+/// under it, and whether Retry is offered. A refusal that is a usage limit says what stands between the person and the next reply; a gate gives the
+/// words back (no card); anything else is the app's own line (`chat.turnFailed`, or `chat.turnInterrupted` when part of the reply had arrived), with
+/// "Try again." when the server did not say a retry is pointless, and the code with its reference under it.
+struct FailureWords {
+  let headline: String
+  let detail: String
+  let retryable: Bool
+}
+
+/// The clock time of a reset, with its weekday when it is not today (`formatResetTime`).
+func resetClock(_ iso: String, _ locale: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return "" }
+  if Calendar.current.isSameDay(date, Date.now) {
+    return date.formatted(date: .omitted, time: .shortened, locale: locale)
   }
+  return "\(date.formatted(date: .abbreviated, time: .omitted, locale: locale)) \(date.formatted(date: .omitted, time: .shortened, locale: locale))"
+}
+
+func failureWords(_ info: FailureInfo, partial: Bool, _ locale: String) -> FailureWords {
+  let kind = failureKind(info)
+  let clock = resetClock(info.resetsAt, locale)
+  if kind == .signIn {
+    return FailureWords(
+      headline: String(localized: "chat.signInRequired", locale: locale),
+      detail: "",
+      retryable: false,
+    )
+  }
+  if kind == .provider {
+    let title = String(localized: "usageLimit.providerTitle", locale: locale)
+    if info.autoResume && !clock.isEmpty {
+      return FailureWords(
+        headline: title,
+        detail: String(
+          localized: "usageLimit.autoResumeDescription",
+          locale: locale,
+        ).replacingOccurrences(of: "%{time}", with: clock),
+        retryable: false,
+      )
+    }
+    return FailureWords(
+      headline: title,
+      detail: clock.isEmpty ? "" : String(
+        localized: "usageLimit.providerDescription",
+        locale: locale,
+      ).replacingOccurrences(of: "%{time}", with: clock),
+      retryable: false,
+    )
+  }
+  if kind == .model {
+    return FailureWords(
+      headline: String(localized: "usageLimit.modelLockedTitle", locale: locale),
+      detail: String(localized: "usageLimit.modelLockedDesc", locale: locale),
+      retryable: false,
+    )
+  }
+  if kind == .credits {
+    return FailureWords(
+      headline: String(localized: "usageLimit.outOfCreditsTitle", locale: locale),
+      detail: String(localized: "usageLimit.outOfCreditsDescription", locale: locale),
+      retryable: false,
+    )
+  }
+  if kind == .rate {
+    return FailureWords(
+      headline: String(localized: "usageLimit.slowDownTitle", locale: locale),
+      detail: info.retryAfter > 0 ? String(
+        localized: "usageLimit.slowDownDescription",
+        locale: locale,
+      ).replacingOccurrences(of: "%{time}", with: countdownLabel(info.retryAfter)) : String(
+        localized: "usageLimit.slowDownGeneric",
+        locale: locale,
+      ),
+      retryable: true,
+    )
+  }
+  let line = String(localized: partial ? "chat.turnInterrupted" : "chat.turnFailed", locale: locale)
+  let hint = String(localized: "chat.turnFailedRetryHint", locale: locale)
+  return FailureWords(
+    headline: info.retryable ? "\(line) \(hint)" : line,
+    detail: failureDetail(info),
+    retryable: info.retryable,
+  )
 }
 
 /// The tail of a thread for `store`'s turn: the reply arriving, or why it failed.
@@ -84,11 +145,17 @@ public func chatTail(
   dismiss: () -> Void,
 ) -> ChatTail {
   let text = chatText(locale)
+  let words = failureWords(
+    store.failureInfo ?? FailureInfo(code: ""),
+    partial: store.failedPartial,
+    locale,
+  )
   return ChatTail(
     phase: store.turn.rawValue,
     text: store.pending,
-    failure: chatFailureText(store.failure ?? "", locale),
-    retryLabel: text.retry,
+    failure: words.headline,
+    failureDetail: words.detail,
+    retryLabel: words.retryable ? text.retry : "",
     dismissLabel: text.dismiss,
     typingLabel: text.typing,
     thinkingLabel: text.thinking,

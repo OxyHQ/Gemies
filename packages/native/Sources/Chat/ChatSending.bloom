@@ -18,7 +18,7 @@ public func startTurn(
   _ text: String,
   agent: String?,
   reply: ChatReply? = none,
-) async {
+) async -> String? {
   let images = ChatDraft.shared.images()
   let pictures = ChatDraft.shared.pictures()
   ChatDraft.shared.clear()
@@ -31,13 +31,14 @@ public func startTurn(
     images: images,
     pictures: pictures,
   )
-  await runTurn(store, agent)
+  return await runTurn(store, agent)
 }
 
-/// Sends the turn that failed again, under the same turn id (the API runs a turn once).
-public func retryTurn(_ store: ChatStore, agent: String?) async {
-  store.resume()
-  await runTurn(store, agent)
+/// Sends the turn that failed again: the thread is cut back to the person's words and the turn goes under a new turn id (`retryFailedTurn`: the API keeps
+/// a receipt of the one that failed and would answer it with the same failure). Returns the words a gate refused, as `startTurn` does.
+public func retryTurn(_ store: ChatStore, agent: String?) async -> String? {
+  store.resume(turnId: newUUID())
+  return await runTurn(store, agent)
 }
 
 /// One scene of the demo on the store: the author "types" for a moment, says its chunks (each after its own wait, the thread painting the bubble as it
@@ -101,20 +102,51 @@ func previewTurn(_ store: ChatStore, _ agent: String?) async {
   }
 }
 
-func runTurn(_ store: ChatStore, _ agent: String?) async {
+/// Stop was pressed: the server is asked to stop the turn, and the stream is cut only if it says it did (`createChatTurnControl.stop`). A turn already past its
+/// commit point is not stopped: its stream carries it to its own end, stored. Pressing it again while the answer is awaited asks nothing more. The line to show
+/// when the server could not stop it, none otherwise (the preview has no server: the reading is cut).
+public func stopTurn(_ store: ChatStore) async -> String? {
+  if store.stopping { return none }
+  if PreviewState.shared.active || store.conversationId == none {
+    store.running?.cancel()
+    return none
+  }
+  store.setStopping(true)
+  do {
+    let state = try await Session.shared
+      .api()
+      .cancelTurn(store.turnId, conversationId: store.conversationId)
+    if state == "cancelled" { store.running?.cancel() }
+    return none
+  } catch {
+    store.setStopping(false)
+    return String(localized: "chat.stopFailed", locale: Preferences.shared.locale)
+  }
+}
+
+/// What a failure does to the thread (`use-conversation-stream.ts`): a gate that refused before anything was spent gives the person's words back
+/// (they return to the composer: the string), anything else keeps the turn with the card under it. A turn that was stopped keeps what had arrived.
+func settleFailure(_ store: ChatStore, _ info: FailureInfo) -> String? {
+  if info.code == "turn_cancelled" {
+    store.stopped(messageId: newUUID())
+    return none
+  }
+  if failureKind(info) == .locked && !store.failedPartialOrStreaming { return store.rollback() }
+  store.failTurn(info, partialMessageId: newUUID())
+  return none
+}
+
+func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
   if PreviewState.shared.active {
     await previewTurn(store, agent)
-    return
+    return none
   }
   let session = Session.shared
   if store.conversationId == none {
     do {
       let started = try await session.api().newConversation(agent: agent)
       store.setConversation(started.id)
-    } catch {
-      store.fail(startFailure(error))
-      return
-    }
+    } catch { return settleFailure(store, startFailure(error)) }
   }
   let request = TurnRequest(
     conversationId: store.conversationId,
@@ -130,8 +162,7 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
   var refreshed = false
   while true {
     guard let bearer = await session.authorization() else {
-      store.fail("unauthorized")
-      return
+      return settleFailure(store, FailureInfo(code: "unauthorized"))
     }
     do {
       let reply = try await streamTurn(
@@ -144,28 +175,25 @@ func runTurn(_ store: ChatStore, _ agent: String?) async {
         },
       )
       store.finish(messageId: newUUID(), text: reply.text)
-      return
+      return none
     } catch let failed as TurnFailure {
       // A 401 is answered once with a new bearer; any other failure is the turn's.
       if failed.status == 401 && !refreshed {
         refreshed = true
         if await session.refresh() { continue }
       }
-      if failed.code == "turn_cancelled" { store.dismiss() } else { store.fail(failed.code) }
-      return
-    } catch {
-      store.fail("network")
-      return
-    }
+      return settleFailure(store, failed.info)
+    } catch { return settleFailure(store, FailureInfo(code: "network")) }
   }
+  return none
 }
 
 /// Why a conversation could not be started: the API's refusal, or no connection.
-func startFailure(_ error: Error) -> String {
+func startFailure(_ error: Error) -> FailureInfo {
   if let status = error.httpStatus {
-    return failureCode(status: status, body: error.httpBody ?? "")
+    return failureInfo(status: status, body: error.httpBody ?? "")
   }
-  return "network"
+  return FailureInfo(code: "network")
 }
 
 /// Leaves an emoji on a message of `store`, or takes it back: on the screen at once, and on the account through the API when the thread is a

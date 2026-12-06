@@ -31,6 +31,9 @@ public struct ChatTail {
   public var text: String = ""
   /// Why a turn failed, in the reader's language.
   public var failure: String = ""
+  /// What goes under the headline: the code with its reference, or a limit's description.
+  public var failureDetail: String = ""
+  /// Empty when a retry is not offered (the server said it is pointless, or a limit stands in the way).
   public var retryLabel: String = ""
   public var dismissLabel: String = ""
   public var typingLabel: String = ""
@@ -553,8 +556,13 @@ struct ChatTailView: View {
       if tail.phase == "failed" {
         VStack(alignment: .leading, spacing: .sm) {
           Text(tail.failure).font(.sm).foregroundStyle(.errorText)
+          if !tail.failureDetail.isEmpty {
+            Text(tail.failureDetail).font(.sm).foregroundStyle(.muted)
+          }
           HStack(spacing: .sm) {
-            Button(tail.retryLabel).size(.sm).onPress { tail.onRetry() }
+            if !tail.retryLabel.isEmpty {
+              Button(tail.retryLabel).size(.sm).onPress { tail.onRetry() }
+            }
             Button(tail.dismissLabel)
             .size(.sm)
             .style(.subtle)

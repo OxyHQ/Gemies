@@ -61,6 +61,8 @@ public struct ChatStreamState: Equatable {
   public private(set) var finished: Bool = false
   /// The API's typed error code (`error.code`), when the turn failed.
   public private(set) var failure: String? = none
+  /// The whole error frame: its code, whether a retry is worth it, its reference and the rest (`Failure.bloom`).
+  public private(set) var failureInfo: FailureInfo? = none
   /// The tool calls that have started and not ended (their ids): the model's `delta.tool_calls` and a consulted gemie's `alia.agent_tool` (`phase: call`) open one, `alia.tool_result`
   /// and `alia.agent_tool` (`phase: result`) close it. While any is open a tool is working for the reply.
   public private(set) var openTools: [String] = []
@@ -98,8 +100,9 @@ public struct ChatStreamState: Equatable {
       return
     }
     guard let body = try? JSON.parse(event.data) else { return }
-    if let error = body["error"] {
-      failure = error["code"]?.string ?? error["message"]?.string ?? "error"
+    if let info = streamFailure(body) {
+      failure = info.code
+      failureInfo = info
       finished = true
       settle()
       return
