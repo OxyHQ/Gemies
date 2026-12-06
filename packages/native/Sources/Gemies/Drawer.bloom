@@ -359,6 +359,12 @@ struct DrawerPanel: View {
     go(Route.alia)
   }
 
+  /// "New gemie": Alia's chat opens with the first message that asks her to make one (`startNewGemie`).
+  func newGemie() {
+    go(Route.alia)
+    Task { await startNewGemie(prefs.locale) }
+  }
+
   func accountPress() {
     if session.signedIn {
       go(Route.settings(page: none))
@@ -417,6 +423,7 @@ struct DrawerPanel: View {
         onSearch: { menu.toggleSearch() },
         onCatalogue: { go(catalogueRoute()) },
         onNewChat: { newChat() },
+        onNewGemie: { newGemie() },
         onWeb: { web(GEMIES_WEB) },
       )
       .padding(.horizontal, .md)
@@ -642,6 +649,7 @@ struct DrawerActions: View {
   let onSearch: () -> Void
   let onCatalogue: () -> Void
   let onNewChat: () -> Void
+  let onNewGemie: () -> Void
   let onWeb: () -> Void
 
   var body: some View {
@@ -662,7 +670,8 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      DrawerCreateMenu(text: text, onNewChat: onNewChat, onWeb: onWeb).grow()
+      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onWeb: onWeb)
+      .grow()
     }
   }
 }

@@ -6,6 +6,7 @@ import ShellKit
 struct DrawerCreateMenu: View {
   let text: ShellText
   let onNewChat: () -> Void
+  let onNewGemie: () -> Void
   let onWeb: () -> Void
 
   var body: some View {
@@ -19,7 +20,7 @@ struct DrawerCreateMenu: View {
         .frame(width: .full),
     ) {
       Item(text.createChat).icon(.sparkling).subtitle(text.createChatHint).onPress { onNewChat() }
-      Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onWeb() }
+      Item(text.createGemie).icon(.user).subtitle(text.createGemieHint).onPress { onNewGemie() }
       Item(text.createGroup).icon(.group).subtitle(text.createGroupHint).onPress { onWeb() }
       Item(text.createTeam).icon(.folder).subtitle(text.createTeamHint).onPress { onWeb() }
     }
