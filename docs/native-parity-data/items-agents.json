@@ -17,8 +17,8 @@
         "packages/app/app/(app)/(own-toolbar)/agents.tsx"
       ],
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody",
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody",
         "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogSkeletonRows",
         "packages/native/Sources/Catalog/CatalogScreens.bloom#loadCatalogue"
       ],
@@ -31,127 +31,140 @@
       "status": "partial",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 3,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogRow"],
+      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogRow"],
       "size": "S",
       "wave": 2,
-      "note": "Tiene avatar, nombre, tagline y flecha; falta «by autor» (hay authorName en el modelo) y el botón Chat de la fila."
+      "note": "Avatar, nombre con «by autor», tagline y botón Chat (ListItem de Bloom). Falta pintar los personajes por partes (ag-avatar-parts)."
     },
     {
       "id": "agents.listing-chat-button",
       "item": "Botón Chat en cada fila del catálogo (abre el hilo sin pasar por la ficha)",
       "ref": "packages/app/src/features/agents/ui/agent-listing-row.tsx#AgentListingRow",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "size": "S",
       "wave": 2,
-      "note": "La fila solo abre la ficha; el hilo se alcanza con «Chat» dentro de la ficha. Con handle va a /@handle (gemieChatRoute)."
+      "note": "Chat en la fila abre /@handle (gemieChatRoute) sin pasar por la ficha; la fila abre la ficha.",
+      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogRow"]
     },
     {
       "id": "agents.catalogue-categories",
       "item": "Chips de categoría (Todos + las que haya) con su nombre traducido",
       "ref": "packages/app/src/features/agents/model/category.ts#agentCategoryLabel",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody",
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#categoriesOf"
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody",
+        "packages/native/Sources/Catalog/CatalogText.bloom#categoryLabel"
       ],
       "size": "S",
       "wave": 3,
-      "note": "Filtra por categoría, pero muestra la palabra inglesa guardada (Developer…); falta la traducción agents.categoryName.* del original."
+      "note": "Chips con las seis clases traducidas (agents.categoryName.*); una clase desconocida se muestra tal cual."
     },
     {
       "id": "agents.catalogue-search",
       "item": "Búsqueda del catálogo (nombre, handle, tagline, descripción, categoría, tags)",
       "ref": "packages/app/src/features/agents/model/identity.ts#agentIdentityMatches",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueScreen",
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
         "packages/native/Sources/CatalogKit/CatalogModel.bloom#filterAgents"
       ],
       "size": "S",
       "wave": 3,
-      "note": "La cápsula de búsqueda de la barra filtra por nombre, handle y tagline; el original busca también en descripción, categoría y tags."
+      "note": "Busca en nombre, handle, tagline, descripción, categoría y tags, como el original (prueba en CatalogTests)."
     },
     {
       "id": "agents.catalogue-overview",
       "item": "Vista general del catálogo: Destacados y una muestra por categoría con «Ver todo»",
       "ref": "packages/app/src/features/agents/model/catalogue-items.ts#catalogueItems",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 3,
       "size": "M",
       "wave": 2,
-      "note": "El nativo es una lista plana con chips. Falta isFeatured/«Featured» (el modelo ya lo lee) y las secciones por categoría de hasta 4."
+      "note": "Destacados (hasta 6) y una muestra de hasta 4 por clase, la mayor primero, con «Ver todo»; con búsqueda o clase, un solo bloque (probado en CatalogTests).",
+      "native": [
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#catalogueSections",
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBlock"
+      ]
     },
     {
       "id": "agents.catalogue-columns",
       "item": "Filas a dos columnas donde hay sitio (breakpoint sm)",
       "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Columna única de 640 dp también en escritorio; el original usa dos columnas desde el breakpoint sm."
+      "note": "Grid de Bloom (columns 2, minCellWidth 320): dos columnas donde caben. No visto en pantalla.",
+      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBlock"]
     },
     {
       "id": "agents.catalogue-refresh",
       "item": "Tirar para recargar el catálogo",
       "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 1,
       "size": "S",
       "wave": 4,
-      "note": "Solo hay «Reintentar» tras un error. El lenguaje tiene .refreshable(); no probado en el backend Kotlin."
+      "note": ".refreshable del lenguaje (con prueba dorada en Kotlin en Bloom); no ejecutado en dispositivo.",
+      "native": [
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#reloadCatalogue"
+      ]
     },
     {
       "id": "agents.catalogue-empty",
       "item": "Estado vacío del catálogo con «Crear tu primer gemie» (o «prueba otra búsqueda»)",
       "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 2,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody"],
+      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody"],
       "size": "S",
       "wave": 3,
-      "note": "Hay EmptyState (vacío/fallo) pero sin acción de crear ni el texto «prueba otra búsqueda» al filtrar sin resultados."
+      "note": "«No se encontraron Gemies» con «Crear Gemie», o «prueba otra búsqueda» al filtrar."
     },
     {
       "id": "agents.new-gemie",
       "item": "Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide",
       "ref": "packages/app/src/features/agents/runtime/use-new-agent-conversation.ts#useNewAgentConversation",
-      "status": "stub",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "covers": ["packages/app/src/features/agents/ui/GemieCatalogueAction.bloom"],
-      "native": ["packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogueScreen.bloom#startNewGemie",
+        "packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"
+      ],
       "size": "S",
       "wave": 1,
-      "note": "El «+» del cajón muestra «Nuevo gemie» pero solo abre gemies.ai. El original abre un chat con Alia (agents.createViaChat); sin sesión pide iniciar."
+      "note": "El «+» del cajón y el «Crear» del catálogo abren el chat de Alia con el primer mensaje (agents.createViaChat); sin sesión piden iniciar. No probado con cuenta real."
     },
     {
       "id": "agents.tab-catalogue-button",
@@ -171,36 +184,35 @@
       "id": "agents.gemies-tab",
       "item": "Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "native": [
         "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesContent",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadDefaultGemie"
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesContent"
       ],
       "size": "S",
       "wave": 2,
-      "note": "Con gemie propio abre su chat. Sin sesión o sin gemies propios dibuja el inicio de Alia (AliaScreen), no el catálogo del original."
+      "note": "Con gemie propio abre su chat; sin sesión o sin gemies propios, el catálogo, como el original."
     },
     {
       "id": "agents.gemies-tab-states",
       "item": "Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
-      "status": "partial",
+      "status": "done",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadDefaultGemie"
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesTabSkeleton",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies"
       ],
       "size": "S",
       "wave": 3,
-      "note": "loadMyGemies ignora el error (catch vacío) y no hay EmptyState de «no se pudo cargar»; loadDefaultGemie solo marca el chat como fallido."
+      "note": "Esqueleto mientras carga «mis gemies» y «no se pudo cargar» con Reintentar (mineState en CatalogStore, probado)."
     },
     {
       "id": "agents.default-gemie-rule",
@@ -548,7 +560,7 @@
         "Interruptor pausar/reanudar del dueño",
         "Cuadrícula de secciones a varias columnas"
       ],
-      "note": "Columna de 560 dp con cabecera tipo perfil, acciones y tarjeta de información. Faltan actividad, capacidades, tags, valoraciones y estado."
+      "note": "Hecho: hilos, información (con contrataciones), capacidades, tags e interruptor del dueño. Faltan la cuadrícula de actividad (ag-heatmap), las reseñas y la valoración (ag-rating): el backend Kotlin de Bloom no tiene Rating ni ActivityHeatmap."
     },
     {
       "id": "agents.detail-load-states",
@@ -591,7 +603,7 @@
       "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"],
       "size": "S",
       "wave": 3,
-      "note": "Solo «Uses» cuando es mayor que 0. ApiAgent no lee rating, reviewCount ni hireCount; Rating existe como nodo del lenguaje."
+      "note": "Contrataciones y usos como filas de la ficha. La valoración con estrellas necesita Rating, que Kotlin no dibuja (ag-rating)."
     },
     {
       "id": "agents.detail-about",
@@ -612,20 +624,24 @@
       "id": "agents.detail-capabilities",
       "item": "Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips",
       "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#grantedFamilyLabels",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
       "impact": 2,
       "size": "S",
       "wave": 3,
-      "note": "ApiAgent no lee capabilityGrants; hay que traducir las familias (CAPABILITY_FAMILIES) y omitir los mcp:<id>."
+      "note": "Las siete familias concedidas como chips con su nombre traducido; los permisos mcp:<id> no se muestran (probado).",
+      "native": [
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#grantedFamilies",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailChips"
+      ]
     },
     {
       "id": "agents.detail-tags",
       "item": "Tags del gemie como chips",
       "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
-      "status": "missing",
+      "status": "done",
       "blocker": "none",
       "noSession": true,
       "verified": "code",
@@ -633,7 +649,8 @@
       "covers": ["packages/app/src/features/agents/ui/detail/agent-detail-section.tsx"],
       "size": "S",
       "wave": 4,
-      "note": "ApiAgent ya decodifica tags (y la búsqueda del original los usa), pero la ficha nativa no los dibuja."
+      "note": "Tags como chips que envuelven (HStack.wrap).",
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#DetailChips"]
     },
     {
       "id": "agents.detail-activity-grid",
@@ -699,15 +716,19 @@
       "id": "agents.detail-status-toggle",
       "item": "Interruptor del dueño: aceptando contrataciones / en pausa",
       "ref": "packages/app/src/features/agents/runtime/use-agent-thread-actions.ts#useSetAgentStatus",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "done",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "covers": ["packages/app/src/features/agents/runtime/use-agent-detail-actions.ts"],
       "size": "S",
       "wave": 3,
-      "note": "PATCH /agents/:id/status {active|idle}. En el cajón del original también hay «Pausar/Reanudar» por fila."
+      "note": "Interruptor del dueño: PATCH /agents/:id/status y se vuelve a leer el gemie para que todas las listas coincidan. El «Pausar/Reanudar» por fila del cajón sigue siendo del cajón.",
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#isAccepting"
+      ]
     },
     {
       "id": "agents.detail-chat",

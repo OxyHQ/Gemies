@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **122 hechos** (23 %), 116 parciales, 34 stubs, **241 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
+536 ítems verificados en 6 áreas: **146 hechos** (27 %), 110 parciales, 29 stubs, **228 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 23 | 23 | 5 | 58 | 2 | 21 % |
+| Gemies (agentes) | 111 | 36 | 18 | 4 | 51 | 2 | 32 % |
 | Chat y conversación | 141 | 37 | 27 | 6 | 66 | 5 | 26 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 19 | 1 | 42 | 12 | 12 % |
-| Rutas (una por pantalla del original) | 43 | 4 | 19 | 7 | 11 | 2 | 9 % |
-| Ajustes, facturación y notificaciones | 106 | 38 | 16 | 11 | 39 | 2 | 36 % |
+| Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
+| Ajustes, facturación y notificaciones | 106 | 48 | 16 | 7 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **122** | **116** | **34** | **241** | **23** | **23 %** |
+| **Total** | **536** | **146** | **110** | **29** | **228** | **23** | **27 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -79,12 +79,12 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 7 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
 | 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | falta | L | 1 | native:fcm |
 | 9 | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) (`platform.realtime-socket`) | falta | XL | 1 | bloom:platform-websocket |
-| 10 | Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo (`agents.gemies-tab`) | parcial | S | 1 | ninguno |
-| 11 | Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide (`agents.new-gemie`) | stub | S | 1 | ninguno |
-| 12 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | stub | S | 1 | ninguno |
-| 13 | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… (`chat.failure-messages`) | parcial | S | 1 | ninguno |
-| 14 | Parar la respuesta: botón cuadrado en el compositor (`chat.stop-turn`) | parcial | S | 1 | session |
-| 15 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
+| 10 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | stub | S | 1 | ninguno |
+| 11 | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… (`chat.failure-messages`) | parcial | S | 1 | ninguno |
+| 12 | Parar la respuesta: botón cuadrado en el compositor (`chat.stop-turn`) | parcial | S | 1 | session |
+| 13 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
+| 14 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
+| 15 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
 
 ## Qué se enumeró (automático)
 
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 99 ficheros `.bloom`, 12999 líneas; 12 ficheros de prueba (120 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 102 ficheros `.bloom`, 14298 líneas; 12 ficheros de prueba (139 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 517, es 517 claves. Claves del nativo que no existen en el original: 309.
+- Catálogos de cadenas: original en 2324, es 2324; nativo en 598, es 598 claves. Claves del nativo que no existen en el original: 369.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -131,20 +131,20 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | Activity | 2 | 340 |
 | ActivityKit | 2 | 279 |
 | Alia | 2 | 189 |
-| Api | 6 | 1109 |
+| Api | 6 | 1186 |
 | Assistant | 2 | 820 |
 | AssistantKit | 2 | 263 |
-| Billing | 2 | 322 |
-| BillingKit | 2 | 109 |
-| Catalog | 4 | 997 |
-| CatalogKit | 4 | 181 |
+| Billing | 4 | 876 |
+| BillingKit | 2 | 337 |
+| Catalog | 5 | 1304 |
+| CatalogKit | 4 | 286 |
 | Chat | 11 | 2573 |
 | ChatKit | 13 | 745 |
 | ChatRows | 1 | 96 |
 | Connectors | 2 | 524 |
 | ConnectorsKit | 2 | 136 |
 | ExchangeKit | 1 | 61 |
-| Gemies | 7 | 1114 |
+| Gemies | 7 | 1142 |
 | PreviewSession | 5 | 661 |
 | Session | 3 | 413 |
 | Settings | 6 | 549 |
@@ -158,14 +158,14 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 | Ruta original | Fichero | Estado | Ruta nueva | Sin sesión | Verificado | Nota |
 |---|---|---|---|---|---|---|
-| `/gemies` | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | /gemies (Route.gemies) | sí | crawl | Sin sesión el original muestra el chat con su compositor (esqueleto) y el nativo la portada con «Get started». Con sesión, solo comprobado con la vista previa. |
+| `/gemies` | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | /gemies (Route.gemies) | sí | crawl | Sin sesión o sin gemies propios la pestaña dibuja el catálogo, como el código del original (el rastreo vio el esqueleto del chat mientras la sesión se resuelve). |
 | `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:63` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
 | `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | (no existe) | no | crawl | En el nativo da «página no encontrada». Es la pantalla de crear/editar gemie. |
 | `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:74` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. |
 | `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
 | `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | falta | (no existe) | no | crawl | Mismo editor que /:username/edit. |
-| `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | parcial | /agents (Route.agents) | sí | crawl | Beta lista los gemies reales con chips. Faltan resumen, «Chat» por fila y «Create». En localhost:4317 la API no admite el origen. |
+| `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
 | `/c/:id` | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx:91` | parcial | /c/:id (Route.c) | no | crawl | Sin sesión: «Inicia sesión para leer tus conversaciones». Con sesión lee GET /conversations/:id; sin probar con cuenta real. |
 | `/:username/details` | `app/app/(app)/[username]/details.tsx:14` | parcial | /@:handle/details (Route.gemieDetail) | sí | crawl | Beta: chat, llamar, fijar, información, handle. Faltan hilos, reseñas y cuadrícula de actividad. |
 | `/agents/computer/:id` | `app/app/(app)/agents/computer/[id].tsx:13` | falta | (no existe) | no | crawl | Sin pantalla; necesita WebView y terminal. |
@@ -191,7 +191,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/security` | `app/app/(app)/settings/security.tsx:2` | stub | /settings/security | no | crawl | Aviso «aún no nativa». |
 | `/settings/skills` | `app/app/(app)/settings/skills.tsx:2` | parcial | /settings/skills | sí | crawl | Beta lista el catálogo; faltan crear y editar. |
 | `/settings/storage` | `app/app/(app)/settings/storage.tsx:2` | stub | /settings/storage | no | crawl | Aviso «aún no nativa». |
-| `/settings/usage` | `app/app/(app)/settings/usage.tsx:2` | parcial | /settings/usage | sí | crawl | Beta muestra planes reales; falta pago, créditos y gestionar suscripción. |
+| `/settings/usage` | `app/app/(app)/settings/usage.tsx:2` | parcial | /settings/usage | sí | crawl | Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere). |
 | `/settings/writing-style` | `app/app/(app)/settings/writing-style.tsx:2` | stub | /settings/writing-style | no | crawl | Aviso «aún no nativa» (462 líneas en el original). |
 | `/skills/:id` | `app/app/(app)/skills/[id].tsx:61` | parcial | /skills/:id (Route.skills) | sí | crawl | Beta la dibuja; instalar/editar/borrar necesitan sesión y no están probados. |
 | `/skills/create` | `app/app/(app)/skills/create.tsx:21` | falta | (no existe) | no | crawl | El nativo la toma como id «create» y dice «skill no encontrada». |
@@ -199,7 +199,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/skills/import` | `app/app/(app)/skills/import.tsx:17` | parcial | /skills/import | sí | crawl | Formulario nativo; la importación real no se ha probado. |
 | `/download` | `app/app/(biglayout)/download.tsx:31` | n/a | (no existe) | no | crawl | Decisión del dueño: «Get the app» y /download son solo de la web. La web de Bloom aún no la lleva (DrawerChrome.web.bloom la menciona). |
 | `/shared/:token` | `app/app/(biglayout)/shared/[token].tsx:20` | hecho | /shared/:token (Route.shared) | sí | crawl | Distingue «ya no existe» de fallo de red; sin un enlace real no se vio una conversación. |
-| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:57` | parcial | /subscribe (Route.subscribe) | sí | crawl | Igual que /settings/usage: planes reales sí; pago y moneda (USD/EUR/FAIR) no. |
+| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:57` | parcial | /subscribe (Route.subscribe) | sí | crawl | Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha. |
 | `*` | `app/app/+not-found.tsx:8` | hecho | (Route desconocida) | sí | crawl | Beta: «Page not found» con «Go to the start». |
 
 ## Matriz por área
@@ -208,23 +208,23 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 23 hechos, 23 parciales, 5 stubs, 58 faltan, 2 n/a.
+111 ítems: 36 hechos, 18 parciales, 4 stubs, 51 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
 | `agents.catalogue-screen` | Catálogo público de gemies (/agents): carga GET /agents, esqueleto, error con reintento, vacío | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | hecho |  | ninguno | sí | web | Abierto en beta.gemies.ai: lista real, chips y búsqueda. En localhost falla por CORS contra api.gemies.ai (no es un fallo de la app). |
-| `agents.listing-row` | Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat | `app/src/features/agents/ui/agent-listing-row.tsx:19` | parcial | S | ninguno | sí | web | Tiene avatar, nombre, tagline y flecha; falta «by autor» (hay authorName en el modelo) y el botón Chat de la fila. |
-| `agents.listing-chat-button` | Botón Chat en cada fila del catálogo (abre el hilo sin pasar por la ficha) | `app/src/features/agents/ui/agent-listing-row.tsx:19` | falta | S | ninguno | sí | code | La fila solo abre la ficha; el hilo se alcanza con «Chat» dentro de la ficha. Con handle va a /@handle (gemieChatRoute). |
-| `agents.catalogue-categories` | Chips de categoría (Todos + las que haya) con su nombre traducido | `app/src/features/agents/model/category.ts:21` | parcial | S | ninguno | sí | web | Filtra por categoría, pero muestra la palabra inglesa guardada (Developer…); falta la traducción agents.categoryName.* del original. |
-| `agents.catalogue-search` | Búsqueda del catálogo (nombre, handle, tagline, descripción, categoría, tags) | `app/src/features/agents/model/identity.ts:30` | parcial | S | ninguno | sí | web | La cápsula de búsqueda de la barra filtra por nombre, handle y tagline; el original busca también en descripción, categoría y tags. |
-| `agents.catalogue-overview` | Vista general del catálogo: Destacados y una muestra por categoría con «Ver todo» | `app/src/features/agents/model/catalogue-items.ts:48` | falta | M | ninguno | sí | code | El nativo es una lista plana con chips. Falta isFeatured/«Featured» (el modelo ya lo lee) y las secciones por categoría de hasta 4. |
-| `agents.catalogue-columns` | Filas a dos columnas donde hay sitio (breakpoint sm) | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | falta | S | ninguno | sí | code | Columna única de 640 dp también en escritorio; el original usa dos columnas desde el breakpoint sm. |
-| `agents.catalogue-refresh` | Tirar para recargar el catálogo | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | falta | S | ninguno | sí | code | Solo hay «Reintentar» tras un error. El lenguaje tiene .refreshable(); no probado en el backend Kotlin. |
-| `agents.catalogue-empty` | Estado vacío del catálogo con «Crear tu primer gemie» (o «prueba otra búsqueda») | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | parcial | S | ninguno | sí | code | Hay EmptyState (vacío/fallo) pero sin acción de crear ni el texto «prueba otra búsqueda» al filtrar sin resultados. |
-| `agents.new-gemie` | Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide | `app/src/features/agents/runtime/use-new-agent-conversation.ts:12` | stub | S | ninguno | no | preview | El «+» del cajón muestra «Nuevo gemie» pero solo abre gemies.ai. El original abre un chat con Alia (agents.createViaChat); sin sesión pide iniciar. |
+| `agents.listing-row` | Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat | `app/src/features/agents/ui/agent-listing-row.tsx:19` | parcial | S | ninguno | sí | code | Avatar, nombre con «by autor», tagline y botón Chat (ListItem de Bloom). Falta pintar los personajes por partes (ag-avatar-parts). |
+| `agents.listing-chat-button` | Botón Chat en cada fila del catálogo (abre el hilo sin pasar por la ficha) | `app/src/features/agents/ui/agent-listing-row.tsx:19` | hecho | S | ninguno | sí | code | Chat en la fila abre /@handle (gemieChatRoute) sin pasar por la ficha; la fila abre la ficha. |
+| `agents.catalogue-categories` | Chips de categoría (Todos + las que haya) con su nombre traducido | `app/src/features/agents/model/category.ts:21` | hecho | S | ninguno | sí | code | Chips con las seis clases traducidas (agents.categoryName.*); una clase desconocida se muestra tal cual. |
+| `agents.catalogue-search` | Búsqueda del catálogo (nombre, handle, tagline, descripción, categoría, tags) | `app/src/features/agents/model/identity.ts:30` | hecho | S | ninguno | sí | code | Busca en nombre, handle, tagline, descripción, categoría y tags, como el original (prueba en CatalogTests). |
+| `agents.catalogue-overview` | Vista general del catálogo: Destacados y una muestra por categoría con «Ver todo» | `app/src/features/agents/model/catalogue-items.ts:48` | hecho | M | ninguno | sí | code | Destacados (hasta 6) y una muestra de hasta 4 por clase, la mayor primero, con «Ver todo»; con búsqueda o clase, un solo bloque (probado en CatalogTests). |
+| `agents.catalogue-columns` | Filas a dos columnas donde hay sitio (breakpoint sm) | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | hecho | S | ninguno | sí | code | Grid de Bloom (columns 2, minCellWidth 320): dos columnas donde caben. No visto en pantalla. |
+| `agents.catalogue-refresh` | Tirar para recargar el catálogo | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | hecho | S | ninguno | sí | code | .refreshable del lenguaje (con prueba dorada en Kotlin en Bloom); no ejecutado en dispositivo. |
+| `agents.catalogue-empty` | Estado vacío del catálogo con «Crear tu primer gemie» (o «prueba otra búsqueda») | `app/src/features/agents/ui/agent-catalogue-screen.tsx:28` | hecho | S | ninguno | sí | code | «No se encontraron Gemies» con «Crear Gemie», o «prueba otra búsqueda» al filtrar. |
+| `agents.new-gemie` | Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide | `app/src/features/agents/runtime/use-new-agent-conversation.ts:12` | hecho | S | ninguno | no | code | El «+» del cajón y el «Crear» del catálogo abren el chat de Alia con el primer mensaje (agents.createViaChat); sin sesión piden iniciar. No probado con cuenta real. |
 | `agents.tab-catalogue-button` | Botón «explorar catálogo» en la barra de la pestaña Gemies | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | falta | S | ninguno | no | preview | En el nativo el catálogo se abre con el botón de tienda del cajón; la barra de la pestaña del gemie no tiene la acción GemieCatalogueAction. |
-| `agents.gemies-tab` | Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | S | ninguno | no | preview | Con gemie propio abre su chat. Sin sesión o sin gemies propios dibuja el inicio de Alia (AliaScreen), no el catálogo del original. |
-| `agents.gemies-tab-states` | Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | S | ninguno | no | code | loadMyGemies ignora el error (catch vacío) y no hay EmptyState de «no se pudo cargar»; loadDefaultGemie solo marca el chat como fallido. |
+| `agents.gemies-tab` | Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | hecho | S | ninguno | no | code | Con gemie propio abre su chat; sin sesión o sin gemies propios, el catálogo, como el original. |
+| `agents.gemies-tab-states` | Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | hecho | S | ninguno | no | code | Esqueleto mientras carga «mis gemies» y «no se pudo cargar» con Reintentar (mineState en CatalogStore, probado). |
 | `agents.default-gemie-rule` | Regla del gemie predeterminado: el elegido si sigue siendo suyo, si no el primero que creó | `app/src/features/agents/model/default-gemie.ts:5` | hecho |  | ninguno | no | code | Misma regla (createdAt, luego id); probada en Tests/CatalogTests. Leído el código; con cuenta real no se ha ejecutado. |
 | `agents.default-gemie-choice` | Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos) | `app/src/features/agents/runtime/use-default-gemie.ts:17` | parcial | M | session | no | preview | Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original usa Oxy appData y el menú de la fila. |
 | `agents.my-gemies-load` | Lista de «mis gemies» (GET /agents/me, orden por último uso) al arrancar y al cambiar la sesión | `app/src/features/agents/runtime/use-my-agents.ts:29` | hecho |  | ninguno | no | preview | Con la vista previa aparecen en el cajón; con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states). |
@@ -246,18 +246,18 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.thread-starters` | Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features | `sdk/src/runtime/agents.ts:145` | falta | M | ninguno | no | code | ApiAgent no lee starters ni features (GET /agents/:id/features); el chat de un gemie nuevo sale vacío y el «+» ofrece todo. |
 | `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | `app/app/(app)/(own-toolbar)/[username]/index.tsx:40` | parcial | S | ninguno | sí | web | Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona). |
 | `agents.person-profile` | Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio) | `app/src/features/profile/ui/user-profile.tsx:19` | falta | M | session | sí | code | Usa la cuenta pública de Oxy (useUserByUsername) y AiProfileCard de Bloom. El nativo no tiene cliente del directorio de Oxy. |
-| `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | parcial | L | ninguno | no | preview | Columna de 560 dp con cabecera tipo perfil, acciones y tarjeta de información. Faltan actividad, capacidades, tags, valoraciones y estado. |
+| `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | parcial | L | ninguno | no | preview | Hecho: hilos, información (con contrataciones), capacidades, tags e interruptor del dueño. Faltan la cuadrícula de actividad (ag-heatmap), las reseñas y la valoración (ag-rating): el backend Kotlin de Bloom no tiene Rating ni ActivityHeatmap. |
 | `agents.detail-load-states` | Ficha: esqueleto al cargar, «no está aquí» con volver, error con reintento | `app/src/features/agents/ui/detail/agent-details-page.tsx:17` | hecho |  | ninguno | sí | web | Cold start en /@handle/details lee las listas y solo entonces dice «no está aquí»; 404 distinto de fallo de red (reintentar). |
 | `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | ninguno | sí | web | Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner». Falta el punto/insignia de estado (activo, en pausa) y la valoración. |
-| `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | ninguno | sí | preview | Solo «Uses» cuando es mayor que 0. ApiAgent no lee rating, reviewCount ni hireCount; Rating existe como nodo del lenguaje. |
+| `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | `app/src/features/agents/ui/detail/agent-identity-summary.tsx:24` | parcial | S | ninguno | sí | preview | Contrataciones y usos como filas de la ficha. La valoración con estrellas necesita Rating, que Kotlin no dibuja (ag-rating). |
 | `agents.detail-about` | Sección «Acerca de» con la descripción | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | hecho |  | ninguno | sí | web | Fila «About» en la tarjeta de información; no repite el tagline si la descripción ya lo dice. |
-| `agents.detail-capabilities` | Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips | `app/src/features/agents/ui/detail/agent-detail.tsx:30` | falta | S | ninguno | sí | code | ApiAgent no lee capabilityGrants; hay que traducir las familias (CAPABILITY_FAMILIES) y omitir los mcp:<id>. |
-| `agents.detail-tags` | Tags del gemie como chips | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | falta | S | ninguno | sí | code | ApiAgent ya decodifica tags (y la búsqueda del original los usa), pero la ficha nativa no los dibuja. |
+| `agents.detail-capabilities` | Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips | `app/src/features/agents/ui/detail/agent-detail.tsx:30` | hecho | S | ninguno | sí | code | Las siete familias concedidas como chips con su nombre traducido; los permisos mcp:<id> no se muestran (probado). |
+| `agents.detail-tags` | Tags del gemie como chips | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | hecho | S | ninguno | sí | code | Tags como chips que envuelven (HStack.wrap). |
 | `agents.detail-activity-grid` | Cuadrícula de actividad (interacciones por día, las semanas que caben) | `app/src/features/agents/ui/detail/activity-grid.tsx:46` | falta | M | bloom:ag-heatmap | no | code | GET /agents/:id/activity-grid. ActivityHeatmap es un nodo del lenguaje (docs); no consta que el backend Kotlin lo dibuje. Pulsar un día da un aviso. |
 | `agents.detail-threads-list` | Lista de los hilos de la persona con ese gemie (título, abierto/cerrado, hace cuánto) | `app/src/features/agents/ui/detail/agent-threads-list.tsx:19` | hecho |  | ninguno | no | preview | GET /agents/:id/threads; pulsar abre la conversación (/c/<id>). Muestra todos, el original corta a 8. |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | falta | S | bloom:ag-rating | sí | code | GET /agents/:id/reviews. El estado vacío «aún no hay reseñas» también falta. |
 | `agents.detail-reviews-write` | Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | falta | M | bloom:ag-rating, session | no | code | POST/DELETE /agents/:id/reviews con confirmación al borrar. RatingInput existe como nodo del lenguaje; sin probar en Kotlin. |
-| `agents.detail-status-toggle` | Interruptor del dueño: aceptando contrataciones / en pausa | `app/src/features/agents/runtime/use-agent-thread-actions.ts:16` | falta | S | session | no | code | PATCH /agents/:id/status {active\|idle}. En el cajón del original también hay «Pausar/Reanudar» por fila. |
+| `agents.detail-status-toggle` | Interruptor del dueño: aceptando contrataciones / en pausa | `app/src/features/agents/runtime/use-agent-thread-actions.ts:16` | hecho | S | ninguno | no | code | Interruptor del dueño: PATCH /agents/:id/status y se vuelve a leer el gemie para que todas las listas coincidan. El «Pausar/Reanudar» por fila del cajón sigue siendo del cajón. |
 | `agents.detail-chat` | Botón Chat de la ficha: abre el hilo del gemie (solo si es público o del dueño) | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | hecho |  | ninguno | sí | preview | Botón redondo «Chat» → gemieChatRoute. Se ofrece siempre; el original lo oculta si el gemie es privado y no es del dueño (acaba en «no está aquí»). |
 | `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | `sdk/src/components/GemieVoiceButton.tsx:8` | stub | L | bloom:ag-call | no | preview | El botón existe en la ficha y en la barra del chat pero abre un aviso (alert). La llamada es del inventario de voz; aquí solo el punto de entrada. |
 | `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | `app/src/features/agents/runtime/share-agent.ts:36` | falta | S | ninguno | no | code | Sin hoja de compartir en Bloom: el menú de conversación ya copia el enlace al portapapeles; igual aquí. Un gemie sin handle no tiene página que compartir. |
@@ -565,7 +565,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 38 hechos, 16 parciales, 11 stubs, 39 faltan, 2 n/a.
+106 ítems: 48 hechos, 16 parciales, 7 stubs, 33 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -575,37 +575,37 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.link-redirect` | Rutas /settings y /settings/<página> abren Ajustes en esa página (SettingsLink, enlaces guardados) | `app/src/features/settings/ui/settings-link.tsx:5` | hecho | S | ninguno | sí | web | enum Route .settings(page:) con el mismo camino. Abiertas en web las 15. No hay deep link a una ficha con parámetros de consulta. |
 | `settings.page-loading-skeleton` | Esqueleto de filas mientras carga cada página (nunca un spinner) | `app/src/features/settings/ui/settings-dialog.tsx:16` | hecho | S | ninguno | no | code | Memoria, notificaciones, dispositivos y planes tienen esqueleto propio; Connectors y Skills el suyo. |
 | `settings.signed-out-state` | Página de cuenta sin sesión: pide iniciar sesión en vez de datos | `app/src/features/settings/ui/memory-section.tsx:19` | hecho | S | ninguno | sí | web | Original llama a signIn() solo al abrir; nativo muestra el aviso con botón «Sign in with Oxy». Visto en web con /settings/memory sin sesión. |
-| `settings.general` | Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión | `app/src/features/settings/ui/general-section.tsx:20` | parcial | M | ninguno | sí | preview | Idioma (solo en/es), apariencia, color y hápticos van; falta la tarjeta del plan y los límites. Cerrar sesión está en la sección Cuenta, sin confirmar. |
-| `settings.general-plan-card` | Tarjeta del plan actual con precio, créditos al mes y botón de mejorar | `app/src/features/settings/ui/general-section.tsx:7` | falta | S | ninguno | no | preview | General nativa no la dibuja; el plan está en Facturación. BillingStore ya tiene suscripción y créditos, solo falta la vista. |
-| `settings.general-limits-row` | Fila «Límites»: créditos que quedan y botón «Gestionar» que abre Uso | `app/src/features/settings/ui/general-section.tsx:67` | falta | S | ninguno | no | preview | Sin fila de límites en General nativa. Depende de la tarjeta del plan (se pinta bajo ella). |
+| `settings.general` | Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión | `app/src/features/settings/ui/general-section.tsx:20` | parcial | M | ninguno | sí | preview | Plan, límites, apariencia, color y hápticos van. Falta el idioma de la cuenta de Oxy (solo en/es), el color guardado en la cuenta y cerrar sesión con confirmación (sesión). |
+| `settings.general-plan-card` | Tarjeta del plan actual con precio, créditos al mes y botón de mejorar | `app/src/features/settings/ui/general-section.tsx:7` | hecho | S | ninguno | no | code | Nombre con precio por mes o año, créditos al mes y «Mejorar a Pro». Sin la ilustración de SettingsPlanCard: el lenguaje no tiene ese nodo (hueco settings-plan-card). |
+| `settings.general-limits-row` | Fila «Límites»: créditos que quedan y botón «Gestionar» que abre Uso | `app/src/features/settings/ui/general-section.tsx:67` | hecho | S | ninguno | no | code | Fila «Límites» con los créditos que quedan y «Gestionar límites» que abre Facturación. |
 | `settings.general-language` | Idioma de la app: selector de la cuenta de Oxy (LanguageSelector) con la lista completa | `app/src/features/settings/ui/general-section.tsx:10` | parcial | M | session | sí | web | Nativo: selector local Sistema/English/Español guardado en el dispositivo; el original usa el idioma de la cuenta de Oxy y la hoja de idiomas. Catálogos solo en/es. |
 | `settings.general-appearance` | Apariencia: sistema, claro u oscuro | `app/src/features/settings/ui/general-section.tsx:18` | hecho | S | ninguno | sí | web | Persistido en KeyValueStore; en Android se verificó con reinicio en emulador (hito 1). El color de fondo se midió contra RN en claro y oscuro. |
 | `settings.general-accent` | Color de acento: presets de Bloom y el color de la cuenta de Oxy (se guarda en la cuenta) | `app/src/features/settings/ui/general-section.tsx:11` | parcial | M | session | sí | web | Diez presets como en el original, pero solo locales; no se guarda en la cuenta ni se toma el color de la cuenta que llevan las demás apps de Oxy. |
 | `settings.general-haptics` | Interruptor de vibración al pulsar | `app/src/features/settings/ui/general-section.tsx:5` | hecho | S | ninguno | sí | code | Toggle + .haptics(prefs.haptics) en la raíz de la app (hueco 26 cerrado). El efecto de apagarlo no es observable por adb; no verificado en dispositivo. |
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | ninguno | no | preview | Fila «Sign Out» en la sección Cuenta de General, sin diálogo de confirmación destructivo. Con la vista previa solo apaga el interruptor. |
-| `settings.usage` | Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos | `app/src/features/settings/ui/billing-section.tsx:28` | parcial | L | ninguno | no | preview | /settings/usage abre la pantalla de planes (SubscribeScreen) con «Your plan» (nombre, renovación, créditos). No hay desglose, cancelar, bolsas ni movimientos. |
-| `settings.billing-plan-card` | Tarjeta del plan: nombre, precio, descripción, renovación o fin, «Cambiar plan»; plan gratis y plan de Oxy One | `app/src/features/settings/ui/billing-section.tsx:108` | parcial | S | ninguno | no | preview | Nativo: nombre, «Renews/Ends on» y créditos. Falta el precio, el caso gratuito con créditos diarios, el plan de Oxy One y los botones. |
-| `settings.billing-credits-breakdown` | Créditos: gratuitos x/límite, de pago y recarga diaria | `app/src/features/settings/ui/billing-section.tsx:105` | parcial | S | ninguno | no | preview | Solo el total («Credits: 3120»). ApiCredits nativo no lee freeLimit, paidCredits, dailyRefresh ni productAllowance. |
-| `settings.billing-oxy-one-allowance` | Bolsa de créditos de Oxy One / producto Oxy con «Gestionar» en accounts.oxy.so | `app/src/features/settings/ui/billing-section.tsx:140` | falta | S | ninguno | no | code | Nativo no lee productAllowance. Ver docs/oxy-one-allowance-display.md del original. |
-| `settings.billing-cancel-subscription` | Cancelar suscripción desde la app (se mantiene hasta fin de periodo) | `app/src/features/settings/ui/billing-section.tsx:84` | stub | S | ninguno | no | code | Solo existe «Manage on gemies.ai» (abre el navegador). El original llama a la API y avisa con toast. |
+| `settings.usage` | Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos | `app/src/features/settings/ui/billing-section.tsx:28` | parcial | L | ninguno | no | code | Plan, bolsa de Oxy, créditos, cancelar y movimientos. Falta lo que el original solo vende en la web (paquetes de créditos, portal de pago) y el sondeo tras volver del pago. |
+| `settings.billing-plan-card` | Tarjeta del plan: nombre, precio, descripción, renovación o fin, «Cambiar plan»; plan gratis y plan de Oxy One | `app/src/features/settings/ui/billing-section.tsx:108` | hecho | S | ninguno | no | code | Plan de pago con precio y renovación o fin, «Cambiar plan» (no en planes de cortesía), plan gratis con recarga diaria y plan de Oxy. |
+| `settings.billing-credits-breakdown` | Créditos: gratuitos x/límite, de pago y recarga diaria | `app/src/features/settings/ui/billing-section.tsx:105` | hecho | S | ninguno | no | code | Gratuitos x / límite, de pago (si hay) y recarga diaria (si hay). |
+| `settings.billing-oxy-one-allowance` | Bolsa de créditos de Oxy One / producto Oxy con «Gestionar» en accounts.oxy.so | `app/src/features/settings/ui/billing-section.tsx:140` | hecho | S | ninguno | no | code | Bolsa vigente (Oxy One o plan de producto) con quedan/incluidos y «Gestionar» que abre accounts.oxy.so/payments. |
+| `settings.billing-cancel-subscription` | Cancelar suscripción desde la app (se mantiene hasta fin de periodo) | `app/src/features/settings/ui/billing-section.tsx:84` | hecho | S | ninguno | no | code | POST /billing/subscription/cancel y aviso; como el original, sin confirmación en esta página (la confirma «pasar a Free» en Planes). |
 | `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | `app/src/features/billing/ui/use-credit-pack-sections.tsx:28` | falta | L | ninguno | no | code | Solo en web en el original (creditsSoldHere): las builds de tienda no venden. En nativo es n/a por política de tiendas; en la web del nuevo falta. |
 | `settings.billing-credit-purchase-dialog` | Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar | `app/src/features/billing/ui/credit-purchase-dialog.tsx:44` | falta | M | ninguno | no | code | Solo web. Idempotencia por requestId+país y errores country_unavailable, consent_required, checkout_review_changed. |
 | `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | `app/src/features/settings/ui/billing-section.tsx:93` | falta | S | ninguno | no | code | Solo web en el original (creditsSoldHere). Crea una sesión de portal con vuelta a /settings/usage. |
-| `settings.billing-transactions` | Movimientos recientes (fecha, importe, créditos) | `app/src/features/settings/ui/billing-section.tsx:37` | falta | S | ninguno | no | code | Sin lectura de /billing/transactions en la capa Api. |
+| `settings.billing-transactions` | Movimientos recientes (fecha, importe, créditos) | `app/src/features/settings/ui/billing-section.tsx:37` | hecho | S | ninguno | no | code | Las 10 últimas con descripción, fecha, importe y créditos; un fallo no rompe la página. |
 | `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | `app/src/features/settings/ui/billing-section.tsx:6` | falta | S | ninguno | no | code | Requiere que el pago ocurra en la app; hoy se paga en el navegador y no hay retorno. |
 | `settings.billing-load-state` | Carga y error de Facturación (esqueleto, «No se pudo cargar», reintentar) | `app/src/features/settings/ui/billing-section.tsx:35` | hecho | S | ninguno | sí | web | Visto en web: error con «Try again» en localhost y planes cargados en beta.gemies.ai. |
 | `settings.subscribe-plans` | Pantalla de planes: tarjetas con precio, créditos, canales y características por categoría | `app/app/(biglayout)/subscribe.tsx:37` | hecho | M | ninguno | sí | web | Beta carga Free, Go, Pro… con «Popular», créditos y listas por categoría (GET /billing/plans público). Verificado en https://beta.gemies.ai/subscribe. |
 | `settings.subscribe-billing-toggle` | Alternar mensual/anual («Ahorra 20 %») | `app/src/features/billing/ui/subscribe-shared.tsx:89` | hecho | S | ninguno | sí | web | Dos Chip; el anual muestra un doceavo al mes y «billed yearly». Visto en web. |
 | `settings.subscribe-current-plan` | Marca del plan actual y sin botón de mejorar en él | `app/src/features/billing/ui/subscribe-shared.tsx:200` | hecho | S | ninguno | no | code | Badge «Current plan». No se vio en pantalla: en preview los planes no cargaban en localhost. |
 | `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | `app/app/(biglayout)/subscribe.tsx:67` | falta | S | bloom:settings-window-width | sí | web | Nativo es una columna de 640 pt a cualquier ancho (rebanada 5 del hito 6). |
-| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:153` | stub | M | ninguno | no | code | Todos los botones abren gemies.ai/subscribe. El original, en nativo, avisa «no se vende en la app» (creditsSoldHere); en web crea el checkout. Hecho tal cual no. |
-| `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | `app/app/(biglayout)/subscribe.tsx:130` | stub | M | ninguno | no | code | Nativo abre la web. Original: POST de cambio, toasts de éxito, confirm() si baja de plan. |
-| `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | `app/app/(biglayout)/subscribe.tsx:170` | stub | S | ninguno | no | code | Sin confirmación ni llamada; abre la web. |
-| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:72` | falta | S | ninguno | no | code | Usa checkoutOptions.currentPlan y productAllowance; no leídos en nativo. |
+| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:153` | parcial | M | ninguno | no | code | Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing. |
+| `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | `app/app/(biglayout)/subscribe.tsx:130` | hecho | M | ninguno | no | code | POST /billing/subscription/change-plan, aviso de subida o bajada y confirmación al bajar; botones subir, bajar, reactivar y cambiar de periodo (probado). |
+| `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | `app/app/(biglayout)/subscribe.tsx:170` | hecho | S | ninguno | no | code | Pasar a Free cancela al fin del periodo, con confirmación destructiva que dice la fecha. |
+| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:72` | parcial | S | ninguno | no | code | Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web. |
 | `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | `app/app/(biglayout)/subscribe.tsx:80` | falta | S | ninguno | no | code | Solo web. Ligado a que el checkout se haga dentro de la app. |
-| `settings.subscribe-action-scope` | Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope) | `app/src/features/billing/runtime/use-billing-action-scope.ts:5` | falta | S | ninguno | no | code | Hace falta cuando existan acciones de pago asíncronas en la app; hoy no hay ninguna. |
+| `settings.subscribe-action-scope` | Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope) | `app/src/features/billing/runtime/use-billing-action-scope.ts:5` | hecho | S | ninguno | no | code | Un cambio de plan o cancelación solo avisa si la cuenta sigue siendo la que lo empezó. |
 | `settings.subscribe-info-banners` | Avisos de Equipo y de Seguridad y cumplimiento bajo los planes | `app/src/features/billing/ui/subscribe-shared.tsx:447` | hecho | S | ninguno | sí | web | Dos tarjetas con botón; «Learn more» abre oxy.so/legal/privacy. |
-| `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | `app/src/features/billing/ui/subscribe-shared.tsx:470` | parcial | S | ninguno | sí | web | El texto está, pero «Help center» no es un enlace. |
+| `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | `app/src/features/billing/ui/subscribe-shared.tsx:470` | parcial | S | ninguno | sí | code | «Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza). |
 | `settings.subscribe-load-error` | Planes sin cargar: aviso y reintento | `app/app/(biglayout)/subscribe.tsx:279` | hecho | S | ninguno | sí | web | EmptyState con «Try again» (visto en localhost sin acceso a la API). |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | 402 y 429 se traducen a una línea de error bajo el turno. Sin diálogo, sin cuenta atrás ni salida a mejorar plan/comprar créditos. |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | ninguno | no | code | Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno. |
@@ -841,7 +841,7 @@ Estado de la lista: falta 23, parcial 16, hecho 45, n/a 3.
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (56)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (53)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -854,8 +854,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/c/:id` | Conversación por id | parcial | L | 5 | session | 1. Leer y paginar el historial real 2. Envío con cuenta real (turno SSE) 3. Reanudar el flujo cortado 4. Adjuntos en el turno |
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | falta | L | 5 | native:fcm | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | falta | XL | 5 | bloom:platform-websocket | 1. Cliente WebSocket/Socket.IO en la std (extern native + DOM) 2. Conexión por cuenta con autenticación y reconexión con espera creciente 3. Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás 4. Suscripción a temas por pantalla (acquire/release) |
-| `agents.gemies-tab` | Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo | parcial | S | 4 | ninguno |  |
-| `agents.new-gemie` | Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide | stub | S | 4 | ninguno |  |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | stub | S | 4 | ninguno |  |
 | `chat.failure-messages` | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… | parcial | S | 4 | ninguno |  |
 | `chat.stop-turn` | Parar la respuesta: botón cuadrado en el compositor | parcial | S | 4 | session |  |
@@ -881,11 +879,10 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | falta | M | 4 | ninguno |  |
 | `route:/` | Inicio: portada sin sesión; con sesión, el chat con Alia y el mazo de bienvenida | parcial | M | 4 | backend |  |
 | `route:/:username` | Hilo de un gemie por @handle (o perfil de persona) | parcial | M | 4 | session |  |
-| `route:/agents` | Catálogo de gemies: categorías, búsqueda, filas | parcial | M | 4 | ninguno |  |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | parcial | M | 4 | ninguno |  |
 | `settings.general` | Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión | parcial | M | 4 | ninguno |  |
 | `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | falta | M | 4 | bloom:settings-websocket |  |
-| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | stub | M | 4 | ninguno |  |
+| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | parcial | M | 4 | ninguno |  |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | parcial | L | 4 | ninguno | 1. Estado y valoración en la cabecera 2. Capacidades y tags 3. Interruptor pausar/reanudar del dueño 4. Cuadrícula de secciones a varias columnas |
 | `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | parcial | L | 4 | session | 1. Pedir la conversación por páginas con cursor y pintar la ventana 2. Cargar páginas anteriores al llegar arriba sin mover la lectura 3. Hilo de gemie: unir las conversaciones anteriores con sus costuras |
 | `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | falta | L | 4 | bloom:chat-disclosure, session | 1. Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo) 2. Etiquetas de herramienta y estado (hecho, en curso, error) 3. Fila de resumen «Trabajó 5m» con lista de pasos plegable |
@@ -902,14 +899,13 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (117)
+### Ola 2: flujos habituales (111)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
 | `agents.delete-gemie` | Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas) | falta | S | 3 | session |  |
 | `agents.detail-share` | Compartir el gemie (enlace a su página con nombre y tagline) | falta | S | 3 | ninguno |  |
 | `agents.drawer-create-menu` | Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación | parcial | S | 3 | ninguno |  |
-| `agents.listing-chat-button` | Botón Chat en cada fila del catálogo (abre el hilo sin pasar por la ficha) | falta | S | 3 | ninguno |  |
 | `agents.listing-row` | Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat | parcial | S | 3 | ninguno |  |
 | `agents.pinned-gemies` | Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo | parcial | S | 3 | ninguno |  |
 | `agents.tab-catalogue-button` | Botón «explorar catálogo» en la barra de la pestaña Gemies | falta | S | 3 | ninguno |  |
@@ -945,16 +941,12 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/gemies` | Pestaña Gemies: chat con el gemie por defecto (con sesión) o catálogo | parcial | S | 3 | session |  |
 | `route:/settings/skills` | Ajustes: skills | parcial | S | 3 | session |  |
 | `route:/skills/:id` | Ficha de una skill | parcial | S | 3 | session |  |
-| `settings.billing-cancel-subscription` | Cancelar suscripción desde la app (se mantiene hasta fin de periodo) | stub | S | 3 | ninguno |  |
-| `settings.billing-credits-breakdown` | Créditos: gratuitos x/límite, de pago y recarga diaria | parcial | S | 3 | ninguno |  |
-| `settings.billing-plan-card` | Tarjeta del plan: nombre, precio, descripción, renovación o fin, «Cambiar plan»; plan gratis y plan de Oxy One | parcial | S | 3 | ninguno |  |
 | `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | falta | S | 3 | bloom:settings-agent-limits-card |  |
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | parcial | S | 3 | ninguno |  |
 | `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | falta | S | 3 | ninguno |  |
 | `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | falta | S | 3 | native:fcm |  |
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
-| `agents.catalogue-overview` | Vista general del catálogo: Destacados y una muestra por categoría con «Ver todo» | falta | M | 3 | ninguno |  |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
 | `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | stub | M | 3 | ninguno |  |
 | `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | parcial | M | 3 | ninguno |  |
@@ -1003,7 +995,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.limits` | Uso (/settings/limits): consumo del plan por ventanas y ventana de contexto de la última conversación | stub | M | 3 | bloom:settings-agent-limits-card |  |
 | `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | falta | M | 3 | bloom:settings-web-service-worker |  |
 | `settings.skills` | Skills (/settings/skills): catálogo, detalle, importar y crear | parcial | M | 3 | ninguno |  |
-| `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | stub | M | 3 | ninguno |  |
 | `skills.cover` | Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha) | parcial | M | 3 | bloom:sc-cover-canvas |  |
 | `skills.detail` | Ficha de una skill: marca, nombre, publicador, descripción y secciones | parcial | M | 3 | ninguno |  |
 | `agents.detail-call` | Botón Llamar en la ficha (la llamada de voz con el gemie) | stub | L | 3 | bloom:ag-call | 1. Voz es del área de voz: aquí solo el botón y su destino |
@@ -1024,18 +1015,13 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (143)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (132)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `agents.catalogue-categories` | Chips de categoría (Todos + las que haya) con su nombre traducido | parcial | S | 2 | ninguno |  |
-| `agents.catalogue-empty` | Estado vacío del catálogo con «Crear tu primer gemie» (o «prueba otra búsqueda») | parcial | S | 2 | ninguno |  |
-| `agents.catalogue-search` | Búsqueda del catálogo (nombre, handle, tagline, descripción, categoría, tags) | parcial | S | 2 | ninguno |  |
-| `agents.detail-capabilities` | Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips | falta | S | 2 | ninguno |  |
 | `agents.detail-identity` | Cabecera de la ficha: retrato, nombre, @handle y autor | parcial | S | 2 | ninguno |  |
 | `agents.detail-reviews-list` | Reseñas de otras personas (usuario, estrellas, comentario) | falta | S | 2 | bloom:ag-rating |  |
 | `agents.detail-stats` | Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie | parcial | S | 2 | ninguno |  |
-| `agents.detail-status-toggle` | Interruptor del dueño: aceptando contrataciones / en pausa | falta | S | 2 | session |  |
 | `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | parcial | S | 2 | ninguno |  |
 | `agents.editor-approvals` | Aprobación de acciones de las herramientas de Gemies (interruptor por gemie) | falta | S | 2 | session |  |
 | `agents.editor-connectors-grants` | Qué cuentas de conectores (Notion, Linear…) puede usar este gemie, y «Ver conectores» | falta | S | 2 | session |  |
@@ -1044,7 +1030,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.editor-live-preview` | Cambios del aspecto visibles al instante en lista, cajón, cabecera y ficha | falta | S | 2 | ninguno |  |
 | `agents.editor-load-states` | Editor: esqueleto al cargar, «no es tuyo / no existe» con volver, error con reintento | falta | S | 2 | session |  |
 | `agents.editor-skills-link` | Vincular skills instaladas al gemie (o ver las de Alia) | falta | S | 2 | session |  |
-| `agents.gemies-tab-states` | Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento | parcial | S | 2 | ninguno |  |
 | `agents.recent-conversations` | Bajo el saludo, las últimas conversaciones con el gemie para retomarlas | falta | S | 2 | ninguno |  |
 | `agents.scheduled-work` | Autorizar el trabajo programado de los gemies propios (POST /agents/:id/work) mientras la app está abierta | falta | S | 2 | session |  |
 | `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | parcial | S | 2 | ninguno |  |
@@ -1083,24 +1068,19 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/invite/:code` | Canjear un código de invitación (créditos de referido) | falta | S | 2 | session |  |
 | `route:/reset-password` | Restablecer contraseña con token | falta | S | 2 | ninguno |  |
 | `route:/skills/import` | Importar una skill desde GitHub | parcial | S | 2 | session |  |
-| `settings.billing-oxy-one-allowance` | Bolsa de créditos de Oxy One / producto Oxy con «Gestionar» en accounts.oxy.so | falta | S | 2 | ninguno |  |
 | `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | falta | S | 2 | ninguno |  |
 | `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | falta | S | 2 | ninguno |  |
-| `settings.billing-transactions` | Movimientos recientes (fecha, importe, créditos) | falta | S | 2 | ninguno |  |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | falta | S | 2 | ninguno |  |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | falta | S | 2 | ninguno |  |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | falta | S | 2 | ninguno |  |
-| `settings.general-limits-row` | Fila «Límites»: créditos que quedan y botón «Gestionar» que abre Uso | falta | S | 2 | ninguno |  |
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | parcial | S | 2 | ninguno |  |
-| `settings.general-plan-card` | Tarjeta del plan actual con precio, créditos al mes y botón de mejorar | falta | S | 2 | ninguno |  |
 | `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | falta | S | 2 | bloom:settings-agent-limits-card |  |
 | `settings.push-badge-count` | Número en el icono de la app | falta | S | 2 | native:fcm |  |
 | `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | falta | S | 2 | native:fcm |  |
 | `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | falta | S | 2 | bloom:settings-web-service-worker |  |
 | `settings.security-threat-log` | Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas | falta | S | 2 | ninguno |  |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | falta | S | 2 | ninguno |  |
-| `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | stub | S | 2 | ninguno |  |
-| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | falta | S | 2 | ninguno |  |
+| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | parcial | S | 2 | ninguno |  |
 | `skills.catalogue-actions` | Acciones del catálogo: Importar y Crear | parcial | S | 2 | ninguno |  |
 | `skills.catalogue-paging` | Más páginas del catálogo al llegar al final de cada estante | falta | S | 2 | ninguno |  |
 | `skills.catalogue-search` | Búsqueda: el servidor filtra tras 250 ms y la lista de instaladas se filtra en local | parcial | S | 2 | ninguno |  |
@@ -1172,19 +1152,16 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (75)
+### Ola 4: cola larga (71)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
 | `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | falta | S | 1 | session |  |
 | `agents.avatar-alia` | Alia con su marca de luz (AliaLightMark) en filas y cabeceras | parcial | S | 1 | ninguno |  |
 | `agents.avatar-reactions` | El avatar vivo: reposo, reacción al pulsar y clip de «trabajando» | parcial | S | 1 | ninguno |  |
-| `agents.catalogue-columns` | Filas a dos columnas donde hay sitio (breakpoint sm) | falta | S | 1 | ninguno |  |
-| `agents.catalogue-refresh` | Tirar para recargar el catálogo | falta | S | 1 | ninguno |  |
 | `agents.computer-activity` | Actividad del ordenador: comandos (estado, código de salida) y acciones del navegador (quién, sitio) | falta | S | 1 | session |  |
 | `agents.conversation-frame` | Marco de conversación: fondo común del chat y de la conversación entre gemies de solo lectura | parcial | S | 1 | ninguno |  |
 | `agents.detail-computer-button` | Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer | falta | S | 1 | bloom:ag-browser-view |  |
-| `agents.detail-tags` | Tags del gemie como chips | falta | S | 1 | ninguno |  |
 | `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | parcial | S | 1 | ninguno |  |
 | `agents.editor-accounts-grants` | Qué cuentas de WhatsApp y Telegram de la persona puede usar este gemie (un interruptor cada una) | falta | S | 1 | session |  |
 | `agents.editor-external-variant` | Editor de un gemie externo (sin cuenta Oxy): solo conectores y aprobaciones | falta | S | 1 | session |  |
@@ -1210,7 +1187,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.device-info` | Datos del dispositivo (modelo, sistema) para la herramienta getDeviceInfo y la ficha | falta | S | 1 | native:device-actions |  |
 | `platform.org-invite` | Invitación a una organización (/org-invite/<token>): aviso de no disponible | falta | S | 1 | ninguno |  |
 | `route:/channel-auth` | Aterrizaje del enlace de canal (token en el fragmento) -> /authorize | falta | S | 1 | ninguno |  |
-| `settings.subscribe-action-scope` | Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope) | falta | S | 1 | ninguno |  |
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | parcial | S | 1 | ninguno |  |
 | `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | falta | S | 1 | ninguno |  |
 | `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | falta | S | 1 | bloom:settings-window-width |  |
@@ -1299,6 +1275,9 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `settings-agent-limits-card` | Tarjeta de límites de uso. Nodo AgentLimitsCard de la std (ventanas de uso, plan y ventana de contexto) o, en su defecto, un Meter/ProgressBar dentro de Card. | `app/src/features/settings/ui/usage-section.tsx:18` | `settings.limits` `settings.limits-plan-usage` `settings.limits-context-window` |  |
 | `settings-http-local` | HTTP en claro hacia el servidor local. El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio. | `app/src/features/settings/ui/local-models-section.tsx:28` | `settings.local-models-consent-endpoint` | hueco 40 |
 | `settings-web-service-worker` | Service worker y Push en el build web. Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest). | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | `settings.push-web` `settings.push-web-click` |  |
+| `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |
+| `oxy-services-billing` | Cliente de facturación de Oxy. Un cliente de la API de Oxy (productPlans, productSubscriptions, startProductPlanCheckout, portal) para el checkout alojado y el plan declarado en el registro de Oxy; hoy OxyCore de Bloom solo cubre sesión. | `app/src/features/billing/runtime/use-billing.ts:248` | `settings.subscribe-checkout` `settings.subscribe-oxy-managed` `settings.billing-credit-packs` |  |
+| `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
 | `sc-auth-session` | Inicio de sesión del proveedor con retorno a la app. Abrir el navegador del sistema (Custom Tabs / ASWebAuthenticationSession) y recibir el retorno por esquema gemies://connectors | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
 | `sc-qr` | Código QR. Nodo o módulo que dibuje un QR a partir de un texto | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | `accounts.connect-whatsapp` |  |

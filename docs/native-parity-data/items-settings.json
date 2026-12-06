@@ -149,6 +149,7 @@
       ],
       "native": [
         "packages/native/Sources/Gemies/Screens.bloom#GeneralSettingsScreen",
+        "packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection",
         "packages/native/Sources/Settings/GeneralSettings.bloom#GeneralSettingsSections"
       ],
       "size": "M",
@@ -157,33 +158,38 @@
       "verified": "preview",
       "impact": 4,
       "wave": 2,
-      "note": "Idioma (solo en/es), apariencia, color y hápticos van; falta la tarjeta del plan y los límites. Cerrar sesión está en la sección Cuenta, sin confirmar."
+      "note": "Plan, límites, apariencia, color y hápticos van. Falta el idioma de la cuenta de Oxy (solo en/es), el color guardado en la cuenta y cerrar sesión con confirmación (sesión)."
     },
     {
       "id": "settings.general-plan-card",
       "item": "Tarjeta del plan actual con precio, créditos al mes y botón de mejorar",
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#SettingsPlanCard",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 2,
-      "note": "General nativa no la dibuja; el plan está en Facturación. BillingStore ya tiene suscripción y créditos, solo falta la vista."
+      "note": "Nombre con precio por mes o año, créditos al mes y «Mejorar a Pro». Sin la ilustración de SettingsPlanCard: el lenguaje no tiene ese nodo (hueco settings-plan-card).",
+      "native": [
+        "packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection",
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsagePlanCard"
+      ]
     },
     {
       "id": "settings.general-limits-row",
       "item": "Fila «Límites»: créditos que quedan y botón «Gestionar» que abre Uso",
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#limitsLabel",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 2,
-      "note": "Sin fila de límites en General nativa. Depende de la tarjeta del plan (se pinta bajo ella)."
+      "note": "Fila «Límites» con los créditos que quedan y «Gestionar límites» que abre Facturación.",
+      "native": ["packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection"]
     },
     {
       "id": "settings.general-language",
@@ -277,13 +283,13 @@
       "status": "partial",
       "covers": ["packages/app/src/features/settings/ui/usage-section.tsx"],
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
-        "packages/native/Sources/Gemies/App.bloom#AppStack"
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#planHolding"
       ],
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
       "slices": [
@@ -292,72 +298,79 @@
         "Movimientos recientes con importe y créditos",
         "Retorno de pago (?success) con sondeo de la suscripción"
       ],
-      "note": "/settings/usage abre la pantalla de planes (SubscribeScreen) con «Your plan» (nombre, renovación, créditos). No hay desglose, cancelar, bolsas ni movimientos."
+      "note": "Plan, bolsa de Oxy, créditos, cancelar y movimientos. Falta lo que el original solo vende en la web (paquetes de créditos, portal de pago) y el sondeo tras volver del pago."
     },
     {
       "id": "settings.billing-plan-card",
       "item": "Tarjeta del plan: nombre, precio, descripción, renovación o fin, «Cambiar plan»; plan gratis y plan de Oxy One",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#plan",
-      "status": "partial",
+      "status": "done",
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#YourPlan",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#periodEnd"
+        "packages/native/Sources/Billing/UsageScreen.bloom#planLine",
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsagePlanCard"
       ],
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Nativo: nombre, «Renews/Ends on» y créditos. Falta el precio, el caso gratuito con créditos diarios, el plan de Oxy One y los botones."
+      "note": "Plan de pago con precio y renovación o fin, «Cambiar plan» (no en planes de cortesía), plan gratis con recarga diaria y plan de Oxy."
     },
     {
       "id": "settings.billing-credits-breakdown",
       "item": "Créditos: gratuitos x/límite, de pago y recarga diaria",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#freeCredits",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/billing/runtime/use-credits.ts",
         "packages/app/src/features/billing/model/credits-limits.ts"
       ],
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#YourPlan",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#creditsText"
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#freeCreditsText"
       ],
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Solo el total («Credits: 3120»). ApiCredits nativo no lee freeLimit, paidCredits, dailyRefresh ni productAllowance."
+      "note": "Gratuitos x / límite, de pago (si hay) y recarga diaria (si hay)."
     },
     {
       "id": "settings.billing-oxy-one-allowance",
       "item": "Bolsa de créditos de Oxy One / producto Oxy con «Gestionar» en accounts.oxy.so",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#productAllowance",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Nativo no lee productAllowance. Ver docs/oxy-one-allowance-display.md del original."
+      "note": "Bolsa vigente (Oxy One o plan de producto) con quedan/incluidos y «Gestionar» que abre accounts.oxy.so/payments.",
+      "native": [
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#activeBundle"
+      ]
     },
     {
       "id": "settings.billing-cancel-subscription",
       "item": "Cancelar suscripción desde la app (se mantiene hasta fin de periodo)",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#handleCancelSubscription",
-      "status": "stub",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"],
+      "status": "done",
+      "native": [
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#cancellable"
+      ],
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Solo existe «Manage on gemies.ai» (abre el navegador). El original llama a la API y avisa con toast."
+      "note": "POST /billing/subscription/cancel y aviso; como el original, sin confirmación en esta página (la confirma «pasar a Free» en Planes)."
     },
     {
       "id": "settings.billing-credit-packs",
@@ -415,7 +428,7 @@
       "id": "settings.billing-transactions",
       "item": "Movimientos recientes (fecha, importe, créditos)",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#transactionsData",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/billing/runtime/use-billing.ts"],
       "size": "S",
       "blocker": "none",
@@ -423,7 +436,11 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Sin lectura de /billing/transactions en la capa Api."
+      "note": "Las 10 últimas con descripción, fecha, importe y créditos; un fallo no rompe la página.",
+      "native": [
+        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#transactionDetail"
+      ]
     },
     {
       "id": "settings.billing-return-polling",
@@ -525,60 +542,70 @@
       "id": "settings.subscribe-checkout",
       "item": "Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#handleSubscribe",
-      "status": "stub",
+      "status": "partial",
       "covers": [
         "packages/app/src/features/billing/runtime/use-billing.ts",
         "packages/app/src/features/billing/runtime/product-checkout.ts"
       ],
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"],
+      "native": [
+        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#creditsSoldHere"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Todos los botones abren gemies.ai/subscribe. El original, en nativo, avisa «no se vende en la app» (creditsSoldHere); en web crea el checkout. Hecho tal cual no."
+      "note": "Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing."
     },
     {
       "id": "settings.subscribe-change-plan",
       "item": "Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#executePlanChange",
-      "status": "stub",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#PlanCard"],
+      "status": "done",
+      "native": [
+        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#planAction"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Nativo abre la web. Original: POST de cambio, toasts de éxito, confirm() si baja de plan."
+      "note": "POST /billing/subscription/change-plan, aviso de subida o bajada y confirmación al bajar; botones subir, bajar, reactivar y cambiar de periodo (probado)."
     },
     {
       "id": "settings.subscribe-downgrade-free",
       "item": "Pasar a Free = cancelar al fin del periodo, con confirmación destructiva",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#downgradeToFreeTitle",
-      "status": "stub",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#PlanCard"],
+      "status": "done",
+      "native": [
+        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
+        "packages/native/Sources/BillingKit/BillingModel.bloom#subscribeStep"
+      ],
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Sin confirmación ni llamada; abre la web."
+      "note": "Pasar a Free cancela al fin del periodo, con confirmación destructiva que dice la fecha."
     },
     {
       "id": "settings.subscribe-oxy-managed",
       "item": "Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#nativePlan",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Usa checkoutOptions.currentPlan y productAllowance; no leídos en nativo."
+      "note": "Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web.",
+      "native": ["packages/native/Sources/BillingKit/BillingModel.bloom#planHolding"]
     },
     {
       "id": "settings.subscribe-payment-review",
@@ -597,14 +624,15 @@
       "id": "settings.subscribe-action-scope",
       "item": "Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope)",
       "ref": "packages/app/src/features/billing/runtime/use-billing-action-scope.ts#useBillingActionScope",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Hace falta cuando existan acciones de pago asíncronas en la app; hoy no hay ninguna."
+      "note": "Un cambio de plan o cancelación solo avisa si la cuenta sigue siendo la que lo empezó.",
+      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"]
     },
     {
       "id": "settings.subscribe-info-banners",
@@ -629,10 +657,10 @@
       "size": "S",
       "blocker": "none",
       "noSession": true,
-      "verified": "web",
+      "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "El texto está, pero «Help center» no es un enlace."
+      "note": "«Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza)."
     },
     {
       "id": "settings.subscribe-load-error",
@@ -1798,6 +1826,34 @@
       "needs": "API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha).",
       "origin": "packages/app/src/features/settings/ui/security-section.tsx#SecuritySection",
       "items": ["settings.security-audit-export"],
+      "existing": ""
+    },
+    {
+      "id": "settings-plan-card",
+      "title": "Tarjeta del plan de Ajustes",
+      "needs": "Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card.",
+      "origin": "packages/app/src/features/settings/ui/general-section.tsx#SettingsPlanCard",
+      "items": ["settings.general-plan-card", "settings.billing-plan-card"],
+      "existing": ""
+    },
+    {
+      "id": "oxy-services-billing",
+      "title": "Cliente de facturación de Oxy",
+      "needs": "Un cliente de la API de Oxy (productPlans, productSubscriptions, startProductPlanCheckout, portal) para el checkout alojado y el plan declarado en el registro de Oxy; hoy OxyCore de Bloom solo cubre sesión.",
+      "origin": "packages/app/src/features/billing/runtime/use-billing.ts#useCreateSubscriptionCheckout",
+      "items": [
+        "settings.subscribe-checkout",
+        "settings.subscribe-oxy-managed",
+        "settings.billing-credit-packs"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "settings-display-currency",
+      "title": "Selector de moneda de visualización",
+      "needs": "El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom.",
+      "origin": "packages/app/src/features/billing/ui/subscribe-shared.tsx#BillingToggle",
+      "items": ["route:/subscribe"],
       "existing": ""
     }
   ]
