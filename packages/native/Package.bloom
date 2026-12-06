@@ -134,6 +134,7 @@ let package = Package(
     .tests("ApiTests", dependencies: ["Api"]),
     .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
     .tests("AliaTests", dependencies: ["WelcomeSuggestions", "Session"]),
+    .tests("SessionTests", dependencies: ["Session", "Api"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Api", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Api", "Session"]),
   ]

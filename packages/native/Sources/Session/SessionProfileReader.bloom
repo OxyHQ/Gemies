@@ -1,0 +1,35 @@
+// The account row of `GET /users/me`, as `Session` keeps it: the same on every host.
+
+import Api
+
+/// The account's id, its handle, its name (`name.full`, else `name.first` and `name.last`) and its colour
+/// from the body of `GET /users/me`; none when the answer names no account.
+///
+/// The colour is the one every Oxy app wears: `color`, a Bloom preset name, else `themePreference.colorPreset`
+/// (`resolveAccountColor` of `@oxy.so/services`' `useAccountColor`); whether the app offers it is `Preferences`' to say.
+public func readProfile(_ payload: JSONValue?) -> SessionProfile? {
+  guard let o = payload?.object else { return none }
+  guard let id = o["id"]?.string else { return none }
+  if id.isEmpty { return none }
+  var name: String? = none
+  if let parts = o["name"]?.object {
+    if let full = parts["full"]?.string {
+      name = full.trimmed()
+    } else {
+      let first = parts["first"]?.string ?? ""
+      let last = parts["last"]?.string ?? ""
+      name = "\(first) \(last)".trimmed()
+    }
+  } else if let plain = o["name"]?.string {
+    name = plain.trimmed()
+  }
+  if name == "" { name = none }
+  var username: String? = none
+  if let handle = o["username"]?.string {
+    username = handle.trimmed().isEmpty ? none : handle.trimmed()
+  }
+  var color: String? = o["color"]?.string
+  if color == none { color = o["themePreference"]?.object?["colorPreset"]?.string }
+  if color == "" { color = none }
+  return SessionProfile(id: id, username: username, displayName: name, color: color)
+}

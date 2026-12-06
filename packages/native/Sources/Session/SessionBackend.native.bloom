@@ -7,7 +7,7 @@ import Api
 import OxyCore
 import OxyHost
 
-final class SessionBackend {
+final class SessionBackend: SessionSource {
   let host: OxyNativeHost
 
   init() { self.host = OxyNativeHost(clock: { Date.now.millisecondsSince1970 }) }
@@ -122,30 +122,4 @@ final class SessionBackend {
   }
 
   func signOut() async -> Bool { await host.signOut() }
-}
-
-/// The account's id, its handle and its name (`name.full`, else `name.first` and `name.last`) from the
-/// body of `GET /users/me`; none when the answer names no account.
-func readProfile(_ payload: JSONValue?) -> SessionProfile? {
-  guard let o = payload?.object else { return none }
-  guard let id = o["id"]?.string else { return none }
-  if id.isEmpty { return none }
-  var name: String? = none
-  if let parts = o["name"]?.object {
-    if let full = parts["full"]?.string {
-      name = full.trimmed()
-    } else {
-      let first = parts["first"]?.string ?? ""
-      let last = parts["last"]?.string ?? ""
-      name = "\(first) \(last)".trimmed()
-    }
-  } else if let plain = o["name"]?.string {
-    name = plain.trimmed()
-  }
-  if name == "" { name = none }
-  var username: String? = none
-  if let handle = o["username"]?.string {
-    username = handle.trimmed().isEmpty ? none : handle.trimmed()
-  }
-  return SessionProfile(id: id, username: username, displayName: name)
 }

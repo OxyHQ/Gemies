@@ -24,11 +24,14 @@ public struct SessionProfile: Equatable {
   public let username: String?
   /// The account's name when it has one; the screen falls back to the handle.
   public let displayName: String?
+  /// The Bloom preset the account wears, as named (the app wears it when it offers it).
+  public let color: String?
 
-  public init(id: String, username: String?, displayName: String?) {
+  public init(id: String, username: String?, displayName: String?, color: String? = none) {
     self.id = id
     self.username = username
     self.displayName = displayName
+    self.color = color
   }
 }
 
@@ -43,7 +46,7 @@ public enum SignInOutcome: Equatable {
 @Observable
 public final class Session {
   /// The app's one session.
-  public static let shared = Session()
+  public static let shared = Session(source: SessionBackend())
 
   /// What the device's session says; the preview (PreviewSession) overrides it in `phase` and `profile`.
   public private(set) var realPhase: SessionPhase = .resolving
@@ -55,7 +58,10 @@ public final class Session {
   /// What went wrong, as a catalog key of the screen's one error line.
   public private(set) var error: String? = none
 
-  let backend = SessionBackend()
+  let backend: SessionSource
+
+  /// A session over `source`: what the tests give it.
+  public init(source: SessionSource) { self.backend = source }
 
   /// Where the session is: the example person's when the preview is on, else the device's.
   public var phase: SessionPhase {
@@ -70,6 +76,7 @@ public final class Session {
         id: PREVIEW_ACCOUNT,
         username: PREVIEW_USERNAME,
         displayName: PREVIEW_NAME,
+        color: none,
       )
     }
     return realProfile
@@ -195,6 +202,14 @@ public final class Session {
       realProfile = none
     }
   }
+}
+
+/// Whether a change of the signed-in account ends the previous account's in-memory state: it does when someone was
+/// signed in and now is not or is someone else, and never on a sign-in from nobody (nothing was kept for nobody, and
+/// what was typed before signing in is theirs): `useAccountLifecycle` of the original.
+public func accountChangeResets(_ before: String?, _ now: String?) -> Bool {
+  guard let was = before else { return false }
+  return was != now
 }
 
 /// What a signed-out screen says under its title: the reason sign-in cannot work here when it

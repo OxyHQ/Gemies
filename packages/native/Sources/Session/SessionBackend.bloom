@@ -2,7 +2,7 @@
 // signed in and no sign-in is possible. The Android app replaces this file with
 // `SessionBackend.native.bloom`.
 
-final class SessionBackend {
+final class SessionBackend: SessionSource {
   init() {}
 
   func boot() async -> String? { none }
