@@ -26,17 +26,85 @@ public func categoriesOf(_ agents: [ApiAgent]) -> [String] {
   return out
 }
 
-/// The gemies of one category (`none`: all) whose name, handle or tagline holds `query` (ignoring case).
+/// The gemies of one category (`none`: all) that `query` finds (ignoring case): in what the person sees of the gemie (its name and handle),
+/// its tagline, description, category or tags, as the web's catalogue searches (`app/(app)/agents.tsx`).
 public func filterAgents(_ agents: [ApiAgent], category: String?, query: String) -> [ApiAgent] {
   let needle = query.trimmed().lowercased()
   var out: [ApiAgent] = []
   for agent in agents {
     if let wanted = category { if agent.category != wanted { continue } }
     if !needle.isEmpty {
-      let haystack = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "")".lowercased()
+      let tags = (agent.tags ?? []).joined(separator: " ")
+      let haystack = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "") \(agent.description ?? "") \(agent.category ?? "") \(tags)".lowercased()
       if !haystack.contains(needle) { continue }
     }
     out.append(agent)
+  }
+  return out
+}
+
+/// One block of the catalogue: a title and the gemies under it.
+public struct CatalogueSection: Equatable {
+  public let key: String
+  public let label: String
+  /// Set where the section is a category's preview: its «View all» selects that category.
+  public let category: String?
+  public let agents: [ApiAgent]
+}
+
+/// How many gemies a category's preview shows before «View all», and how many the Featured section shows.
+let CATEGORY_PREVIEW = 4
+let FEATURED_PREVIEW = 6
+
+/// The catalogue as its blocks (`catalogueItems` of the web app's `catalogue-items.ts`). With nothing typed and no category chosen it is the
+/// overview: Featured, then one block per category (the biggest first, then by name) with a preview of its gemies. Otherwise it is the one block
+/// of what matched, in full, under `matched`.
+public func catalogueSections(
+  _ agents: [ApiAgent],
+  overview: Bool,
+  featuredLabel: String,
+  categoryLabel: (String) -> String,
+  matched: String,
+) -> [CatalogueSection] {
+  if !overview {
+    return [CatalogueSection(key: "matched", label: matched, category: none, agents: agents)]
+  }
+  var out: [CatalogueSection] = []
+  var featured: [ApiAgent] = []
+  for agent in agents {
+    if (agent.isFeatured ?? false) && featured.count < FEATURED_PREVIEW { featured.append(agent) }
+  }
+  if featured.count > 0 {
+    out
+    .append(
+      CatalogueSection(key: "featured", label: featuredLabel, category: none, agents: featured),
+    )
+  }
+  var names: [String] = []
+  var groups: [String: [ApiAgent]] = [:]
+  for agent in agents {
+    let name = agent.category ?? ""
+    var held = groups[name] ?? []
+    if held.isEmpty { names.append(name) }
+    held.append(agent)
+    groups[name] = held
+  }
+  let ordered = names.sorted { a, b in
+    let x = groups[a]?.count ?? 0
+    let y = groups[b]?.count ?? 0
+    return x != y ? x > y : a < b
+  }
+  for name in ordered {
+    let inCategory = groups[name] ?? []
+    out
+    .append(
+      CatalogueSection(
+        key: "category:\(name)",
+        label: categoryLabel(name),
+        category: name,
+        agents: Array(inCategory.prefix(CATEGORY_PREVIEW)),
+      ),
+    )
   }
   return out
 }

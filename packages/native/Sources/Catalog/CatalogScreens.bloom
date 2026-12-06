@@ -20,8 +20,7 @@ import Settings
 import Shell
 import ShellKit
 
-let CAT_AVATAR = 64.0
-let CAT_COLUMN = 640.0
+let CAT_AVATAR = 36.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
 let DETAIL_COLUMN = 560.0
@@ -51,6 +50,18 @@ func loadCatalogue() async {
     let page = try await GemiesAPI().agents(limit: 100)
     store.load(page.agents)
   } catch { store.show(.failed) }
+}
+
+/// The catalogue read again (pull to refresh): what is held stays on screen until the new page arrives, and is kept when it cannot be read.
+func reloadCatalogue() async {
+  if PreviewState.shared.active { return }
+  do {
+    let page = try await GemiesAPI().agents(limit: 100)
+    CatalogStore.shared.load(page.agents)
+  } catch {
+
+    // The list on screen is still right; the pull only said «try again».
+  }
 }
 
 /// The person's own gemies into the store, from the preview's examples or the account (`ownGemiesSource`), or none with nobody signed
@@ -299,69 +310,6 @@ struct GemiesContent: View {
   }
 }
 
-/// The category chips and the gemies under them: what the catalogue is, whoever frames it.
-struct CatalogueBody: View {
-  let onOpen: (String) -> Void
-  private let prefs = Preferences.shared
-  private let store = CatalogStore.shared
-
-  var body: some View {
-    let text = catalogText(prefs.locale)
-    if store.state == .loading {
-      CatalogSkeletonRows()
-    } else if store.state == .failed {
-      EmptyState(text.failedTitle)
-      .icon(.alert)
-      .description(text.failedMessage)
-      .action(Button(text.all).onPress { Task { await loadCatalogue() } })
-    } else if store.state == .empty {
-      EmptyState(text.emptyTitle).icon(.group).description(text.emptyMessage)
-    } else {
-      VStack(alignment: .leading, spacing: .none) {
-        ScrollArea {
-          HStack(spacing: .sm) {
-            Chip(text.all)
-            .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
-            for category in categoriesOf(store.agents) {
-              Chip(category)
-              .toggle(
-                Binding(get: store.category == category, set: { _ in store.setCategory(category) }),
-              )
-            }
-          }
-          .padding(.horizontal, .md)
-        }
-        .axis(.horizontal)
-        for agent in store.visible { CatalogRow(agent: agent, text: text, onOpen: onOpen) }
-      }
-    }
-  }
-}
-
-struct CatalogRow: View {
-  let agent: ApiAgent
-  let text: CatalogText
-  let onOpen: (String) -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      GemieMark(agent: agent, size: CAT_AVATAR)
-      VStack(alignment: .leading, spacing: .xs) {
-        Text(agentName(agent)).font(.md).weight(.bold).lineLimit(1)
-        Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(2)
-      }
-      .grow()
-      Icon(.arrowRightS).foregroundStyle(.muted)
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .frame(width: .full)
-    .border(.border, .thin, .bottom)
-    .role(.button)
-    .onPress { onOpen(agent.id) }
-  }
-}
-
 /// The first page on its way: rows' shapes where the avatar and the text will be.
 /// What a gemie's screen shows while its gemie is not known yet (the skeleton) or is not there ("not here"): a scroll of its own, so the content starts
 /// below the bar and not under it, and a bar of its own with the back button (the screens above declare theirs; the DOM gives Back to the screen's root
@@ -401,35 +349,6 @@ struct CatalogSkeletonRows: View {
       }
     }
     .label("Loading")
-  }
-}
-
-/// The catalogue as a screen of its own (`/agents`): a native top toolbar whose search narrows the list.
-public struct CatalogueScreen: View {
-  let onOpen: (String) -> Void
-  private let prefs = Preferences.shared
-  private let store = CatalogStore.shared
-
-  public var body: some View {
-    let text = catalogText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .none) { CatalogueBody(onOpen: onOpen) }
-        .frame(maxWidth: CAT_COLUMN)
-        .padding(.bottom, "5xl")
-      }
-      .frame(width: .full)
-    }
-    .topToolbar(
-      TopToolbar(text.title).search(
-        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
-          .collapsible()
-          .size(.lg)
-          .placeholder(text.search),
-      ),
-    )
-    .scrollEdge(.soft)
-    .task { await loadCatalogue() }
   }
 }
 

@@ -44,6 +44,18 @@ struct CatalogText {
   let chats: String
   let placeholder: String
   let signedOut: String
+  let catalogueSubtitle: String
+  let featured: String
+  let viewAll: String
+  let byAuthor: String
+  let chatRow: String
+  let createGemie: String
+  let noAgents: String
+  let tryDifferent: String
+  let createHint: String
+  let matchedOne: String
+  let matchedOther: String
+  let newGemieMessage: String
 }
 
 func catalogText(_ locale: String) -> CatalogText {
@@ -91,5 +103,37 @@ func catalogText(_ locale: String) -> CatalogText {
     chats: String(localized: "gemies.detail.chats", locale: locale),
     placeholder: String(localized: "gemies.composer.placeholder", locale: locale),
     signedOut: String(localized: "chat.signedOut.message", locale: locale),
+    catalogueSubtitle: String(localized: "gemies.catalogue.subtitle", locale: locale),
+    featured: String(localized: "gemies.catalogue.featured", locale: locale),
+    viewAll: String(localized: "gemies.catalogue.viewAll", locale: locale),
+    byAuthor: String(localized: "gemies.catalogue.byAuthor", locale: locale),
+    chatRow: String(localized: "gemies.catalogue.chat", locale: locale),
+    createGemie: String(localized: "gemies.catalogue.create", locale: locale),
+    noAgents: String(localized: "gemies.catalogue.noAgents", locale: locale),
+    tryDifferent: String(localized: "gemies.catalogue.tryDifferent", locale: locale),
+    createHint: String(localized: "gemies.catalogue.createHint", locale: locale),
+    matchedOne: String(localized: "gemies.catalogue.matched.one", locale: locale),
+    matchedOther: String(localized: "gemies.catalogue.matched.other", locale: locale),
+    newGemieMessage: String(localized: "gemies.new.firstMessage", locale: locale),
   )
+}
+
+/// A kind a gemie is stored under, as the person reads it: the six the app knows are translated, any other is shown as it is (`agentCategoryLabel`).
+func categoryLabel(_ category: String, _ locale: String) -> String {
+  switch category {
+  case "Assistant":
+    String(localized: "gemies.catalogue.category.Assistant", locale: locale)
+  case "Creative":
+    String(localized: "gemies.catalogue.category.Creative", locale: locale)
+  case "Developer":
+    String(localized: "gemies.catalogue.category.Developer", locale: locale)
+  case "Research":
+    String(localized: "gemies.catalogue.category.Research", locale: locale)
+  case "Business":
+    String(localized: "gemies.catalogue.category.Business", locale: locale)
+  case "Education":
+    String(localized: "gemies.catalogue.category.Education", locale: locale)
+  default:
+    category
+  }
 }

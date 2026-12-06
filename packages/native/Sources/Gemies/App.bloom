@@ -122,7 +122,14 @@ struct AppStack: View {
             onChat: { target in push(gemieChatRoute(target)) },
           )
         } else {
-          CatalogueScreen(onOpen: { gemie in push(gemieDetailRoute(gemie)) })
+          CatalogueScreen(
+            onOpen: { gemie in push(gemieDetailRoute(gemie)) },
+            onChat: { gemie in push(gemieChatRoute(gemie)) },
+            onCreate: {
+              push(Route.alia)
+              Task { await startNewGemie(prefs.locale) }
+            },
+          )
         }
       case let .gemie(handle):
         GemieByHandle(

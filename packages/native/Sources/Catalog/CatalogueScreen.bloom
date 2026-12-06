@@ -1,0 +1,221 @@
+// The catalogue of gemies (`/agents`): a conversion of the web app's `app/(app)/agents.tsx` (the page), `agent-listing-row.tsx` (a row) and
+// `catalogue-items.ts` (what it lists). With nothing typed and no category chosen it is the overview, Featured and then a preview of each
+// category with «View all»; a search or a category is the one block of what matched. Rows sit in two columns where there is room, and the
+// «Create» of the toolbar (and of an empty catalogue) asks Alia to make a gemie (`startNewGemie`). It is public (`GET /agents`): no session.
+
+import Alia
+import Api
+import CatalogKit
+import Chat
+import ChatKit
+import PreviewSession
+import Session
+import Settings
+import Shell
+
+let CAT_COLUMN = 1040.0
+/// The narrowest a row may be before the catalogue drops to one column: the web's `sm` breakpoint halves a 640 point page.
+let CAT_ROW_MIN = 320.0
+
+/// "New gemie": a gemie is made by talking to Alia. This starts her chat with a short first message in the person's language that says what they
+/// want; she asks what the gemie is for and makes it with her own tools. Without a session there is no conversation to start, so it asks to sign
+/// in (`useNewAgentConversation`). The caller shows Alia's chat.
+public func startNewGemie(_ locale: String) async {
+  let session = Session.shared
+  if !session.signedIn {
+    await session.signIn()
+    return
+  }
+  ChatStore.alia.setConversation(none)
+  ChatStore.alia.load([])
+  await startTurn(ChatStore.alia, catalogText(locale).newGemieMessage, agent: none)
+}
+
+/// A gemie's row: its mark, its name with «by author» after it, its tagline, and Chat at the end. The row opens the gemie's page; Chat its thread.
+struct CatalogRow: View {
+  let agent: ApiAgent
+  let text: CatalogText
+  let onOpen: (String) -> Void
+  let onChat: (String) -> Void
+
+  func author() -> String {
+    let name = (agent.authorName ?? "").trimmed()
+    return name.isEmpty ? "" : text.byAuthor.replacingOccurrences(of: "%{name}", with: name)
+  }
+
+  var body: some View {
+    ListItem(agentName(agent))
+    .prefix(GemieMark(agent: agent, size: CAT_AVATAR))
+    .content(
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(spacing: .xs) {
+          Text(agentName(agent)).font(.sm).weight(.medium).lineLimit(1)
+          if !author().isEmpty { Text(author()).font(.sm).foregroundStyle(.muted).lineLimit(1) }
+        }
+        Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(1)
+      },
+    )
+    .trailing(
+      Button(text.chatRow)
+        .style(.subtle)
+        .tint(.neutral)
+        .stopPropagation()
+        .onPress { onChat(agent.id) },
+    )
+    .onPress { onOpen(agent.id) }
+  }
+}
+
+/// One block: its title (with «View all» on a category's preview) and its gemies in as many columns as fit.
+struct CatalogueBlock: View {
+  let section: CatalogueSection
+  let text: CatalogText
+  let onOpen: (String) -> Void
+  let onChat: (String) -> Void
+  let onViewAll: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(section.label).font(.headline).weight(.semibold).grow()
+        if let category = section.category {
+          Button(text.viewAll)
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .onPress { onViewAll(category) }
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.top, .lg)
+      .padding(.bottom, .xs)
+      Grid {
+        for agent in section.agents {
+          CatalogRow(agent: agent, text: text, onOpen: onOpen, onChat: onChat)
+        }
+      }
+      .columns(2)
+      .minCellWidth("320")
+    }
+  }
+}
+
+/// What the catalogue says of itself above its blocks: its description, its categories as chips (the six the app knows by their translated
+/// names), and the blocks, or the state it is in.
+struct CatalogueBody: View {
+  let onOpen: (String) -> Void
+  let onChat: (String) -> Void
+  let onCreate: () -> Void
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+
+  /// What names the one block of a search or a chosen category: the category, else how many gemies matched.
+  func matched(_ count: Int, _ text: CatalogText) -> String {
+    if let category = store.category { return categoryLabel(category, prefs.locale) }
+    return (count == 1 ? text.matchedOne : text.matchedOther).replacingOccurrences(
+      of: "%{count}",
+      with: "\(count)",
+    )
+  }
+
+  var body: some View {
+    let text = catalogText(prefs.locale)
+    let visible = store.visible
+    let searching = !store.query.trimmed().isEmpty
+    VStack(alignment: .leading, spacing: .none) {
+      Text(text.catalogueSubtitle)
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+      if store.state == .loading {
+        CatalogSkeletonRows()
+      } else if store.state == .failed {
+        EmptyState(text.failedTitle)
+        .icon(.alert)
+        .description(text.failedMessage)
+        .action(Button(text.retry).onPress { Task { await loadCatalogue() } })
+      } else {
+        ScrollArea {
+          HStack(spacing: .sm) {
+            Chip(text.all)
+            .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
+            for category in categoriesOf(store.agents) {
+              Chip(categoryLabel(category, prefs.locale))
+              .toggle(
+                Binding(get: store.category == category, set: { _ in store.setCategory(category) }),
+              )
+            }
+          }
+          .padding(.horizontal, .md)
+        }
+        .axis(.horizontal)
+        .padding(.vertical, .md)
+        if visible.count == 0 {
+          EmptyState(text.noAgents)
+          .icon(.group)
+          .description(searching ? text.tryDifferent : text.createHint)
+          .action(searching ? none : Button(text.createGemie).onPress { onCreate() })
+        } else {
+          for section in catalogueSections(
+            visible,
+            overview: !searching && store.category == none,
+            featuredLabel: text.featured,
+            categoryLabel: { name in categoryLabel(name, prefs.locale) },
+            matched: matched(visible.count, text),
+          ) {
+            CatalogueBlock(
+              section: section,
+              text: text,
+              onOpen: onOpen,
+              onChat: onChat,
+              onViewAll: { category in store.setCategory(category) },
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+/// The catalogue as a screen of its own (`/agents`): a native top toolbar whose search narrows the list, and a Create button.
+public struct CatalogueScreen: View {
+  let onOpen: (String) -> Void
+  let onChat: (String) -> Void
+  let onCreate: () -> Void
+  private let prefs = Preferences.shared
+  private let store = CatalogStore.shared
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .none) {
+          CatalogueBody(onOpen: onOpen, onChat: onChat, onCreate: onCreate)
+        }
+        .frame(maxWidth: CAT_COLUMN)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(text.title)
+        .search(
+          Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+            .collapsible()
+            .size(.lg)
+            .placeholder(text.search),
+        )
+        .toolbar(
+          Button(Icon(.add))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .label(text.createGemie)
+            .onPress { onCreate() },
+        ),
+    )
+    .scrollEdge(.soft)
+    .refreshable { await reloadCatalogue() }
+    .task { await loadCatalogue() }
+  }
+}

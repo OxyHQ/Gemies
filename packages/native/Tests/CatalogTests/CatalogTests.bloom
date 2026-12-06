@@ -113,3 +113,82 @@ test("a gemie's handle comes from its id, Alia's is alia, and one with no handle
   #expect(handleForAgentId("alia", fixtureAgents) == "alia")
   #expect(handleForAgentId("zzz", fixtureAgents) == none)
 }
+
+func richAgent(
+  _ id: String,
+  _ category: String,
+  featured: Bool,
+  tags: String,
+  about: String,
+) -> ApiAgent {
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(id)\",\"category\":\"\(category)\",\"isFeatured\":\(featured),\"tags\":[\(tags)],\"description\":\"\(about)\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+let richAgents: [ApiAgent] = [
+  richAgent("a1", "Research", featured: false, tags: "\"papers\"", about: "reads FIXTURE sources"),
+  richAgent("a2", "Developer", featured: true, tags: "\"code\",\"review\"", about: "writes"),
+  richAgent("a3", "Research", featured: false, tags: "", about: "summarises"),
+  richAgent("a4", "Research", featured: true, tags: "", about: "digs"),
+  richAgent("a5", "Business", featured: false, tags: "", about: "plans"),
+  richAgent("a6", "Research", featured: false, tags: "", about: "cites"),
+  richAgent("a7", "Research", featured: false, tags: "", about: "checks"),
+]
+
+func sectionLabel(_ category: String) -> String { "<\(category)>" }
+
+test("the search also reads the description, the category and the tags") {
+  #expect(filterAgents(richAgents, category: none, query: "fixture sources").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "REVIEW").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "business").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "zzz").count == 0)
+}
+
+test("the overview is Featured, then each category with its preview, the biggest first") {
+  let blocks = catalogueSections(
+    richAgents,
+    overview: true,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "7",
+  )
+  #expect(blocks.count == 4)
+  #expect(blocks[0].key == "featured")
+  #expect(blocks[0].label == "Featured")
+  #expect(blocks[0].agents.count == 2)
+  #expect(blocks[0].category == none)
+  // Research has five gemies and shows four; Business and Developer have one each, the name breaks the tie.
+  #expect(blocks[1].label == "<Research>")
+  #expect(blocks[1].category == "Research")
+  #expect(blocks[1].agents.count == 4)
+  #expect(blocks[2].category == "Business")
+  #expect(blocks[3].category == "Developer")
+}
+
+test("without a featured gemie the overview opens on the first category") {
+  let plain = [richAgents[0], richAgents[4]]
+  let blocks = catalogueSections(
+    plain,
+    overview: true,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "2",
+  )
+  #expect(blocks.count == 2)
+  #expect(blocks[0].key != "featured")
+}
+
+test("a search or a chosen category is the one block of what matched, whole") {
+  let blocks = catalogueSections(
+    richAgents,
+    overview: false,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "5 gemies",
+  )
+  #expect(blocks.count == 1)
+  #expect(blocks[0].key == "matched")
+  #expect(blocks[0].label == "5 gemies")
+  #expect(blocks[0].agents.count == 7)
+  #expect(blocks[0].category == none)
+}
