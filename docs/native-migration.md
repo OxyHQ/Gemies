@@ -1053,7 +1053,7 @@ Todo salió del código del original (`packages/app`, árbol `own-toolbar` de es
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es
-  `ai.gemies.app.nativedev` (en `Package.bloom`), que convive con `ai.gemies.app.dev` (RN). Al sustituir:
+  `ai.gemies.app` (en `Package.bloom`, el mismo id que la app RN: sustituye a la app RN, no convive). Al sustituir:
   cambiar `id`, y poner `version`/`build` con la regla de oxy (`build = major·10⁶ + minor·10³ + patch`),
   por encima de todo versionCode que Play tenga (la app RN va por 1.1.0 = 1001000); el 2.0.0 sería el
   siguiente razonable. Requiere confirmar la clave de firma del ecosistema (la de `android-release.yml`).
@@ -1071,7 +1071,7 @@ Todo salió del código del original (`packages/app`, árbol `own-toolbar` de es
 
 ## Qué hay en `packages/native`
 
-- `Package.bloom`: `.app` (Gemies, `ai.gemies.app.nativedev`, 0.1.0, build 1000, esquema `gemies`, permisos y consultas de la
+- `Package.bloom`: `.app` (Gemies, `ai.gemies.app`, 0.1.0, build 1000, esquema `gemies`, permisos y consultas de la
   sesión de Oxy), los módulos (`Activity`, `Alia`, `Catalog`, `Session`, `Settings` y sus `*Kit`) y las pruebas.
 - `Sources/Gemies/App.bloom`: `NavigationStack` con las pestañas y `Route` (alia, gemies, activity, settings y las rutas pendientes),
   y el tema de la app (`.colorPreset`/`.colorScope`). `Screens.bloom`: `ComingScreen`, `GeneralSettingsScreen`.
@@ -1240,9 +1240,8 @@ android:protectionLevel="signature" />` y `--store` sin `BLOOM_ANDROID_CERT_SHA2
 
 Dos comprobaciones distintas en el provider (`OxyCallerPolicy.kt`, `services/android`; la de Commons es idéntica):
 
-1. **El paquete tiene que estar en `OXY_PACKAGES`**: están `ai.gemies.app` y `ai.gemies.app.dev`; **`ai.gemies.app.nativedev` no está**, así
-   que aunque se firmara bien lo rechazaría. Una prueba real necesita que la app se instale con uno de esos ids, o añadir
-   `ai.gemies.app.nativedev` a las dos listas (la de `@oxy.so/services` y la de Commons): es un cambio de contrato, no lo hago.
+1. **El paquete tiene que estar en `OXY_PACKAGES`**: `ai.gemies.app` ya está. La app nativa usa ese id (decisión del dueño: la identidad no
+   cambia, ni `.nativedev` ni otros ids de prueba), así que no hace falta tocar ninguna lista ni ningún contrato.
 2. **El certificado tiene que ser el del ecosistema** (SHA-256 `b8ab3746466ce4569d7a6a0ffa1eed91bc375174d503613987ca09cb33d6a58d`, según
    `docs/android-signing-and-app-scaffolding.md`), y el permiso `signature` solo se concede entre apps con ese certificado.
 

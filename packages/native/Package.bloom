@@ -23,12 +23,11 @@ let package = Package(
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
   ],
   app: App(
-    // The test id: it installs beside the React Native app (`ai.gemies.app`, and its `.dev`
-    // copy) and never replaces them. The native app replaces `ai.gemies.app` itself with the same
-    // id once it covers the app (docs/native-migration.md, "Decisions"): that release's `version`
-    // must put `build` above every versionCode Play holds for the package (the React Native app is
-    // at 1.1.0, 1001000).
-    id: "ai.gemies.app.nativedev",
+    // The app's identity is `ai.gemies.app`, the same as the React Native app it replaces
+    // (docs/native-migration.md, "Decisions"): one id for the app, never a test id beside it.
+    // Installing it over the React Native app needs `build` above every versionCode that app
+    // holds (it is at 1.1.0, 1001000); the release's `version` must put it there.
+    id: "ai.gemies.app",
     version: "0.1.0",
     build: 1000,
     displayName: "Gemies",

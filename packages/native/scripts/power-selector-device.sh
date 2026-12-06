@@ -6,7 +6,7 @@
 #
 #   ANDROID_SERIAL=emulator-5572 packages/native/scripts/power-selector-device.sh
 set -euo pipefail
-PKG=ai.gemies.app.nativedev
+PKG=ai.gemies.app
 ADB=${ADB:-adb}
 dump() { $ADB shell uiautomator dump /sdcard/ps.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/ps.xml; }
 $ADB shell am force-stop "$PKG"; sleep 1

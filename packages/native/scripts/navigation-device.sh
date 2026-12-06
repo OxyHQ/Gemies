@@ -2,7 +2,7 @@
 # Navigation checks on an emulator or a test device (never the owner's phone): deep links by handle, back, the logo to the home, the exchange's single arrow.
 # usage: SERIAL=emulator-5572 scripts/navigation-device.sh   (the app is installed; it needs the preview data on, as the screenshots do)
 set -u
-A="${ANDROID_HOME:?}/platform-tools/adb"; S="${SERIAL:-emulator-5572}"; P=ai.gemies.app.nativedev
+A="${ANDROID_HOME:?}/platform-tools/adb"; S="${SERIAL:-emulator-5572}"; P=ai.gemies.app
 fail=0
 adbs() { "$A" -s "$S" "$@"; }
 dump() { adbs shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1; adbs exec-out cat /sdcard/nav.xml; }
