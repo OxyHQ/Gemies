@@ -10,7 +10,15 @@ struct ThreadActionReveal: View {
   let shown: Bool
   let actions: () -> View
 
-  var body: some View { actions() }
+  var body: some View {
+    if touch {
+      actions()
+    } else {
+      // A fine pointer: the group is there while the row is hovered or holds the keyboard's focus (`ThreadHoverFrame`), and lets the
+      // pointer through while it is not.
+      actions().opacity(shown ? .opaque : .transparent).allowsHitTesting(shown)
+    }
+  }
 }
 
 /// A 24px round button holding a 16px glyph.
@@ -37,10 +45,12 @@ struct ThreadIconButton: View {
   }
 }
 
-/// The frame a turn's row hovers in: nothing until the DOM draws `.onHover`.
+/// The frame a turn's row hovers in: the pointer over it, or the keyboard's focus inside it, is `onHover(true)`.
 struct ThreadHoverFrame: View {
   let onHover: (Bool) -> Void
   let inner: View
 
-  var body: some View { inner }
+  var body: some View {
+    inner.onHover({ onHover(true) }, { onHover(false) })
+  }
 }

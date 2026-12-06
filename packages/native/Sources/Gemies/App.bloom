@@ -177,7 +177,7 @@ public struct App: View {
     ZStack {
       AiChatShell(
         AppStack(),
-        { sidebar: DrawerPanel(), labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
+        { sidebar: DrawerPanel(), sidebarCollapsed: menu.collapsed, collapsedSidebarWidth: 0, labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
       )
       .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
       // TEMPORARY: says that the preview's example data is shown (Preview.bloom).

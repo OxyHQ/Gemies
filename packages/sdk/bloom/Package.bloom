@@ -23,7 +23,8 @@ let package = Package(
     // `ThreadActions.web.bloom` is the web's variant of the actions beside a bubble (hover and focus); Android draws `ThreadActions.bloom`.
     .module("GemieThread", nativeExclude: ["ThreadActions.web.bloom"]),
     .tests("GemieThreadTests", dependencies: ["GemieThread"]),
-    .module("GemieSidebar"),
+    // `SidebarHover.web.bloom` is the web's variant of the row's hover and identity (hover and focus); Android draws `SidebarHover.bloom`.
+    .module("GemieSidebar", nativeExclude: ["SidebarHover.web.bloom"]),
     .tests("GemieSidebarTests", dependencies: ["GemieSidebar"]),
   ],
 )

@@ -23,7 +23,7 @@ public struct DrawerCloseButton: View {
       .tint(.neutral)
       .size(.sm)
       .label(text.collapseMenu)
-      .onPress { onClose() }
+      .onPress { MenuState.shared.collapse() }
     } else {
       Button(Icon(.close))
       .shape(.circle)
