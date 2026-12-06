@@ -4,6 +4,10 @@ Programa de migración del host de Gemies a Bloom nativo (Bloom ADR 0004, fase N
 es el estado, las decisiones, el plan de rebanadas, el inventario de lo que depende de Expo/React
 Native y los huecos de Bloom que hay que cerrar.
 
+> La matriz completa de paridad con la app Expo (rutas, funciones, módulos `expo-*`, backlog por olas y huecos de Bloom por
+> código original), generada y comprobada por script, está en [`native-parity.md`](./native-parity.md). Este documento sigue siendo
+> el diario y la lista numerada de huecos.
+
 ## Criterio de «hecho»
 
 «La app compilada: 0 tsx, js o react; 100 % nativa.» Se mide en el artefacto, no en el código:

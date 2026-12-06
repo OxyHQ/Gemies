@@ -1,0 +1,1789 @@
+{
+  "area": "agents",
+  "title": "Gemies (agentes)",
+  "ignorePrefixes": [],
+  "items": [
+    {
+      "id": "agents.catalogue-screen",
+      "item": "Catálogo público de gemies (/agents): carga GET /agents, esqueleto, error con reintento, vacío",
+      "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 5,
+      "covers": [
+        "packages/app/src/features/agents/runtime/use-agents.ts",
+        "packages/app/app/(app)/(own-toolbar)/agents.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogSkeletonRows",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadCatalogue"
+      ],
+      "note": "Abierto en beta.gemies.ai: lista real, chips y búsqueda. En localhost falla por CORS contra api.gemies.ai (no es un fallo de la app)."
+    },
+    {
+      "id": "agents.listing-row",
+      "item": "Fila del catálogo: avatar, nombre con «by autor», tagline y botón Chat",
+      "ref": "packages/app/src/features/agents/ui/agent-listing-row.tsx#AgentListingRow",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogRow"],
+      "size": "S",
+      "wave": 2,
+      "note": "Tiene avatar, nombre, tagline y flecha; falta «by autor» (hay authorName en el modelo) y el botón Chat de la fila."
+    },
+    {
+      "id": "agents.listing-chat-button",
+      "item": "Botón Chat en cada fila del catálogo (abre el hilo sin pasar por la ficha)",
+      "ref": "packages/app/src/features/agents/ui/agent-listing-row.tsx#AgentListingRow",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "size": "S",
+      "wave": 2,
+      "note": "La fila solo abre la ficha; el hilo se alcanza con «Chat» dentro de la ficha. Con handle va a /@handle (gemieChatRoute)."
+    },
+    {
+      "id": "agents.catalogue-categories",
+      "item": "Chips de categoría (Todos + las que haya) con su nombre traducido",
+      "ref": "packages/app/src/features/agents/model/category.ts#agentCategoryLabel",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody",
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#categoriesOf"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Filtra por categoría, pero muestra la palabra inglesa guardada (Developer…); falta la traducción agents.categoryName.* del original."
+    },
+    {
+      "id": "agents.catalogue-search",
+      "item": "Búsqueda del catálogo (nombre, handle, tagline, descripción, categoría, tags)",
+      "ref": "packages/app/src/features/agents/model/identity.ts#agentIdentityMatches",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueScreen",
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#filterAgents"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "La cápsula de búsqueda de la barra filtra por nombre, handle y tagline; el original busca también en descripción, categoría y tags."
+    },
+    {
+      "id": "agents.catalogue-overview",
+      "item": "Vista general del catálogo: Destacados y una muestra por categoría con «Ver todo»",
+      "ref": "packages/app/src/features/agents/model/catalogue-items.ts#catalogueItems",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "size": "M",
+      "wave": 2,
+      "note": "El nativo es una lista plana con chips. Falta isFeatured/«Featured» (el modelo ya lo lee) y las secciones por categoría de hasta 4."
+    },
+    {
+      "id": "agents.catalogue-columns",
+      "item": "Filas a dos columnas donde hay sitio (breakpoint sm)",
+      "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Columna única de 640 dp también en escritorio; el original usa dos columnas desde el breakpoint sm."
+    },
+    {
+      "id": "agents.catalogue-refresh",
+      "item": "Tirar para recargar el catálogo",
+      "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Solo hay «Reintentar» tras un error. El lenguaje tiene .refreshable(); no probado en el backend Kotlin."
+    },
+    {
+      "id": "agents.catalogue-empty",
+      "item": "Estado vacío del catálogo con «Crear tu primer gemie» (o «prueba otra búsqueda»)",
+      "ref": "packages/app/src/features/agents/ui/agent-catalogue-screen.tsx#AgentCatalogueScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogueBody"],
+      "size": "S",
+      "wave": 3,
+      "note": "Hay EmptyState (vacío/fallo) pero sin acción de crear ni el texto «prueba otra búsqueda» al filtrar sin resultados."
+    },
+    {
+      "id": "agents.new-gemie",
+      "item": "Crear un gemie nuevo: abre una conversación con Alia con un primer mensaje que lo pide",
+      "ref": "packages/app/src/features/agents/runtime/use-new-agent-conversation.ts#useNewAgentConversation",
+      "status": "stub",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "covers": ["packages/app/src/features/agents/ui/GemieCatalogueAction.bloom"],
+      "native": ["packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"],
+      "size": "S",
+      "wave": 1,
+      "note": "El «+» del cajón muestra «Nuevo gemie» pero solo abre gemies.ai. El original abre un chat con Alia (agents.createViaChat); sin sesión pide iniciar."
+    },
+    {
+      "id": "agents.tab-catalogue-button",
+      "item": "Botón «explorar catálogo» en la barra de la pestaña Gemies",
+      "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerActions"],
+      "size": "S",
+      "wave": 2,
+      "note": "En el nativo el catálogo se abre con el botón de tienda del cajón; la barra de la pestaña del gemie no tiene la acción GemieCatalogueAction."
+    },
+    {
+      "id": "agents.gemies-tab",
+      "item": "Pestaña central Gemies: chat del gemie predeterminado; sin sesión o sin gemies, el catálogo",
+      "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesContent",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadDefaultGemie"
+      ],
+      "size": "S",
+      "wave": 2,
+      "note": "Con gemie propio abre su chat. Sin sesión o sin gemies propios dibuja el inicio de Alia (AliaScreen), no el catálogo del original."
+    },
+    {
+      "id": "agents.gemies-tab-states",
+      "item": "Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento",
+      "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx#PersonalGemiePage",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadDefaultGemie"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "loadMyGemies ignora el error (catch vacío) y no hay EmptyState de «no se pudo cargar»; loadDefaultGemie solo marca el chat como fallido."
+    },
+    {
+      "id": "agents.default-gemie-rule",
+      "item": "Regla del gemie predeterminado: el elegido si sigue siendo suyo, si no el primero que creó",
+      "ref": "packages/app/src/features/agents/model/default-gemie.ts#defaultGemie",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#defaultGemie",
+        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#savedDefaultGemie"
+      ],
+      "note": "Misma regla (createdAt, luego id); probada en Tests/CatalogTests. Leído el código; con cuenta real no se ha ejecutado."
+    },
+    {
+      "id": "agents.default-gemie-choice",
+      "item": "Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos)",
+      "ref": "packages/app/src/features/agents/runtime/use-default-gemie.ts#useSetDefaultGemie",
+      "status": "partial",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/runtime/default-gemie-preference.ts"],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#saveDefaultGemie"
+      ],
+      "size": "M",
+      "wave": 3,
+      "note": "Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original usa Oxy appData y el menú de la fila."
+    },
+    {
+      "id": "agents.my-gemies-load",
+      "item": "Lista de «mis gemies» (GET /agents/me, orden por último uso) al arrancar y al cambiar la sesión",
+      "ref": "packages/app/src/features/agents/runtime/use-my-agents.ts#useMyAgents",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 5,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies",
+        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#ownGemiesSource"
+      ],
+      "note": "Con la vista previa aparecen en el cajón; con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states)."
+    },
+    {
+      "id": "agents.scheduled-work",
+      "item": "Autorizar el trabajo programado de los gemies propios (POST /agents/:id/work) mientras la app está abierta",
+      "ref": "packages/app/src/features/agents/runtime/use-my-agents.ts#ScheduledAgentWork",
+      "status": "missing",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 4,
+      "note": "Sin esto los gemies con scheduleInterval no reciben la autoridad de sesión desde la app nativa. Reintenta cada 60 s salvo 401/403."
+    },
+    {
+      "id": "agents.avatar-preset",
+      "item": "Avatar del gemie con su personaje preset, color de cuenta, accesorio y color del cuerpo",
+      "ref": "packages/sdk/src/lib/agent-character.ts#readAgentCharacter",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "covers": [
+        "packages/sdk/src/character.ts",
+        "packages/app/src/features/agents/model/identity.ts",
+        "packages/app/src/shell/agent-row-avatar.tsx"
+      ],
+      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "note": "En la vista previa se ven los presets en lista, cajón y ficha. Con datos reales solo los gemies con character.preset (p. ej. Eusebio); ver el ítem siguiente."
+    },
+    {
+      "id": "agents.avatar-custom-character",
+      "item": "Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real",
+      "ref": "packages/sdk/src/lib/agent-character.ts#readAgentLook",
+      "status": "missing",
+      "blocker": ["bloom:ag-avatar-parts"],
+      "noSession": true,
+      "verified": "web",
+      "impact": 4,
+      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "size": "M",
+      "wave": 1,
+      "note": "Abierto en beta: Craft, Muse, Sindi… salen como inicial en un círculo; solo se pinta el preset. AgentAvatar de Kotlin no dibuja partes."
+    },
+    {
+      "id": "agents.avatar-reactions",
+      "item": "El avatar vivo: reposo, reacción al pulsar y clip de «trabajando»",
+      "ref": "packages/app/src/shell/agent-row-avatar.tsx#AgentRowAvatar",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "size": "S",
+      "wave": 4,
+      "note": "GemieMark acepta working/reaction/interactive pero las filas del cajón y de la lista no los usan; el avatar se queda quieto."
+    },
+    {
+      "id": "agents.avatar-alia",
+      "item": "Alia con su marca de luz (AliaLightMark) en filas y cabeceras",
+      "ref": "packages/sdk/src/components/GemieAvatar.tsx#GemieAvatar",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 1,
+      "covers": [
+        "packages/sdk/src/avatar.ts",
+        "packages/sdk/src/lib/alia-gemie.ts",
+        "packages/sdk/src/lib/alia-character.ts"
+      ],
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerAvatar"],
+      "size": "S",
+      "wave": 4,
+      "note": "El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada."
+    },
+    {
+      "id": "agents.avatar-group",
+      "item": "Avatar de grupo: los gemies juntos en un hueco (diagonal, triángulo o cuadrado)",
+      "ref": "packages/app/src/shell/sidebar-group-avatar.tsx#SidebarGroupAvatar",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Shell/GemieMark.bloom#GemieGroupRow",
+        "packages/native/Sources/Shell/GemieMark.bloom#GemieGroupHeader"
+      ],
+      "note": "AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa."
+    },
+    {
+      "id": "agents.avatar-photo",
+      "item": "Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx#useGemieAvatarHost",
+      "status": "missing",
+      "blocker": ["bloom:ag-snapshot"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo.web.tsx"],
+      "size": "M",
+      "wave": 4,
+      "note": "Pinta el avatar fuera de pantalla y lo lee como JPEG (canvas en web, Skia en nativo). Bloom no tiene captura de una vista a imagen."
+    },
+    {
+      "id": "agents.theme-scope",
+      "item": "La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos)",
+      "ref": "packages/app/src/features/agents/ui/agent-theme-scope.tsx#AgentThemeScope",
+      "status": "missing",
+      "blocker": ["bloom:ag-scoped-theme"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/model/active-agent.ts"],
+      "size": "M",
+      "wave": 3,
+      "note": "El tema es el de la persona en toda la app (.colorPreset en App); no hay tinte por gemie. No he probado .colorPreset sobre un subárbol en Kotlin."
+    },
+    {
+      "id": "agents.identity-names",
+      "item": "Nombre mostrado y handle con respaldo cuando Oxy no resuelve la cuenta",
+      "ref": "packages/app/src/features/agents/model/identity.ts#agentDisplayName",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#agentName",
+        "packages/native/Sources/Gemies/GemieLink.bloom#gemieChatRoute"
+      ],
+      "note": "agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>."
+    },
+    {
+      "id": "agents.thread-by-handle",
+      "item": "Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial)",
+      "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 5,
+      "covers": [
+        "packages/app/src/features/agents/runtime/use-agent-thread.ts",
+        "packages/app/app/(app)/(own-toolbar)/[username]/index.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChatScreen",
+        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle"
+      ],
+      "size": "M",
+      "wave": 2,
+      "note": "Abre su última conversación y envía; no pagina las anteriores del hilo (GET /agents/thread/:handle) ni crea la primera. Probado con la vista previa."
+    },
+    {
+      "id": "agents.thread-send",
+      "item": "Escribir al gemie desde su hilo (turno con agent=id, responde él y no Alia)",
+      "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 5,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChat"],
+      "note": "GemieChat.send llama a startTurn(agent:) y reintenta con retryTurn; sin sesión avisa «inicia sesión». Con cuenta real no se ha ejecutado."
+    },
+    {
+      "id": "agents.thread-header",
+      "item": "Cabecera del hilo: cápsula con retrato, nombre y estado; el retrato abre la ficha",
+      "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChat"
+      ],
+      "note": "Visto en /@pepe con la vista previa: capa de retrato, nombre y «escribiendo». Compartida con la ficha."
+    },
+    {
+      "id": "agents.thread-not-found",
+      "item": "Gemie inexistente o inaccesible: un solo estado «Este gemie no está aquí»",
+      "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#GemieMissingScreen"],
+      "note": "Visto en beta con /@craft y /agents/zzz: 404 y desconocido dicen lo mismo, con barra y botón atrás propios."
+    },
+    {
+      "id": "agents.thread-skeleton",
+      "item": "Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner)",
+      "ref": "packages/app/src/features/agents/ui/agent-thread-screen.tsx#AgentThreadScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieMissingScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogSkeletonRows"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Muestra filas de esqueleto del catálogo; el original dibuja el chat ya con el gemie que conoce el cajón y el esqueleto solo donde van los turnos."
+    },
+    {
+      "id": "agents.thread-by-id",
+      "item": "Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy)",
+      "ref": "packages/app/app/(app)/(own-toolbar)/agents/[id].tsx#AgentThreadByIdScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Gemies/App.bloom#Route",
+        "packages/native/Sources/Gemies/GemieLink.bloom#gemieChatRoute"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "En el nativo /agents/<id> abre la ficha, no el hilo; un gemie sin handle no tiene chat desde el cajón. Falta GET /agents/:id/thread."
+    },
+    {
+      "id": "agents.thread-starters",
+      "item": "Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features",
+      "ref": "packages/sdk/src/runtime/agents.ts#featureOffer",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "M",
+      "wave": 3,
+      "note": "ApiAgent no lee starters ni features (GET /agents/:id/features); el chat de un gemie nuevo sale vacío y el «+» ofrece todo."
+    },
+    {
+      "id": "agents.username-resolution",
+      "item": "/@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo",
+      "ref": "packages/app/app/(app)/(own-toolbar)/[username]/index.tsx#AgentThreadPage",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle",
+        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#agentIdForHandle"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona)."
+    },
+    {
+      "id": "agents.person-profile",
+      "item": "Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio)",
+      "ref": "packages/app/src/features/profile/ui/user-profile.tsx#UserProfile",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/profile/runtime/use-person-profile.ts"],
+      "size": "M",
+      "wave": 3,
+      "note": "Usa la cuenta pública de Oxy (useUserByUsername) y AiProfileCard de Bloom. El nativo no tiene cliente del directorio de Oxy."
+    },
+    {
+      "id": "agents.detail-page",
+      "item": "Ficha del gemie (/@handle/details): identidad, hilos, información y acciones",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "covers": [
+        "packages/app/src/features/agents/ui/detail/agent-detail-section.tsx",
+        "packages/app/app/(app)/[username]/details.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+      ],
+      "size": "L",
+      "wave": 2,
+      "slices": [
+        "Estado y valoración en la cabecera",
+        "Capacidades y tags",
+        "Interruptor pausar/reanudar del dueño",
+        "Cuadrícula de secciones a varias columnas"
+      ],
+      "note": "Columna de 560 dp con cabecera tipo perfil, acciones y tarjeta de información. Faltan actividad, capacidades, tags, valoraciones y estado."
+    },
+    {
+      "id": "agents.detail-load-states",
+      "item": "Ficha: esqueleto al cargar, «no está aquí» con volver, error con reintento",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-details-page.tsx#AgentDetailsPage",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"],
+      "note": "Cold start en /@handle/details lee las listas y solo entonces dice «no está aquí»; 404 distinto de fallo de red (reintentar)."
+    },
+    {
+      "id": "agents.detail-identity",
+      "item": "Cabecera de la ficha: retrato, nombre, @handle y autor",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailInfoRow"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Retrato, nombre, @handle y tagline en la cápsula; autor en «Owner». Falta el punto/insignia de estado (activo, en pausa) y la valoración."
+    },
+    {
+      "id": "agents.detail-stats",
+      "item": "Valoración (estrellas y nº de reseñas), contrataciones y usos del gemie",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-identity-summary.tsx#AgentIdentitySummary",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "preview",
+      "impact": 2,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"],
+      "size": "S",
+      "wave": 3,
+      "note": "Solo «Uses» cuando es mayor que 0. ApiAgent no lee rating, reviewCount ni hireCount; Rating existe como nodo del lenguaje."
+    },
+    {
+      "id": "agents.detail-about",
+      "item": "Sección «Acerca de» con la descripción",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/Sources/CatalogKit/CatalogModel.bloom#agentSummary"
+      ],
+      "note": "Fila «About» en la tarjeta de información; no repite el tagline si la descripción ya lo dice."
+    },
+    {
+      "id": "agents.detail-capabilities",
+      "item": "Capacidades concedidas al gemie (familias: web, navegador, memoria…) como chips",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#grantedFamilyLabels",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "ApiAgent no lee capabilityGrants; hay que traducir las familias (CAPABILITY_FAMILIES) y omitir los mcp:<id>."
+    },
+    {
+      "id": "agents.detail-tags",
+      "item": "Tags del gemie como chips",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/ui/detail/agent-detail-section.tsx"],
+      "size": "S",
+      "wave": 4,
+      "note": "ApiAgent ya decodifica tags (y la búsqueda del original los usa), pero la ficha nativa no los dibuja."
+    },
+    {
+      "id": "agents.detail-activity-grid",
+      "item": "Cuadrícula de actividad (interacciones por día, las semanas que caben)",
+      "ref": "packages/app/src/features/agents/ui/detail/activity-grid.tsx#ActivityGrid",
+      "status": "missing",
+      "blocker": ["bloom:ag-heatmap"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": [
+        "packages/app/src/features/agents/model/activity-window.ts",
+        "packages/app/src/features/agents/runtime/use-activity-grid.ts"
+      ],
+      "size": "M",
+      "wave": 3,
+      "note": "GET /agents/:id/activity-grid. ActivityHeatmap es un nodo del lenguaje (docs); no consta que el backend Kotlin lo dibuje. Pulsar un día da un aviso."
+    },
+    {
+      "id": "agents.detail-threads-list",
+      "item": "Lista de los hilos de la persona con ese gemie (título, abierto/cerrado, hace cuánto)",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-threads-list.tsx#AgentThreadsList",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": ["packages/app/src/features/agents/runtime/use-agent-threads.ts"],
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"
+      ],
+      "note": "GET /agents/:id/threads; pulsar abre la conversación (/c/<id>). Muestra todos, el original corta a 8."
+    },
+    {
+      "id": "agents.detail-reviews-list",
+      "item": "Reseñas de otras personas (usuario, estrellas, comentario)",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
+      "status": "missing",
+      "blocker": ["bloom:ag-rating"],
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/runtime/use-agent-reviews.ts"],
+      "size": "S",
+      "wave": 4,
+      "note": "GET /agents/:id/reviews. El estado vacío «aún no hay reseñas» también falta."
+    },
+    {
+      "id": "agents.detail-reviews-write",
+      "item": "Escribir, reescribir y borrar mi reseña (estrellas + comentario; el dueño no puede)",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
+      "status": "missing",
+      "blocker": ["bloom:ag-rating", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "POST/DELETE /agents/:id/reviews con confirmación al borrar. RatingInput existe como nodo del lenguaje; sin probar en Kotlin."
+    },
+    {
+      "id": "agents.detail-status-toggle",
+      "item": "Interruptor del dueño: aceptando contrataciones / en pausa",
+      "ref": "packages/app/src/features/agents/runtime/use-agent-thread-actions.ts#useSetAgentStatus",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/runtime/use-agent-detail-actions.ts"],
+      "size": "S",
+      "wave": 3,
+      "note": "PATCH /agents/:id/status {active|idle}. En el cajón del original también hay «Pausar/Reanudar» por fila."
+    },
+    {
+      "id": "agents.detail-chat",
+      "item": "Botón Chat de la ficha: abre el hilo del gemie (solo si es público o del dueño)",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-toolbar-actions.tsx#AgentTopToolbarActions",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "preview",
+      "impact": 4,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailAction",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+      ],
+      "note": "Botón redondo «Chat» → gemieChatRoute. Se ofrece siempre; el original lo oculta si el gemie es privado y no es del dueño (acaba en «no está aquí»)."
+    },
+    {
+      "id": "agents.detail-call",
+      "item": "Botón Llamar en la ficha (la llamada de voz con el gemie)",
+      "ref": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
+      "status": "stub",
+      "blocker": ["bloom:ag-call"],
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailAction",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+      ],
+      "size": "L",
+      "wave": 3,
+      "slices": ["Voz es del área de voz: aquí solo el botón y su destino"],
+      "note": "El botón existe en la ficha y en la barra del chat pero abre un aviso (alert). La llamada es del inventario de voz; aquí solo el punto de entrada."
+    },
+    {
+      "id": "agents.detail-share",
+      "item": "Compartir el gemie (enlace a su página con nombre y tagline)",
+      "ref": "packages/app/src/features/agents/runtime/share-agent.ts#shareAgent",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "S",
+      "wave": 2,
+      "note": "Sin hoja de compartir en Bloom: el menú de conversación ya copia el enlace al portapapeles; igual aquí. Un gemie sin handle no tiene página que compartir."
+    },
+    {
+      "id": "agents.detail-edit",
+      "item": "Botón Editar (solo dueño): abre el editor del gemie",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-toolbar-actions.tsx#AgentTopToolbarActions",
+      "status": "stub",
+      "blocker": ["bloom:ag-creator"],
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"],
+      "size": "L",
+      "wave": 2,
+      "slices": ["Ver agents.editor-*: el botón ya existe"],
+      "note": "La fila «Editar gemie» y el lápiz abren gemies.ai/agents/edit/<id> (GEMIES_EDIT_URL). El editor propio está en los ítems agents.editor-*."
+    },
+    {
+      "id": "agents.detail-computer-button",
+      "item": "Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-toolbar-actions.tsx#AgentTopToolbarActions",
+      "status": "missing",
+      "blocker": ["bloom:ag-browser-view"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Depende de la pantalla agents/computer; el botón solo aparece si grants incluye computer y el gemie es público o del dueño."
+    },
+    {
+      "id": "agents.detail-pin",
+      "item": "Fijar o desfijar el gemie desde su ficha (atajo del cajón)",
+      "ref": "packages/app/src/shell/pinned-gemies.tsx#PinnedGemies",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+      ],
+      "note": "La ficha tiene «Fijar/Desfijar» (botón y fila); el original lo hace desde el menú de la fila del cajón. Comparten el almacén y el límite de 6."
+    },
+    {
+      "id": "agents.detail-conversation-menu",
+      "item": "Menú «⋯» de la ficha: vaciar o borrar la conversación del gemie",
+      "ref": "packages/app/src/features/agents/ui/detail/agent-detail.tsx#AgentDetail",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+      ],
+      "note": "Extra del nativo (ConversationMenu en la ficha): vaciar y borrar piden confirmación y refrescan el hilo y las demás pantallas."
+    },
+    {
+      "id": "agents.editor-screen",
+      "item": "Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto",
+      "ref": "packages/app/app/(app)/(own-toolbar)/[username]/edit.tsx#EditAgentScreen",
+      "status": "missing",
+      "blocker": ["bloom:ag-creator", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "covers": [
+        "packages/app/app/(app)/(own-toolbar)/agents/edit/[id].tsx",
+        "packages/app/src/features/agents/ui/edit/lazy-agent-editor.tsx",
+        "packages/app/src/features/agents/ui/edit/editor-screen-frame.tsx",
+        "packages/app/src/features/agents/ui/edit/agent-editor.tsx"
+      ],
+      "size": "XL",
+      "wave": 2,
+      "slices": [
+        "Ruta /@handle/edit y /agents/edit/<id> con carga y estados",
+        "Campos de perfil y autosave",
+        "Aspecto (preset, partes, color)",
+        "Modo contexto",
+        "Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills)",
+        "Secciones de solo lectura (bandeja, memoria)"
+      ],
+      "note": "No hay ruta ni pantalla. AgentCreator, AgentCreatorField y AgentCreatorSection existen como nodos del lenguaje; no consta que el backend Kotlin los dibuje."
+    },
+    {
+      "id": "agents.editor-load-states",
+      "item": "Editor: esqueleto al cargar, «no es tuyo / no existe» con volver, error con reintento",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-editor-load-states.tsx#AgentEditorLoadFailed",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/ui/edit/agent-editor-loader.tsx"],
+      "size": "S",
+      "wave": 2,
+      "note": "El 404 es «no es tuyo o no existe» sin reintento; lo demás reintenta. Un gemie no editable pero con mayGrantAccounts abre el editor bloqueado."
+    },
+    {
+      "id": "agents.editor-profile-fields",
+      "item": "Campos de perfil: nombre, tagline, descripción",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-profile-fields.tsx#AgentProfileFields",
+      "status": "missing",
+      "blocker": ["bloom:ag-creator", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "size": "M",
+      "wave": 2,
+      "note": "El nombre y el color van a la cuenta de Oxy (updateAccount); tagline, descripción y personaje a la fila de Gemies. Sin voz."
+    },
+    {
+      "id": "agents.editor-look",
+      "item": "Aspecto: elegir personaje (preset y partes), color libre y vista del avatar",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-profile-fields.tsx#AgentProfileFields",
+      "status": "missing",
+      "blocker": ["bloom:ag-avatar-parts", "bloom:ag-creator"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "L",
+      "wave": 2,
+      "slices": [
+        "Rejilla de presets con AgentAvatar",
+        "Selector de color libre (hex)",
+        "Editor de partes (forma, ojos, gafas, accesorio)",
+        "Vista previa del avatar en grande"
+      ],
+      "note": "El color es libre (hex) escrito en la identidad; el personaje se guarda entero. Las partes necesitan los vectores en Kotlin (hueco de Bloom)."
+    },
+    {
+      "id": "agents.editor-handle",
+      "item": "Editar el @handle del gemie (hasta 32 caracteres, propuesto al crearlo)",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-profile-fields.tsx#AgentProfileFields",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Solo para gemies con cuenta Oxy; los externos (ADR 0036) no tienen handle."
+    },
+    {
+      "id": "agents.editor-autosave",
+      "item": "Autoguardado con espera de 1 s, un aviso que se reemplaza y escritura a Oxy y a Gemies por separado",
+      "ref": "packages/app/src/features/agents/runtime/use-agent-autosave.ts#useAgentDraftAutosave",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "M",
+      "wave": 2,
+      "note": "El borrador incluye starters, precio, acceso, arquetipo, modelo y conocimiento; no encuentro UI que los edite (AgentCreator va con showPreferences=false)."
+    },
+    {
+      "id": "agents.editor-live-preview",
+      "item": "Cambios del aspecto visibles al instante en lista, cajón, cabecera y ficha",
+      "ref": "packages/app/src/features/agents/runtime/use-agent-live-preview.ts#useAgentLivePreview",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Escribe la edición en myAgents, perfil y ficha mientras se hace y revierte si el guardado falla. Aquí bastaría actualizar CatalogStore.mine/agents."
+    },
+    {
+      "id": "agents.editor-locked",
+      "item": "Editor bloqueado de Alia: identidad en texto y solo las cuentas de la persona",
+      "ref": "packages/app/src/features/agents/ui/edit/locked-gemie-editor.tsx#LockedGemieEditor",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Para un gemie con viewer.mayEdit=false y mayGrantAccounts=true; muestra «su identidad es de Oxy» y la sección de cuentas."
+    },
+    {
+      "id": "agents.editor-context",
+      "item": "Modo contexto del editor: instrucciones (system prompt), memoria y skills del gemie",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-context.tsx#AgentContext",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/ui/edit/agent-context-surface.tsx"],
+      "size": "M",
+      "wave": 3,
+      "note": "Para Alia no hay instrucciones editables (aviso) y la memoria se gestiona en Ajustes; para un externo solo un aviso."
+    },
+    {
+      "id": "agents.editor-instructions",
+      "item": "Instrucciones del gemie (textarea con autoguardado)",
+      "ref": "packages/app/src/features/agents/ui/edit/agent-context.tsx#AgentContextPanel",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Campo systemPrompt con 5 a 16 líneas; sin sesión dice «inicia sesión»."
+    },
+    {
+      "id": "agents.editor-work",
+      "item": "Sección «Trabajo»: atención de la bandeja, presupuesto de despertares/hora y de dónde sale su ordenador",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-work-section.tsx#AgentWorkSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/ui/edit/sections/editor-select.tsx"],
+      "size": "S",
+      "wave": 4,
+      "note": "scheduleInterval (60 min), inboxWakesPerHour (1, 2, 4, 8, 12) y computerSource alia|own, cada uno un PATCH al gemie."
+    },
+    {
+      "id": "agents.editor-approvals",
+      "item": "Aprobación de acciones de las herramientas de Gemies (interruptor por gemie)",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-approval-settings.tsx#AgentApprovalSettings",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "GET/PATCH /agents/:id/action-approvals; se oculta si el API no lo ofrece. También lo tienen los gemies externos."
+    },
+    {
+      "id": "agents.editor-accounts-grants",
+      "item": "Qué cuentas de WhatsApp y Telegram de la persona puede usar este gemie (un interruptor cada una)",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-accounts-section.tsx#AgentAccountsSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Mismo componente que Ajustes › cuentas conectadas (ver skills-connectors.accounts-grants); aquí lo envuelve el editor."
+    },
+    {
+      "id": "agents.editor-connectors-grants",
+      "item": "Qué cuentas de conectores (Notion, Linear…) puede usar este gemie, y «Ver conectores»",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-connectors-section.tsx#AgentConnectorsSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Un interruptor por cuenta en ejecución (capabilityGrants mcp:<id>); refresca Ajustes › conectados. La tienda y la lista nativas ya existen."
+    },
+    {
+      "id": "agents.editor-skills-link",
+      "item": "Vincular skills instaladas al gemie (o ver las de Alia)",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-skills-section.tsx#AgentSkillsSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Interruptores sobre las skills instaladas; para Alia es solo lectura de las activadas. Usa GrantSwitchRow."
+    },
+    {
+      "id": "agents.editor-telegram-bot",
+      "item": "Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-telegram-bot-section.tsx#AgentTelegramBotSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/runtime/use-gemie-telegram-bot.ts"],
+      "size": "L",
+      "wave": 4,
+      "slices": [
+        "Conectar con token y primer estado",
+        "Estado en vivo (webhook, error de sincronización) y reintentar",
+        "Respuestas en grupos y modo privacidad, añadir a un grupo",
+        "Vincular o desvincular el Telegram de la persona",
+        "Quién paga los turnos y quitar el bot"
+      ],
+      "note": "ADR 0037. Cinco estados del bot, abrir enlace de Telegram, avatar como foto (ver agents.avatar-photo) y confirmación al quitar."
+    },
+    {
+      "id": "agents.editor-channel-bindings",
+      "item": "Canales de Discord, Slack y WhatsApp enlazados al gemie con código de vinculación; gemie por defecto del bot compartido",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-channel-bindings-section.tsx#AgentChannelBindingsSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "Genera un código con caducidad y lo copia; lista/borra enlaces; elige qué gemie contesta por defecto (Alia o uno propio activo)."
+    },
+    {
+      "id": "agents.editor-hears",
+      "item": "Qué oye el gemie: nuevos correos (de la persona y de su buzón), otras suscripciones y aviso de lo importante",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-hears-section.tsx#AgentHearsSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/runtime/use-agent-attention.ts"],
+      "size": "S",
+      "wave": 4,
+      "note": "Suscripciones inbox:new_email con aviso «límite alcanzado» (409) y la alerta por correo de lo importante."
+    },
+    {
+      "id": "agents.editor-inbox",
+      "item": "Bandeja del gemie en solo lectura: estado de trabajo, último vistazo y pendientes",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-inbox-section.tsx#AgentInboxSection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/ui/edit/sections/inbox-summary.ts"],
+      "size": "S",
+      "wave": 4,
+      "note": "Muestra el estado (motivo y próxima hora), «nunca ha mirado» y cada ítem resumido; todo lo que contiene es de otros."
+    },
+    {
+      "id": "agents.editor-memory",
+      "item": "Memoria del gemie sobre la persona: leer, corregir (tipo, importancia, sensibilidad, fechas) y olvidar",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-memory-section.tsx#AgentMemorySection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/agents/runtime/use-agent-memory.ts"],
+      "size": "M",
+      "wave": 3,
+      "note": "Cada memoria dice si la dijo la persona o se infirió (con confianza) y hasta cuándo vale. La memoria de Alia es de Ajustes, no de esta sección."
+    },
+    {
+      "id": "agents.editor-external-variant",
+      "item": "Editor de un gemie externo (sin cuenta Oxy): solo conectores y aprobaciones",
+      "ref": "packages/app/src/features/agents/ui/edit/sections/agent-editor-sections.tsx#AgentEditorSections",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "ADR 0036: sin handle ni trabajo, cuentas, bot, canales, oído, bandeja ni memoria; su nombre y color son de su fila."
+    },
+    {
+      "id": "agents.editor-panel",
+      "item": "Editor como panel derecho junto a la conversación (desde md) y que sigue al gemie en pantalla",
+      "ref": "packages/app/src/features/agents/ui/agent-editor-panel.tsx#AgentEditorPanel",
+      "status": "na",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/agents/runtime/use-editor-follows-agent.ts"],
+      "note": "Patrón de escritorio web. El nativo usa la pantalla apilada (como /@handle/edit del original en móvil); no hay panel derecho."
+    },
+    {
+      "id": "agents.delete-gemie",
+      "item": "Borrar un gemie propio (confirmación, cierra su editor y sale de sus pantallas)",
+      "ref": "packages/app/src/shell/sidebar-gemie-menu.tsx#useGemieRowHandlers",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "S",
+      "wave": 2,
+      "note": "DELETE del gemie con diálogo destructivo y toast. Hoy solo se puede en gemies.ai."
+    },
+    {
+      "id": "agents.drawer-gemies",
+      "item": "Cajón: sección «Tus gemies» con Alia primero y los gemies propios (avatar, nombre, tagline)",
+      "ref": "packages/app/src/shell/sidebar.tsx#useSidebarProps",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 5,
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerAvatar"
+      ],
+      "note": "En escritorio (1280) y móvil con la vista previa; con cuenta real, código leído. Solo con sesión (el original igual)."
+    },
+    {
+      "id": "agents.drawer-row-preview",
+      "item": "Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos",
+      "ref": "packages/app/src/shell/sidebar.tsx#UnreadBadge",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": ["packages/app/src/shell/sidebar.tsx"],
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "size": "M",
+      "wave": 2,
+      "note": "La fila muestra el tagline fijo. Faltan lastMessage/unreadCount (en GET /agents/me) y la actividad en vivo (sin cliente de tiempo real; Bloom ya tiene WebSocket)."
+    },
+    {
+      "id": "agents.drawer-row-menu",
+      "item": "Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado",
+      "ref": "packages/app/src/shell/sidebar-gemie-menu.tsx#GemieRowMenu",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerRowActions"],
+      "size": "M",
+      "wave": 2,
+      "note": "Solo «Fijar/Desfijar» y «Seleccionar». Falta el resto; compartir, borrar y pausar tienen su ítem propio."
+    },
+    {
+      "id": "agents.pinned-gemies",
+      "item": "Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo",
+      "ref": "packages/app/src/shell/pinned-gemies.tsx#PinnedGemies",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": [
+        "packages/app/src/features/agents/runtime/pinned-gemies-store.ts",
+        "packages/app/src/features/agents/model/GemiePins.bloom"
+      ],
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPinnedGrid",
+        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Cuadrícula, límite y orden igual (misma GemiePins). Alia no se puede fijar aquí; un fijado de un gemie borrado no se poda y no avisa al llenar."
+    },
+    {
+      "id": "agents.drawer-multiselect",
+      "item": "Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez",
+      "ref": "packages/app/src/shell/sidebar-selection-actions.ts#sidebarSelectionActions",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 1,
+      "covers": ["packages/app/src/shell/sidebar-session.ts"],
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerSelectionBar",
+        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+      ],
+      "size": "S",
+      "wave": 4,
+      "note": "Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos."
+    },
+    {
+      "id": "agents.drawer-search",
+      "item": "Búsqueda en el cajón que filtra gemies y chats, sin sección vacía",
+      "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "note": "menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado."
+    },
+    {
+      "id": "agents.drawer-group-rows",
+      "item": "Los grupos (chats con varios gemies) como filas-contacto con avatares juntos",
+      "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
+      "status": "stub",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": ["packages/app/src/shell/sidebar-conversations.ts"],
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerGroupMark",
+        "packages/native/Sources/Gemies/Drawer.bloom#previewGroupFirstThree"
+      ],
+      "size": "M",
+      "wave": 2,
+      "note": "Solo aparece «Producto y diseño» de la vista previa; los grupos reales de la cuenta no se leen del listado de conversaciones."
+    },
+    {
+      "id": "agents.drawer-chats-history",
+      "item": "Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos)",
+      "ref": "packages/app/src/shell/sidebar-history.ts#conversationsForHistory",
+      "status": "stub",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 5,
+      "covers": [
+        "packages/app/src/shell/SidebarChatIndex.bloom",
+        "packages/app/src/shell/sidebar-conversations.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
+        "packages/native/Sources/PreviewSession/PreviewSidebar.bloom"
+      ],
+      "size": "M",
+      "wave": 1,
+      "note": "Solo chats de ejemplo en la vista previa. Con cuenta real no hay lista para reabrir conversaciones; existe conversations(limit:) en Api, sin usar en el cajón."
+    },
+    {
+      "id": "agents.drawer-chat-menu",
+      "item": "Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar",
+      "ref": "packages/app/src/shell/sidebar-menus.tsx#ConversationMenu",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "covers": ["packages/app/src/shell/sidebar-menus.tsx"],
+      "size": "M",
+      "wave": 3,
+      "note": "El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón."
+    },
+    {
+      "id": "agents.drawer-projects-folders",
+      "item": "Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar",
+      "ref": "packages/app/src/features/projects/ui/project-edit-dialog.tsx#ProjectEditDialog",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "covers": [
+        "packages/app/src/features/projects/runtime/collections.ts",
+        "packages/app/src/features/projects/runtime/import-local-collections.ts"
+      ],
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Leer las colecciones de la cuenta (carpetas, proyectos, fijados, favoritos)",
+        "Secciones del cajón y filas de chats dentro",
+        "Diálogo de proyecto y de carpeta",
+        "Mover un chat a proyecto o carpeta y borrar con confirmación"
+      ],
+      "note": "Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo."
+    },
+    {
+      "id": "agents.spaces-sidebar",
+      "item": "Espacios: carpetas de gemies con su sala «General» y los gemies dentro",
+      "ref": "packages/app/src/shell/use-sidebar-spaces.tsx#useSidebarSpaces",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": [
+        "packages/app/src/features/spaces/model/space-rows.ts",
+        "packages/app/src/features/spaces/runtime/use-spaces.ts",
+        "packages/app/src/features/spaces/runtime/spaces-open-store.ts"
+      ],
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Leer los espacios y repartir los gemies (los que están en un espacio no salen en la lista plana)",
+        "Sección por espacio con sala y plegado persistente",
+        "Abrir la sala como conversación de grupo",
+        "Mover un gemie a un espacio desde su menú"
+      ],
+      "note": "ADR 0028. Un espacio tiene nombre, instrucciones, hasta SPACE_MAX_AGENTS gemies y una sala (conversación) propia."
+    },
+    {
+      "id": "agents.spaces-dialog",
+      "item": "Diálogo de espacio: crear (nombre, brief, primeros gemies), renombrar, editar brief y añadir gemies",
+      "ref": "packages/app/src/features/spaces/ui/space-dialog.tsx#SpaceDialog",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "Errores space_full y agent_in_other_space con su frase. Solo ofrece gemies propios que no estén en otro espacio."
+    },
+    {
+      "id": "agents.spaces-menu",
+      "item": "Menú del espacio: renombrar, editar brief, añadir gemie, borrar",
+      "ref": "packages/app/src/shell/sidebar-space-menus.tsx#SpaceMenu",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 3,
+      "note": "Añadir gemie se oculta cuando el espacio está lleno."
+    },
+    {
+      "id": "agents.drawer-create-menu",
+      "item": "Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación",
+      "ref": "packages/app/src/shell/sidebar-create-options.tsx#sidebarCreateOptions",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": ["packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"],
+      "size": "S",
+      "wave": 2,
+      "note": "Nuevo chat funciona; Gemie, Grupo y Equipo abren gemies.ai (stub). En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
+    },
+    {
+      "id": "agents.drawer-links",
+      "item": "Pie del cajón: Soporte, Privacidad, Términos, Ajustes y Conectores",
+      "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "preview",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerLinks",
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"
+      ],
+      "note": "Cuatro botones en el pie y una fila Conectores; «Obtén la app» solo en la web (como el original)."
+    },
+    {
+      "id": "agents.drawer-upgrade-invite",
+      "item": "«Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación)",
+      "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "Se salta Pro si ya es de pago; invitar abre InviteDialog (onboarding). La suscripción es del área de facturación."
+    },
+    {
+      "id": "agents.drawer-bottom-bar",
+      "item": "Barra inferior del cajón: Nuevo, búsqueda y cuenta",
+      "ref": "packages/app/src/shell/sidebar-bottom-toolbar-controls.tsx#sidebarBottomToolbarControls",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Shell/DrawerChrome.bloom#DrawerFooter",
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"
+      ],
+      "note": "Nuevo (lima), búsqueda y cuenta/entrar; visto en escritorio con la vista previa."
+    },
+    {
+      "id": "agents.drawer-states",
+      "item": "Cajón: esqueleto de filas mientras carga y error de carga con reintento",
+      "ref": "packages/app/src/shell/sidebar.tsx#Sidebar",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "size": "S",
+      "wave": 3,
+      "note": "Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas."
+    },
+    {
+      "id": "agents.primary-tabs",
+      "item": "Destinos principales: Alia, Gemies y Notificaciones como pestañas",
+      "ref": "packages/app/src/shell/primary-destinations.ts#primaryDestinations",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "preview",
+      "impact": 3,
+      "covers": [
+        "packages/app/src/shell/primary-pages.tsx",
+        "packages/app/src/shell/primary-pages.native.tsx"
+      ],
+      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "note": "Tres pestañas con punto de no leído en Actividad; las del original se llaman index, gemies y notifications."
+    },
+    {
+      "id": "agents.hover-prefetch",
+      "item": "Precarga de hilo y conversación al pasar el ratón por una fila",
+      "ref": "packages/app/src/shell/hover-intent.ts#useHoverIntent",
+      "status": "na",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Optimización de puntero de la web (150 ms de intención); el nativo no tiene hover."
+    },
+    {
+      "id": "agents.group-picker",
+      "item": "Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo",
+      "ref": "packages/app/src/features/agents/ui/group-picker-dialog.tsx#GroupPicker",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "covers": ["packages/app/src/features/agents/runtime/use-start-group.ts"],
+      "size": "M",
+      "wave": 2,
+      "note": "POST /conversations/new con agentIds; el cliente nativo solo crea con un gemie (newConversation(agent:)). «Grupo» del «+» abre gemies.ai."
+    },
+    {
+      "id": "agents.group-header",
+      "item": "Cabecera del grupo: avatares de los miembros juntos y sus nombres como título",
+      "ref": "packages/sdk/src/components/GemieParticipants.tsx#gemieParticipantsTitle",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": [
+        "packages/sdk/src/components/GemieParticipantsTopToolbar.tsx",
+        "packages/app/src/features/agents/model/group-members.ts",
+        "packages/sdk/src/lib/participants.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/native/Sources/Chat/ChatScreen.bloom#groupTitle"
+      ],
+      "note": "Con la vista previa (preview-group). En real lee memberAgentIds entre los gemies conocidos (catálogo y propios); el original solo cuenta los propios."
+    },
+    {
+      "id": "agents.group-welcome",
+      "item": "Bienvenida de un grupo vacío sobre los retratos de sus miembros",
+      "ref": "packages/sdk/src/components/GemieGroupWelcome.tsx#GemieGroupWelcome",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 2,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "note": "Usa el módulo GroupWelcome del SDK de Bloom dentro de ChatScreen cuando el grupo no tiene mensajes."
+    },
+    {
+      "id": "agents.group-first-send-flight",
+      "item": "Al enviar el primer mensaje de un grupo, los avatares vuelan de la bienvenida a la cabecera",
+      "ref": "packages/sdk/src/components/GemieParticipants.tsx#groupFirstSend",
+      "status": "missing",
+      "blocker": ["bloom:ag-avatar-flight"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Coreografía de Bloom (AvatarFlightLayer/useAvatarFlights); el que responde primero aterriza en su respuesta."
+    },
+    {
+      "id": "agents.group-members-profile",
+      "item": "Pulsar la identidad del grupo abre el perfil de los participantes",
+      "ref": "packages/sdk/src/components/GemieParticipants.tsx#gemieParticipantsTitle",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "El botón de la cabecera de un gemie abre su ficha; en un grupo no hay destino (onDetail solo con un gemie)."
+    },
+    {
+      "id": "agents.recent-conversations",
+      "item": "Bajo el saludo, las últimas conversaciones con el gemie para retomarlas",
+      "ref": "packages/sdk/src/components/GemieRecentConversations.tsx#GemieRecentConversations",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Hasta 3, con fecha corta; en la hoja de Alia las últimas de cualquier tipo. Nada mientras carga o si no hay."
+    },
+    {
+      "id": "agents.conversation-frame",
+      "item": "Marco de conversación: fondo común del chat y de la conversación entre gemies de solo lectura",
+      "ref": "packages/sdk/src/components/GemieConversationFrame.tsx#GemieConversationFrame",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 1,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"],
+      "size": "S",
+      "wave": 4,
+      "note": "La conversación entre gemies (kind gemies) se lee sin escribir (exchangeScreen); no hay minimizar llamada sobre el fondo."
+    },
+    {
+      "id": "agents.computer-page",
+      "item": "Pantalla «Ordenador del gemie»: estado, aviso de sin permiso, y las tres secciones",
+      "ref": "packages/app/src/features/agents/ui/computer/agent-computer.tsx#AgentComputer",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": [
+        "packages/app/app/(app)/agents/computer/[id].tsx",
+        "packages/app/src/features/agents/runtime/use-agent-computer.ts",
+        "packages/app/src/features/agents/model/computer.ts"
+      ],
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Ruta y cabecera con estado (running/stopped/asleep), cargando, no disponible y fallo",
+        "Sección de archivos",
+        "Sección de actividad",
+        "Navegador en vivo"
+      ],
+      "note": "Siempre el ordenador de la persona con ese gemie (GET /agents/:id/computer). Se refresca mientras la pantalla está delante y la app activa."
+    },
+    {
+      "id": "agents.computer-browser",
+      "item": "Navegador en vivo del gemie: captura cada 1-2 s, clic en el punto, texto, teclas, scroll, tomar o devolver el control, barra de dirección",
+      "ref": "packages/app/src/features/agents/ui/computer/browser-live-view.tsx#BrowserLiveView",
+      "status": "missing",
+      "blocker": ["bloom:ag-browser-view", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Mostrar la captura JPEG que llega del API",
+        "Convertir un toque en coordenadas de la página 1280x800 y enviarlo",
+        "Campo de texto, teclas y botones de scroll",
+        "Tomar y devolver el control, abrir y navegar por URL"
+      ],
+      "note": "Necesita un Image desde bytes/base64 que se recarga y la posición del toque dentro de la vista; Bloom no ofrece ninguno hoy."
+    },
+    {
+      "id": "agents.computer-files",
+      "item": "/workspace del gemie en solo lectura: carpetas, tamaños, subir un nivel y «encender el ordenador»",
+      "ref": "packages/app/src/features/agents/ui/computer/workspace-files.tsx#WorkspaceFiles",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "Sin ordenador encendido ofrece encenderlo; lista vacía dice «vacío». Nada escribe, borra ni ejecuta."
+    },
+    {
+      "id": "agents.computer-activity",
+      "item": "Actividad del ordenador: comandos (estado, código de salida) y acciones del navegador (quién, sitio)",
+      "ref": "packages/app/src/features/agents/ui/computer/computer-activity.tsx#ComputerActivity",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Recibos del host, solo lectura; nunca muestra la salida ni lo tecleado."
+    },
+    {
+      "id": "agents.session-activity",
+      "item": "Actividad de una sesión del agente: tarea, estado, pasos, amenazas y cronología expandible",
+      "ref": "packages/app/app/(app)/agents/session/[sessionId].tsx#SessionActivityScreen",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": [
+        "packages/app/src/features/agents/ui/session/session-event-card.tsx",
+        "packages/app/src/features/agents/ui/session/session-summary.tsx",
+        "packages/app/src/features/agents/runtime/use-session-activity.ts"
+      ],
+      "size": "M",
+      "wave": 4,
+      "note": "Cada evento (acción, observación, error, amenaza, plan, archivo…) es una tarjeta con insignia y duración; tirar para recargar."
+    },
+    {
+      "id": "agents.workspace-panel",
+      "item": "Panel lateral de trabajo: código, galería de imágenes, pensamiento, créditos y editor",
+      "ref": "packages/app/src/shell/workspace-panel.tsx#WorkspacePanel",
+      "status": "missing",
+      "blocker": ["bloom:ag-side-panel"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Contenedor del panel (lateral en ancho, hoja en móvil)",
+        "Panel de código y terminal",
+        "Galería con borrar y descargar",
+        "Panel de pensamiento del agente"
+      ],
+      "note": "En flujo desde xl y cajón por debajo; lo abre el agente al trabajar o el menú del chat. Del área del chat comparte el pensamiento."
+    },
+    {
+      "id": "agents.library-files",
+      "item": "Biblioteca de archivos de la cuenta (documentos, imágenes, otros): listar, subir, borrar, buscar",
+      "ref": "packages/app/src/features/library/runtime/library-store.ts#useLibraryStore",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "GET /library por categoría; se ve en la galería del panel y en Ajustes › Almacenamiento. Se vacía al cambiar de cuenta."
+    },
+    {
+      "id": "agents.user-memory-store",
+      "item": "Memoria de la persona (perfil que Alia guarda) leída de GET /memory y compartida por las pantallas",
+      "ref": "packages/app/src/features/memory/runtime/use-user-data.ts#useUserData",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "covers": ["packages/app/src/features/memory/runtime/user-data-store.ts"],
+      "native": [
+        "packages/native/Sources/AssistantKit/AssistantStore.bloom",
+        "packages/native/Sources/Api/Client.bloom#memory"
+      ],
+      "note": "La página de memoria de Ajustes (MemoryPage) es del inventario de ajustes; aquí solo el almacén que la alimenta."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "ag-avatar-parts",
+      "title": "AgentAvatar de un personaje por partes",
+      "needs": "AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB)",
+      "origin": "packages/sdk/src/lib/agent-character.ts#readAgentCharacter",
+      "items": ["agents.avatar-custom-character", "agents.editor-look"],
+      "existing": "hueco 34 (parcial: solo preset)"
+    },
+    {
+      "id": "ag-creator",
+      "title": "AgentCreator y campos de editor",
+      "needs": "AgentCreator/AgentCreatorField/AgentCreatorSection (o equivalentes: tarjeta con filas etiquetadas, interruptor, selector, textarea) dibujados en Kotlin y DOM; selector de color libre",
+      "origin": "packages/app/src/features/agents/ui/edit/agent-profile-fields.tsx#AgentProfileFields",
+      "items": [
+        "agents.editor-screen",
+        "agents.editor-profile-fields",
+        "agents.editor-look",
+        "agents.detail-edit"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "ag-heatmap",
+      "title": "ActivityHeatmap en Kotlin",
+      "needs": "Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin",
+      "origin": "packages/app/src/features/agents/ui/detail/activity-grid.tsx#ActivityGrid",
+      "items": ["agents.detail-activity-grid"],
+      "existing": ""
+    },
+    {
+      "id": "ag-rating",
+      "title": "Rating y RatingInput en Kotlin",
+      "needs": "Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje)",
+      "origin": "packages/app/src/features/agents/ui/detail/agent-reviews-section.tsx#AgentReviewsSection",
+      "items": ["agents.detail-reviews-list", "agents.detail-reviews-write"],
+      "existing": ""
+    },
+    {
+      "id": "ag-snapshot",
+      "title": "Captura de una vista a imagen",
+      "needs": "API para renderizar una vista (el avatar a 640 px) a JPEG/base64",
+      "origin": "packages/app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx#useGemieAvatarHost",
+      "items": ["agents.avatar-photo"],
+      "existing": ""
+    },
+    {
+      "id": "ag-scoped-theme",
+      "title": "Tema por subárbol (color del gemie)",
+      "needs": ".colorPreset(String) sobre una pantalla o subárbol, no solo en la raíz App, en Kotlin y DOM",
+      "origin": "packages/app/src/features/agents/ui/agent-theme-scope.tsx#AgentThemeScope",
+      "items": ["agents.theme-scope"],
+      "existing": ""
+    },
+    {
+      "id": "ag-browser-view",
+      "title": "Imagen desde bytes y toque con coordenadas",
+      "needs": "Image(data/base64) que se recarga y un modificador que dé la posición del toque dentro de la vista",
+      "origin": "packages/app/src/features/agents/ui/computer/browser-live-view.tsx#BrowserLiveView",
+      "items": ["agents.computer-browser", "agents.detail-computer-button"],
+      "existing": ""
+    },
+    {
+      "id": "ag-avatar-flight",
+      "title": "Vuelo de avatares",
+      "needs": "AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin",
+      "origin": "packages/sdk/src/components/GemieParticipants.tsx#groupFirstSend",
+      "items": ["agents.group-first-send-flight"],
+      "existing": ""
+    },
+    {
+      "id": "ag-side-panel",
+      "title": "Panel lateral / hoja de trabajo",
+      "needs": "Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre",
+      "origin": "packages/app/src/shell/workspace-panel.tsx#WorkspacePanel",
+      "items": ["agents.workspace-panel"],
+      "existing": ""
+    },
+    {
+      "id": "ag-call",
+      "title": "Llamada de voz con un gemie",
+      "needs": "LiveKit y captura de audio como módulo nativo (es del inventario de voz)",
+      "origin": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
+      "items": ["agents.detail-call"],
+      "existing": "hueco 15"
+    }
+  ]
+}

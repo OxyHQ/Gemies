@@ -1,0 +1,99 @@
+{
+  "area": "bloom",
+  "title": "Huecos de Bloom (sin ítem propio)",
+  "items": [],
+  "gaps": [
+    {
+      "id": "bloom-fcm",
+      "title": "Notificaciones push (FCM) en la std",
+      "needs": "Notifications.token(), onReceive y onOpen sobre FirebaseMessagingService; App(firebase:) con google-services.json; en la web, service worker + PushManager. Bloom lo tiene como pendiente (docs/native-gaps-2026-12-04.md).",
+      "origin": "packages/app/src/features/notifications/runtime/use-notification-setup.ts",
+      "items": [
+        "settings.push-registration-native",
+        "settings.push-permission-prompt",
+        "settings.push-foreground-display",
+        "settings.push-tap-deep-link",
+        "settings.push-badge-count"
+      ],
+      "existing": "hueco 13"
+    },
+    {
+      "id": "bloom-glyphs",
+      "title": "Glifos que faltan en el conjunto de Kotlin",
+      "needs": "Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...).",
+      "origin": "packages/app/src/settings-icons.ts",
+      "items": [],
+      "existing": "huecos 24, 42, 52"
+    },
+    {
+      "id": "bloom-kotlin-nodes",
+      "title": "Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM",
+      "needs": "Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*).",
+      "origin": "packages/app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx",
+      "items": [],
+      "existing": "huecos 18, 21, 34, 46-62"
+    },
+    {
+      "id": "bloom-lens",
+      "title": "Lens (reconocimiento sobre la cámara)",
+      "needs": "Un flujo Lens sobre CameraController (la cámara y la foto ya están).",
+      "origin": "packages/app/src/features/chat/ui/composer/use-composer-host.ts",
+      "items": [],
+      "existing": ""
+    },
+    {
+      "id": "bloom-alia-light",
+      "title": "Luz y borde animados de Alia",
+      "needs": "AliaLightCanvas, AliaRimHost y AliaLauncherHost (puentes RN, ~880 líneas Compose) como nodo de Bloom.",
+      "origin": "packages/sdk/src/components/AliaMorphLight.tsx",
+      "items": [],
+      "existing": "hueco 60"
+    },
+    {
+      "id": "bloom-pasteboard-image",
+      "title": "Copiar una imagen al portapapeles",
+      "needs": "Pasteboard.setImage / hasImage (hoy solo texto).",
+      "origin": "packages/app/src/features/chat/runtime/save-image.ts",
+      "items": [],
+      "existing": ""
+    },
+    {
+      "id": "bloom-splash",
+      "title": "Splash.preventAutoHide / hide en Kotlin",
+      "needs": "Los externs de Android de Splash (según docs/native-gaps-2026-12-04.md no estaban enlazados; comprobar).",
+      "origin": "packages/app/app/_layout.tsx",
+      "items": [],
+      "existing": ""
+    },
+    {
+      "id": "bloom-updates",
+      "title": "Bloom Updates (OTA)",
+      "needs": "Actualización del IR/VM sin pasar por Play (ADR 0004 D4). Es lo mismo que platform-ota.",
+      "origin": "packages/app/app.config.ts",
+      "items": [],
+      "existing": "hueco 12"
+    }
+  ],
+  "merge": [
+    {
+      "id": "bloom-webview",
+      "title": "Nodo WebView",
+      "from": ["chat-webview", "rt-webview"]
+    },
+    {
+      "id": "bloom-websocket-socketio",
+      "title": "Socket.IO sobre el WebSocket de la std",
+      "from": ["platform-websocket", "settings-websocket"]
+    },
+    {
+      "id": "bloom-audio-playback",
+      "title": "Reproductor de audio en la std",
+      "from": ["chat-audio-playback", "platform-audio-playback"]
+    },
+    {
+      "id": "bloom-share-sheet",
+      "title": "Hoja de compartir y guardar ficheros del sistema",
+      "from": ["chat-share-sheet", "platform-share-sheet", "settings-share-file"]
+    }
+  ]
+}

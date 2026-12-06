@@ -1,0 +1,815 @@
+{
+  "area": "skills-connectors",
+  "title": "Skills, conectores y cuentas",
+  "ignorePrefixes": [],
+  "items": [
+    {
+      "id": "skills.catalogue",
+      "item": "Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo",
+      "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "covers": [
+        "packages/app/app/(app)/settings/skills.tsx",
+        "packages/app/src/features/settings/ui/skills-section.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen",
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillShelf",
+        "packages/native/Sources/SkillsKit/SkillsModel.bloom#skillShelves"
+      ],
+      "size": "S",
+      "wave": 2,
+      "note": "Abierto en beta: Oficiales y Comunidad sin sesión; Instaladas con sesión. Filas verticales en vez de estantes horizontales de portadas."
+    },
+    {
+      "id": "skills.catalogue-states",
+      "item": "Catálogo: esqueleto al cargar, «no se pudo cargar» con reintento, vacío y «sin resultados»",
+      "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsSkeletonRows",
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen"
+      ],
+      "note": "Visto en web: en localhost sale «Could not load the catalogue» con Reintentar (CORS contra api.gemies.ai); en beta carga."
+    },
+    {
+      "id": "skills.shelf-install",
+      "item": "Botón de instalar en cada libro del estante (un toque, sin abrir la ficha)",
+      "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Las filas nativas solo marcan «instalada» con un check; instalar exige abrir la ficha. Usa POST /skills/:id/install, ya en el cliente."
+    },
+    {
+      "id": "skills.catalogue-search",
+      "item": "Búsqueda: el servidor filtra tras 250 ms y la lista de instaladas se filtra en local",
+      "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useSkillCataloguePages",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen",
+        "packages/native/Sources/SkillsKit/SkillsStore.bloom#SkillsStore"
+      ],
+      "size": "S",
+      "wave": 3,
+      "note": "Filtra en local sobre las primeras 100 skills (limit=100); no pide al servidor, así que una skill fuera de esas 100 no se encuentra."
+    },
+    {
+      "id": "skills.catalogue-paging",
+      "item": "Más páginas del catálogo al llegar al final de cada estante",
+      "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useSkillCataloguePages",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "El cliente pide una sola página de 100 (GemiesAPI.skills(limit:)); no hay page ni onEndReached."
+    },
+    {
+      "id": "skills.catalogue-actions",
+      "item": "Acciones del catálogo: Importar y Crear",
+      "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen"],
+      "size": "S",
+      "wave": 3,
+      "note": "Hay botón «+» que lleva a Importar; falta «Crear» (skills.create)."
+    },
+    {
+      "id": "skills.cover",
+      "item": "Portada generada de la skill (cuadrícula 6x6 con paleta por semilla; animada solo en la ficha)",
+      "ref": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
+      "status": "partial",
+      "blocker": ["bloom:sc-cover-canvas"],
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "covers": [
+        "packages/app/src/features/skills/ui/skill-cover-palette.ts",
+        "packages/app/src/features/skills/ui/skill-cover-static.tsx",
+        "packages/app/src/features/skills/ui/skill-cover-animated.tsx",
+        "packages/app/src/features/skills/ui/skill-cover-canvas-skia.tsx",
+        "packages/app/src/features/skills/ui/skill-cover-canvas.tsx"
+      ],
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillMark"],
+      "size": "M",
+      "wave": 3,
+      "note": "El nativo dibuja el emoji o la inicial en un disco; la portada tipo libro (título, autor, fecha, color) y su cuadrícula animada no existen."
+    },
+    {
+      "id": "skills.catalogue-refresh",
+      "item": "Tirar para recargar el catálogo y lo instalado",
+      "ref": "packages/app/src/features/skills/ui/skills-catalogue.tsx#SkillsCatalogue",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Solo reintento tras un fallo."
+    },
+    {
+      "id": "skills.detail",
+      "item": "Ficha de una skill: marca, nombre, publicador, descripción y secciones",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"
+      ],
+      "size": "M",
+      "wave": 2,
+      "note": "Abierto en beta (por nombre y por id): nombre, publicador, descripción, instrucciones y archivos. Faltan portada grande, licencia junto al nombre y id."
+    },
+    {
+      "id": "skills.detail-states",
+      "item": "Ficha: esqueleto, «Skill no encontrada» y error con reintento",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen"],
+      "note": "Visto en beta con /skills/nope: «Skill not found – It does not exist, or it is private.»."
+    },
+    {
+      "id": "skills.install",
+      "item": "Instalar la skill en mi estante (con «instalando…», error y «inicia sesión para instalar»)",
+      "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useInstallSkill",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 4,
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail",
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/Sources/Api/Client.bloom#installSkill"
+      ],
+      "note": "Sin sesión se ve «Sign in to install this skill» (visto en beta). Instalar con cuenta real es código leído."
+    },
+    {
+      "id": "skills.uninstall",
+      "item": "Desinstalar la skill de mi estante",
+      "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useUninstallSkill",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "S",
+      "wave": 2,
+      "note": "DELETE /skills/:id/install. El nativo muestra la insignia «Instalada» sin acción."
+    },
+    {
+      "id": "skills.detail-toggles",
+      "item": "Interruptores de una skill instalada: activada y auto-invocar, con «sigue la última versión» o la versión fijada",
+      "ref": "packages/app/src/features/skills/runtime/use-skills.ts#useUpdateInstall",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "PATCH /skills/:id/install {enabled, autoInvoke}. ApiSkill no lee enabled, autoInvoke ni pinnedVersion de GET /skills/installed."
+    },
+    {
+      "id": "skills.detail-instructions",
+      "item": "Instrucciones de la skill en Markdown, con aviso de que son de un tercero",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "size": "S",
+      "wave": 4,
+      "note": "Se muestran con Markdown; falta la línea «untrusted» del publicador y el esqueleto de líneas mientras llega el cuerpo."
+    },
+    {
+      "id": "skills.detail-files",
+      "item": "Archivos que trae la skill con su tipo y tamaño (KB/MB)",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 1,
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "size": "S",
+      "wave": 4,
+      "note": "Lista solo la ruta de cada archivo; faltan el icono por kind y el tamaño. ApiSkillFile ya lee bytes."
+    },
+    {
+      "id": "skills.detail-meta",
+      "item": "Compatibilidad y herramientas declaradas (allowedTools como insignias)",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "ApiSkill no lee compatibility ni allowedTools, que el API sí envía."
+    },
+    {
+      "id": "skills.detail-source",
+      "item": "Ver origen: repositorio y commit corto, con enlace",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "size": "S",
+      "wave": 4,
+      "note": "Botón «ver origen» abre la URL; sin repositorio ni los 7 primeros caracteres del commit (sourceCommit está en el modelo)."
+    },
+    {
+      "id": "skills.detail-owner-edit",
+      "item": "Lápiz para editar la skill (solo su dueño)",
+      "ref": "packages/app/app/(app)/skills/[id].tsx#SkillDetailScreen",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 3,
+      "note": "Compara ownerOxyUserId con el usuario; ApiSkill no lo lee. Lleva a /skills/edit/<id>."
+    },
+    {
+      "id": "skills.create",
+      "item": "Crear una skill desde una frase: el modelo redacta SKILL.md, se guarda y se abre en el editor",
+      "ref": "packages/app/app/(app)/skills/create.tsx#CreateSkillScreen",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "POST /skills/generate y POST /skills. Mínimo 10 caracteres y el compositor del chat sin modelo ni adjuntos (promptOnly)."
+    },
+    {
+      "id": "skills.edit",
+      "item": "Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones",
+      "ref": "packages/app/app/(app)/skills/edit/[id].tsx#EditSkillScreen",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas)",
+        "Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios»)",
+        "Interruptor de pública y borrado con doble confirmación"
+      ],
+      "note": "El nombre (name) no es editable porque es lo que Alia dice para cargar la skill; un cambio del documento crea una versión nueva."
+    },
+    {
+      "id": "skills.import",
+      "item": "Importar skills de un repositorio público de GitHub (owner/repo, enlace o carpeta) fijado a un commit",
+      "ref": "packages/app/app/(app)/skills/import.tsx#ImportSkillScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "covers": [
+        "packages/app/src/features/skills/ui/skill-import-form.tsx",
+        "packages/app/src/features/skills/ui/skill-import-form.web.tsx",
+        "packages/app/src/features/skills/ui/skill-import-form.native.tsx",
+        "packages/app/src/features/skills/ui/skill-import-dom.web.tsx",
+        "packages/app/src/features/skills/ui/skill-import-fallback.tsx",
+        "packages/app/src/features/skills/ui/skill-import-field.tsx",
+        "packages/app/src/features/skills/ui/skill-import-props.ts",
+        "packages/app/src/features/skills/ui/skill-import-source.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillImportScreen",
+        "packages/native/Sources/SkillsKit/SkillsModel.bloom#importSourceOk"
+      ],
+      "note": "Sin sesión pide iniciar (visto en beta); con sesión valida la fuente y resume lo importado y lo rechazado en la misma pantalla (el original vuelve a /skills con avisos)."
+    },
+    {
+      "id": "skills.settings-page",
+      "item": "Ajustes › Skills abre el mismo catálogo",
+      "ref": "packages/app/src/features/settings/ui/skills-section.tsx#SkillsSection",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "note": "/settings/skills dibuja SkillsScreen con los mismos destinos (ficha, importar). El «Crear» del original no está."
+    },
+    {
+      "id": "connectors.store",
+      "item": "Tienda de conectores (/connectors): buscar, categorías, lista con logo, insignia y número de herramientas",
+      "ref": "packages/app/app/(app)/connectors.tsx#ConnectorsScreen",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "covers": [
+        "packages/sdk/src/connectors.ts",
+        "packages/sdk/src/runtime/connectors.ts",
+        "packages/app/src/features/settings/ui/connectors-section.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/Sources/ConnectorsKit/ConnectorsStore.bloom#ConnectorsStore"
+      ],
+      "size": "M",
+      "wave": 2,
+      "note": "Con la vista previa: chips, logos, «Official», «14 tools», «Add account». Busca a los 300 ms contra el API; falta filtros, orden y destacados."
+    },
+    {
+      "id": "connectors.store-signed-out",
+      "item": "Sin sesión la tienda pide iniciar sesión",
+      "ref": "packages/app/app/(app)/connectors.tsx#ConnectorsScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen"],
+      "note": "Visto en beta: «Sign in to manage this» con botón. El original lanza el inicio de sesión solo al entrar; el nativo espera al botón."
+    },
+    {
+      "id": "connectors.store-filters",
+      "item": "Filtros Oficial, Verificado y «Sin inicio de sesión», y orden (destacados, nombre, recientes)",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "El API ya filtra por trust, noSignIn y sort; connectorStore(query:category:offset:limit:) no los envía."
+    },
+    {
+      "id": "connectors.store-featured",
+      "item": "Grupo «Destacados» y encabezados «N conectores» / «N resultados»",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreGroup",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Solo en modo exploración (sin búsqueda ni filtros); ApiConnectorEntry ya lee featured."
+    },
+    {
+      "id": "connectors.store-card",
+      "item": "Tarjeta con insignia con icono, categoría o «N conectadas», enlace a la documentación y «sin inicio de sesión»",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#StoreCard",
+      "status": "partial",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "preview",
+      "impact": 1,
+      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow"],
+      "size": "S",
+      "wave": 4,
+      "note": "Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas."
+    },
+    {
+      "id": "connectors.category-counts",
+      "item": "Chips de categoría con el recuento de cada una bajo la búsqueda actual",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
+      "status": "partial",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "preview",
+      "impact": 1,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
+        "packages/native/Sources/ConnectorsKit/ConnectorsModel.bloom#storeCategories"
+      ],
+      "size": "S",
+      "wave": 4,
+      "note": "Los chips salen en el orden de la web y solo los que tienen entradas; no enseñan el número."
+    },
+    {
+      "id": "connectors.load-more",
+      "item": "Paginación: «N más» al pie de la lista de conectores",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#GemieConnectorsStore",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
+        "packages/native/Sources/ConnectorsKit/ConnectorsStore.bloom#loadStore"
+      ],
+      "note": "Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado."
+    },
+    {
+      "id": "connectors.connect",
+      "item": "Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta»",
+      "ref": "packages/sdk/src/runtime/connectors.ts#connectConnector",
+      "status": "stub",
+      "blocker": ["bloom:sc-auth-session", "session"],
+      "noSession": false,
+      "verified": "preview",
+      "impact": 4,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen"
+      ],
+      "size": "M",
+      "wave": 2,
+      "note": "«Connect» solo abre gemies.ai/connectors en el navegador. Faltan el navegador del sistema con retorno por esquema y completeConnectorSignIn."
+    },
+    {
+      "id": "connectors.custom-server",
+      "item": "Añadir un servidor MCP propio por URL (nombre, URL y cabecera opcional)",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectorsStore.tsx#CustomServerDialog",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "M",
+      "wave": 3,
+      "note": "Diálogo con «Avanzado» desplegable; añade con addCustomConnector y avisa «conectado» o «falló»."
+    },
+    {
+      "id": "connectors.logo",
+      "item": "Logo del conector servido por el API con monograma si falta o no carga",
+      "ref": "packages/sdk/src/components/connectors/ConnectorLogo.tsx#ConnectorLogo",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 2,
+      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorMark"],
+      "note": "Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales)."
+    },
+    {
+      "id": "connectors.connected-list",
+      "item": "Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectedConnectors.tsx#GemieConnectedConnectors",
+      "status": "partial",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectionRow"
+      ],
+      "size": "S",
+      "wave": 2,
+      "note": "Con la vista previa: Notion conectada «Work · Used by Alia, Pepe», Linear «Needs reconnecting». Falta el nº de herramientas y reconectar/renombrar."
+    },
+    {
+      "id": "connectors.connected-states",
+      "item": "Conectados: esqueleto, «no se pudo cargar» con reintento, vacío con «Ver conectores», sin sesión",
+      "ref": "packages/sdk/src/components/connectors/GemieConnectedConnectors.tsx#GemieConnectedConnectors",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsSkeleton"
+      ],
+      "note": "Sin sesión visto en beta («Sign in to manage this»); vacío y fallo son código leído."
+    },
+    {
+      "id": "connectors.disconnect",
+      "item": "Desconectar una cuenta: confirmación y borrado (puede fallar con 502 y reintentarse)",
+      "ref": "packages/sdk/src/runtime/connectors.ts#disconnectConnector",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "preview",
+      "impact": 3,
+      "native": [
+        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/Sources/Api/Client.bloom#disconnectConnector"
+      ],
+      "note": "Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído."
+    },
+    {
+      "id": "connectors.reconnect",
+      "item": "Reconectar una cuenta cuyo acceso caducó",
+      "ref": "packages/sdk/src/runtime/connectors.ts#reconnectConnector",
+      "status": "missing",
+      "blocker": ["bloom:sc-auth-session", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "size": "S",
+      "wave": 2,
+      "note": "Aparece en las cuentas con error o sin terminar; vuelve a abrir el inicio de sesión del proveedor (comparte el bloqueo de connectors.connect)."
+    },
+    {
+      "id": "connectors.rename",
+      "item": "Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor",
+      "ref": "packages/sdk/src/runtime/connectors.ts#renameConnector",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie."
+    },
+    {
+      "id": "connectors.grant-row",
+      "item": "Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle)",
+      "ref": "packages/sdk/src/components/connectors/GrantSwitchRow.tsx#GrantSwitchRow",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "size": "S",
+      "wave": 3,
+      "note": "Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla."
+    },
+    {
+      "id": "connectors.tool-lookup",
+      "item": "Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat)",
+      "ref": "packages/sdk/src/runtime/connectors.ts#connectionOfTool",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos."
+    },
+    {
+      "id": "accounts.page",
+      "item": "Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados",
+      "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#GemieConnectedAccounts",
+      "status": "stub",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "web",
+      "impact": 2,
+      "covers": [
+        "packages/app/src/features/settings/ui/accounts-section.tsx",
+        "packages/sdk/src/accounts.ts",
+        "packages/sdk/src/runtime/connected-accounts.ts",
+        "packages/sdk/src/components/accounts/account-parts.tsx"
+      ],
+      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "size": "L",
+      "wave": 3,
+      "slices": [
+        "Leer cuentas y dibujar la lista con estado y última actividad",
+        "Quitar una cuenta con confirmación",
+        "Interruptores por gemie",
+        "Quién contesta solo y a quién",
+        "Conectar WhatsApp",
+        "Conectar Telegram"
+      ],
+      "note": "/settings/accounts muestra «Aún no» con «Abrir en gemies.ai» (o «inicia sesión»). Es el SettingsPageScreen genérico."
+    },
+    {
+      "id": "accounts.connect-whatsapp",
+      "item": "Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete",
+      "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
+      "status": "missing",
+      "blocker": ["bloom:sc-qr", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "El original encola un enlace y consulta su estado; al expirar avisa. Dibuja un QR (react-native-qrcode-svg) y no existe en Bloom."
+    },
+    {
+      "id": "accounts.connect-telegram",
+      "item": "Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva",
+      "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#TelegramSteps",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "Dos pasos y enlace que abre Telegram (Business); una cuenta a medias queda con sus pasos hasta que se conecte."
+    },
+    {
+      "id": "accounts.answering",
+      "item": "Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos",
+      "ref": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#Answering",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "Telegram añade «sin permiso para responder»; un chat de grupo se lista como grupo. Cambios con PATCH por cuenta."
+    },
+    {
+      "id": "accounts.grants",
+      "item": "Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor)",
+      "ref": "packages/sdk/src/components/accounts/GemieAccountGrants.tsx#GemieAccountGrants",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "Misma fila GrantSwitchRow; el gemie que contesta solo aparece como «contesta por su cuenta». El editor lo envuelve en agents.editor-accounts-grants."
+    },
+    {
+      "id": "external.page",
+      "item": "Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT)",
+      "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#ExternalAgentsSection",
+      "status": "stub",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "web",
+      "impact": 1,
+      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "size": "L",
+      "wave": 4,
+      "slices": [
+        "Crear código de emparejamiento y copiar el texto a pegar",
+        "Lista de agentes conectados con en línea/fuera de línea",
+        "Reconectar y quitar",
+        "Abrir una sesión en una carpeta",
+        "ChatGPT en tu ordenador (relé)"
+      ],
+      "note": "/settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsPageScreen)."
+    },
+    {
+      "id": "external.invite",
+      "item": "Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente)",
+      "ref": "packages/app/src/features/connections/runtime/use-external-agents.ts#useExternalAgents",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar."
+    },
+    {
+      "id": "external.session",
+      "item": "Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación)",
+      "ref": "packages/app/src/features/connections/ui/new-session-dialog.tsx#NewSessionDialog",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": ["packages/app/src/features/connections/runtime/use-external-sessions.ts"],
+      "size": "M",
+      "wave": 4,
+      "note": "ADR 0043: ruta absoluta (/, ~, unidad); el ordenador decide si está permitida. Crea la conversación y abre el hilo /agents/<id>."
+    },
+    {
+      "id": "external.chatgpt-relay",
+      "item": "ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag)",
+      "ref": "packages/app/src/features/settings/ui/chatgpt-relay-section.tsx#useChatgptRelaySection",
+      "status": "missing",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "size": "M",
+      "wave": 4,
+      "note": "ADR 0047. Oculto del todo si el relé está apagado; un enlace chatgpt no es un gemie y no sale en las listas."
+    },
+    {
+      "id": "local.settings",
+      "item": "Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos",
+      "ref": "packages/app/src/features/settings/ui/local-models-section.tsx#LocalModelsSection",
+      "status": "stub",
+      "blocker": ["native:LocalModels"],
+      "noSession": false,
+      "verified": "web",
+      "impact": 1,
+      "covers": [
+        "packages/app/src/features/settings/ui/local-models-surface.tsx",
+        "packages/app/src/features/settings/ui/local-models-surface.native.tsx",
+        "packages/app/src/features/settings/ui/local-models-surface.web.tsx",
+        "packages/app/src/features/settings/ui/local-models-fallback.ts",
+        "packages/app/src/features/settings/ui/LocalModelsSettings.bloom"
+      ],
+      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "size": "M",
+      "wave": 4,
+      "note": "/settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari."
+    },
+    {
+      "id": "local.serving",
+      "item": "Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás",
+      "ref": "packages/app/src/features/local-models/runtime/use-local-runtime.ts#useLocalRuntimeProbe",
+      "status": "missing",
+      "blocker": ["native:LocalModels"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "covers": [
+        "packages/app/src/features/local-models/runtime/local-runtime-store.ts",
+        "packages/app/src/features/local-models/runtime/local-runtime-migration.ts",
+        "packages/app/src/features/local-models/runtime/use-local-runtimes.ts"
+      ],
+      "size": "L",
+      "wave": 4,
+      "slices": [
+        "Almacén del consentimiento, dirección y nombre",
+        "Sondeo GET /models y clasificación del fallo",
+        "Cliente de tiempo real y anuncio de modelos al conectar",
+        "Atender una petición del servidor con fetch a localhost"
+      ],
+      "note": "En Android http://localhost necesita permitir tráfico en claro (manifiesto). Bloom ya tiene WebSocket; falta el cliente de tiempo real de la app."
+    },
+    {
+      "id": "channel-auth.landing",
+      "item": "Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize",
+      "ref": "packages/app/app/(app)/channel-auth.tsx#ChannelAuthScreen",
+      "status": "missing",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "size": "S",
+      "wave": 4,
+      "note": "El API redirige con #token=…&channel=…; en nativo llega por parámetros del enlace. Reenvía a /authorize (otra área) y sin datos vuelve al inicio."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "sc-cover-canvas",
+      "title": "Portada generativa de la skill",
+      "needs": "Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM",
+      "origin": "packages/app/src/features/skills/ui/skill-cover.tsx#SkillCover",
+      "items": ["skills.cover"],
+      "existing": ""
+    },
+    {
+      "id": "sc-auth-session",
+      "title": "Inicio de sesión del proveedor con retorno a la app",
+      "needs": "Abrir el navegador del sistema (Custom Tabs / ASWebAuthenticationSession) y recibir el retorno por esquema gemies://connectors",
+      "origin": "packages/sdk/src/runtime/connectors.ts#connectConnector",
+      "items": ["connectors.connect", "connectors.reconnect"],
+      "existing": ""
+    },
+    {
+      "id": "sc-qr",
+      "title": "Código QR",
+      "needs": "Nodo o módulo que dibuje un QR a partir de un texto",
+      "origin": "packages/sdk/src/components/accounts/GemieConnectedAccounts.tsx#ConnectingAccount",
+      "items": ["accounts.connect-whatsapp"],
+      "existing": ""
+    }
+  ]
+}

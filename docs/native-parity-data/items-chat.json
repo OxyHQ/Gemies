@@ -1,0 +1,2615 @@
+{
+  "area": "chat",
+  "title": "Chat y conversación",
+  "items": [
+    {
+      "id": "chat.bubble-surface",
+      "item": "Burbujas de mensaje: las mías a la derecha, las del gemie con nombre y retrato, agrupadas en rachas",
+      "ref": "packages/sdk/src/components/thread/ChatBubble.tsx#ChatBubble",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/MessageBubbleGroup.tsx",
+        "packages/sdk/src/components/thread/MessageBubbleGroupDOM.tsx",
+        "packages/sdk/src/lib/bubbles.tsx",
+        "packages/sdk/src/components/thread/thread-reading-layout.ts",
+        "packages/sdk/src/components/thread/ThreadCarousel.tsx"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatLine"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "Visto en la web nueva con /c/preview-group: nombre con retrato sobre la primera burbuja, racha de burbujas, mía a la derecha."
+    },
+    {
+      "id": "chat.bubble-splitting",
+      "item": "Una respuesta se corta en burbujas por el separador de párrafo U+2029 (replyLayout bubbles)",
+      "ref": "packages/sdk/src/lib/content-utils.ts#replyBubbleTexts",
+      "status": "done",
+      "covers": ["packages/sdk/src/components/thread/GemieBubbleArrival.tsx"],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/ChatRows/ChatRows.bloom#chatRows",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailBubbles"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "note": "chatRows usa deliveredBubbleTexts del SDK; ChatRows no tiene pruebas (hueco 33). Sin la animación de entrada de GemieBubbleArrival (item aparte)."
+    },
+    {
+      "id": "chat.bubble-arrival-animation",
+      "item": "Entrada animada de cada burbuja que llega (fundido, subida y escala) y turno propio al enviar",
+      "ref": "packages/sdk/src/components/thread/GemieBubbleArrival.tsx#GemieBubbleArrival",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Nativo: la burbuja aparece sin animación (ChatTailBubbles). Falta un .transition de entrada o un modificador de aparición."
+    },
+    {
+      "id": "chat.plain-alia-turn",
+      "item": "En el hilo de Alia la respuesta es texto sin burbuja ni nombre; el mensaje del usuario, burbuja discreta a la derecha",
+      "ref": "packages/sdk/src/components/thread/ThreadRow.tsx#ThreadRow",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/lib/participants.ts",
+        "packages/sdk/src/components/GemieAvatar.tsx",
+        "packages/sdk/src/components/GemieAvatarIcon.tsx",
+        "packages/sdk/src/lib/agent-character.ts",
+        "packages/sdk/src/lib/alia-character.ts",
+        "packages/sdk/src/lib/alia-gemie.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailPlain"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "Visto con /c/preview-alia: respuesta sin burbuja, fila de iconos copiar y más bajo la última respuesta."
+    },
+    {
+      "id": "chat.gemie-avatar",
+      "item": "Retrato del gemie (criatura animada) junto a su nombre, en la cabecera y en las burbujas",
+      "ref": "packages/sdk/src/components/GemieAvatar.tsx#GemieAvatar",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/IdentityMark.tsx",
+        "packages/sdk/src/lib/flights.ts",
+        "packages/sdk/src/lib/agent-character.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Shell/GemieMark.bloom#GemieMark",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatAuthorMark"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "note": "Retrato fijo del preset (AgentAvatar de Bloom); la animación viva (pensando, escribiendo) la trae GemieMark con working y reaction."
+    },
+    {
+      "id": "chat.avatar-flights",
+      "item": "Los retratos «vuelan» entre el chat vacío, la cabecera y la primera respuesta de un grupo",
+      "ref": "packages/sdk/src/lib/flights.ts#GemieFlightsProvider",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Adorno de movimiento de la web/RN; el nativo no lo tiene ni hay API de vuelos compartidos en Bloom."
+    },
+    {
+      "id": "chat.markdown",
+      "item": "Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas",
+      "ref": "packages/sdk/src/components/ReplyMarkdown.tsx#ReplyMarkdown",
+      "status": "partial",
+      "size": "M",
+      "blocker": "bloom:chat-markdown-extend",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "wave": 2,
+      "note": "Markdown de Bloom pinta títulos, listas, código y enlaces (visto). MarkdownParser.kt no tiene tablas, bloques ```compactlist/banner``` ni resaltado."
+    },
+    {
+      "id": "chat.markdown-streaming",
+      "item": "Markdown que se completa mientras llega el flujo (sin parpadeos de sintaxis abierta)",
+      "ref": "packages/sdk/src/components/ReplyMarkdown.tsx#ReplyMarkdown",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatStreamingWords"],
+      "verified": "preview",
+      "impact": 4,
+      "note": "Markdown(...).streaming() de Bloom; visto con la respuesta de ejemplo de la vista previa palabra a palabra."
+    },
+    {
+      "id": "chat.code-blocks",
+      "item": "Bloque de código con chip de lenguaje y botón de copiar",
+      "ref": "packages/sdk/src/components/ReplyMarkdown.tsx#ReplyMarkdown",
+      "status": "partial",
+      "size": "S",
+      "blocker": "bloom:chat-markdown-extend",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords"],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Se ve la etiqueta de lenguaje («ts») en un recuadro; no hay botón de copiar ni resaltado de sintaxis en la web nueva."
+    },
+    {
+      "id": "chat.citations",
+      "item": "Marcadores de cita [1] enlazados a fuentes y lista de referencias bajo la respuesta",
+      "ref": "packages/sdk/src/lib/citations.ts#linkifyCitations",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-markdown-extend",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Sin extractCitationSources ni splitReferences; los [n] salen como texto. Necesita un gancho de Markdown para enlazarlos."
+    },
+    {
+      "id": "chat.rich-blocks",
+      "item": "Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores",
+      "ref": "packages/sdk/src/components/RichBlocks.tsx#CompactList",
+      "status": "missing",
+      "covers": ["packages/sdk/src/components/thread/MessageBlockBoundary.tsx"],
+      "size": "M",
+      "blocker": "bloom:chat-markdown-extend",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El Markdown nativo muestra el fence como código plano; hay que parsear ```compactlist|banner|comparison|timeline``` y dibujarlos con Card/Item."
+    },
+    {
+      "id": "chat.message-images",
+      "item": "Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial)",
+      "ref": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/lib/content-utils.ts",
+        "packages/sdk/src/runtime/message-media.ts",
+        "packages/sdk/src/lib/attachment-tiles.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords",
+        "packages/native/Sources/ChatKit/ChatModel.bloom#ChatMessage"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "Solo la foto que envía esta sesión (ChatMessage.pictures); chatMessages no lee las partes image_url ni los archivos del historial."
+    },
+    {
+      "id": "chat.message-files",
+      "item": "Archivos adjuntos del mensaje como ficha que abre el archivo (Oxy Files, canal)",
+      "ref": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/oxy-files.ts",
+        "packages/sdk/src/runtime/attachment-utils.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "El modelo de mensaje no tiene partes de archivo; hace falta leerlas del API y una ficha que abra el enlace."
+    },
+    {
+      "id": "chat.voice-notes",
+      "item": "Notas de voz y audio recibidos: forma de onda, reproducción y transcripción debajo",
+      "ref": "packages/sdk/src/components/thread/TurnAttachments.tsx#TurnAttachments",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Bloom solo tiene AudioRecorder; no hay reproductor de audio en la std ni nodo de onda."
+    },
+    {
+      "id": "chat.poll-card",
+      "item": "Tarjeta de encuesta: pregunta, «Select one», opciones con porcentaje y total de votos",
+      "ref": "packages/sdk/src/components/thread/TurnRichMedia.tsx#TurnRichMedia",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/ChatPollDOM.tsx",
+        "packages/sdk/src/components/thread/ChatPollCard.web.tsx",
+        "packages/sdk/src/components/thread/chat-poll-presentation.ts",
+        "packages/sdk/src/components/thread/ChatPollFallback.tsx",
+        "packages/sdk/bloom/Sources/ChatAttachments/ChatPoll.bloom",
+        "packages/sdk/src/lib/chat-card-destinations.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatMediaCards.bloom#ChatPollCard",
+        "packages/native/Sources/ChatKit/ChatMedia.bloom#pollShare"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto en /c/preview-pepe (encuesta con 3 votos). Es de solo lectura: votar es otro ítem."
+    },
+    {
+      "id": "chat.poll-vote",
+      "item": "Votar en una encuesta y ver el recuento confirmado",
+      "ref": "packages/sdk/src/runtime/use-poll-vote.ts",
+      "status": "missing",
+      "size": "S",
+      "blocker": "backend",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "ChatPollCard pasa hasAction false; Api no tiene la ruta de voto. Falta el endpoint en el cliente y reflejar selected/votes."
+    },
+    {
+      "id": "chat.location-card",
+      "item": "Tarjeta de ubicación: mapa con marcador, nombre y dirección; pulsarla abre el mapa",
+      "ref": "packages/sdk/src/components/thread/TurnRichMedia.tsx#TurnRichMedia",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/ChatLocationDOM.tsx",
+        "packages/sdk/src/components/thread/ChatLocationCard.web.tsx",
+        "packages/sdk/src/components/thread/ChatLocationFallback.tsx",
+        "packages/sdk/bloom/Sources/ChatAttachments/ChatLocation.bloom"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatMediaCards.bloom#ChatPlaceCard"],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto («Plaça de Catalunya»). El mapa es un fondo decorativo (ChatMapSurface) y el toque abre geo: en el dispositivo."
+    },
+    {
+      "id": "chat.contact-card",
+      "item": "Tarjeta de contacto: inicial, nombre, teléfono o correo y botones Llamar y Correo",
+      "ref": "packages/sdk/src/components/thread/TurnRichMedia.tsx#TurnRichMedia",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/ChatContactDOM.tsx",
+        "packages/sdk/src/components/thread/ChatContactCard.web.tsx",
+        "packages/sdk/src/components/thread/ChatContactFallback.tsx",
+        "packages/sdk/bloom/Sources/ChatAttachments/ChatContact.bloom"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatMediaCards.bloom#ChatContactCardView"],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto («Equipo de diseño», Call, Email). La tarjeta solo llega por partes poll/location/contact del contenido del mensaje."
+    },
+    {
+      "id": "chat.card-platform-variants",
+      "item": "Variantes por plataforma de las tarjetas (DOM, Android, iOS compilado)",
+      "ref": "packages/sdk/src/components/thread/CompiledChatPollCard.ios.tsx",
+      "status": "na",
+      "covers": [
+        "packages/sdk/src/components/thread/ChatContactCard.android.tsx",
+        "packages/sdk/src/components/thread/ChatContactCard.ios.tsx",
+        "packages/sdk/src/components/thread/ChatContactCard.tsx",
+        "packages/sdk/src/components/thread/ChatLocationCard.android.tsx",
+        "packages/sdk/src/components/thread/ChatLocationCard.ios.tsx",
+        "packages/sdk/src/components/thread/ChatLocationCard.tsx",
+        "packages/sdk/src/components/thread/ChatPollCard.android.tsx",
+        "packages/sdk/src/components/thread/ChatPollCard.ios.tsx",
+        "packages/sdk/src/components/thread/ChatPollCard.tsx",
+        "packages/sdk/src/components/thread/CompiledChatContactCard.ios.tsx",
+        "packages/sdk/src/components/thread/CompiledChatContactCard.tsx",
+        "packages/sdk/src/components/thread/CompiledChatLocationCard.ios.tsx",
+        "packages/sdk/src/components/thread/CompiledChatLocationCard.tsx",
+        "packages/sdk/src/components/thread/CompiledChatPollCard.tsx"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Son envoltorios por plataforma de las tres tarjetas; el nativo las dibuja con un solo .bloom compartido (ChatAttachments)."
+    },
+    {
+      "id": "chat.canvas-chart",
+      "item": "Artefacto de lienzo: gráfico de líneas o barras",
+      "ref": "packages/sdk/src/components/canvas/ChartRenderer.tsx#ChartRenderer",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/charts/chart-cards.ts",
+        "packages/sdk/src/components/charts/default-chart-cards.ts",
+        "packages/sdk/src/components/canvas/CanvasComponent.tsx",
+        "packages/sdk/src/lib/canvas-result.ts"
+      ],
+      "size": "L",
+      "blocker": "bloom:chat-chart-nodes",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "El runtime Kotlin de Bloom no tiene LineChartCard ni ProgressBar; en la app original un lienzo abre un panel lateral (inline solo en conversaciones compartidas).",
+      "slices": [
+        "Leer el resultado de lienzo del flujo (canvasResultOf) y abrirlo en una hoja",
+        "Nodo de gráfico (LineChartCard) en el backend Kotlin",
+        "ChartRenderer sobre ese nodo con título y leyenda"
+      ]
+    },
+    {
+      "id": "chat.canvas-table",
+      "item": "Artefacto de lienzo: tabla de datos",
+      "ref": "packages/sdk/src/components/canvas/TableRenderer.tsx#TableRenderer",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-table-node",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "No hay Table/DataTable en Kotlin; se puede componer con Grid pero sin cabecera fija ni scroll horizontal."
+    },
+    {
+      "id": "chat.canvas-code",
+      "item": "Artefacto de lienzo: código con nombre de archivo",
+      "ref": "packages/sdk/src/components/canvas/CodeRenderer.tsx#CodeRenderer",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Se podría dibujar con el bloque de código de Markdown; falta la ruta de lienzo/artefacto."
+    },
+    {
+      "id": "chat.canvas-dashboard",
+      "item": "Artefacto de lienzo: panel de métricas",
+      "ref": "packages/sdk/src/components/canvas/DashboardRenderer.tsx#DashboardRenderer",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-chart-nodes",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Tarjetas de cifras con mini gráficos; necesita los nodos de gráfico."
+    },
+    {
+      "id": "chat.canvas-deck",
+      "item": "Artefacto de lienzo: presentación de diapositivas",
+      "ref": "packages/sdk/src/components/canvas/DeckRenderer.tsx#DeckRenderer",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-carousel",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Diapositivas paginadas; sin Carousel ni paginador en Kotlin."
+    },
+    {
+      "id": "chat.canvas-form",
+      "item": "Artefacto de lienzo: formulario que devuelve datos a la conversación",
+      "ref": "packages/sdk/src/components/canvas/FormRenderer.tsx#FormRenderer",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Campos con TextField/Select de Bloom; falta además el canal que envía el envío como mensaje."
+    },
+    {
+      "id": "chat.canvas-markdown",
+      "item": "Artefacto de lienzo: documento Markdown",
+      "ref": "packages/sdk/src/components/canvas/MarkdownRenderer.tsx#MarkdownRenderer",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Bastaría Markdown(...) en una hoja; falta la entrada de artefactos del flujo."
+    },
+    {
+      "id": "chat.tool-cards",
+      "item": "Tarjetas de resultado de herramienta: tiempo, mercado, FairCoin y tarea programada",
+      "ref": "packages/sdk/src/components/thread/ToolResultCard.tsx#ToolResultCard",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/thread/tool-cards.ts",
+        "packages/sdk/src/lib/tool-renderers.tsx",
+        "packages/sdk/src/lib/catalogue-tool.ts",
+        "packages/sdk/src/runtime/thread/automation-labels.ts",
+        "packages/sdk/src/lib/tool-icons.ts"
+      ],
+      "size": "L",
+      "blocker": ["bloom:chat-chart-nodes", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "chatMessages descarta los mensajes de herramienta; la tarjeta se guarda en el resultado y hay que traerla al ChatMessage.",
+      "slices": [
+        "Leer card.type y data del resultado de herramienta guardado con el mensaje",
+        "Tarjeta del tiempo y tarea programada (Card/Item)",
+        "Tarjetas de mercado y FairCoin con gráfico de precio"
+      ]
+    },
+    {
+      "id": "chat.work-summary",
+      "item": "Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas",
+      "ref": "packages/sdk/src/lib/work-log.ts#webSearchLog",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/lib/tool-registry.ts",
+        "packages/sdk/src/lib/task-labels.ts",
+        "packages/sdk/src/lib/tool-call-status.ts",
+        "packages/sdk/src/runtime/thread/thought-utils.ts",
+        "packages/sdk/src/lib/turn-state.ts",
+        "packages/sdk/src/runtime/use-agent-activity.ts"
+      ],
+      "size": "L",
+      "blocker": ["bloom:chat-disclosure", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 1,
+      "note": "Nativo: solo la línea «Working…» de la cabecera mientras corre; el trabajo hecho no se ve después ni se puede abrir.",
+      "slices": [
+        "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
+        "Etiquetas de herramienta y estado (hecho, en curso, error)",
+        "Fila de resumen «Trabajó 5m» con lista de pasos plegable"
+      ]
+    },
+    {
+      "id": "chat.turn-status-line",
+      "item": "Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento",
+      "ref": "packages/sdk/src/components/thread/TurnStatusLine.tsx#TurnStatusLine",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/runtime/thread/task-utils.ts",
+        "packages/sdk/src/runtime/thread/agent-activity.ts"
+      ],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#chatHeaderStatus",
+        "packages/sdk/bloom/Sources/GemieThread/ThreadStatus.bloom#TurnStatusLine"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Hay estado en vivo en la cabecera («Thinking…», «Working…», «Typing…», visto) pero no la línea por turno ni sus tiempos; TurnStatusLine del SDK no se usa."
+    },
+    {
+      "id": "chat.thought-panel",
+      "item": "Panel de pensamiento de un turno con pestañas Pasos, Fuentes y Actividad",
+      "ref": "packages/sdk/src/components/thought/ThoughtPanel.tsx#ThoughtPanel",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/thought/ToolStep.tsx",
+        "packages/sdk/src/components/thought/FilesAndSources.tsx",
+        "packages/sdk/src/hooks/useOpenThought.ts",
+        "packages/sdk/src/hooks/useThoughtScope.ts",
+        "packages/sdk/src/runtime/thought-store.ts",
+        "packages/sdk/src/runtime/use-step-output.ts"
+      ],
+      "size": "XL",
+      "blocker": ["bloom:chat-disclosure", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "En RN es un panel lateral o una hoja; el nativo no tiene la ruta de la hoja ni el almacén de selección.",
+      "slices": [
+        "Modelo de pasos desde las llamadas de herramienta (buildSteps, toolLabel)",
+        "Hoja de pensamiento con pestaña Pasos (filas plegables)",
+        "Pestaña Fuentes con favicons y enlaces",
+        "Pestaña Actividad (auditoría) y salida de comando en vivo"
+      ]
+    },
+    {
+      "id": "chat.approval-cards",
+      "item": "Tarjetas de aprobación de un CLI (Claude Code): qué quiere ejecutar y botones Permitir, Permitir en sesión y Denegar",
+      "ref": "packages/sdk/src/components/thread/ApprovalCard.tsx#ApprovalCards",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/thread/ActionApprovalCard.tsx",
+        "packages/sdk/src/runtime/approvals.ts",
+        "packages/sdk/src/runtime/action-approvals.ts",
+        "packages/sdk/src/runtime/use-approval-actions.ts",
+        "packages/app/src/features/chat/runtime/decide-approval.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "El flujo trae alia.cli_permission_request; el nativo ignora los eventos con nombre salvo herramientas y razonamiento (Stream.bloom)."
+    },
+    {
+      "id": "chat.approval-bar",
+      "item": "Barra de aprobación sobre el compositor con atajos de teclado y «escribir una respuesta rechaza»",
+      "ref": "packages/sdk/src/components/ApprovalBar.tsx#ApprovalBar",
+      "status": "missing",
+      "covers": ["packages/sdk/src/hooks/useApprovalShortcuts.ts"],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Va con las tarjetas de aprobación; los atajos son solo de teclado físico (web)."
+    },
+    {
+      "id": "chat.agent-task-card",
+      "item": "Tarjeta de una ejecución de agente en curso (pasos, tiempo transcurrido)",
+      "ref": "packages/sdk/src/components/thread/AgentTaskCard.tsx#AgentTaskCard",
+      "status": "missing",
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Para gemies con agente externo en el ordenador de la persona; no hay rastro en el hilo nativo."
+    },
+    {
+      "id": "chat.agent-work",
+      "item": "Trabajo de un agente de código: filas de pasos, archivos editados y salida",
+      "ref": "packages/sdk/src/components/thread/AgentWork.tsx#AgentWork",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/thread/agent-work.ts",
+        "packages/sdk/src/components/thread/GemieWorking.tsx"
+      ],
+      "size": "M",
+      "blocker": ["bloom:chat-disclosure", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Solo existe el «Pepe is typing…» (ThreadWorking) y la cabecera; sin filas de trabajo."
+    },
+    {
+      "id": "chat.agent-result-card",
+      "item": "Tarjeta de resultado de una ejecución de agente con duración",
+      "ref": "packages/sdk/src/components/thread/AgentResultCard.tsx#AgentResultCard",
+      "status": "missing",
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Sin datos de ejecución de agente en el modelo nativo."
+    },
+    {
+      "id": "chat.command-output",
+      "item": "Salida de un comando del agente (ANSI limpiada, en vivo y guardada)",
+      "ref": "packages/sdk/src/components/thread/CommandOutput.tsx#CommandOutput",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/thread/command-output.ts"],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Bloque monoespaciado con stripAnsi; se alimenta del tema de salida en vivo (WebSocket)."
+    },
+    {
+      "id": "chat.file-changes-card",
+      "item": "Tarjeta de archivos que editó el agente con +/− por archivo",
+      "ref": "packages/sdk/src/components/diff/FileChangesCard.tsx#FileChangesCard",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/thread/file-changes.ts",
+        "packages/sdk/src/components/diff/FileChangeSection.tsx",
+        "packages/sdk/src/components/diff/FileTree.tsx",
+        "packages/sdk/src/runtime/thread/file-tree.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Solo con agentes de código; fileChangesFrom lee los parches de las llamadas de edición."
+    },
+    {
+      "id": "chat.diff-viewer",
+      "item": "Visor de cambios del turno: parches con líneas y numeración, árbol de archivos",
+      "ref": "packages/sdk/src/components/diff/TurnChangesViewer.tsx#TurnChangesViewer",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/diff/FileChangesViewer.tsx",
+        "packages/sdk/src/components/diff/PatchLines.tsx",
+        "packages/sdk/src/components/diff/AnnotatedPatch.tsx",
+        "packages/sdk/src/components/diff/diff-renderer.ts",
+        "packages/app/src/features/chat/ui/diff/patch-view.tsx",
+        "packages/app/src/features/chat/ui/diff/file-diff-renderer.tsx",
+        "packages/app/src/features/chat/ui/diff/load-diffs-viewer.ts",
+        "packages/app/src/features/chat/ui/diff/diffs-assets.ts"
+      ],
+      "size": "L",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "En la web usa la librería diffs; PatchLines (RN) es la vía nativa y se puede escribir en .bloom con Text monoespaciado.",
+      "slices": [
+        "Parser de parche unificado a líneas (añadida, borrada, contexto)",
+        "Vista de líneas con numeración y paginación (PatchLines)",
+        "Cabecera por archivo y árbol"
+      ]
+    },
+    {
+      "id": "chat.diff-comments",
+      "item": "Comentarios sobre líneas del diff que viajan con el siguiente mensaje",
+      "ref": "packages/sdk/src/components/diff/DiffCommentCards.tsx#DiffCommentEditor",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/diff/DiffCommentChips.tsx",
+        "packages/sdk/src/components/diff/diff-comments-context.ts",
+        "packages/sdk/src/components/thread/TurnDiffComments.tsx",
+        "packages/sdk/src/runtime/thread/diff-comments.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Depende del visor de cambios; los chips aparecen sobre el compositor."
+    },
+    {
+      "id": "chat.turn-checkpoints",
+      "item": "Punto de control por turno y deshacer los cambios del agente (revertir)",
+      "ref": "packages/sdk/src/runtime/thread/checkpoints.ts#messageCheckpoint",
+      "status": "missing",
+      "covers": ["packages/app/src/features/chat/runtime/turn-checkpoints.ts"],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "ADR 0052 de Gemies; solo conversaciones propias con agente de código."
+    },
+    {
+      "id": "chat.question-card",
+      "item": "Tarjeta de preguntas de Alia sobre el compositor: opciones, texto libre y respuestas enviadas como mensaje",
+      "ref": "packages/sdk/src/components/QuestionCard.tsx#QuestionCard",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/lib/questions.ts",
+        "packages/sdk/src/hooks/usePendingQuestions.ts",
+        "packages/sdk/src/hooks/useQuestionKeyboard.ts",
+        "packages/sdk/bloom/Sources/Questions/Questionnaire.bloom"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "El módulo Questions del SDK ya compila a Kotlin y no se usa; faltan leer la llamada askUserQuestion de los mensajes y mostrar la tarjeta."
+    },
+    {
+      "id": "chat.asked-questions",
+      "item": "Preguntas ya contestadas, resumidas en el hilo bajo la respuesta de Alia",
+      "ref": "packages/sdk/src/components/AskedQuestions.tsx",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/AskedQuestions.web.tsx",
+        "packages/sdk/src/components/AskedQuestions.native.ts",
+        "packages/sdk/src/components/AskedQuestionsFallback.tsx",
+        "packages/sdk/bloom/Sources/Questions/AskedQuestions.bloom"
+      ],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 2,
+      "note": "AskedQuestionLines existe en el SDK Bloom; el hilo nativo ignora las herramientas."
+    },
+    {
+      "id": "chat.plan-preview",
+      "item": "Tarjeta de plan que el agente muestra antes de trabajar (plegable, copiar, descargar .md)",
+      "ref": "packages/sdk/src/components/PlanPreviewCard.tsx#PlanPreviewCard",
+      "status": "missing",
+      "covers": ["packages/sdk/src/lib/plan-markdown.ts"],
+      "size": "S",
+      "blocker": ["bloom:chat-disclosure", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Solo se muestra; el agente no espera aprobación."
+    },
+    {
+      "id": "chat.follow-up-status",
+      "item": "Línea «en cola» o «dirigiendo» sobre el compositor mientras el mensaje espera su turno",
+      "ref": "packages/sdk/src/components/thread/FollowUpStatus.tsx#FollowUpStatus",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/chat-turn-control.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El nativo bloquea el envío mientras corre un turno (store.busy); no hay cola ni dirigir un turno en marcha."
+    },
+    {
+      "id": "chat.new-conversation-offer",
+      "item": "El agente ofrece empezar una conversación nueva (con su motivo) y la persona acepta o rechaza",
+      "ref": "packages/sdk/src/components/thread/NewConversationOffer.tsx#NewConversationOffer",
+      "status": "missing",
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Tarjeta con motivo literal del modelo y dos botones."
+    },
+    {
+      "id": "chat.send-stream",
+      "item": "Enviar un mensaje y ver la respuesta llegar en streaming (SSE, turnId idempotente)",
+      "ref": "packages/sdk/src/runtime/use-conversation-stream.ts#useConversationStream",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/runtime/stream-outcome.ts",
+        "packages/sdk/src/runtime/turn-preparation.ts",
+        "packages/sdk/src/runtime/sse-frame-reader.ts",
+        "packages/sdk/src/runtime/message-history.ts",
+        "packages/app/src/shared/contracts/chat-turn.ts",
+        "packages/sdk/src/runtime/use-start-conversation.ts",
+        "packages/sdk/src/runtime/use-gemie-thread.ts",
+        "packages/sdk/src/runtime/random-uuid.ts"
+      ],
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatSending.bloom#runTurn",
+        "packages/native/Sources/Api/Turn.bloom#streamTurn",
+        "packages/native/Sources/Api/Stream.bloom#ChatStreamState"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "En vista previa responde una respuesta de ejemplo (visto: «Thinking» y palabras llegando). Contra el servidor real solo con servidor simulado (v7), no con cuenta."
+    },
+    {
+      "id": "chat.stream-events",
+      "item": "Eventos del flujo con nombre (alia.agent_start, host_action, snapshot, usage, contexto…)",
+      "ref": "packages/sdk/src/runtime/stream-events.ts#parseMemberTurnEvent",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/runtime/thread/message-processor.ts",
+        "packages/sdk/src/runtime/thread/message-failure.ts",
+        "packages/sdk/src/runtime/message-reactions.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "native": ["packages/native/Sources/Api/Stream.bloom#ChatStreamState"],
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "El lector solo sigue alia.tool_result, alia.agent_tool y alia.reasoning para «Working/Thinking»; el resto se ignora."
+    },
+    {
+      "id": "chat.stop-turn",
+      "item": "Parar la respuesta: botón cuadrado en el compositor",
+      "ref": "packages/sdk/src/runtime/chat-turn-control.ts#createChatTurnControl",
+      "status": "partial",
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#send",
+        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "wave": 2,
+      "note": "El botón aparece y cancela la lectura (visto); es local: no llama a la parada del servidor, que sigue y guarda la respuesta."
+    },
+    {
+      "id": "chat.retry-turn",
+      "item": "Reintentar un turno fallido con el mismo id (el servidor lo ejecuta una sola vez) o descartarlo",
+      "ref": "packages/sdk/src/runtime/turn-failure.ts#failureDetail",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/hooks/useFailedTurnToast.ts",
+        "packages/sdk/src/hooks/useAgentRunFailureToast.ts"
+      ],
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailView",
+        "packages/native/Sources/Chat/ChatSending.bloom#retryTurn"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "note": "Sin toast: la línea de error con Reintentar y Descartar va en el hilo. Probado con servidor simulado (v7)."
+    },
+    {
+      "id": "chat.failure-messages",
+      "item": "Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido…",
+      "ref": "packages/sdk/src/runtime/error-utils.ts",
+      "status": "partial",
+      "covers": ["packages/sdk/src/lib/speech-messages.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatText.bloom#chatFailureText",
+        "packages/native/Sources/Api/Turn.bloom#failureCode"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "Nueve códigos con frase; faltan función bloqueada (feature_entitlement_required), proveedor sin cuota y referencia de traza."
+    },
+    {
+      "id": "chat.usage-limit",
+      "item": "Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática",
+      "ref": "packages/sdk/src/runtime/usage-limit-error.ts#UsageLimitError",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "El nativo dice «te has quedado sin créditos» sin diálogo ni enlace a Facturación; el compositor no se deshabilita con su aviso."
+    },
+    {
+      "id": "chat.credit-warnings",
+      "item": "Aviso de gasto anómalo («hoy gastas el doble») tras un turno",
+      "ref": "packages/app/src/features/chat/runtime/use-credit-warnings.ts#useCreditWarnings",
+      "status": "missing",
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Llega en alia_usage.credit_warning dentro del flujo."
+    },
+    {
+      "id": "chat.resume-stream",
+      "item": "Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial",
+      "ref": "packages/sdk/src/runtime/resumable-stream.ts#createResumableFrameSource",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "SSEParser ya numera los id; si se corta, el nativo da turn_interrupted en lugar de reabrir el flujo."
+    },
+    {
+      "id": "chat.regenerate",
+      "item": "Regenerar la última respuesta",
+      "ref": "packages/sdk/src/components/thread/ThreadRow.tsx#ThreadRow",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/use-conversation-thread.ts"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Acción de la última respuesta cuando no hay otro turno; el nativo no la ofrece ni en el menú ni bajo la respuesta."
+    },
+    {
+      "id": "chat.edit-message",
+      "item": "Editar una pregunta ya enviada y reenviarla en su lugar",
+      "ref": "packages/sdk/src/runtime/use-turn-edit.ts",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/composer-draft-store.ts"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "La edición vive en el borrador del chat (banner «Editando»); el nativo no tiene ni banner ni ruta de reescritura."
+    },
+    {
+      "id": "chat.host-tools",
+      "item": "Herramientas del anfitrión (host_action): el modelo mueve la pantalla de la app (abrir ajustes, navegar)",
+      "ref": "packages/sdk/src/runtime/host-tools.ts",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/chat/runtime/use-alia-host.ts",
+        "packages/sdk/src/runtime/config.tsx",
+        "packages/sdk/src/runtime/index.ts",
+        "packages/sdk/src/runtime/api.ts",
+        "packages/sdk/src/runtime/routes.ts",
+        "packages/sdk/src/runtime/app-assertion.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El nativo no declara herramientas del anfitrión con la petición ni procesa alia.host_action; sin ellas no hay efectos de pantalla."
+    },
+    {
+      "id": "chat.turn-model",
+      "item": "El nivel de potencia se envía como model; un turno puede llevar skill o conector elegidos",
+      "ref": "packages/sdk/src/runtime/power-levels.ts",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/lib/power-level-options.ts",
+        "packages/app/src/features/chat/model/turn-selection.ts",
+        "packages/app/src/features/chat/runtime/model-store.ts",
+        "packages/app/src/features/chat/runtime/model-store-migration.ts",
+        "packages/sdk/src/runtime/model.ts"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Api/Turn.bloom#turnBody",
+        "packages/native/Sources/Chat/ChatScreen.bloom#PowerSlot"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Lleva model con el nivel (Auto…Ultra, visto el selector); no manda skillNames ni mcpServerId ni las opciones de modo del turno."
+    },
+    {
+      "id": "chat.copy-message",
+      "item": "Copiar el texto de una burbuja o de una respuesta",
+      "ref": "packages/sdk/src/lib/clipboard.ts#copyText",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainActions",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "note": "Menú de pulsación larga/clic derecho y botón bajo la respuesta de Alia (visto el menú: Copy)."
+    },
+    {
+      "id": "chat.reply-to",
+      "item": "Responder a una burbuja: cita sobre el compositor y replyTo en el turno",
+      "ref": "packages/sdk/src/components/thread/useReplyTarget.ts#useReplyTarget",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/lib/message-reply.ts",
+        "packages/sdk/src/components/thread/ReplyTargetMarker.tsx"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#ChatReplyBar",
+        "packages/native/Sources/ChatKit/ChatSelection.bloom#replyTo"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "note": "Visto: «Replying to Mira» con el extracto y X. La burbuja enviada lleva la cita (ChatMessage.quote)."
+    },
+    {
+      "id": "chat.reply-jump",
+      "item": "Tocar la cita de una respuesta salta a la burbuja original y la resalta",
+      "ref": "packages/sdk/src/hooks/useRowJump.ts",
+      "status": "missing",
+      "covers": ["packages/sdk/src/hooks/useThreadNavigation.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "onPressQuote está vacío en ThreadBubble; hace falta scrollTo del VirtualList por id y el resalte (highlighted)."
+    },
+    {
+      "id": "chat.select-messages",
+      "item": "Seleccionar varias burbujas con casillas, «N seleccionados» y copiar",
+      "ref": "packages/sdk/src/components/thread/MessageSelection.tsx#useMessageSelection",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/message-selection-context.ts",
+        "packages/sdk/bloom/Sources/ChatTimeline/MessageSelection.bloom"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatSelectionMark",
+        "packages/native/Sources/ChatKit/ChatSelection.bloom#selectedText"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto en la web nueva: «2 selected» con casillas marcadas y botón de copiar."
+    },
+    {
+      "id": "chat.turn-menu",
+      "item": "Menú de pulsación larga sobre un turno con las acciones del turno",
+      "ref": "packages/sdk/src/components/thread/TurnMenu.tsx#TurnMenu",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "wave": 2,
+      "note": "Hay reacciones rápidas, Responder, Copiar y Seleccionar (visto con clic derecho); faltan leer en voz alta, regenerar, me gusta y no me gusta."
+    },
+    {
+      "id": "chat.hover-actions-web",
+      "item": "En la web las acciones salen al pasar el puntero: reaccionar, responder y «más»",
+      "ref": "packages/sdk/src/components/thread/ChatBubble.tsx#ChatBubble",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatRowActions.web.bloom#ChatRowActions"],
+      "verified": "preview",
+      "impact": 2,
+      "note": "Diferencia por plataforma: en móvil la acción es la pulsación larga; en la web hay un «…» al pasar el ratón (visto). La original muestra el emoji y responder sueltos."
+    },
+    {
+      "id": "chat.reactions",
+      "item": "Reacciones con emoji: dejar o quitar una, píldoras bajo la burbuja, guardado en la cuenta",
+      "ref": "packages/sdk/src/hooks/useMessageReactions.ts#useMessageReactions",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/runtime/message-reactions.ts",
+        "packages/sdk/src/runtime/data/reactions.ts"
+      ],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatSending.bloom#reactTo",
+        "packages/native/Sources/ChatKit/ChatStore.bloom#ChatStore"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Seis emojis rápidos, guardado vía API y retroceso si falla; la píldora no alterna al tocarla ni hay selector completo ni revisión del servidor."
+    },
+    {
+      "id": "chat.emoji-picker",
+      "item": "Selector de emoji completo (para reaccionar y para el teclado del compositor)",
+      "ref": "packages/sdk/src/components/ComposerEmojiPicker.tsx#ComposerEmojiPicker",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/ComposerEmojiPicker.native.tsx",
+        "packages/sdk/src/components/icons/RiEmojiPicker.tsx",
+        "packages/sdk/src/components/icons/RiMoreDots.tsx",
+        "packages/sdk/src/components/icons/RiReplyLine.tsx"
+      ],
+      "size": "M",
+      "blocker": "bloom:chat-emoji-picker",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "EmojiPicker está en el spec de Bloom pero no en ui/*.kt."
+    },
+    {
+      "id": "chat.vote-message",
+      "item": "Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira)",
+      "ref": "packages/sdk/src/hooks/useMessageVote.ts#useMessageVote",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "ChatPlainActions dice en su comentario que no hay ruta de voto en Api; hay que añadirla (lo usa la API como feedback)."
+    },
+    {
+      "id": "chat.read-aloud",
+      "item": "Leer una respuesta en voz alta (TTS) con parar, y bloqueo durante una llamada",
+      "ref": "packages/sdk/src/hooks/useReadAloud.ts#useReadAloud",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/hooks/useTTS.ts",
+        "packages/sdk/src/lib/speech-synthesis.ts",
+        "packages/sdk/src/lib/speech-language.ts",
+        "packages/app/src/features/chat/runtime/use-alia-speech.ts",
+        "packages/app/src/features/chat/runtime/use-app-voice-options.ts",
+        "packages/app/src/features/voice/model/voice-error-text.ts",
+        "packages/app/src/features/voice/model/speech-locale.ts"
+      ],
+      "size": "M",
+      "blocker": "bloom:chat-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "POST de voz y reproducción del clip; el nativo no tiene reproductor de audio (Bloom solo graba)."
+    },
+    {
+      "id": "chat.sounds",
+      "item": "Sonidos de apoyo (pensando, herramienta, conectar, colgar) del modo de voz",
+      "ref": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
+      "status": "missing",
+      "covers": ["packages/app/src/features/voice/model/voice-sounds.ts"],
+      "size": "S",
+      "blocker": "bloom:chat-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Solo suenan dentro de una llamada de voz; no hay sonido al enviar o recibir en el chat original."
+    },
+    {
+      "id": "chat.conversation-menu",
+      "item": "Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar",
+      "ref": "packages/app/src/features/chat/ui/chat-top-toolbar-actions.tsx#ChatTopToolbarActions",
+      "status": "partial",
+      "covers": [
+        "packages/app/src/features/chat/ui/conversation-actions.tsx",
+        "packages/sdk/src/components/GemieChatTopToolbar.tsx"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"],
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "Están compartir, dejar de compartir, exportar, vaciar y eliminar con confirmación; faltan buscar, buscar en la conversación, saltar a turno, panel, terminal, uso y editar gemie."
+    },
+    {
+      "id": "chat.share-link",
+      "item": "Compartir un enlace de solo lectura (1 a 168 horas) con la hoja de compartir del sistema",
+      "ref": "packages/sdk/src/runtime/sharing.ts",
+      "status": "partial",
+      "covers": [
+        "packages/app/src/features/chat/runtime/conversation-share.ts",
+        "packages/sdk/src/hooks/useShareHandler.ts"
+      ],
+      "size": "S",
+      "blocker": "bloom:chat-share-sheet",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"],
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Crea el enlace de 24 h fijas y lo copia al portapapeles con un aviso; la hoja de compartir no está en la std (comentario de ConversationMenu)."
+    },
+    {
+      "id": "chat.stop-sharing",
+      "item": "Dejar de compartir el enlace de la conversación",
+      "ref": "packages/sdk/src/runtime/sharing.ts",
+      "status": "done",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu",
+        "packages/native/Sources/Api/Client.bloom#revokeConversationShare"
+      ],
+      "verified": "code",
+      "impact": 2,
+      "note": "Avisa si falla; la original además distingue 404 («no estaba compartida»)."
+    },
+    {
+      "id": "chat.export-markdown",
+      "item": "Exportar la conversación como documento Markdown (archivo con nombre y fecha)",
+      "ref": "packages/sdk/src/runtime/thread/conversation-export.ts#buildConversationMarkdown",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/lib/deferred/markdown-file.ts",
+        "packages/sdk/src/lib/markdown-file.ts",
+        "packages/sdk/src/runtime/markdown-file.ts"
+      ],
+      "size": "S",
+      "blocker": "bloom:chat-share-sheet",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/ChatKit/ConversationExport.bloom#conversationMarkdown",
+        "packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"
+      ],
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Copia el Markdown al portapapeles; la original entrega un .md (exportFilename, título, usuario) por la hoja de compartir."
+    },
+    {
+      "id": "chat.clear-conversation",
+      "item": "Vaciar la conversación (con confirmación «no se puede deshacer»)",
+      "ref": "packages/sdk/src/components/GemieChatContent.tsx#GemieChatContent",
+      "status": "done",
+      "blocker": "session",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#clearConversationFlow"],
+      "verified": "code",
+      "impact": 3,
+      "note": "confirm() nativo y borrado en servidor y pantalla."
+    },
+    {
+      "id": "chat.delete-conversation",
+      "item": "Eliminar la conversación (con confirmación)",
+      "ref": "packages/app/src/features/chat/ui/conversation-actions.tsx#ConversationActions",
+      "status": "done",
+      "blocker": "session",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#deleteConversationFlow"],
+      "verified": "code",
+      "impact": 3,
+      "note": "Tras borrar vuelve atrás (dismiss)."
+    },
+    {
+      "id": "chat.rename-conversation",
+      "item": "Cambiar el título de la conversación",
+      "ref": "packages/app/src/shell/sidebar-menus.tsx",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/thread/title-tags.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "La original lo hace desde el menú de la barra lateral (shell); el nativo no ofrece renombrar en ningún sitio."
+    },
+    {
+      "id": "chat.new-conversation",
+      "item": "Empezar una conversación nueva con Alia o con un gemie sin borrar la anterior",
+      "ref": "packages/sdk/src/components/GemieChatContent.tsx#GemieChatContent",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom",
+        "packages/native/Sources/Alia/AliaScreen.bloom#AliaContent"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "note": "Botón «New» del cajón y la pestaña Alia sin hilo; el primer turno crea la conversación (newConversation)."
+    },
+    {
+      "id": "chat.shared-conversation",
+      "item": "Conversación compartida por enlace: pública, de solo lectura, sin compositor",
+      "ref": "packages/sdk/src/components/GemieSharedConversation.tsx#GemieSharedConversation",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#SharedScreen"],
+      "verified": "web",
+      "impact": 3,
+      "wave": 3,
+      "note": "Funciona sin sesión (404 real comprobado en beta.gemies.ai); solo texto: sin artefactos de lienzo inline ni imágenes del enlace."
+    },
+    {
+      "id": "chat.share-open-url",
+      "item": "Enlace de la conversación compartida: /shared/<token> en gemies.ai",
+      "ref": "packages/sdk/src/runtime/sharing.ts",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL"],
+      "verified": "code",
+      "impact": 2,
+      "note": "La ruta shared/<token> existe en el nativo y en la web nueva."
+    },
+    {
+      "id": "chat.find-in-thread",
+      "item": "Buscar en la conversación abierta: barra con contador, anterior y siguiente, y resaltado",
+      "ref": "packages/sdk/src/components/thread/ThreadFindBar.tsx#ThreadFindBar",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/thread/thread-find.ts",
+        "packages/sdk/src/hooks/useFindShortcut.ts",
+        "packages/sdk/src/components/thread/ThreadPanel.tsx",
+        "packages/sdk/bloom/Sources/ChatTimeline/ThreadFind.bloom"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "ThreadFind.bloom del SDK (matchingMessages, stepMatch) ya compila a Kotlin y no se usa; falta la barra y el scroll al resultado."
+    },
+    {
+      "id": "chat.search-thread",
+      "item": "Buscar en todo el hilo de un gemie (mensajes de conversaciones anteriores) y saltar al resultado",
+      "ref": "packages/sdk/src/components/thread/ThreadSearch.tsx#ThreadSearch",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/use-thread-search.ts"],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El hilo agrupa varias conversaciones; el nativo carga una sola conversación."
+    },
+    {
+      "id": "chat.turn-list",
+      "item": "Lista de turnos de la conversación para saltar a uno",
+      "ref": "packages/sdk/src/components/thread/ThreadTurns.tsx#ThreadTurnList",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Aparece desde 6 turnos; threadTurnPreviews del SDK Bloom ya existe."
+    },
+    {
+      "id": "chat.history-pagination",
+      "item": "Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo",
+      "ref": "packages/sdk/src/runtime/use-thread-history.ts",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/runtime/thread/thread-history.ts",
+        "packages/sdk/src/runtime/thread/timeline.ts",
+        "packages/sdk/src/runtime/thread/live-timeline.ts",
+        "packages/sdk/src/hooks/useTimelineWindow.ts",
+        "packages/sdk/src/hooks/useThreadView.ts",
+        "packages/sdk/src/hooks/useThreadRows.ts",
+        "packages/sdk/src/runtime/data/threads.ts",
+        "packages/sdk/bloom/Sources/ChatTimeline/ChatTimeline.bloom"
+      ],
+      "size": "L",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#load",
+        "packages/native/Sources/Alia/AliaScreen.bloom#loadAlia"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "Carga la conversación entera de una vez y abre en la última línea (VirtualList); sin cursor ni conversaciones anteriores del hilo.",
+      "slices": [
+        "Pedir la conversación por páginas con cursor y pintar la ventana",
+        "Cargar páginas anteriores al llegar arriba sin mover la lectura",
+        "Hilo de gemie: unir las conversaciones anteriores con sus costuras"
+      ]
+    },
+    {
+      "id": "chat.scroll-latest",
+      "item": "Botón «Volver a lo último» cuando se ha subido; el hilo sigue al final al llegar texto",
+      "ref": "packages/sdk/src/hooks/useAtBottom.ts#useAtBottom",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatThread"],
+      "verified": "preview",
+      "impact": 2,
+      "wave": 3,
+      "note": "Abre y sigue la última línea (scrollPosition); si la persona sube, el siguiente trozo la devuelve abajo y no hay botón."
+    },
+    {
+      "id": "chat.date-stamps",
+      "item": "Etiquetas de día («Hoy», «Ayer», fecha) y la hora tras una pausa en el hilo de burbujas",
+      "ref": "packages/sdk/src/runtime/thread/message-days.ts#threadDateReader",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/thread/ThreadDateStamp.native.tsx",
+        "packages/sdk/src/components/thread/ThreadDateStamp.web.tsx",
+        "packages/sdk/src/components/thread/ThreadDateStamp.tsx",
+        "packages/sdk/src/components/thread/ThreadDateStampFallback.tsx",
+        "packages/sdk/bloom/Sources/ChatTranscript/ChatTranscript.bloom"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/ChatRows/ChatRows.bloom#dayLabel",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatLine"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto «Yesterday 11:00 AM» en el hilo de burbujas; el de Alia solo etiqueta el día."
+    },
+    {
+      "id": "chat.thread-skeleton",
+      "item": "Esqueleto del hilo mientras carga (burbujas y líneas), nunca un spinner",
+      "ref": "packages/sdk/src/components/thread/ThreadSkeleton.tsx#ThreadSkeleton",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatSkeleton",
+        "packages/sdk/bloom/Sources/GemieThread/ThreadStatus.bloom#ThreadSkeleton"
+      ],
+      "verified": "code",
+      "impact": 3,
+      "note": "Estado loading de ChatBody; no lo vi en el navegador porque la vista previa carga al instante."
+    },
+    {
+      "id": "chat.thread-states",
+      "item": "Estados del hilo: sin sesión, vacío, fallo de carga y no encontrado",
+      "ref": "packages/sdk/src/components/GemieChatContent.tsx#GemieChatContent",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#ChatBody",
+        "packages/native/Sources/Chat/ChatText.bloom#chatText"
+      ],
+      "verified": "web",
+      "impact": 3,
+      "note": "Visto sin sesión en /c/abc: «Sign in to read your conversations» con botón; vacío y fallo de carga, solo leídos en el código."
+    },
+    {
+      "id": "chat.alia-welcome-deck",
+      "item": "Portada de Alia con mazo de tarjetas de sugerencia (noticias y actividad) y saludo",
+      "ref": "packages/app/src/features/chat/ui/alia-welcome.tsx",
+      "status": "stub",
+      "covers": [
+        "packages/app/src/features/chat/ui/welcome-deck-content.ts",
+        "packages/app/src/features/chat/ui/welcome-deck-content.web.ts",
+        "packages/sdk/src/hooks/useAliaSuggestions.ts",
+        "packages/sdk/bloom/Sources/WelcomeDeck/WelcomeDeck.bloom",
+        "packages/sdk/bloom/Sources/WelcomeDeck/WelcomeDeckHost.bloom"
+      ],
+      "size": "M",
+      "blocker": "backend",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Alia/AliaScreen.bloom#AliaContent",
+        "packages/native/Sources/WelcomeSuggestions/WelcomeSuggestions.bloom#welcomeCards"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Las cinco tarjetas son las de ejemplo de RN (welcomeCards, con TODO); visto en la web nueva con sesión de vista previa. Falta el feed proactivo real."
+    },
+    {
+      "id": "chat.welcome-suggestions-search",
+      "item": "Sugerencias de bienvenida y de búsqueda del compositor desde el servidor, con registro de uso",
+      "ref": "packages/app/src/features/chat/runtime/use-suggestions.ts#useWelcomeSuggestions",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/hooks/useComposerSuggestions.ts",
+        "packages/sdk/src/lib/suggestions.ts",
+        "packages/sdk/src/components/ComposerSuggestions.tsx",
+        "packages/sdk/src/components/ComposerSuggestionsFallback.tsx",
+        "packages/sdk/src/components/ComposerSuggestionsSurface.tsx",
+        "packages/sdk/src/components/ComposerSuggestionsSurface.web.tsx",
+        "packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx",
+        "packages/sdk/src/components/ComposerSuggestionsDOMProvider.ts",
+        "packages/sdk/src/components/ComposerSuggestionsSurface.types.ts",
+        "packages/sdk/bloom/Sources/ComposerSuggestions/ComposerSuggestions.bloom",
+        "packages/sdk/src/hooks/useAliaSuggestions.ts"
+      ],
+      "size": "M",
+      "blocker": "backend",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Filas sobre el campo mientras se escribe (plantillas y búsqueda); el módulo ComposerSuggestions del SDK Bloom compila a Kotlin y no se usa."
+    },
+    {
+      "id": "chat.welcome-greeting",
+      "item": "Saludo del chat vacío de un gemie: su retrato y «Hola, Nate, ¿en qué piensas?»",
+      "ref": "packages/sdk/src/components/GemieWelcomeMessage.tsx#GemieWelcomeMessage",
+      "status": "partial",
+      "covers": ["packages/sdk/src/lib/greeting.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El chat vacío de un gemie muestra un EmptyState con icono y frase fija, sin su retrato ni el nombre de la persona."
+    },
+    {
+      "id": "chat.group-welcome",
+      "item": "Bienvenida de un grupo sin mensajes: retratos de los miembros y «unas mentes, una conversación»",
+      "ref": "packages/sdk/src/components/GemieGroupWelcome.tsx#GemieGroupWelcome",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/GroupWelcomeSurface.tsx",
+        "packages/sdk/src/components/GroupWelcomeSurface.web.tsx",
+        "packages/sdk/src/components/GroupWelcomeSurface.native.tsx",
+        "packages/sdk/src/components/GroupWelcomeSurface.types.ts",
+        "packages/sdk/src/components/GroupWelcomeFallback.ts",
+        "packages/sdk/bloom/Sources/GroupWelcome/GroupWelcome.bloom"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "verified": "code",
+      "impact": 2,
+      "note": "GroupWelcome del SDK sobre los retratos; no abrí un grupo vacío en el navegador."
+    },
+    {
+      "id": "chat.welcome-intro-signed-out",
+      "item": "Intro de bienvenida sin sesión: animación, titular, «Get started» y «Skip»",
+      "ref": "packages/app/src/features/chat/ui/welcome-intro.tsx",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "native": ["packages/native/Sources/Shell/WelcomeHome.bloom#WelcomeHome"],
+      "verified": "web",
+      "impact": 3,
+      "wave": 2,
+      "note": "Titular, subtítulo y «Get started» (visto en localhost y beta); imagen fija en lugar de la animación y sin «Skip»."
+    },
+    {
+      "id": "chat.group-conversation",
+      "item": "Conversación de grupo entre varios gemies: miembros en la cabecera, autor por burbuja y título «A + B»",
+      "ref": "packages/sdk/src/components/GemieParticipants.tsx#GemieParticipants",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/components/GemieParticipantsTopToolbar.tsx",
+        "packages/sdk/src/runtime/gemie-conversations.ts"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#membersOf",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Se lee y se ve bien (visto /c/preview-group); al enviar solo contesta el agentId de la conversación, sin respuestas de los demás miembros (eventos de sala)."
+    },
+    {
+      "id": "chat.group-room-events",
+      "item": "Sala de grupo: los miembros siguen hablando tras la petición y el servidor empuja sus mensajes",
+      "ref": "packages/sdk/src/runtime/room-events.ts#applyRoomEvent",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/use-room-events.ts"],
+      "size": "L",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Sin esto un grupo nativo solo recibe lo que cierra el flujo de la petición.",
+      "slices": [
+        "Abrir el socket autenticado y suscribirse a la sala (ver chat.realtime-socket)",
+        "Plegar group:event en el hilo (applyRoomEvent) sin duplicar con la petición",
+        "Línea «X está escribiendo» por miembro y silencio de 120 s"
+      ]
+    },
+    {
+      "id": "chat.exchange-link",
+      "item": "Enlace «2 mensajes con Mira» bajo un mensaje, a la conversación que su gemie tuvo con otros",
+      "ref": "packages/sdk/src/components/thread/GemieConversationCard.tsx#GemieConversationLink",
+      "status": "stub",
+      "covers": [
+        "packages/sdk/src/components/thread/GemieConversationCard.tsx",
+        "packages/sdk/src/runtime/gemie-conversations.ts",
+        "packages/sdk/src/lib/gemie-conversation-opener.ts",
+        "packages/sdk/bloom/Sources/GemieThread/ThreadLink.bloom"
+      ],
+      "size": "S",
+      "blocker": "backend",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/ChatKit/ExchangeLink.bloom#exchangeRow",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatExchangeLink"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Visto con datos de la vista previa; chatMessages no rellena exchangeWith/Count/Id desde el API (no se leen las llamadas sendMessage del mensaje)."
+    },
+    {
+      "id": "chat.exchange-thread",
+      "item": "Conversación entre dos gemies, de solo lectura, con retratos y aviso",
+      "ref": "packages/sdk/src/components/GemieBetweenGemies.tsx#GemieBetweenGemies",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/components/thread/ExchangeThread.web.tsx",
+        "packages/sdk/src/components/thread/ExchangeThread.android.tsx",
+        "packages/sdk/src/components/thread/ExchangeThread.tsx",
+        "packages/sdk/src/components/thread/CompiledExchange.android.tsx",
+        "packages/sdk/src/components/thread/ExchangeRowDOM.tsx",
+        "packages/sdk/src/components/thread/ExchangeRowSurface.ts",
+        "packages/sdk/src/components/thread/exchange-rows.ts",
+        "packages/sdk/src/components/GemieConversationFrame.tsx",
+        "packages/sdk/bloom/Sources/ExchangePresentation/ExchangeBubble.bloom"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/ExchangeKit/ExchangeRows.bloom#exchangeLines",
+        "packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"
+      ],
+      "verified": "preview",
+      "impact": 2,
+      "wave": 3,
+      "note": "Visto /c/preview-exchange con «Read only»; la conversación real llega por kind gemies; sin retratos (portrait vacío) ni «está respondiendo» en vivo."
+    },
+    {
+      "id": "chat.header-status-line",
+      "item": "Línea bajo el nombre de la cabecera: «Thinking…», «Typing…», «Pepe is typing…» en vivo",
+      "ref": "packages/sdk/src/components/GemieActivityLine.tsx#GemieActivityLine",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/hooks/useGemieActivity.ts",
+        "packages/sdk/src/realtime/activity-text.ts",
+        "packages/sdk/src/realtime/activity.ts",
+        "packages/sdk/src/lib/activity-store.ts"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatThread.bloom#chatHeaderStatus"],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Se deduce del propio flujo (visto «Thinking…»); la original lo toma del socket para cualquier conversación abierta y para varios miembros."
+    },
+    {
+      "id": "chat.conversation-header",
+      "item": "Cabecera: retratos apilados y nombre en cápsula, pulsable hacia la página del gemie, atrás y menú",
+      "ref": "packages/sdk/src/components/GemieParticipants.tsx#gemieParticipantsTitle",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatThread",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "note": "Visto: barra transparente con retratos y cápsula del título sobre el hilo."
+    },
+    {
+      "id": "chat.ambient-background",
+      "item": "Fondo ambiental de color tras el hilo y la portada, con la luz en reposo o activa",
+      "ref": "packages/sdk/src/components/AmbientField.tsx#AmbientField",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/AmbientField.web.tsx",
+        "packages/sdk/src/components/ambient-field-css.ts",
+        "packages/sdk/src/components/ambient-field-shared.ts",
+        "packages/sdk/src/components/ambient-rest-curves.generated.ts",
+        "packages/sdk/src/hooks/useAmbientWave.ts",
+        "packages/sdk/src/components/InertWhen.tsx"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Shell/AppBackground.bloom"],
+      "verified": "preview",
+      "impact": 3,
+      "note": "AmbientField de Bloom como .underlay (visto: degradado verde, lila y ámbar tras el hilo)."
+    },
+    {
+      "id": "chat.alia-light",
+      "item": "Luz de Alia alrededor del compositor píldora (espectro y borde)",
+      "ref": "packages/sdk/src/components/AliaLight.tsx#AliaLightSurface",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/components/AliaLightField.tsx",
+        "packages/sdk/src/components/AliaLightMark.tsx",
+        "packages/sdk/src/components/AliaMorphLight.tsx",
+        "packages/sdk/src/components/AliaMorphLight.web.tsx",
+        "packages/sdk/src/components/AliaMorphLight.android.tsx",
+        "packages/sdk/src/components/AliaMorphLightFallback.tsx",
+        "packages/sdk/src/components/AliaRimMask.web.tsx",
+        "packages/sdk/src/components/AliaSpectrumSurface.tsx",
+        "packages/sdk/src/components/AliaSpectrumSurface.web.tsx",
+        "packages/sdk/src/components/AliaAquaSurface.tsx",
+        "packages/sdk/src/components/alia-morph-geometry.ts",
+        "packages/sdk/src/components/alia-morph-light-types.ts",
+        "packages/sdk/src/components/alia-spectrum-geometry.ts",
+        "packages/sdk/src/components/alia-native-optics.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"],
+      "verified": "preview",
+      "impact": 2,
+      "note": ".aliaLight(.xl) de Bloom en la píldora (visto el borde de colores); paused no se gobierna: descansa con animaciones del sistema apagadas."
+    },
+    {
+      "id": "chat.alia-ask-sheet",
+      "item": "Hoja «Pregúntale a Alia/gemie» que una app integradora abre desde cualquier pantalla (GemieAskProvider, useAskGemie)",
+      "ref": "packages/sdk/src/components/GemieAskCore.tsx#useAskGemie",
+      "status": "na",
+      "covers": [
+        "packages/sdk/src/components/GemieAskProvider.tsx",
+        "packages/sdk/src/components/GemieAskProviderLazy.tsx",
+        "packages/sdk/src/components/GemieAskProviderLean.tsx",
+        "packages/sdk/src/components/GemieAskProviderText.tsx",
+        "packages/sdk/src/components/GemieAskSheet.tsx",
+        "packages/sdk/src/components/GemieAskSheetBase.tsx",
+        "packages/sdk/src/components/GemieAskSheetLean.tsx",
+        "packages/sdk/src/components/GemieAskSheetWithVoice.tsx",
+        "packages/sdk/src/components/GemieChatSheet.tsx",
+        "packages/sdk/src/components/GemieChatScreen.tsx",
+        "packages/sdk/src/components/GemieChatWithVoice.tsx",
+        "packages/sdk/src/components/GemieRecentConversations.tsx"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "SDK para apps de terceros de Oxy; la app Gemies no lo usa (sin referencias en packages/app) y el nativo retiró «Ask Alia» (hito 5d)."
+    },
+    {
+      "id": "chat.alia-launcher",
+      "item": "Botón y lanzador de Alia (AliaAskButton, AliaComposeButton, captions, morph a la hoja)",
+      "ref": "packages/sdk/src/components/AliaAskButton.tsx#AliaAskButton",
+      "status": "na",
+      "covers": [
+        "packages/sdk/src/components/AliaComposeButton.tsx",
+        "packages/sdk/src/components/AliaComposeButton.native.tsx",
+        "packages/sdk/src/components/AliaComposeButton.types.ts",
+        "packages/sdk/src/components/AliaButtonCaption.tsx",
+        "packages/sdk/src/components/AliaButtonCaption.web.tsx",
+        "packages/sdk/src/components/AliaButtonCaption.native.tsx",
+        "packages/sdk/src/components/AliaButtonCaption.shared.tsx",
+        "packages/sdk/src/components/AliaCaptionInk.tsx",
+        "packages/sdk/src/components/AliaCaptionViewport.tsx",
+        "packages/sdk/src/components/AliaIdleCaption.web.tsx",
+        "packages/sdk/src/components/AliaNativeCaptionViewport.tsx",
+        "packages/sdk/src/components/AliaNativeIdleCaption.tsx",
+        "packages/sdk/src/components/AliaNativeVoiceCaption.tsx",
+        "packages/sdk/src/components/AliaConversationSheet.tsx",
+        "packages/sdk/src/components/AliaSheetSurface.tsx",
+        "packages/sdk/src/components/AliaSheetTopToolbar.tsx",
+        "packages/sdk/src/components/AliaTopToolbarCompat.tsx",
+        "packages/sdk/src/components/AliaTopToolbarSurface.tsx",
+        "packages/sdk/src/components/AliaTopToolbarSurface.native.tsx",
+        "packages/sdk/src/components/alia-native-caption-action.ts",
+        "packages/sdk/src/components/alia-sheet-transition.ts",
+        "packages/sdk/src/components/alia-trigger-width.ts",
+        "packages/sdk/src/components/alia-trigger-width.web.ts",
+        "packages/sdk/src/components/alia-voice-palette.ts",
+        "packages/sdk/src/components/AliaAquaVoice.tsx",
+        "packages/sdk/src/hooks/useAliaVoicePresentation.ts",
+        "packages/sdk/src/components/bloom-island.ts",
+        "packages/sdk/src/components/BloomIslandHost.ts",
+        "packages/sdk/src/components/BloomIslandHost.ios.ts",
+        "packages/sdk/src/components/native-specs/BloomIslandViewNativeComponent.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Superficie de integración para otras apps (botón y su hoja); fuera de la app Gemies y retirada del nativo. Los .bloom AliaLauncher, AliaCaption y AliaSheet* quedan en el SDK."
+    },
+    {
+      "id": "chat.composer-layouts",
+      "item": "Compositor en dos formas: píldora de Alia (expande al enfocar) y barra de mensajería de gemies y grupos",
+      "ref": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/hooks/useChatComposer.ts",
+        "packages/app/src/features/chat/ui/composer/use-alia-composer.ts",
+        "packages/app/src/features/chat/ui/composer/use-composer-host.ts",
+        "packages/app/src/features/chat/model/composer-labels.ts",
+        "packages/app/src/features/chat/ui/chat-labels-provider.tsx",
+        "packages/sdk/src/hooks/useFocusWhenPresented.ts",
+        "packages/sdk/src/lib/focus-return.ts",
+        "packages/sdk/src/lib/text-input.ts",
+        "packages/sdk/src/lib/keyboard.tsx",
+        "packages/sdk/src/lib/keyboard.native.tsx"
+      ],
+      "blocker": "none",
+      "noSession": true,
+      "native": [
+        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer",
+        "packages/native/Sources/ChatKit/ComposerMode.bloom#composerMode"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "Visto: píldora con «+», selector «Auto», micrófono y voz en Alia; barra con círculo de enviar en gemies. Sin sesión no hay compositor (solo la intro)."
+    },
+    {
+      "id": "chat.composer-send-stop",
+      "item": "Botón de enviar con el borrador y de parar mientras responde un turno",
+      "ref": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer",
+        "packages/native/Sources/Chat/ChatScreen.bloom#send"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "Visto: flecha de enviar y cuadrado de parar durante la respuesta. Sin sesión, enviar deja «Inicia sesión» y conserva el texto."
+    },
+    {
+      "id": "chat.composer-enter-key",
+      "item": "Enter envía y Mayús+Enter añade línea en el teclado físico (web)",
+      "ref": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:chat-composer-keys",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "En la web nueva Enter inserta un salto de línea y no envía (comprobado escribiendo y pulsando Enter); en móvil no aplica."
+    },
+    {
+      "id": "chat.keyboard-shortcuts",
+      "item": "Atajos del chat en web: ⌘F buscar, ↑ en el compositor vacío entra en la pregunta, atajos de aprobación y de la tarjeta de preguntas",
+      "ref": "packages/sdk/src/hooks/useFindShortcut.ts#isFindShortcut",
+      "status": "missing",
+      "covers": ["packages/sdk/src/hooks/useQuestionKeyboard.ts"],
+      "size": "M",
+      "blocker": "bloom:chat-composer-keys",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Teclado físico solo en web/escritorio; el nativo no tiene manejadores de teclas globales."
+    },
+    {
+      "id": "chat.draft-persistence",
+      "item": "Borrador del compositor conservado por cuenta y conversación (texto, adjuntos y opciones del turno)",
+      "ref": "packages/sdk/src/runtime/composer-draft-store.ts#useComposerDraftStore",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/conversation-store.ts",
+        "packages/app/src/features/chat/runtime/global-store.ts",
+        "packages/app/src/features/chat/runtime/ui-store.ts",
+        "packages/sdk/src/lib/you-label.ts",
+        "packages/sdk/src/lib/origins.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "El texto es @State de la pantalla (se pierde al salir); ChatDraft solo guarda adjuntos y es global, no por conversación."
+    },
+    {
+      "id": "chat.power-selector",
+      "item": "Selector de nivel de potencia dentro del compositor de Alia (Auto, Medio, Alto, Extra alto, Pro, Ultra)",
+      "ref": "packages/sdk/src/lib/power-level-options.ts#buildPowerLevelOptions",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/components/composer-power-control.ts",
+        "packages/sdk/src/components/composer-power-control.web.ts",
+        "packages/sdk/src/components/composer-power-control.native.ts",
+        "packages/sdk/bloom/Sources/ComposerPowerControl/ComposerPowerControl.bloom",
+        "packages/app/src/features/chat/ui/composer/power-level-options.ts",
+        "packages/app/src/features/chat/runtime/use-capability-modes.ts",
+        "packages/app/src/features/chat/model/capability-families.ts"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#PowerSlot",
+        "packages/native/Sources/Chat/ChatScreen.bloom#powerLabels"
+      ],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 2,
+      "note": "Visto «Auto ⌄» al enfocar y se guarda en Preferences.power; sin la comprobación del permiso power-selector ni modelos locales del dispositivo."
+    },
+    {
+      "id": "chat.add-menu-camera",
+      "item": "Menú «+»: Cámara con vista previa propia, disparo, linterna y girar",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "done",
+      "covers": [
+        "packages/sdk/src/hooks/useAttachMenu.ts",
+        "packages/sdk/src/lib/add-menu.ts",
+        "packages/sdk/src/hooks/useImagePicker.ts",
+        "packages/app/src/shared/platform/use-image-picker.ts"
+      ],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/CameraSheet.bloom#CameraPanel",
+        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"
+      ],
+      "verified": "device",
+      "impact": 3,
+      "note": "Documentado en emulador (v57-v58, cámara virtual) y el código sigue igual; la foto vuelve como miniatura y viaja como image_url."
+    },
+    {
+      "id": "chat.attach-photos",
+      "item": "Menú «+»: Fotos (elegir de la galería, varias)",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "stub",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"],
+      "verified": "preview",
+      "impact": 4,
+      "wave": 1,
+      "note": "La fila existe y solo deja el aviso «aún no disponible» (visto en la web nueva). PhotoPicker.pick de la std de Bloom ya existe."
+    },
+    {
+      "id": "chat.attach-files",
+      "item": "Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "stub",
+      "covers": [
+        "packages/sdk/src/hooks/useAttachmentIntake.ts",
+        "packages/sdk/src/hooks/useDocumentPicker.ts",
+        "packages/sdk/src/lib/document-picker.ts",
+        "packages/sdk/src/lib/deferred/document-picker.ts",
+        "packages/sdk/src/lib/deferred/document-picker.web.ts",
+        "packages/sdk/src/lib/attachment-intake.ts",
+        "packages/sdk/src/lib/deferred/image-data-url.ts",
+        "packages/sdk/src/lib/deferred/image-data-url.web.ts",
+        "packages/sdk/src/lib/image-data-url.ts",
+        "packages/app/src/shared/platform/use-document-picker.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu",
+        "packages/native/Sources/ChatKit/Attachment.bloom#attachmentVerdict"
+      ],
+      "verified": "preview",
+      "impact": 4,
+      "wave": 2,
+      "note": "Solo está el modelo (attachmentVerdict, tope de 20 MiB) y el aviso; DocumentPicker.pick existe en la std y falta leer, mostrar y enviar el archivo."
+    },
+    {
+      "id": "chat.attachment-tiles",
+      "item": "Miniaturas de adjuntos sobre el compositor con ✕ y sugerencias («Extraer el texto», «Comparar»)",
+      "ref": "packages/sdk/src/lib/attachment-tiles.ts#composerTiles",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#draftTiles",
+        "packages/native/Sources/Chat/ChatScreen.bloom#draftHints"
+      ],
+      "verified": "device",
+      "impact": 3,
+      "note": "Documentado en emulador (v59, v61): miniatura de la foto con ✕ y las tres sugerencias; no hay indicador de progreso de lectura."
+    },
+    {
+      "id": "chat.send-images",
+      "item": "Enviar fotos con el mensaje como partes image_url (data:) y verlas en la burbuja enviada",
+      "ref": "packages/sdk/src/runtime/attachment-utils.ts",
+      "status": "done",
+      "blocker": "session",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Api/Turn.bloom#turnContent",
+        "packages/native/Sources/ChatKit/ChatDraft.bloom#ChatDraft"
+      ],
+      "verified": "code",
+      "impact": 4,
+      "note": "turnBody lleva el texto y una image_url por foto (prueba en ApiTests); no se ha probado contra el servidor ni se ha visto la burbuja con foto en pantalla."
+    },
+    {
+      "id": "chat.rich-message-form",
+      "item": "Compartir una encuesta, un contacto o una ubicación desde «+ → Compartir» con su formulario",
+      "ref": "packages/sdk/src/components/RichMessageForm.tsx#RichMessageForm",
+      "status": "stub",
+      "covers": [
+        "packages/sdk/src/lib/deferred/rich-message-form.ts",
+        "packages/sdk/src/lib/deferred/rich-message-form.web.ts"
+      ],
+      "size": "L",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"],
+      "verified": "preview",
+      "impact": 2,
+      "wave": 3,
+      "note": "Las tres filas del submenú existen y avisan «aún no»; el turno nativo no envía partes poll/contact/location.",
+      "slices": [
+        "Formulario de encuesta (pregunta y 2-10 opciones) y envío como parte poll",
+        "Formulario de contacto (nombre, teléfono, correo) como parte contact",
+        "Formulario de ubicación (título, dirección, coordenadas) como parte location"
+      ]
+    },
+    {
+      "id": "chat.mode-deep-research",
+      "item": "Interruptor «Investigación profunda» del menú «+»",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Opción de modo del turno (modes.deepResearch); el menú nativo solo tiene adjuntos."
+    },
+    {
+      "id": "chat.mode-ghost",
+      "item": "Modo fantasma (conversación sin memoria) del menú «+»",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Solo se ofrece cuando la persona puede; el nativo no tiene modos."
+    },
+    {
+      "id": "chat.canvas-open",
+      "item": "Abrir el lienzo desde «+» (panel de artefactos de la conversación)",
+      "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/chat/model/workspace-panel-kind.ts",
+        "packages/app/src/features/chat/ui/chat-workspace.tsx",
+        "packages/app/src/features/chat/runtime/save-image.ts"
+      ],
+      "size": "L",
+      "blocker": "bloom:chat-chart-nodes",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "En RN abre el panel lateral de código o galería; el nativo no tiene panel de trabajo.",
+      "slices": [
+        "Almacén de artefactos de la conversación y hoja de lienzo",
+        "Galería de imágenes con guardar en el dispositivo (saveImage)",
+        "Conectar los renderizadores de lienzo"
+      ]
+    },
+    {
+      "id": "chat.turn-skills-connectors",
+      "item": "Elegir skills y conectores para el turno desde «+» (con logo y número de herramientas)",
+      "ref": "packages/app/src/features/chat/model/turn-selection.ts",
+      "status": "missing",
+      "covers": ["packages/app/src/features/chat/ui/composer/add-menu.tsx"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Submenús Skills y Apps del «+»; el turno nativo no manda skillNames ni mcpServerId (los datos de skills y conectores ya se leen en sus pantallas)."
+    },
+    {
+      "id": "chat.dictation",
+      "item": "Dictado por micrófono: grabar con ondas, ■ transcribe, ✕ cancela, errores tipados y un reintento",
+      "ref": "packages/sdk/src/hooks/useDictation.ts#useDictationStore",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/lib/dictation.ts",
+        "packages/sdk/src/lib/dictation-recorder.ts",
+        "packages/sdk/src/lib/dictation-recorder.native.ts",
+        "packages/sdk/src/lib/dictation-recorder-types.ts",
+        "packages/sdk/src/dictation.ts",
+        "packages/sdk/src/lib/audio-level.ts",
+        "packages/sdk/src/lib/audio-request-auth.ts",
+        "packages/sdk/src/lib/audio-session-binding.ts",
+        "packages/sdk/src/lib/voice-levels.ts",
+        "packages/sdk/src/lib/pcm.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/Dictation.bloom#startDictation",
+        "packages/native/Sources/Api/Transcription.bloom#transcriptionCode",
+        "packages/native/Sources/ChatKit/Dictation.bloom"
+      ],
+      "verified": "device",
+      "impact": 4,
+      "wave": 3,
+      "note": "Por lotes (POST de transcripción al parar), cinco minutos y reintento, medido en emulador (v61). No hace transcripción en vivo por socket como dictation-stream."
+    },
+    {
+      "id": "chat.dictation-stream",
+      "item": "Dictado en directo: segmentos interim y finales mientras se habla (socket)",
+      "ref": "packages/sdk/src/lib/dictation-stream.ts",
+      "status": "missing",
+      "covers": ["packages/sdk/src/lib/dictation-protocol.ts"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Necesita PCM16 de 24 kHz del grabador y WebSocket (existe en la std); AudioRecorder da un clip, no PCM."
+    },
+    {
+      "id": "chat.voice-launcher-button",
+      "item": "Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia",
+      "ref": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
+      "status": "stub",
+      "covers": [
+        "packages/sdk/src/hooks/useVoiceLauncher.ts",
+        "packages/sdk/src/hooks/useChatVoice.ts",
+        "packages/sdk/src/components/VoiceModeIcon.tsx",
+        "packages/sdk/src/lib/voice-controls-labels.ts",
+        "packages/sdk/src/lib/gemie-ringback.ts",
+        "packages/sdk/src/lib/call-thread.ts",
+        "packages/sdk/src/lib/voice-call-request.ts",
+        "packages/app/src/features/voice/model/system-calls.ts",
+        "packages/app/src/features/voice/model/system-calls.native.ts"
+      ],
+      "size": "S",
+      "blocker": "native:livekit",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#VoiceButton"],
+      "verified": "preview",
+      "impact": 3,
+      "wave": 3,
+      "note": "El botón existe con el glifo correcto y solo dice «aún no está disponible»; la llamada es de otra área (voz)."
+    },
+    {
+      "id": "chat.toolbar-call-button",
+      "item": "Botón de llamada en la barra de un gemie directo (los grupos no tienen)",
+      "ref": "packages/sdk/src/components/GemieChatTopToolbar.tsx#GemieChatTopToolbar",
+      "status": "missing",
+      "size": "S",
+      "blocker": "native:livekit",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "ChatThread acepta onCall/callLabel pero ChatBody no los pasa: el botón no se dibuja; depende de la llamada de voz."
+    },
+    {
+      "id": "chat.drop-zone",
+      "item": "Soltar archivos sobre el compositor (arrastrar y soltar en web) con aviso de zona",
+      "ref": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:chat-drop-paste",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Solo web/escritorio; sin soltar el navegador abre el archivo y pierde el borrador."
+    },
+    {
+      "id": "chat.paste-files",
+      "item": "Pegar imágenes y archivos desde el portapapeles en el compositor (web)",
+      "ref": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerPasteTarget",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:chat-drop-paste",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "note": "Solo web/escritorio; el Composer de Bloom no expone el evento de pegado."
+    },
+    {
+      "id": "chat.reply-banner",
+      "item": "Banner de respuesta sobre el campo con «Respondiendo a X» y cancelar",
+      "ref": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatReplyBar"],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Visto. Falta el banner «Editando mensaje» (ver chat.edit-message)."
+    },
+    {
+      "id": "chat.composer-notice",
+      "item": "Línea de aviso sobre el compositor: sin sesión, dictado, adjunto no disponible",
+      "ref": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "native": ["packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"],
+      "verified": "preview",
+      "impact": 3,
+      "note": "Una línea muted sobre el compositor con «Abrir ajustes» o «Reintentar» según el caso."
+    },
+    {
+      "id": "chat.composer-placeholder-states",
+      "item": "Textos del campo según el estado: grupo, editar, responder a la pregunta del agente, límite de uso",
+      "ref": "packages/sdk/src/components/GemieChatContent.tsx#GemieChatContent",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatText.bloom#chatText"],
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Un solo placeholder («Pregúntame»); faltan los de grupo, edición, aprobación pendiente y límite de uso."
+    },
+    {
+      "id": "chat.realtime-socket",
+      "item": "Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura",
+      "ref": "packages/sdk/src/realtime/connection.ts",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/realtime/contract.ts",
+        "packages/sdk/src/realtime/index.ts",
+        "packages/sdk/src/realtime/react.tsx",
+        "packages/sdk/src/realtime/reread.ts",
+        "packages/sdk/src/realtime/store.ts",
+        "packages/app/src/features/realtime/runtime/app-realtime.tsx",
+        "packages/app/src/features/realtime/runtime/use-app-realtime.ts"
+      ],
+      "size": "L",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "WebSocket.bloom ya existe en la std de Bloom, pero un navegador no manda cabeceras: el token iría por URL o subprotocolo. El hueco 16 está desfasado.",
+      "slices": [
+        "Conexión WebSocket con bearer, latido y reconexión de 1 a 30 s con jitter",
+        "Almacén de eventos y suscripción por conversación",
+        "Relectura de la conversación al reconectar y eventos de reacción"
+      ]
+    },
+    {
+      "id": "chat.realtime-typing",
+      "item": "Indicadores en vivo de otros: «X está escribiendo», actividad del gemie y reacciones que llegan",
+      "ref": "packages/sdk/src/runtime/use-agent-activity.ts",
+      "status": "missing",
+      "covers": ["packages/sdk/src/runtime/thread/agent-activity.ts"],
+      "size": "M",
+      "blocker": ["session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Depende del socket; hoy solo se ve el estado del turno propio."
+    },
+    {
+      "id": "chat.offline-conversations",
+      "item": "Copia sin conexión de las conversaciones por cuenta, para leer sin red",
+      "ref": "packages/app/src/features/chat/runtime/offline-conversations.ts#offlineConversations",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/runtime/conversations.ts",
+        "packages/sdk/src/runtime/data/conversations.ts",
+        "packages/sdk/src/runtime/data/read.ts",
+        "packages/sdk/src/runtime/data/answer.ts",
+        "packages/sdk/src/runtime/data/collections.ts",
+        "packages/sdk/src/runtime/collections.ts",
+        "packages/sdk/src/runtime/collections-model.ts",
+        "packages/sdk/src/runtime/agents.ts",
+        "packages/app/src/features/chat/runtime/alia-runtime-provider.tsx",
+        "packages/app/src/features/chat/runtime/use-agent-row-preview.ts",
+        "packages/app/src/features/library/runtime/library-store.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Sin caché: sin red el hilo cae a «no se pudo cargar». KeyValueStore está por cuenta en el nativo para ajustes, no para conversaciones."
+    },
+    {
+      "id": "chat.outbox",
+      "item": "Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse",
+      "ref": "packages/sdk/src/runtime/gemie-outbox.ts#enqueueOutgoing",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "El nativo añade el mensaje y falla con Reintentar, pero sin conexión no guarda el envío ni reintenta solo al volver la red."
+    },
+    {
+      "id": "chat.accessibility",
+      "item": "Accesibilidad del hilo: etiquetas de acciones, casillas de selección, regiones vivas al escribir",
+      "ref": "packages/sdk/src/lib/labels.tsx#useLabels",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/lib/labels-es.ts",
+        "packages/sdk/src/lib/copy.ts",
+        "packages/sdk/src/lib/copy-en.ts",
+        "packages/sdk/src/lib/copy-es.ts",
+        "packages/sdk/src/lib/domain.ts",
+        "packages/sdk/src/lib/utils.ts",
+        "packages/sdk/src/lib/participants.ts"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatSelectionMark",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailPlain"
+      ],
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Hay etiquetas en botones, casillas y liveRegion polite en «Thinking»; no se revisó con un lector de pantalla ni el orden de foco."
+    },
+    {
+      "id": "chat.chat-i18n",
+      "item": "Textos del chat en inglés y español (catálogos) y fechas en el idioma de la persona",
+      "ref": "packages/sdk/src/lib/copy-en.ts",
+      "status": "partial",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatText.bloom#chatText"],
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Catálogos en/es con las claves chat.* y attach.* del nativo; solo las cadenas de lo ya hecho (el original tiene ~670 claves por idioma)."
+    },
+    {
+      "id": "chat.unsupported-roles",
+      "item": "Mensajes de herramienta o sistema no se dibujan; un mensaje vacío con solo adjunto tampoco",
+      "ref": "packages/sdk/src/runtime/thread/message-processor.ts#processMessage",
+      "status": "partial",
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "native": ["packages/native/Sources/ChatKit/ChatModel.bloom#chatMessages"],
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "chatMessages descarta todo rol distinto de user y assistant y los mensajes sin texto ni tarjetas: una respuesta hecha solo de herramientas desaparece."
+    },
+    {
+      "id": "chat.open-agent-context",
+      "item": "Desde el menú de la conversación: editar el gemie, abrir su contexto, empezar un grupo, ir a notificaciones",
+      "ref": "packages/app/src/features/chat/ui/chat-top-toolbar-actions.tsx#ChatTopToolbarActions",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/chat/runtime/use-open-agent-editor.ts",
+        "packages/app/src/features/notifications/ui/notifications-bell.tsx"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "El botón del retrato abre la página del gemie (hecho en Catálogo); el menú nativo no ofrece editar, contexto ni «iniciar un grupo»."
+    },
+    {
+      "id": "chat.workspace-panel",
+      "item": "Panel de trabajo lateral: archivos del agente, terminal, galería, créditos y límites, uso del contexto",
+      "ref": "packages/app/src/features/chat/ui/workspace/agent-panel.tsx",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/chat/ui/workspace/agent-terminal.tsx",
+        "packages/app/src/features/chat/ui/workspace/credits-limits.tsx",
+        "packages/app/src/features/chat/ui/workspace/terminal-palette.ts",
+        "packages/app/src/features/chat/ui/workspace/xterm.ts",
+        "packages/app/src/features/chat/ui/workspace/xterm.web.ts",
+        "packages/app/src/features/chat/model/context-usage.ts",
+        "packages/app/src/features/chat/model/workspace-panel-kind.ts"
+      ],
+      "size": "XL",
+      "blocker": ["bloom:chat-webview", "session"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Es una superficie de escritorio (panel derecho); en móvil las partes útiles serían hojas. xterm necesita WebView.",
+      "slices": [
+        "Hoja con el registro de actividad del agente (AgentLogRow)",
+        "Terminal (xterm) necesita WebView",
+        "Medidor de uso del contexto (parseContextUsage)",
+        "Tarjeta de créditos y límites"
+      ]
+    },
+    {
+      "id": "chat.use-alia-speech",
+      "item": "Opciones de voz de la app para la lectura y la llamada (voz elegida, idioma)",
+      "ref": "packages/app/src/features/chat/runtime/use-app-voice-options.ts",
+      "status": "na",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Es configuración de voz que consumen la lectura en voz alta y la llamada; se cubre en esos ítems."
+    },
+    {
+      "id": "chat.thread-find-shortcuts-na",
+      "item": "Panel flotante del hilo para la barra de búsqueda y la lista de turnos (ThreadPanel)",
+      "ref": "packages/sdk/src/components/thread/ThreadPanel.tsx#ThreadPanel",
+      "status": "na",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Es solo el contenedor tarjeta de esas dos barras; en el nativo irían en una hoja (ver find-in-thread y turn-list)."
+    },
+    {
+      "id": "chat.conversation-screen",
+      "item": "Pantalla de conversación /c/:id: según el tipo muestra el hilo 1:1, el grupo o la conversación entre gemies",
+      "ref": "packages/app/src/features/chat/ui/conversation-screen.tsx#ConversationScreen",
+      "status": "done",
+      "covers": ["packages/sdk/src/components/thread/GemieThread.tsx"],
+      "blocker": "none",
+      "noSession": false,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatThread"
+      ],
+      "verified": "preview",
+      "impact": 5,
+      "note": "Visto /c/preview-pepe, preview-group, preview-alia y preview-exchange; el hilo es un VirtualList que abre en la última línea."
+    },
+    {
+      "id": "chat.turn-menu-web",
+      "item": "Clic derecho en una burbuja (web) abre el menú de acciones del turno",
+      "ref": "packages/sdk/src/components/thread/TurnMenu.tsx#TurnMenu",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatBubble"],
+      "verified": "preview",
+      "impact": 1,
+      "note": "Diferencia por plataforma: en la web original el clic derecho deja el menú del navegador (con la selección de texto); en la nueva abre las acciones (visto)."
+    },
+    {
+      "id": "chat.keyboard-follow",
+      "item": "El compositor sube con el teclado y el hilo pasa por detrás de las barras y del área segura",
+      "ref": "packages/sdk/src/lib/keyboard.tsx",
+      "status": "done",
+      "blocker": "none",
+      "noSession": false,
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"],
+      "verified": "device",
+      "impact": 4,
+      "note": "bottomToolbar con keyboard follow y placement overlay; medido en emulador (v49, v54: hueco de 8 dp con el teclado y contenido bajo las barras)."
+    },
+    {
+      "id": "chat.sign-in-to-send",
+      "item": "Sin sesión, enviar pide iniciar sesión y conserva el texto escrito",
+      "ref": "packages/app/src/features/chat/ui/conversation-screen.tsx#ConversationScreen",
+      "status": "done",
+      "blocker": "none",
+      "noSession": true,
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#send",
+        "packages/native/Sources/Shell/WelcomeHome.bloom#WelcomeHome"
+      ],
+      "verified": "web",
+      "impact": 3,
+      "note": "La portada sin sesión es la intro (sin compositor); /c/<id> sin sesión pide iniciar sesión (visto). Con compositor visible y sin sesión, enviar deja el aviso."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "chat-disclosure",
+      "title": "Sin sección plegable en Kotlin",
+      "needs": "Nodo Accordion/Disclosure (o DisclosureGroup) en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo",
+      "origin": "packages/sdk/src/components/thought/ToolStep.tsx#ToolStep",
+      "items": ["chat.work-summary", "chat.thought-panel", "chat.agent-work", "chat.plan-preview"],
+      "existing": ""
+    },
+    {
+      "id": "chat-chart-nodes",
+      "title": "Sin gráficos en Kotlin",
+      "needs": "Nodos LineChartCard, ChartStatTiles y ProgressBar en el backend Kotlin (están en el spec del lenguaje, no en ui/*.kt)",
+      "origin": "packages/sdk/src/components/canvas/ChartRenderer.tsx#ChartRenderer",
+      "items": ["chat.canvas-chart", "chat.canvas-dashboard", "chat.tool-cards"],
+      "existing": ""
+    },
+    {
+      "id": "chat-table-node",
+      "title": "Sin tabla en Kotlin",
+      "needs": "Nodo Table/DataTable con cabecera y scroll horizontal; y tablas en MarkdownParser.kt",
+      "origin": "packages/sdk/src/components/canvas/TableRenderer.tsx#TableRenderer",
+      "items": ["chat.canvas-table"],
+      "existing": ""
+    },
+    {
+      "id": "chat-carousel",
+      "title": "Sin carrusel paginado en Kotlin",
+      "needs": "Nodo Carousel con paginación para las diapositivas del lienzo",
+      "origin": "packages/sdk/src/components/canvas/DeckRenderer.tsx#DeckRenderer",
+      "items": ["chat.canvas-deck"],
+      "existing": ""
+    },
+    {
+      "id": "chat-markdown-extend",
+      "title": "Markdown de Bloom sin extensiones",
+      "needs": "Un gancho para bloques con valla propia (```compactlist), enlazar [n] de citas, tablas, resaltado y botón de copiar en el bloque de código de Markdown(...)",
+      "origin": "packages/sdk/src/components/ReplyMarkdown.tsx#ReplyMarkdown",
+      "items": ["chat.markdown", "chat.code-blocks", "chat.citations", "chat.rich-blocks"],
+      "existing": ""
+    },
+    {
+      "id": "chat-audio-playback",
+      "title": "Sin reproductor de audio en la std",
+      "needs": "AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos",
+      "origin": "packages/sdk/src/hooks/useTTS.ts#useTTS",
+      "items": ["chat.voice-notes", "chat.read-aloud", "chat.sounds"],
+      "existing": ""
+    },
+    {
+      "id": "chat-emoji-picker",
+      "title": "Sin selector de emoji en Kotlin",
+      "needs": "Nodo EmojiPicker (hoja o menú) en el backend Kotlin",
+      "origin": "packages/sdk/src/components/ComposerEmojiPicker.tsx#ComposerEmojiPicker",
+      "items": ["chat.emoji-picker"],
+      "existing": ""
+    },
+    {
+      "id": "chat-share-sheet",
+      "title": "Sin hoja de compartir del sistema en la std",
+      "needs": "Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom)",
+      "origin": "packages/sdk/src/runtime/sharing.ts",
+      "items": ["chat.share-link", "chat.export-markdown"],
+      "existing": ""
+    },
+    {
+      "id": "chat-composer-keys",
+      "title": "El Composer de Bloom no envía con Enter en el DOM",
+      "needs": "Opción del Composer (submitOnEnter / onKeyPress con modificadores) y manejo de ↑ para editar la última",
+      "origin": "packages/sdk/src/components/ConversationInput.tsx#ConversationInput",
+      "items": ["chat.composer-enter-key", "chat.keyboard-shortcuts"],
+      "existing": ""
+    },
+    {
+      "id": "chat-drop-paste",
+      "title": "El Composer de Bloom no recibe archivos soltados ni pegados",
+      "needs": "Eventos onDrop/onPaste del Composer en el DOM con la lista de archivos (y el aviso de zona de soltar)",
+      "origin": "packages/sdk/src/components/ComposerDropZone.tsx#useComposerDropTarget",
+      "items": ["chat.drop-zone", "chat.paste-files"],
+      "existing": ""
+    },
+    {
+      "id": "chat-webview",
+      "title": "Sin WebView en Kotlin",
+      "needs": "Nodo WebView para el terminal xterm del panel de trabajo",
+      "origin": "packages/app/src/features/chat/ui/workspace/agent-terminal.tsx",
+      "items": ["chat.workspace-panel"],
+      "existing": "hueco 14"
+    }
+  ],
+  "ignorePrefixes": [
+    {
+      "prefix": "packages/sdk/src/runtime/types.ts",
+      "reason": "Solo tipos de la API del SDK (Message, ToolInvocation…); sin comportamiento"
+    },
+    {
+      "prefix": "packages/sdk/src/runtime/use-bound-action.ts",
+      "reason": "Utilidad de React para acciones enlazadas; sin comportamiento visible"
+    }
+  ]
+}

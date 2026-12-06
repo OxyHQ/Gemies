@@ -1,0 +1,684 @@
+{
+  "modules": [
+    {
+      "name": "@clarity.surf/sdk",
+      "kind": "extern-native",
+      "replacement": "Analytics/session replay: no Bloom module. Decide first whether to keep Clarity; otherwise Logger + a backend event route",
+      "status": "missing",
+      "size": "M",
+      "blocker": "decisión del dueño + native:analytics",
+      "note": "Un solo uso (use-alia-host.ts). La app nativa no mide nada hoy."
+    },
+    {
+      "name": "@expo/app-integrity",
+      "kind": "extern-native",
+      "replacement": "Play Integrity / App Attest in OxyHost (oxy side), not in Gemies",
+      "status": "missing",
+      "size": "M",
+      "blocker": "native:play-integrity",
+      "note": "Sin import directo en Gemies: lo usa la capa de sesión de Oxy; OxyHost debe cubrirlo."
+    },
+    {
+      "name": "@expo/vector-icons",
+      "kind": "drop",
+      "replacement": "Bloom Icon (glyph set of the runtime)",
+      "status": "partial",
+      "size": "S",
+      "blocker": "bloom:bloom-glyphs",
+      "note": "Sin import directo; faltan glifos en Kotlin (huecos 24, 42, 52)."
+    },
+    {
+      "name": "@oxy.so/app-preset",
+      "kind": "bloom-module",
+      "replacement": "Package.bloom (permissions, queries, links) + Bloom web build; OTA = Bloom Updates",
+      "status": "partial",
+      "size": "M",
+      "blocker": "bloom:bloom-updates",
+      "note": "Plugin withOxyUpdates (OTA) no tiene sustituto (hueco 12)."
+    },
+    {
+      "name": "@oxy.so/bloom",
+      "kind": "bloom-module",
+      "replacement": "BloomUI nodes of the Kotlin/DOM runtimes (Bloom 24.x React kit is the legacy runtime)",
+      "status": "partial",
+      "size": "XL",
+      "blocker": "bloom:bloom-kotlin-nodes",
+      "note": "153+164 ficheros lo importan; lo que no existe en Kotlin/DOM está en los huecos de Bloom."
+    },
+    {
+      "name": "@oxy.so/bloom-data",
+      "kind": "std",
+      "replacement": "Bloom Data std (@Model, @Query, sources, actions)",
+      "status": "done",
+      "note": "La app nativa usa stores propios (@Observable) y Api; Data std disponible para la caché offline."
+    },
+    {
+      "name": "@oxy.so/bloom-language",
+      "kind": "drop",
+      "replacement": "The compiler itself (bloom CLI)",
+      "status": "done",
+      "note": "Toolchain, no dependencia de ejecución."
+    },
+    {
+      "name": "@oxy.so/bloom-language-compiler",
+      "kind": "drop",
+      "replacement": "The compiler itself (bloom CLI)",
+      "status": "done",
+      "note": "Toolchain, no dependencia de ejecución."
+    },
+    {
+      "name": "@oxy.so/bloom-lens",
+      "kind": "bloom-module",
+      "replacement": "Camera std (CameraController + CameraPreview) + Lens flows in Bloom",
+      "status": "partial",
+      "size": "L",
+      "blocker": "bloom:bloom-lens",
+      "note": "Cámara y foto con mensaje hechas; Lens (reconocimiento) sin sustituto."
+    },
+    {
+      "name": "@oxy.so/contracts",
+      "kind": "language",
+      "replacement": "Codable types in packages/native/Sources/Api (hand-copied shapes)",
+      "status": "partial",
+      "size": "M",
+      "note": "Los modelos se copian a mano; no hay generación desde contracts."
+    },
+    {
+      "name": "@oxy.so/core",
+      "kind": "bloom-module",
+      "replacement": "OxyCore + OxyHost (Oxy session, ContentProvider client)",
+      "status": "done",
+      "blocker": "session",
+      "note": "Conectado, sin probar con una cuenta real (docs/native-migration.md, 'Sesión de Oxy')."
+    },
+    {
+      "name": "@oxy.so/expo-splash",
+      "kind": "language",
+      "replacement": "splash: in Package.bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@oxy.so/services",
+      "kind": "bloom-module",
+      "replacement": "AuthedAPI + OxyHost fetch; Oxy services (files, billing, notifications) as Api clients",
+      "status": "partial",
+      "size": "L",
+      "blocker": "session",
+      "note": "Lectura con sesión hecha; escritura, ficheros de Oxy y subida faltan."
+    },
+    {
+      "name": "@pierre/diffs",
+      "kind": "extern-native",
+      "replacement": "WebView with the diffs viewer, or a native diff node in Bloom",
+      "status": "missing",
+      "size": "L",
+      "blocker": "bloom:rt-webview",
+      "note": "Visor de diffs de turnos de agentes de código; el bundle se genera con build:diffs."
+    },
+    {
+      "name": "@react-native-async-storage/async-storage",
+      "kind": "std",
+      "replacement": "KeyValueStore (SQLite on Android, localStorage on web)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@react-native-community/netinfo",
+      "kind": "bloom-module",
+      "replacement": "ConnectionFrame of Bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@react-native-masked-view/masked-view",
+      "kind": "language",
+      "replacement": "Bloom mask/clip modifiers",
+      "status": "done",
+      "note": "Sin import directo."
+    },
+    {
+      "name": "@shopify/flash-list",
+      "kind": "bloom-module",
+      "replacement": "VirtualList",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@shopify/react-native-skia",
+      "kind": "bloom-module",
+      "replacement": "Illustration / Canvas std and AliaMorphLight host",
+      "status": "partial",
+      "size": "L",
+      "blocker": "bloom:bloom-alia-light",
+      "note": "Portada y Alia luz animada sin portar (hueco 60)."
+    },
+    {
+      "name": "@tanstack/react-query",
+      "kind": "std",
+      "replacement": "Bloom Data sources + Task; stores @Observable",
+      "status": "partial",
+      "size": "M",
+      "note": "La app nativa tiene su propia caché mínima; sin persistencia ni reintentos como react-query."
+    },
+    {
+      "name": "@xterm/addon-fit",
+      "kind": "extern-native",
+      "replacement": "Terminal in a WebView (xterm) or a native terminal node",
+      "status": "missing",
+      "size": "L",
+      "blocker": "bloom:rt-webview",
+      "note": "Terminal del ordenador del gemie."
+    },
+    {
+      "name": "@xterm/xterm",
+      "kind": "extern-native",
+      "replacement": "Terminal in a WebView (xterm) or a native terminal node",
+      "status": "missing",
+      "size": "L",
+      "blocker": "bloom:rt-webview",
+      "note": "Terminal del ordenador del gemie."
+    },
+    {
+      "name": "axios",
+      "kind": "std",
+      "replacement": "HTTPClient (get/post/stream/upload)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo",
+      "kind": "drop",
+      "replacement": "Bloom app host (generated MainActivity)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-asset",
+      "kind": "language",
+      "replacement": "resources: in Package.bloom + Image(name)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-audio",
+      "kind": "extern-native",
+      "replacement": "AudioPlayer: sound effects, TTS playback and ringback. Std has AudioRecorder only",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:chat-audio-playback",
+      "note": "Sonidos de la UI, TTS (useTTS) y tono de llamada."
+    },
+    {
+      "name": "expo-blur",
+      "kind": "language",
+      "replacement": "Bloom material (glass) of the runtime",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-build-properties",
+      "kind": "language",
+      "replacement": "Package.bloom App(...) options",
+      "status": "done",
+      "note": "Sin hueco: usesCleartextTraffic/networkSecurityConfig aún no existen (hueco 40)."
+    },
+    {
+      "name": "expo-calendar",
+      "kind": "extern-native",
+      "replacement": "Calendar read (device actions of the gemie)",
+      "status": "missing",
+      "size": "M",
+      "blocker": "native:calendar",
+      "note": "Lo usa device-hardware.ts para las acciones de dispositivo."
+    },
+    {
+      "name": "expo-clipboard",
+      "kind": "std",
+      "replacement": "Pasteboard (text); image copy missing",
+      "status": "partial",
+      "size": "S",
+      "blocker": "bloom:bloom-pasteboard-image",
+      "note": "Copiar texto sí; copiar imagen no."
+    },
+    {
+      "name": "expo-constants",
+      "kind": "std",
+      "replacement": "Bundle.main (version, build)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-contacts",
+      "kind": "extern-native",
+      "replacement": "Contacts read (device actions)",
+      "status": "missing",
+      "size": "M",
+      "blocker": "native:contacts",
+      "note": "Lo usa device-hardware.ts."
+    },
+    {
+      "name": "expo-crypto",
+      "kind": "std",
+      "replacement": "UniqueID (core) + digest",
+      "status": "partial",
+      "size": "S",
+      "note": "UUID aleatorio hay (UniqueID); falta resumen SHA para product-checkout."
+    },
+    {
+      "name": "expo-dev-client",
+      "kind": "drop",
+      "replacement": "bloom dev server + adb",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-device",
+      "kind": "extern-native",
+      "replacement": "Device model/OS name for the device connection",
+      "status": "missing",
+      "size": "S",
+      "blocker": "native:device-info",
+      "note": "Un uso (shared/platform/device-info.ts)."
+    },
+    {
+      "name": "expo-document-picker",
+      "kind": "std",
+      "replacement": "DocumentPicker",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-file-system",
+      "kind": "std",
+      "replacement": "FileStore + Documents; save-to-gallery/downloads missing",
+      "status": "partial",
+      "size": "S",
+      "blocker": "native:media-store",
+      "note": "save-image.ts necesita guardar en Galería y compartir."
+    },
+    {
+      "name": "expo-font",
+      "kind": "language",
+      "replacement": "fonts: in Package.bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-haptics",
+      "kind": "language",
+      "replacement": ".haptics(Bool) of Bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-image",
+      "kind": "std",
+      "replacement": "Image",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-image-manipulator",
+      "kind": "std",
+      "replacement": "FileData.dataURL(maxSide:quality:)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-image-picker",
+      "kind": "std",
+      "replacement": "PhotoPicker + CameraController",
+      "status": "done",
+      "note": "Vídeo no cubierto; la app original solo adjunta fotos."
+    },
+    {
+      "name": "expo-linear-gradient",
+      "kind": "language",
+      "replacement": "Bloom gradient fills (material)",
+      "status": "done",
+      "note": "No verificado en Kotlin para las portadas de skills."
+    },
+    {
+      "name": "expo-linking",
+      "kind": "std",
+      "replacement": "openURL + links: (App Links) in Package.bloom",
+      "status": "partial",
+      "size": "S",
+      "note": "Falta publicar assetlinks.json en gemies.ai (404 hoy) para App Links verificados."
+    },
+    {
+      "name": "expo-localization",
+      "kind": "std",
+      "replacement": "Localization (+ Locale.prefer)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-location",
+      "kind": "extern-native",
+      "replacement": "Location (device actions)",
+      "status": "missing",
+      "size": "M",
+      "blocker": "native:location",
+      "note": "Lo usa device-hardware.ts y el mensaje de ubicación."
+    },
+    {
+      "name": "expo-notifications",
+      "kind": "extern-native",
+      "replacement": "Notifications std (FCM): token, onReceive, onOpen (not started in Bloom)",
+      "status": "missing",
+      "size": "XL",
+      "blocker": "bloom:bloom-fcm",
+      "note": "Hueco 13; Bloom lo tiene como pendiente. Web: service worker + PushManager."
+    },
+    {
+      "name": "expo-router",
+      "kind": "std",
+      "replacement": "Navigation (NavigationStack, Routable, deep links)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-secure-store",
+      "kind": "std",
+      "replacement": "SecureStore",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-sharing",
+      "kind": "extern-native",
+      "replacement": "Share sheet (ACTION_SEND) for images, files and links",
+      "status": "missing",
+      "size": "S",
+      "blocker": "native:share",
+      "note": "save-image.ts y compartir conversación."
+    },
+    {
+      "name": "expo-splash-screen",
+      "kind": "std",
+      "replacement": "Splash.preventAutoHide/hide",
+      "status": "partial",
+      "size": "S",
+      "blocker": "bloom:bloom-splash",
+      "note": "Sin Kotlin enlazado según Bloom 2026-12-04; comprobar."
+    },
+    {
+      "name": "expo-sqlite",
+      "kind": "std",
+      "replacement": "Storage sql… (@Model SQLite)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-status-bar",
+      "kind": "language",
+      "replacement": ".colorScope on the app root",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-symbols",
+      "kind": "language",
+      "replacement": "Bloom Icon (SF Symbols on iOS)",
+      "status": "done",
+      "note": "Sin import directo."
+    },
+    {
+      "name": "expo-system-ui",
+      "kind": "language",
+      "replacement": ".colorScope / background of the root",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-updates",
+      "kind": "extern-native",
+      "replacement": "Bloom Updates (IR + VM, ADR 0004 D4)",
+      "status": "missing",
+      "size": "XL",
+      "blocker": "bloom:bloom-updates",
+      "note": "Hueco 12. Sin OTA hasta entonces: cada cambio de la app nativa es una release de Play."
+    },
+    {
+      "name": "expo-web-browser",
+      "kind": "extern-native",
+      "replacement": "Custom Tabs / in-app browser; auth session via OxyHost",
+      "status": "partial",
+      "size": "S",
+      "blocker": "native:custom-tabs",
+      "note": "openURL abre el navegador; falta pestaña integrada."
+    },
+    {
+      "name": "i18n-js",
+      "kind": "std",
+      "replacement": "Localization catalogs (Resources/Localizable)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react",
+      "kind": "drop",
+      "replacement": "Bloom runtime (no React in the artifact)",
+      "status": "done",
+      "note": "check-apk-purity.sh lo impone."
+    },
+    {
+      "name": "react-dom",
+      "kind": "drop",
+      "replacement": "Bloom DOM renderer",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native",
+      "kind": "drop",
+      "replacement": "Compose (Android) / SwiftUI (iOS) / DOM through Bloom",
+      "status": "done",
+      "note": "check-apk-purity.sh lo impone."
+    },
+    {
+      "name": "react-native-audio-api",
+      "kind": "extern-native",
+      "replacement": "Streaming PCM input/output (AudioInput/AudioOutput) for voice calls and TTS worklets",
+      "status": "missing",
+      "size": "XL",
+      "blocker": "bloom:platform-audio-stream",
+      "note": "Llamada de voz: PCM16 24 kHz por WebSocket; AudioRecorder solo graba clips."
+    },
+    {
+      "name": "react-native-gesture-handler",
+      "kind": "language",
+      "replacement": "Compose gestures of Bloom nodes",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-keyboard-controller",
+      "kind": "bloom-module",
+      "replacement": "Bloom keyboard handling (KeyboardOverlay, composer inset)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-qrcode-svg",
+      "kind": "na",
+      "replacement": "None: only app/(biglayout)/download.tsx (web)",
+      "status": "na",
+      "note": "/download es solo de la web (decisión del dueño)."
+    },
+    {
+      "name": "react-native-reanimated",
+      "kind": "language",
+      "replacement": "Bloom animations (.animation, material)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-safe-area-context",
+      "kind": "language",
+      "replacement": "@Environment(\\.safeAreaInsets)",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-screens",
+      "kind": "language",
+      "replacement": "NavigationStack of Bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-svg",
+      "kind": "bloom-module",
+      "replacement": "Illustration / Canvas",
+      "status": "partial",
+      "size": "M",
+      "note": "Avatares y portadas: AgentAvatar presets sí, personajes con forma propia no (hueco 53)."
+    },
+    {
+      "name": "react-native-web",
+      "kind": "drop",
+      "replacement": "Bloom DOM renderer",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-webview",
+      "kind": "extern-native",
+      "replacement": "WebView node (Compose AndroidView / WKWebView)",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:rt-webview",
+      "note": "Terminal del ordenador del gemie, visor de diffs y páginas de ayuda; Bloom no tiene nodo."
+    },
+    {
+      "name": "react-native-worklets",
+      "kind": "language",
+      "replacement": "Compose side effects / native audio thread",
+      "status": "done",
+      "note": "Solo lo usan las worklets de voz (sdk/worklets)."
+    },
+    {
+      "name": "socket.io-client",
+      "kind": "extern-native",
+      "replacement": "WebSocket std + Socket.IO framing written in Bloom, or a plain WebSocketRoute on the API",
+      "status": "missing",
+      "size": "L",
+      "blocker": "bloom:platform-websocket / backend",
+      "note": "WebSocket std existe y está enlazado en Android; falta el protocolo Socket.IO. AGENTS.md: añadir una ruta WebSocket pide permiso."
+    },
+    {
+      "name": "zustand",
+      "kind": "language",
+      "replacement": "@Observable classes",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "gemie-system-call (módulo propio)",
+      "kind": "extern-native",
+      "replacement": "Android ConnectionService / iOS CallKit as an extern native module",
+      "status": "missing",
+      "size": "L",
+      "blocker": "native:telecom",
+      "note": "989 líneas de Kotlin/Swift; llamada entrante y saliente a nivel de sistema."
+    },
+    {
+      "name": "gemie-device-actions (módulo propio)",
+      "kind": "extern-native",
+      "replacement": "Device actions (contacts, calendar, location, SMS...) as extern native",
+      "status": "missing",
+      "size": "M",
+      "blocker": "native:device-actions",
+      "note": "88 líneas nativas; los permisos están bloqueados en escritura (WRITE_CONTACTS/CALENDAR)."
+    },
+    {
+      "name": "gemies-bloom (islas Android)",
+      "kind": "drop",
+      "replacement": "Nothing: the islands are the app now",
+      "status": "na",
+      "note": "3 882 líneas de Kotlin que dibujan islas en RN; desaparecen con el host nativo."
+    },
+    {
+      "name": "gemies-bloom-ios (islas iOS)",
+      "kind": "drop",
+      "replacement": "Nothing: the islands are the app now",
+      "status": "na",
+      "note": "1 175 líneas; desaparecen con el host nativo."
+    },
+    {
+      "name": "withOxySharedPermissions (plugin)",
+      "kind": "language",
+      "replacement": "permissions: + queries: in Package.bloom",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "google-services.json / FCM (plugin)",
+      "kind": "extern-native",
+      "replacement": "App(firebase:) path of Bloom + FirebaseMessagingService",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:bloom-fcm",
+      "note": "Va con expo-notifications."
+    },
+    {
+      "name": "Service worker web push (public/sw.js)",
+      "kind": "extern-native",
+      "replacement": "DOM build service worker (firebase-messaging-sw.js) written by Bloom",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:bloom-fcm",
+      "note": "La web nativa (Bloom DOM) no escribe service worker ni manifest hoy."
+    },
+    {
+      "name": "PWA: manifest, iconos, oxy-sw-base (oxy-web-pwa)",
+      "kind": "bloom-module",
+      "replacement": "Bloom web build: manifest.json, icons and offline shell",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:platform-web-pwa",
+      "note": "beta.gemies.ai no sirve manifest.json, robots.txt ni sitemap.xml (responde el index.html)."
+    },
+    {
+      "name": "Worker de Cloudflare (worker/index.js)",
+      "kind": "backend",
+      "replacement": "A Cloudflare Worker over the Bloom web artifact (redirects, canonical, cache, X-Robots-Tag)",
+      "status": "missing",
+      "size": "M",
+      "note": "Hoy lo hace worker/index.js sobre el build de Expo; hay que repetirlo para el artefacto Bloom."
+    },
+    {
+      "name": "App Links verificados (assetlinks.json)",
+      "kind": "backend",
+      "replacement": "links: in Package.bloom + /.well-known/assetlinks.json served by the web Worker",
+      "status": "missing",
+      "size": "S",
+      "note": "gemies.ai/.well-known/assetlinks.json da 404; beta lo responde con el index.html."
+    },
+    {
+      "name": "Atrás predictivo",
+      "kind": "language",
+      "replacement": "NavigationStack PredictiveBackHandler",
+      "status": "done",
+      "note": "Verificado en emulador y Pixel (native-migration.md)."
+    },
+    {
+      "name": "Adaptive icon + splash",
+      "kind": "language",
+      "replacement": "Package.bloom adaptiveIcon / splash",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@gemies/sdk (53 000 líneas de TS)",
+      "kind": "bloom-module",
+      "replacement": "packages/sdk/bloom modules (19 modules, 2 000 lines) + packages/native Sources",
+      "status": "partial",
+      "size": "XL",
+      "note": "El SDK TS sigue siendo la fuente de la conversación; la app nativa reimplementa lo esencial."
+    }
+  ]
+}

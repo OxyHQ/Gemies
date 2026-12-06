@@ -1,0 +1,24 @@
+{
+  "ignore": [
+    {
+      "prefix": "packages/app/src/shared/testing/",
+      "reason": "helpers of the test suites"
+    },
+    {
+      "prefix": "packages/app/src/shell/compiled/",
+      "reason": "output of the Bloom-to-TypeScript compile (the .bloom sources are the thing)"
+    },
+    {
+      "prefix": "packages/sdk/src/runtime/types.ts",
+      "reason": "types only"
+    },
+    {
+      "prefix": "packages/sdk/src/runtime/use-bound-action.ts",
+      "reason": "internal hook plumbing"
+    },
+    {
+      "prefix": "packages/app/src/shared/contracts/",
+      "reason": "TypeScript types"
+    }
+  ]
+}

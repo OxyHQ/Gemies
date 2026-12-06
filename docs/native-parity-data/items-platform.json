@@ -1,0 +1,1536 @@
+{
+  "area": "platform",
+  "title": "Sesión, llamadas, voz, enlaces y plataforma",
+  "items": [
+    {
+      "id": "platform.oxy-provider",
+      "item": "Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores",
+      "ref": "packages/app/app/_layout.tsx#OxyProvider",
+      "status": "partial",
+      "covers": [
+        "packages/app/app/(app)/_layout.tsx",
+        "packages/app/app/(biglayout)/_layout.tsx",
+        "packages/app/src/shared/platform/useColorScheme.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Gemies/App.bloom#App",
+        "packages/native/Sources/Session/Session.bloom#Session"
+      ],
+      "size": "L",
+      "blocker": "session",
+      "noSession": true,
+      "verified": "code",
+      "impact": 5,
+      "wave": 1,
+      "slices": [
+        "Sesión de Oxy en Android contra una cuenta real (ver platform.sign-in-native)",
+        "Sesión de Oxy en web (platform.sign-in-web)",
+        "Sesión en iOS (platform.sign-in-ios)"
+      ],
+      "note": "App raíz con tema, haptics y Session.start(). La sesión es solo Android/Commons y no se ha probado con una cuenta real; web e iOS no tienen sesión."
+    },
+    {
+      "id": "platform.sign-in-native",
+      "item": "Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña)",
+      "ref": "packages/app/src/shell/account-lifecycle.ts#useAccountLifecycle",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Session/SessionBackend.native.bloom#signInWithOxy",
+        "packages/native/Sources/Session/Session.bloom#signIn"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "device",
+      "impact": 5,
+      "wave": 1,
+      "note": "Código y arranque probados en emulador sin Commons (aviso «Get the app»). Nunca contra una cuenta real: id nativedev no está en OXY_PACKAGES y no hay firma del ecosistema."
+    },
+    {
+      "id": "platform.sign-in-web",
+      "item": "Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador)",
+      "ref": "packages/app/app/_layout.tsx#AUTH_REDIRECT_URI",
+      "status": "missing",
+      "size": "L",
+      "blocker": "bloom:platform-oxy-web-session",
+      "noSession": false,
+      "verified": "web",
+      "impact": 4,
+      "wave": 2,
+      "slices": [
+        "Paquete de Oxy para web en .bloom (OxyCore web) con almacenamiento de credenciales",
+        "Pantalla/flujo de inicio de sesión web y retorno",
+        "Cierre de sesión y refresco del token en el DOM"
+      ],
+      "note": "SessionBackend.bloom (web) siempre contesta «nadie»: en beta.gemies.ai no se puede entrar. «Sign in with Oxy» solo existe en Android."
+    },
+    {
+      "id": "platform.sign-in-ios",
+      "item": "Sesión de Oxy en iOS (sin OxyHost de iOS)",
+      "ref": "packages/app/src/shell/account-lifecycle.ts",
+      "status": "missing",
+      "size": "L",
+      "blocker": "native:oxy-ios",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "Extern native de iOS equivalente a OxyNativeHost (llavero y sesión del dispositivo)",
+        "Compilar packages/native para iOS y probar el arranque en simulador"
+      ],
+      "note": "Package.bloom declara .iOS(17) pero no hay build de iOS del nativo ni cliente de sesión de iOS; el original sí corre en iOS (Expo)."
+    },
+    {
+      "id": "platform.session-restore",
+      "item": "Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo)",
+      "ref": "packages/app/app/_layout.tsx#OxyProvider",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Session/SessionBackend.native.bloom#boot",
+        "packages/native/Sources/Gemies/App.bloom#start"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 5,
+      "wave": 1,
+      "note": "Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. Probado solo en la rama «sin sesión»; la rama con cuenta no se ha visto en pantalla."
+    },
+    {
+      "id": "platform.sign-out",
+      "item": "Cerrar sesión de este dispositivo (la sesión compartida de Oxy)",
+      "ref": "packages/app/src/features/settings/ui/logout-section.tsx#LogoutButton",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Session/Session.bloom#signOut",
+        "packages/native/Sources/Session/SessionBackend.native.bloom#signOut"
+      ],
+      "size": "S",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Llama a OxyNativeHost.signOut y vuelve a arrancar. No limpia el estado en memoria de otra cuenta (ver account-lifecycle) ni confirma."
+    },
+    {
+      "id": "platform.account-switching",
+      "item": "Cambiar entre cuentas de Oxy y reflejarlo en toda la app",
+      "ref": "packages/app/app/_layout.tsx#useAccountColor",
+      "status": "missing",
+      "covers": ["packages/app/src/shared/state/account-epoch.ts"],
+      "size": "L",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "AccountFlow de OxyAccountUI (accounts(), switchTo()) cuando sea importable (G11 de oxy)",
+        "Selector de cuentas en la sección Cuenta",
+        "Recargar cada tienda al cambiar (ver account-lifecycle)"
+      ],
+      "note": "Session no tiene accounts() ni switchTo(); en oxy tampoco existen para Android todavía."
+    },
+    {
+      "id": "platform.account-lifecycle",
+      "item": "Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior",
+      "ref": "packages/app/src/shell/account-lifecycle.ts#resetAccountSession",
+      "status": "missing",
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "note": "Las pantallas se recargan con .task(id: accountId) pero ChatStore, AssistantStore, ActivityStore, etc. no se vacían; riesgo de ver datos de la cuenta anterior."
+    },
+    {
+      "id": "platform.account-scoped-storage",
+      "item": "Borradores, copia sin conexión y listas guardadas ligados a la cuenta (AccountScopedKey)",
+      "ref": "packages/app/src/shared/state/account-scope.ts#AccountScopedKey",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/shared/api/persisted-data-version.ts",
+        "packages/app/src/shared/api/account-data.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Nativo solo persiste preferencias, el cajón y el gemie por defecto (KeyValueStore); nada por cuenta (agentes, conversaciones, borradores)."
+    },
+    {
+      "id": "platform.auth-redirect-uri",
+      "item": "URI de retorno de la autenticación (Linking.createURL) en nativo",
+      "ref": "packages/app/app/_layout.tsx#AUTH_REDIRECT_URI",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "El nativo no usa redirección: Commons demuestra la identidad por ContentProvider. El esquema gemies:// sigue declarado en Package.bloom."
+    },
+    {
+      "id": "platform.authorize-channel-link",
+      "item": "Vincular el chat de un bot (Discord) con la cuenta: /authorize",
+      "ref": "packages/app/app/(app)/authorize/index.tsx#AuthorizeScreen",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/onboarding/runtime/use-channel-link.ts",
+        "packages/app/src/features/onboarding/ui/auth-container.tsx",
+        "packages/app/src/features/onboarding/ui/auth-error.tsx",
+        "packages/app/src/features/onboarding/ui/auth-logo.tsx"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Pasos: cargando, vinculando, necesita login, éxito, error con reintento. Los enlaces del bot abren el navegador (no hay App Links), así que hoy basta la web."
+    },
+    {
+      "id": "platform.channel-auth-landing",
+      "item": "Aterrizaje /channel-auth: token en el fragmento (#token&channel), se borra de la barra y reenvía a /authorize",
+      "ref": "packages/app/app/(app)/channel-auth.tsx#ChannelAuthScreen",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Web: lee window.location.hash y lo quita; nativo: parámetros de ruta. Sin ruta equivalente en Route."
+    },
+    {
+      "id": "platform.forgot-password",
+      "item": "Olvidé la contraseña: pedir el correo, confirmar y volver",
+      "ref": "packages/app/app/(app)/forgot-password.tsx#ForgotPasswordScreen",
+      "status": "na",
+      "covers": ["packages/app/src/features/onboarding/runtime/use-password-reset.ts"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "El nativo entra con la identidad del dispositivo, sin contraseña. En web hará falta si el flujo de Oxy web usa contraseña (platform.sign-in-web)."
+    },
+    {
+      "id": "platform.reset-password",
+      "item": "Restablecer contraseña con token (mínimo de longitud y confirmación)",
+      "ref": "packages/app/app/(app)/reset-password.tsx#ResetPasswordScreen",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "note": "Igual que forgot-password: cuentas de Oxy, no de la app nativa."
+    },
+    {
+      "id": "platform.invite-code",
+      "item": "Canjear un código de invitación (/invite/<code>) y recibir créditos",
+      "ref": "packages/app/app/(app)/invite/[code].tsx#REFERRAL_CREDITS",
+      "status": "missing",
+      "covers": ["packages/app/src/features/onboarding/runtime/use-referrals.ts"],
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Sin sesión: portada «te invitaron» con registrarse/entrar; con sesión: canjea y dice los créditos. Sin ruta /invite en Route."
+    },
+    {
+      "id": "platform.org-invite",
+      "item": "Invitación a una organización (/org-invite/<token>): aviso de no disponible",
+      "ref": "packages/app/app/(app)/org-invite/[token].tsx#OrgInviteScreen",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "El original solo enseña «no disponible» y un botón a Gemies; un enlace así hoy cae en la pantalla de «página no encontrada»."
+    },
+    {
+      "id": "platform.referrals-dialog",
+      "item": "Invitar amigos: crear y compartir tu código de invitación",
+      "ref": "packages/app/src/features/onboarding/ui/invite-dialog.tsx#InviteDialog",
+      "status": "missing",
+      "size": "M",
+      "blocker": "session",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Diálogo con tu código y enlace; necesita hoja de compartir (platform.share-link-delivery)."
+    },
+    {
+      "id": "platform.voice-call",
+      "item": "Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar",
+      "ref": "packages/sdk/src/components/voice/GemieVoiceCall.tsx#GemieVoiceCall",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/voice/CallModal.tsx",
+        "packages/sdk/src/components/voice/CallPresentation.tsx",
+        "packages/sdk/src/components/voice/VoiceCallContext.ts",
+        "packages/sdk/src/components/voice/withVoiceCall.tsx",
+        "packages/sdk/src/components/voice/call-body-props.ts",
+        "packages/sdk/src/components/voice/compiled-call-body.tsx",
+        "packages/sdk/src/hooks/useChatVoice.ts",
+        "packages/sdk/src/lib/voice-call-request.ts",
+        "packages/sdk/src/lib/call-thread.ts"
+      ],
+      "size": "XL",
+      "blocker": ["bloom:platform-audio-stream", "bloom:platform-websocket"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 3,
+      "slices": [
+        "Cliente WebSocket del protocolo de voz (platform.voice-socket)",
+        "Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine)",
+        "Máquina de estados de la llamada y errores (platform.voice-room-state)",
+        "Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen)",
+        "Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate)"
+      ],
+      "note": "En packages/native no hay ni una línea de LiveKit ni de llamadas (grep). El original no usa LiveKit: es un WebSocket propio con audio PCM16. Solo existe el botón del compositor."
+    },
+    {
+      "id": "platform.voice-button",
+      "item": "Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada",
+      "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#useVoiceLauncher",
+      "status": "stub",
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#VoiceButton",
+        "packages/native/Sources/Chat/GemieComposer.bloom#emptyAction"
+      ],
+      "size": "S",
+      "blocker": "bloom:platform-audio-stream",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 3,
+      "note": "El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». Sin llamada detrás."
+    },
+    {
+      "id": "platform.voice-socket",
+      "item": "Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo",
+      "ref": "packages/sdk/src/lib/voice-protocol.ts#VOICE_PROTOCOL_VERSION",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/lib/voice-call.ts",
+        "packages/sdk/src/lib/audio-session-binding.ts",
+        "packages/sdk/src/lib/audio-request-auth.ts",
+        "packages/sdk/src/voice-messages.ts"
+      ],
+      "size": "L",
+      "blocker": "bloom:platform-websocket",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 3,
+      "slices": [
+        "Tipos y codificación de tramas (cliente de /v1/voice/session)",
+        "Conexión con token, latidos y cierre por motivo",
+        "Cortes del servidor: llamada movida a otro dispositivo, límite de tiempo"
+      ],
+      "note": "Sin WebSocket en la std de Bloom (hueco 16). Las pruebas del protocolo del SDK no se han portado."
+    },
+    {
+      "id": "platform.voice-audio-engine",
+      "item": "Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón",
+      "ref": "packages/sdk/src/lib/voice-audio-engine.ts#AudioContext",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/lib/voice-audio-engine.native.ts",
+        "packages/sdk/src/lib/voice-audio-engine-types.ts",
+        "packages/sdk/src/lib/voice-worklets.ts",
+        "packages/sdk/src/lib/pcm.ts",
+        "packages/sdk/src/lib/deferred/expo-audio.ts",
+        "packages/sdk/src/lib/deferred/expo-audio.web.ts"
+      ],
+      "size": "XL",
+      "blocker": "bloom:platform-audio-stream",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 3,
+      "slices": [
+        "Captura PCM del micrófono en Android (extern native AudioRecord con cancelación de eco)",
+        "Reproducción PCM en streaming (AudioTrack) con jitter buffer",
+        "Equivalente web (AudioWorklet desde un fichero propio con hash)",
+        "Selección de salida: altavoz o auricular"
+      ],
+      "note": "La std solo tiene AudioRecorder de clips (dictado). Faltan flujos PCM de entrada y salida (hueco 15)."
+    },
+    {
+      "id": "platform.voice-room-state",
+      "item": "Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin",
+      "ref": "packages/sdk/src/hooks/useVoiceRoom.ts#useVoiceRoom",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/voice/model/voice-error-text.ts",
+        "packages/app/src/features/voice/model/speech-locale.ts",
+        "packages/sdk/src/hooks/useAliaVoicePresentation.ts",
+        "packages/sdk/src/lib/voice-controls-labels.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Lógica pura portable a un *Kit: callState, motivos de cierre, un VoiceErrorCode por texto del catálogo y la lengua de voz regional de la app."
+    },
+    {
+      "id": "platform.voice-session-messages",
+      "item": "Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo",
+      "ref": "packages/sdk/src/components/voice/VoiceSession.tsx#VoiceSession",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Un colgar no dice nada; lo demás sí. El hilo muestra los mensajes guardados por el servidor al terminar."
+    },
+    {
+      "id": "platform.voice-call-screen",
+      "item": "Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar",
+      "ref": "packages/sdk/src/components/voice/GemieCallScreen.tsx#GemieCallScreen",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/components/voice/call-backdrop-context.ts",
+        "packages/sdk/src/components/voice/CallPresentation.web.tsx",
+        "packages/sdk/src/components/voice/GemieVoiceCall.web.tsx",
+        "packages/sdk/src/components/voice/compiled-call-body.native.tsx",
+        "packages/sdk/src/components/voice/compiled-call-body.web.tsx"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 3,
+      "note": "La interfaz ya existe como módulo Bloom del SDK (GemieCallBody, CallActions, CallStage) y no se importa en packages/native."
+    },
+    {
+      "id": "platform.voice-call-controls",
+      "item": "Barra de voz que sustituye al compositor: estado, micrófono y colgar",
+      "ref": "packages/sdk/src/components/voice/VoiceControls.tsx#VoiceControls",
+      "status": "missing",
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Controles de voz de Bloom con el texto de estado encima."
+    },
+    {
+      "id": "platform.voice-launcher-gate",
+      "item": "Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta",
+      "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#sessionProps",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Responde con el estado de cuenta; hoy el nativo no lee derechos del plan (ver settings.power-entitlement)."
+    },
+    {
+      "id": "platform.voice-ringback",
+      "item": "Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca",
+      "ref": "packages/sdk/src/lib/gemie-ringback.ts#425",
+      "status": "missing",
+      "covers": ["packages/app/src/features/voice/model/voice-sounds.ts"],
+      "size": "S",
+      "blocker": "bloom:platform-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Fichero gemie-ringback.wav del SDK. La std no tiene reproductor de audio."
+    },
+    {
+      "id": "platform.voice-sound-effects",
+      "item": "Sonidos de la voz: pensando, herramienta, conectar y desconectar",
+      "ref": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:platform-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Cuatro mp3 que la app entrega al SDK; el nativo no los empaqueta."
+    },
+    {
+      "id": "platform.voice-levels-wave",
+      "item": "Niveles de audio en vivo y onda ambiente del fondo de la llamada",
+      "ref": "packages/sdk/src/hooks/useAudioLevelMonitor.ts#useAudioLevelMonitor",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/hooks/useAudioLevels.ts",
+        "packages/sdk/src/hooks/useAmbientWave.ts",
+        "packages/sdk/src/lib/voice-levels.ts",
+        "packages/sdk/src/lib/audio-level.ts"
+      ],
+      "size": "M",
+      "blocker": "bloom:platform-audio-stream",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "20 lecturas por segundo del nivel del micrófono y de la reproducción; el fondo animado es del SDK (CallStage)."
+    },
+    {
+      "id": "platform.speech-synthesis",
+      "item": "Leer en voz alta una respuesta y voz de la llamada (POST /v1/audio/speech)",
+      "ref": "packages/sdk/src/hooks/useTTS.ts#useTTS",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/hooks/useReadAloud.ts",
+        "packages/sdk/src/lib/speech-synthesis.ts",
+        "packages/sdk/src/lib/speech-language.ts",
+        "packages/sdk/src/lib/speech-messages.ts"
+      ],
+      "size": "M",
+      "blocker": "bloom:platform-audio-playback",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Un clip por respuesta y un solo reproductor a la vez entre chats. Voces del producto (male/female), nunca nombres del proveedor."
+    },
+    {
+      "id": "platform.voice-system-call-android",
+      "item": "Llamada integrada en el sistema de Android (ConnectionService): notificación, silenciar, altavoz, colgar",
+      "ref": "packages/app/src/features/voice/model/system-calls.native.ts#systemCalls",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/voice/model/system-calls.ts",
+        "packages/app/modules/gemie-system-call/android/src/main/java/expo/modules/gemiesystemcall/GemieCallService.kt",
+        "packages/app/modules/gemie-system-call/android/src/main/java/expo/modules/gemiesystemcall/GemieCall.kt"
+      ],
+      "size": "L",
+      "blocker": "native:telecom",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "Portar GemieCallService/GemieCall (Kotlin) a un extern native de Bloom",
+        "Eventos de colgar, silencio y ruta de audio hacia .bloom",
+        "Pruebas en Pixel (sonido de llamada y notificación)"
+      ],
+      "note": "El módulo Expo gemie-system-call existe solo para la app RN. En la web el original tampoco lo registra (systemCalls = undefined)."
+    },
+    {
+      "id": "platform.voice-system-call-ios",
+      "item": "Llamada integrada en iOS (CallKit y modo de fondo voip)",
+      "ref": "packages/app/modules/gemie-system-call/ios/GemieCallProvider.swift#GemieCallProvider",
+      "status": "missing",
+      "size": "L",
+      "blocker": "native:callkit",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 4,
+      "slices": [
+        "Extern native Swift con CallKit",
+        "UIBackgroundModes audio y voip en el manifiesto de iOS"
+      ],
+      "note": "Sin build de iOS del nativo (platform.ios-build)."
+    },
+    {
+      "id": "platform.device-connection",
+      "item": "El teléfono atiende las acciones que piden los gemies (contactos, llamadas, ubicación, calendario, mensajes)",
+      "ref": "packages/app/src/features/connections/runtime/use-device-connection.ts#useDeviceConnection",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/features/connections/runtime/device-connection.ts",
+        "packages/app/src/features/connections/runtime/device-hardware.ts",
+        "packages/app/src/features/connections/model/device-types.ts",
+        "packages/app/modules/gemie-device-actions/android/src/main/java/expo/modules/gemiedeviceactions/GemieDeviceActionsModule.kt",
+        "packages/app/modules/gemie-device-actions/ios/GemieDeviceActionsModule.swift"
+      ],
+      "size": "XL",
+      "blocker": ["native:device-actions", "bloom:platform-websocket"],
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "Extern native: leer contactos y calendario, ubicación, enviar mensajes y llamar, con permiso de ejecución",
+        "Conexión de servicio (serveDevice) con la clave del dispositivo y reintentos",
+        "Comprobar permisos actuales del sistema (systemAccess) y concesiones por gemie (mayExecute)",
+        "Emparejar el teléfono y guardar la clave en el almacén seguro"
+      ],
+      "note": "Solo corre en iOS y Android. La app RN usa dos módulos Expo propios; el nativo no tiene nada de esto (Settings → Dispositivos solo lista y desconecta)."
+    },
+    {
+      "id": "platform.device-info",
+      "item": "Datos del dispositivo (modelo, sistema) para la herramienta getDeviceInfo y la ficha",
+      "ref": "packages/app/src/shared/platform/device-info.ts#getDeviceInfo",
+      "status": "missing",
+      "size": "S",
+      "blocker": "native:device-actions",
+      "noSession": false,
+      "verified": "code",
+      "impact": 1,
+      "wave": 4,
+      "note": "Constantes del dispositivo recogidas una vez por sesión; se envían a la IA solo si lo pide."
+    },
+    {
+      "id": "platform.deep-links-scheme",
+      "item": "Esquema gemies:// y rutas por camino (gemies://@pepe, /c/<id>, /settings/<página>…)",
+      "ref": "packages/app/app.json#scheme",
+      "status": "done",
+      "covers": [
+        "packages/app/src/shared/routing/agent-address.ts",
+        "packages/app/src/shared/routing/ConversationDestination.bloom",
+        "packages/app/src/shared/platform/web-origin.ts",
+        "packages/app/src/shell/primary-destinations.ts"
+      ],
+      "native": [
+        "packages/native/Package.bloom#schemes",
+        "packages/native/Sources/Gemies/App.bloom#Route"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 4,
+      "wave": 1,
+      "note": "Route usa los mismos caminos que la web; navigation-device.sh comprueba 10 casos en emulador. Sin comprobar en frío en el Pixel (doc)."
+    },
+    {
+      "id": "platform.deep-link-route-table",
+      "item": "Todas las rutas del original resuelven en el nativo",
+      "ref": "packages/app/app/(app)/_layout.tsx#PAGE_TITLES",
+      "status": "partial",
+      "covers": ["packages/app/app/(app)/(own-toolbar)/(tabs)/_layout.tsx"],
+      "native": ["packages/native/Sources/Gemies/App.bloom#Route"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Faltan /authorize, /channel-auth, /invite/:code, /org-invite/:token, /agents/computer/:id, /agents/session/:id, /agents/edit/:id, /skills/create, /skills/edit/:id, /reset-password."
+    },
+    {
+      "id": "platform.app-links-https",
+      "item": "Enlaces https://gemies.ai/… que abren la app (App Links y enlaces universales)",
+      "ref": "packages/app/app.config.ts#APP_ID",
+      "status": "na",
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "note": "El original tampoco los declara (sin intentFilters ni associatedDomains en app.json/app.config.ts): un enlace https abre el navegador. Conviene hacerlo al sustituir la app."
+    },
+    {
+      "id": "platform.shared-conversation",
+      "item": "Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable",
+      "ref": "packages/app/app/(biglayout)/shared/[token].tsx#SharedConversationScreen",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#SharedScreen",
+        "packages/native/Sources/Api/Client.bloom#shared"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "wave": 2,
+      "note": "Con token inválido sale «Este enlace ya no funciona» (visto en beta). No se ha leído un enlace válido real ni sus artefactos de canvas; falta noindex (meta robots)."
+    },
+    {
+      "id": "platform.share-mint-link",
+      "item": "Crear el enlace de solo lectura de una conversación (24 h) y retirarlo",
+      "ref": "packages/sdk/src/hooks/useShareHandler.ts#useShareHandler",
+      "status": "done",
+      "covers": [
+        "packages/app/src/features/chat/runtime/conversation-share.ts",
+        "packages/sdk/src/runtime/sharing.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL",
+        "packages/native/Sources/Api/Client.bloom#shareConversation"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Menú «⋯» de la conversación: Compartir y Dejar de compartir (POST y DELETE de /share). Probado con la vista previa solo en parte."
+    },
+    {
+      "id": "platform.share-link-delivery",
+      "item": "Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo",
+      "ref": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
+      "status": "partial",
+      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL"],
+      "size": "S",
+      "blocker": "bloom:platform-share-sheet",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Nativo copia al portapapeles (no hay hoja de compartir en la std); el original abre la hoja y solo copia si no hay."
+    },
+    {
+      "id": "platform.realtime-socket",
+      "item": "Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync)",
+      "ref": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/realtime/contract.ts",
+        "packages/sdk/src/realtime/store.ts",
+        "packages/sdk/src/realtime/reread.ts",
+        "packages/sdk/src/realtime/index.ts",
+        "packages/sdk/src/realtime/react.tsx",
+        "packages/app/src/features/realtime/runtime/app-realtime.tsx"
+      ],
+      "size": "XL",
+      "blocker": "bloom:platform-websocket",
+      "noSession": false,
+      "verified": "code",
+      "impact": 5,
+      "wave": 1,
+      "slices": [
+        "Cliente WebSocket/Socket.IO en la std (extern native + DOM)",
+        "Conexión por cuenta con autenticación y reconexión con espera creciente",
+        "Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás",
+        "Suscripción a temas por pantalla (acquire/release)"
+      ],
+      "note": "El nativo no tiene ningún socket: todo se lee al abrir y con SSE por turno (hueco 16). Sin él no hay «escribiendo…», ni mensajes de gemies en vivo, ni contadores en vivo."
+    },
+    {
+      "id": "platform.realtime-account-events",
+      "item": "Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales",
+      "ref": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:platform-websocket",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 1,
+      "note": "Cada evento corrige lo que trae y relee a lo sumo una lista; nada de sondeo. El saldo de créditos y el contador de Activity dependen de él."
+    },
+    {
+      "id": "platform.realtime-activity",
+      "item": "Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación",
+      "ref": "packages/sdk/src/realtime/activity.ts",
+      "status": "missing",
+      "covers": ["packages/sdk/src/realtime/activity-text.ts"],
+      "size": "S",
+      "blocker": "bloom:platform-websocket",
+      "noSession": false,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Texto corto «escribiendo…/usando X» derivado de los eventos del socket."
+    },
+    {
+      "id": "platform.pwa-manifest",
+      "item": "Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403)",
+      "ref": "packages/app/public/manifest.json",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:platform-web-pwa",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "https://beta.gemies.ai/manifest.json devuelve index.html. El build web no emite manifest ni iconos de 192/512 ni maskable."
+    },
+    {
+      "id": "platform.service-worker",
+      "item": "Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro",
+      "ref": "packages/app/public/sw.js#importScripts",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:platform-web-pwa",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva."
+    },
+    {
+      "id": "platform.web-head-meta",
+      "item": "Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica",
+      "ref": "packages/app/worker/index.js#withShellHead",
+      "status": "missing",
+      "size": "S",
+      "blocker": "bloom:platform-web-pwa",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "wave": 3,
+      "note": "El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>."
+    },
+    {
+      "id": "platform.web-worker-routing",
+      "item": "Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared",
+      "ref": "packages/app/worker/index.js#REDIRECT_HOSTS",
+      "status": "missing",
+      "covers": ["packages/app/wrangler.toml"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "El Worker gemies-app sirve la web RN; el nativo web (beta) no tiene Worker propio. Sin él, /@pepe pasa por el 307 y /shared se indexa."
+    },
+    {
+      "id": "platform.robots-sitemap",
+      "item": "robots.txt y sitemap.xml generado",
+      "ref": "packages/app/scripts/generate-sitemap.ts",
+      "status": "na",
+      "covers": ["packages/app/public/robots.txt", "packages/app/public/sitemap.xml"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 1,
+      "note": "Solo la web pública; la app nativa no tiene SEO. En beta ambos devuelven index.html. Si la web nueva sustituye a gemies.ai hay que llevarlos."
+    },
+    {
+      "id": "platform.download-page",
+      "item": "Página /download con enlaces a las tiendas",
+      "ref": "packages/app/app/(biglayout)/download.tsx",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 1,
+      "note": "Solo web por diseño (docs/native-migration.md): «Get the app» y /download no existen en la app nativa. En beta /download da «Page not found»."
+    },
+    {
+      "id": "platform.not-found",
+      "item": "Pantalla «Página no encontrada» con botón a Inicio (noindex)",
+      "ref": "packages/app/app/+not-found.tsx",
+      "status": "done",
+      "native": [
+        "packages/native/Sources/Gemies/App.bloom#Route",
+        "packages/native/Package.bloom#App"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "Beta: «Page not found | /does-not-exist | Go to the start». Es la pantalla de Bloom, no del repo: no se puede personalizar el texto."
+    },
+    {
+      "id": "platform.error-boundary",
+      "item": "Límite de errores global con pantalla de recuperación y «Reintentar»",
+      "ref": "packages/app/src/shell/error-boundary.tsx#AppErrorBoundary",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:platform-error-boundary",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "En Android un fallo no capturado cierra la app (se vio con .bottomToolbar sin leading). Bloom no ofrece un ErrorBoundary declarativo."
+    },
+    {
+      "id": "platform.error-reporting",
+      "item": "Informe de errores (Sentry opcional) y registro en desarrollo",
+      "ref": "packages/app/src/shell/error-boundary.tsx#reportError",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "Sentry no está en package.json: el require del original va en try/catch y no hace nada. No hay telemetría de errores en ninguna de las dos."
+    },
+    {
+      "id": "platform.analytics-telemetry",
+      "item": "Analíticas y telemetría de uso",
+      "ref": "packages/app/src/features/chat/runtime/use-alia-host.ts#resolveFaviconUrl",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "No hay analíticas. @clarity.surf/sdk solo se usa para resolveFaviconUrl (iconos de fuentes web en el chat); no es telemetría. Nada que portar salvo ese icono."
+    },
+    {
+      "id": "platform.offline-conversations",
+      "item": "Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla",
+      "ref": "packages/app/src/features/chat/runtime/offline-conversations.ts#offlineConversations",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/shared/api/query-client.ts",
+        "packages/app/src/shared/api/create-query.ts"
+      ],
+      "size": "L",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 4,
+      "wave": 2,
+      "slices": [
+        "Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore",
+        "Dibujar la copia antes de la lectura y refrescar encima",
+        "Cola de lecturas y escrituras que esperan red (networkMode offlineFirst)"
+      ],
+      "note": "Sin red el nativo muestra error o vacío. Original: bloom-data persistente (agentes y espacios) y copia de conversaciones; consultas sin persistir."
+    },
+    {
+      "id": "platform.outbox-pending-turns",
+      "item": "Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar",
+      "ref": "packages/sdk/src/runtime/gemie-outbox.ts#useGemieOutbox",
+      "status": "partial",
+      "native": ["packages/native/Sources/ChatKit/ChatStore.bloom#ChatStore"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Hay reintento del último turno con el mismo id (el API lo ejecuta una vez); no hay cola por conversación ni sobrevive a cerrar la app."
+    },
+    {
+      "id": "platform.connection-banner",
+      "item": "Aviso de conexión perdida/recuperada",
+      "ref": "packages/app/src/shared/api/query-client.ts#followDataEnvironment",
+      "status": "partial",
+      "native": ["packages/native/Package.bloom#App"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Lo dibuja el ConnectionFrame de Bloom que envuelve la App en el MainActivity generado (doc): no hay código propio ni prueba de que se vea; el original usa NetInfo y bloom-data."
+    },
+    {
+      "id": "platform.api-client-auth",
+      "item": "Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai",
+      "ref": "packages/app/src/shared/api/client.ts#bindApiClient",
+      "status": "partial",
+      "covers": [
+        "packages/app/src/shared/api/error-utils.ts",
+        "packages/app/src/shared/api/generate-api-url.ts",
+        "packages/app/src/shared/api/routes.ts",
+        "packages/app/src/shared/api/query-keys.ts",
+        "packages/app/src/shared/platform/config.ts",
+        "packages/app/src/shared/platform/random-uuid.ts",
+        "packages/sdk/src/runtime/api.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Session/SessionBackend.native.bloom#fetch",
+        "packages/native/Sources/Api/ApiBase.bloom#GEMIES_API_URL"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": true,
+      "verified": "code",
+      "impact": 4,
+      "wave": 1,
+      "note": "Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove). Sin cancelación al cambiar de cuenta; base fija, sin variante local."
+    },
+    {
+      "id": "platform.shared-state-and-types",
+      "item": "Contratos y tipos compartidos (agents, chat-turn, spaces) y utilidades de formato",
+      "ref": "packages/app/src/shared/contracts/chat-turn.ts",
+      "status": "na",
+      "covers": [
+        "packages/app/src/shared/contracts/agents.ts",
+        "packages/app/src/shared/contracts/spaces.ts",
+        "packages/app/src/shared/format/agent-display-name.ts",
+        "packages/app/src/shared/format/relative-time.ts"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "Son tipos de TypeScript; en .bloom cada forma vive en Sources/Api/Models.bloom y ActivityModel (shortAge). Sin comportamiento propio."
+    },
+    {
+      "id": "platform.ota-updates",
+      "item": "Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production)",
+      "ref": "packages/app/app.config.ts#withOxyUpdates",
+      "status": "missing",
+      "size": "XL",
+      "blocker": "bloom:platform-ota",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "Bloom Updates (VM de IR) disponible en Bloom",
+        "Publicar el paquete de IR desde un workflow como publish-update.yml",
+        "Política de runtime por versión de la app (appVersion)"
+      ],
+      "note": "El nativo no puede actualizarse sin pasar por la tienda (hueco 12): un cambio solo de interfaz hoy exige binario nuevo."
+    },
+    {
+      "id": "platform.android-release-ci",
+      "item": "Publicar el Android desde CI (android-release.yml con builder bloom-native)",
+      "ref": "packages/app/eas.json#production",
+      "status": "missing",
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "El workflow actual compila la app RN (ai.gemies.app). El enganche del nativo (bloom-native + check-apk-purity) es solo propuesta en el doc; falta bloom en seldon."
+    },
+    {
+      "id": "platform.native-purity-gate",
+      "item": "Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB",
+      "ref": "packages/app/package.json#expo-updates",
+      "status": "partial",
+      "native": ["packages/native/Package.bloom#App"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "scripts/check-apk-purity.sh y su workflow native-purity.yml existen y se prueban con archivos sintéticos; el workflow NO construye el APK real (comprobado a mano, 1,73 MiB)."
+    },
+    {
+      "id": "platform.app-identity",
+      "item": "Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy",
+      "ref": "packages/app/app.config.ts#APP_ID",
+      "status": "partial",
+      "native": [
+        "packages/native/Package.bloom#permissions",
+        "packages/native/Package.bloom#queries"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": true,
+      "verified": "code",
+      "impact": 4,
+      "wave": 1,
+      "note": "Nativo usa ai.gemies.app.nativedev (no está en OXY_PACKAGES) y no declara declaredPermissions; sin eso Commons rechaza la sesión. Cambio de contrato entre productos Oxy: preguntar antes."
+    },
+    {
+      "id": "platform.manifest-permissions",
+      "item": "Permisos del manifiesto: cámara, micrófono, audio, notificaciones, contactos, calendario, ubicación y modos de fondo de iOS",
+      "ref": "packages/app/app.json#permissions",
+      "status": "partial",
+      "native": ["packages/native/Package.bloom#permissions"],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "note": "Package.bloom solo nombra los dos permisos de Oxy. Falta MODIFY_AUDIO_SETTINGS, POST_NOTIFICATIONS, contactos, calendario, ubicación y UIBackgroundModes (audio, voip, remote-notification)."
+    },
+    {
+      "id": "platform.splash",
+      "item": "Pantalla de arranque con la marca de Gemies y esconderla al estar lista",
+      "ref": "packages/app/app.config.ts#oxySplashScreenPlugin",
+      "status": "partial",
+      "native": ["packages/native/Package.bloom#splash"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 2,
+      "wave": 3,
+      "note": "Nativo: color liso #004403 (splash:). El original lleva el logo (212 dp) y la oculta cuando las fuentes están cargadas."
+    },
+    {
+      "id": "platform.app-icon",
+      "item": "Icono de la app, icono adaptable y monocromo",
+      "ref": "packages/app/app.json#adaptiveIcon",
+      "status": "done",
+      "native": ["packages/native/Package.bloom#adaptiveIcon"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 2,
+      "wave": 4,
+      "note": "Mismas imágenes (adaptive-icon-foreground/monochrome, fondo #004403)."
+    },
+    {
+      "id": "platform.ios-build",
+      "item": "Compilar y publicar la app en iOS",
+      "ref": "packages/app/modules/gemies-bloom-ios/BloomIsland.podspec",
+      "status": "missing",
+      "size": "XL",
+      "blocker": "native:oxy-ios",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "bloom build ios de packages/native en CI (macOS)",
+        "Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit)",
+        "Ficha de TestFlight y release"
+      ],
+      "note": "ios-bloom.yml solo prueba las islas Bloom dentro de la app RN. No hay build de iOS del nativo en este árbol."
+    },
+    {
+      "id": "platform.theme-light-dark",
+      "item": "Claro, oscuro o del sistema aplicado a toda la app y a las barras del sistema",
+      "ref": "packages/app/src/shared/platform/useColorScheme.tsx#useColorScheme",
+      "status": "done",
+      "covers": ["packages/app/src/shared/platform/themePersistence.ts"],
+      "native": [
+        "packages/native/Sources/Settings/Preferences.bloom#colorScope",
+        "packages/native/Sources/Gemies/App.bloom#colorScope"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 4,
+      "wave": 1,
+      "note": ".colorScope en la raíz fija también los iconos de las barras; se midió el fondo contra RN en claro y oscuro (hito 6)."
+    },
+    {
+      "id": "platform.theme-brand-default",
+      "item": "Verde de Gemies (#1dfc00, preset gemies) como acento por defecto",
+      "ref": "packages/app/app/_layout.tsx#defaultColorPreset",
+      "status": "done",
+      "native": [
+        "packages/native/Sources/Settings/Preferences.bloom#accentPresets",
+        "packages/native/Sources/Gemies/App.bloom#colorPreset"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "wave": 1,
+      "note": "Preferences.accent empieza en gemies. En la web el DOM no dibuja .colorPreset en las páginas aisladas (hueco 10); la app completa sí en beta."
+    },
+    {
+      "id": "platform.i18n-catalogs",
+      "item": "Catálogos en/es y seguir el idioma de la cuenta de Oxy (o el del dispositivo)",
+      "ref": "packages/app/src/shared/i18n/index.ts#SUPPORTED_LOCALES",
+      "status": "partial",
+      "covers": [
+        "packages/app/src/shared/i18n/i18n-store.ts",
+        "packages/app/src/shared/i18n/use-translation.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Settings/Preferences.bloom#locale",
+        "packages/native/Resources/Localizable/en.json"
+      ],
+      "size": "M",
+      "blocker": "session",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "wave": 2,
+      "note": "517 claves en nativo frente a 2.324 del original, cada pantalla sus textos; idioma elegido en local, no el de la cuenta. Sin RTL en ninguna de las dos."
+    },
+    {
+      "id": "platform.accessibility-labels",
+      "item": "Etiquetas y roles accesibles (TalkBack/VoiceOver) en controles",
+      "ref": "packages/sdk/src/lib/labels.tsx#useLabels",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Shell/DrawerChrome.bloom#DrawerCloseButton",
+        "packages/native/Sources/Assistant/AssistantScreens.bloom#PersonalizationActions"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 3,
+      "wave": 2,
+      "note": "Original: ~174 usos de accessibilityLabel/Role. Nativo: ~56 .label(...) y .backLabel; sin auditoría con lector de pantalla."
+    },
+    {
+      "id": "platform.accessibility-motion-focus",
+      "item": "Movimiento reducido y foco de teclado (restoreOpenerFocus, useFocusWhenPresented)",
+      "ref": "packages/sdk/src/lib/focus-return.ts#restoreOpenerFocus",
+      "status": "missing",
+      "covers": [
+        "packages/sdk/src/hooks/useFocusWhenPresented.ts",
+        "packages/app/src/shared/platform/use-keyboard-on-open.ts"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Original: 6 usos de reduce motion y devolución del foco al abrir paneles. El nativo no lo comprueba."
+    },
+    {
+      "id": "platform.predictive-back",
+      "item": "Atrás predictivo en Android (gesto desde el borde)",
+      "ref": "packages/app/app.json#predictiveBackGestureEnabled",
+      "status": "done",
+      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 3,
+      "wave": 2,
+      "note": "Probado con el gesto lento en emulador y Pixel (hito 1, rebanada 3); la pantalla apilada dibuja Back sola."
+    },
+    {
+      "id": "platform.edge-to-edge",
+      "item": "Pantalla de borde a borde con contenido bajo las barras",
+      "ref": "packages/app/src/shared/platform/keyboard.native.tsx",
+      "status": "done",
+      "covers": [
+        "packages/app/src/shared/platform/keyboard.tsx",
+        "packages/app/src/shared/platform/use-screen-on-show.ts",
+        "packages/app/src/shared/platform/use-is-large-screen.ts",
+        "packages/app/src/shared/platform/preloadable.ts"
+      ],
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#bottomToolbar",
+        "packages/native/Sources/Gemies/App.bloom#AppStack"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 3,
+      "wave": 2,
+      "note": ".topToolbarPlacement(.overlay) y .bottomToolbar(overlay, keyboard: follow). Medido en emulador (doc v7, v59, v93); el teclado sube el compositor."
+    },
+    {
+      "id": "platform.keyboard-follow",
+      "item": "El compositor sube con el teclado",
+      "ref": "packages/app/src/shared/platform/keyboard.native.tsx#KeyboardAwareScrollView",
+      "status": "done",
+      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#keyboard"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "device",
+      "impact": 4,
+      "wave": 1,
+      "note": "keyboard: \"follow\" en el compositor; documentado en emulador. Sin KeyboardProvider propio."
+    },
+    {
+      "id": "platform.desktop-sidebar",
+      "item": "Barra lateral persistente en escritorio con colapso, historial, gemies, espacios y menús contextuales",
+      "ref": "packages/app/src/shell/sidebar.tsx#Sidebar",
+      "status": "partial",
+      "covers": [
+        "packages/app/src/shell/sidebar-conversations.ts",
+        "packages/app/src/shell/sidebar-history.ts",
+        "packages/app/src/shell/sidebar-selection-actions.ts",
+        "packages/app/src/shell/sidebar-session.ts",
+        "packages/app/src/shell/sidebar-menus.tsx",
+        "packages/app/src/shell/sidebar-gemie-menu.tsx",
+        "packages/app/src/shell/sidebar-space-menus.tsx",
+        "packages/app/src/shell/sidebar-create-options.tsx",
+        "packages/app/src/shell/sidebar-group-avatar.tsx",
+        "packages/app/src/shell/sidebar-bottom-toolbar-controls.tsx",
+        "packages/app/src/shell/agent-row-avatar.tsx",
+        "packages/app/src/shell/pinned-gemies.tsx",
+        "packages/app/src/shell/use-sidebar-spaces.tsx",
+        "packages/app/src/shell/SidebarChatIndex.bloom"
+      ],
+      "native": [
+        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
+        "packages/native/Sources/Shell/DrawerChrome.web.bloom#DrawerHeader"
+      ],
+      "size": "L",
+      "blocker": "none",
+      "noSession": false,
+      "verified": "web",
+      "impact": 4,
+      "wave": 2,
+      "slices": [
+        "Historial y búsqueda de conversaciones en el cajón (otro agente: gemies)",
+        "Espacios y proyectos en la barra (otro agente)",
+        "Colapsar a iconos y ancho redimensionable en escritorio"
+      ],
+      "note": "A 1280 px la barra del nativo es el mismo cajón fijo (Connectors, Gemies, New…). Falta colapso, redimensionar y las secciones de espacios; detalle en el agente de gemies/chat."
+    },
+    {
+      "id": "platform.workspace-panel",
+      "item": "Panel derecho de trabajo (pensamiento, archivos, canvas, editor del gemie, menú del chat) redimensionable",
+      "ref": "packages/app/src/shell/workspace-panel.tsx#WorkspacePanel",
+      "status": "missing",
+      "covers": [
+        "packages/app/src/shell/native-navigation.tsx",
+        "packages/app/src/shell/native-navigation.native.tsx",
+        "packages/app/src/shell/primary-pages.tsx",
+        "packages/app/src/shell/primary-pages.native.tsx"
+      ],
+      "size": "L",
+      "blocker": "bloom:settings-window-width",
+      "noSession": false,
+      "verified": "code",
+      "impact": 3,
+      "wave": 3,
+      "slices": [
+        "Panel lateral a partir de ancho grande con la hoja flotante por debajo",
+        "Contenido «thought» (turno seleccionado) y «files»",
+        "Editor del gemie en el panel (380 px)",
+        "Cierre y devolución del foco"
+      ],
+      "note": "En móvil el original lo abre como hoja. El nativo no tiene ningún panel: las herramientas y archivos del turno no se pueden abrir."
+    },
+    {
+      "id": "platform.command-palette",
+      "item": "Paleta de comandos (⌘/Ctrl+K): acciones, navegar, ajustes y conversaciones recientes con búsqueda",
+      "ref": "packages/app/src/shell/command-palette.tsx#CommandPalette",
+      "status": "missing",
+      "size": "M",
+      "blocker": "bloom:platform-keyboard-shortcuts",
+      "noSession": false,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "Solo web. Probado con Control+K en la web nueva a 1280 px: no pasa nada."
+    },
+    {
+      "id": "platform.keyboard-shortcuts-dialog",
+      "item": "Diálogo de atajos (⌘/): navegación, compositor y chat",
+      "ref": "packages/app/src/shell/keyboard-shortcuts-dialog.tsx#KeyboardShortcutsDialog",
+      "status": "missing",
+      "covers": ["packages/app/src/shell/hover-intent.ts"],
+      "size": "M",
+      "blocker": "bloom:platform-keyboard-shortcuts",
+      "noSession": true,
+      "verified": "web",
+      "impact": 2,
+      "wave": 3,
+      "note": "⌘K paleta, ⌘, ajustes, ⌘/ atajos, Intro envía y Mayús+Intro línea nueva. En la web nueva ⌘/ no abre nada; Bloom no tiene un modificador de atajos globales."
+    },
+    {
+      "id": "platform.hover-intent",
+      "item": "Cargar al reposar el puntero (150 ms) en filas de la barra, no al cruzarlas",
+      "ref": "packages/app/src/shell/hover-intent.ts#HOVER_INTENT_MS",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "Evita decenas de peticiones al barrer filas con el ratón. El cajón nativo no precarga al pasar el puntero, así que no lo necesita."
+    },
+    {
+      "id": "platform.shared-ui-chrome",
+      "item": "Marco de página: barra superior declarada por la pantalla (título, atrás, acciones), EmptyState, esqueletos y marca",
+      "ref": "packages/app/src/shared/ui/page-chrome.tsx#ShellTopToolbar",
+      "status": "done",
+      "covers": [
+        "packages/app/src/shared/ui/empty-state.tsx",
+        "packages/app/src/shared/ui/gemies-mark.tsx",
+        "packages/app/src/shared/ui/gemies-welcome-art.tsx",
+        "packages/app/src/shared/ui/skeletons/index.ts",
+        "packages/app/src/shared/ui/skeletons/detail-skeleton.tsx",
+        "packages/app/src/shared/ui/skeletons/folder-rows-skeleton.tsx",
+        "packages/app/src/shared/ui/skeletons/lines-skeleton.tsx",
+        "packages/app/src/shared/ui/skeletons/list-skeleton.tsx",
+        "packages/app/src/shared/ui/skeletons/status-skeleton.tsx",
+        "packages/app/src/shared/ui/search-destination.tsx"
+      ],
+      "native": [
+        "packages/native/Sources/Gemies/App.bloom#AppStack",
+        "packages/native/Sources/Shell/GemieMark.bloom#GemieMark"
+      ],
+      "size": "M",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "web",
+      "impact": 3,
+      "wave": 2,
+      "note": "Cada pantalla pone .title/.topToolbar y esqueleto de Bloom; EmptyState de Bloom. La animación de bienvenida del original no está (hay la imagen gemies-welcome.webp)."
+    },
+    {
+      "id": "platform.settings-hosted-island",
+      "item": "Paneles de Ajustes como islas nativas de Bloom dentro de la app RN (HostedSettingsPanel, vistas perezosas)",
+      "ref": "packages/app/src/shared/ui/hosted-settings-panel.native.tsx#HostedSettingsPanel",
+      "status": "na",
+      "covers": [
+        "packages/app/src/shared/ui/lazy-settings-view.web.tsx",
+        "packages/app/src/shell/bloom-web-views.tsx",
+        "packages/app/src/shell/bloom-web-views.web.tsx"
+      ],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "Puente para incrustar .bloom en React Native y en la web RN. En el nativo los .bloom son la app: no hay puente."
+    },
+    {
+      "id": "platform.diff-web-vs-native-shell",
+      "item": "Diferencias de plataforma del marco: en web solo se monta la página enfocada; en nativo una pila",
+      "ref": "packages/app/app/(app)/_layout.tsx#FocusedPage",
+      "status": "na",
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 1,
+      "note": "Detalle del router de Expo (native-stack frente a Slot). El NavigationStack de Bloom hace de las dos y compila a Compose y al DOM."
+    },
+    {
+      "id": "platform.diff-web-only-features",
+      "item": "Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push",
+      "ref": "packages/app/app/(app)/_layout.tsx#CommandPalette",
+      "status": "partial",
+      "native": ["packages/native/Sources/Shell/DrawerChrome.web.bloom#DrawerHeader"],
+      "size": "S",
+      "blocker": "none",
+      "noSession": true,
+      "verified": "code",
+      "impact": 2,
+      "wave": 3,
+      "note": "Nativo: «Get the app» y la cabecera web ya salen solo en DOM (DrawerChrome.web.bloom). El resto, ítems propios; los créditos de pago no existen en tiendas."
+    },
+    {
+      "id": "platform.diff-native-only-features",
+      "item": "Funciones solo nativas en el original: push, dispositivo conectado, llamada del sistema, cámara, contactos, ubicación",
+      "ref": "packages/app/app.json#plugins",
+      "status": "partial",
+      "native": [
+        "packages/native/Sources/Chat/CameraSheet.bloom#CameraPanel",
+        "packages/native/Sources/Chat/Dictation.bloom#Dictation"
+      ],
+      "size": "L",
+      "blocker": "native:fcm",
+      "noSession": false,
+      "verified": "device",
+      "impact": 3,
+      "wave": 2,
+      "slices": [
+        "Push (settings.push-registration-native)",
+        "Dispositivo conectado (platform.device-connection)",
+        "Llamada del sistema (platform.voice-system-call-android)",
+        "Contactos, ubicación y calendario como adjuntos"
+      ],
+      "note": "Nativo ya hace cámara real y dictado (hito 6). Faltan push, llamada del sistema, dispositivo conectado, contactos, ubicación y calendario."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "platform-websocket",
+      "title": "Socket.IO sobre el WebSocket de la std",
+      "needs": "El cliente WebSocket (texto y binario) YA existe en la std de Bloom (WebSocket.bloom, WebSocketExterns.kt en Android, socket-connection.ts en la web). Falta el protocolo Socket.IO v4 (framing de engine.io: open/ping/pong, conexión al namespace, paquetes de evento, acks, binarios) escrito en Bloom sobre esa std, o una WebSocketRoute plana en la API (AGENTS.md: añadir una ruta WebSocket se pregunta al dueño antes).",
+      "origin": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
+      "items": [
+        "platform.voice-call",
+        "platform.voice-socket",
+        "platform.device-connection",
+        "platform.realtime-socket",
+        "platform.realtime-account-events",
+        "platform.realtime-activity"
+      ],
+      "existing": "hueco 16 (cerrado en la std; queda Socket.IO)"
+    },
+    {
+      "id": "platform-audio-stream",
+      "title": "Audio PCM en streaming",
+      "needs": "Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips.",
+      "origin": "packages/sdk/src/lib/voice-audio-engine.native.ts",
+      "items": [
+        "platform.voice-call",
+        "platform.voice-button",
+        "platform.voice-audio-engine",
+        "platform.voice-levels-wave"
+      ],
+      "existing": "hueco 15"
+    },
+    {
+      "id": "platform-audio-playback",
+      "title": "Reproductor de audio",
+      "needs": "Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS).",
+      "origin": "packages/sdk/src/hooks/useSoundEffects.ts#useSoundEffects",
+      "items": [
+        "platform.voice-ringback",
+        "platform.voice-sound-effects",
+        "platform.speech-synthesis"
+      ],
+      "existing": ""
+    },
+    {
+      "id": "platform-oxy-web-session",
+      "title": "Sesión de Oxy en el DOM",
+      "needs": "Paquete de oxy para web en .bloom (almacenamiento de credenciales, inicio de sesión del navegador, refresco) que Session pueda usar en lugar de SessionBackend.bloom.",
+      "origin": "packages/app/app/_layout.tsx#OxyProvider",
+      "items": ["platform.sign-in-web"],
+      "existing": ""
+    },
+    {
+      "id": "platform-share-sheet",
+      "title": "Hoja de compartir del sistema",
+      "needs": "API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado.",
+      "origin": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
+      "items": ["platform.share-link-delivery"],
+      "existing": ""
+    },
+    {
+      "id": "platform-keyboard-shortcuts",
+      "title": "Atajos de teclado globales",
+      "needs": "Modificador o nodo para registrar atajos de teclado (⌘/Ctrl+tecla) a nivel de ventana y mostrar un diálogo; solo DOM y escritorio.",
+      "origin": "packages/app/src/shell/command-palette.tsx#CommandPalette",
+      "items": ["platform.command-palette", "platform.keyboard-shortcuts-dialog"],
+      "existing": ""
+    },
+    {
+      "id": "platform-web-pwa",
+      "title": "Ficheros y cabecera de la web instalable",
+      "needs": "Que bloom build web emita manifest.json, iconos, service worker, robots.txt, sitemap.xml y las etiquetas del <head> (descripción, og, canónica, iconos) desde Package.bloom.",
+      "origin": "packages/app/worker/index.js#withShellHead",
+      "items": ["platform.pwa-manifest", "platform.service-worker", "platform.web-head-meta"],
+      "existing": ""
+    },
+    {
+      "id": "platform-error-boundary",
+      "title": "Límite de errores declarativo",
+      "needs": "Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento.",
+      "origin": "packages/app/src/shell/error-boundary.tsx#AppErrorBoundary",
+      "items": ["platform.error-boundary"],
+      "existing": ""
+    },
+    {
+      "id": "platform-ota",
+      "title": "Actualizaciones OTA del nativo",
+      "needs": "Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates.",
+      "origin": "packages/app/app.config.ts#withOxyUpdates",
+      "items": ["platform.ota-updates"],
+      "existing": "hueco 12"
+    }
+  ],
+  "ignorePrefixes": [
+    {
+      "prefix": "packages/app/src/shared/contracts/",
+      "reason": "TypeScript contracts: shapes only, they live in Sources/Api/Models.bloom (also named by platform.shared-state-and-types)"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+name: Native parity
+# docs/native-parity.md: the parity matrix between the Expo app and the Bloom app. Two jobs.
+#
+# `matrix` (every PR that touches the data, the scripts or the doc): the data is valid, every ref it cites still resolves
+# and the generated section of the doc is current (`node scripts/native-parity.mjs --check`). Pure Node, no network.
+#
+# `crawl` (manual, or the weekly schedule): renders every route of the original app on gemies.ai, beta.gemies.ai and any
+# URL given, in headless Chromium on the runner, and uploads docs/native-parity-data/crawl.json as an artifact. The owner's
+# rule is that no automation browser runs on his Mac, so the browser crawl exists only here; scripts/native-parity-crawl.mjs
+# refuses `--browser` unless CI is set. Copy the artifact into docs/native-parity-data/ and run the generator to refresh the doc.
+on:
+  pull_request:
+    paths:
+      - docs/native-parity.md
+      - docs/native-parity-data/**
+      - scripts/native-parity.mjs
+      - scripts/native-parity-crawl.mjs
+      - scripts/native-parity/**
+      - packages/native/**
+      - .github/workflows/native-parity.yml
+  workflow_dispatch:
+    inputs:
+      new_url:
+        description: URL of the new app to crawl next to gemies.ai and beta.gemies.ai (optional).
+        required: false
+        type: string
+  schedule:
+    - cron: '17 5 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: native-parity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  matrix:
+    name: The matrix is valid and current
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node scripts/native-parity.mjs --check
+  crawl:
+    name: Render the routes in a browser
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Playwright and Chromium, on the runner only
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright-core@1.64.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright-core" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Crawl
+        env:
+          NEW_URL: ${{ inputs.new_url }}
+        run: |
+          set -euo pipefail
+          targets=(original=https://gemies.ai beta=https://beta.gemies.ai)
+          if [ -n "${NEW_URL:-}" ]; then targets+=("new=$NEW_URL"); fi
+          node scripts/native-parity-crawl.mjs --browser "${targets[@]}"
+          node scripts/native-parity-crawl.mjs "${targets[@]}" --out docs/native-parity-data/crawl-http.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-parity-crawl
+          path: |
+            docs/native-parity-data/crawl.json
+            docs/native-parity-data/crawl-http.json
