@@ -404,7 +404,7 @@
       "status": "partial",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 5,
       "covers": [
         "packages/app/src/features/agents/runtime/use-agent-thread.ts",
@@ -412,11 +412,12 @@
       ],
       "native": [
         "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChatScreen",
-        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle"
+        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle",
+        "packages/native/Sources/Api/Client.bloom#openThread"
       ],
       "size": "M",
       "wave": 2,
-      "note": "Abre su última conversación y envía; no pagina las anteriores del hilo (GET /agents/thread/:handle) ni crea la primera. Probado con la vista previa."
+      "note": "/@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages: conversaciones anteriores con su separación y una línea para pedir la página anterior. 404 es un solo estado. No visto con cuenta real; falta el hilo ?threadId= y que el hilo se relea al empezar otra conversación."
     },
     {
       "id": "agents.thread-send",

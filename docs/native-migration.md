@@ -1050,6 +1050,19 @@ Todo salió del código del original (`packages/app`, árbol `own-toolbar` de es
 - **No hecho y por qué**: diálogo de límite de uso (hay que leer el cuerpo del 402/429 en el turno y apagar el compositor: es del chat), cuadrícula de actividad y reseñas/valoración (Kotlin de Bloom no dibuja `ActivityHeatmap`, `Rating` ni `RatingInput`), editor del gemie (`ag-creator`), conectar cuenta (`sc-auth-session`), push y tiempo real (`native:fcm`, `platform-websocket`). Huecos nuevos en la matriz: `settings-plan-card`, `oxy-services-billing`, `settings-display-currency`.
 - **Verificado**: `bloom check` (0 errores, 0 avisos), `bloom test` (139 pruebas), `bloom fmt --check`. **No ejecutado**: ninguna compilación de Android, ningún dispositivo ni la web; las pantallas nuevas están leídas, no vistas.
 
+### v94: la calidad del hilo (rama `feat/g-thread`)
+
+Convertido del SDK (`ThreadRow`, `use-conversation-stream`, `resumable-stream`, `QuestionCard`, `ReplyMarkdown`, `use-thread-history`), con las pruebas de `bloom test` y la generación de Kotlin (`bloom build android --generate`, sin compilar en dispositivo):
+
+- **Fallos** (`Api/Failure.bloom`, `Chat/ChatText.bloom#failureWords`): el sobre de error del API (código, reintentable, referencia, traza, función, límite) y la tarjeta del SDK: «no pudo responder» o «interrumpido» si ya había texto (que se conserva), «Inténtalo de nuevo» solo si es reintentable, `código · Ref …` debajo. La puerta de función bloqueada devuelve las palabras al compositor. El reintento va con `turnId` y `assistantMessageId` nuevos (el servidor guarda un recibo del turno fallido y lo contestaría igual).
+- **Parar** pide `POST /v1/chat/turns/:id/cancel` y solo corta la lectura si el servidor dice `cancelled`; lo ya escrito se conserva.
+- **Reanudar** (`Api/Turn.bloom#streamTurn`): si el flujo se corta sin `[DONE]` se reabre `GET /v1/chat/turns/:id/stream` desde el último fotograma; `alia.snapshot` sustituye el estado.
+- **Menú del turno**: Volver a generar (la última respuesta), Me gusta y No me gusta; la respuesta se guarda con el id con que se dibuja.
+- **Hilo `/@handle`**: `GET /agents/thread/:handle` (o `/agents/:id/thread`), historial por páginas con la separación «Nueva conversación» y una línea «Cargar mensajes anteriores».
+- **Mensajes**: imágenes `image_url` del historial; palabras sin las etiquetas de Telegram ni el título (`processMessage`); bloques ricos; llamadas de herramienta con «Trabajó N min»; tarjeta de preguntas sobre el compositor.
+- **Huecos de Bloom** nuevos (en `items-chat.json`): `VirtualList.onStartReached`, `Questionnaire` y la ranura `question` del Composer en Kotlin, `TaskList`/`WebSearch`/`Collapsible`, glifos `thumbDown`/`refresh` y `Rating`, `Toast`, navegador interno.
+- **Método**: el compilador de este entorno (`stable-view`) es más viejo que lo que la app pide (`.subtitle` de la cápsula y `accountColor` del avatar no los baja a Kotlin), así que `bloom build android --generate` falla sobre la app entera; para leer lo que se genera de mis cambios se copia el árbol a un directorio temporal sin esas dos construcciones.
+
 ## Decisiones
 
 - **Id**: el nativo sustituirá a `ai.gemies.app` con el mismo id. Mientras tanto el test es

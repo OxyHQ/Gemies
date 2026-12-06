@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **146 hechos** (27 %), 113 parciales, 27 stubs, **227 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
+536 ítems verificados en 6 áreas: **153 hechos** (29 %), 114 parciales, 27 stubs, **219 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 19 | 3 | 51 | 2 | 32 % |
-| Chat y conversación | 141 | 37 | 28 | 5 | 66 | 5 | 26 % |
+| Chat y conversación | 141 | 44 | 29 | 5 | 58 | 5 | 31 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
 | Ajustes, facturación y notificaciones | 106 | 48 | 16 | 7 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **146** | **113** | **27** | **227** | **23** | **27 %** |
+| **Total** | **536** | **153** | **114** | **27** | **219** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -80,11 +80,11 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | falta | L | 1 | native:fcm |
 | 9 | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) (`platform.realtime-socket`) | falta | XL | 1 | bloom:platform-websocket |
 | 10 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
-| 11 | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… (`chat.failure-messages`) | parcial | S | 1 | ninguno |
-| 12 | Parar la respuesta: botón cuadrado en el compositor (`chat.stop-turn`) | parcial | S | 1 | session |
-| 13 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
-| 14 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
-| 15 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
+| 11 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
+| 12 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
+| 13 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
+| 14 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
+| 15 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | falta | M | 1 | bloom:ag-creator, session |
 
 ## Qué se enumeró (automático)
 
@@ -120,27 +120,27 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 112 ficheros `.bloom`, 15499 líneas; 13 ficheros de prueba (173 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 118 ficheros `.bloom`, 17060 líneas; 13 ficheros de prueba (189 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 612, es 612 claves. Claves del nativo que no existen en el original: 366.
+- Catálogos de cadenas: original en 2324, es 2324; nativo en 650, es 650 claves. Claves del nativo que no existen en el original: 372.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | Account | 2 | 213 |
 | Activity | 2 | 340 |
 | ActivityKit | 2 | 279 |
-| Alia | 2 | 209 |
-| Api | 7 | 1395 |
+| Alia | 2 | 215 |
+| Api | 7 | 1691 |
 | Assistant | 2 | 820 |
 | AssistantKit | 2 | 263 |
 | Billing | 4 | 876 |
 | BillingKit | 2 | 337 |
-| Catalog | 5 | 1326 |
+| Catalog | 5 | 1369 |
 | CatalogKit | 4 | 292 |
-| Chat | 13 | 2940 |
-| ChatKit | 17 | 1153 |
-| ChatRows | 1 | 96 |
+| Chat | 16 | 3531 |
+| ChatKit | 20 | 1763 |
+| ChatRows | 1 | 111 |
 | Connectors | 2 | 524 |
 | ConnectorsKit | 2 | 144 |
 | ExchangeKit | 1 | 61 |
@@ -237,7 +237,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.avatar-photo` | Foto del gemie (JPEG 640 px del avatar) para su bot de Telegram | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | falta | M | bloom:ag-snapshot | no | code | Pinta el avatar fuera de pantalla y lo lee como JPEG (canvas en web, Skia en nativo). Bloom no tiene captura de una vista a imagen. |
 | `agents.theme-scope` | La app toma el color del gemie con el que hablas (cabecera, cajón, diálogos) | `app/src/features/agents/ui/agent-theme-scope.tsx:26` | falta | M | bloom:ag-scoped-theme | no | code | El tema es el de la persona en toda la app (.colorPreset en App); no hay tinte por gemie. No he probado .colorPreset sobre un subárbol en Kotlin. |
 | `agents.identity-names` | Nombre mostrado y handle con respaldo cuando Oxy no resuelve la cuenta | `app/src/features/agents/model/identity.ts:20` | hecho |  | ninguno | sí | web | agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>. |
-| `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | M | ninguno | no | preview | Abre su última conversación y envía; no pagina las anteriores del hilo (GET /agents/thread/:handle) ni crea la primera. Probado con la vista previa. |
+| `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | M | ninguno | no | code | /@handle abre el hilo con GET /agents/thread/:handle (o /agents/:id/thread sin handle), que crea la primera conversación, y lee el historial con GET …/messages: conversaciones anteriores con su separación y una línea para pedir la página anterior. 404 es un solo estado. No visto con cuenta real; falta el hilo ?threadId= y que el hilo se relea al empezar otra conversación. |
 | `agents.thread-send` | Escribir al gemie desde su hilo (turno con agent=id, responde él y no Alia) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | no | code | GemieChat.send llama a startTurn(agent:) y reintenta con retryTurn; sin sesión avisa «inicia sesión». Con cuenta real no se ha ejecutado. |
 | `agents.thread-header` | Cabecera del hilo: cápsula con retrato, nombre y estado; el retrato abre la ficha | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | no | preview | Visto en /@pepe con la vista previa: capa de retrato, nombre y «escribiendo». Compartida con la ficha. |
 | `agents.thread-not-found` | Gemie inexistente o inaccesible: un solo estado «Este gemie no está aquí» | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | hecho |  | ninguno | sí | web | Visto en beta con /@craft y /agents/zzz: 404 y desconocido dicen lo mismo, con barra y botón atrás propios. |
@@ -326,7 +326,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Chat y conversación
 
-141 ítems: 37 hechos, 28 parciales, 5 stubs, 66 faltan, 5 n/a.
+141 ítems: 44 hechos, 29 parciales, 5 stubs, 58 faltan, 5 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -336,12 +336,12 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.plain-alia-turn` | En el hilo de Alia la respuesta es texto sin burbuja ni nombre; el mensaje del usuario, burbuja discreta a la derecha | `sdk/src/components/thread/ThreadRow.tsx:118` | hecho |  | ninguno | no | preview | Visto con /c/preview-alia: respuesta sin burbuja, fila de iconos copiar y más bajo la última respuesta. |
 | `chat.gemie-avatar` | Retrato del gemie (criatura animada) junto a su nombre, en la cabecera y en las burbujas | `sdk/src/components/GemieAvatar.tsx:6` | hecho |  | ninguno | no | preview | Retrato fijo del preset (AgentAvatar de Bloom); la animación viva (pensando, escribiendo) la trae GemieMark con working y reaction. |
 | `chat.avatar-flights` | Los retratos «vuelan» entre el chat vacío, la cabecera y la primera respuesta de un grupo | `sdk/src/lib/flights.ts:30` | falta | M | ninguno | no | code | Adorno de movimiento de la web/RN; el nativo no lo tiene ni hay API de vuelos compartidos en Bloom. |
-| `chat.markdown` | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas | `sdk/src/components/ReplyMarkdown.tsx:320` | parcial | M | bloom:chat-markdown-extend | no | preview | Markdown de Bloom pinta títulos, listas, código y enlaces (visto). MarkdownParser.kt no tiene tablas, bloques ```compactlist/banner``` ni resaltado. |
+| `chat.markdown` | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas | `sdk/src/components/ReplyMarkdown.tsx:320` | parcial | M | bloom:chat-markdown-extend | no | code | ReplyBody corta la respuesta como ReplyMarkdown (texto + bloques) y pinta el texto con Markdown de Bloom: tamaño lg en Alia y md en burbujas, en curso con streaming. Los enlaces se abren fuera de la app (Bloom no tiene navegador interno). Faltan tablas y resaltado (MarkdownParser.kt) y citas. |
 | `chat.markdown-streaming` | Markdown que se completa mientras llega el flujo (sin parpadeos de sintaxis abierta) | `sdk/src/components/ReplyMarkdown.tsx:320` | hecho |  | ninguno | no | preview | Markdown(...).streaming() de Bloom; visto con la respuesta de ejemplo de la vista previa palabra a palabra. |
 | `chat.code-blocks` | Bloque de código con chip de lenguaje y botón de copiar | `sdk/src/components/ReplyMarkdown.tsx:320` | parcial | S | bloom:chat-markdown-extend | no | preview | Se ve la etiqueta de lenguaje («ts») en un recuadro; no hay botón de copiar ni resaltado de sintaxis en la web nueva. |
 | `chat.citations` | Marcadores de cita [1] enlazados a fuentes y lista de referencias bajo la respuesta | `sdk/src/lib/citations.ts:106` | falta | M | bloom:chat-markdown-extend | no | code | Sin extractCitationSources ni splitReferences; los [n] salen como texto. Necesita un gancho de Markdown para enlazarlos. |
-| `chat.rich-blocks` | Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores | `sdk/src/components/RichBlocks.tsx:24` | falta | M | bloom:chat-markdown-extend | no | code | El Markdown nativo muestra el fence como código plano; hay que parsear ```compactlist\|banner\|comparison\|timeline``` y dibujarlos con Card/Item. |
-| `chat.message-images` | Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial) | `sdk/src/components/thread/TurnAttachments.tsx:168` | parcial | M | session | no | code | Solo la foto que envía esta sesión (ChatMessage.pictures); chatMessages no lee las partes image_url ni los archivos del historial. |
+| `chat.rich-blocks` | Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores | `sdk/src/components/RichBlocks.tsx:24` | parcial | M | ninguno | no | code | Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad son cinco estrellas de texto porque Rating no es un nodo de Kotlin. No visto en dispositivo. |
+| `chat.message-images` | Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial) | `sdk/src/components/thread/TurnAttachments.tsx:168` | parcial | M | session | no | code | Las partes image_url del historial (y de la conversación compartida) se leen y se dibujan con ImageMessage, y el texto ya no lleva «[image]». Faltan los archivos de Oxy Files (file_id: su URL es privada y la da la sesión de Oxy), stickers y notas de voz. |
 | `chat.message-files` | Archivos adjuntos del mensaje como ficha que abre el archivo (Oxy Files, canal) | `sdk/src/components/thread/TurnAttachments.tsx:168` | falta | M | session | no | code | El modelo de mensaje no tiene partes de archivo; hace falta leerlas del API y una ficha que abra el enlace. |
 | `chat.voice-notes` | Notas de voz y audio recibidos: forma de onda, reproducción y transcripción debajo | `sdk/src/components/thread/TurnAttachments.tsx:168` | falta | M | bloom:chat-audio-playback | no | code | Bloom solo tiene AudioRecorder; no hay reproductor de audio en la std ni nodo de onda. |
 | `chat.poll-card` | Tarjeta de encuesta: pregunta, «Select one», opciones con porcentaje y total de votos | `sdk/src/components/thread/TurnRichMedia.tsx:91` | hecho |  | ninguno | no | preview | Visto en /c/preview-pepe (encuesta con 3 votos). Es de solo lectura: votar es otro ítem. |
@@ -357,8 +357,8 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.canvas-form` | Artefacto de lienzo: formulario que devuelve datos a la conversación | `sdk/src/components/canvas/FormRenderer.tsx:30` | falta | M | ninguno | no | code | Campos con TextField/Select de Bloom; falta además el canal que envía el envío como mensaje. |
 | `chat.canvas-markdown` | Artefacto de lienzo: documento Markdown | `sdk/src/components/canvas/MarkdownRenderer.tsx:7` | falta | S | ninguno | no | code | Bastaría Markdown(...) en una hoja; falta la entrada de artefactos del flujo. |
 | `chat.tool-cards` | Tarjetas de resultado de herramienta: tiempo, mercado, FairCoin y tarea programada | `sdk/src/components/thread/ToolResultCard.tsx:48` | falta | L | bloom:chat-chart-nodes, session | no | code | chatMessages descarta los mensajes de herramienta; la tarjeta se guarda en el resultado y hay que traerla al ChatMessage. |
-| `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | `sdk/src/lib/work-log.ts:252` | falta | L | bloom:chat-disclosure, session | no | code | Nativo: solo la línea «Working…» de la cabecera mientras corre; el trabajo hecho no se ve después ni se puede abrir. |
-| `chat.turn-status-line` | Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento | `sdk/src/components/thread/TurnStatusLine.tsx:13` | parcial | S | session | no | preview | Hay estado en vivo en la cabecera («Thinking…», «Working…», «Typing…», visto) pero no la línea por turno ni sus tiempos; TurnStatusLine del SDK no se usa. |
+| `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | `sdk/src/lib/work-log.ts:252` | parcial | L | bloom:chat-disclosure, session | no | code | Las llamadas de herramienta se guardan del historial y del flujo (nombres, argumentos por trozos, resultados) y Alia muestra «Trabajó N min» y una fila por llamada con su marca (hecho, error, sin terminar). TaskList, WebSearch (favicons) y Collapsible no son nodos de Kotlin y no hay panel de pensamiento: la línea no se abre. |
+| `chat.turn-status-line` | Línea de estado del turno («Worked for 5m 32s», «Reasoning») que abre su panel de pensamiento | `sdk/src/components/thread/TurnStatusLine.tsx:13` | parcial | S | session | no | code | «Worked for 5m 32s» (turnTimings con las marcas del servidor) o «Worked»; sin «Reasoning» ni panel de pensamiento al que abrir. |
 | `chat.thought-panel` | Panel de pensamiento de un turno con pestañas Pasos, Fuentes y Actividad | `sdk/src/components/thought/ThoughtPanel.tsx:275` | falta | XL | bloom:chat-disclosure, session | no | code | En RN es un panel lateral o una hoja; el nativo no tiene la ruta de la hoja ni el almacén de selección. |
 | `chat.approval-cards` | Tarjetas de aprobación de un CLI (Claude Code): qué quiere ejecutar y botones Permitir, Permitir en sesión y Denegar | `sdk/src/components/thread/ApprovalCard.tsx:24` | falta | M | session | no | code | El flujo trae alia.cli_permission_request; el nativo ignora los eventos con nombre salvo herramientas y razonamiento (Stream.bloom). |
 | `chat.approval-bar` | Barra de aprobación sobre el compositor con atajos de teclado y «escribir una respuesta rechaza» | `sdk/src/components/ApprovalBar.tsx:34` | falta | S | session | no | code | Va con las tarjetas de aprobación; los atajos son solo de teclado físico (web). |
@@ -370,20 +370,20 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.diff-viewer` | Visor de cambios del turno: parches con líneas y numeración, árbol de archivos | `sdk/src/components/diff/TurnChangesViewer.tsx:23` | falta | L | session | no | code | En la web usa la librería diffs; PatchLines (RN) es la vía nativa y se puede escribir en .bloom con Text monoespaciado. |
 | `chat.diff-comments` | Comentarios sobre líneas del diff que viajan con el siguiente mensaje | `sdk/src/components/diff/DiffCommentCards.tsx:52` | falta | M | session | no | code | Depende del visor de cambios; los chips aparecen sobre el compositor. |
 | `chat.turn-checkpoints` | Punto de control por turno y deshacer los cambios del agente (revertir) | `sdk/src/runtime/thread/checkpoints.ts:63` | falta | M | session | no | code | ADR 0052 de Gemies; solo conversaciones propias con agente de código. |
-| `chat.question-card` | Tarjeta de preguntas de Alia sobre el compositor: opciones, texto libre y respuestas enviadas como mensaje | `sdk/src/components/QuestionCard.tsx:5` | falta | M | session | no | code | El módulo Questions del SDK ya compila a Kotlin y no se usa; faltan leer la llamada askUserQuestion de los mensajes y mostrar la tarjeta. |
-| `chat.asked-questions` | Preguntas ya contestadas, resumidas en el hilo bajo la respuesta de Alia | `sdk/src/components/AskedQuestions.tsx` | falta | S | session | no | code | AskedQuestionLines existe en el SDK Bloom; el hilo nativo ignora las herramientas. |
+| `chat.question-card` | Tarjeta de preguntas de Alia sobre el compositor: opciones, texto libre y respuestas enviadas como mensaje | `sdk/src/components/QuestionCard.tsx:5` | hecho | M | ninguno | no | code | La última respuesta de Alia con askUserQuestion sin contestar pone la tarjeta sobre el compositor (una pregunta cada vez, opciones únicas o múltiples, «Otra», Anterior/Siguiente/Hecho, descartar) y las respuestas van como el mensaje siguiente (formatAnswers). Construida con nodos simples: Kotlin no tiene Questionnaire ni la ranura question del Composer. No vista en dispositivo. |
+| `chat.asked-questions` | Preguntas ya contestadas, resumidas en el hilo bajo la respuesta de Alia | `sdk/src/components/AskedQuestions.tsx` | hecho | S | ninguno | no | code | Bajo la respuesta de Alia, una línea gris por pregunta, como AskedQuestions. |
 | `chat.plan-preview` | Tarjeta de plan que el agente muestra antes de trabajar (plegable, copiar, descargar .md) | `sdk/src/components/PlanPreviewCard.tsx:24` | falta | S | bloom:chat-disclosure, session | no | code | Solo se muestra; el agente no espera aprobación. |
 | `chat.follow-up-status` | Línea «en cola» o «dirigiendo» sobre el compositor mientras el mensaje espera su turno | `sdk/src/components/thread/FollowUpStatus.tsx:15` | falta | S | ninguno | no | code | El nativo bloquea el envío mientras corre un turno (store.busy); no hay cola ni dirigir un turno en marcha. |
 | `chat.new-conversation-offer` | El agente ofrece empezar una conversación nueva (con su motivo) y la persona acepta o rechaza | `sdk/src/components/thread/NewConversationOffer.tsx:4` | falta | S | session | no | code | Tarjeta con motivo literal del modelo y dos botones. |
 | `chat.send-stream` | Enviar un mensaje y ver la respuesta llegar en streaming (SSE, turnId idempotente) | `sdk/src/runtime/use-conversation-stream.ts:202` | hecho |  | session | no | preview | En vista previa responde una respuesta de ejemplo (visto: «Thinking» y palabras llegando). Contra el servidor real solo con servidor simulado (v7), no con cuenta. |
 | `chat.stream-events` | Eventos del flujo con nombre (alia.agent_start, host_action, snapshot, usage, contexto…) | `sdk/src/runtime/stream-events.ts:56` | parcial | M | session | no | code | El lector solo sigue alia.tool_result, alia.agent_tool y alia.reasoning para «Working/Thinking»; el resto se ignora. |
-| `chat.stop-turn` | Parar la respuesta: botón cuadrado en el compositor | `sdk/src/runtime/chat-turn-control.ts:8` | parcial | S | session | no | preview | El botón aparece y cancela la lectura (visto); es local: no llama a la parada del servidor, que sigue y guarda la respuesta. |
+| `chat.stop-turn` | Parar la respuesta: botón cuadrado en el compositor | `sdk/src/runtime/chat-turn-control.ts:8` | hecho | S | ninguno | no | code | Parar pide al servidor POST /v1/chat/turns/:id/cancel y solo corta el flujo si responde «cancelled» (createChatTurnControl); lo ya escrito se conserva; un segundo toque no repite; si falla, avisa. No probado en dispositivo ni con cuenta real. |
 | `chat.retry-turn` | Reintentar un turno fallido con el mismo id (el servidor lo ejecuta una sola vez) o descartarlo | `sdk/src/runtime/turn-failure.ts:113` | hecho |  | session | no | code | Sin toast: la línea de error con Reintentar y Descartar va en el hilo. Probado con servidor simulado (v7). |
-| `chat.failure-messages` | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… | `sdk/src/runtime/error-utils.ts` | parcial | S | ninguno | no | code | Nueve códigos con frase; faltan función bloqueada (feature_entitlement_required), proveedor sin cuota y referencia de traza. |
-| `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | `sdk/src/runtime/usage-limit-error.ts:33` | falta | M | ninguno | no | code | El nativo dice «te has quedado sin créditos» sin diálogo ni enlace a Facturación; el compositor no se deshabilita con su aviso. |
+| `chat.failure-messages` | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… | `sdk/src/runtime/error-utils.ts` | hecho | S | ninguno | no | code | El fallo de un turno se lee como el del SDK (use-conversation-stream.ts, turn-failure.ts): línea «no pudo responder»/«interrumpido» con «Inténtalo de nuevo» solo si es reintentable, código y referencia debajo, la respuesta a medias se queda, la puerta de función bloqueada devuelve las palabras al compositor y el reintento va con turnId nuevo. Con pruebas y generación de Kotlin; no probado en dispositivo. El diálogo de límite con cuenta atrás y acciones es chat.usage-limit. |
+| `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | `sdk/src/runtime/usage-limit-error.ts:33` | parcial | M | ninguno | no | code | Sin créditos, límite de ritmo (con cuenta atrás), modelo bloqueado y límite del proveedor (con hora y reanudación automática) se dicen bajo el hilo con las frases del diálogo. Falta el diálogo con Mejorar plan/Comprar créditos y la cuenta atrás en vivo. |
 | `chat.credit-warnings` | Aviso de gasto anómalo («hoy gastas el doble») tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | session | no | code | Llega en alia_usage.credit_warning dentro del flujo. |
-| `chat.resume-stream` | Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial | `sdk/src/runtime/resumable-stream.ts:169` | falta | M | ninguno | no | code | SSEParser ya numera los id; si se corta, el nativo da turn_interrupted en lugar de reabrir el flujo. |
-| `chat.regenerate` | Regenerar la última respuesta | `sdk/src/components/thread/ThreadRow.tsx:118` | falta | M | ninguno | no | code | Acción de la última respuesta cuando no hay otro turno; el nativo no la ofrece ni en el menú ni bajo la respuesta. |
+| `chat.resume-stream` | Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial | `sdk/src/runtime/resumable-stream.ts:169` | hecho | M | ninguno | no | code | Si la conexión se corta sin [DONE] se reabre GET /v1/chat/turns/:id/stream desde el último fotograma con espera creciente (0,5 a 8 s con azar, seis intentos), se descarta lo ya aplicado por su número y alia.snapshot sustituye palabras, razonamiento y herramientas. Probado con transcripciones; no con un corte de red real. |
+| `chat.regenerate` | Regenerar la última respuesta | `sdk/src/components/thread/ThreadRow.tsx:118` | hecho | M | ninguno | no | code | Volver a generar en el menú de la última respuesta: corta el hilo a la pregunta que la produjo y la reenvía entera (imágenes y cita) con turno nuevo. No visto en dispositivo. |
 | `chat.edit-message` | Editar una pregunta ya enviada y reenviarla en su lugar | `sdk/src/runtime/use-turn-edit.ts` | falta | M | ninguno | no | code | La edición vive en el borrador del chat (banner «Editando»); el nativo no tiene ni banner ni ruta de reescritura. |
 | `chat.host-tools` | Herramientas del anfitrión (host_action): el modelo mueve la pantalla de la app (abrir ajustes, navegar) | `sdk/src/runtime/host-tools.ts` | falta | M | session | no | code | El nativo no declara herramientas del anfitrión con la petición ni procesa alia.host_action; sin ellas no hay efectos de pantalla. |
 | `chat.turn-model` | El nivel de potencia se envía como model; un turno puede llevar skill o conector elegidos | `sdk/src/runtime/power-levels.ts` | parcial | S | ninguno | no | preview | Lleva model con el nivel (Auto…Ultra, visto el selector); no manda skillNames ni mcpServerId ni las opciones de modo del turno. |
@@ -391,11 +391,11 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.reply-to` | Responder a una burbuja: cita sobre el compositor y replyTo en el turno | `sdk/src/components/thread/useReplyTarget.ts:31` | hecho |  | ninguno | no | preview | Visto: «Replying to Mira» con el extracto y X. La burbuja enviada lleva la cita (ChatMessage.quote). |
 | `chat.reply-jump` | Tocar la cita de una respuesta salta a la burbuja original y la resalta | `sdk/src/hooks/useRowJump.ts` | falta | S | ninguno | no | code | onPressQuote está vacío en ThreadBubble; hace falta scrollTo del VirtualList por id y el resalte (highlighted). |
 | `chat.select-messages` | Seleccionar varias burbujas con casillas, «N seleccionados» y copiar | `sdk/src/components/thread/MessageSelection.tsx:15` | hecho |  | ninguno | no | preview | Visto en la web nueva: «2 selected» con casillas marcadas y botón de copiar. |
-| `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | `sdk/src/components/thread/TurnMenu.tsx:24` | parcial | S | ninguno | no | preview | Hay reacciones rápidas, Responder, Copiar y Seleccionar (visto con clic derecho); faltan leer en voz alta, regenerar, me gusta y no me gusta. |
+| `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | `sdk/src/components/thread/TurnMenu.tsx:24` | parcial | S | ninguno | no | code | Reacciones rápidas, Responder (no en mensajes de conversaciones anteriores del hilo), Copiar, Volver a generar (solo la última respuesta), Me gusta y No me gusta, Seleccionar. Faltan Leer en voz alta (sin audio) y Editar la pregunta (chat.edit-message). Kotlin no tiene los iconos thumbDown/refresh: «No me gusta» va sin icono. |
 | `chat.hover-actions-web` | En la web las acciones salen al pasar el puntero: reaccionar, responder y «más» | `sdk/src/components/thread/ChatBubble.tsx:57` | hecho |  | ninguno | no | preview | Diferencia por plataforma: en móvil la acción es la pulsación larga; en la web hay un «…» al pasar el ratón (visto). La original muestra el emoji y responder sueltos. |
-| `chat.reactions` | Reacciones con emoji: dejar o quitar una, píldoras bajo la burbuja, guardado en la cuenta | `sdk/src/hooks/useMessageReactions.ts:20` | parcial | S | session | no | preview | Seis emojis rápidos, guardado vía API y retroceso si falla; la píldora no alterna al tocarla ni hay selector completo ni revisión del servidor. |
+| `chat.reactions` | Reacciones con emoji: dejar o quitar una, píldoras bajo la burbuja, guardado en la cuenta | `sdk/src/hooks/useMessageReactions.ts:20` | parcial | S | session | no | preview | Seis emojis rápidos, guardado vía API y retroceso si falla, también sobre mensajes de conversaciones anteriores del hilo (su propia conversación); la píldora no alterna al tocarla ni hay selector completo. |
 | `chat.emoji-picker` | Selector de emoji completo (para reaccionar y para el teclado del compositor) | `sdk/src/components/ComposerEmojiPicker.tsx:138` | falta | M | bloom:chat-emoji-picker | no | code | EmojiPicker está en el spec de Bloom pero no en ui/*.kt. |
-| `chat.vote-message` | Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira) | `sdk/src/hooks/useMessageVote.ts:19` | falta | S | ninguno | no | code | ChatPlainActions dice en su comentario que no hay ruta de voto en Api; hay que añadirla (lo usa la API como feedback). |
+| `chat.vote-message` | Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira) | `sdk/src/hooks/useMessageVote.ts:19` | hecho | S | ninguno | no | code | Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, y si el servidor lo rechaza vuelve atrás y avisa. Sin el aviso de agradecimiento (Kotlin no tiene Toast) ni iconos de pulgar. |
 | `chat.read-aloud` | Leer una respuesta en voz alta (TTS) con parar, y bloqueo durante una llamada | `sdk/src/hooks/useReadAloud.ts:39` | falta | M | bloom:chat-audio-playback | no | code | POST de voz y reproducción del clip; el nativo no tiene reproductor de audio (Bloom solo graba). |
 | `chat.sounds` | Sonidos de apoyo (pensando, herramienta, conectar, colgar) del modo de voz | `sdk/src/hooks/useSoundEffects.ts:26` | falta | S | bloom:chat-audio-playback | no | code | Solo suenan dentro de una llamada de voz; no hay sonido al enviar o recibir en el chat original. |
 | `chat.conversation-menu` | Menú «⋯» de la conversación: compartir, dejar de compartir, exportar, vaciar y eliminar | `app/src/features/chat/ui/chat-top-toolbar-actions.tsx:36` | parcial | M | ninguno | no | code | Están compartir, dejar de compartir, exportar, vaciar y eliminar con confirmación; faltan buscar, buscar en la conversación, saltar a turno, panel, terminal, uso y editar gemie. |
@@ -411,7 +411,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.find-in-thread` | Buscar en la conversación abierta: barra con contador, anterior y siguiente, y resaltado | `sdk/src/components/thread/ThreadFindBar.tsx:21` | falta | M | ninguno | no | code | ThreadFind.bloom del SDK (matchingMessages, stepMatch) ya compila a Kotlin y no se usa; falta la barra y el scroll al resultado. |
 | `chat.search-thread` | Buscar en todo el hilo de un gemie (mensajes de conversaciones anteriores) y saltar al resultado | `sdk/src/components/thread/ThreadSearch.tsx:1` | falta | M | session | no | code | El hilo agrupa varias conversaciones; el nativo carga una sola conversación. |
 | `chat.turn-list` | Lista de turnos de la conversación para saltar a uno | `sdk/src/components/thread/ThreadTurns.tsx:21` | falta | S | ninguno | no | code | Aparece desde 6 turnos; threadTurnPreviews del SDK Bloom ya existe. |
-| `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | `sdk/src/runtime/use-thread-history.ts` | parcial | L | session | no | code | Carga la conversación entera de una vez y abre en la última línea (VirtualList); sin cursor ni conversaciones anteriores del hilo. |
+| `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | `sdk/src/runtime/use-thread-history.ts` | parcial | L | session | no | code | El hilo de un gemie lee su historial por páginas (GET …/messages?limit=50&before=) y las pone delante con la separación «Nueva conversación»; la página anterior se pide con una línea al principio porque VirtualList no tiene un evento al llegar arriba (hueco de Bloom). Alia y /c/:id aún no. |
 | `chat.scroll-latest` | Botón «Volver a lo último» cuando se ha subido; el hilo sigue al final al llegar texto | `sdk/src/hooks/useAtBottom.ts:34` | parcial | S | ninguno | no | preview | Abre y sigue la última línea (scrollPosition); si la persona sube, el siguiente trozo la devuelve abajo y no hay botón. |
 | `chat.date-stamps` | Etiquetas de día («Hoy», «Ayer», fecha) y la hora tras una pausa en el hilo de burbujas | `sdk/src/runtime/thread/message-days.ts:59` | hecho |  | ninguno | no | preview | Visto «Yesterday 11:00 AM» en el hilo de burbujas; el de Alia solo etiqueta el día. |
 | `chat.thread-skeleton` | Esqueleto del hilo mientras carga (burbujas y líneas), nunca un spinner | `sdk/src/components/thread/ThreadSkeleton.tsx:10` | hecho |  | ninguno | no | code | Estado loading de ChatBody; no lo vi en el navegador porque la vista previa carga al instante. |
@@ -841,7 +841,7 @@ Estado de la lista: falta 23, parcial 16, hecho 45, n/a 3.
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (53)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (49)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -855,8 +855,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | falta | L | 5 | native:fcm | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | falta | XL | 5 | bloom:platform-websocket | 1. Cliente WebSocket/Socket.IO en la std (extern native + DOM) 2. Conexión por cuenta con autenticación y reconexión con espera creciente 3. Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás 4. Suscripción a temas por pantalla (acquire/release) |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | parcial | S | 4 | ninguno |  |
-| `chat.failure-messages` | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… | parcial | S | 4 | ninguno |  |
-| `chat.stop-turn` | Parar la respuesta: botón cuadrado en el compositor | parcial | S | 4 | session |  |
 | `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | parcial | S | 4 | ninguno |  |
 | `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | stub | S | 4 | bloom:platform-audio-stream |  |
 | `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | falta | S | 4 | native:fcm |  |
@@ -868,9 +866,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.draft-persistence` | Borrador del compositor conservado por cuenta y conversación (texto, adjuntos y opciones del turno) | falta | M | 4 | ninguno |  |
 | `chat.message-images` | Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial) | parcial | M | 4 | session |  |
 | `chat.outbox` | Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse | falta | M | 4 | ninguno |  |
-| `chat.question-card` | Tarjeta de preguntas de Alia sobre el compositor: opciones, texto libre y respuestas enviadas como mensaje | falta | M | 4 | session |  |
-| `chat.resume-stream` | Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial | falta | M | 4 | ninguno |  |
-| `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | falta | M | 4 | ninguno |  |
+| `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | parcial | M | 4 | ninguno |  |
 | `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | stub | M | 4 | bloom:sc-auth-session, session |  |
 | `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | parcial | M | 4 | session |  |
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
@@ -885,7 +881,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | parcial | M | 4 | ninguno |  |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | parcial | L | 4 | ninguno | 1. Estado y valoración en la cabecera 2. Capacidades y tags 3. Interruptor pausar/reanudar del dueño 4. Cuadrícula de secciones a varias columnas |
 | `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | parcial | L | 4 | session | 1. Pedir la conversación por páginas con cursor y pintar la ventana 2. Cargar páginas anteriores al llegar arriba sin mover la lectura 3. Hilo de gemie: unir las conversaciones anteriores con sus costuras |
-| `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | falta | L | 4 | bloom:chat-disclosure, session | 1. Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo) 2. Etiquetas de herramienta y estado (hecho, en curso, error) 3. Fila de resumen «Trabajó 5m» con lista de pasos plegable |
+| `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | parcial | L | 4 | bloom:chat-disclosure, session | 1. Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo) 2. Etiquetas de herramienta y estado (hecho, en curso, error) 3. Fila de resumen «Trabajó 5m» con lista de pasos plegable |
 | `platform.desktop-sidebar` | Barra lateral persistente en escritorio con colapso, historial, gemies, espacios y menús contextuales | parcial | L | 4 | ninguno | 1. Historial y búsqueda de conversaciones en el cajón (otro agente: gemies) 2. Espacios y proyectos en la barra (otro agente) 3. Colapsar a iconos y ancho redimensionable en escritorio |
 | `platform.offline-conversations` | Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla | falta | L | 4 | ninguno | 1. Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore 2. Dibujar la copia antes de la lectura y refrescar encima 3. Cola de lecturas y escrituras que esperan red (networkMode offlineFirst) |
 | `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | falta | L | 4 | bloom:platform-oxy-web-session | 1. Paquete de Oxy para web en .bloom (OxyCore web) con almacenamiento de credenciales 2. Pantalla/flujo de inicio de sesión web y retorno 3. Cierre de sesión y refresco del token en el DOM |
@@ -899,7 +895,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (111)
+### Ola 2: flujos habituales (110)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -963,7 +959,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.message-files` | Archivos adjuntos del mensaje como ficha que abre el archivo (Oxy Files, canal) | falta | M | 3 | session |  |
 | `chat.offline-conversations` | Copia sin conexión de las conversaciones por cuenta, para leer sin red | falta | M | 3 | ninguno |  |
 | `chat.realtime-typing` | Indicadores en vivo de otros: «X está escribiendo», actividad del gemie y reacciones que llegan | falta | M | 3 | session |  |
-| `chat.regenerate` | Regenerar la última respuesta | falta | M | 3 | ninguno |  |
 | `chat.stream-events` | Eventos del flujo con nombre (alia.agent_start, host_action, snapshot, usage, contexto…) | parcial | M | 3 | session |  |
 | `chat.turn-skills-connectors` | Elegir skills y conectores para el turno desde «+» (con logo y número de herramientas) | falta | M | 3 | ninguno |  |
 | `connectors.store` | Tienda de conectores (/connectors): buscar, categorías, lista con logo, insignia y número de herramientas | parcial | M | 3 | ninguno |  |
@@ -1015,7 +1010,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (132)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (130)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1035,7 +1030,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | parcial | S | 2 | ninguno |  |
 | `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | parcial | S | 2 | ninguno |  |
 | `chat.agent-result-card` | Tarjeta de resultado de una ejecución de agente con duración | falta | S | 2 | session |  |
-| `chat.asked-questions` | Preguntas ya contestadas, resumidas en el hilo bajo la respuesta de Alia | falta | S | 2 | session |  |
 | `chat.bubble-arrival-animation` | Entrada animada de cada burbuja que llega (fundido, subida y escala) y turno propio al enviar | falta | S | 2 | ninguno |  |
 | `chat.canvas-code` | Artefacto de lienzo: código con nombre de archivo | falta | S | 2 | ninguno |  |
 | `chat.composer-placeholder-states` | Textos del campo según el estado: grupo, editar, responder a la pregunta del agente, límite de uso | parcial | S | 2 | ninguno |  |
@@ -1052,7 +1046,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.reply-jump` | Tocar la cita de una respuesta salta a la burbuja original y la resalta | falta | S | 2 | ninguno |  |
 | `chat.scroll-latest` | Botón «Volver a lo último» cuando se ha subido; el hilo sigue al final al llegar texto | parcial | S | 2 | ninguno |  |
 | `chat.turn-list` | Lista de turnos de la conversación para saltar a uno | falta | S | 2 | ninguno |  |
-| `chat.vote-message` | Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira) | falta | S | 2 | ninguno |  |
 | `chat.welcome-greeting` | Saludo del chat vacío de un gemie: su retrato y «Hola, Nate, ¿en qué piensas?» | parcial | S | 2 | ninguno |  |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | falta | S | 2 | ninguno |  |
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | falta | S | 2 | session |  |
@@ -1105,7 +1098,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.host-tools` | Herramientas del anfitrión (host_action): el modelo mueve la pantalla de la app (abrir ajustes, navegar) | falta | M | 2 | session |  |
 | `chat.keyboard-shortcuts` | Atajos del chat en web: ⌘F buscar, ↑ en el compositor vacío entra en la pregunta, atajos de aprobación y de la tarjeta de preguntas | falta | M | 2 | bloom:chat-composer-keys |  |
 | `chat.read-aloud` | Leer una respuesta en voz alta (TTS) con parar, y bloqueo durante una llamada | falta | M | 2 | bloom:chat-audio-playback |  |
-| `chat.rich-blocks` | Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores | falta | M | 2 | bloom:chat-markdown-extend |  |
+| `chat.rich-blocks` | Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores | parcial | M | 2 | ninguno |  |
 | `chat.search-thread` | Buscar en todo el hilo de un gemie (mensajes de conversaciones anteriores) y saltar al resultado | falta | M | 2 | session |  |
 | `chat.voice-notes` | Notas de voz y audio recibidos: forma de onda, reproducción y transcripción debajo | falta | M | 2 | bloom:chat-audio-playback |  |
 | `chat.welcome-suggestions-search` | Sugerencias de bienvenida y de búsqueda del compositor desde el servidor, con registro de uso | falta | M | 2 | backend |  |
@@ -1256,7 +1249,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `bloom-pasteboard-image` | Copiar una imagen al portapapeles. Pasteboard.setImage / hasImage (hoy solo texto). | `app/src/features/chat/runtime/save-image.ts` |  |  |
 | `bloom-splash` | Splash.preventAutoHide / hide en Kotlin. Los externs de Android de Splash (según docs/native-gaps-2026-12-04.md no estaban enlazados; comprobar). | `app/app/_layout.tsx` |  |  |
 | `bloom-updates` | Bloom Updates (OTA). Actualización del IR/VM sin pasar por Play (ADR 0004 D4). Es lo mismo que platform-ota. | `app/app.config.ts` |  | hueco 12 |
-| `chat-disclosure` | Sin sección plegable en Kotlin. Nodo Accordion/Disclosure (o DisclosureGroup) en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo | `sdk/src/components/thought/ToolStep.tsx:29` | `chat.work-summary` `chat.thought-panel` `chat.agent-work` `chat.plan-preview` |  |
+| `chat-disclosure` | Sin sección plegable en Kotlin. Nodos Accordion/Disclosure, TaskList y WebSearch en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo (hoy el resumen es una fila por llamada con su marca) | `sdk/src/components/thought/ToolStep.tsx:29` | `chat.work-summary` `chat.thought-panel` `chat.agent-work` `chat.plan-preview` |  |
 | `chat-chart-nodes` | Sin gráficos en Kotlin. Nodos LineChartCard, ChartStatTiles y ProgressBar en el backend Kotlin (están en el spec del lenguaje, no en ui/*.kt) | `sdk/src/components/canvas/ChartRenderer.tsx:11` | `chat.canvas-chart` `chat.canvas-dashboard` `chat.tool-cards` |  |
 | `chat-table-node` | Sin tabla en Kotlin. Nodo Table/DataTable con cabecera y scroll horizontal; y tablas en MarkdownParser.kt | `sdk/src/components/canvas/TableRenderer.tsx:15` | `chat.canvas-table` |  |
 | `chat-carousel` | Sin carrusel paginado en Kotlin. Nodo Carousel con paginación para las diapositivas del lienzo | `sdk/src/components/canvas/DeckRenderer.tsx:14` | `chat.canvas-deck` |  |
@@ -1264,6 +1257,11 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `chat-emoji-picker` | Sin selector de emoji en Kotlin. Nodo EmojiPicker (hoja o menú) en el backend Kotlin | `sdk/src/components/ComposerEmojiPicker.tsx:138` | `chat.emoji-picker` |  |
 | `chat-composer-keys` | El Composer de Bloom no envía con Enter en el DOM. Opción del Composer (submitOnEnter / onKeyPress con modificadores) y manejo de ↑ para editar la última | `sdk/src/components/ConversationInput.tsx:86` | `chat.composer-enter-key` `chat.keyboard-shortcuts` |  |
 | `chat-drop-paste` | El Composer de Bloom no recibe archivos soltados ni pegados. Eventos onDrop/onPaste del Composer en el DOM con la lista de archivos (y el aviso de zona de soltar) | `sdk/src/components/ComposerDropZone.tsx:45` | `chat.drop-zone` `chat.paste-files` |  |
+| `chat-questionnaire` | Sin Questionnaire en Kotlin ni ranura question en el Composer. Nodo Questionnaire (agents) en el backend Kotlin y la ranura question del Composer, para que la tarjeta de preguntas de Alia use el nodo de Bloom y se acople al compositor | `sdk/src/components/QuestionCard.tsx:5` | `chat.question-card` |  |
+| `chat-list-start-reached` | VirtualList no avisa al llegar arriba. Un evento .onStartReached en VirtualList que conserve la posición al anteponer filas, para paginar el historial hacia atrás sin botón | `sdk/src/runtime/use-thread-history.ts:44` | `chat.history-pagination` `agents.thread-by-handle` |  |
+| `chat-icons-rating` | Faltan glifos y Rating en Kotlin. Los glifos thumbDown, thumbUp y refresh en Icons.kt y el nodo Rating (la credibilidad de un bloque y el menú del turno los usan) | `sdk/src/components/thread/ThreadRow.tsx:408` | `chat.turn-menu` `chat.rich-blocks` |  |
+| `chat-toast` | Sin Toast en Kotlin. Nodo Toast en el backend Kotlin, para el «¡Gracias por tu opinión!» del voto y los avisos de un turno | `sdk/src/hooks/useMessageVote.ts:19` | `chat.vote-message` |  |
+| `chat-inapp-browser` | Sin navegador dentro de la app. Abrir un enlace del Markdown en el navegador interno (Custom Tabs, SFSafariViewController) como expo-web-browser; el nodo Markdown solo los abre fuera | `sdk/src/components/ReplyMarkdown.tsx:219` | `chat.markdown` |  |
 | `platform-audio-stream` | Audio PCM en streaming. Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips. | `sdk/src/lib/voice-audio-engine.native.ts` | `platform.voice-call` `platform.voice-button` `platform.voice-audio-engine` `platform.voice-levels-wave` | hueco 15 |
 | `platform-oxy-web-session` | Sesión de Oxy en el DOM. Paquete de oxy para web en .bloom (almacenamiento de credenciales, inicio de sesión del navegador, refresco) que Session pueda usar en lugar de SessionBackend.bloom. | `app/app/_layout.tsx:7` | `platform.sign-in-web` |  |
 | `platform-keyboard-shortcuts` | Atajos de teclado globales. Modificador o nodo para registrar atajos de teclado (⌘/Ctrl+tecla) a nivel de ventana y mostrar un diálogo; solo DOM y escritorio. | `app/src/shell/command-palette.tsx:30` | `platform.command-palette` `platform.keyboard-shortcuts-dialog` |  |

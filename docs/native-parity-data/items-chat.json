@@ -118,13 +118,13 @@
       "blocker": "bloom:chat-markdown-extend",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords",
+        "packages/native/Sources/Chat/ChatRichBlocks.bloom#ReplyBody",
         "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 5,
       "wave": 2,
-      "note": "Markdown de Bloom pinta títulos, listas, código y enlaces (visto). MarkdownParser.kt no tiene tablas, bloques ```compactlist/banner``` ni resaltado."
+      "note": "ReplyBody corta la respuesta como ReplyMarkdown (texto + bloques) y pinta el texto con Markdown de Bloom: tamaño lg en Alia y md en burbujas, en curso con streaming. Los enlaces se abren fuera de la app (Bloom no tiene navegador interno). Faltan tablas y resaltado (MarkdownParser.kt) y citas."
     },
     {
       "id": "chat.markdown-streaming",
@@ -169,15 +169,19 @@
       "id": "chat.rich-blocks",
       "item": "Bloques ricos de una respuesta (lista compacta, banner, comparación, línea de tiempo) con su contención de errores",
       "ref": "packages/sdk/src/components/RichBlocks.tsx#CompactList",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/sdk/src/components/thread/MessageBlockBoundary.tsx"],
       "size": "M",
-      "blocker": "bloom:chat-markdown-extend",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "El Markdown nativo muestra el fence como código plano; hay que parsear ```compactlist|banner|comparison|timeline``` y dibujarlos con Card/Item."
+      "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad son cinco estrellas de texto porque Rating no es un nodo de Kotlin. No visto en dispositivo.",
+      "native": [
+        "packages/native/Sources/ChatKit/RichBlocks.bloom#replyParts",
+        "packages/native/Sources/Chat/ChatRichBlocks.bloom#ReplyPartView"
+      ]
     },
     {
       "id": "chat.message-images",
@@ -193,13 +197,13 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords",
-        "packages/native/Sources/ChatKit/ChatModel.bloom#ChatMessage"
+        "packages/native/Sources/ChatKit/ChatMedia.bloom#imageParts",
+        "packages/native/Sources/ChatKit/ChatModel.bloom#readMessage"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Solo la foto que envía esta sesión (ChatMessage.pictures); chatMessages no lee las partes image_url ni los archivos del historial."
+      "note": "Las partes image_url del historial (y de la conversación compartida) se leen y se dibujan con ImageMessage, y el texto ya no lleva «[image]». Faltan los archivos de Oxy Files (file_id: su URL es privada y la da la sesión de Oxy), stickers y notas de voz."
     },
     {
       "id": "chat.message-files",
@@ -461,7 +465,7 @@
       "id": "chat.work-summary",
       "item": "Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas",
       "ref": "packages/sdk/src/lib/work-log.ts#webSearchLog",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/lib/tool-registry.ts",
         "packages/sdk/src/lib/task-labels.ts",
@@ -476,11 +480,15 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Nativo: solo la línea «Working…» de la cabecera mientras corre; el trabajo hecho no se ve después ni se puede abrir.",
+      "note": "Las llamadas de herramienta se guardan del historial y del flujo (nombres, argumentos por trozos, resultados) y Alia muestra «Trabajó N min» y una fila por llamada con su marca (hecho, error, sin terminar). TaskList, WebSearch (favicons) y Collapsible no son nodos de Kotlin y no hay panel de pensamiento: la línea no se abre.",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
         "Fila de resumen «Trabajó 5m» con lista de pasos plegable"
+      ],
+      "native": [
+        "packages/native/Sources/ChatKit/ChatWork.bloom#readTools",
+        "packages/native/Sources/Chat/ChatWork.bloom#ChatWorkSummary"
       ]
     },
     {
@@ -496,13 +504,13 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#chatHeaderStatus",
-        "packages/sdk/bloom/Sources/GemieThread/ThreadStatus.bloom#TurnStatusLine"
+        "packages/native/Sources/Chat/ChatWork.bloom#workLine",
+        "packages/native/Sources/ChatKit/ChatWork.bloom#turnElapsed"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Hay estado en vivo en la cabecera («Thinking…», «Working…», «Typing…», visto) pero no la línea por turno ni sus tiempos; TurnStatusLine del SDK no se usa."
+      "note": "«Worked for 5m 32s» (turnTimings con las marcas del servidor) o «Worked»; sin «Reasoning» ni panel de pensamiento al que abrir."
     },
     {
       "id": "chat.thought-panel",
@@ -706,7 +714,7 @@
       "id": "chat.question-card",
       "item": "Tarjeta de preguntas de Alia sobre el compositor: opciones, texto libre y respuestas enviadas como mensaje",
       "ref": "packages/sdk/src/components/QuestionCard.tsx#QuestionCard",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/lib/questions.ts",
         "packages/sdk/src/hooks/usePendingQuestions.ts",
@@ -714,18 +722,22 @@
         "packages/sdk/bloom/Sources/Questions/Questionnaire.bloom"
       ],
       "size": "M",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El módulo Questions del SDK ya compila a Kotlin y no se usa; faltan leer la llamada askUserQuestion de los mensajes y mostrar la tarjeta."
+      "note": "La última respuesta de Alia con askUserQuestion sin contestar pone la tarjeta sobre el compositor (una pregunta cada vez, opciones únicas o múltiples, «Otra», Anterior/Siguiente/Hecho, descartar) y las respuestas van como el mensaje siguiente (formatAnswers). Construida con nodos simples: Kotlin no tiene Questionnaire ni la ranura question del Composer. No vista en dispositivo.",
+      "native": [
+        "packages/native/Sources/Chat/ChatQuestions.bloom#ChatQuestionCard",
+        "packages/native/Sources/ChatKit/ChatWork.bloom#pendingQuestions"
+      ]
     },
     {
       "id": "chat.asked-questions",
       "item": "Preguntas ya contestadas, resumidas en el hilo bajo la respuesta de Alia",
       "ref": "packages/sdk/src/components/AskedQuestions.tsx",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/components/AskedQuestions.web.tsx",
         "packages/sdk/src/components/AskedQuestions.native.ts",
@@ -733,12 +745,13 @@
         "packages/sdk/bloom/Sources/Questions/AskedQuestions.bloom"
       ],
       "size": "S",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 2,
-      "note": "AskedQuestionLines existe en el SDK Bloom; el hilo nativo ignora las herramientas."
+      "note": "Bajo la respuesta de Alia, una línea gris por pregunta, como AskedQuestions.",
+      "native": ["packages/native/Sources/Chat/ChatQuestions.bloom#ChatAskedLines"]
     },
     {
       "id": "chat.plan-preview",
@@ -830,18 +843,18 @@
       "id": "chat.stop-turn",
       "item": "Parar la respuesta: botón cuadrado en el compositor",
       "ref": "packages/sdk/src/runtime/chat-turn-control.ts#createChatTurnControl",
-      "status": "partial",
+      "status": "done",
       "size": "S",
-      "blocker": "session",
+      "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#send",
-        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"
+        "packages/native/Sources/Chat/ChatSending.bloom#stopTurn",
+        "packages/native/Sources/Api/Client.bloom#cancelTurn"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El botón aparece y cancela la lectura (visto); es local: no llama a la parada del servidor, que sigue y guarda la respuesta."
+      "note": "Parar pide al servidor POST /v1/chat/turns/:id/cancel y solo corta el flujo si responde «cancelled» (createChatTurnControl); lo ya escrito se conserva; un segundo toque no repite; si falla, avisa. No probado en dispositivo ni con cuenta real."
     },
     {
       "id": "chat.retry-turn",
@@ -866,32 +879,37 @@
       "id": "chat.failure-messages",
       "item": "Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido…",
       "ref": "packages/sdk/src/runtime/error-utils.ts",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/sdk/src/lib/speech-messages.ts"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "native": [
+        "packages/native/Sources/Api/Failure.bloom#failureInfo",
         "packages/native/Sources/Chat/ChatText.bloom#failureWords",
-        "packages/native/Sources/Api/Turn.bloom#failureCode"
+        "packages/native/Sources/Chat/ChatSending.bloom#settleFailure"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Nueve códigos con frase; faltan función bloqueada (feature_entitlement_required), proveedor sin cuota y referencia de traza."
+      "note": "El fallo de un turno se lee como el del SDK (use-conversation-stream.ts, turn-failure.ts): línea «no pudo responder»/«interrumpido» con «Inténtalo de nuevo» solo si es reintentable, código y referencia debajo, la respuesta a medias se queda, la puerta de función bloqueada devuelve las palabras al compositor y el reintento va con turnId nuevo. Con pruebas y generación de Kotlin; no probado en dispositivo. El diálogo de límite con cuenta atrás y acciones es chat.usage-limit."
     },
     {
       "id": "chat.usage-limit",
       "item": "Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática",
       "ref": "packages/sdk/src/runtime/usage-limit-error.ts#UsageLimitError",
-      "status": "missing",
+      "status": "partial",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El nativo dice «te has quedado sin créditos» sin diálogo ni enlace a Facturación; el compositor no se deshabilita con su aviso."
+      "note": "Sin créditos, límite de ritmo (con cuenta atrás), modelo bloqueado y límite del proveedor (con hora y reanudación automática) se dicen bajo el hilo con las frases del diálogo. Falta el diálogo con Mejorar plan/Comprar créditos y la cuenta atrás en vivo.",
+      "native": [
+        "packages/native/Sources/Chat/ChatText.bloom#failureWords",
+        "packages/native/Sources/Api/Failure.bloom#failureKind"
+      ]
     },
     {
       "id": "chat.credit-warnings",
@@ -910,20 +928,24 @@
       "id": "chat.resume-stream",
       "item": "Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial",
       "ref": "packages/sdk/src/runtime/resumable-stream.ts#createResumableFrameSource",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "SSEParser ya numera los id; si se corta, el nativo da turn_interrupted en lugar de reabrir el flujo."
+      "note": "Si la conexión se corta sin [DONE] se reabre GET /v1/chat/turns/:id/stream desde el último fotograma con espera creciente (0,5 a 8 s con azar, seis intentos), se descarta lo ya aplicado por su número y alia.snapshot sustituye palabras, razonamiento y herramientas. Probado con transcripciones; no con un corte de red real.",
+      "native": [
+        "packages/native/Sources/Api/Turn.bloom#streamTurn",
+        "packages/native/Sources/Api/Stream.bloom#applySnapshot"
+      ]
     },
     {
       "id": "chat.regenerate",
       "item": "Regenerar la última respuesta",
       "ref": "packages/sdk/src/components/thread/ThreadRow.tsx#ThreadRow",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/sdk/src/runtime/use-conversation-thread.ts"],
       "size": "M",
       "blocker": "none",
@@ -931,7 +953,11 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Acción de la última respuesta cuando no hay otro turno; el nativo no la ofrece ni en el menú ni bajo la respuesta."
+      "note": "Volver a generar en el menú de la última respuesta: corta el hilo a la pregunta que la produjo y la reenvía entera (imágenes y cita) con turno nuevo. No visto en dispositivo.",
+      "native": [
+        "packages/native/Sources/Chat/ChatSending.bloom#regenerateTurn",
+        "packages/native/Sources/ChatKit/ChatStore.bloom#cutBackToPrompt"
+      ]
     },
     {
       "id": "chat.edit-message",
@@ -1068,13 +1094,13 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn"
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatTurnMenu",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatFeedbackRows"
       ],
-      "verified": "preview",
+      "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Hay reacciones rápidas, Responder, Copiar y Seleccionar (visto con clic derecho); faltan leer en voz alta, regenerar, me gusta y no me gusta."
+      "note": "Reacciones rápidas, Responder (no en mensajes de conversaciones anteriores del hilo), Copiar, Volver a generar (solo la última respuesta), Me gusta y No me gusta, Seleccionar. Faltan Leer en voz alta (sin audio) y Editar la pregunta (chat.edit-message). Kotlin no tiene los iconos thumbDown/refresh: «No me gusta» va sin icono."
     },
     {
       "id": "chat.hover-actions-web",
@@ -1107,7 +1133,7 @@
       "verified": "preview",
       "impact": 3,
       "wave": 2,
-      "note": "Seis emojis rápidos, guardado vía API y retroceso si falla; la píldora no alterna al tocarla ni hay selector completo ni revisión del servidor."
+      "note": "Seis emojis rápidos, guardado vía API y retroceso si falla, también sobre mensajes de conversaciones anteriores del hilo (su propia conversación); la píldora no alterna al tocarla ni hay selector completo."
     },
     {
       "id": "chat.emoji-picker",
@@ -1132,14 +1158,18 @@
       "id": "chat.vote-message",
       "item": "Me gusta y no me gusta sobre una respuesta (pulsar de nuevo lo retira)",
       "ref": "packages/sdk/src/hooks/useMessageVote.ts#useMessageVote",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "ChatPlainActions dice en su comentario que no hay ruta de voto en Api; hay que añadirla (lo usa la API como feedback)."
+      "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, y si el servidor lo rechaza vuelve atrás y avisa. Sin el aviso de agradecimiento (Kotlin no tiene Toast) ni iconos de pulgar.",
+      "native": [
+        "packages/native/Sources/Chat/ChatSending.bloom#voteOn",
+        "packages/native/Sources/Api/Client.bloom#voteOnMessage"
+      ]
     },
     {
       "id": "chat.read-aloud",
@@ -1394,13 +1424,13 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#load",
-        "packages/native/Sources/Alia/AliaScreen.bloom#loadAlia"
+        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChatScreen",
+        "packages/native/Sources/Chat/ChatThread.bloom#ChatEarlier"
       ],
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Carga la conversación entera de una vez y abre en la última línea (VirtualList); sin cursor ni conversaciones anteriores del hilo.",
+      "note": "El hilo de un gemie lee su historial por páginas (GET …/messages?limit=50&before=) y las pone delante con la separación «Nueva conversación»; la página anterior se pide con una línea al principio porque VirtualList no tiene un evento al llegar arriba (hueco de Bloom). Alia y /c/:id aún no.",
       "slices": [
         "Pedir la conversación por páginas con cursor y pintar la ventana",
         "Cargar páginas anteriores al llegar arriba sin mover la lectura",
@@ -2520,7 +2550,7 @@
     {
       "id": "chat-disclosure",
       "title": "Sin sección plegable en Kotlin",
-      "needs": "Nodo Accordion/Disclosure (o DisclosureGroup) en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo",
+      "needs": "Nodos Accordion/Disclosure, TaskList y WebSearch en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo (hoy el resumen es una fila por llamada con su marca)",
       "origin": "packages/sdk/src/components/thought/ToolStep.tsx#ToolStep",
       "items": ["chat.work-summary", "chat.thought-panel", "chat.agent-work", "chat.plan-preview"],
       "existing": ""
@@ -2604,6 +2634,46 @@
       "origin": "packages/app/src/features/chat/ui/workspace/agent-terminal.tsx",
       "items": ["chat.workspace-panel"],
       "existing": "hueco 14"
+    },
+    {
+      "id": "chat-questionnaire",
+      "title": "Sin Questionnaire en Kotlin ni ranura question en el Composer",
+      "needs": "Nodo Questionnaire (agents) en el backend Kotlin y la ranura question del Composer, para que la tarjeta de preguntas de Alia use el nodo de Bloom y se acople al compositor",
+      "origin": "packages/sdk/src/components/QuestionCard.tsx#QuestionCard",
+      "items": ["chat.question-card"],
+      "existing": ""
+    },
+    {
+      "id": "chat-list-start-reached",
+      "title": "VirtualList no avisa al llegar arriba",
+      "needs": "Un evento .onStartReached en VirtualList que conserve la posición al anteponer filas, para paginar el historial hacia atrás sin botón",
+      "origin": "packages/sdk/src/runtime/use-thread-history.ts#useThreadHistory",
+      "items": ["chat.history-pagination", "agents.thread-by-handle"],
+      "existing": ""
+    },
+    {
+      "id": "chat-icons-rating",
+      "title": "Faltan glifos y Rating en Kotlin",
+      "needs": "Los glifos thumbDown, thumbUp y refresh en Icons.kt y el nodo Rating (la credibilidad de un bloque y el menú del turno los usan)",
+      "origin": "packages/sdk/src/components/thread/ThreadRow.tsx#ReplyTurn",
+      "items": ["chat.turn-menu", "chat.rich-blocks"],
+      "existing": ""
+    },
+    {
+      "id": "chat-toast",
+      "title": "Sin Toast en Kotlin",
+      "needs": "Nodo Toast en el backend Kotlin, para el «¡Gracias por tu opinión!» del voto y los avisos de un turno",
+      "origin": "packages/sdk/src/hooks/useMessageVote.ts#useMessageVote",
+      "items": ["chat.vote-message"],
+      "existing": ""
+    },
+    {
+      "id": "chat-inapp-browser",
+      "title": "Sin navegador dentro de la app",
+      "needs": "Abrir un enlace del Markdown en el navegador interno (Custom Tabs, SFSafariViewController) como expo-web-browser; el nodo Markdown solo los abre fuera",
+      "origin": "packages/sdk/src/components/ReplyMarkdown.tsx#openSource",
+      "items": ["chat.markdown"],
+      "existing": ""
     }
   ],
   "ignorePrefixes": [
