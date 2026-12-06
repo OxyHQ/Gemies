@@ -606,5 +606,8 @@
   "chat.feedbackFailed": "No se ha podido guardar tu opinión.",
   "chat.like": "Me gusta",
   "chat.dislike": "No me gusta",
-  "chat.regenerate": "Volver a generar"
+  "chat.regenerate": "Volver a generar",
+  "shell.menu.newConversation": "Nueva conversación",
+  "shell.menu.responding": "Alia está respondiendo",
+  "shell.menu.unreadCount": "%{count} sin leer"
 }

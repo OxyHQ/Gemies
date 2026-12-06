@@ -132,6 +132,20 @@ public struct AuthedAPI {
     try await decode("conversations", ["limit": "\(limit)"], ApiConversationPage.self)
   }
 
+  /// The page after `cursor` (`ApiConversationPage.nextCursor`): the person's conversations, newest first.
+  public func conversations(limit: Int, after cursor: String) async throws -> ApiConversationPage {
+    try await decode(
+      "conversations",
+      ["limit": "\(limit)", "cursor": cursor],
+      ApiConversationPage.self,
+    )
+  }
+
+  /// The person's folders and projects, pins and favourites (`GET /conversations/collections`).
+  public func collections() async throws -> ApiCollections {
+    try await decode("conversations/collections", [:], ApiCollections.self)
+  }
+
   public func conversation(_ id: String) async throws -> ApiConversation {
     try await decode("conversations/\(id)", [:], ApiConversation.self)
   }

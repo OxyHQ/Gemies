@@ -1,0 +1,132 @@
+// The drawer's chat history: which of the person's conversations the sidebar lists as chats, in which order, and the time chip at
+// the end of each row. It is a port of the original's pure parts, kept pure so a test holds it:
+//   - `sidebar.tsx` (`useSidebarProps`): the list drops the conversations between two gemies (`kind: gemies`) and sorts by `updatedAt`;
+//   - `sidebar-conversations.ts` / `ConversationDestination.bloom` (`indexSidebarConversations`): a group stays with the gemies and a
+//     space's room with its space, so neither is a chat;
+//   - `sidebar-history.ts` / `SidebarChatIndex.bloom` (`flatConversations`, `indexSidebarChats`'s `flat`): the chats filed nowhere (not in a
+//     project, not in a folder, not a gemie's thread), pinned first, then favourites, then the rest by recency;
+//   - `sidebar.tsx` (`chatSection`, `row`, `shortTime`): the title search, the title, the time chip, the pin and the unread count.
+// The projects, folders and spaces themselves are not drawn by the native app yet, so only the rule that keeps their chats out of the
+// flat list is here.
+
+import Api
+
+/// A row of the drawer's "Chats" section.
+public struct ChatHistoryRow: Equatable, Identifiable {
+  public let id: String
+  /// What the conversation is called; empty while it has no title (the screen says "New conversation").
+  public let title: String
+  /// "now", "34m", "2h", "1d", "3w" (`shortTime`).
+  public let time: String
+  public let pinned: Bool
+  /// Messages the person has not read (`unreadCount`); none is 0.
+  public let unread: Int
+}
+
+/// When the conversation last changed, in milliseconds; a conversation without a readable date sorts last.
+func historyRecency(_ conversation: ApiConversationSummary) -> Double {
+  guard let iso = conversation.updatedAt, let date = Date.parse(iso8601: iso) else {
+    return -1.0e18
+  }
+  return date.millisecondsSince1970
+}
+
+/// The positions of `items` newest first; equal times keep the order they came in (`indexSidebarConversations`' `newest`).
+func newestFirst(_ positions: [Int], _ times: [Double]) -> [Int] {
+  positions.sorted { a, b in times[a] == times[b] ? a < b : times[a] > times[b] }
+}
+
+/// Whether a conversation is the group chat of several gemies (`conversationDestination`: members named).
+func isGroupChat(_ conversation: ApiConversationSummary) -> Bool {
+  (conversation.memberAgentIds ?? []).count > 0
+}
+
+/// The conversations the drawer lists as chats, in its order: the chats of Alia's own that are not in a project or a folder, those the
+/// person pinned first, then their favourites, then the rest, each by recency. `collections` is how the person files them (none until read:
+/// no pins, favourites, projects or folders).
+public func historyConversations(
+  _ conversations: [ApiConversationSummary],
+  _ collections: ApiCollections?,
+) -> [ApiConversationSummary] {
+  var times: [Double] = []
+  var kept: [ApiConversationSummary] = []
+  for conversation in conversations {
+    if conversation.kind == "gemies" { continue }
+    kept.append(conversation)
+    times.append(historyRecency(conversation))
+  }
+  let pinned: Set<String> = Set(collections?.pinned ?? [])
+  let favorites: Set<String> = Set(collections?.favorites ?? [])
+  var filed: Set<String> = []
+  for collection in collections?.collections ?? [] {
+    for id in collection.conversationIds { filed.insert(id) }
+  }
+  var pins: [Int] = []
+  var favs: [Int] = []
+  var rest: [Int] = []
+  var index = 0
+  for conversation in kept {
+    let ownChat = (conversation.agentId ?? "").isEmpty &&
+      (conversation.spaceId ?? "").isEmpty &&
+      !isGroupChat(conversation)
+    if ownChat && !filed.contains(conversation.id) {
+      if pinned.contains(conversation.id) {
+        pins.append(index)
+      } else if favorites.contains(conversation.id) {
+        favs.append(index)
+      } else {
+        rest.append(index)
+      }
+    }
+    index += 1
+  }
+  var out: [ApiConversationSummary] = []
+  for position in newestFirst(pins, times) + newestFirst(favs, times) + newestFirst(rest, times) {
+    out.append(kept[position])
+  }
+  return out
+}
+
+/// The time chip of a row: `now`, `34m`, `2h`, `1d`, `3w`, and past a year `Nd ago` (`shortTime`, then `formatRelativeTime`). Empty when the
+/// conversation has no readable date.
+public func historyTime(_ updatedAt: String?, now: Date) -> String {
+  guard let iso = updatedAt, let date = Date.parse(iso8601: iso) else { return "" }
+  let seconds = now.timeIntervalSince(date)
+  let minutes = seconds < 0.0 ? 0 : Int(seconds / 60.0)
+  if minutes < 1 { return "now" }
+  if minutes < 60 { return "\(minutes)m" }
+  let hours = minutes / 60
+  if hours < 24 { return "\(hours)h" }
+  let days = hours / 24
+  if days < 7 { return "\(days)d" }
+  let weeks = days / 7
+  if weeks < 52 { return "\(weeks)w" }
+  return "\(days)d ago"
+}
+
+/// The drawer's chat rows for what the person typed in its search (the title holds it, ignoring case; all when nothing was typed).
+public func historyRows(
+  _ conversations: [ApiConversationSummary],
+  _ collections: ApiCollections?,
+  query: String,
+  now: Date,
+) -> [ChatHistoryRow] {
+  let needle = query.trimmed().lowercased()
+  let pinned: Set<String> = Set(collections?.pinned ?? [])
+  var out: [ChatHistoryRow] = []
+  for conversation in historyConversations(conversations, collections) {
+    let title = conversation.title ?? ""
+    if !needle.isEmpty && !title.lowercased().contains(needle) { continue }
+    out
+    .append(
+      ChatHistoryRow(
+        id: conversation.id,
+        title: title,
+        time: historyTime(conversation.updatedAt, now: now),
+        pinned: pinned.contains(conversation.id),
+        unread: conversation.unreadCount ?? 0,
+      ),
+    )
+  }
+  return out
+}

@@ -550,3 +550,198 @@ test("what was attached for the previous account's next message is dropped") {
   draft.clear()
   #expect(draft.attachments.count == 0)
 }
+
+// The drawer's chat history (ChatHistory.bloom, ChatHistoryStore.bloom).
+
+func summary(
+  _ id: String,
+  _ title: String,
+  _ updatedAt: String,
+  agent: String? = none,
+  unread: Int? = none,
+  kind: String? = none,
+  members: [String]? = none,
+  space: String? = none,
+) -> ApiConversationSummary {
+  ApiConversationSummary(
+    id: id,
+    title: title,
+    lastMessage: none,
+    agentId: agent,
+    unreadCount: unread,
+    kind: kind,
+    memberAgentIds: members,
+    spaceId: space,
+    updatedAt: updatedAt,
+  )
+}
+
+func filing(
+  pinned: [String] = [],
+  favorites: [String] = [],
+  filed: [String] = [],
+) -> ApiCollections {
+  ApiCollections(
+    collections: filed.isEmpty ? [] : [
+      ApiCollection(id: "p1", kind: "project", name: "Trip", conversationIds: filed),
+    ],
+    pinned: pinned,
+    favorites: favorites,
+  )
+}
+
+func ids(_ list: [ApiConversationSummary]) -> [String] {
+  var out: [String] = []
+  for item in list { out.append(item.id) }
+  return out
+}
+
+test("the chats are listed by recency, the newest first, whatever order the page came in") {
+  let list = [
+    summary("old", "Old", "2026-12-01T10:00:00Z"),
+    summary("new", "New", "2026-12-05T10:00:00Z"),
+    summary("mid", "Mid", "2026-12-03T10:00:00Z"),
+  ]
+  #expect(ids(historyConversations(list, none)) == ["new", "mid", "old"])
+}
+
+test("pinned chats come first, then favourites, then the rest, each by recency") {
+  let list = [
+    summary("a", "A", "2026-12-05T10:00:00Z"),
+    summary("b", "B", "2026-12-04T10:00:00Z"),
+    summary("c", "C", "2026-12-03T10:00:00Z"),
+    summary("d", "D", "2026-12-02T10:00:00Z"),
+    summary("e", "E", "2026-12-01T10:00:00Z"),
+  ]
+  let order = ids(historyConversations(list, filing(pinned: ["e", "c"], favorites: ["d"])))
+  #expect(order == ["c", "e", "d", "a", "b"])
+}
+
+test("a gemie's thread, a group, a space's room and a chat between gemies are not chats") {
+  let list = [
+    summary("chat", "Chat", "2026-12-05T10:00:00Z"),
+    summary("thread", "Thread", "2026-12-05T09:00:00Z", agent: "g1"),
+    summary("group", "Group", "2026-12-05T08:00:00Z", members: ["g1", "g2"]),
+    summary("room", "Room", "2026-12-05T07:00:00Z", space: "s1"),
+    summary("between", "Between", "2026-12-05T06:00:00Z", kind: "gemies"),
+    summary("blank", "Blank", "2026-12-05T05:00:00Z", agent: ""),
+  ]
+  #expect(ids(historyConversations(list, none)) == ["chat", "blank"])
+}
+
+test("a chat filed in a project or a folder is listed there, not in the flat history, even when pinned") {
+  let list = [
+    summary("free", "Free", "2026-12-05T10:00:00Z"),
+    summary("filed", "Filed", "2026-12-06T10:00:00Z"),
+  ]
+  let order = ids(historyConversations(list, filing(pinned: ["filed"], filed: ["filed"])))
+  #expect(order == ["free"])
+}
+
+test("equal times keep the order the page came in and an unreadable date goes last") {
+  let list = [
+    summary("x", "X", "bad-date"),
+    summary("a", "A", "2026-12-05T10:00:00Z"),
+    summary("b", "B", "2026-12-05T10:00:00Z"),
+  ]
+  #expect(ids(historyConversations(list, none)) == ["a", "b", "x"])
+}
+
+test("the time chip is now, minutes, hours, days, weeks and past a year the days ago") {
+  let now = Date.parse(iso8601: "2026-12-06T12:00:00Z") ?? Date.now
+  #expect(historyTime("2026-12-06T11:59:40Z", now: now) == "now")
+  #expect(historyTime("2026-12-06T11:26:00Z", now: now) == "34m")
+  #expect(historyTime("2026-12-06T10:00:00Z", now: now) == "2h")
+  #expect(historyTime("2026-12-05T11:00:00Z", now: now) == "1d")
+  #expect(historyTime("2026-11-15T12:00:00Z", now: now) == "3w")
+  #expect(historyTime("2025-12-01T12:00:00Z", now: now) == "370d ago")
+  #expect(historyTime(none, now: now) == "")
+  #expect(historyTime("not a date", now: now) == "")
+}
+
+test("a row carries its title, time, pin and unread count, and the search keeps the titles that hold what was typed") {
+  let now = Date.parse(iso8601: "2026-12-06T12:00:00Z") ?? Date.now
+  let list = [
+    summary("a", "Travel plans", "2026-12-06T10:00:00Z", unread: 3),
+    summary("b", "Recipe ideas", "2026-12-05T10:00:00Z"),
+  ]
+  let all = historyRows(list, filing(pinned: ["b"]), query: "", now: now)
+  #expect(all.count == 2)
+  #expect(all[0].id == "b")
+  #expect(all[0].pinned == true)
+  #expect(all[0].time == "1d")
+  #expect(all[0].unread == 0)
+  #expect(all[1].unread == 3)
+  #expect(all[1].time == "2h")
+  let found = historyRows(list, filing(), query: "  TRAVEL ", now: now)
+  #expect(found.count == 1)
+  #expect(found[0].title == "Travel plans")
+  #expect(historyRows(list, filing(), query: "zzz", now: now).count == 0)
+}
+
+func page(
+  _ rows: [ApiConversationSummary],
+  more: Bool,
+  cursor: String? = none,
+) -> ApiConversationPage {
+  ApiConversationPage(conversations: rows, nextCursor: cursor, hasMore: more)
+}
+
+test("the history store holds the first page, asks for the next while there is one and never lists a conversation twice") {
+  let store = ChatHistoryStore()
+  #expect(store.state == HistoryState.idle)
+  store
+  .load(
+    page([summary("a", "A", "2026-12-05T10:00:00Z")], more: true, cursor: "2026-12-05T10:00:00Z"),
+    collections: filing(pinned: ["a"]),
+  )
+  #expect(store.state == HistoryState.ready)
+  #expect(store.hasMore == true)
+  #expect(store.collections?.pinned.count == 1)
+  store
+  .append(
+    page(
+      [summary("a", "A", "2026-12-05T10:00:00Z"), summary("b", "B", "2026-12-04T10:00:00Z")],
+      more: false,
+    ),
+  )
+  #expect(store.conversations.count == 2)
+  #expect(store.hasMore == false)
+  store.clear()
+  #expect(store.conversations.count == 0)
+  #expect(store.collections == none)
+  #expect(store.state == HistoryState.idle)
+}
+
+test("a thread says which conversation has its reply on its way, and stops when it ends or is left") {
+  let store = ChatStore()
+  store.setConversation("busy-1")
+  store.begin(text: "hi", messageId: "m1", turnId: "t1")
+  #expect(ChatActivity.shared.isStreaming("busy-1") == true)
+  store.finish(messageId: "m2", text: "hello")
+  #expect(ChatActivity.shared.isStreaming("busy-1") == false)
+  store.begin(text: "again", messageId: "m3", turnId: "t2")
+  #expect(ChatActivity.shared.isStreaming("busy-1") == true)
+  store.setConversation("other")
+  #expect(ChatActivity.shared.isStreaming("busy-1") == false)
+  store.fail("network")
+  #expect(ChatActivity.shared.isStreaming("other") == false)
+}
+
+test("the first turn of a new chat is marked once its conversation is started") {
+  let store = ChatStore()
+  store.begin(text: "hi", messageId: "m1", turnId: "t1")
+  store.setConversation("fresh-1")
+  #expect(ChatActivity.shared.isStreaming("fresh-1") == true)
+  store.dismiss()
+  #expect(ChatActivity.shared.isStreaming("fresh-1") == false)
+}
+
+test("a new thread starts empty, without a conversation") {
+  let store = ChatStore()
+  store.setConversation("old")
+  store.load([ChatMessage(id: "1", role: "user", text: "hi")])
+  store.startNew()
+  #expect(store.conversationId == none)
+  #expect(store.messages.count == 0)
+}

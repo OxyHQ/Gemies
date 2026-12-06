@@ -23,4 +23,5 @@ func resetAccountSession() {
   SkillsStore.shared.clearAccount()
   BillingStore.shared.clearAccount()
   ActivityStore.shared.clear()
+  ChatHistoryStore.shared.clear()
 }

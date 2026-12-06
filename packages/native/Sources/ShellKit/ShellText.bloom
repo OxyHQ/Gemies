@@ -43,6 +43,9 @@ public struct ShellText {
   public let pinGemie: String
   public let unpinGemie: String
   public let rowOptions: String
+  public let newConversation: String
+  public let responding: String
+  public let unreadCount: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -91,5 +94,8 @@ public func shellText(_ locale: String) -> ShellText {
     pinGemie: String(localized: "shell.menu.pinGemie", locale: locale),
     unpinGemie: String(localized: "shell.menu.unpinGemie", locale: locale),
     rowOptions: String(localized: "shell.menu.rowOptions", locale: locale),
+    newConversation: String(localized: "shell.menu.newConversation", locale: locale),
+    responding: String(localized: "shell.menu.responding", locale: locale),
+    unreadCount: String(localized: "shell.menu.unreadCount", locale: locale),
   )
 }

@@ -71,7 +71,20 @@ public final class ChatStore {
     partialId != none
   }
 
-  public func setConversation(_ id: String?) { conversationId = id }
+  public func setConversation(_ id: String?) {
+    if let left = conversationId, left != id { ChatActivity.shared.set(left, false) }
+    conversationId = id
+    announce()
+  }
+
+  /// A new thread, empty: the conversation starts with the first turn sent in it.
+  public func startNew() {
+    setConversation(none)
+    load([])
+  }
+
+  /// Tells the app which conversation has its reply on its way (the drawer's row says it).
+  func announce() { if let id = conversationId { ChatActivity.shared.set(id, busy) } }
 
   /// Leaves `emoji` on a message, or takes it back if it was there (`ChatBubble.tsx`: a pick of the picker, a pill pressed): whether it is on the message now.
   public func toggleReaction(_ messageId: String, _ emoji: String) -> Bool {
@@ -188,6 +201,7 @@ public final class ChatStore {
       replyId = newUUID()
     }
     turn = .sending
+    announce()
     failureInfo = none
     stopping = false
     pending = ""
@@ -206,6 +220,7 @@ public final class ChatStore {
     failureInfo = none
     stopping = false
     turn = .idle
+    announce()
     state = messages.count == 0 ? .empty : .ready
     return words
   }
@@ -216,6 +231,7 @@ public final class ChatStore {
 
   public func stream(_ text: String) {
     turn = .streaming
+    announce()
     pending = text
   }
 
@@ -238,6 +254,7 @@ public final class ChatStore {
     thinking = false
     stopping = false
     turn = .idle
+    announce()
   }
 
   /// The turn did not end, for this reason. What had arrived of the reply stays in the thread under `partialMessageId`, with the failure under it
@@ -254,6 +271,7 @@ public final class ChatStore {
     stopping = false
     failureInfo = info
     turn = .failed
+    announce()
   }
 
   /// A failure of the transport that has only its code (`network`, `unauthorized`).
@@ -266,6 +284,7 @@ public final class ChatStore {
     stopping = false
     failureInfo = none
     turn = .idle
+    announce()
   }
 
   /// Back to a thread nobody has opened: the previous account's conversation, reply and failure are gone
@@ -276,7 +295,8 @@ public final class ChatStore {
     running = none
     state = initialChatState()
     messages = initialChatMessages()
-    conversationId = none
+    // The conversation leaves with its mark on the drawer (`setConversation`), before the turn state goes.
+    setConversation(none)
     turn = .idle
     pending = ""
     working = false

@@ -10,6 +10,7 @@ import Assistant
 import Billing
 import Catalog
 import Chat
+import ChatKit
 import Connectors
 import PreviewSession
 import Session
@@ -200,6 +201,15 @@ public struct App: View {
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)") {
       await loadMyGemies()
+    }
+    // The person's chats, for the drawer's history: read when the account or the preview changes, when the drawer opens and when a reply
+    // starts or ends (a new chat joins the list, an answered one moves up).
+    .task(
+      id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)-\(menu.open)-\(ChatActivity.shared.streaming.count)",
+    ) { await loadChatHistory() }
+    // A search finds an older chat too: while one is typed the pages that are not held are read, one after the other.
+    .task(id: "\(menu.query)-\(ChatHistoryStore.shared.conversations.count)") {
+      if !menu.query.trimmed().isEmpty { await loadMoreChatHistory() }
     }
     // The previous account's in-memory state ends when the account changes (never on a first sign-in).
     .onChange(of: Session.shared.accountId) {

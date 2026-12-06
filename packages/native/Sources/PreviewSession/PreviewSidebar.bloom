@@ -1,20 +1,36 @@
 // TEMPORARY, EXAMPLE DATA of the sidebar's rows beyond the gemies (Codex's sidebar fixture, `packages/app/fixtures/routes/__fixtures/sidebar.tsx`):
 // the group's last line and the chats of the "Chats" section with their time. Removed with the rest of the preview (docs/native-migration.md).
 
-/// A chat of the "Chats" section: its title, how long ago it last spoke and whether it is pinned.
-public struct PreviewChat {
-  public let title: String
-  public let time: String
-  public let pinned: Bool
+import Api
+
+/// The preview's conversations, as `GET /conversations` would list them (the drawer reads them through the same store as a real account's): "Pinned notes"
+/// pinned and two hours old, "Travel plans" two hours old, "Recipe ideas" a day old.
+public func previewConversations() -> [ApiConversationSummary] {
+  let now = Date.now
+  func chat(_ id: String, _ title: String, _ ago: Double) -> ApiConversationSummary {
+    ApiConversationSummary(
+      id: id,
+      title: title,
+      lastMessage: none,
+      agentId: none,
+      unreadCount: none,
+      kind: none,
+      memberAgentIds: none,
+      spaceId: none,
+      updatedAt: now.addingTimeInterval(0.0 - ago).iso8601,
+    )
+  }
+  return [
+    chat("preview-pinned", "Pinned notes", 7200.0),
+    chat("preview-1", "Travel plans", 7260.0),
+    chat("preview-2", "Recipe ideas", 86400.0),
+  ]
+}
+
+/// How the preview's person files them: the first one pinned.
+public func previewCollections() -> ApiCollections {
+  ApiCollections(collections: [], pinned: ["preview-pinned"], favorites: [])
 }
 
 /// The last line of the group "Producto y diseño", under its name.
 public func previewGroupLast() -> String { "He probado el flujo en móvil. Ya podemos enseñarlo." }
-
-public func previewChats() -> [PreviewChat] {
-  [
-    PreviewChat(title: "Pinned notes", time: "2h", pinned: true),
-    PreviewChat(title: "Travel plans", time: "2h", pinned: false),
-    PreviewChat(title: "Recipe ideas", time: "1d", pinned: false),
-  ]
-}

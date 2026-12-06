@@ -1,0 +1,83 @@
+import Api
+
+/// Where the drawer's chat list is.
+public enum HistoryState: String {
+  /// Nothing asked yet (or nobody signed in).
+  case idle
+  /// The first page is on its way and the list is empty: the drawer draws its skeleton.
+  case loading
+  case ready
+  case failed
+}
+
+/// The person's conversations as the drawer lists them: the pages `GET /conversations` gave, and how the person files them
+/// (`GET /conversations/collections`). The app root reads them (`loadChatHistory`), the drawer draws `historyRows` of them; the store never
+/// asks the network by itself. One store for the app, like the original's account-wide conversation list.
+@Observable
+public final class ChatHistoryStore {
+  public static let shared = ChatHistoryStore()
+
+  public private(set) var state: HistoryState = .idle
+  public private(set) var conversations: [ApiConversationSummary] = []
+  public private(set) var collections: ApiCollections? = none
+  /// What the next page asks for; none when the list is whole.
+  public private(set) var nextCursor: String? = none
+  /// A later page is on its way.
+  public private(set) var loadingMore: Bool = false
+
+  public init() {}
+
+  public func show(_ next: HistoryState) { state = next }
+
+  /// The first page, and how the chats are filed (none keeps what was held), replace what was listed.
+  public func load(_ page: ApiConversationPage, collections filed: ApiCollections?) {
+    conversations = page.conversations
+    nextCursor = (page.hasMore ?? false) ? page.nextCursor : none
+    if let kept = filed { collections = kept }
+    state = .ready
+  }
+
+  /// A later page joins the list (a conversation already there is not listed twice).
+  public func append(_ page: ApiConversationPage) {
+    var known: Set<String> = []
+    for held in conversations { known.insert(held.id) }
+    var next = conversations
+    for incoming in page.conversations { if !known.contains(incoming.id) { next.append(incoming) } }
+    conversations = next
+    nextCursor = (page.hasMore ?? false) ? page.nextCursor : none
+  }
+
+  public func setLoadingMore(_ on: Bool) { loadingMore = on }
+
+  /// The person left the account: nothing of theirs stays.
+  public func clear() {
+    conversations = []
+    collections = none
+    nextCursor = none
+    loadingMore = false
+    state = .idle
+  }
+
+  public var hasMore: Bool {
+    nextCursor != none
+  }
+}
+
+/// The conversations whose reply is on its way in this app, for the drawer's row to say so (the original's `streamingConversationId`).
+/// Each thread's `ChatStore` keeps its own conversation's entry up to date.
+@Observable
+public final class ChatActivity {
+  public static let shared = ChatActivity()
+
+  public private(set) var streaming: [String] = []
+
+  public init() {}
+
+  public func set(_ conversation: String, _ on: Bool) {
+    let held = streaming.contains(conversation)
+    if on && !held { streaming = streaming + [conversation] }
+    if !on && held { streaming = streaming.filter { id in id != conversation } }
+  }
+
+  public func isStreaming(_ conversation: String) -> Bool { streaming.contains(conversation) }
+}

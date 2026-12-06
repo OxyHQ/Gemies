@@ -2,13 +2,15 @@
 // page, with its tab bar and toolbar, is the card that slides over it). The same elements in the same order: the Gemies mark
 // and name; the person's gemies, Alia first, when there is a session; the catalogue and Connectors; and at the foot Support,
 // the Privacy Policy, the Terms of Service and Settings, then the app's own bottom toolbar (`SidebarBottomToolbarControls` of
-// packages/app/bloom: create at the start, search and the account in one group at the end). The web's chat history, projects
-// and spaces are not drawn: the native app has no list of them yet. "Get the app" is the web's alone.
+// packages/app/bloom: create at the start, search and the account in one group at the end). Between the gemies and Connectors, the
+// person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first). The web's projects, folders and spaces are not drawn: the
+// native app has no list of them yet. "Get the app" is the web's alone.
 
 import Api
 import AppNavigation
 import Catalog
 import CatalogKit
+import Chat
 import ChatKit
 import GemieSidebar
 import PreviewSession
@@ -265,6 +267,8 @@ struct DrawerPanel: View {
   private let session = Session.shared
   private let catalogue = CatalogStore.shared
   private let sidebar = SidebarState.shared
+  private let history = ChatHistoryStore.shared
+  private let activity = ChatActivity.shared
   @Environment(\.openURL) private var openURL
   @Environment(\.safeAreaInsets) private var insets
 
@@ -290,6 +294,16 @@ struct DrawerPanel: View {
     if sidebar.selecting { sidebar.toggle(key) } else { open() }
   }
 
+  /// The chats the drawer lists for the search typed (the history's order, pins first).
+  func drawerChats() -> [ChatHistoryRow] {
+    historyRows(history.conversations, history.collections, query: menu.query, now: Date.now)
+  }
+
+  /// What a chat row says: its title, or "New conversation" while it has none.
+  func chatTitle(_ chat: ChatHistoryRow, _ text: ShellText) -> String {
+    chat.title.isEmpty ? text.newConversation : chat.title
+  }
+
   /// What the chosen rows are called, for the bar.
   func chosenLabels() -> [String] {
     var out: [String] = []
@@ -299,7 +313,10 @@ struct DrawerPanel: View {
       } else if key == "group" {
         out.append(PREVIEW_GROUP_TITLE)
       } else if key.hasPrefix("chat:") {
-        out.append(String(key.dropFirst(5)))
+        let id = String(key.dropFirst(5))
+        for chat in drawerChats() {
+          if chat.id == id { out.append(chatTitle(chat, shellText(prefs.locale))) }
+        }
       } else {
         for agent in catalogue.mine { if agent.id == key { out.append(agentName(agent)) } }
       }
@@ -314,21 +331,12 @@ struct DrawerPanel: View {
     return PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query)
   }
 
-  func chatsAny() -> Bool {
-    if !PreviewState.shared.active { return false }
-    for chat in previewChats() { if menuMatches(chat.title, menu.query) { return true } }
-    return false
-  }
-
   /// Whether anything in the lists answers the search (the demo's group and chats count while the preview is on).
   func anyMatch() -> Bool {
     if menuMatches("Alia", menu.query) { return true }
     for agent in catalogue.mine { if menuMatches(agentName(agent), menu.query) { return true } }
-    if PreviewState.shared.active {
-      if menuMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
-      for chat in previewChats() { if menuMatches(chat.title, menu.query) { return true } }
-    }
-    return false
+    if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
+    return !drawerChats().isEmpty
   }
 
   func plan() -> SelectionPlan {
@@ -354,8 +362,7 @@ struct DrawerPanel: View {
   }
 
   func newChat() {
-    ChatStore.alia.setConversation(none)
-    ChatStore.alia.load([])
+    ChatStore.alia.startNew()
     go(Route.alia)
   }
 
@@ -554,23 +561,30 @@ struct DrawerPanel: View {
               }
             }
           }
-          if session.signedIn && PreviewState.shared.active {
-            if chatsAny() { SidebarSectionTitle(title: text.chats) }
-            for chat in previewChats() {
-              if menuMatches(chat.title, menu.query) {
-                SidebarChatRow(
-                  title: chat.title,
-                  time: chat.time,
-                  pinned: chat.pinned,
-                  selecting: sidebar.selecting,
-                  checked: sidebar.chosen.contains("chat:\(chat.title)"),
-                  onPress: { press("chat:\(chat.title)", { go(Route.c(id: "preview-1")) }) },
-                  onLongPress: { sidebar.choose("chat:\(chat.title)") },
-                )
-              }
+          if session.signedIn {
+            let chats = drawerChats()
+            if !chats.isEmpty { SidebarSectionTitle(title: text.chats) }
+            for chat in chats {
+              SidebarChatRow(
+                title: chatTitle(chat, text),
+                time: chat.time,
+                pinned: chat.pinned,
+                selecting: sidebar.selecting,
+                checked: sidebar.chosen.contains("chat:\(chat.id)"),
+                streaming: activity.isStreaming(chat.id),
+                respondingLabel: text.responding,
+                unread: chat.unread,
+                unreadLabel: text.unreadCount.replacingOccurrences(
+                  of: "%{count}",
+                  with: "\(chat.unread)",
+                ),
+                onPress: { press("chat:\(chat.id)", { go(Route.c(id: chat.id)) }) },
+                onLongPress: { sidebar.choose("chat:\(chat.id)") },
+              )
             }
           }
-          if session.signedIn && catalogue.state == .loading && catalogue.mine.isEmpty {
+          if session.signedIn &&
+            ((catalogue.state == .loading && catalogue.mine.isEmpty) || history.state == .loading) {
             SidebarRowsSkeleton(rows: 4)
           }
           if session.signedIn && menu.searching && !menu.query.trimmed().isEmpty && !anyMatch() {

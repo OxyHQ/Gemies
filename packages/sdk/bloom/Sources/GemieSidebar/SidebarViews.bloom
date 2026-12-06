@@ -5,6 +5,8 @@
 let SIDEBAR_PINNED_AVATAR: Double = 48.0
 let SIDEBAR_PINNED_TILE: Double = 76.0
 let SIDEBAR_ROW_AVATAR: Double = 36.0
+/// The reply indicator at the end of a chat row (`StreamingIndicator`: an inline loader that keeps the row's height).
+let SIDEBAR_STREAMING: Double = 16.0
 let SIDEBAR_SKELETON_NAME: Double = 120.0
 let SIDEBAR_SKELETON_NAME_HEIGHT: Double = 14.0
 let SIDEBAR_SKELETON_LINE: Double = 80.0
@@ -172,13 +174,19 @@ struct SidebarRowBody: View {
   }
 }
 
-/// A title-only row of "Chats" (`compactChats`): a glyph, the title and the time; while rows are chosen a checkbox takes the glyph's place.
+/// A title-only row of "Chats" (`compactChats`): a glyph, the title and the time; while rows are chosen a checkbox takes the glyph's place. At the
+/// end, as the original's row `actions` do, a small indicator while the chat's reply is on its way (`streaming`, named `respondingLabel`) and the
+/// number of messages not read (`unread`, 99+ from a hundred, named `unreadLabel`).
 public struct SidebarChatRow: View {
   let title: String
   let time: String
   let pinned: Bool
   let selecting: Bool
   let checked: Bool
+  var streaming: Bool = false
+  var respondingLabel: String = ""
+  var unread: Int = 0
+  var unreadLabel: String = ""
   let onPress: () -> Void
   let onLongPress: () -> Void
 
@@ -191,6 +199,10 @@ public struct SidebarChatRow: View {
       }
       Text(title).font(.body).weight(.medium).lines(1).grow()
       if !time.isEmpty { SidebarTimeChip(label: time) }
+      if streaming {
+        ProgressView().frame(width: SIDEBAR_STREAMING, height: SIDEBAR_STREAMING).label(respondingLabel)
+      }
+      if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success).label(unreadLabel) }
     }
     .padding(.horizontal, .md)
     .padding(.vertical, .sm)

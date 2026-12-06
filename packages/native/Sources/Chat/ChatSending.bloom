@@ -12,16 +12,19 @@ import Session
 import Settings
 
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
-/// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in. What the composer holds (pictures) goes with it.
+/// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
+/// The turn carries what the composer holds (its pictures, which it then empties) unless `draft` is false: a message the app writes itself ("New gemie") leaves
+/// the composer's alone.
 public func startTurn(
   _ store: ChatStore,
   _ text: String,
   agent: String?,
   reply: ChatReply? = none,
+  draft: Bool = true,
 ) async -> String? {
-  let images = ChatDraft.shared.images()
-  let pictures = ChatDraft.shared.pictures()
-  ChatDraft.shared.clear()
+  let images = draft ? ChatDraft.shared.images() : []
+  let pictures = draft ? ChatDraft.shared.pictures() : []
+  if draft { ChatDraft.shared.clear() }
   return await sendTurn(store, text, agent: agent, reply: reply, images: images, pictures: pictures)
 }
 

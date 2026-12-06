@@ -606,5 +606,8 @@
   "chat.feedbackFailed": "Your feedback couldn't be saved.",
   "chat.like": "Like",
   "chat.dislike": "Dislike",
-  "chat.regenerate": "Regenerate"
+  "chat.regenerate": "Regenerate",
+  "shell.menu.newConversation": "New conversation",
+  "shell.menu.responding": "Alia is responding",
+  "shell.menu.unreadCount": "%{count} unread"
 }

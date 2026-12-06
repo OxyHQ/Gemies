@@ -177,13 +177,34 @@ public struct ApiConversationSummary: Codable, Equatable, Identifiable {
   public let agentId: String?
   public let unreadCount: Int?
   public let kind: String?
+  /// A group's members, in the order they answer; none for every other conversation (`memberAgentIds` of the API's summary).
+  public let memberAgentIds: [String]?
+  /// The space whose room this is (ADR 0028): the drawer files it under the space, not with the chats.
+  public let spaceId: String?
   public let updatedAt: String?
 }
 
 public struct ApiConversationPage: Codable, Equatable {
   public let conversations: [ApiConversationSummary]
+  /// What the next page asks for (`?cursor=`): the `updatedAt` of the last row of this one.
   public let nextCursor: String?
   public let hasMore: Bool?
+}
+
+/// A folder or a project of the person's conversations (`GET /conversations/collections`): the chats filed in it are listed under it, not in the flat history.
+public struct ApiCollection: Codable, Equatable, Identifiable {
+  public let id: String
+  /// `folder` or `project`.
+  public let kind: String
+  public let name: String
+  public let conversationIds: [String]
+}
+
+/// How the person files their conversations on their account (`GET /conversations/collections`): their folders and projects, the chats they pinned (oldest pin first) and their favourites.
+public struct ApiCollections: Codable, Equatable {
+  public let collections: [ApiCollection]
+  public let pinned: [String]
+  public let favorites: [String]
 }
 
 /// `GET /conversations/:id` (authenticated): the summary and its messages.
