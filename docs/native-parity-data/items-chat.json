@@ -872,7 +872,7 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatText.bloom#chatFailureText",
+        "packages/native/Sources/Chat/ChatText.bloom#failureWords",
         "packages/native/Sources/Api/Turn.bloom#failureCode"
       ],
       "verified": "code",

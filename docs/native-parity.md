@@ -120,26 +120,26 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 102 ficheros `.bloom`, 14298 líneas; 12 ficheros de prueba (139 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 105 ficheros `.bloom`, 14897 líneas; 12 ficheros de prueba (150 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 598, es 598 claves. Claves del nativo que no existen en el original: 369.
+- Catálogos de cadenas: original en 2324, es 2324; nativo en 607, es 607 claves. Claves del nativo que no existen en el original: 361.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | Account | 2 | 194 |
 | Activity | 2 | 340 |
 | ActivityKit | 2 | 279 |
-| Alia | 2 | 189 |
-| Api | 6 | 1186 |
+| Alia | 2 | 209 |
+| Api | 7 | 1360 |
 | Assistant | 2 | 820 |
 | AssistantKit | 2 | 263 |
 | Billing | 4 | 876 |
 | BillingKit | 2 | 337 |
-| Catalog | 5 | 1304 |
+| Catalog | 5 | 1326 |
 | CatalogKit | 4 | 286 |
-| Chat | 11 | 2573 |
-| ChatKit | 13 | 745 |
+| Chat | 11 | 2815 |
+| ChatKit | 15 | 886 |
 | ChatRows | 1 | 96 |
 | Connectors | 2 | 524 |
 | ConnectorsKit | 2 | 136 |
@@ -607,7 +607,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.subscribe-info-banners` | Avisos de Equipo y de Seguridad y cumplimiento bajo los planes | `app/src/features/billing/ui/subscribe-shared.tsx:447` | hecho | S | ninguno | sí | web | Dos tarjetas con botón; «Learn more» abre oxy.so/legal/privacy. |
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | `app/src/features/billing/ui/subscribe-shared.tsx:470` | parcial | S | ninguno | sí | code | «Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza). |
 | `settings.subscribe-load-error` | Planes sin cargar: aviso y reintento | `app/app/(biglayout)/subscribe.tsx:279` | hecho | S | ninguno | sí | web | EmptyState con «Try again» (visto en localhost sin acceso a la API). |
-| `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | 402 y 429 se traducen a una línea de error bajo el turno. Sin diálogo, sin cuenta atrás ni salida a mejorar plan/comprar créditos. |
+| `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo. |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | ninguno | no | code | Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno. |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | `app/src/features/billing/ui/credits-fallback-banner.tsx:12` | falta | S | ninguno | no | code | Se apaga sola al llegar saldo. Necesita la señal de turno en fallback del flujo de chat. |
 | `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | `app/src/features/billing/runtime/legacy-power-entitlement.ts:17` | falta | S | ninguno | no | code | El nativo muestra los niveles siempre (Preferences.powerLevels); no lee /billing/entitlements. |

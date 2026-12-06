@@ -684,7 +684,7 @@
       "covers": ["packages/sdk/src/runtime/usage-limit-error.ts"],
       "native": [
         "packages/native/Sources/Api/Turn.bloom#failureCode",
-        "packages/native/Sources/Chat/ChatText.bloom#insufficient_credits"
+        "packages/native/Sources/Chat/ChatText.bloom#failureWords"
       ],
       "size": "M",
       "blocker": "none",
@@ -692,7 +692,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "402 y 429 se traducen a una línea de error bajo el turno. Sin diálogo, sin cuenta atrás ni salida a mejorar plan/comprar créditos."
+      "note": "El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo."
     },
     {
       "id": "settings.credits-low-balance-warning",
