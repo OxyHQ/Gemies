@@ -324,7 +324,7 @@ public struct UsageScreen: View {
     .title(text.title)
     .scrollEdge(.soft)
     .backLabel(text.back)
-    .task(id: session.signedIn) {
+    .task(id: session.accountId ?? "") {
       await loadAccount()
       await loadPayments()
     }
