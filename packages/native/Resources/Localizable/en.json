@@ -55,6 +55,7 @@
   "account.commonsMissing": "Don't have Commons? Get the app to sign in with your Oxy ID.",
   "account.signInFailed": "Something went wrong. Please try again.",
   "account.signOut": "Sign Out",
+  "account.signOutConfirm": "You will be signed out of Gemies on this device. Your other devices stay signed in.",
   "account.signOutFailed": "There was a problem signing you out. Please try again.",
   "account.signedIn.fallback": "Signed in",
   "account.signedIn.description": "Your Oxy account",

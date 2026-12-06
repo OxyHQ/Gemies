@@ -1,0 +1,26 @@
+// What ends when the signed-in account changes: a sign-out, or a switch to another account (`resetAccountSession` of
+// the original's `account-lifecycle.ts`). The previous account's in-memory state goes, so the next one never sees it:
+// the conversations and replies, the person's own gemies, the settings pages' profile, the connected accounts, the
+// skills shelf, the plan and credits, the notifications and what was attached. Everything the stores hold is read
+// again by the screens for the new account (`.task(id:)` over the account id); what the public catalogue holds stays.
+// Whether a change ends anything is `accountChangeResets`: never a first sign-in from nobody.
+
+import ActivityKit
+import AssistantKit
+import BillingKit
+import CatalogKit
+import ChatKit
+import ConnectorsKit
+import SkillsKit
+
+func resetAccountSession() {
+  ChatStore.alia.reset()
+  ChatStore.gemie.reset()
+  ChatDraft.shared.clear()
+  CatalogStore.shared.clearAccount()
+  AssistantStore.shared.reset()
+  ConnectorsStore.shared.clearAccount()
+  SkillsStore.shared.clearAccount()
+  BillingStore.shared.clearAccount()
+  ActivityStore.shared.clear()
+}

@@ -199,6 +199,17 @@ public struct App: View {
     .task { await Session.shared.start() }
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: "\(Session.shared.signedIn)-\(PreviewState.shared.active)") { await loadMyGemies() }
+    // The previous account's in-memory state ends when the account changes (never on a first sign-in).
+    .onChange(of: Session.shared.accountId) {
+      before, now in
+      if accountChangeResets(before, now) { resetAccountSession() }
+    }
+    // The account's own colour is the one every Oxy app wears, until the person picks another: it is applied when the
+    // account's profile names one (`useAccountColor`).
+    .onChange(of: Session.shared.profile?.color) {
+      _, color in
+      if let name = color { prefs.setAccent(name) }
+    }
     // The person's accent and appearance are the theme of the whole app; the root view of `App`
     // is also what sets the system bars' icons for the scheme (`none` follows the device).
     .colorPreset(prefs.colorPreset)

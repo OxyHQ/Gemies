@@ -70,7 +70,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["GemiesSDK", "GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "Billing", "PreviewSession", "Assistant", "Connectors"], nativeExclude: ["DrawerCreate.web.bloom"]),
+    .app("Gemies", dependencies: ["GemiesSDK", "GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "SkillsKit", "Billing", "BillingKit", "PreviewSession", "Assistant", "AssistantKit", "Connectors", "ConnectorsKit"], nativeExclude: ["DrawerCreate.web.bloom"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android

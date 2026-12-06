@@ -268,6 +268,24 @@ public final class ChatStore {
     turn = .idle
   }
 
+  /// Back to a thread nobody has opened: the previous account's conversation, reply and failure are gone
+  /// (`resetAccountSession`, when the signed-in account changes).
+  public func reset() {
+    state = initialChatState()
+    messages = initialChatMessages()
+    conversationId = none
+    turn = .idle
+    pending = ""
+    working = false
+    thinking = false
+    failure = none
+    lastText = ""
+    turnId = ""
+    lastMessageId = ""
+    lastReply = none
+    lastImages = []
+  }
+
   public func show(_ next: ChatState) { state = next }
 
   /// A conversation read from the API.

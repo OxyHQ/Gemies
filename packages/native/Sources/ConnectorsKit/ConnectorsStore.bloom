@@ -25,6 +25,14 @@ public final class ConnectorsStore {
 
   public init() {}
 
+  /// The previous account's connected accounts are gone (the store is everyone's and stays).
+  public func clearAccount() {
+    connectedState = .loading
+    connections = []
+    disconnecting = false
+    disconnectFailed = false
+  }
+
   public func setQuery(_ text: String) { query = text }
 
   public func setCategory(_ next: String?) { category = next }

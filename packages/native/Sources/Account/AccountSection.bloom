@@ -16,6 +16,8 @@ struct AccountText {
   let signInTitle: String
   let signInDescription: String
   let signOut: String
+  let signOutConfirm: String
+  let cancel: String
   let signedInFallback: String
   let signedInDescription: String
 }
@@ -27,6 +29,8 @@ func accountText(_ locale: String) -> AccountText {
     signInTitle: String(localized: "account.signIn.title", locale: locale),
     signInDescription: String(localized: "account.signIn.description", locale: locale),
     signOut: String(localized: "account.signOut", locale: locale),
+    signOutConfirm: String(localized: "account.signOutConfirm", locale: locale),
+    cancel: String(localized: "common.cancel", locale: locale),
     signedInFallback: String(localized: "account.signedIn.fallback", locale: locale),
     signedInDescription: String(localized: "account.signedIn.description", locale: locale),
   )
@@ -38,6 +42,21 @@ func accountError(_ key: String, _ locale: String) -> String {
     return String(localized: "account.signOutFailed", locale: locale)
   }
   return String(localized: "account.signInFailed", locale: locale)
+}
+
+/// Signs out after asking, as the original's «Log out» does: this device's session only, the person's other devices and
+/// Oxy apps stay signed in (`LogoutButton`, `logout-section.tsx`).
+func signOutAfterAsking(_ text: AccountText) {
+  Task {
+    let sure = await confirm(
+      title: text.signOut,
+      message: text.signOutConfirm,
+      confirmLabel: text.signOut,
+      cancelLabel: text.cancel,
+      destructive: true,
+    )
+    if sure { await Session.shared.signOut() }
+  }
 }
 
 /// A signed-in account's name as the row shows it: its own name, else its handle, else a plain word.
@@ -60,7 +79,7 @@ public struct AccountSection: View {
         if session.signedIn {
           GroupedSectionItem(accountName(session.profile, text.signedInFallback))
           .description(text.signedInDescription)
-          GroupedSectionItem(text.signOut).onPress { Task { await session.signOut() } }
+          GroupedSectionItem(text.signOut).onPress { signOutAfterAsking(text) }
         } else if session.resolving {
           GroupedSectionItem(text.resolving)
         } else {

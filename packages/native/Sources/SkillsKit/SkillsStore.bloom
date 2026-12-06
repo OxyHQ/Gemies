@@ -13,6 +13,9 @@ public final class SkillsStore {
 
   public init() {}
 
+  /// The previous account's shelf is gone (the catalogue is everyone's and stays).
+  public func clearAccount() { installedIds = [] }
+
   public func show(_ next: SkillsState) { state = next }
 
   public func load(_ loaded: [ApiSkill]) {

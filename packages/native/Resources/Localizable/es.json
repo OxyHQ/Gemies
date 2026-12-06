@@ -55,6 +55,7 @@
   "account.commonsMissing": "¿No tienes Commons? Descarga la app para iniciar sesión con tu Oxy ID.",
   "account.signInFailed": "Algo ha ido mal. Inténtalo de nuevo.",
   "account.signOut": "Cerrar sesión",
+  "account.signOutConfirm": "Cerrarás la sesión de Gemies en este dispositivo. Tus otros dispositivos siguen con la sesión iniciada.",
   "account.signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo.",
   "account.signedIn.fallback": "Sesión iniciada",
   "account.signedIn.description": "Tu cuenta de Oxy",

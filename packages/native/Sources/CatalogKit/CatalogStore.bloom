@@ -37,6 +37,12 @@ public final class CatalogStore {
     mineState = .ready
   }
 
+  /// The previous account's own gemies are gone (the catalogue is everyone's and stays).
+  public func clearAccount() {
+    mine = initialMyAgents()
+    mineState = .loading
+  }
+
   public func showMine(_ next: CatalogState) { mineState = next }
 
   /// A gemie read again (its status changed): it takes the place of the one held in the catalogue and in the person's own.

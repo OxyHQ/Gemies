@@ -514,4 +514,38 @@ test("a retry's reply is stored under a new id, the first turn's under the one i
   let first = store.replyId
   store.resume(turnId: "t2")
   #expect(store.replyId != first)
+
+test("a thread of the previous account is gone after reset: its conversation, messages, failure and what a retry would resend") {
+  let store = ChatStore()
+  store.setConversation("c1")
+  store.begin(text: "Hello", messageId: "m1", turnId: "t1")
+  store.fail("network")
+  #expect(store.messages.count == 1)
+  #expect(store.turn == TurnPhase.failed)
+  store.reset()
+  #expect(store.conversationId == none)
+  #expect(store.messages.count == 0)
+  #expect(store.turn == TurnPhase.idle)
+  #expect(store.failure == none)
+  #expect(store.lastText == "")
+  #expect(store.turnId == "")
+}
+
+test("what was attached for the previous account's next message is dropped") {
+  let draft = ChatDraft()
+  draft
+  .add(
+    ChatAttachment(
+      id: "a",
+      name: "x.png",
+      kind: "image",
+      mimeType: "image/png",
+      size: 2,
+      uri: "file:///x.png",
+      dataURL: "data:image/png;base64,AA",
+    ),
+  )
+  #expect(draft.attachments.count == 1)
+  draft.clear()
+  #expect(draft.attachments.count == 0)
 }

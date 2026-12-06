@@ -54,7 +54,9 @@ func parsed(_ text: String) -> JSONValue? {
 test("the cold boot is resolving until the device session answers, then signed in with the profile") {
   let source = FakeSource()
   source.account = "acct-1"
-  source.profileBody = parsed("{\"id\":\"acct-1\",\"username\":\"ana\",\"name\":{\"full\":\"Ana Pérez\"}}")
+  source.profileBody = parsed(
+    "{\"id\":\"acct-1\",\"username\":\"ana\",\"name\":{\"full\":\"Ana Pérez\"}}",
+  )
   let session = Session(source: source)
   #expect(session.resolving == true)
   #expect(session.signedIn == false)
@@ -152,11 +154,19 @@ test("the previous account's state ends when the account changes, never on a fir
 }
 
 test("the profile names the account, with the handle as its fallback and the colour it wears") {
-  let first = readProfile(parsed("{\"id\":\"a\",\"username\":\" ana \",\"name\":{\"first\":\"Ana\",\"last\":\"Pérez\"},\"color\":\"blue\"}"))
+  let first = readProfile(
+    parsed(
+      "{\"id\":\"a\",\"username\":\" ana \",\"name\":{\"first\":\"Ana\",\"last\":\"Pérez\"},\"color\":\"blue\"}",
+    ),
+  )
   #expect(first?.displayName == "Ana Pérez")
   #expect(first?.username == "ana")
   #expect(first?.color == "blue")
-  let plain = readProfile(parsed("{\"id\":\"b\",\"username\":\"bo\",\"name\":\"\",\"themePreference\":{\"colorPreset\":\"gemies\"}}"))
+  let plain = readProfile(
+    parsed(
+      "{\"id\":\"b\",\"username\":\"bo\",\"name\":\"\",\"themePreference\":{\"colorPreset\":\"gemies\"}}",
+    ),
+  )
   #expect(plain?.displayName == none)
   #expect(plain?.color == "gemies")
   #expect(readProfile(parsed("{\"username\":\"x\"}")) == none)
