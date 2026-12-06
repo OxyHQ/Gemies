@@ -439,7 +439,7 @@ struct ChatBubbleWords: View {
         if !row.text.isEmpty { Text(row.text).font(.body) }
       } else if !row.text.isEmpty {
         // Plain words hug their bubble; Markdown fills it (`hasMarkdown`, ChatKit).
-        if hasMarkdown(row.text) { Markdown(row.text) } else { Text(row.text).font(.body) }
+        if hasMarkdown(row.text) { ReplyBody(text: row.text) } else { Text(row.text).font(.body) }
       }
       for card in row.media { ChatMediaCard(media: card, mine: mine) }
     }
@@ -886,7 +886,7 @@ struct ChatStreamingWords: View {
   var size: MarkdownSize = .md
 
   var body: some View {
-    Markdown(text).size(size).streaming()
+    ReplyBody(text: text, size: size, streaming: true)
   }
 }
 

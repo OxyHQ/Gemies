@@ -812,3 +812,43 @@ test("a message's words leave out the tags another channel acts on and the conve
   #expect(appWords("  One\u{2029}Two  ") == "One\u{2029}Two")
   #expect(appWords("  Hello  ") == "Hello")
 }
+
+test("plain Markdown is one text part, and the rich blocks cut a reply around them") {
+  #expect(replyParts("Just *words*.") == [ReplyPart(kind: "text", text: "Just *words*.")])
+  let reply = "Intro\n[COMPACTLIST title=\"Reads\"]\n- {\"title\":\"A\",\"href\":\"https://a.test\",\"meta\":\"one\"}\n- not json\n- {\"title\":\"B\"}\n[/COMPACTLIST]\nMiddle [BANNER type=\"success\" title=\"Done\"] It works. [/BANNER] End"
+  let parts = replyParts(reply)
+  #expect(parts.count == 5)
+  #expect(parts[0] == ReplyPart(kind: "text", text: "Intro"))
+  #expect(parts[1].kind == "compactlist")
+  #expect(parts[1].title == "Reads")
+  #expect(parts[1].items.count == 2)
+  #expect(parts[1].items[0].href == "https://a.test")
+  #expect(parts[1].items[0].meta == "one")
+  #expect(parts[2].text == "Middle")
+  #expect(parts[3].kind == "banner")
+  #expect(parts[3].tone == "success")
+  #expect(parts[3].text == "It works.")
+  #expect(parts[4].text == "End")
+  #expect(admonitionKind("success") == "tip")
+  #expect(admonitionKind("danger") == "error")
+  #expect(admonitionKind("what") == "info")
+}
+
+test("a comparison, a timeline, an image and a source's credibility are read from their tags") {
+  let parts = replyParts(
+    "[ALIA_COMPARISON title=\"A vs B\"]LEFT: {\"title\":\"A\",\"content\":\"fast\"}\nRIGHT: {\"title\":\"B\",\"content\":\"cheap\",\"source\":\"web\"}\nCONCLUSION: Pick A.[/ALIA_COMPARISON][TIMELINE title=\"Steps\"]- {\"date\":\"2026\",\"title\":\"Start\",\"description\":\"Go\"}[/TIMELINE][IMAGE url=\"https://i.test/x.png\" title=\"T\" caption=\"C\" /][CREDIBILITY level=\"9\" source=\"Paper\" /]",
+  )
+  #expect(parts.count == 4)
+  #expect(parts[0].kind == "comparison")
+  #expect(parts[0].left.title == "A")
+  #expect(parts[0].right.source == "web")
+  #expect(parts[0].text == "Pick A.")
+  #expect(parts[1].items[0].date == "2026")
+  #expect(parts[1].items[0].description == "Go")
+  #expect(parts[2].url == "https://i.test/x.png")
+  #expect(parts[2].title == "T")
+  #expect(parts[2].text == "C")
+  #expect(parts[3].level == 9)
+  #expect(credibilityLevel(parts[3].level) == 5)
+  #expect(credibilityLevel(-2) == 0)
+}

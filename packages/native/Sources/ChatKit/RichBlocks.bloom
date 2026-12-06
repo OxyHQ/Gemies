@@ -1,0 +1,211 @@
+// The rich blocks a reply can carry besides its Markdown (`ReplyMarkdown.tsx`'s `parseSpecialBlocks` and `parseBlockData`, drawn by `RichBlocks.tsx`):
+// `[COMPACTLIST title="…"]- {json}[/COMPACTLIST]`, `[BANNER type="…" title="…"]…[/BANNER]`, `[COMPARISON title="…"]LEFT: {json} RIGHT: {json} CONCLUSION: …[/COMPARISON]`,
+// `[TIMELINE title="…"]- {json}[/TIMELINE]`, `[IMAGE url="…" title="…" caption="…" /]` and `[CREDIBILITY level="3" source="…" /]`, each with or without the `ALIA_` prefix.
+// The reply is cut around them: the text between is Markdown, each block is its own part. Pure: the tests run it.
+
+/// One row of a compact list or a timeline (`CompactListItem`, `TimelineItem`): what the row says, and for a list where it goes and its picture.
+public struct BlockItem: Equatable {
+  public var title: String = ""
+  public var href: String = ""
+  public var meta: String = ""
+  public var image: String = ""
+  public var date: String = ""
+  public var description: String = ""
+}
+
+/// One side of a comparison (`ComparisonSide`).
+public struct BlockSide: Equatable {
+  public var title: String = ""
+  public var content: String = ""
+  public var source: String = ""
+}
+
+/// A piece of a reply: `text` (Markdown) or a block, by `kind`: `compactlist`, `banner`, `comparison`, `timeline`, `image` or `credibility`.
+public struct ReplyPart: Equatable {
+  public let kind: String
+  /// The Markdown of a text part, a banner's content, an image's caption, a comparison's conclusion.
+  public var text: String = ""
+  public var title: String = ""
+  /// A banner's tone: `info`, `success`, `warning` or `danger`.
+  public var tone: String = ""
+  /// An image's address.
+  public var url: String = ""
+  /// A source's credibility, and its name.
+  public var level: Int = 0
+  public var source: String = ""
+  public var items: [BlockItem] = []
+  public var left: BlockSide = BlockSide()
+  public var right: BlockSide = BlockSide()
+}
+
+/// A block found in the text: where it starts, how long it is, and what it is.
+struct FoundBlock {
+  let index: Int
+  let length: Int
+  let part: ReplyPart
+}
+
+/// The lines of a block's body that start with `-`, each read as a JSON object (a line that is not one is left out).
+func blockItems(_ body: String) -> [BlockItem] {
+  var out: [BlockItem] = []
+  for line in body.lines {
+    let trimmed = line.trimmed()
+    if !trimmed.hasPrefix("-") { continue }
+    guard let parsed = try? JSON.parse(trimmed.dropFirst(1).trimmed()) else { continue }
+    if parsed.object == none { continue }
+    out
+    .append(
+      BlockItem(
+        title: parsed["title"]?.string ?? "",
+        href: parsed["href"]?.string ?? "",
+        meta: parsed["meta"]?.string ?? "",
+        image: parsed["image"]?.string ?? "",
+        date: parsed["date"]?.string ?? "",
+        description: parsed["description"]?.string ?? "",
+      ),
+    )
+  }
+  return out
+}
+
+/// A comparison's side: `LEFT: {json}`; empty when the body names none or its JSON is not an object.
+func blockSide(_ body: String, _ label: String) -> BlockSide {
+  guard let regex = try? Regex.compile("\(label):\\s*(\\{.*?\\})", flags: "s") else {
+    return BlockSide()
+  }
+  guard let found = regex.firstMatch(in: body) else { return BlockSide() }
+  guard let parsed = try? JSON.parse(found.group(1) ?? "") else { return BlockSide() }
+  return BlockSide(
+    title: parsed["title"]?.string ?? "",
+    content: parsed["content"]?.string ?? "",
+    source: parsed["source"]?.string ?? "",
+  )
+}
+
+/// Every match of a block pattern as a found block, the part made by `make` from the match's groups.
+func foundBlocks(
+  _ text: String,
+  _ pattern: String,
+  _ make: (RegexMatch) -> ReplyPart,
+) -> [FoundBlock] {
+  guard let regex = try? Regex.compile(pattern, flags: "g") else { return [] }
+  var out: [FoundBlock] = []
+  for hit in regex.matches(in: text) {
+    out.append(FoundBlock(index: hit.start, length: hit.text.count, part: make(hit)))
+  }
+  return out
+}
+
+/// The reply as its text and its blocks, in order (`parseSpecialBlocks`). Plain Markdown, the overwhelmingly common case, skips the scans with one check.
+public func replyParts(_ content: String) -> [ReplyPart] {
+  guard let hint = try? Regex.compile(
+    "\\[(?:ALIA_)?(?:COMPACTLIST|BANNER|COMPARISON|TIMELINE|IMAGE|CREDIBILITY)",
+    flags: "",
+  ) else { return [ReplyPart(kind: "text", text: content)] }
+  if !hint.isMatch(content) { return [ReplyPart(kind: "text", text: content)] }
+  var found: [FoundBlock] = []
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?COMPACTLIST title=\"([^\"]+)\"\\]([\\s\\S]*?)\\[\\/(?:ALIA_)?COMPACTLIST\\]",
+    {
+      m in
+      ReplyPart(kind: "compactlist", title: m.group(1) ?? "", items: blockItems(m.group(2) ?? ""))
+    },
+  )
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?BANNER type=\"([^\"]+)\" title=\"([^\"]+)\"\\]([\\s\\S]*?)\\[\\/(?:ALIA_)?BANNER\\]",
+    {
+      m in
+      ReplyPart(
+        kind: "banner",
+        text: (m.group(3) ?? "").trimmed(),
+        title: m.group(2) ?? "",
+        tone: m.group(1) ?? "info",
+      )
+    },
+  )
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?COMPARISON title=\"([^\"]+)\"\\]([\\s\\S]*?)\\[\\/(?:ALIA_)?COMPARISON\\]",
+    { m in
+      let body = m.group(2) ?? ""
+      var conclusion = ""
+      if let regex = try? Regex.compile("CONCLUSION:\\s*(.*?)$", flags: "s") {
+        conclusion = (regex.firstMatch(in: body)?.group(1) ?? "").trimmed()
+      }
+      return ReplyPart(
+        kind: "comparison",
+        text: conclusion,
+        title: m.group(1) ?? "",
+        left: blockSide(body, "LEFT"),
+        right: blockSide(body, "RIGHT"),
+      )
+    },
+  )
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?TIMELINE title=\"([^\"]+)\"\\]([\\s\\S]*?)\\[\\/(?:ALIA_)?TIMELINE\\]",
+    {
+      m in
+      ReplyPart(kind: "timeline", title: m.group(1) ?? "", items: blockItems(m.group(2) ?? ""))
+    },
+  )
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?IMAGE url=\"([^\"]+)\"(?:\\s+title=\"([^\"]*)\")?\\s*(?:caption=\"([^\"]*)\")?\\s*\\/\\]",
+    {
+      m in
+      ReplyPart(
+        kind: "image",
+        text: m.group(3) ?? "",
+        title: m.group(2) ?? "",
+        url: m.group(1) ?? "",
+      )
+    },
+  )
+  found += foundBlocks(
+    content,
+    "\\[(?:ALIA_)?CREDIBILITY level=\"(\\d+)\" source=\"([^\"]+)\"\\s*\\/\\]",
+    {
+      m in
+      ReplyPart(kind: "credibility", level: Int(m.group(1) ?? "0") ?? 0, source: m.group(2) ?? "")
+    },
+  )
+  let ordered = found.sorted(by: { a, b in a.index < b.index })
+  let chars = content.characters
+  var parts: [ReplyPart] = []
+  var last = 0
+  for block in ordered {
+    if block.index < last { continue }
+    if last < block.index {
+      let between = chars[last..<block.index].joined(separator: "").trimmed()
+      if !between.isEmpty { parts.append(ReplyPart(kind: "text", text: between)) }
+    }
+    parts.append(block.part)
+    last = block.index + block.length
+  }
+  if last < chars.count {
+    let rest = chars[last..<chars.count].joined(separator: "").trimmed()
+    if !rest.isEmpty { parts.append(ReplyPart(kind: "text", text: rest)) }
+  }
+  if parts.isEmpty { return [ReplyPart(kind: "text", text: content)] }
+  return parts
+}
+
+/// A banner's tone in Bloom's admonition vocabulary (`ADMONITION`): `success` is a tip, `danger` an error, anything unknown an info.
+public func admonitionKind(_ tone: String) -> String {
+  if tone == "success" { return "tip" }
+  if tone == "warning" { return "warning" }
+  if tone == "danger" { return "error" }
+  return "info"
+}
+
+/// How far a source can be trusted, on the five-point scale: 0 to 5, whatever the model wrote.
+public func credibilityLevel(_ level: Int) -> Int { max(0, min(5, level)) }
+
+/// A credibility as five stars, the filled ones first (Bloom's `Rating` at 0 to 5).
+public func credibilityStars(_ level: Int) -> String {
+  let filled = credibilityLevel(level)
+  return String.repeating("★", count: filled) + String.repeating("☆", count: 5 - filled)
+}

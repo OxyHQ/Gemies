@@ -612,5 +612,6 @@
   "shell.menu.unreadCount": "%{count} unread",
   "attach.unreadable": "%{name} couldn't be read and wasn't sent",
   "chat.newStretch": "New conversation",
-  "chat.turns.loadEarlier": "Load earlier messages"
+  "chat.turns.loadEarlier": "Load earlier messages",
+  "chat.richBlocks.source": "Source: %{source}"
 }

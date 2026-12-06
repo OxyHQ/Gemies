@@ -7,7 +7,10 @@ import Api
 /// `content` without its blocks of one kind and the space after each: from an opening tag to the first closing one. A tag with no partner stays as written
 /// (`withoutBlocks`).
 func withoutBlocks(_ content: String, _ name: String) -> String {
-  guard let markers = try? Regex.compile("\\[(?:ALIA_)?\(name)[^\\[\\]]*\\]|\\[\\/(?:ALIA_)?\(name)\\]", flags: "g") else { return content }
+  guard let markers = try? Regex.compile(
+    "\\[(?:ALIA_)?\(name)[^\\[\\]]*\\]|\\[\\/(?:ALIA_)?\(name)\\]",
+    flags: "g",
+  ) else { return content }
   let found = markers.matches(in: content)
   let chars = content.characters
   var kept = ""
@@ -47,9 +50,13 @@ func withoutTelegramTags(_ content: String) -> String {
 public func appWords(_ content: String) -> String {
   let tag = "TITLE|ALIA_TITLE|TÍTULO|TITRE|TITOLO|TITEL|ЗАГОЛОВОК"
   var cleaned = withoutTelegramTags(content)
-  if let title = try? Regex.compile("\\[(\(tag))\\].*?\\[\\/\\1\\]|<(\(tag))>.*?<\\/\\2>", flags: "gi") {
+  if let title = try? Regex.compile(
+    "\\[(\(tag))\\].*?\\[\\/\\1\\]|<(\(tag))>.*?<\\/\\2>",
+    flags: "gi",
+  ) {
     cleaned = title.replacing(in: cleaned, with: "")
   }
   guard let boundary = cleaned.lastIndex(of: "\u{2029}") else { return cleaned.trimmed() }
-  return cleaned.prefix(boundary + 1).trimmingStart() + cleaned.dropFirst(boundary + 1).trimmingEnd()
+  return cleaned.prefix(boundary + 1).trimmingStart() +
+    cleaned.dropFirst(boundary + 1).trimmingEnd()
 }

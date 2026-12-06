@@ -1,0 +1,163 @@
+// A reply's body (`ReplyMarkdown.tsx`): its Markdown, and the rich blocks it carries drawn as `RichBlocks.tsx` draws them (an outlined card per block, rows of `ListItem`, an
+// `Admonition` for a banner). `replyParts` (ChatKit) cuts the reply around the blocks; a reply with none is one `Markdown`, as before.
+
+import ChatKit
+import Settings
+
+let CHAT_ROW_IMAGE = 40.0
+
+/// A banner's kind as Bloom's admonition style.
+func admonitionToken(_ kind: String) -> AdmonitionStyle {
+  if kind == "tip" { return .tip }
+  if kind == "warning" { return .warning }
+  if kind == "error" { return .error }
+  return .info
+}
+
+/// The words around a block's title and source, in the reader's language.
+func richBlockSource(_ locale: String) -> String {
+  String(localized: "chat.richBlocks.source", locale: locale)
+}
+
+/// A reply: its text and its blocks, in order. `streaming` is the reply still arriving: only its last part may be unfinished.
+struct ReplyBody: View {
+  let text: String
+  var size: MarkdownSize = .md
+  var streaming: Bool = false
+
+  var body: some View {
+    let parts = replyParts(text)
+    VStack(alignment: .leading, spacing: .none) {
+      for i in 0..<parts.count {
+        ReplyPartView(part: parts[i], size: size, streaming: streaming && i == parts.count - 1)
+      }
+    }
+  }
+}
+
+struct ReplyPartView: View {
+  let part: ReplyPart
+  let size: MarkdownSize
+  let streaming: Bool
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    if part.kind == "banner" {
+      Admonition(Text(part.title).weight(.medium), Text(part.text))
+      .style(admonitionToken(admonitionKind(part.tone)))
+      .padding(.vertical, .sm)
+    } else if part.kind == "compactlist" || part.kind == "timeline" {
+      RichCard(title: part.title) {
+        VStack(alignment: .leading, spacing: .none) {
+          for item in part.items { RichRow(item: item, dated: part.kind == "timeline") }
+        }
+      }
+    } else if part.kind == "comparison" {
+      RichCard(title: part.title) {
+        VStack(alignment: .leading, spacing: .sm) {
+          RichSide(side: part.left, source: richBlockSource(prefs.locale))
+          RichSide(side: part.right, source: richBlockSource(prefs.locale))
+          if !part.text.isEmpty { Admonition(Text(part.text)).style(.tip) }
+        }
+      }
+    } else if part.kind == "image" {
+      VStack(alignment: .leading, spacing: .xs) {
+        Image(part.url, part.title.isEmpty ? part.text : part.title)
+        .contentFit(.cover)
+        .frame(width: .full)
+        .corner(.md)
+        if !part.title.isEmpty { Text(part.title).weight(.medium) }
+        if !part.text.isEmpty { Text(part.text).font(.sm).foregroundStyle(.muted) }
+      }
+      .padding(.vertical, .sm)
+    } else if part.kind == "credibility" {
+      // `Rating` is not a node of the Android backend: the five points are its stars as text.
+      HStack(alignment: .center, spacing: .sm) {
+        Text(credibilityStars(part.level)).foregroundStyle(.warningText)
+        Text(richBlockSource(prefs.locale).replacingOccurrences(of: "%{source}", with: part.source))
+        .font(.sm)
+        .foregroundStyle(.muted)
+      }
+      .padding(.vertical, .sm)
+    } else if streaming {
+      Markdown(part.text).size(size).streaming()
+    } else {
+      Markdown(part.text).size(size)
+    }
+  }
+}
+
+/// An outlined card with its title over what it holds (`Card`, `CardHeader`, `CardTitle`, `CardBody`).
+struct RichCard: View {
+  let title: String
+  let content: () -> View
+
+  var body: some View {
+    Card(
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(title).weight(.semibold)
+        content()
+      }.padding(.lg),
+    )
+    .style(.outline)
+    .padding(.vertical, .sm)
+  }
+}
+
+/// A row of a compact list (its title, its line under it, its picture, and an arrow when it opens something) or of a timeline (its date before it).
+struct RichRow: View {
+  let item: BlockItem
+  let dated: Bool
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    if dated {
+      HStack(alignment: .top, spacing: .md) {
+        Text(item.date).font(.sm).foregroundStyle(.muted)
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(item.title).weight(.medium)
+          if !item.description.isEmpty { Text(item.description).font(.sm).foregroundStyle(.muted) }
+        }
+      }
+      .padding(.vertical, .xs)
+    } else {
+      HStack(alignment: .center, spacing: .md) {
+        if !item.image.isEmpty {
+          Image(item.image, item.title)
+          .contentFit(.cover)
+          .frame(width: CHAT_ROW_IMAGE, height: CHAT_ROW_IMAGE)
+          .corner(.sm)
+        }
+        VStack(alignment: .leading, spacing: .none) {
+          Text(item.title).weight(.medium)
+          if !item.meta.isEmpty { Text(item.meta).font(.sm).foregroundStyle(.muted) }
+        }
+        .grow()
+        if !item.href.isEmpty { Icon(.externalLink).size(.sm).foreground(.muted) }
+      }
+      .padding(.vertical, .xs)
+      .onPress { if let url = URL(string: item.href) { openURL(url) } }
+    }
+  }
+}
+
+/// One side of a comparison (`ComparisonSideCard`): its title, its words and where they come from.
+struct RichSide: View {
+  let side: BlockSide
+  let source: String
+
+  var body: some View {
+    Card(
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(side.title).weight(.medium)
+        Text(side.content).font(.sm).foregroundStyle(.muted)
+        if !side.source.isEmpty {
+          Text(source.replacingOccurrences(of: "%{source}", with: side.source))
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+      }.padding(.md),
+    )
+    .style(.outline)
+  }
+}
