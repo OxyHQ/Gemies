@@ -105,6 +105,8 @@ const EXPECTED_JOBS = {
   'deploy-integrations.yml#deploy': 'serialised',
   // One Worker upload at a time.
   'deploy-frontends.yml#deploy-app': 'serialised',
+  // The same, for the Bloom web app's Worker.
+  'deploy-web.yml#deploy-web': 'serialised',
 };
 
 /** The top-level `concurrency:` block of a workflow, or `null`. */
