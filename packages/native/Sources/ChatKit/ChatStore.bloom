@@ -271,9 +271,19 @@ public final class ChatStore {
     text: String,
     author: String? = none,
     media: [ChatMedia] = [],
+    tools: [ChatTool] = [],
   ) {
     messages = messages +
-      [ChatMessage(id: messageId, role: "assistant", text: text, author: author, media: media)]
+      [
+        ChatMessage(
+          id: messageId,
+          role: "assistant",
+          text: text,
+          author: author,
+          media: media,
+          tools: tools,
+        ),
+      ]
     pending = ""
     working = false
     thinking = false

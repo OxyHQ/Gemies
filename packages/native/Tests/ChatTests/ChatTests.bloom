@@ -852,3 +852,98 @@ test("a comparison, a timeline, an image and a source's credibility are read fro
   #expect(credibilityLevel(parts[3].level) == 5)
   #expect(credibilityLevel(-2) == 0)
 }
+
+test("a reply's tool calls are read with their state, their errors and the questions it asked") {
+  let text = "{\"id\":\"c1\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"content\":\"Hi\",\"createdAt\":\"2026-12-06T10:00:00.000Z\"},{\"id\":\"2\",\"role\":\"assistant\",\"content\":\"Done\",\"createdAt\":\"2026-12-06T10:05:32.000Z\",\"toolInvocations\":[{\"toolCallId\":\"t1\",\"toolName\":\"webSearch\",\"state\":\"result\",\"result\":{\"count\":2}},{\"toolCallId\":\"t2\",\"toolName\":\"shellExec\",\"state\":\"result\",\"result\":{\"error\":\"boom\"}},{\"toolCallId\":\"t3\",\"toolName\":\"getWeather\",\"state\":\"result\",\"result\":{\"card\":{\"type\":\"weather\",\"data\":{}}}},{\"toolCallId\":\"t4\",\"toolName\":\"codeInterpreter\",\"state\":\"call\"}]},{\"id\":\"3\",\"role\":\"assistant\",\"content\":\"\",\"toolInvocations\":[{\"toolCallId\":\"q1\",\"toolName\":\"askUserQuestion\",\"state\":\"result\",\"args\":{\"questions\":[{\"question\":\"Which?\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\",\"description\":\"second\"}],\"multiSelect\":true}]}}]}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let messages = chatMessages(conversation)
+  #expect(messages.count == 3)
+  let tools = messages[1].tools
+  #expect(tools.count == 4)
+  #expect(tools[1].failed)
+  #expect(tools[0].failed == false)
+  #expect(tools[2].card)
+  // The steps a work summary lists leave out the card's call; a call with no result is interrupted once its turn is over.
+  #expect(workTools(tools).count == 3)
+  #expect(toolStatus(tools[0], live: false) == "done")
+  #expect(toolStatus(tools[1], live: false) == "error")
+  #expect(toolStatus(tools[3], live: false) == "interrupted")
+  #expect(toolStatus(tools[3], live: true) == "running")
+  // A reply of only a question is a turn; the question is read whole, and pending until the person answers.
+  #expect(messages[2].text == "")
+  let asked = pendingQuestions(messages, streaming: false)
+  #expect(asked.count == 1)
+  #expect(asked[0].options[1].detail == "second")
+  #expect(asked[0].multiSelect)
+  #expect(pendingQuestions(messages, streaming: true).count == 0)
+  #expect(
+    pendingQuestions(
+      messages + [ChatMessage(id: "4", role: "user", text: "A")],
+      streaming: false,
+    ).count ==
+      0,
+  )
+  #expect(turnElapsed(messages)["2"] == 332000)
+  #expect(turnElapsed(messages)["1"] == none)
+}
+
+test("the answers are the message the person sends, a line per question") {
+  let questions = [
+    ChatQuestion(
+      question: "Which?",
+      options: [ChatQuestionOption(label: "A"), ChatQuestionOption(label: "B")],
+    ),
+    ChatQuestion(
+      question: "When?",
+      options: [ChatQuestionOption(label: "Now"), ChatQuestionOption(label: "Later")],
+    ),
+  ]
+  let text = formatAnswers(
+    questions,
+    [ChatAnswer(picked: [0, 1], other: ""), ChatAnswer(picked: [], other: " Tomorrow ")],
+  )
+  #expect(text == "Which?\n→ A, B\n\nWhen?\n→ Tomorrow")
+}
+
+test("a tool the catalogue does not name is labelled from its id, and a turn's time reads in its largest units") {
+  #expect(fallbackToolLabel("browseTheWeb") == "Browse The Web")
+  #expect(fallbackToolLabel("oxy_google-drive__listFiles") == "Google Drive")
+  #expect(formatElapsed(332000) == "5m 32s")
+  #expect(formatElapsed(4000) == "4s")
+  #expect(formatElapsed(3720000) == "1h 2m")
+  #expect(formatElapsed(-5) == "0s")
+}
+
+test("a stream records the tool calls its reply made: their names, the arguments that arrive in pieces and their results") {
+  var state = ChatStreamState()
+  state
+  .apply(
+    SSEEvent(
+      id: "1",
+      event: none,
+      data: "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"t1\",\"function\":{\"name\":\"askUserQuestion\",\"arguments\":\"{\\\"questions\\\":\"}}]}}]}",
+    ),
+  )
+  state
+  .apply(
+    SSEEvent(
+      id: "2",
+      event: none,
+      data: "{\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"[]}\"}}]}}]}",
+    ),
+  )
+  #expect(state.toolCalls.count == 1)
+  #expect(state.toolCalls[0].toolName == "askUserQuestion")
+  #expect(state.toolCalls[0].state == "call")
+  #expect(state.toolCalls[0].args?["questions"]?.array?.count == 0)
+  state
+  .apply(
+    SSEEvent(
+      id: "3",
+      event: "alia.tool_result",
+      data: "{\"tool_call_id\":\"t1\",\"name\":\"askUserQuestion\",\"output\":{\"ok\":true}}",
+    ),
+  )
+  #expect(state.toolCalls[0].state == "result")
+  #expect(state.toolCalls[0].result?["ok"]?.bool == true)
+}

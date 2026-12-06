@@ -1,0 +1,131 @@
+// What a reply of Alia's did, above her words: how long the turn worked and each tool call it made (`ThreadRow.tsx`'s `TurnStatusLine` and `TaskList`). The SDK draws the
+// list with Bloom's `TaskList` and `WebSearch` nodes and the status line opens the thought panel; the Android backend has none of those nodes and the app has no thought
+// panel, so the line is plain text (as the SDK's is where the host has no panel) and each call is a row with its result's mark. Only the thread of Alia shows work: a gemie's
+// thread reads as any chat does (`showsWork`).
+
+import ChatKit
+import GemieThread
+import Settings
+
+/// A tool's label (`getToolPillLabel` and `getToolDoneLabel`): the catalogue's name for it, in its running form while it runs and its finished form once it returned;
+/// a tool the catalogue does not name is made from its id.
+func toolLabel(_ name: String, running: Bool, _ locale: String) -> String {
+  switch name {
+  case "agentSearch":
+    String(
+      localized: running ? "tasks.tool.pill.agentSearch" : "tasks.tool.done.agentSearch",
+      locale: locale,
+    )
+  case "browse":
+    String(localized: running ? "tasks.tool.pill.browse" : "tasks.tool.done.browse", locale: locale)
+  case "codeInterpreter":
+    String(
+      localized: running ? "tasks.tool.pill.codeInterpreter" : "tasks.tool.done.codeInterpreter",
+      locale: locale,
+    )
+  case "sendMessage":
+    String(
+      localized: running ? "tasks.tool.pill.sendMessage" : "tasks.tool.done.sendMessage",
+      locale: locale,
+    )
+  case "fileEdit":
+    String(
+      localized: running ? "tasks.tool.pill.fileEdit" : "tasks.tool.done.fileEdit",
+      locale: locale,
+    )
+  case "generateFile":
+    String(
+      localized: running ? "tasks.tool.pill.generateFile" : "tasks.tool.done.generateFile",
+      locale: locale,
+    )
+  case "shellExec":
+    String(
+      localized: running ? "tasks.tool.pill.shellExec" : "tasks.tool.done.shellExec",
+      locale: locale,
+    )
+  case "loadTools":
+    String(
+      localized: running ? "tasks.tool.pill.loadTools" : "tasks.tool.done.loadTools",
+      locale: locale,
+    )
+  case "userMemory":
+    String(
+      localized: running ? "tasks.tool.pill.userMemory" : "tasks.tool.done.userMemory",
+      locale: locale,
+    )
+  case "webScraper":
+    String(
+      localized: running ? "tasks.tool.pill.webScraper" : "tasks.tool.done.webScraper",
+      locale: locale,
+    )
+  case "sendDiscord":
+    String(localized: "tasks.tool.pill.sendDiscord", locale: locale)
+  case "sendEmail":
+    String(localized: "tasks.tool.pill.sendEmail", locale: locale)
+  case "sendSlack":
+    String(localized: "tasks.tool.pill.sendSlack", locale: locale)
+  case "sendTelegramMessage":
+    String(localized: "tasks.tool.pill.sendTelegramMessage", locale: locale)
+  case "webSearch":
+    String(localized: "tasks.tool.pill.webSearch", locale: locale)
+  default:
+    fallbackToolLabel(name)
+  }
+}
+
+/// The words of a work summary.
+struct WorkWords {
+  let worked: String
+  let workedFor: String
+  let failed: String
+  let stopped: String
+}
+
+func workWords(_ locale: String) -> WorkWords {
+  WorkWords(
+    worked: String(localized: "thought.worked", locale: locale),
+    workedFor: String(localized: "thought.workedFor", locale: locale),
+    failed: String(localized: "chat.bloom.taskFailed", locale: locale),
+    stopped: String(localized: "chat.bloom.taskStopped", locale: locale),
+  )
+}
+
+/// "Worked for 5m 32s" when the server stamped the reply, else "Worked".
+func workLine(_ ms: Int, _ words: WorkWords) -> String {
+  ms < 0 ? words.worked : words.workedFor.replacingOccurrences(
+    of: "%{elapsed}",
+    with: formatElapsed(ms),
+  )
+}
+
+/// A tool row's line: its label, and how it ended when it did not end well.
+func workStep(_ tool: ChatTool, _ words: WorkWords, _ locale: String) -> String {
+  let status = toolStatus(tool, live: false)
+  let label = toolLabel(tool.name, running: status == "running", locale)
+  if status == "error" { return "\(label) · \(words.failed)" }
+  if status == "interrupted" { return "\(label) · \(words.stopped)" }
+  return label
+}
+
+/// The work of one reply: its status line and a row per call.
+struct ChatWorkSummary: View {
+  let row: ChatRow
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let words = workWords(prefs.locale)
+    let steps = workTools(row.tools)
+    VStack(alignment: .leading, spacing: .xs) {
+      TurnStatusLine(label: workLine(row.workMs, words), hint: "", onPress: none)
+      for tool in steps {
+        HStack(alignment: .center, spacing: .sm) {
+          Icon(toolStatus(tool, live: false) == "done" ? .check : .alert)
+          .size(.sm)
+          .foreground(toolStatus(tool, live: false) == "done" ? .muted : .errorText)
+          Text(workStep(tool, words, prefs.locale)).font(.sm).foregroundStyle(.muted)
+        }
+      }
+    }
+    .padding(.bottom, .xs)
+  }
+}

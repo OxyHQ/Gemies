@@ -353,9 +353,10 @@ struct ChatPlainTurn: View {
                 AiChatUserMessage(AiChatMessageLine(row.text), { animate: false })
               }
             } else {
+              if row.first && !workTools(row.tools).isEmpty { ChatWorkSummary(row: row) }
               if !row.text.isEmpty {
                 AiChatAssistantMessage(
-                  AiChatMessageLine(Markdown(row.text).size(.lg)),
+                  AiChatMessageLine(ReplyBody(text: row.text, size: .lg)),
                   { animate: false },
                 )
               }

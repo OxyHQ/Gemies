@@ -1,0 +1,209 @@
+// What a reply did besides speak: the tool calls it made, as the thread reads them (`ThreadRow.tsx`'s `workInvocations`, `lib/work-log.ts`, `lib/task-labels.ts`,
+// `lib/tool-call-status.ts`, `runtime/thread/thought-utils.ts`'s `turnTimings` and `formatElapsed`). The reply that asked the person something (`askUserQuestion`) carries
+// its questions here too (`lib/questions.ts`). Pure: the tests run it.
+
+import Api
+
+/// One tool call of a reply.
+public struct ChatTool: Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  /// `partial-call` (its arguments are still arriving), `call` or `result`.
+  public let state: String
+  /// The result carries an `error`.
+  public var failed: Bool = false
+  /// The result carries a card of its own (weather, market…): drawn as a card, not listed as a step.
+  public var card: Bool = false
+  /// The questions an `askUserQuestion` call asked; empty for any other call.
+  public var questions: [ChatQuestion] = []
+}
+
+/// What a question of Alia offers: its label and the line under it.
+public struct ChatQuestionOption: Equatable {
+  public let label: String
+  public var detail: String = ""
+}
+
+/// A question Alia asked (`AskedQuestion`): the words, the options (two or more) and whether several may be chosen.
+public struct ChatQuestion: Equatable {
+  public let question: String
+  public let options: [ChatQuestionOption]
+  public var multiSelect: Bool = false
+}
+
+/// The tool's name on the wire.
+public let ASK_USER_QUESTION = "askUserQuestion"
+
+func trimmedText(_ value: JSONValue?) -> String? {
+  guard let text = value?.string else { return none }
+  let trimmed = text.trimmed()
+  return trimmed.isEmpty ? none : trimmed
+}
+
+/// The questions of a finished call, or none when it is not one or its arguments are not drawable. Model output is data the app did not write: every field is checked, and a
+/// malformed card is no card (`askedQuestions`).
+func askedQuestions(_ name: String, _ state: String?, _ args: JSONValue?) -> [ChatQuestion] {
+  if name != ASK_USER_QUESTION || state != "result" { return [] }
+  guard let raw = args?["questions"]?.array else { return [] }
+  var out: [ChatQuestion] = []
+  for item in raw {
+    guard let question = trimmedText(item["question"]) else { return [] }
+    guard let rawOptions = item["options"]?.array else { return [] }
+    var options: [ChatQuestionOption] = []
+    for option in rawOptions {
+      guard let label = trimmedText(option["label"]) else { return [] }
+      options
+      .append(ChatQuestionOption(label: label, detail: trimmedText(option["description"]) ?? ""))
+    }
+    if options.count < 2 { return [] }
+    out
+    .append(
+      ChatQuestion(
+        question: question,
+        options: options,
+        multiSelect: item["multiSelect"]?.bool ?? false,
+      ),
+    )
+  }
+  return out
+}
+
+/// Whether a result's `error` is set the way JavaScript reads it: present, and not null, false, zero or an empty string.
+func errorSet(_ value: JSONValue?) -> Bool {
+  guard let error = value else { return false }
+  if let text = error.string { return !text.isEmpty }
+  if let flag = error.bool { return flag }
+  if let number = error.number { return number != 0.0 }
+  return error.object != none || error.array != none
+}
+
+/// The tool calls of a message as the thread reads them.
+public func readTools(_ list: [ApiToolInvocation]?) -> [ChatTool] {
+  var out: [ChatTool] = []
+  var index = 0
+  for call in list ?? [] {
+    index += 1
+    let failed = call.state == "result" && errorSet(call.result?["error"])
+    out
+    .append(
+      ChatTool(
+        id: call.toolCallId ?? "tool-\(index)",
+        name: call.toolName,
+        state: call.state ?? "result",
+        failed: failed,
+        card: call.state == "result" && call.result?["card"]?["type"]?.string != none,
+        questions: askedQuestions(call.toolName, call.state, call.args),
+      ),
+    )
+  }
+  return out
+}
+
+/// Where a tool call stands (`toolCallStatus`): `running` while in flight in a live turn, `done`, `error` when its result carries an error, `interrupted` when it never
+/// returned and its turn is over: it must not read as running.
+public func toolStatus(_ tool: ChatTool, live: Bool) -> String {
+  if tool.state != "result" { return live ? "running" : "interrupted" }
+  return tool.failed ? "error" : "done"
+}
+
+/// The calls a reply's work summary lists: every one that is not a question and drew no card of its own (`workInvocations`).
+public func workTools(_ tools: [ChatTool]) -> [ChatTool] {
+  var out: [ChatTool] = []
+  for tool in tools { if tool.name != ASK_USER_QUESTION && !tool.card { out.append(tool) } }
+  return out
+}
+
+/// What Alia asked in her last turn and the person has not answered yet: the questions of the last message when it is hers and finished. A message after them, typed or
+/// sent from the card, is the answer, so nothing is pending then (`pendingQuestions`).
+public func pendingQuestions(_ messages: [ChatMessage], streaming: Bool) -> [ChatQuestion] {
+  guard let last = messages.last else { return [] }
+  if streaming || last.role != "assistant" { return [] }
+  var out: [ChatQuestion] = []
+  for tool in last.tools { out += tool.questions }
+  return out
+}
+
+/// What the person picked for one question: the option indexes and any typed text.
+public struct ChatAnswer: Equatable {
+  public var picked: [Int] = []
+  public var other: String = ""
+}
+
+/// The answers as the message the person "sends": one line per question, so the thread reads as what they said and the model reads the same text. Language-neutral on
+/// purpose (`formatAnswers`).
+public func formatAnswers(_ questions: [ChatQuestion], _ answers: [ChatAnswer]) -> String {
+  var blocks: [String] = []
+  var i = 0
+  for question in questions {
+    var parts: [String] = []
+    if i < answers.count {
+      let answer = answers[i]
+      for index in answer.picked {
+        if index >= 0 && index < question.options.count {
+          parts.append(question.options[index].label)
+        }
+      }
+      let typed = answer.other.trimmed()
+      if !typed.isEmpty { parts.append(typed) }
+    }
+    blocks.append("\(question.question)\n→ \(parts.joined(separator: ", "))")
+    i += 1
+  }
+  return blocks.joined(separator: "\n\n")
+}
+
+/// A tool's label when the catalogue does not name it (`getToolPillLabel`): an Oxy service tool `oxy_<service>__<tool>` is the service's name in capitals, any other id its
+/// camelCase as words: "browseTheWeb" is "Browse The Web".
+public func fallbackToolLabel(_ name: String) -> String {
+  if name.hasPrefix("oxy_") {
+    let service = name.droppingPrefix("oxy_").components(separatedBy: "__")[0]
+    return titleCase(
+      service.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " "),
+    )
+  }
+  var out = ""
+  for c in name.characters {
+    if c.isUppercase { out += " " }
+    out += c
+  }
+  return out.trimmed().capitalized
+}
+
+/// Each word's first letter upper-cased.
+func titleCase(_ text: String) -> String {
+  var words: [String] = []
+  for word in text.components(separatedBy: " ") { words.append(word.capitalized) }
+  return words.joined(separator: " ")
+}
+
+/// How long a turn took, rounded to the second (`formatElapsed`): "5s", "5m 32s", "1h 2m".
+public func formatElapsed(_ ms: Int) -> String {
+  let total = max(0, Int((Double(ms) / 1000.0).rounded()))
+  let hours = total / 3600
+  let minutes = (total % 3600) / 60
+  let seconds = total % 60
+  if hours > 0 { return "\(hours)h \(minutes)m" }
+  if minutes > 0 { return "\(minutes)m \(seconds)s" }
+  return "\(seconds)s"
+}
+
+/// The shortest turn the server's stamps can time: a reply stamped less than a second after its question is the stamp's resolution, not a measure (`MIN_PERSISTED_ELAPSED_MS`).
+let MIN_PERSISTED_ELAPSED_MS = 1000
+
+/// How long each reply worked, by message id (`turnTimings`): from the question that opened its turn to the reply's own stamp, for the replies a server stamped. A reply with
+/// no stamp of its own (one that has not been reloaded) has none: its line says "Worked" with no time.
+public func turnElapsed(_ messages: [ChatMessage]) -> [String: Int] {
+  var out: [String: Int] = [:]
+  var sent: Double? = none
+  for message in messages {
+    var stamp: Double? = none
+    if let iso = message.createdAt {
+      if let date = Date.parse(iso8601: iso) { stamp = date.timeIntervalSince1970 * 1000.0 }
+    }
+    if let began = sent, let ended = stamp {
+      if ended - began >= Double(MIN_PERSISTED_ELAPSED_MS) { out[message.id] = Int(ended - began) }
+    }
+    if message.role == "user" { sent = stamp }
+  }
+  return out
+}

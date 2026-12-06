@@ -68,12 +68,79 @@ public struct ChatStreamState: Equatable {
   public private(set) var openTools: [String] = []
   /// The model is reasoning (`alia.reasoning`) and has not said words since.
   public private(set) var reasoning: Bool = false
+  /// The tool calls the reply made so far, with their results: what its work summary lists, and the questions it asked.
+  var calls: [ApiToolInvocation] = []
+  /// A call's arguments arrive in pieces after its first one, which names it: which call each `index` is, and the text so far.
+  var callAt: [String: String] = [:]
+  var argText: [String: String] = [:]
 
   public init() {}
 
   /// A tool is running for the reply.
   public var working: Bool {
     !openTools.isEmpty
+  }
+
+  /// The calls so far, each with its arguments read from the text that arrived (a call whose arguments are not yet whole JSON has none).
+  public var toolCalls: [ApiToolInvocation] {
+    var out: [ApiToolInvocation] = []
+    for call in calls {
+      var args: JSONValue? = none
+      if let text = argText[call.toolCallId ?? ""] { args = try? JSON.parse(text) }
+      out
+      .append(
+        ApiToolInvocation(
+          toolCallId: call.toolCallId,
+          toolName: call.toolName,
+          state: call.state,
+          args: args,
+          result: call.result,
+        ),
+      )
+    }
+    return out
+  }
+
+  mutating func noteCall(_ id: String, _ name: String) {
+    if id.isEmpty { return }
+    for call in calls { if call.toolCallId == id { return } }
+    calls = calls +
+      [ApiToolInvocation(toolCallId: id, toolName: name, state: "call", args: none, result: none)]
+  }
+
+  mutating func noteResult(_ id: String, _ name: String, _ output: JSONValue?) {
+    var out: [ApiToolInvocation] = []
+    var found = false
+    for call in calls {
+      if call.toolCallId == id {
+        found = true
+        out
+        .append(
+          ApiToolInvocation(
+            toolCallId: id,
+            toolName: call.toolName,
+            state: "result",
+            args: call.args,
+            result: output,
+          ),
+        )
+      } else {
+        out.append(call)
+      }
+    }
+    if !found && !id.isEmpty {
+      out
+      .append(
+        ApiToolInvocation(
+          toolCallId: id,
+          toolName: name,
+          state: "result",
+          args: none,
+          result: output,
+        ),
+      )
+    }
+    calls = out
   }
 
   mutating func openTool(_ id: String) {
@@ -98,15 +165,29 @@ public struct ChatStreamState: Equatable {
   public mutating func applySnapshot(_ body: JSONValue) -> [(Int, SSEEvent)] {
     guard body["eventVersion"]?.int == 1 else { return [] }
     guard let content = body["content"]?.string else { return [] }
-    guard let calls = body["toolInvocations"]?.array else { return [] }
+    guard let snapshotCalls = body["toolInvocations"]?.array else { return [] }
     guard let frames = body["frames"]?.array else { return [] }
     text = content
     reasoning = !(body["reasoning"]?.string ?? "").isEmpty
     var open: [String] = []
-    for call in calls {
-      if call["state"]?.string != "result" { open.append(call["toolCallId"]?.string ?? "") }
+    var held: [ApiToolInvocation] = []
+    for call in snapshotCalls {
+      let id = call["toolCallId"]?.string ?? ""
+      if call["state"]?.string != "result" { open.append(id) }
+      argText[id] = call["arguments"]?.string ?? ""
+      held
+      .append(
+        ApiToolInvocation(
+          toolCallId: id,
+          toolName: call["toolName"]?.string ?? "",
+          state: call["state"]?.string,
+          args: none,
+          result: call["result"],
+        ),
+      )
     }
     openTools = open
+    calls = held
     var out: [(Int, SSEEvent)] = []
     for frame in frames {
       guard let seq = frame["seq"]?.int, let data = frame["data"]?.string else { continue }
@@ -134,6 +215,7 @@ public struct ChatStreamState: Equatable {
     if let name = event.event {
       if name == "alia.tool_result" {
         closeTool(body["tool_call_id"]?.string ?? "")
+        noteResult(body["tool_call_id"]?.string ?? "", body["name"]?.string ?? "", body["output"])
       } else if name == "alia.agent_tool" {
         let id = body["toolCallId"]?.string ?? ""
         if body["phase"]?.string == "result" { closeTool(id) } else { openTool(id) }
@@ -142,8 +224,20 @@ public struct ChatStreamState: Equatable {
       }
       return
     }
-    if let calls = body["choices"]?[0]?["delta"]?["tool_calls"]?.array {
-      for call in calls { openTool(call["id"]?.string ?? "") }
+    if let deltas = body["choices"]?[0]?["delta"]?["tool_calls"]?.array {
+      for call in deltas {
+        let slot = "\(call["index"]?.int ?? 0)"
+        if let id = call["id"]?.string {
+          if !id.isEmpty {
+            callAt[slot] = id
+            openTool(id)
+            noteCall(id, call["function"]?["name"]?.string ?? "")
+          }
+        }
+        if let id = callAt[slot], let fragment = call["function"]?["arguments"]?.string {
+          argText[id] = (argText[id] ?? "") + fragment
+        }
+      }
     }
     if let delta = body["choices"]?[0]?["delta"]?["content"]?.string {
       if !delta.isEmpty { reasoning = false }

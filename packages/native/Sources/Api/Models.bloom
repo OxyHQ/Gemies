@@ -166,6 +166,17 @@ public struct ApiMessage: Codable, Equatable, Identifiable {
   public let content: JSONValue?
   public let agentInfo: ApiAgentInfo?
   public let createdAt: String?
+  /// The tool calls the reply made (`Message.toolInvocations`), with their results.
+  public let toolInvocations: [ApiToolInvocation]?
+}
+
+/// A tool call of a reply: its id, the tool, `partial-call`, `call` or `result`, what it was called with and what it returned (shaped by the tool).
+public struct ApiToolInvocation: Codable, Equatable {
+  public let toolCallId: String?
+  public let toolName: String
+  public let state: String?
+  public let args: JSONValue?
+  public let result: JSONValue?
 }
 
 /// Who a thread is with, as `GET /agents/thread/:handle` answers it. The API's own id is `_id`; `name` and `handle` come from the gemie's Oxy account and may be null.
@@ -192,6 +203,7 @@ public struct ApiThreadMessage: Codable, Equatable {
   public let content: JSONValue?
   public let agentInfo: ApiAgentInfo?
   public let createdAt: String?
+  public let toolInvocations: [ApiToolInvocation]?
   public let conversationId: String
   public let cursor: String
 
@@ -203,6 +215,7 @@ public struct ApiThreadMessage: Codable, Equatable {
       content: content,
       agentInfo: agentInfo,
       createdAt: createdAt,
+      toolInvocations: toolInvocations,
     )
   }
 }

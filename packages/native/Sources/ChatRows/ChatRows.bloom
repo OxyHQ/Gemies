@@ -36,6 +36,7 @@ public func chatRows(
   for message in messages {
     dated.append(DatedThreadMessage(id: message.id, createdAt: message.createdAt))
   }
+  let worked = turnElapsed(messages)
   var days: [String: String] = [:]
   let _ = visitDateBreaks(
     dated,
@@ -46,6 +47,13 @@ public func chatRows(
   var rows: [ChatRow] = []
   var previous: ThreadSpeaker? = none
   for message in messages {
+    // A bubble thread draws no work (`showsWork`): a reply that only worked has nothing to say there.
+    if showTime &&
+      message.text.trimmed().isEmpty &&
+      message.pictures.isEmpty &&
+      message.media.isEmpty {
+      continue
+    }
     let dayStart = days[message.id]
     // A new conversation of the thread starts a run and says so (`chat.newStretch`), above its day label.
     let seam = seams.contains(message.id)
@@ -56,7 +64,7 @@ public func chatRows(
     let turn = ThreadSpeaker(
       role: message.role,
       authorId: message.author ?? "",
-      hasWork: false,
+      hasWork: !message.tools.isEmpty,
       hasText: !message.text.trimmed().isEmpty,
     )
     // A day label between two turns starts a new run (GemieThread.tsx: `dayLabel === undefined && …`).
@@ -88,6 +96,8 @@ public func chatRows(
           quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],
           media: index == bubbles.count - 1 ? message.media : [],
+          tools: index == 0 ? message.tools : [],
+          workMs: index == 0 ? (worked[message.id] ?? -1) : -1,
           conversationId: message.conversationId,
           continues: index > 0 || continuesRun,
         ),

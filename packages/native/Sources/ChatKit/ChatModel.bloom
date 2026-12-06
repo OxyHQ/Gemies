@@ -32,6 +32,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var reactions: [String] = []
   /// The cards it carries: polls, places, contacts.
   public var media: [ChatMedia] = []
+  /// The tool calls it made (with their questions, when it asked any).
+  public var tools: [ChatTool] = []
   /// The conversation it belongs to, for a message of a thread's history (an earlier stretch); empty for the open conversation's own.
   public var conversationId: String = ""
 }
@@ -66,6 +68,9 @@ public struct ChatRow: Equatable, Identifiable {
   public var reactions: [String] = []
   /// The cards of the message, in its last bubble.
   public var media: [ChatMedia] = []
+  /// The tool calls of the message, on its first bubble, and how long its turn worked (milliseconds; none: -1): what its work summary says.
+  public var tools: [ChatTool] = []
+  public var workMs: Int = -1
   /// The conversation an earlier stretch's bubble belongs to (what its vote and its reaction address); empty for the open conversation's own.
   public var conversationId: String = ""
   /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
@@ -107,7 +112,10 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
   let text = appWords(messageText(message.content))
   let cards = mediaParts(message.content, message.id)
   let pictures = imageParts(message.content)
-  if text.trimmed().isEmpty && cards.isEmpty && pictures.isEmpty { return none }
+  let tools = readTools(message.toolInvocations)
+  // A reply of tool calls and no words is still a turn: its work, or the question it asked, is what it says.
+  let spoke = !workTools(tools).isEmpty || tools.contains { tool in !tool.questions.isEmpty }
+  if text.trimmed().isEmpty && cards.isEmpty && pictures.isEmpty && !spoke { return none }
   return ChatMessage(
     id: message.id,
     role: message.role,
@@ -117,6 +125,7 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
     pictures: pictures,
     images: pictures,
     media: cards,
+    tools: tools,
   )
 }
 
