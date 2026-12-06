@@ -152,7 +152,7 @@ public func chatTail(
   )
   return ChatTail(
     phase: store.turn.rawValue,
-    text: store.pending,
+    text: appWords(store.pending),
     failure: words.headline,
     failureDetail: words.detail,
     retryLabel: words.retryable ? text.retry : "",

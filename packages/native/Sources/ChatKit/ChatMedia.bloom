@@ -141,3 +141,16 @@ public func pollOption(_ media: ChatMedia, _ id: String) -> ChatMediaOption? {
   for option in media.options { if option.id == id { return option } }
   return none
 }
+
+/// The pictures a message carries inline, in order: its `image_url` parts (`getAttachmentsFromContent`'s `inline-image`), each the URL the picture was sent as (a `data:` URL, or
+/// where it is kept). A file kept in Oxy Files (`{type: "file", file: {file_id}}`) is not one: its URL is private to the person and Oxy answers it to the signed-in caller.
+public func imageParts(_ content: JSONValue?) -> [String] {
+  guard let list = content?.array else { return [] }
+  var out: [String] = []
+  for part in list {
+    guard let o = part.object else { continue }
+    if o["type"]?.string != "image_url" { continue }
+    if let url = o["image_url"]?["url"]?.string { if !url.isEmpty { out.append(url) } }
+  }
+  return out
+}

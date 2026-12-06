@@ -783,3 +783,32 @@ test("an earlier page goes in front of the ones held, and a reaction reaches a m
   #expect(store.toggleReaction("k3", "👍"))
   #expect(store.earlier[1].reactions == ["👍"])
 }
+
+test("the pictures a message carries inline are read from its image parts, and a message of only a picture is shown") {
+  let text = "{\"id\":\"c1\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Look\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://x.test/a.png\"}},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,AA\"}},{\"type\":\"file\",\"file\":{\"file_id\":\"f1\"}}]},{\"id\":\"2\",\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://x.test/b.png\"}}]}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let messages = chatMessages(conversation)
+  #expect(messages.count == 2)
+  #expect(messages[0].text == "Look")
+  #expect(messages[0].pictures == ["https://x.test/a.png", "data:image/png;base64,AA"])
+  #expect(messages[0].images.count == 2)
+  #expect(messages[1].text == "")
+  #expect(messages[1].pictures == ["https://x.test/b.png"])
+}
+
+test("a message's words leave out the tags another channel acts on and the conversation's title") {
+  #expect(appWords("Hi [REACT:👍] there") == "Hi there")
+  #expect(appWords("Look [TGIMAGE url=\"x\"] now") == "Look now")
+  #expect(appWords("Before [TGLINKS]a b[/TGLINKS] after") == "Before after")
+  #expect(appWords("[TITLE]Plan[/TITLE]Hello") == "Hello")
+  #expect(appWords("<título>Plan</título>Hola") == "Hola")
+  // A tag with no partner stays as written; the app's visual blocks stay for `RichBlocks`.
+  #expect(appWords("Open [TGLINKS] never closed") == "Open [TGLINKS] never closed")
+  #expect(
+    appWords("[BANNER type=\"info\" title=\"T\"]x[/BANNER]") ==
+      "[BANNER type=\"info\" title=\"T\"]x[/BANNER]",
+  )
+  // A trailing paragraph separator delivers a bubble; only what follows the last one is trimmed at its end.
+  #expect(appWords("  One\u{2029}Two  ") == "One\u{2029}Two")
+  #expect(appWords("  Hello  ") == "Hello")
+}

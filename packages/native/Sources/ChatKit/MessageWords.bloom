@@ -1,0 +1,55 @@
+// A message's words as the thread draws them (`processMessage(…, 'app')` of the SDK, `runtime/thread/message-processor.ts`): a reply written for another channel can carry the
+// tags only that channel acts on (Telegram's `[REACT:…]`, `[TGIMAGE …]`, `[TGLINKS]…[/TGLINKS]`, `[TGDOC …]`) and the title the model gives its conversation (`[TITLE]…[/TITLE]`).
+// None is shown. The app's own visual blocks (`[COMPACTLIST]`, `[BANNER]`…) stay: `RichBlocks` draws them. Pure: the tests run it.
+
+import Api
+
+/// `content` without its blocks of one kind and the space after each: from an opening tag to the first closing one. A tag with no partner stays as written
+/// (`withoutBlocks`).
+func withoutBlocks(_ content: String, _ name: String) -> String {
+  guard let markers = try? Regex.compile("\\[(?:ALIA_)?\(name)[^\\[\\]]*\\]|\\[\\/(?:ALIA_)?\(name)\\]", flags: "g") else { return content }
+  let found = markers.matches(in: content)
+  let chars = content.characters
+  var kept = ""
+  var start = 0
+  var opened = -1
+  for marker in found {
+    if !marker.text.hasPrefix("[/") {
+      if opened < 0 { opened = marker.start }
+    } else if opened >= 0 {
+      kept += chars[start..<opened].joined(separator: "")
+      var end = marker.end
+      // The space after the closing tag goes with it, up to a paragraph separator.
+      while end < chars.count && chars[end].isWhitespace && chars[end] != "\u{2029}" { end += 1 }
+      start = end
+      opened = -1
+    }
+  }
+  return kept + chars[start..<chars.count].joined(separator: "")
+}
+
+/// `text` with every match of `pattern` removed.
+func removing(_ text: String, _ pattern: String) -> String {
+  guard let regex = try? Regex.compile(pattern, flags: "g") else { return text }
+  return regex.replacing(in: text, with: "")
+}
+
+/// Without the tags only Telegram acts on.
+func withoutTelegramTags(_ content: String) -> String {
+  var out = removing(content, "\\[(?:ALIA_)?REACT:[^\\[\\]]+\\][^\\S\\u2029]*")
+  out = removing(out, "\\[(?:ALIA_)?TGIMAGE[^\\[\\]]*\\][^\\S\\u2029]*")
+  out = withoutBlocks(out, "TGLINKS")
+  return removing(out, "\\[(?:ALIA_)?TGDOC[^\\[\\]]*\\][^\\S\\u2029]*")
+}
+
+/// The words of a message for the app: without Telegram's tags and the conversation's title, trimmed; a trailing paragraph separator delivers a bubble before
+/// the next token arrives, so what follows the last one is trimmed at its end only.
+public func appWords(_ content: String) -> String {
+  let tag = "TITLE|ALIA_TITLE|TÍTULO|TITRE|TITOLO|TITEL|ЗАГОЛОВОК"
+  var cleaned = withoutTelegramTags(content)
+  if let title = try? Regex.compile("\\[(\(tag))\\].*?\\[\\/\\1\\]|<(\(tag))>.*?<\\/\\2>", flags: "gi") {
+    cleaned = title.replacing(in: cleaned, with: "")
+  }
+  guard let boundary = cleaned.lastIndex(of: "\u{2029}") else { return cleaned.trimmed() }
+  return cleaned.prefix(boundary + 1).trimmingStart() + cleaned.dropFirst(boundary + 1).trimmingEnd()
+}

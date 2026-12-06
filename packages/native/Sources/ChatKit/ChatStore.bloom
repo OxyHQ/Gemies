@@ -258,7 +258,11 @@ public final class ChatStore {
 
   /// The turn was stopped: the words that had arrived are the person's to keep.
   public func stopped(messageId: String) {
-    if pending.trimmed().isEmpty { dismiss() } else { finish(messageId: messageId, text: pending) }
+    if pending.trimmed().isEmpty {
+      dismiss()
+    } else {
+      finish(messageId: messageId, text: appWords(pending))
+    }
   }
 
   /// The reply ended: it is a message of the thread.
@@ -283,7 +287,8 @@ public final class ChatStore {
   public func failTurn(_ info: FailureInfo, partialMessageId: String = "") {
     let kept = pending
     if !kept.trimmed().isEmpty && !partialMessageId.isEmpty {
-      messages = messages + [ChatMessage(id: partialMessageId, role: "assistant", text: kept)]
+      messages = messages +
+        [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept))]
       partialId = partialMessageId
     }
     pending = ""

@@ -104,15 +104,18 @@ public func chatMessages(_ conversation: ApiConversation) -> [ChatMessage] {
 /// One message of the API as the screen reads it; none for a tool's or a system's, and for one with no words and no card.
 func readMessage(_ message: ApiMessage) -> ChatMessage? {
   if message.role != "user" && message.role != "assistant" { return none }
-  let text = messageText(message.content)
+  let text = appWords(messageText(message.content))
   let cards = mediaParts(message.content, message.id)
-  if text.trimmed().isEmpty && cards.isEmpty { return none }
+  let pictures = imageParts(message.content)
+  if text.trimmed().isEmpty && cards.isEmpty && pictures.isEmpty { return none }
   return ChatMessage(
     id: message.id,
     role: message.role,
     text: text,
     createdAt: message.createdAt,
     author: message.agentInfo?.name,
+    pictures: pictures,
+    images: pictures,
     media: cards,
   )
 }
@@ -151,8 +154,9 @@ public func sharedChatMessages(_ shared: ApiSharedConversation) -> [ChatMessage]
   var index = 0
   for message in shared.messages {
     index += 1
-    let text = messageText(message.content)
-    if text.trimmed().isEmpty { continue }
+    let text = appWords(messageText(message.content))
+    let pictures = imageParts(message.content)
+    if text.trimmed().isEmpty && pictures.isEmpty { continue }
     out
     .append(
       ChatMessage(
@@ -160,6 +164,7 @@ public func sharedChatMessages(_ shared: ApiSharedConversation) -> [ChatMessage]
         role: message.role,
         text: text,
         author: message.agent?.name,
+        pictures: pictures,
       ),
     )
   }

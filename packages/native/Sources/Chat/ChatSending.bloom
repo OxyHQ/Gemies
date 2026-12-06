@@ -222,7 +222,7 @@ func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
           store.setThinking(thinking)
         },
       )
-      store.finish(messageId: store.replyId, text: reply.text)
+      store.finish(messageId: store.replyId, text: appWords(reply.text))
       return none
     } catch let failed as TurnFailure {
       // A 401 is answered once with a new bearer; any other failure is the turn's.

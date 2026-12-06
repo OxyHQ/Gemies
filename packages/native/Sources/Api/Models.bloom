@@ -331,22 +331,18 @@ public struct ApiNotificationPage: Codable, Equatable {
   public let unreadCount: Int?
 }
 
-/// The text of a message's `content`: the string itself, or a list's text parts in order (an image part
-/// reads as "[image]"). Empty when it has none.
+/// The text of a message's `content`: the string itself, or a list's text parts in order, joined as they are (`getTextFromContent`). Empty when it has none: an image or a
+/// file part says nothing in words.
 public func messageText(_ content: JSONValue?) -> String {
   guard let value = content else { return "" }
   if let text = value.string { return text }
   guard let parts = value.array else { return "" }
-  var out: [String] = []
+  var out = ""
   for part in parts {
     guard let o = part.object else { continue }
-    if let text = o["text"]?.string {
-      if !text.isEmpty { out.append(text) }
-    } else if o["image_url"] != none {
-      out.append("[image]")
-    }
+    if o["type"]?.string == "text" { out += o["text"]?.string ?? "" }
   }
-  return out.joined(separator: "\n\n")
+  return out
 }
 
 /// The plan of a subscription as `GET /billing/subscription` says it (frozen as it was sold).

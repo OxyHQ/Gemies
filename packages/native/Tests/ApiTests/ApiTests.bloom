@@ -37,7 +37,7 @@ test("reads a message content as text or as parts") {
     ApiMessage.self,
     from: "{\"id\":\"m2\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Look\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://x/y.png\"}}],\"agentInfo\":{\"id\":\"a1\",\"name\":\"Craft\"}}",
   )
-  #expect(messageText(parts.content) == "Look\n\n[image]")
+  #expect(messageText(parts.content) == "Look")
   #expect(parts.agentInfo?.name == "Craft")
 }
 
