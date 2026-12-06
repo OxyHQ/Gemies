@@ -236,6 +236,32 @@ describe('the internal-routes CORS middleware', () => {
     expect((await ask(MOUNTS.shipped, 'https://www.gemies.ai')).allowOrigin).toBeNull();
   });
 
+  it('allows the temporary beta hosts, exact origins only, over GET and preflight', async () => {
+    // beta.gemies.ai and beta.mention.org: remove with the entries in cors-origins.ts.
+    for (const origin of ['https://beta.gemies.ai', 'https://beta.mention.org']) {
+      expect(await ask(MOUNTS.shipped, origin)).toEqual({
+        status: 200,
+        allowOrigin: origin,
+        allowCredentials: 'true',
+      });
+      expect(await ask(MOUNTS.shipped, origin, 'OPTIONS')).toEqual({
+        status: 204,
+        allowOrigin: origin,
+        allowCredentials: 'true',
+      });
+    }
+    // A neighbouring host is not admitted by them: no wildcard, no suffix match.
+    for (const origin of [
+      'https://evil.gemies.ai',
+      'https://evil.mention.org',
+      'https://beta.gemies.ai.evil.example',
+      'https://beta2.gemies.ai',
+      'http://beta.gemies.ai',
+    ]) {
+      expect((await ask(MOUNTS.shipped, origin)).allowOrigin).toBeNull();
+    }
+  });
+
   it('allows Inbosh (inbo.sh), which no *.oxy.so rule covers, over GET and preflight', async () => {
     expect(await ask(MOUNTS.shipped, 'https://inbo.sh')).toEqual({
       status: 200,
