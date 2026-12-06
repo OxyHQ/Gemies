@@ -21,6 +21,9 @@ let package = Package(
     .package("GemiesApp", path: "../app/bloom"),
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
+    // What the two hosts share (HTTP wire, credential store, sign-out) and the web's own: oxy's branch `feat/g-web-session`.
+    .package("OxyHostKit", path: "../../../oxy/packages/core/bloom-host"),
+    .package("OxyWebHost", path: "../../../oxy/packages/core/bloom-web"),
   ],
   app: App(
     // The test id: it installs beside the React Native app (`ai.gemies.app`, and its `.dev`
@@ -76,7 +79,7 @@ let package = Package(
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
     // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
     // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
-    .module("Session", dependencies: ["OxyCore", "OxyHost", "Api", "PreviewSession"], nativeExclude: ["SessionBackend.bloom"]),
+    .module("Session", dependencies: ["OxyCore", "OxyHost", "OxyHostKit", "OxyWebHost", "Api", "PreviewSession"], nativeExclude: ["SessionBackend.bloom"]),
     // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out).
     .module("Account", dependencies: ["Session", "Settings"]),
     // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's

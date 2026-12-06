@@ -1,29 +1,59 @@
-// What answers `Session` where there is no Oxy device session: the web page and the tests. Nobody is
-// signed in and no sign-in is possible. The Android app replaces this file with
-// `SessionBackend.native.bloom`.
+// The Oxy session of the web page: `OxyWebHost` of oxy's `OxyWebHost` package. This origin is its own device: the cold boot is
+// the credential it kept (`localStorage`, through Bloom's `SecureStore`), never a redirect or a window; there is no Commons on the
+// web, so "Sign in with Oxy" has nothing to hand the sign-in to (`commonsMissing`), and the person signs in inside the app through
+// `OxyAuth` (the sign-in screens: docs/native-migration.md, "Sesión de Oxy en la web"). Sign-out is the one every official app
+// shares. Android replaces this file with `SessionBackend.native.bloom`.
+
+import Api
+import OxyCore
+import OxyWebHost
 
 final class SessionBackend: SessionSource {
-  init() {}
+  let host: OxyWebHost
+  let calls: OxySessionCalls
 
-  func boot() async -> String? { none }
+  init() {
+    self.host = OxyWebHost(clock: { Date.now.millisecondsSince1970 })
+    self.calls = OxySessionCalls(session: self.host.session, oxyURL: self.host.apiURL)
+  }
+
+  /// The signed-in account's id, or none.
+  func boot() async -> String? {
+    switch await host.boot() {
+    case let .session(_, _, user):
+      return user
+    case .signedOut(_):
+      return none
+    }
+  }
 
   func signInWithOxy() async -> SignInOutcome { .commonsMissing }
 
-  func profile() async -> SessionProfile? { none }
+  @MainActor func profile() async -> SessionProfile? { await calls.profile() }
 
-  func signOut() async -> Bool { true }
+  func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
+    try await calls.fetch(path, query)
+  }
 
-  func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? { none }
+  func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try await calls.send(HTTPMethod.post, path, body)
+  }
 
-  func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
+  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try await calls.send(HTTPMethod.put, path, body)
+  }
 
-  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
+  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    try await calls.send(HTTPMethod.patch, path, body)
+  }
 
-  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
+  func remove(_ path: String) async throws -> JSONValue? {
+    try await calls.send(HTTPMethod.delete, path, none)
+  }
 
-  func remove(_ path: String) async throws -> JSONValue? { none }
+  func authorization() async -> String? { await calls.authorization() }
 
-  func authorization() async -> String? { none }
+  func refresh() async -> Bool { await calls.refresh() }
 
-  func refresh() async -> Bool { false }
+  func signOut() async -> Bool { await host.signOut() }
 }

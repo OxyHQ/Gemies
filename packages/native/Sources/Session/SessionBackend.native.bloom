@@ -6,11 +6,17 @@
 import Api
 import OxyCore
 import OxyHost
+import OxyHostKit
 
 final class SessionBackend: SessionSource {
   let host: OxyNativeHost
 
-  init() { self.host = OxyNativeHost(clock: { Date.now.millisecondsSince1970 }) }
+  let calls: OxySessionCalls
+
+  init() {
+    self.host = OxyNativeHost(clock: { Date.now.millisecondsSince1970 })
+    self.calls = OxySessionCalls(session: self.host.session, oxyURL: self.host.apiURL)
+  }
 
   /// The signed-in account's id, or none.
   func boot() async -> String? {
@@ -26,100 +32,31 @@ final class SessionBackend: SessionSource {
     do { return try await host.signInWithOxy() ? .done : .commonsMissing } catch { return .failed }
   }
 
-  /// `GET /users/me`, as the three things the account row shows; none offline or when it fails.
-  @MainActor func profile() async -> SessionProfile? {
-    if !host.session.isAuthenticated { return none }
-    do {
-      let payload = try await authenticatedGet(
-        "/users/me",
-        session: host.session,
-        baseURL: host.apiURL,
-      )
-      return readProfile(payload)
-    } catch { return none }
-  }
+  @MainActor func profile() async -> SessionProfile? { await calls.profile() }
 
-  /// `GET path?query` of the Gemies API with the person's bearer; after a 401 one refresh and one retry (the
-  /// credential lane's `response-401`, as OxyHost's own calls do it). A refused call throws its `HTTPError`.
-  /// OxyHost's `authenticatedGet` is not used: its path takes no query, and a `?` in a path is escaped.
   func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
-    var refreshed = false
-    while true {
-      var client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
-      if let header = await host.session.authorization() {
-        client = client.adding(header: "authorization", value: header)
-      }
-      do {
-        let response = try await client.send(HTTPMethod.get, path, query: query)
-        return JSON.parse(response.text)
-      } catch let failed as HTTPError {
-        if failed.status == 401 && !refreshed {
-          refreshed = true
-          if host.session.credentials.refreshAccessToken("response-401") != none { continue }
-        }
-        throw failed
-      }
-    }
+    try await calls.fetch(path, query)
   }
 
-  /// `POST path` of the Gemies API with the person's bearer, refreshed once on a 401.
   func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    try authPayload(
-      await authenticatedSend(
-        HTTPMethod.post,
-        path,
-        json: body,
-        session: host.session,
-        baseURL: GEMIES_API_URL,
-      ),
-    )
+    try await calls.send(HTTPMethod.post, path, body)
   }
 
-  /// `PUT path` of the Gemies API with the person's bearer, refreshed once on a 401.
   func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    try authPayload(
-      await authenticatedSend(
-        HTTPMethod.put,
-        path,
-        json: body,
-        session: host.session,
-        baseURL: GEMIES_API_URL,
-      ),
-    )
+    try await calls.send(HTTPMethod.put, path, body)
   }
 
-  /// `PATCH path` of the Gemies API with the person's bearer, refreshed once on a 401.
   func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    try authPayload(
-      await authenticatedSend(
-        HTTPMethod.patch,
-        path,
-        json: body,
-        session: host.session,
-        baseURL: GEMIES_API_URL,
-      ),
-    )
+    try await calls.send(HTTPMethod.patch, path, body)
   }
 
-  /// `DELETE path` of the Gemies API with the person's bearer, refreshed once on a 401.
   func remove(_ path: String) async throws -> JSONValue? {
-    try authPayload(
-      await authenticatedSend(
-        HTTPMethod.delete,
-        path,
-        session: host.session,
-        baseURL: GEMIES_API_URL,
-      ),
-    )
+    try await calls.send(HTTPMethod.delete, path, none)
   }
 
-  /// The bearer a request carries now (Oxy's session refreshes it when it is due).
-  func authorization() async -> String? { await host.session.authorization() }
+  func authorization() async -> String? { await calls.authorization() }
 
-  /// A new bearer after a 401, from the session's own refresh (the credential lane's `response-401`).
-  func refresh() async -> Bool {
-    host.session.credentials.refreshAccessToken("response-401") != none
-  }
+  func refresh() async -> Bool { await calls.refresh() }
 
   func signOut() async -> Bool { await host.signOut() }
 }
