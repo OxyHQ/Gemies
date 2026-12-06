@@ -139,7 +139,10 @@
       "item": "Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior",
       "ref": "packages/app/src/shell/account-lifecycle.ts#resetAccountSession",
       "status": "partial",
-      "native": ["packages/native/Sources/Gemies/AccountLifecycle.bloom#resetAccountSession", "packages/native/Sources/Session/Session.bloom#accountChangeResets"],
+      "native": [
+        "packages/native/Sources/Gemies/AccountLifecycle.bloom#resetAccountSession",
+        "packages/native/Sources/Session/Session.bloom#accountChangeResets"
+      ],
       "size": "M",
       "blocker": "session",
       "noSession": false,
