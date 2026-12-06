@@ -1,4 +1,5 @@
 import Account
+import Billing
 import Settings
 
 struct ScreenText {
@@ -74,6 +75,10 @@ struct GeneralSettingsScreen: View {
       VStack(alignment: .center) {
         VStack(spacing: .lg) {
           AccountSection()
+          GeneralPlanSection(
+            onUpgrade: { push(Route.subscribe) },
+            onManage: { push(Route.settings(page: "usage")) },
+          )
           GeneralSettingsSections()
           PreviewSection()
         }

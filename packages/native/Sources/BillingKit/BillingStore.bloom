@@ -10,12 +10,23 @@ public final class BillingStore {
   /// The person's subscription (none on the free floor, and without a session).
   public private(set) var subscription: ApiSubscription? = none
   public private(set) var credits: ApiCredits? = none
+  /// Whether the person's own side (subscription and credits) has been read: Billing draws its skeleton until then, and says it could
+  /// not load when the credits could not be read.
+  public private(set) var accountState: BillingState = .loading
+  /// The person's recent payments, newest first.
+  public private(set) var transactions: [ApiTransaction] = []
   /// Prices as billed yearly.
   public private(set) var annual: Bool = false
+  /// The plan whose change is running (nothing else may be pressed meanwhile), or none.
+  public private(set) var busyPlan: String? = none
+  /// The subscription's cancellation is running.
+  public private(set) var cancelling: Bool = false
 
   public init() {}
 
   public func show(_ next: BillingState) { state = next }
+
+  public func showAccount(_ next: BillingState) { accountState = next }
 
   public func load(_ loaded: [ApiPlan]) {
     plans = plansInOrder(loaded)
@@ -25,12 +36,21 @@ public final class BillingStore {
   public func loadAccount(_ sub: ApiSubscription?, _ left: ApiCredits?) {
     subscription = sub
     credits = left
+    accountState = left == none ? .failed : .ready
   }
+
+  public func loadTransactions(_ list: [ApiTransaction]) { transactions = list }
 
   public func clearAccount() {
     subscription = none
     credits = none
+    transactions = []
+    accountState = .loading
   }
 
   public func setAnnual(_ next: Bool) { annual = next }
+
+  public func setBusyPlan(_ next: String?) { busyPlan = next }
+
+  public func setCancelling(_ next: Bool) { cancelling = next }
 }

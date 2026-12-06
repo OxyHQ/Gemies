@@ -192,6 +192,30 @@ public struct AuthedAPI {
     try await decode("billing/subscription", [:], ApiSubscriptionEnvelope.self).subscription
   }
 
+  /// The person's recent payments, newest first (`GET /billing/transactions`).
+  public func transactions(limit: Int, offset: Int) async throws -> ApiTransactionPage {
+    try await decode(
+      "billing/transactions",
+      ["limit": "\(limit)", "offset": "\(offset)"],
+      ApiTransactionPage.self,
+    )
+  }
+
+  /// Moves the person to another plan of the same subscription (`POST /billing/subscription/change-plan`); `period` is
+  /// `monthly` or `annual`. The answer says whether it was an upgrade or a downgrade.
+  public func changePlan(_ planId: String, period: String) async throws -> ApiPlanChange {
+    let fields = ["planId": String.encode(planId), "billingPeriod": String.encode(period)]
+    guard let body = try await write("billing/subscription/change-plan", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiPlanChange.self, from: JSON.stringify(body))
+  }
+
+  /// Ends the subscription at the close of the period it is paid for (`POST /billing/subscription/cancel`).
+  public func cancelSubscription() async throws {
+    _ = try await write("billing/subscription/cancel", none)
+  }
+
   /// What the person has left to spend (`GET /credits`).
   public func credits() async throws -> ApiCredits {
     try await decode("credits", [:], ApiCredits.self)

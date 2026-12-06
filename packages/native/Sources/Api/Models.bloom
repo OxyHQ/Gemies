@@ -286,6 +286,19 @@ public struct ApiSubscriptionEnvelope: Codable, Equatable {
   public let subscription: ApiSubscription?
 }
 
+/// The credits an Oxy product (Oxy One, or another Oxy plan) gives for a period, as `GET /credits` says it.
+public struct ApiProductAllowance: Codable, Equatable {
+  /// `oxy_one` or `oxy_product`.
+  public let source: String?
+  public let planId: String?
+  public let periodStart: String?
+  public let periodEnd: String?
+  public let included: Double?
+  public let consumed: Double?
+  public let reserved: Double?
+  public let remaining: Double?
+}
+
 /// `GET /credits` (authenticated): what is left to spend.
 public struct ApiCredits: Codable, Equatable {
   public let credits: Double?
@@ -293,6 +306,30 @@ public struct ApiCredits: Codable, Equatable {
   public let freeLimit: Double?
   public let paidCredits: Double?
   public let dailyRefresh: Double?
+  public let productAllowance: ApiProductAllowance?
+}
+
+/// One line of `GET /billing/transactions`: a payment of the person's. The API's own id is `_id`.
+public struct ApiTransaction: Codable, Equatable {
+  public let _id: String
+  /// `credit_purchase`, `subscription_payment` or `refund`.
+  public let type: String?
+  /// In the smallest unit of `currency`.
+  public let amount: Int?
+  public let currency: String?
+  public let credits: Double?
+  public let description: String?
+  public let createdAt: String?
+}
+
+public struct ApiTransactionPage: Codable, Equatable {
+  public let transactions: [ApiTransaction]
+}
+
+/// What `POST /billing/subscription/change-plan` answers: which way the person moved.
+public struct ApiPlanChange: Codable, Equatable {
+  /// `upgrade` or `downgrade`.
+  public let direction: String?
 }
 
 /// What Alia answers by (`GET /memory`, and the answer of `PUT /memory/preferences`): the preferences the person

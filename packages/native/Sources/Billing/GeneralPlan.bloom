@@ -1,0 +1,109 @@
+// The plan and the limits at the top of Settings → General, with a session: the web app's `GeneralSection` (`general-section.tsx`) draws
+// the plan card, then the «Limits» row that says what credits are left and opens Billing, above its own preferences. Signed out there is
+// neither.
+
+import Api
+import BillingKit
+import Session
+import Settings
+
+struct GeneralPlanText {
+  let limits: String
+  let creditsLeft: String
+  let manageLimits: String
+  let currentPlan: String
+  let freePlan: String
+  let perMonth: String
+  let perYear: String
+  let creditsPerMonth: String
+  let upgrade: String
+}
+
+func generalPlanText(_ locale: String) -> GeneralPlanText {
+  GeneralPlanText(
+    limits: String(localized: "settings.general.limits", locale: locale),
+    creditsLeft: String(localized: "settings.general.creditsLeft", locale: locale),
+    manageLimits: String(localized: "settings.general.manageLimits", locale: locale),
+    currentPlan: String(localized: "settings.general.currentPlan", locale: locale),
+    freePlan: String(localized: "settings.general.freePlan", locale: locale),
+    perMonth: String(localized: "settings.general.perMonth", locale: locale),
+    perYear: String(localized: "settings.general.perYear", locale: locale),
+    creditsPerMonth: String(localized: "settings.general.creditsPerMonth", locale: locale),
+    upgrade: String(localized: "settings.general.upgrade", locale: locale),
+  )
+}
+
+/// The plan card's title: the plan and, when it costs, its price per month or year; the free plan's name without a plan.
+func generalPlanTitle(
+  _ plan: ApiSubscriptionPlan?,
+  _ text: GeneralPlanText,
+  _ locale: String,
+) -> String {
+  guard let held = plan else { return text.freePlan }
+  let name = held.name ?? ""
+  if (held.price ?? 0) <= 0 { return name }
+  let price = moneyText(held.price ?? 0, currency: held.currency, locale: locale)
+  return "\(name) \(price)/\(held.billingPeriod == "annual" ? text.perYear : text.perMonth)"
+}
+
+/// What the plan gives each month, when there is a plan.
+func generalPlanDescription(
+  _ plan: ApiSubscriptionPlan?,
+  _ text: GeneralPlanText,
+  _ locale: String,
+) -> String {
+  guard let credits = plan?.creditsPerMonth else { return "" }
+  return text.creditsPerMonth.replacingOccurrences(
+    of: "%{count}",
+    with: creditsFormatted(Double(credits), locale: locale),
+  )
+}
+
+/// The limits row's line: the credits left, once they are known.
+func creditsLeftLine(_ credits: ApiCredits?, _ text: GeneralPlanText, _ locale: String) -> String {
+  guard let left = credits else { return "" }
+  return text.creditsLeft.replacingOccurrences(
+    of: "%{count}",
+    with: creditsFormatted(left.credits, locale: locale),
+  )
+}
+
+/// The plan card and the limits row of Settings → General.
+public struct GeneralPlanSection: View {
+  let onUpgrade: () -> Void
+  let onManage: () -> Void
+  private let prefs = Preferences.shared
+  private let store = BillingStore.shared
+  private let session = Session.shared
+
+  public var body: some View {
+    let text = generalPlanText(prefs.locale)
+    if session.signedIn {
+      VStack(spacing: .lg) {
+        UsagePlanCard(
+          title: generalPlanTitle(store.subscription?.plan, text, prefs.locale),
+          description: generalPlanDescription(store.subscription?.plan, text, prefs.locale),
+          badge: text.currentPlan,
+          action: text.upgrade,
+          onAction: { onUpgrade() },
+        )
+        SettingsSection(none) {
+          GroupedSection {
+            GroupedSectionItem(text.limits)
+            .description(creditsLeftLine(store.credits, text, prefs.locale))
+            .wrapControl()
+            .trailing(
+              Button(text.manageLimits)
+                .style(.outline)
+                .tint(.neutral)
+                .size(.sm)
+                .onPress { onManage() },
+            )
+          }
+          .separator(.line)
+        }
+      }
+      .task(id: session.accountId ?? "") { await loadAccount() }
+    }
+  }
+}

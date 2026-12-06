@@ -1,3 +1,5 @@
+import BillingKit
+
 struct BillingText {
   let title: String
   let monthly: String
@@ -23,7 +25,6 @@ struct BillingText {
   let renews: String
   let endsOn: String
   let freePlan: String
-  let manage: String
   let signInHint: String
   let statusActive: String
   let statusOther: String
@@ -35,6 +36,22 @@ struct BillingText {
   let learnMore: String
   let helpText: String
   let helpCenter: String
+  let downgrade: String
+  let reactivate: String
+  let switchToAnnual: String
+  let switchToMonthly: String
+  let confirmDowngradeTitle: String
+  let confirmDowngradeDescription: String
+  let downgradeToFreeTitle: String
+  let downgradeToFreeDescription: String
+  let confirmDowngrade: String
+  let upgradeSuccess: String
+  let downgradeSuccess: String
+  let failedPlanChange: String
+  let notInApp: String
+  let editBilling: String
+  let manageOxy: String
+  let cancel: String
 }
 
 func billingText(_ locale: String) -> BillingText {
@@ -63,7 +80,6 @@ func billingText(_ locale: String) -> BillingText {
     renews: String(localized: "billing.renews", locale: locale),
     endsOn: String(localized: "billing.endsOn", locale: locale),
     freePlan: String(localized: "billing.freePlan", locale: locale),
-    manage: String(localized: "billing.manage", locale: locale),
     signInHint: String(localized: "billing.signInHint", locale: locale),
     statusActive: String(localized: "billing.statusActive", locale: locale),
     statusOther: String(localized: "billing.statusOther", locale: locale),
@@ -75,6 +91,28 @@ func billingText(_ locale: String) -> BillingText {
     learnMore: String(localized: "billing.learnMore", locale: locale),
     helpText: String(localized: "billing.helpText", locale: locale),
     helpCenter: String(localized: "billing.helpCenter", locale: locale),
+    downgrade: String(localized: "subscribe.downgrade", locale: locale),
+    reactivate: String(localized: "subscribe.reactivate", locale: locale),
+    switchToAnnual: String(localized: "subscribe.switchToAnnual", locale: locale),
+    switchToMonthly: String(localized: "subscribe.switchToMonthly", locale: locale),
+    confirmDowngradeTitle: String(localized: "subscribe.confirmDowngradeTitle", locale: locale),
+    confirmDowngradeDescription: String(
+      localized: "subscribe.confirmDowngradeDescription",
+      locale: locale,
+    ),
+    downgradeToFreeTitle: String(localized: "subscribe.downgradeToFreeTitle", locale: locale),
+    downgradeToFreeDescription: String(
+      localized: "subscribe.downgradeToFreeDescription",
+      locale: locale,
+    ),
+    confirmDowngrade: String(localized: "subscribe.confirmDowngrade", locale: locale),
+    upgradeSuccess: String(localized: "subscribe.upgradeSuccess", locale: locale),
+    downgradeSuccess: String(localized: "subscribe.downgradeSuccess", locale: locale),
+    failedPlanChange: String(localized: "subscribe.failedPlanChange", locale: locale),
+    notInApp: String(localized: "subscribe.notInApp", locale: locale),
+    editBilling: String(localized: "subscribe.editBilling", locale: locale),
+    manageOxy: String(localized: "usage.manageOxy", locale: locale),
+    cancel: String(localized: "common.cancel", locale: locale),
   )
 }
 
@@ -86,4 +124,22 @@ func planPurpose(_ tag: String, _ text: BillingText) -> String {
   if tag == "maxUsage" { return text.maxUsage }
   if tag == "ultraUsage" { return text.ultraUsage }
   return ""
+}
+
+/// What a plan's button says.
+func planActionLabel(_ action: PlanAction, _ text: BillingText) -> String {
+  switch action {
+  case .currentPlan:
+    text.currentPlan
+  case .upgrade:
+    text.upgrade
+  case .downgrade:
+    text.downgrade
+  case .reactivate:
+    text.reactivate
+  case .switchToAnnual:
+    text.switchToAnnual
+  case .switchToMonthly:
+    text.switchToMonthly
+  }
 }

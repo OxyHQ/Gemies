@@ -69,3 +69,211 @@ public func planTag(_ plan: ApiPlan) -> String {
   let parts = key.components(separatedBy: ".")
   return parts.count < 2 ? "" : parts[parts.count - 1]
 }
+
+/// What the person holds of a plan, from their subscription and credits: the one place that decides whether they are on a paid plan, on
+/// which, and who manages it (`useSubscription` and `useCredits`' `productAllowance` of the web's `subscribe.tsx`).
+public struct PlanHolding: Equatable {
+  /// The plan the person is on: the subscription's, else the Oxy product's whose period is running; none on the free floor.
+  public let planId: String?
+  /// `monthly` or `annual`, of the subscription.
+  public let period: String?
+  /// The person pays for a plan (an active subscription) or holds one through Oxy.
+  public let active: Bool
+  public let cancelAtPeriodEnd: Bool
+  /// A complimentary plan: not billed, so it can be neither changed nor cancelled.
+  public let comped: Bool
+  /// The plan is an Oxy product's: it is managed (renewed, changed) in Oxy, never here.
+  public let managedInOxy: Bool
+  /// When the paid period ends, as the API writes it.
+  public let periodEnd: String?
+}
+
+/// What the person holds: a running Oxy product plan (`credits.productAllowance` of `oxy_product`, its period not over at `now`) wins
+/// over the subscription, as the web's `nativePlan` does; else an active subscription; else nothing.
+public func planHolding(
+  _ subscription: ApiSubscription?,
+  _ credits: ApiCredits?,
+  now: Date,
+) -> PlanHolding {
+  if let bundle = credits?.productAllowance {
+    if bundle.source == "oxy_product" && allowanceRunning(bundle, now: now) {
+      return PlanHolding(
+        planId: bundle.planId,
+        period: none,
+        active: true,
+        cancelAtPeriodEnd: false,
+        comped: false,
+        managedInOxy: true,
+        periodEnd: bundle.periodEnd,
+      )
+    }
+  }
+  let active = subscription?.status == "active"
+  return PlanHolding(
+    planId: subscription?.plan?.planId,
+    period: subscription?.plan?.billingPeriod,
+    active: active,
+    cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
+    comped: subscription?.isComped ?? false,
+    managedInOxy: false,
+    periodEnd: subscription?.currentPeriodEnd,
+  )
+}
+
+/// A product allowance whose period has started and not ended at `now`.
+public func allowanceRunning(_ bundle: ApiProductAllowance, now: Date) -> Bool {
+  guard let start = bundle.periodStart, let end = bundle.periodEnd else { return false }
+  guard let from = Date.parse(iso8601: start), let to = Date.parse(iso8601: end) else {
+    return false
+  }
+  return from <= now && now < to
+}
+
+/// What a plan's button says and does (`getButtonState` of the web's `subscribe-shared.tsx`).
+public enum PlanAction: String {
+  case currentPlan
+  case upgrade
+  case downgrade
+  case reactivate
+  case switchToAnnual
+  case switchToMonthly
+
+  /// The plan the person is on, as it is billed: pressing it does nothing.
+  public var inert: Bool {
+    self == .currentPlan
+  }
+}
+
+/// The button of `plan`, among `plans` (ordered by `sortOrder`) for what the person holds, and the period the screen shows.
+public func planAction(
+  _ plan: ApiPlan,
+  _ plans: [ApiPlan],
+  _ held: PlanHolding,
+  annual: Bool,
+) -> PlanAction {
+  if plan.isFree ?? false { return held.active ? .downgrade : .currentPlan }
+  if !held.active { return .upgrade }
+  if held.planId == plan.id {
+    if held.cancelAtPeriodEnd { return .reactivate }
+    if let period = held.period {
+      let shown = annual ? "annual" : "monthly"
+      if period != shown { return annual ? .switchToAnnual : .switchToMonthly }
+    }
+    return .currentPlan
+  }
+  if let current = plans.first(where: { p in p.id == held.planId }) {
+    if (plan.sortOrder ?? 0) > (current.sortOrder ?? 0) { return .upgrade }
+  }
+  return .downgrade
+}
+
+/// What pressing a plan does (`handleSubscribe` of the web's `subscribe.tsx`), in order.
+public enum SubscribeStep: Equatable {
+  /// Nothing: the plan is managed in Oxy, or is not in the list.
+  case nothing
+  /// Free is picked on a paid plan: that is cancelling it at the end of the period; the person confirms first.
+  case confirmCancel
+  /// A lower plan than the one held: the person confirms first, then it changes.
+  case confirmDowngrade
+  /// Another plan of the same subscription: it changes now.
+  case change
+  /// No subscription: the hosted checkout, which is sold on the web only.
+  case checkout
+}
+
+public func subscribeStep(
+  _ target: ApiPlan,
+  _ plans: [ApiPlan],
+  _ held: PlanHolding,
+  subscriptionActive: Bool,
+) -> SubscribeStep {
+  if held.managedInOxy { return .nothing }
+  if subscriptionActive {
+    if target.isFree ?? false { return .confirmCancel }
+    if let current = plans.first(where: { p in p.id == held.planId }) {
+      if (target.sortOrder ?? 0) < (current.sortOrder ?? 0) { return .confirmDowngrade }
+    }
+    return .change
+  }
+  return .checkout
+}
+
+/// Whether the person may start a checkout for a plan from this screen: signed out, the press is what starts sign-in; with a session,
+/// a checkout is the hosted page of Oxy and Peable, which the web alone opens (`creditsSoldHere`: the store builds sell nothing).
+public func canCheckout(signedIn: Bool, soldHere: Bool) -> Bool { !signedIn || soldHere }
+
+/// A plan's button is dead when the plan is the current one, the plan is Oxy's or complimentary (the API refuses both a change and a
+/// cancellation on those), a change is running, or there is no subscription to change and no checkout to open.
+public func planActionDisabled(
+  _ action: PlanAction,
+  _ held: PlanHolding,
+  busy: Bool,
+  checkoutOpen: Bool,
+) -> Bool {
+  action.inert || held.managedInOxy || held.comped || busy || (!held.active && !checkoutOpen)
+}
+
+/// The free credits as the page writes them: `12 / 50`.
+public func freeCreditsText(_ credits: ApiCredits, locale: String) -> String {
+  let left = Int(credits.freeCredits ?? 0.0).formatted(locale: locale)
+  let limit = Int(credits.freeLimit ?? 0.0).formatted(locale: locale)
+  return "\(left) / \(limit)"
+}
+
+/// A whole number of credits in the reader's language (`3,120`).
+public func creditsFormatted(_ value: Double?, locale: String) -> String {
+  Int(value ?? 0.0).formatted(locale: locale)
+}
+
+/// The credits of an allowance as `left / included`.
+public func allowanceText(_ bundle: ApiProductAllowance, locale: String) -> String {
+  "\(creditsFormatted(bundle.remaining, locale: locale)) / \(creditsFormatted(bundle.included, locale: locale))"
+}
+
+/// A day in the reader's calendar (`12 Jan 2027`): the API's ISO instant, or nothing when it is not one.
+public func dayText(_ iso: String?, locale: String) -> String? {
+  guard let value = iso, let date = Date.parse(iso8601: value) else { return none }
+  return date.formatted(date: .numeric, time: .omitted, locale: locale)
+}
+
+/// The label of a payment line: its description, else its type (`transaction.description || transaction.type`).
+public func transactionLabel(_ transaction: ApiTransaction) -> String {
+  if let text = transaction.description { if !text.isEmpty { return text } }
+  return transaction.type ?? ""
+}
+
+/// The detail of a payment line: the day and what it cost (`date · $9.99`).
+public func transactionDetail(_ transaction: ApiTransaction, locale: String) -> String {
+  let day = dayText(transaction.createdAt, locale: locale) ?? ""
+  let price = moneyText(transaction.amount ?? 0, currency: transaction.currency, locale: locale)
+  return day.isEmpty ? price : "\(day) · \(price)"
+}
+
+/// The subscription is paid and running (`status` is `active`): the one the Billing page draws as the person's plan.
+public func isSubscribed(_ subscription: ApiSubscription) -> Bool {
+  subscription.status == "active"
+}
+
+/// The person may end their subscription from the page: it is active, paid (not complimentary: the API refuses a cancellation of one)
+/// and not already set to end.
+public func cancellable(_ subscription: ApiSubscription?) -> Bool {
+  guard let sub = subscription else { return false }
+  return isSubscribed(sub) && !(sub.isComped ?? false) && !(sub.cancelAtPeriodEnd ?? false)
+}
+
+/// The Oxy allowance whose period is running at `now`, whatever product gives it.
+public func activeBundle(_ credits: ApiCredits, now: Date) -> ApiProductAllowance? {
+  guard let bundle = credits.productAllowance else { return none }
+  return allowanceRunning(bundle, now: now) ? bundle : none
+}
+
+/// What an allowance is called: `Oxy One`, or `Gemies <plan>` for a plan of an Oxy product.
+public func allowanceTitle(_ bundle: ApiProductAllowance) -> String {
+  bundle.source == "oxy_one" ? "Oxy One" : "Gemies \(bundle.planId ?? "")"
+}
+
+/// Whether this build sells (a checkout, credit packs, the payment portal). The store builds sell nothing: an app from Google Play or the
+/// App Store may not take payment for digital goods outside the store's own billing, which Gemies does not use (`creditsSoldHere` of the web
+/// app's `use-credit-packs.ts`: the web alone sells). This app is the Android build; the web build of it has no Oxy session to sell with
+/// (the checkout is `oxyServices.billing`, which Bloom does not have), so it does not sell either.
+public func creditsSoldHere() -> Bool { false }

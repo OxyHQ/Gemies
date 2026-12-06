@@ -1,6 +1,9 @@
-// Plans and subscription, read only (`/subscribe`, and Settings → Billing): the plans and their prices are public
-// (`GET /billing/plans`); the person's own plan and credits come with a session. Buying, changing and cancelling
-// are not here: they open the page of the web app, which is where the payment is made.
+// The plans (`/subscribe`, a conversion of the web app's `app/(biglayout)/subscribe.tsx` and `subscribe-shared.tsx`): the plans and their
+// prices are public (`GET /billing/plans`); the person's own plan and credits come with a session. With a subscription the buttons
+// change plan (`POST /billing/subscription/change-plan`) or end it (Free is cancelling it at the close of the period), asking before
+// a downgrade. Without one the hosted checkout is the web's alone (`creditsSoldHere`), as it is in the React Native app: here the
+// buttons are dead for a signed-in person, and signing in is what a press does without a session. The person's own plan, credits
+// and payments are `UsageScreen` (Settings → Billing).
 
 import Api
 import BillingKit
@@ -13,7 +16,7 @@ let BILLING_COLUMN = 640.0
 let SUBSCRIBE_URL = "https://gemies.ai/subscribe"
 let SECURITY_URL = "https://oxy.so/legal/privacy"
 
-/// The plans and, with a session, the person's subscription and credits.
+/// The plans, and the person's own side with a session.
 func loadBilling() async {
   let store = BillingStore.shared
   if store.state != .ready {
@@ -23,20 +26,7 @@ func loadBilling() async {
       store.load(list.plans)
     } catch { store.show(.failed) }
   }
-  if PreviewState.shared.active {
-    store.loadAccount(previewSubscription(), previewCredits())
-  } else if Session.shared.signedIn {
-    do {
-      let sub = try await Session.shared.api().subscription()
-      let left = try await Session.shared.api().credits()
-      store.loadAccount(sub, left)
-    } catch {
-
-      // What the person has stays as it was: the plans are still right.
-    }
-  } else {
-    store.clearAccount()
-  }
+  await loadAccount()
 }
 
 struct BillingSkeleton: View {
@@ -49,57 +39,40 @@ struct BillingSkeleton: View {
   }
 }
 
-/// The person's plan: its name, until when it runs, and the credits left.
-struct YourPlan: View {
-  let subscription: ApiSubscription?
-  let credits: ApiCredits?
-  let text: BillingText
-
-  var body: some View {
-    Card {
-      VStack(alignment: .leading, spacing: .xs) {
-        Text(text.yourPlan).font(.sm).weight(.semibold).foregroundStyle(.muted)
-        Text(subscription?.plan?.name ?? text.freePlan).font(.title2).weight(.bold)
-        if let end = periodEnd(subscription?.currentPeriodEnd) {
-          let cancelling = subscription?.cancelAtPeriodEnd ?? false
-          Text("\(cancelling ? text.endsOn : text.renews) \(end)").font(.sm).foregroundStyle(.muted)
-        }
-        if let left = creditsText(credits?.credits) {
-          Text("\(text.credits): \(left)").font(.sm).foregroundStyle(.muted)
-        }
-      }
-      .padding(.lg)
-      .frame(width: .full)
-    }
-  }
-}
-
-/// One plan: what it is for, what it costs, what it includes.
+/// One plan: what it is for, what it costs, what it includes, and the button that fits what the person holds.
 struct PlanCard: View {
   let plan: ApiPlan
   let annual: Bool
-  let current: Bool
+  let action: PlanAction
+  let disabled: Bool
+  let busy: Bool
   let text: BillingText
   let locale: String
-  let onOpen: () -> Void
+  let onPress: () -> Void
 
   var body: some View {
     let free = plan.isFree ?? false
+    // The featured plan's button is solid, unless it is a downgrade (`emphasised` of the web's `TierSummary`).
+    let emphasised = (plan.isFeatured ?? false) && action != PlanAction.downgrade
     Card {
       VStack(alignment: .leading, spacing: .md) {
         HStack(alignment: .center, spacing: .sm) {
           Text(plan.name).font(.title2).weight(.bold).grow()
           if plan.isFeatured ?? false { Badge(text.popular) }
-          if current { Badge(text.currentPlan).tint(.success) }
+          if action == PlanAction.currentPlan { Badge(text.currentPlan).tint(.success) }
         }
         Text(planPurpose(planTag(plan), text)).foregroundStyle(.muted)
-        HStack(alignment: .bottom, spacing: .xs) {
-          Text(
-            moneyText(monthlyCost(plan, annual: annual), currency: plan.currency, locale: locale),
-          )
-          .font(.title1)
-          .weight(.semibold)
-          Text(text.perMonth).foregroundStyle(.muted)
+        if free || (plan.monthlyPrice ?? 0) == 0 {
+          Text(text.free).font(.title1).weight(.semibold)
+        } else {
+          HStack(alignment: .bottom, spacing: .xs) {
+            Text(
+              moneyText(monthlyCost(plan, annual: annual), currency: plan.currency, locale: locale),
+            )
+            .font(.title1)
+            .weight(.semibold)
+            Text(text.perMonth).foregroundStyle(.muted)
+          }
         }
         if annual && !free {
           Text(
@@ -109,19 +82,24 @@ struct PlanCard: View {
           .foregroundStyle(.muted)
         }
         if let label = plan.creditsLabel { Text(label).weight(.medium) }
-        if !current {
-          Button(free ? text.getStarted : text.upgrade)
-          .style(.outline)
-          .frame(width: .full)
-          .onPress { onOpen() }
-        }
+        Button(planActionLabel(action, text))
+        .style(emphasised ? .solid : .outline)
+        .tint(emphasised ? .accent : .neutral)
+        .frame(width: .full)
+        .loading(busy)
+        .disabled(disabled)
+        .onPress { onPress() }
         for group in plan.features ?? [] {
           VStack(alignment: .leading, spacing: .xs) {
             Text(group.category).font(.sm).weight(.semibold).foregroundStyle(.muted)
             for item in group.items {
               HStack(alignment: .top, spacing: .sm) {
                 Icon(.check).foregroundStyle(.primaryText)
-                Text(item.label).font(.sm).grow()
+                VStack(alignment: .leading, spacing: .xs) {
+                  Text(item.label).font(.sm)
+                  if let more = item.description { Text(more).font(.sm).foregroundStyle(.muted) }
+                }
+                .grow()
               }
             }
           }
@@ -155,25 +133,94 @@ struct InfoCard: View {
 
 /// The plans screen.
 public struct SubscribeScreen: View {
+  let onEditBilling: () -> Void
   private let prefs = Preferences.shared
   private let store = BillingStore.shared
   private let session = Session.shared
   @Environment(\.openURL) private var openURL
 
-  public init() {}
-
   func web(_ address: String) { if let url = URL(string: address) { openURL(url) } }
 
-  func open() { web(SUBSCRIBE_URL) }
+  func held() -> PlanHolding { planHolding(store.subscription, store.credits, now: Date.now) }
+
+  func period() -> String { store.annual ? "annual" : "monthly" }
+
+  /// Moves the person to `plan` (an upgrade is immediate, a downgrade takes effect at the next billing cycle) and reads the subscription again.
+  func change(_ plan: ApiPlan, _ text: BillingText, account: String?) async {
+    store.setBusyPlan(plan.id)
+    do {
+      let moved = try await session.api().changePlan(plan.id, period: period())
+      await loadAccount()
+      // A continuation belongs to the account that started it (`useBillingActionScope`).
+      if session.accountId == account {
+        toast.success(moved.direction == "upgrade" ? text.upgradeSuccess : text.downgradeSuccess)
+      }
+    } catch { if session.accountId == account { toast.error(text.failedPlanChange) } }
+    store.setBusyPlan(none)
+  }
+
+  /// Free is picked on a paid plan: cancel the subscription at the close of the period.
+  func cancelForFree(_ plan: ApiPlan, _ text: BillingText, account: String?) async {
+    store.setBusyPlan(plan.id)
+    do {
+      try await session.api().cancelSubscription()
+      await loadAccount()
+      if session.accountId == account { toast.success(text.downgradeSuccess) }
+    } catch { if session.accountId == account { toast.error(text.failedPlanChange) } }
+    store.setBusyPlan(none)
+  }
+
+  /// What pressing a plan does (`handleSubscribe`).
+  func press(_ plan: ApiPlan, _ text: BillingText) {
+    if !session.signedIn {
+      Task { await session.signIn() }
+      return
+    }
+    if store.busyPlan != none { return }
+    let held = held()
+    let sub = store.subscription
+    let live = sub?.status == "active" || sub?.status == "trialing"
+    let account = session.accountId
+    let ends = dayText(sub?.currentPeriodEnd, locale: prefs.locale) ?? ""
+    let step = subscribeStep(plan, store.plans, held, subscriptionActive: live)
+    Task {
+      if step == SubscribeStep.confirmCancel {
+        let ok = await confirm(
+          title: text.downgradeToFreeTitle,
+          message: text.downgradeToFreeDescription.replacingOccurrences(of: "%{date}", with: ends),
+          confirmLabel: text.confirmDowngrade,
+          cancelLabel: text.cancel,
+          destructive: true,
+        )
+        if ok && session.accountId == account { await cancelForFree(plan, text, account: account) }
+      } else if step == SubscribeStep.confirmDowngrade {
+        let from = store.plans.first(where: { p in p.id == held.planId })?.name ??
+          sub?.plan?.name ?? ""
+        let ok = await confirm(
+          title: text.confirmDowngradeTitle,
+          message: text.confirmDowngradeDescription
+            .replacingOccurrences(of: "%{from}", with: from)
+            .replacingOccurrences(of: "%{to}", with: plan.name),
+          confirmLabel: text.confirmDowngrade,
+          cancelLabel: text.cancel,
+          destructive: false,
+        )
+        if ok && session.accountId == account { await change(plan, text, account: account) }
+      } else if step == SubscribeStep.change {
+        await change(plan, text, account: account)
+      } else if step == SubscribeStep.checkout {
+        toast.info(text.notInApp)
+      }
+    }
+  }
 
   public var body: some View {
     let text = billingText(prefs.locale)
+    let held = held()
+    let open = canCheckout(signedIn: session.signedIn, soldHere: creditsSoldHere())
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .lg) {
-          if session.signedIn {
-            YourPlan(subscription: store.subscription, credits: store.credits, text: text)
-          }
           HStack(spacing: .sm) {
             Chip(text.monthly)
             .toggle(Binding(get: !store.annual, set: { _ in store.setAnnual(false) }))
@@ -189,13 +236,21 @@ public struct SubscribeScreen: View {
             .action(Button(text.retry).onPress { Task { await loadBilling() } })
           } else {
             for plan in store.plans {
+              let action = planAction(plan, store.plans, held, annual: store.annual)
               PlanCard(
                 plan: plan,
                 annual: store.annual,
-                current: isCurrentPlan(plan, store.subscription) && session.signedIn,
+                action: action,
+                disabled: planActionDisabled(
+                  action,
+                  held,
+                  busy: store.busyPlan != none,
+                  checkoutOpen: open,
+                ),
+                busy: store.busyPlan == plan.id,
                 text: text,
                 locale: prefs.locale,
-                onOpen: { open() },
+                onPress: { press(plan, text) },
               )
             }
           }
@@ -206,7 +261,7 @@ public struct SubscribeScreen: View {
             title: text.teamTitle,
             message: text.teamDescription,
             action: text.getTeam,
-            onPress: { open() },
+            onPress: { web(SUBSCRIBE_URL) },
           )
           InfoCard(
             title: text.securityTitle,
@@ -215,7 +270,9 @@ public struct SubscribeScreen: View {
             onPress: { web(SECURITY_URL) },
           )
           Text("\(text.helpText) \(text.helpCenter).").font(.sm).foregroundStyle(.muted)
-          Button(text.manage).style(.subtle).tint(.neutral).onPress { open() }
+          if session.signedIn {
+            Button("\(text.editBilling) ›").style(.plain).tint(.neutral).onPress { onEditBilling() }
+          }
         }
         .frame(maxWidth: BILLING_COLUMN)
         .padding(.horizontal, .md)

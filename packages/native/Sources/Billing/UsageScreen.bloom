@@ -1,0 +1,332 @@
+// Settings → Billing (`/settings/usage`): the person's own plan and credits, a conversion of the web app's `BillingSection`
+// (`packages/app/src/features/settings/ui/billing-section.tsx`): the plan card, the Oxy product's allowance, the credits, cancelling the
+// subscription and the recent payments. Buying credits and the payment-methods portal are the web's alone (`creditsSoldHere`: the store
+// builds sell nothing), so they are not here; the plans themselves are `SubscribeScreen`.
+
+import Api
+import BillingKit
+import PreviewSession
+import Session
+import Settings
+
+let OXY_PAYMENTS_URL = "https://accounts.oxy.so/payments"
+
+struct UsageText {
+  let title: String
+  let failed: String
+  let retry: String
+  let currentPlan: String
+  let freePlan: String
+  let freePlanDescription: String
+  let perMonth: String
+  let creditsPerMonth: String
+  let creditsEvery24h: String
+  let credits: String
+  let freeCredits: String
+  let paidCredits: String
+  let dailyRefresh: String
+  let manageBilling: String
+  let manage: String
+  let subscription: String
+  let cancelSubscription: String
+  let canceling: String
+  let cancelSuccess: String
+  let cancelFailed: String
+  let cancelsOn: String
+  let renewsOn: String
+  let changePlan: String
+  let upgrade: String
+  let recentTransactions: String
+  let signInTitle: String
+  let signIn: String
+  let back: String
+}
+
+func usageText(_ locale: String) -> UsageText {
+  UsageText(
+    title: String(localized: "settings.sections.billing", locale: locale),
+    failed: String(localized: "usage.failedToLoad", locale: locale),
+    retry: String(localized: "billing.retry", locale: locale),
+    currentPlan: String(localized: "usage.currentPlan", locale: locale),
+    freePlan: String(localized: "usage.freePlan", locale: locale),
+    freePlanDescription: String(localized: "usage.freePlanDescription", locale: locale),
+    perMonth: String(localized: "usage.perMonth", locale: locale),
+    creditsPerMonth: String(localized: "usage.creditsPerMonth", locale: locale),
+    creditsEvery24h: String(localized: "usage.creditsEvery24h", locale: locale),
+    credits: String(localized: "usage.credits", locale: locale),
+    freeCredits: String(localized: "usage.freeCredits", locale: locale),
+    paidCredits: String(localized: "usage.paidCredits", locale: locale),
+    dailyRefresh: String(localized: "usage.dailyRefresh", locale: locale),
+    manageBilling: String(localized: "usage.manageBilling", locale: locale),
+    manage: String(localized: "usage.manage", locale: locale),
+    subscription: String(localized: "usage.subscription", locale: locale),
+    cancelSubscription: String(localized: "usage.cancelSubscription", locale: locale),
+    canceling: String(localized: "usage.canceling", locale: locale),
+    cancelSuccess: String(localized: "usage.cancelSuccess", locale: locale),
+    cancelFailed: String(localized: "usage.cancelFailed", locale: locale),
+    cancelsOn: String(localized: "usage.cancelsOn", locale: locale),
+    renewsOn: String(localized: "usage.renewsOn", locale: locale),
+    changePlan: String(localized: "usage.changePlan", locale: locale),
+    upgrade: String(localized: "usage.upgrade", locale: locale),
+    recentTransactions: String(localized: "usage.recentTransactions", locale: locale),
+    signInTitle: String(localized: "account.signIn.title", locale: locale),
+    signIn: String(localized: "account.signIn.title", locale: locale),
+    back: String(localized: "common.back", locale: locale),
+  )
+}
+
+/// The person's own side: the subscription and the credits (their failure is the page's).
+func loadAccount() async {
+  let store = BillingStore.shared
+  if PreviewState.shared.active {
+    store.loadAccount(previewSubscription(), previewCredits())
+    return
+  }
+  if !Session.shared.signedIn {
+    store.clearAccount()
+    return
+  }
+  do {
+    let api = Session.shared.api()
+    let sub = try await api.subscription()
+    let left = try await api.credits()
+    store.loadAccount(sub, left)
+  } catch { store.showAccount(.failed) }
+}
+
+/// The person's recent payments; their failure is silent (the page stands without them).
+func loadPayments() async {
+  if PreviewState.shared.active || !Session.shared.signedIn { return }
+  do {
+    BillingStore.shared
+    .loadTransactions(
+      try await Session.shared.api().transactions(limit: 10, offset: 0).transactions,
+    )
+  } catch {
+
+    // The payments are a courtesy.
+  }
+}
+
+/// The renewal line of a paid plan: `Renews on <day>`, or `Cancels on <day>` once it is set to end.
+func renewalText(_ subscription: ApiSubscription?, _ text: UsageText, _ locale: String) -> String? {
+  guard let day = dayText(subscription?.currentPeriodEnd, locale: locale) else { return none }
+  let line = (subscription?.cancelAtPeriodEnd ?? false) ? text.cancelsOn : text.renewsOn
+  return line.replacingOccurrences(of: "%{date}", with: day)
+}
+
+/// What the plan card says: the plan and what it costs, what it gives and until when, and the one action that fits it.
+struct PlanLine {
+  let title: String
+  let description: String
+  let action: String?
+}
+
+/// `billing-section.tsx`'s `plan`: the paid subscription first; else an Oxy allowance whose period is running; else the free plan.
+func planLine(
+  _ subscription: ApiSubscription?,
+  _ credits: ApiCredits,
+  _ text: UsageText,
+  _ locale: String,
+) -> PlanLine {
+  let refresh = text.creditsEvery24h.replacingOccurrences(
+    of: "%{count}",
+    with: creditsFormatted(credits.dailyRefresh, locale: locale),
+  )
+  if let sub = subscription, isSubscribed(sub), let plan = sub.plan {
+    let price = moneyText(plan.price ?? 0, currency: plan.currency, locale: locale)
+    let monthly = text.creditsPerMonth.replacingOccurrences(
+      of: "%{count}",
+      with: creditsFormatted(Double(plan.creditsPerMonth ?? 0), locale: locale),
+    )
+    var description = monthly
+    if let renewal = renewalText(sub, text, locale) { description = "\(monthly) · \(renewal)" }
+    return PlanLine(
+      title: "\(plan.name ?? "") \(price)\(text.perMonth)",
+      description: description,
+      action: (sub.isComped ?? false) ? none : text.changePlan,
+    )
+  }
+  if let allowance = activeBundle(credits, now: Date.now) {
+    return PlanLine(
+      title: allowanceTitle(allowance),
+      description: "\(creditsFormatted(allowance.included, locale: locale)) \(text.credits) · \(refresh)",
+      action: none,
+    )
+  }
+  return PlanLine(
+    title: text.freePlan,
+    description: (credits.dailyRefresh ?? 0.0) > 0.0 ? refresh : text.freePlanDescription,
+    action: text.upgrade,
+  )
+}
+
+/// The plan card: a badge, the plan and what it costs, what it gives and until when, and the one action that fits it.
+struct UsagePlanCard: View {
+  let title: String
+  let description: String
+  let badge: String
+  let action: String?
+  let onAction: () -> Void
+
+  var body: some View {
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        Badge(badge).tint(.success)
+        Text(title).font(.title2).weight(.bold)
+        if !description.isEmpty { Text(description).font(.sm).foregroundStyle(.muted) }
+        if let label = action {
+          Button(label).style(.outline).tint(.neutral).size(.sm).onPress { onAction() }
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// Settings → Billing.
+public struct UsageScreen: View {
+  let onPlans: () -> Void
+  private let prefs = Preferences.shared
+  private let store = BillingStore.shared
+  private let session = Session.shared
+  @Environment(\.openURL) private var openURL
+
+  func web(_ address: String) { if let url = URL(string: address) { openURL(url) } }
+
+  func cancel(_ text: UsageText) {
+    if store.cancelling { return }
+    store.setCancelling(true)
+    Task {
+      do {
+        try await session.api().cancelSubscription()
+        toast.success(text.cancelSuccess)
+        await loadAccount()
+      } catch { toast.error(text.cancelFailed) }
+      store.setCancelling(false)
+    }
+  }
+
+  func creditRows(_ credits: ApiCredits, _ text: UsageText) -> some View {
+    let locale = prefs.locale
+    return SettingsSection(text.credits) {
+      GroupedSection {
+        GroupedSectionItem(text.freeCredits).value(freeCreditsText(credits, locale: locale))
+        if (credits.paidCredits ?? 0.0) > 0.0 {
+          GroupedSectionItem(text.paidCredits)
+          .value(creditsFormatted(credits.paidCredits, locale: locale))
+        }
+        if (credits.dailyRefresh ?? 0.0) > 0.0 {
+          GroupedSectionItem(text.dailyRefresh)
+          .value("+\(creditsFormatted(credits.dailyRefresh, locale: locale))")
+        }
+      }
+      .separator(.line)
+    }
+  }
+
+  func allowanceSection(_ allowance: ApiProductAllowance, _ text: UsageText) -> some View {
+    let locale = prefs.locale
+    let end = dayText(allowance.periodEnd, locale: locale) ?? ""
+    return SettingsSection(allowanceTitle(allowance)) {
+      GroupedSection {
+        GroupedSectionItem(text.credits).value(allowanceText(allowance, locale: locale))
+        GroupedSectionItem(text.manageBilling)
+        .wrapControl()
+        .trailing(
+          Button(text.manage)
+            .style(.outline)
+            .tint(.neutral)
+            .size(.sm)
+            .onPress { web(OXY_PAYMENTS_URL) },
+        )
+      }
+      .separator(.line)
+    }.description(
+      "\(creditsFormatted(allowance.included, locale: locale)) \(text.credits) · \(end)",
+    )
+  }
+
+  func subscriptionSection(_ text: UsageText) -> some View {
+    SettingsSection(text.subscription) {
+      GroupedSection {
+        GroupedSectionItem(text.cancelSubscription)
+        .description(renewalText(store.subscription, text, prefs.locale) ?? "")
+        .wrapControl()
+        .trailing(
+          Button(store.cancelling ? text.canceling : text.cancelSubscription)
+            .style(.outline)
+            .tint(.neutral)
+            .size(.sm)
+            .loading(store.cancelling)
+            .disabled(store.cancelling)
+            .onPress { cancel(text) },
+        )
+      }
+      .separator(.line)
+    }
+  }
+
+  func transactionsSection(_ text: UsageText) -> some View {
+    let locale = prefs.locale
+    return SettingsSection(text.recentTransactions) {
+      GroupedSection {
+        for line in store.transactions {
+          GroupedSectionItem(transactionLabel(line))
+          .description(transactionDetail(line, locale: locale))
+          .value("+\(creditsFormatted(line.credits, locale: locale))")
+        }
+      }
+      .separator(.line)
+    }
+  }
+
+  public var body: some View {
+    let text = usageText(prefs.locale)
+    ScrollView {
+      VStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: .lg) {
+          if !session.signedIn {
+            EmptyState(text.title)
+            .icon(.lock)
+            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+          } else if store.accountState == .loading {
+            BillingSkeleton()
+          } else if let credits = store.credits {
+            let line = planLine(store.subscription, credits, text, prefs.locale)
+            UsagePlanCard(
+              title: line.title,
+              description: line.description,
+              badge: text.currentPlan,
+              action: line.action,
+              onAction: { onPlans() },
+            )
+            if let allowance = activeBundle(credits, now: Date.now) {
+              allowanceSection(allowance, text)
+            }
+            creditRows(credits, text)
+            if cancellable(store.subscription) { subscriptionSection(text) }
+            if store.transactions.count > 0 { transactionsSection(text) }
+          } else {
+            EmptyState(text.failed)
+            .icon(.alert)
+            .action(Button(text.retry).onPress { Task { await loadAccount() } })
+          }
+        }
+        .frame(maxWidth: BILLING_COLUMN)
+        .padding(.horizontal, .md)
+        .padding(.top, .md)
+        .padding(.bottom, "5xl")
+      }
+      .frame(width: .full)
+    }
+    .title(text.title)
+    .scrollEdge(.soft)
+    .backLabel(text.back)
+    .task(id: session.signedIn) {
+      await loadAccount()
+      await loadPayments()
+    }
+  }
+}

@@ -89,8 +89,8 @@ struct AppStack: View {
           if name == "general" {
             GeneralSettingsScreen()
           } else if name == "usage" {
-            // Settings → Billing: the plans and the person's own.
-            SubscribeScreen()
+            // Settings → Billing: the person's own plan, credits and payments; its plan card opens the plans.
+            UsageScreen(onPlans: { push(Route.subscribe) })
           } else if name == "skills" {
             SkillsScreen(
               onOpen: { skill in push(Route.skills(id: skill)) },
@@ -160,7 +160,7 @@ struct AppStack: View {
           )
         }
       case .subscribe:
-        SubscribeScreen()
+        SubscribeScreen(onEditBilling: { push(Route.settings(page: "usage")) })
       }
     }
     // Codex's bar: no capsule and no labels, a plate on the tab in front, its name floating while a finger is on it (RN: `AppNavigation.bloom`).

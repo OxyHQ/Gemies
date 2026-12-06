@@ -75,3 +75,209 @@ test("the plans decode as the API sends them, and the store orders them and star
   store.setAnnual(true)
   #expect(store.annual == true)
 }
+
+// FIXTURE data: invented subscriptions and credits for the rules below. Never shown by the app.
+func fixtureSubscription(
+  _ plan: String,
+  _ period: String,
+  _ status: String,
+  cancelling: Bool,
+  comped: Bool,
+) -> ApiSubscription {
+  let json = "{\"status\":\"\(status)\",\"currentPeriodEnd\":\"2027-01-12T00:00:00.000Z\",\"cancelAtPeriodEnd\":\(cancelling),\"isComped\":\(comped),\"plan\":{\"planId\":\"\(plan)\",\"billingPeriod\":\"\(period)\"}}"
+  do { return try JSON.decode(ApiSubscription.self, from: json) } catch { fatal("fixture") }
+}
+
+func fixtureCredits(_ source: String, _ start: String, _ end: String) -> ApiCredits {
+  let json = "{\"credits\":10,\"productAllowance\":{\"source\":\"\(source)\",\"planId\":\"pro\",\"periodStart\":\"\(start)\",\"periodEnd\":\"\(end)\",\"included\":1000,\"remaining\":250}}"
+  do { return try JSON.decode(ApiCredits.self, from: json) } catch { fatal("fixture") }
+}
+
+let noon = Date.parse(iso8601: "2027-01-01T12:00:00.000Z") ?? Date.now
+
+test("an Oxy product plan that is running is the person's, and it is managed in Oxy") {
+  let held = planHolding(
+    none,
+    fixtureCredits("oxy_product", "2026-12-01T00:00:00.000Z", "2027-02-01T00:00:00.000Z"),
+    now: noon,
+  )
+  #expect(held.planId == "pro")
+  #expect(held.active == true)
+  #expect(held.managedInOxy == true)
+}
+
+test("an Oxy product plan whose period is over, or Oxy One's allowance, does not make the person hold a plan") {
+  let over = planHolding(
+    none,
+    fixtureCredits("oxy_product", "2026-10-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z"),
+    now: noon,
+  )
+  #expect(over.active == false)
+  #expect(over.managedInOxy == false)
+  let one = planHolding(
+    none,
+    fixtureCredits("oxy_one", "2026-12-01T00:00:00.000Z", "2027-02-01T00:00:00.000Z"),
+    now: noon,
+  )
+  #expect(one.active == false)
+}
+
+test("an active subscription is the plan held; a cancelled or missing one is not") {
+  let live = planHolding(
+    fixtureSubscription("go", "annual", "active", cancelling: true, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(live.planId == "go")
+  #expect(live.period == "annual")
+  #expect(live.active == true)
+  #expect(live.cancelAtPeriodEnd == true)
+  let gone = planHolding(
+    fixtureSubscription("go", "monthly", "canceled", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(gone.active == false)
+  #expect(planHolding(none, none, now: noon).active == false)
+}
+
+test("the free plan is the current one without a subscription, and a downgrade with one") {
+  let bare = planHolding(none, none, now: noon)
+  #expect(planAction(fixturePlans[1], fixturePlans, bare, annual: false) == PlanAction.currentPlan)
+  #expect(planAction(fixturePlans[2], fixturePlans, bare, annual: false) == PlanAction.upgrade)
+  let paid = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(planAction(fixturePlans[1], fixturePlans, paid, annual: false) == PlanAction.downgrade)
+}
+
+test("with a subscription, a higher plan upgrades, a lower one downgrades, the same one is current") {
+  let paid = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(planAction(fixturePlans[0], fixturePlans, paid, annual: false) == PlanAction.upgrade)
+  #expect(planAction(fixturePlans[1], fixturePlans, paid, annual: false) == PlanAction.downgrade)
+  #expect(planAction(fixturePlans[2], fixturePlans, paid, annual: false) == PlanAction.currentPlan)
+  let top = planHolding(
+    fixtureSubscription("pro", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(planAction(fixturePlans[0], fixturePlans, top, annual: false) == PlanAction.currentPlan)
+  #expect(planAction(fixturePlans[2], fixturePlans, top, annual: false) == PlanAction.downgrade)
+}
+
+test("the same plan in the other period switches the period; a cancelling one is reactivated") {
+  let paid = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(
+    planAction(fixturePlans[2], fixturePlans, paid, annual: true) == PlanAction.switchToAnnual,
+  )
+  let yearly = planHolding(
+    fixtureSubscription("go", "annual", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(
+    planAction(fixturePlans[2], fixturePlans, yearly, annual: false) == PlanAction.switchToMonthly,
+  )
+  let ending = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: true, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(planAction(fixturePlans[2], fixturePlans, ending, annual: false) == PlanAction.reactivate)
+}
+
+test("what pressing a plan does: cancel for Free, confirm a downgrade, change, or check out") {
+  let paid = planHolding(
+    fixtureSubscription("pro", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(
+    subscribeStep(fixturePlans[1], fixturePlans, paid, subscriptionActive: true) ==
+      SubscribeStep.confirmCancel,
+  )
+  #expect(
+    subscribeStep(fixturePlans[0], fixturePlans, paid, subscriptionActive: true) ==
+      SubscribeStep.change,
+  )
+  #expect(
+    subscribeStep(fixturePlans[2], fixturePlans, paid, subscriptionActive: true) ==
+      SubscribeStep.confirmDowngrade,
+  )
+  let free = planHolding(none, none, now: noon)
+  #expect(
+    subscribeStep(fixturePlans[2], fixturePlans, free, subscriptionActive: false) ==
+      SubscribeStep.checkout,
+  )
+  let oxy = planHolding(
+    none,
+    fixtureCredits("oxy_product", "2026-12-01T00:00:00.000Z", "2027-02-01T00:00:00.000Z"),
+    now: noon,
+  )
+  #expect(
+    subscribeStep(fixturePlans[2], fixturePlans, oxy, subscriptionActive: false) ==
+      SubscribeStep.nothing,
+  )
+}
+
+test("a plan's button is dead when current, managed in Oxy, complimentary, busy, or with no checkout to open") {
+  let free = planHolding(none, none, now: noon)
+  #expect(planActionDisabled(PlanAction.upgrade, free, busy: false, checkoutOpen: true) == false)
+  #expect(planActionDisabled(PlanAction.upgrade, free, busy: false, checkoutOpen: false) == true)
+  #expect(planActionDisabled(PlanAction.currentPlan, free, busy: false, checkoutOpen: true) == true)
+  #expect(planActionDisabled(PlanAction.upgrade, free, busy: true, checkoutOpen: true) == true)
+  let comped = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: false, comped: true),
+    none,
+    now: noon,
+  )
+  #expect(planActionDisabled(PlanAction.upgrade, comped, busy: false, checkoutOpen: false) == true)
+  let paid = planHolding(
+    fixtureSubscription("go", "monthly", "active", cancelling: false, comped: false),
+    none,
+    now: noon,
+  )
+  #expect(planActionDisabled(PlanAction.upgrade, paid, busy: false, checkoutOpen: false) == false)
+}
+
+test("signed out the press starts sign-in; with a session a checkout needs a place that sells") {
+  #expect(canCheckout(signedIn: false, soldHere: false) == true)
+  #expect(canCheckout(signedIn: true, soldHere: false) == false)
+  #expect(canCheckout(signedIn: true, soldHere: true) == true)
+}
+
+test("the credits are written with their separators, the free ones against their limit") {
+  do {
+    let credits = try JSON.decode(
+      ApiCredits.self,
+      from: "{\"credits\":4120,\"freeCredits\":120,\"freeLimit\":1500}",
+    )
+    #expect(freeCreditsText(credits, locale: "en") == "120 / 1,500")
+    #expect(creditsFormatted(credits.credits, locale: "en") == "4,120")
+    #expect(creditsFormatted(none, locale: "en") == "0")
+  } catch { fatal("decode") }
+}
+
+test("a payment line is its description or its type, and the day it was made with its price") {
+  do {
+    let paid = try JSON.decode(
+      ApiTransaction.self,
+      from: "{\"_id\":\"t1\",\"type\":\"credit_purchase\",\"amount\":999,\"currency\":\"usd\",\"credits\":5000,\"description\":\"5,000 credits\",\"createdAt\":\"2027-01-12T10:00:00.000Z\"}",
+    )
+    #expect(transactionLabel(paid) == "5,000 credits")
+    #expect(transactionDetail(paid, locale: "en").hasSuffix("· $9.99"))
+    let bare = try JSON.decode(ApiTransaction.self, from: "{\"_id\":\"t2\",\"type\":\"refund\"}")
+    #expect(transactionLabel(bare) == "refund")
+    #expect(transactionDetail(bare, locale: "en") == "$0.00")
+  } catch { fatal("decode") }
+}
