@@ -31,6 +31,12 @@ public final class CatalogStore {
 
   public func loadMine(_ loaded: [ApiAgent]) { mine = loaded }
 
+  /// A gemie read again (its status changed): it takes the place of the one held in the catalogue and in the person's own.
+  public func replace(_ agent: ApiAgent) {
+    agents = agents.map { held in held.id == agent.id ? agent : held }
+    mine = mine.map { held in held.id == agent.id ? agent : held }
+  }
+
   public func markExample(_ on: Bool) { example = on }
 
   public func setCategory(_ next: String?) { category = next }

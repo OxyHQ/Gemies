@@ -579,5 +579,20 @@
   "gemies.catalogue.category.Education": "Educación",
   "gemies.catalogue.matched.one": "%{count} gemie",
   "gemies.catalogue.matched.other": "%{count} gemies",
-  "gemies.new.firstMessage": "Quiero crear un Gemie nuevo. ¿Me ayudas?"
+  "gemies.new.firstMessage": "Quiero crear un Gemie nuevo. ¿Me ayudas?",
+  "gemies.detail.sectionCapabilities": "Capacidades",
+  "gemies.detail.sectionTags": "Etiquetas",
+  "gemies.detail.hires": "Contrataciones",
+  "gemies.detail.statusActive": "Activo",
+  "gemies.detail.statusPaused": "En pausa",
+  "gemies.detail.acceptingHires": "Acepta tareas",
+  "gemies.detail.notAcceptingHires": "No acepta tareas",
+  "gemies.detail.statusFailed": "No se ha podido actualizar el estado",
+  "gemies.capability.web": "Web",
+  "gemies.capability.browser": "Navegador",
+  "gemies.capability.artifacts": "Artefactos",
+  "gemies.capability.memory": "Memoria",
+  "gemies.capability.automation": "Automatizaciones",
+  "gemies.capability.delegation": "Otros Gemies",
+  "gemies.capability.computer": "Su propio ordenador"
 }

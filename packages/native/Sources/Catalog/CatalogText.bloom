@@ -56,6 +56,14 @@ struct CatalogText {
   let matchedOne: String
   let matchedOther: String
   let newGemieMessage: String
+  let sectionCapabilities: String
+  let sectionTags: String
+  let labelHires: String
+  let statusActive: String
+  let statusPaused: String
+  let acceptingHires: String
+  let notAcceptingHires: String
+  let statusFailed: String
 }
 
 func catalogText(_ locale: String) -> CatalogText {
@@ -115,6 +123,14 @@ func catalogText(_ locale: String) -> CatalogText {
     matchedOne: String(localized: "gemies.catalogue.matched.one", locale: locale),
     matchedOther: String(localized: "gemies.catalogue.matched.other", locale: locale),
     newGemieMessage: String(localized: "gemies.new.firstMessage", locale: locale),
+    sectionCapabilities: String(localized: "gemies.detail.sectionCapabilities", locale: locale),
+    sectionTags: String(localized: "gemies.detail.sectionTags", locale: locale),
+    labelHires: String(localized: "gemies.detail.hires", locale: locale),
+    statusActive: String(localized: "gemies.detail.statusActive", locale: locale),
+    statusPaused: String(localized: "gemies.detail.statusPaused", locale: locale),
+    acceptingHires: String(localized: "gemies.detail.acceptingHires", locale: locale),
+    notAcceptingHires: String(localized: "gemies.detail.notAcceptingHires", locale: locale),
+    statusFailed: String(localized: "gemies.detail.statusFailed", locale: locale),
   )
 }
 
@@ -135,5 +151,27 @@ func categoryLabel(_ category: String, _ locale: String) -> String {
     String(localized: "gemies.catalogue.category.Education", locale: locale)
   default:
     category
+  }
+}
+
+/// A capability family as the person reads it (`agents.capabilityFamily.<id>.label`).
+func capabilityLabel(_ family: String, _ locale: String) -> String {
+  switch family {
+  case "web":
+    String(localized: "gemies.capability.web", locale: locale)
+  case "browser":
+    String(localized: "gemies.capability.browser", locale: locale)
+  case "artifacts":
+    String(localized: "gemies.capability.artifacts", locale: locale)
+  case "memory":
+    String(localized: "gemies.capability.memory", locale: locale)
+  case "automation":
+    String(localized: "gemies.capability.automation", locale: locale)
+  case "delegation":
+    String(localized: "gemies.capability.delegation", locale: locale)
+  case "computer":
+    String(localized: "gemies.capability.computer", locale: locale)
+  default:
+    family
   }
 }

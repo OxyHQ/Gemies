@@ -488,6 +488,18 @@ public struct AgentDetailScreen: View {
     }
   }
 
+  /// Pauses or resumes the person's own gemie (`PATCH /agents/:id/status`) and reads it again, so every list that shows it says the same.
+  func setStatus(_ gemie: String, _ on: Bool, _ text: CatalogText) {
+    Task {
+      do {
+        try await session.api().setAgentStatus(gemie, active: on)
+        let fresh = try await session.api().ownAgent(id: gemie)
+        store.replace(fresh)
+        agent = fresh
+      } catch { toast.error(text.statusFailed) }
+    }
+  }
+
   func makeDefault(_ gemie: String) {
     if let account = session.accountId { saveDefaultGemie(gemie, account) }
     Task { await loadDefaultGemie() }
@@ -516,6 +528,7 @@ public struct AgentDetailScreen: View {
           onMakeDefault: { makeDefault(gemie.id) },
           onSignIn: { Task { await session.signIn() } },
           onEdit: { edit() },
+          onStatus: { on in setStatus(gemie.id, on, text) },
           onOpen: { thread in onOpen?.(thread) },
           more: {
             ConversationMenu(
@@ -574,6 +587,7 @@ func ownsAgent(_ mine: [ApiAgent], _ id: String) -> Bool {
 }
 
 struct AgentDetail: View {
+  private let prefs = Preferences.shared
   let agent: ApiAgent
   let text: CatalogText
   let signedIn: Bool
@@ -588,6 +602,7 @@ struct AgentDetail: View {
   let onMakeDefault: () -> Void
   let onSignIn: () -> Void
   let onEdit: () -> Void
+  let onStatus: (Bool) -> Void
   let onOpen: (String) -> Void
   let more: () -> View
   let hasThread: Bool
@@ -597,6 +612,7 @@ struct AgentDetail: View {
   var body: some View {
     let now = Date()
     let summary = agentSummary(agent)
+    let families = grantedFamilies(agent.capabilityGrants ?? [])
     VStack(alignment: .center, spacing: .none) {
       // The toolbar paints over the page and reserves no room: the content starts under the portrait and the name's capsule.
       ChatHeaderSpace(members: [agent])
@@ -620,6 +636,19 @@ struct AgentDetail: View {
           }
         }
         VStack(alignment: .leading, spacing: .lg) {
+          // The owner's switch: whether the gemie accepts tasks (`PATCH /agents/:id/status`).
+          if mine {
+            GroupedSection {
+              GroupedSectionItem(isAccepting(agent) ? text.statusActive : text.statusPaused)
+              .description(isAccepting(agent) ? text.acceptingHires : text.notAcceptingHires)
+              .trailing(
+                Toggle(Binding(get: isAccepting(agent), set: { on in onStatus(on) })).label(
+                  text.acceptingHires,
+                ),
+              )
+            }
+            .separator(.line)
+          }
           if !threads.isEmpty {
             SettingsSection(text.sectionChats) {
               GroupedSection {
@@ -647,6 +676,9 @@ struct AgentDetail: View {
               if let category = agent.category {
                 DetailInfoRow(label: text.labelType, value: category)
               }
+              if let hires = agent.hireCount {
+                if hires > 0 { DetailInfoRow(label: text.labelHires, value: "\(hires)") }
+              }
               if let usage = agent.usageCount {
                 if usage > 0 { DetailInfoRow(label: text.labelUses, value: "\(usage)") }
               }
@@ -656,6 +688,15 @@ struct AgentDetail: View {
               if isDefault { DetailInfoRow(label: text.isDefault, value: "") }
             }
             .separator(.line)
+          }
+          // What the gemie was granted, by the families' own names; a connector's grant is the owner's and is not listed here.
+          if !families.isEmpty {
+            SettingsSection(text.sectionCapabilities) {
+              DetailChips(items: families.map { family in capabilityLabel(family, prefs.locale) })
+            }
+          }
+          if !(agent.tags ?? []).isEmpty {
+            SettingsSection(text.sectionTags) { DetailChips(items: agent.tags ?? []) }
           }
           SettingsSection(text.sectionActions) {
             GroupedSection {
@@ -701,6 +742,17 @@ struct DetailAction: View {
       Text(label).font(.caption1).foregroundStyle(.muted).lines(1)
     }
     .frame(width: DETAIL_ACTION_WIDTH)
+  }
+}
+
+/// Static chips in a wrapping row: the capabilities and the tags of a gemie.
+struct DetailChips: View {
+  let items: [String]
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) { for item in items { Chip(item) } }
+    .wrap()
+    .frame(width: .full)
   }
 }
 

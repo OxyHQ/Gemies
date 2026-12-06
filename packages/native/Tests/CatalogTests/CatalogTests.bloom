@@ -192,3 +192,38 @@ test("a search or a chosen category is the one block of what matched, whole") {
   #expect(blocks[0].agents.count == 7)
   #expect(blocks[0].category == none)
 }
+
+test("the granted families are the ones the app knows, in its order; a connector's grant is left out") {
+  #expect(grantedFamilies(["memory", "mcp:abc", "web", "shell"]) == ["web", "memory"])
+  #expect(grantedFamilies([]).isEmpty)
+}
+
+test("a gemie accepts tasks when its status is active") {
+  do {
+    let on = try JSON.decode(
+      ApiAgent.self,
+      from: "{\"id\":\"x\",\"status\":\"active\",\"hireCount\":3,\"capabilityGrants\":[\"web\"]}",
+    )
+    let off = try JSON.decode(ApiAgent.self, from: "{\"id\":\"x\",\"status\":\"idle\"}")
+    #expect(isAccepting(on) == true)
+    #expect(isAccepting(off) == false)
+    #expect(on.hireCount == 3)
+    #expect(on.capabilityGrants == ["web"])
+  } catch { fatal("decode") }
+}
+
+test("a gemie read again takes the place of the one held, in the catalogue and in the person's own") {
+  let store = CatalogStore()
+  store.load(richAgents)
+  store.loadMine([richAgents[1]])
+  do {
+    let fresh = try JSON.decode(
+      ApiAgent.self,
+      from: "{\"id\":\"a2\",\"name\":\"a2\",\"status\":\"idle\"}",
+    )
+    store.replace(fresh)
+    #expect(store.agents[1].status == "idle")
+    #expect(store.mine[0].status == "idle")
+    #expect(store.agents[0].status == none)
+  } catch { fatal("decode") }
+}

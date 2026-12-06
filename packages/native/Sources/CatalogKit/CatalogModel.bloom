@@ -144,3 +144,26 @@ public func agentSummary(_ agent: ApiAgent) -> AgentSummary {
   }
   return AgentSummary(tagline: tagline, about: about)
 }
+
+/// The capability families a gemie may be granted whole, in the order the app shows them (`CAPABILITY_FAMILIES` of the web app's
+/// `capability-families.ts`); `mcp:<connector>` and `agent:<gemie>` grants are one row at a time and are not families.
+public let CAPABILITY_FAMILIES = [
+  "web",
+  "browser",
+  "artifacts",
+  "memory",
+  "automation",
+  "delegation",
+  "computer",
+]
+
+/// The families a gemie was granted, by id and in the order of the families (`grantedFamilyLabels`): a grant the app does not know, or one
+/// that names a connector, is left out, never shown raw.
+public func grantedFamilies(_ grants: [String]) -> [String] {
+  var out: [String] = []
+  for family in CAPABILITY_FAMILIES { if grants.contains(family) { out.append(family) } }
+  return out
+}
+
+/// Whether the gemie accepts tasks: its `status` is `active` (a missing one is not).
+public func isAccepting(_ agent: ApiAgent) -> Bool { agent.status == "active" }

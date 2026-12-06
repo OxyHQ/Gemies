@@ -101,6 +101,19 @@ public struct AuthedAPI {
     try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)
   }
 
+  /// One gemie as the person sees it (`GET /agents/:id` with their bearer): their own private ones too.
+  public func ownAgent(id: String) async throws -> ApiAgent {
+    try await decode("agents/\(id)", [:], ApiAgentEnvelope.self).agent
+  }
+
+  /// Whether one of the person's gemies accepts tasks (`PATCH /agents/:id/status`): `active`, or `idle` for paused.
+  public func setAgentStatus(_ id: String, active: Bool) async throws {
+    _ = try await patch(
+      "agents/\(id)/status",
+      jsonObject(["status": String.encode(active ? "active" : "idle")]),
+    )
+  }
+
   /// The person's own gemies (`GET /agents/me`), the most recently used first.
   public func myAgents() async throws -> ApiAgentPage {
     try await decode("agents/me", [:], ApiAgentPage.self)
