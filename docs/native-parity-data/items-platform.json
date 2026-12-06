@@ -27,7 +27,7 @@
         "Sesión de Oxy en web (platform.sign-in-web)",
         "Sesión en iOS (platform.sign-in-ios)"
       ],
-      "note": "App raíz con tema, haptics y Session.start(). La sesión es solo Android/Commons y no se ha probado con una cuenta real; web e iOS no tienen sesión."
+      "note": "App raíz con tema, haptics, Session.start(), color de la cuenta (useAccountColor) y reinicio al cambiar de cuenta. Falta el idioma de la cuenta y la clasificación del registro. Android/Commons sin probar con cuenta real; web: OxyWebHost en la rama de oxy feat/g-web-session, sin pantalla de entrada; iOS sin sesión."
     },
     {
       "id": "platform.sign-in-native",
@@ -62,7 +62,7 @@
         "Pantalla/flujo de inicio de sesión web y retorno",
         "Cierre de sesión y refresco del token en el DOM"
       ],
-      "note": "SessionBackend.bloom (web) siempre contesta «nadie»: en beta.gemies.ai no se puede entrar. «Sign in with Oxy» solo existe en Android."
+      "note": "El respaldo web existe en oxy (rama feat/g-web-session: OxyWebHost, OxyHostKit) y SessionBackend.bloom lo usa en la rama feat/g-session (no en la línea compartida hasta que oxy lo integre). Falta la pantalla de entrada: OxyAccountUI (PR 2489) no se puede importar junto a OxyCore (B0807). Hoy en beta.gemies.ai sigue sin poderse entrar."
     },
     {
       "id": "platform.sign-in-ios",
@@ -96,7 +96,7 @@
       "verified": "code",
       "impact": 5,
       "wave": 1,
-      "note": "Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. Probado solo en la rama «sin sesión»; la rama con cuenta no se ha visto en pantalla."
+      "note": "Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. La lógica (arranque con y sin cuenta, una sola vez, perfil, entrar, salir, 401) está probada con un SessionSource falso (SessionTests); la rama con cuenta no se ha visto en pantalla ni contra una cuenta real."
     },
     {
       "id": "platform.sign-out",
@@ -113,7 +113,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Llama a OxyNativeHost.signOut y vuelve a arrancar. No limpia el estado en memoria de otra cuenta (ver account-lifecycle) ni confirma."
+      "note": "Pide confirmación (el texto del original), llama a OxyNativeHost.signOut (Android) o OxyWebHost.signOut (web, rama) y vuelve a arrancar; el cambio de cuenta vacía el estado de la anterior (account-lifecycle)."
     },
     {
       "id": "platform.account-switching",
@@ -138,14 +138,15 @@
       "id": "platform.account-lifecycle",
       "item": "Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior",
       "ref": "packages/app/src/shell/account-lifecycle.ts#resetAccountSession",
-      "status": "missing",
+      "status": "partial",
+      "native": ["packages/native/Sources/Gemies/AccountLifecycle.bloom#resetAccountSession", "packages/native/Sources/Session/Session.bloom#accountChangeResets"],
       "size": "M",
       "blocker": "session",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Las pantallas se recargan con .task(id: accountId) pero ChatStore, AssistantStore, ActivityStore, etc. no se vacían; riesgo de ver datos de la cuenta anterior."
+      "note": "Al cambiar de cuenta (no en el primer inicio de sesión) se vacían los hilos (y el turno en curso se corta), adjuntos, gemies propios, Ajustes del asistente, conectores, skills, plan y Activity; las pantallas recargan con .task(id: accountId). Probado la regla y el reset del hilo; no hay cambio de cuenta en Session (switchTo) ni se cancelan las lecturas en vuelo de los demás almacenes."
     },
     {
       "id": "platform.account-scoped-storage",
@@ -956,7 +957,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove). Sin cancelación al cambiar de cuenta; base fija, sin variante local."
+      "note": "Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove), ahora en OxySessionCalls igual para Android y web (rama). Base fija, sin variante local; lo que cambia de cuenta recarga con .task(id: accountId)."
     },
     {
       "id": "platform.shared-state-and-types",
