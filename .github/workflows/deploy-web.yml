@@ -73,18 +73,10 @@ jobs:
       # The compiler is run from npm at the pinned version; nothing is installed in the repository
       # and no Rust is built. The DOM runtime is inside the binary, so the build needs no node_modules.
       - name: Build the web app
-        working-directory: Gemies/packages/native
-        run: npm exec --yes --package="@oxy.so/bloom-language-compiler@$BLOOM_COMPILER_VERSION" -- bloomc build web --renderer dom --release
-      - name: Check the output
-        working-directory: Gemies/packages/native/.bloom/dist/web
-        run: |
-          set -euo pipefail
-          test -f index.html -a -f entry.js -a -f bloom.css
-          # No React in a page that claims to have none (scripts/build-web.sh, the same claim).
-          if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' ./*.js; then
-            echo "::error::The bundle names React."
-            exit 1
-          fi
+        working-directory: Gemies
+        env:
+          BLOOM_CMD: npm exec --yes --package=@oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }} -- bloomc
+        run: deploy/web/build.sh
       # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide;
       # see deploy-frontends.yml). No bun here: nothing of this job is installed from the repository.
       - name: Deploy the Worker
