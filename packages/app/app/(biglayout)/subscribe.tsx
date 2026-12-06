@@ -10,8 +10,18 @@ import {
   type BillingPeriod,
   type PricingTier,
 } from '@/features/billing/ui/subscribe-shared';
+import {
+  Select,
+  SelectContent,
+  SelectIcon,
+  SelectItem,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+} from '@oxy.so/bloom/select';
 import { useCheckoutConfirmation } from '@/features/billing/runtime/use-checkout-confirmation';
 import { creditsSoldHere } from '@/features/billing/runtime/use-credit-packs';
+import { countryOptions } from '@/features/billing/model/countries';
 import {
   useCancelSubscription,
   useChangePlan,
@@ -22,6 +32,7 @@ import {
   type SubscriptionPlan,
 } from '@/features/billing/runtime/use-billing';
 import { useTranslation } from '@/shared/i18n/use-translation';
+import { useI18nStore } from '@/shared/i18n/i18n-store';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { CardsSkeleton } from '@/shared/ui/skeletons';
 import { Text } from '@oxy.so/bloom/typography';
@@ -34,6 +45,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View, StyleSheet } from 'react-native';
 import { errorMessage as getErrorMessage } from '@/shared/api/error-utils';
+
+const SUBSCRIPTION_REFUSAL_KEYS = new Map([
+  ['unavailableInCountry', 'subscribe.countryUnavailable'],
+  ['country_unavailable', 'subscribe.countryUnavailable'],
+]);
 function buildTiers(apiPlans: SubscriptionPlan[], t: (key: string) => string): PricingTier[] {
   return apiPlans.map((plan, index) => ({
     id: plan.id,
@@ -76,9 +92,13 @@ function SubscribeContent() {
       ? credits.productAllowance
       : null);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
+  const [country, setCountry] = useState('');
   const [loadingPlanId, setLoadingPlanId] = useState<string>();
   const [paymentReview, setPaymentReview] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+
+  const locale = useI18nStore((s) => s.locale);
+  const countries = useMemo(() => countryOptions(locale), [locale]);
 
   const {
     data: apiPlans = [],
@@ -223,6 +243,7 @@ function SubscribeContent() {
       const { url } = await checkoutMutation.mutateAsync({
         planId,
         billingPeriod,
+        country: country || undefined,
       });
 
       if (url && isCurrent()) {
@@ -235,11 +256,9 @@ function SubscribeContent() {
           (error.message === 'PAYMENT_REVIEW_REQUIRED' ||
             ('code' in error && error.code === 'PAYMENT_REVIEW_REQUIRED'));
         setPaymentReview(needsReview);
-        toast.error(
-          needsReview
-            ? t('subscribe.paymentReview')
-            : getErrorMessage(error) || t('subscribe.failedCheckout'),
-        );
+        const raw = getErrorMessage(error);
+        const i18nKey = SUBSCRIPTION_REFUSAL_KEYS.get(raw) ?? 'subscribe.failedCheckout';
+        toast.error(t(i18nKey));
       }
     } finally {
       if (isCurrent()) setLoadingPlanId(undefined);
@@ -252,6 +271,24 @@ function SubscribeContent() {
         <View style={styles.page}>
           <View style={styles.hero}>
             <BillingToggle value={billingPeriod} onChange={setBillingPeriod} t={t} />
+            {creditsSoldHere() ? (
+              <Select value={country} onValueChange={setCountry} disabled={!!loadingPlanId}>
+                <SelectTrigger label={t('creditPacks.country')}>
+                  <SelectValue placeholder={t('creditPacks.country')} />
+                  <SelectIcon />
+                </SelectTrigger>
+                <SelectContent
+                  label={t('creditPacks.country')}
+                  items={countries.map((item) => ({ ...item, id: item.value }))}
+                  valueExtractor={(item) => item.id}
+                  renderItem={(item) => (
+                    <SelectItem value={item.id} label={item.label}>
+                      <SelectItemText>{item.label}</SelectItemText>
+                    </SelectItem>
+                  )}
+                />
+              </Select>
+            ) : null}
           </View>
 
           {paymentReview && creditsSoldHere() && (
@@ -280,11 +317,14 @@ function SubscribeContent() {
                 // Signed out, the press is what starts sign-in; availability is
                 // only known for an account.
                 !isAuthenticated ||
-                (creditsSoldHere() &&
-                  checkoutOptions.data?.available === true &&
-                  checkoutOptions.data.plans.some(
-                    (item) => item.planId === planId && item.billingPeriod === billingPeriod,
-                  ))
+                Boolean(
+                  country &&
+                    creditsSoldHere() &&
+                    checkoutOptions.data?.available === true &&
+                    checkoutOptions.data.plans.some(
+                      (item) => item.planId === planId && item.billingPeriod === billingPeriod,
+                    ),
+                )
               }
               tiers={tiers}
               billingPeriod={billingPeriod}

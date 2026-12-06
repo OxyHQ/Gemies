@@ -41,7 +41,7 @@
     "@kaana.ai/sdk": "3.17.0",
     "@livekit/rtc-node": "1.2.3",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@oxy.so/contracts": "7.20.0",
+    "@oxy.so/contracts": "7.21.0",
     "@oxy.so/core": "7.77.0",
     "@oxy.so/db": "^1.5.0",
     "@oxy.so/mcp": "1.4.3",
