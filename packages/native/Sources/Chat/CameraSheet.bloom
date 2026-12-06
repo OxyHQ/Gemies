@@ -30,7 +30,8 @@ public struct CameraPanel: View {
     .run { _ in
       if let photo = await camera.capture() {
         // The picture the turn sends: scaled down, as a `data:` URL (never drawn as text).
-        let data = await photo.dataURL(maxSide: 2048, quality: 0.85) ?? ""
+        let data = await photo.dataURL(maxSide: ATTACH_IMAGE_SIDE, quality: ATTACH_IMAGE_QUALITY) ??
+          ""
         onPhoto(
           ChatAttachment(
             id: photo.url.absoluteString,

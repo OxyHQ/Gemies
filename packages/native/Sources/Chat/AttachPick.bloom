@@ -1,0 +1,47 @@
+// The add menu's "Photos": the system's photo picker (Android's `PickVisualMedia`, which needs no permission; the web's file input for images) as
+// `useAttachMenu` uses it (`useImagePicker.pickImage`: several at once, each an attachment with its name, size and type). A picked photo becomes a
+// `ChatAttachment` the composer holds, as a photo of the camera does.
+
+import ChatKit
+
+/// How many photos one pick offers. The original lets the person choose any number (`allowsMultipleSelection`); Bloom's picker asks for a count.
+let PHOTO_PICK_LIMIT = 20
+
+/// What a pick gave: the photos that joined, and the names of those that could not be read (the picker may also hand back a video, which is no photo).
+public struct PickedPhotos {
+  public let attachments: [ChatAttachment]
+  public let unreadable: [String]
+}
+
+/// Shows the photo picker; none when the person cancels. A photo is read into the `data:` URL the turn carries (scaled down, `ATTACH_IMAGE_SIDE`); one that
+/// cannot be read is named in `unreadable` and is not added, so no tile promises a picture that will not be sent.
+public func pickPhotos() async -> PickedPhotos {
+  var attachments: [ChatAttachment] = []
+  var unreadable: [String] = []
+  let stamp = Int(Date.now.millisecondsSince1970)
+  var index = 0
+  for photo in await PhotoPicker.pick(limit: PHOTO_PICK_LIMIT) {
+    let name = photo.name
+    let mime = photo.mimeType ?? ""
+    if attachmentKind(name: name, mimeType: mime) != "image" { continue }
+    let data = await photo.dataURL(maxSide: ATTACH_IMAGE_SIDE, quality: ATTACH_IMAGE_QUALITY) ?? ""
+    if data.isEmpty {
+      unreadable.append(name)
+      continue
+    }
+    attachments
+    .append(
+      ChatAttachment(
+        id: "img-\(stamp)-\(index)",
+        name: name,
+        kind: "image",
+        mimeType: mime.isEmpty ? "image/jpeg" : mime,
+        size: photo.size ?? 0,
+        uri: photo.url.absoluteString,
+        dataURL: data,
+      ),
+    )
+    index += 1
+  }
+  return PickedPhotos(attachments: attachments, unreadable: unreadable)
+}

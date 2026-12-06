@@ -609,5 +609,6 @@
   "chat.regenerate": "Regenerate",
   "shell.menu.newConversation": "New conversation",
   "shell.menu.responding": "Alia is responding",
-  "shell.menu.unreadCount": "%{count} unread"
+  "shell.menu.unreadCount": "%{count} unread",
+  "attach.unreadable": "%{name} couldn't be read and wasn't sent"
 }

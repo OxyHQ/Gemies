@@ -424,6 +424,7 @@ struct PowerSlot: View {
 /// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
 struct AddMenu: View {
   let onPick: () -> Void
+  let onPhotos: () -> Void
   let onCamera: () -> Void
   private let prefs = Preferences.shared
 
@@ -433,7 +434,7 @@ struct AddMenu: View {
     // contact, location) under "Share", here a submenu.
     Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
       Item(words.camera).onPress { onCamera() }.icon(.camera)
-      Item(words.photos).onPress { onPick() }.icon(.mediaAttachment)
+      Item(words.photos).onPress { onPhotos() }.icon(.mediaAttachment)
       Item(words.files).onPress { onPick() }.icon(.fileText)
       Submenu(words.share) {
         Item(words.poll).onPress { onPick() }.icon(.barChartBox)
@@ -457,6 +458,7 @@ struct AttachWords {
   let contact: String
   let location: String
   let soon: String
+  let unreadable: String
 }
 
 func attachText(_ locale: String) -> AttachWords {
@@ -471,6 +473,7 @@ func attachText(_ locale: String) -> AttachWords {
     contact: String(localized: "attach.contact", locale: locale),
     location: String(localized: "attach.location", locale: locale),
     soon: String(localized: "attach.soon", locale: locale),
+    unreadable: String(localized: "attach.unreadable", locale: locale),
   )
 }
 

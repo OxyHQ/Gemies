@@ -79,6 +79,29 @@ public struct GemieComposer: View {
     }
   }
 
+  /// The photo picker's answer: the photos join the draft's tiles; one that could not be read is said, as the original does for a picture it cannot send.
+  func addPhotos() {
+    Task {
+      let picked = await pickPhotos()
+      for item in picked.attachments { draftFiles.add(item) }
+      if let name = picked.unreadable.first {
+        attached = attachText(prefs.locale).unreadable.replacingOccurrences(
+          of: "%{name}",
+          with: name,
+        )
+      }
+    }
+  }
+
+  /// The "+": Camera and Photos are the app's; Files and what is shared (poll, contact, location) still say they are not there.
+  func addMenu() -> some View {
+    AddMenu(
+      onPick: { attached = attachText(prefs.locale).soon },
+      onPhotos: { addPhotos() },
+      onCamera: { cameraOpen = true },
+    )
+  }
+
   /// The line over the composer: what the dictation is doing or why it failed, else what the "+" menu said, else the screen's notice.
   func line() -> String? {
     if dictation.phase == "transcribing" { return voiceWords(prefs.locale).transcribing }
@@ -125,10 +148,7 @@ public struct GemieComposer: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(
-                onPick: { attached = attachText(prefs.locale).soon },
-                onCamera: { cameraOpen = true },
-              ),
+              leading: addMenu(),
               modeControl: PowerSlot(),
               attachments: draftTiles(draftFiles.attachments),
               onRemoveAttachment: { id in draftFiles.remove(id) },
@@ -156,10 +176,7 @@ public struct GemieComposer: View {
               busy: busy,
               onSubmit: { _ in onSend() },
               onStop: onStop,
-              leading: AddMenu(
-                onPick: { attached = attachText(prefs.locale).soon },
-                onCamera: { cameraOpen = true },
-              ),
+              leading: addMenu(),
               attachments: draftTiles(draftFiles.attachments),
               onRemoveAttachment: { id in draftFiles.remove(id) },
               suggestions: draftHints(draftFiles.attachments, prefs.locale),

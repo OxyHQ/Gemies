@@ -16,6 +16,11 @@ public struct ChatAttachment: Equatable, Identifiable {
   public var dataURL: String = ""
 }
 
+/// How a picture is scaled before the turn carries it as a `data:` URL: its longer side at most this many pixels, written as a JPEG at this quality.
+/// (The original sends the file as it is; a phone's photo is several megabytes and the request inlines it as base64, so the native app scales it.)
+public let ATTACH_IMAGE_SIDE = 2048
+public let ATTACH_IMAGE_QUALITY = 0.85
+
 /// The most a request carries per file: 20 MiB, past which the base64 copy in memory stops being a message.
 public let MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 

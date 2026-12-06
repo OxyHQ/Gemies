@@ -609,5 +609,6 @@
   "chat.regenerate": "Volver a generar",
   "shell.menu.newConversation": "Nueva conversación",
   "shell.menu.responding": "Alia está respondiendo",
-  "shell.menu.unreadCount": "%{count} sin leer"
+  "shell.menu.unreadCount": "%{count} sin leer",
+  "attach.unreadable": "No se pudo leer %{name} y no se envió"
 }
