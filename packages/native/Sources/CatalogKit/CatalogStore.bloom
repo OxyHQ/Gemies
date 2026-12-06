@@ -9,6 +9,9 @@ public final class CatalogStore {
   public private(set) var agents: [ApiAgent] = initialCatalogAgents()
   /// The person's own gemies (none without a session).
   public private(set) var mine: [ApiAgent] = initialMyAgents()
+  /// Whether the person's own gemies have been read (`loading` until they are), or could not be: the middle tab draws its skeleton until then
+  /// and says so when they could not.
+  public private(set) var mineState: CatalogState = .loading
   /// The chosen category, or none for all.
   public private(set) var category: String? = none
   public private(set) var query: String = ""
@@ -29,7 +32,12 @@ public final class CatalogStore {
     state = loaded.count == 0 ? .empty : .ready
   }
 
-  public func loadMine(_ loaded: [ApiAgent]) { mine = loaded }
+  public func loadMine(_ loaded: [ApiAgent]) {
+    mine = loaded
+    mineState = .ready
+  }
+
+  public func showMine(_ next: CatalogState) { mineState = next }
 
   /// A gemie read again (its status changed): it takes the place of the one held in the catalogue and in the person's own.
   public func replace(_ agent: ApiAgent) {

@@ -87,21 +87,19 @@ public struct GeneralPlanSection: View {
           action: text.upgrade,
           onAction: { onUpgrade() },
         )
-        SettingsSection(none) {
-          GroupedSection {
-            GroupedSectionItem(text.limits)
-            .description(creditsLeftLine(store.credits, text, prefs.locale))
-            .wrapControl()
-            .trailing(
-              Button(text.manageLimits)
-                .style(.outline)
-                .tint(.neutral)
-                .size(.sm)
-                .onPress { onManage() },
-            )
-          }
-          .separator(.line)
+        GroupedSection {
+          GroupedSectionItem(text.limits)
+          .description(creditsLeftLine(store.credits, text, prefs.locale))
+          .wrapControl()
+          .trailing(
+            Button(text.manageLimits)
+              .style(.outline)
+              .tint(.neutral)
+              .size(.sm)
+              .onPress { onManage() },
+          )
         }
+        .separator(.line)
       }
       .task(id: session.accountId ?? "") { await loadAccount() }
     }

@@ -76,7 +76,10 @@ public func loadMyGemies() async {
   if source == "preview" {
     store.loadMine(previewMine())
   } else if source == "account" {
-    do { store.loadMine(try await Session.shared.api().myAgents().agents) } catch {}
+    if store.mine.isEmpty { store.showMine(.loading) }
+    do { store.loadMine(try await Session.shared.api().myAgents().agents) } catch {
+      store.showMine(.failed)
+    }
   } else {
     store.loadMine([])
   }
@@ -115,6 +118,9 @@ public struct GemiesScreen: View {
   var onOpen: ((String) -> Void)? = none
   /// Opens a gemie's page (the avatar button of its chat's toolbar).
   let onDetail: (String) -> Void
+  /// Opens a gemie's chat, and asks Alia to make one: the catalogue the tab shows without a gemie of the person's own.
+  let onChat: (String) -> Void
+  let onCreate: () -> Void
   private let menu = MenuState.shared
   private let catalogue = CatalogStore.shared
   private let session = Session.shared
@@ -130,7 +136,7 @@ public struct GemiesScreen: View {
   }
 
   public var body: some View {
-    GemiesContent(onDetail: onDetail, onOpen: onOpen)
+    GemiesContent(onDetail: onDetail, onOpen: onOpen, onChat: onChat, onCreate: onCreate)
     .task(id: session.signedIn) {
       await loadCatalogue()
       await loadDefaultGemie()
@@ -281,15 +287,20 @@ struct GemieChat: View {
   }
 }
 
-/// The middle tab's content: the chat of the person's default gemie (shared store, filled by `loadDefaultGemie`), or the home.
+/// The middle tab's content (`gemies.tsx`): the chat of the person's default gemie (shared store, filled by `loadDefaultGemie`); while their
+/// gemies are on their way the page's skeleton, and when they could not be read a way to try again; without a session, or with no gemie of
+/// their own, the catalogue.
 struct GemiesContent: View {
   let onDetail: (String) -> Void
   var onOpen: ((String) -> Void)? = none
+  let onChat: (String) -> Void
+  let onCreate: () -> Void
   private let prefs = Preferences.shared
   private let store = CatalogStore.shared
   private let session = Session.shared
 
   public var body: some View {
+    let text = catalogText(prefs.locale)
     let chosen = session.signedIn ? defaultGemie(
       store.mine,
       session.accountId.flatMap { id in savedDefaultGemie(id) },
@@ -303,10 +314,27 @@ struct GemiesContent: View {
       )
       // The gemie's page emptied or deleted its conversation: the tab reads it again.
       .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }
+    } else if session.resolving || (session.signedIn && store.mineState == .loading) {
+      GemiesTabSkeleton(title: text.title)
+    } else if session.signedIn && store.mineState == .failed {
+      ScrollView {
+        EmptyState(text.tabLoadFailed)
+        .icon(.alert)
+        .action(Button(text.tabRetry).onPress { Task { await loadMyGemies() } })
+      }
+      .topToolbar(TopToolbar(text.title))
     } else {
-      // Without a session, or with no gemie of their own, the tab is the home: Alia's chat, or the welcome.
-      AliaScreen()
+      CatalogueScreen(onOpen: { gemie in onDetail(gemie) }, onChat: onChat, onCreate: onCreate)
     }
+  }
+}
+
+/// The tab's page while it does not know yet which gemie to open: its toolbar and the shapes of a thread, no spinner.
+struct GemiesTabSkeleton: View {
+  let title: String
+
+  var body: some View {
+    ScrollView { CatalogSkeletonRows() }.topToolbar(TopToolbar(title)).scrollEdge(.soft)
   }
 }
 

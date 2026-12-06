@@ -227,3 +227,13 @@ test("a gemie read again takes the place of the one held, in the catalogue and i
     #expect(store.agents[0].status == none)
   } catch { fatal("decode") }
 }
+
+test("the person's own gemies are loading until they are read, and say so when they could not be") {
+  let store = CatalogStore()
+  #expect(store.mineState == CatalogState.loading)
+  store.showMine(.failed)
+  #expect(store.mineState == CatalogState.failed)
+  store.loadMine(richAgents)
+  #expect(store.mineState == CatalogState.ready)
+  #expect(store.mine.count == 7)
+}

@@ -594,5 +594,7 @@
   "gemies.capability.memory": "Memoria",
   "gemies.capability.automation": "Automatizaciones",
   "gemies.capability.delegation": "Otros Gemies",
-  "gemies.capability.computer": "Su propio ordenador"
+  "gemies.capability.computer": "Su propio ordenador",
+  "gemies.tab.loadFailed": "No se pudo cargar este Gemie",
+  "gemies.tab.retry": "Reintentar"
 }

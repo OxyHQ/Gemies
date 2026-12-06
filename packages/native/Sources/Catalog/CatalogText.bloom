@@ -56,6 +56,8 @@ struct CatalogText {
   let matchedOne: String
   let matchedOther: String
   let newGemieMessage: String
+  let tabLoadFailed: String
+  let tabRetry: String
   let sectionCapabilities: String
   let sectionTags: String
   let labelHires: String
@@ -123,6 +125,8 @@ func catalogText(_ locale: String) -> CatalogText {
     matchedOne: String(localized: "gemies.catalogue.matched.one", locale: locale),
     matchedOther: String(localized: "gemies.catalogue.matched.other", locale: locale),
     newGemieMessage: String(localized: "gemies.new.firstMessage", locale: locale),
+    tabLoadFailed: String(localized: "gemies.tab.loadFailed", locale: locale),
+    tabRetry: String(localized: "gemies.tab.retry", locale: locale),
     sectionCapabilities: String(localized: "gemies.detail.sectionCapabilities", locale: locale),
     sectionTags: String(localized: "gemies.detail.sectionTags", locale: locale),
     labelHires: String(localized: "gemies.detail.hires", locale: locale),
