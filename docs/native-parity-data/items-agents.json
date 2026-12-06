@@ -1283,22 +1283,25 @@
       "id": "agents.drawer-chats-history",
       "item": "Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos)",
       "ref": "packages/app/src/shell/sidebar-history.ts#conversationsForHistory",
-      "status": "stub",
+      "status": "partial",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 5,
       "covers": [
         "packages/app/src/shell/SidebarChatIndex.bloom",
         "packages/app/src/shell/sidebar-conversations.ts"
       ],
       "native": [
+        "packages/native/Sources/ChatKit/ChatHistory.bloom#historyConversations",
+        "packages/native/Sources/ChatKit/ChatHistoryStore.bloom#ChatHistoryStore",
+        "packages/native/Sources/Chat/ChatHistoryLoader.bloom#loadChatHistory",
         "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
-        "packages/native/Sources/PreviewSession/PreviewSidebar.bloom"
+        "packages/sdk/bloom/Sources/GemieSidebar/SidebarViews.bloom#SidebarChatRow"
       ],
       "size": "M",
       "wave": 1,
-      "note": "Solo chats de ejemplo en la vista previa. Con cuenta real no hay lista para reabrir conversaciones; existe conversations(limit:) en Api, sin usar en el cajón."
+      "note": "El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat."
     },
     {
       "id": "agents.drawer-chat-menu",

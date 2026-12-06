@@ -1954,15 +1954,19 @@
       "id": "chat.attach-photos",
       "item": "Menú «+»: Fotos (elegir de la galería, varias)",
       "ref": "packages/app/src/features/chat/ui/composer/add-menu.tsx#useComposerAddMenu",
-      "status": "stub",
+      "status": "partial",
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"],
-      "verified": "preview",
+      "native": [
+        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu",
+        "packages/native/Sources/Chat/AttachPick.bloom#pickPhotos",
+        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"
+      ],
+      "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "La fila existe y solo deja el aviso «aún no disponible» (visto en la web nueva). PhotoPicker.pick de la std de Bloom ya existe."
+      "note": "Fotos abre el selector del sistema (PhotoPicker de Bloom), lee cada foto a data: URL reducida (como la cámara) y la deja como miniatura del borrador; la que no se lee se dice y no se añade. Sin probar en dispositivo. Diferencias: el selector de Bloom pide un número (20; el original no limita) y puede ofrecer vídeos, que se descartan (Bloom: PhotoPicker solo imágenes y sin tope)."
     },
     {
       "id": "chat.attach-files",

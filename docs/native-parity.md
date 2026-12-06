@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **146 hechos** (27 %), 110 parciales, 29 stubs, **228 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
+536 ítems verificados en 6 áreas: **146 hechos** (27 %), 113 parciales, 27 stubs, **227 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 36 | 18 | 4 | 51 | 2 | 32 % |
-| Chat y conversación | 141 | 37 | 27 | 6 | 66 | 5 | 26 % |
-| Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 19 | 1 | 42 | 12 | 12 % |
+| Gemies (agentes) | 111 | 36 | 19 | 3 | 51 | 2 | 32 % |
+| Chat y conversación | 141 | 37 | 28 | 5 | 66 | 5 | 26 % |
+| Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
 | Ajustes, facturación y notificaciones | 106 | 48 | 16 | 7 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **146** | **110** | **29** | **228** | **23** | **27 %** |
+| **Total** | **536** | **146** | **113** | **27** | **227** | **23** | **27 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -70,7 +70,7 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 
 | # | Ítem | Estado | Tamaño | Ola | Bloqueo |
 |---:|---|---|---|---:|---|
-| 1 | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) (`agents.drawer-chats-history`) | stub | M | 1 | ninguno |
+| 1 | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) (`agents.drawer-chats-history`) | parcial | M | 1 | ninguno |
 | 2 | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) (`agents.thread-by-handle`) | parcial | M | 1 | ninguno |
 | 3 | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas (`chat.markdown`) | parcial | M | 1 | bloom:chat-markdown-extend |
 | 4 | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) (`platform.session-restore`) | parcial | M | 1 | session |
@@ -79,7 +79,7 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 7 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
 | 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | falta | L | 1 | native:fcm |
 | 9 | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) (`platform.realtime-socket`) | falta | XL | 1 | bloom:platform-websocket |
-| 10 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | stub | S | 1 | ninguno |
+| 10 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
 | 11 | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… (`chat.failure-messages`) | parcial | S | 1 | ninguno |
 | 12 | Parar la respuesta: botón cuadrado en el compositor (`chat.stop-turn`) | parcial | S | 1 | session |
 | 13 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 449 ficheros; components 226 (25390 líneas), hooks 37 (4823 líneas), lib 80 (7031 líneas), runtime 79 (14418 líneas), realtime 8 (1031 líneas). Módulos `.bloom` del SDK: 19 (2000 líneas).
+- SDK (`packages/sdk/src`): 449 ficheros; components 226 (25390 líneas), hooks 37 (4823 líneas), lib 80 (7031 líneas), runtime 79 (14418 líneas), realtime 8 (1031 líneas). Módulos `.bloom` del SDK: 19 (2012 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 15 ficheros en `public/`; el Worker (149 líneas) hace: 301 redirect www -> apex, canonical Link header, hashed assets cache-control, X-Robots-Tag on private prefixes.
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 108 ficheros `.bloom`, 15050 líneas; 13 ficheros de prueba (162 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 112 ficheros `.bloom`, 15499 líneas; 13 ficheros de prueba (173 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 608, es 608 claves. Claves del nativo que no existen en el original: 362.
+- Catálogos de cadenas: original en 2324, es 2324; nativo en 612, es 612 claves. Claves del nativo que no existen en el original: 366.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -131,25 +131,25 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | Activity | 2 | 340 |
 | ActivityKit | 2 | 279 |
 | Alia | 2 | 209 |
-| Api | 7 | 1360 |
+| Api | 7 | 1395 |
 | Assistant | 2 | 820 |
 | AssistantKit | 2 | 263 |
 | Billing | 4 | 876 |
 | BillingKit | 2 | 337 |
 | Catalog | 5 | 1326 |
 | CatalogKit | 4 | 292 |
-| Chat | 11 | 2815 |
-| ChatKit | 15 | 911 |
+| Chat | 13 | 2940 |
+| ChatKit | 17 | 1153 |
 | ChatRows | 1 | 96 |
 | Connectors | 2 | 524 |
 | ConnectorsKit | 2 | 144 |
 | ExchangeKit | 1 | 61 |
-| Gemies | 8 | 1182 |
-| PreviewSession | 5 | 661 |
+| Gemies | 8 | 1207 |
+| PreviewSession | 5 | 677 |
 | Session | 5 | 465 |
 | Settings | 6 | 549 |
 | Shell | 11 | 432 |
-| ShellKit | 2 | 158 |
+| ShellKit | 2 | 164 |
 | Skills | 2 | 514 |
 | SkillsKit | 2 | 115 |
 | WelcomeSuggestions | 1 | 108 |
@@ -208,7 +208,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 36 hechos, 18 parciales, 4 stubs, 51 faltan, 2 n/a.
+111 ítems: 36 hechos, 19 parciales, 3 stubs, 51 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -295,7 +295,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | `app/src/shell/sidebar-selection-actions.ts:28` | parcial | S | ninguno | no | preview | Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos. |
 | `agents.drawer-search` | Búsqueda en el cajón que filtra gemies y chats, sin sección vacía | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | no | preview | menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado. |
 | `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | stub | M | ninguno | no | preview | Solo aparece «Producto y diseño» de la vista previa; los grupos reales de la cuenta no se leen del listado de conversaciones. |
-| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | stub | M | ninguno | no | preview | Solo chats de ejemplo en la vista previa. Con cuenta real no hay lista para reabrir conversaciones; existe conversations(limit:) en Api, sin usar en el cajón. |
+| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | parcial | M | ninguno | no | code | El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat. |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | `app/src/shell/sidebar-menus.tsx:58` | falta | M | session | no | code | El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón. |
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | `app/src/features/projects/ui/project-edit-dialog.tsx:35` | falta | L | session | no | code | Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo. |
 | `agents.spaces-sidebar` | Espacios: carpetas de gemies con su sala «General» y los gemies dentro | `app/src/shell/use-sidebar-spaces.tsx:34` | falta | L | session | no | code | ADR 0028. Un espacio tiene nombre, instrucciones, hasta SPACE_MAX_AGENTS gemies y una sala (conversación) propia. |
@@ -326,7 +326,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Chat y conversación
 
-141 ítems: 37 hechos, 27 parciales, 6 stubs, 66 faltan, 5 n/a.
+141 ítems: 37 hechos, 28 parciales, 5 stubs, 66 faltan, 5 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -438,7 +438,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.draft-persistence` | Borrador del compositor conservado por cuenta y conversación (texto, adjuntos y opciones del turno) | `sdk/src/runtime/composer-draft-store.ts:188` | falta | M | ninguno | no | code | El texto es @State de la pantalla (se pierde al salir); ChatDraft solo guarda adjuntos y es global, no por conversación. |
 | `chat.power-selector` | Selector de nivel de potencia dentro del compositor de Alia (Auto, Medio, Alto, Extra alto, Pro, Ultra) | `sdk/src/lib/power-level-options.ts:42` | parcial | S | ninguno | no | preview | Visto «Auto ⌄» al enfocar y se guarda en Preferences.power; sin la comprobación del permiso power-selector ni modelos locales del dispositivo. |
 | `chat.add-menu-camera` | Menú «+»: Cámara con vista previa propia, disparo, linterna y girar | `app/src/features/chat/ui/composer/add-menu.tsx:158` | hecho |  | ninguno | no | device | Documentado en emulador (v57-v58, cámara virtual) y el código sigue igual; la foto vuelve como miniatura y viaja como image_url. |
-| `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | `app/src/features/chat/ui/composer/add-menu.tsx:158` | stub | S | ninguno | no | preview | La fila existe y solo deja el aviso «aún no disponible» (visto en la web nueva). PhotoPicker.pick de la std de Bloom ya existe. |
+| `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | `app/src/features/chat/ui/composer/add-menu.tsx:158` | parcial | S | ninguno | no | code | Fotos abre el selector del sistema (PhotoPicker de Bloom), lee cada foto a data: URL reducida (como la cámara) y la deja como miniatura del borrador; la que no se lee se dice y no se añade. Sin probar en dispositivo. Diferencias: el selector de Bloom pide un número (20; el original no limita) y puede ofrecer vídeos, que se descartan (Bloom: PhotoPicker solo imágenes y sin tope). |
 | `chat.attach-files` | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande | `app/src/features/chat/ui/composer/add-menu.tsx:158` | stub | M | ninguno | no | preview | Solo está el modelo (attachmentVerdict, tope de 20 MiB) y el aviso; DocumentPicker.pick existe en la std y falta leer, mostrar y enviar el archivo. |
 | `chat.attachment-tiles` | Miniaturas de adjuntos sobre el compositor con ✕ y sugerencias («Extraer el texto», «Comparar») | `sdk/src/lib/attachment-tiles.ts:46` | hecho |  | ninguno | no | device | Documentado en emulador (v59, v61): miniatura de la foto con ✕ y las tres sugerencias; no hay indicador de progreso de lectura. |
 | `chat.send-images` | Enviar fotos con el mensaje como partes image_url (data:) y verlas en la burbuja enviada | `sdk/src/runtime/attachment-utils.ts` | hecho |  | session | no | code | turnBody lleva el texto y una image_url por foto (prueba en ApiTests); no se ha probado contra el servidor ni se ha visto la burbuja con foto en pantalla. |
@@ -474,18 +474,18 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Sesión, llamadas, voz, enlaces y plataforma
 
-84 ítems: 10 hechos, 19 parciales, 1 stubs, 42 faltan, 12 n/a.
+84 ítems: 10 hechos, 20 parciales, 1 stubs, 41 faltan, 12 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
-| `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | `app/app/_layout.tsx:7` | parcial | L | session | sí | code | App raíz con tema, haptics y Session.start(). La sesión es solo Android/Commons y no se ha probado con una cuenta real; web e iOS no tienen sesión. |
+| `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | `app/app/_layout.tsx:7` | parcial | L | session | sí | code | App raíz con tema, haptics, Session.start(), color de la cuenta (useAccountColor) y reinicio al cambiar de cuenta. Falta el idioma de la cuenta y la clasificación del registro. Android/Commons sin probar con cuenta real; web: OxyWebHost en la rama de oxy feat/g-web-session, sin pantalla de entrada; iOS sin sesión. |
 | `platform.sign-in-native` | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) | `app/src/shell/account-lifecycle.ts:29` | parcial | M | session | no | device | Código y arranque probados en emulador sin Commons (aviso «Get the app»). Nunca contra una cuenta real: id nativedev no está en OXY_PACKAGES y no hay firma del ecosistema. |
-| `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | `app/app/_layout.tsx:38` | falta | L | bloom:platform-oxy-web-session | no | web | SessionBackend.bloom (web) siempre contesta «nadie»: en beta.gemies.ai no se puede entrar. «Sign in with Oxy» solo existe en Android. |
+| `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | `app/app/_layout.tsx:38` | falta | L | bloom:platform-oxy-web-session | no | web | El respaldo web existe en oxy (rama feat/g-web-session: OxyWebHost, OxyHostKit) y SessionBackend.bloom lo usa en la rama feat/g-session (no en la línea compartida hasta que oxy lo integre). Falta la pantalla de entrada: OxyAccountUI (PR 2489) no se puede importar junto a OxyCore (B0807). Hoy en beta.gemies.ai sigue sin poderse entrar. |
 | `platform.sign-in-ios` | Sesión de Oxy en iOS (sin OxyHost de iOS) | `app/src/shell/account-lifecycle.ts` | falta | L | native:oxy-ios | no | code | Package.bloom declara .iOS(17) pero no hay build de iOS del nativo ni cliente de sesión de iOS; el original sí corre en iOS (Expo). |
-| `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | `app/app/_layout.tsx:7` | parcial | M | session | no | code | Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. Probado solo en la rama «sin sesión»; la rama con cuenta no se ha visto en pantalla. |
-| `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | session | no | code | Llama a OxyNativeHost.signOut y vuelve a arrancar. No limpia el estado en memoria de otra cuenta (ver account-lifecycle) ni confirma. |
+| `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | `app/app/_layout.tsx:7` | parcial | M | session | no | code | Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. La lógica (arranque con y sin cuenta, una sola vez, perfil, entrar, salir, 401) está probada con un SessionSource falso (SessionTests); la rama con cuenta no se ha visto en pantalla ni contra una cuenta real. |
+| `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | session | no | code | Pide confirmación (el texto del original), llama a OxyNativeHost.signOut (Android) o OxyWebHost.signOut (web, rama) y vuelve a arrancar; el cambio de cuenta vacía el estado de la anterior (account-lifecycle). |
 | `platform.account-switching` | Cambiar entre cuentas de Oxy y reflejarlo en toda la app | `app/app/_layout.tsx:7` | falta | L | session | no | code | Session no tiene accounts() ni switchTo(); en oxy tampoco existen para Android todavía. |
-| `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | `app/src/shell/account-lifecycle.ts:31` | falta | M | session | no | code | Las pantallas se recargan con .task(id: accountId) pero ChatStore, AssistantStore, ActivityStore, etc. no se vacían; riesgo de ver datos de la cuenta anterior. |
+| `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | `app/src/shell/account-lifecycle.ts:31` | parcial | M | session | no | code | Al cambiar de cuenta (no en el primer inicio de sesión) se vacían los hilos (y el turno en curso se corta), adjuntos, gemies propios, Ajustes del asistente, conectores, skills, plan y Activity; las pantallas recargan con .task(id: accountId). Probado la regla y el reset del hilo; no hay cambio de cuenta en Session (switchTo) ni se cancelan las lecturas en vuelo de los demás almacenes. |
 | `platform.account-scoped-storage` | Borradores, copia sin conexión y listas guardadas ligados a la cuenta (AccountScopedKey) | `app/src/shared/state/account-scope.ts:40` | falta | M | ninguno | no | code | Nativo solo persiste preferencias, el cajón y el gemie por defecto (KeyValueStore); nada por cuenta (agentes, conversaciones, borradores). |
 | `platform.auth-redirect-uri` | URI de retorno de la autenticación (Linking.createURL) en nativo | `app/app/_layout.tsx:38` | n/a | S | ninguno | no | code | El nativo no usa redirección: Commons demuestra la identidad por ContentProvider. El esquema gemies:// sigue declarado en Package.bloom. |
 | `platform.authorize-channel-link` | Vincular el chat de un bot (Discord) con la cuenta: /authorize | `app/app/(app)/authorize/index.tsx:29` | falta | M | session | no | code | Pasos: cargando, vinculando, necesita login, éxito, error con reintento. Los enlaces del bot abren el navegador (no hay App Links), así que hoy basta la web. |
@@ -534,7 +534,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.offline-conversations` | Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla | `app/src/features/chat/runtime/offline-conversations.ts:13` | falta | L | ninguno | no | code | Sin red el nativo muestra error o vacío. Original: bloom-data persistente (agentes y espacios) y copia de conversaciones; consultas sin persistir. |
 | `platform.outbox-pending-turns` | Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar | `sdk/src/runtime/gemie-outbox.ts:20` | parcial | M | ninguno | no | code | Hay reintento del último turno con el mismo id (el API lo ejecuta una vez); no hay cola por conversación ni sobrevive a cerrar la app. |
 | `platform.connection-banner` | Aviso de conexión perdida/recuperada | `app/src/shared/api/query-client.ts:42` | parcial | S | ninguno | sí | code | Lo dibuja el ConnectionFrame de Bloom que envuelve la App en el MainActivity generado (doc): no hay código propio ni prueba de que se vea; el original usa NetInfo y bloom-data. |
-| `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | `app/src/shared/api/client.ts:36` | parcial | M | session | sí | code | Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove). Sin cancelación al cambiar de cuenta; base fija, sin variante local. |
+| `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | `app/src/shared/api/client.ts:36` | parcial | M | session | sí | code | Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove), ahora en OxySessionCalls igual para Android y web (rama). Base fija, sin variante local; lo que cambia de cuenta recarga con .task(id: accountId). |
 | `platform.shared-state-and-types` | Contratos y tipos compartidos (agents, chat-turn, spaces) y utilidades de formato | `app/src/shared/contracts/chat-turn.ts` | n/a | S | ninguno | sí | code | Son tipos de TypeScript; en .bloom cada forma vive en Sources/Api/Models.bloom y ActivityModel (shortAge). Sin comportamiento propio. |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | `app/app.config.ts:51` | falta | XL | bloom:platform-ota | sí | code | El nativo no puede actualizarse sin pasar por la tienda (hueco 12): un cambio solo de interfaz hoy exige binario nuevo. |
 | `platform.android-release-ci` | Publicar el Android desde CI (android-release.yml con builder bloom-native) | `app/eas.json:22` | falta | M | ninguno | sí | code | El workflow actual compila la app RN (ai.gemies.app). El enganche del nativo (bloom-native + check-apk-purity) es solo propuesta en el doc; falta bloom en seldon. |
@@ -845,7 +845,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
-| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | stub | M | 5 | ninguno |  |
+| `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | parcial | M | 5 | ninguno |  |
 | `agents.thread-by-handle` | Hilo permanente con un gemie en /@handle (un hilo por pareja persona-gemie, con historial) | parcial | M | 5 | ninguno |  |
 | `chat.markdown` | Markdown de la respuesta: títulos, listas, negrita, código en línea, enlaces y citas | parcial | M | 5 | bloom:chat-markdown-extend |  |
 | `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | parcial | M | 5 | session |  |
@@ -854,7 +854,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/c/:id` | Conversación por id | parcial | L | 5 | session | 1. Leer y paginar el historial real 2. Envío con cuenta real (turno SSE) 3. Reanudar el flujo cortado 4. Adjuntos en el turno |
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | falta | L | 5 | native:fcm | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | falta | XL | 5 | bloom:platform-websocket | 1. Cliente WebSocket/Socket.IO en la std (extern native + DOM) 2. Conexión por cuenta con autenticación y reconexión con espera creciente 3. Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás 4. Suscripción a temas por pantalla (acquire/release) |
-| `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | stub | S | 4 | ninguno |  |
+| `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | parcial | S | 4 | ninguno |  |
 | `chat.failure-messages` | Errores tipados con su frase: sin créditos, límite de ritmo, sin conexión, no autorizado, interrumpido… | parcial | S | 4 | ninguno |  |
 | `chat.stop-turn` | Parar la respuesta: botón cuadrado en el compositor | parcial | S | 4 | session |  |
 | `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | parcial | S | 4 | ninguno |  |
@@ -872,7 +872,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.resume-stream` | Reanudar un flujo cortado (GET /v1/chat/turns/:id/stream desde el último id) con espera exponencial | falta | M | 4 | ninguno |  |
 | `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | falta | M | 4 | ninguno |  |
 | `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | stub | M | 4 | bloom:sc-auth-session, session |  |
-| `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | falta | M | 4 | session |  |
+| `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | parcial | M | 4 | session |  |
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
 | `platform.app-identity` | Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy | parcial | M | 4 | session |  |
 | `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | falta | M | 4 | bloom:platform-websocket |  |
