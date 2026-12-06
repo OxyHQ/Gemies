@@ -31,6 +31,26 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
  */
 const REDIRECT_HOSTS = new Set(['www.gemies.ai']);
 
+/** Legal paths that live on oxy.so instead of gemies.ai. */
+const LEGAL = {
+  '/terms': 'https://oxy.so/transparency/legal/terms/',
+  '/terms/': 'https://oxy.so/transparency/legal/terms/',
+  '/privacy': 'https://oxy.so/transparency/legal/privacy/',
+  '/privacy/': 'https://oxy.so/transparency/legal/privacy/',
+};
+
+/**
+ * Return a 301 for known legal paths (GET / HEAD only). The caller must check the host: this
+ * function operates on the URL, not on which host the request arrived on.
+ */
+export function legalRedirect(url, method) {
+  if (method !== 'GET' && method !== 'HEAD') return null;
+  const pathname = new URL(url).pathname;
+  const destination = LEGAL[pathname];
+  if (destination === undefined) return null;
+  return new Response(null, { status: 301, headers: { location: destination } });
+}
+
 /**
  * The app shell under the request's own URL, with `status` and that page's metadata (`seo.js`). It
  * is the asset server's `/` document, asked for without the request's validators: the bytes sent
@@ -66,6 +86,8 @@ export default {
       return Response.redirect(`${WEB_ORIGIN}${url.pathname}${url.search}`, 301);
     }
     const { pathname } = url;
+    const legal = legalRedirect(request.url, request.method);
+    if (legal) return legal;
     const isDocumentRequest = request.method === 'GET' || request.method === 'HEAD';
     if (isDocumentRequest && isAppRoute(pathname)) return appShell(url, env, 200);
 
