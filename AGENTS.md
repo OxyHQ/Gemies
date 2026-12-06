@@ -72,4 +72,10 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 
 Vienen del entorno (`.env`, secretos de ECS), nunca se imprimen ni se commitean; `TEST_DATABASE_URL` solo apunta a una base de pruebas.
 
+## El Mac del dueño
+
+- Nunca instales ni arranques emuladores, AVDs, imágenes de sistema de Android ni runtimes del Simulador de iOS, ni SDKs, toolchains, cachés o herramientas globales que la tarea no necesite y el dueño no haya aprobado. Los emuladores y simuladores corren en CI.
+- Para probar una app en un dispositivo usa el Pixel 10 Pro del dueño por adb inalámbrico (`adb devices`; si no aparece, pídele que lo conecte; nunca caigas en un emulador). Sin dispositivo, di qué no se pudo verificar.
+- Lo que crea una tarea (worktrees, servidores de desarrollo, directorios de build, copias de prueba, logs) se nombra, se borra al terminar y se informa.
+
 Owner: OxyHQ. Last reviewed: 2026-11-14.
