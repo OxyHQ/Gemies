@@ -22,6 +22,15 @@ let CHAT_HEADER_MARK = 72.0
 let CHAT_HEADER_SPACE = 32.0
 let CHAT_SKELETON_WIDTH = 360.0
 
+/// The earlier pages of a gemie's permanent thread: whether there is one above the lines, whether it is on its way, and what asking for it does. The SDK pages on its own when
+/// the reader reaches the top (`AiChatThread`'s anchor); `VirtualList` has no such event, so the thread offers the page as a line at its top.
+public struct ChatHistory {
+  public var more: Bool = false
+  public var loading: Bool = false
+  public var label: String = ""
+  public var onLoad: () -> Void = {}
+}
+
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
 /// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
 public struct ChatTail {
@@ -175,6 +184,22 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
   )
 }
 
+/// Reply: not offered on a message of an earlier conversation of the thread, which the open one cannot quote (`canReply`: "False for messages from an earlier conversation in
+/// a Gemie's history").
+struct ChatReplyRow: View {
+  let row: ChatRow
+  let handlers: ChatHandlers
+  let words: ChatActionWords
+
+  var body: some View {
+    Group {
+      if row.conversationId.isEmpty {
+        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+      }
+    }
+  }
+}
+
 /// The rows of a menu a finished reply adds to the turn's (the SDK's `moreActions` when `hasFeedback`): ask for it again, only the last reply of the thread
 /// with no turn on its way, and like or dislike it, only where a server holds the conversation. Rows of a menu flatten into it.
 struct ChatFeedbackRows: View {
@@ -217,7 +242,7 @@ struct ChatTurnMenu: View {
         Item("😢").onPress { handlers.onReact(row, "😢") }
         Item("🙏").onPress { handlers.onReact(row, "🙏") }
       },
-      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) },
+      ChatReplyRow(row: row, handlers: handlers, words: words),
       Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
       ChatFeedbackRows(row: row, handlers: handlers, words: words),
       Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
@@ -329,7 +354,10 @@ struct ChatPlainTurn: View {
               }
             } else {
               if !row.text.isEmpty {
-                AiChatAssistantMessage(AiChatMessageLine(Markdown(row.text)), { animate: false })
+                AiChatAssistantMessage(
+                  AiChatMessageLine(Markdown(row.text).size(.lg)),
+                  { animate: false },
+                )
               }
               for card in row.media { ChatMediaCard(media: card, mine: false) }
               if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
@@ -369,7 +397,9 @@ struct ChatPlainActions: View {
           Item("😢").onPress { handlers.onReact(row, "😢") }
           Item("🙏").onPress { handlers.onReact(row, "🙏") }
         }
-        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+        if row.conversationId.isEmpty {
+          Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+        }
         if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
           Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
         }
@@ -420,6 +450,7 @@ struct ChatBubbleWords: View {
 struct ChatLine: View {
   let row: ChatRow
   let tail: ChatTail
+  var history: ChatHistory = ChatHistory()
   let leadName: String
   let leadAgent: ApiAgent?
   let onOpen: ((String) -> Void)?
@@ -432,6 +463,14 @@ struct ChatLine: View {
       ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
     } else if row.kind == "day" {
       ChatTranscript(label: row.text)
+    } else if row.kind == "seam" {
+      // A new conversation of the thread begins here (`Divider` of `GemieThread.tsx`, `chat.newStretch`).
+      Divider(Text(newStretchLabel(Preferences.shared.locale)).foreground(.muted))
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .lg)
+      .frame(maxWidth: CHAT_COLUMN)
+    } else if row.kind == "earlier" {
+      ChatEarlier(history: history)
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
     } else {
@@ -469,6 +508,8 @@ public struct ChatThread: View {
   var onOpen: ((String) -> Void)? = none
   /// Replies to a bubble: the screen keeps the quote over its composer. None leaves Reply out.
   var onReply: ((ChatReply) -> Void)? = none
+  /// The earlier pages of the thread (a gemie's permanent thread): a line at the top asks for the next.
+  var history: ChatHistory = ChatHistory()
   /// Leaves an emoji on a message, or takes it back (the message's id and the emoji); none leaves out "Quick reactions".
   var onReact: ((String, String) -> Void)? = none
   /// Likes (`up`) or dislikes (`down`) a reply, or takes the vote back (the message's id and the vote); none leaves both out.
@@ -487,6 +528,8 @@ public struct ChatThread: View {
   @State private var chosen: [String] = []
   /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
   @State private var current: String? = none
+  /// The line that was first when an earlier page was asked for: it goes back to the top once the page is in, so the reader keeps their place.
+  @State private var anchor: String? = none
 
   func author(_ row: ChatRow, _ words: ChatActionWords) -> String {
     if row.role == "user" { return words.you }
@@ -497,7 +540,17 @@ public struct ChatThread: View {
 
   public var body: some View {
     // The tail is the thread's last line, so the list can scroll to it as the reply grows.
-    let lines = rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
+    let pager = ChatHistory(
+      more: history.more,
+      loading: history.loading,
+      label: history.label,
+      onLoad: {
+        anchor = rows.first?.id
+        history.onLoad()
+      },
+    )
+    let top = history.more ? [ChatRow(id: "earlier", kind: "earlier", role: "", text: "")] : []
+    let lines = top + rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
     let words = chatActionWords(Preferences.shared.locale)
     let picked = stillSelected(rows, chosen)
     let handlers = ChatHandlers(
@@ -523,6 +576,7 @@ public struct ChatThread: View {
         ChatLine(
           row: row.item,
           tail: tail,
+          history: pager,
           leadName: leadName,
           leadAgent: leadAgent,
           onOpen: onOpen,
@@ -537,7 +591,15 @@ public struct ChatThread: View {
     .topToolbarPlacement(.overlay)
     .scrollEdge(.soft)
     .underlay(AppBackground())
-    .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)") { current = "tail" }
+    .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)-\(history.loading)") {
+      if history.loading { return }
+      if let held = anchor {
+        anchor = none
+        current = held
+      } else {
+        current = "tail"
+      }
+    }
     .topToolbar(
       TopToolbar(
         picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? "" : title),
@@ -668,7 +730,10 @@ struct ChatTailPlain: View {
       VStack(alignment: .center, spacing: .none) {
         AiChatAssistantMessage(
           AiChatMessageLine(
-            ChatStreamingWords(text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n")),
+            ChatStreamingWords(
+              text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n"),
+              size: .lg,
+            ),
           ),
           { animate: false },
         )
@@ -777,6 +842,25 @@ struct ChatToolbarButtons: View {
   }
 }
 
+/// The line at the top of a thread that has earlier pages: asks for the next one, and while it is on its way shows the skeleton, never a spinner.
+struct ChatEarlier: View {
+  let history: ChatHistory
+
+  var body: some View {
+    if history.loading {
+      ChatSkeleton()
+    } else {
+      Button(history.label)
+      .style(.subtle)
+      .tint(.neutral)
+      .size(.sm)
+      .onPress { history.onLoad() }
+      .frame(width: .full)
+      .padding(.vertical, .md)
+    }
+  }
+}
+
 /// What a conversation looks like while it is on its way (`ThreadSkeleton`): bubbles' worth of grey, never a spinner.
 struct ChatSkeleton: View {
   var body: some View {
@@ -798,9 +882,11 @@ struct ChatLinkAvatars: View {
 /// The words of the reply that is still arriving.
 struct ChatStreamingWords: View {
   let text: String
+  /// Alia's reply is the roomy reading size (`lg`), a bubble's the compact one (`ReplyMarkdown`'s `size`).
+  var size: MarkdownSize = .md
 
   var body: some View {
-    Markdown(text).streaming()
+    Markdown(text).size(size).streaming()
   }
 }
 
@@ -824,4 +910,14 @@ struct ChatExchangeLink: View {
       onPress: { if let id = row.link { onOpen?.(id) } },
     )
   }
+}
+
+/// The label of the divider where a new conversation of the thread begins (`chat.newStretch`).
+func newStretchLabel(_ locale: String) -> String {
+  String(localized: "chat.newStretch", locale: locale)
+}
+
+/// The line at the top of a thread that has earlier pages (`chat.turns.loadEarlier`).
+public func loadEarlierLabel(_ locale: String) -> String {
+  String(localized: "chat.turns.loadEarlier", locale: locale)
 }

@@ -168,6 +168,69 @@ public struct ApiMessage: Codable, Equatable, Identifiable {
   public let createdAt: String?
 }
 
+/// Who a thread is with, as `GET /agents/thread/:handle` answers it. The API's own id is `_id`; `name` and `handle` come from the gemie's Oxy account and may be null.
+public struct ApiThreadAgent: Codable, Equatable {
+  public let _id: String
+  public let name: String?
+  public let handle: String?
+  public let tagline: String?
+}
+
+/// The permanent thread with a gemie (`GET /agents/thread/:handle`, `GET /agents/:id/thread`): who it is with and the active stretch, created the first time the two
+/// speak. `threadId` is the thread row, only for a gemie whose chats are loose (Alia).
+public struct ApiThread: Codable, Equatable {
+  public let agent: ApiThreadAgent
+  public let conversationId: String
+  public let threadId: String?
+}
+
+/// A message of a thread's history (`GET /agents/thread/:handle/messages`): an ordinary message with the conversation it belongs to and a cursor that addresses it.
+/// `id` is the client's, which a message the server wrote never had.
+public struct ApiThreadMessage: Codable, Equatable {
+  public let id: String?
+  public let role: String
+  public let content: JSONValue?
+  public let agentInfo: ApiAgentInfo?
+  public let createdAt: String?
+  public let conversationId: String
+  public let cursor: String
+
+  /// As an ordinary message: the cursor stands in for a missing id, which keys a row and carries a vote's URL.
+  public var message: ApiMessage {
+    ApiMessage(
+      id: id ?? cursor,
+      role: role,
+      content: content,
+      agentInfo: agentInfo,
+      createdAt: createdAt,
+    )
+  }
+}
+
+/// A page of a thread's history, oldest first, with the cursor of the page above it (none when nothing older remains: never inferred from a page's length).
+public struct ApiThreadPage: Codable, Equatable {
+  public let messages: [ApiThreadMessage]
+  public let nextCursor: String?
+}
+
+/// Which thread a person holds with a gemie: by its Oxy handle, or by its id (a gemie with no handle: no Oxy account). The two address the same routes
+/// (`GemieThreadAddress`).
+public struct ThreadAddress: Equatable {
+  public let handle: String?
+  public let gemieId: String
+
+  public init(handle: String?, gemieId: String) {
+    self.handle = handle
+    self.gemieId = gemieId
+  }
+
+  /// The thread's own path; its messages hang off it (`threadPath`).
+  public var path: String {
+    if let name = handle { if !name.isEmpty { return "agents/thread/\(name)" } }
+    return "agents/\(gemieId)/thread"
+  }
+}
+
 /// A conversation in the list `GET /conversations` answers (authenticated).
 public struct ApiConversationSummary: Codable, Equatable, Identifiable {
   public let id: String

@@ -745,3 +745,41 @@ test("a new thread starts empty, without a conversation") {
   #expect(store.conversationId == none)
   #expect(store.messages.count == 0)
 }
+
+test("the history of a thread leaves out the open conversation's own messages and marks where each conversation begins") {
+  let text = "{\"messages\":[{\"conversationId\":\"c1\",\"cursor\":\"k1\",\"role\":\"user\",\"content\":\"Old\"},{\"conversationId\":\"c1\",\"cursor\":\"k2\",\"role\":\"assistant\",\"content\":\"Old reply\"},{\"conversationId\":\"c2\",\"cursor\":\"k3\",\"role\":\"user\",\"content\":\"Next\"},{\"conversationId\":\"c3\",\"cursor\":\"k4\",\"role\":\"user\",\"content\":\"Live\"},{\"id\":\"t1\",\"conversationId\":\"c2\",\"cursor\":\"k5\",\"role\":\"tool\",\"content\":\"x\"}],\"nextCursor\":\"k0\"}"
+  let page = try JSON.decode(ApiThreadPage.self, from: text)
+  let earlier = threadEarlier(page, active: "c3")
+  #expect(earlier.count == 3)
+  #expect(earlier[0].conversationId == "c1")
+  #expect(earlier[0].id == "k1")
+  let live = [ChatMessage(id: "l1", role: "user", text: "Live")]
+  // The topmost message carries no seam; the second conversation and the live one do.
+  #expect(threadSeamIds(earlier, live) == ["k3", "l1"])
+  #expect(threadSeamIds([], live) == [])
+}
+
+test("an earlier page goes in front of the ones held, and a reaction reaches a message of the history") {
+  let store = ChatStore()
+  store.setConversation("c3")
+  store
+  .setEarlier(
+    [ChatMessage(id: "k3", role: "user", text: "Next", conversationId: "c2")],
+    cursor: "k0",
+  )
+  #expect(store.hasEarlier)
+  store.setEarlierLoading(true)
+  store
+  .prependEarlier(
+    [ChatMessage(id: "k1", role: "user", text: "Old", conversationId: "c1")],
+    cursor: none,
+  )
+  #expect(store.earlier[0].id == "k1")
+  #expect(store.earlier.count == 2)
+  #expect(store.hasEarlier == false)
+  #expect(store.earlierLoading == false)
+  #expect(store.conversation(of: "k1") == "c1")
+  #expect(store.conversation(of: "anything") == "c3")
+  #expect(store.toggleReaction("k3", "👍"))
+  #expect(store.earlier[1].reactions == ["👍"])
+}

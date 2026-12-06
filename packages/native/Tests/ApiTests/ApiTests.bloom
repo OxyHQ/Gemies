@@ -379,3 +379,24 @@ test("an error frame of the stream is the same failure") {
   #expect(state.failureInfo?.reference == "r1")
   #expect(state.failure == "turn_interrupted")
 }
+
+test("a thread opens with its agent and its active stretch, and a gemie with no handle is asked by its id") {
+  let text = "{\"agent\":{\"_id\":\"a1\",\"name\":null,\"handle\":\"pepe\",\"character\":{},\"tagline\":\"Hi\"},\"conversationId\":\"c9\",\"threadId\":null}"
+  let thread = try JSON.decode(ApiThread.self, from: text)
+  #expect(thread.conversationId == "c9")
+  #expect(thread.agent._id == "a1")
+  #expect(thread.agent.name == none)
+  #expect(thread.threadId == none)
+  #expect(ThreadAddress(handle: "pepe", gemieId: "a1").path == "agents/thread/pepe")
+  #expect(ThreadAddress(handle: none, gemieId: "a1").path == "agents/a1/thread")
+  #expect(ThreadAddress(handle: "", gemieId: "a1").path == "agents/a1/thread")
+}
+
+test("a page of the thread's history keys a message the server wrote by its cursor") {
+  let text = "{\"messages\":[{\"conversationId\":\"c1\",\"cursor\":\"k1\",\"role\":\"user\",\"content\":\"Hi\"},{\"id\":\"m2\",\"conversationId\":\"c1\",\"cursor\":\"k2\",\"role\":\"assistant\",\"content\":\"Hello\"}],\"nextCursor\":null}"
+  let page = try JSON.decode(ApiThreadPage.self, from: text)
+  #expect(page.messages.count == 2)
+  #expect(page.messages[0].message.id == "k1")
+  #expect(page.messages[1].message.id == "m2")
+  #expect(page.nextCursor == none)
+}

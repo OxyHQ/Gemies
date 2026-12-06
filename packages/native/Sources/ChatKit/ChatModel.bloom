@@ -32,6 +32,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var reactions: [String] = []
   /// The cards it carries: polls, places, contacts.
   public var media: [ChatMedia] = []
+  /// The conversation it belongs to, for a message of a thread's history (an earlier stretch); empty for the open conversation's own.
+  public var conversationId: String = ""
 }
 
 /// One line of the thread: a day's label, or a bubble.
@@ -64,6 +66,8 @@ public struct ChatRow: Equatable, Identifiable {
   public var reactions: [String] = []
   /// The cards of the message, in its last bubble.
   public var media: [ChatMedia] = []
+  /// The conversation an earlier stretch's bubble belongs to (what its vote and its reaction address); empty for the open conversation's own.
+  public var conversationId: String = ""
   /// The bubble follows another of the same speaker's (`continuesMessageAuthor`, and the bubbles of one message).
   public var continues: Bool = false
 }
@@ -92,23 +96,53 @@ public enum ChatState: String {
 public func chatMessages(_ conversation: ApiConversation) -> [ChatMessage] {
   var out: [ChatMessage] = []
   for message in conversation.messages ?? [] {
-    if message.role != "user" && message.role != "assistant" { continue }
-    let text = messageText(message.content)
-    let cards = mediaParts(message.content, message.id)
-    if text.trimmed().isEmpty && cards.isEmpty { continue }
-    out
-    .append(
-      ChatMessage(
-        id: message.id,
-        role: message.role,
-        text: text,
-        createdAt: message.createdAt,
-        author: message.agentInfo?.name,
-        media: cards,
-      ),
-    )
+    if let read = readMessage(message) { out.append(read) }
   }
   return out
+}
+
+/// One message of the API as the screen reads it; none for a tool's or a system's, and for one with no words and no card.
+func readMessage(_ message: ApiMessage) -> ChatMessage? {
+  if message.role != "user" && message.role != "assistant" { return none }
+  let text = messageText(message.content)
+  let cards = mediaParts(message.content, message.id)
+  if text.trimmed().isEmpty && cards.isEmpty { return none }
+  return ChatMessage(
+    id: message.id,
+    role: message.role,
+    text: text,
+    createdAt: message.createdAt,
+    author: message.agentInfo?.name,
+    media: cards,
+  )
+}
+
+/// A page of a thread's history as messages, oldest first: **the open conversation's own are dropped**, which are already on screen held by the stream and the only ones
+/// that can still change; keeping the endpoint's copy too would show each twice (`threadHistory`).
+public func threadEarlier(_ page: ApiThreadPage, active: String) -> [ChatMessage] {
+  var out: [ChatMessage] = []
+  for entry in page.messages {
+    if entry.conversationId == active { continue }
+    if let read = readMessage(entry.message) {
+      var held = read
+      held.conversationId = entry.conversationId
+      out.append(held)
+    }
+  }
+  return out
+}
+
+/// Which messages BEGIN a new conversation (`threadSeamIds`): deduced from the data (the conversation a message belongs to changed), never from elapsed time. The topmost
+/// loaded message never carries one (whether a break sits above it is a fact about the page not loaded yet); the first live message does when there is history above it.
+public func threadSeamIds(_ earlier: [ChatMessage], _ live: [ChatMessage]) -> [String] {
+  var seams: [String] = []
+  var previous = ""
+  for message in earlier {
+    if !previous.isEmpty && message.conversationId != previous { seams.append(message.id) }
+    previous = message.conversationId
+  }
+  if let first = live.first { if !previous.isEmpty { seams.append(first.id) } }
+  return seams
 }
 
 /// A shared conversation's messages (the link carries no ids or times: the position is the id).

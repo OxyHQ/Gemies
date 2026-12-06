@@ -96,6 +96,24 @@ public struct AuthedAPI {
     return try JSON.decode(ApiConversationSummary.self, from: JSON.stringify(body))
   }
 
+  /// Opens the permanent thread with a gemie (`GET /agents/thread/:handle`, or `GET /agents/:id/thread` for a gemie with no handle): one per person and gemie, created
+  /// the first time it is asked, so only the person's opening it asks (`gemieThread`). A 404 is the only refusal: a gemie that does not exist and one the person cannot reach
+  /// answer alike.
+  public func openThread(_ address: ThreadAddress) async throws -> ApiThread {
+    try await decode(address.path, [:], ApiThread.self)
+  }
+
+  /// A page of the thread's history (`GET …/messages?limit=&before=`), crossing the seams between its conversations; `before` is the cursor of the page above.
+  public func threadMessages(
+    _ address: ThreadAddress,
+    limit: Int,
+    before: String?,
+  ) async throws -> ApiThreadPage {
+    var query = ["limit": "\(limit)"]
+    if let cursor = before { query["before"] = cursor }
+    return try await decode("\(address.path)/messages", query, ApiThreadPage.self)
+  }
+
   /// The person's threads with one gemie (`GET /agents/:id/threads`), the most recent first.
   public func agentThreads(id: String) async throws -> ApiAgentThreadPage {
     try await decode("agents/\(id)/threads", [:], ApiAgentThreadPage.self)

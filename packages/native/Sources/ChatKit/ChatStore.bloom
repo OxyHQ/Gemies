@@ -23,6 +23,13 @@ public final class ChatStore {
   public private(set) var state: ChatState = initialChatState()
   public private(set) var messages: [ChatMessage] = initialChatMessages()
 
+  /// What was said in the thread before the open conversation, oldest first (a gemie's permanent thread is many conversations and the screen holds one), and where the page above
+  /// begins: none when nothing older remains. Messages of another conversation, which `threadSeamIds` marks the starts of.
+  public private(set) var earlier: [ChatMessage] = []
+  public private(set) var earlierCursor: String? = none
+  /// A page of it is on its way.
+  public private(set) var earlierLoading: Bool = false
+
   /// The conversation this thread is: none until there is one (a new chat's first turn starts it).
   public private(set) var conversationId: String? = none
   public private(set) var turn: TurnPhase = .idle
@@ -86,26 +93,40 @@ public final class ChatStore {
   /// Tells the app which conversation has its reply on its way (the drawer's row says it).
   func announce() { if let id = conversationId { ChatActivity.shared.set(id, busy) } }
 
+  /// The newest page of the thread's history (`gemieThread`'s first read): replaces what was held.
+  public func setEarlier(_ messages: [ChatMessage], cursor: String?) {
+    earlier = messages
+    earlierCursor = cursor
+    earlierLoading = false
+  }
+
+  /// The page above the ones held goes in front of them.
+  public func prependEarlier(_ messages: [ChatMessage], cursor: String?) {
+    earlier = messages + earlier
+    earlierCursor = cursor
+    earlierLoading = false
+  }
+
+  public func setEarlierLoading(_ on: Bool) { earlierLoading = on }
+
+  /// Whether there is a page above to ask for.
+  public var hasEarlier: Bool {
+    earlierCursor != none
+  }
+
+  /// The conversation that holds a message: its own for one of the history, else the open one (a vote or a reaction addresses the message's own).
+  public func conversation(of messageId: String) -> String? {
+    for message in earlier { if message.id == messageId { return message.conversationId } }
+    return conversationId
+  }
+
   /// Leaves `emoji` on a message, or takes it back if it was there (`ChatBubble.tsx`: a pick of the picker, a pill pressed): whether it is on the message now.
   public func toggleReaction(_ messageId: String, _ emoji: String) -> Bool {
-    var out: [ChatMessage] = []
-    var on = false
-    for message in messages {
-      if message.id == messageId {
-        var next = message
-        if message.reactions.contains(emoji) {
-          next.reactions = message.reactions.filter { held in held != emoji }
-        } else {
-          next.reactions = message.reactions + [emoji]
-          on = true
-        }
-        out.append(next)
-      } else {
-        out.append(message)
-      }
-    }
-    messages = out
-    return on
+    let live = withReaction(messages, messageId, emoji)
+    let before = withReaction(earlier, messageId, emoji)
+    messages = live.0
+    earlier = before.0
+    return live.1 || before.1
   }
 
   /// The reply that can be asked for again (`canRegenerate`): the last thing in the thread, an answer, with a question of the person's before it, and no turn on its way
@@ -320,4 +341,25 @@ public final class ChatStore {
     messages = loaded
     state = loaded.count == 0 ? .empty : .ready
   }
+}
+
+/// `list` with `emoji` left on the message `id`, or taken back if it was there: the list, and whether the emoji is on the message now.
+func withReaction(_ list: [ChatMessage], _ id: String, _ emoji: String) -> ([ChatMessage], Bool) {
+  var out: [ChatMessage] = []
+  var on = false
+  for message in list {
+    if message.id == id {
+      var next = message
+      if message.reactions.contains(emoji) {
+        next.reactions = message.reactions.filter { held in held != emoji }
+      } else {
+        next.reactions = message.reactions + [emoji]
+        on = true
+      }
+      out.append(next)
+    } else {
+      out.append(message)
+    }
+  }
+  return (out, on)
 }

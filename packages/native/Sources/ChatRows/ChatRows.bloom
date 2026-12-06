@@ -30,6 +30,7 @@ public func chatRows(
   _ messages: [ChatMessage],
   _ locale: String,
   _ showTime: Bool = false,
+  seams: [String] = [],
 ) -> [ChatRow] {
   var dated: [DatedThreadMessage] = []
   for message in messages {
@@ -46,6 +47,9 @@ public func chatRows(
   var previous: ThreadSpeaker? = none
   for message in messages {
     let dayStart = days[message.id]
+    // A new conversation of the thread starts a run and says so (`chat.newStretch`), above its day label.
+    let seam = seams.contains(message.id)
+    if seam { rows.append(ChatRow(id: "seam-\(message.id)", kind: "seam", role: "", text: "")) }
     if let label = dayStart {
       rows.append(ChatRow(id: "day-\(message.id)", kind: "day", role: "", text: label))
     }
@@ -56,7 +60,7 @@ public func chatRows(
       hasText: !message.text.trimmed().isEmpty,
     )
     // A day label between two turns starts a new run (GemieThread.tsx: `dayLabel === undefined && …`).
-    let continuesRun = dayStart == none && continuesAuthor(previous, turn)
+    let continuesRun = dayStart == none && !seam && continuesAuthor(previous, turn)
     previous = turn
     let quoted = quoteParts(message.quote ?? "")
     var bubbles: [String] = [message.text]
@@ -84,6 +88,7 @@ public func chatRows(
           quotePreview: index == 0 && message.quote != none ? quoted[1] : "",
           reactions: index == bubbles.count - 1 ? message.reactions : [],
           media: index == bubbles.count - 1 ? message.media : [],
+          conversationId: message.conversationId,
           continues: index > 0 || continuesRun,
         ),
       )

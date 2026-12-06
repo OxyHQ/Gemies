@@ -24,6 +24,8 @@ let CAT_AVATAR = 36.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
 let DETAIL_COLUMN = 560.0
+/// How many messages a page of a thread's history carries (the SDK's `PAGE_SIZE`).
+let THREAD_PAGE = 50
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
 /// Where a gemie is edited: the web, until the app has an editor of its own.
@@ -187,16 +189,23 @@ public struct GemieChatScreen: View {
     if !session.signedIn { return }
     store.show(.loading)
     do {
-      let list = try await session.api().conversations(agent: id, limit: 1)
-      if let latest = list.conversations.first {
-        let conversation = try await session.api().conversation(latest.id)
-        store.setConversation(latest.id)
-        store.load(chatMessages(conversation))
-      } else {
-        store.setConversation(none)
-        store.load([])
-      }
-    } catch { store.show(.failed) }
+      // `/@handle` is the thread, not a link to a conversation: one per person and gemie, opened (created the first time) by its address.
+      let address = ThreadAddress(handle: known?.handle, gemieId: id)
+      let thread = try await session.api().openThread(address)
+      let conversation = try await session.api().conversation(thread.conversationId)
+      store.setConversation(thread.conversationId)
+      store.load(chatMessages(conversation))
+      // What was said before this stretch, a page at a time: the newest page now, the rest when asked.
+      do {
+        let page = try await session.api().threadMessages(address, limit: THREAD_PAGE, before: none)
+        store
+        .setEarlier(threadEarlier(page, active: thread.conversationId), cursor: page.nextCursor)
+      } catch { store.setEarlier([], cursor: none) }
+    } catch {
+      // A gemie that does not exist and one the person cannot reach answer alike (404): one state.
+      if error.httpStatus == 404 { missing = true }
+      store.show(.failed)
+    }
   }
 
   public var body: some View {
@@ -256,6 +265,22 @@ struct GemieChat: View {
     )
   }
 
+  /// The page of the thread above the ones shown (`useThreadHistory`'s `loadMore`), put in front of them.
+  func loadEarlier() {
+    guard let cursor = chat.earlierCursor, let active = chat.conversationId else { return }
+    if chat.earlierLoading { return }
+    chat.setEarlierLoading(true)
+    let address = ThreadAddress(handle: gemie.handle, gemieId: gemie.id)
+    Task {
+      do {
+        let page = try await session
+          .api()
+          .threadMessages(address, limit: THREAD_PAGE, before: cursor)
+        chat.prependEarlier(threadEarlier(page, active: active), cursor: page.nextCursor)
+      } catch { chat.setEarlierLoading(false) }
+    }
+  }
+
   func retry() {
     let id = gemie.id
     chat
@@ -265,7 +290,12 @@ struct GemieChat: View {
   public var body: some View {
     let text = catalogText(prefs.locale)
     ChatThread(
-      rows: chatRows(chat.messages, prefs.locale),
+      rows: chatRows(
+        chat.earlier + chat.messages,
+        prefs.locale,
+        true,
+        seams: threadSeamIds(chat.earlier, chat.messages),
+      ),
       title: agentName(gemie),
       detailLabel: agentName(gemie),
       onDetail: onDetail,
@@ -285,7 +315,12 @@ struct GemieChat: View {
       onVote: { id, vote in Task { notice = await voteOn(chat, id, vote) } },
       onRegenerate: { id in regenerate(id) },
       regenerateId: chat.regenerable,
-      conversationId: chat.conversationId,
+      history: ChatHistory(
+        more: chat.hasEarlier,
+        loading: chat.earlierLoading,
+        label: loadEarlierLabel(prefs.locale),
+        onLoad: { loadEarlier() },
+      ),
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,

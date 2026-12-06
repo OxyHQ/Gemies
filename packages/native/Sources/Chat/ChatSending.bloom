@@ -68,7 +68,7 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
 /// nothing to record the vote on.
 public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) async -> String? {
   let failed = String(localized: "chat.feedbackFailed", locale: Preferences.shared.locale)
-  guard let conversation = store.conversationId else { return failed }
+  guard let conversation = store.conversation(of: messageId) else { return failed }
   if PreviewState.shared.active { return none }
   let held = store.votes[messageId]
   let next = store.castVote(messageId, tapped)
@@ -249,7 +249,7 @@ func startFailure(_ error: Error) -> FailureInfo {
 public func reactTo(_ store: ChatStore, _ messageId: String, _ emoji: String) {
   let active = store.toggleReaction(messageId, emoji)
   if PreviewState.shared.active { return }
-  guard let conversation = store.conversationId else { return }
+  guard let conversation = store.conversation(of: messageId) else { return }
   Task {
     do {
       try await Session.shared
