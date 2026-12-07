@@ -6,19 +6,30 @@ import ShellKit
 public struct MenuButton: View {
   private let prefs = Preferences.shared
   private let viewport = Viewport.shared
+  private let menu = MenuState.shared
 
   public init() {}
 
   public var body: some View {
     if viewport.regular {
-      ZStack {}
+      if menu.collapsed {
+        // Docked and folded: the toolbar's button unfolds the sidebar.
+        Button(Icon(.menuLine))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(shellText(prefs.locale).openMenu)
+        .onPress { menu.expand() }
+      } else {
+        ZStack {}
+      }
     } else {
       Button(Icon(.menuLine))
       .shape(.circle)
       .style(.subtle)
       .tint(.neutral)
       .label(shellText(prefs.locale).openMenu)
-      .onPress { MenuState.shared.show() }
+      .onPress { menu.show() }
     }
   }
 }

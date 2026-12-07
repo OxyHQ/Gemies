@@ -31,6 +31,13 @@ let package = Package(
     version: "0.1.0",
     build: 1000,
     displayName: "Gemies",
+    // What the web page says about the app (the original's `worker/index.js` and `public/manifest.json`): the description of its
+    // head and link preview, the browser's chrome colour (`theme_color`), and the 1200 by 630 card the original serves as `/og-image.jpg`.
+    description: "Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.",
+    themeColor: "#004403",
+    url: "https://gemies.ai",
+    socialImage: "assets/og-image.jpg",
+    socialImageAlt: "Two people arrange a pink clover, a green frog and a silver paperclip.",
     schemes: ["gemies"],
     icon: "assets/icon-1024.png",
     adaptiveIcon: AdaptiveIcon(

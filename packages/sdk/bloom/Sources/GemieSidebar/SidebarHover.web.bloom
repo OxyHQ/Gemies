@@ -1,0 +1,25 @@
+/// How the sidebar's rows answer a pointer on the web: the pointer over a row, or the keyboard's focus inside it, is `onHover(true)` (the DOM's `.onHover`).
+
+/// The frame a row hovers in.
+struct SidebarHoverFrame: View {
+  let onHover: (Bool) -> Void
+  let inner: View
+
+  var body: some View { inner.onHover({ onHover(true) }, { onHover(false) }) }
+}
+
+/// A row's portrait (`ListItemBase.tsx`, the identity box): its portrait, or the selection mark once chosen. Pressing it does what pressing the row does.
+struct SidebarIdentity: View {
+  let size: Double
+  let checked: Bool
+  let avatar: () -> View
+  let onToggle: () -> Void
+
+  var body: some View {
+    if checked {
+      AvatarSelectionMark(size: size, checked: true)
+    } else {
+      ZStack { avatar() }.frame(width: size, height: size)
+    }
+  }
+}
