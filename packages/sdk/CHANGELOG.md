@@ -1,6 +1,9 @@
 # @gemies/sdk
 
-## 10.15.0
+## 11.0.0
+
+Hosts upgrading from SDK 10 must install `@oxy.so/bloom` 24.5.0 or later.
+The Gemie composer uses the emoji button introduced in Bloom 24.5.
 
 Gemie conversations support streaming replies across multiple bubbles, quoted
 replies, reactions, message selection, polls, contacts and locations. Linked

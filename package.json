@@ -59,7 +59,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@oxy.so/bloom": "24.3.0",
+    "@oxy.so/bloom": "24.5.0",
     "@oxy.so/bloom-data": "0.1.2",
     "@oxy.so/core": "7.74.1",
     "@oxy.so/services": "15.2.0",

@@ -1,6 +1,6 @@
 let package = Package(
   name: "Gemies",
   platforms: [.iOS(17), .android(26), .web],
-  dependencies: [.package("Bloom", from: "24.3.0")],
+  dependencies: [.package("Bloom", from: "24.5.0")],
   targets: [.module("ComposerSuggestions", native: .island)]
 )

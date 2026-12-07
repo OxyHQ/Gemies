@@ -32,7 +32,7 @@ button and its sources use — are yours to install. Metro
 must resolve package `exports` (`resolver.unstable_enablePackageExports = true`,
 the default in Expo SDK 53+), because every icon import is a subpath.
 
-The chat is built from Bloom (`@oxy.so/bloom` 23 or later, a peer dependency) and styled with
+The chat is built from Bloom (`@oxy.so/bloom` 24.5.0 or later, a peer dependency) and styled with
 React Native styles over Bloom's tokens: the SDK needs no NativeWind, react-native-css or Tailwind,
 and its components take `style`, never `className`. Mount Bloom's
 `BloomProvider` above it, with the one `KeyboardProvider` your app already has.
