@@ -22,13 +22,20 @@ on:
       - packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx
       - packages/sdk/src/components/BloomIslandHost*
       - packages/sdk/src/components/native-specs/**
+      - bun.lock
+      - packages/app/package.json
+      - packages/app/app/_layout.tsx
+      - packages/app/app/(app)/_layout.tsx
+      - packages/app/src/features/chat/ui/welcome-intro.tsx
+      - packages/app/src/features/agents/ui/agent-theme-scope.tsx
+      - packages/app/fixtures/ios/startup/**
       - .github/workflows/ios-bloom.yml
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: native-ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   build:
     name: Build and launch the iOS app
@@ -81,7 +88,9 @@ jobs:
           echo "IOS_PROBE_DEVICE=$device" >> "$GITHUB_ENV"
       - name: Launch the installed app
         working-directory: packages/app
-        run: scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
+        run: |
+          command -v xcodegen || brew install xcodegen
+          scripts/ios/simulator-smoke.sh "$IOS_PROBE_DEVICE" "$RUNNER_TEMP/Gemies/Build/Products/Release-iphonesimulator/Gemies.app" "$RUNNER_TEMP/GemiesLaunch"
       - name: Exercise device, alert, and personalization preferences in the installed app
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         working-directory: packages/app
