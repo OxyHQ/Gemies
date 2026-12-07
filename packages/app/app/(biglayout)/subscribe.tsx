@@ -71,7 +71,7 @@ export default function SubscribeScreen() {
 }
 function SubscribeContent() {
   const captureScope = useBillingActionScope();
-  const router = useRouter();
+  const _router = useRouter();
   const { success } = useLocalSearchParams();
   const { isAuthenticated, signIn } = useAuth();
   const { width } = useWindowDimensions();
