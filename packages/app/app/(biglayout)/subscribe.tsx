@@ -44,12 +44,7 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View, StyleSheet } from 'react-native';
-import { errorMessage as getErrorMessage } from '@/shared/api/error-utils';
-
-const SUBSCRIPTION_REFUSAL_KEYS = new Map([
-  ['unavailableInCountry', 'subscribe.countryUnavailable'],
-  ['country_unavailable', 'subscribe.countryUnavailable'],
-]);
+import { errorMessage as getErrorMessage, errorCode } from '@/shared/api/error-utils';
 function buildTiers(apiPlans: SubscriptionPlan[], t: (key: string) => string): PricingTier[] {
   return apiPlans.map((plan, index) => ({
     id: plan.id,
@@ -256,9 +251,15 @@ function SubscribeContent() {
           (error.message === 'PAYMENT_REVIEW_REQUIRED' ||
             ('code' in error && error.code === 'PAYMENT_REVIEW_REQUIRED'));
         setPaymentReview(needsReview);
-        const raw = getErrorMessage(error);
-        const i18nKey = SUBSCRIPTION_REFUSAL_KEYS.get(raw) ?? 'subscribe.failedCheckout';
-        toast.error(t(i18nKey));
+        if (errorCode(error) === 'PURCHASES_UNAVAILABLE_IN_COUNTRY') {
+          toast.error(t('subscribe.countryUnavailable'));
+          return;
+        }
+        toast.error(
+          needsReview
+            ? t('subscribe.paymentReview')
+            : getErrorMessage(error) || t('subscribe.failedCheckout'),
+        );
       }
     } finally {
       if (isCurrent()) setLoadingPlanId(undefined);

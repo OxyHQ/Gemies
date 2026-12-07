@@ -102,6 +102,7 @@ function checkout() {
     mutationFn(input: {
       planId: string;
       billingPeriod: 'monthly' | 'annual';
+      country?: string;
     }): Promise<{ url?: string; state: string }>;
   };
 }

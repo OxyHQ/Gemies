@@ -1138,8 +1138,7 @@
   "subscribe": {
     "title": "Elige tu plan",
     "back": "Atrás",
-    "country": "País de facturación",
-    "countryUnavailable": "Todavía no vendemos en el Reino Unido. Lo abriremos en cuanto terminemos nuestro registro fiscal alli.",
+    "countryUnavailable": "Todavía no vendemos en el Reino Unido. Lo abriremos en cuanto terminemos nuestro registro fiscal allí.",
     "monthly": "Mensual",
     "annuallySave": "Anual · Ahorra 20%",
     "perMonth": "/mes",

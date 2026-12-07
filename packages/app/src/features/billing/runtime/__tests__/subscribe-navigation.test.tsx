@@ -50,13 +50,44 @@ vi.mock('@oxy.so/bloom/toast', () => ({
     success: vi.fn(),
   },
 }));
+vi.mock('@/features/billing/model/countries', () => ({
+  countryOptions: () => [
+    { value: 'US', label: 'United States' },
+    { value: 'JE', label: 'Jersey' },
+    { value: 'GB', label: 'United Kingdom' },
+    { value: 'GG', label: 'Guernsey' },
+    { value: 'IM', label: 'Isle of Man' },
+  ],
+}));
+vi.mock('@oxy.so/bloom/select', () => ({
+  Select: ({ value, onValueChange, children, disabled }: { value: string; onValueChange(v: string): void; children: ReactNode; disabled?: boolean }) => (
+    <div data-testid="country-select" data-value={value} data-disabled={disabled ?? false}>
+      <button data-select-open onClick={() => onValueChange('JE')} />
+      {children}
+    </div>
+  ),
+  SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectValue: ({ placeholder }: { placeholder: string }) => <span>{placeholder}</span>,
+  SelectIcon: () => <span />,
+  SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectItem: ({ value, label, children }: { value: string; label: string; children: ReactNode }) => (
+    <button data-country={value} onClick={() => {}} >{children}</button>
+  ),
+  SelectItemText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+}));
 vi.mock('@/features/billing/ui/subscribe-shared', () => ({
   BillingToggle: () => null,
   InfoBanners: () => null,
   PageFooter: () => null,
   SubscribeHeader: () => null,
-  PlanGrid: ({ onSubscribe }: { onSubscribe(id: string): void }) => (
-    <button onClick={() => onSubscribe('pro')}>Subscribe</button>
+  PlanGrid: ({ onSubscribe, canCheckout }: { onSubscribe(id: string): void; canCheckout(id: string): boolean }) => (
+    <button
+      data-testid="subscribe-button"
+      data-disabled={!canCheckout('pro')}
+      onClick={() => onSubscribe('pro')}
+    >
+      Subscribe
+    </button>
   ),
 }));
 vi.mock('../use-billing', () => ({
@@ -99,7 +130,7 @@ it.each(['switch', 'unmount'])('does not open the old checkout after %s', async 
   });
   let action!: Promise<void>;
   act(() => {
-    action = renderer!.root.findByType('button').props.onClick();
+    action = findSubscribeButton(renderer!)!.props.onClick();
   });
   if (mode === 'switch') {
     mocks.session.user = { id: 'payer-two' };
@@ -121,7 +152,7 @@ it('retains a safe review link and never opens a payment when reconciliation is 
   act(() => {
     renderer = create(<SubscribeScreen />);
   });
-  await act(async () => renderer!.root.findByType('button').props.onClick());
+  await act(async () => findSubscribeButton(renderer!)!.props.onClick());
   expect(mocks.error).toHaveBeenCalledWith('subscribe.paymentReview');
   expect(mocks.openURL).not.toHaveBeenCalled();
   const review = renderer!.root
@@ -137,9 +168,106 @@ it.each(['ios', 'android'])('a %s store build starts no checkout and says why', 
     renderer = create(<SubscribeScreen />);
   });
   await act(async () => {
-    await renderer!.root.findByType('button').props.onClick();
+    findSubscribeButton(renderer!)!.props.onClick();
   });
   expect(mocks.checkout).not.toHaveBeenCalled();
   expect(mocks.openURL).not.toHaveBeenCalled();
   expect(mocks.info).toHaveBeenCalledWith('creditPacks.notInApp');
+});
+
+it('disables the plan button when no country is selected', async () => {
+  mocks.checkout.mockResolvedValue({ url: 'https://checkout.peable.to/c/ok' });
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  const btn = renderer!.root
+    .findAllByType('button')
+    .find((b) => (b.props.children as string) === 'Subscribe');
+  expect((btn!.props as Record<string, unknown>)['data-disabled']).toBe(true);
+});
+
+function findSubscribeButton(renderer: ReactTestRenderer) {
+  return renderer!.root
+    .findAllByType('button')
+    .find((b) => (b.props.children as string) === 'Subscribe');
+}
+
+function findOpenSelectButton(renderer: ReactTestRenderer) {
+  return renderer!.root
+    .findAllByType('button')
+    .find((b) => (b.props as Record<string, unknown>).hasOwnProperty('data-select-open'));
+}
+
+it('enables checkout and passes country after selection', async () => {
+  mocks.checkout.mockResolvedValue({ url: 'https://checkout.peable.to/c/ok' });
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  // Select a country by clicking the select open button
+  await act(async () => {
+    findOpenSelectButton(renderer!)!.props.onClick();
+  });
+  await act(async () => {
+    findSubscribeButton(renderer!)!.props.onClick();
+  });
+  expect(mocks.checkout).toHaveBeenCalledTimes(1);
+  expect(mocks.checkout).toHaveBeenCalledWith(expect.objectContaining({ country: 'JE' }));
+});
+
+it('shows countryUnavailable for PURCHASES_UNAVAILABLE_IN_COUNTRY code', async () => {
+  const err = new Error('unavailable');
+  Object.assign(err, { code: 'PURCHASES_UNAVAILABLE_IN_COUNTRY' });
+  mocks.checkout.mockRejectedValue(err);
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  await act(async () => {
+    findOpenSelectButton(renderer!)!.props.onClick();
+  });
+  await act(async () => {
+    findSubscribeButton(renderer!)!.props.onClick();
+  });
+  expect(mocks.error).toHaveBeenCalledWith('subscribe.countryUnavailable');
+});
+
+it('shows paymentReview for PAYMENT_REVIEW_REQUIRED', async () => {
+  const err = new Error('PAYMENT_REVIEW_REQUIRED');
+  Object.assign(err, { code: 'PAYMENT_REVIEW_REQUIRED' });
+  mocks.checkout.mockRejectedValue(err);
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  await act(async () => {
+    findOpenSelectButton(renderer!)!.props.onClick();
+  });
+  await act(async () => {
+    findSubscribeButton(renderer!)!.props.onClick();
+  });
+  expect(mocks.error).toHaveBeenCalledWith('subscribe.paymentReview');
+});
+
+it('shows generic error for other failures', async () => {
+  mocks.checkout.mockRejectedValue(new Error('something broke'));
+  act(() => {
+    renderer = create(<SubscribeScreen />);
+  });
+  await act(async () => {
+    findOpenSelectButton(renderer!)!.props.onClick();
+  });
+  await act(async () => {
+    findSubscribeButton(renderer!)!.props.onClick();
+  });
+  expect(mocks.error).toHaveBeenCalledWith('something broke');
+});
+
+it('countryOptions contains JE, GG, IM and GB', async () => {
+  const { countryOptions: realCountryOptions } = await import(
+    '@/features/billing/model/countries'
+  );
+  const options = realCountryOptions('en');
+  const values = options.map((o) => o.value);
+  expect(values).toContain('JE');
+  expect(values).toContain('GG');
+  expect(values).toContain('IM');
+  expect(values).toContain('GB');
 });
