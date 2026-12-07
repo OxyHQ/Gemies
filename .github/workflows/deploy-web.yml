@@ -1,0 +1,163 @@
+name: Deploy Web (Bloom)
+
+# DRAFT, NOT MERGEABLE until its prerequisites are met (the draft PR lists them): the Bloom sources
+# (`packages/native`, `packages/sdk/bloom`, `packages/app/bloom`) on main, a published Bloom compiler
+# that builds them for the DOM, oxy's `bloom-android` package on oxy's main, and the API's CORS list
+# admitting `https://beta.gemies.ai`. Until then the two pins below are placeholders and the first
+# step of the job fails on purpose.
+#
+# Releases the new Gemies web app, the 100% Bloom `packages/native` built with
+# `bloom build web --renderer dom`, to the Worker `gemies-web` (`deploy/web/wrangler.toml`): today
+# `beta.gemies.ai`, later `gemies.ai`, by the one route line of that file. It is not
+# `deploy-frontends.yml`, which releases `packages/app` to `gemies-app` and stays as it is.
+#
+# Same gate as `deploy-frontends.yml`: after the API's release of the same commit, never ahead of
+# it (a web app that calls a route the API does not serve yet fails for everybody who opens it), so
+# CI green on main is still the first gate.
+
+on:
+  workflow_run:
+    workflows: [Deploy to AWS]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  # The Bloom compiler: `@oxy.so/bloom-language-compiler` on npm, whose platform package carries the
+  # prebuilt `bloomc` binary (published by Bloom's `release-packages.yml` when a version bump merges to
+  # main). A version is immutable, so the build is reproducible. It must be the first version that has
+  # `build web --renderer dom` with the DOM `packages/native` needs (Bloom main of 2026-12-06; 1.23.0 on
+  # npm predates it).
+  BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
+  # The oxy checkout `packages/native/Package.bloom` reads by path (`../../../oxy`: OxyCore and OxyHost),
+  # as a commit of OxyHQ/oxy's main that has `packages/core/bloom-android`.
+  OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android
+  WRANGLER_VERSION: '4.130.0'
+
+jobs:
+  deploy-web:
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
+    # One Worker upload at a time; never cancelled mid-upload (on the job, as in deploy-frontends.yml).
+    concurrency:
+      group: deploy-gemies-web
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Refuse to build against unpinned prerequisites
+        run: |
+          set -euo pipefail
+          for pin in "$BLOOM_COMPILER_VERSION" "$OXY_SHA"; do
+            if [[ "$pin" == PIN-ME-* ]]; then
+              echo "::error::A prerequisite of this workflow is not pinned yet ($pin)."
+              exit 1
+            fi
+          done
+      # `Package.bloom` reads oxy by `../../../oxy` from `packages/native`, so the two checkouts are
+      # siblings: `$GITHUB_WORKSPACE/Gemies` and `$GITHUB_WORKSPACE/oxy`.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          path: Gemies
+      - uses: actions/checkout@v7
+        with:
+          repository: OxyHQ/oxy
+          ref: ${{ env.OXY_SHA }}
+          path: oxy
+          persist-credentials: false
+      # The compiler is run from npm at the pinned version; nothing is installed in the repository
+      # and no Rust is built. The DOM runtime is inside the binary, so the build needs no node_modules.
+      - name: Build the web app
+        working-directory: Gemies
+        env:
+          BLOOM_CMD: npm exec --yes --package=@oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }} -- bloomc
+        run: deploy/web/build.sh
+      # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide;
+      # see deploy-frontends.yml). No bun here: nothing of this job is installed from the repository.
+      - name: Deploy the Worker
+        working-directory: Gemies/deploy/web
+        run: npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler deploy --tag "$RELEASE_SHA" --message "Gemies web $RELEASE_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      # The host is read from the config that was just deployed, so the beta and the normal domain
+      # are smoked by the same step. A deep link must answer the shell, and a missing chunk must not.
+      - name: Smoke the deployment
+        working-directory: Gemies/deploy/web
+        run: |
+          set -euo pipefail
+          host="$(sed -n 's/^pattern = "\(.*\)"/\1/p' wrangler.toml | head -n 1)"
+          for attempt in $(seq 1 12); do
+            code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/c/smoke" || true)"
+            [[ "$code" == 200 ]] && break
+            if [[ "$attempt" -eq 12 ]]; then echo "::error::https://$host/c/smoke answered $code"; exit 1; fi
+            sleep 10
+          done
+          curl --silent --show-error --max-time 20 "https://$host/c/smoke" | grep -q '/entry.js'
+          missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
+          [[ "$missing" == 404 ]]
+      - name: Write the release marker
+        run: printf '%s\n' "$RELEASE_SHA" >"$RUNNER_TEMP/release-marker"
+      - name: Record this release for the next scope decision
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/release-marker
+          key: gemies-release-web-${{ env.RELEASE_SHA }}
+
+  # The trigger guards and the path scope, decided outside the release lane (deploy-scope.sh), as in
+  # deploy-frontends.yml. `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until the owner
+  # sets that repository variable to `true`, so merging this file cannot deploy by itself.
+  scope:
+    if: >-
+      vars.BLOOM_WEB_DEPLOY == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      web: ${{ steps.web.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          sparse-checkout: .github/scripts
+      - name: Hold unless the API released this commit
+        id: api
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          scope="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$API_RUN/jobs" \
+            --jq '.jobs[] | select(.name == "scope") | .conclusion')"
+          if [[ "$scope" == success ]]; then
+            echo "released=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::Deploy to AWS run $API_RUN did not decide $RELEASE_SHA (scope: ${scope:-none}); holding."
+            echo "released=false" >>"$GITHUB_OUTPUT"
+          fi
+      - name: Release only CI-green main head
+        id: gate
+        if: github.event_name != 'workflow_run' || steps.api.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/deploy-scope.sh gate
+      - name: Decide whether the web app changed
+        id: web
+        if: steps.gate.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/deploy-scope.sh target web include '^(packages/native/|packages/sdk/bloom/|packages/app/bloom/|packages/app/src/features/(settings|connections)/ui/|deploy/web/|\.github/workflows/deploy-web\.yml$)' gemies-release-web-
