@@ -1138,6 +1138,7 @@
   "subscribe": {
     "title": "Choose your plan",
     "back": "Back",
+    "countryUnavailable": "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
     "monthly": "Monthly",
     "annuallySave": "Annual · Save 20%",
     "perMonth": "/mo",
