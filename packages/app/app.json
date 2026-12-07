@@ -37,7 +37,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "headOrigin": "https://gemies.ai" }],
       "./scripts/native-build/with-bundle-inputs.cjs",
       "expo-localization",
       [

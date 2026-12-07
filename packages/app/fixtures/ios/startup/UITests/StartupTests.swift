@@ -17,6 +17,7 @@ final class StartupTests: XCTestCase {
     capture.lifetime = .keepAlways
     add(capture)
     XCTAssertEqual(result, .completed, app.debugDescription)
+    XCTAssertFalse(app.alerts.firstMatch.exists, "An alert obscured the signed-out welcome: \(app.debugDescription)")
     welcome.tap()
     let signup = app.buttons["create-account-link"]
     XCTAssertTrue(signup.waitForExistence(timeout: 30), app.debugDescription)
