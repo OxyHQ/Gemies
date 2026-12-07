@@ -17,6 +17,11 @@ import {
 } from '../../db/billing/creditPackOrderRepository.js';
 import { insertTransaction } from '../../db/billing/transactionRepository.js';
 import { addCredits, getOrCreateUserCredits } from '../../db/billing/userCreditsRepository.js';
+import { addLot } from '../../db/calls/phoneWalletRepository.js';
+import { reviveFlaggedLine } from '../calls/line-fees.js';
+import { ownsGemie } from '../calls/ownership.js';
+import { microsPerCredit } from '../../domain/phone-billing.js';
+import { snapshotRates } from '../calls/phone-rates.js';
 import { log } from '../logger.js';
 import { publishCreditsChanged } from '../realtime/account.js';
 import type { OxyCreditOrder } from './contract.js';
@@ -62,10 +67,13 @@ export interface CreditPackOrderInput {
   amountMinorUnits: number;
   country: string;
   consent: { accepted: boolean; textVersion: string };
+  /** A gemie of the buyer's whose phone credit this order tops up, instead of the buyer's own credits. */
+  gemieId?: string;
 }
 
 /** Add a paid order's credits. The status transition makes it happen once. */
 async function grant(order: CreditPackOrderRow): Promise<void> {
+  if (order.targetAgentId) return grantGemiePhone(order, order.targetAgentId);
   const granted = await getDb().transaction(async (tx) => {
     if (!(await markCreditPackOrderFulfilled(tx, order.id, new Date()))) return false;
     await getOrCreateUserCredits(tx, order.oxyUserId);
@@ -88,6 +96,50 @@ async function grant(order: CreditPackOrderRow): Promise<void> {
   log.credits.info(
     { orderId: order.id, userId: order.oxyUserId, credits: order.credits },
     'Credit pack granted',
+  );
+}
+
+/**
+ * A pack bought for a gemie's phone becomes a lot of that gemie's phone credit (`phone-ledger.ts`),
+ * with the price of every route as it stood when it was bought, and not credit of the buyer's own.
+ * The same status transition makes it happen once; the lot is keyed by the order, so a retry adds
+ * nothing.
+ */
+async function grantGemiePhone(order: CreditPackOrderRow, agentId: string): Promise<void> {
+  const granted = await getDb().transaction(async (tx) => {
+    const purchasedAt = new Date();
+    if (!(await markCreditPackOrderFulfilled(tx, order.id, purchasedAt))) return false;
+    await insertTransaction(tx, {
+      oxyUserId: order.oxyUserId,
+      type: 'credit_purchase',
+      amount: order.amountMinorUnits,
+      currency: order.currency,
+      credits: order.credits,
+      status: 'completed',
+      description: 'Gemie phone credit',
+      metadata: { dedup: `credit_pack:${order.id}`, gemieId: agentId },
+    });
+    await addLot(tx as never, {
+      agentId,
+      ownerOxyUserId: order.oxyUserId,
+      orderId: order.id,
+      credits: order.credits,
+      amountMinorUnits: order.amountMinorUnits,
+      currency: order.currency,
+      microsPerCredit: microsPerCredit(order.amountMinorUnits, order.credits),
+      ratesSnapshot: await snapshotRates(tx, purchasedAt),
+      purchasedAt,
+    });
+    return true;
+  });
+  if (!granted) return;
+  log.credits.info(
+    { orderId: order.id, userId: order.oxyUserId, gemieId: agentId, credits: order.credits },
+    'Gemie phone credit granted',
+  );
+  // A line paused for want of credit comes back once there is some.
+  await reviveFlaggedLine(agentId).catch((err: unknown) =>
+    log.credits.warn({ err, gemieId: agentId }, 'A paused phone line was not revived'),
   );
 }
 
@@ -139,6 +191,8 @@ export async function placeCreditPackOrder(
 ): Promise<{ order: CreditPackOrderRow; checkoutUrl?: string }> {
   if (!input.consent.accepted) throw new CreditPackRefusal(400, 'consent_required');
   const db = getDb();
+  if (input.gemieId !== undefined && !(await ownsGemie(userId, input.gemieId)))
+    throw new CreditPackRefusal(403, 'gemie_unavailable');
   let order = await findCreditPackOrder(db, userId, { requestId: input.requestId });
   let created = false;
   if (!order) {
@@ -156,6 +210,7 @@ export async function placeCreditPackOrder(
       credits: input.credits,
       amountMinorUnits: input.amountMinorUnits,
       country: input.country,
+      targetAgentId: input.gemieId ?? null,
       consentTextVersion: input.consent.textVersion,
       consentedAt: now,
       nextCheckAt: new Date(now.getTime() + FRESH_RECHECK_MS),
@@ -170,6 +225,7 @@ export async function placeCreditPackOrder(
     order.credits !== input.credits ||
     order.amountMinorUnits !== input.amountMinorUnits ||
     order.country !== input.country ||
+    order.targetAgentId !== (input.gemieId ?? null) ||
     order.consentTextVersion !== input.consent.textVersion
   )
     throw new CreditPackRefusal(409, 'idempotency_conflict');

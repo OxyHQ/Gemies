@@ -1,25 +1,78 @@
 # @gemies/sdk
 
-## 10.16.1
+## 10.21.0
 
 - Direct and group chats reuse their Bloom timeline index while text arrives. Writing indicators update from the active replies, and member deltas only inspect the messages they address.
-
-## 10.16.0
-
 - Streamed replies use the same Bloom delivery rules on all platforms. Web hosts can
   load the Bloom DOM message groups alongside composer suggestions. Delivered bubbles
   keep their identity as the reply grows, including quoted replies and reactions.
+- Gemie conversations support streaming replies across multiple bubbles, quoted
+  replies, reactions, message selection, polls, contacts and locations. Linked
+  agent conversations open from the conversation where they began. The composer
+  also exposes direct-call controls for Gemies and a separate voice action for Alia.
+- The welcome and search suggestions can render from the same Bloom-language
+  view on web and Android. Hosts without the compiled view keep the existing
+  list. Selection still returns the original suggestion, including templates.
+
+## 10.20.0
+
+### Consent to be called
+
+`@gemies/sdk/calls` gains the `consent_required` error code and `CallConsent`. Where a country needs it
+(the United States, for an AI voice), a gemie only calls a number that agreed to hear from that gemie:
+the recipient opts in by calling the gemie first or by confirming in the signed-in app
+(`POST /calls/consents/:gemieId/confirm`, or with a texted code), and withdraws it at once, in the
+app (`DELETE /calls/consents/:id`) or by saying so on a call.
+
+## 10.19.0
+
+### Who may call a gemie, and what they may hear
+
+`@gemies/sdk/calls` gains `PhoneAccessState` and `PhoneAccessChange` (access mode `owner_only | public
+| mixed` inherited gemie, group, owner; trusted numbers with a spoofing notice to acknowledge and a
+texted code to add; the unlock log with a one-tap "not me"; per-caller memory), and
+`PhoneVisibility` (`shareable | private | never_by_phone`) for each memory item of a gemie. A caller ID
+authenticates nobody: a call opens a gemie's private side only from a trusted number the carrier
+attests as A.
+
+## 10.18.0
+
+### A gemie's phone
+
+`@gemies/sdk/calls` gains `CallWire.provider`, the `GemiePhoneState` of `GET /calls/phone/:gemieId`
+(the line, its "Gemie phone credit", the plan's fixed monthly allowance and the owner's monthly
+limit), and the error codes `rate_not_available`, `phone_credit_required`, `phone_spend_cap_reached`
+and `emergency_number_not_supported`. Emergency calls are not supported: show
+`GemiePhoneState.emergencyCalls.notice` where a phone is set up. Credit-pack checkout takes an
+optional `gemieId` to top up a gemie's phone credit instead of the buyer's own.
+
+## 10.17.0
+
+### Phone calls are switched on per country
+
+`@gemies/sdk/calls` gains the `pstn_not_enabled` error code (phone calls are not available in that
+country yet), and `CallChannelsState.own_number.status` is now `available` or `not_configured`.
+
+## 10.16.0
+
+### Phone calls a person approves
+
+`@gemies/sdk/calls` gains the `proposed` and `expired` statuses and their events,
+`proposalExpiresAt`, the `remote_hangup` and `busy` end reasons, the phone error codes, and the
+shapes of the channel and caller ID routes (`CallChannelsState`, `CallerIdState`,
+`StartedCallerIdVerification`). The contract and what a client still has to draw are in Gemies
+`docs/calls-api.md`.
 
 ## 10.15.0
 
-Gemie conversations support streaming replies across multiple bubbles, quoted
-replies, reactions, message selection, polls, contacts and locations. Linked
-agent conversations open from the conversation where they began. The composer
-also exposes direct-call controls for Gemies and a separate voice action for Alia.
+### A gemie can call
 
-The welcome and search suggestions can render from the same Bloom-language
-view on web and Android. Hosts without the compiled view keep the existing
-list. Selection still returns the original suggestion, including templates.
+A gemie's call rings as a `call` frame on the realtime connection, and is answered by opening the
+voice session with its id: `useVoiceRoom({ callId, conversationId, agentId })`. The new
+`@gemies/sdk/calls` entry carries the shared types (`CallWire`, `CallEventData`, statuses, end
+reasons and error codes). The voice protocol gains `assistant.speaking`, `endedBy: 'gemie'` on
+`session.closed` when the gemie hung up, and the `call-unavailable` error. The contract is Gemies
+`docs/calls-api.md`.
 
 ## 10.14.0
 

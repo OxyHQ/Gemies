@@ -14,6 +14,8 @@
  */
 import { z } from 'zod';
 
+export * from './egress.js';
+
 /** Every actor's computer mounts its own volume here, and only here. */
 export const WORKSPACE = '/workspace';
 
@@ -144,7 +146,16 @@ export type BrowserInput = z.infer<typeof browserInputSchema>;
 export const actorRoleSchema = z.enum(['agent', 'owner']);
 export type ActorRole = z.infer<typeof actorRoleSchema>;
 
+/**
+ * Where an open browser session's traffic leaves from (Gemies ADR 0053): this host's own address,
+ * the person's computer, or a computer route that was lost — such a session reaches nothing and
+ * never falls back; closing it is the only way on.
+ */
+export type BrowserRoute = 'direct' | 'computer' | 'computer_lost';
+
 export interface BrowserState {
+  /** Absent for a closed browser, and from a host that predates routing. */
+  route?: BrowserRoute;
   state: 'open' | 'closed';
   url: string;
   title: string;

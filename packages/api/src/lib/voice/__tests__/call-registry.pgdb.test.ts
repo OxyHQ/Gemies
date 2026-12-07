@@ -109,6 +109,7 @@ describe('the registry', () => {
     const user = person();
     const order: string[] = [];
     const oldCall = {
+      hangUp: vi.fn(async () => undefined),
       takenOver: vi.fn(async () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         order.push('old ended');
@@ -128,7 +129,7 @@ describe('the registry', () => {
       oxyUserId: user,
       conversationId: 'c1',
       agentId: ALIA_GEMIE_ID,
-      call: { takenOver: vi.fn(async () => undefined) },
+      call: { takenOver: vi.fn(async () => undefined), hangUp: vi.fn(async () => undefined) },
     });
     order.push('new goes on');
     expect(result.replaced).toBe(1);
@@ -141,7 +142,10 @@ describe('the registry', () => {
   it('a holder whose lease renewal touches no row hangs up (another task took the call)', async () => {
     setVoiceLeaseRenewIntervalForTests(15);
     const user = person();
-    const held = { takenOver: vi.fn(async () => undefined) };
+    const held = {
+      takenOver: vi.fn(async () => undefined),
+      hangUp: vi.fn(async () => undefined),
+    };
     const mine = call(user);
     await startCall({
       callId: mine.id,

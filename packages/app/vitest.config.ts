@@ -60,6 +60,8 @@ export default defineConfig({
    * under the features' `ui/__tests__` do.
    */
   test: {
+    // The Worker imports the route matchers built from `app/`; they are not committed.
+    globalSetup: ['./scripts/generate-app-routes.mjs'],
     server: {
       deps: {
         inline: [/@oxy\.so[\\/]bloom/],

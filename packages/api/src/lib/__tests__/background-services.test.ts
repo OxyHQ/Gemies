@@ -52,6 +52,7 @@ const STOPPER_FOR: Readonly<Record<string, string>> = {
   startConnectorCatalogue: 'stopConnectorCatalogue',
   startCreditPackSweep: 'stopCreditPackSweep',
   startMemoryFollowUps: 'stopMemoryFollowUps',
+  startCallSweep: 'stopCallSweep',
 };
 
 const order: string[] = [];
@@ -94,6 +95,8 @@ const startCreditPackSweep = tracedSync('startCreditPackSweep');
 const stopCreditPackSweep = tracedSync('stopCreditPackSweep');
 const startMemoryFollowUps = tracedSync('startMemoryFollowUps');
 const stopMemoryFollowUps = traced('stopMemoryFollowUps');
+const startCallSweep = tracedSync('startCallSweep');
+const stopCallSweep = traced('stopCallSweep');
 const failOrphanedAudioJobs = vi.fn(() => {
   order.push('failOrphanedAudioJobs');
   return Promise.resolve(0);
@@ -148,6 +151,7 @@ vi.mock('../usage-limit/worker.js', () => ({
 vi.mock('../agent/run-reaper.js', () => ({ startAgentRunReaper, stopAgentRunReaper }));
 vi.mock('../credit-packs/sweep.js', () => ({ startCreditPackSweep, stopCreditPackSweep }));
 vi.mock('../agent/memory-follow-ups.js', () => ({ startMemoryFollowUps, stopMemoryFollowUps }));
+vi.mock('../calls/sweep.js', () => ({ startCallSweep, stopCallSweep }));
 vi.mock('../../db/index.js', () => ({ getDb }));
 vi.mock('../logger.js', () => ({
   log: { general: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
@@ -254,6 +258,7 @@ describe('startBackgroundServices', () => {
       'startSkillRegistrySync',
       'startConnectorCatalogue',
       'startMemoryFollowUps',
+      'startCallSweep',
       'startWorker',
       'startAliaTaskWorker',
       'startRoomWorker',
@@ -334,7 +339,7 @@ describe('stopBackgroundServices', () => {
     await settle();
     const started = [...order];
     // Vacuity floor: an empty `started` would make the loop below assert nothing.
-    expect(started.length).toBe(20);
+    expect(started.length).toBe(21);
 
     order.length = 0;
     await stopBackgroundServices();
@@ -412,6 +417,7 @@ describe('stopBackgroundServices', () => {
       'stopAgentRunReaper',
       'stopCreditPackSweep',
       'stopMemoryFollowUps',
+      'stopCallSweep',
       'stopChannelReplyDispatcher',
       'stopEffectWorker',
       'stopUsageLimitResumeWorker',

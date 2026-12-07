@@ -109,7 +109,15 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
           const responseHeaders = { ...result.headers };
           for (const name of HOP_BY_HOP) delete responseHeaders[name];
           delete responseHeaders[REFUSAL_HEADER];
-          response.writeHead(result.statusCode ?? 502, responseHeaders);
+          // A site chooses its status line, and `writeHead` throws on one such as 000: uncaught
+          // here, that would take the proxy down for everybody.
+          try {
+            response.writeHead(result.statusCode ?? 502, responseHeaders);
+          } catch {
+            response.destroy();
+            result.destroy();
+            return;
+          }
           result.on('error', () => response.destroy());
           result.pipe(response);
         },

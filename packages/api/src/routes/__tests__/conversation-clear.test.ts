@@ -108,6 +108,10 @@ vi.mock('../../db/chat/conversationRepository.js', async () => {
   };
 });
 // The realtime publish after a write is `lib/realtime`'s own test's business.
+vi.mock('../../db/calls/callRepository.js', () => ({
+  deleteConversationCallTranscripts: async () => undefined,
+}));
+
 vi.mock('../../lib/realtime/conversations.js', () => ({
   publishConversation: async () => undefined,
   publishConversationDeleted: async () => undefined,

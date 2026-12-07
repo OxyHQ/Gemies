@@ -88,6 +88,8 @@ export interface VoiceCallOptions {
   readonly getAppAssertion?: () => Promise<string | null>;
   readonly conversationId: string;
   readonly agentId?: string;
+  /** The ringing call from the gemie that this call answers (`@gemies/sdk/calls`). */
+  readonly callId?: string;
   readonly voice: ProductVoice;
   /** BCP-47. */
   readonly locale: string;
@@ -388,6 +390,7 @@ export class VoiceCall {
             protocol: VOICE_PROTOCOL_VERSION,
             conversationId: this.options.conversationId,
             ...(this.options.agentId === undefined ? {} : { agentId: this.options.agentId }),
+            ...(this.options.callId === undefined ? {} : { callId: this.options.callId }),
             voice: this.options.voice,
             locale: this.options.locale,
           });
@@ -430,6 +433,8 @@ export class VoiceCall {
       case 'transcript.done':
         this.upsertMessage(event, () => event.text, false);
         return;
+      // Playback, not this event, is what moves the state to `speaking`.
+      case 'assistant.speaking':
       case 'assistant.audio_done':
         return;
       case 'assistant.done':

@@ -327,6 +327,34 @@
         "disconnectConfirm": "That computer stops answering your chats with ChatGPT. You can connect it again with a new code.",
         "disconnected": "ChatGPT disconnected.",
         "disconnectFailed": "Couldn't disconnect ChatGPT."
+      },
+      "egress": {
+        "title": "Route traffic through this computer",
+        "description": "For sites that block data centers: your gemie's browser reaches the web through your own computer instead. Off unless you switch it on here and the computer allows it.",
+        "createLabel": "Connect a computer for this only",
+        "createHint": "Creates a single-use code and copies one command to run in a terminal on that computer. A computer already connected for a Gemie appears below; run `gemies egress on` there.",
+        "create": "Create code",
+        "copy": "Copy command",
+        "copied": "Copied. Run it in a terminal on that computer.",
+        "createFailed": "Couldn't create the code. Try again in a minute.",
+        "commandLabel": "Command to run on that computer",
+        "empty": "No computer connected yet.",
+        "switchLabel": "Route traffic through {{host}}",
+        "onReady": "On. Your gemie's browser leaves through this computer from the next time it opens.",
+        "onNotAllowed": "On, but the computer hasn't allowed it: run `gemies egress on` there. Until then your gemie's browser won't open.",
+        "onOffline": "On, but the computer is offline. Your gemie's browser won't open until it's back, or you switch this off.",
+        "offReady": "Off. The computer has allowed it.",
+        "offNotAllowed": "Off. To use it, also run `gemies egress on` on that computer.",
+        "offOffline": "Off. The computer is offline.",
+        "consentTitle": "Route traffic through {{host}}?",
+        "consent": "Websites your gemie's browser visits will see this computer's IP address and network, including while your gemie works in the background. Only your own gemies' browser traffic uses it. The computer itself and its local network are blocked. What those sites get from your address is seen as coming from you. You can switch it off at any time.",
+        "consentConfirm": "Route through it",
+        "failed": "Couldn't change this setting. Try again in a minute.",
+        "disconnect": "Disconnect",
+        "disconnectTitle": "Disconnect this computer?",
+        "disconnectConfirm": "Your gemie's browser stops using it. You can connect it again with a new code.",
+        "disconnected": "Computer disconnected.",
+        "disconnectFailed": "Couldn't disconnect the computer."
       }
     },
     "assistant": {
@@ -1219,6 +1247,7 @@
   "subscribe": {
     "title": "Choose your plan",
     "back": "Back",
+    "countryUnavailable": "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
     "monthly": "Monthly",
     "annuallySave": "Annual · Save 20%",
     "perMonth": "/mo",
@@ -1267,7 +1296,7 @@
     "loadError": "The plans couldn't be loaded. Try again in a moment.",
     "download": {
       "pageTitle": "Download Gemies",
-      "metaDescription": "Download the Gemies app for Android and iOS.",
+      "metaDescription": "Download the Gemies app for Android. The iOS app is on the way.",
       "title": "Get Gemies on your phone",
       "back": "Back to Gemies",
       "platform": "Platform",
@@ -1643,6 +1672,10 @@
         "label": "Automations",
         "description": "Create, edit and delete your scheduled triggers"
       },
+      "calls": {
+        "label": "Calls",
+        "description": "Call you by voice: ring you in the app when it matters or when you ask."
+      },
       "delegation": {
         "label": "Other Gemies",
         "description": "Find, hire and create Gemies to work on its behalf"
@@ -1984,8 +2017,7 @@
     "invalidOrExpiredToken": "Invalid or expired token. Please request a new link.",
     "needLogin": "You need to log in first to link your %{app} account.",
     "missingToken": "Missing authentication token.",
-    "authorizeApp": "Authorize %{app}",
-    "appWantsAccess": "%{app} wants to access your account"
+    "authorizeApp": "Authorize %{app}"
   },
   "memory": {
     "recallToggleLabel": "Use in AI responses",
@@ -2012,6 +2044,7 @@
       "plan-required": "Voice mode needs a paid plan",
       "credits-exhausted": "You've run out of credits for this call",
       "agent-unavailable": "This Gemie is not available for a call",
+      "call-unavailable": "That call is not ringing any more",
       "invalid-request": "The call could not be started",
       "resume-unavailable": "The call could not be picked up again — start a new one",
       "realtime-unavailable": "Voice is not available right now — try again later",
@@ -2501,7 +2534,6 @@
     },
     "notFound": {
       "pageTitle": "404 - Page Not Found | Gemies",
-      "metaDescription": "The page you're looking for doesn't exist. Return to Gemies to continue your conversations.",
       "title": "This page doesn't exist",
       "description": "The link may be broken, or the page may have moved.",
       "home": "Go to Gemies"
@@ -2530,7 +2562,6 @@
   "invitePage": {
     "redeemFailed": "Could not redeem the invite code",
     "acceptTitle": "Accept invite - Gemies",
-    "acceptMeta": "Accept your invitation and get {{count}} free credits on Gemies.",
     "redeemedTitle": "You got {{count}} credits!",
     "redeemedDescription": "Your invite has been redeemed. You and your friend each earned {{count}} credits.",
     "startChatting": "Start chatting",
@@ -2538,7 +2569,6 @@
     "redeeming": "Redeeming invite…",
     "redeemingDescription": "Please wait while we apply your credits.",
     "invitedTitle": "You're invited to Gemies",
-    "invitedMeta": "Join Gemies and get {{count}} free credits with this invitation link.",
     "invitedHeading": "You've been invited to Gemies",
     "invitedDescription": "Sign up now and you'll both get {{count}} credits to use with Gemies.",
     "signUp": "Sign up & claim credits",

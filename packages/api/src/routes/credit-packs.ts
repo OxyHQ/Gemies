@@ -27,6 +27,8 @@ const checkoutSchema = z.object({
   amountMinorUnits: z.number().int().positive(),
   country: z.string().regex(/^[A-Z]{2}$/),
   consent: z.object({ accepted: z.boolean(), textVersion: z.string().min(1).max(80) }),
+  /** A gemie of the buyer's whose phone credit this tops up (docs/calls-api.md). */
+  gemieId: z.string().min(1).max(80).optional(),
 });
 
 function serializeCatalogue(publication: CreditPackPublication) {
@@ -53,6 +55,7 @@ function serializeOrder(order: CreditPackOrderRow) {
     credits: order.credits,
     amountMinorUnits: order.amountMinorUnits,
     currency: order.currency,
+    gemieId: order.targetAgentId,
     createdAt: order.createdAt,
   };
 }

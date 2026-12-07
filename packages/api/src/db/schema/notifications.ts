@@ -48,6 +48,8 @@ export const NOTIFICATION_TYPES = [
   'agent_task_complete',
   'chat_response_ready',
   'oxy_service',
+  /** A gemie is calling, or its call was missed (docs/calls-api.md). */
+  'gemie_call',
 ] as const;
 export type NotificationTypeValue = (typeof NOTIFICATION_TYPES)[number];
 

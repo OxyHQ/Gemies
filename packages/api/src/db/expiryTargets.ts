@@ -49,7 +49,11 @@ import { emailOutreachDecisions } from './schema/proactive';
 import { apiKeyUsage } from './schema/telemetry';
 import { oxyFileEvents } from './schema/oxy-files';
 import { chatTurnControls } from './schema/chat-turn-controls';
-import { externalAgentPairings, externalAgentToolCalls } from './schema/external-agents';
+import {
+  externalAgentPairings,
+  externalAgentToolCalls,
+  externalEgressEvents,
+} from './schema/external-agents';
 import { mobileDeviceActions } from './schema/mobile-devices';
 import { externalApprovalGrants, externalApprovalRequests } from './schema/external-approvals';
 import { externalTurnCheckpoints } from './schema/external-checkpoints';
@@ -127,6 +131,13 @@ export const EXPIRY_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: 90 * DAY,
     reason:
       "An external agent's tool calls (name, risk, outcome, duration; no arguments or results): the audit of its MCP lane for a quarter.",
+  },
+  {
+    table: externalEgressEvents,
+    column: externalEgressEvents.createdAt,
+    retentionSeconds: 90 * DAY,
+    reason:
+      "Routing through a person's computer (on, off, bytes and connections per session; no destinations): its audit for a quarter.",
   },
   {
     table: externalApprovalRequests,

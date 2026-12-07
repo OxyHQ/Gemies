@@ -631,12 +631,6 @@ jobs:
       - name: Verify every static asset a source file names exists
         run: node scripts/check-static-assets.mjs
 
-      # The gemies.ai Worker: CORS on the SDK's shared files, a
-      # year-long immutable cache on content-hashed files, a 404 (not the app
-      # shell) for a hashed name a deploy lacks. Plain `node --test`, no build.
-      - name: Test the asset Worker
-        run: node --test scripts/asset-worker.test.mjs
-
       # No client names a model: with nothing chosen a request carries no
       # `model` and the server's default answers. It spans every client source
       # tree, and every workspace the repo declares must be either walked by it

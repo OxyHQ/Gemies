@@ -254,6 +254,36 @@ const FEATURES: FeatureSeed[] = [
     sortOrder: 23,
     isVisibleOnPricing: true,
   },
+  // ── Gemie phone (docs/calls-api.md, "Paying for a gemie's phone") ──
+  // Hidden from pricing until Nate sets what each plan includes; a plan with none of them has the
+  // gemie phone as an add-on paid from the gemie's phone credit.
+  {
+    featureId: 'gemie-phone-included',
+    label: 'Gemie phone',
+    description: 'A phone line for each gemie, with a monthly allowance included',
+    category: 'Features',
+    featureType: 'boolean',
+    sortOrder: 90,
+    isVisibleOnPricing: false,
+  },
+  {
+    featureId: 'gemie-phone-line-fee-waived',
+    label: 'Gemie phone line included',
+    description: 'The monthly fee of a gemie’s phone line is part of the plan',
+    category: 'Features',
+    featureType: 'boolean',
+    sortOrder: 91,
+    isVisibleOnPricing: false,
+  },
+  {
+    featureId: 'gemie-phone-monthly-minutes',
+    label: 'Gemie phone included minutes',
+    description: 'A fixed number of minutes each gemie’s phone includes every month',
+    category: 'Features',
+    featureType: 'limit',
+    sortOrder: 92,
+    isVisibleOnPricing: false,
+  },
   {
     featureId: 'agent-mode',
     label: 'Agent mode',
@@ -508,6 +538,16 @@ const PLAN_FEATURES: PlanFeatureSeed[] = [
   { planId: 'max', featureId: 'language-enforcement', enabled: true },
   { planId: 'max', featureId: 'advanced-automations', enabled: true },
   { planId: 'max', featureId: 'voice-mode', enabled: true },
+  // TBD - Nate sets: which plans include the gemie phone, and how many minutes a month.
+  { planId: 'max', featureId: 'gemie-phone-included', enabled: true },
+  { planId: 'max', featureId: 'gemie-phone-line-fee-waived', enabled: true },
+  {
+    planId: 'max',
+    featureId: 'gemie-phone-monthly-minutes',
+    enabled: true,
+    limitValue: 0,
+    displayLabel: 'TBD - Nate sets',
+  },
   { planId: 'max', featureId: 'agent-mode', enabled: true },
   { planId: 'max', featureId: 'deep-research', enabled: true },
   { planId: 'max', featureId: 'shopping-research', enabled: true },
@@ -569,6 +609,16 @@ const PLAN_FEATURES: PlanFeatureSeed[] = [
   { planId: 'ultra', featureId: 'api-access', enabled: true },
   { planId: 'ultra', featureId: 'priority-support', enabled: true },
   { planId: 'ultra', featureId: 'voice-mode', enabled: true },
+  // TBD - Nate sets: which plans include the gemie phone, and how many minutes a month.
+  { planId: 'ultra', featureId: 'gemie-phone-included', enabled: true },
+  { planId: 'ultra', featureId: 'gemie-phone-line-fee-waived', enabled: true },
+  {
+    planId: 'ultra',
+    featureId: 'gemie-phone-monthly-minutes',
+    enabled: true,
+    limitValue: 0,
+    displayLabel: 'TBD - Nate sets',
+  },
   { planId: 'ultra', featureId: 'agent-mode', enabled: true },
   { planId: 'ultra', featureId: 'deep-research', enabled: true },
   { planId: 'ultra', featureId: 'shopping-research', enabled: true },

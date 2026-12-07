@@ -29,7 +29,7 @@ bun run dev:api                                       # también dev:app, dev:in
 
 - Índice: [`docs/index.mdx`](./docs/index.mdx). Quién actúa: [`docs/actors.mdx`](./docs/actors.mdx). Decisiones vinculantes: [`docs/adr/`](./docs/adr).
 - Reglas completas con su porqué: [`docs/agent-rules.md`](./docs/agent-rules.md).
-- Chat/SSE: [`docs/chat-runtime.mdx`](./docs/chat-runtime.mdx). Tiempo real (un socket, eventos, escribiendo…): [`docs/realtime.mdx`](./docs/realtime.mdx). Agentes: [`docs/agents.md`](./docs/agents.md). Tareas: [`docs/proactive-intelligence.md`](./docs/proactive-intelligence.md). Memoria: [`docs/memory-system.md`](./docs/memory-system.md). Despliegue: [`docs/deployment.md`](./docs/deployment.md).
+- Chat/SSE: [`docs/chat-runtime.mdx`](./docs/chat-runtime.mdx). Tiempo real (un socket, eventos, escribiendo…): [`docs/realtime.mdx`](./docs/realtime.mdx). Agentes: [`docs/agents.md`](./docs/agents.md). Tareas: [`docs/proactive-intelligence.md`](./docs/proactive-intelligence.md). Llamadas de un gemie (herramienta `calls`): [`docs/calls-api.md`](./docs/calls-api.md). Memoria: [`docs/memory-system.md`](./docs/memory-system.md). Despliegue: [`docs/deployment.md`](./docs/deployment.md).
 - Cómo actúa Gemies por las personas en Oxy (sin permisos ni tareas): [`docs/requester-authority.md`](./docs/requester-authority.md).
 
 ## Convenciones que difieren de lo habitual
@@ -71,5 +71,11 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 ## Secretos
 
 Vienen del entorno (`.env`, secretos de ECS), nunca se imprimen ni se commitean; `TEST_DATABASE_URL` solo apunta a una base de pruebas.
+
+## El Mac del dueño
+
+- Nunca instales ni arranques emuladores, AVDs, imágenes de sistema de Android ni runtimes del Simulador de iOS, ni navegadores descargados para automatizar (Playwright, Puppeteer, chrome-headless-shell), ni SDKs, toolchains, cachés o herramientas globales que la tarea no necesite y el dueño no haya aprobado. Emuladores, simuladores y navegadores automatizados corren en CI.
+- Para probar una app en un dispositivo usa el Pixel 10 Pro del dueño por adb inalámbrico (`adb devices`; si no aparece, pídele que lo conecte; nunca caigas en un emulador). La web se prueba en el Chrome del Pixel por el mismo adb (depuración remota) o se pide al dueño que la mire. Sin dispositivo, di qué no se pudo verificar.
+- Lo que crea una tarea (worktrees, servidores de desarrollo, directorios de build, copias de prueba, logs) se nombra, se borra al terminar y se informa.
 
 Owner: OxyHQ. Last reviewed: 2026-11-14.

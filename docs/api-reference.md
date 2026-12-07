@@ -174,6 +174,13 @@ idempotent and return the current approval. The decision body is empty.
 | `POST /v1/action-approvals/:id/approve` | Allow one dispatch of the saved draft. |
 | `POST /v1/action-approvals/:id/reject` | Close the draft permanently. |
 
+### Calls
+
+`/calls` is the person's view of their gemies' calls: list, read, transcript, decline, hang up,
+approve a phone call, and verify the number to call from. `/webhooks/twilio/*` takes Twilio's signed
+callbacks. The routes, the realtime `call` frames, the voice session that answers a call, states and
+errors are in [Calls](./calls-api.md).
+
 ### Agents and execution
 
 | Mount | Owner module |

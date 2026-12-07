@@ -36,19 +36,30 @@ describe('the computer tools', () => {
       client: clientDouble(),
       actorId: ACTOR,
       scope: 'session-1',
+      egressUserId: null,
     });
     expect(Object.keys(tools).sort()).toEqual([...COMPUTER_TOOL_NAMES].sort());
   });
 
   it('tell the model, in every description that returns sandbox content, that it is untrusted', () => {
-    const tools = buildComputerTools({ client: clientDouble(), actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({
+      client: clientDouble(),
+      actorId: ACTOR,
+      scope: 's',
+      egressUserId: null,
+    });
     for (const name of ['run_computer_command', 'list_computer_files', 'read_computer_file']) {
       expect(tools[name]?.description).toMatch(/untrusted/i);
     }
   });
 
   it('fence command output and file contents as untrusted data', async () => {
-    const tools = buildComputerTools({ client: clientDouble(), actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({
+      client: clientDouble(),
+      actorId: ACTOR,
+      scope: 's',
+      egressUserId: null,
+    });
     const ran = await call(tools, 'run_computer_command', {
       command: 'cat notes',
       operationId: 'read-1',
@@ -65,7 +76,7 @@ describe('the computer tools', () => {
 
   it("hand the turn's cancellation to the host call, so a stopped turn stops waiting", async () => {
     const client = clientDouble();
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     const turn = new AbortController();
     const execute = tools.run_computer_command?.execute;
     await execute?.(
@@ -77,7 +88,7 @@ describe('the computer tools', () => {
 
   it("act on THIS agent's computer for THIS person", async () => {
     const client = clientDouble();
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     await call(tools, 'computer_status', {});
     expect(client.status).toHaveBeenCalledWith('agent:agent-1:user:user-1');
     // The same agent for another person is another computer.
@@ -86,7 +97,12 @@ describe('the computer tools', () => {
 
   it('scope operation ids to the run, so retries are idempotent and two runs never collide', async () => {
     const client = clientDouble();
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 'session-1' });
+    const tools = buildComputerTools({
+      client,
+      actorId: ACTOR,
+      scope: 'session-1',
+      egressUserId: null,
+    });
     await call(tools, 'run_computer_command', { command: 'npm test', operationId: 'step 1!' });
     const sent = vi.mocked(client.run).mock.calls[0]?.[1];
     expect(sent?.operationId).toBe(scopedOperationId('session-1', 'step 1!'));
@@ -113,7 +129,7 @@ describe('the computer tools', () => {
         };
       }),
     });
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     expect(
       await call(tools, 'run_computer_command', { command: 'ls', operationId: 'a' }),
     ).toContain('status: succeeded');
@@ -123,7 +139,7 @@ describe('the computer tools', () => {
 
   it('create missing parent directories before writing', async () => {
     const client = clientDouble();
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     expect(
       await call(tools, 'write_computer_file', { path: '/workspace/src/app.py', text: 'print(1)' }),
     ).toBe('Wrote 8 bytes to /workspace/src/app.py');
@@ -136,7 +152,7 @@ describe('the computer tools', () => {
         throw new GemiesOsError('still starting', 503, 'host_waking');
       }),
     });
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     expect(await call(tools, 'run_computer_command', { command: 'ls', operationId: 'a' })).toMatch(
       /^Your computer is starting/,
     );
@@ -148,7 +164,7 @@ describe('the computer tools', () => {
         throw new GemiesOsError('x', 503, 'host_capacity_unavailable');
       }),
     });
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     expect(await call(tools, 'read_computer_file', { path: '/workspace/a' })).toMatch(
       /no machine capacity/,
     );
@@ -160,7 +176,7 @@ describe('the computer tools', () => {
         throw new GemiesOsError('full', 503, 'capacity');
       }),
     });
-    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's' });
+    const tools = buildComputerTools({ client, actorId: ACTOR, scope: 's', egressUserId: null });
     expect(await call(tools, 'computer_start', {})).toMatch(/every computer slot is in use/);
   });
 });

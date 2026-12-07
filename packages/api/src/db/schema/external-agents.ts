@@ -5,10 +5,16 @@
  * Two small tables and nothing on `agents`: an external agent is an ordinary agent row plus a link
  * row, so the hot `agents` table gains no column, no CHECK and no migration lock.
  */
-import { index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { bigint, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { createdAt, timestamptz } from '@oxy.so/db';
 import { checkOneOf } from './columns';
-import { EXTERNAL_AGENT_CLIS, EXTERNAL_TOOL_CALL_OUTCOMES } from '../../domain/external-agent';
+import {
+  EGRESS_DISABLE_REASONS,
+  EGRESS_EVENT_KINDS,
+  EXTERNAL_AGENT_CLIS,
+  EXTERNAL_TOOL_CALL_OUTCOMES,
+} from '../../domain/external-agent';
 
 /**
  * A single-use pairing code, minted in the app by a signed-in person and redeemed by the daemon with
@@ -130,4 +136,53 @@ export const externalAgentSessions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('external_agent_sessions_agent_idx').on(t.agentId, t.createdAt)],
+);
+
+/**
+ * Routing a person's gemies' browser through one of their computers (ADR 0053). A row exists once
+ * the person accepted the consent for that computer; routing is on while `disabled_at` is null, and
+ * the index holds a person to one computer at a time. No row means off, for everybody.
+ *
+ * `computer_id` is the link's `machine_id`, or its `agent_id` when it was paired on its own.
+ */
+export const externalComputerEgress = pgTable(
+  'external_computer_egress',
+  {
+    computerId: text().primaryKey(),
+    ownerOxyUserId: text().notNull(),
+    consentVersion: text().notNull(),
+    consentAt: timestamptz().notNull(),
+    disabledAt: timestamptz(),
+  },
+  (t) => [
+    uniqueIndex('external_computer_egress_one_active_key')
+      .on(t.ownerOxyUserId)
+      .where(sql`${t.disabledAt} is null`),
+  ],
+);
+
+/**
+ * The audit of routing: when it was switched on and off, and what each routed session carried in
+ * bytes and connections. Never a destination, a URL or any content. Swept after 90 days
+ * (`db/expiryTargets.ts`).
+ */
+export const externalEgressEvents = pgTable(
+  'external_egress_events',
+  {
+    id: text().primaryKey(),
+    ownerOxyUserId: text().notNull(),
+    computerId: text().notNull(),
+    kind: text({ enum: EGRESS_EVENT_KINDS as unknown as [string, ...string[]] }).notNull(),
+    reason: text({ enum: EGRESS_DISABLE_REASONS as unknown as [string, ...string[]] }),
+    /** From the browser to the site, and back. Only a `session` has them. */
+    bytesUp: bigint({ mode: 'number' }).notNull().default(0),
+    bytesDown: bigint({ mode: 'number' }).notNull().default(0),
+    connections: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('external_egress_events_computer_idx').on(t.computerId, t.createdAt),
+    index('external_egress_events_created_idx').on(t.createdAt),
+    checkOneOf('external_egress_events_kind_check', t.kind, EGRESS_EVENT_KINDS),
+  ],
 );

@@ -64,6 +64,7 @@ function input(overrides: Partial<Parameters<typeof buildVoiceTurn>[0]> = {}) {
     oxyUser: null,
     language: 'es',
     history: [],
+    hangUp: () => undefined,
     ...overrides,
   };
 }

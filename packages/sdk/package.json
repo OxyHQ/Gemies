@@ -1,6 +1,6 @@
 {
   "name": "@gemies/sdk",
-  "version": "10.16.1",
+  "version": "10.21.0",
   "description": "The Gemies SDK: the conversation runtime, chat UI, voice calls and dictation for Oxy apps that talk to a gemie",
   "main": "src/index.ts",
   "react-native": "src/index.ts",
@@ -14,6 +14,7 @@
     "./ask/lean": "./src/ask-lean.ts",
     "./ask/text": "./src/ask-text.ts",
     "./avatar": "./src/avatar.ts",
+    "./calls": "./src/calls.ts",
     "./character": "./src/character.ts",
     "./bloom-island": "./src/components/bloom-island.ts",
     "./bloom-web-views": "./src/bloom-web-views.ts",

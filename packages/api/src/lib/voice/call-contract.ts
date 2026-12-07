@@ -5,6 +5,7 @@
  * re-exports the public ones.
  */
 import type { VoiceCallEndReason } from '../../db/schema/voice.js';
+import type { CallEndReason, CallSpeaker } from '../../domain/call.js';
 import type { PrefetchedTurnInputs, TurnIdentity } from '../chat/turn-inputs.js';
 import type { AppendedMessage } from '../conversation-saver.js';
 import type { KaanaClient } from '../kaana/port.js';
@@ -43,6 +44,10 @@ export interface VoiceCallLimits {
   readonly maxReopens: number;
   /** Events kept for a resume. */
   readonly replayEvents: number;
+  /** After the gemie's goodbye has played, how long before it hangs up. */
+  readonly hangupGraceMs: number;
+  /** How long a hang-up waits for a goodbye that never comes. */
+  readonly goodbyeWaitMs: number;
 }
 
 export const VOICE_CALL_LIMITS: VoiceCallLimits = {
@@ -55,6 +60,8 @@ export const VOICE_CALL_LIMITS: VoiceCallLimits = {
   creditCheckMs: 15_000,
   maxReopens: 2,
   replayEvents: 500,
+  hangupGraceMs: 1_000,
+  goodbyeWaitMs: 10_000,
 };
 
 /** The upstream session's ceilings, signed per session (ADR 0017 §3 table). */
@@ -112,6 +119,27 @@ export interface VoiceCallEnvironment {
     titleOnInsert: string;
   }): Promise<void>;
   titleConversation(oxyUserId: string, conversationId: string, firstUserText: string): void;
+  /** The calls gemies place (docs/calls-api.md), as far as a voice session needs them. */
+  readonly gemieCalls: {
+    /** Claim the ringing call this session answers; `null` when it cannot be. */
+    answer(input: {
+      readonly id: string;
+      readonly oxyUserId: string;
+      readonly agentId: string;
+      readonly conversationId: string;
+      readonly voiceCallId: string;
+    }): Promise<{
+      readonly id: string;
+      readonly purpose: string | null;
+      /** A phone call: the rule that makes the gemie say it is an AI first. */
+      readonly opening?: string;
+    } | null>;
+    record(
+      callId: string,
+      entries: ReadonlyArray<{ id: string; speaker: CallSpeaker; text: string }>,
+    ): Promise<void>;
+    finish(callId: string, status: 'ended' | 'failed', reason: CallEndReason): Promise<void>;
+  };
   recordAnalytics(record: {
     oxyUserId: string;
     conversationId: string;
@@ -122,6 +150,14 @@ export interface VoiceCallEnvironment {
   }): Promise<void>;
 }
 
+export type VoiceAudioFormat = 'pcm16_24khz' | 'g711_ulaw';
+
+/** How many bytes one millisecond of each format takes, mono. */
+export const BYTES_PER_MS: Readonly<Record<VoiceAudioFormat, number>> = {
+  pcm16_24khz: VOICE_BYTES_PER_MS,
+  g711_ulaw: 8,
+};
+
 export interface VoiceCallStart {
   readonly conversationId: string;
   readonly agentId?: string;
@@ -129,4 +165,8 @@ export interface VoiceCallStart {
   readonly locale: string;
   /** The app the call comes from, by the socket's verified app assertion (ADR 0021), or `null`. */
   readonly surfaceApplicationId: string | null;
+  /** The ringing call from the gemie that this session answers. */
+  readonly callId?: string;
+  /** The audio both ways. Absent: the app's PCM16 at 24 kHz. A telephone line is µ-law at 8 kHz. */
+  readonly audio?: VoiceAudioFormat;
 }

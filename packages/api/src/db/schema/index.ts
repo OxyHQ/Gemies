@@ -28,6 +28,7 @@ export * from './speech';
 export * from './telemetry';
 export * from './usage';
 export * from './voice';
+export * from './calls';
 
 export * from './credit-fallback';
 export * from './credit-operations';

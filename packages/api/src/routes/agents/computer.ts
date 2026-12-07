@@ -9,7 +9,8 @@
  *   GET  /agents/:id/computer/files/content?path=     read a text file (read-only)
  *   GET  /agents/:id/computer/receipts                recent commands and browser actions
  *   GET  /agents/:id/computer/browser/screenshot      { mimeType, data } — base64 JPEG
- *   POST /agents/:id/computer/browser/open            { url? }
+ *   POST /agents/:id/computer/browser/open            { url? }, by the person's routing (ADR 0053)
+ *   POST /agents/:id/computer/browser/close
  *   POST /agents/:id/computer/browser/navigate        { url }
  *   POST /agents/:id/computer/browser/input           { input }
  *   POST /agents/:id/computer/browser/control         { controller: 'owner' | 'agent' }
@@ -44,7 +45,8 @@ import { appSurfaceOf } from '../../lib/app-surface.js';
 import { readCapabilityGrants } from '../../domain/capability-grants.js';
 import { getComputerClient, type ComputerClient } from '../../lib/computer/computer-client.js';
 import { GemiesOsError } from '../../lib/computer/computer-errors.js';
-import { resolveComputerActor } from '../../lib/computer/computer-actor.js';
+import { openBrowser } from '../../lib/computer/browser-route.js';
+import { browserEgressUser, resolveComputerActor } from '../../lib/computer/computer-actor.js';
 import { authenticateToken } from '../../middleware/auth.js';
 
 const router = Router();
@@ -65,6 +67,8 @@ const urlSchema = z
 interface Owned {
   client: ComputerClient;
   actorId: string;
+  /** Whose routing setting the browser follows (ADR 0053). */
+  egressUserId: string | null;
   granted: boolean;
 }
 
@@ -108,6 +112,7 @@ async function ownComputer(req: Request, res: Response): Promise<Owned | null> {
   return {
     client,
     actorId: resolveComputerActor({ agent, oxyUserId }),
+    egressUserId: browserEgressUser({ agent, oxyUserId }),
     granted: readCapabilityGrants(agent.capabilityGrants).allows('computer'),
   };
 }
@@ -223,12 +228,12 @@ router.get(
 router.post(
   '/:id/computer/browser/open',
   authenticateToken,
-  withComputer(async ({ client, actorId }, req) => {
+  withComputer(async ({ client, actorId, egressUserId }, req) => {
     const url = z
       .object({ url: urlSchema.optional() })
       .strict()
       .parse(req.body ?? {}).url;
-    return client.browserOpen(actorId, url, 'owner');
+    return openBrowser({ client, actorId, egressUserId, url, by: 'owner' });
   }),
 );
 
@@ -248,6 +253,12 @@ router.post(
     const { input } = z.object({ input: browserInputSchema }).strict().parse(req.body);
     return client.browserInput(actorId, input, 'owner');
   }),
+);
+
+router.post(
+  '/:id/computer/browser/close',
+  authenticateToken,
+  withComputer(async ({ client, actorId }) => client.browserClose(actorId, 'owner')),
 );
 
 router.post(

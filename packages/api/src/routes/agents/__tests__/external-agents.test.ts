@@ -74,7 +74,13 @@ vi.mock('../../../db/agents/externalApprovalRepository.js', async () => ({
   revokeApprovalGrant: state.revokeGrant,
   revokeAgentApprovalGrants: state.revokeAgentGrants,
 }));
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('../../../lib/external-agents/__tests__/egress-repository.fake.js'))
+    .fakeEgressRepository,
+}));
 vi.mock('../../../lib/external-agents/relay.js', () => ({
+  externalEgressReadiness: async () => ({ online: false, allowed: false }),
+  refreshExternalEgress: vi.fn(),
   isExternalAgentReachable: async (id: string) => state.online.has(id),
   disconnectExternalAgent: state.disconnect,
   listExternalAgentSessions: state.listTerminal,
@@ -242,6 +248,8 @@ describe('POST /agents/external/redeem', () => {
       cli: 'claude',
       hostName: 'desk',
       credentialHash,
+      // Off the pairing it came from: it is its own computer now (ADR 0053).
+      machineId: expect.any(String),
     });
     expect(state.createAgent).not.toHaveBeenCalled();
     expect(state.disconnect).toHaveBeenCalledWith('agent-1', {

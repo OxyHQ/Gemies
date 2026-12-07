@@ -12,7 +12,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { getDb } from '../db/index.js';
 import { findExternalLink } from '../db/agents/externalAgentRepository.js';
-import { EXTERNAL_TOOL_REQUESTS_PER_MINUTE } from '../domain/external-agent.js';
+import { EXTERNAL_TOOL_REQUESTS_PER_MINUTE, isGemieCli } from '../domain/external-agent.js';
 import { externalAgentCredentialMatches } from '../lib/external-agents/credential.js';
 import {
   EXTERNAL_AGENT_CONVERSATION_HEADER,
@@ -56,7 +56,7 @@ router.all('/:agentId', (req: Request, res: Response, next: NextFunction) => {
     if (
       link === undefined ||
       // A ChatGPT connection is not a gemie and reaches no tools (ADR 0047).
-      link.cli === 'chatgpt' ||
+      !isGemieCli(link.cli) ||
       link.credentialHash === null ||
       !externalAgentCredentialMatches(bearerOf(req), link.credentialHash)
     ) {

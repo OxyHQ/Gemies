@@ -46,4 +46,4 @@ The web app's traffic (`alia.onl`) is measured keylessly by Oxy from Cloudflare'
 
 ## Package versions
 
-Core and contracts are aligned through workspace overrides so browser and server packages share one version. The asset Workers' pass-through check is `node --test scripts/asset-worker.test.mjs`.
+Core and contracts are aligned through workspace overrides so browser and server packages share one version. The asset Worker's checks are in `packages/app/worker/__tests__/`.

@@ -1,7 +1,7 @@
 {
   "name": "@gemies/os",
   "version": "0.1.0",
-  "description": "GemiesOS: the gemies' computers — one gVisor-sandboxed container per actor and a shared, proxied browser, behind a control API only the Gemies API can call",
+  "description": "GemiesOS: the gemies' computers \u2014 one gVisor-sandboxed container per actor and a shared, proxied browser, behind a control API only the Gemies API can call",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -19,12 +19,14 @@
     "pino": "^10.3.1",
     "playwright-core": "1.64.0",
     "postgres": "3.4.9",
+    "ws": "^8.21.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@oxy.so/core": "7.74.1",
+    "@oxy.so/core": "7.77.0",
     "@types/express": "^5.0.6",
     "@types/node": "^25.9.5",
+    "@types/ws": "^8.18.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }

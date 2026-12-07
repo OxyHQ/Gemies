@@ -64,10 +64,6 @@ export default function InviteScreen() {
       <>
         <Head>
           <title>{t('invitePage.acceptTitle')}</title>
-          <meta
-            name="description"
-            content={t('invitePage.acceptMeta', { count: REFERRAL_CREDITS })}
-          />
         </Head>
         <AuthContainer>
           {redeemed !== null ? (
@@ -114,10 +110,6 @@ export default function InviteScreen() {
     <>
       <Head>
         <title>{t('invitePage.invitedTitle')}</title>
-        <meta
-          name="description"
-          content={t('invitePage.invitedMeta', { count: REFERRAL_CREDITS })}
-        />
       </Head>
       <AuthContainer>
         <EmptyState

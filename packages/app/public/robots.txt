@@ -1,63 +1,17 @@
-# Gemies by Oxy - Robots.txt optimizado para SEO 2026
-# Actualizado: 2026-01-24
-
-# Google, Bing, y buscadores principales
-User-agent: Googlebot
-User-agent: Bingbot
-User-agent: Slurp
-User-agent: DuckDuckBot
-Allow: /
-Disallow: /settings/
-Disallow: /billing
-Disallow: /c/
-Disallow: /reset-password
-Disallow: /telegram-auth
-Disallow: /developers/apps/
-Disallow: /developers/billing
-Disallow: /developers/organizations/
-Crawl-delay: 0
-
-# Permitir indexación específica de contenido público
-Allow: /
-Allow: /login
-Allow: /register
-Allow: /ai-chat
-Allow: /chatbot-ai
-Allow: /ai-assistant
-Allow: /features
-Allow: /use-cases
-Allow: /pricing
-Allow: /vs/
-Allow: /blog/
-Allow: /roles
-Allow: /library
-Allow: /developers/documentation
-Allow: /developers/examples
-
-# Bloquear bots de scraping agresivos
-User-agent: AhrefsBot
-User-agent: SemrushBot
-User-agent: MJ12bot
-User-agent: DotBot
-User-agent: BLEXBot
-Disallow: /
-
-# Todos los demás bots
+# Gemies (https://gemies.ai)
+# Search and answer crawlers may fetch everything. Private pages answer with `X-Robots-Tag: noindex`,
+# which a crawler only reads on a page it may fetch.
 User-agent: *
 Allow: /
-Disallow: /settings/
-Disallow: /billing
-Disallow: /c/
-Disallow: /reset-password
-Disallow: /telegram-auth
-Disallow: /developers/apps/
-Disallow: /developers/billing
-Disallow: /developers/organizations/
 
-# Sitemaps
+# Crawlers that collect training data may fetch nothing.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: meta-externalagent
+Disallow: /
+
 Sitemap: https://gemies.ai/sitemap.xml
-Sitemap: https://gemies.ai/sitemap-blog.xml
-Sitemap: https://gemies.ai/sitemap-roles.xml
-
-# Crawl rate hints para Google
-# Host: https://gemies.ai

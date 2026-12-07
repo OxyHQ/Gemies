@@ -308,6 +308,34 @@
         "disconnectConfirm": "Ese ordenador dejará de responder tus chats con ChatGPT. Puedes volver a conectarlo con un código nuevo.",
         "disconnected": "ChatGPT desconectado.",
         "disconnectFailed": "No se pudo desconectar ChatGPT."
+      },
+      "egress": {
+        "title": "Enviar el tráfico por este ordenador",
+        "description": "Para webs que bloquean centros de datos: el navegador de tu gemie sale a internet por tu propio ordenador. Apagado salvo que lo actives aquí y el ordenador lo permita.",
+        "createLabel": "Conectar un ordenador solo para esto",
+        "createHint": "Crea un código de un solo uso y copia un comando para ejecutar en un terminal de ese ordenador. Un ordenador ya conectado para un Gemie aparece abajo; ejecuta allí `gemies egress on`.",
+        "create": "Crear código",
+        "copy": "Copiar comando",
+        "copied": "Copiado. Ejecútalo en un terminal de ese ordenador.",
+        "createFailed": "No se pudo crear el código. Inténtalo en un minuto.",
+        "commandLabel": "Comando para ejecutar en ese ordenador",
+        "empty": "Todavía no hay ningún ordenador conectado.",
+        "switchLabel": "Enviar el tráfico por {{host}}",
+        "onReady": "Activado. El navegador de tu gemie sale por este ordenador a partir de la próxima vez que se abra.",
+        "onNotAllowed": "Activado, pero el ordenador no lo ha permitido: ejecuta allí `gemies egress on`. Hasta entonces el navegador de tu gemie no se abrirá.",
+        "onOffline": "Activado, pero el ordenador está desconectado. El navegador de tu gemie no se abrirá hasta que vuelva o desactives esto.",
+        "offReady": "Desactivado. El ordenador ya lo permite.",
+        "offNotAllowed": "Desactivado. Para usarlo, ejecuta además `gemies egress on` en ese ordenador.",
+        "offOffline": "Desactivado. El ordenador está desconectado.",
+        "consentTitle": "¿Enviar el tráfico por {{host}}?",
+        "consent": "Las webs que visite el navegador de tu gemie verán la dirección IP y la red de este ordenador, también cuando tu gemie trabaje en segundo plano. Solo lo usa el tráfico del navegador de tus propios gemies. El propio ordenador y su red local están bloqueados. Lo que esas webs reciban desde tu dirección se verá como tuyo. Puedes desactivarlo cuando quieras.",
+        "consentConfirm": "Enviar por él",
+        "failed": "No se pudo cambiar este ajuste. Inténtalo en un minuto.",
+        "disconnect": "Desconectar",
+        "disconnectTitle": "¿Desconectar este ordenador?",
+        "disconnectConfirm": "El navegador de tu gemie deja de usarlo. Puedes volver a conectarlo con un código nuevo.",
+        "disconnected": "Ordenador desconectado.",
+        "disconnectFailed": "No se pudo desconectar el ordenador."
       }
     },
     "assistant": {
@@ -1222,6 +1250,7 @@
   "subscribe": {
     "title": "Elige tu plan",
     "back": "Atrás",
+    "countryUnavailable": "Todavía no vendemos en el Reino Unido. Lo abriremos en cuanto terminemos nuestro registro fiscal allí.",
     "monthly": "Mensual",
     "annuallySave": "Anual · Ahorra 20%",
     "perMonth": "/mes",
@@ -1270,7 +1299,7 @@
     "loadError": "No se han podido cargar los planes. Inténtalo de nuevo en un momento.",
     "download": {
       "pageTitle": "Descargar Gemies",
-      "metaDescription": "Descarga la app de Gemies para Android e iOS.",
+      "metaDescription": "Descarga la app de Gemies para Android. La app de iOS está en camino.",
       "title": "Lleva Gemies en tu móvil",
       "back": "Volver a Gemies",
       "platform": "Plataforma",
@@ -1636,6 +1665,10 @@
         "label": "Automatizaciones",
         "description": "Crear, editar y eliminar tus disparadores programados"
       },
+      "calls": {
+        "label": "Llamadas",
+        "description": "Llamarte por voz: hacerte sonar la app cuando importa o cuando se lo pides."
+      },
       "delegation": {
         "label": "Otros Gemies",
         "description": "Buscar, contratar y crear Gemies que trabajen en su nombre"
@@ -1987,8 +2020,7 @@
     "invalidOrExpiredToken": "Token inválido o expirado. Por favor solicita un nuevo enlace.",
     "needLogin": "Necesitas iniciar sesión primero para vincular tu cuenta de %{app}.",
     "missingToken": "Token de autenticación faltante.",
-    "authorizeApp": "Autorizar %{app}",
-    "appWantsAccess": "%{app} quiere acceder a tu cuenta"
+    "authorizeApp": "Autorizar %{app}"
   },
   "memory": {
     "recallToggleLabel": "Usar en respuestas de IA",
@@ -2015,6 +2047,7 @@
       "plan-required": "El modo voz necesita un plan de pago",
       "credits-exhausted": "Te has quedado sin créditos para esta llamada",
       "agent-unavailable": "Este Gemie no está disponible para una llamada",
+      "call-unavailable": "Esa llamada ya no está sonando",
       "invalid-request": "No se pudo iniciar la llamada",
       "resume-unavailable": "No se pudo retomar la llamada: empieza una nueva",
       "realtime-unavailable": "La voz no está disponible ahora mismo: inténtalo más tarde",
@@ -2504,7 +2537,6 @@
     },
     "notFound": {
       "pageTitle": "404 - Página no encontrada | Gemies",
-      "metaDescription": "La página que buscas no existe. Vuelve a Gemies para seguir con tus conversaciones.",
       "title": "Esta página no existe",
       "description": "Puede que el enlace esté roto o que la página se haya movido.",
       "home": "Ir a Gemies"
@@ -2533,7 +2565,6 @@
   "invitePage": {
     "redeemFailed": "No se ha podido canjear el código de invitación",
     "acceptTitle": "Aceptar invitación - Gemies",
-    "acceptMeta": "Acepta tu invitación y consigue {{count}} créditos gratis en Gemies.",
     "redeemedTitle": "¡Has conseguido {{count}} créditos!",
     "redeemedDescription": "Has canjeado tu invitación. Tu amigo y tú habéis ganado {{count}} créditos cada uno.",
     "startChatting": "Empezar a chatear",
@@ -2541,7 +2572,6 @@
     "redeeming": "Canjeando la invitación…",
     "redeemingDescription": "Espera mientras aplicamos tus créditos.",
     "invitedTitle": "Te han invitado a Gemies",
-    "invitedMeta": "Únete a Gemies y consigue {{count}} créditos gratis con este enlace de invitación.",
     "invitedHeading": "Te han invitado a Gemies",
     "invitedDescription": "Regístrate ahora y los dos recibiréis {{count}} créditos para usar en Gemies.",
     "signUp": "Regístrate y consigue los créditos",

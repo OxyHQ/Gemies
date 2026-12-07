@@ -253,9 +253,11 @@ export function useCreateSubscriptionCheckout() {
     mutationFn: async ({
       planId,
       billingPeriod,
+      country,
     }: {
       planId: string;
       billingPeriod: 'monthly' | 'annual';
+      country?: string;
     }) => {
       const isCurrent = captureScope();
       const assertCurrent = () => {
@@ -286,6 +288,7 @@ export function useCreateSubscriptionCheckout() {
           offerId: binding.offerId,
           offerVersion: binding.offerVersion,
           idempotencyKey,
+          ...(country ? { country } : {}),
         });
       });
       assertCurrent();

@@ -79,6 +79,8 @@ export interface HarnessOptions {
   limits?: Partial<VoiceCallLimits>;
   /** The call's clock. */
   now?: () => number;
+  /** The ringing call a start with `callId` finds; `null`: none to answer. */
+  gemieCall?: { id: string; purpose: string | null; opening?: string } | null;
 }
 
 export function weatherTools(execute?: (input: { city: string }) => Promise<unknown>): ToolSet {
@@ -141,7 +143,18 @@ export function harness(options: HarnessOptions = {}) {
   const titleConversation = vi.fn();
   const recordAnalytics = vi.fn(async () => undefined);
 
+  const gemieCalls = {
+    answer: vi.fn(async (_input: { id: string }) =>
+      options.gemieCall === undefined
+        ? { id: 'call_1', purpose: 'Your flight moved' }
+        : options.gemieCall,
+    ),
+    record: vi.fn<VoiceCallEnvironment['gemieCalls']['record']>(async () => undefined),
+    finish: vi.fn<VoiceCallEnvironment['gemieCalls']['finish']>(async () => undefined),
+  };
+
   const env: VoiceCallEnvironment = {
+    gemieCalls,
     kaana,
     prefetch: async (identity) => {
       prefetched.push(identity);
@@ -210,6 +223,7 @@ export function harness(options: HarnessOptions = {}) {
     instructionsFor,
     titleConversation,
     recordAnalytics,
+    gemieCalls,
     held: () => held,
   };
 }

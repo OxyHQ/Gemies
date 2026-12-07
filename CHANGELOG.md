@@ -2,6 +2,32 @@
 
 All notable changes to Alia are documented here.
 
+## [2026-12-04]
+
+### Added
+
+- "Route traffic through this computer" (ADR 0053): a person's own gemies' browser can leave through
+  one of their computers, for sites that refuse datacenter addresses. Off for everybody; switched on
+  per computer in Settings with a consent step, and allowed on the computer (`@gemies/cli` 1.10.0:
+  `gemies connect <code> --cli network`, `gemies egress on|off`). It fails closed and never moves a
+  session to another address. Migration 0200.
+
+### Changed
+
+- `gemies.ai/` and `/agents` carry their headline and what they are about in the HTML before the
+  app loads. `/download` leaves `sitemap.xml` and `llms.txt` until it has more to say.
+- `sitemap.xml` says when each page last changed, and `robots.txt` keeps training crawlers out.
+
+### Fixed
+
+- `gemies.ai` answers a path that is no page, and a file it does not have, with a real 404. The
+  routes come from Expo Router's own manifest over `app/`; a one-segment path is a page only as an
+  `@handle`.
+- Each page's HTML carries its canonical URL, one description and the site's structured data, and
+  the home has its headline in the HTML before the app loads. Private pages are `noindex`.
+- `sitemap.xml` lists Gemies' own public pages instead of Alia's, `robots.txt` no longer names
+  sitemaps that do not exist, and `llms.txt` exists.
+
 ## [2026-12-03]
 
 ### Changed

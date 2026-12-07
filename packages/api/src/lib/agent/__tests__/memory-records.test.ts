@@ -25,6 +25,7 @@ function row(over: Partial<AgentMemoryRow> & { id: string }): AgentMemoryRow {
     source: 'user_stated',
     confidence: 1,
     sensitivity: null,
+    phoneVisibility: 'private',
     validUntil: null,
     followUpAt: null,
     followedUpAt: null,

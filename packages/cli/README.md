@@ -33,6 +33,30 @@ on the Gemies side (`GEMIES_CHATGPT_RELAY_ENABLED`) and does not appear in Setti
 - `gemies disconnect` signs this computer out of ChatGPT and deletes the stored tokens. To remove the
   app on the ChatGPT side too, disconnect it in ChatGPT Settings.
 
+## Route traffic through this computer
+
+**New in 1.10.0.** Some sites refuse datacenter addresses. Your gemie's browser can reach the web
+through your own computer instead. It is off unless you say yes in two places: here, and in Gemies
+Settings → Connect external Gemie → Route traffic through this computer.
+
+```bash
+gemies connect <code> --cli network     # a computer connected only for this (code from Settings)
+gemies connect <code> --cli network --no-service && gemies serve   # in the foreground instead
+gemies egress on                        # a computer already paired for a Gemie
+gemies egress off                       # stops at once, and switches it off in Gemies too
+gemies egress                           # where it stands, and what it carried today
+```
+
+While it is on, websites your gemie's browser visits see this computer's IP address and network,
+including when your gemie works in the background. Only your own gemies' browser traffic is carried.
+Nothing listens on this computer: the connections travel over the socket the daemon already holds
+open. It connects only to public addresses on ports 80 and 443: never this computer, its networks,
+private or link-local ranges or cloud metadata, and it resolves names itself and connects to the
+address it checked. It carries at most 64 connections at once, 256 MB a connection and 2 GB a day.
+If this computer goes offline or you switch it off, the open browser session stops reaching
+anything; it never continues from another address
+([ADR 0053](../../docs/adr/0053-route-browser-traffic-through-your-computer.md)).
+
 ## What the conversation shows
 
 Each tool Claude Code or Codex uses appears as a step with its name and target. A command's output

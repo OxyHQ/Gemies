@@ -102,6 +102,7 @@ function checkout() {
     mutationFn(input: {
       planId: string;
       billingPeriod: 'monthly' | 'annual';
+      country?: string;
     }): Promise<{ url?: string; state: string }>;
   };
 }
@@ -189,4 +190,36 @@ it('preserves unconfigured purchase state and never turns a pending response int
     'pending',
   );
   expect(state.storage.size).toBe(1);
+});
+
+it.each(['JE', 'GG', 'IM', 'GB', 'US', 'FR', 'DE'])(
+  'passes country %s to the checkout call',
+  async (country) => {
+    state.start.mockResolvedValue({
+      state: 'pending',
+      intentId: 'intent',
+      checkoutUrl: 'https://checkout.peable.to/s/actual?secret=test',
+    });
+    await checkout().mutationFn({ planId: 'pro', billingPeriod: 'annual', country });
+    expect(state.start.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        expectedSubjectAccountId: state.account,
+        productId: 'alia',
+        offerId: 'alia-pro-year',
+        offerVersion: 1,
+        idempotencyKey: expect.any(String),
+        country,
+      }),
+    );
+  },
+);
+
+it('omits country when undefined', async () => {
+  state.start.mockResolvedValue({
+    state: 'pending',
+    intentId: 'intent',
+    checkoutUrl: 'https://checkout.peable.to/s/actual?secret=test',
+  });
+  await checkout().mutationFn({ planId: 'pro', billingPeriod: 'annual' });
+  expect(state.start.mock.calls[0][0]).not.toHaveProperty('country');
 });

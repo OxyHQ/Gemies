@@ -48,7 +48,7 @@ export function notificationHref(
 }
 
 /** The types that are something a conversation or agent did, as opposed to a system notice. */
-const ACTIVITY_TYPES = new Set(['chat_response_ready', 'agent_task_complete']);
+const ACTIVITY_TYPES = new Set(['chat_response_ready', 'agent_task_complete', 'gemie_call']);
 
 /** Only an urgent or high-priority notice gets a coloured disc; the rest stay neutral. */
 const STATUS_BY_PRIORITY: Record<InboxNotification['priority'], NotificationCenterStatus> = {

@@ -33,6 +33,7 @@ import {
   type AgentMemoryRow,
   type MemoryScope,
 } from '../../db/agents/agentMemoryRepository.js';
+import { classifyPhoneVisibility } from '../../domain/phone-access.js';
 import { redactSecrets } from './secret-scanner.js';
 import { defaultValidUntil, memoryRelation, rankMemories } from './memory-records.js';
 import { postgresTextRelevance, type MemoryRelevance } from './memory-relevance.js';
@@ -187,6 +188,8 @@ async function supersede(
     agentId: writer.agentId,
     oxyUserId: writer.oxyUserId,
     supersedesId: replaced.id,
+    // What its owner said may be said of it on a phone line carries over to the version that replaces it.
+    phoneVisibility: replaced.phoneVisibility,
     // Forgetting any version forgets the file the first one was migrated from.
     sourceDocumentId: replaced.sourceDocumentId,
   });
@@ -332,6 +335,12 @@ export async function saveMemory(
         ...record,
         agentId: writer.agentId,
         oxyUserId: writer.oxyUserId,
+        // Conservative until its owner says otherwise (`domain/phone-access.ts`).
+        phoneVisibility: classifyPhoneVisibility({
+          content: record.content,
+          type: record.type,
+          sensitivity: record.sensitivity ?? null,
+        }),
       }),
     };
   });

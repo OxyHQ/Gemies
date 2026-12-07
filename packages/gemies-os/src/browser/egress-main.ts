@@ -7,9 +7,14 @@
  *   ALIA_EGRESS_DENY_CIDRS   extra IPv4 CIDRs to refuse on top of every private
  *                            and reserved range (e.g. a VPC that uses public space)
  *   PORT                     default 3128
+ *   ALIA_EGRESS_TOKEN        the control API's bearer for the tunnel hub (:3130), which turns on
+ *                            the routed proxy (:3129) of browser sessions that leave from their
+ *                            person's own computer (`egress-tunnel.ts`)
  */
 import { isIP } from 'node:net';
+import { EGRESS_HUB_PORT, EGRESS_ROUTED_PORT } from './egress-ports.js';
 import { startEgressProxy } from './egress-proxy.js';
+import { startEgressTunnel } from './egress-tunnel.js';
 import { dnsResolver, parseCidr4 } from './network.js';
 
 const servers = (process.env.ALIA_EGRESS_DNS ?? '')
@@ -35,6 +40,16 @@ const proxy = await startEgressProxy({
 console.log(
   JSON.stringify({ msg: 'egress proxy listening', port: proxy.port, resolvers: servers.length }),
 );
+// An older control API starts this container without the token: the direct proxy alone then.
+const token = process.env.ALIA_EGRESS_TOKEN ?? '';
+const tunnel = token
+  ? await startEgressTunnel({
+      token,
+      host: '0.0.0.0',
+      proxyPort: EGRESS_ROUTED_PORT,
+      hubPort: EGRESS_HUB_PORT,
+    })
+  : null;
 
 // A count, never the destinations: which sites an agent visits is its owner's business.
 const report = setInterval(() => {
@@ -45,7 +60,7 @@ report.unref();
 
 const stop = () => {
   clearInterval(report);
-  void proxy.close().finally(() => process.exit(0));
+  void Promise.all([proxy.close(), tunnel?.close()]).finally(() => process.exit(0));
 };
 process.once('SIGTERM', stop);
 process.once('SIGINT', stop);

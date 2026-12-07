@@ -130,7 +130,8 @@ provisioned by `OxyHQ/oxy-infra` (`terraform-uswest2/gemies-os.tf`, runbook
 workspace/browser image, the `host` and `workspace` targets of
 `packages/gemies-os/Dockerfile`) are released by `.github/workflows/deploy-gemies-os.yml`,
 `workflow_dispatch` only: it pushes them, records their digests in SSM and restarts the
-host's unit over SSM Run Command. Without `GEMIES_OS_URL` the API simply builds
+host's unit over SSM Run Command. A change under `packages/gemies-os` or
+`packages/gemies-os-protocol` is not in production until that workflow runs. Without `GEMIES_OS_URL` the API simply builds
 no `computer` tools ([actors](./actors.mdx#the-agents-computer)).
 
 **Oxy Files** ([Alia on Oxy Files](./oxy-files.md)): `OXY_FILES_WEBHOOK_SECRET`
@@ -429,8 +430,24 @@ posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`
 El Worker de `packages/app/worker/index.js` conserva lo que sí sigue haciendo: CORS abierto en
 `/sdk/` (los worklets de voz que cargan las apps que incrustan el SDK), caché inmutable de un año
 en los nombres con hash (`/sdk/voice-worklets/`, `/_expo/static/` y `/assets/`), un 404 sin caché
-cuando falta un nombre con hash y `X-Robots-Tag` en `/shared/`. Sus pruebas son
-`node --test scripts/asset-worker.test.mjs`.
+cuando falta un nombre con hash y `X-Robots-Tag` en las páginas privadas.
+
+Además decide qué es cada ruta (`not_found_handling = "none"`):
+
+- Una ruta de `app/` responde 200 con el shell. Los matchers salen del manifiesto de rutas de Expo
+  Router (`bun run --filter @alia/app generate:routes`, parte del build; el fichero no se commitea).
+  La única forma impuesta a mano es la de `[username]`, que solo admite un `@handle`.
+- Cualquier otra ruta o fichero que falte responde 404: el shell, que dibuja `+not-found`, con
+  `noindex`.
+- `worker/seo.js` es el único sitio donde se escribe el `<head>` (canonical, descripción,
+  JSON-LD). Las páginas con título y descripción propios son `INDEXED_PAGES`.
+- `worker/preview.js` es el contenido que `/` y `/agents` llevan en el HTML antes de que arranque
+  la app, solo con textos de la app, `README.md` y `docs/`. `public/sitemap.xml` y
+  `public/llms.txt` listan exactamente esas páginas; si su texto cambia, cambia su `<lastmod>`.
+- `public/robots.txt` deja pasar a buscadores y respuestas, y cierra el paso a los rastreadores
+  de entrenamiento.
+
+Sus pruebas están en `packages/app/worker/__tests__/` (`bun run --filter @alia/app test`).
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a

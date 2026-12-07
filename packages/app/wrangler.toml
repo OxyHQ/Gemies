@@ -28,11 +28,11 @@ compatibility_date = "2026-08-24"
 
 workers_dev = false
 
-# The Worker hands every request to the asset binding and only touches headers
-# (`worker/index.js`): CORS on `/sdk/`, a year-long immutable cache
-# on content-hashed names. `expo export --platform web` emits ONE
-# `index.html` plus hashed assets — a client-routed SPA, not per-route static
-# HTML — so the fallback below is what makes a deep link work.
+# The Worker decides what each path is (`worker/index.js`). A route of the app
+# (`worker/routes.js`, built from `app/`) gets the shell with that page's metadata
+# (`worker/seo.js`); everything else is asked of the asset binding, and what it
+# does not have is a real 404. `expo export --platform web` emits ONE
+# `index.html` plus hashed assets: a client-routed SPA, not per-route static HTML.
 #
 # 88 files, 22 MB, largest 11 MB: inside the 20,000-file and 25 MiB-per-file
 # limits with room to spare.
@@ -40,12 +40,9 @@ workers_dev = false
 binding = "ASSETS"
 run_worker_first = true
 directory = "./dist"
-# Replaces `public/_redirects` (`/*  /index.html  200`), which is deleted in the
-# same change because `_redirects` is a Pages-only file and would be dead weight
-# here. Behaviour is the same: every miss gets the shell, including a missing
-# script. That is a wart, and it is the one that already shipped — measured on
-# the Canvas Worker, which uses this identical setting.
-not_found_handling = "single-page-application"
+# Not "single-page-application": that answers every miss, an unknown page and a
+# missing script alike, with the shell and a 200.
+not_found_handling = "none"
 
 # The only ways in. `gemies.ai` is the zone apex; Cloudflare writes the record
 # for a custom domain itself, so no DNS record is declared by hand. `www` is a

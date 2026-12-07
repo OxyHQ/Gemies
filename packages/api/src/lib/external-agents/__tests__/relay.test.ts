@@ -14,6 +14,9 @@ vi.mock('../../socket-session-auth.js', () => ({
   authenticateSocketToken: async (token: string | undefined) =>
     (token && state.tokens.get(token)) || null,
 }));
+vi.mock('../../../db/agents/externalEgressRepository.js', async () => ({
+  ...(await import('./egress-repository.fake.js')).fakeEgressRepository,
+}));
 vi.mock('../../../db/index.js', () => ({ getDb: () => ({}) }));
 vi.mock('../../../db/agents/externalAgentRepository.js', () => ({
   findExternalLink: async (_db: unknown, agentId: string) => state.links.get(agentId),
@@ -108,7 +111,7 @@ describe('external agent relay', () => {
     expect(frames[0]).toEqual({
       type: 'auth-ok',
       agentId: 'agent-1',
-      features: ['approvals', 'checkpoints'],
+      features: ['approvals', 'checkpoints', 'egress'],
     });
     expect(await isExternalAgentReachable('agent-1')).toBe(true);
   });
@@ -152,7 +155,7 @@ describe('external agent relay', () => {
     expect(await firstFrame({ token: 'tok-nate', agentId: 'legacy' })).toEqual({
       type: 'auth-ok',
       agentId: 'legacy',
-      features: ['approvals', 'checkpoints'],
+      features: ['approvals', 'checkpoints', 'egress'],
     });
   });
 
