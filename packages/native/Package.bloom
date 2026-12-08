@@ -130,8 +130,7 @@ let package = Package(
     // Bloom picks them for the DOM, and the Android build leaves them out (`nativeExclude`) as it does the stub of `Session`.
     .module("Shell", dependencies: ["GemiesApp", "ShellKit", "Api", "CatalogKit", "Session", "Settings"], nativeExclude: ["DrawerChrome.web.bloom", "HomeTitle.web.bloom", "MenuButton.web.bloom", "PreviewBandRule.web.bloom"]),
     .tests("ShellTests", dependencies: ["ShellKit"]),
-    // `CatalogueRows.web.bloom`: the web's one column, while the DOM renderer does not draw `Grid`.
-    .module("Catalog", dependencies: ["GemiesSDK", "ActivityKit", "PreviewSession", "Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"], nativeExclude: ["CatalogueRows.web.bloom"]),
+    .module("Catalog", dependencies: ["GemiesSDK", "ActivityKit", "PreviewSession", "Alia", "CatalogKit", "Api", "Chat", "ChatKit", "ChatRows", "Session", "Settings", "Shell", "ShellKit"]),
     // `Settings`: what the person sets on the device (language, appearance, colour, haptics),
     // kept in the app's own storage (`KeyValueStore`: SQLite on Android, localStorage on the web). No
     // network and no session. `nativeExclude`: the page is the web's root view; the app draws the content
