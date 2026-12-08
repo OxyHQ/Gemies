@@ -20,6 +20,7 @@ let CAT_ROW_MIN = 320.0
 /// "New gemie": a gemie is made by talking to Alia. This starts her chat with a short first message in the person's language that says what they
 /// want; she asks what the gemie is for and makes it with her own tools. Without a session there is no conversation to start, so it asks to sign
 /// in (`useNewAgentConversation`). The caller shows Alia's chat.
+@MainActor
 public func startNewGemie(_ locale: String) async {
   let session = Session.shared
   if !session.signedIn {

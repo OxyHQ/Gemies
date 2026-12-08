@@ -2,7 +2,7 @@ import Session
 import WelcomeSuggestions
 
 test("nobody is signed in until the session lands, so sending is refused") {
-  #expect(Session.shared.signedIn == false)
+  #expect(await Session.shared.signedIn == false)
 }
 
 test("the welcome has the sample feed's five cards, each with its ornament and a source to swap") {

@@ -27,7 +27,7 @@ test("the app starts signed out, with no rows and nothing invented") {
   let store = ActivityStore.shared
   #expect(store.state == ActivityState.signedOut)
   #expect(store.items.count == 0)
-  #expect(Session.shared.signedIn == false)
+  #expect(await Session.shared.signedIn == false)
 }
 
 test("the filters ask the API for their type, and All for none") {

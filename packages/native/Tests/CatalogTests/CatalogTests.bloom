@@ -20,7 +20,7 @@ test("the catalogue starts loading, with nothing in it, and the person has no ge
   #expect(store.agents.count == 0)
   #expect(store.mine.count == 0)
   #expect(CATALOG_FIXTURES == false)
-  #expect(Session.shared.signedIn == false)
+  #expect(await Session.shared.signedIn == false)
 }
 
 test("categories keep the order they first appear in, each once") {

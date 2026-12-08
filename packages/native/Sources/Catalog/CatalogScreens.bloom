@@ -69,6 +69,7 @@ func reloadCatalogue() async {
 /// The person's own gemies into the store, from the preview's examples or the account (`ownGemiesSource`), or none with nobody signed
 /// in. The app root calls it when it starts and when the session or the preview changes: the drawer's "Your Gemies" lists them from
 /// the first screen, whichever tab is open.
+@MainActor
 public func loadMyGemies() async {
   let store = CatalogStore.shared
   let source = ownGemiesSource(
@@ -88,6 +89,7 @@ public func loadMyGemies() async {
 }
 
 /// The person's own gemies, the default among them and its conversation, into the stores.
+@MainActor
 func loadDefaultGemie() async {
   let session = Session.shared
   if PreviewState.shared.active {

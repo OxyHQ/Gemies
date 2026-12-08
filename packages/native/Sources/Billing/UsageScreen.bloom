@@ -76,6 +76,7 @@ func usageText(_ locale: String) -> UsageText {
 }
 
 /// The person's own side: the subscription and the credits (their failure is the page's).
+@MainActor
 func loadAccount() async {
   let store = BillingStore.shared
   if PreviewState.shared.active {
@@ -95,6 +96,7 @@ func loadAccount() async {
 }
 
 /// The person's recent payments; their failure is silent (the page stands without them).
+@MainActor
 func loadPayments() async {
   if PreviewState.shared.active || !Session.shared.signedIn { return }
   do {

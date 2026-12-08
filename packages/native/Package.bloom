@@ -10,10 +10,6 @@ let package = Package(
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [
     .package("Bloom", from: "24.5.0"),
-    // The Oxy session, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore and
-    // OxyDeviceSession; `packages/core/bloom-android`: OxyHost). Bloom reads a path dependency relative
-    // to this directory, so the checkouts sit side by side: `OxyHQ/Gemies` and `OxyHQ/oxy`
-    // (docs/native-migration.md, "Sesión de Oxy": what that asks of another machine or CI).
     // The SDK's Bloom modules, in this repository (`packages/sdk/bloom`; its own manifest names it `Gemies`,
     // as this one is called, so here it is `GemiesSDK`).
     .package("GemiesSDK", path: "../sdk/bloom"),
@@ -21,11 +17,12 @@ let package = Package(
     .package("GemiesApp", path: "../app/bloom"),
     // BloomUI (Bloom's checkout beside this one, `OxyHQ/Bloom`): its `SettingsDialog` holds the settings, a dialog on the web and the stack's screens on Android.
     .package("BloomUI", path: "../../../Bloom/packages/bloom-ui"),
+    // The Oxy account, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore, OxyDeviceSession and
+    // OxyClient; `packages/core/bloom-android`: OxyHost's `OxyAccount`, over Android's OxyAndroidHost and the web's
+    // OxyWebHost). Bloom reads a path dependency relative to this directory, so the checkouts sit side by side:
+    // `OxyHQ/Gemies` and `OxyHQ/oxy` (docs/native-migration.md, "Sesión de Oxy": what that asks of another machine or CI).
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
-    // What the two hosts share (HTTP wire, credential store, sign-out) and the web's own: oxy's branch `feat/g-web-session`.
-    .package("OxyHostKit", path: "../../../oxy/packages/core/bloom-host"),
-    .package("OxyWebHost", path: "../../../oxy/packages/core/bloom-web"),
   ],
   app: App(
     // The app's identity is `ai.gemies.app`, the same as the React Native app it replaces
@@ -82,12 +79,10 @@ let package = Package(
   ),
   targets: [
     .app("Gemies", dependencies: ["BloomUI", "GemiesSDK", "GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "SkillsKit", "Billing", "BillingKit", "PreviewSession", "Assistant", "AssistantKit", "Connectors", "ConnectorsKit"], nativeExclude: ["DrawerCreate.web.bloom"]),
-    // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
-    // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
-    // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
-    // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
-    // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
-    .module("Session", dependencies: ["OxyCore", "OxyHost", "OxyHostKit", "OxyWebHost", "Api", "PreviewSession"], nativeExclude: ["SessionBackend.bloom"]),
+    // `Session`: whether the person is signed in, and who, and the Gemies API as the person: a thin face over ONE
+    // `OxyAccount` (oxy's OxyHost: `OxyNativeHost` on Android, `OxyWebHost` on the web), with OxyClient's typed user.
+    // It draws nothing. `dependencies:` names oxy's packages, not their modules (B0816).
+    .module("Session", dependencies: ["OxyCore", "OxyHost", "Api", "PreviewSession"]),
     // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out) and the settings' list as BloomUI's `SettingsDialog` draws it.
     .module("Account", dependencies: ["BloomUI", "Session", "Settings"]),
     // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's
@@ -145,7 +140,7 @@ let package = Package(
     .tests("ApiTests", dependencies: ["Api"]),
     .tests("ChatTests", dependencies: ["ChatKit", "Api"]),
     .tests("AliaTests", dependencies: ["WelcomeSuggestions", "Session"]),
-    .tests("SessionTests", dependencies: ["Session", "Api"]),
+    .tests("SessionTests", dependencies: ["Session", "Api", "OxyCore", "OxyHost"]),
     .tests("ActivityTests", dependencies: ["ActivityKit", "Api", "Session"]),
     .tests("CatalogTests", dependencies: ["CatalogKit", "Api", "Session"]),
   ]

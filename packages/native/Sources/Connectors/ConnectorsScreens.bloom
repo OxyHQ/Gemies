@@ -15,6 +15,7 @@ let CONNECTORS_COLUMN = 640.0
 let CONNECTORS_URL = "https://gemies.ai/connectors"
 
 /// A page of the store for the search and category in the store: the first replaces the entries, a later one is added.
+@MainActor
 func loadStore(_ offset: Int) async {
   let store = ConnectorsStore.shared
   if PreviewState.shared.active {
@@ -43,6 +44,7 @@ func loadStore(_ offset: Int) async {
 }
 
 /// `GET /mcp/installed` into the store.
+@MainActor
 func loadConnected() async {
   let store = ConnectorsStore.shared
   if PreviewState.shared.active {

@@ -1,148 +1,72 @@
 import Api
+import OxyClient
+import OxyCore
+import OxyHost
 import Session
 
-// A session holder that answers what the test sets: the account the boot names, how a sign-in and a sign-out end.
-final class FakeSource: SessionSource {
-  var account: String? = none
-  var profileBody: JSONValue? = none
-  var outcome: SignInOutcome = .done
-  var ends: Bool = true
-  var boots: Int = 0
-  var refreshes: Int = 0
+// No server answers here: the registry is unreachable, so every boot has no verdict and ends signed out. What the
+// account itself decides (the registry, the restore, Commons, the refresh) is oxy's and tested there
+// (`packages/core/bloom-android/Tests/OxyHostTests`); these hold what Gemies' face over it names.
+let NOWHERE = "http://127.0.0.1:1"
 
-  init() {}
-
-  func boot() async -> String? {
-    boots += 1
-    return account
-  }
-
-  func signInWithOxy() async -> SignInOutcome {
-    if outcome == .done { account = "acct-1" }
-    return outcome
-  }
-
-  func profile() async -> SessionProfile? { readProfile(profileBody) }
-
-  func signOut() async -> Bool {
-    if ends { account = none }
-    return ends
-  }
-
-  func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? { none }
-
-  func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
-
-  func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
-
-  func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? { none }
-
-  func remove(_ path: String) async throws -> JSONValue? { none }
-
-  func authorization() async -> String? { account == none ? none : "Bearer token" }
-
-  func refresh() async -> Bool {
-    refreshes += 1
-    return account != none
-  }
+func offlineSession() -> Session {
+  Session(account: OxyAccount(clientId: "client-1", apiURL: NOWHERE, clock: { 1000.0 }))
 }
 
 func parsed(_ text: String) -> JSONValue? {
   do { return try JSON.parse(text) } catch { return none }
 }
 
-test("the cold boot is resolving until the device session answers, then signed in with the profile") {
-  let source = FakeSource()
-  source.account = "acct-1"
-  source.profileBody = parsed(
-    "{\"id\":\"acct-1\",\"username\":\"ana\",\"name\":{\"full\":\"Ana Pérez\"}}",
+test("the cold boot is resolving until the account answers, and a boot with no session ends signed out") {
+  let session = offlineSession()
+  #expect(await session.resolving == true)
+  #expect(await session.signedIn == false)
+  await session.start()
+  #expect(await session.isSignedOut == true)
+  #expect(await session.profile == none)
+  #expect(await session.accountId == none)
+}
+
+test("Gemies signs in on its own Oxy application") {
+  #expect(gemiesOxyClientId == "oxy_dk_f69446329297cf395ee13c39c78678c4602e2cd989b112de")
+  #expect(Session.shared.account.clientId == gemiesOxyClientId)
+}
+
+test("where Sign in with Oxy cannot work the person is told, and nobody is signed in by pretence") {
+  let session = offlineSession()
+  await session.start()
+  await session.signIn()
+  #expect(await session.commonsMissing == true)
+  #expect(await session.error == none)
+  #expect(await session.pending == false)
+  #expect(await session.isSignedOut == true)
+}
+
+test("a sign-in the account committed shows as signed in, and signing out ends it") {
+  let session = offlineSession()
+  await session.start()
+  let grant = SessionGrant(
+    raw: try! JSON.parse(
+      "{\"sessionId\":\"s9\",\"accessToken\":\"tok9\",\"user\":{\"id\":\"u9\"}}",
+    ),
   )
-  let session = Session(source: source)
-  #expect(session.resolving == true)
-  #expect(session.signedIn == false)
-  await session.start()
-  #expect(session.phase == SessionPhase.signedIn("acct-1"))
-  #expect(session.accountId == "acct-1")
-  #expect(session.profile?.displayName == "Ana Pérez")
-  #expect(session.profile?.username == "ana")
-}
-
-test("a device with no session boots signed out, and the boot never signs in by itself") {
-  let source = FakeSource()
-  let session = Session(source: source)
-  await session.start()
-  #expect(session.isSignedOut == true)
-  #expect(session.profile == none)
-  #expect(source.account == none)
-}
-
-test("the boot runs once") {
-  let source = FakeSource()
-  let session = Session(source: source)
-  await session.start()
-  await session.start()
-  #expect(source.boots == 1)
-}
-
-test("signing in with Oxy settles on the account the host now holds") {
-  let source = FakeSource()
-  source.profileBody = parsed("{\"id\":\"acct-1\",\"username\":\"ana\"}")
-  let session = Session(source: source)
-  await session.start()
-  await session.signIn()
-  #expect(session.phase == SessionPhase.signedIn("acct-1"))
-  #expect(session.pending == false)
-  #expect(session.error == none)
-}
-
-test("no Commons is not a failure: the person is told, and stays signed out") {
-  let source = FakeSource()
-  source.outcome = .commonsMissing
-  let session = Session(source: source)
-  await session.start()
-  await session.signIn()
-  #expect(session.commonsMissing == true)
-  #expect(session.error == none)
-  #expect(session.isSignedOut == true)
-}
-
-test("a failed sign-in leaves one error line and a way to try again") {
-  let source = FakeSource()
-  source.outcome = .failed
-  let session = Session(source: source)
-  await session.start()
-  await session.signIn()
-  #expect(session.error == "account.signInFailed")
-  source.outcome = .done
-  await session.signIn()
-  #expect(session.error == none)
-  #expect(session.signedIn == true)
-}
-
-test("signing out ends the session, and a sign-out that did not end keeps the account and says so") {
-  let source = FakeSource()
-  source.account = "acct-1"
-  source.profileBody = parsed("{\"id\":\"acct-1\"}")
-  let session = Session(source: source)
-  await session.start()
-  source.ends = false
+  try! await session.account.session.commit(grant, firstFactor: .emailCode)
+  await session.account.didSignIn()
+  #expect(await session.phase == SessionPhase.signedIn("u9"))
+  #expect(await session.accountId == "u9")
+  // An opaque bearer cannot ask the server: the sign-out ends it on this device.
   await session.signOut()
-  #expect(session.signedIn == true)
-  #expect(session.error == "account.signOutFailed")
-  source.ends = true
-  await session.signOut()
-  #expect(session.isSignedOut == true)
-  #expect(session.profile == none)
-  #expect(session.error == none)
+  #expect(await session.isSignedOut == true)
+  #expect(await session.error == none)
 }
 
-test("the bearer is the host's, and a 401 asks the host for a new one") {
-  let source = FakeSource()
-  source.account = "acct-1"
-  let session = Session(source: source)
-  #expect(await session.authorization() == "Bearer token")
-  #expect(await session.refresh() == true)
-  #expect(source.refreshes == 1)
+test("the account's phase and failures are named as the screens read them") {
+  #expect(sessionPhase(OxyAccountPhase.resolving) == SessionPhase.resolving)
+  #expect(sessionPhase(OxyAccountPhase.signedOut) == SessionPhase.signedOut)
+  #expect(sessionPhase(OxyAccountPhase.signedIn("a")) == SessionPhase.signedIn("a"))
+  #expect(sessionErrorKey(none) == none)
+  #expect(sessionErrorKey(signInFailure(SIGN_OUT_FAILED, 0)) == "account.signOutFailed")
+  #expect(sessionErrorKey(signInFailure("NETWORK_ERROR", 0)) == "account.signInFailed")
 }
 
 test("the previous account's state ends when the account changes, never on a first sign-in") {
@@ -154,22 +78,34 @@ test("the previous account's state ends when the account changes, never on a fir
 }
 
 test("the profile names the account, with the handle as its fallback and the colour it wears") {
-  let first = readProfile(
-    parsed(
-      "{\"id\":\"a\",\"username\":\" ana \",\"name\":{\"first\":\"Ana\",\"last\":\"Pérez\"},\"color\":\"blue\"}",
-    ),
+  let first = sessionProfile(
+    readUser(
+      parsed(
+        "{\"id\":\"a\",\"username\":\" ana \",\"name\":{\"first\":\"Ana\",\"last\":\"Pérez\"},\"color\":\"blue\"}",
+      ),
+    )!,
   )
-  #expect(first?.displayName == "Ana Pérez")
-  #expect(first?.username == "ana")
-  #expect(first?.color == "blue")
-  let plain = readProfile(
-    parsed(
-      "{\"id\":\"b\",\"username\":\"bo\",\"name\":\"\",\"themePreference\":{\"colorPreset\":\"gemies\"}}",
-    ),
+  #expect(first.displayName == "Ana Pérez")
+  #expect(first.username == "ana")
+  #expect(first.color == "blue")
+  let full = sessionProfile(readUser(parsed("{\"id\":\"c\",\"name\":{\"full\":\"Ana Pérez\"}}"))!)
+  #expect(full.displayName == "Ana Pérez")
+  let plain = sessionProfile(
+    readUser(
+      parsed(
+        "{\"id\":\"b\",\"username\":\"bo\",\"name\":\"\",\"themePreference\":{\"colorPreset\":\"gemies\"}}",
+      ),
+    )!,
   )
-  #expect(plain?.displayName == none)
-  #expect(plain?.color == "gemies")
-  #expect(readProfile(parsed("{\"username\":\"x\"}")) == none)
-  #expect(readProfile(parsed("{\"id\":\"\"}")) == none)
-  #expect(readProfile(none) == none)
+  #expect(plain.displayName == none)
+  #expect(plain.color == "gemies")
+}
+
+test("a write's answer is its payload, out of the { data } envelope, and none when empty") {
+  let wrapped = HTTPResponse(status: 200, headers: [:], text: "{\"data\":{\"id\":\"x\"}}")
+  #expect(try! writePayload(wrapped)?.object?["id"]?.string == "x")
+  let plain = HTTPResponse(status: 201, headers: [:], text: "{\"id\":\"y\"}")
+  #expect(try! writePayload(plain)?.object?["id"]?.string == "y")
+  let empty = HTTPResponse(status: 204, headers: [:], text: "")
+  #expect(try! writePayload(empty) == none)
 }

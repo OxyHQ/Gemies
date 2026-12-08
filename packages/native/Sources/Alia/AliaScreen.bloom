@@ -25,6 +25,7 @@ public struct AliaScreen: View {
 }
 
 /// The person's last conversation with Alia (the one that belongs to no gemie), into her thread.
+@MainActor
 func loadAlia() async {
   let session = Session.shared
   let store = ChatStore.alia

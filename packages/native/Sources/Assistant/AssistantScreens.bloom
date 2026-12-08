@@ -15,6 +15,7 @@ import SettingsSurfaces
 import Shell
 
 /// `GET /memory` into the store: the profile Alia answers by.
+@MainActor
 func loadMemory() async {
   let store = AssistantStore.shared
   if PreviewState.shared.active {
@@ -29,6 +30,7 @@ func loadMemory() async {
 }
 
 /// `GET /notifications/email-alerts` into the store.
+@MainActor
 func loadAlerts() async {
   let store = AssistantStore.shared
   if PreviewState.shared.active {
@@ -43,6 +45,7 @@ func loadAlerts() async {
 }
 
 /// `GET /devices` into the store: the phones the person connected.
+@MainActor
 func loadDevices() async {
   let store = AssistantStore.shared
   if PreviewState.shared.active {

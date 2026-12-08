@@ -230,7 +230,7 @@ hay: `Skeleton`, `Badge`, `Chip`, `EmptyState`, `ChatComposer`, `.haptics`, `HTT
 ### Cómo se probó el flujo sin cuenta (y lo que no es limpio)
 
 Una compilación de **fixtures** cambia tres fuentes (`Fixtures/fixtures.list`): la URL de la API (`ApiBase`: `http://10.0.2.2:8787`), el
-respaldo de la sesión (`SessionBackend`: una persona «FIXTURE» con bearer `FIXTURE`) y el compositor (`ChatSource`:
+la sesión (`Session.fixture.bloom` en lugar de `Session.bloom`: una persona «FIXTURE» con bearer `FIXTURE`) y el compositor (`ChatSource`:
 `draftAfterSend` pone un mensaje de prueba tras otro). Nada de eso está en el release (`check-fixtures-absent.sh`). Dos cosas no se
 pudieron hacer sin salirse del flujo oficial, y están como huecos:
 1. **Texto plano a `http://` no está permitido** por el manifiesto que genera Bloom y `App(...)` no tiene `usesCleartextTraffic` ni
@@ -383,11 +383,12 @@ Trabajo de `feat/g-session` sobre la paridad de sesión (`platform.session-resto
 `account-lifecycle`, `api-client-auth`, `app-identity`, `/c/:id`). Convertido del original: `app/_layout.tsx` (OxyProvider, `useAccountColor`),
 `src/shell/account-lifecycle.ts` (`resetAccountSession`, `useAccountLifecycle`) y `logout-section.tsx` (confirmar antes de salir).
 
-- **`Session` ya se prueba sin Android**: `SessionSource` (protocolo en `Session/SessionSource.bloom`) es lo que contesta a `Session`; `SessionBackend` lo
-  cumple en Android (`OxyNativeHost`) y en la web (`OxyWebHost`), y `Tests/SessionTests` le pone uno falso: arranque en frío con y sin cuenta,
-  que el arranque corre una vez y nunca inicia sesión solo, «Sign in with Oxy» (hecho, sin Commons, fallo), cierre de sesión que termina o no, el 401
-  que pide otro bearer, la regla del cambio de cuenta y la lectura de `GET /users/me` (`readProfile`, ahora fuera del archivo de Android). La rama «con
-  cuenta» queda probada en lógica, no vista en pantalla ni contra una cuenta real.
+- **`Session` es una capa fina sobre UNA `OxyAccount`** (paquete `OxyHost` de oxy, 2026-12-08; `docs/auth/bloom-client-sign-in.md` de oxy): la cuenta
+  arranca, entra con Oxy, sale, refresca el bearer y lee `GET /users/me` (`OxyNativeHost` en Android, `OxyWebHost` en la web); `Session` solo la nombra
+  como la leen las pantallas y pone encima la vista previa. Client id: el de la aplicación de Oxy Gemies (`gemiesOxyClientId`, el de `app.config.ts`).
+  Se borraron `SessionBackend.bloom`, `SessionBackend.native.bloom`, `SessionSource` y `OxySessionCalls`. `Tests/SessionTests` prueba la capa sobre una
+  cuenta sin servidor (arranque sin sesión, «Sign in with Oxy» sin Commons, una sesión comprometida y su cierre) y las lecturas puras (`sessionProfile`,
+  `sessionErrorKey`, `writePayload`, `accountChangeResets`). La rama «con cuenta» no se ha visto en pantalla ni contra una cuenta real.
 - **Color de la cuenta** (`useAccountColor`): `SessionProfile.color` (`color`, si no `themePreference.colorPreset`) se aplica con `Preferences.setAccent`
   cuando el perfil lo trae; Preferences rechaza lo que la app no ofrece.
 - **Cambio de cuenta** (`account-lifecycle`): `accountChangeResets(antes, ahora)` (nunca en el primer inicio de sesión) y `resetAccountSession()`
@@ -395,8 +396,9 @@ Trabajo de `feat/g-session` sobre la paridad de sesión (`platform.session-resto
   los gemies propios, Ajustes del asistente, conectores conectados, skills instaladas, plan y créditos, y Activity. Las pantallas recargan con
   `.task(id: accountId)` (antes algunas usaban `signedIn`, que no cambia al pasar de una cuenta a otra). No hay `switchTo` en `Session` todavía.
 - **Cerrar sesión pide confirmación** (`account.signOutConfirm`, el texto del original).
-- **Web**: ver más abajo; `SessionBackend.bloom` es `OxyWebHost` de oxy (rama `feat/g-web-session`, `docs/auth/bloom-web-host.md` de oxy). Sin pantalla de
-  entrada todavía: `OxyAccountUI` (PR #2489) no se puede importar junto a `OxyCore` (`B0807`) hasta que importe OxyCore.
+- **Web**: ver más abajo; la cuenta corre sobre `OxyWebHost` de oxy. «Sign in with Oxy» en la web sigue bloqueado en Bloom (sin ventana emergente,
+  `postMessage` ni aleatorio seguro; `localStorage` con prefijo: B1–B4 de oxy), así que la cuenta dice `commonsMissing` y nadie entra de mentira. Sin
+  pantalla de entrada por correo todavía: `OxyAccountUI` no se puede importar junto a `OxyCore` (B8 de oxy).
 - **No hecho**: idioma de la cuenta (`language` de OxyProvider: depende de la regla de `currentLanguage` de services), la clasificación del registro
   (`resolveApplicationSessionLane`), tratar un 401 que persiste tras el refresco como sesión perdida (no he visto cómo lo decide `OxyCredentials` al fallar el
   refresco), `platform.app-identity` (añadir `ai.gemies.app.nativedev` a `OXY_PACKAGES` o instalar con `ai.gemies.app` y `declaredPermissions`: contrato entre
@@ -408,7 +410,7 @@ Un origen web es su propio dispositivo (como `createWebSession`): sin cookies, s
 restauración silenciosa. La credencial del dispositivo (`deviceId`, `deviceSecret`, token tibio) vive en `localStorage` del origen (`SecureStore` de Bloom);
 el arranque en frío es `OxySession.boot` (token tibio, si no mint con el secreto, si no «nadie»); la persona entra **dentro de la app** con código por
 correo, enlace, contraseña y autenticador (ADR 0029 y 0030) por `OxyAuth`, que manda la prueba del dispositivo y entrega `.session(grant)` a
-`OxySession.commit`. Gemies solo aporta `SessionBackend.bloom` y las llamadas a la API (`OxySessionCalls`, el bearer y un reintento tras 401, iguales en
+`OxySession.commit`. Gemies solo aporta las llamadas a su API (`account.client(_:)`: el bearer y un reintento tras 401, iguales en
 Android y web). Puntos de contrato: ninguno cambia; usa `POST /auth/signin/*`, `/auth/signup`, `/session/device/token`, `/session/device/signout`,
 `GET /users/me` y CORS desde `webOrigins` de la aplicación de Oxy de Gemies (ya admite `https://beta.gemies.ai`).
 
@@ -1172,9 +1174,8 @@ Consecuencias, comprobadas:
 
 - `Sources/Session` (sin vistas: las pruebas que dependen de él compilan para el DOM): `Session` (`@Observable`), con los nombres de `AccountFlow`
   (`phase`: `.resolving`/`.signedOut`/`.signedIn(id)`, `profile`, `pending`, `commonsMissing`, `error`, `start()`, `signIn()`, `signOut()`).
-  Lo que contesta es `SessionBackend`: `SessionBackend.native.bloom` en Android (`OxyNativeHost`: arranque en frío con la credencial del Keystore o
-  la sesión del dispositivo, «Sign in with Oxy» probado por Commons, `GET /users/me`, cierre de sesión compartido) y `SessionBackend.bloom` (nadie con sesión) en la web y en las
-  pruebas, como `Settings` con su almacenamiento. `nativeExclude: ["SessionBackend.bloom"]` es necesario: ver el hueco 31.
+  Lo que contesta es una `OxyAccount` de oxy (`OxyNativeHost` en Android: arranque en frío con la credencial del Keystore o la sesión del
+  dispositivo, «Sign in with Oxy» probado por Commons, `GET /users/me`, cierre de sesión compartido; `OxyWebHost` en la web).
 - `Sources/Account`: `AccountSection`, la sección «Cuenta» de Ajustes: sin sesión, una fila «Sign in with Oxy» (con la razón si Commons falta); con sesión, el nombre (o `@usuario`)
   y «Cerrar sesión»; mientras arranca, una fila muda (nunca un spinner).
 - Alia, Gemies y Activity: estado «sesión cerrada» ya diseñado (ahora solo cuando el arranque ya decidió que no hay sesión), esqueleto mientras se resuelve, y el botón llama a

@@ -17,6 +17,7 @@ let ACTIVITY_PAGE = 30
 let ACTIVITY_COLUMN = 640.0
 
 /// One page of the chosen filter into the store: the first replaces the list, a later one is added after it.
+@MainActor
 func loadActivity(_ offset: Int) async {
   let store = ActivityStore.shared
   if PreviewState.shared.active {
@@ -35,6 +36,7 @@ func loadActivity(_ offset: Int) async {
 }
 
 /// The first read for whoever is signed in now (and nothing for nobody).
+@MainActor
 func startActivity() async {
   let store = ActivityStore.shared
   if Session.shared.signedIn {

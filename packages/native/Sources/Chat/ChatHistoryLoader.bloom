@@ -13,6 +13,7 @@ let HISTORY_PAGE = 20
 
 /// The first page and the filing into the store: the preview's example chats, the account's, or nothing with nobody signed in. A list that is
 /// already drawn stays while it is read again; a read that fails keeps it and only an empty list says it failed.
+@MainActor
 public func loadChatHistory() async {
   let store = ChatHistoryStore.shared
   if PreviewState.shared.active {
@@ -40,6 +41,7 @@ public func loadChatHistory() async {
 
 /// The page after the last one held, when there is one (the original reads it as the list is scrolled near its end, and while a search is typed so an
 /// older match is found rather than silently missing).
+@MainActor
 public func loadMoreChatHistory() async {
   let store = ChatHistoryStore.shared
   guard let cursor = store.nextCursor else { return }

@@ -15,6 +15,7 @@ let SKILL_ICON_LARGE = 72.0
 let SKILL_COLUMN = 640.0
 
 /// The first page of the public catalogue and, with a session, the person's shelf.
+@MainActor
 func loadSkills() async {
   let store = SkillsStore.shared
   if store.state != .ready {
