@@ -49,7 +49,7 @@
     // The SDK's Bloom views, in this repository.
     "GemiesSDK": { "path": "../sdk/bloom" },
     // BloomUI's SettingsDialog holds the settings: a dialog on the web, the stack's screens on Android.
-    "BloomUI": { "path": "../../../Bloom/packages/bloom-ui" },
+    "BloomUI": { "path": "../../../Bloom/ui" },
     // The Oxy account, from oxy's checkout beside this one (OxyHQ/Gemies and OxyHQ/oxy side by side): OxyCore,
     // OxyDeviceSession, OxyClient and OxyHost (`OxyAccount` over Android's and the web's hosts), all in oxy's core package.
     "OxyCore": { "path": "../../../oxy/packages/core" },
