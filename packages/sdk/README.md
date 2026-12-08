@@ -279,6 +279,21 @@ import { AliaAskButton, GemieAskProvider } from '@gemies/sdk/ask';
 The button opens the sheet from its on-screen position. Pass a translated `label` to localize it.
 For a static mark in a menu or toolbar, use `AliaLightMark` from `@gemies/sdk/avatar`.
 
+A Bloom app depends on the SDK's Bloom package by path (`"GemiesSDK": { "path": "…/Gemies/packages/sdk/bloom" }`),
+configures Alia once and places the launcher where it wants:
+
+```swift
+import AskAlia
+
+AskAlia.shared.configure(AskAliaHost(signedIn:, account:, signIn:, access:, locale:, context:))
+AskAliaButton(label: "Ask Alia")
+AskAliaButton(label: "Ask Alia about @ada", prompt: "Tell me about @ada", compact: true)
+```
+
+`access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The
+launcher's reading line and voice light on Android and iOS are the native module `AliaLauncherPaint`
+(`bloom/modules/AliaLauncherPaint`).
+
 Hosts that display an activity indicator can subscribe to `useGemieActivity()`. It combines local
 and remote activity.
 
