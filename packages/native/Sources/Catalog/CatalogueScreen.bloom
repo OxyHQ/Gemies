@@ -56,13 +56,7 @@ struct CatalogRow: View {
         Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(1)
       },
     )
-    .trailing(
-      Button(text.chatRow)
-        .style(.subtle)
-        .tint(.neutral)
-        .stopPropagation()
-        .onPress { onChat(agent.id) },
-    )
+    .trailing(Button(text.chatRow).style(.subtle).tint(.neutral).onPress { onChat(agent.id) })
     .onPress { onOpen(agent.id) }
   }
 }
@@ -90,13 +84,7 @@ struct CatalogueBlock: View {
       .padding(.horizontal, .md)
       .padding(.top, .lg)
       .padding(.bottom, .xs)
-      Grid {
-        for agent in section.agents {
-          CatalogRow(agent: agent, text: text, onOpen: onOpen, onChat: onChat)
-        }
-      }
-      .columns(2)
-      .minCellWidth("320")
+      CatalogueRows(agents: section.agents, text: text, onOpen: onOpen, onChat: onChat)
     }
   }
 }
