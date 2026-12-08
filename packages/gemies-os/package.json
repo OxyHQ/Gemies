@@ -16,17 +16,17 @@
   "dependencies": {
     "@gemies/os-protocol": "workspace:*",
     "express": "^4.22.2",
-    "pino": "^10.3.1",
-    "playwright-core": "1.64.0",
+    "pino": "^10.4.0",
+    "playwright-core": "1.65.2",
     "postgres": "3.4.9",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@oxy.so/core": "7.77.0",
     "@types/express": "^5.0.6",
     "@types/node": "^25.9.5",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }
