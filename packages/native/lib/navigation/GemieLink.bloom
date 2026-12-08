@@ -26,6 +26,3 @@ public func gemieDetailRoute(_ id: String) -> Route {
   if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieDetail(handle: handle) }
   return Route.agents(id: id)
 }
-
-/// The catalogue of gemies.
-public func catalogueRoute() -> Route { Route.agents(id: none) }

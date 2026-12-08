@@ -1,9 +1,23 @@
 import Activity
 import Navigation
+import Routes
+import SettingsDialog
 
-/// The Activity tab (`/notifications`): the person's notifications, each opening where it points.
+/// The Activity tab (`/notifications`): the person's notifications, each opening where it points: a settings page, a gemie's
+/// page or a conversation.
 struct NotificationsScreen: View {
   var body: some View {
-    ActivityScreen(onNavigate: { target in openNotificationTarget(target) })
+    ActivityScreen(
+      onNavigate: {
+        target in
+        if target.kind == "settings" {
+          gemiesSettings.open(target.id)
+        } else if target.kind == "agent" {
+          push(gemieDetailRoute(target.id))
+        } else {
+          push(Route.conversation(id: target.id))
+        }
+      },
+    )
   }
 }

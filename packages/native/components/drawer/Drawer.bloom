@@ -437,7 +437,7 @@ public struct DrawerPanel: View {
       DrawerActions(
         text: text,
         onSearch: { menu.toggleSearch() },
-        onCatalogue: { go(catalogueRoute()) },
+        onCatalogue: { go(Route.agents(id: none)) },
         onNewChat: { newChat() },
         onNewGemie: { newGemie() },
         onWeb: { web(GEMIES_WEB) },
