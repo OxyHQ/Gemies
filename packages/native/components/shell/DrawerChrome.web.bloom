@@ -1,13 +1,12 @@
-// The web's menu chrome (the file Bloom compiles for the DOM in place of `DrawerChrome.bloom`), as the web app draws it at 1280:
-// a 26 px mark and, once the sidebar is docked (`Viewport.shared.regular`: 768 and wider, the width Bloom docks the shell at), the "collapse
-// sidebar" glyph where the narrow drawer has the close button;
-// "Get the app" as one more icon button in the row of links; and the same foot as the native app's: the lime "New" with search and the account.
+// The web's menu chrome (the file Bloom compiles for the DOM in place of `DrawerChrome.bloom`): a 26 px mark in the kit's 40 square and, once the sidebar is
+// docked (`Viewport.shared.regular`: 768 and wider, the width Bloom docks the shell at), the "collapse sidebar" glyph where the narrow drawer has the close
+// button; and "Get the app", which only the web's menu has.
 
-import AppNavigation
 import Settings
 import ShellKit
 
 let DRAWER_MARK = 26.0
+let DRAWER_LOGO_BOX = 40.0
 
 /// Docked, the button at the end is the one that folds the sidebar (the glyph of the web app's sidebar); in a narrow window, the one that closes it.
 public struct DrawerCloseButton: View {
@@ -42,7 +41,11 @@ public struct DrawerHomeContent: View {
 
   public var body: some View {
     HStack(alignment: .center, spacing: .sm) {
-      Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+      // The mark centred in the row's 40 square (the kit's `SidebarLogoView`), so the name starts where the rows' labels do.
+      ZStack {
+        Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+      }
+      .frame(width: DRAWER_LOGO_BOX, height: DRAWER_LOGO_BOX)
       Text(text.title).font(.headline).weight(.semibold).grow()
     }
     .frame(minHeight: "44")
@@ -66,53 +69,5 @@ public struct DrawerHeader: View {
   }
 }
 
-public struct DrawerGetApp: View {
-  public let text: ShellText
-  public let onPress: () -> Void
-
-  public var body: some View {
-    Button(Icon(.smartphone))
-    .style(.glass)
-    .tint(.neutral)
-    .shape(.circle)
-    .size(.md)
-    .label(text.getApp)
-    .onPress { onPress() }
-  }
-}
-
-public struct DrawerFooter: View {
-  public let text: ShellText
-  public let accountLabel: String
-  public let onNew: () -> Void
-  public let onSearch: () -> Void
-  public let onAccount: () -> Void
-
-  public var body: some View {
-    SidebarBottomToolbarControls(
-      createAction: Button(
-        HStack(alignment: .center, spacing: .sm) {
-          Icon(.edit)
-          Text(text.newItem).weight(.medium)
-        },
-      )
-        .style(.solid)
-        .tint(.vivid)
-        .shape(.pill)
-        .label(text.newChat)
-        .onPress { onNew() },
-      searchAction: Button(Icon(.search))
-        .style(.glass)
-        .tint(.neutral)
-        .shape(.circle)
-        .label(text.search)
-        .onPress { onSearch() },
-      account: Button(Icon(.loginBox))
-        .style(.glass)
-        .tint(.neutral)
-        .shape(.circle)
-        .label(accountLabel)
-        .onPress { onAccount() },
-    )
-  }
-}
+/// Whether the menu has "Get the app" (the original's `Platform.OS === 'web'`): the web's alone.
+public let DRAWER_GET_APP = true

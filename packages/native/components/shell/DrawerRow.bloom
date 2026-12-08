@@ -1,0 +1,43 @@
+// A row of the menu (Connectors and the foot's secondary rows), drawn by BloomUI's sidebar row: its own file so that only it imports BloomUI's `Sidebar`
+// (whose names would meet the app's own `SidebarState` in the drawer's module).
+
+import Sidebar
+
+/// The glyph of a menu row, by what the row is (the original's `Ri*Line` of sidebar.tsx), at the size the row draws it.
+public struct DrawerGlyph: View {
+  public let kind: String
+  public var size: IconSize = "22"
+
+  public var body: some View {
+    if kind == "connectors" {
+      Icon(.plug).size(size)
+    } else if kind == "getApp" {
+      Icon(.smartphone).size(size)
+    } else if kind == "support" {
+      Icon(.customerService).size(size)
+    } else if kind == "privacy" {
+      Icon(.shield).size(size)
+    } else if kind == "terms" {
+      Icon(.fileText).size(size)
+    } else {
+      Icon(.settings4).size(size)
+    }
+  }
+}
+
+/// A row of the menu: BloomUI's `SidebarItem` (the kit's, `md`: a 22 glyph, 8, a `headline-medium` label, 9 of inset, 40 high, muted), as the original's sidebar
+/// draws Connectors and its secondary rows.
+public struct DrawerRow: View {
+  public let kind: String
+  public let label: String
+  public let action: () -> Void
+
+  public var body: some View {
+    SidebarItem(
+      item: SidebarNavItem(id: kind, label: label, icon: { _, size in DrawerGlyph(kind: kind, size: size) }),
+      selected: false,
+      collapsed: false,
+      onPress: { action() },
+    )
+  }
+}

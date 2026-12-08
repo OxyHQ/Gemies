@@ -1,13 +1,11 @@
-// The menu: the web's sidebar, as the sidebar of Bloom's reveal drawer (`AiChatShell`, around the whole `NavigationStack`: the
-// page, with its tab bar and toolbar, is the card that slides over it). The same elements in the same order: the Gemies mark
-// and name; the person's gemies, Alia first, when there is a session; the catalogue and Connectors; and at the foot Support,
-// the Privacy Policy, the Terms of Service and Settings, then the app's own bottom toolbar (`SidebarBottomToolbarControls` of
-// AppNavigation: create at the start, search and the account in one group at the end). Between the gemies and Connectors, the
-// person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first). The web's projects, folders and spaces are not drawn: the
-// native app has no list of them yet. "Get the app" is the web's alone.
+// The menu: the original's sidebar (sidebar.tsx, Bloom's `ConversationSidebar`), as the sidebar of Bloom's reveal drawer (`AiChatShell`, around the whole
+// `NavigationStack`: the page, with its tab bar and toolbar, is the card that slides over it). The same elements in the same order: the Gemies mark and name
+// with the close button; search, the catalogue and the lime "+"; the person's gemies, Alia first, when there is a session; the person's chats (`ChatHistoryStore`:
+// the ones filed nowhere, pinned first); Connectors; and at the foot the secondary rows (without a session Get the app on the web, Support, the Privacy Policy and
+// the Terms of Service; Settings always) over the account. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
 
 import Api
-import AppNavigation
+
 import Catalog
 import CatalogKit
 import ChatKit
@@ -23,59 +21,19 @@ import Shell
 import ShellKit
 
 let GEMIES_WEB = "https://gemies.ai"
-let DRAWER_PAD = 12.0
+/// The menu's insets, the original's: the sidebar's own 7 (the kit's `Sidebar`, docked from 768 beside the page) inside the 12 the shell keeps above
+/// it, and in a narrow window the reveal drawer's 6 at its start (AppShellEngine.tsx: a 272 rail, the 260 sidebar in it), so its rows are 246 wide in both.
+let DRAWER_PAD = 19.0
+let DRAWER_INSET = 13.0
+let DRAWER_INSET_DOCKED = 7.0
+/// The account row's height (Oxy's `ProfileButton`, expanded).
+let DRAWER_ACCOUNT_HEIGHT = 56.0
 /// The room the list keeps under its last row for the foot that floats over it (the rows pass behind it, so at rest none is covered); the top toolbar's own inset keeps the first one clear.
 let DRAWER_FOOT_ROOM = 100.0
 let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
-
-/// The glyph of a menu row, by what the row is.
-struct DrawerGlyph: View {
-  let kind: String
-
-  var body: some View {
-    if kind == "connectors" {
-      Icon(.link).foregroundStyle(.muted)
-    } else if kind == "support" {
-      Icon(.customerService).foregroundStyle(.muted)
-    } else if kind == "privacy" {
-      Icon(.shield).foregroundStyle(.muted)
-    } else if kind == "terms" {
-      Icon(.fileText).foregroundStyle(.muted)
-    } else if kind == "settings" {
-      Icon(.settings).foregroundStyle(.muted)
-    } else if kind == "signIn" {
-      Icon(.loginBox).foregroundStyle(.primaryText)
-    } else {
-      Icon(.group).foregroundStyle(.muted)
-    }
-  }
-}
-
-struct DrawerRow: View {
-  let kind: String
-  let label: String
-  var strong: Bool = false
-  let action: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      DrawerGlyph(kind: kind)
-      Text(label)
-      .font(.md)
-      .weight(strong ? .semibold : .medium)
-      .foregroundStyle(strong ? .primaryText : .foreground)
-      .grow()
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-    .role(.button)
-    .onPress { action() }
-  }
-}
 
 /// A gemie's portrait in the sidebar: its own, or Alia's mark (blue_beret, drawn with its own colours) when there is no agent.
 struct DrawerAvatar: View {
@@ -401,7 +359,7 @@ public struct DrawerPanel: View {
 
   /// The title and its three buttons: the toolbar over the list, drawn with no capsule (`presentation(.content)`); the rows pass behind it and fade into it.
   func topBlock(_ text: ShellText) -> some View {
-    VStack(alignment: .leading, spacing: .sm) {
+    VStack(alignment: .leading, spacing: .md) {
       if sidebar.selecting {
         DrawerSelectionBar(
           title: selectionTitle(chosenLabels(), text.selectedCount),
@@ -413,10 +371,12 @@ public struct DrawerPanel: View {
           onPin: { sidebar.setPinned(sidebar.chosen, plan().pin, from: pinnedIds()) },
           onClose: { menu.hide() },
         )
-        .padding(.horizontal, .md)
+        .padding(.horizontal, DRAWER_INSET)
+        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
       } else {
         DrawerHeader(text: text, onClose: { menu.hide() }, home: Route.alia, onHome: { goHome() })
-        .padding(.horizontal, .md)
+        .padding(.horizontal, DRAWER_INSET)
+        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
       }
       if menu.searching {
         Search(
@@ -429,7 +389,8 @@ public struct DrawerPanel: View {
           ),
         )
         .placeholder(text.searchPlaceholder)
-        .padding(.horizontal, .md)
+        .padding(.horizontal, DRAWER_INSET)
+        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
       }
       // The three buttons under the title, as Bloom's `ConversationSidebar` draws them in the React Native app: search, the catalogue and the
       // lime "+" with its create menu. (`ConversationSidebar` is not a node of the Kotlin backend, so they are composed here:
@@ -442,34 +403,35 @@ public struct DrawerPanel: View {
         onNewGemie: { newGemie() },
         onWeb: { web(GEMIES_WEB) },
       )
-      .padding(.horizontal, .md)
+      .padding(.horizontal, DRAWER_INSET)
+      .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
     }
     .padding(.top, DRAWER_PAD)
+    .padding(.bottom, .md)
     .frame(width: .full)
   }
 
-  /// The links, and the lime New with the search and the account: the toolbar under the list, over which the rows fade out.
+  /// The foot, as the original's sidebar has it (sidebar.tsx): without a session its links as rows (Get the app on the web, Support, the Privacy Policy, the Terms
+  /// of Service) and Settings, with one only Settings; then the account (Oxy's `ProfileButton`: "Sign In", or the person). The rows pass behind it and fade out.
   func footBlock(_ text: ShellText) -> some View {
-    VStack(alignment: .leading, spacing: .sm) {
-      // Support, the legal pages and Settings, as four icon buttons in one row over the foot (and, on the web alone, "Get the app").
-      DrawerLinks(
-        text: text,
-        onGetApp: { web("\(GEMIES_WEB)/download") },
-        onSupport: { web(SUPPORT_URL) },
-        onPrivacy: { web(PRIVACY_URL) },
-        onTerms: { web(TERMS_URL) },
-        onSettings: { settings() },
+    VStack(alignment: .leading, spacing: .md) {
+      VStack(alignment: .leading, spacing: .xs) {
+        if !session.signedIn {
+          if DRAWER_GET_APP { DrawerRow(kind: "getApp", label: text.getApp, action: { web("\(GEMIES_WEB)/download") }) }
+          DrawerRow(kind: "support", label: text.support, action: { web(SUPPORT_URL) })
+          DrawerRow(kind: "privacy", label: text.privacy, action: { web(PRIVACY_URL) })
+          DrawerRow(kind: "terms", label: text.terms, action: { web(TERMS_URL) })
+        }
+        DrawerRow(kind: "settings", label: text.settings, action: { settings() })
+      }
+      DrawerAccountRow(
+        label: session.signedIn ? accountName() : text.signIn,
+        signedIn: session.signedIn,
+        action: { accountPress() },
       )
-      .padding(.horizontal, .md)
-      DrawerFooter(
-        text: text,
-        accountLabel: session.signedIn ? accountName() : text.signIn,
-        onNew: { newChat() },
-        onSearch: { menu.toggleSearch() },
-        onAccount: { accountPress() },
-      )
-      .padding(.horizontal, .md)
     }
+    .padding(.horizontal, DRAWER_INSET)
+    .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
     .padding(.bottom, insets.bottom + DRAWER_PAD)
     .frame(width: .full)
   }
@@ -600,6 +562,8 @@ public struct DrawerPanel: View {
             Text(text.noResults).font(.body2).foregroundStyle(.muted).padding(.all, .lg)
           }
           DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
+          .padding(.horizontal, DRAWER_INSET)
+          .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
         }
         ZStack {}.frame(width: .full, height: DRAWER_FOOT_ROOM + insets.bottom)
       }
@@ -612,59 +576,27 @@ public struct DrawerPanel: View {
   }
 }
 
-/// One of the foot's links: a round glass button, named for whoever cannot see it.
-struct DrawerLink: View {
-  let kind: String
+/// The account at the foot (Oxy's `ProfileButton`, expanded): signed out the sign-in glyph and "Sign In", signed in the person's name; 56 high, 8 in, 12 between.
+struct DrawerAccountRow: View {
   let label: String
-  let onPress: () -> Void
+  let signedIn: Bool
+  let action: () -> Void
 
   var body: some View {
-    Button(DrawerLinkGlyph(kind: kind))
-    .style(.glass)
-    .tint(.neutral)
-    .shape(.circle)
-    .size(.md)
+    HStack(alignment: .center, spacing: .md) {
+      Icon(signedIn ? .user : .loginBox).size(.md)
+      Text(label).font(.body).weight(.semibold).lines(1).grow()
+    }
+    .padding(.horizontal, .sm)
+    .frame(width: .full, minHeight: DRAWER_ACCOUNT_HEIGHT)
+    .corner(.full)
+    .when(.hovered) { v in v.background(.popover) }
+    .role(.button)
     .label(label)
-    .onPress { onPress() }
+    .onPress { action() }
   }
 }
 
-/// The glyph of a footer link, by its kind.
-struct DrawerLinkGlyph: View {
-  let kind: String
-
-  var body: some View {
-    if kind == "support" {
-      Icon(.customerService)
-    } else if kind == "privacy" {
-      Icon(.shield)
-    } else if kind == "terms" {
-      Icon(.fileText)
-    } else {
-      Icon(.settings)
-    }
-  }
-}
-
-/// The row of links over the foot's buttons: Support, the Privacy Policy, the Terms of Service and Settings (and "Get the app" on the web).
-struct DrawerLinks: View {
-  let text: ShellText
-  let onGetApp: () -> Void
-  let onSupport: () -> Void
-  let onPrivacy: () -> Void
-  let onTerms: () -> Void
-  let onSettings: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      DrawerLink(kind: "support", label: text.support, onPress: onSupport)
-      DrawerLink(kind: "privacy", label: text.privacy, onPress: onPrivacy)
-      DrawerLink(kind: "terms", label: text.terms, onPress: onTerms)
-      DrawerLink(kind: "settings", label: text.settings, onPress: onSettings)
-      DrawerGetApp(text: text, onPress: onGetApp)
-    }
-  }
-}
 
 /// Search, the catalogue and the lime "+" that opens the create menu: the sidebar's three buttons of the same height.
 struct DrawerActions: View {

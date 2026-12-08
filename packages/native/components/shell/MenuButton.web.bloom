@@ -14,22 +14,17 @@ public struct MenuButton: View {
     if viewport.regular {
       if menu.collapsed {
         // Docked and folded: the toolbar's button unfolds the sidebar.
-        Button(Icon(.menuLine))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(shellText(prefs.locale).openMenu)
-        .onPress { menu.expand() }
+        ButtonGroup {
+          Button(Icon(.menuLine)).label(shellText(prefs.locale).openMenu).onPress { menu.expand() }
+        }
       } else {
         ZStack {}
       }
     } else {
-      Button(Icon(.menuLine))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(shellText(prefs.locale).openMenu)
-      .onPress { menu.show() }
+      // The shell's nav button (`ShellNavButton` of AiChatShell.tsx): an icon button in its own `Button.Group`.
+      ButtonGroup {
+        Button(Icon(.menuLine)).label(shellText(prefs.locale).openMenu).onPress { menu.show() }
+      }
     }
   }
 }
