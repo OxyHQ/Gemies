@@ -51,8 +51,7 @@
     // BloomUI's SettingsDialog holds the settings: a dialog on the web, the stack's screens on Android.
     "BloomUI": { "path": "../../../Bloom/packages/bloom-ui" },
     // The Oxy account, from oxy's checkout beside this one (OxyHQ/Gemies and OxyHQ/oxy side by side): OxyCore,
-    // OxyDeviceSession and OxyClient, and OxyHost's `OxyAccount` over Android's and the web's hosts.
-    "OxyCore": { "path": "../../../oxy/packages/core/bloom" },
-    "OxyHost": { "path": "../../../oxy/packages/core/bloom-host" },
+    // OxyDeviceSession, OxyClient and OxyHost (`OxyAccount` over Android's and the web's hosts), all in oxy's core package.
+    "OxyCore": { "path": "../../../oxy/packages/core" },
   },
 }
