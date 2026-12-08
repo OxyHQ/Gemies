@@ -6,7 +6,7 @@ order: 0
 
 # Alia
 
-Alia is Oxy's assistant. One runtime serves the Expo app (web, iOS, Android), the
+Alia is Oxy's assistant. One runtime serves the Gemies app (Bloom: web and Android), the
 Oxy apps and third parties through the SDK. Alia acts for the person in their Oxy apps, runs
 tasks in the background, writes first when something needs them, and lets people
 create **agents** — personas with their own Oxy account, memory and computer.
@@ -70,8 +70,8 @@ the vocabulary behind it.
 
 ```
                             +-------------------+
-                            |   Expo App (Web,  |
-     User  ────────────────>|   iOS, Android)   |
+                            |  Bloom app (Web,  |
+     User  ────────────────>|   Android)        |
                             +---------+---------+
                                       |
                             POST /alia/chat (SSE)
@@ -108,7 +108,8 @@ PostgreSQL is Alia's only product store: conversations, messages, agents, organi
 
 | App | Stack | Purpose |
 | --- | --- | --- |
-| `packages/app` | Expo + React Native | Main app (web + iOS + Android) |
+| `packages/native` | Bloom (`.bloom`) | The Gemies app: web (DOM) and Android (Compose), no JavaScript runtime ([native-migration](./native-migration.md)) |
+| `packages/app/bloom` | Bloom (`.bloom`) | `GemiesApp`, the app's own Bloom package that `packages/native` depends on |
 | `packages/api` | Express + TypeScript | Core API runtime |
 | `packages/integrations` | Express + TypeScript | Telegram / WhatsApp / Discord / browser bridges, and the MCP client |
 | `packages/sdk` | React | Published as `@gemies/sdk` — the CLIENT SDK (components, hooks, voice) |
@@ -138,7 +139,7 @@ Or run individual workspaces:
 
 ```sh
 bun run dev:api          # Express API only
-bun run dev:app          # Expo app (web + tunnel)
+cd packages/native && bloom dev web   # the Bloom app on the web
 ```
 
 Hit the unified chat endpoint:
@@ -193,9 +194,7 @@ One canonical page per topic; other pages link to it rather than repeat it.
 ### Building the app and the repo
 
 - [Developer onboarding](./onboarding.md)
-- [App architecture: the feature tree and its import rules](./app-architecture.mdx)
-- [Bloom adoption](./bloom-adoption.mdx) and the [UI layer retirement](./ui-layer-retirement.mdx)
-- Baselines: [visual](./visual-baseline.mdx), [runtime](./runtime-baseline.mdx), [bundle](./bundle-baseline.mdx), [native validation](./native-validation.mdx)
+- [The Bloom app (`packages/native`)](./native-migration.md), the only frontend on the `bloom` branch, and its [parity with the Expo app](./native-parity.md)
 - [Dependency updates](./dependencies.md)
 
 ### Operations

@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@gemies/sdk"><img alt="@gemies/sdk" src="https://img.shields.io/npm/v/@gemies/sdk?style=flat-square&label=%40gemies%2Fsdk&labelColor=0b1f05&color=1dfc00"></a>
   <img alt="Bun" src="https://img.shields.io/badge/bun-1.4.3-0b1f05?style=flat-square&logo=bun&logoColor=white">
-  <img alt="Expo" src="https://img.shields.io/badge/Expo-58-0b1f05?style=flat-square&logo=expo&logoColor=white">
+  <img alt="Bloom" src="https://img.shields.io/badge/app-Bloom-0b1f05?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-0b1f05?style=flat-square&logo=typescript&logoColor=white">
 </p>
 
@@ -151,7 +151,8 @@ flowchart LR
 | [`packages/integrations`](packages/integrations/) | `@alia/integrations` | Messaging channels and MCP connectors |
 | [`packages/gemies-os`](packages/gemies-os/) | `@gemies/os` | GemiesOS: the gemies' computers and their browser |
 | [`packages/gemies-os-protocol`](packages/gemies-os-protocol/) | `@gemies/os-protocol` | GemiesOS's wire contract, shared with the API |
-| [`packages/app`](packages/app/) | `@alia/app` | The Gemies app: Expo for web, iOS and Android |
+| [`packages/native`](packages/native/) | — | The Gemies app: pure Bloom for the web and Android, no JavaScript runtime |
+| [`packages/app/bloom`](packages/app/bloom/) | — | `GemiesApp`, the app's own Bloom package (`packages/native` depends on it) |
 | [`packages/sdk`](packages/sdk/) | `@gemies/sdk` | Gemies in any React Native or Expo app |
 | [`packages/server`](packages/server/) | `@gemies/server` | The server-side client |
 
@@ -165,24 +166,19 @@ boot without one). Redis is optional.
 
 ```bash
 bun install
-cp packages/app/.env.example packages/app/.env
 
 bun run dev:api      # the API on :4150
-bun run dev:app      # the app; or: bun run web / ios / android
+cd packages/native && bloom dev web   # the app on the web; `bloom build android` for Android
 ```
 
 | | |
 |---|---|
 | Lint and format | `bun run lint`, `bun run lint:fix` (Biome) |
 | Tests | `bun run --filter <package> test` (vitest; never bare `bun test`) |
-| Build | `bun run build`, or `build:api`, `build:app`, `build:integrations` |
+| Build | `bun run build`, or `build:api`, `build:integrations` |
+| The app | `bloom check`, `bloom test`, `bloom build web --renderer dom` in `packages/native` |
 
-> [!WARNING]
-> **An Expo SDK bump touches three files:** `packages/app/package.json`, the root
-> `overrides` block (which beats the app's own versions) and `bun.lock`. That is why
-> `bunx expo install --fix` loops.
-
-Pushing to `main` deploys the backend and the web app once CI is green; see
+Pushing to `main` deploys the backend once CI is green; see
 [deployment](docs/deployment.md).
 
 ## Documentation

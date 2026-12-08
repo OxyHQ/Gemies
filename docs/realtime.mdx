@@ -167,8 +167,8 @@ A group's members keep speaking after their request closes; their frames (`alia.
 
 ## What still reads on a timer, and why
 
-`packages/app/__tests__/no-background-polling.test.ts` forbids every other API poll. The exceptions
-have no event source:
+In the Expo app (on `main`), `packages/app/__tests__/no-background-polling.test.ts` forbids every
+other API poll; the Bloom app on `bloom` has no such gate yet. The exceptions have no event source:
 
 - `use-agent-computer.ts`: the live screenshot of an agent's computer while its panel is open.
 - `use-billing.ts`: the plan after a checkout redirect, until the payment provider confirms it.

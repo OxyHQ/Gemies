@@ -364,8 +364,8 @@ What the app keeps is what only it has: the sidebar (which reads the runtime's l
 panel and the column layout that mounts them, its routes, and its callbacks. They reach the screen
 through data and places, never through a second implementation: `conversationId`, `threadHandle`,
 `model`/`onModelChange`/`deviceModels`, `addMenu`, `chrome`, `voice`, `renderUsageLimit`, and the
-host members `showThought`, `openAutomation`, `faviconUrl`. `packages/app/src/features/chat` is the
-inventory of that (see `docs/app-architecture.mdx`), and
+host members `showThought`, `openAutomation`, `faviconUrl`. `packages/app/src/features/chat` was the
+inventory of that in the Expo app (on `main`; the `bloom` branch has deleted it), and
 `packages/sdk/tests/components/thread/one-thread.test.tsx` holds that the sheet and the app
 draw the same rows and that nothing else imports Bloom's thread.
 

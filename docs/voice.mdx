@@ -342,7 +342,7 @@ and the `alia-kaana` capacity (5 000 requests a UTC day for all of Alia's infere
 `no_route_available` until Kaana's transcription lines were sold), and Alia's own
 verification run that day transcribed a spoken clip on
 `x-ai/grok-voice-transcribe-2.0@observed-2026-10-16`. What is still open is the device gate
-in [Native validation](./native-validation.mdx#9-voice-through-kaana-to-validate).
+in the Expo app's native validation (`docs/native-validation.mdx` §9 on `main`).
 
 ### Streaming dictation (ADR 0024)
 
@@ -520,4 +520,4 @@ Outside Alia, before calls and dictation can be switched on in production
   Audio playback (fallback: an `RTCPeerConnection` loopback), Android echo
   cancellation with `react-native-audio-api` (fallback: a small Expo module of Alia's
   own over `AudioRecord(VOICE_COMMUNICATION)`), iOS on a Mac, dictation latency end to
-  end — recorded in [Native validation](./native-validation.mdx#9-voice-through-kaana-to-validate).
+  end — recorded in the Expo app's native validation (`docs/native-validation.mdx` §9 on `main`).

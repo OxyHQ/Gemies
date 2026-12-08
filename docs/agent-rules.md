@@ -57,9 +57,9 @@ comprobable; aquí está el texto completo. Antes de tocar un área lee su doc
   escribe a Alia como sin `agentId` (`publicAgentId`).
 - **La conversación es del SDK (ADR 0018).** El hilo, sus tarjetas, el panel de pensamiento, el
   compositor con su selector de nivel y la llamada de voz los dibuja `GemieChatContent`
-  (`packages/sdk`), el mismo que monta el bottom sheet. La app solo pone lo suyo (sidebar,
-  right panel, layout, rutas, callbacks de host) por props y slots; no copies un componente de
-  conversación a `packages/app`. `one-thread.test.tsx` lo comprueba.
+  (`packages/sdk`), el mismo que monta el bottom sheet. La app Bloom dibuja la conversación con
+  los módulos Bloom del SDK (`packages/sdk/bloom`); no copies un componente de conversación a la
+  app. `one-thread.test.tsx` lo comprueba en el SDK.
 - **Memoria por actor.** Un turno de agente nunca recibe la memoria de Alia ni
   sus herramientas (`saveUserMemory`…); el agente usa `agent_memories`.
 - **Un fallo de inferencia es un error tipado** (`failTurn`), antes o después de

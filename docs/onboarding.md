@@ -13,8 +13,8 @@ model providers directly.
 
 ```
                            +-------------------+
-                           |   Expo App (Web,  |
-    User  ───────────────> |   iOS, Android)   |
+                           |  Bloom app (Web,  |
+    User  ───────────────> |   Android)        |
                            +--------+----------+
                                     |
                           POST /v1/chat/completions (SSE)
@@ -98,20 +98,18 @@ No level asks for approval (ADR 0020 §3): an agent's configuration is its permi
 | `domain/` | Closed value sets the drizzle CHECK constraints render from | Adding an enum value |
 | `internal/providers/` | Dormant compatibility catalogue and historical migration code; it is not the hosted inference runtime and must not regain provider credentials | Product catalogue compatibility during the retirement window |
 
-### App (`packages/app/`)
+### App (`packages/native/`)
+
+The app is pure Bloom (`.bloom`), for the web and Android, with no JavaScript runtime
+([native-migration](./native-migration.md)). The Expo app it replaces lives on `main`.
 
 | Path | What it does | When you touch it |
 |------|-------------|-------------------|
-| `app/_layout.tsx` | Root layout: OxyProvider, fonts, theme, auth setup | App-wide providers |
-| `app/(app)/_layout.tsx` | Main drawer layout: sidebar, screens, store hydration; the shell's header on every screen outside `(own-header)` | Adding a new screen |
-| `app/(app)/(own-header)/` | The screens that draw their own frame and header (chats, the agent editor's screen); the group is not in the URL | Adding a chat-like screen |
-| `app/(app)/(own-header)/c/[id]/index` | Chat conversation screen | Chat UI changes |
-| `packages/sdk/src/components/GemieChatContent.tsx`, `thread/GemieThread.tsx` | The conversation screen (thread, composer, voice) the sheet and the app share | Chat UX changes |
-| `src/features/chat/ui/conversation-screen.tsx` | The app around that screen: levels, add menu, breadcrumb, account dialogs | Chat wiring in the app |
-| `src/features/*/runtime/*-store.ts` | Zustand stores, each in the feature that owns it (see State Management below) | Client state changes |
-| `packages/sdk/src/runtime/conversations.ts` | TanStack Query hooks for conversation CRUD (the SDK's; the app and the sheet share them) | Conversation data layer |
-| `src/shared/api/client.ts` | API client with auth token injection | API communication |
-| `src/shared/api/routes.ts` | All API route constants | Adding/renaming endpoints |
+| `Package.bloom` | The app's identity, its Bloom packages and its modules | A new module or dependency |
+| `Sources/<Module>/` | One module per directory: `Api` (the API's shapes and reads), `Session`, `Chat`, `Shell`, `Settings`… | Any screen or data change |
+| `Tests/` | `bloom test` suites, one per `*Kit` module | Logic changes |
+| `packages/app/bloom/` | `GemiesApp`: the app's navigation, notifications and settings views | Those views |
+| `packages/sdk/bloom/` | The SDK's Bloom modules (thread, bubbles, composer pieces) the app draws the conversation with | Chat UX changes |
 
 ---
 
@@ -154,27 +152,15 @@ Conversations and messages are written to the `conversations` and `messages` tab
 
 Use for UI state and data that needs to persist across screens.
 
-Each store lives in the `runtime/` of the feature that owns it (`packages/app/src/features/<feature>/runtime/`); the collection factory and account scoping they share are `src/shared/state/`. The ones you meet first:
-
-| Store | Purpose |
-|-------|---------|
-| `ui-store` | Right panel, command palette, sidebar collapse, global UI toggles |
-| `global-store` | Cross-cutting app state |
-| `user-data-store` | The signed-in user's cached product data |
-| `model-store` | Selected model, model preferences |
-| `agents-store`, `agent-favorites-store` | Agent list, selected agent, favourites |
-| `projects-store`, `folders-store` | Workspace projects, conversation folders |
-| `favorites-store`, `pinned-store` | Favourited and pinned conversations |
-| `roles-store`, `skills-store` | User-created roles/personas, skills |
-| `library-store`, `create-collection-store` | Library, collection creation |
-| `i18n-store` | Language selection |
+The SDK (`@gemies/sdk`, for the React Native apps that embed a gemie) keeps its stores in
+`packages/sdk/src`. The Bloom app keeps state in its modules' stores (`*Kit`) and the device's
+settings in `Settings` (`KeyValueStore`).
 
 ### TanStack Query (server state, async)
 
 Use for data fetched from the API that needs caching, refetching, and stale management.
 
 - the SDK's `runtime/conversations.ts` -- conversation list and CRUD
-- API calls go through `src/shared/api/client.ts` which auto-attaches the OxyHQ JWT
 
 **Rule of thumb**: if the data comes from the server, use TanStack Query. If it is purely UI state or needs synchronous access, use a Zustand store.
 
@@ -229,9 +215,9 @@ window that retires it.
 
 ### Adding a new screen in the app
 
-1. Create a file in `packages/app/app/(app)/` -- expo-router uses file-based routing
-2. Register it as a `<Drawer.Screen>` in `app/(app)/_layout.tsx`
-3. Add the route constant to `packages/app/src/shared/api/routes.ts` if it needs an API endpoint
+1. Write it as a `.bloom` view in the module of `packages/native/Sources/` that owns it
+2. Reach it from the app's navigation (`Sources/Gemies`, `Shell`)
+3. Read the API through `Sources/Api` and the session (`Session`)
 
 ### Adding a new AI tool
 
@@ -257,7 +243,7 @@ Bun only. There is no npm or yarn in this repository.
 bun install                              # Install all workspace dependencies
 bun run dev                              # Start all packages in dev mode
 bun run dev:api                          # API only (Express + hot reload)
-bun run dev:app                          # Expo app only (web + tunnel)
+cd packages/native && bloom dev web      # The Bloom app on the web
 bun run lint                             # Biome: format check + lint, whole repo
 bun run format                           # Biome: format the whole repo
 bun run --filter @alia/api typecheck     # Typecheck the API

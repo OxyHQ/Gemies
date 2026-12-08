@@ -1,15 +1,16 @@
 # Gemies
 
-La plataforma de gemies de Oxy («Create your Gemies. Let them work together.»): API Express + PostgreSQL, SDK y app Expo, en un monorepo de bun workspaces. Dominio `gemies.ai`, npm `@gemies/*`.
+La plataforma de gemies de Oxy («Create your Gemies. Let them work together.»): API Express + PostgreSQL, SDK y app Bloom, en un monorepo de bun workspaces. Dominio `gemies.ai`, npm `@gemies/*`.
 
 ## Estado: separación de Alia en curso (ADR 0034)
 
-Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser un fork. El plan y sus fases están en [`docs/adr/0034-gemies-and-alia.md`](./docs/adr/0034-gemies-and-alia.md). Mientras la migración no termine, el backend y la app siguen llamándose Alia por dentro (`@alia/api`, `@alia/app`); las apps ya llaman a `api.gemies.ai`; el SDK y el cliente de servidor ya son `@gemies/sdk` y `@gemies/server`.
+Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser un fork. El plan y sus fases están en [`docs/adr/0034-gemies-and-alia.md`](./docs/adr/0034-gemies-and-alia.md). Mientras la migración no termine, el backend sigue llamándose Alia por dentro (`@alia/api`); la app ya llama a `api.gemies.ai`; el SDK y el cliente de servidor ya son `@gemies/sdk` y `@gemies/server`.
+
+**Rama `bloom`: solo queda la app Bloom.** `packages/native` (`.bloom` puro, web y Android, sin React Native ni Expo; [`docs/native-migration.md`](./docs/native-migration.md)) es el único frontend. De `packages/app` queda su paquete Bloom `GemiesApp` (`packages/app/bloom`, del que depende `packages/native`) y un `package.json` sin scripts que sostiene `bun.lock` hasta que se limpien sus dependencias. La app Expo, su release Android, su OTA y su web viven en `main`, que sigue desplegando producción; `bloom` se fusiona en `main` cuando todo funcione sobre Bloom.
 
 - **Gemies despliega el backend en producción desde el 2026-11-12** (servicio ECS `alia`, `alia-integrations`, GemiesOS; runbook 65 de oxy-infra). Push a `main` despliega tras CI verde. La API responde en `api.gemies.ai` y en `api.alia.onl`.
 - **Los cambios de backend se hacen aquí, nunca en `OxyHQ/Alia`.** Alia conserva su app (`onl.alia.app`, `alia.onl`), su OTA y su Android.
-- **La app Gemies nativa es `ai.gemies.app`** (slug `gemies`) y se publica desde aquí como cualquier app de Oxy ([`docs/deployment.md`](./docs/deployment.md#native-app-releases-and-ota-updates)): `android-release.yml` compila en seldon con el workflow reutilizable de oxy cuando `version` de `packages/app/app.json` no tiene release `android-v<version>`, y `publish-update.yml` publica el OTA en Oxy Updates con el client id de `eas.json`. Una versión nueva es un cambio nativo; un cambio solo de JS va por OTA.
-- **La web de Gemies (`gemies.ai`) se despliega desde aquí** con `deploy-frontends.yml`: Worker `gemies-app` en `gemies.ai` (`www` redirige al apex). Nunca `alia-app` ni `alia.onl`, que despliega `OxyHQ/Alia`; lo vigila `.github/scripts/check-frontend-worker-targets.mjs`. La app usa la aplicación de Oxy **Gemies** (`oxy_dk_f694…12de`) y `api.gemies.ai`.
+- **La app Gemies es `ai.gemies.app`** ([`docs/deployment.md`](./docs/deployment.md#the-app-on-the-bloom-branch)). En `bloom`, la web Bloom se publica con `deploy-web.yml` (aún borrador) en el Worker `gemies-web` (`beta.gemies.ai`, luego `gemies.ai`). Nunca `alia-app` ni `alia.onl`, que despliega `OxyHQ/Alia`; lo vigila `.github/scripts/check-frontend-worker-targets.mjs`. La app usa la aplicación de Oxy **Gemies** (`oxy_dk_f694…12de`) y `api.gemies.ai`.
 - **El SDK (`packages/sdk`, `@gemies/sdk`) y el cliente de servidor (`packages/server`, `@gemies/server`) viven y se publican aquí** (`release-packages.yml`, OIDC). Sustituyen sin paquete puente a `@alia.onl/sdk` y `@alia.onl/server`: componentes `Gemie*` (`GemieChatContent`, `GemieChatSheet`, `GemieAvatar`, `useAskGemie`…) y base URL `https://api.gemies.ai`. La app Alia los consume desde npm.
 - Vocabulario nuevo: un agente es un **gemie**. Alia es un gemie oficial global y Codea otro. Alia es la fila `agents` `ALIA_GEMIE_ID` (`domain/alia-gemie.ts`) y lo que la distingue es su configuración (`memory_store`, `reach`, `mailbox`, `task_authority`, sus grants): decide por esos atributos, nunca por su id ni por un `agentId` nulo.
 
@@ -19,10 +20,10 @@ Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser 
 bun install
 bun run lint                                          # Biome; CI: bunx biome ci .
 bun run --filter @alia/api typecheck && bun run --filter @alia/api test
-bun run --filter @alia/app typecheck && bun run --filter @alia/app test
 bun run --filter @gemies/sdk typecheck && bun run --filter @gemies/sdk test
 bun run --filter @alia/api test:pg                    # Postgres real; necesita TEST_DATABASE_URL
-bun run dev:api                                       # también dev:app, dev:integrations
+bun run dev:api                                       # también dev:integrations
+cd packages/native && bloom check && bloom test       # la app Bloom; `bloom dev web` la sirve
 ```
 
 ## Mapa
@@ -36,11 +37,10 @@ bun run dev:api                                       # también dev:app, dev:in
 
 - Usa `bun run --filter <pkg> test`, nunca `bun test` a pelo: los paquetes usan vitest.
 - Biome sustituye a ESLint/Prettier; `@ts-nocheck` y `@ts-expect-error` sin descripción los vigila `scripts/check-ts-directives.mjs` en CI.
-- Sobre `process.env` en Expo, solo `process.env.EXPO_PUBLIC_*` estático (Metro no inlinea otra cosa); lo hacen cumplir los plugins de `biome-plugins/`.
 - `bun.lock` va en el mismo commit que el `package.json` que lo cambia.
 - Un `model` o id de proveedor nunca va fijo en código o env; los niveles de potencia los resuelve Kaana ([`docs/model-abstraction.mdx`](./docs/model-abstraction.mdx)).
 - Cada one-shot que arranca la imagen de la API nombra `bun`; la imagen es Bun, no Node.
-- Una pantalla nunca espera tras un spinner: usa el esqueleto de Bloom (`__tests__/no-loading-screens.test.ts`).
+- Una pantalla nunca espera tras un spinner: usa el esqueleto de Bloom.
 - Los fallos de inferencia son errores tipados (`failTurn`), nunca un mensaje de relleno con `finish_reason: "stop"`.
 - Lo first-party nunca pide permisos a las personas: Gemies actúa por la persona con lo que declara el registro de Oxy (`actsForPeople`, ADR 0066 de oxy); los permisos son solo para terceros.
 
@@ -50,7 +50,7 @@ Nunca:
 - Credenciales de proveedor ni claves de Kaana en Alia, ni claves `alia_sk_*` (retiradas): las claves viven en Oxy Console.
 - Un hostname de Kaana distinto de `https://kaana.ai`.
 - Otro `server.on('upgrade')`: Bun cierra los sockets ajenos; todo upgrade pasa por `lib/websocket-upgrades.ts`.
-- Copiar un componente de conversación a `packages/app`: viene de `GemieChatContent` en `packages/sdk` (ADR 0018).
+- Copiar un componente de conversación a la app: viene del SDK (`packages/sdk/bloom`, ADR 0018).
 - Pasar a un agente la memoria de Alia o sus herramientas.
 - Exigir un agente para una tarea: sin `actorSelection` es `{ mode: 'fixed', agentId: ALIA_GEMIE_ID }`, el gemie Alia.
 
@@ -59,7 +59,7 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 ## Pruebas
 
 - Cambio en `packages/api`: typecheck + test de `@alia/api`; si toca la base de datos, también `test:pg`.
-- Cambio en `packages/app` o el SDK: typecheck + test de ese paquete.
+- Cambio en `packages/native` o `packages/app/bloom`: `bloom check` y `bloom test` en `packages/native`. Cambio en el SDK: typecheck + test de `@gemies/sdk`.
 - Hecho = `bun run lint` y los tests del paquete tocado en verde, con CI verde en el PR.
 - Verifica con ejecuciones dirigidas del paquete afectado, no solo con la suite completa.
 

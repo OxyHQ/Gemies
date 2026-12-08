@@ -1,6 +1,6 @@
 # Contributing to Alia
 
-Alia is a multi surface context agent platform: one chat runtime behind an Expo app, a VS Code extension, a desktop client, a CLI and an HTTP API.
+Alia is a multi surface context agent platform: one chat runtime behind the Gemies app (Bloom), a VS Code extension, a desktop client, a CLI and an HTTP API.
 
 **The contribution process lives in the [Oxy organisation CONTRIBUTING guide](https://github.com/OxyHQ/.github/blob/main/CONTRIBUTING.md)**: reporting an issue, filing a feature request, opening a pull request, code review, licensing. It applies here unchanged. This file layers on top of it the same way `AGENTS.md` files layer, so it is short on purpose: it carries only what is different about this repository.
 
@@ -32,12 +32,13 @@ You usually want one package rather than all of them:
 
 ```bash
 bun run dev:api    # API only
-bun run dev:app    # Expo app only (runs with --clear --tunnel)
 ```
+
+The app is `packages/native`, pure Bloom: `bloom dev web` there serves it, `bloom check` and `bloom test` check it.
 
 Root scripts are named `dev:*`, `build:*` and `start:*`, roughly one per package; read the root `package.json` for the full set. Anything without a shortcut is reachable as `bun run --filter <package> <script>`.
 
-Other packages ship their own `.env.example` (`packages/app`). Copy the ones for the packages you actually run.
+Packages ship their own `.env.example`. Copy the ones for the packages you actually run.
 
 ## Layout
 
@@ -82,7 +83,7 @@ CI also runs `.github/scripts/test-deploy-ecs-image.sh`, which gates the rollout
 
 ## Conventions
 
-Coding standards for this repository are in `AGENTS.md` at the repository root, including the Expo SDK override gotcha that makes `bunx expo install --fix` loop forever. `AGENTS.md` is read directly by Claude Code, Codex, Cursor and Copilot, and it is the file to update when a convention changes.
+Coding standards for this repository are in `AGENTS.md` at the repository root. `AGENTS.md` is read directly by Claude Code, Codex, Cursor and Copilot, and it is the file to update when a convention changes.
 
 Two conventions are worth repeating here because neither is caught by types:
 

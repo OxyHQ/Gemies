@@ -6,8 +6,8 @@ pushes to ECR and rolls the service out once CI has passed on a push to `main`
 (`workflow_run`, never in parallel with CI), authenticating with OIDC — there are no AWS
 keys in this repository. Its `scope` job releases only main's current head, and only when
 something other than Markdown or `docs/` changed since the last release;
-`deploy-integrations.yml` and `deploy-frontends.yml` follow the same pattern with their own
-path scopes (`.github/scripts/deploy-scope.sh`). `workflow_dispatch` releases main's head
+`deploy-integrations.yml`, `deploy-frontends.yml` and `deploy-web.yml` follow the same pattern with
+their own path scopes (`.github/scripts/deploy-scope.sh`). `workflow_dispatch` releases main's head
 on demand, and still requires CI to have succeeded for it.
 
 Infrastructure — the task definition, the ALB, the target group, ECR, IAM and the SSM
@@ -379,40 +379,19 @@ strips and restores actor fields for pre-4.11 contracts. The registered catalogu
 and its digest remain intact; requester and bot accounts stay separate.
 
 
-## Native app releases and OTA updates
+## The app on the `bloom` branch
 
-The Expo app (`packages/app`, Android package and iOS bundle `ai.gemies.app`, Expo
-slug `gemies`; `ai.gemies.app.dev` for the development variant) ships natively the
-way every Oxy app does, neither through AWS
-([oxy build-and-deploy](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-deploy.md#native-android-releases)):
+On `bloom` the only Gemies frontend is the Bloom app (`packages/native`, id `ai.gemies.app`): `bloom build
+android` writes a Compose/Gradle project from its `.bloom` sources and `bloom build web --renderer dom`
+compiles the same sources to the web ([native-migration](./native-migration.md)). The Expo app, its
+Android release (`android-release.yml`), its OTA (`publish-update.yml`) and its web Worker on `gemies.ai`
+are released from `main` only, until `bloom` is merged.
 
-- **Android binary**: `.github/workflows/android-release.yml` calls oxy's reusable
-  `android-release.yml`, which runs only on Oxy's build machine (`seldon`). When
-  the app `version` (`packages/app/app.json`) has no GitHub release
-  `android-v<version>` yet, it prebuilds, builds the AAB and one APK per ABI signed
-  with the Oxy ecosystem key, uploads the AAB to Google Play's internal testing
-  track, and publishes the APKs as that release; otherwise it ends. Until Play
-  knows `ai.gemies.app`, the run warns with the AAB's path on seldon: upload that
-  AAB once in Play Console (Internal testing), and later versions upload themselves.
-- **OTA update**: `.github/workflows/publish-update.yml` publishes every push to
-  main that touches the app or `sdk` to Oxy Updates (oxy-api), channel
-  `production`, with `oxy-ship` over GitHub trusted publishing (OIDC, no secret).
-  It publishes to the Gemies Oxy application, the client id in `eas.json`, whose
-  trusted publisher (oxy `seedOxyApplicationsSpecs.ts`) pins this repository,
-  `refs/heads/main` and that file path.
-
-`version` is both the OTA runtime (`withOxyUpdates`, appVersion policy) and the
-store build number (`@oxy.so/app-preset` derives `versionCode` 1.0.0 -> 1000000):
-bump it for a native change, which releases a new binary, and never for a
-JS-only one. The first Gemies binary is 1.0.0. Both builds take their environment
-from the `production` profile's `env` in `packages/app/eas.json` (public
-`EXPO_PUBLIC_*` values only).
-
-Push notifications on a native build need two things the repository does not
-hold yet: Gemies' own Expo project (`extra.eas.projectId` in `app.json`, written
-by `eas init`; without it the app registers no push token) and a Firebase Android
-app for `ai.gemies.app` (`google-services.json`, which `app.config.ts` uses when
-the file is present), whose FCM V1 key is uploaded to that Expo project.
+- **Web**: `deploy-web.yml` releases `packages/native` to the Worker `gemies-web`
+  (`deploy/web/wrangler.toml`), `beta.gemies.ai` today and `gemies.ai` by its one route line. It is still
+  a draft: its header lists what it waits for. `deploy-frontends.yml` (the Expo web on `gemies-app`) is
+  kept until then, but has nothing left to build on this branch.
+- **Android**: no release workflow yet; `native-purity.yml` says what a CI build of the APK still needs.
 
 The Oxy packages stay current through `oxy-autobump.yml` (daily, one
 `autobump/oxy-packages` PR that auto-merges when CI is green) and
@@ -427,27 +406,10 @@ directorio `public/bloom-character/`, la publicación de releases inmutables a R
 `AVATAR_R2_ACCESS_KEY_ID` y `AVATAR_R2_SECRET_ACCESS_KEY` del workflow), la verificación
 posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`.
 
-El Worker de `packages/app/worker/index.js` conserva lo que sí sigue haciendo: CORS abierto en
-`/sdk/` (los worklets de voz que cargan las apps que incrustan el SDK), caché inmutable de un año
-en los nombres con hash (`/sdk/voice-worklets/`, `/_expo/static/` y `/assets/`), un 404 sin caché
-cuando falta un nombre con hash y `X-Robots-Tag` en las páginas privadas.
-
-Además decide qué es cada ruta (`not_found_handling = "none"`):
-
-- Una ruta de `app/` responde 200 con el shell. Los matchers salen del manifiesto de rutas de Expo
-  Router (`bun run --filter @alia/app generate:routes`, parte del build; el fichero no se commitea).
-  La única forma impuesta a mano es la de `[username]`, que solo admite un `@handle`.
-- Cualquier otra ruta o fichero que falte responde 404: el shell, que dibuja `+not-found`, con
-  `noindex`.
-- `worker/seo.js` es el único sitio donde se escribe el `<head>` (canonical, descripción,
-  JSON-LD). Las páginas con título y descripción propios son `INDEXED_PAGES`.
-- `worker/preview.js` es el contenido que `/` y `/agents` llevan en el HTML antes de que arranque
-  la app, solo con textos de la app, `README.md` y `docs/`. `public/sitemap.xml` y
-  `public/llms.txt` listan exactamente esas páginas; si su texto cambia, cambia su `<lastmod>`.
-- `public/robots.txt` deja pasar a buscadores y respuestas, y cierra el paso a los rastreadores
-  de entrenamiento.
-
-Sus pruebas están en `packages/app/worker/__tests__/` (`bun run --filter @alia/app test`).
+El Worker de la app Expo (`packages/app/worker/index.js`, en `main`) sirve además `/sdk/voice-worklets/`
+con CORS abierto, los worklets de voz que cargan las apps que incrustan `@gemies/sdk`
+(`VOICE_WORKLETS_URL`). La rama `bloom` ya no lo tiene: el Worker de la web Bloom
+(`deploy/web/worker.js`) tiene que servirlos antes de quedarse con `gemies.ai`.
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a
