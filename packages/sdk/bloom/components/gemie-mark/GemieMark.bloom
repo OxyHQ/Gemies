@@ -1,30 +1,55 @@
 import Api
 
-/// A gemie as the avatars draw it: the flat fields of its look (`AvatarGroup` reads `preset`, `accountColor`, `bodyColor` and `accessory`).
+/// The colour a gemie is painted in when its account's is not known (`DEFAULT_AGENT_COLOR`, lib/agent-character.ts).
+public let DEFAULT_AGENT_COLOR = "gray"
+
+/// A gemie as the avatars draw it (the SDK's `readAgentCharacter`, lib/agent-character.ts): its look's parts as the API stores them,
+/// painted in its account's colour, or the default colour when that is not known. A gemie with no look of its own is the default
+/// look (`DEFAULT_AGENT_CHARACTER`: `rounded_cube`, `oval` eyes, no eyewear, no accessory), never somebody else's.
 public struct GemieFace: Identifiable {
   public var id: String
   public var name: String
-  public var preset: String
-  public var accountColor: String? = none
-  public var bodyColor: String? = none
+  public var preset: String? = none
+  public var shape: String? = none
+  public var eyes: String? = none
+  public var eyewear: String? = none
   public var accessory: String? = none
+  public var eyeSpacing: Double? = none
+  public var accountColor: String = DEFAULT_AGENT_COLOR
 }
 
 public func gemieFace(_ agent: ApiAgent) -> GemieFace {
-  GemieFace(
+  let look = agent.character
+  let color = agent.color ?? DEFAULT_AGENT_COLOR
+  if look?.preset == none && look?.shape == none {
+    return GemieFace(
+      id: agent.id,
+      name: agentName(agent),
+      shape: "rounded_cube",
+      eyes: "oval",
+      eyewear: "none",
+      accessory: "none",
+      accountColor: color,
+    )
+  }
+  return GemieFace(
     id: agent.id,
     name: agentName(agent),
-    preset: agent.character?.preset ?? "blue_beret",
-    accountColor: agent.color,
-    bodyColor: agent.character?.bodyColor,
-    accessory: agent.character?.accessory,
+    preset: look?.preset,
+    shape: look?.shape,
+    eyes: look?.eyes,
+    eyewear: look?.eyewear,
+    accessory: look?.accessory,
+    eyeSpacing: look?.eyeSpacing,
+    accountColor: color,
   )
 }
 
 private let markSizes = defineTokens({ avatarSize: { row: 36, header: 80 } })
 
-/// A gemie's picture: the character its look names, in its colour and accessory, alive (`AgentAvatar`: it idles, it plays a clip when `working` or `reaction`
-/// change and, `interactive`, when it is pressed), else its initial. The portrait has no size of its own on Kotlin, so it sits in a box of `size`.
+/// A gemie's picture (the original's `AgentAvatar character={readAgentCharacter(agent.character, agent.color)}`): its look in its
+/// account's colour, alive (`AgentAvatar`: it idles, it plays a clip when `working` or `reaction` change and, `interactive`, when it is
+/// pressed). The portrait has no size of its own on Kotlin, so it sits in a box of `size`.
 public struct GemieMark: View {
   public let agent: ApiAgent
   public let size: Double
@@ -35,21 +60,22 @@ public struct GemieMark: View {
   public var interactive: Bool = false
 
   public var body: some View {
-    if let preset = agent.character?.preset {
-      AgentAvatar(
-        {
-          preset: preset,
-          accountColor: agent.color,
-          bodyColor: agent.character?.bodyColor,
-          accessory: agent.character?.accessory,
-        },
-        { reactionKey: reaction, workingKey: working },
-      )
-      .label(agentName(agent))
-      .frame(width: size, height: size)
-    } else {
-      Avatar("", { name: agentName(agent) }).frame(width: size, height: size).corner(.full)
-    }
+    let face = gemieFace(agent)
+    AgentAvatar(
+      {
+        preset: face.preset,
+        shape: face.shape,
+        eyes: face.eyes,
+        eyewear: face.eyewear,
+        accessory: face.accessory,
+        eyeSpacing: face.eyeSpacing,
+        accountColor: face.accountColor,
+      },
+      { reactionKey: reaction, workingKey: working },
+    )
+    .interactive(interactive)
+    .label(face.name)
+    .frame(width: size, height: size)
   }
 }
 

@@ -3,13 +3,17 @@
 // fields without breaking the app. The shapes come from the API's routes (`packages/api/src/routes`) and,
 // for the public ones, from a real answer (`Api.test.bloom`).
 
-/// A gemie's look as the API stores it (`agents.character`). Only the preset it names is read: the parts it
-/// overrides (`shape`, `eyes`, `eyewear`, `accessory`) stay on the wire, because the native app cannot draw them.
+/// A gemie's look as the API stores it (`agents.character`, Bloom's `AvatarCharacter`): a preset, or the parts it is built from
+/// (`shape`, `eyes`, `eyewear`, `accessory`, `eyeSpacing`), or a preset with the parts it changes. Its paint is its account's
+/// (`ApiAgent.color`), never a stored one (`readAgentLook` drops `color` and `bodyColor`).
 public struct ApiCharacter: Codable, Equatable {
   public let preset: String?
-  /// The accessory and the body colour a gemie's look may carry (the runtime paints them over the preset's own).
+  public let shape: String?
+  public let eyes: String?
+  public let eyewear: String?
   public let accessory: String?
-  public let bodyColor: String?
+  /// The eyes' separation, 0.5 to 1.5 of the shape's.
+  public let eyeSpacing: Double?
 }
 
 /// The name a gemie is shown by: its name, else its handle.

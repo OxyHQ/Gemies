@@ -10,7 +10,7 @@ public struct SadGemie: View {
 
   public var body: some View {
     // `readAgentCharacter(null, null)`: `DEFAULT_AGENT_CHARACTER` painted in `DEFAULT_AGENT_COLOR`.
-    AgentAvatar({ shape: "rounded_cube", eyes: "oval", eyewear: "none", accessory: "none", color: "gray" })
+    AgentAvatar({ shape: "rounded_cube", eyes: "oval", eyewear: "none", accessory: "none", accountColor: "gray" })
     .frame(width: SAD_GEMIE_SIZE, height: SAD_GEMIE_SIZE)
     .mood(.sad)
     .accessibilityHidden(true)
