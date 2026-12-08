@@ -12,6 +12,7 @@ import ChatKit
 import GemieMark
 import GemieSidebar
 import Navigation
+import OxyAccountSheet
 import PreviewSession
 import Routes
 import Session
@@ -26,8 +27,6 @@ let GEMIES_WEB = "https://gemies.ai"
 let DRAWER_PAD = 19.0
 let DRAWER_INSET = 13.0
 let DRAWER_INSET_DOCKED = 7.0
-/// The account row's height (Oxy's `ProfileButton`, expanded).
-let DRAWER_ACCOUNT_HEIGHT = 56.0
 /// The room the list keeps under its last row for the foot that floats over it (the rows pass behind it, so at rest none is covered); the top toolbar's own inset keeps the first one clear.
 let DRAWER_FOOT_ROOM = 100.0
 let DRAWER_AVATAR = 36.0
@@ -339,18 +338,14 @@ public struct DrawerPanel: View {
     Task { await startNewGemie(prefs.locale) }
   }
 
-  func accountPress() {
-    if session.signedIn {
-      settings()
-    } else {
-      menu.hide()
-      Session.shared.signIn()
+  /// The account menu's own rows (sidebar.tsx's `menuItems`: the links with `inAccountMenu`): Get the app on the web, Support.
+  func accountMenuItems(_ text: ShellText) -> [OxyAccountMenuItem] {
+    var items: [OxyAccountMenuItem] = []
+    if DRAWER_GET_APP {
+      items.append(OxyAccountMenuItem(key: "download", label: text.getApp, icon: .download, onPress: { web("\(GEMIES_WEB)/download") }))
     }
-  }
-
-  func accountName() -> String {
-    if let profile = session.profile { return profile.displayName ?? profile.username ?? "" }
-    return ""
+    items.append(OxyAccountMenuItem(key: "support", label: text.support, icon: .question, onPress: { web(SUPPORT_URL) }))
+    return items
   }
 
   var body: some View {
@@ -424,10 +419,12 @@ public struct DrawerPanel: View {
         }
         DrawerRow(kind: "settings", label: text.settings, action: { settings() })
       }
-      DrawerAccountRow(
-        label: session.signedIn ? accountName() : text.signIn,
-        signedIn: session.signedIn,
-        action: { accountPress() },
+      // Oxy's own account control (`ProfileButton`, expanded): "Sign In" signed out, the person and the shared account menu signed in, whose rows are the
+      // original's `menuItems` (Get the app on the web, Support).
+      ProfileButton(
+        account: Session.shared.account,
+        menuItems: accountMenuItems(text),
+        onBeforeAddAccount: { menu.hide() },
       )
     }
     .padding(.horizontal, DRAWER_INSET)
@@ -575,28 +572,6 @@ public struct DrawerPanel: View {
     .frame(width: .full, height: .full)
   }
 }
-
-/// The account at the foot (Oxy's `ProfileButton`, expanded): signed out the sign-in glyph and "Sign In", signed in the person's name; 56 high, 8 in, 12 between.
-struct DrawerAccountRow: View {
-  let label: String
-  let signedIn: Bool
-  let action: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      Icon(signedIn ? .user : .loginBox).size(.md)
-      Text(label).font(.body).weight(.semibold).lines(1).grow()
-    }
-    .padding(.horizontal, .sm)
-    .frame(width: .full, minHeight: DRAWER_ACCOUNT_HEIGHT)
-    .corner(.full)
-    .when(.hovered) { v in v.background(.popover) }
-    .role(.button)
-    .label(label)
-    .onPress { action() }
-  }
-}
-
 
 /// Search, the catalogue and the lime "+" that opens the create menu: the sidebar's three buttons of the same height.
 struct DrawerActions: View {
