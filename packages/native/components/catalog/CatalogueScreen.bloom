@@ -185,7 +185,9 @@ struct CatalogueBody: View {
   }
 }
 
-/// The catalogue as a screen of its own (`/agents`): the toolbar's Create, and the page in the original's 10 of gutter.
+/// The catalogue as a screen of its own (`/agents`): the toolbar's Create, and the page in the original's 10 of gutter. It is a section of the
+/// menu, as the original's page is (`agents.tsx` declares no `headerBackVisible`): the menu at the toolbar's start, never Back, however it was
+/// reached.
 public struct CatalogueScreen: View {
   let onOpen: (String) -> Void
   let onChat: (String) -> Void
@@ -209,6 +211,7 @@ public struct CatalogueScreen: View {
     }
     .topToolbar(
       TopToolbar(text.title)
+        .toolbarLeading(MenuButton())
         .toolbar(
           // "Create", as on Skills: the page says what is created; the label for a screen reader still does.
           Button(Icon(.add), Text(text.createShort))
@@ -218,6 +221,7 @@ public struct CatalogueScreen: View {
             .onPress { onCreate() },
         ),
     )
+    .navigationBarBackButtonHidden()
     .scrollEdge(.soft)
     .refreshable { await reloadCatalogue() }
     .task { await loadCatalogue() }
