@@ -1,0 +1,274 @@
+{
+  "alia": {
+    "composer": {
+      "placeholder": "Ask me",
+      "send": "Send",
+      "voice": "Voice"
+    }
+  },
+  "chat": {
+    "title": "Chat",
+    "shared": {
+      "title": "Shared conversation"
+    },
+    "signedOut": {
+      "title": "Sign in to read your conversations",
+      "message": "Your conversations come with your Oxy account.",
+      "action": "Sign in"
+    },
+    "empty": {
+      "title": "Nothing said yet",
+      "message": "Write the first message below."
+    },
+    "failed": {
+      "title": "The conversation could not be read",
+      "message": "Check the connection and open it again."
+    },
+    "notFound": {
+      "title": "This link no longer works",
+      "message": "The conversation was unshared, expired or deleted."
+    },
+    "status": {
+      "working": "Working…",
+      "thinking": "Thinking…",
+      "typing": "Typing…"
+    },
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "thinking": "Thinking",
+    "typing": "Replying",
+    "typingSuffix": "is typing…",
+    "exchange": {
+      "one": "%{count} message",
+      "other": "%{count} messages",
+      "with": "%{caption} with %{partner}",
+      "group": "%{count} Gemies",
+      "open": "See the conversation"
+    },
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "replyToMessage": "Reply to message",
+    "moreActions": "More message actions",
+    "selectMessage": "Select message",
+    "poll": {
+      "selectOne": "Select one",
+      "votes": {
+        "one": "%{count} vote",
+        "other": "%{count} votes"
+      }
+    },
+    "contact": {
+      "call": "Call",
+      "email": "Email"
+    },
+    "quickReactions": "Quick reactions",
+    "more": "More",
+    "copy": "Copy",
+    "choose": "Select message",
+    "cancelSelection": "Cancel selection",
+    "you": "You",
+    "replying": "Replying to %{name}",
+    "selected": {
+      "one": "%{count} selected",
+      "other": "%{count} selected"
+    },
+    "menu": {
+      "more": "Conversation actions",
+      "share": "Share link",
+      "stopSharing": "Stop sharing",
+      "export": "Copy as Markdown",
+      "clear": "Clear conversation",
+      "delete": "Delete conversation",
+      "linkCopied": "Link copied. It works for 24 hours.",
+      "markdownCopied": "Conversation copied as Markdown.",
+      "shareStopped": "The link no longer works.",
+      "failed": "That did not work. Try again.",
+      "clearTitle": "Clear this conversation?",
+      "clearMessage": "Every message goes and the conversation stays. This cannot be undone.",
+      "clearConfirm": "Clear",
+      "deleteTitle": "Delete this conversation?",
+      "deleteMessage": "It goes for good. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "turnFailed": "Alia couldn't answer right now.",
+    "turnInterrupted": "Alia was interrupted before finishing.",
+    "turnFailedRetryHint": "Try again.",
+    "signInRequired": "Sign in to keep chatting",
+    "stopFailed": "Generation could not be stopped. Try again.",
+    "feedbackFailed": "Your feedback couldn't be saved.",
+    "like": "Like",
+    "dislike": "Dislike",
+    "regenerate": "Regenerate",
+    "newStretch": "New conversation",
+    "turns": {
+      "loadEarlier": "Load earlier messages"
+    },
+    "richBlocks": {
+      "source": "Source: %{source}"
+    },
+    "bloom": {
+      "taskFailed": "Returned an error",
+      "taskStopped": "Didn't finish"
+    }
+  },
+  "power": {
+    "title": "Power",
+    "auto": "Auto",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "XHigh",
+    "pro": "Pro",
+    "ultra": "Ultra"
+  },
+  "welcome": {
+    "feed": {
+      "greeting": "Hey, night owl 🥱",
+      "subtitle": "What’s keeping you up?",
+      "compiler": {
+        "title": "The TypeScript 7 migration passed CI",
+        "body": "The previously failing checks now pass on PR #2527. One useful safeguard is explicitly verifying which compiler the builds resolve.",
+        "action": "Check compiler resolution",
+        "prompt": "Help me verify which TypeScript compiler the builds use on PR #2527."
+      },
+      "bundle": {
+        "title": "Bloom Data could remove unnecessary startup JavaScript",
+        "body": "Today’s bundle analysis attributes most of the settings migration’s startup increase to Bloom Data. A separate query export is proposed and awaits your approval.",
+        "action": "Assess the export",
+        "prompt": "Help me assess a separate query export for Bloom Data."
+      },
+      "jurors": {
+        "title": "CrowdSource needs to reconcile its juror checks with Oxy",
+        "body": "The new Oxy API proposal requires verified adult jurors for every draw. CrowdSource’s current eligibility code only requires adulthood for certain case families.",
+        "action": "Review integration",
+        "prompt": "Compare the proposed Oxy juror checks with CrowdSource’s eligibility rules."
+      },
+      "week": {
+        "title": "Look back on your week",
+        "body": "See how much time you scheduled for meetings, focused work, and personal commitments.",
+        "action": "Review my week",
+        "prompt": "Help me review how I divided my week between meetings, focused work, and personal commitments."
+      },
+      "health": {
+        "title": "Summarize your health history",
+        "body": "Get an overview of diagnoses, treatments, and test results from your health records.",
+        "action": "Get an overview",
+        "prompt": "Help me organize the health records I choose to share."
+      }
+    }
+  },
+  "exchange": {
+    "notice": "Conversation between Gemies. Read only.",
+    "empty": "No messages yet",
+    "back": "Back",
+    "more": "More",
+    "select": "Select",
+    "done": "Done",
+    "copy": "Copy",
+    "title": "Conversation between Gemies"
+  },
+  "attach": {
+    "add": "Add",
+    "files": "Files",
+    "poll": "Poll",
+    "contact": "Contact",
+    "location": "Location",
+    "soon": "Files, polls, contacts and locations are not available in the app yet.",
+    "group": "Add",
+    "photos": "Photos",
+    "share": "Share",
+    "camera": "Camera",
+    "unreadable": "%{name} couldn't be read and wasn't sent"
+  },
+  "camera": {
+    "back": "Back",
+    "shutter": "Take a photo",
+    "blocked": "The camera is blocked: allow it in the system settings.",
+    "denied": "The camera needs your permission.",
+    "flip": "Flip camera",
+    "torch": "Torch",
+    "settings": "Open settings"
+  },
+  "voice": {
+    "start": "Start voice mode",
+    "dictate": "Dictate",
+    "soon": "Dictation and voice are not available in the app yet.",
+    "microphone": "Dictation needs the microphone permission.",
+    "error": {
+      "mic-denied": "Dictation needs the microphone permission.",
+      "mic-blocked": "The microphone is blocked: allow it in the system settings.",
+      "mic-unavailable": "The microphone could not be used. Check your input devices.",
+      "not-authenticated": "Sign in to use dictation.",
+      "transcription-unavailable": "Dictation is not available right now.",
+      "transcription-limited": "Dictation has reached its limit for now. Try again later.",
+      "transcription-rejected": "That recording could not be transcribed.",
+      "transcription-failed": "Dictation failed. Try again.",
+      "too-long": "That dictation was too long: five minutes at most."
+    },
+    "transcribing": "Transcribing…",
+    "retry": "Try again",
+    "openSettings": "Open settings"
+  },
+  "hint": {
+    "compareImages": "Compare the images",
+    "compareFiles": "Compare the files",
+    "extractText": "Extract the text"
+  },
+  "usageLimit": {
+    "outOfCreditsTitle": "Out of credits",
+    "outOfCreditsDescription": "Add more credits or upgrade your plan to continue chatting with your Gemies.",
+    "slowDownTitle": "Slow down",
+    "slowDownDescription": "You've hit your rate limit. Try again in %{time}.",
+    "slowDownGeneric": "You've hit your rate limit. Please try again shortly.",
+    "modelLockedTitle": "Model locked",
+    "modelLockedDesc": "Upgrade your plan to use this model.",
+    "providerTitle": "Usage limit reached",
+    "providerDescription": "The model reached its usage limit. It resets at %{time}.",
+    "autoResumeDescription": "Your message is saved. It will be answered automatically after %{time}."
+  },
+  "thought": {
+    "worked": "Worked",
+    "workedFor": "Worked for %{elapsed}"
+  },
+  "tasks": {
+    "tool": {
+      "done": {
+        "agentSearch": "Searched Gemies",
+        "browse": "Browsed",
+        "codeInterpreter": "Ran code",
+        "sendMessage": "Wrote to a Gemie",
+        "fileEdit": "Edited file",
+        "generateFile": "Generated file",
+        "shellExec": "Ran command",
+        "loadTools": "Loaded tools",
+        "userMemory": "Remembered",
+        "webScraper": "Read page"
+      },
+      "pill": {
+        "agentSearch": "Searching Gemies",
+        "browse": "Browsing",
+        "codeInterpreter": "Running code",
+        "sendMessage": "Writing to a Gemie",
+        "fileEdit": "Editing file",
+        "generateFile": "Generating file",
+        "sendDiscord": "Discord",
+        "sendEmail": "Email",
+        "sendSlack": "Slack",
+        "sendTelegramMessage": "Telegram",
+        "shellExec": "Running command",
+        "loadTools": "Loading tools",
+        "userMemory": "Remembering",
+        "webScraper": "Reading page",
+        "webSearch": "Web search"
+      }
+    }
+  },
+  "question": {
+    "other": "Other",
+    "otherPlaceholder": "Enter your custom answer here",
+    "previous": "Previous",
+    "next": "Next",
+    "done": "Done",
+    "dismiss": "Dismiss"
+  }
+}

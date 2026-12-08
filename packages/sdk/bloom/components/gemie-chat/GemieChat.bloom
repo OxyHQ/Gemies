@@ -1,0 +1,271 @@
+// A conversation as the person reads it and writes in it: ONE view for every chat (Alia's, a gemie's permanent thread, a group's,
+// any conversation by its id) and for every host (a screen of the Gemies app, Alia's sheet in any Oxy app). Its body is the
+// thread or the state in its place (`ChatBody`), or what an empty conversation shows instead (Alia's welcome); its foot is the
+// composer, with the questions Alia asked docked over it (`ChatDock`, `GemieComposer`).
+//
+// Sending is `startTurn` (ChatSending.bloom): the person's words join the thread at once, the stream is painted as it arrives,
+// stopping asks the server, a failure is typed and can be tried again, and a gate that refused gives the words back to the
+// composer. Signed out, the composer says to sign in. Nothing is made up: no reply, no history.
+//
+// On a screen the thread draws its own top toolbar and the composer is the screen's bottom toolbar, over the lines; inside a
+// host's chrome (`toolbar: false`, Alia's sheet) the host draws its toolbar over it and the composer is its foot.
+
+import Api
+import ChatKit
+import ComposerSuggestions
+
+/// How many lines a host offers over an empty composer, and from how many typed characters they give way (`MAX_ROWS`,
+/// `SEARCH_FROM` of `composerCompletions`).
+let WELCOME_SHOWN = 6
+let WELCOME_UNTIL = 2
+
+public struct GemieChat: View {
+  /// The conversation: its messages, its turn and its id.
+  let store: ChatStore
+  /// What the composer holds: the screen's own, or the host's (Alia's sheet, which a launcher fills).
+  @Binding var draft: String
+  /// The conversation's gemie, by id (none: Alia's or a group's), and when the app knows it, the gemie itself.
+  var agent: String? = none
+  var lead: ApiAgent? = none
+  /// A group's members, in the conversation's order.
+  var members: [ApiAgent] = []
+  /// The toolbar's title.
+  var title: String = ""
+  /// Alia's own thread: replies as plain text, not as bubbles.
+  var plain: Bool = false
+  /// The composer's placeholder.
+  var placeholder: String = ""
+  /// The stored conversation the "…" menu acts on (none leaves the menu out), and what is done once it was emptied or deleted.
+  var conversationId: String? = none
+  var onCleared: (() -> Void)? = none
+  var onDeleted: (() -> Void)? = none
+  /// Opens a conversation by id (the link under a message to its gemies' own conversation), and a gemie's page by id.
+  var onOpen: ((String) -> Void)? = none
+  var onDetail: ((String) -> Void)? = none
+  /// A gemie's permanent thread: drawn in every state, with its earlier pages a line at its top asks for.
+  var always: Bool = false
+  var onLoadEarlier: (() -> Void)? = none
+  /// A direct gemie's call in the toolbar.
+  var callLabel: String = ""
+  var onCall: (() -> Void)? = none
+  /// The toolbar's first button (the app's menu).
+  var leading: (() -> View)? = none
+  /// A screen's own toolbars; false inside a host's chrome.
+  var toolbar: Bool = true
+  /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
+  var empty: (() -> View)? = none
+  /// The lines a host offers over the empty composer (an app's own suggestions for Alia); a press sends one.
+  var welcome: [String] = []
+  /// The bubble the next message replies to.
+  @State private var reply: ChatReply? = none
+  /// The line over the composer: why a send, a stop or a vote did not go through.
+  @State private var notice: String? = none
+  private let host = ChatHost.shared
+
+  /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
+  func sendWords(_ words: String) {
+    if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
+    if !host.signedIn {
+      notice = chatText(host.locale).signedOutMessage
+      return
+    }
+    draft = ""
+    notice = none
+    let gemie = agent
+    let target = reply
+    reply = none
+    store
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await startTurn(store, words, agent: gemie, reply: target) { draft = back }
+      },
+    )
+  }
+
+  func send() { sendWords(draft) }
+
+  func regenerate(_ id: String) {
+    let gemie = agent
+    store
+    .setRunning(
+      Task.run {
+        _ in
+        if let back = await regenerateTurn(store, id, agent: gemie) { draft = back }
+      },
+    )
+  }
+
+  func retry() {
+    let gemie = agent
+    store
+    .setRunning(
+      Task.run { _ in if let back = await retryTurn(store, agent: gemie) { draft = back } },
+    )
+  }
+
+  public var body: some View {
+    let text = chatText(host.locale)
+    let leadName = members.isEmpty ? (lead.flatMap { g in agentName(g) } ?? "") : ""
+    // What the thread and the composer draw is read here, in the body, so a change of the store or of the screen's state draws
+    // them again (a view function is drawn from what it is given).
+    let thread = ChatThreadState(
+      state: store.state == .signedOut && host.signedIn ? .loading : store.state,
+      messages: always ? store.earlier + store.messages : store.messages,
+      tail: chatTail(
+        store,
+        host.locale,
+        lead: leadName,
+        retry: { retry() },
+        dismiss: { store.dismiss() },
+      ),
+      regenerateId: store.regenerable,
+      seams: always ? threadSeamIds(store.earlier, store.messages) : [],
+      pages: earlierPages(store.hasEarlier, store.earlierLoading),
+    )
+    let foot = ChatFootState(
+      busy: store.busy,
+      first: store.messages.isEmpty && !store.busy,
+      draft: draft,
+      notice: notice,
+      reply: reply,
+      questions: pendingQuestions(store.messages, streaming: store.busy),
+    )
+    // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome.
+    if let welcomeView = empty, store.state != .ready {
+      if toolbar {
+        welcomeView()
+        .bottomToolbar(
+          composer(foot),
+          { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+        )
+        .replacesBottomBar(false)
+      } else {
+        VStack(alignment: .center, spacing: .none) {
+          welcomeView().grow()
+          composer(foot)
+        }
+        .frame(width: .full, height: .full)
+      }
+    } else if toolbar {
+      content(text, thread)
+      .bottomToolbar(
+        ChatDock(
+          questions: foot.questions,
+          onAnswer: { words in sendWords(words) },
+          composer: { composer(foot) },
+        ),
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+      )
+      .replacesBottomBar(false)
+    } else {
+      VStack(alignment: .center, spacing: .none) {
+        content(text, thread).grow()
+        ChatDock(
+          questions: foot.questions,
+          onAnswer: { words in sendWords(words) },
+          composer: { composer(foot) },
+        )
+      }
+      .frame(width: .full, height: .full)
+    }
+  }
+
+  /// The thread, or the state in its place.
+  func content(_ text: ChatText, _ thread: ChatThreadState) -> some View {
+    ChatBody(
+      state: thread.state,
+      messages: thread.messages,
+      text: text,
+      tail: thread.tail,
+      title: title,
+      members: members,
+      lead: members.isEmpty ? lead : none,
+      onDetail: onDetail,
+      onOpen: onOpen,
+      onReply: { target in reply = target },
+      onReact: { id, emoji in reactTo(store, id, emoji) },
+      onVote: { id, vote in Task { notice = await voteOn(store, id, vote) } },
+      onRegenerate: { id in regenerate(id) },
+      regenerateId: thread.regenerateId,
+      conversationId: conversationId,
+      onCleared: onCleared,
+      onDeleted: onDeleted,
+      plain: plain,
+      history: thread.pages,
+      seams: thread.seams,
+      always: always,
+      callLabel: callLabel,
+      onCall: onCall,
+      leading: leading,
+      toolbar: toolbar,
+      onSignIn: { host.signIn() },
+    )
+  }
+
+  /// The earlier pages of a gemie's permanent thread: a line at the top asks for the next one.
+  func earlierPages(_ more: Bool, _ loading: Bool) -> ChatHistory {
+    guard let load = onLoadEarlier else { return ChatHistory() }
+    return ChatHistory(
+      more: more,
+      loading: loading,
+      label: loadEarlierLabel(host.locale),
+      onLoad: { load() },
+    )
+  }
+
+  /// The composer, with the host's lines over it while the conversation is empty and fewer than two characters are typed.
+  func composer(_ foot: ChatFootState) -> some View {
+    VStack(alignment: .center, spacing: .xs) {
+      if !welcome.isEmpty {
+        // A suggestion is not a template here: picking it sends it (`pickSuggestion`).
+        ComposerSuggestions(
+          rows: welcomeRows(welcome, foot.draft, foot.first),
+          onPick: { line in sendWords(line) },
+        )
+      }
+      GemieComposer(
+        draft: $draft,
+        notice: foot.notice,
+        placeholder: placeholder,
+        busy: foot.busy,
+        onSend: { send() },
+        onStop: { Task { notice = await stopTurn(store) } },
+        reply: foot.reply,
+        onClearReply: { reply = none },
+        mode: composerMode(agentId: agent, members: members.count),
+      )
+    }
+  }
+}
+
+/// What the thread draws, read from the store in `GemieChat`'s body.
+struct ChatThreadState {
+  let state: ChatState
+  let messages: [ChatMessage]
+  let tail: ChatTail
+  let regenerateId: String
+  let seams: [String]
+  let pages: ChatHistory
+}
+
+/// What the foot draws: the composer's turn, what it holds and says, and the questions docked over it.
+struct ChatFootState {
+  let busy: Bool
+  let first: Bool
+  let draft: String
+  let notice: String?
+  let reply: ChatReply?
+  let questions: [ChatQuestion]
+}
+
+/// The suggestions over an empty chat's composer (`composerCompletions`): the host's lines while fewer than two characters are
+/// typed, none once the person writes.
+func welcomeRows(_ lines: [String], _ draft: String, _ first: Bool) -> [SuggestionRow] {
+  if !first || draft.trimmed().count >= WELCOME_UNTIL { return [] }
+  var rows: [SuggestionRow] = []
+  for line in lines.prefix(WELCOME_SHOWN) {
+    rows.append(SuggestionRow(id: line, before: "", match: "", after: line, selected: false))
+  }
+  return rows
+}

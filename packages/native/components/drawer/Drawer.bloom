@@ -10,8 +10,8 @@ import Api
 import AppNavigation
 import Catalog
 import CatalogKit
-import Chat
 import ChatKit
+import GemieMark
 import GemieSidebar
 import Navigation
 import PreviewSession

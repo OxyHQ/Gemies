@@ -12,6 +12,9 @@ public struct ApiCharacter: Codable, Equatable {
   public let bodyColor: String?
 }
 
+/// The name a gemie is shown by: its name, else its handle.
+public func agentName(_ agent: ApiAgent) -> String { agent.name ?? agent.handle ?? "" }
+
 /// A gemie as `GET /agents` lists it (the public catalogue) and `GET /agents/:id` describes it.
 public struct ApiAgent: Codable, Equatable, Identifiable {
   public let id: String

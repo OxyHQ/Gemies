@@ -2,7 +2,6 @@
 // `Admonition` for a banner). `replyParts` (ChatKit) cuts the reply around the blocks; a reply with none is one `Markdown`, as before.
 
 import ChatKit
-import Settings
 
 let CHAT_ROW_IMAGE = 40.0
 
@@ -39,7 +38,7 @@ struct ReplyPartView: View {
   let part: ReplyPart
   let size: MarkdownSize
   let streaming: Bool
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     if part.kind == "banner" {

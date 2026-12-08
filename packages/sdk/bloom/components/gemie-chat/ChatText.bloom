@@ -1,32 +1,31 @@
 import Api
 import ChatKit
-import Settings
 
 /// The chat's strings, looked up outside the views with an explicit locale (a view that names `locale:`
-/// itself conflicts with the one the compiler passes, and the language that redraws them is `Preferences`').
-struct ChatText {
-  let title: String
-  let signedOutTitle: String
-  let signedOutMessage: String
-  let signedOutAction: String
-  let emptyTitle: String
-  let emptyMessage: String
-  let failedTitle: String
-  let failedMessage: String
-  let notFoundTitle: String
-  let notFoundMessage: String
-  let retry: String
-  let dismiss: String
-  let typing: String
-  let thinking: String
-  let typingSuffix: String
-  let placeholder: String
-  let send: String
-  let voice: String
-  let sharedTitle: String
+/// itself conflicts with the one the compiler passes, and the language that redraws them is the host's, `ChatHost`).
+public struct ChatText {
+  public let title: String
+  public let signedOutTitle: String
+  public let signedOutMessage: String
+  public let signedOutAction: String
+  public let emptyTitle: String
+  public let emptyMessage: String
+  public let failedTitle: String
+  public let failedMessage: String
+  public let notFoundTitle: String
+  public let notFoundMessage: String
+  public let retry: String
+  public let dismiss: String
+  public let typing: String
+  public let thinking: String
+  public let typingSuffix: String
+  public let placeholder: String
+  public let send: String
+  public let voice: String
+  public let sharedTitle: String
 }
 
-func chatText(_ locale: String) -> ChatText {
+public func chatText(_ locale: String) -> ChatText {
   ChatText(
     title: String(localized: "chat.title", locale: locale),
     signedOutTitle: String(localized: "chat.signedOut.title", locale: locale),

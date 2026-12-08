@@ -684,7 +684,7 @@
       "covers": ["packages/sdk/src/runtime/usage-limit-error.ts"],
       "native": [
         "packages/sdk/bloom/lib/api/Turn.bloom#failureCode",
-        "packages/native/components/chat/ChatText.bloom#failureWords"
+        "packages/sdk/bloom/components/gemie-chat/ChatText.bloom#failureWords"
       ],
       "size": "M",
       "blocker": "none",

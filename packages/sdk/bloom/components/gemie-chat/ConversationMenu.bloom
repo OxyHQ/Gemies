@@ -5,8 +5,6 @@
 
 import Api
 import ChatKit
-import Session
-import Settings
 
 let SHARE_HOURS = 24
 let SHARED_URL = "https://gemies.ai/shared"
@@ -73,7 +71,7 @@ public func clearConversationFlow(
     )
     if sure {
       do {
-        try await Session.shared.api().clearConversation(conversationId)
+        try await ChatHost.shared.api().clearConversation(conversationId)
         onDone()
       } catch { await alert(title: words.failed) }
     }
@@ -96,7 +94,7 @@ public func deleteConversationFlow(
     )
     if sure {
       do {
-        try await Session.shared.api().deleteConversation(conversationId)
+        try await ChatHost.shared.api().deleteConversation(conversationId)
         onDone()
       } catch { await alert(title: words.failed) }
     }
@@ -115,8 +113,8 @@ public struct ConversationMenu: View {
   var onPin: (() -> Void)? = none
   /// The trigger as one of a page's round action buttons (glass, big) instead of a toolbar's.
   var large: Bool = false
-  private let prefs = Preferences.shared
-  private let session = Session.shared
+  private let prefs = ChatHost.shared
+  private let session = ChatHost.shared
 
   func share(_ words: ConversationWords) {
     Task {

@@ -7,9 +7,6 @@
 
 import Api
 import ChatKit
-import PreviewSession
-import Session
-import Settings
 
 /// Starts a turn: the words are added to `store`'s thread, the conversation is started when there is none,
 /// and the reply is read. `agent` is the gemie's id, none for Alia. The person must be signed in.
@@ -67,13 +64,13 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
 /// it held, and the line to show says so (`useMessageVote`: "Your feedback couldn't be saved."); none when it was kept. A message no conversation holds yet has
 /// nothing to record the vote on.
 public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) async -> String? {
-  let failed = String(localized: "chat.feedbackFailed", locale: Preferences.shared.locale)
+  let failed = String(localized: "chat.feedbackFailed", locale: ChatHost.shared.locale)
   guard let conversation = store.conversation(of: messageId) else { return failed }
-  if PreviewState.shared.active { return none }
+  if ChatHost.shared.offline { return none }
   let held = store.votes[messageId]
   let next = store.castVote(messageId, tapped)
   do {
-    try await Session.shared.api().voteOnMessage(conversation, messageId, vote: next)
+    try await ChatHost.shared.api().voteOnMessage(conversation, messageId, vote: next)
     return none
   } catch {
     store.restoreVote(messageId, held)
@@ -88,106 +85,42 @@ public func retryTurn(_ store: ChatStore, agent: String?) async -> String? {
   return await runTurn(store, agent)
 }
 
-/// One scene of the demo on the store: the author "types" for a moment, says its chunks (each after its own wait, the thread painting the bubble as it
-/// grows) and the message joins the thread; or a card arrives after the wait. False when it was cancelled.
-func playDemoScene(_ store: ChatStore, _ scene: DemoScene, wait: Int) async -> Bool {
-  store.resume()
-  do { try await sleep(for: .milliseconds(Double(wait))) } catch { return false }
-  if let card = scene.card {
-    store.finish(messageId: scene.id, text: "", author: scene.author, media: [card])
-    return true
-  }
-  var shown = ""
-  var i = 0
-  for chunk in scene.chunks {
-    do { try await sleep(for: .milliseconds(Double(scene.delays[i]))) } catch { return false }
-    shown += chunk
-    store.stream(shown)
-    i += 1
-  }
-  store.finish(messageId: scene.id, text: shown, author: scene.author)
-  return true
-}
-
-/// Codex's demo goes on by itself when its conversation opens (`demo-playback.ts`): the prompt, the opening line, then the meetup (the plan, the poll,
-/// the place, the contact), each author speaking after the reading pause of the one before. Leaving the screen cancels it (the `.task` that runs it).
-public func playPreviewDemo(_ store: ChatStore, _ lead: String, _ group: [String]) async {
-  let opening = demoOpeningLine(lead)
-  do { try await sleep(for: .milliseconds(1500)) } catch { return }
-  store.begin(text: PREVIEW_DEMO_PROMPT, messageId: "demo-prompt", turnId: newUUID())
-  // Codex's script: "Thinking…" for two and a half seconds, then "Working…" (a tool runs), then the words arrive ("Typing…").
-  do { try await sleep(for: .milliseconds(2500)) } catch { return }
-  store.setWorking(true)
-  do { try await sleep(for: .milliseconds(2500)) } catch { return }
-  store.setWorking(false)
-  if !(await playDemoScene(store, opening, wait: 300)) { return }
-  var pause = opening.pause
-  for scene in demoMeetup(lead, group) {
-    do { try await sleep(for: .milliseconds(Double(pause))) } catch { return }
-    if !(await playDemoScene(store, scene, wait: 900)) { return }
-    pause = scene.pause
-  }
-}
-
-/// The preview's answer to a message the person sends: Codex's `replyToDemoMessage`, a chunk at a time after the gemie "types" (the stop button of the
-/// composer cancels it), with no network.
-func previewTurn(_ store: ChatStore, _ agent: String?) async {
-  let lead = previewGemieName(agent)
-  let reply = demoReply(lead)
-  if !(await playDemoScene(
-    store,
-    DemoScene(
-      id: newUUID(),
-      author: reply.author,
-      chunks: reply.chunks,
-      delays: reply.delays,
-      pause: reply.pause,
-    ),
-    wait: 2500,
-  )) {
-    store.dismiss()
-  }
-}
-
 /// Stop was pressed: the server is asked to stop the turn, and the stream is cut only if it says it did (`createChatTurnControl.stop`). A turn already past its
 /// commit point is not stopped: its stream carries it to its own end, stored. Pressing it again while the answer is awaited asks nothing more. The line to show
 /// when the server could not stop it, none otherwise (the preview has no server: the reading is cut).
 public func stopTurn(_ store: ChatStore) async -> String? {
   if store.stopping { return none }
-  if PreviewState.shared.active || store.conversationId == none {
+  if ChatHost.shared.offline || store.conversationId == none {
     store.running?.cancel()
     return none
   }
   store.setStopping(true)
   do {
-    let state = try await Session.shared
+    let state = try await ChatHost.shared
       .api()
       .cancelTurn(store.turnId, conversationId: store.conversationId)
     if state == "cancelled" { store.running?.cancel() }
     return none
   } catch {
     store.setStopping(false)
-    return String(localized: "chat.stopFailed", locale: Preferences.shared.locale)
+    return String(localized: "chat.stopFailed", locale: ChatHost.shared.locale)
   }
 }
 
-/// The turn `store` holds, through the API as the person (`runStoreTurn` of ChatKit, which every app's conversation shares); the preview
-/// answers it with no network.
+/// The turn `store` holds, through the API as the person (`runStoreTurn` of ChatKit, which every app's conversation shares), told where
+/// the person is in the app; while the app shows example data, the host answers it with no network.
 func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
-  if PreviewState.shared.active {
-    await previewTurn(store, agent)
+  let host = ChatHost.shared
+  if host.offline {
+    await host.answerOffline(store, agent)
     return none
   }
-  let session = Session.shared
   return await runStoreTurn(
     store,
     agent: agent,
-    model: powerModel(Preferences.shared.power),
-    access: TurnAccess(
-      api: session.api(),
-      authorization: { await session.authorization() },
-      refresh: { await session.refresh() },
-    ),
+    model: powerModel(host.power),
+    access: host.access(),
+    clientContext: host.context,
   )
 }
 
@@ -195,11 +128,11 @@ func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
 /// stored conversation (the preview's is not). A reaction the API refused is taken back.
 public func reactTo(_ store: ChatStore, _ messageId: String, _ emoji: String) {
   let active = store.toggleReaction(messageId, emoji)
-  if PreviewState.shared.active { return }
+  if ChatHost.shared.offline { return }
   guard let conversation = store.conversation(of: messageId) else { return }
   Task {
     do {
-      try await Session.shared
+      try await ChatHost.shared
         .api()
         .reactToMessage(conversation, messageId, emoji: emoji, active: active, mutation: newUUID())
     } catch { let _ = store.toggleReaction(messageId, emoji) }

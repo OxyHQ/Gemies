@@ -952,3 +952,11 @@ test("the options of a multiple question are kept in option order, whatever the 
   #expect(toggledIndexes([2], 0) == [0, 2])
   #expect(toggledIndexes([0, 2], 2) == [0])
 }
+
+test("Auto asks for no model, a level asks for itself, and what is not a level asks for nothing") {
+  #expect(powerLevels.count == 6)
+  #expect(powerModel("auto") == none)
+  #expect(powerModel("high") == "high")
+  #expect(powerModel("instant") == none)
+  #expect(powerModel("gpt-5") == none)
+}

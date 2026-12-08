@@ -1,0 +1,105 @@
+// How a conversation reaches the person: the app that draws the chat (the Gemies app, Alia's sheet in any Oxy app) names it
+// once (`ChatHost.shared.configure(ChatAccount(…))`), and the chat reads it the way it read the app's session and preferences:
+// whether someone is signed in and who, the sign-in to open, the Gemies API with the account's bearer, the reader's language,
+// the power the next turn asks for, the gemies the app knows (their portraits and names in a thread) and, while the app shows
+// example data (the Gemies app's preview), how a turn is answered with nothing leaving the device.
+
+import Api
+import ChatKit
+
+/// How the chat reaches the person; an app gives it once.
+public struct ChatAccount {
+  /// Someone is signed in.
+  public let signedIn: () -> Bool
+  /// Who is signed in (an account id); none signed out.
+  public let accountId: () -> String?
+  /// Opens the app's sign-in.
+  public let signIn: () -> Void
+  /// The account's calls to the Gemies API and its bearer.
+  public let access: () -> TurnAccess
+  /// The reader's language (`en`, `es`…).
+  public let locale: () -> String
+  /// The power level the next turn asks for (`powerLevels`), and what choosing another does.
+  public var power: () -> String = { "auto" }
+  public var setPower: (String) -> Void = { _ in }
+  /// Nothing leaves the device: the app shows example data (the Gemies app's preview), and a turn is `answerOffline`'s.
+  public var offline: () -> Bool = { false }
+  public var answerOffline: (ChatStore, String?) async -> Void = { _, _ in }
+  /// A gemie the app knows, by id (the person's own and the catalogue's): its portrait and name in a thread.
+  public var gemie: (String) -> ApiAgent? = { _ in none }
+  /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
+  public var context: () -> String? = { none }
+}
+
+/// The chat's one host, which every conversation reads.
+@Observable
+public final class ChatHost {
+  public static let shared = ChatHost()
+  var account: ChatAccount? = none
+
+  public init() {}
+
+  /// How the chat reaches the person.
+  public func configure(_ account: ChatAccount) { self.account = account }
+
+  /// Configures it when no app did (an app's Alia sheet over its own account), and leaves an app's own alone.
+  public func adopt(_ account: ChatAccount) { if self.account == none { self.account = account } }
+
+  public var locale: String {
+    account?.locale() ?? "en"
+  }
+
+  public var power: String {
+    account?.power() ?? "auto"
+  }
+
+  public func setPower(_ level: String) { account?.setPower(level) }
+
+  public var signedIn: Bool {
+    account?.signedIn() ?? false
+  }
+
+  public var accountId: String? {
+    account?.accountId()
+  }
+
+  public func signIn() { account?.signIn() }
+
+  public var offline: Bool {
+    account?.offline() ?? false
+  }
+
+  public var context: String? {
+    account?.context()
+  }
+
+  public func gemie(_ id: String) -> ApiAgent? { account?.gemie(id) }
+
+  /// The account's access to the Gemies API: with no account, the API with no bearer (it refuses what needs one).
+  public func access() -> TurnAccess {
+    if let host = account { return host.access() }
+    return TurnAccess(
+      api: clientAPI({ HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL")) }),
+      authorization: { none },
+      refresh: { false },
+    )
+  }
+
+  /// The API's calls that need the person.
+  public func api() -> AuthedAPI { access().api }
+
+  /// The bearer a request carries now, or none: what a stream that opens its own request sends.
+  public func authorization() async -> String? {
+    if offline { return none }
+    return await access().authorization()
+  }
+
+  /// After a 401: asks for a new bearer once. True when there is one.
+  public func refresh() async -> Bool { await access().refresh() }
+
+  /// A turn answered with nothing leaving the device.
+  public func answerOffline(_ store: ChatStore, _ agent: String?) async {
+    guard let host = account else { return }
+    await host.answerOffline(store, agent)
+  }
+}

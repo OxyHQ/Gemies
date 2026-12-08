@@ -4,14 +4,12 @@
 // still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
 
 import Api
-import CatalogKit
 import ChatKit
 import ChatRows
 import ChatTranscript
+import GemieMark
 import GemieThread
 import MessageBubbleGroup
-import Settings
-import Shell
 
 let CHAT_COLUMN = 640.0
 let CHAT_MARK = 20.0
@@ -260,7 +258,7 @@ struct ChatBubble: View {
   var members: [ApiAgent] = []
   let handlers: ChatHandlers
   var plain: Bool = false
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     if plain { ChatPlainTurn(row: row, handlers: handlers) } else { bubble() }
@@ -329,7 +327,7 @@ struct ChatBubble: View {
 struct ChatPlainTurn: View {
   let row: ChatRow
   let handlers: ChatHandlers
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     let words = chatActionWords(prefs.locale)
@@ -467,7 +465,7 @@ struct ChatLine: View {
       ChatTranscript(label: row.text)
     } else if row.kind == "seam" {
       // A new conversation of the thread begins here (`Divider` of `GemieThread.tsx`, `chat.newStretch`).
-      Divider(Text(newStretchLabel(Preferences.shared.locale)).foreground(.muted))
+      Divider(Text(newStretchLabel(ChatHost.shared.locale)).foreground(.muted))
       .padding(.horizontal, .lg)
       .padding(.vertical, .lg)
       .frame(maxWidth: CHAT_COLUMN)
@@ -526,12 +524,12 @@ public struct ChatThread: View {
   /// The call button of a direct gemie's toolbar (its label and what it does); none in Alia's thread and in groups, which have no call.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
+  /// The toolbar's first button (the app's menu); none leaves the place empty.
+  var leading: (() -> View)? = none
+  /// The thread draws its own top toolbar (a screen's); false inside a host's chrome (Alia's sheet draws its own over it).
+  var toolbar: Bool = true
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
-  /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
-  @State private var current: String? = none
-  /// The line that was first when an earlier page was asked for: it goes back to the top once the page is in, so the reader keeps their place.
-  @State private var anchor: String? = none
 
   func author(_ row: ChatRow, _ words: ChatActionWords) -> String {
     if row.role == "user" { return words.you }
@@ -541,19 +539,7 @@ public struct ChatThread: View {
   func copy(_ text: String) { Task { await Pasteboard.general.setString(text) } }
 
   public var body: some View {
-    // The tail is the thread's last line, so the list can scroll to it as the reply grows.
-    let pager = ChatHistory(
-      more: history.more,
-      loading: history.loading,
-      label: history.label,
-      onLoad: {
-        anchor = rows.first?.id
-        history.onLoad()
-      },
-    )
-    let top = history.more ? [ChatRow(id: "earlier", kind: "earlier", role: "", text: "")] : []
-    let lines = top + rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
-    let words = chatActionWords(Preferences.shared.locale)
+    let words = chatActionWords(ChatHost.shared.locale)
     let picked = stillSelected(rows, chosen)
     let handlers = ChatHandlers(
       selecting: picked.count > 0,
@@ -571,6 +557,110 @@ public struct ChatThread: View {
       regenerateId: onRegenerate == none ? "" : regenerateId,
       onRegenerate: { row in onRegenerate?.(row.messageId) },
     )
+    if toolbar {
+      ChatLines(
+        rows: rows,
+        tail: tail,
+        history: history,
+        leadName: leadName,
+        leadAgent: leadAgent,
+        members: members,
+        plain: plain,
+        onOpen: onOpen,
+        handlers: handlers,
+      )
+      .topToolbar(
+        TopToolbar(
+          picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? "" : title),
+        )
+          .titleAlign(.center)
+          .titleReveal(.always)
+          .titleLayout(.stacked)
+          // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
+          .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
+          .subtitle(
+            members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
+          )
+          .titleVisual {
+            ChatHeaderVisual(
+              members: members,
+              working: tail.phase == "sending" || tail.phase == "streaming" ? 1 : 0,
+              turns: rows.count,
+            )
+          }
+          .toolbarLeading(
+            ChatLeading(
+              choosing: picked.count > 0,
+              label: words.cancel,
+              onClear: { chosen = [] },
+              leading: leading,
+            ),
+          )
+          .toolbar(
+            ChatToolbarButtons(
+              conversationId: conversationId,
+              rows: rows,
+              leadName: leadName,
+              onCleared: onCleared,
+              onDeleted: onDeleted,
+              callLabel: callLabel,
+              onCall: onCall,
+              choosing: picked.count > 0,
+              copyLabel: words.copy,
+              onCopy: {
+                copy(selectedText(rows, picked))
+                chosen = []
+              },
+            ),
+          )
+          // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
+          .titleAction(detailLabel) { onDetail?.() },
+      )
+    } else {
+      ChatLines(
+        rows: rows,
+        tail: tail,
+        history: history,
+        leadName: leadName,
+        leadAgent: leadAgent,
+        members: members,
+        plain: plain,
+        onOpen: onOpen,
+        handlers: handlers,
+      )
+    }
+  }
+}
+
+/// The thread's lines, opening at the newest, over the chat's ambient field. The tail is the last line, so the list can scroll to it as
+/// the reply grows.
+struct ChatLines: View {
+  let rows: [ChatRow]
+  let tail: ChatTail
+  let history: ChatHistory
+  let leadName: String
+  let leadAgent: ApiAgent?
+  let members: [ApiAgent]
+  let plain: Bool
+  let onOpen: ((String) -> Void)?
+  let handlers: ChatHandlers
+  /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
+  @State private var current: String? = none
+  /// The line that was first when an earlier page was asked for: it goes back to the top once the page is in, so the reader keeps their place.
+  @State private var anchor: String? = none
+
+  var body: some View {
+    let pager = ChatHistory(
+      more: history.more,
+      loading: history.loading,
+      label: history.label,
+      onLoad: {
+        anchor = rows.first?.id
+        history.onLoad()
+      },
+    )
+    let top = history.more ? [ChatRow(id: "earlier", kind: "earlier", role: "", text: "")] : []
+    let lines = top + rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
     VirtualList(
       lines,
       {
@@ -592,7 +682,8 @@ public struct ChatThread: View {
     .scrollPosition(id: $current)
     .topToolbarPlacement(.overlay)
     .scrollEdge(.soft)
-    .underlay(AppBackground())
+    // The chat's ambient field behind the lines (`AmbientField`, GemieChatContent.tsx:705-727).
+    .underlay(AmbientField({ intensity: 1.0 }))
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)-\(history.loading)") {
       if history.loading { return }
       if let held = anchor {
@@ -602,48 +693,6 @@ public struct ChatThread: View {
         current = "tail"
       }
     }
-    .topToolbar(
-      TopToolbar(
-        picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? "" : title),
-      )
-        .titleAlign(.center)
-        .titleReveal(.always)
-        .titleLayout(.stacked)
-        // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
-        .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
-        .subtitle(
-          members.isEmpty ? none : chatHeaderStatus(tail, members, Preferences.shared.locale),
-        )
-        .titleVisual {
-          ChatHeaderVisual(
-            members: members,
-            working: tail.phase == "sending" || tail.phase == "streaming" ? 1 : 0,
-            turns: rows.count,
-          )
-        }
-        .toolbarLeading(
-          ChatLeading(choosing: picked.count > 0, label: words.cancel, onClear: { chosen = [] }),
-        )
-        .toolbar(
-          ChatToolbarButtons(
-            conversationId: conversationId,
-            rows: rows,
-            leadName: leadName,
-            onCleared: onCleared,
-            onDeleted: onDeleted,
-            callLabel: callLabel,
-            onCall: onCall,
-            choosing: picked.count > 0,
-            copyLabel: words.copy,
-            onCopy: {
-              copy(selectedText(rows, picked))
-              chosen = []
-            },
-          ),
-        )
-        // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
-        .titleAction(detailLabel) { onDetail?.() },
-    )
   }
 }
 
@@ -653,11 +702,12 @@ func selectedLabel(_ count: Int, _ words: ChatActionWords) -> String {
   .replacingOccurrences(of: "%{count}", with: "\(count)")
 }
 
-/// The toolbar's first button: the menu, or while bubbles are chosen the one that drops the choice.
+/// The toolbar's first button: the app's (its menu), or while bubbles are chosen the one that drops the choice.
 struct ChatLeading: View {
   let choosing: Bool
   let label: String
   let onClear: () -> Void
+  let leading: (() -> View)?
 
   var body: some View {
     if choosing {
@@ -667,8 +717,10 @@ struct ChatLeading: View {
       .tint(.neutral)
       .label(label)
       .onPress { onClear() }
+    } else if let first = leading {
+      first()
     } else {
-      MenuButton()
+      Text("")
     }
   }
 }
@@ -811,7 +863,7 @@ struct ChatToolbarButtons: View {
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -897,7 +949,7 @@ struct ChatStreamingWords: View {
 struct ChatExchangeLink: View {
   let row: ChatRow
   let onOpen: ((String) -> Void)?
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     let agents = membersOf(row.members)

@@ -8,6 +8,7 @@ import Api
 import AssistantKit
 import CatalogKit
 import DeviceSurfaces
+import GemieMark
 import PreviewSession
 import Session
 import Settings

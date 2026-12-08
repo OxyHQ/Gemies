@@ -289,7 +289,7 @@
         "packages/app/src/features/agents/model/identity.ts",
         "packages/app/src/shell/agent-row-avatar.tsx"
       ],
-      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"],
       "note": "En la vista previa se ven los presets en lista, cajón y ficha. Con datos reales solo los gemies con character.preset (p. ej. Eusebio); ver el ítem siguiente."
     },
     {
@@ -301,7 +301,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 4,
-      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"],
       "size": "M",
       "wave": 1,
       "note": "Abierto en beta: Craft, Muse, Sindi… salen como inicial en un círculo; solo se pinta el preset. AgentAvatar de Kotlin no dibuja partes."
@@ -315,7 +315,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 1,
-      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"],
       "size": "S",
       "wave": 4,
       "note": "GemieMark acepta working/reaction/interactive pero las filas del cajón y de la lista no los usan; el avatar se queda quieto."
@@ -349,8 +349,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/components/shell/GemieMark.bloom#GemieGroupRow",
-        "packages/native/components/shell/GemieMark.bloom#GemieGroupHeader"
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieGroupRow",
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieGroupHeader"
       ],
       "note": "AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa."
     },
@@ -392,7 +392,7 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/state/catalog-kit/CatalogModel.bloom#agentName",
+        "packages/sdk/bloom/lib/api/Models.bloom#agentName",
         "packages/native/lib/navigation/GemieLink.bloom#gemieChatRoute"
       ],
       "note": "agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>."
@@ -428,7 +428,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 5,
-      "native": ["packages/native/components/catalog/CatalogScreens.bloom#GemieChat"],
+      "native": ["packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat"],
       "note": "GemieChat.send llama a startTurn(agent:) y reintenta con retryTurn; sin sesión avisa «inicia sesión». Con cuenta real no se ha ejecutado."
     },
     {
@@ -441,8 +441,8 @@
       "verified": "preview",
       "impact": 4,
       "native": [
-        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual",
-        "packages/native/components/catalog/CatalogScreens.bloom#GemieChat"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#GemieChat"
       ],
       "note": "Visto en /@pepe con la vista previa: capa de retrato, nombre y «escribiendo». Compartida con la ficha."
     },
@@ -1296,7 +1296,7 @@
       "native": [
         "packages/sdk/bloom/state/chat-kit/ChatHistory.bloom#historyConversations",
         "packages/sdk/bloom/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
-        "packages/native/components/chat/ChatHistoryLoader.bloom#loadChatHistory",
+        "packages/native/components/drawer/ChatHistoryLoader.bloom#loadChatHistory",
         "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
         "packages/sdk/bloom/components/gemie-sidebar/SidebarViews.bloom#SidebarChatRow"
       ],
@@ -1518,8 +1518,8 @@
         "packages/sdk/src/lib/participants.ts"
       ],
       "native": [
-        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual",
-        "packages/native/components/chat/ChatScreen.bloom#groupTitle"
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#groupTitle"
       ],
       "note": "Con la vista previa (preview-group). En real lee memberAgentIds entre los gemies conocidos (catálogo y propios); el original solo cuenta los propios."
     },
@@ -1532,7 +1532,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 2,
-      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatBody"],
+      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ChatBody"],
       "note": "Usa el módulo GroupWelcome del SDK de Bloom dentro de ChatScreen cuando el grupo no tiene mensajes."
     },
     {

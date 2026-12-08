@@ -443,7 +443,7 @@
       "impact": 2,
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
-        "packages/native/state/connectors-kit/ConnectorsStore.bloom#loadStore"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#loadStore"
       ],
       "note": "Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado."
     },

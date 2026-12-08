@@ -10,9 +10,10 @@ import ActivityKit
 import Alia
 import Api
 import CatalogKit
-import Chat
 import ChatKit
 import ChatRows
+import GemieChat
+import GemieMark
 import GemieSidebar
 import PreviewSession
 import Session
@@ -213,7 +214,7 @@ public struct GemieChatScreen: View {
   public var body: some View {
     ZStack {
       if let found = lookup() ?? gemie {
-        GemieChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
+        GemieThreadChat(chat: store, gemie: found, onDetail: { onDetail(found.id) }, onOpen: onOpen)
       } else {
         GemieMissingScreen(missing: missing)
       }
@@ -223,51 +224,16 @@ public struct GemieChatScreen: View {
   }
 }
 
-/// One gemie's chat: the thread, its composer, and the avatar button in the toolbar that opens the gemie's page.
-struct GemieChat: View {
+/// One gemie's chat: the SDK's conversation view (`GemieChat` of GemiesSDK) over its permanent thread, with its earlier pages, its call
+/// and the portrait in the toolbar that opens the gemie's page.
+struct GemieThreadChat: View {
   let chat: ChatStore
   let gemie: ApiAgent
   let onDetail: () -> Void
   var onOpen: ((String) -> Void)? = none
   @State private var draft: String = ""
-  @State private var reply: ChatReply? = none
-  @State private var notice: String? = none
   private let prefs = Preferences.shared
   private let session = Session.shared
-
-  /// Sends `words` as the person's turn: the composer's draft, or the answers of the questions Alia asked.
-  func sendWords(_ words: String) {
-    if words.count == 0 && ChatDraft.shared.attachments.isEmpty { return }
-    if !session.signedIn {
-      notice = catalogText(prefs.locale).signedOut
-      return
-    }
-    draft = ""
-    notice = none
-    let target = reply
-    reply = none
-    let id = gemie.id
-    chat
-    .setRunning(
-      Task.run {
-        _ in
-        if let back = await startTurn(chat, words, agent: id, reply: target) { draft = back }
-      },
-    )
-  }
-
-  func send() { sendWords(draft) }
-
-  func regenerate(_ replyId: String) {
-    let id = gemie.id
-    chat
-    .setRunning(
-      Task.run {
-        _ in
-        if let back = await regenerateTurn(chat, replyId, agent: id) { draft = back }
-      },
-    )
-  }
 
   /// The page of the thread above the ones shown (`useThreadHistory`'s `loadMore`), put in front of them.
   func loadEarlier() {
@@ -285,72 +251,25 @@ struct GemieChat: View {
     }
   }
 
-  func retry() {
-    let id = gemie.id
-    chat
-    .setRunning(Task.run { _ in if let back = await retryTurn(chat, agent: id) { draft = back } })
-  }
-
   public var body: some View {
     let text = catalogText(prefs.locale)
-    ChatThread(
-      rows: chatRows(
-        chat.earlier + chat.messages,
-        prefs.locale,
-        true,
-        seams: threadSeamIds(chat.earlier, chat.messages),
-      ),
+    GemieChat(
+      store: chat,
+      draft: $draft,
+      agent: gemie.id,
+      lead: gemie,
       title: agentName(gemie),
-      detailLabel: agentName(gemie),
-      onDetail: onDetail,
-      tail: chatTail(
-        chat,
-        prefs.locale,
-        lead: agentName(gemie),
-        retry: { retry() },
-        dismiss: { chat.dismiss() },
-      ),
-      leadName: agentName(gemie),
-      leadAgent: gemie,
-      members: [gemie],
+      placeholder: text.placeholder,
       onOpen: onOpen,
-      onReply: { target in reply = target },
-      onReact: { id, emoji in reactTo(chat, id, emoji) },
-      onVote: { id, vote in Task { notice = await voteOn(chat, id, vote) } },
-      onRegenerate: { id in regenerate(id) },
-      regenerateId: chat.regenerable,
-      history: ChatHistory(
-        more: chat.hasEarlier,
-        loading: chat.earlierLoading,
-        label: loadEarlierLabel(prefs.locale),
-        onLoad: { loadEarlier() },
-      ),
+      onDetail: { _ in onDetail() },
+      always: true,
+      onLoadEarlier: { loadEarlier() },
       // A gemie's chat has its call in the toolbar (the SDK's `GemieVoiceButton`); the conversation's own actions (share, Markdown, clear, delete) are
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,
       onCall: { Task { await alert(title: text.callTitle) } },
+      leading: { MenuButton() },
     )
-    .bottomToolbar(
-      ChatDock(
-        questions: pendingQuestions(chat.messages, streaming: chat.busy),
-        onAnswer: { text in sendWords(text) },
-        composer: {
-          GemieComposer(
-            draft: $draft,
-            notice: notice,
-            placeholder: text.placeholder,
-            busy: chat.busy,
-            onSend: { send() },
-            onStop: { Task { notice = await stopTurn(chat) } },
-            reply: reply,
-            onClearReply: { reply = none },
-            mode: composerMode(agentId: gemie.id, members: 1),
-          )
-        },
-      ),
-      { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
-    )
-    .replacesBottomBar(false)
   }
 }
 
@@ -373,7 +292,7 @@ struct GemiesContent: View {
       session.accountId.flatMap { id in savedDefaultGemie(id) },
     ) : none
     if let gemie = chosen {
-      GemieChat(
+      GemieThreadChat(
         chat: ChatStore.gemie,
         gemie: gemie,
         onDetail: { onDetail(gemie.id) },

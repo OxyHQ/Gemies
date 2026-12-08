@@ -3,7 +3,6 @@
 
 import ChatAttachments
 import ChatKit
-import Settings
 
 /// One card of a message.
 struct ChatMediaCard: View {
@@ -25,7 +24,7 @@ struct ChatMediaCard: View {
 struct ChatPollCard: View {
   let media: ChatMedia
   let mine: Bool
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     let words = mediaWords(prefs.locale)
@@ -124,7 +123,7 @@ struct ChatContactCardView: View {
   let media: ChatMedia
   let mine: Bool
   @Environment(\.openURL) private var openURL
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   func open(_ what: String) {
     let target = what == "call" ? "tel:\(media.phone)" : "mailto:\(media.email)"

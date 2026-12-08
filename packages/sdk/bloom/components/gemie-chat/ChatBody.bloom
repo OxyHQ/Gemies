@@ -1,0 +1,497 @@
+// A conversation's body (`GemieChat`'s, and a shared one's: `/shared/<token>`). The thread is `ChatThread`; what is around it is
+// the state: signed out says so (no conversation can be read), loading is bubbles' worth of grey, empty and failed say what
+// happened. Nothing is invented: no reply, no history. Beside it, the composer's parts: the power selector, the "+" menu, the
+// reply's quote, the voice button and the tiles and hints of what waits to be sent.
+
+import Api
+import ChatKit
+import ChatRows
+import ComposerPowerControl
+import ExchangeKit
+import ExchangePresentation
+import GemieExchange
+import GemieMark
+import GroupWelcome
+
+/// A conversation between two gemies (`kind: "gemies"`), which the person reads and never writes in: the read-only exchange screen
+/// (`GemieExchangeScreen`) over the rows of its thread, with its own back button.
+public struct ExchangeChat: View {
+  let store: ChatStore
+  let onBack: () -> Void
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let words = exchangeText(prefs.locale)
+    GemieExchangeScreen(
+      title: words.title,
+      labels: GemieExchangeLabels(
+        notice: words.notice,
+        empty: words.empty,
+        back: words.back,
+        more: words.more,
+        select: words.select,
+        done: words.done,
+        copy: words.copy,
+      ),
+      rows: exchangeRows(store.messages, prefs.locale),
+      portrait: { id in Text("") },
+      onBack: { onBack() },
+      onAuthor: { id in },
+      onCopy: { copied in Task { await Pasteboard.general.setString(copied) } },
+    )
+  }
+}
+
+/// The exchange screen's rows for a thread between gemies.
+func exchangeRows(_ messages: [ChatMessage], _ locale: String) -> [ExchangeRow] {
+  var rows: [ExchangeRow] = []
+  for line in exchangeLines(chatRows(messages, locale)) {
+    rows
+    .append(
+      ExchangeRow(
+        id: line.id,
+        text: line.text,
+        day: line.day,
+        author: line.author,
+        authorId: "",
+        mine: line.mine,
+        continues: line.continues,
+        canCopy: line.canCopy,
+        quote: "",
+        quoteId: "",
+      ),
+    )
+  }
+  return rows
+}
+
+struct ExchangeWords {
+  let title: String
+  let notice: String
+  let empty: String
+  let back: String
+  let more: String
+  let select: String
+  let done: String
+  let copy: String
+}
+
+func exchangeText(_ locale: String) -> ExchangeWords {
+  ExchangeWords(
+    title: String(localized: "exchange.title", locale: locale),
+    notice: String(localized: "exchange.notice", locale: locale),
+    empty: String(localized: "exchange.empty", locale: locale),
+    back: String(localized: "exchange.back", locale: locale),
+    more: String(localized: "exchange.more", locale: locale),
+    select: String(localized: "exchange.select", locale: locale),
+    done: String(localized: "exchange.done", locale: locale),
+    copy: String(localized: "exchange.copy", locale: locale),
+  )
+}
+
+/// A conversation somebody shared, read from its link: public, read-only, no composer.
+public struct SharedConversation: View {
+  let token: String
+  @State private var state: ChatState = .loading
+  @State private var messages: [ChatMessage] = []
+  @State private var missing: Bool = false
+  private let prefs = ChatHost.shared
+
+  func load() async {
+    state = .loading
+    do {
+      let shared = try await GemiesAPI().shared(token: token)
+      let next = sharedChatMessages(shared)
+      messages = next
+      state = next.count == 0 ? .empty : .ready
+    } catch {
+      missing = error.httpStatus == 404
+      state = .failed
+    }
+  }
+
+  public var body: some View {
+    let text = chatText(prefs.locale)
+    ChatBody(
+      state: state,
+      messages: messages,
+      text: text,
+      missing: missing,
+      title: text.sharedTitle,
+      onSignIn: {},
+    )
+    .title(text.sharedTitle)
+    .scrollEdge(.soft)
+    .task { await load() }
+  }
+}
+
+/// The thread, or the state in its place.
+struct ChatBody: View {
+  let state: ChatState
+  let messages: [ChatMessage]
+  let text: ChatText
+  var missing: Bool = false
+  var tail: ChatTail = ChatTail()
+  var title: String = ""
+  var members: [ApiAgent] = []
+  var lead: ApiAgent? = none
+  var onDetail: ((String) -> Void)? = none
+  var onOpen: ((String) -> Void)? = none
+  var onReply: ((ChatReply) -> Void)? = none
+  var onReact: ((String, String) -> Void)? = none
+  var onVote: ((String, String) -> Void)? = none
+  var onRegenerate: ((String) -> Void)? = none
+  var regenerateId: String = ""
+  var conversationId: String? = none
+  var onCleared: (() -> Void)? = none
+  var onDeleted: (() -> Void)? = none
+  /// Alia's own thread: replies as plain text, not as bubbles.
+  var plain: Bool = false
+  /// The earlier pages of a gemie's permanent thread, and where each of its conversations begins (`messages` holds them first).
+  var history: ChatHistory = ChatHistory()
+  var seams: [String] = []
+  /// A gemie's permanent thread is its thread in every state: its header stands over no lines while they load.
+  var always: Bool = false
+  /// A direct gemie's call in the toolbar.
+  var callLabel: String = ""
+  var onCall: (() -> Void)? = none
+  /// The toolbar's first button (the app's menu), and whether the thread draws its own top toolbar.
+  var leading: (() -> View)? = none
+  var toolbar: Bool = true
+  let onSignIn: () -> Void
+  private let prefs = ChatHost.shared
+
+  /// Whose portraits and name the header shows: the group's members, or in a conversation with one gemie, that gemie.
+  func headerMembers() -> [ApiAgent] {
+    if !members.isEmpty { return members }
+    if let gemie = lead { return [gemie] }
+    return []
+  }
+
+  /// What the toolbar's avatar button does: open the conversation's gemie.
+  func detail() -> (() -> Void)? {
+    if let gemie = lead, let go = onDetail { return { go(gemie.id) } }
+    return none
+  }
+
+  var body: some View {
+    if state == .ready || always {
+      ChatThread(
+        rows: chatRows(messages, prefs.locale, !plain, seams: seams),
+        title: title,
+        detailLabel: lead.flatMap { g in agentName(g) } ?? "",
+        onDetail: detail(),
+        tail: tail,
+        leadName: plain ? "Alia" : (lead.flatMap { g in agentName(g) } ?? ""),
+        leadAgent: lead,
+        members: headerMembers(),
+        plain: plain,
+        onOpen: onOpen,
+        onReply: onReply,
+        history: history,
+        onReact: onReact,
+        onVote: onVote,
+        onRegenerate: onRegenerate,
+        regenerateId: regenerateId,
+        conversationId: conversationId,
+        onCleared: onCleared,
+        onDeleted: onDeleted,
+        callLabel: callLabel,
+        onCall: onCall,
+        leading: leading,
+        toolbar: toolbar,
+      )
+    } else {
+      ScrollView {
+        if state == .loading {
+          ChatSkeleton()
+        } else if state == .signedOut {
+          EmptyState(text.signedOutTitle)
+          .icon(.lock)
+          .description(text.signedOutMessage)
+          .action(Button(text.signedOutAction).onPress { onSignIn() })
+        } else if state == .empty && members.count > 1 {
+          // A group with nothing said yet: Codex's own welcome (`GroupWelcome`, GemieGroupWelcome.tsx) over the members' portraits.
+          GroupWelcome(
+            heading: groupTitle(members),
+            portraits: HStack(alignment: .center, spacing: .xs) {
+              for member in members { GemieMark(agent: member, size: CHAT_HEADER_MARK) }
+            },
+          )
+          .padding(.top, .xl)
+        } else if state == .empty {
+          EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
+        } else if missing {
+          EmptyState(text.notFoundTitle).icon(.link).description(text.notFoundMessage)
+        } else {
+          EmptyState(text.failedTitle).icon(.alert).description(text.failedMessage)
+        }
+      }
+    }
+  }
+}
+
+/// What a power level is called (looked up outside the views; the keys are the React Native app's `powerLevels.*`).
+func powerLabel(_ level: String, _ locale: String) -> String {
+  if level == "medium" { return String(localized: "power.medium", locale: locale) }
+  if level == "high" { return String(localized: "power.high", locale: locale) }
+  if level == "xhigh" { return String(localized: "power.xhigh", locale: locale) }
+  if level == "pro" { return String(localized: "power.pro", locale: locale) }
+  if level == "ultra" { return String(localized: "power.ultra", locale: locale) }
+  return String(localized: "power.auto", locale: locale)
+}
+
+func powerTitle(_ locale: String) -> String { String(localized: "power.title", locale: locale) }
+
+func powerLabels(_ locale: String) -> [String] {
+  var out: [String] = []
+  for level in powerLevels { out.append(powerLabel(level, locale)) }
+  return out
+}
+
+func powerIndex(_ level: String) -> Int {
+  var found = 0
+  var i = 0
+  for candidate in powerLevels {
+    if candidate == level { found = i }
+    i += 1
+  }
+  return found
+}
+
+/// The power selector in the pill's `modeControl` slot: `ComposerPowerControl` of the SDK, over `Preferences.power`.
+struct PowerSlot: View {
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    ComposerPowerControl(
+      labels: powerLabels(prefs.locale),
+      selected: powerIndex(prefs.power),
+      title: powerTitle(prefs.locale),
+      onSelect: { index in prefs.setPower(powerLevels[index]) },
+    )
+  }
+}
+
+/// The "+" before the composer: the web's Add menu (Files, Poll, Contact, Location) as Bloom's `Menu`. An item says the app sends
+/// text only for now: the turn it sends has no attachments or message parts, and a poll, a contact and a location need
+/// the cards of `ChatAttachments` and their sheets (docs/native-migration.md, S2).
+struct AddMenu: View {
+  let onPick: () -> Void
+  let onPhotos: () -> Void
+  let onCamera: () -> Void
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let words = attachText(prefs.locale)
+    // ConversationInput.tsx:237-251, useAttachMenu.ts:36-45: the host's rows (photos, files) under "Add", and the rich messages (poll,
+    // contact, location) under "Share", here a submenu.
+    Menu(Button(Icon(.add)).shape(.circle).style(.subtle).tint(.neutral).label(words.add)) {
+      Item(words.camera).onPress { onCamera() }.icon(.camera)
+      Item(words.photos).onPress { onPhotos() }.icon(.mediaAttachment)
+      Item(words.files).onPress { onPick() }.icon(.fileText)
+      Submenu(words.share) {
+        Item(words.poll).onPress { onPick() }.icon(.barChartBox)
+        Item(words.contact).onPress { onPick() }.icon(.user)
+        Item(words.location).onPress { onPick() }.icon(.mapPin)
+      }
+      .icon(.share)
+    }
+    .menuWidth(361)
+  }
+}
+
+struct AttachWords {
+  let camera: String
+  let add: String
+  let addGroup: String
+  let photos: String
+  let share: String
+  let files: String
+  let poll: String
+  let contact: String
+  let location: String
+  let soon: String
+  let unreadable: String
+}
+
+func attachText(_ locale: String) -> AttachWords {
+  AttachWords(
+    camera: String(localized: "attach.camera", locale: locale),
+    add: String(localized: "attach.add", locale: locale),
+    addGroup: String(localized: "attach.group", locale: locale),
+    photos: String(localized: "attach.photos", locale: locale),
+    share: String(localized: "attach.share", locale: locale),
+    files: String(localized: "attach.files", locale: locale),
+    poll: String(localized: "attach.poll", locale: locale),
+    contact: String(localized: "attach.contact", locale: locale),
+    location: String(localized: "attach.location", locale: locale),
+    soon: String(localized: "attach.soon", locale: locale),
+    unreadable: String(localized: "attach.unreadable", locale: locale),
+  )
+}
+
+/// The gemies of a group, in the order the conversation names them, among those the app knows (`ChatHost`'s `gemie`).
+public func membersOf(_ ids: [String]) -> [ApiAgent] {
+  var out: [ApiAgent] = []
+  for id in ids { if let agent = ChatHost.shared.gemie(id) { out.append(agent) } }
+  return out
+}
+
+/// "Craft + Muse": the title of a group's header.
+public func groupTitle(_ members: [ApiAgent]) -> String {
+  var names: [String] = []
+  for member in members { names.append(agentName(member)) }
+  return names.joined(separator: " + ")
+}
+
+/// The words of the link to a gemies' conversation, in the reader's language.
+func exchangeLinkWords(_ locale: String) -> ExchangeLinkWords {
+  ExchangeLinkWords(
+    one: String(localized: "chat.exchange.one", locale: locale),
+    other: String(localized: "chat.exchange.other", locale: locale),
+    with: String(localized: "chat.exchange.with", locale: locale),
+    group: String(localized: "chat.exchange.group", locale: locale),
+    open: String(localized: "chat.exchange.open", locale: locale),
+  )
+}
+
+func agentNames(_ agents: [ApiAgent]) -> [String] {
+  var names: [String] = []
+  for agent in agents { names.append(agentName(agent)) }
+  return names
+}
+
+/// The quote over the composer while a reply is open: who it answers, what it said (one line) and the button that drops it.
+struct ChatReplyBar: View {
+  let reply: ChatReply
+  let onClear: (() -> Void)?
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    let words = chatActionWords(prefs.locale)
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.replyLine).size(.sm).foreground(.muted)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(words.replying.replacingOccurrences(of: "%{name}", with: reply.author))
+        .font(.sm)
+        .weight(.semibold)
+        .lineLimit(1)
+        Text(reply.text).font(.sm).foregroundStyle(.muted).lineLimit(1)
+      }
+      .grow()
+      Button(Icon(.close).size(.sm))
+      .style(.plain)
+      .tint(.neutral)
+      .size(.sm)
+      .label(words.cancel)
+      .onPress { onClear?.() }
+    }
+    .padding(.horizontal, .lg)
+    .frame(maxWidth: CHAT_COLUMN)
+  }
+}
+
+/// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's
+/// glyph set has the megaphone, its nearest). It takes send's place while the draft is empty. Voice mode has no native implementation
+/// yet (S5), so it says so.
+let VOICE_GLYPH = 18.0
+
+struct VoiceButton: View {
+  let onPress: () -> Void
+  private let prefs = ChatHost.shared
+
+  var body: some View {
+    Button(Image("voice-mode", "").frame(width: VOICE_GLYPH, height: VOICE_GLYPH))
+    .style(.solid)
+    .tint(.action)
+    .shape(.circle)
+    .label(voiceWords(prefs.locale).voice)
+    .onPress { onPress() }
+  }
+}
+
+struct VoiceWords {
+  let microphone: String
+  let voice: String
+  let dictate: String
+  let soon: String
+  let transcribing: String
+  let retry: String
+  let openSettings: String
+}
+
+func voiceWords(_ locale: String) -> VoiceWords {
+  VoiceWords(
+    microphone: String(localized: "voice.microphone", locale: locale),
+    voice: String(localized: "voice.start", locale: locale),
+    dictate: String(localized: "voice.dictate", locale: locale),
+    soon: String(localized: "voice.soon", locale: locale),
+    transcribing: String(localized: "voice.transcribing", locale: locale),
+    retry: String(localized: "voice.retry", locale: locale),
+    openSettings: String(localized: "voice.openSettings", locale: locale),
+  )
+}
+
+/// A tile of the composer's `attachments`: the picture is its local file (the camera's copy), never the data URL.
+struct DraftTile {
+  let id: String
+  let name: String
+  let kind: String
+  let src: String
+}
+
+func draftTiles(_ items: [ChatAttachment]) -> [DraftTile] {
+  var out: [DraftTile] = []
+  for item in items {
+    out.append(DraftTile(id: item.id, name: item.name, kind: item.kind, src: item.uri))
+  }
+  return out
+}
+
+/// A suggestion over the card while files wait (the captures of ChatGPT's composer): its emoji, its label and the text it puts in the draft.
+struct DraftHint {
+  let id: String
+  let label: String
+  let emoji: String
+  let prompt: String
+}
+
+func draftHints(_ items: [ChatAttachment], _ locale: String) -> [DraftHint] {
+  var out: [DraftHint] = []
+  var images = 0
+  for item in items { if item.kind == "image" { images += 1 } }
+  let words = hintWords(locale)
+  if images > 1 {
+    out
+    .append(
+      DraftHint(id: "images", label: words.compareImages, emoji: "🔍", prompt: words.compareImages),
+    )
+  }
+  if items.count > 1 {
+    out
+    .append(
+      DraftHint(id: "files", label: words.compareFiles, emoji: "⚖️", prompt: words.compareFiles),
+    )
+  }
+  if items.count > 0 {
+    out
+    .append(DraftHint(id: "text", label: words.extractText, emoji: "🔠", prompt: words.extractText))
+  }
+  return out
+}
+
+struct HintWords {
+  let compareImages: String
+  let compareFiles: String
+  let extractText: String
+}
+
+func hintWords(_ locale: String) -> HintWords {
+  HintWords(
+    compareImages: String(localized: "hint.compareImages", locale: locale),
+    compareFiles: String(localized: "hint.compareFiles", locale: locale),
+    extractText: String(localized: "hint.extractText", locale: locale),
+  )
+}

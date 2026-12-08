@@ -5,7 +5,6 @@
 
 import ChatKit
 import GemieThread
-import Settings
 
 /// A tool's label (`getToolPillLabel` and `getToolDoneLabel`): the catalogue's name for it, in its running form while it runs and its finished form once it returned;
 /// a tool the catalogue does not name is made from its id.
@@ -110,7 +109,7 @@ func workStep(_ tool: ChatTool, _ words: WorkWords, _ locale: String) -> String 
 /// The work of one reply: its status line and a row per call.
 struct ChatWorkSummary: View {
   let row: ChatRow
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   var body: some View {
     let words = workWords(prefs.locale)

@@ -1,0 +1,9 @@
+/// The power levels a person chooses between (Auto lets Kaana pick; `docs/model-abstraction.mdx`): never a model. The
+/// Instant level of the API is not offered (the React Native app's `SELECTABLE_POWER_LEVELS`).
+public let powerLevels: [String] = ["auto", "medium", "high", "xhigh", "pro", "ultra"]
+
+/// What a turn names as its `model` for a level: none for Auto (the API's own default), else the level.
+public func powerModel(_ level: String) -> String? {
+  if level == "auto" || !powerLevels.contains(level) { return none }
+  return level
+}

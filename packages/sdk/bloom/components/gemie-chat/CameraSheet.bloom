@@ -4,7 +4,6 @@
 // the preview stays empty. A photo becomes a `ChatAttachment` the composer holds.
 
 import ChatKit
-import Settings
 
 public struct CameraPanel: View {
   let onClose: () -> Void
@@ -12,7 +11,7 @@ public struct CameraPanel: View {
   @State private var camera = CameraController()
   @State private var message: String? = none
   @State private var blocked: Bool = false
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   func ask() async {
     let words = cameraText(prefs.locale)

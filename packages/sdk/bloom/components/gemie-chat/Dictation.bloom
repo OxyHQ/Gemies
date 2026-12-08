@@ -1,19 +1,17 @@
-// The Gemies app's half of the composer's dictation: the clip's upload with the session's bearer, and the words each failure is said
-// with. The recording itself (`Dictation`, `startDictation`, `finishDictation`) is ChatKit's (`DictationSession.bloom`), shared with
+// The chat's half of the composer's dictation: the clip's upload with the account's bearer (`ChatHost`), and the words each failure is
+// said with. The recording itself (`Dictation`, `startDictation`, `finishDictation`) is ChatKit's (`DictationSession.bloom`), shared with
 // every app's Alia. Nothing is recognised on the device.
 
 import Api
 import ChatKit
-import PreviewSession
-import Session
 
-/// The clip to the route with the person's bearer (one new bearer after a 401). With the preview on nothing leaves the device: the
+/// The clip to the route with the person's bearer (one new bearer after a 401). While the app shows example data nothing leaves the device: the
 /// upload fails as `transcription-unavailable`, said as it is, not a made-up text.
 func transcribeRecording(_ clip: RecordedAudio, locale: String) async throws -> String {
-  if PreviewState.shared.active {
+  if ChatHost.shared.offline {
     throw TranscriptionFailure(code: "transcription-unavailable", status: 0)
   }
-  let session = Session.shared
+  let session = ChatHost.shared
   return try await transcribeAuthorized(
     clip,
     locale: locale,

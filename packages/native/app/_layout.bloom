@@ -5,10 +5,12 @@
 import Account
 import AccountLifecycle
 import ActivityKit
+import Api
 import Catalog
-import Chat
+import CatalogKit
 import ChatKit
 import Drawer
+import GemieChat
 import Navigation
 import OxyAccountSheet
 import PreviewSession
@@ -48,8 +50,12 @@ struct RootLayout: View {
         )
       }
     }
-    // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
-    .task { await Session.shared.start() }
+    // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations
+    // reach the person through it first.
+    .task {
+      ChatHost.shared.configure(gemiesChatAccount())
+      await Session.shared.start()
+    }
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)") {
       await loadMyGemies()
@@ -102,4 +108,44 @@ private struct AppStack: View {
     // Codex's bar: no capsule and no labels, a plate on the tab in front, its name floating while a finger is on it (RN: `AppNavigation.bloom`).
     .tabBarStyle(.bare)
   }
+}
+
+/// How the SDK's conversations (`GemieChat`, `AliaChat`) reach the person in Gemies: the app's one session (its Oxy account, or the
+/// preview's example person), the reader's language and power from the preferences, the gemies the catalogue holds, and while the
+/// preview is on, its canned answers with no network.
+@MainActor
+func gemiesChatAccount() -> ChatAccount {
+  let session = Session.shared
+  let prefs = Preferences.shared
+  return ChatAccount(
+    signedIn: { session.signedIn },
+    accountId: { session.accountId },
+    signIn: { session.signIn() },
+    access: {
+      TurnAccess(
+        api: session.api(),
+        authorization: { await session.authorization() },
+        refresh: { await session.refresh() },
+      )
+    },
+    locale: { prefs.locale },
+    power: { prefs.power },
+    setPower: { level in prefs.setPower(level) },
+    offline: { PreviewState.shared.active },
+    answerOffline: { store, agent in await previewTurn(store, agent) },
+    gemie: { id in knownGemie(id) },
+  )
+}
+
+/// A gemie among those the catalogue holds (the person's own first), and with the preview on, among its examples.
+@MainActor
+func knownGemie(_ id: String) -> ApiAgent? {
+  let store = CatalogStore.shared
+  var found: ApiAgent? = none
+  for agent in store.agents { if agent.id == id { found = agent } }
+  for agent in store.mine { if agent.id == id { found = agent } }
+  if PreviewState.shared.active {
+    for agent in previewAgents() { if agent.id == id && found == none { found = agent } }
+  }
+  return found
 }

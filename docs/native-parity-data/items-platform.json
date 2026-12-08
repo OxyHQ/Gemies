@@ -308,8 +308,8 @@
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#useVoiceLauncher",
       "status": "stub",
       "native": [
-        "packages/native/components/chat/ChatScreen.bloom#VoiceButton",
-        "packages/native/components/chat/GemieComposer.bloom#emptyAction"
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#VoiceButton",
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#emptyAction"
       ],
       "size": "S",
       "blocker": "bloom:platform-audio-stream",
@@ -645,7 +645,7 @@
       "ref": "packages/app/app/(biglayout)/shared/[token].tsx#SharedConversationScreen",
       "status": "partial",
       "native": [
-        "packages/native/components/chat/ChatScreen.bloom#SharedConversation",
+        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#SharedConversation",
         "packages/sdk/bloom/lib/api/Client.bloom#shared"
       ],
       "size": "S",
@@ -666,7 +666,7 @@
         "packages/sdk/src/runtime/sharing.ts"
       ],
       "native": [
-        "packages/native/components/chat/ConversationMenu.bloom#SHARED_URL",
+        "packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#SHARED_URL",
         "packages/sdk/bloom/lib/api/Client.bloom#shareConversation"
       ],
       "size": "S",
@@ -682,7 +682,7 @@
       "item": "Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo",
       "ref": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
       "status": "partial",
-      "native": ["packages/native/components/chat/ConversationMenu.bloom#SHARED_URL"],
+      "native": ["packages/sdk/bloom/components/gemie-chat/ConversationMenu.bloom#SHARED_URL"],
       "size": "S",
       "blocker": "bloom:platform-share-sheet",
       "noSession": false,
@@ -1206,7 +1206,7 @@
         "packages/app/src/shared/platform/preloadable.ts"
       ],
       "native": [
-        "packages/native/components/chat/ChatScreen.bloom#bottomToolbar",
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#bottomToolbar",
         "packages/native/app/_layout.bloom#AppStack"
       ],
       "size": "M",
@@ -1222,7 +1222,7 @@
       "item": "El compositor sube con el teclado",
       "ref": "packages/app/src/shared/platform/keyboard.native.tsx#KeyboardAwareScrollView",
       "status": "done",
-      "native": ["packages/native/components/chat/ChatScreen.bloom#keyboard"],
+      "native": ["packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#keyboard"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1352,7 +1352,7 @@
       ],
       "native": [
         "packages/native/app/_layout.bloom#AppStack",
-        "packages/native/components/shell/GemieMark.bloom#GemieMark"
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark"
       ],
       "size": "M",
       "blocker": "none",
@@ -1411,8 +1411,8 @@
       "ref": "packages/app/app.json#plugins",
       "status": "partial",
       "native": [
-        "packages/native/components/chat/CameraSheet.bloom#CameraPanel",
-        "packages/native/components/chat/Dictation.bloom#Dictation"
+        "packages/sdk/bloom/components/gemie-chat/CameraSheet.bloom#CameraPanel",
+        "packages/sdk/bloom/state/chat-kit/DictationSession.bloom#Dictation"
       ],
       "size": "L",
       "blocker": "native:fcm",

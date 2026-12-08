@@ -7,16 +7,12 @@
 // Which screen takes which mode is `composerMode` (ChatKit), the same assignment as the SDK's `usesBubbles`.
 
 import Api
-import CatalogKit
 import ChatKit
 import ChatRows
 import ComposerPowerControl
 import ExchangeKit
 import ExchangePresentation
 import GemieExchange
-import PreviewSession
-import Session
-import Settings
 
 public struct GemieComposer: View {
   @Binding var draft: String
@@ -37,7 +33,7 @@ public struct GemieComposer: View {
   /// The microphone's recording and transcription.
   @State private var dictation: Dictation = Dictation()
   private let draftFiles = ChatDraft.shared
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   /// The microphone: `AudioRecorder` records (its level is the pill's wave), the square stops and transcribes, the text joins the draft.
   func dictate() {

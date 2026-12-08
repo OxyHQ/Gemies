@@ -1,0 +1,36 @@
+import ChatKit
+import GemieChat
+import Session
+import Settings
+import Shell
+import ShellKit
+
+/// Alia, the first tab: her current conversation (`AliaChat` of GemiesSDK, the same one her sheet shows in any Oxy app) under the
+/// app's menu button. Without a session, the web's home is its welcome, with no composer under it.
+public struct AliaHome: View {
+  private let session = Session.shared
+
+  public init() {}
+
+  public var body: some View {
+    AliaContent()
+    .task(id: session.accountId ?? "") { await loadAliaConversation() }
+    .onScreenFocus { MenuState.shared.focusGemie("alia") }
+  }
+}
+
+struct AliaContent: View {
+  @State private var draft: String = ""
+  private let session = Session.shared
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    if ChatStore.alia.state != .ready && session.isSignedOut {
+      WelcomeHome()
+      .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
+      .scrollEdge(.soft)
+    } else {
+      AliaChat(draft: $draft, leading: { MenuButton() }, title: homeTitle(prefs.locale))
+    }
+  }
+}

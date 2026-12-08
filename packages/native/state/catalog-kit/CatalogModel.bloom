@@ -12,9 +12,6 @@ public enum CatalogState: String {
   case failed
 }
 
-/// The name a gemie is shown by: its name, else its handle.
-public func agentName(_ agent: ApiAgent) -> String { agent.name ?? agent.handle ?? "" }
-
 /// The categories of the gemies, each once, in the order they first appear.
 public func categoriesOf(_ agents: [ApiAgent]) -> [String] {
   var out: [String] = []

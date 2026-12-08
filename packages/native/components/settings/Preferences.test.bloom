@@ -41,12 +41,7 @@ test("About names the version and the web app") {
   #expect(WEBSITE_URL.hasPrefix("https://"))
 }
 
-test("the power a message asks for is one of the levels, Auto asks for nothing, and a level the app does not offer is refused") {
-  #expect(powerLevels.count == 6)
-  #expect(powerModel("auto") == none)
-  #expect(powerModel("high") == "high")
-  #expect(powerModel("instant") == none)
-  #expect(powerModel("gpt-5") == none)
+test("the power a message asks for is one of the levels, and a level the app does not offer is refused") {
   let prefs = Preferences.shared
   #expect(prefs.power == "auto")
   prefs.setPower("pro")

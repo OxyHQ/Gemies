@@ -1,4 +1,4 @@
-import Chat
+import GemieChat
 
 /// A conversation someone shared (`/shared/<token>`), read-only.
 struct SharedScreen: View {

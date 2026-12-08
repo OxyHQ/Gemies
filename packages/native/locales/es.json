@@ -201,18 +201,6 @@
     "gemies": "Gemies",
     "activity": "Actividad"
   },
-  "alia": {
-    "composer": {
-      "placeholder": "Pregúntame",
-      "send": "Enviar",
-      "voice": "Voz"
-    },
-    "signIn": {
-      "title": "Inicia sesión para chatear",
-      "message": "Alia responde cuando inicias sesión con tu cuenta de Oxy. Tu mensaje se queda aquí.",
-      "action": "Iniciar sesión"
-    }
-  },
   "gemies": {
     "title": "Gemies",
     "subtitle": "Crea tus Gemies. Deja que trabajen juntos.",
@@ -332,111 +320,14 @@
     }
   },
   "chat": {
-    "title": "Chat",
-    "shared": {
-      "title": "Conversación compartida"
-    },
     "signedOut": {
-      "title": "Inicia sesión para leer tus conversaciones",
-      "message": "Tus conversaciones vienen con tu cuenta de Oxy.",
-      "action": "Iniciar sesión"
+      "message": "Tus conversaciones vienen con tu cuenta de Oxy."
     },
-    "empty": {
-      "title": "Aún no se ha dicho nada",
-      "message": "Escribe el primer mensaje abajo."
-    },
-    "failed": {
-      "title": "No se pudo leer la conversación",
-      "message": "Revisa la conexión y ábrela de nuevo."
-    },
-    "notFound": {
-      "title": "Este enlace ya no funciona",
-      "message": "La conversación se dejó de compartir, caducó o se borró."
-    },
-    "status": {
-      "working": "Trabajando…",
-      "thinking": "Pensando…",
-      "typing": "Escribiendo…"
-    },
-    "retry": "Reintentar",
-    "dismiss": "Descartar",
-    "thinking": "Pensando",
-    "typing": "Respondiendo",
-    "typingSuffix": "está escribiendo…",
-    "exchange": {
-      "one": "%{count} mensaje",
-      "other": "%{count} mensajes",
-      "with": "%{caption} con %{partner}",
-      "group": "%{count} Gemies",
-      "open": "Ver la conversación"
-    },
-    "today": "Hoy",
-    "yesterday": "Ayer",
-    "replyToMessage": "Responder al mensaje",
-    "moreActions": "Más acciones del mensaje",
-    "selectMessage": "Seleccionar mensaje",
-    "poll": {
-      "selectOne": "Elige una",
-      "votes": {
-        "one": "%{count} voto",
-        "other": "%{count} votos"
-      }
-    },
-    "contact": {
-      "call": "Llamar",
-      "email": "Correo"
-    },
-    "quickReactions": "Reacciones rápidas",
     "reply": "Responder",
-    "more": "Más",
-    "copy": "Copiar",
     "select": "Seleccionar",
-    "choose": "Seleccionar mensaje",
-    "cancelSelection": "Cancelar la selección",
-    "you": "Tú",
-    "replying": "Respondiendo a %{name}",
-    "selected": {
-      "one": "%{count} seleccionado",
-      "other": "%{count} seleccionados"
-    },
     "menu": {
-      "more": "Acciones de la conversación",
-      "share": "Compartir enlace",
-      "stopSharing": "Dejar de compartir",
-      "export": "Copiar como Markdown",
       "clear": "Vaciar la conversación",
-      "delete": "Eliminar la conversación",
-      "linkCopied": "Enlace copiado. Funciona durante 24 horas.",
-      "markdownCopied": "Conversación copiada como Markdown.",
-      "shareStopped": "El enlace ya no funciona.",
-      "failed": "No funcionó. Inténtalo de nuevo.",
-      "clearTitle": "¿Vaciar esta conversación?",
-      "clearMessage": "Se van todos los mensajes y la conversación se queda. No se puede deshacer.",
-      "clearConfirm": "Vaciar",
-      "deleteTitle": "¿Eliminar esta conversación?",
-      "deleteMessage": "Se va para siempre. No se puede deshacer.",
-      "deleteConfirm": "Eliminar",
-      "cancel": "Cancelar"
-    },
-    "turnFailed": "Alia no ha podido responder ahora mismo.",
-    "turnInterrupted": "Alia se interrumpió antes de terminar.",
-    "turnFailedRetryHint": "Inténtalo de nuevo.",
-    "signInRequired": "Inicia sesión para seguir conversando",
-    "stopFailed": "No se ha podido detener la generación. Inténtalo de nuevo.",
-    "feedbackFailed": "No se ha podido guardar tu opinión.",
-    "like": "Me gusta",
-    "dislike": "No me gusta",
-    "regenerate": "Volver a generar",
-    "newStretch": "Conversación nueva",
-    "turns": {
-      "loadEarlier": "Cargar mensajes anteriores"
-    },
-    "richBlocks": {
-      "source": "Fuente: %{source}"
-    },
-    "bloom": {
-      "taskFailed": "Devolvió un error",
-      "taskStopped": "No terminó"
+      "delete": "Eliminar la conversación"
     }
   },
   "gemie": {
@@ -651,79 +542,11 @@
     "helpText": "¿Tienes un problema?",
     "helpCenter": "Ir al centro de ayuda"
   },
-  "power": {
-    "title": "Potencia",
-    "auto": "Auto",
-    "medium": "Medio",
-    "high": "Alto",
-    "xhigh": "Muy alto",
-    "pro": "Pro",
-    "ultra": "Ultra"
-  },
   "preview": {
     "group": "Vista previa",
     "title": "Vista previa con sesión iniciada",
     "description": "Temporal: datos de ejemplo, para ver la app con una sesión. Nada va a la API.",
     "subtitle": "Vista previa"
-  },
-  "welcome": {
-    "feed": {
-      "greeting": "Hola, noctámbulo 🥱",
-      "subtitle": "¿Qué te quita el sueño?",
-      "compiler": {
-        "title": "La migración a TypeScript 7 pasó la integración continua",
-        "body": "Las comprobaciones que fallaban ya pasan en la PR #2527. Conviene verificar qué compilador usan las compilaciones.",
-        "action": "Comprobar el compilador",
-        "prompt": "Ayúdame a comprobar qué compilador de TypeScript se usa en la PR #2527."
-      },
-      "bundle": {
-        "title": "Bloom Data podría cargar menos JavaScript al arrancar",
-        "body": "El análisis de hoy atribuye a Bloom Data la mayor parte del aumento de tamaño tras la migración de los ajustes. Hay una propuesta para exportar las consultas por separado.",
-        "action": "Evaluar la propuesta",
-        "prompt": "Ayúdame a evaluar la propuesta de exportar las consultas de Bloom Data por separado."
-      },
-      "jurors": {
-        "title": "CrowdSource y Oxy aplican distintos criterios a los jurados",
-        "body": "La propuesta de la API de Oxy exige verificar la mayoría de edad en cada sorteo. CrowdSource solo la exige para determinados tipos de casos.",
-        "action": "Revisar la integración",
-        "prompt": "Compara los requisitos para los jurados de Oxy con los que aplica CrowdSource."
-      },
-      "week": {
-        "title": "Repasa tu semana",
-        "body": "Revisa cuánto tiempo reservaste para reuniones, trabajo sin interrupciones y compromisos personales.",
-        "action": "Revisar mi semana",
-        "prompt": "Ayúdame a repasar cómo repartí mi semana entre reuniones, trabajo sin interrupciones y compromisos personales."
-      },
-      "health": {
-        "title": "Resume tu historial de salud",
-        "body": "Consulta un resumen de los diagnósticos, tratamientos y resultados de pruebas de tu historial médico.",
-        "action": "Ver el resumen",
-        "prompt": "Ayúdame a organizar los informes médicos que decida compartir."
-      }
-    }
-  },
-  "exchange": {
-    "notice": "Conversación entre Gemies. Solo lectura.",
-    "empty": "Aún no hay mensajes",
-    "back": "Volver",
-    "more": "Más",
-    "select": "Seleccionar",
-    "done": "Hecho",
-    "copy": "Copiar",
-    "title": "Conversación entre Gemies"
-  },
-  "attach": {
-    "add": "Añadir",
-    "files": "Archivos",
-    "poll": "Encuesta",
-    "contact": "Contacto",
-    "location": "Ubicación",
-    "soon": "Los archivos, las encuestas, los contactos y las ubicaciones aún no están disponibles en la app.",
-    "group": "Adjuntar",
-    "photos": "Fotos",
-    "share": "Compartir",
-    "camera": "Cámara",
-    "unreadable": "No se pudo leer %{name} y no se envió"
   },
   "memory": {
     "recallToggleLabel": "Usar en respuestas de IA",
@@ -754,40 +577,6 @@
   "notifications": {
     "title": "Actividad",
     "subtitle": "Administra tus preferencias de notificaciones"
-  },
-  "camera": {
-    "back": "Atrás",
-    "shutter": "Hacer una foto",
-    "blocked": "La cámara está bloqueada: permítela en los ajustes del sistema.",
-    "denied": "La cámara necesita tu permiso.",
-    "flip": "Girar la cámara",
-    "torch": "Linterna",
-    "settings": "Abrir ajustes"
-  },
-  "voice": {
-    "start": "Iniciar el modo de voz",
-    "dictate": "Dictar",
-    "soon": "El dictado y la voz aún no están disponibles en la app.",
-    "microphone": "El dictado necesita el permiso del micrófono.",
-    "error": {
-      "mic-denied": "El dictado necesita el permiso del micrófono.",
-      "mic-blocked": "El micrófono está bloqueado: permítelo en los ajustes del sistema.",
-      "mic-unavailable": "No se pudo usar el micrófono. Revisa tus entradas de audio.",
-      "not-authenticated": "Inicia sesión para usar el dictado.",
-      "transcription-unavailable": "El dictado no está disponible ahora mismo.",
-      "transcription-limited": "El dictado ha llegado a su límite por ahora. Inténtalo más tarde.",
-      "transcription-rejected": "No se pudo transcribir esa grabación.",
-      "transcription-failed": "El dictado falló. Inténtalo de nuevo.",
-      "too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo."
-    },
-    "transcribing": "Transcribiendo…",
-    "retry": "Reintentar",
-    "openSettings": "Abrir ajustes"
-  },
-  "hint": {
-    "compareImages": "Compara las imágenes",
-    "compareFiles": "Compara los archivos",
-    "extractText": "Extrae el texto"
   },
   "usage": {
     "failedToLoad": "Error al cargar información de facturación",
@@ -830,63 +619,6 @@
     "failedPlanChange": "Error al cambiar de plan. Inténtalo de nuevo.",
     "notInApp": "La compra de créditos no está disponible en la app.",
     "editBilling": "Editar facturación"
-  },
-  "usageLimit": {
-    "outOfCreditsTitle": "Sin créditos",
-    "outOfCreditsDescription": "Agrega más créditos o mejora tu plan para seguir chateando con tus Gemies.",
-    "slowDownTitle": "Más despacio",
-    "slowDownDescription": "Has alcanzado tu límite. Inténtalo de nuevo en %{time}.",
-    "slowDownGeneric": "Has alcanzado tu límite. Por favor, inténtalo de nuevo en un momento.",
-    "modelLockedTitle": "Modelo bloqueado",
-    "modelLockedDesc": "Mejora tu plan para usar este modelo.",
-    "providerTitle": "Límite de uso alcanzado",
-    "providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las %{time}.",
-    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}."
-  },
-  "thought": {
-    "worked": "Trabajó",
-    "workedFor": "Trabajó durante %{elapsed}"
-  },
-  "tasks": {
-    "tool": {
-      "done": {
-        "agentSearch": "Buscó Gemies",
-        "browse": "Navegó",
-        "codeInterpreter": "Ejecutó código",
-        "sendMessage": "Escribió a un Gemie",
-        "fileEdit": "Editó un archivo",
-        "generateFile": "Generó un archivo",
-        "shellExec": "Ejecutó un comando",
-        "loadTools": "Cargó herramientas",
-        "userMemory": "Recordó",
-        "webScraper": "Leyó la página"
-      },
-      "pill": {
-        "agentSearch": "Buscando Gemies",
-        "browse": "Navegando",
-        "codeInterpreter": "Ejecutando código",
-        "sendMessage": "Escribiendo a un Gemie",
-        "fileEdit": "Editando archivo",
-        "generateFile": "Generando archivo",
-        "sendDiscord": "Discord",
-        "sendEmail": "Correo",
-        "sendSlack": "Slack",
-        "sendTelegramMessage": "Telegram",
-        "shellExec": "Ejecutando comando",
-        "loadTools": "Cargando herramientas",
-        "userMemory": "Recordando",
-        "webScraper": "Leyendo la página",
-        "webSearch": "Búsqueda web"
-      }
-    }
-  },
-  "question": {
-    "other": "Otra",
-    "otherPlaceholder": "Escribe aquí tu respuesta",
-    "previous": "Anterior",
-    "next": "Siguiente",
-    "done": "Hecho",
-    "dismiss": "Descartar"
   },
   "notFound": {
     "title": "Esta página no existe.",

@@ -3,7 +3,6 @@
 // Android backend has no `Questionnaire` node and the composer no `question` slot, so the card is built here from Bloom's plain nodes and docks over the composer in `ChatDock`.
 
 import ChatKit
-import Settings
 
 /// The words of the card, in the reader's language (Bloom's `Questionnaire` strings).
 struct QuestionWords {
@@ -59,7 +58,7 @@ struct ChatQuestionCard: View {
   let onDismiss: () -> Void
   @State private var step: Int = 0
   @State private var answers: [ChatAnswer] = []
-  private let prefs = Preferences.shared
+  private let prefs = ChatHost.shared
 
   func answer(_ index: Int) -> ChatAnswer { index < answers.count ? answers[index] : ChatAnswer() }
 

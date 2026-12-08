@@ -1,10 +1,5 @@
-// The thread's lines, on the SDK's own Bloom modules, imported by path (`../sdk/bloom`):
-// `deliveredBubbleTexts` cuts an assistant reply into its bubbles at the model's paragraph separators and
-// `visitDateBreaks` finds where a day starts. The native app does not reimplement them.
-//
-// This is its own module because `bloom test` cannot load a module that imports a path dependency (the
-// TypeScript lane writes the import's path wrong: docs/native-migration.md, gap 33), so `ChatKit`, which
-// has the tests, does not import the SDK.
+// The thread's lines, on the SDK's own modules: `deliveredBubbleTexts` cuts an assistant reply into its bubbles at the model's
+// paragraph separators and `visitDateBreaks` finds where a day starts.
 
 import ChatKit
 import ChatTimeline

@@ -1,5 +1,4 @@
 import Api
-import CatalogKit
 
 /// A gemie as the avatars draw it: the flat fields of its look (`AvatarGroup` reads `preset`, `accountColor`, `bodyColor` and `accessory`).
 public struct GemieFace: Identifiable {
