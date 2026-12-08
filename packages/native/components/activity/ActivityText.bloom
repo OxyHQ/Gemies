@@ -13,9 +13,6 @@ struct ActivityText {
   let emptyMessage: String
   let noResults: String
   let emptyFilter: String
-  let signedOutTitle: String
-  let signedOutMessage: String
-  let signedOutAction: String
   let loadFailed: String
   let actionFailed: String
   let retry: String
@@ -39,9 +36,6 @@ func activityText(_ locale: String) -> ActivityText {
     emptyMessage: String(localized: "pages.notifications.emptyDescription", locale: locale),
     noResults: String(localized: "common.noResults", locale: locale),
     emptyFilter: String(localized: "pages.notifications.emptyFilter", locale: locale),
-    signedOutTitle: String(localized: "pages.notifications.signInTitle", locale: locale),
-    signedOutMessage: String(localized: "pages.notifications.signInTitle", locale: locale),
-    signedOutAction: String(localized: "pages.notifications.signIn", locale: locale),
     loadFailed: String(localized: "pages.notifications.loadFailed", locale: locale),
     actionFailed: String(localized: "pages.notifications.actionFailed", locale: locale),
     retry: String(localized: "pages.notifications.retry", locale: locale),

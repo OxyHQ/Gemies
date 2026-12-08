@@ -139,10 +139,7 @@ public struct ActivityScreen: View {
       query: store.query,
       paging: store.paging,
       refreshing: store.refreshing,
-      signedOut: session.isSignedOut,
       resolving: session.resolving,
-      hint: signInHint(prefs.locale, text.signedOutMessage),
-      onSignIn: { signIn() },
       onTab: { id in choose(id) },
       onOpen: { id in open(id, text) },
       onDismiss: { id in dismissRow(id, text) },
@@ -171,6 +168,8 @@ public struct ActivityScreen: View {
     )
     .scrollEdge(.soft)
     .task(id: session.accountId ?? "") { await startActivity() }
+    // Signed out, the page asks for the account at once: Oxy's sign-in dialog over the empty feed (notifications.tsx's effect), no page of its own.
+    .task(id: "\(session.isSignedOut)") { if session.isSignedOut { signIn() } }
     // No gemie's chat is in front: the menu marks none.
     .onScreenFocus { MenuState.shared.focusGemie("") }
   }
@@ -185,10 +184,7 @@ struct ActivityBody: View {
   let query: String
   let paging: String
   let refreshing: Bool
-  let signedOut: Bool
   let resolving: Bool
-  let hint: String
-  let onSignIn: () -> Void
   let onTab: (String) -> Void
   let onOpen: (String) -> Void
   let onDismiss: (String) -> Void
@@ -197,14 +193,8 @@ struct ActivityBody: View {
   let onRetry: () -> Void
 
   var body: some View {
-    if state == .signedOut && signedOut {
-      ScrollView {
-        EmptyState(text.signedOutTitle)
-        .icon(.lock)
-        .description(hint)
-        .action(Button(text.signedOutAction).onPress { onSignIn() })
-      }
-    } else if state == .loading || (state == .signedOut && resolving) {
+    // Signed out the feed is empty (its "no notifications" under the sign-in dialog), as the original's; while the session is read, its skeleton.
+    if state == .loading || (state == .signedOut && resolving) {
       ScrollView { NotificationSkeleton(count: 6.0) }
     } else if state == .failed {
       ScrollView {
