@@ -86,7 +86,7 @@ public struct AccountSection: View {
           GroupedSectionItem(text.signInTitle)
           .description(signInHint(prefs.locale, text.signInDescription))
           .chevron(true)
-          .onPress { Task { await session.signIn() } }
+          .onPress { session.signIn() }
         }
         if let key = session.error { GroupedSectionItem(accountError(key, prefs.locale)) }
       }

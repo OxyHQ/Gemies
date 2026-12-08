@@ -386,7 +386,7 @@ public struct DrawerPanel: View {
       settings()
     } else {
       menu.hide()
-      Task { await Session.shared.signIn() }
+      Session.shared.signIn()
     }
   }
 

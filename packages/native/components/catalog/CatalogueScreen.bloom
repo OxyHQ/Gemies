@@ -24,7 +24,7 @@ let CAT_ROW_MIN = 320.0
 public func startNewGemie(_ locale: String) async {
   let session = Session.shared
   if !session.signedIn {
-    await session.signIn()
+    session.signIn()
     return
   }
   ChatStore.alia.startNew()

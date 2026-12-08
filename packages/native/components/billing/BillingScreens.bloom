@@ -173,7 +173,7 @@ public struct SubscribePlans: View {
   /// What pressing a plan does (`handleSubscribe`).
   func press(_ plan: ApiPlan, _ text: BillingText) {
     if !session.signedIn {
-      Task { await session.signIn() }
+      session.signIn()
       return
     }
     if store.busyPlan != none { return }

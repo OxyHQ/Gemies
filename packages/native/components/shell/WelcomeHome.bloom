@@ -14,7 +14,7 @@ public struct WelcomeHome: View {
 
   public init() {}
 
-  func signIn() { Task { await Session.shared.signIn() } }
+  func signIn() { Session.shared.signIn() }
 
   public var body: some View {
     let text = shellText(prefs.locale)

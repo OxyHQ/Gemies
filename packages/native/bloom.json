@@ -53,5 +53,7 @@
     // The Oxy account, from oxy's checkout beside this one (OxyHQ/Gemies and OxyHQ/oxy side by side): OxyCore,
     // OxyDeviceSession, OxyClient and OxyHost (`OxyAccount` over Android's and the web's hosts), all in oxy's core package.
     "OxyCore": { "path": "../../../oxy/packages/core" },
+    // Oxy's sign-in dialog (oxy's services package: OxyAccountUI's screens and the OxyAccountSheet every "Sign in" opens).
+    "OxyServices": { "path": "../../../oxy/packages/services" },
   },
 }

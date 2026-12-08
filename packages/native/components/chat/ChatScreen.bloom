@@ -162,7 +162,7 @@ public struct ChatScreen: View {
           onCleared: { store.load([]) },
           onDeleted: { dismiss() },
           plain: conversationId == "preview-alia",
-          onSignIn: { Task { await session.signIn() } },
+          onSignIn: { session.signIn() },
         )
         .bottomToolbar(
           ChatDock(

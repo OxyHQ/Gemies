@@ -278,7 +278,7 @@ public struct SkillDetailScreen: View {
           installing: installing,
           failed: failed,
           onInstall: { install(found.skill) },
-          onSignIn: { Task { await session.signIn() } },
+          onSignIn: { session.signIn() },
           onSource: { address in if let url = URL(string: address) { openURL(url) } },
         )
       } else if state == .loading {
@@ -418,7 +418,7 @@ public struct SkillImportScreen: View {
           Text(text.importSubtitle).foregroundStyle(.muted)
           if !session.signedIn {
             Text(signInHint(prefs.locale, text.importSignIn)).foregroundStyle(.muted)
-            Button(text.importSignIn).onPress { Task { await session.signIn() } }
+            Button(text.importSignIn).onPress { session.signIn() }
           } else {
             TextField($source, text.importLabel)
             .placeholder(text.importPlaceholder)

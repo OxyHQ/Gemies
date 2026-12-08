@@ -10,6 +10,7 @@ import Chat
 import ChatKit
 import Drawer
 import Navigation
+import OxyAccountSheet
 import PreviewSession
 import Routes
 import Session
@@ -24,25 +25,28 @@ struct RootLayout: View {
   private let menu = MenuState.shared
 
   var body: some View {
-    ZStack {
-      AiChatShell(
-        AppStack(),
-        { sidebar: DrawerPanel(), sidebarCollapsed: menu.collapsed, collapsedSidebarWidth: 0, labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
-      )
-      .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
-      // TEMPORARY: says that the preview's example data is shown (components/shell/Preview.bloom).
-      PreviewBand()
-      // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
-      SettingsDialog(
-        state: gemiesSettings,
-        title: settingsTitle(prefs.locale),
-        groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
-        page: { id in SettingsPageContent(id: id) },
-        pageTitle: { id in settingsExtraTitle(id) },
-        header: { AccountSection() },
-        pageActions: { id in SettingsPageActions(id: id) },
-        labels: settingsDialogLabels(prefs.locale),
-      )
+    // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`Session.signIn()`).
+    OxyAccountSheet(account: Session.shared.account) {
+      ZStack {
+        AiChatShell(
+          AppStack(),
+          { sidebar: DrawerPanel(), sidebarCollapsed: menu.collapsed, collapsedSidebarWidth: 0, labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
+        )
+        .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
+        // TEMPORARY: says that the preview's example data is shown (components/shell/Preview.bloom).
+        PreviewBand()
+        // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
+        SettingsDialog(
+          state: gemiesSettings,
+          title: settingsTitle(prefs.locale),
+          groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
+          page: { id in SettingsPageContent(id: id) },
+          pageTitle: { id in settingsExtraTitle(id) },
+          header: { AccountSection() },
+          pageActions: { id in SettingsPageActions(id: id) },
+          labels: settingsDialogLabels(prefs.locale),
+        )
+      }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
     .task { await Session.shared.start() }

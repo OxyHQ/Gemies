@@ -109,7 +109,7 @@ public struct SettingsLaterPage: View {
       EmptyState(title)
       .icon(.lock)
       .description(text.signedOut)
-      .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+      .action(Button(text.signIn).onPress { session.signIn() })
     }
   }
 }

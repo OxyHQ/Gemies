@@ -5,9 +5,9 @@
 // (PreviewSession) over it.
 //
 // On Android the account runs on `OxyNativeHost` (the Keystore, Commons' identity, the device session the other Oxy
-// apps share); on the web on `OxyWebHost` (this origin's credential), where "Sign in with Oxy" is not there yet (oxy's
-// docs/auth/bloom-client-sign-in.md: no popup, `postMessage` or secure random in pure Bloom), so the account says
-// `commonsMissing` and nobody is signed in by pretence.
+// apps share); on the web on `OxyWebHost` (this origin's credential). Every "Sign in" opens Oxy's account dialog
+// (`signIn()`: `useAuth().signIn` → `openAccountDialog('signin')`), which the root draws once (OxyServices'
+// `OxyAccountSheet`): the browser bridge from the press, then Commons, the QR or the email.
 
 import Api
 import OxyClient
@@ -86,8 +86,9 @@ public final class Session {
   /// The cold boot, once: the account this app or the device holds, or nobody. It never signs in by itself.
   public func start() async { await account.start() }
 
-  /// "Sign in with Oxy".
-  public func signIn() async { await account.signInWithOxy() }
+  /// Opens Oxy's sign-in dialog, from the press: the browser bridge starts in the press, and a sign-in closes the
+  /// dialog.
+  public func signIn() { account.openSignIn() }
 
   /// Signs the account out of the device. The screen changes once it has ended.
   public func signOut() async {

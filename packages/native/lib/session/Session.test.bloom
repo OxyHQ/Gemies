@@ -32,10 +32,22 @@ test("Gemies signs in on its own Oxy application") {
   #expect(Session.shared.account.clientId == gemiesOxyClientId)
 }
 
-test("where Sign in with Oxy cannot work the person is told, and nobody is signed in by pretence") {
+test("Sign in opens Oxy's sign-in dialog, and nobody is signed in by pretence") {
   let session = offlineSession()
   await session.start()
   await session.signIn()
+  #expect(await session.account.signInOpen == true)
+  #expect(await session.error == none)
+  #expect(await session.pending == false)
+  #expect(await session.isSignedOut == true)
+  await session.account.closeSignIn()
+  #expect(await session.account.signInOpen == false)
+}
+
+test("where Sign in with Oxy cannot work the person is told, and nobody is signed in by pretence") {
+  let session = offlineSession()
+  await session.start()
+  await session.account.signInWithOxy()
   #expect(await session.commonsMissing == true)
   #expect(await session.error == none)
   #expect(await session.pending == false)

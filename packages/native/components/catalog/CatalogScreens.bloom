@@ -621,7 +621,7 @@ public struct AgentDetailScreen: View {
           onCall: { Task { await alert(title: text.callTitle) } },
           onPin: { togglePin() },
           onMakeDefault: { makeDefault(gemie.id) },
-          onSignIn: { Task { await session.signIn() } },
+          onSignIn: { session.signIn() },
           onEdit: { edit() },
           onStatus: { on in setStatus(gemie.id, on, text) },
           onOpen: { thread in onOpen?.(thread) },

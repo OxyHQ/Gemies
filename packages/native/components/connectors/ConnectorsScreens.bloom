@@ -178,7 +178,7 @@ public struct ConnectorsCatalogue: View {
             EmptyState(text.storeTitle)
             .icon(.lock)
             .description(text.signedOut)
-            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+            .action(Button(text.signIn).onPress { session.signIn() })
           } else {
             Text(text.storeDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
             if store.storeState == .ready || !store.categories.isEmpty { chips(text) }
@@ -334,7 +334,7 @@ public struct ConnectedPage: View {
         EmptyState(text.connectedTitle)
         .icon(.lock)
         .description(text.signedOut)
-        .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+        .action(Button(text.signIn).onPress { session.signIn() })
       } else if store.connectedState == .loading {
         ConnectorsSkeleton()
       } else if store.connectedState == .failed {

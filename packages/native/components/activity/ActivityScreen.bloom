@@ -81,7 +81,7 @@ public struct ActivityScreen: View {
   private let store = ActivityStore.shared
   private let session = Session.shared
 
-  func signIn() { Task { await Session.shared.signIn() } }
+  func signIn() { Session.shared.signIn() }
 
   func choose(_ id: String) {
     store.choose(id)
