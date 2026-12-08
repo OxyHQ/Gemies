@@ -285,7 +285,7 @@ configures Alia once, mounts her one sheet at its root (as `GemieAskProvider` do
 ```swift
 import AskAlia
 
-AskAlia.shared.configure(AskAliaHost(signedIn:, account:, signIn:, access:, locale:, context:, name:, welcome:))
+AskAlia.shared.configure(AskAliaHost(signedIn:, account:, signIn:, access:, locale:, context:, welcome:))
 // At the app's root:
 .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
 // Anywhere (`useAskGemie().ask()`): the app's own button, or the SDK's lit launcher.
@@ -294,7 +294,10 @@ AskAlia.shared.ask(prompt: "Tell me about @ada")
 AskAliaButton(label: "Ask Alia")
 ```
 
-`access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The
+`access` is the account's calls to the Gemies API (`TurnAccess`, `clientAPI` over the account's `HTTPClient`). The sheet holds
+Alia's current conversation in the SDK's one conversation view, the one the Gemies app draws: `AliaChat` over `GemieChat`
+(`bloom/components/gemie-chat`: the thread, the composer, the welcome and the turn), which reaches the person through the
+same account (`ChatHost`, which an app that draws conversations of its own configures with a `ChatAccount`). The
 launcher's reading line and voice light on Android and iOS are the native module `AliaLauncherPaint`
 (`bloom/modules/AliaLauncherPaint`).
 

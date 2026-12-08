@@ -5,13 +5,16 @@
 //
 // An app configures it once (`AskAlia.shared.configure(AskAliaHost(…))`): whether someone is signed in, the sign-in to open
 // when nobody is (asking signed out opens it, and the person asks again once signed in), the account's calls to the Gemies
-// API, the reader's language and name, where they are in the app and the lines offered over the empty composer.
+// API, the reader's language, where they are in the app and the lines offered over the empty composer. The same account is
+// how the conversation in the sheet reaches the person (`ChatHost`), unless the app named its own.
 //
-// Nothing is made up: Alia's words are what the stream carried (`runStoreTurn` of ChatKit), a turn that does not end is a
-// typed failure with a retry, and voice is the dictation the Gemies app's composer has (record, transcribe, send).
+// The sheet holds Alia's current conversation (`ChatStore.alia`, the Gemies app's first tab's) in the SDK's conversation view
+// (`AliaChat`): Alia's words are what the stream carried, a turn that does not end is a typed failure with a retry, and the
+// composer is the Gemies app's (attachments, dictation, the power selector).
 
 import Api
 import ChatKit
+import GemieChat
 
 /// How an app's Alia reaches the person.
 public struct AskAliaHost {
@@ -27,8 +30,6 @@ public struct AskAliaHost {
   public let locale: () -> String
   /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
   public let context: () -> String?
-  /// The signed-in person's name, for the greeting ("Hi Nate, what's on your mind?"); none greets without one.
-  public let name: () -> String?
   /// The lines offered over Alia's empty composer (the provider's `welcomeSuggestions`); a press sends one.
   public let welcome: () -> [String]
 
@@ -39,7 +40,6 @@ public struct AskAliaHost {
     access: () -> TurnAccess,
     locale: () -> String,
     context: () -> String?,
-    name: () -> String?,
     welcome: () -> [String],
   ) {
     self.signedIn = signedIn
@@ -48,31 +48,18 @@ public struct AskAliaHost {
     self.access = access
     self.locale = locale
     self.context = context
-    self.name = name
     self.welcome = welcome
   }
 }
 
-/// The words of the launcher and the sheet, in the reader's language (English, or Spanish).
+/// The words of the launcher and the sheet's toolbar, in the reader's language (English, or Spanish).
 public struct AskAliaWords {
   public let ask: String
   public let answering: String
-  public let placeholder: String
   public let recent: String
   public let newChat: String
   public let close: String
   public let minimize: String
-  public let dictate: String
-  public let stop: String
-  public let retry: String
-  public let failed: String
-  public let empty: String
-  /// The greeting of an empty sheet, without a name and with one (`labels.greeting`, `labels.greetingNamed`).
-  public let greeting: String
-  public let greetingNamed: (String) -> String
-  public let back: String
-  public let more: String
-  public let clear: String
   public let suggestions: [AskAliaSuggestion]
 }
 
@@ -87,21 +74,10 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
     return AskAliaWords(
       ask: "Pregunta a Alia",
       answering: "Alia responde",
-      placeholder: "Pregúntale lo que quieras a Alia",
       recent: "Recientes",
       newChat: "Nueva conversación",
       close: "Cerrar",
       minimize: "Minimizar",
-      dictate: "Dictar",
-      stop: "Detener",
-      retry: "Reintentar",
-      failed: "Alia no ha podido responder.",
-      empty: "¿En qué te ayudo?",
-      greeting: "Hola, ¿qué tienes en mente?",
-      greetingNamed: { name in "Hola \(name), ¿qué tienes en mente?" },
-      back: "Atrás",
-      more: "Más",
-      clear: "Borrar",
       suggestions: [
         AskAliaSuggestion(
           text: "Ayúdame a desarrollar una idea.",
@@ -117,21 +93,10 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   return AskAliaWords(
     ask: "Ask Alia",
     answering: "Alia is answering",
-    placeholder: "Ask Alia...",
     recent: "Recent",
     newChat: "New chat",
     close: "Close",
     minimize: "Minimize",
-    dictate: "Dictate",
-    stop: "Stop",
-    retry: "Try again",
-    failed: "Alia couldn't answer.",
-    empty: "How can I help?",
-    greeting: "Hi, what's on your mind?",
-    greetingNamed: { name in "Hi \(name), what's on your mind?" },
-    back: "Back",
-    more: "More",
-    clear: "Clear",
     suggestions: [
       AskAliaSuggestion(
         text: "Help me develop an idea.",
@@ -145,22 +110,20 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   )
 }
 
-/// The app's one Alia: her conversation, the composer's draft and dictation, and how she reaches the person.
+/// The app's one Alia: her conversation, the composer's draft, and how she reaches the person.
 @Observable
 @MainActor
 public final class AskAlia {
   /// The app's one Alia, which every launcher opens.
   public static let shared = AskAlia()
 
-  /// The conversation (Alia's: no gemie).
-  public let store = ChatStore()
-  /// The microphone's recording and transcription.
-  public let dictation = Dictation()
+  /// Alia's current conversation (hers belong to no gemie): the Gemies app's first tab holds the same one.
+  public let store = ChatStore.alia
   /// What the composer holds.
   public var draft: String = ""
   /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
   public var presented: Bool = false
-  /// The person's latest conversations with Alia, newest first (`useRecentConversations(ALIA_GEMIE_ID)`).
+  /// The person's latest conversations with Alia, newest first (`useRecentConversations(ALIA_GEMIE_ID)`): the toolbar's Recent.
   public var recent: [ApiConversationSummary] = []
   var host: AskAliaHost? = none
   /// The account the conversation belongs to.
@@ -168,17 +131,26 @@ public final class AskAlia {
 
   public init() {}
 
-  /// How the app's Alia reaches the person; the launchers do nothing until it is set.
-  public func configure(_ host: AskAliaHost) { self.host = host }
+  /// How the app's Alia reaches the person; the launchers do nothing until it is set. The conversation reaches the person
+  /// through the same account unless the app named its own (`ChatHost`).
+  public func configure(_ host: AskAliaHost) {
+    self.host = host
+    ChatHost.shared
+    .adopt(
+      ChatAccount(
+        signedIn: host.signedIn,
+        accountId: host.account,
+        signIn: host.signIn,
+        access: host.access,
+        locale: host.locale,
+        context: host.context,
+      ),
+    )
+  }
 
   /// The reader's language.
   public var locale: String {
     host?.locale() ?? "en"
-  }
-
-  /// The signed-in person's name, none without one.
-  public var name: String? {
-    host?.name()
   }
 
   /// The lines offered over the empty composer.
@@ -188,35 +160,37 @@ public final class AskAlia {
 
   /// `useAskGemie().ask(undefined, turn)`: presents Alia's sheet, with `prompt` already sent when there is one. Signed out,
   /// the app's sign-in instead.
-  public func ask(prompt: String? = none) {
-    if open(prompt: prompt) { presented = true }
-  }
+  public func ask(prompt: String? = none) { if open(prompt: prompt) { presented = true } }
 
   /// `useAskGemie().openDraft(text)`: presents the sheet with `text` in the composer, for the person to finish.
-  public func openDraft(_ text: String) {
-    if open(draft: text) { presented = true }
-  }
+  public func openDraft(_ text: String) { if open(draft: text) { presented = true } }
 
   /// Closes the sheet (a drag, the backdrop, its close). The reply goes on in the server and is stored there.
   public func dismiss() { presented = false }
 
   /// Reads the person's latest conversations with Alia (hers belong to no gemie; a conversation between gemies is not one).
-  /// Nothing while it loads or when it fails: the welcome shows none.
+  /// Nothing while it loads or when it fails: Recent offers none.
   public func loadRecent() async {
     guard let host = self.host, host.signedIn() else { return }
     do {
       let page = try await host.access().api.conversations(limit: 20)
       var found: [ApiConversationSummary] = []
       for conversation in page.conversations {
-        if conversation.agentId == none && conversation.kind != "gemies" { found.append(conversation) }
+        if conversation.agentId == none && conversation.kind != "gemies" {
+          found.append(conversation)
+        }
       }
       recent = found
-    } catch {
-      recent = []
-    }
+    } catch { recent = [] }
   }
 
-  /// Picks up a stored conversation where the person left it (`resume`), in place of the welcome.
+  /// Opens the sheet on Alia's current conversation: the one already open, else her latest (`loadAliaConversation`).
+  public func loadCurrent() async {
+    await loadRecent()
+    if store.conversationId == none && store.messages.isEmpty { await loadAliaConversation() }
+  }
+
+  /// Picks up a stored conversation where the person left it (Recent), in place of the open one.
   public func resume(_ id: String) async {
     guard let host = self.host, !store.busy else { return }
     do {
@@ -224,8 +198,10 @@ public final class AskAlia {
       store.reset()
       store.setConversation(id)
       store.load(chatMessages(conversation))
+      draft = ""
     } catch {
-      // The welcome stays: the conversation could not be read.
+
+      // The open conversation stays: the other could not be read.
     }
   }
 
@@ -238,91 +214,37 @@ public final class AskAlia {
       return false
     }
     let account = host.account()
-    if account != owner {
+    if owner != none && account != owner {
       // A conversation belongs to the person who had it: another account starts from nothing.
       store.reset()
-      dictation.clear()
       draft = ""
-      owner = account
+      recent = []
     }
+    owner = account
     if let words = text { draft = words }
     if let turn = prompt { send(turn) }
     return true
   }
 
-  /// Sends `words` as the person's turn; a gate that refused before anything was spent gives them back to the composer.
+  /// Sends `words` as the person's turn (a launcher's prompt; the composer's pictures stay where they are); a gate that refused
+  /// before anything was spent gives them back to the composer.
   public func send(_ words: String) {
     let text = words.trimmed()
-    guard let host = self.host, !text.isEmpty, !store.busy else { return }
-    draft = ""
-    store.begin(text: text, messageId: newUUID(), turnId: newUUID())
-    run(host)
-  }
-
-  /// Sends the turn that failed again, under a new turn id.
-  public func retry() {
-    guard let host = self.host else { return }
-    store.resume(turnId: newUUID())
-    run(host)
-  }
-
-  func run(_ host: AskAliaHost) {
-    let access = host.access()
-    let context = host.context()
+    if text.isEmpty || store.busy { return }
     store
     .setRunning(
       Task.run {
         _ in
-        if let back = await runStoreTurn(
-          store,
-          agent: none,
-          model: none,
-          access: access,
-          clientContext: context,
-        ) {
-          draft = back
-        }
+        if let back = await startTurn(store, text, agent: none, draft: false) { draft = back }
       },
     )
   }
-
-  /// Stops reading the reply here (it goes on in the server and is stored there).
-  public func stop() { store.running?.cancel() }
 
   /// A new conversation: the next turn starts one.
   public func startNew() {
     store.running?.cancel()
     store.reset()
     draft = ""
-  }
-
-  /// The microphone: records, and at five minutes stops and transcribes by itself.
-  public func dictate() {
-    Task { await startDictation(dictation, onLimit: { Task { await transcribe(send: false) } }) }
-  }
-
-  /// Throws the recording away.
-  public func discardRecording() { cancelDictation(dictation) }
-
-  /// Stops the recording and transcribes it into the draft; with `send` the words go as the turn.
-  public func transcribe(send sending: Bool) async {
-    guard let host = self.host else { return }
-    let access = host.access()
-    let words = await finishDictation(
-      dictation,
-      locale: host.locale(),
-      transcribe: {
-        clip, language in
-        try await transcribeAuthorized(
-          clip,
-          locale: language,
-          authorization: access.authorization,
-          refresh: access.refresh,
-        )
-      },
-      onText: { text in draft = appendDictation(draft, text) },
-    )
-    if sending && words { send(draft) }
   }
 
   /// What the launcher reads while Alia answers with the sheet closed: the end of the reply as it arrives.
