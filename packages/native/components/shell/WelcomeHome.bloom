@@ -3,51 +3,151 @@ import Settings
 import ShellKit
 
 /// The welcome of the Gemies home without a session (the web's `WelcomeIntro` for the `gemies` brand, welcome-intro.tsx): the clover,
-/// the frog and the paperclip, the headline, the line under it and "Get started", which signs in with Oxy, over the ambient field. It
-/// draws the still of the web's animation (as the React Native app does until its native app ships). The geometry is the original's
-/// `useStyles`: the stage centres a column (640 at most, 12 between the lead and the body) in 28 by 24 of padding; the lead puts the art
-/// (180, 240 once the stage is 768 wide) 16 over the headline; the body puts the line 24 over the button.
+/// the frog and the paperclip, the headline that types itself behind a blinking caret, the line under it and "Get started", which signs in
+/// with Oxy, over the ambient field. The geometry is the original's `useStyles`: the stage centres a column (640 at most, 12 between the
+/// lead and the body) in 28 by 24 of padding; the lead puts the art (180, 240 once the stage is 768 wide) 16 over the headline (36 on 40, 48
+/// on 48 from `md`); the body puts the line 24 over the button. Its entrance is the original's: the art and the headline rise 10 and grow
+/// from 0.97 as they fade in (500 ms, ease-out), the body opens from nothing (800 ms), the line follows 400 ms in and the button 700 ms in.
 let WELCOME_ART_SIZE = 180.0
 let WELCOME_ART_WIDE = 240.0
 let WELCOME_COLUMN_WIDTH = 640.0
 let WELCOME_TEXT_WIDTH = 560.0
+/// The caret: 2 wide, 32 high (40 from `md`), 1 after the text.
+let WELCOME_CARET_WIDTH = 2.0
+let WELCOME_CARET_HEIGHT = 32.0
+let WELCOME_CARET_WIDE = 40.0
+/// Milliseconds between revealed characters of the headline (`TYPE_INTERVAL`).
+let WELCOME_TYPE_INTERVAL = 55
+/// One half of the caret's blink (`withRepeat(withTiming(0, { duration: 520 }), -1, true)`), and its fade once the headline is out.
+let WELCOME_CARET_BLINK = 520.0
+let WELCOME_CARET_FADE = 200.0
+
+/// Reanimated's `withTiming` default, `Easing.inOut(Easing.quad)`: the caret's blink, and its fade once the headline is out.
+let CARET_BLINK = Animation.timingCurve(0.455, 0.03, 0.515, 0.955, duration: WELCOME_CARET_BLINK)
+let CARET_FADE = Animation.timingCurve(0.455, 0.03, 0.515, 0.955, duration: WELCOME_CARET_FADE)
+/// How the caret's opacity changes: its blink while the headline types, its fade once it is out.
+func caretTiming(_ done: Bool) -> Animation {
+  if done { return CARET_FADE }
+  return CARET_BLINK
+}
+
+/// The body's reveal (`EASE_REVEAL`, 800 ms).
+let WELCOME_REVEAL = Animation.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 800.0)
+
+/// An entrance of the original's `useAnimatedStyle`: from `from` to `to` on `EASE_OUT` (`cubic-bezier(0, 0, 0.58, 1)`) over `duration`,
+/// after holding `from` for `wait` (its `withDelay`).
+func welcomeEntrance(_ from: Double, _ to: Double, _ wait: Double, _ duration: Double) -> [Keyframe] {
+  [
+    Keyframe.linear(from, duration: wait),
+    Keyframe.timingCurve(to, 0.0, 0.0, 0.58, 1.0, duration: duration),
+  ]
+}
+
+/// The art's and the headline's entrance: they fade in, rise 10 and grow from 0.97 (`markStyle`, `headlineStyle`).
+let LEAD_FADE = KeyframeTrack.opacity(from: 0.0, welcomeEntrance(0.0, 1.0, 0.0, 500.0))
+let LEAD_RISE = KeyframeTrack.y(from: 10.0, welcomeEntrance(10.0, 0.0, 0.0, 500.0))
+let LEAD_GROW = KeyframeTrack.scale(from: 0.97, welcomeEntrance(0.97, 1.0, 0.0, 500.0))
+/// The line's (`subtitleStyle`: 400 ms in) and the button's (`ctaStyle`: 700 ms in, 400 long): they fade in and rise 10.
+let LINE_FADE = KeyframeTrack.opacity(from: 0.0, welcomeEntrance(0.0, 1.0, 400.0, 500.0))
+let LINE_RISE = KeyframeTrack.y(from: 10.0, welcomeEntrance(10.0, 0.0, 400.0, 500.0))
+let CTA_FADE = KeyframeTrack.opacity(from: 0.0, welcomeEntrance(0.0, 1.0, 700.0, 400.0))
+let CTA_RISE = KeyframeTrack.y(from: 10.0, welcomeEntrance(10.0, 0.0, 700.0, 400.0))
 
 public struct WelcomeHome: View {
   private let prefs = Preferences.shared
   private let session = Session.shared
+  /// The page has appeared: its entrance plays.
+  @State private var shown: Bool = false
+  /// How many characters of the headline are out.
+  @State private var typed: Int = 0
+  /// The caret's half of its blink: on, or faded.
+  @State private var caretOn: Bool = true
 
   public init() {}
 
   func signIn() { Session.shared.signIn() }
 
+  /// Reveals the headline one character at a time, blinking the caret meanwhile, and stops once the whole string is out.
+  func typeOut(_ headline: String) async {
+    var count = 0
+    typed = count
+    while count < headline.count {
+      try? await sleep(for: .milliseconds(WELCOME_TYPE_INTERVAL))
+      count += 1
+      typed = count
+    }
+  }
+
+  func blink(_ headline: String) async {
+    var on = true
+    for _ in 0..<(headline.count * WELCOME_TYPE_INTERVAL / Int(WELCOME_CARET_BLINK) + 1) {
+      try? await sleep(for: .milliseconds(Int(WELCOME_CARET_BLINK)))
+      on = !on
+      caretOn = on
+    }
+  }
+
   public var body: some View {
     let text = shellText(prefs.locale)
+    let headline = text.welcomeHeadline
+    let done = typed >= headline.count
     VStack(alignment: .center, spacing: .none) {
       VStack(alignment: .center, spacing: .md) {
         VStack(alignment: .center, spacing: .lg) {
           Image("gemies-welcome", "")
           .frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
           .when(.lg) { v in v.frame(width: WELCOME_ART_WIDE, height: WELCOME_ART_WIDE) }
-          // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
-          Text(text.welcomeHeadline)
-          .font("36")
-          .font(.display)
-          .leading("40px")
-          .weight(.light)
-          .textAlign(.center)
+          .keyframes(LEAD_FADE, shown)
+          .keyframes(LEAD_RISE, shown)
+          .keyframes(LEAD_GROW, shown)
+          // The headline as far as it is typed, its caret after it; read whole by a screen reader.
+          HStack(alignment: .center, spacing: "1") {
+            // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
+            Text(String(headline.prefix(typed)))
+            .font("36")
+            .font(.display)
+            .leading("40px")
+            .weight(.light)
+            .textAlign(.center)
+            .when(.md) { v in v.font("48").leading("48px") }
+            ZStack {}
+            .frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_HEIGHT)
+            .when(.md) { v in v.frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_WIDE) }
+            .background(.foreground)
+            .opacity(!done && caretOn ? "opaque" : "transparent")
+            .animation(caretTiming(done), "\(done)\(caretOn)")
+          }
+          .label(headline)
+          .keyframes(LEAD_FADE, shown)
+          .keyframes(LEAD_RISE, shown)
+          .keyframes(LEAD_GROW, shown)
         }
         .frame(maxWidth: WELCOME_TEXT_WIDTH)
-        VStack(alignment: .center, spacing: "2xl") {
-          Text(signInHint(prefs.locale, text.welcomeSubtitle))
-          .font("18")
-          .leading("28px")
-          .foregroundStyle(.muted)
-          .textAlign(.center)
-          .frame(maxWidth: WELCOME_TEXT_WIDTH)
-          .when(.md) { v in v.font(.xl) }
-          Button(text.welcomeCta).tint(.action).onPress { signIn() }
+        // The body opens from nothing, clipped, as the original scales its measured height (`revealStyle`).
+        VStack(alignment: .center, spacing: .none) {
+          if shown {
+            VStack(alignment: .center, spacing: "2xl") {
+              Text(signInHint(prefs.locale, text.welcomeSubtitle))
+              .font("18")
+              .leading("28px")
+              .foregroundStyle(.muted)
+              .textAlign(.center)
+              .frame(maxWidth: WELCOME_TEXT_WIDTH)
+              .when(.md) { v in v.font(.xl) }
+              .keyframes(LINE_FADE, shown)
+              .keyframes(LINE_RISE, shown)
+              Button(text.welcomeCta)
+              .tint(.action)
+              .onPress { signIn() }
+              .keyframes(CTA_FADE, shown)
+              .keyframes(CTA_RISE, shown)
+            }
+            .frame(width: .full)
+          }
         }
         .frame(width: .full)
+        .clipped()
+        .animation(WELCOME_REVEAL, shown)
       }
       .frame(width: .full, maxWidth: WELCOME_COLUMN_WIDTH)
     }
@@ -56,5 +156,8 @@ public struct WelcomeHome: View {
     .padding(.vertical, "2xl")
     .frame(width: .full, height: .full)
     .underlay(AmbientField({ intensity: 1.0 }))
+    .task { shown = true }
+    .task(id: headline) { await typeOut(headline) }
+    .task(id: "\(headline)-blink") { await blink(headline) }
   }
 }
