@@ -1,7 +1,7 @@
 # DRAFT, NOT MERGEABLE until its prerequisites are met (draft PR "Deploy the Bloom web app to beta.gemies.ai"):
 # `packages/native` and the Bloom packages it imports are on main; Bloom has published a compiler with
 # `bloom build web --renderer dom` and the DOM the app needs (pinned in `deploy-web.yml`); oxy's
-# `bloom-android` package is on its main (or the app no longer needs it to build for the web); the
+# `bloom-host` package is on its main (or the app no longer needs it to build for the web); the
 # API's CORS list admits `https://beta.gemies.ai`; the owner has chosen what the beta ships
 # (the PreviewSession example data, and signed-out only). Nothing here deploys by itself.
 #

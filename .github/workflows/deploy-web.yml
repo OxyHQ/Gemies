@@ -1,8 +1,8 @@
 name: Deploy Web (Bloom)
 
 # DRAFT, NOT MERGEABLE until its prerequisites are met (the draft PR lists them): the Bloom sources
-# (`packages/native`, `packages/sdk/bloom`, `packages/app/bloom`) on main, a published Bloom compiler
-# that builds them for the DOM, oxy's `bloom-android` package on oxy's main, and the API's CORS list
+# (`packages/native`, `packages/sdk/bloom`) on main, a published Bloom compiler
+# that builds them for the DOM, oxy's `bloom-host` package on oxy's main, and the API's CORS list
 # admitting `https://beta.gemies.ai`. Until then the two pins below are placeholders and the first
 # step of the job fails on purpose.
 #
@@ -33,9 +33,9 @@ env:
   # `build web --renderer dom` with the DOM `packages/native` needs (Bloom main of 2026-12-06; 1.23.0 on
   # npm predates it).
   BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
-  # The oxy checkout `packages/native/Package.bloom` reads by path (`../../../oxy`: OxyCore and OxyHost),
-  # as a commit of OxyHQ/oxy's main that has `packages/core/bloom-android`.
-  OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android
+  # The oxy checkout `packages/native/bloom.json` reads by path (`../../../oxy`: OxyCore and OxyHost),
+  # as a commit of OxyHQ/oxy's main that has `packages/core/bloom-host`.
+  OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-host
   WRANGLER_VERSION: '4.130.0'
 
 jobs:
@@ -58,7 +58,7 @@ jobs:
               exit 1
             fi
           done
-      # `Package.bloom` reads oxy by `../../../oxy` from `packages/native`, so the two checkouts are
+      # `bloom.json` reads oxy by `../../../oxy` from `packages/native`, so the two checkouts are
       # siblings: `$GITHUB_WORKSPACE/Gemies` and `$GITHUB_WORKSPACE/oxy`.
       - uses: actions/checkout@v7
         with:
@@ -160,4 +160,4 @@ jobs:
         if: steps.gate.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/deploy-scope.sh target web include '^(packages/native/|packages/sdk/bloom/|packages/app/bloom/|deploy/web/|\.github/workflows/deploy-web\.yml$)' gemies-release-web-
+        run: bash .github/scripts/deploy-scope.sh target web include '^(packages/native/|packages/sdk/bloom/|deploy/web/|\.github/workflows/deploy-web\.yml$)' gemies-release-web-

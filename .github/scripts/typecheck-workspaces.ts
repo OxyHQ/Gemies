@@ -94,7 +94,7 @@ const EXCLUDED: Readonly<Record<string, { readonly errors: number; readonly why:
 /** Has no `typecheck` script, and why that is the right answer for it. */
 const NO_TYPECHECK: Readonly<Record<string, string>> = {
   '@alia/app':
-    'no TypeScript left: `packages/app` holds only the Bloom package GemiesApp (`packages/app/bloom`, checked by `bloom check` in `packages/native`). Its package.json stays until the Expo dependencies leave bun.lock.',
+    'no TypeScript left: `packages/app` holds only its package.json, which stays until the Expo dependencies leave bun.lock (the app is `packages/native`, checked by `bloom check`).',
 };
 
 function assertPartition(workspaces: readonly Workspace[]): string[] {

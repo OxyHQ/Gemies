@@ -8,6 +8,13 @@ Native y los huecos de Bloom que hay que cerrar.
 > código original), generada y comprobada por script, está en [`native-parity.md`](./native-parity.md). Este documento sigue siendo
 > el diario y la lista numerada de huecos.
 
+> **Forma de la app (2026-12-08, ADR 0012 de Bloom).** `packages/native` ya no tiene `Package.bloom`, `Sources/` ni `Tests/`:
+> `bloom.json` dice la app y sus dependencias externas, `app/` son las pantallas (rutas por archivo; el enum `Route` lo escribe Bloom
+> en el módulo `Routes`), `components/`, `lib/` y `state/` son los módulos (una carpeta, un módulo; sus pruebas `*.test.bloom` al lado),
+> `assets/` las fuentes e imágenes y `locales/` las cadenas. `GemiesApp` (`packages/app/bloom`) se fundió en `components/`. Los
+> fixtures de capturas y el stub de la tienda se fueron: Bloom no tiene variantes de build. Las rutas antiguas de este diario
+> (`Sources/<Módulo>`) son las de su fecha.
+
 ## Criterio de «hecho»
 
 «La app compilada: 0 tsx, js o react; 100 % nativa.» Se mide en el artefacto, no en el código:

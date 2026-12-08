@@ -67,7 +67,5 @@ packages/api/dist/
 # git worktrees (agents work in <repo>/.worktrees/<name>)
 .worktrees/
 
-# scratch copies of packages/native that scripts/build-fixtures.sh and local builds make beside it
-packages/native-fixtures/
+# scratch copies of packages/native that local builds make beside it
 packages/native-verify/
-packages/native-store/

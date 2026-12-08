@@ -152,7 +152,6 @@ flowchart LR
 | [`packages/gemies-os`](packages/gemies-os/) | `@gemies/os` | GemiesOS: the gemies' computers and their browser |
 | [`packages/gemies-os-protocol`](packages/gemies-os-protocol/) | `@gemies/os-protocol` | GemiesOS's wire contract, shared with the API |
 | [`packages/native`](packages/native/) | — | The Gemies app: pure Bloom for the web and Android, no JavaScript runtime |
-| [`packages/app/bloom`](packages/app/bloom/) | — | `GemiesApp`, the app's own Bloom package (`packages/native` depends on it) |
 | [`packages/sdk`](packages/sdk/) | `@gemies/sdk` | Gemies in any React Native or Expo app |
 | [`packages/server`](packages/server/) | `@gemies/server` | The server-side client |
 

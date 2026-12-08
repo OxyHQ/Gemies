@@ -105,11 +105,13 @@ The app is pure Bloom (`.bloom`), for the web and Android, with no JavaScript ru
 
 | Path | What it does | When you touch it |
 |------|-------------|-------------------|
-| `Package.bloom` | The app's identity, its Bloom packages and its modules | A new module or dependency |
-| `Sources/<Module>/` | One module per directory: `Api` (the API's shapes and reads), `Session`, `Chat`, `Shell`, `Settings`… | Any screen or data change |
-| `Tests/` | `bloom test` suites, one per `*Kit` module | Logic changes |
-| `packages/app/bloom/` | `GemiesApp`: the app's navigation, notifications and settings views | Those views |
-| `packages/sdk/bloom/` | The SDK's Bloom modules (thread, bubbles, composer pieces) the app draws the conversation with | Chat UX changes |
+| `bloom.json` | The app's identity and its external Bloom packages (JSONC, Bloom ADR 0012) | The app's id, version, icon or a dependency |
+| `app/` | The screens: one file per route (`index.bloom` is `/`, `c/[id].bloom` is `/c/:id`); `_layout.bloom` is the root view (drawer, tabs, settings dialog) | A new screen or route |
+| `components/<module>/` | One module per folder, the views: `chat`, `catalog`, `drawer`, `shell`, `settings`… | Any screen change |
+| `lib/<module>/` | The API's shapes and reads (`api`), the session, navigation, the preview | Data and session changes |
+| `state/<module>/` | The stores and their rules (`chat-kit`, `catalog-kit`…), each with its `*.test.bloom` beside it | Logic changes |
+| `assets/`, `locales/` | Fonts and pictures Bloom packs; the strings (`en.json`, `es.json`, i18next form) | Pictures and copy |
+| `packages/sdk/bloom/` | `GemiesSDK`, the SDK's Bloom modules (`components/<module>/`) (thread, bubbles, composer pieces) the app draws the conversation with | Chat UX changes |
 
 ---
 
@@ -215,9 +217,9 @@ window that retires it.
 
 ### Adding a new screen in the app
 
-1. Write it as a `.bloom` view in the module of `packages/native/Sources/` that owns it
-2. Reach it from the app's navigation (`Sources/Gemies`, `Shell`)
-3. Read the API through `Sources/Api` and the session (`Session`)
+1. Add a file to `packages/native/app/` (file routes: `settings.bloom` is `/settings`, `c/[id].bloom` is `/c/:id`); its one view is the screen and `Route` gains its case
+2. Put what it draws in the module of `components/` that owns it, and navigate with `import Routes` (`push(Route.conversation(id:))`)
+3. Read the API through `lib/api` (`Api`) and the session (`lib/session`, `Session`)
 
 ### Adding a new AI tool
 

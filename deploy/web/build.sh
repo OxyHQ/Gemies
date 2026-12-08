@@ -18,7 +18,7 @@ for file in index.html entry.js bloom.css; do
   [ -f "$dist/$file" ] || { echo "build.sh: $dist/$file was not written" >&2; exit 1; }
 done
 grep -a -q 'https://api.gemies.ai' "$dist/entry.js" || { echo "build.sh: the page does not read https://api.gemies.ai" >&2; exit 1; }
-# No React in a page that claims to have none (packages/native/scripts/build-web.sh makes the same claim).
+# No React in a page that claims to have none.
 if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' "$dist"/*.js; then
   echo "build.sh: the bundle names React" >&2
   exit 1

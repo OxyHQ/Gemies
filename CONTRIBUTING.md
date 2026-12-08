@@ -34,7 +34,7 @@ You usually want one package rather than all of them:
 bun run dev:api    # API only
 ```
 
-The app is `packages/native`, pure Bloom: `bloom dev web` there serves it, `bloom check` and `bloom test` check it.
+The app is `packages/native`, pure Bloom and laid out as an Expo app: `bloom.json`, its screens in `app/` (file routes), its modules in `components/`, `lib/` and `state/`, `assets/` and `locales/`. `bloom dev web` there serves it, `bloom check` and `bloom test` check it.
 
 Root scripts are named `dev:*`, `build:*` and `start:*`, roughly one per package; read the root `package.json` for the full set. Anything without a shortcut is reachable as `bun run --filter <package> <script>`.
 
