@@ -62,7 +62,7 @@ export const TREES = ['packages/sdk/src', 'packages/integrations/src'];
  */
 export const NOT_A_CLIENT = {
   'packages/app':
-    'no TypeScript left: only the Bloom package GemiesApp (`packages/app/bloom`) of the Bloom app. Its package.json stays until the Expo dependencies leave bun.lock.',
+    'no TypeScript left: only its package.json, which stays until the Expo dependencies leave bun.lock (the Bloom app is `packages/native`).',
   'packages/api':
     'the server. Its `alia-*` literals ARE the routing table — `internal/providers/lib/routing-profile-catalogue.ts` is the frozen set every other package resolves against.',
   'packages/server':
