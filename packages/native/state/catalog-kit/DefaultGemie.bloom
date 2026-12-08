@@ -24,8 +24,9 @@ public func ownGemiesSource(signedIn: Bool, preview: Bool) -> String {
 
 /// The id of the gemie a handle names (`@pepe` or `pepe`, any case) among `agents`; Alia answers to `alia`. None when no gemie has it.
 public func agentIdForHandle(_ handle: String, _ agents: [ApiAgent]) -> String? {
+  // Any number of `@` is the same handle (`/@pepe`, `/pepe` and `/@@pepe` are one gemie: [username]/index.tsx).
   var name = handle.lowercased()
-  if name.hasPrefix("@") { name = String(name.dropFirst(1)) }
+  while name.hasPrefix("@") { name = String(name.dropFirst(1)) }
   if name == "alia" { return "alia" }
   for agent in agents {
     if let own = agent.handle { if own.lowercased() == name { return agent.id } }

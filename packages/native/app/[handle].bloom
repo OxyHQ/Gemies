@@ -1,0 +1,14 @@
+import Catalog
+import Navigation
+import Routes
+
+/// A one-segment address that names no other screen (`/pepe`): the gemie with that handle, as `/@pepe` opens it. The original's
+/// `[username]/index.tsx` is the app's catch-all for one-segment paths and strips any `@`; an address that is no gemie's is the gemie
+/// 404 (`GemieMissingScreen`), not a second page that says less. Addresses of more segments that name nothing are `+not-found`.
+struct HandleScreen: View {
+  let handle: String
+
+  var body: some View {
+    GemieScreen(handle: handle)
+  }
+}
