@@ -469,7 +469,6 @@ jobs:
       - name: Check compiled Bloom web views
         run: |
           bun run --filter @gemies/sdk check:bloom-dom
-          bun run --filter @alia/app check:bloom-dom
 
       - name: Test SDK streaming contract
         run: bun run --filter @gemies/sdk test
@@ -580,47 +579,12 @@ jobs:
       - name: Typecheck workspaces
         run: bun .github/scripts/typecheck-workspaces.ts
 
-      # `@alia/app`'s typecheck runs `expo customize tsconfig.json` first, because
-      # `typedRoutes` is inert until `.expo/types/router.d.ts` exists: measured on
-      # this tree, a `router.push('/not-a-route')` is a hard error with it and
-      # passes clean without it. That command can also rewrite the tsconfig from
-      # Expo's template, which would be a silent change to a tracked file — so it
-      # is asserted not to have.
-      - name: Assert the Expo generator did not rewrite tsconfig
-        run: git diff --exit-code packages/app/tsconfig.json
-
-      - name: Verify generated Bloom declarations are committed
-        run: test -z "$(git status --porcelain -- 'packages/app/src/**/*.d.bloom.ts')"
-
       # GemiesOS runs model-authored commands. Its isolation
       # check, path gates (TypeScript and files.py), receipts and leases have a
       # suite; Docker is faked, files.py runs under the runner's python3. The
       # typecheck is picked up by `typecheck-workspaces.ts`.
       - name: Test GemiesOS
         run: bun run --filter @gemies/os test
-
-      # `@alia/app` has had a `test` script and, until now, no job calling it —
-      # a suite that cannot fail. The effort selector is
-      # its first real subject: the control it renders depends on platform and
-      # width, and the haptic tick fires from inside a worklet, so neither is
-      # visible to `tsc`. Mutation-verified when it was written — inverting the
-      # small-screen gate fails three of the four cases, and deleting the
-      # once-per-boundary guard fails exactly the case that names it.
-      - name: Test app
-        run: bun run --filter @alia/app test
-
-      # What `/@pepe` names lives under `app/(app)/[username]/` (`index`, `details`
-      # and `edit`), a dynamic segment at the top of the group — which is what
-      # makes `/@pepe` possible and what makes it match every single-segment path
-      # no static route claims. Forty-odd routes sit at that level. This resolves
-      # each of them through Expo Router's own matcher and fails if the profile has
-      # taken one, if there is a second dynamic route at the root, or if
-      # `/@pepe/details` or `/@pepe/edit` stop reaching it, and it is
-      # not a test file because a `__tests__` file under `app/` is itself a
-      # ROUTE: `expo-router/_ctx.web.js` excludes exactly `+api`, `+middleware`,
-      # `+html` and `+native-intent`, and nothing else.
-      - name: Verify no route is swallowed by the agent profile
-        run: node scripts/check-single-segment-routes.mjs
 
       # `require('…/thing.png')` is typed `any`, so `tsc` never resolves it: a
       # source file naming a deleted asset passes every gate here and fails in

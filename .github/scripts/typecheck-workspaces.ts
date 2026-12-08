@@ -22,8 +22,8 @@
  *    be failing: an exclusion that has quietly started passing is an exclusion
  *    that should be deleted, and this is what makes that a build failure rather
  *    than a thing nobody notices.
- *  - {@link NO_TYPECHECK} — no `typecheck` script, with the reason. Empty today;
- *    it is for a `tsc -b` solution-style project whose `tsconfig.json` has
+ *  - {@link NO_TYPECHECK} — no `typecheck` script, with the reason. For a package
+ *    with no TypeScript, or for a `tsc -b` solution-style project whose `tsconfig.json` has
  *    `"files": []` and only `references`, where `tsc --noEmit` compiles NOTHING and
  *    exits 0 — a script that would report a clean pass while measuring nothing.
  *  - everything else — checked here, discovered rather than listed, so a package
@@ -92,7 +92,10 @@ const CHECKED_ELSEWHERE: Readonly<Record<string, string>> = {
 const EXCLUDED: Readonly<Record<string, { readonly errors: number; readonly why: string }>> = {};
 
 /** Has no `typecheck` script, and why that is the right answer for it. */
-const NO_TYPECHECK: Readonly<Record<string, string>> = {};
+const NO_TYPECHECK: Readonly<Record<string, string>> = {
+  '@alia/app':
+    'no TypeScript left: `packages/app` holds only the Bloom package GemiesApp (`packages/app/bloom`, checked by `bloom check` in `packages/native`). Its package.json stays until the Expo dependencies leave bun.lock.',
+};
 
 function assertPartition(workspaces: readonly Workspace[]): string[] {
   const names = workspaces.map((w) => w.name);
@@ -158,7 +161,7 @@ function main(): void {
     ['workspaces', workspaces.length, 8],
     ['CHECKED_ELSEWHERE', Object.keys(CHECKED_ELSEWHERE).length, 5],
     ['EXCLUDED', Object.keys(EXCLUDED).length, 0],
-    ['NO_TYPECHECK', Object.keys(NO_TYPECHECK).length, 0],
+    ['NO_TYPECHECK', Object.keys(NO_TYPECHECK).length, 1],
   ];
   const countProblems = counts
     .filter(([, actual, expected]) => actual !== expected)
@@ -177,9 +180,8 @@ function main(): void {
 
   // The vacuity floor. An empty checked set satisfies "no package failed", and a
   // filter bug, a renamed workspace or an over-grown exclusion list all produce
-  // exactly that. Three today (`@gemies/os`, `@gemies/os-protocol`,
-  // `@alia/integrations`).
-  if (checked.length < 3) {
+  // exactly that. Two today (`@gemies/os`, `@gemies/os-protocol`).
+  if (checked.length < 2) {
     console.error(`Only ${checked.length} workspace(s) would be checked; the gate has eroded.`);
     process.exit(1);
   }

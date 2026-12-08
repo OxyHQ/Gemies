@@ -352,11 +352,7 @@ describe('one place draws the thread', () => {
       .replace(/^\s*\/\/.*$/gm, '');
 
   it("is imported from Bloom by nobody but the SDK's thread and its row", () => {
-    const importers = [
-      ...sources(join(PACKAGES, 'sdk/src')),
-      ...sources(join(PACKAGES, 'app/src')),
-      ...sources(join(PACKAGES, 'app/app')),
-    ]
+    const importers = [...sources(join(PACKAGES, 'sdk/src'))]
       .filter((file) => {
         const text = code(file);
         return /import\s*\{[^}]*\b(AiChatThread|AiChatAssistantMessage|AiChatUserMessage)\b[^}]*\}\s*from\s*'@oxy\.so\/bloom\/ai-chat'/.test(
@@ -370,11 +366,7 @@ describe('one place draws the thread', () => {
   });
 
   it('draws the participants, and joins agents to them, nowhere but `GemieParticipants`', () => {
-    const files = [
-      ...sources(join(PACKAGES, 'sdk/src')),
-      ...sources(join(PACKAGES, 'app/src')),
-      ...sources(join(PACKAGES, 'app/app')),
-    ];
+    const files = [...sources(join(PACKAGES, 'sdk/src'))];
     const owners = (pattern: RegExp) =>
       files
         .filter((file) => pattern.test(code(file)))

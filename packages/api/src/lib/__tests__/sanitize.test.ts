@@ -125,7 +125,7 @@ describe('sanitizeMessage leaves what the product must still be able to say', ()
     // Sourced from the shipped locale file rather than invented, so the gate
     // tracks what users actually see.
     const raw: unknown = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'packages/app/src/shared/i18n/locales/es.json'), 'utf8'),
+      readFileSync(path.join(REPO_ROOT, 'packages/native/Resources/Localizable/es.json'), 'utf8'),
     );
     const strings: string[] = [];
     const walk = (node: unknown): void => {
@@ -145,7 +145,12 @@ describe('sanitizeMessage leaves what the product must still be able to say', ()
     // capitalised brand is exactly what the sanitizer is meant to conceal in
     // an error, so it is excepted here by value, not by loosening the rule.
     const STORE_BADGES = new Set(['Disponible en Google Play']);
-    const rewritten = strings.filter((s) => !STORE_BADGES.has(s) && sanitizeMessage(s) !== s);
+    // Likewise the app's own address in a link it draws ("Abrir en gemies.ai"): a hostname in an
+    // error is what the sanitizer conceals, so the label is checked with that one name taken out.
+    const label = (s: string) => s.replaceAll('gemies.ai', 'Gemies');
+    const rewritten = strings.filter(
+      (s) => !STORE_BADGES.has(s) && sanitizeMessage(label(s)) !== label(s),
+    );
     expect(rewritten).toEqual([]);
   });
 });

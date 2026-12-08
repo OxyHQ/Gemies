@@ -3,9 +3,7 @@
  * of Alia's gateable features behind (ADR 0020 §6), for whoever operates the
  * agent: exactly the live catalogues' features a `PATCH` would accept.
  */
-import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -139,20 +137,5 @@ describe('GET /agents/:id/feature-gate-options', () => {
   it('says the catalogues could not be read, rather than offering none', async () => {
     state.failing = true;
     expect((await options()).status).toBe(503);
-  });
-});
-
-describe('the app editor names the same gateable features as the API', () => {
-  it('holds the two lists together', async () => {
-    const { GATED_FEATURES } = await import('../../../domain/agent-features.js');
-    const contract = readFileSync(
-      fileURLToPath(new URL('../../../../../app/src/shared/contracts/agents.ts', import.meta.url)),
-      'utf8',
-    );
-    const declared = contract.match(/export const GATED_FEATURES = \[([^\]]*)\] as const;/)?.[1];
-    expect(declared).toBeDefined();
-    expect([...(declared ?? '').matchAll(/'([^']+)'/g)].map((match) => match[1])).toEqual([
-      ...GATED_FEATURES,
-    ]);
   });
 });

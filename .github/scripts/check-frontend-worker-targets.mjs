@@ -9,23 +9,16 @@
  * with no error from Cloudflare.
  *
  * So the config must name exactly the Worker and the custom domains listed below, and no Worker
- * name or route in it may mention Alia's. Static: it reads the files
- * `deploy-frontends.yml` deploys from, in the CI job that installs nothing.
+ * name or route in it may mention Alia's. Static: it reads the file
+ * `deploy-web.yml` deploys from, in the CI job that installs nothing.
  */
 
 import { readFileSync } from 'node:fs';
 
 const EXPECTED = [
-  {
-    file: 'packages/app/wrangler.toml',
-    name: 'gemies-app',
-    routes: ['gemies.ai', 'www.gemies.ai'],
-  },
   // The 100% Bloom web app (`packages/native`, `deploy-web.yml`). `hosts` are the only names its single
-  // route may be: `beta.gemies.ai` now, and `gemies.ai` when it replaces `gemies-app`. The apex is only
-  // valid once `packages/app/wrangler.toml` no longer claims it (the uniqueness rule below), so moving
-  // the app off the beta is the one route line of its own wrangler.toml, in the change that retires
-  // `gemies-app`.
+  // route may be: `beta.gemies.ai` now, and `gemies.ai` when it replaces `gemies-app`, the Expo web app
+  // that `main` still deploys. Moving it off the beta is the one route line of its own wrangler.toml.
   {
     file: 'deploy/web/wrangler.toml',
     name: 'gemies-web',

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const PACKAGES = path.resolve(import.meta.dirname, '../../..');
-const TREES = ['api/src', 'integrations/src', 'app/src'].map((tree) => path.join(PACKAGES, tree));
+const TREES = ['api/src', 'integrations/src'].map((tree) => path.join(PACKAGES, tree));
 
 function sources(dir: string): string[] {
   const out: string[] = [];

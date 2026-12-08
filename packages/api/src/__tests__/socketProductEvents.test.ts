@@ -318,7 +318,6 @@ describe('the SDK and the API speak the same list of frames', () => {
   });
 
   it('listens for no socket event by name but `rt`, and the runtime offer hears only what the API sends it', () => {
-    const appRoot = path.resolve(import.meta.dirname, '../../../app');
     const sdkRoot = path.resolve(import.meta.dirname, '../../../sdk');
     const onNames = new Set<string>();
     const protocol = new Set<string>();
@@ -345,13 +344,14 @@ describe('the SDK and the API speak the same list of frames', () => {
           protocol.add(match[1] as string);
       }
     };
-    walk(path.join(appRoot, 'src'));
     walk(path.join(sdkRoot, 'src'));
     expect(files).toBeGreaterThan(100);
     for (const transport of ['connect', 'disconnect', 'connect_error']) onNames.delete(transport);
     // `rt` is read by `realtime/connection.ts` through its constant: no other name is listened for.
     expect([...onNames]).toEqual([]);
-    // The local runtime's own protocol (`lib/inference/user-runtime-bridge.ts` sends both).
-    expect([...protocol].sort()).toEqual(['user-runtime:abort', 'user-runtime:request']);
+    // The local runtime's own protocol (`lib/inference/user-runtime-bridge.ts` sends both). Its
+    // listener was the Expo app's, gone from this branch: whatever listens must hear only these.
+    const sent = ['user-runtime:abort', 'user-runtime:request'];
+    expect([...protocol].filter((name) => !sent.includes(name))).toEqual([]);
   });
 });

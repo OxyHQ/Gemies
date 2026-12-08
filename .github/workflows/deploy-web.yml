@@ -160,4 +160,4 @@ jobs:
         if: steps.gate.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/deploy-scope.sh target web include '^(packages/native/|packages/sdk/bloom/|packages/app/bloom/|packages/app/src/features/(settings|connections)/ui/|deploy/web/|\.github/workflows/deploy-web\.yml$)' gemies-release-web-
+        run: bash .github/scripts/deploy-scope.sh target web include '^(packages/native/|packages/sdk/bloom/|packages/app/bloom/|deploy/web/|\.github/workflows/deploy-web\.yml$)' gemies-release-web-

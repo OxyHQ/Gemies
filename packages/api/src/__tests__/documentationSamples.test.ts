@@ -353,7 +353,7 @@ interface TranslationString {
 
 function translationStrings(): TranslationString[] {
   const out: TranslationString[] = [];
-  for (const file of tracked('packages/app/src/shared/i18n/locales/*.json')) {
+  for (const file of tracked('packages/native/Resources/Localizable/*.json')) {
     const walk = (value: unknown, key: string): void => {
       if (typeof value === 'string') {
         out.push({ file, key, value });
@@ -429,10 +429,12 @@ describe('the census reads what it claims to read', () => {
     expect(FENCE_DELIMITERS).toBeGreaterThan(200);
     expect(SOURCE_FILES).toBeGreaterThan(1_000);
     expect(COMMENTS.length).toBeGreaterThan(10_000);
-    expect(JSX_TEXT.length).toBeGreaterThan(2_500);
-    expect(TRANSLATIONS.length).toBeGreaterThan(1_500);
+    // The SDK's alone since the Expo app left this branch (2,147 when it did).
+    expect(JSX_TEXT.length).toBeGreaterThan(1_500);
+    // The Bloom app's `en` and `es` (651 strings each when the Expo app's locales left).
+    expect(TRANSLATIONS.length).toBeGreaterThan(1_000);
     expect(LOCALE_FILES.size).toBe(2);
-    expect(IMAGE_ASSETS.length).toBeGreaterThan(30);
+    expect(IMAGE_ASSETS.length).toBeGreaterThan(5);
 
     // And it found the specific documents this workstream is about, so the
     // globs are pointed at the right tree.
@@ -668,7 +670,7 @@ describe('no sample presents an alia-* identifier as a model (#139 ws20)', () =>
   });
 
   it('names no alias in a translation string, in either locale', () => {
-    // 1,820 strings across `en` and `es`. The aliases never reached them, and
+    // The Bloom app's strings across `en` and `es`. The aliases never reached them, and
     // this is what keeps it that way — a picker label is the shortest path from
     // an identifier to a user's screen.
     const offenders = TRANSLATIONS.filter((entry) => namesAlias(entry.value)).map(
@@ -731,6 +733,6 @@ describe('every screenshot a document embeds exists (#139 ws20)', () => {
     // survives every edit to the document that embeds it.
     expect(IMAGE_ASSETS.filter((asset) => namesAlias(asset))).toEqual([]);
     // The floor: the asset glob found the real tree.
-    expect(IMAGE_ASSETS.length).toBeGreaterThan(30);
+    expect(IMAGE_ASSETS.length).toBeGreaterThan(5);
   });
 });

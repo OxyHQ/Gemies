@@ -278,8 +278,15 @@ interface MatrixRow {
  * same edit, for the reason `gwc-import-chat-service` records.
  *
  * They carry a branch name for the reason the others do.
+ *
+ * ## 147 -> 155: the Expo app leaves the `bloom` branch
+ *
+ * `packages/app` keeps only its Bloom package: the Expo/React Native app is deleted, and the Bloom
+ * app in `packages/native` is the only frontend. Eight rows named its files (its route constants,
+ * the chat screen, the billing fallback, the model store, the personality sample and the English
+ * locale); each is annotated with the branch name and its `reachable` moved to `dead`.
  */
-const REMOVED_ROW_COUNT = 147;
+const REMOVED_ROW_COUNT = 155;
 
 const OWNERS = new Set(['alia', 'oxy', 'kaana', 'delete']);
 const REACHABLE = new Set(['live', 'dead', 'unverified', 'loaded-not-invoked']);
@@ -402,9 +409,10 @@ describe('the ownership matrix still describes this repository', () => {
      * 185 by Alia's memory moving to Nilo, which deleted the embeddings module — and to
      * 180 by the retired desktop client and gateway admin leaving the matrix, whose rows
      * that still described live files went with them — and to 165 by Codea moving to its own
-     * repository, whose eleven rows went with it.
+     * repository, whose eleven rows went with it — and to 155 by the Expo app leaving the `bloom`
+     * branch, whose eight rows are annotated as removed.
      */
-    expect(matrix.filter((r) => r.removedIn === undefined).length).toBeGreaterThanOrEqual(165);
+    expect(matrix.filter((r) => r.removedIn === undefined).length).toBeGreaterThanOrEqual(155);
     expect(new Set(matrix.map((r) => r.currentPath)).size).toBeGreaterThanOrEqual(150);
   });
 

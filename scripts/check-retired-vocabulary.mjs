@@ -125,7 +125,6 @@ const retiredRequesterProofs = new RegExp(
 const agentSchemas = [
   'packages/api/src/db/schema/agents.ts',
   'packages/api/src/db/agents/agentRepository.ts',
-  'packages/app/src/shared/contracts/agents.ts',
 ];
 const applicationBinding = new RegExp(`application${'Id'}|application${'_id'}`, 'g');
 

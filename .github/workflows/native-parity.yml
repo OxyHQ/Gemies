@@ -39,6 +39,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      # The original app, gone from `bloom`: its last commit there (scripts/native-parity/enumerate.mjs).
+      - uses: actions/checkout@v7
+        with:
+          ref: d0aad64c1011976a42a3278ae35466f7b93c0630
+          path: .worktrees/parity-original
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -50,6 +55,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      # The original app, gone from `bloom`: its last commit there (scripts/native-parity/enumerate.mjs).
+      - uses: actions/checkout@v7
+        with:
+          ref: d0aad64c1011976a42a3278ae35466f7b93c0630
+          path: .worktrees/parity-original
       - uses: actions/setup-node@v6
         with:
           node-version: 22

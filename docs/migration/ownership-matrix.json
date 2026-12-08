@@ -361,13 +361,14 @@
       "domain": "product-api",
       "kind": "dependency",
       "currentPath": "packages/app/src/shared/api/routes.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-alia-product",
       "dependsOn": ["alia-chat-post"],
       "removalGate": "NOT dead, and not deletable. 60f800fe (#240) made this constant the path every chat caller in packages/app names. The superseded claim was 'ZERO live in-repo callers, so any who-uses-it answer must come from access logs'; that is now true only of EXTERNAL callers. Gate 8 of packages/api/src/__tests__/architectureGates.test.ts asserts the caller set by exact equality, so deleting the constant fails that gate rather than passing silently.",
       "provenance": "measured",
-      "evidence": "packages/app/src/shared/api/routes.ts:53-62 (the constant, and the comment forbidding a /v1 sibling beside it); readers at packages/app/src/features/chat/runtime/use-chat-conversation.ts:76 and packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:70; frozen by packages/api/src/__tests__/architectureGates.test.ts:3066 (PRODUCT_RUNTIME_CALLERS) and :3154"
+      "evidence": "packages/app/src/shared/api/routes.ts:53-62 (the constant, and the comment forbidding a /v1 sibling beside it); readers at packages/app/src/features/chat/runtime/use-chat-conversation.ts:76 and packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:70; frozen by packages/api/src/__tests__/architectureGates.test.ts:3066 (PRODUCT_RUNTIME_CALLERS) and :3154",
+      "removedIn": "bloom"
     },
     {
       "id": "alia-chat-get",
@@ -441,13 +442,14 @@
       "domain": "frontend-admin",
       "kind": "screen",
       "currentPath": "packages/app/src/shared/api/routes.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-as-alia-product-setting",
       "dependsOn": [],
       "removalGate": "Keep. Both endpoints must keep returning Alia aliases only; /analytics/models is rendered directly to end users in the credits panel, so it is a live abstraction-leak surface if the API ever resolves a raw provider model id there.",
       "provenance": "inventory-frontend-admin",
-      "evidence": "packages/app/src/shared/api/routes.ts:80,149; consumer: packages/app/components/credits-panel.tsx:390-397"
+      "evidence": "packages/app/src/shared/api/routes.ts:80,149; consumer: packages/app/components/credits-panel.tsx:390-397",
+      "removedIn": "bloom"
     },
     {
       "id": "app-chat-consumer",
@@ -484,13 +486,14 @@
       "domain": "frontend-admin",
       "kind": "behaviour",
       "currentPath": "packages/app/app/(app)/(own-toolbar)/c/[id]/index.tsx",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-as-alia-product-setting",
       "dependsOn": ["app-model-store"],
       "removalGate": "Keep; should read the persisted store or the server default instead of a literal.",
       "provenance": "inventory-frontend-admin",
-      "evidence": "packages/app/app/(app)/(own-toolbar)/c/[id]/index.tsx:20"
+      "evidence": "packages/app/app/(app)/(own-toolbar)/c/[id]/index.tsx:20",
+      "removedIn": "bloom"
     },
     {
       "id": "app-credit-warning-banner",
@@ -513,13 +516,14 @@
       "domain": "frontend-admin",
       "kind": "behaviour",
       "currentPath": "packages/app/src/features/billing/runtime/use-billing.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-as-alia-product-setting",
       "dependsOn": [],
       "removalGate": "Keep as a placeholder, but collapse the FOUR copies of this list to one. Measured duplicates: packages/app/src/features/billing/runtime/use-billing.ts:327, packages/app/components/model-selector.tsx:104, packages/api/src/internal/providers/lib/seed-plans.ts:33, packages/api/src/lib/plan-access.ts:12. They agree today; nothing enforces that they keep agreeing, and the two client copies decide what a user can select before the server answers.",
       "provenance": "inventory-frontend-admin",
-      "evidence": "packages/app/src/features/billing/runtime/use-billing.ts:326-330; packages/app/components/model-selector.tsx:104; packages/api/src/lib/plan-access.ts:12; packages/api/src/internal/providers/lib/seed-plans.ts:33"
+      "evidence": "packages/app/src/features/billing/runtime/use-billing.ts:326-330; packages/app/components/model-selector.tsx:104; packages/api/src/lib/plan-access.ts:12; packages/api/src/internal/providers/lib/seed-plans.ts:33",
+      "removedIn": "bloom"
     },
     {
       "id": "app-model-selector",
@@ -542,13 +546,14 @@
       "domain": "frontend-admin",
       "kind": "screen",
       "currentPath": "packages/app/src/features/chat/runtime/model-store.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-as-alia-product-setting",
       "dependsOn": [],
       "removalGate": "Keep. Flag for the epic: because the value is PERSISTED, retiring or renaming an alias strands every existing installation on a dead id with no migration path — the store has no validation against the fetched catalog. Verified this is the only model-holding store: the other 15 files in packages/app/lib/stores/ contain no model state.",
       "provenance": "inventory-frontend-admin",
-      "evidence": "packages/app/src/features/chat/runtime/model-store.ts:16-17,26-27"
+      "evidence": "packages/app/src/features/chat/runtime/model-store.ts:16-17,26-27",
+      "removedIn": "bloom"
     },
     {
       "id": "app-personality-sample-alias",
@@ -556,13 +561,14 @@
       "domain": "frontend-admin",
       "kind": "behaviour",
       "currentPath": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-as-alia-product-setting",
       "dependsOn": [],
       "removalGate": "Keep; a client pinning a specific tier for an internal utility call should move server-side so the tier choice is not frozen in a shipped binary.",
       "provenance": "inventory-frontend-admin",
-      "evidence": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:72"
+      "evidence": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:72",
+      "removedIn": "bloom"
     },
     {
       "id": "app-personality-sample-consumer",
@@ -570,13 +576,14 @@
       "domain": "product-api",
       "kind": "dependency",
       "currentPath": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts",
-      "reachable": "live",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-alia-product",
       "dependsOn": ["v1-chat-completions-post"],
       "removalGate": "Move with app-chat-consumer.",
       "provenance": "inventory-product-api",
-      "evidence": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:68"
+      "evidence": "packages/app/src/features/settings/runtime/use-personality-sample-phrase.ts:68",
+      "removedIn": "bloom"
     },
     {
       "id": "app-sends-unread-agentid",
@@ -1930,13 +1937,14 @@
       "domain": "product-api",
       "kind": "doc",
       "currentPath": "packages/app/src/shared/i18n/locales/en.json",
-      "reachable": "unverified",
+      "reachable": "dead",
       "owner": "alia",
       "targetPath": "keep-alia-product",
       "dependsOn": [],
       "removalGate": "No gate. Recorded so a future audit does not re-litigate whether i18n was checked.",
       "provenance": "inventory-product-api",
-      "evidence": "packages/app/src/shared/i18n/locales/en.json:326,466,500,501,804"
+      "evidence": "packages/app/src/shared/i18n/locales/en.json:326,466,500,501,804",
+      "removedIn": "bloom"
     },
     {
       "id": "env-allowed-services-admin-usernames",

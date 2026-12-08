@@ -2,10 +2,15 @@
 // (Bloom, packages/native) from source. Pure Node, no network, no dependencies, no absolute paths: every
 // path is relative to the repository root (the folder two levels above this file).
 //
+// The original app is no longer on the `bloom` branch, which deleted it: `packages/app/**` is read from a
+// checkout of d0aad64c1, the last `bloom` commit that holds it (the data cites that tree, which had moved
+// on from main's), at `NATIVE_PARITY_ORIGINAL` or by default `.worktrees/parity-original`
+// (`git worktree add --detach .worktrees/parity-original d0aad64c1`). Every other path is this checkout's.
+//
 // Used by scripts/native-parity.mjs (the generator of docs/native-parity.md) and by
 // scripts/native-parity-crawl.mjs (the route list the crawl visits).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -25,7 +30,21 @@ const SKIP_DIRS = new Set([
   '.expo',
 ]);
 
-export const abs = (rel) => join(REPO, rel);
+/** The checkout the original app (`packages/app`) is read from. */
+export const ORIGINAL = resolve(
+  REPO,
+  process.env.NATIVE_PARITY_ORIGINAL ?? join('.worktrees', 'parity-original'),
+);
+if (!existsSync(join(ORIGINAL, P.app, 'app'))) {
+  throw new Error(
+    `native-parity: the original app is not at ${join(ORIGINAL, P.app)}. ` +
+      '`git worktree add --detach .worktrees/parity-original d0aad64c1` (the last commit that holds it), ' +
+      'or set NATIVE_PARITY_ORIGINAL to such a checkout.',
+  );
+}
+
+const isOriginal = (rel) => rel === P.app || rel.startsWith(`${P.app}/`);
+export const abs = (rel) => join(isOriginal(rel) ? ORIGINAL : REPO, rel);
 export const read = (rel) => (existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : '');
 export const lines = (rel) => read(rel).split('\n').length;
 

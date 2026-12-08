@@ -49,12 +49,7 @@ const ROOT = resolve(import.meta.dirname, '..');
  * was green throughout, reporting `245 files walked`, because none of them was
  * in this list.
  */
-export const TREES = [
-  'packages/app/app',
-  'packages/app/src',
-  'packages/sdk/src',
-  'packages/integrations/src',
-];
+export const TREES = ['packages/sdk/src', 'packages/integrations/src'];
 
 /**
  * Every workspace that ships no client picker, and why.
@@ -66,6 +61,8 @@ export const TREES = [
  * neither list.
  */
 export const NOT_A_CLIENT = {
+  'packages/app':
+    'no TypeScript left: only the Bloom package GemiesApp (`packages/app/bloom`) of the Bloom app. Its package.json stays until the Expo dependencies leave bun.lock.',
   'packages/api':
     'the server. Its `alia-*` literals ARE the routing table — `internal/providers/lib/routing-profile-catalogue.ts` is the frozen set every other package resolves against.',
   'packages/server':
@@ -194,8 +191,8 @@ function main() {
   // number beside it, which is the review this gate exists to force.
   const counts = [
     ['workspaces', workspaces.length, 8],
-    ['TREES', TREES.length, 4],
-    ['NOT_A_CLIENT', Object.keys(NOT_A_CLIENT).length, 5],
+    ['TREES', TREES.length, 2],
+    ['NOT_A_CLIENT', Object.keys(NOT_A_CLIENT).length, 6],
   ];
   const partition = [
     ...counts
