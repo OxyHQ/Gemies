@@ -1,6 +1,7 @@
 import Account
 import Billing
 import Settings
+import SettingsDialog
 
 struct ScreenText {
   let appName: String
@@ -62,35 +63,18 @@ struct ComingScreen: View {
   }
 }
 
-/// Settings → General in the app's navigation: the Account section from `Account` above the settings
-/// from `Settings`, in the same column `GeneralSettings` draws, framed by the toolbar's title. A screen
-/// pushed over another draws Back itself, and the stack's predictive gesture goes with it, so the
-/// screen says nothing about going back but its name.
-struct GeneralSettingsScreen: View {
-  private let prefs = Preferences.shared
-
+/// Settings → General: the Account section from `Account` above the settings from `Settings`. A page of `SettingsDialog`, which frames it
+/// (the dialog's pane on the web, a screen of the stack with its title and Back on native).
+struct GeneralPage: View {
   var body: some View {
-    let text = screenText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          AccountSection()
-          GeneralPlanSection(
-            onUpgrade: { push(Route.subscribe) },
-            onManage: { push(Route.settings(page: "usage")) },
-          )
-          GeneralSettingsSections()
-          PreviewSection()
-        }
-        .frame(maxWidth: "640")
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
-      }
-      .frame(width: .full)
+    VStack(spacing: .lg) {
+      AccountSection()
+      GeneralPlanSection(
+        onUpgrade: { gemiesSettings.leave(Route.subscribe) },
+        onManage: { gemiesSettings.show("usage") },
+      )
+      GeneralSettingsSections()
+      PreviewSection()
     }
-    .title(generalSettingsTitle(prefs.locale))
-    .scrollEdge(.soft)
-    .backLabel(text.back)
   }
 }

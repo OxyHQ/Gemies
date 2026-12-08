@@ -30,6 +30,7 @@
   "settings.haptics.title": "Haptic feedback",
   "settings.haptics.description": "Vibration feedback on interactions",
   "common.back": "Back",
+  "common.close": "Close",
   "tabs.alia": "Alia",
   "tabs.gemies": "Gemies",
   "tabs.activity": "Activity",

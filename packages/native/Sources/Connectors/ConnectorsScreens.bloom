@@ -327,57 +327,46 @@ public struct ConnectedPage: View {
 
   public var body: some View {
     let text = connectorsText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .md) {
-          if !session.signedIn {
-            EmptyState(text.connectedTitle)
-            .icon(.lock)
-            .description(text.signedOut)
-            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
-          } else if store.connectedState == .loading {
-            ConnectorsSkeleton()
-          } else if store.connectedState == .failed {
-            EmptyState(text.connectedLoadFailed)
-            .icon(.alert)
-            .action(Button(text.retry).onPress { Task { await loadConnected() } })
-          } else if store.connections.isEmpty {
-            EmptyState(text.connectedEmptyTitle)
-            .icon(.link)
-            .description(text.connectedEmptyDescription)
-            .action(Button(text.browse).onPress { onBrowse() })
-          } else {
-            Text(text.connectedDescription)
-            .font(.sm)
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .md)
-            for connection in store.connections {
-              ConnectionRow(
-                connection: connection,
-                text: text,
-                locale: prefs.locale,
-                busy: store.disconnecting,
-                onDisconnect: { disconnect(connection, text) },
-              )
-            }
-            if store.disconnectFailed {
-              Text(text.disconnectFailed)
-              .font(.sm)
-              .foregroundStyle(.muted)
-              .padding(.horizontal, .md)
-            }
-            Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
-          }
+    VStack(alignment: .leading, spacing: .md) {
+      if !session.signedIn {
+        EmptyState(text.connectedTitle)
+        .icon(.lock)
+        .description(text.signedOut)
+        .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+      } else if store.connectedState == .loading {
+        ConnectorsSkeleton()
+      } else if store.connectedState == .failed {
+        EmptyState(text.connectedLoadFailed)
+        .icon(.alert)
+        .action(Button(text.retry).onPress { Task { await loadConnected() } })
+      } else if store.connections.isEmpty {
+        EmptyState(text.connectedEmptyTitle)
+        .icon(.link)
+        .description(text.connectedEmptyDescription)
+        .action(Button(text.browse).onPress { onBrowse() })
+      } else {
+        Text(text.connectedDescription)
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        for connection in store.connections {
+          ConnectionRow(
+            connection: connection,
+            text: text,
+            locale: prefs.locale,
+            busy: store.disconnecting,
+            onDisconnect: { disconnect(connection, text) },
+          )
         }
-        .frame(maxWidth: CONNECTORS_COLUMN)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
+        if store.disconnectFailed {
+          Text(text.disconnectFailed)
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .padding(.horizontal, .md)
+        }
+        Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
       }
-      .frame(width: .full)
     }
-    .title(text.connectedTitle)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadConnected() }
   }
 }

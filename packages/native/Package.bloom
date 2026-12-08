@@ -19,6 +19,8 @@ let package = Package(
     .package("GemiesSDK", path: "../sdk/bloom"),
     // `packages/app/bloom` is called `GemiesApp`: its AppNavigation (the sidebar's bottom toolbar) and Notifications are the app's own.
     .package("GemiesApp", path: "../app/bloom"),
+    // BloomUI (Bloom's checkout beside this one, `OxyHQ/Bloom`): its `SettingsDialog` holds the settings, a dialog on the web and the stack's screens on Android.
+    .package("BloomUI", path: "../../../Bloom/packages/bloom-ui"),
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
     // What the two hosts share (HTTP wire, credential store, sign-out) and the web's own: oxy's branch `feat/g-web-session`.
@@ -79,15 +81,15 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Gemies", dependencies: ["GemiesSDK", "GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "SkillsKit", "Billing", "BillingKit", "PreviewSession", "Assistant", "AssistantKit", "Connectors", "ConnectorsKit"], nativeExclude: ["DrawerCreate.web.bloom"]),
+    .app("Gemies", dependencies: ["BloomUI", "GemiesSDK", "GemiesApp", "Account", "Activity", "ActivityKit", "Alia", "Api", "Catalog", "CatalogKit", "Chat", "ChatKit", "Session", "Settings", "Shell", "ShellKit", "Skills", "SkillsKit", "Billing", "BillingKit", "PreviewSession", "Assistant", "AssistantKit", "Connectors", "ConnectorsKit"], nativeExclude: ["DrawerCreate.web.bloom"]),
     // `Session`: whether the person is signed in, and who: the Oxy session on Android (`OxyNativeHost`,
     // in `SessionBackend.native.bloom`) and nobody on the web and in the tests (`SessionBackend.bloom`).
     // It draws nothing: the tests that depend on it compile for the DOM. `nativeExclude`: the Android
     // build compiles `SessionBackend.native.bloom` and leaves out the stub; it does not replace it by
     // itself (both files declare `SessionBackend`: Kotlin `Redeclaration`, docs/native-migration.md).
     .module("Session", dependencies: ["OxyCore", "OxyHost", "OxyHostKit", "OxyWebHost", "Api", "PreviewSession"], nativeExclude: ["SessionBackend.bloom"]),
-    // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out).
-    .module("Account", dependencies: ["Session", "Settings"]),
+    // `Account`: the «Cuenta» section of Settings (the signed-in profile, sign-in, sign-out) and the settings' list as BloomUI's `SettingsDialog` draws it.
+    .module("Account", dependencies: ["BloomUI", "Session", "Settings"]),
     // `Api`: the shapes and the reads of the Gemies API (api.gemies.ai), and the reader of a chat turn's
     // event stream. No session and no Oxy here: an authenticated read takes the fetch as a function.
     .module("Api"),

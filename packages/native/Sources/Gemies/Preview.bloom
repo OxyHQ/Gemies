@@ -1,6 +1,6 @@
 // TEMPORARY: the "Preview signed in" switch of Settings → General (PreviewSession): the example person and example data, to
 // see the app with a session while sign-in does not work yet. It is not drawn in a store build (PREVIEW_AVAILABLE is false
-// there), and deleting it is deleting this file, its use in `GeneralSettingsScreen` and the PreviewSession module.
+// there), and deleting it is deleting this file, its use in `GeneralPage` and the PreviewSession module.
 
 import PreviewSession
 import Settings

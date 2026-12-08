@@ -428,7 +428,7 @@ palabra a palabra; y una etiqueta ámbar «Vista previa · datos de ejemplo» es
   (mismos nombres, nunca activo, sin datos) y `scripts/check-preview-absent.sh` falla un APK que lleve la cadena de la cuenta de ejemplo en su dex; la prueba sintética
   del script corre en `native-purity.yml`. Bloom no tiene un destino «store» ni `nativeExclude` por destino, de modo que la exclusión es la sustitución del módulo.
   Comprobado: el APK de prueba «carries the preview» (código de salida 1) y el de tienda «has no preview» (0).
-- **Cómo se borra** (un solo commit): quitar `Sources/PreviewSession/`, `Stores/`, `Sources/Gemies/Preview.bloom` (con su uso en `GeneralSettingsScreen` y `App`),
+- **Cómo se borra** (un solo commit): quitar `Sources/PreviewSession/`, `Stores/`, `Sources/Gemies/Preview.bloom` (con su uso en `GeneralPage` y `App`),
   los usos de `PreviewState` (`grep -rn PreviewState Sources`), `Preferences.previewSession`, las dependencias `PreviewSession` de `Package.bloom`, los dos scripts
   y la prueba sintética del workflow.
 - `check-fixtures-absent.sh` y `check-preview-absent.sh` leen ahora el dex entero (`grep -c`): con `-q` y `pipefail` un acierto temprano se contaba como «no encontrado».
@@ -1039,7 +1039,7 @@ Con `claude/toolbar-title` `a7631c8aa` (y `avatars` `e01230161`):
 
 Todo salió del código del original (`packages/app`, árbol `own-toolbar` de esta rama), no de capturas; la matriz (`native-parity.md`) refleja el estado.
 
-- **Facturación** (`/settings/usage`, `Billing/UsageScreen.bloom`, de `billing-section.tsx`): tarjeta del plan (de pago con precio y renovación o fin, gratis con recarga diaria, plan de Oxy), bolsa de Oxy con «Gestionar», créditos, cancelar y los 10 últimos movimientos. La decisión de qué plan se tiene vive en `BillingKit` (`planHolding`, `planAction`, `subscribeStep`, `cancellable`; 15 pruebas nuevas).
+- **Facturación** (`/settings/usage`, `UsagePage` en `Billing/UsageScreen.bloom`, de `billing-section.tsx`): tarjeta del plan (de pago con precio y renovación o fin, gratis con recarga diaria, plan de Oxy), bolsa de Oxy con «Gestionar», créditos, cancelar y los 10 últimos movimientos. La decisión de qué plan se tiene vive en `BillingKit` (`planHolding`, `planAction`, `subscribeStep`, `cancellable`; 15 pruebas nuevas).
 - **Planes** (`/subscribe`, `Billing/BillingScreens.bloom`, de `subscribe.tsx` y `subscribe-shared.tsx`): el botón de cada plan según lo que se tiene (subir, bajar, reactivar, cambiar de periodo, plan actual), `POST /billing/subscription/change-plan`, confirmación al bajar, Free = cancelar al fin del periodo con confirmación destructiva, un cambio solo avisa si la cuenta sigue siendo la misma. Sin sesión, pulsar inicia sesión.
 - **Decisión que sale del original, no mía**: el checkout y los paquetes de créditos solo se venden en la web (`creditsSoldHere`: una app de tienda no puede cobrar bienes digitales fuera de la facturación de la tienda). En Android el botón de un plan sin suscripción queda inactivo con sesión, igual que en la app de hoy; antes abría gemies.ai/subscribe. `BillingKit.creditsSoldHere()` es la única puerta; en la web nueva tampoco vende porque falta el cliente de facturación de Oxy (hueco `oxy-services-billing`).
 - **General**: la tarjeta del plan y la fila «Límites» (`Billing/GeneralPlan.bloom`, de `general-section.tsx` + `GeneralSettings.bloom`), sobre el resto de ajustes.
@@ -1087,7 +1087,7 @@ Convertido del SDK (`ThreadRow`, `use-conversation-stream`, `resumable-stream`, 
 - `Package.bloom`: `.app` (Gemies, `ai.gemies.app`, 0.1.0, build 1000, esquema `gemies`, permisos y consultas de la
   sesión de Oxy), los módulos (`Activity`, `Alia`, `Catalog`, `Session`, `Settings` y sus `*Kit`) y las pruebas.
 - `Sources/Gemies/App.bloom`: `NavigationStack` con las pestañas y `Route` (alia, gemies, activity, settings y las rutas pendientes),
-  y el tema de la app (`.colorPreset`/`.colorScope`). `Screens.bloom`: `ComingScreen`, `GeneralSettingsScreen`.
+  y el tema de la app (`.colorPreset`/`.colorScope`). `Screens.bloom`: `ComingScreen`, `GeneralPage`.
 - `Sources/Settings`: `Preferences` (`@Observable`, `Preferences.shared`), `GeneralSettings`,
   `PreferenceStorage.native.bloom` (`KeyValueStore`, SQLite) y `PreferenceStorage.bloom` (en memoria, la del
   build DOM), `GeneralSettingsPage` (raíz web), `WebCatalogs.bloom` (generado).

@@ -185,8 +185,8 @@ struct UsagePlanCard: View {
   }
 }
 
-/// Settings → Billing.
-public struct UsageScreen: View {
+/// Settings → Billing: the person's plan, credits and payments (a page of `SettingsDialog`, which frames it).
+public struct UsagePage: View {
   let onPlans: () -> Void
   private let prefs = Preferences.shared
   private let store = BillingStore.shared
@@ -284,46 +284,34 @@ public struct UsageScreen: View {
 
   public var body: some View {
     let text = usageText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .lg) {
-          if !session.signedIn {
-            EmptyState(text.title)
-            .icon(.lock)
-            .action(Button(text.signIn).onPress { Task { await session.signIn() } })
-          } else if store.accountState == .loading {
-            BillingSkeleton()
-          } else if let credits = store.credits {
-            let line = planLine(store.subscription, credits, text, prefs.locale)
-            UsagePlanCard(
-              title: line.title,
-              description: line.description,
-              badge: text.currentPlan,
-              action: line.action,
-              onAction: { onPlans() },
-            )
-            if let allowance = activeBundle(credits, now: Date.now) {
-              allowanceSection(allowance, text)
-            }
-            creditRows(credits, text)
-            if cancellable(store.subscription) { subscriptionSection(text) }
-            if store.transactions.count > 0 { transactionsSection(text) }
-          } else {
-            EmptyState(text.failed)
-            .icon(.alert)
-            .action(Button(text.retry).onPress { Task { await loadAccount() } })
-          }
+    VStack(alignment: .leading, spacing: .lg) {
+      if !session.signedIn {
+        EmptyState(text.title)
+        .icon(.lock)
+        .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+      } else if store.accountState == .loading {
+        BillingSkeleton()
+      } else if let credits = store.credits {
+        let line = planLine(store.subscription, credits, text, prefs.locale)
+        UsagePlanCard(
+          title: line.title,
+          description: line.description,
+          badge: text.currentPlan,
+          action: line.action,
+          onAction: { onPlans() },
+        )
+        if let allowance = activeBundle(credits, now: Date.now) {
+          allowanceSection(allowance, text)
         }
-        .frame(maxWidth: BILLING_COLUMN)
-        .padding(.horizontal, .md)
-        .padding(.top, .md)
-        .padding(.bottom, "5xl")
+        creditRows(credits, text)
+        if cancellable(store.subscription) { subscriptionSection(text) }
+        if store.transactions.count > 0 { transactionsSection(text) }
+      } else {
+        EmptyState(text.failed)
+        .icon(.alert)
+        .action(Button(text.retry).onPress { Task { await loadAccount() } })
       }
-      .frame(width: .full)
     }
-    .title(text.title)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") {
       await loadAccount()
       await loadPayments()

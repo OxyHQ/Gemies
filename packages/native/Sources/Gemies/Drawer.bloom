@@ -16,6 +16,7 @@ import GemieSidebar
 import PreviewSession
 import Session
 import Settings
+import SettingsDialog
 import Shell
 import ShellKit
 
@@ -350,6 +351,12 @@ struct DrawerPanel: View {
     push(route)
   }
 
+  /// Settings: the reveal drawer closes and they open (a dialog over the page on the web, their screen on Android).
+  func settings() {
+    menu.hide()
+    gemiesSettings.open()
+  }
+
   func web(_ address: String) {
     menu.hide()
     if let url = URL(string: address) { openURL(url) }
@@ -374,7 +381,7 @@ struct DrawerPanel: View {
 
   func accountPress() {
     if session.signedIn {
-      go(Route.settings(page: none))
+      settings()
     } else {
       menu.hide()
       Task { await Session.shared.signIn() }
@@ -449,7 +456,7 @@ struct DrawerPanel: View {
         onSupport: { web(SUPPORT_URL) },
         onPrivacy: { web(PRIVACY_URL) },
         onTerms: { web(TERMS_URL) },
-        onSettings: { go(Route.settings(page: none)) },
+        onSettings: { settings() },
       )
       .padding(.horizontal, .md)
       DrawerFooter(

@@ -3,7 +3,7 @@
 // change plan (`POST /billing/subscription/change-plan`) or end it (Free is cancelling it at the close of the period), asking before
 // a downgrade. Without one the hosted checkout is the web's alone (`creditsSoldHere`), as it is in the React Native app: here the
 // buttons are dead for a signed-in person, and signing in is what a press does without a session. The person's own plan, credits
-// and payments are `UsageScreen` (Settings → Billing).
+// and payments are `UsagePage` (Settings → Billing).
 
 import Api
 import BillingKit

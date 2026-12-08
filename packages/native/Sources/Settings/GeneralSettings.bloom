@@ -1,4 +1,4 @@
-// Settings → General (the content: the app's navigation frames it, `GeneralSettingsScreen` in the
+// Settings → General (the content: BloomUI's `SettingsDialog` frames it, `GeneralPage` in the
 // app target, and the web page draws it as it is): the device's own settings (language, appearance,
 // colour, haptics: the last is `.haptics(prefs.haptics)` at the root of the app). The
 // React Native app's `GeneralSettings.bloom` also draws the plan, the limits and the sign-out

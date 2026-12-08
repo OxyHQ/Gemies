@@ -14,8 +14,6 @@ import Settings
 import SettingsSurfaces
 import Shell
 
-let ASSIST_COLUMN = 640.0
-
 /// `GET /memory` into the store: the profile Alia answers by.
 func loadMemory() async {
   let store = AssistantStore.shared
@@ -141,52 +139,40 @@ public struct MemoryPage: View {
 
   public var body: some View {
     let text = assistantText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if !session.signedIn {
-            AssistantSignedOut(title: text.memoryTitle, text: text)
-          } else if store.memoryState == .failed {
-            AssistantFailed(
-              title: text.memoryTitle,
-              line: text.loadFailed,
-              retry: text.tryAgain,
-              onRetry: { Task { await loadMemory() } },
-            )
-          } else if store.memoryState == .loading {
-            AssistantRowsSkeleton()
-          } else {
-            MemorySettings(
-              title: text.niloTitle,
-              description: text.niloDescription,
-              openLabel: text.openNilo,
-              recallLabel: text.recallLabel,
-              recallDescription: text.recallDescription,
-              enabled: recallEnabled(store.memory),
-              updating: store.updating,
-              onOpen: { if let url = URL(string: "https://nilo.so") { openURL(url) } },
-              onToggle: { on in toggle(on) },
-            )
-            if store.notice == AssistantNotice.recallFailed {
-              AssistantNoticeLine(line: text.recallFailed)
-            }
-          }
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.memoryTitle, text: text)
+      } else if store.memoryState == .failed {
+        AssistantFailed(
+          title: text.memoryTitle,
+          line: text.loadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadMemory() } },
+        )
+      } else if store.memoryState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        MemorySettings(
+          title: text.niloTitle,
+          description: text.niloDescription,
+          openLabel: text.openNilo,
+          recallLabel: text.recallLabel,
+          recallDescription: text.recallDescription,
+          enabled: recallEnabled(store.memory),
+          updating: store.updating,
+          onOpen: { if let url = URL(string: "https://nilo.so") { openURL(url) } },
+          onToggle: { on in toggle(on) },
+        )
+        if store.notice == AssistantNotice.recallFailed {
+          AssistantNoticeLine(line: text.recallFailed)
         }
-        .frame(maxWidth: ASSIST_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
       }
-      .frame(width: .full)
     }
-    .title(text.memoryTitle)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadMemory() }
   }
 }
 
-/// The save and cancel actions of Personalization, in the top toolbar: they are offered only while there is a change.
+/// The save and cancel actions of Personalization, at the end of its page's bar: they are offered only while there is a change.
 struct PersonalizationActions: View {
   let changed: Bool
   let saving: Bool
@@ -214,6 +200,57 @@ struct PersonalizationActions: View {
   }
 }
 
+/// Saves Personalization's draft as a whole (the preview keeps it in memory), and says how it went.
+func savePersonalization() {
+  let session = Session.shared
+  let store = AssistantStore.shared
+  if store.saving { return }
+  store.setSaving(true)
+  store.say(none)
+  let draft = store.draft
+  Task {
+    if PreviewState.shared.active {
+      store
+      .saved(
+        ApiMemory(
+          settings: store.memory?.settings,
+          preferences: ApiMemoryPreferences(
+            language: draft.language.isEmpty ? none : draft.language,
+            tone: draft.tone.isEmpty ? none : draft.tone,
+            responseLength: draft.length.isEmpty ? none : draft.length,
+          ),
+        ),
+      )
+    } else {
+      do {
+        store
+        .saved(
+          try await session
+            .api()
+            .savePreferences(language: draft.language, tone: draft.tone, length: draft.length),
+        )
+      } catch { store.say(.saveFailed) }
+    }
+    store.setSaving(false)
+  }
+}
+
+/// Personalization's save and cancel, while there is a change: the actions of its page in Settings (`SettingsDialog`'s `pageActions`).
+public struct PersonalizationPageActions: View {
+  private let prefs = Preferences.shared
+  private let store = AssistantStore.shared
+
+  public var body: some View {
+    PersonalizationActions(
+      changed: preferencesChanged(store.draft, store.memory),
+      saving: store.saving,
+      text: assistantText(prefs.locale),
+      onCancel: { store.cancelEdits() },
+      onSave: { savePersonalization() },
+    )
+  }
+}
+
 /// Settings → Personalization: the language, the length and the personality Alia answers by, saved as a whole.
 public struct PersonalizationPage: View {
   private let prefs = Preferences.shared
@@ -221,38 +258,6 @@ public struct PersonalizationPage: View {
   private let store = AssistantStore.shared
 
   func change(_ id: String, _ value: String) { store.edit(id, value) }
-
-  func save() {
-    if store.saving { return }
-    store.setSaving(true)
-    store.say(none)
-    let draft = store.draft
-    Task {
-      if PreviewState.shared.active {
-        store
-        .saved(
-          ApiMemory(
-            settings: store.memory?.settings,
-            preferences: ApiMemoryPreferences(
-              language: draft.language.isEmpty ? none : draft.language,
-              tone: draft.tone.isEmpty ? none : draft.tone,
-              responseLength: draft.length.isEmpty ? none : draft.length,
-            ),
-          ),
-        )
-      } else {
-        do {
-          store
-          .saved(
-            try await session
-              .api()
-              .savePreferences(language: draft.language, tone: draft.tone, length: draft.length),
-          )
-        } catch { store.say(.saveFailed) }
-      }
-      store.setSaving(false)
-    }
-  }
 
   func languageRows(_ text: AssistantText) -> [PreferenceChoice] {
     var out: [PreferenceChoice] = [PreferenceChoice(value: "", label: text.languageAuto)]
@@ -306,48 +311,26 @@ public struct PersonalizationPage: View {
         choices: styleRows(),
       ),
     ]
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if !session.signedIn {
-            AssistantSignedOut(title: text.personalizationTitle, text: text)
-          } else if store.memoryState == .failed {
-            AssistantFailed(
-              title: text.personalizationTitle,
-              line: text.loadFailed,
-              retry: text.tryAgain,
-              onRetry: { Task { await loadMemory() } },
-            )
-          } else if store.memoryState == .loading {
-            AssistantRowsSkeleton()
-          } else {
-            PersonalizationSettings(rows: rows, onChange: change)
-            if store.notice == AssistantNotice.saved { AssistantNoticeLine(line: text.saved) }
-            if store.notice == AssistantNotice.saveFailed {
-              AssistantNoticeLine(line: text.saveFailed)
-            }
-          }
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.personalizationTitle, text: text)
+      } else if store.memoryState == .failed {
+        AssistantFailed(
+          title: text.personalizationTitle,
+          line: text.loadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadMemory() } },
+        )
+      } else if store.memoryState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        PersonalizationSettings(rows: rows, onChange: change)
+        if store.notice == AssistantNotice.saved { AssistantNoticeLine(line: text.saved) }
+        if store.notice == AssistantNotice.saveFailed {
+          AssistantNoticeLine(line: text.saveFailed)
         }
-        .frame(maxWidth: ASSIST_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
       }
-      .frame(width: .full)
     }
-    .topToolbar(
-      TopToolbar(text.personalizationTitle).toolbar(
-        PersonalizationActions(
-          changed: preferencesChanged(store.draft, store.memory),
-          saving: store.saving,
-          text: text,
-          onCancel: { store.cancelEdits() },
-          onSave: { save() },
-        ),
-      ),
-    )
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadMemory() }
   }
 }
@@ -377,40 +360,28 @@ public struct NotificationsPage: View {
 
   public var body: some View {
     let text = assistantText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if !session.signedIn {
-            AssistantSignedOut(title: text.alertsTitle, text: text)
-          } else {
-            ProactiveSettings(
-              loading: store.alertsState == .loading,
-              unavailable: store.alertsState == .failed,
-              placeholder: AssistantRowsSkeleton(),
-              errorLabel: text.alertsLoadFailed,
-              sectionTitle: text.alertsSection,
-              alertLabel: text.aliaAlertLabel,
-              alertDescription: text.aliaAlertDescription,
-              limitsLabel: text.limitsLabel,
-              limitsDescription: text.limitsDescription,
-              enabled: aliaAlertsOn(store.alerts),
-              onChange: { on in changeAlia(on) },
-            )
-            if store.notice == AssistantNotice.alertFailed {
-              AssistantNoticeLine(line: text.saveFailed)
-            }
-          }
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.alertsTitle, text: text)
+      } else {
+        ProactiveSettings(
+          loading: store.alertsState == .loading,
+          unavailable: store.alertsState == .failed,
+          placeholder: AssistantRowsSkeleton(),
+          errorLabel: text.alertsLoadFailed,
+          sectionTitle: text.alertsSection,
+          alertLabel: text.aliaAlertLabel,
+          alertDescription: text.aliaAlertDescription,
+          limitsLabel: text.limitsLabel,
+          limitsDescription: text.limitsDescription,
+          enabled: aliaAlertsOn(store.alerts),
+          onChange: { on in changeAlia(on) },
+        )
+        if store.notice == AssistantNotice.alertFailed {
+          AssistantNoticeLine(line: text.saveFailed)
         }
-        .frame(maxWidth: ASSIST_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
       }
-      .frame(width: .full)
     }
-    .title(text.alertsTitle)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadAlerts() }
   }
 }
@@ -441,46 +412,34 @@ public struct DevicesPage: View {
 
   public var body: some View {
     let text = assistantText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if !session.signedIn {
-            AssistantSignedOut(title: text.devicesTitle, text: text)
-          } else {
-            DevicesOverview(
-              thisDevice: "",
-              paired: text.devicesPaired,
-              isNative: false,
-              localPhone: none,
-              localLoading: false,
-              connectLabel: "",
-              connectDescription: "",
-              connectDisabled: true,
-              otherDevices: phones(),
-              loading: store.devicesState == .loading,
-              loadFailed: store.devicesState == .failed,
-              loadFailedLabel: text.devicesLoadFailed,
-              retryLabel: text.tryAgain,
-              emptyLabel: text.devicesEmpty,
-              emptyDescription: text.devicesEmptyInfo,
-              placeholder: AssistantRowsSkeleton(),
-              feedback: none,
-              onOpen: onOpen,
-              onConnect: {},
-              onRetry: { Task { await loadDevices() } },
-            )
-          }
-        }
-        .frame(maxWidth: ASSIST_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.devicesTitle, text: text)
+      } else {
+        DevicesOverview(
+          thisDevice: "",
+          paired: text.devicesPaired,
+          isNative: false,
+          localPhone: none,
+          localLoading: false,
+          connectLabel: "",
+          connectDescription: "",
+          connectDisabled: true,
+          otherDevices: phones(),
+          loading: store.devicesState == .loading,
+          loadFailed: store.devicesState == .failed,
+          loadFailedLabel: text.devicesLoadFailed,
+          retryLabel: text.tryAgain,
+          emptyLabel: text.devicesEmpty,
+          emptyDescription: text.devicesEmptyInfo,
+          placeholder: AssistantRowsSkeleton(),
+          feedback: none,
+          onOpen: onOpen,
+          onConnect: {},
+          onRetry: { Task { await loadDevices() } },
+        )
       }
-      .frame(width: .full)
     }
-    .title(text.devicesTitle)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadDevices() }
   }
 }
@@ -559,60 +518,48 @@ public struct DevicePage: View {
 
   public var body: some View {
     let text = assistantText(prefs.locale)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if !session.signedIn {
-            AssistantSignedOut(title: text.devicesTitle, text: text)
-          } else if let device = store.device(id) {
-            DeviceDetails(
-              name: device.name,
-              info: [
-                DeviceInfoRow(label: text.deviceModel, value: device.model),
-                DeviceInfoRow(label: text.deviceOs, value: device.os),
-                DeviceInfoRow(
-                  label: text.deviceSeen,
-                  value: lastSeenText(device.lastSeenAt) ?? "-",
-                ),
-              ],
-              permissionsTitle: text.devicePermissions,
-              permissions: capabilities(device, prefs.locale),
-              agentsTitle: text.deviceAgents,
-              agents: grants(device),
-              noAgents: text.deviceNoAgents,
-              editable: false,
-              back: Spacer(),
-              note: Text(text.deviceRemote).font(.sm).foregroundStyle(.muted),
-              feedback: AssistantNoticeLine(
-                line: store.notice == AssistantNotice.deviceFailed ? text.deviceFailed : "",
-              ),
-              disconnectLabel: text.deviceDisconnect,
-              busy: store.disconnecting,
-              onPermission: { key, on in },
-              onAgent: { key, on in },
-              onDisconnect: { disconnect(device.name, text) },
-            )
-          } else if store.devicesState == .loading {
-            AssistantRowsSkeleton()
-          } else {
-            AssistantFailed(
-              title: text.devicesTitle,
-              line: text.devicesLoadFailed,
-              retry: text.tryAgain,
-              onRetry: { Task { await loadDevices() } },
-            )
-          }
-        }
-        .frame(maxWidth: ASSIST_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.devicesTitle, text: text)
+      } else if let device = store.device(id) {
+        DeviceDetails(
+          name: device.name,
+          info: [
+            DeviceInfoRow(label: text.deviceModel, value: device.model),
+            DeviceInfoRow(label: text.deviceOs, value: device.os),
+            DeviceInfoRow(
+              label: text.deviceSeen,
+              value: lastSeenText(device.lastSeenAt) ?? "-",
+            ),
+          ],
+          permissionsTitle: text.devicePermissions,
+          permissions: capabilities(device, prefs.locale),
+          agentsTitle: text.deviceAgents,
+          agents: grants(device),
+          noAgents: text.deviceNoAgents,
+          editable: false,
+          back: Spacer(),
+          note: Text(text.deviceRemote).font(.sm).foregroundStyle(.muted),
+          feedback: AssistantNoticeLine(
+            line: store.notice == AssistantNotice.deviceFailed ? text.deviceFailed : "",
+          ),
+          disconnectLabel: text.deviceDisconnect,
+          busy: store.disconnecting,
+          onPermission: { key, on in },
+          onAgent: { key, on in },
+          onDisconnect: { disconnect(device.name, text) },
+        )
+      } else if store.devicesState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        AssistantFailed(
+          title: text.devicesTitle,
+          line: text.devicesLoadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadDevices() } },
+        )
       }
-      .frame(width: .full)
     }
-    .title(store.device(id)?.name ?? text.devicesTitle)
-    .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: session.accountId ?? "") { await loadDevices() }
   }
 }

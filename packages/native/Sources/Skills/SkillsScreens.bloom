@@ -131,55 +131,84 @@ struct SkillsSkeletonRows: View {
   }
 }
 
-/// The catalogue: a top toolbar with a search that narrows it and the import button, the shelves under it.
-public struct SkillsScreen: View {
+/// The catalogue's shelves (installed, official, community), narrowed by the search the store holds: the content of the skills screen and of
+/// Settings → Skills.
+public struct SkillsPage: View {
   let onOpen: (String) -> Void
-  let onImport: () -> Void
   private let prefs = Preferences.shared
   private let store = SkillsStore.shared
   private let session = Session.shared
 
   public var body: some View {
     let text = skillsText(prefs.locale)
+    VStack(alignment: .leading, spacing: .none) {
+      Text(text.subtitle).foregroundStyle(.muted).padding(.horizontal, .md).padding(.top, .md)
+      if store.state == .loading {
+        SkillsSkeletonRows()
+      } else if store.state == .failed {
+        EmptyState(text.failedTitle)
+        .icon(.alert)
+        .description(text.failedMessage)
+        .action(Button(text.retry).onPress { Task { await loadSkills() } })
+      } else if store.state == .empty {
+        EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
+      } else {
+        let shelves = store.shelves
+        if shelves.isEmpty {
+          EmptyState(text.noResults).icon(.search)
+        } else {
+          SkillShelf(
+            title: text.installed,
+            skills: shelves.installed,
+            installedIds: store.installedIds,
+            onOpen: onOpen,
+          )
+          SkillShelf(
+            title: text.official,
+            skills: shelves.official,
+            installedIds: store.installedIds,
+            onOpen: onOpen,
+          )
+          SkillShelf(
+            title: text.community,
+            skills: shelves.community,
+            installedIds: store.installedIds,
+            onOpen: onOpen,
+          )
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadSkills() }
+  }
+}
+
+/// The import button: the catalogue's toolbar action, and Settings → Skills' page action.
+public struct SkillsImportAction: View {
+  let onImport: () -> Void
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    Button(Icon(.add))
+    .shape(.circle)
+    .style(.subtle)
+    .tint(.neutral)
+    .label(skillsText(prefs.locale).importAction)
+    .onPress { onImport() }
+  }
+}
+
+/// The catalogue: a top toolbar with a search that narrows it and the import button, the shelves under it.
+public struct SkillsScreen: View {
+  let onOpen: (String) -> Void
+  let onImport: () -> Void
+  private let prefs = Preferences.shared
+  private let store = SkillsStore.shared
+
+  public var body: some View {
+    let text = skillsText(prefs.locale)
     ScrollView {
       VStack(alignment: .center) {
-        VStack(alignment: .leading, spacing: .none) {
-          Text(text.subtitle).foregroundStyle(.muted).padding(.horizontal, .md).padding(.top, .md)
-          if store.state == .loading {
-            SkillsSkeletonRows()
-          } else if store.state == .failed {
-            EmptyState(text.failedTitle)
-            .icon(.alert)
-            .description(text.failedMessage)
-            .action(Button(text.retry).onPress { Task { await loadSkills() } })
-          } else if store.state == .empty {
-            EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
-          } else {
-            let shelves = store.shelves
-            if shelves.isEmpty {
-              EmptyState(text.noResults).icon(.search)
-            } else {
-              SkillShelf(
-                title: text.installed,
-                skills: shelves.installed,
-                installedIds: store.installedIds,
-                onOpen: onOpen,
-              )
-              SkillShelf(
-                title: text.official,
-                skills: shelves.official,
-                installedIds: store.installedIds,
-                onOpen: onOpen,
-              )
-              SkillShelf(
-                title: text.community,
-                skills: shelves.community,
-                installedIds: store.installedIds,
-                onOpen: onOpen,
-              )
-            }
-          }
-        }
+        VStack(alignment: .leading, spacing: .none) { SkillsPage(onOpen: onOpen) }
         .frame(maxWidth: SKILL_COLUMN)
         .padding(.bottom, "5xl")
       }
@@ -193,17 +222,9 @@ public struct SkillsScreen: View {
             .size(.lg)
             .placeholder(text.search),
         )
-        .toolbar(
-          Button(Icon(.add))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
-            .label(text.importAction)
-            .onPress { onImport() },
-        ),
+        .toolbar(SkillsImportAction(onImport: onImport)),
     )
     .scrollEdge(.soft)
-    .task(id: session.accountId ?? "") { await loadSkills() }
   }
 }
 

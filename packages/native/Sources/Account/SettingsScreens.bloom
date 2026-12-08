@@ -1,69 +1,73 @@
-// The settings menu and the pages that are not General. The menu is the app's structure
-// (`Settings/SettingsNavigation`): with no session only General; with one, every group. Its top toolbar is
-// the system's: Back as a round button, the title, and a search capsule that narrows the entries. A page
-// the native app does not draw yet says so and offers the same page on gemies.ai; nothing is invented.
+// Settings as BloomUI's `SettingsDialog` draws them: the list's groups (the app's structure, `Settings/SettingsNavigation`: with no session only General, with one
+// every group), each page with its glyph (the React Native app's `settings-icons.ts`), the words the dialog says, and a page the native app does not draw yet,
+// which says so and offers the same page on gemies.ai; nothing is invented. The container (a dialog on the web, the stack's screens on native) is Bloom's.
 
 import Session
 import Settings
+import SettingsDialog
 
-let SETTINGS_COLUMN = 640.0
-
-struct SettingsIndexText {
-  let title: String
-  let search: String
-  let noResults: String
+/// A page's glyph in the list (`settingsIcons` of the React Native app).
+func settingsPageGlyph(_ page: SettingsPage) -> Glyph {
+  switch page {
+  case .general:
+    .settings6
+  case .usage:
+    .bankCard
+  case .limits:
+    .dashboard
+  case .connectors:
+    .plug
+  case .accounts:
+    .chat3
+  case .storage:
+    .database2
+  case .security:
+    .shield
+  case .personalization:
+    .palette
+  case .memory:
+    .lightbulbFlash
+  case .proactive:
+    .notification3
+  case .skills:
+    .sparkling
+  case .writingStyle:
+    .quillPen
+  case .externalAgents:
+    .terminalBox
+  case .devices:
+    .smartphone
+  case .localModels:
+    .computer
+  }
 }
 
-func settingsIndexText(_ locale: String) -> SettingsIndexText {
-  SettingsIndexText(
-    title: String(localized: "settings.index.title", locale: locale),
+/// The list of the settings, in the person's language: General alone with no session, every group with one.
+public func settingsDialogGroups(_ signedIn: Bool, _ locale: String) -> [SettingsDialogGroup] {
+  var out: [SettingsDialogGroup] = []
+  for group in settingsNavigation(signedIn, locale) {
+    var pages: [SettingsDialogPage] = []
+    for item in group.entries {
+      pages.append(SettingsDialogPage(id: item.page.rawValue, title: item.label, icon: settingsPageGlyph(item.page)))
+    }
+    out.append(SettingsDialogGroup(id: "group-\(out.count)", title: group.title, pages: pages))
+  }
+  return out
+}
+
+/// The settings' title (`/settings`).
+public func settingsTitle(_ locale: String) -> String {
+  String(localized: "settings.index.title", locale: locale)
+}
+
+/// What the dialog says itself: its close and back buttons, the list's search and what it says when nothing matches.
+public func settingsDialogLabels(_ locale: String) -> SettingsDialogLabels {
+  SettingsDialogLabels(
+    close: String(localized: "common.close", locale: locale),
+    back: String(localized: "common.back", locale: locale),
     search: String(localized: "settings.search", locale: locale),
     noResults: String(localized: "settings.noResults", locale: locale),
   )
-}
-
-/// The menu (`/settings`).
-public struct SettingsIndexScreen: View {
-  let onOpen: (String) -> Void
-  @State private var query: String = ""
-  private let prefs = Preferences.shared
-  private let session = Session.shared
-
-  public var body: some View {
-    let text = settingsIndexText(prefs.locale)
-    let groups = searchSettings(settingsNavigation(session.signedIn, prefs.locale), query)
-    ScrollView {
-      VStack(alignment: .center) {
-        VStack(spacing: .lg) {
-          if query.isEmpty { AccountSection() }
-          if groups.count == 0 { EmptyState(text.noResults).icon(.search) }
-          for group in groups {
-            SettingsSection(group.title) {
-              GroupedSection {
-                for item in group.entries {
-                  GroupedSectionItem(item.label)
-                  .chevron(true)
-                  .onPress { onOpen(item.page.rawValue) }
-                }
-              }
-              .separator(.line)
-            }
-          }
-        }
-        .frame(maxWidth: SETTINGS_COLUMN)
-        .padding(.horizontal, .xl)
-        .padding(.top, .lg)
-        .padding(.bottom, "5xl")
-      }
-      .frame(width: .full)
-    }
-    .topToolbar(
-      TopToolbar(text.title).search(
-        Search($query).collapsible().size(.lg).placeholder(text.search),
-      ),
-    )
-    .scrollEdge(.soft)
-  }
 }
 
 struct SettingsPageText {
@@ -82,8 +86,8 @@ func settingsPageText(_ locale: String) -> SettingsPageText {
   )
 }
 
-/// A page of the menu other than General (`/settings/<page>`).
-public struct SettingsPageScreen: View {
+/// A page of the list the native app does not draw yet (`/settings/<page>`): signed in, the same page on gemies.ai; signed out, sign in.
+public struct SettingsLaterPage: View {
   let page: String
   @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
@@ -92,24 +96,20 @@ public struct SettingsPageScreen: View {
   public var body: some View {
     let text = settingsPageText(prefs.locale)
     let title = settingsPage(page).flatMap { p in settingsPageTitle(p, prefs.locale) } ?? page
-    ScrollView {
-      if session.signedIn {
-        EmptyState(title)
-        .icon(.settings)
-        .description(text.later)
-        .action(
-          Button(text.openWeb).onPress {
-            if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) }
-          },
-        )
-      } else {
-        EmptyState(title)
-        .icon(.lock)
-        .description(text.signedOut)
-        .action(Button(text.signIn).onPress { Task { await session.signIn() } })
-      }
+    if session.signedIn {
+      EmptyState(title)
+      .icon(.settings)
+      .description(text.later)
+      .action(
+        Button(text.openWeb).onPress {
+          if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) }
+        },
+      )
+    } else {
+      EmptyState(title)
+      .icon(.lock)
+      .description(text.signedOut)
+      .action(Button(text.signIn).onPress { Task { await session.signIn() } })
     }
-    .title(title)
-    .scrollEdge(.soft)
   }
 }

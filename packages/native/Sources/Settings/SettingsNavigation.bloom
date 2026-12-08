@@ -117,16 +117,3 @@ public func settingsNavigation(_ signedIn: Bool, _ locale: String) -> [SettingsG
     ),
   ]
 }
-
-/// The entries whose label holds `query` (ignoring case), the groups with none left dropped.
-public func searchSettings(_ groups: [SettingsGroup], _ query: String) -> [SettingsGroup] {
-  let needle = query.trimmed().lowercased()
-  if needle.isEmpty { return groups }
-  var out: [SettingsGroup] = []
-  for group in groups {
-    var kept: [SettingsEntry] = []
-    for item in group.entries { if item.label.lowercased().contains(needle) { kept.append(item) } }
-    if kept.count > 0 { out.append(SettingsGroup(title: group.title, entries: kept)) }
-  }
-  return out
-}
