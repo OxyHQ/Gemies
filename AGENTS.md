@@ -41,6 +41,7 @@ cd packages/native && bloom check && bloom test       # la app Bloom; `bloom dev
 - Un `model` o id de proveedor nunca va fijo en código o env; los niveles de potencia los resuelve Kaana ([`docs/model-abstraction.mdx`](./docs/model-abstraction.mdx)).
 - Cada one-shot que arranca la imagen de la API nombra `bun`; la imagen es Bun, no Node.
 - Una pantalla nunca espera tras un spinner: usa el esqueleto de Bloom.
+- Una pantalla portada está hecha cuando coincide con la original de `main` lado a lado en móvil y escritorio (capturas y geometría), no cuando compila. Se porta desde el código original, nunca desde capturas.
 - Los fallos de inferencia son errores tipados (`failTurn`), nunca un mensaje de relleno con `finish_reason: "stop"`.
 - Lo first-party nunca pide permisos a las personas: Gemies actúa por la persona con lo que declara el registro de Oxy (`actsForPeople`, ADR 0066 de oxy); los permisos son solo para terceros.
 
