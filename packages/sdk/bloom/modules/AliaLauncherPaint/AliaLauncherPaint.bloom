@@ -1,0 +1,37 @@
+// What the "Ask Alia" launcher needs of the platform that Bloom does not draw: the line that reads across its face (a phrase
+// that rests on its first words, travels to its last and hands the button to the next one) and Alia's light while a voice
+// is heard (the aqua crest that breathes and swells with the voice's level). The button, its glass, its spectrum
+// (`.aliaLight()`), its press and the sheet it opens are Bloom (`AskAlia`); these two only paint inside it.
+//
+// The Kotlin is `android/so/oxy/bloom/std/AliaLauncherPaint.kt` (the Compose halves of the SDK's `AliaLauncherHost.kt` and
+// `AliaLightCanvas.kt`), the Swift `ios/AliaLauncherPaint.swift` (of `AliaCaptionReading.swift`, `AliaLauncherScene.swift` and
+// `AliaLightDrawing.swift`). On the web the SDK draws its own (`AskAliaCaption.web.bloom`): this module is imported by the
+// `.native` files only.
+
+extern native "AliaLauncherPaint" {
+  /// The launcher's line, as wide as what it shows. `mode`: `title` shows `title` at rest; `prompt` reads `text` (a
+  /// suggestion) on its first words, travels to its last and holds; `voice` brings `text` (a caption of what is said) in from
+  /// the trailing edge and follows it as it grows; `voiceTitle` shows `title` over the voice. A new `phrase` is a new line.
+  /// The line's window is the title's width at rest, and a phrase's own width with its insets up to `readingLimit` points.
+  /// `paced` reads a long voice caption in steps. `departing` slides the line out (`onHandoff` once it has gone);
+  /// `onRead` runs once a phrase has been read through, so the button can offer the next one. `size` is the button's.
+  @extern("AliaCaption")
+  public func aliaCaption(
+    title: String,
+    text: String,
+    phrase: String,
+    mode: String,
+    size: String,
+    readingLimit: Double,
+    departing: Bool,
+    paced: Bool,
+    onRead: (() -> Void)?,
+    onHandoff: (() -> Void)?,
+  ) -> View
+
+  /// Alia's light while a voice is heard, filling the view it is given (a button's `.decoration`): the shaded body and the
+  /// crest of the speaker's accent (`alia`: the primary colour, `user`: the tertiary), breathing every 4.6 s and swelling with
+  /// `level` (0 to 1; below 0 a speaking voice's own swell when `speaking`).
+  @extern("AliaVoiceLight")
+  public func aliaVoiceLight(level: Double, speaking: Bool, speaker: String) -> View
+}
