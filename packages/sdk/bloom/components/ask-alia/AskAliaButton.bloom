@@ -1,13 +1,15 @@
 // The "Ask Alia" launcher: a glass pill lit by Alia's spectrum that says her name, reads her suggestions across its face and
-// opens her sheet; while she answers with the sheet closed, it carries her voice light and follows her words. The SDK's
-// `AliaAskButton` (`AliaLightTrigger` over `useAskGemie`), in Bloom.
+// opens her sheet (the app's one `AskAliaSheet`); while she answers with the sheet closed, it carries her voice light and
+// follows her words. The SDK's `AliaAskButton` (`AliaLightTrigger` over `useAskGemie`), in Bloom. It is a control of its own:
+// an app that only needs a button in its toolbar (Mention's segment, a profile's sparkle) draws its own and calls
+// `AskAlia.shared.ask()`, as the original's `useAskGemie().ask()`.
 
 import ChatKit
 
 /// The widest a suggestion's line grows, in points (the SDK's reading width).
 let LAUNCHER_READING = 220.0
 
-/// "Ask Alia". Pressed, it opens Alia's sheet on the app's one conversation (`AskAlia.shared`); signed out, the app's
+/// "Ask Alia". Pressed, it presents the app's one sheet on its one conversation (`AskAlia.shared`); signed out, the app's
 /// sign-in instead. `label` is what it says and is named ("Ask Alia" in the reader's language by default); `prompt` is
 /// a turn sent as it opens, to ask about what is on screen ("Tell me about @ada"); `compact` draws only Alia's mark, for a
 /// crowded toolbar; `suggests` reads Alia's suggestions in its face, and a press during one puts its draft in the composer.
@@ -17,8 +19,6 @@ public struct AskAliaButton: View {
   var compact: Bool = false
   var suggests: Bool = true
 
-  /// This launcher's sheet is open.
-  @State private var open: Bool = false
   /// What its face reads: 0 the title, 1… the suggestion of that number.
   @State private var step: Int = 0
   /// How many times it has read the suggestions through: the title rests longer after the first.
@@ -51,9 +51,9 @@ public struct AskAliaButton: View {
 
   func press(_ words: AskAliaWords) {
     if let suggestion = reading(words) {
-      if ask.open(draft: suggestion.draft) { open = true }
-    } else if ask.open(prompt: prompt) {
-      open = true
+      ask.openDraft(suggestion.draft)
+    } else {
+      ask.ask(prompt: prompt)
     }
   }
 
@@ -61,7 +61,7 @@ public struct AskAliaButton: View {
     let words = askAliaWords(ask.locale)
     let title = label ?? words.ask
     // Alia answers with the sheet closed: the launcher follows her words over her voice light.
-    let voice = ask.store.busy && !open
+    let voice = ask.store.busy && !ask.presented
     let suggestion = reading(words)
     VStack(alignment: .center, spacing: .none) {
       if compact {
@@ -99,10 +99,5 @@ public struct AskAliaButton: View {
         step = 1
       }
     }
-    .sheet(
-      open,
-      { BottomSheet(AskAliaSheetBody(onDismiss: { open = false })).label("Alia") },
-      { onDismiss: { open = false } },
-    )
   }
 }

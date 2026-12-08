@@ -1,0 +1,20 @@
+import ChatKit
+
+
+/// Alia as a button's icon (the SDK's `GemieAvatarIcon`): her likeness in Bloom's character renderer (`ALIA_AVATAR`: the
+/// `blue_beret` flower with its hat off, painted orchid), 20 square by default, playing her working turn while she answers
+/// (`useGemieActivity`). It is never interactive, so the button keeps the press: `Button { GemieAvatarIcon(); Text("Ask Alia") }`.
+public struct GemieAvatarIcon: View {
+  var size: Double = 20.0
+  private let ask = AskAlia.shared
+
+  public var body: some View {
+    let working = ask.store.busy ? 1 : 0
+    AgentAvatar(
+      { preset: "blue_beret", accessory: "none", accountColor: "orchid" },
+      { workingKey: working },
+    )
+    .accessibilityHidden(true)
+    .frame(width: size, height: size)
+  }
+}

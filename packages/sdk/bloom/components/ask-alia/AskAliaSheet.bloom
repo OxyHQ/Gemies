@@ -1,40 +1,154 @@
-// Alia's sheet: her toolbar (`AskAliaChrome` with the SDK's `AliaSheetToolbarActions`), the conversation, and the
-// composer under it, where the person writes or speaks (the microphone records, the square transcribes into the draft,
-// the arrow sends it). Her replies are what the stream carried; a turn that did not end says so and can be sent again.
+// Alia's one sheet for the app: `GemieChatSheet` → `AliaConversationSheet` over `AliaSheetSurface`, in Bloom. The app mounts
+// it once at its root, as `GemieAskProvider` mounts its sheet, and anything opens it with `AskAlia.shared.ask()`:
+//
+//     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
+//
+// It fills its room (`sizing="fill"`), owns its scroll (`scrollable={false}`) and floats from tablet width up (`detached` from
+// `md`). The original's `manualActivation` is Android's alone and the DOM renderer refuses it, so it is left out. Empty, it is `GemieChatContent`'s welcome in the sheet: the sheet's top toolbar (`AliaSheetTopToolbar`:
+// "Alia" and its close), the greeting (`GemieWelcomeMessage`) with the person's recent conversations under it
+// (`GemieRecentConversations`), and at the foot the suggestions over the composer (`ComposerSuggestions`, the host's
+// `welcomeSuggestions`) and Alia's prompt pill. With a conversation, its top toolbar (`GemieChatTopToolbar`: back to the welcome,
+// "Alia", the menu's Clear) over the thread. Her replies are what the stream carried; a turn that did not end says so and can be
+// sent again.
 
 import AliaSheetToolbarActions
+import Api
 import ChatKit
+import ComposerSuggestions
 
-/// The sheet's body: the toolbar, the conversation and the composer.
+/// How many of Alia's conversations the welcome offers to pick up again (`RECENT_CONVERSATIONS_SHOWN`).
+let RECENT_SHOWN = 3
+/// How many suggestions sit over the composer, and from how many typed characters they give way (`MAX_ROWS`, `SEARCH_FROM`).
+let SUGGESTIONS_SHOWN = 6
+let SUGGESTIONS_UNTIL = 2
+
+/// The sheet the app mounts once (`GemieAskSheet`).
+public struct AskAliaSheet: View {
+  private let viewport = Viewport.shared
+
+  public init() {}
+
+  public var body: some View {
+    BottomSheet(AskAliaSheetBody())
+    .sizing(.fill)
+    .scrollable(false)
+    .detached(viewport.regular)
+    .label("Alia")
+  }
+}
+
+/// The greeting in two lines (`greetingLines`): the address ("Hi Nate,") over the rest, broken after the first comma.
+func greetingLines(_ greeting: String) -> String {
+  guard let at = greeting.firstIndex(of: ",") else { return greeting }
+  let first = greeting.prefix(at + 1)
+  let rest = greeting.dropFirst(at + 1).trimmed()
+  return rest.isEmpty ? greeting : "\(first)\n\(rest)"
+}
+
+/// The sheet's body: its top toolbar, the welcome or the thread, and the composer at the foot.
 struct AskAliaSheetBody: View {
-  let onDismiss: () -> Void
   private let ask = AskAlia.shared
 
   var body: some View {
     let words = askAliaWords(ask.locale)
-    VStack(alignment: .leading, spacing: .none) {
-      AskAliaChrome(
-        actions: {
-          AliaSheetToolbarActions(
-            inVoice: ask.dictation.phase == "recording",
-            recentChats: [],
-            canStartChat: !ask.store.messages.isEmpty && !ask.store.busy,
-            recentLabel: words.recent,
-            newChatLabel: words.newChat,
-            closeLabel: words.close,
-            minimizeLabel: words.minimize,
-            onOpen: { _ in },
-            onNewChat: { ask.startNew() },
-            onDismiss: onDismiss,
-          )
-        },
-      )
-      AskAliaThread()
-      // Under the conversation, not a pinned bar: Bloom's Kotlin backend has no `BottomSheet.bottomToolbar` yet.
+    let store = ask.store
+    // A conversation is open once a turn was sent or a stored one picked up (`state.hasMessages || state.conversationId`).
+    let talking = !store.messages.isEmpty || store.busy || store.failureInfo != none
+    VStack(alignment: .center, spacing: .none) {
+      if talking {
+        AskAliaChrome(
+          title: "Alia",
+          backLabel: words.back,
+          onBack: { ask.startNew() },
+          actions: {
+            ButtonGroup {
+              Menu(Button(Icon(.more)).shape(.circle).label(words.more)) {
+                Item(words.clear).onPress { ask.startNew() }
+              }
+              .menuStyle(.dropdown)
+              .label(words.more)
+            }
+          },
+        )
+        ScrollView { AskAliaThread() }.grow()
+      } else {
+        AskAliaChrome(
+          title: "Alia",
+          backLabel: words.back,
+          onBack: none,
+          actions: {
+            AliaSheetToolbarActions(
+              inVoice: false,
+              recentChats: [],
+              canStartChat: false,
+              recentLabel: words.recent,
+              newChatLabel: words.newChat,
+              closeLabel: words.close,
+              minimizeLabel: words.minimize,
+              onOpen: { _ in },
+              onNewChat: {},
+              onDismiss: { ask.dismiss() },
+            )
+          },
+        )
+        ScrollView { AskAliaWelcome() }.grow()
+      }
       AskAliaComposer()
     }
-    .frame(width: .full)
+    .frame(width: .full, height: .full)
+    .task(id: ask.owner ?? "") { await ask.loadRecent() }
   }
+}
+
+/// The empty sheet (`GemieThread`'s `empty`): the greeting and the recent conversations, 32 apart, in the middle of the room,
+/// 16 in from the sides and 768 wide at most.
+struct AskAliaWelcome: View {
+  private let ask = AskAlia.shared
+
+  var body: some View {
+    let words = askAliaWords(ask.locale)
+    let greeting = ask.name.map { words.greetingNamed($0) } ?? words.greeting
+    VStack(alignment: .center, spacing: "3xl") {
+      // `GemieWelcomeMessage`: Alia greets without a mark (her lead has no avatar there), in the display face, 36/40, centred.
+      Text(greetingLines(greeting))
+      .font("36")
+      .leading("40px")
+      .textAlign(.center)
+      .role(.header)
+      .frame(maxWidth: "448")
+      if !ask.recent.isEmpty { AskAliaRecent() }
+    }
+    .padding(.horizontal, .lg)
+    .frame(width: .full, maxWidth: "768", minHeight: .full)
+    .justify(.center)
+  }
+}
+
+/// `GemieRecentConversations`: "Recent", then the latest three, each its title and the day it moved, 480 wide at most.
+struct AskAliaRecent: View {
+  private let ask = AskAlia.shared
+
+  var body: some View {
+    let words = askAliaWords(ask.locale)
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(words.recent).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+      for conversation in ask.recent.prefix(RECENT_SHOWN) {
+        let title = conversation.title ?? ""
+        ListItem(title.isEmpty ? words.newChat : title)
+        .trailing(Text(recentDay(conversation.updatedAt, ask.locale)).font(.xs).foregroundStyle(.muted))
+        .onPress { Task { await ask.resume(conversation.id) } }
+        .id(conversation.id)
+      }
+    }
+    .role(.list)
+    .frame(width: .full, maxWidth: "480")
+  }
+}
+
+/// The day a conversation last moved, as `Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })` says it.
+func recentDay(_ stamp: String?, _ locale: String) -> String {
+  guard let text = stamp, let date = Date.parse(iso8601: text) else { return "" }
+  return date.formatted(.dateTime.month(.abbreviated).day(), locale: locale)
 }
 
 /// The conversation, newest at the foot (the sheet scrolls it): the person's words in their bubble, Alia's as she wrote them.
@@ -45,7 +159,6 @@ struct AskAliaThread: View {
     let words = askAliaWords(ask.locale)
     let store = ask.store
     VStack(alignment: .leading, spacing: .md) {
-      if store.messages.isEmpty && !store.busy { Text(words.empty).font(.title3).weight(.semibold) }
       for message in store.messages {
         AskAliaTurn(mine: message.role == "user", text: message.text, streaming: false)
       }
@@ -67,7 +180,7 @@ struct AskAliaThread: View {
     }
     .padding(.horizontal, .lg)
     .padding(.vertical, .md)
-    .frame(width: .full)
+    .frame(width: .full, maxWidth: "768")
   }
 }
 
@@ -92,33 +205,51 @@ struct AskAliaTurn: View {
   }
 }
 
-/// The composer: Alia's prompt pill, lit by her spectrum, with the microphone while the draft is empty.
+/// The suggestions over an empty chat's composer (`composerCompletions`): the host's lines while fewer than two characters are
+/// typed, none once the person writes (Alia's sheet has no matches of its own).
+func welcomeRows(_ lines: [String], _ draft: String, _ first: Bool) -> [SuggestionRow] {
+  if !first || draft.trimmed().count >= SUGGESTIONS_UNTIL { return [] }
+  var rows: [SuggestionRow] = []
+  for line in lines.prefix(SUGGESTIONS_SHOWN) {
+    rows.append(SuggestionRow(id: line, before: "", match: "", after: line, selected: false))
+  }
+  return rows
+}
+
+/// The foot (`ConversationInput`, `layout: "pill"`): the suggestions over the field, then Alia's prompt pill, lit by her
+/// spectrum, with the microphone while the draft is empty; 768 wide at most.
 struct AskAliaComposer: View {
   private let ask = AskAlia.shared
 
   var body: some View {
     let words = askAliaWords(ask.locale)
-    Composer(
-      Binding(get: ask.draft, set: { text in ask.draft = text }),
-      {
-        layout: "pill",
-        expandOnFocus: true,
-        placeholder: words.placeholder,
-        maxLines: 4,
-        busy: ask.store.busy,
-        onSubmit: { _ in ask.send(ask.draft) },
-        onStop: { ask.stop() },
-        onMicrophone: { ask.dictate() },
-        microphoneLabel: words.dictate,
-        recording: ask.dictation.phase == "recording",
-        levels: ask.dictation.levels,
-        onCancelRecording: { ask.discardRecording() },
-        onStopRecording: { Task { await ask.transcribe(send: false) } },
-        onSendRecording: { Task { await ask.transcribe(send: true) } },
-      },
-    )
-    .aliaLight(.xl)
+    let first = ask.store.messages.isEmpty && !ask.store.busy
+    VStack(alignment: .center, spacing: .xs) {
+      // A suggestion is not a template here: picking it sends it (`pickSuggestion`).
+      ComposerSuggestions(rows: welcomeRows(ask.welcome, ask.draft, first), onPick: { line in ask.send(line) })
+      Composer(
+        Binding(get: ask.draft, set: { text in ask.draft = text }),
+        {
+          layout: "pill",
+          expandOnFocus: true,
+          placeholder: words.placeholder,
+          maxLines: 4,
+          busy: ask.store.busy,
+          onSubmit: { _ in ask.send(ask.draft) },
+          onStop: { ask.stop() },
+          onMicrophone: { ask.dictate() },
+          microphoneLabel: words.dictate,
+          recording: ask.dictation.phase == "recording",
+          levels: ask.dictation.levels,
+          onCancelRecording: { ask.discardRecording() },
+          onStopRecording: { Task { await ask.transcribe(send: false) } },
+          onSendRecording: { Task { await ask.transcribe(send: true) } },
+        },
+      )
+      .aliaLight(.xl)
+    }
     .padding(.horizontal, .md)
     .padding(.bottom, .sm)
+    .frame(width: .full, maxWidth: "768")
   }
 }

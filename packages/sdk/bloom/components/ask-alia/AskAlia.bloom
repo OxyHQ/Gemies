@@ -1,9 +1,11 @@
-// "Ask Alia" in any Oxy app: one launcher (`AskAliaButton`) that reads Alia's suggestions in its face and opens her sheet,
-// where the person talks to her by text or by voice. The SDK's `GemieAskProvider` + `AliaAskButton`, in Bloom.
+// "Ask Alia" in any Oxy app: the SDK's `GemieAskProvider` (`GemieAskCore.tsx`) in Bloom. The app mounts Alia's one sheet at
+// its root (`AskAliaSheet`, presented while `AskAlia.shared.presented`) and anything in it opens that sheet with
+// `AskAlia.shared.ask()` (`useAskGemie().ask()`): the app's own button (Mention's toolbar segment, a profile's sparkle) or the
+// SDK's lit launcher (`AskAliaButton`, `AliaAskButton`).
 //
 // An app configures it once (`AskAlia.shared.configure(AskAliaHost(…))`): whether someone is signed in, the sign-in to open
 // when nobody is (asking signed out opens it, and the person asks again once signed in), the account's calls to the Gemies
-// API, the reader's language and where they are in the app. Every launcher of the app shares the one conversation.
+// API, the reader's language and name, where they are in the app and the lines offered over the empty composer.
 //
 // Nothing is made up: Alia's words are what the stream carried (`runStoreTurn` of ChatKit), a turn that does not end is a
 // typed failure with a retry, and voice is the dictation the Gemies app's composer has (record, transcribe, send).
@@ -25,6 +27,10 @@ public struct AskAliaHost {
   public let locale: () -> String
   /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
   public let context: () -> String?
+  /// The signed-in person's name, for the greeting ("Hi Nate, what's on your mind?"); none greets without one.
+  public let name: () -> String?
+  /// The lines offered over Alia's empty composer (the provider's `welcomeSuggestions`); a press sends one.
+  public let welcome: () -> [String]
 
   public init(
     signedIn: () -> Bool,
@@ -33,6 +39,8 @@ public struct AskAliaHost {
     access: () -> TurnAccess,
     locale: () -> String,
     context: () -> String?,
+    name: () -> String?,
+    welcome: () -> [String],
   ) {
     self.signedIn = signedIn
     self.account = account
@@ -40,6 +48,8 @@ public struct AskAliaHost {
     self.access = access
     self.locale = locale
     self.context = context
+    self.name = name
+    self.welcome = welcome
   }
 }
 
@@ -57,6 +67,12 @@ public struct AskAliaWords {
   public let retry: String
   public let failed: String
   public let empty: String
+  /// The greeting of an empty sheet, without a name and with one (`labels.greeting`, `labels.greetingNamed`).
+  public let greeting: String
+  public let greetingNamed: (String) -> String
+  public let back: String
+  public let more: String
+  public let clear: String
   public let suggestions: [AskAliaSuggestion]
 }
 
@@ -71,9 +87,9 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
     return AskAliaWords(
       ask: "Pregunta a Alia",
       answering: "Alia responde",
-      placeholder: "Pregunta lo que quieras",
+      placeholder: "Pregúntale lo que quieras a Alia",
       recent: "Recientes",
-      newChat: "Nuevo chat",
+      newChat: "Nueva conversación",
       close: "Cerrar",
       minimize: "Minimizar",
       dictate: "Dictar",
@@ -81,6 +97,11 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
       retry: "Reintentar",
       failed: "Alia no ha podido responder.",
       empty: "¿En qué te ayudo?",
+      greeting: "Hola, ¿qué tienes en mente?",
+      greetingNamed: { name in "Hola \(name), ¿qué tienes en mente?" },
+      back: "Atrás",
+      more: "Más",
+      clear: "Borrar",
       suggestions: [
         AskAliaSuggestion(
           text: "Ayúdame a desarrollar una idea.",
@@ -96,7 +117,7 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   return AskAliaWords(
     ask: "Ask Alia",
     answering: "Alia is answering",
-    placeholder: "Ask anything",
+    placeholder: "Ask Alia...",
     recent: "Recent",
     newChat: "New chat",
     close: "Close",
@@ -106,6 +127,11 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
     retry: "Try again",
     failed: "Alia couldn't answer.",
     empty: "How can I help?",
+    greeting: "Hi, what's on your mind?",
+    greetingNamed: { name in "Hi \(name), what's on your mind?" },
+    back: "Back",
+    more: "More",
+    clear: "Clear",
     suggestions: [
       AskAliaSuggestion(
         text: "Help me develop an idea.",
@@ -132,6 +158,10 @@ public final class AskAlia {
   public let dictation = Dictation()
   /// What the composer holds.
   public var draft: String = ""
+  /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
+  public var presented: Bool = false
+  /// The person's latest conversations with Alia, newest first (`useRecentConversations(ALIA_GEMIE_ID)`).
+  public var recent: [ApiConversationSummary] = []
   var host: AskAliaHost? = none
   /// The account the conversation belongs to.
   var owner: String? = none
@@ -144,6 +174,59 @@ public final class AskAlia {
   /// The reader's language.
   public var locale: String {
     host?.locale() ?? "en"
+  }
+
+  /// The signed-in person's name, none without one.
+  public var name: String? {
+    host?.name()
+  }
+
+  /// The lines offered over the empty composer.
+  public var welcome: [String] {
+    host?.welcome() ?? []
+  }
+
+  /// `useAskGemie().ask(undefined, turn)`: presents Alia's sheet, with `prompt` already sent when there is one. Signed out,
+  /// the app's sign-in instead.
+  public func ask(prompt: String? = none) {
+    if open(prompt: prompt) { presented = true }
+  }
+
+  /// `useAskGemie().openDraft(text)`: presents the sheet with `text` in the composer, for the person to finish.
+  public func openDraft(_ text: String) {
+    if open(draft: text) { presented = true }
+  }
+
+  /// Closes the sheet (a drag, the backdrop, its close). The reply goes on in the server and is stored there.
+  public func dismiss() { presented = false }
+
+  /// Reads the person's latest conversations with Alia (hers belong to no gemie; a conversation between gemies is not one).
+  /// Nothing while it loads or when it fails: the welcome shows none.
+  public func loadRecent() async {
+    guard let host = self.host, host.signedIn() else { return }
+    do {
+      let page = try await host.access().api.conversations(limit: 20)
+      var found: [ApiConversationSummary] = []
+      for conversation in page.conversations {
+        if conversation.agentId == none && conversation.kind != "gemies" { found.append(conversation) }
+      }
+      recent = found
+    } catch {
+      recent = []
+    }
+  }
+
+  /// Picks up a stored conversation where the person left it (`resume`), in place of the welcome.
+  public func resume(_ id: String) async {
+    guard let host = self.host, !store.busy else { return }
+    do {
+      let conversation = try await host.access().api.conversation(id)
+      store.reset()
+      store.setConversation(id)
+      store.load(chatMessages(conversation))
+    } catch {
+      // The welcome stays: the conversation could not be read.
+    }
   }
 
   /// Opens Alia for the person: true when the sheet may open, with `prompt` already sent when there is one and `draft`
