@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export async function buildBloomViews(script, entries) {
   const entry = fileURLToPath(script);
   const root = fileURLToPath(new URL('../bloom/', script));
-  const sources = fileURLToPath(new URL('../bloom/Sources/', script));
+  const sources = fileURLToPath(new URL('../bloom/components/', script));
   process.chdir(root);
   for (const [exports, source, destination, reactExports = true, renderer = 'dom'] of entries) {
     const names = Array.isArray(exports) ? exports.join(', ') : exports;
@@ -39,7 +39,7 @@ export async function buildBloomViews(script, entries) {
               },
             );
             builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
-              contents: `export { ${names} } from "../bloom/Sources/${source}.bloom";`,
+              contents: `export { ${names} } from "../bloom/components/${source}.bloom";`,
               loader: 'js',
             }));
             builder.onLoad({ filter: /\.bloom$/ }, async ({ path }) => ({

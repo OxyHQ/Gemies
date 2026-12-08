@@ -41,8 +41,8 @@
   },
   "files": [
     "src",
-    "bloom/Package.bloom",
-    "bloom/Sources",
+    "bloom/bloom.json",
+    "bloom/components",
     "worklets",
     "NOTICE",
     "tsconfig.json",

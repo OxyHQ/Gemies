@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/@oxy.so/bloom-language-compiler/schema/bloom.schema.json",
+  // The SDK's Bloom views, shared by the Gemies app (packages/native) and the SDK's own DOM builds
+  // (scripts/generate-bloom-views.mjs). A library: each folder of components/ is a module
+  // (components/gemie-thread is `import GemieThread`), its tests beside it.
+  "name": "GemiesSDK",
+  "dependencies": {
+    "Bloom": "24.3.0",
+  },
+}

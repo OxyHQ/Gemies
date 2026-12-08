@@ -89,7 +89,7 @@ Diferencias que quedan (numeradas):
 
 ## 4. Qué se portó
 
-`packages/sdk/bloom/Sources/GemieSidebar/` (módulo nuevo; compila al DOM; 6 pruebas en `Tests/GemieSidebarTests`, ADR 0018: los componentes viven en el SDK):
+`packages/sdk/bloom/components/gemie-sidebar/` (módulo nuevo; compila al DOM; 6 pruebas en `Tests/GemieSidebarTests`, ADR 0018: los componentes viven en el SDK):
 
 - `SidebarModel.bloom` (puro): `restoredGemiePins`, `updatedGemiePins` (= `GemiePins.bloom` de la app), `toggledKey`, `selectionTitle`, `selectionPlan` (la parte pura de `useSidebarSelectionBatch`: `canPin`/`pin`), `stillChosen`, `sidebarMatches`.
 - `SidebarViews.bloom`: `AvatarSelectionMark`, `SidebarSectionTitle`, `SidebarPinnedTile`, `SidebarPinnedGrid`, `SidebarRow`, `SidebarChatRow`, `SidebarTimeChip`.

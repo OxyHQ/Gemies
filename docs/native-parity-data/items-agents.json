@@ -1298,7 +1298,7 @@
         "packages/native/Sources/ChatKit/ChatHistoryStore.bloom#ChatHistoryStore",
         "packages/native/Sources/Chat/ChatHistoryLoader.bloom#loadChatHistory",
         "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
-        "packages/sdk/bloom/Sources/GemieSidebar/SidebarViews.bloom#SidebarChatRow"
+        "packages/sdk/bloom/components/gemie-sidebar/SidebarViews.bloom#SidebarChatRow"
       ],
       "size": "M",
       "wave": 1,

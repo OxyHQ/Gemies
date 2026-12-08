@@ -22,7 +22,7 @@ TSX: `.padding(.horizontal, .md)` + `.padding(.vertical, .sm)` con 1 de más den
 
 ## 1. Inventario (pieza TSX de Codex, qué hace, equivalente nativo antes y ahora, diferencias)
 
-Leyenda: **portado** = módulo `.bloom` nuevo en `packages/sdk/bloom/Sources/GemieThread` usado por la app nativa y compilable al DOM;
+Leyenda: **portado** = módulo `.bloom` nuevo en `packages/sdk/bloom/components/gemie-thread` usado por la app nativa y compilable al DOM;
 **usa** = ya era un módulo de Codex; **falta** = sin equivalente.
 
 | Pieza TSX (`sdk/src/components/thread/…`) | Qué hace | Nativo antes | Nativo ahora | Diferencias que quedan |
@@ -104,7 +104,7 @@ del nativo (`#d5f8c6`): no es de la conversación, es del módulo de fondo de la
 
 ## 3. Qué se portó (commits de esta rama)
 
-`packages/sdk/bloom/Sources/GemieThread/` (módulo nuevo; `bloom check` limpio, 4 pruebas en `Tests/GemieThreadTests`):
+`packages/sdk/bloom/components/gemie-thread/` (módulo nuevo; `bloom check` limpio, 4 pruebas en `Tests/GemieThreadTests`):
 
 - `ThreadBubble.bloom`: `ThreadBubble`, `ThreadSurface`, `ThreadTurnBody`, `ThreadUserBubble`, `ThreadReplyBubble`, `ThreadPlainBubble`, `ThreadQuote`,
   `ThreadReactions`, `ThreadActionsButton`, `ThreadReplyIdentity`.
@@ -113,7 +113,7 @@ del nativo (`#d5f8c6`): no es de la conversación, es del módulo de fondo de la
 - `ThreadRows.bloom`: `continuesAuthor`, `quoteExcerpt`, `threadDayLabel` (puro).
 
 Tarjetas: `packages/native/Sources/ChatKit/ChatMedia.bloom` (`mediaParts`, `pollShare`…, 1 prueba) y `Sources/Chat/ChatMediaCards.bloom`, sobre los
-módulos `ChatPoll`/`ChatLocation`/`ChatContact` de Codex (`packages/sdk/bloom/Sources/ChatAttachments`).
+módulos `ChatPoll`/`ChatLocation`/`ChatContact` de Codex (`packages/sdk/bloom/components/chat-attachments`).
 
 `packages/native` (reescrituras sustituidas): `Chat/ChatThread.bloom` (`ChatBubble`, `ChatBubbleWords`, `ChatRowActions`, `ChatTailView`,
 `ChatExchangeLink`, `ChatSkeleton`) ya no dibuja burbujas con `MessageBubble`/`AiChat*Message` ni con nodos propios: usa `GemieThread`;

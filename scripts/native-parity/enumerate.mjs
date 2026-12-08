@@ -166,7 +166,7 @@ export function sdkSurface() {
     const files = walk(`${base}/${dir}`, { include: isSource });
     return { dir, files: files.length, loc: files.reduce((a, f) => a + lines(f), 0) };
   };
-  const bloom = walk(`${P.sdk}/bloom/Sources`, { include: (f) => f.endsWith('.bloom') });
+  const bloom = walk(`${P.sdk}/bloom/components`, { include: (f) => f.endsWith('.bloom') });
   const bloomModules = [...new Set(bloom.map((f) => f.split('/')[4]))];
   return {
     groups: ['components', 'hooks', 'lib', 'runtime', 'realtime'].map(group),

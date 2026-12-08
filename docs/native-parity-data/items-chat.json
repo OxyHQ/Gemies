@@ -245,7 +245,7 @@
         "packages/sdk/src/components/thread/ChatPollCard.web.tsx",
         "packages/sdk/src/components/thread/chat-poll-presentation.ts",
         "packages/sdk/src/components/thread/ChatPollFallback.tsx",
-        "packages/sdk/bloom/Sources/ChatAttachments/ChatPoll.bloom",
+        "packages/sdk/bloom/components/chat-attachments/ChatPoll.bloom",
         "packages/sdk/src/lib/chat-card-destinations.ts"
       ],
       "blocker": "none",
@@ -280,7 +280,7 @@
         "packages/sdk/src/components/thread/ChatLocationDOM.tsx",
         "packages/sdk/src/components/thread/ChatLocationCard.web.tsx",
         "packages/sdk/src/components/thread/ChatLocationFallback.tsx",
-        "packages/sdk/bloom/Sources/ChatAttachments/ChatLocation.bloom"
+        "packages/sdk/bloom/components/chat-attachments/ChatLocation.bloom"
       ],
       "blocker": "none",
       "noSession": false,
@@ -298,7 +298,7 @@
         "packages/sdk/src/components/thread/ChatContactDOM.tsx",
         "packages/sdk/src/components/thread/ChatContactCard.web.tsx",
         "packages/sdk/src/components/thread/ChatContactFallback.tsx",
-        "packages/sdk/bloom/Sources/ChatAttachments/ChatContact.bloom"
+        "packages/sdk/bloom/components/chat-attachments/ChatContact.bloom"
       ],
       "blocker": "none",
       "noSession": false,
@@ -719,7 +719,7 @@
         "packages/sdk/src/lib/questions.ts",
         "packages/sdk/src/hooks/usePendingQuestions.ts",
         "packages/sdk/src/hooks/useQuestionKeyboard.ts",
-        "packages/sdk/bloom/Sources/Questions/Questionnaire.bloom"
+        "packages/sdk/bloom/components/questions/Questionnaire.bloom"
       ],
       "size": "M",
       "blocker": "none",
@@ -742,7 +742,7 @@
         "packages/sdk/src/components/AskedQuestions.web.tsx",
         "packages/sdk/src/components/AskedQuestions.native.ts",
         "packages/sdk/src/components/AskedQuestionsFallback.tsx",
-        "packages/sdk/bloom/Sources/Questions/AskedQuestions.bloom"
+        "packages/sdk/bloom/components/questions/AskedQuestions.bloom"
       ],
       "size": "S",
       "blocker": "none",
@@ -1073,7 +1073,7 @@
       "status": "done",
       "covers": [
         "packages/sdk/src/components/thread/message-selection-context.ts",
-        "packages/sdk/bloom/Sources/ChatTimeline/MessageSelection.bloom"
+        "packages/sdk/bloom/components/chat-timeline/MessageSelection.bloom"
       ],
       "blocker": "none",
       "noSession": false,
@@ -1368,7 +1368,7 @@
         "packages/sdk/src/runtime/thread/thread-find.ts",
         "packages/sdk/src/hooks/useFindShortcut.ts",
         "packages/sdk/src/components/thread/ThreadPanel.tsx",
-        "packages/sdk/bloom/Sources/ChatTimeline/ThreadFind.bloom"
+        "packages/sdk/bloom/components/chat-timeline/ThreadFind.bloom"
       ],
       "size": "M",
       "blocker": "none",
@@ -1418,7 +1418,7 @@
         "packages/sdk/src/hooks/useThreadView.ts",
         "packages/sdk/src/hooks/useThreadRows.ts",
         "packages/sdk/src/runtime/data/threads.ts",
-        "packages/sdk/bloom/Sources/ChatTimeline/ChatTimeline.bloom"
+        "packages/sdk/bloom/components/chat-timeline/ChatTimeline.bloom"
       ],
       "size": "L",
       "blocker": "session",
@@ -1461,7 +1461,7 @@
         "packages/sdk/src/components/thread/ThreadDateStamp.web.tsx",
         "packages/sdk/src/components/thread/ThreadDateStamp.tsx",
         "packages/sdk/src/components/thread/ThreadDateStampFallback.tsx",
-        "packages/sdk/bloom/Sources/ChatTranscript/ChatTranscript.bloom"
+        "packages/sdk/bloom/components/chat-transcript/ChatTranscript.bloom"
       ],
       "blocker": "none",
       "noSession": false,
@@ -1482,7 +1482,7 @@
       "noSession": false,
       "native": [
         "packages/native/Sources/Chat/ChatThread.bloom#ChatSkeleton",
-        "packages/sdk/bloom/Sources/GemieThread/ThreadStatus.bloom#ThreadSkeleton"
+        "packages/sdk/bloom/components/gemie-thread/ThreadStatus.bloom#ThreadSkeleton"
       ],
       "verified": "code",
       "impact": 3,
@@ -1512,8 +1512,8 @@
         "packages/app/src/features/chat/ui/welcome-deck-content.ts",
         "packages/app/src/features/chat/ui/welcome-deck-content.web.ts",
         "packages/sdk/src/hooks/useAliaSuggestions.ts",
-        "packages/sdk/bloom/Sources/WelcomeDeck/WelcomeDeck.bloom",
-        "packages/sdk/bloom/Sources/WelcomeDeck/WelcomeDeckHost.bloom"
+        "packages/sdk/bloom/components/welcome-deck/WelcomeDeck.bloom",
+        "packages/sdk/bloom/components/welcome-deck/WelcomeDeckHost.bloom"
       ],
       "size": "M",
       "blocker": "backend",
@@ -1542,7 +1542,7 @@
         "packages/sdk/src/components/ComposerSuggestionsSurface.native.tsx",
         "packages/sdk/src/components/ComposerSuggestionsDOMProvider.ts",
         "packages/sdk/src/components/ComposerSuggestionsSurface.types.ts",
-        "packages/sdk/bloom/Sources/ComposerSuggestions/ComposerSuggestions.bloom",
+        "packages/sdk/bloom/components/composer-suggestions/ComposerSuggestions.bloom",
         "packages/sdk/src/hooks/useAliaSuggestions.ts"
       ],
       "size": "M",
@@ -1579,7 +1579,7 @@
         "packages/sdk/src/components/GroupWelcomeSurface.native.tsx",
         "packages/sdk/src/components/GroupWelcomeSurface.types.ts",
         "packages/sdk/src/components/GroupWelcomeFallback.ts",
-        "packages/sdk/bloom/Sources/GroupWelcome/GroupWelcome.bloom"
+        "packages/sdk/bloom/components/group-welcome/GroupWelcome.bloom"
       ],
       "blocker": "none",
       "noSession": false,
@@ -1651,7 +1651,7 @@
         "packages/sdk/src/components/thread/GemieConversationCard.tsx",
         "packages/sdk/src/runtime/gemie-conversations.ts",
         "packages/sdk/src/lib/gemie-conversation-opener.ts",
-        "packages/sdk/bloom/Sources/GemieThread/ThreadLink.bloom"
+        "packages/sdk/bloom/components/gemie-thread/ThreadLink.bloom"
       ],
       "size": "S",
       "blocker": "backend",
@@ -1679,7 +1679,7 @@
         "packages/sdk/src/components/thread/ExchangeRowSurface.ts",
         "packages/sdk/src/components/thread/exchange-rows.ts",
         "packages/sdk/src/components/GemieConversationFrame.tsx",
-        "packages/sdk/bloom/Sources/ExchangePresentation/ExchangeBubble.bloom"
+        "packages/sdk/bloom/components/exchange-presentation/ExchangeBubble.bloom"
       ],
       "size": "S",
       "blocker": "none",
@@ -1942,7 +1942,7 @@
         "packages/sdk/src/components/composer-power-control.ts",
         "packages/sdk/src/components/composer-power-control.web.ts",
         "packages/sdk/src/components/composer-power-control.native.ts",
-        "packages/sdk/bloom/Sources/ComposerPowerControl/ComposerPowerControl.bloom",
+        "packages/sdk/bloom/components/composer-power-control/ComposerPowerControl.bloom",
         "packages/app/src/features/chat/ui/composer/power-level-options.ts",
         "packages/app/src/features/chat/runtime/use-capability-modes.ts",
         "packages/app/src/features/chat/model/capability-families.ts"
