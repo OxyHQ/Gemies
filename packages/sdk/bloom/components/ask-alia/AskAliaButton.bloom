@@ -8,6 +8,8 @@ import ChatKit
 
 /// The widest a suggestion's line grows, in points (the SDK's reading width).
 let LAUNCHER_READING = 220.0
+/// How long the title rests between two suggestions (`useAliaSuggestions`' `LABEL_REST_MS`).
+let LABEL_REST_MS = 5500.0
 
 /// "Ask Alia". Pressed, it presents the app's one sheet on its one conversation (`AskAlia.shared`); signed out, the app's
 /// sign-in instead. `label` is what it says and is named ("Ask Alia" in the reader's language by default); `prompt` is
@@ -19,28 +21,26 @@ public struct AskAliaButton: View {
   var compact: Bool = false
   var suggests: Bool = true
 
-  /// What its face reads: 0 the title, 1… the suggestion of that number.
-  @State private var step: Int = 0
-  /// How many times it has read the suggestions through: the title rests longer after the first.
-  @State private var rounds: Int = 0
+  /// Its face is reading a suggestion (`shown`), not resting on the title.
+  @State private var showing: Bool = false
+  /// The suggestion read next, in turn (`index` of `showNext`).
+  @State private var index: Int = 0
+  /// This launcher's sheet is open: it unfolds from the launcher's glass (`glassID`) and folds back into it.
+  @State private var open: Bool = false
+  @Namespace private var scope
   private let ask = AskAlia.shared
+  private let viewport = Viewport.shared
 
   /// The suggestion its face is reading, none at rest.
   func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
-    if !suggests || compact || ask.store.busy || step < 1 || step > words.suggestions.count {
-      return none
-    }
-    return words.suggestions[step - 1]
+    if !suggests || compact || ask.store.busy || !showing || words.suggestions.isEmpty { return none }
+    return words.suggestions[index % words.suggestions.count]
   }
 
-  /// The next phrase once one has been read: the suggestions in turn, then the title again.
-  func advance(_ words: AskAliaWords) {
-    if step >= words.suggestions.count {
-      step = 0
-      rounds += 1
-    } else {
-      step += 1
-    }
+  /// A suggestion was read (`done`): back to the title for `LABEL_REST_MS`, the next one after it.
+  func done(_ words: AskAliaWords) {
+    showing = false
+    index = (index + 1) % max(1, words.suggestions.count)
   }
 
   /// How the line reads: Alia's words as they arrive (her title until the first one), a suggestion, or the title.
@@ -49,11 +49,12 @@ public struct AskAliaButton: View {
     return reading ? "prompt" : "title"
   }
 
+  /// `onPress(origin, suggestion)`: a suggestion on its face opens the sheet with its draft, else with `prompt` sent.
   func press(_ words: AskAliaWords) {
     if let suggestion = reading(words) {
-      ask.openDraft(suggestion.draft)
-    } else {
-      ask.ask(prompt: prompt)
+      if ask.open(draft: suggestion.draft) { open = true }
+    } else if ask.open(prompt: prompt) {
+      open = true
     }
   }
 
@@ -61,7 +62,7 @@ public struct AskAliaButton: View {
     let words = askAliaWords(ask.locale)
     let title = label ?? words.ask
     // Alia answers with the sheet closed: the launcher follows her words over her voice light.
-    let voice = ask.store.busy && !ask.presented
+    let voice = ask.store.busy && !open && !ask.presented
     let suggestion = reading(words)
     VStack(alignment: .center, spacing: .none) {
       if compact {
@@ -71,6 +72,7 @@ public struct AskAliaButton: View {
         .tint(.neutral)
         .decoration(Group { if voice { LauncherVoice() } })
         .aliaLight(.full, voice)
+        .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
       } else {
@@ -78,26 +80,41 @@ public struct AskAliaButton: View {
           LauncherLine(
             title: voice ? words.answering : title,
             text: voice ? ask.answer : suggestion?.text ?? title,
-            phrase: voice ? ask.store.replyId : suggestion != none ? "suggestion-\(step)" : "title",
+            phrase: voice ? ask.store.replyId : suggestion != none ? "suggestion-\(index)" : "title",
             mode: lineMode(voice: voice, reading: suggestion != none),
             readingLimit: LAUNCHER_READING,
-            onRead: { if !voice { advance(words) } },
+            onRead: { if !voice { done(words) } },
           ),
         )
         .style(.glass)
         .tint(.neutral)
         .decoration(Group { if voice { LauncherVoice() } })
         .aliaLight(.full, voice)
+        .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
       }
     }
-    // At rest the title stays a moment before the first suggestion, and longer once they have all been read.
-    .task(id: "\(step):\(rounds)") {
-      if step == 0 && suggests && !compact {
-        try? await sleep(for: .seconds(rounds == 0 ? 4 : 24))
-        step = 1
+    // `rest(LABEL_REST_MS)`: the title rests 5.5 s, then the next suggestion is read; reading it through rests the title again.
+    .task(id: "\(showing):\(index)") {
+      if !showing && suggests && !compact {
+        try? await sleep(for: .milliseconds(LABEL_REST_MS))
+        showing = true
       }
     }
+    // The sheet unfolds from the launcher's glass and folds back into it (`AliaSheetPresentation`: matched geometry).
+    .sheet(
+      open,
+      {
+        BottomSheet(AskAliaSheetBody(onDismiss: { open = false }))
+        .sizing(.fill)
+        .scrollable(false)
+        .detached(viewport.regular)
+        .glassID("ask-alia", scope)
+        .glassTransition(.matchedGeometry)
+        .label("Alia")
+      },
+      { onDismiss: { open = false } },
+    )
   }
 }

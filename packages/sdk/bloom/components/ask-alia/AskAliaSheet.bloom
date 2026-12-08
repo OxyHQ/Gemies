@@ -29,7 +29,7 @@ public struct AskAliaSheet: View {
   public init() {}
 
   public var body: some View {
-    BottomSheet(AskAliaSheetBody())
+    BottomSheet(AskAliaSheetBody(onDismiss: { AskAlia.shared.dismiss() }))
     .sizing(.fill)
     .scrollable(false)
     .detached(viewport.regular)
@@ -47,6 +47,8 @@ func greetingLines(_ greeting: String) -> String {
 
 /// The sheet's body: its top toolbar, the welcome or the thread, and the composer at the foot.
 struct AskAliaSheetBody: View {
+  /// What closes this sheet: the launcher's own, or the app's one sheet's.
+  let onDismiss: () -> Void
   private let ask = AskAlia.shared
 
   var body: some View {
@@ -87,7 +89,7 @@ struct AskAliaSheetBody: View {
               minimizeLabel: words.minimize,
               onOpen: { _ in },
               onNewChat: {},
-              onDismiss: { ask.dismiss() },
+              onDismiss: { onDismiss() },
             )
           },
         )
