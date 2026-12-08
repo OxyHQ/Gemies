@@ -526,8 +526,8 @@ public struct ChatThread: View {
   var onCall: (() -> Void)? = none
   /// The toolbar's first button (the app's menu); none leaves the place empty.
   var leading: (() -> View)? = none
-  /// The thread draws its own top toolbar (a screen's); false inside a host's chrome (Alia's sheet draws its own over it).
-  var toolbar: Bool = true
+  /// The screen's own actions at the end of the toolbar, before the conversation's menu (Alia's recent conversations and her new one).
+  var actions: (() -> View)? = none
   /// The bubbles chosen (their row ids): with any, the thread is choosing.
   @State private var chosen: [String] = []
 
@@ -557,78 +557,65 @@ public struct ChatThread: View {
       regenerateId: onRegenerate == none ? "" : regenerateId,
       onRegenerate: { row in onRegenerate?.(row.messageId) },
     )
-    if toolbar {
-      ChatLines(
-        rows: rows,
-        tail: tail,
-        history: history,
-        leadName: leadName,
-        leadAgent: leadAgent,
-        members: members,
-        plain: plain,
-        onOpen: onOpen,
-        handlers: handlers,
+    ChatLines(
+      rows: rows,
+      tail: tail,
+      history: history,
+      leadName: leadName,
+      leadAgent: leadAgent,
+      members: members,
+      plain: plain,
+      onOpen: onOpen,
+      handlers: handlers,
+    )
+    .topToolbar(
+      TopToolbar(
+        picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty && !plain ? "" : title),
       )
-      .topToolbar(
-        TopToolbar(
-          picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty ? "" : title),
+        .titleAlign(.center)
+        .titleReveal(.always)
+        .titleLayout(.stacked)
+        // Alia's own thread: her name as plain text, no capsule over the lines.
+        .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
+        .subtitle(
+          members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
         )
-          .titleAlign(.center)
-          .titleReveal(.always)
-          .titleLayout(.stacked)
-          // No title (Alia's own thread): no capsule, which would be drawn empty over the bubbles.
-          .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
-          .subtitle(
-            members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
+        .titleVisual {
+          ChatHeaderVisual(
+            members: members,
+            working: tail.phase == "sending" || tail.phase == "streaming" ? 1 : 0,
+            turns: rows.count,
           )
-          .titleVisual {
-            ChatHeaderVisual(
-              members: members,
-              working: tail.phase == "sending" || tail.phase == "streaming" ? 1 : 0,
-              turns: rows.count,
-            )
-          }
-          .toolbarLeading(
-            ChatLeading(
-              choosing: picked.count > 0,
-              label: words.cancel,
-              onClear: { chosen = [] },
-              leading: leading,
-            ),
-          )
-          .toolbar(
-            ChatToolbarButtons(
-              conversationId: conversationId,
-              rows: rows,
-              leadName: leadName,
-              onCleared: onCleared,
-              onDeleted: onDeleted,
-              callLabel: callLabel,
-              onCall: onCall,
-              choosing: picked.count > 0,
-              copyLabel: words.copy,
-              onCopy: {
-                copy(selectedText(rows, picked))
-                chosen = []
-              },
-            ),
-          )
-          // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
-          .titleAction(detailLabel) { onDetail?.() },
-      )
-    } else {
-      ChatLines(
-        rows: rows,
-        tail: tail,
-        history: history,
-        leadName: leadName,
-        leadAgent: leadAgent,
-        members: members,
-        plain: plain,
-        onOpen: onOpen,
-        handlers: handlers,
-      )
-    }
+        }
+        .toolbarLeading(
+          ChatLeading(
+            choosing: picked.count > 0,
+            label: words.cancel,
+            onClear: { chosen = [] },
+            leading: leading,
+          ),
+        )
+        .toolbar(
+          ChatToolbarButtons(
+            actions: actions,
+            conversationId: conversationId,
+            rows: rows,
+            leadName: leadName,
+            onCleared: onCleared,
+            onDeleted: onDeleted,
+            callLabel: callLabel,
+            onCall: onCall,
+            choosing: picked.count > 0,
+            copyLabel: words.copy,
+            onCopy: {
+              copy(selectedText(rows, picked))
+              chosen = []
+            },
+          ),
+        )
+        // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
+        .titleAction(detailLabel) { onDetail?.() },
+    )
   }
 }
 
@@ -853,6 +840,7 @@ struct ChatTailBubbles: View {
 
 /// The buttons at the end of the conversation's toolbar: a direct gemie's call, the "…" menu where there is one (Alia's thread, groups) and, choosing bubbles, Copy. The gemie's page opens from the portraits in the middle.
 struct ChatToolbarButtons: View {
+  let actions: (() -> View)?
   let conversationId: String?
   let rows: [ChatRow]
   let leadName: String
@@ -875,6 +863,7 @@ struct ChatToolbarButtons: View {
         .label(copyLabel)
         .onPress { onCopy() }
       }
+      if let own = actions, !choosing { own() }
       if let call = onCall, !choosing {
         Button(Icon(.phone))
         .shape(.circle)

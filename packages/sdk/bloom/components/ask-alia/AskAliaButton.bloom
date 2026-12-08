@@ -128,9 +128,8 @@ public struct AskAliaButton: View {
     .sheet(
       open,
       {
-        BottomSheet(AskAliaSheetBody(onDismiss: { open = false }))
+        BottomSheet(AskAliaScreen())
         .sizing(.fill)
-        .scrollable(false)
         .detached(viewport.regular)
         .glassID("ask-alia", scope)
         .glassTransition(.matchedGeometry)

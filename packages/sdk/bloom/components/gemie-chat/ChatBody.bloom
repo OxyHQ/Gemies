@@ -156,9 +156,9 @@ struct ChatBody: View {
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
-  /// The toolbar's first button (the app's menu), and whether the thread draws its own top toolbar.
+  /// The toolbar's first button (the app's menu), and the screen's own actions at its end.
   var leading: (() -> View)? = none
-  var toolbar: Bool = true
+  var actions: (() -> View)? = none
   let onSignIn: () -> Void
   private let prefs = ChatHost.shared
 
@@ -200,7 +200,7 @@ struct ChatBody: View {
         callLabel: callLabel,
         onCall: onCall,
         leading: leading,
-        toolbar: toolbar,
+        actions: actions,
       )
     } else {
       ScrollView {

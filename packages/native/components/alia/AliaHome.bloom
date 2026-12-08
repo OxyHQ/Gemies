@@ -30,7 +30,7 @@ struct AliaContent: View {
       .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
       .scrollEdge(.soft)
     } else {
-      AliaChat(draft: $draft, leading: { MenuButton() }, title: homeTitle(prefs.locale))
+      AliaChat(draft: $draft, leading: { MenuButton() })
     }
   }
 }

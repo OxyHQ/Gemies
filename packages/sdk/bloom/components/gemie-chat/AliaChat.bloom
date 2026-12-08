@@ -1,12 +1,18 @@
-// Alia's current conversation (`ChatStore.alia`): the Gemies app's first tab and Alia's sheet in any Oxy app draw the same one.
-// With a thread (the person's last conversation with Alia, or the one they start by sending), the thread; with none, her welcome
-// (Bloom's welcome deck over the cards of `WelcomeSuggestions`, each action writing its prompt in the composer). Nothing is
-// invented: no reply, no history.
+// Alia's conversation screen (`ChatStore.alia`), ONE declaration for every host: the Gemies app's first tab and Alia's sheet in any Oxy
+// app draw this same screen, and the host only gives what scrolls it and its own controls (a sheet adds its close to the toolbar).
+//
+// The screen declares its top toolbar (title "Alia", the app's menu first where the app gives one, her recent conversations and a new
+// one once there is a conversation to leave) and its composer at the foot. With a thread (the person's last conversation with Alia, or
+// the one they start by sending), the thread; with none, her welcome: Bloom's welcome deck over the cards of `WelcomeSuggestions`, each
+// action writing its prompt in the composer. Nothing is invented: no reply, no history.
 
 import Api
 import ChatKit
 import WelcomeDeck
 import WelcomeSuggestions
+
+/// How many of Alia's conversations Recent offers (`RECENT_CONVERSATIONS_SHOWN`).
+let RECENT_SHOWN = 3
 
 /// Picks up the person's last conversation with Alia (the one that belongs to no gemie; a conversation between gemies is not
 /// one) into her thread, unless a conversation is already open or a turn is on its way.
@@ -34,24 +40,105 @@ public func loadAliaConversation() async {
   }
 }
 
-/// Alia's conversation: the thread, or her welcome while it is empty, and the prompt pill at the foot.
+/// Alia's recent conversations (the toolbar's Recent): one for the app, whichever host draws her.
+@Observable
+@MainActor
+public final class AliaChats {
+  public static let shared = AliaChats()
+
+  /// The person's latest conversations with Alia, newest first (`useRecentConversations(ALIA_GEMIE_ID)`).
+  public var recent: [ApiConversationSummary] = []
+
+  public init() {}
+
+  /// Reads her latest conversations (hers belong to no gemie; a conversation between gemies is not one). Nothing while it loads or
+  /// when it fails: Recent offers none.
+  public func loadRecent() async {
+    let host = ChatHost.shared
+    if !host.signedIn || host.offline { return }
+    do {
+      let page = try await host.api().conversations(limit: 20)
+      var found: [ApiConversationSummary] = []
+      for conversation in page.conversations {
+        if conversation.agentId == none && conversation.kind != "gemies" { found.append(conversation) }
+      }
+      recent = found
+    } catch { recent = [] }
+  }
+
+  /// Another account starts from nothing.
+  public func reset() { recent = [] }
+
+  /// Picks up a stored conversation where the person left it (Recent), in place of the open one.
+  public func resume(_ id: String) async {
+    let store = ChatStore.alia
+    if store.busy { return }
+    do {
+      let conversation = try await ChatHost.shared.api().conversation(id)
+      store.reset()
+      store.setConversation(id)
+      store.load(chatMessages(conversation))
+    } catch {
+
+      // The open conversation stays: the other could not be read.
+    }
+  }
+
+  /// A new conversation: the next turn starts one.
+  public func startNew() {
+    let store = ChatStore.alia
+    store.running?.cancel()
+    store.reset()
+  }
+}
+
+/// The recent conversations as the toolbar's menu lists them: a title each, "New chat" for one that has none yet.
+public func aliaRecentItems(
+  _ conversations: [ApiConversationSummary],
+  _ untitled: String,
+) -> [AliaRecentItem] {
+  var out: [AliaRecentItem] = []
+  for conversation in conversations.prefix(RECENT_SHOWN) {
+    let title = conversation.title ?? ""
+    out.append(AliaRecentItem(id: conversation.id, title: title.isEmpty ? untitled : title))
+  }
+  return out
+}
+
+/// A recent conversation as Recent lists it.
+public struct AliaRecentItem: Equatable {
+  public let id: String
+  public let title: String
+}
+
+/// Alia's conversation screen.
 public struct AliaChat: View {
-  /// What the composer holds.
+  /// What the composer holds: the screen's own, or the host's (Alia's sheet, which a launcher fills).
   @Binding var draft: String
-  /// The toolbar's first button (the app's menu), and the welcome's title on a screen.
+  /// The toolbar's first button: the app's menu, where the app has one.
   var leading: (() -> View)? = none
-  var title: String = ""
-  /// A screen's own toolbars; false inside a host's chrome (Alia's sheet).
-  var toolbar: Bool = true
-  /// The lines a host offers over the empty composer.
-  var welcome: [String] = []
   private let store = ChatStore.alia
   private let host = ChatHost.shared
+  private let chats = AliaChats.shared
 
   public var body: some View {
+    let words = aliaChatWords(host.locale)
+    // A conversation is open once a turn was sent or a stored one picked up: only then is there one to leave for a new one.
+    let talking = !store.messages.isEmpty || store.conversationId != none
+    let recent = aliaRecentItems(chats.recent, words.newChat)
+    let open: (String) -> Void = {
+      id in
+      draft = ""
+      Task { await chats.resume(id) }
+    }
+    let startNew: () -> Void = {
+      chats.startNew()
+      draft = ""
+    }
     GemieChat(
       store: store,
       draft: $draft,
+      title: "Alia",
       plain: true,
       placeholder: chatText(host.locale).placeholder,
       conversationId: store.conversationId,
@@ -61,28 +148,69 @@ public struct AliaChat: View {
         store.load([])
       },
       leading: leading,
-      toolbar: toolbar,
-      empty: { AliaWelcome(draft: $draft, leading: leading, title: title, toolbar: toolbar) },
-      welcome: welcome,
+      actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
+      empty: {
+        AliaWelcome(
+          draft: $draft,
+          leading: leading,
+          actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
+        )
+      },
     )
+    // Recent is read again when the open conversation changes (a first turn files a new one).
+    .task(id: "\(host.accountId ?? "")/\(store.conversationId ?? "")") { await chats.loadRecent() }
   }
 }
 
-/// Alia's welcome: Bloom's welcome deck (`SuggestionStack`) over the cards of `WelcomeSuggestions` (MOCK data for now, the React Native
-/// app's own sample feed), each action writing its prompt in the composer; on a screen, under the screen's top toolbar.
+/// The words of Alia's toolbar, in the reader's language.
+struct AliaChatWords {
+  let recent: String
+  let newChat: String
+}
+
+func aliaChatWords(_ locale: String) -> AliaChatWords {
+  AliaChatWords(
+    recent: String(localized: "chat.recent", locale: locale),
+    newChat: String(localized: "chat.newChat", locale: locale),
+  )
+}
+
+/// The end of Alia's toolbar: her recent conversations (a menu) and, once there is a conversation to leave, a new one.
+struct AliaToolbarActions: View {
+  let recent: [AliaRecentItem]
+  let talking: Bool
+  let words: AliaChatWords
+  let onOpen: (String) -> Void
+  let onNewChat: () -> Void
+
+  var body: some View {
+    ButtonGroup {
+      if !recent.isEmpty {
+        Menu(Button(Icon(.time).label(words.recent)).shape(.circle).label(words.recent)) {
+          for chat in recent {
+            Item(chat.title).onPress { onOpen(chat.id) }
+          }
+        }
+        .menuStyle(.dropdown)
+        .label(words.recent)
+      }
+      if talking {
+        Button(Icon(.editBox).label(words.newChat)).shape(.circle).label(words.newChat).onPress { onNewChat() }
+      }
+    }
+  }
+}
+
+/// Alia's welcome, under the screen's top toolbar: Bloom's welcome deck (`SuggestionStack`) over the cards of `WelcomeSuggestions` (MOCK data for
+/// now, the React Native app's own sample feed), each action writing its prompt in the composer.
 struct AliaWelcome: View {
   @Binding var draft: String
   let leading: (() -> View)?
-  let title: String
-  let toolbar: Bool
+  let actions: () -> View
 
   var body: some View {
-    if toolbar {
-      AliaWelcomeDeck(draft: $draft)
-      .topToolbar(TopToolbar(title).toolbarLeading(AliaLeading(leading: leading)))
-    } else {
-      AliaWelcomeDeck(draft: $draft)
-    }
+    AliaWelcomeDeck(draft: $draft)
+    .topToolbar(TopToolbar("Alia").toolbarLeading(AliaLeading(leading: leading)).toolbar(actions()))
   }
 }
 
@@ -124,7 +252,7 @@ struct AliaWelcomeDeck: View {
   }
 }
 
-/// The welcome toolbar's first button: the app's, or nothing.
+/// The toolbar's first button: the app's, or nothing.
 struct AliaLeading: View {
   let leading: (() -> View)?
 

@@ -1,3 +1,0 @@
-import ShellKit
-
-public func homeTitle(_ locale: String) -> String { shellText(locale).title }

@@ -110,7 +110,9 @@
     "bloom": {
       "taskFailed": "Devolvió un error",
       "taskStopped": "No terminó"
-    }
+    },
+    "recent": "Recientes",
+    "newChat": "Nueva conversación"
   },
   "power": {
     "title": "Potencia",

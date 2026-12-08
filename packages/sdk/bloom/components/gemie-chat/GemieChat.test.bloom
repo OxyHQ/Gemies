@@ -1,0 +1,14 @@
+import Api
+import GemieChat
+
+test("Recent lists at most three of Alia's conversations, newest first, an untitled one by the new chat's name") {
+  let page = try! JSON.decode(
+    ApiConversationPage.self,
+    from: "{\"conversations\":[{\"id\":\"c1\",\"title\":\"Week plan\"},{\"id\":\"c2\",\"title\":\"\"},{\"id\":\"c3\"},{\"id\":\"c4\",\"title\":\"Old\"}],\"nextCursor\":null,\"hasMore\":false}",
+  )
+  let items = aliaRecentItems(page.conversations, "New chat")
+  #expect(items.count == 3)
+  #expect(items[0] == AliaRecentItem(id: "c1", title: "Week plan"))
+  #expect(items[1].title == "New chat")
+  #expect(items[2].title == "New chat")
+}

@@ -1,5 +1,0 @@
-import ShellKit
-
-/// The title of the home's top toolbar over the greeting: none on the phone (the greeting is the page's title), the screen's name on the web
-/// (`HomeTitle.web.bloom`), whose toolbar always carries it.
-public func homeTitle(_ locale: String) -> String { "" }

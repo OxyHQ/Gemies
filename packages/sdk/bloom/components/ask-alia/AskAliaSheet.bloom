@@ -1,23 +1,15 @@
-// Alia's one sheet for the app: `GemieChatSheet` → `AliaConversationSheet` over `AliaSheetSurface`, in Bloom. The app mounts
-// it once at its root, as `GemieAskProvider` mounts its sheet, and anything opens it with `AskAlia.shared.ask()`:
+// Alia's one sheet for the app (`GemieChatSheet`), in Bloom. The app mounts it once at its root, as `GemieAskProvider` mounts its
+// sheet, and anything opens it with `AskAlia.shared.ask()`:
 //
 //     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
 //
-// It fills its room (`sizing="fill"`), owns its scroll (`scrollable={false}`) and floats from tablet width up (`detached` from
-// `md`). The original's `manualActivation` is Android's alone and the DOM renderer refuses it, so it is left out.
-//
-// It holds Alia's current conversation in the SDK's conversation view, the one the Gemies app draws (`AliaChat`): the open
-// conversation, else her latest, else her welcome; the thread, the composer and what a reply can do are that view's. Over it,
-// the sheet's top toolbar (`AliaSheetTopToolbar` with `AliaSheetToolbarActions`, Codex's `AliaSheetHeader` and its actions):
-// "Alia", her recent conversations, a new one once there is a conversation to leave, and the close.
+// It holds Alia's conversation screen itself (`AliaChat`), the one the Gemies app's first tab draws: the same toolbar ("Alia", her
+// recent conversations, a new one), the same thread or welcome deck and the same composer. The sheet is only its host: its body is
+// what scrolls the screen, and it ends the screen's toolbar with its close (Bloom's `BottomSheet`, `sheetDismiss`). It fills its
+// room (`sizing="fill"`) and floats from tablet width up (`detached` from `md`).
 
-import AliaSheetToolbarActions
-import Api
 import ChatKit
 import GemieChat
-
-/// How many of Alia's conversations Recent offers (`RECENT_CONVERSATIONS_SHOWN`).
-let RECENT_SHOWN = 3
 
 /// The sheet the app mounts once (`GemieAskSheet`).
 public struct AskAliaSheet: View {
@@ -26,66 +18,19 @@ public struct AskAliaSheet: View {
   public init() {}
 
   public var body: some View {
-    BottomSheet(AskAliaSheetBody(onDismiss: { AskAlia.shared.dismiss() }))
+    BottomSheet(AskAliaScreen())
     .sizing(.fill)
-    .scrollable(false)
     .detached(viewport.regular)
     .label("Alia")
   }
 }
 
-/// The recent conversations as the toolbar's menu lists them: a title each, "New chat" for one that has none yet.
-func recentChats(
-  _ conversations: [ApiConversationSummary],
-  _ untitled: String,
-) -> [AliaRecentChat] {
-  var out: [AliaRecentChat] = []
-  for conversation in conversations.prefix(RECENT_SHOWN) {
-    let title = conversation.title ?? ""
-    out.append(AliaRecentChat(id: conversation.id, title: title.isEmpty ? untitled : title))
-  }
-  return out
-}
-
-/// The sheet's body: its top toolbar over Alia's current conversation.
-struct AskAliaSheetBody: View {
-  /// What closes this sheet: the launcher's own, or the app's one sheet's.
-  let onDismiss: () -> Void
+/// What the sheet holds: Alia's conversation screen, with the composer's draft a launcher fills.
+struct AskAliaScreen: View {
   private let ask = AskAlia.shared
 
   var body: some View {
-    let words = askAliaWords(ask.locale)
-    let store = ask.store
-    // A conversation is open once a turn was sent or a stored one picked up: only then is there one to leave for a new one.
-    let talking = !store.messages.isEmpty || store.conversationId != none
-    VStack(alignment: .center, spacing: .none) {
-      AskAliaChrome(
-        title: "Alia",
-        backLabel: words.close,
-        onBack: none,
-        actions: {
-          AliaSheetToolbarActions(
-            inVoice: false,
-            recentChats: recentChats(ask.recent, words.newChat),
-            canStartChat: talking,
-            recentLabel: words.recent,
-            newChatLabel: words.newChat,
-            closeLabel: words.close,
-            minimizeLabel: words.minimize,
-            onOpen: { id in Task { await ask.resume(id) } },
-            onNewChat: { ask.startNew() },
-            onDismiss: { onDismiss() },
-          )
-        },
-      )
-      AliaChat(
-        draft: Binding(get: ask.draft, set: { text in ask.draft = text }),
-        toolbar: false,
-        welcome: ask.welcome,
-      )
-      .grow()
-    }
-    .frame(width: .full, height: .full)
+    AliaChat(draft: Binding(get: ask.draft, set: { text in ask.draft = text }))
     .task(id: ask.owner ?? "") { await ask.loadCurrent() }
   }
 }

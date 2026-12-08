@@ -7,17 +7,12 @@
 // stopping asks the server, a failure is typed and can be tried again, and a gate that refused gives the words back to the
 // composer. Signed out, the composer says to sign in. Nothing is made up: no reply, no history.
 //
-// On a screen the thread draws its own top toolbar and the composer is the screen's bottom toolbar, over the lines; inside a
-// host's chrome (`toolbar: false`, Alia's sheet) the host draws its toolbar over it and the composer is its foot.
+// It is a screen, drawn the same way whatever hosts it (a tab of the Gemies app, a page, Alia's sheet in any Oxy app): the thread (or
+// the welcome) declares its top toolbar and the composer is the screen's bottom toolbar, over the lines. The host gives what scrolls
+// it and its own controls (a sheet's close), never the screen.
 
 import Api
 import ChatKit
-import ComposerSuggestions
-
-/// How many lines a host offers over an empty composer, and from how many typed characters they give way (`MAX_ROWS`,
-/// `SEARCH_FROM` of `composerCompletions`).
-let WELCOME_SHOWN = 6
-let WELCOME_UNTIL = 2
 
 public struct GemieChat: View {
   /// The conversation: its messages, its turn and its id.
@@ -48,14 +43,11 @@ public struct GemieChat: View {
   /// A direct gemie's call in the toolbar.
   var callLabel: String = ""
   var onCall: (() -> Void)? = none
-  /// The toolbar's first button (the app's menu).
+  /// The toolbar's first button (the app's menu), and the screen's own actions at its end (Alia's recent conversations, her new one).
   var leading: (() -> View)? = none
-  /// A screen's own toolbars; false inside a host's chrome.
-  var toolbar: Bool = true
+  var actions: (() -> View)? = none
   /// What an empty conversation shows instead of its state (Alia's welcome); none shows the state.
   var empty: (() -> View)? = none
-  /// The lines a host offers over the empty composer (an app's own suggestions for Alia); a press sends one.
-  var welcome: [String] = []
   /// The bubble the next message replies to.
   @State private var reply: ChatReply? = none
   /// The line over the composer: why a send, a stop or a vote did not go through.
@@ -125,7 +117,6 @@ public struct GemieChat: View {
     )
     let foot = ChatFootState(
       busy: store.busy,
-      first: store.messages.isEmpty && !store.busy,
       draft: draft,
       notice: notice,
       reply: reply,
@@ -133,21 +124,13 @@ public struct GemieChat: View {
     )
     // A turn sent makes the thread ready at once (`begin`): until then an empty conversation is its welcome.
     if let welcomeView = empty, store.state != .ready {
-      if toolbar {
-        welcomeView()
-        .bottomToolbar(
-          composer(foot),
-          { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
-        )
-        .replacesBottomBar(false)
-      } else {
-        VStack(alignment: .center, spacing: .none) {
-          welcomeView().grow()
-          composer(foot)
-        }
-        .frame(width: .full, height: .full)
-      }
-    } else if toolbar {
+      welcomeView()
+      .bottomToolbar(
+        composer(foot),
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+      )
+      .replacesBottomBar(false)
+    } else {
       content(text, thread)
       .bottomToolbar(
         ChatDock(
@@ -158,16 +141,6 @@ public struct GemieChat: View {
         { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
       )
       .replacesBottomBar(false)
-    } else {
-      VStack(alignment: .center, spacing: .none) {
-        content(text, thread).grow()
-        ChatDock(
-          questions: foot.questions,
-          onAnswer: { words in sendWords(words) },
-          composer: { composer(foot) },
-        )
-      }
-      .frame(width: .full, height: .full)
     }
   }
 
@@ -198,7 +171,7 @@ public struct GemieChat: View {
       callLabel: callLabel,
       onCall: onCall,
       leading: leading,
-      toolbar: toolbar,
+      actions: actions,
       onSignIn: { host.signIn() },
     )
   }
@@ -214,16 +187,9 @@ public struct GemieChat: View {
     )
   }
 
-  /// The composer, with the host's lines over it while the conversation is empty and fewer than two characters are typed.
+  /// The composer.
   func composer(_ foot: ChatFootState) -> some View {
     VStack(alignment: .center, spacing: .xs) {
-      if !welcome.isEmpty {
-        // A suggestion is not a template here: picking it sends it (`pickSuggestion`).
-        ComposerSuggestions(
-          rows: welcomeRows(welcome, foot.draft, foot.first),
-          onPick: { line in sendWords(line) },
-        )
-      }
       GemieComposer(
         draft: $draft,
         notice: foot.notice,
@@ -252,20 +218,8 @@ struct ChatThreadState {
 /// What the foot draws: the composer's turn, what it holds and says, and the questions docked over it.
 struct ChatFootState {
   let busy: Bool
-  let first: Bool
   let draft: String
   let notice: String?
   let reply: ChatReply?
   let questions: [ChatQuestion]
-}
-
-/// The suggestions over an empty chat's composer (`composerCompletions`): the host's lines while fewer than two characters are
-/// typed, none once the person writes.
-func welcomeRows(_ lines: [String], _ draft: String, _ first: Bool) -> [SuggestionRow] {
-  if !first || draft.trimmed().count >= WELCOME_UNTIL { return [] }
-  var rows: [SuggestionRow] = []
-  for line in lines.prefix(WELCOME_SHOWN) {
-    rows.append(SuggestionRow(id: line, before: "", match: "", after: line, selected: false))
-  }
-  return rows
 }
