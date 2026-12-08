@@ -1,0 +1,21 @@
+// Where the app's places are opened from outside a screen: the settings and a notification's target. `Route` is the
+// enum Bloom writes from app/ (module `Routes`), so any module navigates with types.
+
+import ActivityKit
+import Routes
+import SettingsDialog
+
+/// The person's settings (BloomUI's `SettingsDialog`): a dialog over the page on the web, the stack's screens (`/settings`,
+/// `/settings/<page>`) on Android. Every place that opens them calls `gemiesSettings.open(page)`.
+public let gemiesSettings = SettingsDialogState(route: { page in Route.settings(page: page) }, home: Route.alia)
+
+/// Where a notification goes when it is opened: a settings page, a gemie or a conversation.
+public func openNotificationTarget(_ target: NotificationTarget) {
+  if target.kind == "settings" {
+    gemiesSettings.open(target.id)
+  } else if target.kind == "agent" {
+    push(gemieDetailRoute(target.id))
+  } else {
+    push(Route.conversation(id: target.id))
+  }
+}

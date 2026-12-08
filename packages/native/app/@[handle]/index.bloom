@@ -1,0 +1,18 @@
+import Catalog
+import Navigation
+import Routes
+
+/// A gemie's chat, as production has it: `/@handle` (`gemies://@pepe`). The conversations that are `/c/<id>` are Alia's and the groups'.
+struct GemieScreen: View {
+  let handle: String
+
+  var body: some View {
+    GemieByHandle(
+      handle: handle,
+      detail: false,
+      onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+      onOpen: { conversation in push(Route.conversation(id: conversation)) },
+      onChat: { gemie in push(gemieChatRoute(gemie)) },
+    )
+  }
+}

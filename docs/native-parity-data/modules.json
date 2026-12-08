@@ -78,7 +78,7 @@
     {
       "name": "@oxy.so/contracts",
       "kind": "language",
-      "replacement": "Codable types in packages/native/Sources/Api (hand-copied shapes)",
+      "replacement": "Codable types in packages/native/lib/api (hand-copied shapes)",
       "status": "partial",
       "size": "M",
       "note": "Los modelos se copian a mano; no hay generación desde contracts."

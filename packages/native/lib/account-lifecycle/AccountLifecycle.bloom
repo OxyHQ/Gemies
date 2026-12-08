@@ -13,7 +13,7 @@ import ChatKit
 import ConnectorsKit
 import SkillsKit
 
-func resetAccountSession() {
+public func resetAccountSession() {
   ChatStore.alia.reset()
   ChatStore.gemie.reset()
   ChatDraft.shared.clear()

@@ -887,5 +887,9 @@
     "next": "Siguiente",
     "done": "Hecho",
     "dismiss": "Descartar"
+  },
+  "notFound": {
+    "title": "Esta página no existe.",
+    "home": "Ir a Alia"
   }
 }

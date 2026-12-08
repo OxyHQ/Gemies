@@ -5,9 +5,10 @@
 import Api
 import CatalogKit
 import ChatKit
+import Routes
 
 /// Every gemie the app has read (the person's own and the catalogue's).
-func knownGemies() -> [ApiAgent] {
+public func knownGemies() -> [ApiAgent] {
   var known: [ApiAgent] = []
   for agent in CatalogStore.shared.mine { known.append(agent) }
   for agent in CatalogStore.shared.agents { known.append(agent) }
@@ -15,16 +16,16 @@ func knownGemies() -> [ApiAgent] {
 }
 
 /// A gemie's chat: `/@handle`, or `/agents/<id>` for a gemie that has no handle (as production's `agents/[id]`).
-func gemieChatRoute(_ id: String) -> Route {
+public func gemieChatRoute(_ id: String) -> Route {
   if let handle = handleForAgentId(id, knownGemies()) { return Route.gemie(handle: handle) }
   return Route.agents(id: id)
 }
 
 /// A gemie's page: `/@handle/details`, or `/agents/<id>`.
-func gemieDetailRoute(_ id: String) -> Route {
+public func gemieDetailRoute(_ id: String) -> Route {
   if let handle = handleForAgentId(id, knownGemies()) { return Route.gemieDetail(handle: handle) }
   return Route.agents(id: id)
 }
 
 /// The catalogue of gemies.
-func catalogueRoute() -> Route { Route.agents(id: none) }
+public func catalogueRoute() -> Route { Route.agents(id: none) }

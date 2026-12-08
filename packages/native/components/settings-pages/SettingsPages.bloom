@@ -1,0 +1,79 @@
+// The settings pages as BloomUI's `SettingsDialog` draws them: a dialog's pane on the web (`app/_layout.bloom`), the stack's
+// screens on Android (`app/settings/[[page]].bloom`). A page the native app does not draw yet offers it on gemies.ai. A place
+// outside the settings (the plans, a skill, the connectors) is reached with `gemiesSettings.leave`: the web's dialog closes.
+
+import Account
+import Assistant
+import AssistantKit
+import Billing
+import Connectors
+import Navigation
+import Routes
+import Settings
+import SettingsDialog
+import Shell
+import Skills
+
+/// A settings page's view: plain content, which the settings frame (the dialog's pane, or a screen with its title and Back).
+public struct SettingsPageContent: View {
+  let id: String
+
+  var body: some View {
+    if id == "general" {
+      GeneralPage()
+    } else if id == "usage" {
+      // Settings → Billing: the person's own plan, credits and payments; its plan card opens the plans.
+      UsagePage(onPlans: { gemiesSettings.leave(Route.subscribe) })
+    } else if id == "skills" {
+      SkillsPage(onOpen: { skill in gemiesSettings.leave(Route.skills(id: skill)) })
+    } else if id == "connectors" {
+      ConnectedPage(onBrowse: { gemiesSettings.leave(Route.connectors) })
+    } else if id == "memory" {
+      MemoryPage()
+    } else if id == "personalization" {
+      PersonalizationPage()
+    } else if id == "proactive" {
+      NotificationsPage()
+    } else if id == "devices" {
+      DevicesPage(onOpen: { device in gemiesSettings.show("devices/\(device)") })
+    } else if id.hasPrefix("devices/") {
+      DevicePage(id: String(id.dropFirst(8)))
+    } else {
+      SettingsLaterPage(page: id)
+    }
+  }
+}
+
+/// A settings page's own actions, at the end of its bar: Personalization's save and cancel, Skills' import.
+public struct SettingsPageActions: View {
+  let id: String
+
+  var body: some View {
+    if id == "personalization" {
+      PersonalizationPageActions()
+    } else if id == "skills" {
+      SkillsImportAction(onImport: { gemiesSettings.leave(Route.skills(id: "import")) })
+    }
+  }
+}
+
+/// The name of a settings page the list does not hold: a connected phone's (`devices/<id>`).
+public func settingsExtraTitle(_ id: String) -> String? {
+  if id.hasPrefix("devices/") { return AssistantStore.shared.device(String(id.dropFirst(8)))?.name }
+  return none
+}
+
+/// Settings → General: the Account section from `Account` above the settings from `Settings`.
+struct GeneralPage: View {
+  var body: some View {
+    VStack(spacing: .lg) {
+      AccountSection()
+      GeneralPlanSection(
+        onUpgrade: { gemiesSettings.leave(Route.subscribe) },
+        onManage: { gemiesSettings.show("usage") },
+      )
+      GeneralSettingsSections()
+      PreviewSection()
+    }
+  }
+}

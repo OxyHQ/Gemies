@@ -1,7 +1,7 @@
 // Settings → Billing (`/settings/usage`): the person's own plan and credits, a conversion of the web app's `BillingSection`
 // (`packages/app/src/features/settings/ui/billing-section.tsx`): the plan card, the Oxy product's allowance, the credits, cancelling the
 // subscription and the recent payments. Buying credits and the payment-methods portal are the web's alone (`creditsSoldHere`: the store
-// builds sell nothing), so they are not here; the plans themselves are `SubscribeScreen`.
+// builds sell nothing), so they are not here; the plans themselves are `SubscribePlans`.
 
 import Api
 import BillingKit

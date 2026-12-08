@@ -13,8 +13,8 @@
         "packages/app/src/shared/platform/useColorScheme.tsx"
       ],
       "native": [
-        "packages/native/Sources/Gemies/App.bloom#App",
-        "packages/native/Sources/Session/Session.bloom#Session"
+        "packages/native/app/_layout.bloom#RootLayout",
+        "packages/native/lib/session/Session.bloom#Session"
       ],
       "size": "L",
       "blocker": "session",
@@ -34,7 +34,7 @@
       "item": "Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña)",
       "ref": "packages/app/src/shell/account-lifecycle.ts#useAccountLifecycle",
       "status": "partial",
-      "native": ["packages/native/Sources/Session/Session.bloom#signIn"],
+      "native": ["packages/native/lib/session/Session.bloom#signIn"],
       "size": "M",
       "blocker": "session",
       "noSession": false,
@@ -84,8 +84,8 @@
       "ref": "packages/app/app/_layout.tsx#OxyProvider",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Session/Session.bloom#start",
-        "packages/native/Sources/Gemies/App.bloom#start"
+        "packages/native/lib/session/Session.bloom#start",
+        "packages/native/app/_layout.bloom#start"
       ],
       "size": "M",
       "blocker": "session",
@@ -100,7 +100,7 @@
       "item": "Cerrar sesión de este dispositivo (la sesión compartida de Oxy)",
       "ref": "packages/app/src/features/settings/ui/logout-section.tsx#LogoutButton",
       "status": "partial",
-      "native": ["packages/native/Sources/Session/Session.bloom#signOut"],
+      "native": ["packages/native/lib/session/Session.bloom#signOut"],
       "size": "S",
       "blocker": "session",
       "noSession": false,
@@ -134,8 +134,8 @@
       "ref": "packages/app/src/shell/account-lifecycle.ts#resetAccountSession",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Gemies/AccountLifecycle.bloom#resetAccountSession",
-        "packages/native/Sources/Session/SessionReads.bloom#accountChangeResets"
+        "packages/native/lib/account-lifecycle/AccountLifecycle.bloom#resetAccountSession",
+        "packages/native/lib/session/SessionReads.bloom#accountChangeResets"
       ],
       "size": "M",
       "blocker": "session",
@@ -308,8 +308,8 @@
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#useVoiceLauncher",
       "status": "stub",
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#VoiceButton",
-        "packages/native/Sources/Chat/GemieComposer.bloom#emptyAction"
+        "packages/native/components/chat/ChatScreen.bloom#VoiceButton",
+        "packages/native/components/chat/GemieComposer.bloom#emptyAction"
       ],
       "size": "S",
       "blocker": "bloom:platform-audio-stream",
@@ -603,10 +603,7 @@
         "packages/app/src/shared/platform/web-origin.ts",
         "packages/app/src/shell/primary-destinations.ts"
       ],
-      "native": [
-        "packages/native/Package.bloom#schemes",
-        "packages/native/Sources/Gemies/App.bloom#Route"
-      ],
+      "native": ["packages/native/bloom.json#schemes", "packages/native/app/_layout.bloom#Route"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -621,7 +618,7 @@
       "ref": "packages/app/app/(app)/_layout.tsx#PAGE_TITLES",
       "status": "partial",
       "covers": ["packages/app/app/(app)/(own-toolbar)/(tabs)/_layout.tsx"],
-      "native": ["packages/native/Sources/Gemies/App.bloom#Route"],
+      "native": ["packages/native/app/_layout.bloom#Route"],
       "size": "M",
       "blocker": "none",
       "noSession": true,
@@ -648,8 +645,8 @@
       "ref": "packages/app/app/(biglayout)/shared/[token].tsx#SharedConversationScreen",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#SharedScreen",
-        "packages/native/Sources/Api/Client.bloom#shared"
+        "packages/native/components/chat/ChatScreen.bloom#SharedConversation",
+        "packages/native/lib/api/Client.bloom#shared"
       ],
       "size": "S",
       "blocker": "none",
@@ -669,8 +666,8 @@
         "packages/sdk/src/runtime/sharing.ts"
       ],
       "native": [
-        "packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL",
-        "packages/native/Sources/Api/Client.bloom#shareConversation"
+        "packages/native/components/chat/ConversationMenu.bloom#SHARED_URL",
+        "packages/native/lib/api/Client.bloom#shareConversation"
       ],
       "size": "S",
       "blocker": "none",
@@ -685,7 +682,7 @@
       "item": "Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo",
       "ref": "packages/app/src/features/chat/runtime/conversation-share.ts#deliverShareLink",
       "status": "partial",
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#SHARED_URL"],
       "size": "S",
       "blocker": "bloom:platform-share-sheet",
       "noSession": false,
@@ -832,8 +829,8 @@
       "ref": "packages/app/app/+not-found.tsx",
       "status": "done",
       "native": [
-        "packages/native/Sources/Gemies/App.bloom#Route",
-        "packages/native/Package.bloom#App"
+        "packages/native/app/_layout.bloom#Route",
+        "packages/native/app/+not-found.bloom#NotFoundScreen"
       ],
       "size": "S",
       "blocker": "none",
@@ -841,7 +838,7 @@
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "Beta: «Page not found | /does-not-exist | Go to the start». Es la pantalla de Bloom, no del repo: no se puede personalizar el texto."
+      "note": "La app tiene la suya: app/+not-found.bloom («This page does not exist.» y un enlace a Alia), la ruta comodín que Bloom prueba la última."
     },
     {
       "id": "platform.error-boundary",
@@ -907,7 +904,7 @@
       "item": "Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#useGemieOutbox",
       "status": "partial",
-      "native": ["packages/native/Sources/ChatKit/ChatStore.bloom#ChatStore"],
+      "native": ["packages/native/state/chat-kit/ChatStore.bloom#ChatStore"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
@@ -921,7 +918,7 @@
       "item": "Aviso de conexión perdida/recuperada",
       "ref": "packages/app/src/shared/api/query-client.ts#followDataEnvironment",
       "status": "partial",
-      "native": ["packages/native/Package.bloom#App"],
+      "native": ["packages/native/bloom.json#app"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -945,8 +942,8 @@
         "packages/sdk/src/runtime/api.ts"
       ],
       "native": [
-        "packages/native/Sources/Session/Session.bloom#fetch",
-        "packages/native/Sources/Api/ApiBase.bloom#GEMIES_API_URL"
+        "packages/native/lib/session/Session.bloom#fetch",
+        "packages/native/lib/api/ApiBase.bloom#GEMIES_API_URL"
       ],
       "size": "M",
       "blocker": "session",
@@ -1010,7 +1007,7 @@
       "item": "Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB",
       "ref": "packages/app/package.json#expo-updates",
       "status": "partial",
-      "native": ["packages/native/Package.bloom#App"],
+      "native": ["packages/native/bloom.json#app"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1024,10 +1021,7 @@
       "item": "Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy",
       "ref": "packages/app/app.config.ts#APP_ID",
       "status": "partial",
-      "native": [
-        "packages/native/Package.bloom#permissions",
-        "packages/native/Package.bloom#queries"
-      ],
+      "native": ["packages/native/bloom.json#permissions", "packages/native/bloom.json#queries"],
       "size": "M",
       "blocker": "session",
       "noSession": true,
@@ -1041,7 +1035,7 @@
       "item": "Permisos del manifiesto: cámara, micrófono, audio, notificaciones, contactos, calendario, ubicación y modos de fondo de iOS",
       "ref": "packages/app/app.json#permissions",
       "status": "partial",
-      "native": ["packages/native/Package.bloom#permissions"],
+      "native": ["packages/native/bloom.json#permissions"],
       "size": "M",
       "blocker": "none",
       "noSession": true,
@@ -1055,7 +1049,7 @@
       "item": "Pantalla de arranque con la marca de Gemies y esconderla al estar lista",
       "ref": "packages/app/app.config.ts#oxySplashScreenPlugin",
       "status": "partial",
-      "native": ["packages/native/Package.bloom#splash"],
+      "native": ["packages/native/bloom.json#splash"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1069,7 +1063,7 @@
       "item": "Icono de la app, icono adaptable y monocromo",
       "ref": "packages/app/app.json#adaptiveIcon",
       "status": "done",
-      "native": ["packages/native/Package.bloom#adaptiveIcon"],
+      "native": ["packages/native/bloom.json#adaptiveIcon"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1103,8 +1097,8 @@
       "status": "done",
       "covers": ["packages/app/src/shared/platform/themePersistence.ts"],
       "native": [
-        "packages/native/Sources/Settings/Preferences.bloom#colorScope",
-        "packages/native/Sources/Gemies/App.bloom#colorScope"
+        "packages/native/components/settings/Preferences.bloom#colorScope",
+        "packages/native/app/_layout.bloom#colorScope"
       ],
       "size": "S",
       "blocker": "none",
@@ -1120,8 +1114,8 @@
       "ref": "packages/app/app/_layout.tsx#defaultColorPreset",
       "status": "done",
       "native": [
-        "packages/native/Sources/Settings/Preferences.bloom#accentPresets",
-        "packages/native/Sources/Gemies/App.bloom#colorPreset"
+        "packages/native/components/settings/Preferences.bloom#accentPresets",
+        "packages/native/app/_layout.bloom#colorPreset"
       ],
       "size": "S",
       "blocker": "none",
@@ -1141,8 +1135,8 @@
         "packages/app/src/shared/i18n/use-translation.ts"
       ],
       "native": [
-        "packages/native/Sources/Settings/Preferences.bloom#locale",
-        "packages/native/Resources/Localizable/en.json"
+        "packages/native/components/settings/Preferences.bloom#locale",
+        "packages/native/locales/en.json"
       ],
       "size": "M",
       "blocker": "session",
@@ -1158,8 +1152,8 @@
       "ref": "packages/sdk/src/lib/labels.tsx#useLabels",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Shell/DrawerChrome.bloom#DrawerCloseButton",
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#PersonalizationActions"
+        "packages/native/components/shell/DrawerChrome.bloom#DrawerCloseButton",
+        "packages/native/components/assistant/AssistantScreens.bloom#PersonalizationActions"
       ],
       "size": "M",
       "blocker": "none",
@@ -1191,7 +1185,7 @@
       "item": "Atrás predictivo en Android (gesto desde el borde)",
       "ref": "packages/app/app.json#predictiveBackGestureEnabled",
       "status": "done",
-      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "native": ["packages/native/app/_layout.bloom#AppStack"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1212,8 +1206,8 @@
         "packages/app/src/shared/platform/preloadable.ts"
       ],
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#bottomToolbar",
-        "packages/native/Sources/Gemies/App.bloom#AppStack"
+        "packages/native/components/chat/ChatScreen.bloom#bottomToolbar",
+        "packages/native/app/_layout.bloom#AppStack"
       ],
       "size": "M",
       "blocker": "none",
@@ -1228,7 +1222,7 @@
       "item": "El compositor sube con el teclado",
       "ref": "packages/app/src/shared/platform/keyboard.native.tsx#KeyboardAwareScrollView",
       "status": "done",
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#keyboard"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#keyboard"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1259,8 +1253,8 @@
         "packages/app/src/shell/SidebarChatIndex.bloom"
       ],
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
-        "packages/native/Sources/Shell/DrawerChrome.web.bloom#DrawerHeader"
+        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
+        "packages/native/components/shell/DrawerChrome.web.bloom#DrawerHeader"
       ],
       "size": "L",
       "blocker": "none",
@@ -1357,8 +1351,8 @@
         "packages/app/src/shared/ui/search-destination.tsx"
       ],
       "native": [
-        "packages/native/Sources/Gemies/App.bloom#AppStack",
-        "packages/native/Sources/Shell/GemieMark.bloom#GemieMark"
+        "packages/native/app/_layout.bloom#AppStack",
+        "packages/native/components/shell/GemieMark.bloom#GemieMark"
       ],
       "size": "M",
       "blocker": "none",
@@ -1402,7 +1396,7 @@
       "item": "Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push",
       "ref": "packages/app/app/(app)/_layout.tsx#CommandPalette",
       "status": "partial",
-      "native": ["packages/native/Sources/Shell/DrawerChrome.web.bloom#DrawerHeader"],
+      "native": ["packages/native/components/shell/DrawerChrome.web.bloom#DrawerHeader"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1417,8 +1411,8 @@
       "ref": "packages/app/app.json#plugins",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Chat/CameraSheet.bloom#CameraPanel",
-        "packages/native/Sources/Chat/Dictation.bloom#Dictation"
+        "packages/native/components/chat/CameraSheet.bloom#CameraPanel",
+        "packages/native/components/chat/Dictation.bloom#Dictation"
       ],
       "size": "L",
       "blocker": "native:fcm",

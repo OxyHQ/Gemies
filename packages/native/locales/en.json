@@ -887,5 +887,9 @@
     "next": "Next",
     "done": "Done",
     "dismiss": "Dismiss"
+  },
+  "notFound": {
+    "title": "This page does not exist.",
+    "home": "Go to Alia"
   }
 }

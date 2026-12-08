@@ -12,8 +12,8 @@
         "packages/app/src/features/settings/ui/SettingsNavigation.d.bloom.ts"
       ],
       "native": [
-        "packages/native/Sources/Settings/SettingsNavigation.bloom#settingsNavigation",
-        "packages/native/Sources/Account/SettingsScreens.bloom#SettingsIndexScreen"
+        "packages/native/components/settings/SettingsNavigation.bloom#settingsNavigation",
+        "packages/native/components/account/SettingsScreens.bloom#SettingsIndexScreen"
       ],
       "size": "S",
       "blocker": "none",
@@ -29,8 +29,8 @@
       "ref": "packages/app/src/features/settings/ui/settings-dialog.tsx#SettingsModal",
       "status": "done",
       "native": [
-        "packages/native/Sources/Settings/SettingsNavigation.bloom#searchSettings",
-        "packages/native/Sources/Account/SettingsScreens.bloom#SettingsIndexScreen"
+        "packages/native/components/settings/SettingsNavigation.bloom#searchSettings",
+        "packages/native/components/account/SettingsScreens.bloom#SettingsIndexScreen"
       ],
       "size": "S",
       "blocker": "none",
@@ -50,8 +50,8 @@
         "packages/app/src/features/settings/ui/settings-context.tsx"
       ],
       "native": [
-        "packages/native/Sources/Gemies/App.bloom#AppStack",
-        "packages/native/Sources/Account/SettingsScreens.bloom#SettingsIndexScreen"
+        "packages/native/app/_layout.bloom#AppStack",
+        "packages/native/components/account/SettingsScreens.bloom#SettingsIndexScreen"
       ],
       "size": "M",
       "blocker": "bloom:settings-window-width",
@@ -84,7 +84,7 @@
         "packages/app/app/(app)/settings/devices.tsx",
         "packages/app/app/(app)/settings/local-models.tsx"
       ],
-      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "native": ["packages/native/app/_layout.bloom#AppStack"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -100,8 +100,8 @@
       "status": "done",
       "covers": ["packages/app/src/shared/ui/skeletons/settings-skeleton.tsx"],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#AssistantRowsSkeleton",
-        "packages/native/Sources/Billing/BillingScreens.bloom#BillingSkeleton"
+        "packages/native/components/assistant/AssistantScreens.bloom#AssistantRowsSkeleton",
+        "packages/native/components/billing/BillingScreens.bloom#BillingSkeleton"
       ],
       "size": "S",
       "blocker": "none",
@@ -118,8 +118,8 @@
       "status": "done",
       "covers": ["packages/app/src/features/settings/ui/settings-page-content.tsx"],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#AssistantSignedOut",
-        "packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"
+        "packages/native/components/assistant/AssistantScreens.bloom#AssistantSignedOut",
+        "packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"
       ],
       "size": "S",
       "blocker": "none",
@@ -148,9 +148,9 @@
         "packages/app/app/(app)/settings/general.tsx"
       ],
       "native": [
-        "packages/native/Sources/Gemies/Screens.bloom#GeneralSettingsScreen",
-        "packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection",
-        "packages/native/Sources/Settings/GeneralSettings.bloom#GeneralSettingsSections"
+        "packages/native/components/settings-pages/SettingsPages.bloom#GeneralSettingsScreen",
+        "packages/native/components/billing/GeneralPlan.bloom#GeneralPlanSection",
+        "packages/native/components/settings/GeneralSettings.bloom#GeneralSettingsSections"
       ],
       "size": "M",
       "blocker": "none",
@@ -173,8 +173,8 @@
       "wave": 2,
       "note": "Nombre con precio por mes o año, créditos al mes y «Mejorar a Pro». Sin la ilustración de SettingsPlanCard: el lenguaje no tiene ese nodo (hueco settings-plan-card).",
       "native": [
-        "packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection",
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsagePlanCard"
+        "packages/native/components/billing/GeneralPlan.bloom#GeneralPlanSection",
+        "packages/native/components/billing/UsageScreen.bloom#UsagePlanCard"
       ]
     },
     {
@@ -189,7 +189,7 @@
       "impact": 2,
       "wave": 2,
       "note": "Fila «Límites» con los créditos que quedan y «Gestionar límites» que abre Facturación.",
-      "native": ["packages/native/Sources/Billing/GeneralPlan.bloom#GeneralPlanSection"]
+      "native": ["packages/native/components/billing/GeneralPlan.bloom#GeneralPlanSection"]
     },
     {
       "id": "settings.general-language",
@@ -197,8 +197,8 @@
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#getNativeLanguageName",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Settings/GeneralSettings.bloom#languageChoices",
-        "packages/native/Sources/Settings/Preferences.bloom#setLanguage"
+        "packages/native/components/settings/GeneralSettings.bloom#languageChoices",
+        "packages/native/components/settings/Preferences.bloom#setLanguage"
       ],
       "size": "M",
       "blocker": "session",
@@ -214,8 +214,8 @@
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#MODES",
       "status": "done",
       "native": [
-        "packages/native/Sources/Settings/GeneralSettings.bloom#appearanceChoices",
-        "packages/native/Sources/Settings/Preferences.bloom#setAppearance"
+        "packages/native/components/settings/GeneralSettings.bloom#appearanceChoices",
+        "packages/native/components/settings/Preferences.bloom#setAppearance"
       ],
       "size": "S",
       "blocker": "none",
@@ -231,8 +231,8 @@
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#useAccountColorSave",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Settings/GeneralSettings.bloom#accentChoices",
-        "packages/native/Sources/Settings/Preferences.bloom#setAccent"
+        "packages/native/components/settings/GeneralSettings.bloom#accentChoices",
+        "packages/native/components/settings/Preferences.bloom#setAccent"
       ],
       "size": "M",
       "blocker": "session",
@@ -248,8 +248,8 @@
       "ref": "packages/app/src/features/settings/ui/general-section.tsx#useHapticsSettingRow",
       "status": "done",
       "native": [
-        "packages/native/Sources/Settings/GeneralSettings.bloom#GeneralSettingsSections",
-        "packages/native/Sources/Gemies/App.bloom#haptics"
+        "packages/native/components/settings/GeneralSettings.bloom#GeneralSettingsSections",
+        "packages/native/app/_layout.bloom#haptics"
       ],
       "size": "S",
       "blocker": "none",
@@ -265,8 +265,8 @@
       "ref": "packages/app/src/features/settings/ui/logout-section.tsx#LogoutButton",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Account/AccountSection.bloom#AccountSection",
-        "packages/native/Sources/Session/Session.bloom#signOut"
+        "packages/native/components/account/AccountSection.bloom#AccountSection",
+        "packages/native/lib/session/Session.bloom#signOut"
       ],
       "size": "S",
       "blocker": "none",
@@ -283,8 +283,8 @@
       "status": "partial",
       "covers": ["packages/app/src/features/settings/ui/usage-section.tsx"],
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#planHolding"
+        "packages/native/components/billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/state/billing-kit/BillingModel.bloom#planHolding"
       ],
       "size": "L",
       "blocker": "none",
@@ -306,8 +306,8 @@
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#plan",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#planLine",
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsagePlanCard"
+        "packages/native/components/billing/UsageScreen.bloom#planLine",
+        "packages/native/components/billing/UsageScreen.bloom#UsagePlanCard"
       ],
       "size": "S",
       "blocker": "none",
@@ -327,8 +327,8 @@
         "packages/app/src/features/billing/model/credits-limits.ts"
       ],
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#freeCreditsText"
+        "packages/native/components/billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/state/billing-kit/BillingModel.bloom#freeCreditsText"
       ],
       "size": "S",
       "blocker": "none",
@@ -351,8 +351,8 @@
       "wave": 3,
       "note": "Bolsa vigente (Oxy One o plan de producto) con quedan/incluidos y «Gestionar» que abre accounts.oxy.so/payments.",
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#activeBundle"
+        "packages/native/components/billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/state/billing-kit/BillingModel.bloom#activeBundle"
       ]
     },
     {
@@ -361,8 +361,8 @@
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#handleCancelSubscription",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#cancellable"
+        "packages/native/components/billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/state/billing-kit/BillingModel.bloom#cancellable"
       ],
       "size": "S",
       "blocker": "none",
@@ -438,8 +438,8 @@
       "wave": 3,
       "note": "Las 10 últimas con descripción, fecha, importe y créditos; un fallo no rompe la página.",
       "native": [
-        "packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#transactionDetail"
+        "packages/native/components/billing/UsageScreen.bloom#UsageScreen",
+        "packages/native/state/billing-kit/BillingModel.bloom#transactionDetail"
       ]
     },
     {
@@ -462,8 +462,8 @@
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#isLoading",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#BillingSkeleton",
-        "packages/native/Sources/Billing/BillingScreens.bloom#loadBilling"
+        "packages/native/components/billing/BillingScreens.bloom#BillingSkeleton",
+        "packages/native/components/billing/BillingScreens.bloom#loadBilling"
       ],
       "size": "S",
       "blocker": "none",
@@ -480,8 +480,8 @@
       "status": "done",
       "covers": ["packages/app/src/features/billing/ui/subscribe-shared.tsx"],
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#PlanCard",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#plansInOrder"
+        "packages/native/components/billing/BillingScreens.bloom#PlanCard",
+        "packages/native/state/billing-kit/BillingModel.bloom#plansInOrder"
       ],
       "size": "M",
       "blocker": "none",
@@ -497,8 +497,8 @@
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#BillingToggle",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#monthlyCost"
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans",
+        "packages/native/state/billing-kit/BillingModel.bloom#monthlyCost"
       ],
       "size": "S",
       "blocker": "none",
@@ -514,8 +514,8 @@
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#PlanGrid",
       "status": "done",
       "native": [
-        "packages/native/Sources/BillingKit/BillingModel.bloom#isCurrentPlan",
-        "packages/native/Sources/Billing/BillingScreens.bloom#PlanCard"
+        "packages/native/state/billing-kit/BillingModel.bloom#isCurrentPlan",
+        "packages/native/components/billing/BillingScreens.bloom#PlanCard"
       ],
       "size": "S",
       "blocker": "none",
@@ -548,8 +548,8 @@
         "packages/app/src/features/billing/runtime/product-checkout.ts"
       ],
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#creditsSoldHere"
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans",
+        "packages/native/state/billing-kit/BillingModel.bloom#creditsSoldHere"
       ],
       "size": "M",
       "blocker": "none",
@@ -565,8 +565,8 @@
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#executePlanChange",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#planAction"
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans",
+        "packages/native/state/billing-kit/BillingModel.bloom#planAction"
       ],
       "size": "M",
       "blocker": "none",
@@ -582,8 +582,8 @@
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#downgradeToFreeTitle",
       "status": "done",
       "native": [
-        "packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen",
-        "packages/native/Sources/BillingKit/BillingModel.bloom#subscribeStep"
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans",
+        "packages/native/state/billing-kit/BillingModel.bloom#subscribeStep"
       ],
       "size": "S",
       "blocker": "none",
@@ -605,7 +605,7 @@
       "impact": 2,
       "wave": 3,
       "note": "Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web.",
-      "native": ["packages/native/Sources/BillingKit/BillingModel.bloom#planHolding"]
+      "native": ["packages/native/state/billing-kit/BillingModel.bloom#planHolding"]
     },
     {
       "id": "settings.subscribe-payment-review",
@@ -632,14 +632,14 @@
       "impact": 1,
       "wave": 4,
       "note": "Un cambio de plan o cancelación solo avisa si la cuenta sigue siendo la que lo empezó.",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"]
+      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"]
     },
     {
       "id": "settings.subscribe-info-banners",
       "item": "Avisos de Equipo y de Seguridad y cumplimiento bajo los planes",
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#InfoBanners",
       "status": "done",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#InfoCard"],
+      "native": ["packages/native/components/billing/BillingScreens.bloom#InfoCard"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -653,7 +653,7 @@
       "item": "Pie con «¿Problemas? Ve al Centro de ayuda» (enlace)",
       "ref": "packages/app/src/features/billing/ui/subscribe-shared.tsx#SubscribeFooter",
       "status": "partial",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"],
+      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -667,7 +667,7 @@
       "item": "Planes sin cargar: aviso y reintento",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#loadError",
       "status": "done",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"],
+      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -683,8 +683,8 @@
       "status": "partial",
       "covers": ["packages/sdk/src/runtime/usage-limit-error.ts"],
       "native": [
-        "packages/native/Sources/Api/Turn.bloom#failureCode",
-        "packages/native/Sources/Chat/ChatText.bloom#failureWords"
+        "packages/native/lib/api/Turn.bloom#failureCode",
+        "packages/native/components/chat/ChatText.bloom#failureWords"
       ],
       "size": "M",
       "blocker": "none",
@@ -744,7 +744,7 @@
       "ref": "packages/app/src/features/settings/ui/usage-section.tsx#UsageSection",
       "status": "stub",
       "covers": ["packages/app/app/(app)/settings/limits.tsx"],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "M",
       "blocker": "bloom:settings-agent-limits-card",
       "noSession": false,
@@ -785,8 +785,8 @@
       "ref": "packages/app/src/features/settings/ui/connectors-section.tsx#ConnectorsSection",
       "status": "partial",
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectionRow"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow"
       ],
       "size": "M",
       "blocker": "none",
@@ -802,8 +802,8 @@
       "ref": "packages/app/src/features/settings/ui/connectors-section.tsx#onBrowse",
       "status": "done",
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
-        "packages/native/Sources/Gemies/App.bloom#AppStack"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
+        "packages/native/app/_layout.bloom#AppStack"
       ],
       "size": "S",
       "blocker": "none",
@@ -819,7 +819,7 @@
       "ref": "packages/app/src/features/settings/ui/accounts-section.tsx#AccountsSection",
       "status": "stub",
       "covers": ["packages/app/app/(app)/settings/accounts.tsx"],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "blocker": "none",
       "noSession": false,
@@ -839,7 +839,7 @@
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#StorageSection",
       "status": "stub",
       "covers": ["packages/app/app/(app)/settings/storage.tsx"],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "blocker": "none",
       "noSession": false,
@@ -872,7 +872,7 @@
       "item": "Almacenamiento sin sesión: aviso con descripción",
       "ref": "packages/app/src/features/settings/ui/storage-section.tsx#signedOut",
       "status": "done",
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -887,7 +887,7 @@
       "ref": "packages/app/src/features/settings/ui/security-section.tsx#SecuritySection",
       "status": "stub",
       "covers": ["packages/app/app/(app)/settings/security.tsx"],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
@@ -940,8 +940,8 @@
         "packages/app/app/(app)/settings/personalization.tsx"
       ],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#PersonalizationPage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#preferencesChanged"
+        "packages/native/components/assistant/AssistantScreens.bloom#PersonalizationPage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#preferencesChanged"
       ],
       "size": "S",
       "blocker": "none",
@@ -957,8 +957,8 @@
       "ref": "packages/app/src/features/settings/ui/personalization-section.tsx#LANGUAGES",
       "status": "done",
       "native": [
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#responseLanguages",
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#languageRows"
+        "packages/native/state/assistant-kit/AssistantModel.bloom#responseLanguages",
+        "packages/native/components/assistant/AssistantScreens.bloom#languageRows"
       ],
       "size": "S",
       "blocker": "none",
@@ -973,7 +973,7 @@
       "item": "Longitud de respuesta: automática, breve, media o larga",
       "ref": "packages/app/src/features/settings/ui/personalization-section.tsx#RESPONSE_LENGTHS",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#lengthRows"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#lengthRows"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -988,8 +988,8 @@
       "ref": "packages/app/src/features/settings/ui/personality-style-picker.tsx#usePersonalityStyleRow",
       "status": "partial",
       "native": [
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#PERSONALITY_STYLES",
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#styleRows"
+        "packages/native/state/assistant-kit/AssistantModel.bloom#PERSONALITY_STYLES",
+        "packages/native/components/assistant/AssistantScreens.bloom#styleRows"
       ],
       "size": "M",
       "blocker": "none",
@@ -1017,8 +1017,8 @@
       "ref": "packages/app/src/features/settings/ui/personalization-section.tsx#handleSave",
       "status": "done",
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#PersonalizationActions",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#preferencesChanged"
+        "packages/native/components/assistant/AssistantScreens.bloom#PersonalizationActions",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#preferencesChanged"
       ],
       "size": "S",
       "blocker": "none",
@@ -1043,8 +1043,8 @@
         "packages/app/app/(app)/settings/memory.tsx"
       ],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#MemoryPage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#recallEnabled"
+        "packages/native/components/assistant/AssistantScreens.bloom#MemoryPage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#recallEnabled"
       ],
       "size": "S",
       "blocker": "none",
@@ -1060,8 +1060,8 @@
       "ref": "packages/app/src/features/settings/ui/memory-section.tsx#handleToggleRecall",
       "status": "done",
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#MemoryPage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#settingRecall"
+        "packages/native/components/assistant/AssistantScreens.bloom#MemoryPage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#settingRecall"
       ],
       "size": "S",
       "blocker": "none",
@@ -1076,7 +1076,7 @@
       "item": "«Abrir Nilo» para leer, editar o borrar las memorias",
       "ref": "packages/app/src/features/settings/ui/memory-section.tsx#openNilo",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#MemoryPage"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#MemoryPage"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1101,8 +1101,8 @@
         "packages/app/src/features/notifications/runtime/use-email-alerts.ts"
       ],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#NotificationsPage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#aliaAlertsOn"
+        "packages/native/components/assistant/AssistantScreens.bloom#NotificationsPage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#aliaAlertsOn"
       ],
       "size": "S",
       "blocker": "none",
@@ -1118,8 +1118,8 @@
       "ref": "packages/app/src/features/settings/ui/proactive-section.tsx#setEnabled",
       "status": "done",
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#NotificationsPage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#settingAliaAlert"
+        "packages/native/components/assistant/AssistantScreens.bloom#NotificationsPage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#settingAliaAlert"
       ],
       "size": "S",
       "blocker": "none",
@@ -1134,7 +1134,7 @@
       "item": "Nota fija: máximo tres mensajes al día y ninguno si los dos últimos no se contestan",
       "ref": "packages/app/src/features/settings/ui/proactive-section.tsx#limitsLabel",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#NotificationsPage"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#NotificationsPage"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1148,7 +1148,7 @@
       "item": "Error al leer las alertas: fila «no se pudo cargar»",
       "ref": "packages/app/src/features/settings/ui/proactive-section.tsx#unavailable",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#AssistantFailed"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#AssistantFailed"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1177,8 +1177,8 @@
       "status": "partial",
       "covers": ["packages/app/app/(app)/settings/skills.tsx"],
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen",
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillImportScreen"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillImportScreen"
       ],
       "size": "M",
       "blocker": "none",
@@ -1194,7 +1194,7 @@
       "ref": "packages/app/src/features/settings/ui/writing-style-section.tsx#WritingStyleSection",
       "status": "stub",
       "covers": ["packages/app/app/(app)/settings/writing-style.tsx"],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "blocker": "none",
       "noSession": false,
@@ -1271,7 +1271,7 @@
         "packages/app/src/features/connections/runtime/use-external-sessions.ts",
         "packages/app/src/features/connections/ui/new-session-dialog.tsx"
       ],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "blocker": "none",
       "noSession": false,
@@ -1332,8 +1332,8 @@
         "packages/app/src/features/connections/ui/device-settings-dom-source.ts"
       ],
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#DevicesPage",
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#DevicePage"
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicesPage",
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicePage"
       ],
       "size": "M",
       "blocker": "native:device-actions",
@@ -1348,7 +1348,7 @@
       "item": "Lista de teléfonos conectados con nombre y sistema; vacío y error con reintento",
       "ref": "packages/app/src/features/settings/ui/devices-section.tsx#DevicesOverviewSurface",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#DevicesPage"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#DevicesPage"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1363,8 +1363,8 @@
       "ref": "packages/app/src/features/settings/ui/devices-section.tsx#DeviceDetailsSurface",
       "status": "done",
       "native": [
-        "packages/native/Sources/Assistant/AssistantScreens.bloom#DevicePage",
-        "packages/native/Sources/AssistantKit/AssistantModel.bloom#lastSeenText"
+        "packages/native/components/assistant/AssistantScreens.bloom#DevicePage",
+        "packages/native/state/assistant-kit/AssistantModel.bloom#lastSeenText"
       ],
       "size": "S",
       "blocker": "none",
@@ -1379,7 +1379,7 @@
       "item": "Desconectar un dispositivo con confirmación destructiva",
       "ref": "packages/app/src/features/settings/ui/devices-section.tsx#remove",
       "status": "done",
-      "native": ["packages/native/Sources/Assistant/AssistantScreens.bloom#DevicePage"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#DevicePage"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1437,7 +1437,7 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/app/(app)/settings/local-models.tsx"
       ],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "blocker": "bloom:settings-websocket",
       "noSession": false,
@@ -1487,11 +1487,11 @@
         "packages/app/src/features/notifications/model/notification-feed.ts",
         "packages/app/src/features/notifications/model/notification-center-items.ts",
         "packages/app/src/features/notifications/ui/notification-icons.ts",
-        "packages/app/bloom/Sources/Notifications/Notifications.bloom"
+        "packages/native/components/notifications/Notifications.bloom"
       ],
       "native": [
-        "packages/native/Sources/Activity/ActivityScreen.bloom#ActivityScreen",
-        "packages/native/Sources/ActivityKit/ActivityModel.bloom#feedEntries"
+        "packages/native/components/activity/ActivityScreen.bloom#ActivityScreen",
+        "packages/native/state/activity-kit/ActivityModel.bloom#feedEntries"
       ],
       "size": "M",
       "blocker": "none",
@@ -1506,7 +1506,7 @@
       "item": "Filtros Todo / Chats / Tareas con contador de no leídas",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#FILTER_LABELS",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#notificationTabs"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#notificationTabs"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1522,8 +1522,8 @@
       "status": "done",
       "covers": ["packages/app/src/shared/ui/search-destination.tsx"],
       "native": [
-        "packages/native/Sources/Activity/ActivityScreen.bloom#ActivityScreen",
-        "packages/native/Sources/ActivityKit/ActivityModel.bloom#folded"
+        "packages/native/components/activity/ActivityScreen.bloom#ActivityScreen",
+        "packages/native/state/activity-kit/ActivityModel.bloom#folded"
       ],
       "size": "S",
       "blocker": "none",
@@ -1539,8 +1539,8 @@
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#loadMore",
       "status": "done",
       "native": [
-        "packages/native/Sources/ActivityKit/ActivityModel.bloom#nextOffset",
-        "packages/native/Sources/Activity/ActivityScreen.bloom#loadActivity"
+        "packages/native/state/activity-kit/ActivityModel.bloom#nextOffset",
+        "packages/native/components/activity/ActivityScreen.bloom#loadActivity"
       ],
       "size": "S",
       "blocker": "none",
@@ -1555,7 +1555,7 @@
       "item": "Tirar para refrescar",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#onRefresh",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#ActivityScreen"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#ActivityScreen"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1570,8 +1570,8 @@
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#open",
       "status": "done",
       "native": [
-        "packages/native/Sources/ActivityKit/ActivityModel.bloom#notificationTarget",
-        "packages/native/Sources/Gemies/App.bloom#openTarget"
+        "packages/native/state/activity-kit/ActivityModel.bloom#notificationTarget",
+        "packages/native/lib/navigation/Navigation.bloom#openNotificationTarget"
       ],
       "size": "S",
       "blocker": "none",
@@ -1586,7 +1586,7 @@
       "item": "Marcar todas como leídas",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#markAllRead",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#ActivityActions"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#ActivityActions"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1600,7 +1600,7 @@
       "item": "Descartar una notificación",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#onDismiss",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#ActivityScreen"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#ActivityScreen"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1614,7 +1614,7 @@
       "item": "Engranaje que lleva a las notificaciones de Ajustes",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#RiSettings3Line",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#ActivityActions"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#ActivityActions"],
       "size": "S",
       "blocker": "none",
       "noSession": false,
@@ -1628,7 +1628,7 @@
       "item": "Estados de Activity: esqueleto, sin sesión, error con reintento y vacío",
       "ref": "packages/app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx#NotificationSkeleton",
       "status": "done",
-      "native": ["packages/native/Sources/Activity/ActivityScreen.bloom#ActivityBody"],
+      "native": ["packages/native/components/activity/ActivityScreen.bloom#ActivityBody"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -1642,7 +1642,7 @@
       "item": "Campana en la barra de cada página con contador y centro de notificaciones desplegable",
       "ref": "packages/app/src/features/notifications/ui/notifications-bell.tsx#NotificationsBell",
       "status": "partial",
-      "native": ["packages/native/Sources/Gemies/App.bloom#TabBadge"],
+      "native": ["packages/native/app/_layout.bloom#TabBadge"],
       "size": "M",
       "blocker": "none",
       "noSession": false,

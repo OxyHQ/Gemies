@@ -1,0 +1,27 @@
+import Account
+import Navigation
+import Session
+import Settings
+import SettingsDialog
+import SettingsPages
+
+/// The settings on Android (`/settings`, `/settings/<page>`): BloomUI's `SettingsDialog` as the stack's screens. On the web
+/// `gemiesSettings` opens them as a dialog over the page instead (`app/_layout.bloom`).
+struct SettingsScreen: View {
+  let page: String?
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    SettingsDialogScreen(
+      state: gemiesSettings,
+      page: page,
+      title: settingsTitle(prefs.locale),
+      groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
+      content: { id in SettingsPageContent(id: id) },
+      pageTitle: { id in settingsExtraTitle(id) },
+      header: { AccountSection() },
+      pageActions: { id in SettingsPageActions(id: id) },
+      labels: settingsDialogLabels(prefs.locale),
+    )
+  }
+}

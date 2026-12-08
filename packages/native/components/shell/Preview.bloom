@@ -1,10 +1,9 @@
 // TEMPORARY: the "Preview signed in" switch of Settings → General (PreviewSession): the example person and example data, to
-// see the app with a session while sign-in does not work yet. It is not drawn in a store build (PREVIEW_AVAILABLE is false
-// there), and deleting it is deleting this file, its use in `GeneralPage` and the PreviewSession module.
+// see the app with a session while sign-in does not work yet. It is drawn only while PREVIEW_AVAILABLE
+// is true, and deleting it is deleting this file, its uses in `GeneralPage` and `app/_layout.bloom` and the PreviewSession module.
 
 import PreviewSession
 import Settings
-import Shell
 import ShellKit
 
 struct PreviewText {
@@ -23,7 +22,7 @@ func previewText(_ locale: String) -> PreviewText {
   )
 }
 
-struct PreviewSection: View {
+public struct PreviewSection: View {
   private let prefs = Preferences.shared
   private let preview = PreviewState.shared
 
@@ -48,7 +47,7 @@ struct PreviewSection: View {
 let PREVIEW_BAND_TOP = 12.0
 
 /// The label that says, over the whole app, that what is shown is the preview's example data (and not the person's).
-struct PreviewBand: View {
+public struct PreviewBand: View {
   private let prefs = Preferences.shared
   private let preview = PreviewState.shared
   private let menu = MenuState.shared

@@ -1,0 +1,13 @@
+import Routes
+
+/// Any address the app has no screen for: a short line and the way back to Alia.
+struct NotFoundScreen: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "notFound.title")).font(.title1).weight(.semibold)
+      NavigationLink(Route.alia) { Text(String(localized: "notFound.home")) }
+    }
+    .padding(.lg)
+    .frame(width: .full)
+  }
+}

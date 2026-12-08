@@ -1,0 +1,101 @@
+// The app's root view (a top `_layout` without `content`, as Expo's root layout): the reveal drawer around the stack of
+// app/'s screens, the preview's label and the settings dialog, and what the whole app does once (the Oxy session, the
+// person's gemies and chats, the theme). The three tabs are Alia, Gemies and Activity; every other screen is a file of app/.
+
+import Account
+import AccountLifecycle
+import ActivityKit
+import Catalog
+import Chat
+import ChatKit
+import Drawer
+import Navigation
+import PreviewSession
+import Routes
+import Session
+import Settings
+import SettingsDialog
+import SettingsPages
+import Shell
+import ShellKit
+
+struct RootLayout: View {
+  private let prefs = Preferences.shared
+  private let menu = MenuState.shared
+
+  var body: some View {
+    ZStack {
+      AiChatShell(
+        AppStack(),
+        { sidebar: DrawerPanel(), sidebarCollapsed: menu.collapsed, collapsedSidebarWidth: 0, labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
+      )
+      .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
+      // TEMPORARY: says that the preview's example data is shown (components/shell/Preview.bloom).
+      PreviewBand()
+      // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
+      SettingsDialog(
+        state: gemiesSettings,
+        title: settingsTitle(prefs.locale),
+        groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
+        page: { id in SettingsPageContent(id: id) },
+        pageTitle: { id in settingsExtraTitle(id) },
+        header: { AccountSection() },
+        pageActions: { id in SettingsPageActions(id: id) },
+        labels: settingsDialogLabels(prefs.locale),
+      )
+    }
+    // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in.
+    .task { await Session.shared.start() }
+    // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
+    .task(id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)") {
+      await loadMyGemies()
+    }
+    // The person's chats, for the drawer's history: read when the account or the preview changes, when the drawer opens and when a reply
+    // starts or ends (a new chat joins the list, an answered one moves up).
+    .task(
+      id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)-\(menu.open)-\(ChatActivity.shared.streaming.count)",
+    ) { await loadChatHistory() }
+    // A search finds an older chat too: while one is typed the pages that are not held are read, one after the other.
+    .task(id: "\(menu.query)-\(ChatHistoryStore.shared.conversations.count)") {
+      if !menu.query.trimmed().isEmpty { await loadMoreChatHistory() }
+    }
+    // The previous account's in-memory state ends when the account changes (never on a first sign-in).
+    .onChange(of: Session.shared.accountId) {
+      before, now in
+      if accountChangeResets(before, now) { resetAccountSession() }
+    }
+    // The account's own colour is the one every Oxy app wears, until the person picks another: it is applied when the
+    // account's profile names one (`useAccountColor`).
+    .onChange(of: Session.shared.profile?.color) {
+      _, color in
+      if let name = color { prefs.setAccent(name) }
+    }
+    // The person's accent and appearance are the theme of the whole app; the root view of `App`
+    // is also what sets the system bars' icons for the scheme (`none` follows the device).
+    .colorPreset(prefs.colorPreset)
+    .colorScope(prefs.colorScope)
+    // Whether presses vibrate is the person's setting, declared for the whole app.
+    .haptics(prefs.haptics)
+  }
+}
+
+/// The tabs and the screens pushed over them: what the reveal drawer's card holds.
+private struct AppStack: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    NavigationStack(
+      root: Route.alia,
+      tabs: [
+        Tab(route: Route.alia, title: String(localized: "tabs.alia"), icon: "sparkling"),
+        Tab(route: Route.gemies, title: String(localized: "tabs.gemies"), icon: "robot2"),
+        // A dot on Activity while something in it is unread (ChatGPT's dot on the tab where a reply arrived).
+        Tab(route: Route.notifications, title: String(localized: "tabs.activity"), icon: "notification3").badge(
+          ActivityStore.shared.unread > 0 ? TabBadge.dot : none,
+        ),
+      ],
+    ) { route in RouteScreen(route: route) }
+    // Codex's bar: no capsule and no labels, a plate on the tab in front, its name floating while a finger is on it (RN: `AppNavigation.bloom`).
+    .tabBarStyle(.bare)
+  }
+}

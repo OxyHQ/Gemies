@@ -1,0 +1,8 @@
+import Billing
+import Navigation
+import SettingsDialog
+
+/// The plans (`/subscribe`).
+struct SubscribeScreen: View {
+  var body: some View { SubscribePlans(onEditBilling: { gemiesSettings.open("usage") }) }
+}

@@ -17,10 +17,10 @@
         "packages/app/app/(app)/(own-toolbar)/agents.tsx"
       ],
       "native": [
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogSkeletonRows",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadCatalogue"
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueScreen",
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueBody",
+        "packages/native/components/catalog/CatalogScreens.bloom#CatalogSkeletonRows",
+        "packages/native/components/catalog/CatalogScreens.bloom#loadCatalogue"
       ],
       "note": "Abierto en beta.gemies.ai: lista real, chips y búsqueda. En localhost falla por CORS contra api.gemies.ai (no es un fallo de la app)."
     },
@@ -33,7 +33,7 @@
       "noSession": true,
       "verified": "code",
       "impact": 3,
-      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogRow"],
+      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogRow"],
       "size": "S",
       "wave": 2,
       "note": "Avatar, nombre con «by autor», tagline y botón Chat (ListItem de Bloom). Falta pintar los personajes por partes (ag-avatar-parts)."
@@ -50,7 +50,7 @@
       "size": "S",
       "wave": 2,
       "note": "Chat en la fila abre /@handle (gemieChatRoute) sin pasar por la ficha; la fila abre la ficha.",
-      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogRow"]
+      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogRow"]
     },
     {
       "id": "agents.catalogue-categories",
@@ -62,8 +62,8 @@
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody",
-        "packages/native/Sources/Catalog/CatalogText.bloom#categoryLabel"
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueBody",
+        "packages/native/components/catalog/CatalogText.bloom#categoryLabel"
       ],
       "size": "S",
       "wave": 3,
@@ -79,8 +79,8 @@
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#filterAgents"
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueScreen",
+        "packages/native/state/catalog-kit/CatalogModel.bloom#filterAgents"
       ],
       "size": "S",
       "wave": 3,
@@ -99,8 +99,8 @@
       "wave": 2,
       "note": "Destacados (hasta 6) y una muestra de hasta 4 por clase, la mayor primero, con «Ver todo»; con búsqueda o clase, un solo bloque (probado en CatalogTests).",
       "native": [
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#catalogueSections",
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBlock"
+        "packages/native/state/catalog-kit/CatalogModel.bloom#catalogueSections",
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueBlock"
       ]
     },
     {
@@ -115,7 +115,7 @@
       "size": "S",
       "wave": 4,
       "note": "Grid de Bloom (columns 2, minCellWidth 320): dos columnas donde caben. No visto en pantalla.",
-      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBlock"]
+      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogueBlock"]
     },
     {
       "id": "agents.catalogue-refresh",
@@ -130,8 +130,8 @@
       "wave": 4,
       "note": ".refreshable del lenguaje (con prueba dorada en Kotlin en Bloom); no ejecutado en dispositivo.",
       "native": [
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#reloadCatalogue"
+        "packages/native/components/catalog/CatalogueScreen.bloom#CatalogueScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#reloadCatalogue"
       ]
     },
     {
@@ -143,7 +143,7 @@
       "noSession": true,
       "verified": "code",
       "impact": 2,
-      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueBody"],
+      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogueBody"],
       "size": "S",
       "wave": 3,
       "note": "«No se encontraron Gemies» con «Crear Gemie», o «prueba otra búsqueda» al filtrar."
@@ -159,8 +159,8 @@
       "impact": 4,
       "covers": ["packages/app/src/features/agents/ui/GemieCatalogueAction.bloom"],
       "native": [
-        "packages/native/Sources/Catalog/CatalogueScreen.bloom#startNewGemie",
-        "packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"
+        "packages/native/components/catalog/CatalogueScreen.bloom#startNewGemie",
+        "packages/native/components/drawer/DrawerCreate.bloom#DrawerCreateMenu"
       ],
       "size": "S",
       "wave": 1,
@@ -175,7 +175,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerActions"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerActions"],
       "size": "S",
       "wave": 2,
       "note": "En el nativo el catálogo se abre con el botón de tienda del cajón; la barra de la pestaña del gemie no tiene la acción GemieCatalogueAction."
@@ -190,8 +190,8 @@
       "verified": "code",
       "impact": 4,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesContent"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemiesOverview",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemiesContent"
       ],
       "size": "S",
       "wave": 2,
@@ -207,8 +207,8 @@
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemiesTabSkeleton",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemiesTabSkeleton",
+        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies"
       ],
       "size": "S",
       "wave": 3,
@@ -224,8 +224,8 @@
       "verified": "code",
       "impact": 3,
       "native": [
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#defaultGemie",
-        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#savedDefaultGemie"
+        "packages/native/state/catalog-kit/CatalogModel.bloom#defaultGemie",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#savedDefaultGemie"
       ],
       "note": "Misma regla (createdAt, luego id); probada en Tests/CatalogTests. Leído el código; con cuenta real no se ha ejecutado."
     },
@@ -240,8 +240,8 @@
       "impact": 2,
       "covers": ["packages/app/src/features/agents/runtime/default-gemie-preference.ts"],
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#saveDefaultGemie"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#saveDefaultGemie"
       ],
       "size": "M",
       "wave": 3,
@@ -257,8 +257,8 @@
       "verified": "preview",
       "impact": 5,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#loadMyGemies",
-        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#ownGemiesSource"
+        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#ownGemiesSource"
       ],
       "note": "Con la vista previa aparecen en el cajón; con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states)."
     },
@@ -289,7 +289,7 @@
         "packages/app/src/features/agents/model/identity.ts",
         "packages/app/src/shell/agent-row-avatar.tsx"
       ],
-      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
       "note": "En la vista previa se ven los presets en lista, cajón y ficha. Con datos reales solo los gemies con character.preset (p. ej. Eusebio); ver el ítem siguiente."
     },
     {
@@ -301,7 +301,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 4,
-      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
       "size": "M",
       "wave": 1,
       "note": "Abierto en beta: Craft, Muse, Sindi… salen como inicial en un círculo; solo se pinta el preset. AgentAvatar de Kotlin no dibuja partes."
@@ -315,7 +315,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 1,
-      "native": ["packages/native/Sources/Shell/GemieMark.bloom#GemieMark"],
+      "native": ["packages/native/components/shell/GemieMark.bloom#GemieMark"],
       "size": "S",
       "wave": 4,
       "note": "GemieMark acepta working/reaction/interactive pero las filas del cajón y de la lista no los usan; el avatar se queda quieto."
@@ -334,7 +334,7 @@
         "packages/sdk/src/lib/alia-gemie.ts",
         "packages/sdk/src/lib/alia-character.ts"
       ],
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerAvatar"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerAvatar"],
       "size": "S",
       "wave": 4,
       "note": "El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada."
@@ -349,8 +349,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Shell/GemieMark.bloom#GemieGroupRow",
-        "packages/native/Sources/Shell/GemieMark.bloom#GemieGroupHeader"
+        "packages/native/components/shell/GemieMark.bloom#GemieGroupRow",
+        "packages/native/components/shell/GemieMark.bloom#GemieGroupHeader"
       ],
       "note": "AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa."
     },
@@ -392,8 +392,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#agentName",
-        "packages/native/Sources/Gemies/GemieLink.bloom#gemieChatRoute"
+        "packages/native/state/catalog-kit/CatalogModel.bloom#agentName",
+        "packages/native/lib/navigation/GemieLink.bloom#gemieChatRoute"
       ],
       "note": "agentName usa nombre, si no handle; original acaba en «Agent». La ficha sin handle cae a /agents/<id>."
     },
@@ -411,9 +411,9 @@
         "packages/app/app/(app)/(own-toolbar)/[username]/index.tsx"
       ],
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChatScreen",
-        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle",
-        "packages/native/Sources/Api/Client.bloom#openThread"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
+        "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle",
+        "packages/native/lib/api/Client.bloom#openThread"
       ],
       "size": "M",
       "wave": 2,
@@ -428,7 +428,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 5,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChat"],
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#GemieChat"],
       "note": "GemieChat.send llama a startTurn(agent:) y reintenta con retryTurn; sin sesión avisa «inicia sesión». Con cuenta real no se ha ejecutado."
     },
     {
@@ -441,8 +441,8 @@
       "verified": "preview",
       "impact": 4,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChat"
+        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieChat"
       ],
       "note": "Visto en /@pepe con la vista previa: capa de retrato, nombre y «escribiendo». Compartida con la ficha."
     },
@@ -455,7 +455,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 3,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#GemieMissingScreen"],
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#GemieMissingScreen"],
       "note": "Visto en beta con /@craft y /agents/zzz: 404 y desconocido dicen lo mismo, con barra y botón atrás propios."
     },
     {
@@ -468,8 +468,8 @@
       "verified": "code",
       "impact": 1,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieMissingScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#CatalogSkeletonRows"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieMissingScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#CatalogSkeletonRows"
       ],
       "size": "S",
       "wave": 3,
@@ -485,8 +485,8 @@
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Gemies/App.bloom#Route",
-        "packages/native/Sources/Gemies/GemieLink.bloom#gemieChatRoute"
+        "packages/native/app/_layout.bloom#Route",
+        "packages/native/lib/navigation/GemieLink.bloom#gemieChatRoute"
       ],
       "size": "S",
       "wave": 3,
@@ -515,8 +515,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/GemieByHandle.bloom#GemieByHandle",
-        "packages/native/Sources/CatalogKit/DefaultGemie.bloom#agentIdForHandle"
+        "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle",
+        "packages/native/state/catalog-kit/DefaultGemie.bloom#agentIdForHandle"
       ],
       "size": "S",
       "wave": 3,
@@ -550,8 +550,8 @@
         "packages/app/app/(app)/[username]/details.tsx"
       ],
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
       ],
       "size": "L",
       "wave": 2,
@@ -572,7 +572,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 3,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"],
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen"],
       "note": "Cold start en /@handle/details lee las listas y solo entonces dice «no está aquí»; 404 distinto de fallo de red (reintentar)."
     },
     {
@@ -585,8 +585,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailInfoRow"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#DetailInfoRow"
       ],
       "size": "S",
       "wave": 3,
@@ -601,7 +601,7 @@
       "noSession": true,
       "verified": "preview",
       "impact": 2,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"],
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"],
       "size": "S",
       "wave": 3,
       "note": "Contrataciones y usos como filas de la ficha. La valoración con estrellas necesita Rating, que Kotlin no dibuja (ag-rating)."
@@ -616,8 +616,8 @@
       "verified": "web",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#agentSummary"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/state/catalog-kit/CatalogModel.bloom#agentSummary"
       ],
       "note": "Fila «About» en la tarjeta de información; no repite el tagline si la descripción ya lo dice."
     },
@@ -634,8 +634,8 @@
       "wave": 3,
       "note": "Las siete familias concedidas como chips con su nombre traducido; los permisos mcp:<id> no se muestran (probado).",
       "native": [
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#grantedFamilies",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailChips"
+        "packages/native/state/catalog-kit/CatalogModel.bloom#grantedFamilies",
+        "packages/native/components/catalog/CatalogScreens.bloom#DetailChips"
       ]
     },
     {
@@ -651,7 +651,7 @@
       "size": "S",
       "wave": 4,
       "note": "Tags como chips que envuelven (HStack.wrap).",
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#DetailChips"]
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#DetailChips"]
     },
     {
       "id": "agents.detail-activity-grid",
@@ -681,8 +681,8 @@
       "impact": 3,
       "covers": ["packages/app/src/features/agents/runtime/use-agent-threads.ts"],
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen"
       ],
       "note": "GET /agents/:id/threads; pulsar abre la conversación (/c/<id>). Muestra todos, el original corta a 8."
     },
@@ -727,8 +727,8 @@
       "wave": 3,
       "note": "Interruptor del dueño: PATCH /agents/:id/status y se vuelve a leer el gemie para que todas las listas coincidan. El «Pausar/Reanudar» por fila del cajón sigue siendo del cajón.",
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/Sources/CatalogKit/CatalogModel.bloom#isAccepting"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/state/catalog-kit/CatalogModel.bloom#isAccepting"
       ]
     },
     {
@@ -741,8 +741,8 @@
       "verified": "preview",
       "impact": 4,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailAction",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+        "packages/native/components/catalog/CatalogScreens.bloom#DetailAction",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
       ],
       "note": "Botón redondo «Chat» → gemieChatRoute. Se ofrece siempre; el original lo oculta si el gemie es privado y no es del dueño (acaba en «no está aquí»)."
     },
@@ -756,8 +756,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#DetailAction",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+        "packages/native/components/catalog/CatalogScreens.bloom#DetailAction",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
       ],
       "size": "L",
       "wave": 3,
@@ -786,7 +786,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen"],
+      "native": ["packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen"],
       "size": "L",
       "wave": 2,
       "slices": ["Ver agents.editor-*: el botón ya existe"],
@@ -815,8 +815,8 @@
       "verified": "preview",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail",
-        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
+        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
       ],
       "note": "La ficha tiene «Fijar/Desfijar» (botón y fila); el original lo hace desde el menú de la fila del cajón. Comparten el almacén y el límite de 6."
     },
@@ -830,8 +830,8 @@
       "verified": "preview",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetailScreen",
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#AgentDetail"
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetailScreen",
+        "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail"
       ],
       "note": "Extra del nativo (ConversationMenu en la ficha): vaciar y borrar piden confirmación y refrescan el hilo y las demás pantallas."
     },
@@ -1177,8 +1177,8 @@
       "verified": "preview",
       "impact": 5,
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerAvatar"
+        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
+        "packages/native/components/drawer/Drawer.bloom#DrawerAvatar"
       ],
       "note": "En escritorio (1280) y móvil con la vista previa; con cuenta real, código leído. Solo con sesión (el original igual)."
     },
@@ -1192,7 +1192,7 @@
       "verified": "preview",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar.tsx"],
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
       "size": "M",
       "wave": 2,
       "note": "La fila muestra el tagline fijo. Faltan lastMessage/unreadCount (en GET /agents/me) y la actividad en vivo (sin cliente de tiempo real; Bloom ya tiene WebSocket)."
@@ -1206,7 +1206,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerRowActions"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerRowActions"],
       "size": "M",
       "wave": 2,
       "note": "Solo «Fijar/Desfijar» y «Seleccionar». Falta el resto; compartir, borrar y pausar tienen su ítem propio."
@@ -1225,8 +1225,8 @@
         "packages/app/src/features/agents/model/GemiePins.bloom"
       ],
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPinnedGrid",
-        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/drawer/Drawer.bloom#DrawerPinnedGrid",
+        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
       ],
       "size": "S",
       "wave": 3,
@@ -1243,8 +1243,8 @@
       "impact": 1,
       "covers": ["packages/app/src/shell/sidebar-session.ts"],
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerSelectionBar",
-        "packages/native/Sources/Catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/drawer/Drawer.bloom#DrawerSelectionBar",
+        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
       ],
       "size": "S",
       "wave": 4,
@@ -1259,7 +1259,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
       "note": "menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado."
     },
     {
@@ -1273,8 +1273,8 @@
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar-conversations.ts"],
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerGroupMark",
-        "packages/native/Sources/Gemies/Drawer.bloom#previewGroupFirstThree"
+        "packages/native/components/drawer/Drawer.bloom#DrawerGroupMark",
+        "packages/native/components/drawer/Drawer.bloom#previewGroupFirstThree"
       ],
       "size": "M",
       "wave": 2,
@@ -1294,10 +1294,10 @@
         "packages/app/src/shell/sidebar-conversations.ts"
       ],
       "native": [
-        "packages/native/Sources/ChatKit/ChatHistory.bloom#historyConversations",
-        "packages/native/Sources/ChatKit/ChatHistoryStore.bloom#ChatHistoryStore",
-        "packages/native/Sources/Chat/ChatHistoryLoader.bloom#loadChatHistory",
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel",
+        "packages/native/state/chat-kit/ChatHistory.bloom#historyConversations",
+        "packages/native/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
+        "packages/native/components/chat/ChatHistoryLoader.bloom#loadChatHistory",
+        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
         "packages/sdk/bloom/components/gemie-sidebar/SidebarViews.bloom#SidebarChatRow"
       ],
       "size": "M",
@@ -1400,7 +1400,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/Sources/Gemies/DrawerCreate.bloom#DrawerCreateMenu"],
+      "native": ["packages/native/components/drawer/DrawerCreate.bloom#DrawerCreateMenu"],
       "size": "S",
       "wave": 2,
       "note": "Nuevo chat funciona; Gemie, Grupo y Equipo abren gemies.ai (stub). En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
@@ -1415,8 +1415,8 @@
       "verified": "preview",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerLinks",
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"
+        "packages/native/components/drawer/Drawer.bloom#DrawerLinks",
+        "packages/native/components/drawer/Drawer.bloom#DrawerPanel"
       ],
       "note": "Cuatro botones en el pie y una fila Conectores; «Obtén la app» solo en la web (como el original)."
     },
@@ -1443,8 +1443,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Shell/DrawerChrome.bloom#DrawerFooter",
-        "packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"
+        "packages/native/components/shell/DrawerChrome.bloom#DrawerFooter",
+        "packages/native/components/drawer/Drawer.bloom#DrawerPanel"
       ],
       "note": "Nuevo (lima), búsqueda y cuenta/entrar; visto en escritorio con la vista previa."
     },
@@ -1457,7 +1457,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 2,
-      "native": ["packages/native/Sources/Gemies/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
       "size": "S",
       "wave": 3,
       "note": "Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas."
@@ -1475,7 +1475,7 @@
         "packages/app/src/shell/primary-pages.tsx",
         "packages/app/src/shell/primary-pages.native.tsx"
       ],
-      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "native": ["packages/native/app/_layout.bloom#AppStack"],
       "note": "Tres pestañas con punto de no leído en Actividad; las del original se llaman index, gemies y notifications."
     },
     {
@@ -1518,8 +1518,8 @@
         "packages/sdk/src/lib/participants.ts"
       ],
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual",
-        "packages/native/Sources/Chat/ChatScreen.bloom#groupTitle"
+        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual",
+        "packages/native/components/chat/ChatScreen.bloom#groupTitle"
       ],
       "note": "Con la vista previa (preview-group). En real lee memberAgentIds entre los gemies conocidos (catálogo y propios); el original solo cuenta los propios."
     },
@@ -1532,7 +1532,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 2,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatBody"],
       "note": "Usa el módulo GroupWelcome del SDK de Bloom dentro de ChatScreen cuando el grupo no tiene mensajes."
     },
     {
@@ -1583,7 +1583,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 1,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatScreen"],
       "size": "S",
       "wave": 4,
       "note": "La conversación entre gemies (kind gemies) se lee sin escribir (exchangeScreen); no hay minimizar llamada sobre el fondo."
@@ -1718,8 +1718,8 @@
       "impact": 2,
       "covers": ["packages/app/src/features/memory/runtime/user-data-store.ts"],
       "native": [
-        "packages/native/Sources/AssistantKit/AssistantStore.bloom",
-        "packages/native/Sources/Api/Client.bloom#memory"
+        "packages/native/state/assistant-kit/AssistantStore.bloom",
+        "packages/native/lib/api/Client.bloom#memory"
       ],
       "note": "La página de memoria de Ajustes (MemoryPage) es del inventario de ajustes; aquí solo el almacén que la alimenta."
     }

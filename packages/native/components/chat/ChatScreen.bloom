@@ -259,7 +259,7 @@ func exchangeText(_ locale: String) -> ExchangeWords {
 }
 
 /// A conversation somebody shared, read from its link: public, read-only, no composer.
-public struct SharedScreen: View {
+public struct SharedConversation: View {
   let token: String
   @State private var state: ChatState = .loading
   @State private var messages: [ChatMessage] = []

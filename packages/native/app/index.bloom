@@ -1,0 +1,6 @@
+import Alia
+
+/// Alia's tab, the app's first screen (`/`).
+struct AliaScreen: View {
+  var body: some View { AliaHome() }
+}

@@ -14,7 +14,7 @@
       "note": "Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API.",
       "size": "M",
       "blocker": "backend",
-      "native": ["packages/native/Sources/Gemies/App.bloom#AliaScreen()"],
+      "native": ["packages/native/app/index.bloom#AliaHome()"],
       "wave": 2
     },
     {
@@ -29,7 +29,7 @@
       "note": "Sin sesión o sin gemies propios la pestaña dibuja el catálogo, como el código del original (el rastreo vio el esqueleto del chat mientras la sesión se resuelve).",
       "size": "S",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#GemiesScreen("],
+      "native": ["packages/native/app/gemies.bloom#GemiesOverview("],
       "wave": 2
     },
     {
@@ -44,7 +44,7 @@
       "note": "Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#ActivityScreen("],
+      "native": ["packages/native/app/notifications.bloom#ActivityScreen("],
       "wave": 2
     },
     {
@@ -59,7 +59,7 @@
       "note": "Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#GemieByHandle("],
+      "native": ["packages/native/app/@[handle]/index.bloom#GemieByHandle("],
       "wave": 1
     },
     {
@@ -94,7 +94,7 @@
       "impact": 3,
       "note": "En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id.",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom#AgentDetailScreen("],
+      "native": ["packages/native/app/agents/[[id]].bloom#AgentDetailScreen("],
       "size": "S",
       "wave": 2
     },
@@ -124,7 +124,7 @@
       "impact": 4,
       "note": "Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts.",
       "blocker": "none",
-      "native": ["packages/native/Sources/Catalog/CatalogueScreen.bloom#CatalogueScreen"],
+      "native": ["packages/native/components/catalog/CatalogueScreen.bloom#CatalogueScreen"],
       "size": "M",
       "wave": 2
     },
@@ -140,7 +140,7 @@
       "note": "Sin sesión: «Inicia sesión para leer tus conversaciones». Con sesión lee GET /conversations/:id; sin probar con cuenta real.",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#ChatScreen("],
+      "native": ["packages/native/app/c/[id].bloom#ChatScreen("],
       "wave": 1,
       "slices": [
         "Leer y paginar el historial real",
@@ -161,7 +161,7 @@
       "note": "Beta: chat, llamar, fijar, información, handle. Faltan hilos, reseñas y cuadrícula de actividad.",
       "size": "M",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom#GemieByHandle("],
+      "native": ["packages/native/app/@[handle]/index.bloom#GemieByHandle("],
       "wave": 2
     },
     {
@@ -238,7 +238,7 @@
       "note": "Sin sesión el original muestra la tienda; el nativo pide iniciar sesión.",
       "size": "S",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#ConnectorsScreen("],
+      "native": ["packages/native/app/connectors.bloom#ConnectorsCatalogue("],
       "wave": 2
     },
     {
@@ -307,7 +307,7 @@
       "note": "Aviso «aún no está en la app nativa» con «Abrir en gemies.ai».",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 2
     },
     {
@@ -322,7 +322,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#ConnectedPage("],
+      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#ConnectedPage("],
       "wave": 2
     },
     {
@@ -337,7 +337,7 @@
       "note": "Página nativa. El original en gemies.ai responde «no existe» a esta URL sin sesión.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#DevicesPage("],
+      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#DevicesPage("],
       "wave": 3
     },
     {
@@ -352,7 +352,7 @@
       "note": "Aviso «aún no nativa».",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 4
     },
     {
@@ -366,7 +366,7 @@
       "impact": 4,
       "note": "Hecha y persistente; en el original sale en un modal sobre /.",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom#GeneralSettingsScreen()"]
+      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#GeneralPage()"]
     },
     {
       "id": "route:/settings",
@@ -379,7 +379,7 @@
       "impact": 3,
       "note": "Índice nativo con los mismos grupos; sin sesión solo General.",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsIndexScreen("]
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("]
     },
     {
       "id": "route:/settings/limits",
@@ -393,7 +393,7 @@
       "note": "Aviso «aún no nativa».",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 2
     },
     {
@@ -408,7 +408,7 @@
       "note": "Aviso «aún no nativa».",
       "size": "L",
       "blocker": "bloom:rt-local-inference",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 4,
       "slices": ["Lista y estado", "Descarga y borrado", "Inferencia local"]
     },
@@ -424,7 +424,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#MemoryPage()"],
+      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#MemoryPage()"],
       "wave": 2
     },
     {
@@ -439,7 +439,9 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#PersonalizationPage()"],
+      "native": [
+        "packages/native/components/settings-pages/SettingsPages.bloom#PersonalizationPage()"
+      ],
       "wave": 2
     },
     {
@@ -454,7 +456,9 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#NotificationsPage()"],
+      "native": [
+        "packages/native/components/settings-pages/SettingsPages.bloom#NotificationsPage()"
+      ],
       "wave": 3
     },
     {
@@ -469,7 +473,7 @@
       "note": "Aviso «aún no nativa».",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 2
     },
     {
@@ -484,7 +488,7 @@
       "note": "Beta lista el catálogo; faltan crear y editar.",
       "size": "S",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SkillsScreen("],
+      "native": ["packages/native/app/skills/[[id]].bloom#SkillsCatalogue("],
       "wave": 2
     },
     {
@@ -499,7 +503,7 @@
       "note": "Aviso «aún no nativa».",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 3
     },
     {
@@ -514,7 +518,7 @@
       "note": "Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere).",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/Sources/Billing/UsageScreen.bloom#UsageScreen"],
+      "native": ["packages/native/components/billing/UsageScreen.bloom#UsageScreen"],
       "wave": 2,
       "slices": [
         "Créditos y saldo",
@@ -535,7 +539,7 @@
       "note": "Aviso «aún no nativa» (462 líneas en el original).",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SettingsPageScreen("],
+      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
       "wave": 3,
       "slices": ["Lista de muestras y estado", "Subir y analizar muestras", "Borrar y reanalizar"]
     },
@@ -551,7 +555,7 @@
       "note": "Beta la dibuja; instalar/editar/borrar necesitan sesión y no están probados.",
       "size": "S",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SkillDetailScreen("],
+      "native": ["packages/native/app/skills/[[id]].bloom#SkillDetailScreen("],
       "wave": 2
     },
     {
@@ -596,7 +600,7 @@
       "note": "Formulario nativo; la importación real no se ha probado.",
       "size": "S",
       "blocker": "session",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SkillImportScreen()"],
+      "native": ["packages/native/app/skills/[[id]].bloom#SkillImportScreen()"],
       "wave": 3
     },
     {
@@ -622,7 +626,7 @@
       "impact": 4,
       "note": "Distingue «ya no existe» de fallo de red; sin un enlace real no se vio una conversación.",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom#SharedScreen("]
+      "native": ["packages/native/app/shared/[token].bloom#SharedConversation("]
     },
     {
       "id": "route:/subscribe",
@@ -636,7 +640,7 @@
       "note": "Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha.",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/Sources/Billing/BillingScreens.bloom#SubscribeScreen"],
+      "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
       "wave": 2,
       "slices": ["Selector de moneda", "Checkout de plan", "Confirmación del pago"]
     },
@@ -651,7 +655,7 @@
       "impact": 2,
       "note": "Beta: «Page not found» con «Go to the start».",
       "blocker": "none",
-      "native": ["packages/native/Sources/Gemies/App.bloom"]
+      "native": ["packages/native/app/_layout.bloom"]
     }
   ],
   "gaps": [

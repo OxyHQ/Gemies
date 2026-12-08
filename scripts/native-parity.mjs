@@ -374,7 +374,7 @@ function enumeration() {
   w(
     `- \`packages/native\`: ${nat.stats.bloomFiles} ficheros \`.bloom\`, ${nat.stats.bloomLoc} líneas; ${nat.stats.testFiles} ficheros de prueba (${nat.stats.testCount} pruebas); Kotlin/Swift/JS escrito a mano: ${nat.stats.handWrittenNativeOrJs}.`,
   );
-  w(`- Rutas (\`enum Route\`): ${nat.routes.map((r) => `\`${r.route}\``).join(', ')}.`);
+  w(`- Rutas (los archivos de \`app/\`): ${nat.routes.map((r) => `\`${r.route}\``).join(', ')}.`);
   w(
     `- Páginas de ajustes que dibuja de verdad: ${nat.settings.join(', ')} (el resto cae a \`SettingsPageScreen\`, un aviso con «Abrir en gemies.ai»).`,
   );

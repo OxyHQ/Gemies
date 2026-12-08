@@ -199,7 +199,7 @@ public struct SkillsImportAction: View {
 }
 
 /// The catalogue: a top toolbar with a search that narrows it and the import button, the shelves under it.
-public struct SkillsScreen: View {
+public struct SkillsCatalogue: View {
   let onOpen: (String) -> Void
   let onImport: () -> Void
   private let prefs = Preferences.shared

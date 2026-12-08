@@ -1,0 +1,29 @@
+import Catalog
+import Navigation
+import Routes
+import Settings
+
+/// The catalogue (`/agents`), or one gemie of it (`/agents/<id>`: a gemie with no handle).
+struct AgentsScreen: View {
+  let id: String?
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    if let gemie = id {
+      AgentDetailScreen(
+        id: gemie,
+        onOpen: { conversation in push(Route.conversation(id: conversation)) },
+        onChat: { target in push(gemieChatRoute(target)) },
+      )
+    } else {
+      CatalogueScreen(
+        onOpen: { gemie in push(gemieDetailRoute(gemie)) },
+        onChat: { gemie in push(gemieChatRoute(gemie)) },
+        onCreate: {
+          push(Route.alia)
+          Task { await startNewGemie(prefs.locale) }
+        },
+      )
+    }
+  }
+}

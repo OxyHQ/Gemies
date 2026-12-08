@@ -1,0 +1,6 @@
+import Connectors
+
+/// The connectors store (`/connectors`, the menu's Connectors).
+struct ConnectorsScreen: View {
+  var body: some View { ConnectorsCatalogue() }
+}

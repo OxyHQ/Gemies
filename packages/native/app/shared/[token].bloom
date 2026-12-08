@@ -1,0 +1,8 @@
+import Chat
+
+/// A conversation someone shared (`/shared/<token>`), read-only.
+struct SharedScreen: View {
+  let token: String
+
+  var body: some View { SharedConversation(token: token) }
+}

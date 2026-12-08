@@ -1,0 +1,16 @@
+import Chat
+import Navigation
+import Routes
+
+/// A conversation (`/c/<id>`): Alia's, a group's or two gemies' exchange.
+struct ConversationScreen: View {
+  let id: String
+
+  var body: some View {
+    ChatScreen(
+      conversationId: id,
+      onOpen: { conversation in push(Route.conversation(id: conversation)) },
+      onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+    )
+  }
+}

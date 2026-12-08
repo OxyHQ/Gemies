@@ -135,7 +135,7 @@ struct ConnectorRow: View {
 }
 
 /// The connectors store (`/connectors`).
-public struct ConnectorsScreen: View {
+public struct ConnectorsCatalogue: View {
   @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let session = Session.shared

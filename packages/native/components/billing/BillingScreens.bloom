@@ -132,7 +132,7 @@ struct InfoCard: View {
 }
 
 /// The plans screen.
-public struct SubscribeScreen: View {
+public struct SubscribePlans: View {
   let onEditBilling: () -> Void
   private let prefs = Preferences.shared
   private let store = BillingStore.shared

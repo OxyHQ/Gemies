@@ -1,0 +1,21 @@
+import Catalog
+import Navigation
+import Routes
+import Settings
+
+/// The Gemies tab (`/gemies`): the person's gemies and their conversations.
+struct GemiesScreen: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    GemiesOverview(
+      onDetail: { id in push(gemieDetailRoute(id)) },
+      onOpen: { conversation in push(Route.conversation(id: conversation)) },
+      onChat: { gemie in push(gemieChatRoute(gemie)) },
+      onCreate: {
+        push(Route.alia)
+        Task { await startNewGemie(prefs.locale) }
+      },
+    )
+  }
+}

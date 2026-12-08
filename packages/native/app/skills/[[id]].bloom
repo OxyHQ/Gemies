@@ -1,0 +1,18 @@
+import Routes
+import Skills
+
+/// The skills catalogue (`/skills`), one skill (`/skills/<id>`) or the import form (`/skills/import`).
+struct SkillsScreen: View {
+  let id: String?
+
+  var body: some View {
+    if let name = id {
+      if name == "import" { SkillImportScreen() } else { SkillDetailScreen(id: name) }
+    } else {
+      SkillsCatalogue(
+        onOpen: { skill in push(Route.skills(id: skill)) },
+        onImport: { push(Route.skills(id: "import")) },
+      )
+    }
+  }
+}

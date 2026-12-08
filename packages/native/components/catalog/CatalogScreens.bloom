@@ -117,7 +117,7 @@ func loadDefaultGemie() async {
 }
 
 /// The middle tab: its content, and the reads that fill it when a session appears.
-public struct GemiesScreen: View {
+public struct GemiesOverview: View {
   /// Opens a conversation by its id: the link under a message to the gemies' own exchange.
   var onOpen: ((String) -> Void)? = none
   /// Opens a gemie's page (the avatar button of its chat's toolbar).

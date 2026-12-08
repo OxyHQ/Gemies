@@ -17,9 +17,9 @@
         "packages/app/src/features/settings/ui/skills-section.tsx"
       ],
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen",
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillShelf",
-        "packages/native/Sources/SkillsKit/SkillsModel.bloom#skillShelves"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillShelf",
+        "packages/native/state/skills-kit/SkillsModel.bloom#skillShelves"
       ],
       "size": "S",
       "wave": 2,
@@ -35,8 +35,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsSkeletonRows",
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsSkeletonRows",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"
       ],
       "note": "Visto en web: en localhost sale «Could not load the catalogue» con Reintentar (CORS contra api.gemies.ai); en beta carga."
     },
@@ -63,8 +63,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen",
-        "packages/native/Sources/SkillsKit/SkillsStore.bloom#SkillsStore"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue",
+        "packages/native/state/skills-kit/SkillsStore.bloom#SkillsStore"
       ],
       "size": "S",
       "wave": 3,
@@ -92,7 +92,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillsScreen"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillsCatalogue"],
       "size": "S",
       "wave": 3,
       "note": "Hay botón «+» que lleva a Importar; falta «Crear» (skills.create)."
@@ -113,7 +113,7 @@
         "packages/app/src/features/skills/ui/skill-cover-canvas-skia.tsx",
         "packages/app/src/features/skills/ui/skill-cover-canvas.tsx"
       ],
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillMark"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillMark"],
       "size": "M",
       "wave": 3,
       "note": "El nativo dibuja el emoji o la inicial en un disco; la portada tipo libro (título, autor, fecha, color) y su cuadrícula animada no existen."
@@ -141,8 +141,8 @@
       "verified": "web",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen",
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail"
       ],
       "size": "M",
       "wave": 2,
@@ -157,7 +157,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen"],
       "note": "Visto en beta con /skills/nope: «Skill not found – It does not exist, or it is private.»."
     },
     {
@@ -170,9 +170,9 @@
       "verified": "web",
       "impact": 4,
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail",
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetailScreen",
-        "packages/native/Sources/Api/Client.bloom#installSkill"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
+        "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
+        "packages/native/lib/api/Client.bloom#installSkill"
       ],
       "note": "Sin sesión se ve «Sign in to install this skill» (visto en beta). Instalar con cuenta real es código leído."
     },
@@ -211,7 +211,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
       "size": "S",
       "wave": 4,
       "note": "Se muestran con Markdown; falta la línea «untrusted» del publicador y el esqueleto de líneas mientras llega el cuerpo."
@@ -225,7 +225,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 1,
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
       "size": "S",
       "wave": 4,
       "note": "Lista solo la ruta de cada archivo; faltan el icono por kind y el tamaño. ApiSkillFile ya lee bytes."
@@ -252,7 +252,7 @@
       "noSession": true,
       "verified": "code",
       "impact": 1,
-      "native": ["packages/native/Sources/Skills/SkillsScreens.bloom#SkillDetail"],
+      "native": ["packages/native/components/skills/SkillsScreens.bloom#SkillDetail"],
       "size": "S",
       "wave": 4,
       "note": "Botón «ver origen» abre la URL; sin repositorio ni los 7 primeros caracteres del commit (sourceCommit está en el modelo)."
@@ -321,8 +321,8 @@
         "packages/app/src/features/skills/ui/skill-import-source.ts"
       ],
       "native": [
-        "packages/native/Sources/Skills/SkillsScreens.bloom#SkillImportScreen",
-        "packages/native/Sources/SkillsKit/SkillsModel.bloom#importSourceOk"
+        "packages/native/components/skills/SkillsScreens.bloom#SkillImportScreen",
+        "packages/native/state/skills-kit/SkillsModel.bloom#importSourceOk"
       ],
       "note": "Sin sesión pide iniciar (visto en beta); con sesión valida la fuente y resume lo importado y lo rechazado en la misma pantalla (el original vuelve a /skills con avisos)."
     },
@@ -335,7 +335,7 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/Sources/Gemies/App.bloom#AppStack"],
+      "native": ["packages/native/app/_layout.bloom#AppStack"],
       "note": "/settings/skills dibuja SkillsScreen con los mismos destinos (ficha, importar). El «Crear» del original no está."
     },
     {
@@ -353,9 +353,9 @@
         "packages/app/src/features/settings/ui/connectors-section.tsx"
       ],
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow",
-        "packages/native/Sources/ConnectorsKit/ConnectorsStore.bloom#ConnectorsStore"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/state/connectors-kit/ConnectorsStore.bloom#ConnectorsStore"
       ],
       "size": "M",
       "wave": 2,
@@ -370,7 +370,9 @@
       "noSession": true,
       "verified": "web",
       "impact": 2,
-      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen"],
+      "native": [
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue"
+      ],
       "note": "Visto en beta: «Sign in to manage this» con botón. El original lanza el inicio de sesión solo al entrar; el nativo espera al botón."
     },
     {
@@ -408,7 +410,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 1,
-      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow"],
+      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow"],
       "size": "S",
       "wave": 4,
       "note": "Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas."
@@ -423,8 +425,8 @@
       "verified": "preview",
       "impact": 1,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
-        "packages/native/Sources/ConnectorsKit/ConnectorsModel.bloom#storeCategories"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
+        "packages/native/state/connectors-kit/ConnectorsModel.bloom#storeCategories"
       ],
       "size": "S",
       "wave": 4,
@@ -440,8 +442,8 @@
       "verified": "code",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen",
-        "packages/native/Sources/ConnectorsKit/ConnectorsStore.bloom#loadStore"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue",
+        "packages/native/state/connectors-kit/ConnectorsStore.bloom#loadStore"
       ],
       "note": "Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado."
     },
@@ -455,8 +457,8 @@
       "verified": "preview",
       "impact": 4,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorRow",
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsScreen"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorRow",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsCatalogue"
       ],
       "size": "M",
       "wave": 2,
@@ -484,7 +486,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 2,
-      "native": ["packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorMark"],
+      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorMark"],
       "note": "Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales)."
     },
     {
@@ -497,8 +499,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectionRow"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectionRow"
       ],
       "size": "S",
       "wave": 2,
@@ -514,8 +516,8 @@
       "verified": "web",
       "impact": 2,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectorsSkeleton"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectorsSkeleton"
       ],
       "note": "Sin sesión visto en beta («Sign in to manage this»); vacío y fallo son código leído."
     },
@@ -529,8 +531,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/Sources/Connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/Sources/Api/Client.bloom#disconnectConnector"
+        "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
+        "packages/native/lib/api/Client.bloom#disconnectConnector"
       ],
       "note": "Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído."
     },
@@ -601,7 +603,7 @@
         "packages/sdk/src/runtime/connected-accounts.ts",
         "packages/sdk/src/components/accounts/account-parts.tsx"
       ],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "wave": 3,
       "slices": [
@@ -675,7 +677,7 @@
       "noSession": false,
       "verified": "web",
       "impact": 1,
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "L",
       "wave": 4,
       "slices": [
@@ -743,7 +745,7 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom"
       ],
-      "native": ["packages/native/Sources/Account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
       "size": "M",
       "wave": 4,
       "note": "/settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari."

@@ -17,8 +17,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatLine"
+        "packages/native/components/chat/ChatThread.bloom#ChatBubble",
+        "packages/native/components/chat/ChatThread.bloom#ChatLine"
       ],
       "verified": "preview",
       "impact": 5,
@@ -33,8 +33,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ChatRows/ChatRows.bloom#chatRows",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailBubbles"
+        "packages/native/components/chat-rows/ChatRows.bloom#chatRows",
+        "packages/native/components/chat/ChatThread.bloom#ChatTailBubbles"
       ],
       "verified": "code",
       "impact": 4,
@@ -69,8 +69,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailPlain"
+        "packages/native/components/chat/ChatThread.bloom#ChatPlainTurn",
+        "packages/native/components/chat/ChatThread.bloom#ChatTailPlain"
       ],
       "verified": "preview",
       "impact": 5,
@@ -89,8 +89,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Shell/GemieMark.bloom#GemieMark",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatAuthorMark"
+        "packages/native/components/shell/GemieMark.bloom#GemieMark",
+        "packages/native/components/chat/ChatThread.bloom#ChatAuthorMark"
       ],
       "verified": "preview",
       "impact": 4,
@@ -118,8 +118,8 @@
       "blocker": "bloom:chat-markdown-extend",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatRichBlocks.bloom#ReplyBody",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainTurn"
+        "packages/native/components/chat/ChatRichBlocks.bloom#ReplyBody",
+        "packages/native/components/chat/ChatThread.bloom#ChatPlainTurn"
       ],
       "verified": "code",
       "impact": 5,
@@ -133,7 +133,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatStreamingWords"],
+      "native": ["packages/native/components/chat/ChatThread.bloom#ChatStreamingWords"],
       "verified": "preview",
       "impact": 4,
       "note": "Markdown(...).streaming() de Bloom; visto con la respuesta de ejemplo de la vista previa palabra a palabra."
@@ -146,7 +146,7 @@
       "size": "S",
       "blocker": "bloom:chat-markdown-extend",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatBubbleWords"],
+      "native": ["packages/native/components/chat/ChatThread.bloom#ChatBubbleWords"],
       "verified": "preview",
       "impact": 3,
       "wave": 2,
@@ -179,8 +179,8 @@
       "wave": 3,
       "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad son cinco estrellas de texto porque Rating no es un nodo de Kotlin. No visto en dispositivo.",
       "native": [
-        "packages/native/Sources/ChatKit/RichBlocks.bloom#replyParts",
-        "packages/native/Sources/Chat/ChatRichBlocks.bloom#ReplyPartView"
+        "packages/native/state/chat-kit/RichBlocks.bloom#replyParts",
+        "packages/native/components/chat/ChatRichBlocks.bloom#ReplyPartView"
       ]
     },
     {
@@ -197,8 +197,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ChatKit/ChatMedia.bloom#imageParts",
-        "packages/native/Sources/ChatKit/ChatModel.bloom#readMessage"
+        "packages/native/state/chat-kit/ChatMedia.bloom#imageParts",
+        "packages/native/state/chat-kit/ChatModel.bloom#readMessage"
       ],
       "verified": "code",
       "impact": 4,
@@ -251,8 +251,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatMediaCards.bloom#ChatPollCard",
-        "packages/native/Sources/ChatKit/ChatMedia.bloom#pollShare"
+        "packages/native/components/chat/ChatMediaCards.bloom#ChatPollCard",
+        "packages/native/state/chat-kit/ChatMedia.bloom#pollShare"
       ],
       "verified": "preview",
       "impact": 3,
@@ -284,7 +284,7 @@
       ],
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatMediaCards.bloom#ChatPlaceCard"],
+      "native": ["packages/native/components/chat/ChatMediaCards.bloom#ChatPlaceCard"],
       "verified": "preview",
       "impact": 3,
       "note": "Visto («Plaça de Catalunya»). El mapa es un fondo decorativo (ChatMapSurface) y el toque abre geo: en el dispositivo."
@@ -302,7 +302,7 @@
       ],
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatMediaCards.bloom#ChatContactCardView"],
+      "native": ["packages/native/components/chat/ChatMediaCards.bloom#ChatContactCardView"],
       "verified": "preview",
       "impact": 3,
       "note": "Visto («Equipo de diseño», Call, Email). La tarjeta solo llega por partes poll/location/contact del contenido del mensaje."
@@ -487,8 +487,8 @@
         "Fila de resumen «Trabajó 5m» con lista de pasos plegable"
       ],
       "native": [
-        "packages/native/Sources/ChatKit/ChatWork.bloom#readTools",
-        "packages/native/Sources/Chat/ChatWork.bloom#ChatWorkSummary"
+        "packages/native/state/chat-kit/ChatWork.bloom#readTools",
+        "packages/native/components/chat/ChatWork.bloom#ChatWorkSummary"
       ]
     },
     {
@@ -504,8 +504,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatWork.bloom#workLine",
-        "packages/native/Sources/ChatKit/ChatWork.bloom#turnElapsed"
+        "packages/native/components/chat/ChatWork.bloom#workLine",
+        "packages/native/state/chat-kit/ChatWork.bloom#turnElapsed"
       ],
       "verified": "code",
       "impact": 3,
@@ -729,8 +729,8 @@
       "wave": 2,
       "note": "La última respuesta de Alia con askUserQuestion sin contestar pone la tarjeta sobre el compositor (una pregunta cada vez, opciones únicas o múltiples, «Otra», Anterior/Siguiente/Hecho, descartar) y las respuestas van como el mensaje siguiente (formatAnswers). Construida con nodos simples: Kotlin no tiene Questionnaire ni la ranura question del Composer. No vista en dispositivo.",
       "native": [
-        "packages/native/Sources/Chat/ChatQuestions.bloom#ChatQuestionCard",
-        "packages/native/Sources/ChatKit/ChatWork.bloom#pendingQuestions"
+        "packages/native/components/chat/ChatQuestions.bloom#ChatQuestionCard",
+        "packages/native/state/chat-kit/ChatWork.bloom#pendingQuestions"
       ]
     },
     {
@@ -751,7 +751,7 @@
       "impact": 2,
       "wave": 2,
       "note": "Bajo la respuesta de Alia, una línea gris por pregunta, como AskedQuestions.",
-      "native": ["packages/native/Sources/Chat/ChatQuestions.bloom#ChatAskedLines"]
+      "native": ["packages/native/components/chat/ChatQuestions.bloom#ChatAskedLines"]
     },
     {
       "id": "chat.plan-preview",
@@ -812,9 +812,9 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatSending.bloom#runTurn",
-        "packages/native/Sources/Api/Turn.bloom#streamTurn",
-        "packages/native/Sources/Api/Stream.bloom#ChatStreamState"
+        "packages/native/components/chat/ChatSending.bloom#runTurn",
+        "packages/native/lib/api/Turn.bloom#streamTurn",
+        "packages/native/lib/api/Stream.bloom#ChatStreamState"
       ],
       "verified": "preview",
       "impact": 5,
@@ -833,7 +833,7 @@
       "size": "M",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/Sources/Api/Stream.bloom#ChatStreamState"],
+      "native": ["packages/native/lib/api/Stream.bloom#ChatStreamState"],
       "verified": "code",
       "impact": 3,
       "wave": 2,
@@ -848,8 +848,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatSending.bloom#stopTurn",
-        "packages/native/Sources/Api/Client.bloom#cancelTurn"
+        "packages/native/components/chat/ChatSending.bloom#stopTurn",
+        "packages/native/lib/api/Client.bloom#cancelTurn"
       ],
       "verified": "code",
       "impact": 4,
@@ -868,8 +868,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailView",
-        "packages/native/Sources/Chat/ChatSending.bloom#retryTurn"
+        "packages/native/components/chat/ChatThread.bloom#ChatTailView",
+        "packages/native/components/chat/ChatSending.bloom#retryTurn"
       ],
       "verified": "code",
       "impact": 4,
@@ -885,9 +885,9 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Api/Failure.bloom#failureInfo",
-        "packages/native/Sources/Chat/ChatText.bloom#failureWords",
-        "packages/native/Sources/Chat/ChatSending.bloom#settleFailure"
+        "packages/native/lib/api/Failure.bloom#failureInfo",
+        "packages/native/components/chat/ChatText.bloom#failureWords",
+        "packages/native/components/chat/ChatSending.bloom#settleFailure"
       ],
       "verified": "code",
       "impact": 4,
@@ -907,8 +907,8 @@
       "wave": 2,
       "note": "Sin créditos, límite de ritmo (con cuenta atrás), modelo bloqueado y límite del proveedor (con hora y reanudación automática) se dicen bajo el hilo con las frases del diálogo. Falta el diálogo con Mejorar plan/Comprar créditos y la cuenta atrás en vivo.",
       "native": [
-        "packages/native/Sources/Chat/ChatText.bloom#failureWords",
-        "packages/native/Sources/Api/Failure.bloom#failureKind"
+        "packages/native/components/chat/ChatText.bloom#failureWords",
+        "packages/native/lib/api/Failure.bloom#failureKind"
       ]
     },
     {
@@ -937,8 +937,8 @@
       "wave": 2,
       "note": "Si la conexión se corta sin [DONE] se reabre GET /v1/chat/turns/:id/stream desde el último fotograma con espera creciente (0,5 a 8 s con azar, seis intentos), se descarta lo ya aplicado por su número y alia.snapshot sustituye palabras, razonamiento y herramientas. Probado con transcripciones; no con un corte de red real.",
       "native": [
-        "packages/native/Sources/Api/Turn.bloom#streamTurn",
-        "packages/native/Sources/Api/Stream.bloom#applySnapshot"
+        "packages/native/lib/api/Turn.bloom#streamTurn",
+        "packages/native/lib/api/Stream.bloom#applySnapshot"
       ]
     },
     {
@@ -955,8 +955,8 @@
       "wave": 2,
       "note": "Volver a generar en el menú de la última respuesta: corta el hilo a la pregunta que la produjo y la reenvía entera (imágenes y cita) con turno nuevo. No visto en dispositivo.",
       "native": [
-        "packages/native/Sources/Chat/ChatSending.bloom#regenerateTurn",
-        "packages/native/Sources/ChatKit/ChatStore.bloom#cutBackToPrompt"
+        "packages/native/components/chat/ChatSending.bloom#regenerateTurn",
+        "packages/native/state/chat-kit/ChatStore.bloom#cutBackToPrompt"
       ]
     },
     {
@@ -1010,8 +1010,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Api/Turn.bloom#turnBody",
-        "packages/native/Sources/Chat/ChatScreen.bloom#PowerSlot"
+        "packages/native/lib/api/Turn.bloom#turnBody",
+        "packages/native/components/chat/ChatScreen.bloom#PowerSlot"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1026,8 +1026,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatPlainActions",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatBubble"
+        "packages/native/components/chat/ChatThread.bloom#ChatPlainActions",
+        "packages/native/components/chat/ChatThread.bloom#ChatBubble"
       ],
       "verified": "preview",
       "impact": 4,
@@ -1045,8 +1045,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#ChatReplyBar",
-        "packages/native/Sources/ChatKit/ChatSelection.bloom#replyTo"
+        "packages/native/components/chat/ChatScreen.bloom#ChatReplyBar",
+        "packages/native/state/chat-kit/ChatSelection.bloom#replyTo"
       ],
       "verified": "preview",
       "impact": 4,
@@ -1078,8 +1078,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatSelectionMark",
-        "packages/native/Sources/ChatKit/ChatSelection.bloom#selectedText"
+        "packages/native/components/chat/ChatThread.bloom#ChatSelectionMark",
+        "packages/native/state/chat-kit/ChatSelection.bloom#selectedText"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1094,8 +1094,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatTurnMenu",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatFeedbackRows"
+        "packages/native/components/chat/ChatThread.bloom#ChatTurnMenu",
+        "packages/native/components/chat/ChatThread.bloom#ChatFeedbackRows"
       ],
       "verified": "code",
       "impact": 4,
@@ -1109,7 +1109,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatRowActions.web.bloom#ChatRowActions"],
+      "native": ["packages/native/components/chat/ChatRowActions.web.bloom#ChatRowActions"],
       "verified": "preview",
       "impact": 2,
       "note": "Diferencia por plataforma: en móvil la acción es la pulsación larga; en la web hay un «…» al pasar el ratón (visto). La original muestra el emoji y responder sueltos."
@@ -1127,8 +1127,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatSending.bloom#reactTo",
-        "packages/native/Sources/ChatKit/ChatStore.bloom#ChatStore"
+        "packages/native/components/chat/ChatSending.bloom#reactTo",
+        "packages/native/state/chat-kit/ChatStore.bloom#ChatStore"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1167,8 +1167,8 @@
       "wave": 3,
       "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, y si el servidor lo rechaza vuelve atrás y avisa. Sin el aviso de agradecimiento (Kotlin no tiene Toast) ni iconos de pulgar.",
       "native": [
-        "packages/native/Sources/Chat/ChatSending.bloom#voteOn",
-        "packages/native/Sources/Api/Client.bloom#voteOnMessage"
+        "packages/native/components/chat/ChatSending.bloom#voteOn",
+        "packages/native/lib/api/Client.bloom#voteOnMessage"
       ]
     },
     {
@@ -1219,7 +1219,7 @@
       "size": "M",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#ConversationMenu"],
       "verified": "code",
       "impact": 4,
       "wave": 2,
@@ -1237,7 +1237,7 @@
       "size": "S",
       "blocker": "bloom:chat-share-sheet",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#ConversationMenu"],
       "verified": "code",
       "impact": 3,
       "wave": 3,
@@ -1251,8 +1251,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu",
-        "packages/native/Sources/Api/Client.bloom#revokeConversationShare"
+        "packages/native/components/chat/ConversationMenu.bloom#ConversationMenu",
+        "packages/native/lib/api/Client.bloom#revokeConversationShare"
       ],
       "verified": "code",
       "impact": 2,
@@ -1272,8 +1272,8 @@
       "blocker": "bloom:chat-share-sheet",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ChatKit/ConversationExport.bloom#conversationMarkdown",
-        "packages/native/Sources/Chat/ConversationMenu.bloom#ConversationMenu"
+        "packages/native/state/chat-kit/ConversationExport.bloom#conversationMarkdown",
+        "packages/native/components/chat/ConversationMenu.bloom#ConversationMenu"
       ],
       "verified": "code",
       "impact": 2,
@@ -1287,7 +1287,7 @@
       "status": "done",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#clearConversationFlow"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#clearConversationFlow"],
       "verified": "code",
       "impact": 3,
       "note": "confirm() nativo y borrado en servidor y pantalla."
@@ -1299,7 +1299,7 @@
       "status": "done",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#deleteConversationFlow"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#deleteConversationFlow"],
       "verified": "code",
       "impact": 3,
       "note": "Tras borrar vuelve atrás (dismiss)."
@@ -1326,8 +1326,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Gemies/Drawer.bloom",
-        "packages/native/Sources/Alia/AliaScreen.bloom#AliaContent"
+        "packages/native/components/drawer/Drawer.bloom",
+        "packages/native/components/alia/AliaScreen.bloom#AliaContent"
       ],
       "verified": "code",
       "impact": 4,
@@ -1341,7 +1341,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#SharedScreen"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#SharedConversation"],
       "verified": "web",
       "impact": 3,
       "wave": 3,
@@ -1354,7 +1354,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/native/Sources/Chat/ConversationMenu.bloom#SHARED_URL"],
+      "native": ["packages/native/components/chat/ConversationMenu.bloom#SHARED_URL"],
       "verified": "code",
       "impact": 2,
       "note": "La ruta shared/<token> existe en el nativo y en la web nueva."
@@ -1424,8 +1424,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Catalog/CatalogScreens.bloom#GemieChatScreen",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatEarlier"
+        "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
+        "packages/native/components/chat/ChatThread.bloom#ChatEarlier"
       ],
       "verified": "code",
       "impact": 4,
@@ -1445,7 +1445,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatThread"],
+      "native": ["packages/native/components/chat/ChatThread.bloom#ChatThread"],
       "verified": "preview",
       "impact": 2,
       "wave": 3,
@@ -1466,8 +1466,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ChatRows/ChatRows.bloom#dayLabel",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatLine"
+        "packages/native/components/chat-rows/ChatRows.bloom#dayLabel",
+        "packages/native/components/chat/ChatThread.bloom#ChatLine"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1481,7 +1481,7 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatSkeleton",
+        "packages/native/components/chat/ChatThread.bloom#ChatSkeleton",
         "packages/sdk/bloom/components/gemie-thread/ThreadStatus.bloom#ThreadSkeleton"
       ],
       "verified": "code",
@@ -1496,8 +1496,8 @@
       "blocker": "none",
       "noSession": true,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#ChatBody",
-        "packages/native/Sources/Chat/ChatText.bloom#chatText"
+        "packages/native/components/chat/ChatScreen.bloom#ChatBody",
+        "packages/native/components/chat/ChatText.bloom#chatText"
       ],
       "verified": "web",
       "impact": 3,
@@ -1519,8 +1519,8 @@
       "blocker": "backend",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Alia/AliaScreen.bloom#AliaContent",
-        "packages/native/Sources/WelcomeSuggestions/WelcomeSuggestions.bloom#welcomeCards"
+        "packages/native/components/alia/AliaScreen.bloom#AliaContent",
+        "packages/native/lib/welcome-suggestions/WelcomeSuggestions.bloom#welcomeCards"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1562,7 +1562,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatBody"],
       "verified": "code",
       "impact": 2,
       "wave": 3,
@@ -1583,7 +1583,7 @@
       ],
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatBody"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatBody"],
       "verified": "code",
       "impact": 2,
       "note": "GroupWelcome del SDK sobre los retratos; no abrí un grupo vacío en el navegador."
@@ -1596,7 +1596,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/native/Sources/Shell/WelcomeHome.bloom#WelcomeHome"],
+      "native": ["packages/native/components/shell/WelcomeHome.bloom#WelcomeHome"],
       "verified": "web",
       "impact": 3,
       "wave": 2,
@@ -1615,8 +1615,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#membersOf",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual"
+        "packages/native/components/chat/ChatScreen.bloom#membersOf",
+        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1657,8 +1657,8 @@
       "blocker": "backend",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ChatKit/ExchangeLink.bloom#exchangeRow",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatExchangeLink"
+        "packages/native/state/chat-kit/ExchangeLink.bloom#exchangeRow",
+        "packages/native/components/chat/ChatThread.bloom#ChatExchangeLink"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1685,8 +1685,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/ExchangeKit/ExchangeRows.bloom#exchangeLines",
-        "packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"
+        "packages/native/lib/exchange-kit/ExchangeRows.bloom#exchangeLines",
+        "packages/native/components/chat/ChatScreen.bloom#ChatScreen"
       ],
       "verified": "preview",
       "impact": 2,
@@ -1707,7 +1707,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatThread.bloom#chatHeaderStatus"],
+      "native": ["packages/native/components/chat/ChatThread.bloom#chatHeaderStatus"],
       "verified": "preview",
       "impact": 3,
       "wave": 2,
@@ -1721,8 +1721,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatThread",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatHeaderVisual"
+        "packages/native/components/chat/ChatThread.bloom#ChatThread",
+        "packages/native/components/chat/ChatThread.bloom#ChatHeaderVisual"
       ],
       "verified": "preview",
       "impact": 4,
@@ -1743,7 +1743,7 @@
       ],
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Shell/AppBackground.bloom"],
+      "native": ["packages/native/components/shell/AppBackground.bloom"],
       "verified": "preview",
       "impact": 3,
       "note": "AmbientField de Bloom como .underlay (visto: degradado verde, lila y ámbar tras el hilo)."
@@ -1771,7 +1771,7 @@
       ],
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"],
+      "native": ["packages/native/components/chat/GemieComposer.bloom#GemieComposer"],
       "verified": "preview",
       "impact": 2,
       "note": ".aliaLight(.xl) de Bloom en la píldora (visto el borde de colores); paused no se gobierna: descansa con animaciones del sistema apagadas."
@@ -1864,8 +1864,8 @@
       "blocker": "none",
       "noSession": true,
       "native": [
-        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer",
-        "packages/native/Sources/ChatKit/ComposerMode.bloom#composerMode"
+        "packages/native/components/chat/GemieComposer.bloom#GemieComposer",
+        "packages/native/state/chat-kit/ComposerMode.bloom#composerMode"
       ],
       "verified": "preview",
       "impact": 5,
@@ -1879,8 +1879,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer",
-        "packages/native/Sources/Chat/ChatScreen.bloom#send"
+        "packages/native/components/chat/GemieComposer.bloom#GemieComposer",
+        "packages/native/components/chat/ChatScreen.bloom#send"
       ],
       "verified": "preview",
       "impact": 5,
@@ -1951,8 +1951,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#PowerSlot",
-        "packages/native/Sources/Chat/ChatScreen.bloom#powerLabels"
+        "packages/native/components/chat/ChatScreen.bloom#PowerSlot",
+        "packages/native/components/chat/ChatScreen.bloom#powerLabels"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1973,8 +1973,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/CameraSheet.bloom#CameraPanel",
-        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"
+        "packages/native/components/chat/CameraSheet.bloom#CameraPanel",
+        "packages/native/components/chat/ChatScreen.bloom#AddMenu"
       ],
       "verified": "device",
       "impact": 3,
@@ -1989,9 +1989,9 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu",
-        "packages/native/Sources/Chat/AttachPick.bloom#pickPhotos",
-        "packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"
+        "packages/native/components/chat/ChatScreen.bloom#AddMenu",
+        "packages/native/components/chat/AttachPick.bloom#pickPhotos",
+        "packages/native/components/chat/GemieComposer.bloom#GemieComposer"
       ],
       "verified": "code",
       "impact": 4,
@@ -2019,8 +2019,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#AddMenu",
-        "packages/native/Sources/ChatKit/Attachment.bloom#attachmentVerdict"
+        "packages/native/components/chat/ChatScreen.bloom#AddMenu",
+        "packages/native/state/chat-kit/Attachment.bloom#attachmentVerdict"
       ],
       "verified": "preview",
       "impact": 4,
@@ -2035,8 +2035,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#draftTiles",
-        "packages/native/Sources/Chat/ChatScreen.bloom#draftHints"
+        "packages/native/components/chat/ChatScreen.bloom#draftTiles",
+        "packages/native/components/chat/ChatScreen.bloom#draftHints"
       ],
       "verified": "device",
       "impact": 3,
@@ -2050,8 +2050,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Api/Turn.bloom#turnContent",
-        "packages/native/Sources/ChatKit/ChatDraft.bloom#ChatDraft"
+        "packages/native/lib/api/Turn.bloom#turnContent",
+        "packages/native/state/chat-kit/ChatDraft.bloom#ChatDraft"
       ],
       "verified": "code",
       "impact": 4,
@@ -2069,7 +2069,7 @@
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#AddMenu"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#AddMenu"],
       "verified": "preview",
       "impact": 2,
       "wave": 3,
@@ -2164,9 +2164,9 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/Dictation.bloom#startDictation",
-        "packages/native/Sources/Api/Transcription.bloom#transcriptionCode",
-        "packages/native/Sources/ChatKit/Dictation.bloom"
+        "packages/native/components/chat/Dictation.bloom#startDictation",
+        "packages/native/lib/api/Transcription.bloom#transcriptionCode",
+        "packages/native/state/chat-kit/Dictation.bloom"
       ],
       "verified": "device",
       "impact": 4,
@@ -2206,7 +2206,7 @@
       "size": "S",
       "blocker": "native:livekit",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#VoiceButton"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#VoiceButton"],
       "verified": "preview",
       "impact": 3,
       "wave": 3,
@@ -2258,7 +2258,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatReplyBar"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatReplyBar"],
       "verified": "preview",
       "impact": 3,
       "note": "Visto. Falta el banner «Editando mensaje» (ver chat.edit-message)."
@@ -2270,7 +2270,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": true,
-      "native": ["packages/native/Sources/Chat/GemieComposer.bloom#GemieComposer"],
+      "native": ["packages/native/components/chat/GemieComposer.bloom#GemieComposer"],
       "verified": "preview",
       "impact": 3,
       "note": "Una línea muted sobre el compositor con «Abrir ajustes» o «Reintentar» según el caso."
@@ -2283,7 +2283,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatText.bloom#chatText"],
+      "native": ["packages/native/components/chat/ChatText.bloom#chatText"],
       "verified": "code",
       "impact": 2,
       "wave": 3,
@@ -2387,8 +2387,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatSelectionMark",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatTailPlain"
+        "packages/native/components/chat/ChatThread.bloom#ChatSelectionMark",
+        "packages/native/components/chat/ChatThread.bloom#ChatTailPlain"
       ],
       "verified": "code",
       "impact": 3,
@@ -2403,7 +2403,7 @@
       "size": "S",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatText.bloom#chatText"],
+      "native": ["packages/native/components/chat/ChatText.bloom#chatText"],
       "verified": "code",
       "impact": 3,
       "wave": 3,
@@ -2417,7 +2417,7 @@
       "size": "S",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/Sources/ChatKit/ChatModel.bloom#chatMessages"],
+      "native": ["packages/native/state/chat-kit/ChatModel.bloom#chatMessages"],
       "verified": "code",
       "impact": 3,
       "wave": 2,
@@ -2499,8 +2499,8 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen",
-        "packages/native/Sources/Chat/ChatThread.bloom#ChatThread"
+        "packages/native/components/chat/ChatScreen.bloom#ChatScreen",
+        "packages/native/components/chat/ChatThread.bloom#ChatThread"
       ],
       "verified": "preview",
       "impact": 5,
@@ -2513,7 +2513,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatThread.bloom#ChatBubble"],
+      "native": ["packages/native/components/chat/ChatThread.bloom#ChatBubble"],
       "verified": "preview",
       "impact": 1,
       "note": "Diferencia por plataforma: en la web original el clic derecho deja el menú del navegador (con la selección de texto); en la nueva abre las acciones (visto)."
@@ -2525,7 +2525,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/native/Sources/Chat/ChatScreen.bloom#ChatScreen"],
+      "native": ["packages/native/components/chat/ChatScreen.bloom#ChatScreen"],
       "verified": "device",
       "impact": 4,
       "note": "bottomToolbar con keyboard follow y placement overlay; medido en emulador (v49, v54: hueco de 8 dp con el teclado y contenido bajo las barras)."
@@ -2538,8 +2538,8 @@
       "blocker": "none",
       "noSession": true,
       "native": [
-        "packages/native/Sources/Chat/ChatScreen.bloom#send",
-        "packages/native/Sources/Shell/WelcomeHome.bloom#WelcomeHome"
+        "packages/native/components/chat/ChatScreen.bloom#send",
+        "packages/native/components/shell/WelcomeHome.bloom#WelcomeHome"
       ],
       "verified": "web",
       "impact": 3,

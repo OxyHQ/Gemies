@@ -13,7 +13,9 @@ import CatalogKit
 import Chat
 import ChatKit
 import GemieSidebar
+import Navigation
 import PreviewSession
+import Routes
 import Session
 import Settings
 import SettingsDialog
@@ -262,7 +264,7 @@ struct DrawerPinnedCell: View {
 }
 
 /// The sidebar of the reveal drawer.
-struct DrawerPanel: View {
+public struct DrawerPanel: View {
   private let menu = MenuState.shared
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -509,7 +511,7 @@ struct DrawerPanel: View {
                   )
                 },
                 onToggle: { sidebar.toggle("group") },
-                onPress: { press("group", { go(Route.c(id: "preview-group")) }) },
+                onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
                 onLongPress: { sidebar.choose("group") },
               )
             }
@@ -585,7 +587,7 @@ struct DrawerPanel: View {
                   of: "%{count}",
                   with: "\(chat.unread)",
                 ),
-                onPress: { press("chat:\(chat.id)", { go(Route.c(id: chat.id)) }) },
+                onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
                 onLongPress: { sidebar.choose("chat:\(chat.id)") },
               )
             }

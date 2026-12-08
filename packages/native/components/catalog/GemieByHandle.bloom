@@ -30,7 +30,7 @@ public struct GemieByHandle: View {
         if detail {
           AgentDetailScreen(id: target, onOpen: onOpen, onChat: onChat)
         } else if target == "alia" {
-          AliaScreen()
+          AliaHome()
         } else {
           GemieChatScreen(id: target, onDetail: onDetail, onOpen: onOpen)
         }

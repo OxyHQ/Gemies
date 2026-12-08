@@ -1,5 +1,5 @@
 // Enumerates the ORIGINAL Gemies app (Expo/React Native, packages/app + packages/sdk) and the NEW one
-// (Bloom, packages/native) from source. Pure Node, no network, no dependencies, no absolute paths: every
+// (Bloom, packages/native: bloom.json, app/ and its modules) from source. Pure Node, no network, no dependencies, no absolute paths: every
 // path is relative to the repository root (the folder two levels above this file).
 //
 // The original app is no longer on the `bloom` branch, which deleted it: `packages/app/**` is read from a
@@ -277,7 +277,7 @@ export function catalogs() {
   const out = { original: {}, native: {} };
   for (const [where, dir] of [
     ['original', origDir],
-    ['native', `${P.native}/Resources/Localizable`],
+    ['native', `${P.native}/locales`],
   ]) {
     if (!existsSync(abs(dir))) continue;
     for (const f of readdirSync(abs(dir)).filter((n) => n.endsWith('.json'))) {
@@ -312,64 +312,72 @@ export function webFiles() {
 // NEW (Bloom): routes, modules, settings pages implemented, size
 // ---------------------------------------------------------------------------------------------
 
+/** The app's screens: the files of `app/` (Bloom file routes, ADR 0010), each a case of the `Route` Bloom writes. */
 export function nativeRoutes() {
-  const f = `${P.native}/Sources/Gemies/App.bloom`;
-  const src = read(f).split('\n');
-  const start = src.findIndex((l) => /enum Route: Routable/.test(l));
-  const out = [];
-  let route = null;
-  for (let i = start + 1; i < src.length; i++) {
-    const l = src[i];
-    if (/^}/.test(l)) break;
-    const r = /@route\("([^"]+)"\)/.exec(l);
-    if (r) route = r[1];
-    const c = /^\s*case (\w+)(?:\(([^)]*)\))?/.exec(l);
-    if (c) {
-      const params = (c[2] ?? '')
-        .split(',')
-        .map((p) => p.trim().split(':')[0])
-        .filter(Boolean);
-      out.push({
-        case: c[1],
-        params,
-        route: route ?? defaultRoutePath(c[1], params),
-        line: i + 1,
-        file: f,
-      });
-      route = null;
-    }
-  }
-  return out;
-}
-
-function defaultRoutePath(name, params) {
-  if (name === 'alia') return '/';
-  const base = `/${name}`;
-  return params.length ? `${base}/:${params[0]}` : base;
-}
-
-/** The settings pages the native app really draws (an `if name == "x"` branch in App.bloom), versus the ones that fall to SettingsPageScreen. */
-export function nativeSettingsPages() {
-  const src = read(`${P.native}/Sources/Gemies/App.bloom`);
-  return [...src.matchAll(/name == "([a-z-]+)"/g)]
-    .map((m) => m[1])
-    .concat([...src.matchAll(/name\.hasPrefix\("([a-z-]+)\/"\)/g)].map((m) => `${m[1]}/:id`));
-}
-
-export function nativeModules() {
-  const root = `${P.native}/Sources`;
-  return readdirSync(abs(root))
-    .filter((n) => statSync(abs(`${root}/${n}`)).isDirectory())
+  const root = `${P.native}/app`;
+  return walk(root, { include: (f) => f.endsWith('.bloom') })
+    .map((file) => file.slice(root.length + 1).replace(/\.(web|native|android|ios)?\.?bloom$/, ''))
+    .filter((rel) => !/(^|\/)_layout$/.test(rel))
     .sort()
-    .map((name) => {
-      const files = walk(`${root}/${name}`, { include: (f) => f.endsWith('.bloom') });
-      return { name, files: files.length, loc: files.reduce((a, f) => a + lines(f), 0) };
+    .map((rel) => {
+      const file = `${root}/${rel}.bloom`;
+      const screen = /^(?:public )?struct (\w+): View/m.exec(read(file))?.[1] ?? rel;
+      const name = screen.replace(/Screen$/, '');
+      const route =
+        rel === '+not-found'
+          ? '/*path'
+          : `/${rel
+              .split('/')
+              .filter((seg) => !/^\(.*\)$/.test(seg) && seg !== 'index')
+              .map((seg) =>
+                seg
+                  .replace(/^\[\[(\w+)\]\]$/, ':$1')
+                  .replace(/\[\.\.\.(\w+)\]/, '*$1')
+                  .replace(/\[(\w+)\]/g, ':$1'),
+              )
+              .join('/')}`;
+      const params = [...rel.matchAll(/\[+(?:\.\.\.)?(\w+)\]+/g)].map((m) => m[1]);
+      return { case: name.charAt(0).toLowerCase() + name.slice(1), params, route, line: 1, file };
     });
 }
 
+/** The settings pages the native app really draws (an `if id == "x"` branch of its settings pages), versus the ones that fall to SettingsLaterPage. */
+export function nativeSettingsPages() {
+  const src = read(`${P.native}/components/settings-pages/SettingsPages.bloom`);
+  return [...src.matchAll(/(?:name|id) == "([a-z-]+)"/g)]
+    .map((m) => m[1])
+    .concat(
+      [...src.matchAll(/(?:name|id)\.hasPrefix\("([a-z-]+)\/"\)/g)].map((m) => `${m[1]}/:id`),
+    );
+}
+
+/** The app's source roots (bloom.json, ADR 0012): each folder of these is a module. */
+const NATIVE_ROOTS = ['components', 'lib', 'state'];
+const isTest = (f) => f.endsWith('.test.bloom');
+
+export function nativeModules() {
+  return NATIVE_ROOTS.flatMap((root) =>
+    readdirSync(abs(`${P.native}/${root}`))
+      .filter((n) => statSync(abs(`${P.native}/${root}/${n}`)).isDirectory())
+      .map((name) => {
+        const files = walk(`${P.native}/${root}/${name}`, {
+          include: (f) => f.endsWith('.bloom') && !isTest(f),
+        });
+        return {
+          name: `${root}/${name}`,
+          files: files.length,
+          loc: files.reduce((a, f) => a + lines(f), 0),
+        };
+      }),
+  ).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function nativeStats() {
-  const all = walk(`${P.native}/Sources`, { include: (f) => f.endsWith('.bloom') });
-  const tests = walk(`${P.native}/Tests`, { include: (f) => f.endsWith('.bloom') });
+  const bloom = ['app', ...NATIVE_ROOTS].flatMap((root) =>
+    walk(`${P.native}/${root}`, { include: (f) => f.endsWith('.bloom') }),
+  );
+  const all = bloom.filter((f) => !isTest(f));
+  const tests = bloom.filter(isTest);
   const testCount = tests.reduce(
     (a, f) => a + (read(f).match(/^\s*(?:@Test|test\()/gm) ?? []).length,
     0,
@@ -381,7 +389,7 @@ export function nativeStats() {
     testFiles: tests.length,
     testCount,
     handWrittenNativeOrJs: hand.length,
-    packageMeta: read(`${P.native}/Package.bloom`),
+    packageMeta: read(`${P.native}/bloom.json`),
   };
 }
 

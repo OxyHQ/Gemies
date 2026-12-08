@@ -1,0 +1,18 @@
+import Catalog
+import Navigation
+import Routes
+
+/// A gemie's page: `/@handle/details`.
+struct GemieDetailScreen: View {
+  let handle: String
+
+  var body: some View {
+    GemieByHandle(
+      handle: handle,
+      detail: true,
+      onDetail: { gemie in push(gemieDetailRoute(gemie)) },
+      onOpen: { conversation in push(Route.conversation(id: conversation)) },
+      onChat: { gemie in push(gemieChatRoute(gemie)) },
+    )
+  }
+}

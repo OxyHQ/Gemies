@@ -1,0 +1,9 @@
+import Activity
+import Navigation
+
+/// The Activity tab (`/notifications`): the person's notifications, each opening where it points.
+struct NotificationsScreen: View {
+  var body: some View {
+    ActivityScreen(onNavigate: { target in openNotificationTarget(target) })
+  }
+}
