@@ -10,9 +10,8 @@ let package = Package(
     .module("GemiesService"),
     .module("GemieExchange", dependencies: ["GemiesSDK"]),
     .module("SkillImport", native: .island),
-    // The settings pages' own views, where the React Native app keeps them (`features/settings/ui`, `features/connections/ui`): a
-    // module is a directory of `.bloom` files, so the native app imports them in place instead of copying them.
-    .module("SettingsSurfaces", path: "../src/features/settings/ui"),
-    .module("DeviceSurfaces", path: "../src/features/connections/ui"),
+    // The settings pages' own views (Memory, Personalization, Proactive, General, Local models; a device's details).
+    .module("SettingsSurfaces"),
+    .module("DeviceSurfaces"),
   ],
 )

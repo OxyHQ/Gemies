@@ -20,13 +20,7 @@
       "!**/*.generated.*",
       "!**/*.d.bloom.ts",
       "!docs/audits",
-      "!docs/runbooks/evidence",
-      "!packages/app/tsconfig.json",
-      "!packages/app/scripts/perf/baseline",
-      "!packages/app/scripts/visual/baseline",
-      "!packages/app/scripts/visual/baseline-firefox",
-      "!packages/app/src/shared/ui/icons",
-      "!packages/app/public/sdk"
+      "!docs/runbooks/evidence"
     ]
   },
   "formatter": {
@@ -133,23 +127,6 @@
   },
   "overrides": [
     {
-      "includes": ["packages/app/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "@oxy.so/services": "The root entry registers every Oxy account screen at import, and on the web export any root import (even from one lazy route) lands them in the first-paint __common chunk. Import from '@oxy.so/services/ui/client'."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["packages/sdk/src/**"],
       "linter": {
         "rules": {
@@ -169,13 +146,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["packages/app/**"],
-      "plugins": [
-        "./biome-plugins/expo-no-dynamic-env-var.grit",
-        "./biome-plugins/expo-no-env-var-destructuring.grit"
-      ]
     },
     {
       "includes": [
