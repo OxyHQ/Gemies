@@ -34,9 +34,7 @@
       "item": "Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña)",
       "ref": "packages/app/src/shell/account-lifecycle.ts#useAccountLifecycle",
       "status": "partial",
-      "native": [
-        "packages/native/Sources/Session/Session.bloom#signIn"
-      ],
+      "native": ["packages/native/Sources/Session/Session.bloom#signIn"],
       "size": "M",
       "blocker": "session",
       "noSession": false,
@@ -102,9 +100,7 @@
       "item": "Cerrar sesión de este dispositivo (la sesión compartida de Oxy)",
       "ref": "packages/app/src/features/settings/ui/logout-section.tsx#LogoutButton",
       "status": "partial",
-      "native": [
-        "packages/native/Sources/Session/Session.bloom#signOut"
-      ],
+      "native": ["packages/native/Sources/Session/Session.bloom#signOut"],
       "size": "S",
       "blocker": "session",
       "noSession": false,
