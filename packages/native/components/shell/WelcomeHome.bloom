@@ -2,12 +2,16 @@ import Session
 import Settings
 import ShellKit
 
+/// The welcome of the Gemies home without a session (the web's `WelcomeIntro` for the `gemies` brand, welcome-intro.tsx): the clover,
+/// the frog and the paperclip, the headline, the line under it and "Get started", which signs in with Oxy, over the ambient field. It
+/// draws the still of the web's animation (as the React Native app does until its native app ships). The geometry is the original's
+/// `useStyles`: the stage centres a column (640 at most, 12 between the lead and the body) in 28 by 24 of padding; the lead puts the art
+/// (180, 240 once the stage is 768 wide) 16 over the headline; the body puts the line 24 over the button.
 let WELCOME_ART_SIZE = 180.0
-let WELCOME_TEXT_WIDTH = 320.0
+let WELCOME_ART_WIDE = 240.0
+let WELCOME_COLUMN_WIDTH = 640.0
+let WELCOME_TEXT_WIDTH = 560.0
 
-/// The welcome of the Gemies home without a session (the web's `WelcomeIntro` for the `gemies` brand): the clover, the
-/// frog and the paperclip, the headline, the line under it and "Get started", which signs in with Oxy. It draws the
-/// still of the web's animation (as the React Native app does until its native app ships) and no ambient field.
 public struct WelcomeHome: View {
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -18,19 +22,39 @@ public struct WelcomeHome: View {
 
   public var body: some View {
     let text = shellText(prefs.locale)
-    VStack(alignment: .center, spacing: .lg) {
-      Spacer()
-      Image("gemies-welcome", "").frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
-      Text(text.welcomeHeadline).font(.display4).weight(.light).textAlign(.center)
-      Text(signInHint(prefs.locale, text.welcomeSubtitle))
-      .font(.lg)
-      .foregroundStyle(.muted)
-      .textAlign(.center)
-      .frame(maxWidth: WELCOME_TEXT_WIDTH)
-      Button(text.welcomeCta).tint(.action).onPress { signIn() }
-      Spacer()
+    VStack(alignment: .center, spacing: .none) {
+      VStack(alignment: .center, spacing: .md) {
+        VStack(alignment: .center, spacing: .lg) {
+          Image("gemies-welcome", "")
+          .frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
+          .when(.lg) { v in v.frame(width: WELCOME_ART_WIDE, height: WELCOME_ART_WIDE) }
+          // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
+          Text(text.welcomeHeadline)
+          .font("36")
+          .font(.display)
+          .leading("40px")
+          .weight(.light)
+          .textAlign(.center)
+        }
+        .frame(maxWidth: WELCOME_TEXT_WIDTH)
+        VStack(alignment: .center, spacing: "2xl") {
+          Text(signInHint(prefs.locale, text.welcomeSubtitle))
+          .font("18")
+          .leading("28px")
+          .foregroundStyle(.muted)
+          .textAlign(.center)
+          .frame(maxWidth: WELCOME_TEXT_WIDTH)
+          .when(.md) { v in v.font(.xl) }
+          Button(text.welcomeCta).tint(.action).onPress { signIn() }
+        }
+        .frame(width: .full)
+      }
+      .frame(width: .full, maxWidth: WELCOME_COLUMN_WIDTH)
     }
+    .justify(.center)
+    .padding(.horizontal, "28")
+    .padding(.vertical, "2xl")
     .frame(width: .full, height: .full)
-    .padding(.horizontal, .lg)
+    .underlay(AmbientField({ intensity: 1.0 }))
   }
 }
