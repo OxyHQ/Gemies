@@ -1,0 +1,18 @@
+// The picture of the app's empty, not-found and failed states (the original's `EmptyState`, shared/ui/empty-state.tsx): the unknown gemie, the
+// default look in the default colour (never Alia or a gemie that was found), shaking its head as the state appears and then downcast. It is
+// decorative: the state already says its title and its line.
+
+/// The illustration's edge in a comfortable empty state (`EMPTY_STATE_GEOMETRY.comfortable.illustration`).
+let SAD_GEMIE_SIZE = 112.0
+
+public struct SadGemie: View {
+  public init() {}
+
+  public var body: some View {
+    // `readAgentCharacter(null, null)`: `DEFAULT_AGENT_CHARACTER` painted in `DEFAULT_AGENT_COLOR`.
+    AgentAvatar({ shape: "rounded_cube", eyes: "oval", eyewear: "none", accessory: "none", color: "gray" })
+    .frame(width: SAD_GEMIE_SIZE, height: SAD_GEMIE_SIZE)
+    .mood(.sad)
+    .accessibilityHidden(true)
+  }
+}

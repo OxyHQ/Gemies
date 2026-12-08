@@ -621,7 +621,8 @@
     "editBilling": "Edit billing"
   },
   "notFound": {
-    "title": "This page does not exist.",
-    "home": "Go to Alia"
+    "title": "This page doesn't exist",
+    "description": "The link may be broken, or the page may have moved.",
+    "home": "Go to Gemies"
   }
 }

@@ -621,7 +621,8 @@
     "editBilling": "Editar facturación"
   },
   "notFound": {
-    "title": "Esta página no existe.",
-    "home": "Ir a Alia"
+    "title": "Esta página no existe",
+    "description": "Puede que el enlace esté roto o que la página se haya movido.",
+    "home": "Ir a Gemies"
   }
 }

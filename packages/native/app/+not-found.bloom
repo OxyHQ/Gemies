@@ -1,13 +1,20 @@
 import Routes
+import Shell
 
-/// Any address the app has no screen for: a short line and the way back to Alia.
+/// Any address the app has no screen for (`+not-found.tsx` of the original): the app's empty state (Bloom's, under `SadGemie`) centred in
+/// the page, with the way back to Gemies.
 struct NotFoundScreen: View {
   var body: some View {
-    VStack(alignment: .leading, spacing: .md) {
-      Text(String(localized: "notFound.title")).font(.title1).weight(.semibold)
-      NavigationLink(Route.alia) { Text(String(localized: "notFound.home")) }
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "notFound.title"))
+        .illustration(SadGemie())
+        .description(String(localized: "notFound.description"))
+        .action(Button(String(localized: "notFound.home")).onPress { replace(Route.alia) })
+      }
+      .justify(.center)
+      .padding("2xl")
+      .frame(width: .full, height: .full)
     }
-    .padding(.lg)
-    .frame(width: .full)
   }
 }
