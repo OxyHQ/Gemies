@@ -209,7 +209,7 @@
       "message": "Crea tu primer gemie o busca uno hecho por otras personas."
     },
     "default": "Predeterminado",
-    "search": "Buscar gemies",
+    "search": "Buscar Gemies...",
     "all": "Todos",
     "failed": {
       "title": "No se pudieron cargar los gemies",
@@ -223,6 +223,7 @@
       "byAuthor": "de %{name}",
       "chat": "Chat",
       "create": "Crear Gemie",
+      "createShort": "Crear",
       "noAgents": "No se encontraron Gemies",
       "tryDifferent": "Prueba un término de búsqueda diferente",
       "createHint": "Crea un Gemie para darle un trabajo, sus propias herramientas y un hilo propio.",

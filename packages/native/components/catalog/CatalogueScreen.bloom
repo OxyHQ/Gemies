@@ -49,12 +49,12 @@ struct CatalogRow: View {
     ListItem(agentName(agent))
     .prefix(GemieMark(agent: agent, size: CAT_AVATAR))
     .content(
-      VStack(alignment: .leading, spacing: .xs) {
+      VStack(alignment: .leading, spacing: "2xs") {
         HStack(spacing: .xs) {
-          Text(agentName(agent)).font(.sm).weight(.medium).lineLimit(1)
-          if !author().isEmpty { Text(author()).font(.sm).foregroundStyle(.muted).lineLimit(1) }
+          Text(agentName(agent)).font("14").leading("20px").weight(.medium).lineLimit(1)
+          if !author().isEmpty { Text(author()).font("14").leading("20px").foregroundStyle(.muted).lineLimit(1) }
         }
-        Text(agent.tagline ?? "").font(.sm).foregroundStyle(.muted).lineLimit(1)
+        Text(agent.tagline ?? "").font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(1)
       },
     )
     .trailing(
@@ -89,15 +89,17 @@ struct CatalogueBlock: View {
         }
       }
       .padding(.horizontal, .md)
-      .padding(.top, .lg)
+      .padding(.top, .xl)
       .padding(.bottom, .xs)
       Grid {
         for agent in section.agents {
           CatalogRow(agent: agent, text: text, onOpen: onOpen, onChat: onChat)
         }
       }
+      // The original's rows sit one under the other with nothing between (`cardRow`), two to a line from Bloom's `sm`.
       .columns(2)
       .minCellWidth("320")
+      .spacing(.none)
     }
   }
 }
@@ -125,18 +127,13 @@ struct CatalogueBody: View {
     let visible = store.visible
     let searching = !store.query.trimmed().isEmpty
     VStack(alignment: .leading, spacing: .none) {
-      Text(text.catalogueSubtitle)
-      .foregroundStyle(.muted)
-      .padding(.horizontal, .md)
-      .padding(.top, .md)
-      if store.state == .loading {
-        CatalogSkeletonRows()
-      } else if store.state == .failed {
-        EmptyState(text.failedTitle)
-        .icon(.alert)
-        .description(text.failedMessage)
-        .action(Button(text.retry).onPress { Task { await loadCatalogue() } })
-      } else {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(text.catalogueSubtitle).font(.body).foregroundStyle(.muted).padding(.top, .lg)
+        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+        .placeholder(text.search)
+        .frame(width: .full)
+        .padding(.top, .lg)
+        // The original's `ChipRow` (8 between, scrolling sideways): the DOM renderer draws no `ChipRow` yet, so a row in a sideways scroller.
         ScrollArea {
           HStack(spacing: .sm) {
             Chip(text.all)
@@ -148,13 +145,22 @@ struct CatalogueBody: View {
               )
             }
           }
-          .padding(.horizontal, .md)
         }
         .axis(.horizontal)
         .padding(.vertical, .md)
+      }
+      .padding(.horizontal, "6")
+      if store.state == .loading {
+        CatalogSkeletonRows()
+      } else if store.state == .failed {
+        EmptyState(text.failedTitle)
+        .icon(.alert)
+        .description(text.failedMessage)
+        .action(Button(text.retry).onPress { Task { await loadCatalogue() } })
+      } else {
         if visible.count == 0 {
           EmptyState(text.noAgents)
-          .icon(.group)
+          .illustration(SadGemie())
           .description(searching ? text.tryDifferent : text.createHint)
           .action(searching ? none : Button(text.createGemie).onPress { onCreate() })
         } else {
@@ -179,7 +185,7 @@ struct CatalogueBody: View {
   }
 }
 
-/// The catalogue as a screen of its own (`/agents`): a native top toolbar whose search narrows the list, and a Create button.
+/// The catalogue as a screen of its own (`/agents`): the toolbar's Create, and the page in the original's 10 of gutter.
 public struct CatalogueScreen: View {
   let onOpen: (String) -> Void
   let onChat: (String) -> Void
@@ -194,24 +200,20 @@ public struct CatalogueScreen: View {
         VStack(alignment: .leading, spacing: .none) {
           CatalogueBody(onOpen: onOpen, onChat: onChat, onCreate: onCreate)
         }
-        .frame(maxWidth: CAT_COLUMN)
-        .padding(.bottom, "5xl")
+        // The page's width (at most the column's): the sideways chips scroll inside it rather than widen it.
+        .frame(width: .full, maxWidth: CAT_COLUMN)
+        .padding(.horizontal, "10")
+        .padding(.bottom, "2xl")
       }
       .frame(width: .full)
     }
     .topToolbar(
       TopToolbar(text.title)
-        .search(
-          Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
-            .collapsible()
-            .size(.lg)
-            .placeholder(text.search),
-        )
         .toolbar(
-          Button(Icon(.add))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
+          // "Create", as on Skills: the page says what is created; the label for a screen reader still does.
+          Button(Icon(.add), Text(text.createShort))
+            .tint(.action)
+            .size(.md)
             .label(text.createGemie)
             .onPress { onCreate() },
         ),

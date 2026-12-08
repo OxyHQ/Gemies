@@ -209,7 +209,7 @@
       "message": "Create your first gemie, or find one made by others."
     },
     "default": "Default",
-    "search": "Search gemies",
+    "search": "Search Gemies...",
     "all": "All",
     "failed": {
       "title": "The gemies could not be loaded",
@@ -223,6 +223,7 @@
       "byAuthor": "by %{name}",
       "chat": "Chat",
       "create": "Create Gemie",
+      "createShort": "Create",
       "noAgents": "No Gemies found",
       "tryDifferent": "Try a different search term",
       "createHint": "Create a Gemie to give it a job, its own tools and a thread of its own.",

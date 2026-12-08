@@ -50,6 +50,7 @@ struct CatalogText {
   let byAuthor: String
   let chatRow: String
   let createGemie: String
+  let createShort: String
   let noAgents: String
   let tryDifferent: String
   let createHint: String
@@ -119,6 +120,7 @@ func catalogText(_ locale: String) -> CatalogText {
     byAuthor: String(localized: "gemies.catalogue.byAuthor", locale: locale),
     chatRow: String(localized: "gemies.catalogue.chat", locale: locale),
     createGemie: String(localized: "gemies.catalogue.create", locale: locale),
+    createShort: String(localized: "gemies.catalogue.createShort", locale: locale),
     noAgents: String(localized: "gemies.catalogue.noAgents", locale: locale),
     tryDifferent: String(localized: "gemies.catalogue.tryDifferent", locale: locale),
     createHint: String(localized: "gemies.catalogue.createHint", locale: locale),
