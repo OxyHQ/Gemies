@@ -106,11 +106,12 @@ public struct AskAliaButton: View {
             onWidth: { requested in width = requested },
           ),
         )
-        // `useTriggerWidth`: the button grows to the phrase it reads (at most the reading width) and back to its title,
+        // `useTriggerWidth`: the button grows to the phrase it reads (as far as its toolbar's room) and back to its title,
         // 240 ms on `cubic-bezier(.45,0,.55,1)`, from the width it shows.
-        .frame(width: width.map { min(LAUNCHER_READING, $0) } ?? none)
+        .frame(width: width)
         .animation(Animation.timingCurve(0.45, 0.0, 0.55, 1.0, duration: 240.0), width)
-        .aliaLight(.full, voice)
+        // Where the platform draws Alia's light round the button (Android, iOS); the web draws it under the caption.
+        .aliaLight(LAUNCHER_LIGHT_ON_BUTTON ? .full : none, voice)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }

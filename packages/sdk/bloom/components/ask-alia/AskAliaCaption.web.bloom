@@ -4,8 +4,9 @@
 // then resolves in place: a crisp mask sweeps across it (770 ms, `cubic-bezier(.3,0,.38,1)`) over a soft halo
 // (0 → .55 → .22 → 0). A suggestion longer than the button travels once, at `max(38, 2 × height)` points a second, held
 // 1300 ms on its first words and 1100 ms on its last (`aliaPromptTravel`); a short one rests centred for `aliaPromptHold`.
-// The button grows to the phrase (`onWidth`, `useTriggerWidth`). The voice light is the native hosts' (the web draws the
-// spectrum alone while Alia answers).
+// The button grows to the phrase as far as its toolbar's room (`onToolbarRoom`, `useTopToolbarActionWidth`; `onWidth`,
+// `useTriggerWidth`). Under the caption, Alia's light (`AliaLauncher`'s `Group(light, caption)`): her spectrum, or while she
+// answers her aqua voice light (`AliaAquaSurface`).
 
 import AliaCaption
 import AliaLauncher
@@ -32,19 +33,17 @@ struct LauncherLine: View {
   }
 }
 
-/// The halo's keyframes over the 770 ms resolve (`soften`: 0, .55 at 17 %, .22 at 68 %, 0), one linear step each.
-func hazeOpacity(_ step: Int) -> Opacity {
-  if step == 1 { return "55" }
-  if step == 2 { return "22" }
-  return "transparent"
-}
-
-func hazeTiming(_ step: Int) -> Animation {
-  if step == 1 { return Animation.linear(duration: FOCUS_MS * 0.17) }
-  if step == 2 { return Animation.linear(duration: FOCUS_MS * (0.68 - 0.17)) }
-  if step == 3 { return Animation.linear(duration: FOCUS_MS * (1.0 - 0.68)) }
-  return Animation.linear(duration: 0.0)
-}
+/// The halo's track over the 770 ms resolve (`soften`: 0, .55 at 17 %, .22 at 68 %, 0, linear between).
+let HALO = KeyframeTrack.opacity(
+  from: 0.0,
+  [
+    Keyframe.linear(0.55, duration: FOCUS_MS * 0.17),
+    Keyframe.linear(0.22, duration: FOCUS_MS * (0.68 - 0.17)),
+    Keyframe.linear(0.0, duration: FOCUS_MS * (1.0 - 0.68)),
+  ],
+)
+/// The crisp ink's track (`resolve`: `maskPosition` from 100 % to 0 % on `cubic-bezier(.3,0,.38,1)`).
+let SWEEP = KeyframeTrack.maskX(from: 100.0, [Keyframe.timingCurve(0.0, 0.3, 0.0, 0.38, 1.0, duration: FOCUS_MS)])
 
 /// What the button carries over its label: the caption, and nothing more on the web while Alia answers.
 struct LauncherDecoration: View {
@@ -65,18 +64,18 @@ struct LauncherDecoration: View {
   @State private var fadePhase = 0
   /// The ink's width as laid out (`natural`), and the viewport's (the button's) size.
   @State private var natural = 0.0
+  /// The ink `natural` was measured for: a width is reported for the ink it belongs to (`natural === offsetWidth`).
+  @State private var measured = ""
   @State private var width = 0.0
   @State private var height = 0.0
   /// Where the line is (`translateX` of the rail), and the run that moves it there.
   @State private var x = 0.0
   @State private var travel = Animation.linear(duration: 0.0)
   @State private var travelPhase = 0
-  /// The crisp mask's place (`maskPosition`: -2 × the ink's width hides it, 0 shows it whole) and its run.
-  @State private var sweep = 0.0
-  @State private var sweepPhase = 0
-  @State private var sweepHidden = false
-  /// The halo's keyframe (0 at rest).
-  @State private var haze = 0
+  /// Each new ink resolves (the halo's and the sweep's tracks play once per count).
+  @State private var resolve = 0
+  /// The room the launcher's toolbar offers it (`useTopToolbarActionWidth`), none outside a top toolbar.
+  @State private var room: Double? = none
 
   /// The phrase asked for: a suggestion while one is read, none for the title.
   func requested() -> String? {
@@ -87,33 +86,46 @@ struct LauncherDecoration: View {
     shown ?? title
   }
 
+  /// `aliaPhraseLimit`: the toolbar's room, at most `readingLimit` (the SDK's 240), once it is at least the button's height.
+  func phraseLimit() -> Double? {
+    aliaPhraseLimit(room, height, readingLimit, none)
+  }
+
   var body: some View {
     let drawn = ink()
     let fade = min(width / 8.0, Double((height * 0.075).rounded()))
     let edge = width > 0.0 ? fade / width : 0.0
+    // `AliaLauncher`: the light first, the caption over it.
+    ZStack {
+      if voice {
+        VStack {}.frame(width: .full, height: .full).corner(.full).aliaVoice(-1.0, true, "alia")
+      } else {
+        VStack {}.frame(width: .full, height: .full).aliaLight(.full)
+      }
     HStack(alignment: .center, spacing: .none) {
       ZStack {
         ZStack {
-          // `halo`: the soft ink under the crisp one, blurred 1.8.
+          // `halo`: the soft ink under the crisp one, blurred 1.8, at rest unseen.
           Text(drawn).font(.body).weight(.medium).lines(1)
           .blur(1.8)
-          .opacity(hazeOpacity(haze))
-          .animation(hazeTiming(haze), haze)
-          // `sharp`: the crisp ink, revealed by the sweep.
+          .opacity(.transparent)
+          .keyframes(HALO, resolve)
+          // `sharp`: the crisp ink, revealed by the sweep (a mask three widths wide, its place in its own room).
           Text(drawn).font(.body).weight(.medium).lines(1)
-          .opacity(sweepHidden ? .transparent : .opaque)
           .mask(
             LinearGradient(
               stops: [Gradient.Stop(color: .black, location: FOCUS_SOLID), Gradient.Stop(color: .clear, location: FOCUS_CLEAR)],
               startPoint: .leading,
               endPoint: .trailing,
             )
-            .frame(width: natural * 3.0)
-            .offset(x: sweep),
+            .frame(width: natural * 3.0),
           )
-          .animation(sweepPhase % 2 == 0 ? Animation.timingCurve(0.3, 0.0, 0.38, 1.0, duration: FOCUS_MS) : Animation.linear(duration: 0.0), sweepPhase)
+          .keyframes(SWEEP, resolve)
         }
-        .onLayout { e in natural = e.nativeEvent.layout.width }
+        .onLayout { e in
+          natural = e.nativeEvent.layout.width
+          measured = ink()
+        }
         // `group`: the phrase fades out before the next is drawn.
         .opacity(fading ? .transparent : .opaque)
         .animation(fading ? Animation.easeIn(duration: FADE_MS) : Animation.linear(duration: 0.0), fadePhase)
@@ -143,6 +155,10 @@ struct LauncherDecoration: View {
       height = e.nativeEvent.layout.height
     }
     .accessibilityHidden()
+    }
+    .frame(width: .full, height: .full)
+    // The room the toolbar offers the launcher, measured by the runtime (`useTopToolbarActionWidth`).
+    .onToolbarRoom { available in room = available }
     // A new phrase asked for: the drawn one fades out, then the new one is drawn (`requested !== shown`).
     .task(id: "\(requested() ?? "")|\(shown ?? "")") {
       let next = requested()
@@ -151,35 +167,28 @@ struct LauncherDecoration: View {
       fadePhase += 1
       try? await sleep(for: .milliseconds(FADE_MS))
       shown = next
-      sweepHidden = true
       fading = false
       fadePhase += 1
     }
-    // The ink changed: it resolves in place (`resolve` and `soften`), once its width is laid out.
-    .task(id: "\(drawn)|\(natural)") {
-      if natural <= 0.0 { return }
-      sweepHidden = false
-      sweep = -2.0 * natural
-      haze = 0
-      sweepPhase = sweepPhase % 2 == 0 ? sweepPhase + 1 : sweepPhase + 2
-      try? await sleep(for: .milliseconds(0.0))
-      sweep = 0.0
-      sweepPhase += 1
-      haze = 1
-      try? await sleep(for: .milliseconds(FOCUS_MS * 0.17))
-      haze = 2
-      try? await sleep(for: .milliseconds(FOCUS_MS * (0.68 - 0.17)))
-      haze = 3
-    }
+    // The ink changed: it resolves in place (`resolve` and `soften`, one track each on the browser's clock).
+    .task(id: drawn) { resolve += 1 }
     // Where the line rests or travels (`aliaPromptTravel` against the width the button grows to), and when it was read.
-    .task(id: "\(shown ?? "")|\(natural)|\(shown != none ? readingLimit : width)|\(height)") {
+    .task(id: "\(shown ?? "")|\(natural)|\(measured)|\(shown != none ? phraseLimit() ?? width : width)|\(height)") {
       if natural <= 0.0 || height <= 0.0 { return }
+      // A new ink of the very same width lays nothing out again: after a frame or so its width is the one measured.
+      if measured != ink() {
+        try? await sleep(for: .milliseconds(100.0))
+        measured = ink()
+        return
+      }
       let reading = shown
-      let adaptive = reading != none
+      let limitOfPhrase = phraseLimit()
+      // A phrase grows the button as far as the toolbar's room; outside a toolbar it reads within the title's width.
+      let adaptive = reading != none && limitOfPhrase != none
       // Read against the width the button grows to while it interpolates there; the title against the painted one.
-      let limit = adaptive ? readingLimit : width
+      let limit = adaptive ? limitOfPhrase ?? width : width
       let route = aliaPromptTravel(limit, natural, height, adaptive, false)
-      onWidth(adaptive ? max(height, natural + 2.0 * aliaCaptionInset(height)) : none)
+      onWidth(adaptive ? min(limit, max(height, natural + 2.0 * aliaCaptionInset(height))) : none)
       // The rail is placed at once, then travels.
       travel = Animation.linear(duration: 0.0)
       travelPhase += 1
@@ -206,9 +215,12 @@ struct LauncherDecoration: View {
   }
 }
 
-/// Nothing on the web: Alia's spectrum stays round the button while she answers.
+/// Nothing more on the web: the aqua light is the decoration's own layer (`LauncherDecoration`).
 struct LauncherVoice: View {
   var body: some View {
     Group {}
   }
 }
+
+/// The web draws Alia's light under the caption, in the button's decoration.
+let LAUNCHER_LIGHT_ON_BUTTON = false
