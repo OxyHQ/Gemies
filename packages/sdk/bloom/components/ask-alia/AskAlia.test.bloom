@@ -1,0 +1,11 @@
+import AskAlia
+
+test("the launcher speaks the reader's language, and offers a draft longer than each suggestion it reads") {
+  let english = askAliaWords("en-GB")
+  #expect(english.ask == "Ask Alia")
+  #expect(english.suggestions.count == 2)
+  let spanish = askAliaWords("es")
+  #expect(spanish.ask == "Pregunta a Alia")
+  for suggestion in spanish.suggestions { #expect(suggestion.draft.count > suggestion.text.count) }
+  #expect(askAliaWords("fr").ask == "Ask Alia")
+}

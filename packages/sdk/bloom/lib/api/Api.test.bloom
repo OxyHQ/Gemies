@@ -147,6 +147,37 @@ test("a turn's body is one user message, streamed, in bubbles, with the conversa
   #expect(bare["replyTo"] == none)
 }
 
+test("a turn from another app carries where the person is as the system message before theirs") {
+  let body = turnBody(
+    TurnRequest(
+      conversationId: none,
+      agentId: none,
+      messageId: "m1",
+      text: "Who is this?",
+      turnId: "t1",
+      model: none,
+      clientContext: "Mention, on the profile of @ada",
+    ),
+  )
+  #expect(body["messages"]?[0]?["id"]?.string == "client-context")
+  #expect(body["messages"]?[0]?["role"]?.string == "system")
+  #expect(body["messages"]?[0]?["content"]?.string == "Mention, on the profile of @ada")
+  #expect(body["messages"]?[1]?["role"]?.string == "user")
+  #expect(body["messages"]?[1]?["content"]?.string == "Who is this?")
+  let blank = turnBody(
+    TurnRequest(
+      conversationId: none,
+      agentId: none,
+      messageId: "m2",
+      text: "x",
+      turnId: "t2",
+      model: none,
+      clientContext: "  ",
+    ),
+  )
+  #expect(blank["messages"]?[0]?["role"]?.string == "user")
+}
+
 test("a turn that replies to a bubble names its message and which bubble of it") {
   let body = turnBody(
     TurnRequest(

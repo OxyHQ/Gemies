@@ -1,0 +1,36 @@
+// The launcher's line and voice light on Android and iOS: the platform paints them (`AliaLauncherPaint`), inside the Bloom
+// button that owns the press, the glass and the spectrum.
+
+import AliaLauncherPaint
+
+/// The launcher's line: `title` at rest, a suggestion read across it, or Alia's answer followed as it arrives (`mode`).
+struct LauncherLine: View {
+  let title: String
+  let text: String
+  let phrase: String
+  let mode: String
+  let readingLimit: Double
+  let onRead: () -> Void
+
+  var body: some View {
+    aliaCaption(
+      title: title,
+      text: text,
+      phrase: phrase,
+      mode: mode,
+      size: "md",
+      readingLimit: readingLimit,
+      departing: false,
+      paced: mode == "voice",
+      onRead: { onRead() },
+      onHandoff: none,
+    )
+  }
+}
+
+/// Alia's light while she answers, behind the line (a button's `.decoration`).
+struct LauncherVoice: View {
+  var body: some View {
+    aliaVoiceLight(level: -1.0, speaking: true, speaker: "alia")
+  }
+}

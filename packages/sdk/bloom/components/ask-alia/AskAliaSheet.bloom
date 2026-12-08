@@ -1,0 +1,124 @@
+// Alia's sheet: her toolbar (`AskAliaChrome` with the SDK's `AliaSheetToolbarActions`), the conversation, and the
+// composer under it, where the person writes or speaks (the microphone records, the square transcribes into the draft,
+// the arrow sends it). Her replies are what the stream carried; a turn that did not end says so and can be sent again.
+
+import AliaSheetToolbarActions
+import ChatKit
+
+/// The sheet's body: the toolbar, the conversation and the composer.
+struct AskAliaSheetBody: View {
+  let onDismiss: () -> Void
+  private let ask = AskAlia.shared
+
+  var body: some View {
+    let words = askAliaWords(ask.locale)
+    VStack(alignment: .leading, spacing: .none) {
+      AskAliaChrome(
+        actions: {
+          AliaSheetToolbarActions(
+            inVoice: ask.dictation.phase == "recording",
+            recentChats: [],
+            canStartChat: !ask.store.messages.isEmpty && !ask.store.busy,
+            recentLabel: words.recent,
+            newChatLabel: words.newChat,
+            closeLabel: words.close,
+            minimizeLabel: words.minimize,
+            onOpen: { _ in },
+            onNewChat: { ask.startNew() },
+            onDismiss: onDismiss,
+          )
+        },
+      )
+      AskAliaThread()
+      // Under the conversation, not a pinned bar: Bloom's Kotlin backend has no `BottomSheet.bottomToolbar` yet.
+      AskAliaComposer()
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The conversation, newest at the foot (the sheet scrolls it): the person's words in their bubble, Alia's as she wrote them.
+struct AskAliaThread: View {
+  private let ask = AskAlia.shared
+
+  var body: some View {
+    let words = askAliaWords(ask.locale)
+    let store = ask.store
+    VStack(alignment: .leading, spacing: .md) {
+      if store.messages.isEmpty && !store.busy { Text(words.empty).font(.title3).weight(.semibold) }
+      for message in store.messages {
+        AskAliaTurn(mine: message.role == "user", text: message.text, streaming: false)
+      }
+      if store.busy {
+        if store.pending.isEmpty {
+          Text(words.answering).foregroundStyle(.muted)
+        } else {
+          AskAliaTurn(mine: false, text: store.pending, streaming: true)
+        }
+      }
+      if let failure = store.failureInfo {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(failure.message.isEmpty ? words.failed : failure.message).foregroundStyle(.muted)
+          if failure.retryable {
+            Button(words.retry).size(.sm).style(.subtle).tint(.neutral).onPress { ask.retry() }
+          }
+        }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+  }
+}
+
+/// One turn: the person's in their bubble at the trailing edge, Alia's at the leading one.
+struct AskAliaTurn: View {
+  let mine: Bool
+  let text: String
+  let streaming: Bool
+
+  var body: some View {
+    VStack(alignment: mine ? .trailing : .leading, spacing: .none) {
+      if mine {
+        AiChatUserMessage(AiChatMessageLine(text), { animate: false })
+      } else {
+        AiChatAssistantMessage(
+          AiChatMessageLine(Markdown(text).streaming(streaming)),
+          { animate: false },
+        )
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The composer: Alia's prompt pill, lit by her spectrum, with the microphone while the draft is empty.
+struct AskAliaComposer: View {
+  private let ask = AskAlia.shared
+
+  var body: some View {
+    let words = askAliaWords(ask.locale)
+    Composer(
+      Binding(get: ask.draft, set: { text in ask.draft = text }),
+      {
+        layout: "pill",
+        expandOnFocus: true,
+        placeholder: words.placeholder,
+        maxLines: 4,
+        busy: ask.store.busy,
+        onSubmit: { _ in ask.send(ask.draft) },
+        onStop: { ask.stop() },
+        onMicrophone: { ask.dictate() },
+        microphoneLabel: words.dictate,
+        recording: ask.dictation.phase == "recording",
+        levels: ask.dictation.levels,
+        onCancelRecording: { ask.discardRecording() },
+        onStopRecording: { Task { await ask.transcribe(send: false) } },
+        onSendRecording: { Task { await ask.transcribe(send: true) } },
+      },
+    )
+    .aliaLight(.xl)
+    .padding(.horizontal, .md)
+    .padding(.bottom, .sm)
+  }
+}

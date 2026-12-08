@@ -1,0 +1,108 @@
+// The "Ask Alia" launcher: a glass pill lit by Alia's spectrum that says her name, reads her suggestions across its face and
+// opens her sheet; while she answers with the sheet closed, it carries her voice light and follows her words. The SDK's
+// `AliaAskButton` (`AliaLightTrigger` over `useAskGemie`), in Bloom.
+
+import ChatKit
+
+/// The widest a suggestion's line grows, in points (the SDK's reading width).
+let LAUNCHER_READING = 220.0
+
+/// "Ask Alia". Pressed, it opens Alia's sheet on the app's one conversation (`AskAlia.shared`); signed out, the app's
+/// sign-in instead. `label` is what it says and is named ("Ask Alia" in the reader's language by default); `prompt` is
+/// a turn sent as it opens, to ask about what is on screen ("Tell me about @ada"); `compact` draws only Alia's mark, for a
+/// crowded toolbar; `suggests` reads Alia's suggestions in its face, and a press during one puts its draft in the composer.
+public struct AskAliaButton: View {
+  var label: String? = none
+  var prompt: String? = none
+  var compact: Bool = false
+  var suggests: Bool = true
+
+  /// This launcher's sheet is open.
+  @State private var open: Bool = false
+  /// What its face reads: 0 the title, 1… the suggestion of that number.
+  @State private var step: Int = 0
+  /// How many times it has read the suggestions through: the title rests longer after the first.
+  @State private var rounds: Int = 0
+  private let ask = AskAlia.shared
+
+  /// The suggestion its face is reading, none at rest.
+  func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
+    if !suggests || compact || ask.store.busy || step < 1 || step > words.suggestions.count {
+      return none
+    }
+    return words.suggestions[step - 1]
+  }
+
+  /// The next phrase once one has been read: the suggestions in turn, then the title again.
+  func advance(_ words: AskAliaWords) {
+    if step >= words.suggestions.count {
+      step = 0
+      rounds += 1
+    } else {
+      step += 1
+    }
+  }
+
+  /// How the line reads: Alia's words as they arrive (her title until the first one), a suggestion, or the title.
+  func lineMode(voice: Bool, reading: Bool) -> String {
+    if voice { return ask.answer.isEmpty ? "voiceTitle" : "voice" }
+    return reading ? "prompt" : "title"
+  }
+
+  func press(_ words: AskAliaWords) {
+    if let suggestion = reading(words) {
+      if ask.open(draft: suggestion.draft) { open = true }
+    } else if ask.open(prompt: prompt) {
+      open = true
+    }
+  }
+
+  public var body: some View {
+    let words = askAliaWords(ask.locale)
+    let title = label ?? words.ask
+    // Alia answers with the sheet closed: the launcher follows her words over her voice light.
+    let voice = ask.store.busy && !open
+    let suggestion = reading(words)
+    VStack(alignment: .center, spacing: .none) {
+      if compact {
+        Button(Icon(.sparkling))
+        .shape(.circle)
+        .style(.glass)
+        .tint(.neutral)
+        .decoration(Group { if voice { LauncherVoice() } })
+        .aliaLight(.full, voice)
+        .label(title)
+        .onPress { press(words) }
+      } else {
+        Button(
+          LauncherLine(
+            title: voice ? words.answering : title,
+            text: voice ? ask.answer : suggestion?.text ?? title,
+            phrase: voice ? ask.store.replyId : suggestion != none ? "suggestion-\(step)" : "title",
+            mode: lineMode(voice: voice, reading: suggestion != none),
+            readingLimit: LAUNCHER_READING,
+            onRead: { if !voice { advance(words) } },
+          ),
+        )
+        .style(.glass)
+        .tint(.neutral)
+        .decoration(Group { if voice { LauncherVoice() } })
+        .aliaLight(.full, voice)
+        .label(title)
+        .onPress { press(words) }
+      }
+    }
+    // At rest the title stays a moment before the first suggestion, and longer once they have all been read.
+    .task(id: "\(step):\(rounds)") {
+      if step == 0 && suggests && !compact {
+        try? await sleep(for: .seconds(rounds == 0 ? 4 : 24))
+        step = 1
+      }
+    }
+    .sheet(
+      open,
+      { BottomSheet(AskAliaSheetBody(onDismiss: { open = false })).label("Alia") },
+      { onDismiss: { open = false } },
+    )
+  }
+}

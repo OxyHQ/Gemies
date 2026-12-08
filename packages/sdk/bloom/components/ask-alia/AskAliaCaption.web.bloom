@@ -1,0 +1,35 @@
+// The launcher's line on the web: the phrase in the button's type, one line, held for as long as the platform's reading would
+// hold it (`aliaPromptHold`), then the next. The voice light is the native hosts' (the web draws the spectrum alone).
+
+import AliaCaption
+
+/// The launcher's line: `title` at rest, a suggestion, or Alia's answer as it arrives (`mode`).
+struct LauncherLine: View {
+  let title: String
+  let text: String
+  let phrase: String
+  let mode: String
+  let readingLimit: Double
+  let onRead: () -> Void
+
+  var body: some View {
+    Text(mode == "title" || mode == "voiceTitle" ? title : text)
+    .font(.body)
+    .weight(.medium)
+    .lines(1)
+    .frame(maxWidth: readingLimit)
+    .task(id: "\(mode):\(phrase)") {
+      if mode == "prompt" {
+        try? await sleep(for: .milliseconds(Double(aliaPromptHold(text.count))))
+        onRead()
+      }
+    }
+  }
+}
+
+/// Nothing on the web: Alia's spectrum stays round the button while she answers.
+struct LauncherVoice: View {
+  var body: some View {
+    Group {}
+  }
+}
