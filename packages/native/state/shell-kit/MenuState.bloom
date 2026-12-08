@@ -1,0 +1,61 @@
+// The menu (the web's sidebar, as a drawer): whether it is open and what is typed in its search. One
+// observable store like `Preferences`: the menu button of every screen calls `show()`, and the drawer, drawn
+// once over the whole app (`components/drawer`), reads it.
+
+/// Whether the person folded the docked sidebar, kept between launches (the web's `sidebar-collapsed`).
+let shellStore = KeyValueStore(name: "gemies.shell")
+
+@Observable
+public final class MenuState {
+  /// The app's one menu.
+  public static let shared = MenuState()
+
+  public private(set) var open: Bool = false
+  /// The search field is out in place of the three pills.
+  public private(set) var searching: Bool = false
+  public private(set) var query: String = ""
+  /// The gemie whose chat is on screen, for the drawer to mark ("alia" is Alia's tab, else a gemie's id; "" is none).
+  public private(set) var gemie: String = "alia"
+
+  /// The docked sidebar (a regular window: 768 and wider) is folded: the panel takes the whole width and the toolbar draws the menu button
+  /// that unfolds it. The narrow window's drawer is `open` instead.
+  public private(set) var collapsed: Bool = shellStore.bool("sidebar.collapsed") ?? false
+
+  public init() {}
+
+  public func collapse() { setCollapsed(true) }
+
+  public func expand() { setCollapsed(false) }
+
+  public func toggleCollapsed() { setCollapsed(!collapsed) }
+
+  func setCollapsed(_ next: Bool) {
+    collapsed = next
+    shellStore.setBool(next, for: "sidebar.collapsed")
+  }
+
+  /// A screen with a gemie's chat is now the one in front.
+  public func focusGemie(_ id: String) { gemie = id }
+
+  public func show() { open = true }
+
+  public func hide() {
+    open = false
+    searching = false
+    query = ""
+  }
+
+  public func toggleSearch() {
+    searching = !searching
+    if !searching { query = "" }
+  }
+
+  public func setQuery(_ next: String) { query = next }
+}
+
+/// The gemies a search leaves in the menu: those whose name holds what was typed (ignoring case); all when nothing was.
+public func menuMatches(_ name: String, _ query: String) -> Bool {
+  let needle = query.trimmed().lowercased()
+  if needle.isEmpty { return true }
+  return name.lowercased().contains(needle)
+}

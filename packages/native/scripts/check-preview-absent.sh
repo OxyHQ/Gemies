@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails when an APK holds the TEMPORARY "Preview signed in" switch and its example data (PreviewSession): the module's marker
-# string is in its dex. A store build (scripts/build-store.sh) must never carry it; the test APK installed on a device may.
+# string is in its dex. A store build must never carry it; the test APK installed on a device may.
 # Temporary like the preview itself: delete this script with the module (docs/native-migration.md, "Vista previa").
 set -uo pipefail
 apk="${1:?usage: check-preview-absent.sh <apk>}"

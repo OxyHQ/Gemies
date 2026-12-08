@@ -1,0 +1,891 @@
+{
+  "app": {
+    "name": "Gemies"
+  },
+  "home": {
+    "subtitle": "Crea tus Gemies. Deja que trabajen juntos.",
+    "settings": "Ajustes",
+    "settingsDescription": "Idioma, apariencia, color y vibración",
+    "openWeb": "Abrir gemies.ai"
+  },
+  "coming": {
+    "title": "Pronto en la app",
+    "message": "Esta pantalla llegará pronto a la app. Mientras tanto se abre en gemies.ai.",
+    "open": "Abrir en gemies.ai"
+  },
+  "settings": {
+    "title": "General",
+    "groups": {
+      "app": "Aplicación",
+      "about": "Acerca de",
+      "assistant": "Asistente",
+      "connections": "Conexiones",
+      "device": "Este dispositivo"
+    },
+    "language": {
+      "title": "Idioma de la aplicación",
+      "description": "Cambia el idioma de visualización de la aplicación",
+      "system": "Sistema"
+    },
+    "appearance": {
+      "title": "Apariencia",
+      "description": "Elige tu esquema de color preferido",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "accent": {
+      "title": "Color de la app",
+      "description": "El color con el que se dibuja la app",
+      "blue": "Azul",
+      "teal": "Turquesa",
+      "green": "Verde",
+      "purple": "Morado",
+      "pink": "Rosa",
+      "orange": "Naranja",
+      "red": "Rojo",
+      "mono": "Monocromo"
+    },
+    "haptics": {
+      "title": "Respuesta háptica",
+      "description": "Vibración al interactuar"
+    },
+    "about": {
+      "version": "Versión",
+      "website": "gemies.ai",
+      "websiteDescription": "Abrir Gemies en la web"
+    },
+    "sections": {
+      "general": "General",
+      "billing": "Facturación",
+      "usage": "Uso",
+      "storage": "Almacenamiento",
+      "security": "Seguridad",
+      "personalization": "Personalización",
+      "memory": "Memoria",
+      "proactive": "Avisos",
+      "skills": "Skills",
+      "writingStyle": "Estilo de Escritura",
+      "externalAgents": "Gemie externo",
+      "localModels": "Modelos locales"
+    },
+    "devices": {
+      "title": "Dispositivos",
+      "paired": "Dispositivos conectados",
+      "empty": "Aún no hay dispositivos conectados",
+      "emptyInfo": "Abre Gemies en tu móvil para conectarlo.",
+      "permissions": "Permisos del dispositivo",
+      "agents": "Gemies autorizados",
+      "noAgents": "Crea un Gemie para darle acceso.",
+      "model": "Modelo",
+      "os": "Sistema operativo",
+      "seen": "Última conexión",
+      "disconnect": "Desconectar dispositivo",
+      "confirm": "¿Desconectar %{name}?",
+      "confirmInfo": "Sus Gemies perderán el acceso a este dispositivo.",
+      "failed": "No se pudo actualizar el acceso al dispositivo. Vuelve a intentarlo.",
+      "loadFailed": "No se pudieron cargar los dispositivos.",
+      "remote": "Gestiona los permisos desde la app de Gemies de este dispositivo.",
+      "contacts": "Contactos",
+      "contactsInfo": "Buscar un contacto por nombre y consultar sus teléfonos.",
+      "calls": "Llamadas",
+      "callsInfo": "Abrir el marcador con un número. Tú inicias la llamada.",
+      "location": "Ubicación",
+      "locationInfo": "Compartir tu ubicación actual cuando te la pidan.",
+      "calendar": "Calendario",
+      "calendarInfo": "Consultar los eventos de un intervalo de hasta una semana.",
+      "messages": "Mensajes",
+      "messagesInfo": "Preparar un SMS en tu aplicación de mensajes. Tú lo envías."
+    },
+    "index": {
+      "title": "Configuración"
+    },
+    "search": "Buscar en la configuración",
+    "page": {
+      "signedOut": "Inicia sesión para gestionarlo",
+      "later": "Esta página aún no está en la app nativa. Ábrela en gemies.ai.",
+      "openWeb": "Abrir en gemies.ai"
+    },
+    "noResults": "Ningún ajuste coincide",
+    "aliaLanguage": {
+      "title": "Idioma de respuesta de Alia",
+      "description": "Alia responde en tu idioma salvo que elijas otro",
+      "auto": "El mismo que el mío"
+    },
+    "personalityStyle": {
+      "title": "Prueba una nueva personalidad",
+      "styles": {
+        "alia": {
+          "name": "Alia",
+          "greeting": "¡Hola! Soy la Alia de siempre. ¿En qué te ayudo?"
+        },
+        "brief": {
+          "name": "Breve",
+          "greeting": "Vale, seré breve. ¿Cuál es tu pregunta o tema?"
+        },
+        "chill": {
+          "name": "Relajada",
+          "greeting": "¡Buenas! Aquí todo tranqui. ¡Tómatelo con calma!"
+        },
+        "sweet": {
+          "name": "Cariñosa",
+          "greeting": "¡Hola! Estoy aquí para animarte a conseguir lo que te propongas."
+        },
+        "witty": {
+          "name": "Ingeniosa",
+          "greeting": "Vaya, vaya… parece que tenemos algo interesante que resolver."
+        },
+        "mentor": {
+          "name": "Mentora",
+          "greeting": "Buena pregunta. Pensémoslo juntos: ¿qué has probado hasta ahora?"
+        },
+        "bold": {
+          "name": "Directa",
+          "greeting": "Al grano. Dime qué necesitas y te daré mi opinión sincera."
+        }
+      }
+    },
+    "saveButton": "Guardar preferencias",
+    "saving": "Guardando...",
+    "saveSuccess": "Preferencias guardadas exitosamente",
+    "saveFailed": "Error al guardar preferencias",
+    "assistant": {
+      "memory": {
+        "niloTitle": "Tus recuerdos viven en Nilo",
+        "niloDescription": "Lo que Alia recuerda sobre ti se guarda en la base de datos de memorias de tu espacio de Nilo. Ábrela para leer, editar o borrar lo que quieras.",
+        "openNilo": "Abrir Nilo",
+        "openNiloFailed": "No se pudo abrir Nilo"
+      },
+      "proactive": {
+        "emailTitle": "Emails importantes",
+        "aliaEmailLabel": "Avísame de emails importantes",
+        "aliaEmailDescription": "Alia te escribe cuando llega a tu Inbox algo que te necesita. Solo lee el remitente, el asunto y la primera línea.",
+        "limitsLabel": "Nunca te agobian",
+        "limitsDescription": "Como mucho tres mensajes al día cada uno, y ninguno mientras sus dos últimos sigan sin respuesta.",
+        "loadFailed": "No se pudieron cargar estos ajustes."
+      },
+      "attention": {
+        "loadFailed": "No se pudo cargar. Inténtalo de nuevo."
+      }
+    },
+    "responseLength": {
+      "title": "Longitud de respuesta",
+      "description": "Cuánto dice Alia por defecto: al grano, equilibrada o a fondo",
+      "auto": "Que decida Alia",
+      "short": "Breve y al grano",
+      "medium": "Equilibrada",
+      "long": "Detallada y habladora"
+    },
+    "general": {
+      "limits": "Límites",
+      "creditsLeft": "Te quedan %{count} créditos",
+      "manageLimits": "Gestionar límites",
+      "currentPlan": "Plan actual",
+      "freePlan": "Gratis",
+      "perMonth": "mes",
+      "perYear": "año",
+      "creditsPerMonth": "%{count} créditos al mes",
+      "upgrade": "Mejorar a Pro"
+    }
+  },
+  "common": {
+    "back": "Atrás",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "tryAgain": "Reintentar",
+    "all": "Todo",
+    "noResults": "No se encontraron resultados"
+  },
+  "tabs": {
+    "alia": "Alia",
+    "gemies": "Gemies",
+    "activity": "Actividad"
+  },
+  "alia": {
+    "composer": {
+      "placeholder": "Pregúntame",
+      "send": "Enviar",
+      "voice": "Voz"
+    },
+    "signIn": {
+      "title": "Inicia sesión para chatear",
+      "message": "Alia responde cuando inicias sesión con tu cuenta de Oxy. Tu mensaje se queda aquí.",
+      "action": "Iniciar sesión"
+    }
+  },
+  "gemies": {
+    "title": "Gemies",
+    "subtitle": "Crea tus Gemies. Deja que trabajen juntos.",
+    "empty": {
+      "title": "Aún no hay gemies",
+      "message": "Crea tu primer gemie o busca uno hecho por otras personas."
+    },
+    "default": "Predeterminado",
+    "search": "Buscar gemies",
+    "all": "Todos",
+    "failed": {
+      "title": "No se pudieron cargar los gemies",
+      "message": "Revisa la conexión e inténtalo de nuevo."
+    },
+    "catalogue": {
+      "title": "Explorar gemies",
+      "subtitle": "Descubre Gemies capaces de planificar y completar trabajo real",
+      "featured": "Destacados",
+      "viewAll": "Ver todo",
+      "byAuthor": "de %{name}",
+      "chat": "Chat",
+      "create": "Crear Gemie",
+      "noAgents": "No se encontraron Gemies",
+      "tryDifferent": "Prueba un término de búsqueda diferente",
+      "createHint": "Crea un Gemie para darle un trabajo, sus propias herramientas y un hilo propio.",
+      "category": {
+        "Assistant": "Asistente",
+        "Creative": "Creatividad",
+        "Developer": "Desarrollo",
+        "Research": "Investigación",
+        "Business": "Negocios",
+        "Education": "Educación"
+      },
+      "matched": {
+        "one": "%{count} gemie",
+        "other": "%{count} gemies"
+      }
+    },
+    "detail": {
+      "title": "Gemie",
+      "close": "Cerrar",
+      "edit": "Editar",
+      "threadOpen": "Abierto",
+      "threadClosed": "Cerrado",
+      "chat": "Chat",
+      "more": "Más",
+      "sectionChats": "Chats",
+      "sectionInfo": "Información",
+      "sectionActions": "Acciones",
+      "official": "Gemie oficial",
+      "username": "Usuario",
+      "about": "Acerca de",
+      "owner": "Propietario",
+      "type": "Tipo",
+      "uses": "Chats",
+      "created": "Creado",
+      "editGemie": "Editar gemie",
+      "pin": "Fijar",
+      "unpin": "Quitar",
+      "makeDefault": "Hacer mi predeterminado",
+      "isDefault": "Tu gemie predeterminado",
+      "signInToChat": "Inicia sesión para chatear con este gemie",
+      "chats": "chats",
+      "sectionCapabilities": "Capacidades",
+      "sectionTags": "Etiquetas",
+      "hires": "Contrataciones",
+      "statusActive": "Activo",
+      "statusPaused": "En pausa",
+      "acceptingHires": "Acepta tareas",
+      "notAcceptingHires": "No acepta tareas",
+      "statusFailed": "No se ha podido actualizar el estado"
+    },
+    "retry": "Reintentar",
+    "call": {
+      "start": "Llamar",
+      "unavailableTitle": "Las llamadas con un gemie aún no están disponibles en esta app."
+    },
+    "notFound": {
+      "title": "Este gemie no está aquí",
+      "message": "Se eliminó o no es público."
+    },
+    "composer": {
+      "placeholder": "Pregúntame"
+    },
+    "new": {
+      "firstMessage": "Quiero crear un Gemie nuevo. ¿Me ayudas?"
+    },
+    "capability": {
+      "web": "Web",
+      "browser": "Navegador",
+      "artifacts": "Artefactos",
+      "memory": "Memoria",
+      "automation": "Automatizaciones",
+      "delegation": "Otros Gemies",
+      "computer": "Su propio ordenador"
+    },
+    "tab": {
+      "loadFailed": "No se pudo cargar este Gemie",
+      "retry": "Reintentar"
+    }
+  },
+  "account": {
+    "group": "Cuenta",
+    "resolving": "Comprobando tu cuenta…",
+    "signIn": {
+      "title": "Inicia sesión con Oxy",
+      "description": "Usa el Oxy ID que ya tiene este dispositivo."
+    },
+    "commonsMissing": "¿No tienes Commons? Descarga la app para iniciar sesión con tu Oxy ID.",
+    "signInFailed": "Algo ha ido mal. Inténtalo de nuevo.",
+    "signOut": "Cerrar sesión",
+    "signOutConfirm": "Cerrarás la sesión de Gemies en este dispositivo. Tus otros dispositivos siguen con la sesión iniciada.",
+    "signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo.",
+    "signedIn": {
+      "fallback": "Sesión iniciada",
+      "description": "Tu cuenta de Oxy"
+    }
+  },
+  "chat": {
+    "title": "Chat",
+    "shared": {
+      "title": "Conversación compartida"
+    },
+    "signedOut": {
+      "title": "Inicia sesión para leer tus conversaciones",
+      "message": "Tus conversaciones vienen con tu cuenta de Oxy.",
+      "action": "Iniciar sesión"
+    },
+    "empty": {
+      "title": "Aún no se ha dicho nada",
+      "message": "Escribe el primer mensaje abajo."
+    },
+    "failed": {
+      "title": "No se pudo leer la conversación",
+      "message": "Revisa la conexión y ábrela de nuevo."
+    },
+    "notFound": {
+      "title": "Este enlace ya no funciona",
+      "message": "La conversación se dejó de compartir, caducó o se borró."
+    },
+    "status": {
+      "working": "Trabajando…",
+      "thinking": "Pensando…",
+      "typing": "Escribiendo…"
+    },
+    "retry": "Reintentar",
+    "dismiss": "Descartar",
+    "thinking": "Pensando",
+    "typing": "Respondiendo",
+    "typingSuffix": "está escribiendo…",
+    "exchange": {
+      "one": "%{count} mensaje",
+      "other": "%{count} mensajes",
+      "with": "%{caption} con %{partner}",
+      "group": "%{count} Gemies",
+      "open": "Ver la conversación"
+    },
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "replyToMessage": "Responder al mensaje",
+    "moreActions": "Más acciones del mensaje",
+    "selectMessage": "Seleccionar mensaje",
+    "poll": {
+      "selectOne": "Elige una",
+      "votes": {
+        "one": "%{count} voto",
+        "other": "%{count} votos"
+      }
+    },
+    "contact": {
+      "call": "Llamar",
+      "email": "Correo"
+    },
+    "quickReactions": "Reacciones rápidas",
+    "reply": "Responder",
+    "more": "Más",
+    "copy": "Copiar",
+    "select": "Seleccionar",
+    "choose": "Seleccionar mensaje",
+    "cancelSelection": "Cancelar la selección",
+    "you": "Tú",
+    "replying": "Respondiendo a %{name}",
+    "selected": {
+      "one": "%{count} seleccionado",
+      "other": "%{count} seleccionados"
+    },
+    "menu": {
+      "more": "Acciones de la conversación",
+      "share": "Compartir enlace",
+      "stopSharing": "Dejar de compartir",
+      "export": "Copiar como Markdown",
+      "clear": "Vaciar la conversación",
+      "delete": "Eliminar la conversación",
+      "linkCopied": "Enlace copiado. Funciona durante 24 horas.",
+      "markdownCopied": "Conversación copiada como Markdown.",
+      "shareStopped": "El enlace ya no funciona.",
+      "failed": "No funcionó. Inténtalo de nuevo.",
+      "clearTitle": "¿Vaciar esta conversación?",
+      "clearMessage": "Se van todos los mensajes y la conversación se queda. No se puede deshacer.",
+      "clearConfirm": "Vaciar",
+      "deleteTitle": "¿Eliminar esta conversación?",
+      "deleteMessage": "Se va para siempre. No se puede deshacer.",
+      "deleteConfirm": "Eliminar",
+      "cancel": "Cancelar"
+    },
+    "turnFailed": "Alia no ha podido responder ahora mismo.",
+    "turnInterrupted": "Alia se interrumpió antes de terminar.",
+    "turnFailedRetryHint": "Inténtalo de nuevo.",
+    "signInRequired": "Inicia sesión para seguir conversando",
+    "stopFailed": "No se ha podido detener la generación. Inténtalo de nuevo.",
+    "feedbackFailed": "No se ha podido guardar tu opinión.",
+    "like": "Me gusta",
+    "dislike": "No me gusta",
+    "regenerate": "Volver a generar",
+    "newStretch": "Conversación nueva",
+    "turns": {
+      "loadEarlier": "Cargar mensajes anteriores"
+    },
+    "richBlocks": {
+      "source": "Fuente: %{source}"
+    },
+    "bloom": {
+      "taskFailed": "Devolvió un error",
+      "taskStopped": "No terminó"
+    }
+  },
+  "gemie": {
+    "connectors": {
+      "connected": {
+        "title": "Conectados",
+        "browse": "Explorar conectores",
+        "description": "Las cuentas que conectaste. Alia puede usarlas todas; los demás gemies solo las que les des en su editor.",
+        "emptyDescription": "Conecta Notion, Linear, Slack y más para que tus gemies trabajen con ellos.",
+        "emptyTitle": "Todavía no hay nada conectado",
+        "loadFailed": "No se pudieron cargar tus conectores."
+      },
+      "category": {
+        "communication": "Comunicación",
+        "data": "Datos",
+        "development": "Desarrollo",
+        "productivity": "Productividad",
+        "design": "Diseño",
+        "finance": "Finanzas",
+        "marketing": "Marketing",
+        "commerce": "Comercio",
+        "search": "Búsqueda e investigación",
+        "other": "Otros"
+      },
+      "disconnect": "Desconectar",
+      "disconnectDescription": "Gemies olvida esta cuenta y pide a %{name} que retire su acceso. Los gemies que la usaban pierden sus herramientas.",
+      "disconnectFailed": "Ahora mismo no se pudo desconectar. Vuelve a intentarlo.",
+      "disconnectTitle": "¿Desconectar %{name}?",
+      "status": {
+        "error": "Hay que volver a conectarlo",
+        "installed": "Aún sin conectar",
+        "running": "Conectado"
+      },
+      "store": {
+        "all": "Todos",
+        "connect": "Conectar",
+        "connectAnother": "Añadir cuenta",
+        "description": "Conecta las apps con las que trabajas: los servidores MCP de los propios proveedores y cientos más del registro oficial de MCP y del catálogo MCP de Docker. Oficial significa que lo publica el proveedor; Comunidad, que lo publica un desarrollador. Si alguno te pide iniciar sesión, la inicias con ellos y Gemies nunca ve tu contraseña.",
+        "empty": "Ahora mismo no hay conectores disponibles.",
+        "loadFailed": "No se pudieron cargar los conectores.",
+        "noResults": "Ningún conector coincide con «%{query}».",
+        "retry": "Reintentar",
+        "search": "Buscar conectores",
+        "title": "Conectores",
+        "more": {
+          "one": "Mostrar 1 más",
+          "other": "Mostrar más (quedan %{count})"
+        }
+      },
+      "usedBy": "Lo usan %{names}",
+      "toolCount": {
+        "zero": "Sin herramientas",
+        "one": "1 herramienta",
+        "other": "%{count} herramientas"
+      },
+      "trust": {
+        "official": "Oficial",
+        "verified": "Verificado",
+        "community": "Comunidad"
+      }
+    },
+    "accounts": {
+      "title": "Cuentas conectadas"
+    }
+  },
+  "shell": {
+    "menu": {
+      "open": "Abrir navegación",
+      "close": "Cerrar navegación",
+      "search": "Buscar chats",
+      "searchPlaceholder": "Buscar chats…",
+      "catalogue": "Gemies",
+      "newChat": "Nueva conversación",
+      "connectors": "Conectores",
+      "support": "Soporte",
+      "privacy": "Política de Privacidad",
+      "terms": "Términos de Servicio",
+      "settings": "Configuración",
+      "signIn": "Iniciar sesión",
+      "yourGemies": "Tus Gemies",
+      "aliaTagline": "La asistente de Oxy, uno de tus Gemies",
+      "noResults": "Sin resultados",
+      "newItem": "Nuevo",
+      "create": {
+        "label": "Crear",
+        "chat": "Chat nuevo",
+        "gemie": "Crear un Gemie",
+        "group": "Chat de grupo",
+        "team": "Crear tu equipo",
+        "chatHint": "Habla con Alia",
+        "gemieHint": "Personaliza a un nuevo compañero",
+        "groupHint": "Reúne a tus Gemies en un chat",
+        "teamHint": "Una carpeta donde tus Gemies trabajan juntos"
+      },
+      "collapse": "Contraer la barra lateral",
+      "home": "Ir al inicio",
+      "getApp": "Obtener la app",
+      "pinned": "Gemies fijados",
+      "selectedCount": "%{count} seleccionados",
+      "pinSelected": "Fijar Gemies",
+      "unpinSelected": "Dejar de fijar Gemies",
+      "clearSelection": "Quitar la selección",
+      "cancelSelection": "Cancelar la selección",
+      "selectionOptions": "Opciones de la selección",
+      "select": "Seleccionar",
+      "pinGemie": "Fijar arriba",
+      "unpinGemie": "Dejar de fijar",
+      "rowOptions": "Opciones",
+      "chats": "Chats",
+      "newConversation": "Nueva conversación",
+      "responding": "Alia está respondiendo",
+      "unreadCount": "%{count} sin leer"
+    },
+    "welcome": {
+      "headline": "Crea tus Gemies",
+      "subtitle": "Haz que trabajen juntos. Los Gemies son compañeros de IA a los que tú das forma, y Alia es uno de ellos.",
+      "cta": "Empezar"
+    },
+    "title": "Gemies"
+  },
+  "skills": {
+    "title": "Skills",
+    "subtitle": "Instrucciones y ficheros que Alia carga cuando hacen falta. Instala una y Alia la usa cuando tu petición encaja con lo que hace.",
+    "search": "Buscar skills",
+    "installed": "Instaladas",
+    "official": "Oficiales",
+    "community": "Comunidad",
+    "empty": {
+      "title": "Aún no hay skills",
+      "message": "Todavía no hay skills en el catálogo."
+    },
+    "noResults": "Ninguna skill coincide.",
+    "failed": {
+      "title": "No se pudo cargar el catálogo",
+      "message": "No se pudo cargar el catálogo."
+    },
+    "retry": "Reintentar",
+    "install": "Instalar",
+    "installing": "Instalando…",
+    "installFailed": "No se pudo instalar",
+    "isInstalled": "Instalada",
+    "signInToInstall": "Inicia sesión para instalar esta skill",
+    "instructions": "Instrucciones",
+    "files": "Ficheros incluidos",
+    "noFiles": "Esta skill no incluye ficheros adicionales.",
+    "license": "Licencia",
+    "publisher": "Publica",
+    "viewSource": "Ver el origen",
+    "notFound": {
+      "title": "Skill no encontrada",
+      "message": "No existe, o es privada."
+    },
+    "detail": {
+      "title": "Skill"
+    },
+    "import": {
+      "action": "Importar",
+      "title": "Importar desde GitHub",
+      "subtitle": "Cualquier repositorio público con un SKILL.md. Alia lo importa fijado a un commit, así que no cambia bajo tus pies.",
+      "placeholder": "anthropics/skills, o un enlace a una skill",
+      "label": "Repositorio",
+      "failed": "No se pudo importar",
+      "signIn": "Inicia sesión para importar skills"
+    },
+    "importing": "Importando…",
+    "imported": {
+      "one": "Importada 1 skill",
+      "many": "Importadas"
+    },
+    "rejected": {
+      "one": "1 skill del repositorio no se pudo leer",
+      "many": "skills del repositorio no se pudieron leer"
+    },
+    "skills": "skills"
+  },
+  "billing": {
+    "title": "Elige tu plan",
+    "monthly": "Mensual",
+    "annual": "Anual · Ahorra 20%",
+    "perMonth": "/mes",
+    "perYear": "/año",
+    "billedYearly": "facturado anualmente",
+    "currentPlan": "Plan actual",
+    "upgrade": "Mejorar",
+    "getStarted": "Comenzar",
+    "free": "Gratis",
+    "popular": "Popular",
+    "freeUsage": "Empieza con Gemies",
+    "goUsage": "IA esencial para tareas diarias",
+    "proUsage": "Asistente IA completo",
+    "maxUsage": "Capacidad extendida para usuarios avanzados",
+    "ultraUsage": "Máxima potencia para cargas pesadas",
+    "failed": {
+      "title": "No se pudieron cargar los planes",
+      "message": "No se han podido cargar los planes. Inténtalo de nuevo en un momento."
+    },
+    "retry": "Reintentar",
+    "yourPlan": "Tu plan",
+    "credits": "Créditos disponibles",
+    "renews": "Se renueva el",
+    "endsOn": "Termina el",
+    "freePlan": "Plan gratuito",
+    "signInHint": "Inicia sesión para ver tu plan y tus créditos.",
+    "statusActive": "Activo",
+    "statusOther": "Estado",
+    "teamTitle": "Equipo",
+    "teamDescription": "Escala la productividad de tu equipo con Gemies",
+    "getTeam": "Obtener equipo",
+    "securityTitle": "Seguridad y Cumplimiento",
+    "securityDescription": "Seguridad de nivel empresarial y certificaciones estándar de la industria.",
+    "learnMore": "Saber más",
+    "helpText": "¿Tienes un problema?",
+    "helpCenter": "Ir al centro de ayuda"
+  },
+  "power": {
+    "title": "Potencia",
+    "auto": "Auto",
+    "medium": "Medio",
+    "high": "Alto",
+    "xhigh": "Muy alto",
+    "pro": "Pro",
+    "ultra": "Ultra"
+  },
+  "preview": {
+    "group": "Vista previa",
+    "title": "Vista previa con sesión iniciada",
+    "description": "Temporal: datos de ejemplo, para ver la app con una sesión. Nada va a la API.",
+    "subtitle": "Vista previa"
+  },
+  "welcome": {
+    "feed": {
+      "greeting": "Hola, noctámbulo 🥱",
+      "subtitle": "¿Qué te quita el sueño?",
+      "compiler": {
+        "title": "La migración a TypeScript 7 pasó la integración continua",
+        "body": "Las comprobaciones que fallaban ya pasan en la PR #2527. Conviene verificar qué compilador usan las compilaciones.",
+        "action": "Comprobar el compilador",
+        "prompt": "Ayúdame a comprobar qué compilador de TypeScript se usa en la PR #2527."
+      },
+      "bundle": {
+        "title": "Bloom Data podría cargar menos JavaScript al arrancar",
+        "body": "El análisis de hoy atribuye a Bloom Data la mayor parte del aumento de tamaño tras la migración de los ajustes. Hay una propuesta para exportar las consultas por separado.",
+        "action": "Evaluar la propuesta",
+        "prompt": "Ayúdame a evaluar la propuesta de exportar las consultas de Bloom Data por separado."
+      },
+      "jurors": {
+        "title": "CrowdSource y Oxy aplican distintos criterios a los jurados",
+        "body": "La propuesta de la API de Oxy exige verificar la mayoría de edad en cada sorteo. CrowdSource solo la exige para determinados tipos de casos.",
+        "action": "Revisar la integración",
+        "prompt": "Compara los requisitos para los jurados de Oxy con los que aplica CrowdSource."
+      },
+      "week": {
+        "title": "Repasa tu semana",
+        "body": "Revisa cuánto tiempo reservaste para reuniones, trabajo sin interrupciones y compromisos personales.",
+        "action": "Revisar mi semana",
+        "prompt": "Ayúdame a repasar cómo repartí mi semana entre reuniones, trabajo sin interrupciones y compromisos personales."
+      },
+      "health": {
+        "title": "Resume tu historial de salud",
+        "body": "Consulta un resumen de los diagnósticos, tratamientos y resultados de pruebas de tu historial médico.",
+        "action": "Ver el resumen",
+        "prompt": "Ayúdame a organizar los informes médicos que decida compartir."
+      }
+    }
+  },
+  "exchange": {
+    "notice": "Conversación entre Gemies. Solo lectura.",
+    "empty": "Aún no hay mensajes",
+    "back": "Volver",
+    "more": "Más",
+    "select": "Seleccionar",
+    "done": "Hecho",
+    "copy": "Copiar",
+    "title": "Conversación entre Gemies"
+  },
+  "attach": {
+    "add": "Añadir",
+    "files": "Archivos",
+    "poll": "Encuesta",
+    "contact": "Contacto",
+    "location": "Ubicación",
+    "soon": "Los archivos, las encuestas, los contactos y las ubicaciones aún no están disponibles en la app.",
+    "group": "Adjuntar",
+    "photos": "Fotos",
+    "share": "Compartir",
+    "camera": "Cámara",
+    "unreadable": "No se pudo leer %{name} y no se envió"
+  },
+  "memory": {
+    "recallToggleLabel": "Usar en respuestas de IA",
+    "recallToggleDescription": "Incluir este recuerdo al responder",
+    "failedToSaveSettings": "Error al guardar configuración"
+  },
+  "pages": {
+    "notifications": {
+      "chats": "Chats",
+      "tasks": "Tareas",
+      "today": "Hoy",
+      "week": "Últimos 7 días",
+      "earlier": "Anteriores",
+      "search": "Buscar notificaciones",
+      "signInTitle": "Inicia sesión para ver tus notificaciones",
+      "signIn": "Iniciar sesión",
+      "loadFailed": "No se pudieron cargar las notificaciones",
+      "actionFailed": "No se pudo completar la acción. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "older": "Ver notificaciones anteriores",
+      "emptyFilter": "No hay notificaciones que coincidan en el historial cargado.",
+      "markAllRead": "Marcar todo como leído",
+      "emptyTitle": "Aún no hay notificaciones",
+      "emptyDescription": "Configura disparadores y rutinas para recibir novedades proactivas de tus Gemies.",
+      "dismissItem": "Descartar %{title}"
+    }
+  },
+  "notifications": {
+    "title": "Actividad",
+    "subtitle": "Administra tus preferencias de notificaciones"
+  },
+  "camera": {
+    "back": "Atrás",
+    "shutter": "Hacer una foto",
+    "blocked": "La cámara está bloqueada: permítela en los ajustes del sistema.",
+    "denied": "La cámara necesita tu permiso.",
+    "flip": "Girar la cámara",
+    "torch": "Linterna",
+    "settings": "Abrir ajustes"
+  },
+  "voice": {
+    "start": "Iniciar el modo de voz",
+    "dictate": "Dictar",
+    "soon": "El dictado y la voz aún no están disponibles en la app.",
+    "microphone": "El dictado necesita el permiso del micrófono.",
+    "error": {
+      "mic-denied": "El dictado necesita el permiso del micrófono.",
+      "mic-blocked": "El micrófono está bloqueado: permítelo en los ajustes del sistema.",
+      "mic-unavailable": "No se pudo usar el micrófono. Revisa tus entradas de audio.",
+      "not-authenticated": "Inicia sesión para usar el dictado.",
+      "transcription-unavailable": "El dictado no está disponible ahora mismo.",
+      "transcription-limited": "El dictado ha llegado a su límite por ahora. Inténtalo más tarde.",
+      "transcription-rejected": "No se pudo transcribir esa grabación.",
+      "transcription-failed": "El dictado falló. Inténtalo de nuevo.",
+      "too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo."
+    },
+    "transcribing": "Transcribiendo…",
+    "retry": "Reintentar",
+    "openSettings": "Abrir ajustes"
+  },
+  "hint": {
+    "compareImages": "Compara las imágenes",
+    "compareFiles": "Compara los archivos",
+    "extractText": "Extrae el texto"
+  },
+  "usage": {
+    "failedToLoad": "Error al cargar información de facturación",
+    "currentPlan": "Plan actual",
+    "freePlan": "Gratis",
+    "freePlanDescription": "Mejora tu plan para tener más créditos cada mes.",
+    "perMonth": "/mes",
+    "creditsPerMonth": "%{count} créditos por mes",
+    "creditsEvery24h": "+%{count} créditos cada 24 horas",
+    "credits": "Créditos",
+    "freeCredits": "Créditos gratis",
+    "paidCredits": "Créditos pagados",
+    "dailyRefresh": "Recarga diaria",
+    "manageBilling": "Gestionar facturación",
+    "manage": "Gestionar",
+    "subscription": "Suscripción",
+    "cancelSubscription": "Cancelar suscripción",
+    "canceling": "Cancelando...",
+    "cancelSuccess": "La suscripción se cancelará al final del período de facturación",
+    "cancelFailed": "Error al cancelar la suscripción",
+    "cancelsOn": "Se cancela el %{date}",
+    "renewsOn": "Se renueva el %{date}",
+    "changePlan": "Cambiar plan",
+    "upgrade": "Mejorar",
+    "recentTransactions": "Transacciones recientes",
+    "manageOxy": "Gestionar o renovar en Oxy"
+  },
+  "subscribe": {
+    "downgrade": "Bajar de plan",
+    "reactivate": "Reactivar",
+    "switchToAnnual": "Cambiar a Anual",
+    "switchToMonthly": "Cambiar a Mensual",
+    "confirmDowngradeTitle": "¿Bajar de plan?",
+    "confirmDowngradeDescription": "Cambiarás de %{from} a %{to}. El cambio se aplica en tu próximo ciclo de facturación.",
+    "downgradeToFreeTitle": "¿Cancelar suscripción?",
+    "downgradeToFreeDescription": "Tu plan actual seguirá activo hasta %{date}. Después volverás al plan gratuito.",
+    "confirmDowngrade": "Confirmar",
+    "upgradeSuccess": "¡Plan mejorado exitosamente!",
+    "downgradeSuccess": "Plan cambiado exitosamente.",
+    "failedPlanChange": "Error al cambiar de plan. Inténtalo de nuevo.",
+    "notInApp": "La compra de créditos no está disponible en la app.",
+    "editBilling": "Editar facturación"
+  },
+  "usageLimit": {
+    "outOfCreditsTitle": "Sin créditos",
+    "outOfCreditsDescription": "Agrega más créditos o mejora tu plan para seguir chateando con tus Gemies.",
+    "slowDownTitle": "Más despacio",
+    "slowDownDescription": "Has alcanzado tu límite. Inténtalo de nuevo en %{time}.",
+    "slowDownGeneric": "Has alcanzado tu límite. Por favor, inténtalo de nuevo en un momento.",
+    "modelLockedTitle": "Modelo bloqueado",
+    "modelLockedDesc": "Mejora tu plan para usar este modelo.",
+    "providerTitle": "Límite de uso alcanzado",
+    "providerDescription": "El modelo ha llegado a su límite de uso. Se restablece a las %{time}.",
+    "autoResumeDescription": "Tu mensaje está guardado. Se responderá solo a partir de las %{time}."
+  },
+  "thought": {
+    "worked": "Trabajó",
+    "workedFor": "Trabajó durante %{elapsed}"
+  },
+  "tasks": {
+    "tool": {
+      "done": {
+        "agentSearch": "Buscó Gemies",
+        "browse": "Navegó",
+        "codeInterpreter": "Ejecutó código",
+        "sendMessage": "Escribió a un Gemie",
+        "fileEdit": "Editó un archivo",
+        "generateFile": "Generó un archivo",
+        "shellExec": "Ejecutó un comando",
+        "loadTools": "Cargó herramientas",
+        "userMemory": "Recordó",
+        "webScraper": "Leyó la página"
+      },
+      "pill": {
+        "agentSearch": "Buscando Gemies",
+        "browse": "Navegando",
+        "codeInterpreter": "Ejecutando código",
+        "sendMessage": "Escribiendo a un Gemie",
+        "fileEdit": "Editando archivo",
+        "generateFile": "Generando archivo",
+        "sendDiscord": "Discord",
+        "sendEmail": "Correo",
+        "sendSlack": "Slack",
+        "sendTelegramMessage": "Telegram",
+        "shellExec": "Ejecutando comando",
+        "loadTools": "Cargando herramientas",
+        "userMemory": "Recordando",
+        "webScraper": "Leyendo la página",
+        "webSearch": "Búsqueda web"
+      }
+    }
+  },
+  "question": {
+    "other": "Otra",
+    "otherPlaceholder": "Escribe aquí tu respuesta",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "done": "Hecho",
+    "dismiss": "Descartar"
+  }
+}

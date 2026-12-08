@@ -1,0 +1,238 @@
+import Api
+import CatalogKit
+import Session
+
+// FIXTURE data: invented gemies to exercise the filters and the default. Never shown by the app.
+func fixtureAgent(_ id: String, _ name: String, _ category: String, _ created: String) -> ApiAgent {
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"handle\":\"\(id)bot\",\"tagline\":\"FIXTURE about \(name)\",\"category\":\"\(category)\",\"createdAt\":\"\(created)\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+let fixtureAgents: [ApiAgent] = [
+  fixtureAgent("b", "Beta", "Research", "2026-12-02T00:00:00.000Z"),
+  fixtureAgent("a", "Alfa", "Developer", "2026-12-01T00:00:00.000Z"),
+  fixtureAgent("c", "Gamma", "Research", "2026-12-01T00:00:00.000Z"),
+]
+
+test("the catalogue starts loading, with nothing in it, and the person has no gemies of their own") {
+  let store = CatalogStore.shared
+  #expect(store.state == CatalogState.loading)
+  #expect(store.agents.count == 0)
+  #expect(store.mine.count == 0)
+  #expect(await Session.shared.signedIn == false)
+}
+
+test("categories keep the order they first appear in, each once") {
+  let categories = categoriesOf(fixtureAgents)
+  #expect(categories.count == 2)
+  #expect(categories[0] == "Research")
+  #expect(categories[1] == "Developer")
+}
+
+test("a category and a search narrow the list, ignoring case") {
+  #expect(filterAgents(fixtureAgents, category: "Research", query: "").count == 2)
+  #expect(filterAgents(fixtureAgents, category: none, query: "ALF").count == 1)
+  #expect(filterAgents(fixtureAgents, category: "Developer", query: "beta").count == 0)
+  #expect(filterAgents(fixtureAgents, category: none, query: "  ").count == 3)
+}
+
+test("the default gemie is the chosen one, else the first created, the lower id on a tie") {
+  #expect(defaultGemie(fixtureAgents, "b")?.id == "b")
+  #expect(defaultGemie(fixtureAgents, none)?.id == "a")
+  #expect(defaultGemie(fixtureAgents, "gone")?.id == "a")
+  #expect(defaultGemie([], none) == none)
+}
+
+test("loading an empty catalogue says it is empty, and one with gemies is ready") {
+  let store = CatalogStore()
+  store.load([])
+  #expect(store.state == CatalogState.empty)
+  store.load(fixtureAgents)
+  #expect(store.state == CatalogState.ready)
+  store.setCategory("Research")
+  #expect(store.visible.count == 2)
+  store.setQuery("gamma")
+  #expect(store.visible.count == 1)
+}
+
+test("a name falls back to the handle") {
+  let nameless = try JSON.decode(ApiAgent.self, from: "{\"id\":\"z\",\"handle\":\"zeta\"}")
+  #expect(agentName(nameless) == "zeta")
+}
+
+func described(_ tagline: String, _ description: String, _ character: String) -> ApiAgent {
+  let text = "{\"id\":\"x\",\"tagline\":\"\(tagline)\",\"description\":\"\(description)\",\"character\":\(character)}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+test("a page shows the description once: the tagline is dropped when it is where the description starts") {
+  let cut = agentSummary(described("FIXTURE one two th", "FIXTURE one two three four.", "{}"))
+  #expect(cut.tagline == none)
+  #expect(cut.about == "FIXTURE one two three four.")
+  let own = agentSummary(described("A short line", "A longer text that says something else.", "{}"))
+  #expect(own.tagline == "A short line")
+  #expect(own.about == "A longer text that says something else.")
+  let only = agentSummary(described("Only a tagline", "", "{}"))
+  #expect(only.tagline == "Only a tagline")
+  #expect(only.about == none)
+}
+
+test("a gemie's character names a preset, or none, and keeps its parts unread") {
+  #expect(
+    described("t", "d", "{\"preset\":\"lime_frog\",\"shape\":\"star\"}").character?.preset ==
+      "lime_frog",
+  )
+  #expect(described("t", "d", "{\"shape\":\"star\",\"eyes\":\"oval\"}").character?.preset == none)
+}
+
+test("the person's own gemies are read from the preview, the account, or nowhere, whichever tab is open") {
+  #expect(ownGemiesSource(signedIn: false, preview: true) == "preview")
+  #expect(ownGemiesSource(signedIn: true, preview: false) == "account")
+  #expect(ownGemiesSource(signedIn: false, preview: false) == "none")
+  #expect(ownGemiesSource(signedIn: true, preview: true) == "preview")
+}
+
+test("a conversation emptied or deleted from a gemie's page is counted, so the chats that show it read it again") {
+  let store = CatalogStore()
+  #expect(store.threadEpoch == 0)
+  store.touchThread()
+  store.touchThread()
+  #expect(store.threadEpoch == 2)
+}
+
+test("a handle names its gemie, with or without the @ and in any case, and Alia answers to alia") {
+  #expect(agentIdForHandle("@BBot", fixtureAgents) == "b")
+  #expect(agentIdForHandle("abot", fixtureAgents) == "a")
+  #expect(agentIdForHandle("@alia", fixtureAgents) == "alia")
+  #expect(agentIdForHandle("@nobody", fixtureAgents) == none)
+}
+
+test("a gemie's handle comes from its id, Alia's is alia, and one with no handle has none") {
+  #expect(handleForAgentId("b", fixtureAgents) == "bbot")
+  #expect(handleForAgentId("alia", fixtureAgents) == "alia")
+  #expect(handleForAgentId("zzz", fixtureAgents) == none)
+}
+
+func richAgent(
+  _ id: String,
+  _ category: String,
+  featured: Bool,
+  tags: String,
+  about: String,
+) -> ApiAgent {
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(id)\",\"category\":\"\(category)\",\"isFeatured\":\(featured),\"tags\":[\(tags)],\"description\":\"\(about)\"}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+let richAgents: [ApiAgent] = [
+  richAgent("a1", "Research", featured: false, tags: "\"papers\"", about: "reads FIXTURE sources"),
+  richAgent("a2", "Developer", featured: true, tags: "\"code\",\"review\"", about: "writes"),
+  richAgent("a3", "Research", featured: false, tags: "", about: "summarises"),
+  richAgent("a4", "Research", featured: true, tags: "", about: "digs"),
+  richAgent("a5", "Business", featured: false, tags: "", about: "plans"),
+  richAgent("a6", "Research", featured: false, tags: "", about: "cites"),
+  richAgent("a7", "Research", featured: false, tags: "", about: "checks"),
+]
+
+func sectionLabel(_ category: String) -> String { "<\(category)>" }
+
+test("the search also reads the description, the category and the tags") {
+  #expect(filterAgents(richAgents, category: none, query: "fixture sources").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "REVIEW").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "business").count == 1)
+  #expect(filterAgents(richAgents, category: none, query: "zzz").count == 0)
+}
+
+test("the overview is Featured, then each category with its preview, the biggest first") {
+  let blocks = catalogueSections(
+    richAgents,
+    overview: true,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "7",
+  )
+  #expect(blocks.count == 4)
+  #expect(blocks[0].key == "featured")
+  #expect(blocks[0].label == "Featured")
+  #expect(blocks[0].agents.count == 2)
+  #expect(blocks[0].category == none)
+  // Research has five gemies and shows four; Business and Developer have one each, the name breaks the tie.
+  #expect(blocks[1].label == "<Research>")
+  #expect(blocks[1].category == "Research")
+  #expect(blocks[1].agents.count == 4)
+  #expect(blocks[2].category == "Business")
+  #expect(blocks[3].category == "Developer")
+}
+
+test("without a featured gemie the overview opens on the first category") {
+  let plain = [richAgents[0], richAgents[4]]
+  let blocks = catalogueSections(
+    plain,
+    overview: true,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "2",
+  )
+  #expect(blocks.count == 2)
+  #expect(blocks[0].key != "featured")
+}
+
+test("a search or a chosen category is the one block of what matched, whole") {
+  let blocks = catalogueSections(
+    richAgents,
+    overview: false,
+    featuredLabel: "Featured",
+    categoryLabel: sectionLabel,
+    matched: "5 gemies",
+  )
+  #expect(blocks.count == 1)
+  #expect(blocks[0].key == "matched")
+  #expect(blocks[0].label == "5 gemies")
+  #expect(blocks[0].agents.count == 7)
+  #expect(blocks[0].category == none)
+}
+
+test("the granted families are the ones the app knows, in its order; a connector's grant is left out") {
+  #expect(grantedFamilies(["memory", "mcp:abc", "web", "shell"]) == ["web", "memory"])
+  #expect(grantedFamilies([]).isEmpty)
+}
+
+test("a gemie accepts tasks when its status is active") {
+  do {
+    let on = try JSON.decode(
+      ApiAgent.self,
+      from: "{\"id\":\"x\",\"status\":\"active\",\"hireCount\":3,\"capabilityGrants\":[\"web\"]}",
+    )
+    let off = try JSON.decode(ApiAgent.self, from: "{\"id\":\"x\",\"status\":\"idle\"}")
+    #expect(isAccepting(on) == true)
+    #expect(isAccepting(off) == false)
+    #expect(on.hireCount == 3)
+    #expect(on.capabilityGrants == ["web"])
+  } catch { fatal("decode") }
+}
+
+test("a gemie read again takes the place of the one held, in the catalogue and in the person's own") {
+  let store = CatalogStore()
+  store.load(richAgents)
+  store.loadMine([richAgents[1]])
+  do {
+    let fresh = try JSON.decode(
+      ApiAgent.self,
+      from: "{\"id\":\"a2\",\"name\":\"a2\",\"status\":\"idle\"}",
+    )
+    store.replace(fresh)
+    #expect(store.agents[1].status == "idle")
+    #expect(store.mine[0].status == "idle")
+    #expect(store.agents[0].status == none)
+  } catch { fatal("decode") }
+}
+
+test("the person's own gemies are loading until they are read, and say so when they could not be") {
+  let store = CatalogStore()
+  #expect(store.mineState == CatalogState.loading)
+  store.showMine(.failed)
+  #expect(store.mineState == CatalogState.failed)
+  store.loadMine(richAgents)
+  #expect(store.mineState == CatalogState.ready)
+  #expect(store.mine.count == 7)
+}

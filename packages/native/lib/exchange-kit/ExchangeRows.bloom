@@ -1,0 +1,60 @@
+// A conversation between two gemies (ADR 0042, `kind: "gemies"`) as the rows of `GemieExchangeScreen`, the app's read-only
+// exchange screen (components/gemie-exchange). A port of `textExchange`
+// (packages/sdk/src/components/thread/exchange-rows.ts), over the thread's rows, which already carry the day labels and
+// the bubbles a reply is cut into: a row is one bubble, `day` is the label of a day that starts at it, `author` is who wrote
+// it on the first bubble of a run, `continues` says the bubble follows another of the same speaker, `canCopy` the last bubble
+// of a message. Pure; `ExchangeRow` of the SDK is built from it at the screen (this module cannot import a path package and be tested).
+
+import ChatKit
+
+public struct ExchangeLine: Equatable, Identifiable {
+  public let id: String
+  public let text: String
+  public let day: String
+  public let author: String
+  public let mine: Bool
+  public let continues: Bool
+  public let canCopy: Bool
+}
+
+/// The rows of an exchange: the thread's bubbles, each with the day label that stood before its message (the first bubble only),
+/// the author on the first bubble of a message that is not continuing a run of the same speaker, and a copy on the last bubble.
+public func exchangeLines(_ rows: [ChatRow]) -> [ExchangeLine] {
+  var out: [ExchangeLine] = []
+  var pendingDay = ""
+  var previousRole = ""
+  var previousAuthor = ""
+  for row in rows {
+    if row.kind == "day" {
+      pendingDay = row.text
+      continue
+    }
+    // The person's role and the gemies': anything else the API stores (tool, system) is not an exchange's.
+    if row.role != "user" && row.role != "assistant" { continue }
+    let mine = row.role == "user"
+    let author = row.author ?? ""
+    let startsMessage = row.first
+    let day = startsMessage ? pendingDay : ""
+    if startsMessage { pendingDay = "" }
+    // Following the previous bubble: no day between, the same speaker (the same gemie, for a gemie's).
+    let samespeaker = previousRole == row.role && (mine || previousAuthor == author)
+    let continues = !startsMessage || (day.isEmpty && samespeaker)
+    out
+    .append(
+      ExchangeLine(
+        id: row.id,
+        text: row.text,
+        day: day,
+        author: !mine && !continues ? author : "",
+        mine: mine,
+        continues: continues,
+        canCopy: row.last,
+      ),
+    )
+    if startsMessage {
+      previousRole = row.role
+      previousAuthor = author
+    }
+  }
+  return out
+}

@@ -127,6 +127,13 @@
   },
   "overrides": [
     {
+      "includes": ["**/bloom.json"],
+      "json": {
+        "parser": { "allowComments": true, "allowTrailingCommas": true },
+        "formatter": { "trailingCommas": "all" }
+      }
+    },
+    {
       "includes": ["packages/sdk/src/**"],
       "linter": {
         "rules": {

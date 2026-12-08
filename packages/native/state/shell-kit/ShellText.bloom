@@ -1,0 +1,101 @@
+public struct ShellText {
+  public let title: String
+  public let openMenu: String
+  public let closeMenu: String
+  public let goHome: String
+  public let search: String
+  public let searchPlaceholder: String
+  public let catalogue: String
+  public let newChat: String
+  public let newItem: String
+  public let createLabel: String
+  public let createChat: String
+  public let createGemie: String
+  public let createGroup: String
+  public let createTeam: String
+  public let connectors: String
+  public let support: String
+  public let privacy: String
+  public let terms: String
+  public let settings: String
+  public let signIn: String
+  public let yourGemies: String
+  public let aliaTagline: String
+  public let noResults: String
+  public let welcomeHeadline: String
+  public let welcomeSubtitle: String
+  public let welcomeCta: String
+  public let collapseMenu: String
+  public let getApp: String
+  public let pinned: String
+  public let chats: String
+  public let selectedCount: String
+  public let pinSelected: String
+  public let unpinSelected: String
+  public let clearSelection: String
+  public let cancelSelection: String
+  public let selectionOptions: String
+  public let createChatHint: String
+  public let createGemieHint: String
+  public let createGroupHint: String
+  public let createTeamHint: String
+  public let select: String
+  public let pinGemie: String
+  public let unpinGemie: String
+  public let rowOptions: String
+  public let newConversation: String
+  public let responding: String
+  public let unreadCount: String
+}
+
+public func shellText(_ locale: String) -> ShellText {
+  ShellText(
+    title: String(localized: "shell.title", locale: locale),
+    openMenu: String(localized: "shell.menu.open", locale: locale),
+    closeMenu: String(localized: "shell.menu.close", locale: locale),
+    goHome: String(localized: "shell.menu.home", locale: locale),
+    search: String(localized: "shell.menu.search", locale: locale),
+    searchPlaceholder: String(localized: "shell.menu.searchPlaceholder", locale: locale),
+    catalogue: String(localized: "shell.menu.catalogue", locale: locale),
+    newChat: String(localized: "shell.menu.newChat", locale: locale),
+    newItem: String(localized: "shell.menu.newItem", locale: locale),
+    createLabel: String(localized: "shell.menu.create.label", locale: locale),
+    createChat: String(localized: "shell.menu.create.chat", locale: locale),
+    createGemie: String(localized: "shell.menu.create.gemie", locale: locale),
+    createGroup: String(localized: "shell.menu.create.group", locale: locale),
+    createTeam: String(localized: "shell.menu.create.team", locale: locale),
+    connectors: String(localized: "shell.menu.connectors", locale: locale),
+    support: String(localized: "shell.menu.support", locale: locale),
+    privacy: String(localized: "shell.menu.privacy", locale: locale),
+    terms: String(localized: "shell.menu.terms", locale: locale),
+    settings: String(localized: "shell.menu.settings", locale: locale),
+    signIn: String(localized: "shell.menu.signIn", locale: locale),
+    yourGemies: String(localized: "shell.menu.yourGemies", locale: locale),
+    aliaTagline: String(localized: "shell.menu.aliaTagline", locale: locale),
+    noResults: String(localized: "shell.menu.noResults", locale: locale),
+    welcomeHeadline: String(localized: "shell.welcome.headline", locale: locale),
+    welcomeSubtitle: String(localized: "shell.welcome.subtitle", locale: locale),
+    welcomeCta: String(localized: "shell.welcome.cta", locale: locale),
+    collapseMenu: String(localized: "shell.menu.collapse", locale: locale),
+    getApp: String(localized: "shell.menu.getApp", locale: locale),
+    pinned: String(localized: "shell.menu.pinned", locale: locale),
+    chats: String(localized: "shell.menu.chats", locale: locale),
+    selectedCount: String(localized: "shell.menu.selectedCount", locale: locale),
+    pinSelected: String(localized: "shell.menu.pinSelected", locale: locale),
+    unpinSelected: String(localized: "shell.menu.unpinSelected", locale: locale),
+    clearSelection: String(localized: "shell.menu.clearSelection", locale: locale),
+    cancelSelection: String(localized: "shell.menu.cancelSelection", locale: locale),
+    selectionOptions: String(localized: "shell.menu.selectionOptions", locale: locale),
+    createChatHint: String(localized: "shell.menu.create.chatHint", locale: locale),
+    createGemieHint: String(localized: "shell.menu.create.gemieHint", locale: locale),
+    createGroupHint: String(localized: "shell.menu.create.groupHint", locale: locale),
+    createTeamHint: String(localized: "shell.menu.create.teamHint", locale: locale),
+    select: String(localized: "shell.menu.select", locale: locale),
+    pinGemie: String(localized: "shell.menu.pinGemie", locale: locale),
+    unpinGemie: String(localized: "shell.menu.unpinGemie", locale: locale),
+    rowOptions: String(localized: "shell.menu.rowOptions", locale: locale),
+    newConversation: String(localized: "shell.menu.newConversation", locale: locale),
+    responding: String(localized: "shell.menu.responding", locale: locale),
+    unreadCount: String(localized: "shell.menu.unreadCount", locale: locale),
+  )
+}

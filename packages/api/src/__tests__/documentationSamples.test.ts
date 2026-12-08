@@ -353,7 +353,7 @@ interface TranslationString {
 
 function translationStrings(): TranslationString[] {
   const out: TranslationString[] = [];
-  for (const file of tracked('packages/native/Resources/Localizable/*.json')) {
+  for (const file of tracked('packages/native/locales/*.json')) {
     const walk = (value: unknown, key: string): void => {
       if (typeof value === 'string') {
         out.push({ file, key, value });

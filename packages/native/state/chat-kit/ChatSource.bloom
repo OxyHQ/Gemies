@@ -1,0 +1,9 @@
+// Where a conversation's state comes from. In the app nobody is signed in, so Alia's thread is
+// `signedOut` and has no messages; with a session the thread is read from `GET /conversations/:id`
+// (`Api`).
+
+/// The state a thread starts in.
+func initialChatState() -> ChatState { .signedOut }
+
+/// The messages a thread starts with: none, in the app.
+func initialChatMessages() -> [ChatMessage] { [] }

@@ -125,7 +125,7 @@ describe('sanitizeMessage leaves what the product must still be able to say', ()
     // Sourced from the shipped locale file rather than invented, so the gate
     // tracks what users actually see.
     const raw: unknown = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'packages/native/Resources/Localizable/es.json'), 'utf8'),
+      readFileSync(path.join(REPO_ROOT, 'packages/native/locales/es.json'), 'utf8'),
     );
     const strings: string[] = [];
     const walk = (node: unknown): void => {

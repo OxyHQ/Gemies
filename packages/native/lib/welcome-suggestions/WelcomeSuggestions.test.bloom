@@ -1,0 +1,9 @@
+import WelcomeSuggestions
+
+test("the welcome has the sample feed's five cards, each with its ornament and a source to swap") {
+  let cards = welcomeCards("en")
+  #expect(cards.count == 5)
+  #expect(cards[0].id == "compiler")
+  #expect(cards[4].id == "health")
+  for card in cards { #expect(card.ornament.isEmpty == false) }
+}

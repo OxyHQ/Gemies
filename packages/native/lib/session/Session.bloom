@@ -1,0 +1,162 @@
+// Whether the person is signed in, and who, and the Gemies API as the person: Gemies' one session, on Android and
+// on the web. A thin face over ONE `OxyAccount` (oxy's `OxyHost` package): the account boots, signs in with Oxy,
+// signs out, refreshes the bearer and loads `GET /users/me`; this store only names it as the screens read it
+// (`phase`, `profile`, `pending`, `commonsMissing`, `error`, `start()`, `signIn()`, `signOut()`) and lays the preview
+// (PreviewSession) over it.
+//
+// On Android the account runs on `OxyNativeHost` (the Keystore, Commons' identity, the device session the other Oxy
+// apps share); on the web on `OxyWebHost` (this origin's credential), where "Sign in with Oxy" is not there yet (oxy's
+// docs/auth/bloom-client-sign-in.md: no popup, `postMessage` or secure random in pure Bloom), so the account says
+// `commonsMissing` and nobody is signed in by pretence.
+
+import Api
+import OxyClient
+import OxyCore
+import OxyHost
+import PreviewSession
+
+@Observable
+@MainActor
+public final class Session {
+  /// The app's one session, on Gemies' Oxy application.
+  public static let shared = Session(account: OxyAccount(clientId: gemiesOxyClientId))
+
+  /// The Oxy account every read and verb below hands to.
+  public let account: OxyAccount
+
+  /// A session over `account`: the app's is `shared`; the tests give one that asks no server.
+  public init(account: OxyAccount) { self.account = account }
+
+  /// Where the session is: the example person's when the preview is on, else the account's.
+  public var phase: SessionPhase {
+    if PreviewState.shared.active { return .signedIn(PREVIEW_ACCOUNT) }
+    return sessionPhase(account.phase)
+  }
+
+  /// Who the signed-in account is, once `GET /users/me` answered: the example person when the preview is on.
+  public var profile: SessionProfile? {
+    if PreviewState.shared.active {
+      return SessionProfile(
+        id: PREVIEW_ACCOUNT,
+        username: PREVIEW_USERNAME,
+        displayName: PREVIEW_NAME,
+        color: none,
+      )
+    }
+    guard let user = account.user else { return none }
+    return sessionProfile(user)
+  }
+
+  /// A call is running: nothing else may be sent.
+  public var pending: Bool {
+    account.pending
+  }
+
+  /// The device has no way into "Sign in with Oxy" (no Commons, or the web).
+  public var commonsMissing: Bool {
+    account.commonsMissing
+  }
+
+  /// What went wrong, as a catalog key of the screen's one error line.
+  public var error: String? {
+    sessionErrorKey(account.error)
+  }
+
+  /// Someone is signed in.
+  public var signedIn: Bool {
+    if case .signedIn(_) = phase { return true }
+    return false
+  }
+
+  /// The signed-in account's id, or none.
+  public var accountId: String? {
+    if case let .signedIn(id) = phase { return id }
+    return none
+  }
+
+  /// The boot has decided nobody is.
+  public var isSignedOut: Bool {
+    phase == .signedOut
+  }
+
+  public var resolving: Bool {
+    phase == .resolving
+  }
+
+  /// The cold boot, once: the account this app or the device holds, or nobody. It never signs in by itself.
+  public func start() async { await account.start() }
+
+  /// "Sign in with Oxy".
+  public func signIn() async { await account.signInWithOxy() }
+
+  /// Signs the account out of the device. The screen changes once it has ended.
+  public func signOut() async {
+    // The example person signs out by turning the preview off.
+    if PreviewState.shared.active {
+      PreviewState.shared.set(false)
+      return
+    }
+    await account.signOut()
+  }
+
+  /// The Gemies API as the person: every request carries the session's bearer (read anew each time, the session
+  /// refreshes it when it is due), and a 401 asks the session for a new one once.
+  func client() -> HTTPClient {
+    account.client(HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL")))
+  }
+
+  /// A read of the Gemies API as the person: the body of `GET path`, or none with no session. It throws the
+  /// HTTP error of a refused call.
+  public func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    let response = try await client().send(.get, path, query: query)
+    return try JSON.parse(response.text)
+  }
+
+  /// A write to the Gemies API as the person (`POST path` with a JSON body): the answer's body, or none.
+  public func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    return try writePayload(try await client().send(.post, path, json: body))
+  }
+
+  /// A write that replaces (`PUT path` with a JSON body): the answer's body, or none.
+  public func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    return try writePayload(try await client().send(.put, path, json: body))
+  }
+
+  /// `PATCH path`: the answer's body, or none.
+  public func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    return try writePayload(try await client().send(.patch, path, json: body))
+  }
+
+  /// `DELETE path`: the answer's body, or none (the API answers `204`).
+  public func remove(_ path: String) async throws -> JSONValue? {
+    if PreviewState.shared.active { return none }
+    return try writePayload(try await client().send(.delete, path))
+  }
+
+  /// The bearer a request carries now (the session refreshes it when it is due), or none with no session: what a
+  /// stream that opens its own request (a chat turn, dictation) sends.
+  public func authorization() async -> String? {
+    if PreviewState.shared.active { return none }
+    return await account.session.authorization()
+  }
+
+  /// After a 401: asks the session for a new bearer once. True when it has one.
+  public func refresh() async -> Bool {
+    await account.session.credentials.refreshAccessToken("response-401") != none
+  }
+
+  /// The API's calls that need the person, over `fetch` and `post`.
+  public func api() -> AuthedAPI {
+    AuthedAPI(
+      fetch: sessionFetch,
+      write: sessionPost,
+      put: sessionPut,
+      patch: sessionPatch,
+      remove: sessionDelete,
+    )
+  }
+}

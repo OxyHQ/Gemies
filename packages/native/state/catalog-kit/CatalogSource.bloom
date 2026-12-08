@@ -1,0 +1,10 @@
+// Where the catalogue's state comes from. In the app it starts `loading` and the screen reads
+// `GET /agents` (public, so no session is needed); the person's own gemies come with a session.
+
+import Api
+
+func initialCatalogState() -> CatalogState { .loading }
+
+func initialCatalogAgents() -> [ApiAgent] { [] }
+
+func initialMyAgents() -> [ApiAgent] { [] }

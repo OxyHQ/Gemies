@@ -1,0 +1,568 @@
+// The assistant's settings pages: Memory, Personalization, Notifications and Devices. Each draws the React Native app's own
+// views (`features/settings/ui/*Settings.bloom`, `features/connections/ui/Device*.bloom`, now `SettingsSurfaces` and `DeviceSurfaces`)
+// with what the API says: `GET /memory`, `GET /notifications/email-alerts` and `GET /devices`, and the writes the web
+// app makes. With the preview on they read example data and nothing leaves the device. Without a session each
+// says so and offers sign-in; while it reads, a skeleton; when it cannot, one line and «Try again». Nothing is invented.
+
+import Api
+import AssistantKit
+import CatalogKit
+import DeviceSurfaces
+import PreviewSession
+import Session
+import Settings
+import SettingsSurfaces
+import Shell
+
+/// `GET /memory` into the store: the profile Alia answers by.
+@MainActor
+func loadMemory() async {
+  let store = AssistantStore.shared
+  if PreviewState.shared.active {
+    store.loadMemory(previewMemory())
+    return
+  }
+  if !Session.shared.signedIn { return }
+  if store.memory == none { store.showMemory(.loading) }
+  do { store.loadMemory(try await Session.shared.api().memory()) } catch {
+    if store.memory == none { store.showMemory(.failed) }
+  }
+}
+
+/// `GET /notifications/email-alerts` into the store.
+@MainActor
+func loadAlerts() async {
+  let store = AssistantStore.shared
+  if PreviewState.shared.active {
+    store.loadAlerts(previewEmailAlerts())
+    return
+  }
+  if !Session.shared.signedIn { return }
+  if store.alerts == none { store.showAlerts(.loading) }
+  do { store.loadAlerts(try await Session.shared.api().emailAlerts()) } catch {
+    if store.alerts == none { store.showAlerts(.failed) }
+  }
+}
+
+/// `GET /devices` into the store: the phones the person connected.
+@MainActor
+func loadDevices() async {
+  let store = AssistantStore.shared
+  if PreviewState.shared.active {
+    store.loadDevices(previewDevices())
+    CatalogStore.shared.loadMine(previewMine())
+    return
+  }
+  if !Session.shared.signedIn { return }
+  // The gemies a phone may be allowed for are the person's own.
+  if let mine = try? await Session.shared.api().myAgents() {
+    CatalogStore.shared.loadMine(mine.agents)
+  }
+  if store.devicesState != .ready { store.showDevices(.loading) }
+  do { store.loadDevices(try await Session.shared.api().devices().devices) } catch {
+    store.showDevices(.failed)
+  }
+}
+
+/// Rows of a settings list that is on its way: grey, never a spinner.
+struct AssistantRowsSkeleton: View {
+  var body: some View {
+    GroupedSection {
+      for i in [0, 1, 2] {
+        GroupedSectionItem("").trailing(Skeleton("rect").frame(width: "4xl", height: "xl"))
+      }
+    }
+    .label("Loading")
+  }
+}
+
+/// What every page says without a session: its name and the way in.
+struct AssistantSignedOut: View {
+  let title: String
+  let text: AssistantText
+  private let session = Session.shared
+
+  var body: some View {
+    EmptyState(title)
+    .icon(.lock)
+    .description(text.signedOut)
+    .action(Button(text.signIn).onPress { Task { await session.signIn() } })
+  }
+}
+
+/// What every page says when it could not read: one line and the way to try again.
+struct AssistantFailed: View {
+  let title: String
+  let line: String
+  let retry: String
+  let onRetry: () -> Void
+
+  var body: some View {
+    EmptyState(title).icon(.alert).description(line).action(Button(retry).onPress { onRetry() })
+  }
+}
+
+/// The line under a list that says how the last change went.
+struct AssistantNoticeLine: View {
+  let line: String
+
+  var body: some View {
+    if !line.isEmpty { Text(line).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md) }
+  }
+}
+
+/// Settings → Memory: where Alia's memories live, and whether she uses them.
+public struct MemoryPage: View {
+  @Environment(\.openURL) private var openURL
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AssistantStore.shared
+
+  func toggle(_ on: Bool) {
+    if store.updating { return }
+    store.setUpdating(true)
+    store.say(none)
+    Task {
+      if PreviewState.shared.active {
+        store.recallChanged(on)
+      } else {
+        do {
+          let settings = try await session.api().setRecall(on)
+          store.recallChanged(settings.recallEnabled ?? on)
+        } catch { store.say(.recallFailed) }
+      }
+      store.setUpdating(false)
+    }
+  }
+
+  func reload() async {
+    store.reset()
+    await loadMemory()
+  }
+
+  public var body: some View {
+    let text = assistantText(prefs.locale)
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.memoryTitle, text: text)
+      } else if store.memoryState == .failed {
+        AssistantFailed(
+          title: text.memoryTitle,
+          line: text.loadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadMemory() } },
+        )
+      } else if store.memoryState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        MemorySettings(
+          title: text.niloTitle,
+          description: text.niloDescription,
+          openLabel: text.openNilo,
+          recallLabel: text.recallLabel,
+          recallDescription: text.recallDescription,
+          enabled: recallEnabled(store.memory),
+          updating: store.updating,
+          onOpen: { if let url = URL(string: "https://nilo.so") { openURL(url) } },
+          onToggle: { on in toggle(on) },
+        )
+        if store.notice == AssistantNotice.recallFailed {
+          AssistantNoticeLine(line: text.recallFailed)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadMemory() }
+  }
+}
+
+/// The save and cancel actions of Personalization, at the end of its page's bar: they are offered only while there is a change.
+struct PersonalizationActions: View {
+  let changed: Bool
+  let saving: Bool
+  let text: AssistantText
+  let onCancel: () -> Void
+  let onSave: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      if changed {
+        Button(Icon(.close))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(text.cancel)
+        .disabled(saving)
+        .onPress { onCancel() }
+        Button(Icon(.check))
+        .shape(.circle)
+        .label(saving ? text.saving : text.save)
+        .disabled(saving)
+        .onPress { onSave() }
+      }
+    }
+  }
+}
+
+/// Saves Personalization's draft as a whole (the preview keeps it in memory), and says how it went.
+func savePersonalization() {
+  let session = Session.shared
+  let store = AssistantStore.shared
+  if store.saving { return }
+  store.setSaving(true)
+  store.say(none)
+  let draft = store.draft
+  Task {
+    if PreviewState.shared.active {
+      store
+      .saved(
+        ApiMemory(
+          settings: store.memory?.settings,
+          preferences: ApiMemoryPreferences(
+            language: draft.language.isEmpty ? none : draft.language,
+            tone: draft.tone.isEmpty ? none : draft.tone,
+            responseLength: draft.length.isEmpty ? none : draft.length,
+          ),
+        ),
+      )
+    } else {
+      do {
+        store
+        .saved(
+          try await session
+            .api()
+            .savePreferences(language: draft.language, tone: draft.tone, length: draft.length),
+        )
+      } catch { store.say(.saveFailed) }
+    }
+    store.setSaving(false)
+  }
+}
+
+/// Personalization's save and cancel, while there is a change: the actions of its page in Settings (`SettingsDialog`'s `pageActions`).
+public struct PersonalizationPageActions: View {
+  private let prefs = Preferences.shared
+  private let store = AssistantStore.shared
+
+  public var body: some View {
+    PersonalizationActions(
+      changed: preferencesChanged(store.draft, store.memory),
+      saving: store.saving,
+      text: assistantText(prefs.locale),
+      onCancel: { store.cancelEdits() },
+      onSave: { savePersonalization() },
+    )
+  }
+}
+
+/// Settings → Personalization: the language, the length and the personality Alia answers by, saved as a whole.
+public struct PersonalizationPage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AssistantStore.shared
+
+  func change(_ id: String, _ value: String) { store.edit(id, value) }
+
+  func languageRows(_ text: AssistantText) -> [PreferenceChoice] {
+    var out: [PreferenceChoice] = [PreferenceChoice(value: "", label: text.languageAuto)]
+    for language in responseLanguages() {
+      out.append(PreferenceChoice(value: language.value, label: language.label))
+    }
+    return out
+  }
+
+  func lengthRows(_ text: AssistantText) -> [PreferenceChoice] {
+    [
+      PreferenceChoice(value: "", label: text.lengthAuto),
+      PreferenceChoice(value: "short", label: text.lengthShort),
+      PreferenceChoice(value: "medium", label: text.lengthMedium),
+      PreferenceChoice(value: "long", label: text.lengthLong),
+    ]
+  }
+
+  func styleRows() -> [PreferenceChoice] {
+    var out: [PreferenceChoice] = []
+    for style in PERSONALITY_STYLES {
+      out.append(PreferenceChoice(value: style, label: personalityName(style, prefs.locale)))
+    }
+    return out
+  }
+
+  public var body: some View {
+    let text = assistantText(prefs.locale)
+    let draft = store.draft
+    let style = personalityStyle(draft.tone)
+    let rows: [PersonalizationPreference] = [
+      PersonalizationPreference(
+        id: "language",
+        title: text.languageTitle,
+        description: text.languageDescription,
+        value: draft.language,
+        choices: languageRows(text),
+      ),
+      PersonalizationPreference(
+        id: "length",
+        title: text.lengthTitle,
+        description: text.lengthDescription,
+        value: draft.length,
+        choices: lengthRows(text),
+      ),
+      PersonalizationPreference(
+        id: "tone",
+        title: text.styleTitle,
+        description: personalityGreeting(style, prefs.locale),
+        value: style,
+        choices: styleRows(),
+      ),
+    ]
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.personalizationTitle, text: text)
+      } else if store.memoryState == .failed {
+        AssistantFailed(
+          title: text.personalizationTitle,
+          line: text.loadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadMemory() } },
+        )
+      } else if store.memoryState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        PersonalizationSettings(rows: rows, onChange: change)
+        if store.notice == AssistantNotice.saved { AssistantNoticeLine(line: text.saved) }
+        if store.notice == AssistantNotice.saveFailed {
+          AssistantNoticeLine(line: text.saveFailed)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadMemory() }
+  }
+}
+
+/// Settings → Notifications: whether Alia writes first about important mail.
+public struct NotificationsPage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AssistantStore.shared
+
+  func changeAlia(_ on: Bool) {
+    if store.alertsSaving { return }
+    store.setAlertsSaving(true)
+    store.say(none)
+    Task {
+      if PreviewState.shared.active {
+        store.aliaAlertChanged(on)
+      } else {
+        do {
+          try await session.api().setEmailAlert(agent: none, enabled: on)
+          store.aliaAlertChanged(on)
+        } catch { store.say(.alertFailed) }
+      }
+      store.setAlertsSaving(false)
+    }
+  }
+
+  public var body: some View {
+    let text = assistantText(prefs.locale)
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.alertsTitle, text: text)
+      } else {
+        ProactiveSettings(
+          loading: store.alertsState == .loading,
+          unavailable: store.alertsState == .failed,
+          placeholder: AssistantRowsSkeleton(),
+          errorLabel: text.alertsLoadFailed,
+          sectionTitle: text.alertsSection,
+          alertLabel: text.aliaAlertLabel,
+          alertDescription: text.aliaAlertDescription,
+          limitsLabel: text.limitsLabel,
+          limitsDescription: text.limitsDescription,
+          enabled: aliaAlertsOn(store.alerts),
+          onChange: { on in changeAlia(on) },
+        )
+        if store.notice == AssistantNotice.alertFailed {
+          AssistantNoticeLine(line: text.saveFailed)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadAlerts() }
+  }
+}
+
+/// Settings → Devices: the phones the person connected. Connecting this phone and changing what the gemies may do on one are
+/// done from that phone, with its own key (the API takes `PATCH /devices/:id` only with it): here a phone is read and disconnected.
+public struct DevicesPage: View {
+  let onOpen: (String) -> Void
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AssistantStore.shared
+
+  func phones() -> [PhoneRow] {
+    var out: [PhoneRow] = []
+    for device in store.devices {
+      out
+      .append(
+        PhoneRow(
+          id: device.id,
+          name: device.name,
+          os: device.os,
+          icon: Icon(.smartphone).foregroundStyle(.primary),
+        ),
+      )
+    }
+    return out
+  }
+
+  public var body: some View {
+    let text = assistantText(prefs.locale)
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.devicesTitle, text: text)
+      } else {
+        DevicesOverview(
+          thisDevice: "",
+          paired: text.devicesPaired,
+          isNative: false,
+          localPhone: none,
+          localLoading: false,
+          connectLabel: "",
+          connectDescription: "",
+          connectDisabled: true,
+          otherDevices: phones(),
+          loading: store.devicesState == .loading,
+          loadFailed: store.devicesState == .failed,
+          loadFailedLabel: text.devicesLoadFailed,
+          retryLabel: text.tryAgain,
+          emptyLabel: text.devicesEmpty,
+          emptyDescription: text.devicesEmptyInfo,
+          placeholder: AssistantRowsSkeleton(),
+          feedback: none,
+          onOpen: onOpen,
+          onConnect: {},
+          onRetry: { Task { await loadDevices() } },
+        )
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadDevices() }
+  }
+}
+
+/// One connected phone: what it is, what it may do and for whom, and the way to disconnect it.
+public struct DevicePage: View {
+  let id: String
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = AssistantStore.shared
+
+  func disconnect(_ name: String, _ text: AssistantText) {
+    if store.disconnecting { return }
+    Task {
+      let ok = await confirm(
+        title: text.deviceConfirm.replacingOccurrences(of: "%{name}", with: name),
+        message: text.deviceConfirmInfo,
+        confirmLabel: text.deviceDisconnect,
+        cancelLabel: text.cancel,
+        destructive: true,
+      )
+      if ok {
+        store.setDisconnecting(true)
+        store.say(none)
+        var gone = true
+        if !PreviewState.shared.active {
+          do { try await session.api().disconnectDevice(id) } catch {
+            gone = false
+            store.say(.deviceFailed)
+          }
+        }
+        if gone {
+          store.deviceGone(id)
+          store.setDisconnecting(false)
+          dismiss()
+        } else {
+          store.setDisconnecting(false)
+        }
+      }
+    }
+  }
+
+  func capabilities(_ device: ApiDevice, _ locale: String) -> [DevicePermissionRow] {
+    var out: [DevicePermissionRow] = []
+    let granted = device.capabilities ?? []
+    for capability in DEVICE_CAPABILITIES {
+      out
+      .append(
+        DevicePermissionRow(
+          id: capability,
+          label: capabilityLabel(capability, locale),
+          detail: capabilityInfo(capability, locale),
+          enabled: granted.contains(capability),
+        ),
+      )
+    }
+    return out
+  }
+
+  func grants(_ device: ApiDevice) -> [AgentGrantRow] {
+    var out: [AgentGrantRow] = []
+    let allowed = device.agentIds ?? []
+    for gemie in CatalogStore.shared.mine {
+      out
+      .append(
+        AgentGrantRow(
+          id: gemie.id,
+          label: gemie.name ?? gemie.handle ?? gemie.id,
+          avatar: GemieMark(agent: gemie, size: 32.0),
+          enabled: allowed.contains(gemie.id),
+        ),
+      )
+    }
+    return out
+  }
+
+  public var body: some View {
+    let text = assistantText(prefs.locale)
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.devicesTitle, text: text)
+      } else if let device = store.device(id) {
+        DeviceDetails(
+          name: device.name,
+          info: [
+            DeviceInfoRow(label: text.deviceModel, value: device.model),
+            DeviceInfoRow(label: text.deviceOs, value: device.os),
+            DeviceInfoRow(
+              label: text.deviceSeen,
+              value: lastSeenText(device.lastSeenAt) ?? "-",
+            ),
+          ],
+          permissionsTitle: text.devicePermissions,
+          permissions: capabilities(device, prefs.locale),
+          agentsTitle: text.deviceAgents,
+          agents: grants(device),
+          noAgents: text.deviceNoAgents,
+          editable: false,
+          back: Spacer(),
+          note: Text(text.deviceRemote).font(.sm).foregroundStyle(.muted),
+          feedback: AssistantNoticeLine(
+            line: store.notice == AssistantNotice.deviceFailed ? text.deviceFailed : "",
+          ),
+          disconnectLabel: text.deviceDisconnect,
+          busy: store.disconnecting,
+          onPermission: { key, on in },
+          onAgent: { key, on in },
+          onDisconnect: { disconnect(device.name, text) },
+        )
+      } else if store.devicesState == .loading {
+        AssistantRowsSkeleton()
+      } else {
+        AssistantFailed(
+          title: text.devicesTitle,
+          line: text.devicesLoadFailed,
+          retry: text.tryAgain,
+          onRetry: { Task { await loadDevices() } },
+        )
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadDevices() }
+  }
+}

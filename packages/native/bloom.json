@@ -1,0 +1,58 @@
+{
+  "$schema": "https://unpkg.com/@oxy.so/bloom-language-compiler/schema/bloom.schema.json",
+  // Gemies on Android and the web with no React Native, Hermes, Expo or JavaScript bundle (docs/native-migration.md).
+  // `bloom build android` writes a Compose project from these sources and `bloom build web --renderer dom` compiles
+  // them to the DOM. There is no package.json here on purpose: nothing in this folder is JavaScript, and
+  // scripts/check-apk-purity.sh holds the built APK to that.
+  //
+  // The folders are the app: app/ its screens (file routes), components/ lib/ state/ its modules (components/chat is
+  // `import Chat`), each test beside its module, assets/ the pictures and faces, locales/ the strings.
+  "name": "Gemies",
+  "app": {
+    // The same id as the React Native app it replaces: installing over it needs `build` above every versionCode that
+    // app holds (it is at 1.1.0, 1001000), so the release's `version` must put it there.
+    "id": "ai.gemies.app",
+    "version": "0.1.0",
+    "build": 1000,
+    "displayName": "Gemies",
+    // What the web page says about the app: the head and link preview, the browser's chrome colour and the 1200 by 630 card.
+    "description": "Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.",
+    "themeColor": "#004403",
+    "url": "https://gemies.ai",
+    "socialImage": "assets/images/og-image.jpg",
+    "socialImageAlt": "Two people arrange a pink clover, a green frog and a silver paperclip.",
+    "schemes": ["gemies"],
+    "icon": "assets/images/icon-1024.png",
+    "adaptiveIcon": {
+      "foreground": "assets/images/adaptive-icon-foreground.png",
+      "background": "#004403",
+      "monochrome": "assets/images/adaptive-icon-monochrome.png",
+    },
+    "splash": "#004403",
+    // The Oxy session (docs/native-migration.md, "Sesión de Oxy"): the two signature permissions the other Oxy apps'
+    // providers check, and the provider authorities this app may see on Android 11+ (`withOxySharedPermissions` of
+    // @oxy.so/services lists the same). Declaring the permissions themselves waits for the ecosystem's signing key:
+    // a declaration under another key cannot be installed beside Commons (INSTALL_FAILED_DUPLICATE_PERMISSION).
+    "permissions": ["so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
+    "queries": [
+      { "provider": "so.oxy.commons.identity" },
+      { "provider": "so.oxy.commons.dev.identity" },
+      { "provider": "so.oxy.commons.devicesession" },
+      { "provider": "so.oxy.commons.dev.devicesession" },
+      { "provider": "so.oxy.accounts.devicesession" },
+      { "provider": "so.oxy.accounts.dev.devicesession" },
+    ],
+    "platforms": { "android": 26, "ios": 17, "web": true },
+  },
+  "dependencies": {
+    "Bloom": "24.5.0",
+    // The SDK's Bloom views, in this repository.
+    "GemiesSDK": { "path": "../sdk/bloom" },
+    // BloomUI's SettingsDialog holds the settings: a dialog on the web, the stack's screens on Android.
+    "BloomUI": { "path": "../../../Bloom/packages/bloom-ui" },
+    // The Oxy account, from oxy's checkout beside this one (OxyHQ/Gemies and OxyHQ/oxy side by side): OxyCore,
+    // OxyDeviceSession and OxyClient, and OxyHost's `OxyAccount` over Android's and the web's hosts.
+    "OxyCore": { "path": "../../../oxy/packages/core/bloom" },
+    "OxyHost": { "path": "../../../oxy/packages/core/bloom-host" },
+  },
+}
