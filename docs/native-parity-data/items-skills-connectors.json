@@ -172,7 +172,7 @@
       "native": [
         "packages/native/components/skills/SkillsScreens.bloom#SkillDetail",
         "packages/native/components/skills/SkillsScreens.bloom#SkillDetailScreen",
-        "packages/native/lib/api/Client.bloom#installSkill"
+        "packages/sdk/bloom/lib/api/Client.bloom#installSkill"
       ],
       "note": "Sin sesión se ve «Sign in to install this skill» (visto en beta). Instalar con cuenta real es código leído."
     },
@@ -532,7 +532,7 @@
       "impact": 3,
       "native": [
         "packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage",
-        "packages/native/lib/api/Client.bloom#disconnectConnector"
+        "packages/sdk/bloom/lib/api/Client.bloom#disconnectConnector"
       ],
       "note": "Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído."
     },

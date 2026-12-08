@@ -49,6 +49,7 @@ public struct GemieComposer: View {
             _ = await finishDictation(
               dictation,
               locale: prefs.locale,
+              transcribe: transcribeRecording,
               onText: { text in draft = appendDictation(draft, text) },
             )
           }
@@ -63,6 +64,7 @@ public struct GemieComposer: View {
       let words = await finishDictation(
         dictation,
         locale: prefs.locale,
+        transcribe: transcribeRecording,
         onText: { text in draft = appendDictation(draft, text) },
       )
       if send && words { onSend() }
@@ -74,6 +76,7 @@ public struct GemieComposer: View {
       _ = await retryDictation(
         dictation,
         locale: prefs.locale,
+        transcribe: transcribeRecording,
         onText: { text in draft = appendDictation(draft, text) },
       )
     }

@@ -54,6 +54,24 @@ public struct GemiesAPI {
   }
 }
 
+/// The calls that need the person over one `HTTPClient` that already carries their bearer (an Oxy account's
+/// `client(_:)` refreshes it and answers a 401 once): what an app that is not Gemies hands the SDK (`AskAlia`).
+public func clientAPI(_ client: () -> HTTPClient) -> AuthedAPI {
+  AuthedAPI(
+    fetch: { path, query in answerJSON(try await client().send(.get, path, query: query)) },
+    write: { path, sent in answerJSON(try await client().send(.post, path, json: sent)) },
+    put: { path, sent in answerJSON(try await client().send(.put, path, json: sent)) },
+    patch: { path, sent in answerJSON(try await client().send(.patch, path, json: sent)) },
+    remove: { path in answerJSON(try await client().send(.delete, path)) },
+  )
+}
+
+/// An answer's body as JSON; none when it is empty (`204`) or not JSON.
+func answerJSON(_ response: HTTPResponse) -> JSONValue? {
+  if response.text.trimmed().isEmpty { return none }
+  return try? JSON.parse(response.text)
+}
+
 public enum ApiError: Error {
   /// The call needs the person and nobody is signed in.
   case noSession

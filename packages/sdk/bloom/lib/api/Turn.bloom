@@ -34,6 +34,9 @@ public struct TurnRequest: Equatable {
   public var assistantMessageId: String? = none
   /// The pictures this turn carries as `data:` URLs: each is an `image_url` part of the message, after its text.
   public var images: [String] = []
+  /// Where the person is in the host app ("Mention, on /@ada"): a system message before theirs (`client-context`, the SDK's
+  /// `clientContext`), none outside an app that says so.
+  public var clientContext: String? = none
 }
 
 /// The user message's `content`, as JSON: the text, or with pictures a list of parts (`text`, then one `image_url` per picture, as the
@@ -47,6 +50,17 @@ func turnContent(_ request: TurnRequest) -> String {
   return "[\(parts)]"
 }
 
+/// The person's message of the turn, as JSON.
+func turnMessage(_ request: TurnRequest) -> String {
+  "{\"id\":\(JSON.stringify(String.encode(request.messageId))),\"role\":\"user\",\"content\":\(turnContent(request))}"
+}
+
+/// The host app's context as the system message before the person's (`client-context`), with its comma; empty without one.
+func turnContext(_ request: TurnRequest) -> String {
+  guard let context = request.clientContext, !context.trimmed().isEmpty else { return "" }
+  return "{\"id\":\"client-context\",\"role\":\"system\",\"content\":\(JSON.stringify(String.encode(context)))},"
+}
+
 /// The body of `POST /v1/chat/completions`: one user message, `stream: true`, bubbles on (a reply cut in
 /// parts at the model's paragraph separators), the conversation and the gemie when there are any.
 public func turnBody(_ request: TurnRequest) -> JSONValue {
@@ -54,9 +68,7 @@ public func turnBody(_ request: TurnRequest) -> JSONValue {
     "stream": Bool.encode(true),
     "turnId": String.encode(request.turnId),
     "replyLayout": String.encode("bubbles"),
-    "messages": JSON.parse(
-      "[{\"id\":\(JSON.stringify(String.encode(request.messageId))),\"role\":\"user\",\"content\":\(turnContent(request))}]",
-    ),
+    "messages": JSON.parse("[\(turnContext(request))\(turnMessage(request))]"),
   ]
   if let conversation = request.conversationId {
     fields["conversationId"] = String.encode(conversation)

@@ -413,7 +413,7 @@
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
         "packages/native/components/catalog/GemieByHandle.bloom#GemieByHandle",
-        "packages/native/lib/api/Client.bloom#openThread"
+        "packages/sdk/bloom/lib/api/Client.bloom#openThread"
       ],
       "size": "M",
       "wave": 2,
@@ -1294,8 +1294,8 @@
         "packages/app/src/shell/sidebar-conversations.ts"
       ],
       "native": [
-        "packages/native/state/chat-kit/ChatHistory.bloom#historyConversations",
-        "packages/native/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
+        "packages/sdk/bloom/state/chat-kit/ChatHistory.bloom#historyConversations",
+        "packages/sdk/bloom/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
         "packages/native/components/chat/ChatHistoryLoader.bloom#loadChatHistory",
         "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
         "packages/sdk/bloom/components/gemie-sidebar/SidebarViews.bloom#SidebarChatRow"
@@ -1719,7 +1719,7 @@
       "covers": ["packages/app/src/features/memory/runtime/user-data-store.ts"],
       "native": [
         "packages/native/state/assistant-kit/AssistantStore.bloom",
-        "packages/native/lib/api/Client.bloom#memory"
+        "packages/sdk/bloom/lib/api/Client.bloom#memory"
       ],
       "note": "La página de memoria de Ajustes (MemoryPage) es del inventario de ajustes; aquí solo el almacén que la alimenta."
     }

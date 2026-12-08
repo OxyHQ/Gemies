@@ -179,7 +179,7 @@
       "wave": 3,
       "note": "Lista compacta, aviso, comparación, línea de tiempo, imagen y credibilidad se leen con las expresiones del original y se dibujan con Card, Admonition y filas; la credibilidad son cinco estrellas de texto porque Rating no es un nodo de Kotlin. No visto en dispositivo.",
       "native": [
-        "packages/native/state/chat-kit/RichBlocks.bloom#replyParts",
+        "packages/sdk/bloom/state/chat-kit/RichBlocks.bloom#replyParts",
         "packages/native/components/chat/ChatRichBlocks.bloom#ReplyPartView"
       ]
     },
@@ -197,8 +197,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/state/chat-kit/ChatMedia.bloom#imageParts",
-        "packages/native/state/chat-kit/ChatModel.bloom#readMessage"
+        "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#imageParts",
+        "packages/sdk/bloom/state/chat-kit/ChatModel.bloom#readMessage"
       ],
       "verified": "code",
       "impact": 4,
@@ -252,7 +252,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatMediaCards.bloom#ChatPollCard",
-        "packages/native/state/chat-kit/ChatMedia.bloom#pollShare"
+        "packages/sdk/bloom/state/chat-kit/ChatMedia.bloom#pollShare"
       ],
       "verified": "preview",
       "impact": 3,
@@ -487,7 +487,7 @@
         "Fila de resumen «Trabajó 5m» con lista de pasos plegable"
       ],
       "native": [
-        "packages/native/state/chat-kit/ChatWork.bloom#readTools",
+        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#readTools",
         "packages/native/components/chat/ChatWork.bloom#ChatWorkSummary"
       ]
     },
@@ -505,7 +505,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatWork.bloom#workLine",
-        "packages/native/state/chat-kit/ChatWork.bloom#turnElapsed"
+        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#turnElapsed"
       ],
       "verified": "code",
       "impact": 3,
@@ -730,7 +730,7 @@
       "note": "La última respuesta de Alia con askUserQuestion sin contestar pone la tarjeta sobre el compositor (una pregunta cada vez, opciones únicas o múltiples, «Otra», Anterior/Siguiente/Hecho, descartar) y las respuestas van como el mensaje siguiente (formatAnswers). Construida con nodos simples: Kotlin no tiene Questionnaire ni la ranura question del Composer. No vista en dispositivo.",
       "native": [
         "packages/native/components/chat/ChatQuestions.bloom#ChatQuestionCard",
-        "packages/native/state/chat-kit/ChatWork.bloom#pendingQuestions"
+        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#pendingQuestions"
       ]
     },
     {
@@ -813,8 +813,8 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatSending.bloom#runTurn",
-        "packages/native/lib/api/Turn.bloom#streamTurn",
-        "packages/native/lib/api/Stream.bloom#ChatStreamState"
+        "packages/sdk/bloom/lib/api/Turn.bloom#streamTurn",
+        "packages/sdk/bloom/lib/api/Stream.bloom#ChatStreamState"
       ],
       "verified": "preview",
       "impact": 5,
@@ -833,7 +833,7 @@
       "size": "M",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/lib/api/Stream.bloom#ChatStreamState"],
+      "native": ["packages/sdk/bloom/lib/api/Stream.bloom#ChatStreamState"],
       "verified": "code",
       "impact": 3,
       "wave": 2,
@@ -849,7 +849,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatSending.bloom#stopTurn",
-        "packages/native/lib/api/Client.bloom#cancelTurn"
+        "packages/sdk/bloom/lib/api/Client.bloom#cancelTurn"
       ],
       "verified": "code",
       "impact": 4,
@@ -885,7 +885,7 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/lib/api/Failure.bloom#failureInfo",
+        "packages/sdk/bloom/lib/api/Failure.bloom#failureInfo",
         "packages/native/components/chat/ChatText.bloom#failureWords",
         "packages/native/components/chat/ChatSending.bloom#settleFailure"
       ],
@@ -908,7 +908,7 @@
       "note": "Sin créditos, límite de ritmo (con cuenta atrás), modelo bloqueado y límite del proveedor (con hora y reanudación automática) se dicen bajo el hilo con las frases del diálogo. Falta el diálogo con Mejorar plan/Comprar créditos y la cuenta atrás en vivo.",
       "native": [
         "packages/native/components/chat/ChatText.bloom#failureWords",
-        "packages/native/lib/api/Failure.bloom#failureKind"
+        "packages/sdk/bloom/lib/api/Failure.bloom#failureKind"
       ]
     },
     {
@@ -937,8 +937,8 @@
       "wave": 2,
       "note": "Si la conexión se corta sin [DONE] se reabre GET /v1/chat/turns/:id/stream desde el último fotograma con espera creciente (0,5 a 8 s con azar, seis intentos), se descarta lo ya aplicado por su número y alia.snapshot sustituye palabras, razonamiento y herramientas. Probado con transcripciones; no con un corte de red real.",
       "native": [
-        "packages/native/lib/api/Turn.bloom#streamTurn",
-        "packages/native/lib/api/Stream.bloom#applySnapshot"
+        "packages/sdk/bloom/lib/api/Turn.bloom#streamTurn",
+        "packages/sdk/bloom/lib/api/Stream.bloom#applySnapshot"
       ]
     },
     {
@@ -956,7 +956,7 @@
       "note": "Volver a generar en el menú de la última respuesta: corta el hilo a la pregunta que la produjo y la reenvía entera (imágenes y cita) con turno nuevo. No visto en dispositivo.",
       "native": [
         "packages/native/components/chat/ChatSending.bloom#regenerateTurn",
-        "packages/native/state/chat-kit/ChatStore.bloom#cutBackToPrompt"
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#cutBackToPrompt"
       ]
     },
     {
@@ -1010,7 +1010,7 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/native/lib/api/Turn.bloom#turnBody",
+        "packages/sdk/bloom/lib/api/Turn.bloom#turnBody",
         "packages/native/components/chat/ChatScreen.bloom#PowerSlot"
       ],
       "verified": "preview",
@@ -1046,7 +1046,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatScreen.bloom#ChatReplyBar",
-        "packages/native/state/chat-kit/ChatSelection.bloom#replyTo"
+        "packages/sdk/bloom/state/chat-kit/ChatSelection.bloom#replyTo"
       ],
       "verified": "preview",
       "impact": 4,
@@ -1079,7 +1079,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatThread.bloom#ChatSelectionMark",
-        "packages/native/state/chat-kit/ChatSelection.bloom#selectedText"
+        "packages/sdk/bloom/state/chat-kit/ChatSelection.bloom#selectedText"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1128,7 +1128,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatSending.bloom#reactTo",
-        "packages/native/state/chat-kit/ChatStore.bloom#ChatStore"
+        "packages/sdk/bloom/state/chat-kit/ChatStore.bloom#ChatStore"
       ],
       "verified": "preview",
       "impact": 3,
@@ -1168,7 +1168,7 @@
       "note": "Me gusta y No me gusta en el menú: PATCH /v1/conversations/:id/messages/:id/vote, el mismo voto lo retira, y si el servidor lo rechaza vuelve atrás y avisa. Sin el aviso de agradecimiento (Kotlin no tiene Toast) ni iconos de pulgar.",
       "native": [
         "packages/native/components/chat/ChatSending.bloom#voteOn",
-        "packages/native/lib/api/Client.bloom#voteOnMessage"
+        "packages/sdk/bloom/lib/api/Client.bloom#voteOnMessage"
       ]
     },
     {
@@ -1252,7 +1252,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ConversationMenu.bloom#ConversationMenu",
-        "packages/native/lib/api/Client.bloom#revokeConversationShare"
+        "packages/sdk/bloom/lib/api/Client.bloom#revokeConversationShare"
       ],
       "verified": "code",
       "impact": 2,
@@ -1272,7 +1272,7 @@
       "blocker": "bloom:chat-share-sheet",
       "noSession": false,
       "native": [
-        "packages/native/state/chat-kit/ConversationExport.bloom#conversationMarkdown",
+        "packages/sdk/bloom/state/chat-kit/ConversationExport.bloom#conversationMarkdown",
         "packages/native/components/chat/ConversationMenu.bloom#ConversationMenu"
       ],
       "verified": "code",
@@ -1657,7 +1657,7 @@
       "blocker": "backend",
       "noSession": false,
       "native": [
-        "packages/native/state/chat-kit/ExchangeLink.bloom#exchangeRow",
+        "packages/sdk/bloom/state/chat-kit/ExchangeLink.bloom#exchangeRow",
         "packages/native/components/chat/ChatThread.bloom#ChatExchangeLink"
       ],
       "verified": "preview",
@@ -1865,7 +1865,7 @@
       "noSession": true,
       "native": [
         "packages/native/components/chat/GemieComposer.bloom#GemieComposer",
-        "packages/native/state/chat-kit/ComposerMode.bloom#composerMode"
+        "packages/sdk/bloom/state/chat-kit/ComposerMode.bloom#composerMode"
       ],
       "verified": "preview",
       "impact": 5,
@@ -2020,7 +2020,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/ChatScreen.bloom#AddMenu",
-        "packages/native/state/chat-kit/Attachment.bloom#attachmentVerdict"
+        "packages/sdk/bloom/state/chat-kit/Attachment.bloom#attachmentVerdict"
       ],
       "verified": "preview",
       "impact": 4,
@@ -2050,8 +2050,8 @@
       "blocker": "session",
       "noSession": false,
       "native": [
-        "packages/native/lib/api/Turn.bloom#turnContent",
-        "packages/native/state/chat-kit/ChatDraft.bloom#ChatDraft"
+        "packages/sdk/bloom/lib/api/Turn.bloom#turnContent",
+        "packages/sdk/bloom/state/chat-kit/ChatDraft.bloom#ChatDraft"
       ],
       "verified": "code",
       "impact": 4,
@@ -2165,8 +2165,8 @@
       "noSession": false,
       "native": [
         "packages/native/components/chat/Dictation.bloom#startDictation",
-        "packages/native/lib/api/Transcription.bloom#transcriptionCode",
-        "packages/native/state/chat-kit/Dictation.bloom"
+        "packages/sdk/bloom/lib/api/Transcription.bloom#transcriptionCode",
+        "packages/sdk/bloom/state/chat-kit/Dictation.bloom"
       ],
       "verified": "device",
       "impact": 4,
@@ -2417,7 +2417,7 @@
       "size": "S",
       "blocker": "session",
       "noSession": false,
-      "native": ["packages/native/state/chat-kit/ChatModel.bloom#chatMessages"],
+      "native": ["packages/sdk/bloom/state/chat-kit/ChatModel.bloom#chatMessages"],
       "verified": "code",
       "impact": 3,
       "wave": 2,

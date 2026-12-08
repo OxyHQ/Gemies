@@ -1,5 +1,5 @@
 // The composer's dictation, the pure half (the SDK's `useDictation`): the tail of the voice's levels the pill draws, and the
-// words each failure is said with. The recorder and the upload are `Chat/Dictation.bloom`.
+// words each failure is said with. The recorder is `DictationSession.bloom`; the upload is the app's (`transcribeAuthorized` of Api).
 //
 //   idle → recording → transcribing → idle (text)
 //                                   ↘ idle with a failure, the clip kept for ONE retry

@@ -646,7 +646,7 @@
       "status": "partial",
       "native": [
         "packages/native/components/chat/ChatScreen.bloom#SharedConversation",
-        "packages/native/lib/api/Client.bloom#shared"
+        "packages/sdk/bloom/lib/api/Client.bloom#shared"
       ],
       "size": "S",
       "blocker": "none",
@@ -667,7 +667,7 @@
       ],
       "native": [
         "packages/native/components/chat/ConversationMenu.bloom#SHARED_URL",
-        "packages/native/lib/api/Client.bloom#shareConversation"
+        "packages/sdk/bloom/lib/api/Client.bloom#shareConversation"
       ],
       "size": "S",
       "blocker": "none",
@@ -904,7 +904,7 @@
       "item": "Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar",
       "ref": "packages/sdk/src/runtime/gemie-outbox.ts#useGemieOutbox",
       "status": "partial",
-      "native": ["packages/native/state/chat-kit/ChatStore.bloom#ChatStore"],
+      "native": ["packages/sdk/bloom/state/chat-kit/ChatStore.bloom#ChatStore"],
       "size": "M",
       "blocker": "none",
       "noSession": false,
@@ -943,7 +943,7 @@
       ],
       "native": [
         "packages/native/lib/session/Session.bloom#fetch",
-        "packages/native/lib/api/ApiBase.bloom#GEMIES_API_URL"
+        "packages/sdk/bloom/lib/api/ApiBase.bloom#GEMIES_API_URL"
       ],
       "size": "M",
       "blocker": "session",

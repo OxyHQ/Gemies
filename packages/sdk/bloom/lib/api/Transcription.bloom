@@ -91,3 +91,38 @@ public func transcribeClip(
     )
   }
 }
+
+/// One clip to the route with the person's bearer, asked of `authorization` each time; a 401 asks `refresh` for a new one once.
+/// Throws a `TranscriptionFailure` (`not-authenticated` with nobody signed in).
+public func transcribeAuthorized(
+  _ clip: RecordedAudio,
+  locale: String,
+  authorization: () async -> String?,
+  refresh: () async -> Bool,
+) async throws -> String {
+  var refreshed = false
+  var answer: String? = none
+  while answer == none {
+    guard let bearer = await authorization() else {
+      throw TranscriptionFailure(code: "not-authenticated", status: 0)
+    }
+    do {
+      let result = try await transcribeClip(
+        file: clip.url,
+        name: clip.name,
+        mimeType: clip.mimeType,
+        language: locale,
+        durationMs: clip.durationMs,
+        authorization: bearer,
+      )
+      answer = result.text
+    } catch let failed as TranscriptionFailure {
+      if failed.status == 401 && !refreshed {
+        refreshed = true
+        if await refresh() { continue }
+      }
+      throw failed
+    }
+  }
+  return answer ?? ""
+}

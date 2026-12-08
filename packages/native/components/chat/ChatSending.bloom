@@ -171,82 +171,24 @@ public func stopTurn(_ store: ChatStore) async -> String? {
   }
 }
 
-/// What a failure does to the thread (`use-conversation-stream.ts`): a gate that refused before anything was spent gives the person's words back
-/// (they return to the composer: the string), anything else keeps the turn with the card under it. A turn that was stopped keeps what had arrived.
-func settleFailure(_ store: ChatStore, _ info: FailureInfo) -> String? {
-  if info.code == "turn_cancelled" {
-    store.stopped(messageId: newUUID())
-    return none
-  }
-  if failureKind(info) == .locked && !store.failedPartialOrStreaming { return store.rollback() }
-  store.failTurn(info, partialMessageId: newUUID())
-  return none
-}
-
+/// The turn `store` holds, through the API as the person (`runStoreTurn` of ChatKit, which every app's conversation shares); the preview
+/// answers it with no network.
 func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
   if PreviewState.shared.active {
     await previewTurn(store, agent)
     return none
   }
   let session = Session.shared
-  if store.conversationId == none {
-    do {
-      let started = try await session.api().newConversation(agent: agent)
-      store.setConversation(started.id)
-    } catch { return settleFailure(store, startFailure(error)) }
-  }
-  let request = TurnRequest(
-    conversationId: store.conversationId,
-    agentId: agent,
-    messageId: store.lastMessageId,
-    text: store.lastText,
-    turnId: store.turnId,
+  return await runStoreTurn(
+    store,
+    agent: agent,
     model: powerModel(Preferences.shared.power),
-    replyMessageId: store.lastReply?.messageId,
-    replySegment: store.lastReply?.segment ?? 0,
-    assistantMessageId: store.replyId,
-    images: store.lastImages,
+    access: TurnAccess(
+      api: session.api(),
+      authorization: { await session.authorization() },
+      refresh: { await session.refresh() },
+    ),
   )
-  var refreshed = false
-  while true {
-    guard let bearer = await session.authorization() else {
-      return settleFailure(store, FailureInfo(code: "unauthorized"))
-    }
-    do {
-      let reply = try await streamTurn(
-        request,
-        authorization: bearer,
-        onText: { text in store.stream(text) },
-        onActivity: { working, thinking in
-          store.setWorking(working)
-          store.setThinking(thinking)
-        },
-      )
-      store
-      .finish(
-        messageId: store.replyId,
-        text: appWords(reply.text),
-        tools: readTools(reply.toolCalls),
-      )
-      return none
-    } catch let failed as TurnFailure {
-      // A 401 is answered once with a new bearer; any other failure is the turn's.
-      if failed.status == 401 && !refreshed {
-        refreshed = true
-        if await session.refresh() { continue }
-      }
-      return settleFailure(store, failed.info)
-    } catch { return settleFailure(store, FailureInfo(code: "network")) }
-  }
-  return none
-}
-
-/// Why a conversation could not be started: the API's refusal, or no connection.
-func startFailure(_ error: Error) -> FailureInfo {
-  if let status = error.httpStatus {
-    return failureInfo(status: status, body: error.httpBody ?? "")
-  }
-  return FailureInfo(code: "network")
 }
 
 /// Leaves an emoji on a message of `store`, or takes it back: on the screen at once, and on the account through the API when the thread is a

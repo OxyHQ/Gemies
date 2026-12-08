@@ -683,7 +683,7 @@
       "status": "partial",
       "covers": ["packages/sdk/src/runtime/usage-limit-error.ts"],
       "native": [
-        "packages/native/lib/api/Turn.bloom#failureCode",
+        "packages/sdk/bloom/lib/api/Turn.bloom#failureCode",
         "packages/native/components/chat/ChatText.bloom#failureWords"
       ],
       "size": "M",
