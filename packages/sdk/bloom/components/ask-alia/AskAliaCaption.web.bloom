@@ -1,9 +1,24 @@
-// The launcher's line on the web: the phrase in the button's type, one line, held for as long as the platform's reading would
-// hold it (`aliaPromptHold`), then the next. The voice light is the native hosts' (the web draws the spectrum alone).
+// The launcher's face on the web, the SDK's `AliaLauncher` over `IdleCaption` (`AliaIdleCaption.web.tsx`) line for line: the
+// button's own label keeps its room and is hidden (`textStyle` at opacity 0), and the caption is drawn over the whole button
+// (its decoration, `AliaCaptionViewport`: a capsule whose edges fade), in `AliaCaptionInk`'s type (body, medium, unpadded). A new phrase fades the old one out (150 ms, ease-in),
+// then resolves in place: a crisp mask sweeps across it (770 ms, `cubic-bezier(.3,0,.38,1)`) over a soft halo
+// (0 → .55 → .22 → 0). A suggestion longer than the button travels once, at `max(38, 2 × height)` points a second, held
+// 1300 ms on its first words and 1100 ms on its last (`aliaPromptTravel`); a short one rests centred for `aliaPromptHold`.
+// The button grows to the phrase (`onWidth`, `useTriggerWidth`). The voice light is the native hosts' (the web draws the
+// spectrum alone while Alia answers).
 
 import AliaCaption
+import AliaLauncher
 
-/// The launcher's line: `title` at rest, a suggestion, or Alia's answer as it arrives (`mode`).
+/// The original's crisp mask: opaque to 34 % of a gradient three widths wide, clear from 66 % (`focusMask`, `300% 100%`).
+let FOCUS_SOLID = 0.34
+let FOCUS_CLEAR = 0.66
+/// The focus resolve and the phrase's fade (`IdleCaption`'s durations).
+let FOCUS_MS = 770.0
+let FADE_MS = 150.0
+
+/// The button's own label: it keeps the title's room and is never seen (the caption above is), as the original's
+/// `textStyle={hasCaption ? covered : undefined}`.
 struct LauncherLine: View {
   let title: String
   let text: String
@@ -13,16 +28,180 @@ struct LauncherLine: View {
   let onRead: () -> Void
 
   var body: some View {
-    Text(mode == "title" || mode == "voiceTitle" ? title : text)
-    .font(.body)
-    .weight(.medium)
-    .lines(1)
-    .frame(maxWidth: readingLimit)
-    .task(id: "\(mode):\(phrase)") {
-      if mode == "prompt" {
-        try? await sleep(for: .milliseconds(Double(aliaPromptHold(text.count))))
-        onRead()
+    Text(title).lines(1).opacity(.transparent)
+  }
+}
+
+/// The halo's keyframes over the 770 ms resolve (`soften`: 0, .55 at 17 %, .22 at 68 %, 0), one linear step each.
+func hazeOpacity(_ step: Int) -> Opacity {
+  if step == 1 { return "55" }
+  if step == 2 { return "22" }
+  return "transparent"
+}
+
+func hazeTiming(_ step: Int) -> Animation {
+  if step == 1 { return Animation.linear(duration: FOCUS_MS * 0.17) }
+  if step == 2 { return Animation.linear(duration: FOCUS_MS * (0.68 - 0.17)) }
+  if step == 3 { return Animation.linear(duration: FOCUS_MS * (1.0 - 0.68)) }
+  return Animation.linear(duration: 0.0)
+}
+
+/// What the button carries over its label: the caption, and nothing more on the web while Alia answers.
+struct LauncherDecoration: View {
+  let title: String
+  let text: String
+  let phrase: String
+  let mode: String
+  let readingLimit: Double
+  let voice: Bool
+  let onRead: () -> Void
+  /// The width the phrase asks of the button (`max(height, natural + 2 × inset)`), none at rest.
+  let onWidth: (Double?) -> Void
+
+  /// The phrase drawn now (`shown`): the one asked for once the last has faded out; none is the title.
+  @State private var shown: String? = none
+  /// The phrase is fading out (`fade`, 150 ms ease-in) before the next is drawn.
+  @State private var fading = false
+  @State private var fadePhase = 0
+  /// The ink's width as laid out (`natural`), and the viewport's (the button's) size.
+  @State private var natural = 0.0
+  @State private var width = 0.0
+  @State private var height = 0.0
+  /// Where the line is (`translateX` of the rail), and the run that moves it there.
+  @State private var x = 0.0
+  @State private var travel = Animation.linear(duration: 0.0)
+  @State private var travelPhase = 0
+  /// The crisp mask's place (`maskPosition`: -2 × the ink's width hides it, 0 shows it whole) and its run.
+  @State private var sweep = 0.0
+  @State private var sweepPhase = 0
+  @State private var sweepHidden = false
+  /// The halo's keyframe (0 at rest).
+  @State private var haze = 0
+
+  /// The phrase asked for: a suggestion while one is read, none for the title.
+  func requested() -> String? {
+    mode == "prompt" ? text : none
+  }
+
+  func ink() -> String {
+    shown ?? title
+  }
+
+  var body: some View {
+    let drawn = ink()
+    let fade = min(width / 8.0, Double((height * 0.075).rounded()))
+    let edge = width > 0.0 ? fade / width : 0.0
+    HStack(alignment: .center, spacing: .none) {
+      ZStack {
+        ZStack {
+          // `halo`: the soft ink under the crisp one, blurred 1.8.
+          Text(drawn).font(.body).weight(.medium).lines(1)
+          .blur(1.8)
+          .opacity(hazeOpacity(haze))
+          .animation(hazeTiming(haze), haze)
+          // `sharp`: the crisp ink, revealed by the sweep.
+          Text(drawn).font(.body).weight(.medium).lines(1)
+          .opacity(sweepHidden ? .transparent : .opaque)
+          .mask(
+            LinearGradient(
+              stops: [Gradient.Stop(color: .black, location: FOCUS_SOLID), Gradient.Stop(color: .clear, location: FOCUS_CLEAR)],
+              startPoint: .leading,
+              endPoint: .trailing,
+            )
+            .frame(width: natural * 3.0)
+            .offset(x: sweep),
+          )
+          .animation(sweepPhase % 2 == 0 ? Animation.timingCurve(0.3, 0.0, 0.38, 1.0, duration: FOCUS_MS) : Animation.linear(duration: 0.0), sweepPhase)
+        }
+        .onLayout { e in natural = e.nativeEvent.layout.width }
+        // `group`: the phrase fades out before the next is drawn.
+        .opacity(fading ? .transparent : .opaque)
+        .animation(fading ? Animation.easeIn(duration: FADE_MS) : Animation.linear(duration: 0.0), fadePhase)
       }
+      // `rail`: the line's place in the viewport.
+      .offset(x: x)
+      .animation(travel, travelPhase)
+    }
+    .frame(width: .full, height: .full)
+    .justify(.start)
+    .corner(.full)
+    .clipped()
+    .mask(
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0.0),
+          Gradient.Stop(color: .black, location: edge),
+          Gradient.Stop(color: .black, location: 1.0 - edge),
+          Gradient.Stop(color: .clear, location: 1.0),
+        ],
+        startPoint: .leading,
+        endPoint: .trailing,
+      ),
+    )
+    .onLayout { e in
+      width = e.nativeEvent.layout.width
+      height = e.nativeEvent.layout.height
+    }
+    .accessibilityHidden()
+    // A new phrase asked for: the drawn one fades out, then the new one is drawn (`requested !== shown`).
+    .task(id: "\(requested() ?? "")|\(shown ?? "")") {
+      let next = requested()
+      if next == shown { return }
+      fading = true
+      fadePhase += 1
+      try? await sleep(for: .milliseconds(FADE_MS))
+      shown = next
+      sweepHidden = true
+      fading = false
+      fadePhase += 1
+    }
+    // The ink changed: it resolves in place (`resolve` and `soften`), once its width is laid out.
+    .task(id: "\(drawn)|\(natural)") {
+      if natural <= 0.0 { return }
+      sweepHidden = false
+      sweep = -2.0 * natural
+      haze = 0
+      sweepPhase = sweepPhase % 2 == 0 ? sweepPhase + 1 : sweepPhase + 2
+      try? await sleep(for: .milliseconds(0.0))
+      sweep = 0.0
+      sweepPhase += 1
+      haze = 1
+      try? await sleep(for: .milliseconds(FOCUS_MS * 0.17))
+      haze = 2
+      try? await sleep(for: .milliseconds(FOCUS_MS * (0.68 - 0.17)))
+      haze = 3
+    }
+    // Where the line rests or travels (`aliaPromptTravel` against the width the button grows to), and when it was read.
+    .task(id: "\(shown ?? "")|\(natural)|\(shown != none ? readingLimit : width)|\(height)") {
+      if natural <= 0.0 || height <= 0.0 { return }
+      let reading = shown
+      let adaptive = reading != none
+      // Read against the width the button grows to while it interpolates there; the title against the painted one.
+      let limit = adaptive ? readingLimit : width
+      let route = aliaPromptTravel(limit, natural, height, adaptive, false)
+      onWidth(adaptive ? max(height, natural + 2.0 * aliaCaptionInset(height)) : none)
+      // The rail is placed at once, then travels.
+      travel = Animation.linear(duration: 0.0)
+      travelPhase += 1
+      guard let phrase = reading else {
+        x = (route.viewport - natural) / 2.0
+        return
+      }
+      if fading || phrase != requested() { return }
+      x = route.start
+      let distance = abs(route.start - route.end)
+      try? await sleep(for: .milliseconds(0.0))
+      if distance > 0.5 {
+        let duration = 1000.0 * distance / route.speed
+        travel = Animation.linear(duration: duration).delay(route.leadingHold)
+        x = route.end
+        travelPhase += 1
+        try? await sleep(for: .milliseconds(route.leadingHold + duration + route.trailingHold))
+      } else {
+        x = route.end
+        try? await sleep(for: .milliseconds(route.fits ? Double(aliaPromptHold(phrase.count)) : route.trailingHold))
+      }
+      onRead()
     }
   }
 }

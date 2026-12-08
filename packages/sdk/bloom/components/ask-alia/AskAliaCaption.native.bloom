@@ -34,3 +34,19 @@ struct LauncherVoice: View {
     aliaVoiceLight(level: -1.0, speaking: true, speaker: "alia")
   }
 }
+
+/// Alia's light while she answers, behind the line, and nothing more: the platform's line paints the phrase.
+struct LauncherDecoration: View {
+  let title: String
+  let text: String
+  let phrase: String
+  let mode: String
+  let readingLimit: Double
+  let voice: Bool
+  let onRead: () -> Void
+  let onWidth: (Double?) -> Void
+
+  var body: some View {
+    Group { if voice { LauncherVoice() } }
+  }
+}

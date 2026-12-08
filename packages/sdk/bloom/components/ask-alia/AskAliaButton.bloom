@@ -6,8 +6,8 @@
 
 import ChatKit
 
-/// The widest a suggestion's line grows, in points (the SDK's reading width).
-let LAUNCHER_READING = 220.0
+/// The widest a phrase grows the launcher, in points (`maxVoiceCaptionWidth`, the SDK's 240).
+let LAUNCHER_READING = 240.0
 /// How long the title rests between two suggestions (`useAliaSuggestions`' `LABEL_REST_MS`).
 let LABEL_REST_MS = 5500.0
 
@@ -25,6 +25,8 @@ public struct AskAliaButton: View {
   @State private var showing: Bool = false
   /// The suggestion read next, in turn (`index` of `showNext`).
   @State private var index: Int = 0
+  /// The width the phrase it reads asks of it (`target`), none while it rests on its title.
+  @State private var width: Double? = none
   /// This launcher's sheet is open: it unfolds from the launcher's glass (`glassID`) and folds back into it.
   @State private var open: Bool = false
   @Namespace private var scope
@@ -76,19 +78,38 @@ public struct AskAliaButton: View {
         .label(title)
         .onPress { press(words) }
       } else {
+        let lineTitle = voice ? words.answering : title
+        let lineText = voice ? ask.answer : suggestion?.text ?? title
+        let linePhrase = voice ? ask.store.replyId : suggestion != none ? "suggestion-\(index)" : "title"
+        let mode = lineMode(voice: voice, reading: suggestion != none)
         Button(
           LauncherLine(
-            title: voice ? words.answering : title,
-            text: voice ? ask.answer : suggestion?.text ?? title,
-            phrase: voice ? ask.store.replyId : suggestion != none ? "suggestion-\(index)" : "title",
-            mode: lineMode(voice: voice, reading: suggestion != none),
+            title: lineTitle,
+            text: lineText,
+            phrase: linePhrase,
+            mode: mode,
             readingLimit: LAUNCHER_READING,
             onRead: { if !voice { done(words) } },
           ),
         )
         .style(.glass)
         .tint(.neutral)
-        .decoration(Group { if voice { LauncherVoice() } })
+        .decoration(
+          LauncherDecoration(
+            title: lineTitle,
+            text: lineText,
+            phrase: linePhrase,
+            mode: mode,
+            readingLimit: LAUNCHER_READING,
+            voice: voice,
+            onRead: { if !voice { done(words) } },
+            onWidth: { requested in width = requested },
+          ),
+        )
+        // `useTriggerWidth`: the button grows to the phrase it reads (at most the reading width) and back to its title,
+        // 240 ms on `cubic-bezier(.45,0,.55,1)`, from the width it shows.
+        .frame(width: width.map { min(LAUNCHER_READING, $0) } ?? none)
+        .animation(Animation.timingCurve(0.45, 0.0, 0.55, 1.0, duration: 240.0), width)
         .aliaLight(.full, voice)
         .glassID("ask-alia", scope)
         .label(title)
