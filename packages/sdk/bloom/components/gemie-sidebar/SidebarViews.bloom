@@ -1,5 +1,6 @@
-// The sidebar's parts (`app/src/shell/pinned-gemies.tsx`, `sidebar-group-avatar.tsx`, the rows of Bloom's `ConversationSidebar`): the pinned
-// gemies in a grid of three, a row with its avatar, name, description and time, and the mark a portrait takes while rows are chosen
+// The sidebar's parts (`app/src/shell/pinned-gemies.tsx`, `sidebar-group-avatar.tsx`, and the tree of Bloom's `ConversationSidebar` at 24.5.0, the
+// kit main is built on: `SidebarTreeSection`, its rows Bloom's compact `ListItem` at the `md` sidebar's `tree` metrics): the pinned gemies in a grid of
+// three, a section's title and rows, a row with its avatar, name, second line and time, and the mark a portrait takes while rows are chosen
 // (`AvatarSelection`). Shared by the web and the app; a screen gives them its avatars as slots and keeps the selection.
 
 let SIDEBAR_PINNED_AVATAR: Double = 48.0
@@ -11,6 +12,8 @@ let SIDEBAR_SKELETON_NAME: Double = 120.0
 let SIDEBAR_SKELETON_NAME_HEIGHT: Double = 14.0
 let SIDEBAR_SKELETON_LINE: Double = 80.0
 let SIDEBAR_SKELETON_LINE_HEIGHT: Double = 12.0
+/// The tree rows' vertical inset (`tree.padding` of the kit's `md` sidebar).
+let sidebarTree = defineTokens({ space: { row: 5 } })
 
 /// A portrait that is chosen (`AvatarSelection`, circle): filled with the primary and a check. A portrait that is not chosen stays as it is, also
 /// while others are (`PinnedGemies`: `checked ? AvatarSelection : AgentAvatar`). The gemies' own silhouettes (`AgentAvatarSelection`) need a node Kotlin does not have: every row is a circle here.
@@ -29,16 +32,28 @@ public struct AvatarSelectionMark: View {
   }
 }
 
-/// A section's title ("Pinned Gemies", "Your Gemies", "Chats").
+/// A section's title ("Your Gemies", "Chats"): the kit's tree label (`SidebarSectionLayout`), `body-medium` in the secondary text at the rows' inset.
 public struct SidebarSectionTitle: View {
   let title: String
 
   var body: some View {
-    Text(title).font(.body2).weight(.medium).foreground(.muted).lines(1)
-    .padding(.horizontal, .md)
-    .padding(.top, .md)
-    .padding(.bottom, .xs)
+    Text(title).font(.body).weight(.medium).foreground(.muted).lines(1)
+    .padding(.horizontal, "6")
     .role(.header)
+  }
+}
+
+/// A section of the tree (`SidebarTreeSection`): its title, 10 above its rows, the rows 2 apart. Sections are 24 apart, the sidebar's column.
+public struct SidebarSection: View {
+  let title: String
+  let rows: View
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: "10") {
+      SidebarSectionTitle(title: title)
+      VStack(alignment: .leading, spacing: "2xs") { rows }.frame(width: .full)
+    }
+    .frame(width: .full)
   }
 }
 
@@ -79,7 +94,7 @@ public struct SidebarPinnedGrid: View {
   let tiles: () -> View
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: "10") {
       SidebarSectionTitle(title: title)
       tiles()
     }
@@ -87,12 +102,13 @@ public struct SidebarPinnedGrid: View {
   }
 }
 
-/// A row of a section (a gemie, a group, a chat): its portrait or a glyph at 36, its name, an optional second line and an optional time chip
-/// at the end; the row on screen is washed with the accent. The portrait is the row's checkbox (`ListItemBase.tsx`: a `Checkbox` and the portrait
-/// stacked in one 36 box): chosen, it is the selection mark; under a fine pointer it becomes the unchosen mark while the pointer is over it, and a
-/// press on it chooses the row without opening it; a row that is not chosen keeps its portrait while others are. Pressing the row while rows are
-/// chosen chooses or drops it instead of opening it; a long press chooses it. Under a fine pointer the row is washed while hovered and its actions
-/// (`actions`) take the place of the time, as `[data-bloom-list-row]:hover [data-bloom-list-actions]` does.
+/// A row of a section (a gemie, a group): the kit's tree row (`SidebarTreeSection`'s `TreeRow`), Bloom's compact `ListItem` (8 apart, 6 across, 5
+/// down, 30 tall at least, 28 round): its portrait in a 36 box, its name in `body-medium` (the secondary text, the primary on screen), a second line in
+/// `caption-1-medium` in the tertiary text and the time's chip at the end; the row on screen takes the selected fill. The portrait is the row's checkbox
+/// (`ListItemBase.tsx`: a `Checkbox` and the portrait stacked in one 36 box): chosen, it is the selection mark; under a fine pointer it becomes the
+/// unchosen mark while the pointer is over it, and a press on it chooses the row without opening it; a row that is not chosen keeps its portrait while
+/// others are. Pressing the row while rows are chosen chooses or drops it instead of opening it; a long press chooses it. Under a fine pointer the row
+/// takes the fill while hovered and its actions (`actions`) take the place of the time, as `[data-bloom-list-row]:hover [data-bloom-list-actions]` does.
 public struct SidebarRow: View {
   let title: String
   let description: String
@@ -144,39 +160,45 @@ struct SidebarRowBody: View {
 
   var body: some View {
     let lit = selecting ? checked : active
-    HStack(alignment: .center, spacing: .md) {
-      SidebarIdentity(size: SIDEBAR_ROW_AVATAR, checked: checked, avatar: avatar, onToggle: onToggle)
-      VStack(alignment: .leading, spacing: .none) {
-        Text(title).font(.body).weight(.medium).lines(1)
-        if !activity.isEmpty {
-          Text(activity).font(.body2).foreground(.primaryText).lines(1)
-        } else if !description.isEmpty {
-          Text(description).font(.body2).foreground(.muted).lines(1)
+    ListItem(title)
+    .density(.compact)
+    .compactPadding(sidebarTree.space.row)
+    .prefix(SidebarIdentity(size: SIDEBAR_ROW_AVATAR, checked: checked, avatar: avatar, onToggle: onToggle))
+    .content(SidebarRowText(title: title, line: activity.isEmpty ? description : activity, current: lit))
+    .trailing(
+      HStack(alignment: .center, spacing: .sm) {
+        if hovered && hasActions {
+          actions()
+        } else if !time.isEmpty {
+          SidebarTimeChip(label: time)
         }
-      }
-      .grow()
-      if hovered && hasActions {
-        actions()
-      } else if !time.isEmpty {
-        SidebarTimeChip(label: time)
-      }
-      if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success) }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .xs)
-    .frame(width: .full)
-    .background(lit || hovered ? .primary.opacity(0.1) : .clear)
-    .corner(.full)
-    .role(.button)
+        if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success) }
+      },
+    )
+    .active(lit || hovered)
     .label(title)
     .onPress { onPress() }
     .onLongPress { onLongPress() }
   }
 }
 
-/// A title-only row of "Chats" (`compactChats`): a glyph, the title and the time; while rows are chosen a checkbox takes the glyph's place. At the
-/// end, as the original's row `actions` do, a small indicator while the chat's reply is on its way (`streaming`, named `respondingLabel`) and the
-/// number of messages not read (`unread`, 99+ from a hundred, named `unreadLabel`).
+/// A row's text (`TreeRow`'s `title` and `supporting`): the name, and under it, 2 apart, the second line when there is one.
+struct SidebarRowText: View {
+  let title: String
+  let line: String
+  let current: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: "2xs") {
+      Text(title).font(.body).weight(.medium).foreground(current ? .foreground : .muted).lines(1)
+      if !line.isEmpty { Text(line).font(.caption1).weight(.medium).foreground(.textTertiary).lines(1) }
+    }
+  }
+}
+
+/// A title-only row of "Chats" (`compactChats`), the kit's tree row with no picture: a pushpin glyph in a 20 box when the chat is pinned (a checkbox
+/// while rows are chosen), the title and the time's chip. At the end, as the original's row `actions` do, a small indicator while the chat's reply is on
+/// its way (`streaming`, named `respondingLabel`) and the number of messages not read (`unread`, 99+ from a hundred, named `unreadLabel`).
 public struct SidebarChatRow: View {
   let title: String
   let time: String
@@ -191,59 +213,66 @@ public struct SidebarChatRow: View {
   let onLongPress: () -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      if selecting {
-        Checkbox(Binding(get: checked, set: { _ in onPress() })).label(title)
-      } else if pinned {
-        Icon(.pushpin).size(.md).foreground(.muted)
-      }
-      Text(title).font(.body).weight(.medium).lines(1).grow()
-      if !time.isEmpty { SidebarTimeChip(label: time) }
-      if streaming {
-        ProgressView().frame(width: SIDEBAR_STREAMING, height: SIDEBAR_STREAMING).label(respondingLabel)
-      }
-      if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success).label(unreadLabel) }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-    .corner(.full)
-    .role(.button)
+    ListItem(title)
+    .density(.compact)
+    .compactPadding(sidebarTree.space.row)
+    // The glyph leads the title 8 apart, as the list's own leading slot would: a row without one starts at its title.
+    .content(
+      HStack(alignment: .center, spacing: .sm) {
+        if selecting {
+          Checkbox(Binding(get: checked, set: { _ in onPress() })).label(title)
+        } else if pinned {
+          Icon(.pushpin).size(.md).foreground(.muted)
+        }
+        Text(title).font(.body).weight(.medium).foreground(.muted).lines(1).grow()
+      },
+    )
+    .trailing(
+      HStack(alignment: .center, spacing: .sm) {
+        if !time.isEmpty { SidebarTimeChip(label: time) }
+        if streaming {
+          ProgressView().frame(width: SIDEBAR_STREAMING, height: SIDEBAR_STREAMING).label(respondingLabel)
+        }
+        if unread > 0 { Badge(unread > 99 ? "99+" : "\(unread)").tint(.success).label(unreadLabel) }
+      },
+    )
+    .active(selecting && checked)
     .label(title)
     .onPress { onPress() }
     .onLongPress { onLongPress() }
   }
 }
 
-/// "2h": the time of a chat's last message, a small chip at the end of its row.
+/// "2h": the time of a chat's last message, the kit's `meta` chip at the end of its row: `caption-1-medium` in the secondary text on the tertiary
+/// background, 4 across and 1 down, 4 round.
 struct SidebarTimeChip: View {
   let label: String
 
   var body: some View {
-    Text(label).font(.caption1).weight(.medium).foreground(.muted)
-    .padding(.horizontal, .sm)
-    .padding(.vertical, "2xs")
-    .background(.primary.opacity(0.1))
-    .corner(.md)
+    Text(label).font(.caption1).weight(.medium).foreground(.muted).lines(1)
+    .padding(.horizontal, .xs)
+    .padding(.vertical, "1")
+    .background(.popover)
+    .corner(.xs)
   }
 }
 
-/// The rows of a section that is on its way (`FolderRowsSkeleton`): a portrait and two lines each, never a spinner.
+/// The rows of a section that is on its way (`FolderRowsSkeleton`): a portrait and two lines each in the rows' geometry, never a spinner.
 public struct SidebarRowsSkeleton: View {
   let rows: Int
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .xs) {
+    VStack(alignment: .leading, spacing: "2xs") {
       for i in 0..<rows {
-        HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: .sm) {
           Skeleton("text").frame(width: SIDEBAR_ROW_AVATAR, height: SIDEBAR_ROW_AVATAR).corner(.full)
           VStack(alignment: .leading, spacing: .xs) {
             Skeleton("text").frame(width: SIDEBAR_SKELETON_NAME, height: SIDEBAR_SKELETON_NAME_HEIGHT).corner(.md)
             Skeleton("text").frame(width: SIDEBAR_SKELETON_LINE, height: SIDEBAR_SKELETON_LINE_HEIGHT).corner(.md)
           }
         }
-        .padding(.horizontal, .md)
-        .padding(.vertical, .xs)
+        .padding(.horizontal, "6")
+        .padding(.vertical, sidebarTree.space.row)
       }
     }
     .frame(width: .full)

@@ -489,10 +489,121 @@ public struct GemiesSidebar: View {
     .frame(width: .full)
   }
 
+  /// The rows of "Your Gemies": the preview's group, Alia, then the person's gemies, each kept by the search.
+  func gemieRows(_ text: ShellText) -> some View {
+    Group {
+      if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
+        SidebarRow(
+          title: PREVIEW_GROUP_TITLE,
+          description: previewGroupLast(),
+          time: "",
+          active: false,
+          selecting: selection.selecting,
+          checked: selection.chosen.contains("group"),
+          hasActions: true,
+          activity: "",
+          unread: 0,
+          avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
+          actions: {
+            DrawerRowActions(
+              text: text,
+              key: "group",
+              canPin: false,
+              pinned: false,
+              pins: pinnedIds(),
+            )
+          },
+          onToggle: { selection.toggle("group") },
+          onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
+          onLongPress: { selection.choose("group") },
+        )
+      }
+      if menuMatches("Alia", menu.query) {
+        SidebarRow(
+          title: "Alia",
+          description: text.aliaTagline,
+          time: "",
+          active: menu.gemie == "alia",
+          selecting: selection.selecting,
+          checked: selection.chosen.contains("alia"),
+          hasActions: true,
+          activity: "",
+          unread: 0,
+          avatar: { DrawerAvatar(agent: none, name: "Alia") },
+          actions: {
+            DrawerRowActions(
+              text: text,
+              key: "alia",
+              canPin: false,
+              pinned: false,
+              pins: pinnedIds(),
+            )
+          },
+          onToggle: { selection.toggle("alia") },
+          onPress: { press("alia", { go(Route.alia) }) },
+          onLongPress: { selection.choose("alia") },
+        )
+      }
+      for agent in catalogue.mine {
+        if menuMatches(agentName(agent), menu.query) {
+          SidebarRow(
+            title: agentName(agent),
+            description: agent.tagline ?? "",
+            time: "",
+            active: menu.gemie == agent.id,
+            selecting: selection.selecting,
+            checked: selection.chosen.contains(agent.id),
+            hasActions: true,
+            activity: "",
+            unread: 0,
+            avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+            actions: {
+              DrawerRowActions(
+                text: text,
+                key: agent.id,
+                canPin: true,
+                pinned: isPinnedHere(agent.id),
+                pins: pinnedIds(),
+              )
+            },
+            onToggle: { selection.toggle(agent.id) },
+            onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
+            onLongPress: { selection.choose(agent.id) },
+          )
+        }
+      }
+    }
+  }
+
+  /// The rows of "Chats", title-only.
+  func chatRows(_ text: ShellText, _ chats: [ChatHistoryRow]) -> some View {
+    Group {
+      for chat in chats {
+        SidebarChatRow(
+          title: chatTitle(chat, text),
+          time: chat.time,
+          pinned: chat.pinned,
+          selecting: selection.selecting,
+          checked: selection.chosen.contains("chat:\(chat.id)"),
+          streaming: activity.isStreaming(chat.id),
+          respondingLabel: text.responding,
+          unread: chat.unread,
+          unreadLabel: text.unreadCount.replacingOccurrences(
+            of: "%{count}",
+            with: "\(chat.unread)",
+          ),
+          onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
+          onLongPress: { selection.choose("chat:\(chat.id)") },
+        )
+      }
+    }
+  }
+
   /// The tree (`tree`, after the destination): with a session the pinned gemies, the person's gemies and their chats, the ghost rows while they load, and what a
   /// search that found nothing says.
   func lists(_ text: ShellText) -> some View {
-    VStack(alignment: .leading, spacing: .none) {
+    // The sections 24 apart, as the kit's sidebar stacks its tree.
+    VStack(alignment: .leading, spacing: "2xl") {
       if session.signedIn {
         // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
         if !pinnedAgents().isEmpty && !menu.searching {
@@ -503,107 +614,9 @@ public struct GemiesSidebar: View {
             onOpen: { id in go(gemieChatRoute(id)) },
           )
         }
-        if gemiesAny() { SidebarSectionTitle(title: text.yourGemies) }
-        if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
-          SidebarRow(
-            title: PREVIEW_GROUP_TITLE,
-            description: previewGroupLast(),
-            time: "",
-            active: false,
-            selecting: selection.selecting,
-            checked: selection.chosen.contains("group"),
-            hasActions: true,
-            activity: "",
-            unread: 0,
-            avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
-            actions: {
-              DrawerRowActions(
-                text: text,
-                key: "group",
-                canPin: false,
-                pinned: false,
-                pins: pinnedIds(),
-              )
-            },
-            onToggle: { selection.toggle("group") },
-            onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
-            onLongPress: { selection.choose("group") },
-          )
-        }
-        if menuMatches("Alia", menu.query) {
-          SidebarRow(
-            title: "Alia",
-            description: text.aliaTagline,
-            time: "",
-            active: menu.gemie == "alia",
-            selecting: selection.selecting,
-            checked: selection.chosen.contains("alia"),
-            hasActions: true,
-            activity: "",
-            unread: 0,
-            avatar: { DrawerAvatar(agent: none, name: "Alia") },
-            actions: {
-              DrawerRowActions(
-                text: text,
-                key: "alia",
-                canPin: false,
-                pinned: false,
-                pins: pinnedIds(),
-              )
-            },
-            onToggle: { selection.toggle("alia") },
-            onPress: { press("alia", { go(Route.alia) }) },
-            onLongPress: { selection.choose("alia") },
-          )
-        }
-        for agent in catalogue.mine {
-          if menuMatches(agentName(agent), menu.query) {
-            SidebarRow(
-              title: agentName(agent),
-              description: agent.tagline ?? "",
-              time: "",
-              active: menu.gemie == agent.id,
-              selecting: selection.selecting,
-              checked: selection.chosen.contains(agent.id),
-              hasActions: true,
-              activity: "",
-              unread: 0,
-              avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
-              actions: {
-                DrawerRowActions(
-                  text: text,
-                  key: agent.id,
-                  canPin: true,
-                  pinned: isPinnedHere(agent.id),
-                  pins: pinnedIds(),
-                )
-              },
-              onToggle: { selection.toggle(agent.id) },
-              onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
-              onLongPress: { selection.choose(agent.id) },
-            )
-          }
-        }
+        if gemiesAny() { SidebarSection(title: text.yourGemies, rows: gemieRows(text)) }
         let chats = drawerChats()
-        if !chats.isEmpty { SidebarSectionTitle(title: text.chats) }
-        for chat in chats {
-          SidebarChatRow(
-            title: chatTitle(chat, text),
-            time: chat.time,
-            pinned: chat.pinned,
-            selecting: selection.selecting,
-            checked: selection.chosen.contains("chat:\(chat.id)"),
-            streaming: activity.isStreaming(chat.id),
-            respondingLabel: text.responding,
-            unread: chat.unread,
-            unreadLabel: text.unreadCount.replacingOccurrences(
-              of: "%{count}",
-              with: "\(chat.unread)",
-            ),
-            onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
-            onLongPress: { selection.choose("chat:\(chat.id)") },
-          )
-        }
+        if !chats.isEmpty { SidebarSection(title: text.chats, rows: chatRows(text, chats)) }
         if (catalogue.state == .loading && catalogue.mine.isEmpty) || history.state == .loading {
           SidebarRowsSkeleton(rows: 4)
         }
