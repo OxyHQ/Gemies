@@ -1,6 +1,8 @@
 // What the person sets on this device, kept in the app's own storage (`KeyValueStore`: SQLite on
-// Android, localStorage on the web). One observable store: the screen that edits it, the app's
-// theme and the language all read the same values, so a change draws everywhere at once.
+// Android, localStorage on the web), and the language the app's strings are in. One observable store:
+// the screen that edits it, the app's theme and the strings all read the same values, so a change
+// draws everywhere at once. The language is not a setting of Gemies: it is the one Oxy resolves for
+// the person (`followLanguage`), as main's `OxyProvider language` made the app's i18n follow it.
 //
 // The same keys the React Native app's Bloom preferences write for appearance, colour and
 // haptics are not shared yet: this app has its own namespace until the session (and with it the
@@ -13,13 +15,6 @@ public enum AppearanceMode: String {
   case system
   case light
   case dark
-}
-
-/// The app's languages. `system` follows the device's.
-public enum AppLanguage: String {
-  case system
-  case en
-  case es
 }
 
 /// The colour presets the app offers, Bloom's `AppColorName`s. `gemies` is the app's own.
@@ -78,10 +73,12 @@ public final class Preferences {
   public private(set) var previewSession: Bool = false
   /// A name of `powerLevels`: how much power the next message asks for.
   public private(set) var power: String = "auto"
-  /// `system`, `en` or `es`.
-  public private(set) var language: String = "system"
+  /// The language the app's strings are looked up in now (a BCP 47 tag: `es-ES`; a catalog the app lacks
+  /// falls back to its language, then to English). A view that reads it redraws when it changes (the strings
+  /// take it as an argument).
+  public private(set) var locale: String = Locale.current.identifier
 
-  /// The device's language as the app started, what `system` goes back to.
+  /// The device's language as the app started, what the app shows while Oxy names none.
   @ObservationIgnored private var deviceLocale: String = Locale.current.identifier
 
   init() {
@@ -93,9 +90,6 @@ public final class Preferences {
     previewSession = readBoolPreference("previewSession") ?? false
     let savedPower = readPreference("power")
     if let value = savedPower, powerLevels.contains(value) { power = value }
-    let savedLanguage = readPreference("language")
-    if let value = savedLanguage, AppLanguage(rawValue: value) != none { language = value }
-    applyLanguage()
   }
 
   /// The app's colour recipe, what `.colorPreset` takes at the root of the app.
@@ -115,15 +109,6 @@ public final class Preferences {
       none
     }
   }
-
-  /// The language the app's strings are written in now: the chosen one, or the device's. A view
-  /// that reads it redraws when the language changes (the strings take it as an argument).
-  public var locale: String {
-    language == "system" ? deviceLocale : language
-  }
-
-  /// Shows the app's strings in the chosen language (`system`: the device's).
-  private func applyLanguage() { Locale.prefer(Locale(identifier: locale)) }
 
   public func setAppearance(_ value: String) {
     if AppearanceMode(rawValue: value) == none { return }
@@ -153,10 +138,12 @@ public final class Preferences {
     writeBoolPreference("haptics", value)
   }
 
-  public func setLanguage(_ value: String) {
-    if AppLanguage(rawValue: value) == none { return }
-    language = value
-    writePreference("language", value)
-    applyLanguage()
+  /// Shows the app in `tag`, the language Oxy resolved for the person (`Session.language`), or in the
+  /// device's when Oxy names none. Oxy's own screens and the formats follow it too (`Locale.prefer`).
+  public func followLanguage(_ tag: String?) {
+    let next = tag ?? deviceLocale
+    if next == locale { return }
+    locale = next
+    Locale.prefer(Locale(identifier: next))
   }
 }

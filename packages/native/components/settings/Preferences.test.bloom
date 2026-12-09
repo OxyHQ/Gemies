@@ -5,7 +5,6 @@ test("the preferences start as the app ships them") {
   #expect(prefs.appearance == "system")
   #expect(prefs.accent == "gemies")
   #expect(prefs.haptics == true)
-  #expect(prefs.language == "system")
 }
 
 test("a setting changes what the store reads") {
@@ -22,23 +21,19 @@ test("a value the app does not offer is refused") {
   let prefs = Preferences.shared
   prefs.setAppearance("sepia")
   prefs.setAccent("not-a-preset")
-  prefs.setLanguage("fr")
   #expect(prefs.appearance != "sepia")
   #expect(prefs.accent != "not-a-preset")
-  #expect(prefs.language != "fr")
 }
 
 // The strings themselves are not asserted: `bloom test` does not register locales/ (a key
 // reads as its key there), so only the language the app would look them up in is.
-test("the chosen language is the one the strings are looked up in") {
+test("the language Oxy resolves is the one the strings are looked up in, the device's while it names none") {
   let prefs = Preferences.shared
-  prefs.setLanguage("es")
-  #expect(prefs.locale == "es")
-}
-
-test("About names the version and the web app") {
-  #expect(APP_VERSION.count > 0)
-  #expect(WEBSITE_URL.hasPrefix("https://"))
+  let device = prefs.locale
+  prefs.followLanguage("es-ES")
+  #expect(prefs.locale == "es-ES")
+  prefs.followLanguage(none)
+  #expect(prefs.locale == device)
 }
 
 test("the power a message asks for is one of the levels, and a level the app does not offer is refused") {

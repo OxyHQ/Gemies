@@ -1,9 +1,6 @@
-// Settings → General (the content: BloomUI's `SettingsDialog` frames it, `GeneralPage` in the
-// app target, and the web page draws it as it is): the device's own settings (language, appearance,
-// colour, haptics: the last is `.haptics(prefs.haptics)` at the root of the app). The
-// React Native app's `GeneralSettings.bloom` also draws the plan, the limits and the sign-out
-// row; those need the session and come with it (docs/native-migration.md, slice 3). This view is
-// whole without them: its state is `Preferences`, kept on the device, and it touches no network.
+// Settings → General's own preferences, the «App» section of main's `GeneralSection` (`general-section.tsx`): the app's language,
+// which is Oxy's and opens Oxy's Language screen, the appearance, the colour and the haptics row (the kit's `useHapticsSettingRow`).
+// The plan above it and the log-out row below it need the session and are drawn by the page around it (`SettingsPages`).
 //
 // The strings are looked up outside the view, in `generalText(locale)`, and the view passes it the
 // language it reads from `Preferences`: the DOM renderer draws no view that reads the localization
@@ -16,52 +13,33 @@ public struct GeneralSettingChoice {
 }
 
 struct GeneralText {
-  let title: String
   let appGroup: String
   let languageTitle: String
   let languageDescription: String
-  let languageSystem: String
   let appearanceTitle: String
-  let appearanceDescription: String
   let appearanceSystem: String
   let appearanceLight: String
   let appearanceDark: String
   let accentTitle: String
-  let accentDescription: String
   let hapticsTitle: String
   let hapticsDescription: String
-  let aboutGroup: String
-  let versionTitle: String
-  let websiteTitle: String
-  let websiteDescription: String
+  let hapticsUnavailable: String
 }
 
 func generalText(_ locale: String) -> GeneralText {
   GeneralText(
-    title: String(localized: "settings.title", locale: locale),
     appGroup: String(localized: "settings.groups.app", locale: locale),
     languageTitle: String(localized: "settings.language.title", locale: locale),
     languageDescription: String(localized: "settings.language.description", locale: locale),
-    languageSystem: String(localized: "settings.language.system", locale: locale),
     appearanceTitle: String(localized: "settings.appearance.title", locale: locale),
-    appearanceDescription: String(localized: "settings.appearance.description", locale: locale),
     appearanceSystem: String(localized: "settings.appearance.system", locale: locale),
     appearanceLight: String(localized: "settings.appearance.light", locale: locale),
     appearanceDark: String(localized: "settings.appearance.dark", locale: locale),
     accentTitle: String(localized: "settings.accent.title", locale: locale),
-    accentDescription: String(localized: "settings.accent.description", locale: locale),
     hapticsTitle: String(localized: "settings.haptics.title", locale: locale),
     hapticsDescription: String(localized: "settings.haptics.description", locale: locale),
-    aboutGroup: String(localized: "settings.groups.about", locale: locale),
-    versionTitle: String(localized: "settings.about.version", locale: locale),
-    websiteTitle: String(localized: "settings.about.website", locale: locale),
-    websiteDescription: String(localized: "settings.about.websiteDescription", locale: locale),
+    hapticsUnavailable: String(localized: "settings.haptics.unavailable", locale: locale),
   )
-}
-
-/// The screen's title, for whoever frames it (the app's navigation draws it in the toolbar).
-public func generalSettingsTitle(_ locale: String) -> String {
-  String(localized: "settings.title", locale: locale)
 }
 
 /// A name of a colour preset as the person reads it. Gemies and Oxy are brands, not translated.
@@ -92,15 +70,6 @@ func accentLabel(_ name: String, _ locale: String) -> String {
   }
 }
 
-func languageChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
-  [
-    GeneralSettingChoice(value: "system", label: text.languageSystem),
-    // A language is named in itself, whatever the app shows now.
-    GeneralSettingChoice(value: "en", label: "English"),
-    GeneralSettingChoice(value: "es", label: "Español"),
-  ]
-}
-
 func appearanceChoices(_ text: GeneralText) -> [GeneralSettingChoice] {
   [
     GeneralSettingChoice(value: "system", label: text.appearanceSystem),
@@ -113,88 +82,55 @@ func accentChoices(_ locale: String) -> [GeneralSettingChoice] {
   accentPresets.map { name in GeneralSettingChoice(value: name, label: accentLabel(name, locale)) }
 }
 
-/// The settings themselves, with no scroll or column of their own: the screen that frames them (the
-/// app's, which puts the account above) and `GeneralSettings` do.
+/// The «App» section of Settings → General. `languages` names the languages Oxy shows the person in (primary first, each in
+/// itself), and `onLanguage` opens Oxy's Language screen, where they are chosen.
 public struct GeneralSettingsSections: View {
+  let languages: String
+  let onLanguage: () -> Void
   private let prefs = Preferences.shared
-  @Environment(\.openURL) private var openURL
 
   func preference(
     _ label: String,
-    _ description: String,
     _ value: String,
     _ choices: [GeneralSettingChoice],
     _ change: (String) -> Void,
   ) -> some View {
     GroupedSectionItem(label)
-    .description(description)
     .wrapControl()
     .trailing(SettingsSelect(label, Binding(get: value, set: change), choices).size(.sm))
   }
 
   public var body: some View {
     let text = generalText(prefs.locale)
-    VStack(spacing: .lg) {
-      SettingsSection(text.appGroup) {
-        GroupedSection {
-          preference(
-            text.languageTitle,
-            text.languageDescription,
-            prefs.language,
-            languageChoices(text),
-            { value in prefs.setLanguage(value) },
-          )
-          preference(
-            text.appearanceTitle,
-            text.appearanceDescription,
-            prefs.appearance,
-            appearanceChoices(text),
-            { value in prefs.setAppearance(value) },
-          )
-          preference(
-            text.accentTitle,
-            text.accentDescription,
-            prefs.accent,
-            accentChoices(prefs.locale),
-            { value in prefs.setAccent(value) },
-          )
-          GroupedSectionItem(text.hapticsTitle)
-          .description(text.hapticsDescription)
-          .wrapControl()
-          .trailing(
-            Toggle(Binding(get: prefs.haptics, set: { on in prefs.setHaptics(on) })).label(
-              text.hapticsTitle,
-            ),
-          )
-        }
-        .separator(.line)
+    SettingsSection(text.appGroup) {
+      GroupedSection {
+        GroupedSectionItem(text.languageTitle)
+        .description(text.languageDescription)
+        .wrapControl()
+        .trailing(Button(languages).size(.sm).style(.outline).tint(.neutral).onPress { onLanguage() })
+        preference(
+          text.appearanceTitle,
+          prefs.appearance,
+          appearanceChoices(text),
+          { value in prefs.setAppearance(value) },
+        )
+        preference(
+          text.accentTitle,
+          prefs.accent,
+          accentChoices(prefs.locale),
+          { value in prefs.setAccent(value) },
+        )
+        // Presses vibrate on the phone only: on the web the row says where it works, its switch off (`useHapticsSettingRow`).
+        GroupedSectionItem(text.hapticsTitle)
+        .description(hapticsAvailable() ? text.hapticsDescription : text.hapticsUnavailable)
+        .wrapControl()
+        .trailing(
+          Toggle(Binding(get: prefs.haptics, set: { on in prefs.setHaptics(on) }))
+          .label(text.hapticsTitle)
+          .disabled(!hapticsAvailable()),
+        )
       }
-      SettingsSection(text.aboutGroup) {
-        GroupedSection {
-          GroupedSectionItem(text.versionTitle).value(APP_VERSION)
-          GroupedSectionItem(text.websiteTitle)
-          .description(text.websiteDescription)
-          .chevron(true)
-          .onPress { if let url = URL(string: WEBSITE_URL) { openURL(url) } }
-        }
-        .separator(.line)
-      }
-    }
-  }
-}
-
-/// The settings as a page: a scrolling column that stops growing at a comfortable measure (a phone
-/// fills it, a tablet or a window centres it and keeps the rows readable).
-public struct GeneralSettings: View {
-  public var body: some View {
-    ScrollView {
-      VStack(alignment: .center) {
-        GeneralSettingsSections()
-        .frame(maxWidth: "640")
-        .padding(.horizontal, .md)
-        .padding(.vertical, .lg)
-      }
-      .frame(width: .full)
+      .separator(.line)
     }
   }
 }

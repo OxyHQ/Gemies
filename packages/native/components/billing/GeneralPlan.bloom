@@ -79,7 +79,7 @@ public struct GeneralPlanSection: View {
   public var body: some View {
     let text = generalPlanText(prefs.locale)
     if session.signedIn {
-      VStack(spacing: .lg) {
+      VStack(spacing: "2xl") {
         UsagePlanCard(
           title: generalPlanTitle(store.subscription?.plan, text, prefs.locale),
           description: generalPlanDescription(store.subscription?.plan, text, prefs.locale),

@@ -1,0 +1,65 @@
+// Log out, the last section of Settings → General with a session (main's `useLogoutSection`, `logout-section.tsx`): this device's
+// session only, after a confirm; the person's other devices and Oxy apps stay signed in. The settings close before it signs out
+// (`afterClose`). Signed out there is no row: signing in is the sidebar's account button.
+//
+// The strings are looked up outside the view (`logoutText`): a view that names `locale:` itself conflicts with the one the
+// compiler passes, and the language that redraws them is the one read from `Preferences`.
+
+import Navigation
+import Session
+import Settings
+import SettingsDialog
+
+struct LogoutText {
+  let logout: String
+  let confirm: String
+  let cancel: String
+}
+
+func logoutText(_ locale: String) -> LogoutText {
+  LogoutText(
+    logout: String(localized: "settings.general.logout", locale: locale),
+    confirm: String(localized: "settings.general.logoutConfirm", locale: locale),
+    cancel: String(localized: "common.cancel", locale: locale),
+  )
+}
+
+/// Asks, then closes the settings and signs this device out.
+func logOutAfterAsking(_ text: LogoutText) {
+  Task {
+    let sure = await confirm(
+      title: text.logout,
+      message: text.confirm,
+      confirmLabel: text.logout,
+      cancelLabel: text.cancel,
+      destructive: true,
+    )
+    if sure {
+      gemiesSettings.close()
+      await Session.shared.signOut()
+    }
+  }
+}
+
+public struct LogoutSection: View {
+  private let session = Session.shared
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    if session.signedIn {
+      let text = logoutText(prefs.locale)
+      GroupedSection {
+        GroupedSectionItem(text.logout)
+        .wrapControl()
+        .trailing(
+          Button(Icon(.logoutCircle), Text(text.logout))
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .onPress { logOutAfterAsking(text) },
+        )
+      }
+      .separator(.line)
+    }
+  }
+}

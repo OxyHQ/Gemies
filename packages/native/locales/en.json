@@ -14,29 +14,24 @@
     "open": "Open on gemies.ai"
   },
   "settings": {
-    "title": "General",
     "groups": {
       "app": "App",
-      "about": "About",
       "assistant": "Assistant",
       "connections": "Connections",
       "device": "This device"
     },
     "language": {
       "title": "App Language",
-      "description": "Change the app's display language",
-      "system": "System"
+      "description": "Change the app's display language"
     },
     "appearance": {
       "title": "Appearance",
-      "description": "Choose your preferred color scheme",
       "system": "System",
       "light": "Light",
       "dark": "Dark"
     },
     "accent": {
       "title": "App Color",
-      "description": "The color the app is drawn in",
       "blue": "Blue",
       "teal": "Teal",
       "green": "Green",
@@ -48,12 +43,8 @@
     },
     "haptics": {
       "title": "Haptic feedback",
-      "description": "Vibration feedback on interactions"
-    },
-    "about": {
-      "version": "Version",
-      "website": "gemies.ai",
-      "websiteDescription": "Open Gemies on the web"
+      "description": "Vibration feedback on interactions",
+      "unavailable": "Available in the mobile app."
     },
     "sections": {
       "general": "General",
@@ -185,7 +176,9 @@
       "perMonth": "mo",
       "perYear": "yr",
       "creditsPerMonth": "%{count} credits a month",
-      "upgrade": "Upgrade to Pro"
+      "upgrade": "Upgrade to Pro",
+      "logout": "Log out",
+      "logoutConfirm": "You will be signed out of Gemies on this device. Your other devices stay signed in."
     }
   },
   "common": {
@@ -304,21 +297,12 @@
     }
   },
   "account": {
-    "group": "Account",
-    "resolving": "Checking your account…",
     "signIn": {
-      "title": "Sign in with Oxy",
-      "description": "Use the Oxy ID this device already has."
+      "title": "Sign in with Oxy"
     },
     "commonsMissing": "Don't have Commons? Get the app to sign in with your Oxy ID.",
     "signInFailed": "Something went wrong. Please try again.",
-    "signOut": "Sign Out",
-    "signOutConfirm": "You will be signed out of Gemies on this device. Your other devices stay signed in.",
-    "signOutFailed": "There was a problem signing you out. Please try again.",
-    "signedIn": {
-      "fallback": "Signed in",
-      "description": "Your Oxy account"
-    }
+    "signOutFailed": "There was a problem signing you out. Please try again."
   },
   "chat": {
     "signedOut": {

@@ -99,6 +99,12 @@ public func accountChangeResets(_ before: String?, _ now: String?) -> Bool {
   return was != now
 }
 
+/// The languages chosen on this device while signed out, primary first: the list Oxy's Language screen keeps under
+/// `oxy.languages` (its `GUEST_LANGUAGES_KEY`, the React package's guest `languages`), Oxy's key, so it is read raw.
+func guestLanguages() -> [String] {
+  (RawLocalStorage.string("oxy.languages") ?? "").components(separatedBy: ",").filter { !$0.isEmpty }
+}
+
 /// What a signed-out screen says under its title: the reason sign-in cannot work here when it
 /// cannot, else the screen's own line. Looked up outside the views (they cannot name `locale:`).
 @MainActor

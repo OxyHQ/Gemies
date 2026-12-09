@@ -19,7 +19,6 @@ struct SettingsScreen: View {
       groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
       content: { id in SettingsPageContent(id: id) },
       pageTitle: { id in settingsExtraTitle(id) },
-      header: { AccountSection() },
       pageActions: { id in SettingsPageActions(id: id) },
       labels: settingsDialogLabels(prefs.locale),
     )

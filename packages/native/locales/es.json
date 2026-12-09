@@ -14,29 +14,24 @@
     "open": "Abrir en gemies.ai"
   },
   "settings": {
-    "title": "General",
     "groups": {
       "app": "Aplicación",
-      "about": "Acerca de",
       "assistant": "Asistente",
       "connections": "Conexiones",
       "device": "Este dispositivo"
     },
     "language": {
       "title": "Idioma de la aplicación",
-      "description": "Cambia el idioma de visualización de la aplicación",
-      "system": "Sistema"
+      "description": "Cambia el idioma de visualización de la aplicación"
     },
     "appearance": {
       "title": "Apariencia",
-      "description": "Elige tu esquema de color preferido",
       "system": "Sistema",
       "light": "Claro",
       "dark": "Oscuro"
     },
     "accent": {
       "title": "Color de la app",
-      "description": "El color con el que se dibuja la app",
       "blue": "Azul",
       "teal": "Turquesa",
       "green": "Verde",
@@ -48,12 +43,8 @@
     },
     "haptics": {
       "title": "Respuesta háptica",
-      "description": "Vibración al interactuar"
-    },
-    "about": {
-      "version": "Versión",
-      "website": "gemies.ai",
-      "websiteDescription": "Abrir Gemies en la web"
+      "description": "Vibración al interactuar",
+      "unavailable": "Disponible en la app móvil."
     },
     "sections": {
       "general": "General",
@@ -185,7 +176,9 @@
       "perMonth": "mes",
       "perYear": "año",
       "creditsPerMonth": "%{count} créditos al mes",
-      "upgrade": "Mejorar a Pro"
+      "upgrade": "Mejorar a Pro",
+      "logout": "Cerrar sesión",
+      "logoutConfirm": "Cerrarás la sesión de Gemies en este dispositivo. Tus otros dispositivos siguen con la sesión iniciada."
     }
   },
   "common": {
@@ -304,21 +297,12 @@
     }
   },
   "account": {
-    "group": "Cuenta",
-    "resolving": "Comprobando tu cuenta…",
     "signIn": {
-      "title": "Inicia sesión con Oxy",
-      "description": "Usa el Oxy ID que ya tiene este dispositivo."
+      "title": "Inicia sesión con Oxy"
     },
     "commonsMissing": "¿No tienes Commons? Descarga la app para iniciar sesión con tu Oxy ID.",
     "signInFailed": "Algo ha ido mal. Inténtalo de nuevo.",
-    "signOut": "Cerrar sesión",
-    "signOutConfirm": "Cerrarás la sesión de Gemies en este dispositivo. Tus otros dispositivos siguen con la sesión iniciada.",
-    "signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo.",
-    "signedIn": {
-      "fallback": "Sesión iniciada",
-      "description": "Tu cuenta de Oxy"
-    }
+    "signOutFailed": "Hubo un problema al cerrar sesión. Inténtalo de nuevo."
   },
   "chat": {
     "signedOut": {

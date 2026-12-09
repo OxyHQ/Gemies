@@ -53,7 +53,6 @@ struct RootLayout: View {
           groups: settingsDialogGroups(Session.shared.signedIn, prefs.locale),
           page: { id in SettingsPageContent(id: id) },
           pageTitle: { id in settingsExtraTitle(id) },
-          header: { AccountSection() },
           pageActions: { id in SettingsPageActions(id: id) },
           labels: settingsDialogLabels(prefs.locale),
         )
@@ -77,6 +76,11 @@ struct RootLayout: View {
     // A search finds an older chat too: while one is typed the pages that are not held are read, one after the other.
     .task(id: "\(menu.query)-\(ChatHistoryStore.shared.conversations.count)") {
       if !menu.query.trimmed().isEmpty { await loadMoreChatHistory() }
+    }
+    // The app is in the language Oxy resolves (main's `OxyProvider language`): read at start, when the account's changes, and
+    // whenever Oxy's account center opens or closes (its Language screen is where it is chosen, signed out too).
+    .task(id: "\(Session.shared.language ?? "")-\(Session.shared.account.screens.count)") {
+      prefs.followLanguage(Session.shared.language)
     }
     // The folded sidebar is kept between launches (the web's `sidebar-collapsed`).
     .onChange(of: sidebarState.collapsed) {

@@ -47,6 +47,19 @@ public final class Session {
     return sessionProfile(user)
   }
 
+  /// The language Oxy shows the person in, as main's `OxyProvider language` resolved it (ADR 0022 of oxy): the account's
+  /// primary one, else the one chosen on this device while signed out, else none (the device's). It is chosen in one place,
+  /// Oxy's Language screen (`account.showScreen("LanguageSelector")`), which saves it on the account or on the device.
+  public var language: String? {
+    languages.first
+  }
+
+  /// Every language chosen in Oxy, primary first (main's `currentLanguages`): the account's, else this device's.
+  public var languages: [String] {
+    if account.isSignedIn { return account.user?.languages ?? [] }
+    return guestLanguages()
+  }
+
   /// A call is running: nothing else may be sent.
   public var pending: Bool {
     account.pending

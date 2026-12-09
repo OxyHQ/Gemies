@@ -8,7 +8,10 @@ import AssistantKit
 import Billing
 import Connectors
 import Navigation
+import OxyCore
+import OxyHost
 import Routes
+import Session
 import Settings
 import SettingsDialog
 import Shell
@@ -63,17 +66,36 @@ public func settingsExtraTitle(_ id: String) -> String? {
   return none
 }
 
-/// Settings → General: the Account section from `Account` above the settings from `Settings`.
+/// Settings → General, main's `GeneralSection` (`general-section.tsx`, the kit's `SettingsGeneralPage`): the plan card and the
+/// limits row with a session, the app's own preferences, then Log out with a session; its sections 24 apart.
 struct GeneralPage: View {
+  private let prefs = Preferences.shared
+
   var body: some View {
-    VStack(spacing: .lg) {
-      AccountSection()
+    VStack(spacing: "2xl") {
       GeneralPlanSection(
         onUpgrade: { gemiesSettings.leave(Route.subscribe) },
         onManage: { gemiesSettings.show("usage") },
       )
-      GeneralSettingsSections()
+      GeneralSettingsSections(languages: languageNames(prefs.locale), onLanguage: { openOxyLanguage() })
+      LogoutSection()
       PreviewSection()
     }
   }
+}
+
+/// The languages Oxy shows the person in, each named in itself, primary first (the button of main's language row): the
+/// chosen ones, else the one the app shows.
+@MainActor
+func languageNames(_ shown: String) -> String {
+  let chosen = Session.shared.languages
+  return (chosen.isEmpty ? [shown] : chosen).map { nativeLanguageName($0) }.joined(separator: ", ")
+}
+
+/// Oxy's Language screen, where the app's language is chosen, the settings closed first (main's
+/// `afterClose(() => showBottomSheet('LanguageSelector'))`).
+@MainActor
+func openOxyLanguage() {
+  gemiesSettings.close()
+  Session.shared.account.showScreen("LanguageSelector")
 }
