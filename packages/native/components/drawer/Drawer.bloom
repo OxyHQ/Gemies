@@ -22,7 +22,6 @@ import Shell
 import ShellKit
 import Sidebar
 
-let GEMIES_WEB = "https://gemies.ai"
 /// The sidebar's own inset (`ConversationSidebar`'s `contentPadding`): its rows are 246 wide in the drawer's 260 and in the docked column.
 let DRAWER_PADDING = 7.0
 /// The Gemies mark in the logo's box (sidebar.tsx: `GemiesMark size={26}`).
@@ -342,7 +341,7 @@ public struct GemiesSidebar: View {
       if DRAWER_GET_APP {
         out
         .append(
-          drawerItem("getApp", text.getApp, { web("\(GEMIES_WEB)/download") }, secondary: true),
+          drawerItem("getApp", text.getApp, { web("\(GEMIES_WEB_URL)/download") }, secondary: true),
         )
       }
       out.append(drawerItem("support", text.support, { web(SUPPORT_URL) }, secondary: true))
@@ -363,7 +362,7 @@ public struct GemiesSidebar: View {
           key: "download",
           label: text.getApp,
           icon: .download,
-          onPress: { web("\(GEMIES_WEB)/download") },
+          onPress: { web("\(GEMIES_WEB_URL)/download") },
         ),
       )
     }
@@ -455,7 +454,7 @@ public struct GemiesSidebar: View {
           onCatalogue: { go(Route.agents(id: none)) },
           onNewChat: { newChat() },
           onNewGemie: { newGemie() },
-          onWeb: { web(GEMIES_WEB) },
+          onWeb: { web(GEMIES_WEB_URL) },
         )
       }
     }

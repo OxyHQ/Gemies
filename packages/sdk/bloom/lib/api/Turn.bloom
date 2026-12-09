@@ -190,7 +190,7 @@ public func streamTurn(
   onActivity: (Bool, Bool) -> Void,
 ) async throws -> ChatStreamState {
   let sink = StreamSink(onText: onText, onActivity: onActivity)
-  let client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+  let client = gemiesClient()
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")
     .adding(header: "idempotency-key", value: request.turnId)

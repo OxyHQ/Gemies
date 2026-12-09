@@ -30,7 +30,7 @@ let THREAD_PAGE = 50
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
 /// Where a gemie is edited: the web, until the app has an editor of its own.
-let GEMIES_EDIT_URL = "https://gemies.ai/agents/edit"
+let GEMIES_EDIT_URL = "\(GEMIES_WEB_URL)/agents/edit"
 
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {

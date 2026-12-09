@@ -1,3 +1,11 @@
-// Where the Gemies API is.
+// Where Gemies is: its API and its web app.
 
 public let GEMIES_API_URL = "https://api.gemies.ai"
+
+/// The Gemies web app, whose pages the native app opens for what it does not draw yet.
+public let GEMIES_WEB_URL = "https://gemies.ai"
+
+/// An `HTTPClient` on the Gemies API, with no bearer: an Oxy account's `client(_:)` adds the person's.
+public func gemiesClient() -> HTTPClient {
+  HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+}

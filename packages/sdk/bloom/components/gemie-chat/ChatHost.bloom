@@ -79,7 +79,7 @@ public final class ChatHost {
   public func access() -> TurnAccess {
     if let host = account { return host.access() }
     return TurnAccess(
-      api: clientAPI({ HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL")) }),
+      api: clientAPI({ gemiesClient() }),
       authorization: { none },
       refresh: { false },
     )

@@ -7,7 +7,7 @@ import Api
 import ChatKit
 
 let SHARE_HOURS = 24
-let SHARED_URL = "https://gemies.ai/shared"
+let SHARED_URL = "\(GEMIES_WEB_URL)/shared"
 
 public struct ConversationWords {
   public let more: String

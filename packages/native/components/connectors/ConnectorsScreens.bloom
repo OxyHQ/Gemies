@@ -12,7 +12,7 @@ import Settings
 import Shell
 
 let CONNECTORS_COLUMN = 640.0
-let CONNECTORS_URL = "https://gemies.ai/connectors"
+let CONNECTORS_URL = "\(GEMIES_WEB_URL)/connectors"
 
 /// A page of the store for the search and category in the store: the first replaces the entries, a later one is added.
 @MainActor

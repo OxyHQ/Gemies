@@ -116,39 +116,7 @@ public final class Session {
   /// The Gemies API as the person: every request carries the session's bearer (read anew each time, the session
   /// refreshes it when it is due), and a 401 asks the session for a new one once.
   func client() -> HTTPClient {
-    account.client(HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL")))
-  }
-
-  /// A read of the Gemies API as the person: the body of `GET path`, or none with no session. It throws the
-  /// HTTP error of a refused call.
-  public func fetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
-    if PreviewState.shared.active { return none }
-    let response = try await client().send(.get, path, query: query)
-    return try JSON.parse(response.text)
-  }
-
-  /// A write to the Gemies API as the person (`POST path` with a JSON body): the answer's body, or none.
-  public func post(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    if PreviewState.shared.active { return none }
-    return try writePayload(try await client().send(.post, path, json: body))
-  }
-
-  /// A write that replaces (`PUT path` with a JSON body): the answer's body, or none.
-  public func put(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    if PreviewState.shared.active { return none }
-    return try writePayload(try await client().send(.put, path, json: body))
-  }
-
-  /// `PATCH path`: the answer's body, or none.
-  public func patch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-    if PreviewState.shared.active { return none }
-    return try writePayload(try await client().send(.patch, path, json: body))
-  }
-
-  /// `DELETE path`: the answer's body, or none (the API answers `204`).
-  public func remove(_ path: String) async throws -> JSONValue? {
-    if PreviewState.shared.active { return none }
-    return try writePayload(try await client().send(.delete, path))
+    account.client(gemiesClient())
   }
 
   /// The bearer a request carries now (the session refreshes it when it is due), or none with no session: what a
@@ -163,14 +131,9 @@ public final class Session {
     await account.session.credentials.refreshAccessToken("response-401") != none
   }
 
-  /// The API's calls that need the person, over `fetch` and `post`.
+  /// The API's calls that need the person, over `client()`; while the preview is on, every call answers nothing.
   public func api() -> AuthedAPI {
-    AuthedAPI(
-      fetch: sessionFetch,
-      write: sessionPost,
-      put: sessionPut,
-      patch: sessionPatch,
-      remove: sessionDelete,
-    )
+    if PreviewState.shared.active { return PREVIEW_API }
+    return clientAPI({ client() })
   }
 }

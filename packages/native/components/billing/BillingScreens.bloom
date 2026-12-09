@@ -13,7 +13,7 @@ import Settings
 import ShellKit
 
 let BILLING_COLUMN = 640.0
-let SUBSCRIBE_URL = "https://gemies.ai/subscribe"
+let SUBSCRIBE_URL = "\(GEMIES_WEB_URL)/subscribe"
 let SECURITY_URL = "https://oxy.so/legal/privacy"
 
 /// The plans, and the person's own side with a session.

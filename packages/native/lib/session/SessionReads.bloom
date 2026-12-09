@@ -81,16 +81,6 @@ public func sessionErrorKey(_ failure: SignInFailure?) -> String? {
   return failed.code == SIGN_OUT_FAILED ? "account.signOutFailed" : "account.signInFailed"
 }
 
-/// The body of a Gemies API write as the person: none when it is empty or not JSON, else the payload out of the
-/// `{ data }` envelope when the API wraps it (OxyCore's `authPayload`, the rule the writes always read by).
-public func writePayload(_ response: HTTPResponse) throws -> JSONValue? {
-  var json: JSONValue? = none
-  if !response.text.trimmed().isEmpty {
-    do { json = try JSON.parse(response.text) } catch { json = none }
-  }
-  return try authPayload(.answered(status: response.status, json: json, retryAfterSeconds: none))
-}
-
 /// Whether a change of the signed-in account ends the previous account's in-memory state: it does when someone was
 /// signed in and now is not or is someone else, and never on a sign-in from nobody (nothing was kept for nobody, and
 /// what was typed before signing in is theirs): `useAccountLifecycle` of the original.
@@ -118,27 +108,11 @@ public func signInHint(_ locale: String, _ own: String) -> String {
   return own
 }
 
-@MainActor
-func sessionFetch(_ path: String, _ query: [String: String]) async throws -> JSONValue? {
-  try await Session.shared.fetch(path, query)
-}
-
-@MainActor
-func sessionPost(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-  try await Session.shared.post(path, body)
-}
-
-@MainActor
-func sessionPut(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-  try await Session.shared.put(path, body)
-}
-
-@MainActor
-func sessionDelete(_ path: String) async throws -> JSONValue? {
-  try await Session.shared.remove(path)
-}
-
-@MainActor
-func sessionPatch(_ path: String, _ body: JSONValue?) async throws -> JSONValue? {
-  try await Session.shared.patch(path, body)
-}
+/// The API while the preview is on: every call answers nothing, as with no session, and none reaches the network.
+let PREVIEW_API = AuthedAPI(
+  fetch: { _, _ in none },
+  write: { _, _ in none },
+  put: { _, _ in none },
+  patch: { _, _ in none },
+  remove: { _ in none },
+)

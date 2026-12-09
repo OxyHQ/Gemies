@@ -113,15 +113,6 @@ test("the profile names the account, with the handle as its fallback and the col
   #expect(plain.color == "gemies")
 }
 
-test("a write's answer is its payload, out of the { data } envelope, and none when empty") {
-  let wrapped = HTTPResponse(status: 200, headers: [:], text: "{\"data\":{\"id\":\"x\"}}")
-  #expect(try! writePayload(wrapped)?.object?["id"]?.string == "x")
-  let plain = HTTPResponse(status: 201, headers: [:], text: "{\"id\":\"y\"}")
-  #expect(try! writePayload(plain)?.object?["id"]?.string == "y")
-  let empty = HTTPResponse(status: 204, headers: [:], text: "")
-  #expect(try! writePayload(empty) == none)
-}
-
 test("nobody is signed in until the session lands, so sending is refused") {
   #expect(await Session.shared.signedIn == false)
 }

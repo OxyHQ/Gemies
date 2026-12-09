@@ -2,6 +2,7 @@
 // every group), each page with its glyph (the React Native app's `settings-icons.ts`), the words the dialog says, and a page the native app does not draw yet,
 // which says so and offers the same page on gemies.ai; nothing is invented. The container (a dialog on the web, the stack's screens on native) is Bloom's.
 
+import Api
 import Session
 import Settings
 import SettingsDialog
@@ -102,7 +103,7 @@ public struct SettingsLaterPage: View {
       .description(text.later)
       .action(
         Button(text.openWeb).onPress {
-          if let url = URL(string: "https://gemies.ai/settings/\(page)") { openURL(url) }
+          if let url = URL(string: "\(GEMIES_WEB_URL)/settings/\(page)") { openURL(url) }
         },
       )
     } else {

@@ -65,7 +65,7 @@ public func transcribeClip(
   cancellation: TaskSignal? = none,
   onProgress: ((Double) -> Void)? = none,
 ) async throws -> Transcription {
-  let client = HTTPClient(baseURL: URL.parse(GEMIES_API_URL) ?? fatal("no URL"))
+  let client = gemiesClient()
     .adding(header: "authorization", value: authorization)
     .timeout(.seconds(120))
   do {
