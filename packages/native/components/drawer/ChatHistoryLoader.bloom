@@ -8,11 +8,7 @@ import ChatKit
 import PreviewSession
 import Session
 
-/// How many conversations a page holds (the SDK's `PAGE_SIZE` of `data/conversations.ts`).
-let HISTORY_PAGE = 20
-
-/// The first page and the filing into the store: the preview's example chats, the account's, or nothing with nobody signed in. A list that is
-/// already drawn stays while it is read again; a read that fails keeps it and only an empty list says it failed.
+/// The first page and the filing into the store: the preview's example chats, the account's, or nothing with nobody signed in.
 @MainActor
 public func loadChatHistory() async {
   let store = ChatHistoryStore.shared
@@ -29,26 +25,12 @@ public func loadChatHistory() async {
     store.clear()
     return
   }
-  if store.conversations.isEmpty { store.show(.loading) }
-  do {
-    let page = try await session.api().conversations(limit: HISTORY_PAGE)
-    // The pins and projects come with the list; when they cannot be read the chats are listed as the person left them.
-    var filed: ApiCollections? = none
-    do { filed = try await session.api().collections() } catch {}
-    store.load(page, collections: filed)
-  } catch { if store.conversations.isEmpty { store.show(.failed) } }
+  await store.read(session.api())
 }
 
-/// The page after the last one held, when there is one (the original reads it as the list is scrolled near its end, and while a search is typed so an
-/// older match is found rather than silently missing).
+/// The page after the last one held, for the account (the preview's chats are one page).
 @MainActor
 public func loadMoreChatHistory() async {
-  let store = ChatHistoryStore.shared
-  guard let cursor = store.nextCursor else { return }
-  if store.loadingMore || PreviewState.shared.active || !Session.shared.signedIn { return }
-  store.setLoadingMore(true)
-  do {
-    store.append(try await Session.shared.api().conversations(limit: HISTORY_PAGE, after: cursor))
-  } catch {}
-  store.setLoadingMore(false)
+  if PreviewState.shared.active || !Session.shared.signedIn { return }
+  await ChatHistoryStore.shared.readMore(Session.shared.api())
 }

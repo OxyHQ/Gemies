@@ -712,6 +712,39 @@ test("the history store holds the first page, asks for the next while there is o
   #expect(store.state == HistoryState.idle)
 }
 
+test("the history store reads its first page and the next through the API it is handed, and an empty list says a failed read") {
+  let store = ChatHistoryStore()
+  let api = AuthedAPI(
+    fetch: { path, query in
+      if path == "conversations/collections" { throw ApiError.noSession }
+      let more = query["cursor"] == none
+      let id = more ? "a" : "b"
+      return try JSON.parse("{\"conversations\":[{\"id\":\"\(id)\",\"title\":\"T\",\"updatedAt\":\"2026-12-05T10:00:00Z\"}],\"nextCursor\":\"c1\",\"hasMore\":\(more)}")
+    },
+    write: { _, _ in none },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  await store.read(api)
+  #expect(store.state == HistoryState.ready)
+  #expect(store.hasMore == true)
+  await store.readMore(api)
+  #expect(store.conversations.count == 2)
+  #expect(store.hasMore == false)
+  #expect(store.loadingMore == false)
+  let failing = ChatHistoryStore()
+  let broken = AuthedAPI(
+    fetch: { _, _ in throw ApiError.noSession },
+    write: { _, _ in none },
+    put: { _, _ in none },
+    patch: { _, _ in none },
+    remove: { _ in none },
+  )
+  await failing.read(broken)
+  #expect(failing.state == HistoryState.failed)
+}
+
 test("a thread says which conversation has its reply on its way, and stops when it ends or is left") {
   let store = ChatStore()
   store.setConversation("busy-1")

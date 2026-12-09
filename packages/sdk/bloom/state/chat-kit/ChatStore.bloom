@@ -11,6 +11,9 @@ public enum TurnPhase: String {
   case failed
 }
 
+/// How many messages a page of a thread's history carries (the SDK's `PAGE_SIZE`).
+public let THREAD_PAGE = 50
+
 /// One conversation's thread. The app has one for Alia's tab (`ChatStore.alia`) and one for each
 /// conversation opened by its id (the screen holds it); the screens read it and it never asks the network by itself.
 @Observable
@@ -108,6 +111,26 @@ public final class ChatStore {
   }
 
   public func setEarlierLoading(_ on: Bool) { earlierLoading = on }
+
+  /// The newest page of the thread at `address` before the open conversation `active`, as `api` reads it: what was said before this
+  /// stretch, the rest when asked (`readMoreEarlier`). A page that cannot be read leaves nothing above.
+  public func readEarlier(_ api: AuthedAPI, _ address: ThreadAddress, active: String) async {
+    do {
+      let page = try await api.threadMessages(address, limit: THREAD_PAGE, before: none)
+      setEarlier(threadEarlier(page, active: active), cursor: page.nextCursor)
+    } catch { setEarlier([], cursor: none) }
+  }
+
+  /// The page above the ones held (`useThreadHistory`'s `loadMore`), put in front of them; nothing while one is on its way or none remains.
+  public func readMoreEarlier(_ api: AuthedAPI, _ address: ThreadAddress) async {
+    guard let cursor = earlierCursor, let active = conversationId else { return }
+    if earlierLoading { return }
+    earlierLoading = true
+    do {
+      let page = try await api.threadMessages(address, limit: THREAD_PAGE, before: cursor)
+      prependEarlier(threadEarlier(page, active: active), cursor: page.nextCursor)
+    } catch { earlierLoading = false }
+  }
 
   /// Whether there is a page above to ask for.
   public var hasEarlier: Bool {

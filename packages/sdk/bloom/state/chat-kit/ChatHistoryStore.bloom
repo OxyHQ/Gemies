@@ -10,9 +10,12 @@ public enum HistoryState: String {
   case failed
 }
 
+/// How many conversations a page of the history holds (the SDK's `PAGE_SIZE` of `data/conversations.ts`).
+public let HISTORY_PAGE = 20
+
 /// The person's conversations as the drawer lists them: the pages `GET /conversations` gave, and how the person files them
-/// (`GET /conversations/collections`). The app root reads them (`loadChatHistory`), the drawer draws `historyRows` of them; the store never
-/// asks the network by itself. One store for the app, like the original's account-wide conversation list.
+/// (`GET /conversations/collections`). The app root says when to read them (`read`, `readMore`, with the person's API), the drawer draws
+/// `historyRows` of them; the store never asks the network by itself. One store for the app, like the original's account-wide conversation list.
 @Observable
 public final class ChatHistoryStore {
   public static let shared = ChatHistoryStore()
@@ -60,6 +63,29 @@ public final class ChatHistoryStore {
 
   public var hasMore: Bool {
     nextCursor != none
+  }
+
+  /// The first page and the filing, as `api` reads them. A list that is already drawn stays while it is read again; a read that fails keeps it
+  /// and only an empty list says it failed. The pins and projects come with the list; when they cannot be read the chats are listed as the
+  /// person left them.
+  public func read(_ api: AuthedAPI) async {
+    if conversations.isEmpty { show(.loading) }
+    do {
+      let page = try await api.conversations(limit: HISTORY_PAGE)
+      var filed: ApiCollections? = none
+      do { filed = try await api.collections() } catch {}
+      load(page, collections: filed)
+    } catch { if conversations.isEmpty { show(.failed) } }
+  }
+
+  /// The page after the last one held, when there is one and none is on its way (the original reads it as the list is scrolled near its end,
+  /// and while a search is typed so an older match is found rather than silently missing).
+  public func readMore(_ api: AuthedAPI) async {
+    guard let cursor = nextCursor else { return }
+    if loadingMore { return }
+    loadingMore = true
+    do { append(try await api.conversations(limit: HISTORY_PAGE, after: cursor)) } catch {}
+    loadingMore = false
   }
 }
 

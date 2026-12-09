@@ -25,8 +25,6 @@ let CAT_AVATAR = 36.0
 /// Where the gemie's page starts under its floating toolbar (the portrait begins at the buttons' own top), and the tile of a thread's row.
 let DETAIL_TOP = 8.0
 let DETAIL_COLUMN = 560.0
-/// How many messages a page of a thread's history carries (the SDK's `PAGE_SIZE`).
-let THREAD_PAGE = 50
 let DETAIL_ACTION_WIDTH = 72.0
 let DETAIL_ROW_MARK = 36.0
 /// Where a gemie is edited: the web, until the app has an editor of its own.
@@ -199,11 +197,7 @@ public struct GemieChatScreen: View {
       store.setConversation(thread.conversationId)
       store.load(chatMessages(conversation))
       // What was said before this stretch, a page at a time: the newest page now, the rest when asked.
-      do {
-        let page = try await session.api().threadMessages(address, limit: THREAD_PAGE, before: none)
-        store
-        .setEarlier(threadEarlier(page, active: thread.conversationId), cursor: page.nextCursor)
-      } catch { store.setEarlier([], cursor: none) }
+      await store.readEarlier(session.api(), address, active: thread.conversationId)
     } catch {
       // A gemie that does not exist and one the person cannot reach answer alike (404): one state.
       if error.httpStatus == 404 { missing = true }
@@ -237,18 +231,8 @@ struct GemieThreadChat: View {
 
   /// The page of the thread above the ones shown (`useThreadHistory`'s `loadMore`), put in front of them.
   func loadEarlier() {
-    guard let cursor = chat.earlierCursor, let active = chat.conversationId else { return }
-    if chat.earlierLoading { return }
-    chat.setEarlierLoading(true)
     let address = ThreadAddress(handle: gemie.handle, gemieId: gemie.id)
-    Task {
-      do {
-        let page = try await session
-          .api()
-          .threadMessages(address, limit: THREAD_PAGE, before: cursor)
-        chat.prependEarlier(threadEarlier(page, active: active), cursor: page.nextCursor)
-      } catch { chat.setEarlierLoading(false) }
-    }
+    Task { await chat.readMoreEarlier(session.api(), address) }
   }
 
   public var body: some View {
