@@ -57,11 +57,6 @@ public func selectionPlan(_ chosen: [String], _ pinnable: [String], _ pinned: [S
   return SelectionPlan(canPin: eligible > 1 && eligible == chosen.count, pin: !allPinned, count: chosen.count)
 }
 
-/// The keys of `chosen` that are still in the list (a row that went away stops being chosen).
-public func stillChosen(_ chosen: [String], _ present: [String]) -> [String] {
-  chosen.filter { key in present.contains(key) }
-}
-
 /// The name a pinned tile or a row answers a search by (ignoring case); all when nothing was typed.
 public func sidebarMatches(_ name: String, _ query: String) -> Bool {
   let needle = query.trimmed().lowercased()

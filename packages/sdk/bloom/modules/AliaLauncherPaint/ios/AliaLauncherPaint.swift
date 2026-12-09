@@ -23,7 +23,7 @@ private func launcherHeight(_ size: String) -> Double {
 /// `aliaPromptHold` of `AliaCaption.bloom`.
 private func promptHold(_ characters: Int) -> Double { Double(2300 + min(1600, characters * 35)) / 1000 }
 
-/// `aliaPromptAnchor` of `AliaCaption.bloom`: one end of a phrase's route in its window.
+/// One end of a phrase's route in its window (`aliaPromptTravel` of `AliaCaption.bloom`, not adaptive).
 private func promptAnchor(_ viewport: Double, _ natural: Double, _ height: Double, _ rtl: Bool, _ trailing: Bool) -> Double {
   let inset = min(viewport / 5, max(4, (height * 0.14).rounded()))
   let fits = natural <= viewport - 2 * inset

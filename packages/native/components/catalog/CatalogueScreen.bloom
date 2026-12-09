@@ -15,9 +15,6 @@ import Settings
 import Shell
 
 let CAT_COLUMN = 1040.0
-/// The narrowest a row may be before the catalogue drops to one column: the web's `sm` breakpoint halves a 640 point page.
-let CAT_ROW_MIN = 320.0
-
 /// "New gemie": a gemie is made by talking to Alia. This starts her chat with a short first message in the person's language that says what they
 /// want; she asks what the gemie is for and makes it with her own tools. Without a session there is no conversation to start, so it asks to sign
 /// in (`useNewAgentConversation`). The caller shows Alia's chat.

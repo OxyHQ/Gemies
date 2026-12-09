@@ -1,18 +1,4 @@
 {
-  "app": {
-    "name": "Gemies"
-  },
-  "home": {
-    "subtitle": "Crea tus Gemies. Deja que trabajen juntos.",
-    "settings": "Ajustes",
-    "settingsDescription": "Idioma, apariencia, color y vibración",
-    "openWeb": "Abrir gemies.ai"
-  },
-  "coming": {
-    "title": "Pronto en la app",
-    "message": "Esta pantalla llegará pronto a la app. Mientras tanto se abre en gemies.ai.",
-    "open": "Abrir en gemies.ai"
-  },
   "settings": {
     "groups": {
       "app": "Aplicación",
@@ -308,8 +294,6 @@
     "signedOut": {
       "message": "Tus conversaciones vienen con tu cuenta de Oxy."
     },
-    "reply": "Responder",
-    "select": "Seleccionar",
     "menu": {
       "clear": "Vaciar la conversación",
       "delete": "Eliminar la conversación"
@@ -547,8 +531,6 @@
       "week": "Últimos 7 días",
       "earlier": "Anteriores",
       "search": "Buscar notificaciones",
-      "signInTitle": "Inicia sesión para ver tus notificaciones",
-      "signIn": "Iniciar sesión",
       "loadFailed": "No se pudieron cargar las notificaciones",
       "actionFailed": "No se pudo completar la acción. Inténtalo de nuevo.",
       "retry": "Reintentar",

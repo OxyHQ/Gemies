@@ -43,9 +43,3 @@ public func aliaPromptTravel(_ limit: Double, _ natural: Double, _ height: Doubl
 public func aliaPromptHold(_ characters: Int) -> Int {
   2300 + min(1600, characters * 35)
 }
-
-/// Native hosts can request one endpoint without unpacking the cross-module route.
-public func aliaPromptAnchor(_ limit: Double, _ natural: Double, _ height: Double, _ rtl: Bool, _ trailing: Bool) -> Double {
-  let route = aliaPromptTravel(limit, natural, height, false, rtl)
-  return trailing ? route.end : route.start
-}
