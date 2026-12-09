@@ -106,7 +106,7 @@ struct DrawerRowActions: View {
   }
 }
 
-/// The pinned gemies in rows of three.
+/// The pinned gemies, three to a row across the sidebar (`SidebarPinnedGrid`).
 struct DrawerPinnedGrid: View {
   let text: ShellText
   let agents: [ApiAgent]
@@ -116,54 +116,12 @@ struct DrawerPinnedGrid: View {
   var body: some View {
     SidebarPinnedGrid(
       title: text.pinned,
-      tiles: { DrawerPinnedRows(agents: agents, activeId: activeId, onOpen: onOpen) },
+      tiles: {
+        for agent in agents {
+          DrawerPinnedCell(agent: agent, active: activeId == agent.id, onOpen: onOpen).id(agent.id)
+        }
+      },
     )
-  }
-}
-
-struct DrawerPinnedRows: View {
-  let agents: [ApiAgent]
-  let activeId: String
-  let onOpen: (String) -> Void
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .xs) {
-      for start in stride(from: 0, to: agents.count, by: 3) {
-        DrawerPinnedRow(
-          first: agents[start],
-          second: start + 1 < agents.count ? agents[start + 1] : none,
-          third: start + 2 < agents.count ? agents[start + 2] : none,
-          activeId: activeId,
-          onOpen: onOpen,
-        )
-      }
-    }
-  }
-}
-
-/// A row of the grid: three equal cells, the empty ones left blank.
-struct DrawerPinnedRow: View {
-  let first: ApiAgent
-  let second: ApiAgent?
-  let third: ApiAgent?
-  let activeId: String
-  let onOpen: (String) -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .none) {
-      DrawerPinnedCell(agent: first, active: activeId == first.id, onOpen: onOpen).flex("1")
-      if let b = second {
-        DrawerPinnedCell(agent: b, active: activeId == b.id, onOpen: onOpen).flex("1")
-      } else {
-        Spacer().flex("1")
-      }
-      if let c = third {
-        DrawerPinnedCell(agent: c, active: activeId == c.id, onOpen: onOpen).flex("1")
-      } else {
-        Spacer().flex("1")
-      }
-    }
-    .padding(.horizontal, .xs)
   }
 }
 
@@ -183,7 +141,6 @@ struct DrawerPinnedCell: View {
       onPress: { if selection.selecting { selection.toggle(agent.id) } else { onOpen(agent.id) } },
       onLongPress: { selection.choose(agent.id) },
     )
-    .padding(.horizontal, "2xs")
   }
 }
 

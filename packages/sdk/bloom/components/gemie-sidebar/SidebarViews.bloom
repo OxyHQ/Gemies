@@ -88,7 +88,8 @@ public struct SidebarPinnedTile: View {
   }
 }
 
-/// The pinned gemies in rows of three (a third of the width each, 4px between rows).
+/// The pinned gemies in rows of three across the whole width (`PinnedGemies`' wrapped thirds): Bloom's grid of three fixed tracks, 4 apart both
+/// ways, so one or two tiles keep their third and the rest of the row stays empty.
 public struct SidebarPinnedGrid: View {
   let title: String
   let tiles: () -> View
@@ -96,7 +97,7 @@ public struct SidebarPinnedGrid: View {
   var body: some View {
     VStack(alignment: .leading, spacing: "10") {
       SidebarSectionTitle(title: title)
-      tiles()
+      Grid { tiles() }.fixedColumns(3).spacing(.xs).frame(width: .full)
     }
     .frame(width: .full)
   }
