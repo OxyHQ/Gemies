@@ -87,11 +87,7 @@ struct ConnectorMark: View {
 
   var body: some View {
     Avatar(
-      logo.flatMap {
-        path in
-        "\(GEMIES_API_URL)\(path.hasPrefix("/") ? String(path.dropFirst()) : path)"
-      } ??
-        "",
+      logo.flatMap { path in URL.parse(GEMIES_API_URL).flatMap { URL.resolve(path, against: $0) }?.absoluteString } ?? "",
       { name: name },
     )
     .frame(width: "3xl", height: "3xl")
