@@ -1,6 +1,7 @@
 // What Activity shows: the notifications of the chosen filter, how many are unread, where the next page starts, the search
 // text and the state of the read. One observable store; it holds and changes state, the screen reads and writes through
-// the API. The filter is the API's own (`type`), so changing it reads again from the first page.
+// the API. The filter is the API's own (`type`), so changing it reads again from the first page; a filter shown before
+// keeps its list meanwhile, so a tab chosen again shows what it had at once, never a skeleton.
 
 import Api
 
@@ -23,19 +24,30 @@ public final class ActivityStore {
   /// The last action (read, dismiss) failed.
   public private(set) var actionFailed: Bool = false
 
+  /// Each filter's list as it was left (its rows and where its next page starts), shown at once when it is chosen again.
+  private var kept: [String: KeptActivity] = [:]
+
   public init() {}
 
   public func show(_ next: ActivityState) { state = next }
 
   public func setQuery(_ text: String) { query = text }
 
-  /// A new filter: the list starts over.
+  /// A new filter: the list it had when it was left, or its skeleton the first time, until its first page is read again.
   public func choose(_ id: String) {
+    if state == .ready { kept[filter] = KeptActivity(items: items, next: next) }
     filter = id
-    items = []
-    next = none
-    paging = "idle"
-    state = .loading
+    if let held = kept[id] {
+      items = held.items
+      next = held.next
+      paging = held.next == none ? "idle" : "more"
+      state = .ready
+    } else {
+      items = []
+      next = none
+      paging = "idle"
+      state = .loading
+    }
   }
 
   public func setRefreshing(_ on: Bool) { refreshing = on }
@@ -92,6 +104,7 @@ public final class ActivityStore {
 
   /// Back to nobody signed in (or to another account's start).
   public func clear() {
+    kept = [:]
     items = []
     unread = 0
     next = none
@@ -100,4 +113,10 @@ public final class ActivityStore {
     query = ""
     state = .signedOut
   }
+}
+
+/// A filter's list as it was left.
+struct KeptActivity {
+  let items: [ApiNotification]
+  let next: Int?
 }

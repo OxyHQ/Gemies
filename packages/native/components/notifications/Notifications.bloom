@@ -55,6 +55,8 @@ public struct NotificationsFeed: View {
   let onDismiss: (String) -> Void
   let onRefresh: () -> Void
   let onMore: () -> Void
+  /// The chosen tab's first page is being read: its skeleton under the tabs, in the rows' place.
+  var loading: Bool = false
 
   public var body: some View {
     VirtualList(rows, { row in
@@ -62,7 +64,7 @@ public struct NotificationsFeed: View {
     })
     .headerContent(NotificationsHeader(tabs: tabs, active: active, onTab: onTab))
     .footerContent(NotificationsFooter(paging: paging, onMore: onMore))
-    .emptyState(NotificationsEmpty(empty: empty))
+    .emptyState(NotificationsEmpty(empty: empty, loading: loading))
     .refreshable({ refreshing: refreshing, onRefresh: { onRefresh() } })
     .onEndReached({ if paging.state != "retry" { onMore() } }, 2)
   }
@@ -95,8 +97,24 @@ public struct NotificationsHeader: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.tabs == b.tabs && a.active == b.active }
 }
 
-/// The chosen tab with nothing in it: title and subtitle, 48 above and below.
+/// The chosen tab with nothing in it: title and subtitle, 48 above and below; while its first page is read, the rows' skeleton.
 public struct NotificationsEmpty: View, Equatable {
+  let empty: NotificationEmpty
+  var loading: Bool = false
+
+  var body: some View {
+    if loading {
+      NotificationSkeleton(count: 6.0)
+    } else {
+      NotificationsEmptyCopy(empty: empty)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.empty == b.empty && a.loading == b.loading }
+}
+
+/// The empty tab's words.
+struct NotificationsEmptyCopy: View, Equatable {
   let empty: NotificationEmpty
 
   var body: some View {

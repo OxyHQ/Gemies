@@ -194,7 +194,8 @@ struct ActivityBody: View {
 
   var body: some View {
     // Signed out the feed is empty (its "no notifications" under the sign-in dialog), as the original's; while the session is read, its skeleton.
-    if state == .loading || (state == .signedOut && resolving) {
+    // A tab's first page is read under the tabs (`loading`), so a tab chosen is marked and its skeleton in place at once.
+    if state == .signedOut && resolving {
       ScrollView { NotificationSkeleton(count: 6.0) }
     } else if state == .failed {
       ScrollView {
@@ -223,6 +224,7 @@ struct ActivityBody: View {
           onDismiss: onDismiss,
           onRefresh: onRefresh,
           onMore: onMore,
+          loading: state == .loading,
         )
         .frame(maxWidth: ACTIVITY_COLUMN)
         Spacer()

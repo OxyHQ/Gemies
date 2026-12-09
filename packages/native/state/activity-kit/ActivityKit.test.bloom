@@ -145,3 +145,23 @@ test("a new filter starts the list over; a later page is merged after the first"
   #expect(store.items.count == 0)
   #expect(store.state == ActivityState.loading)
 }
+
+test("a filter chosen again shows the list it was left with at once; one never shown starts on its skeleton") {
+  let store = ActivityStore()
+  let all = try JSON.decode(
+    ApiNotificationPage.self,
+    from: "{\"notifications\":[{\"id\":\"1\",\"title\":\"a\",\"body\":\"b\",\"status\":\"read\"}],\"total\":2,\"unreadCount\":0}",
+  )
+  store.load(all, offset: 0)
+  store.choose("chat_response_ready")
+  #expect(store.state == ActivityState.loading)
+  #expect(store.items.count == 0)
+  store.choose("all")
+  #expect(store.state == ActivityState.ready)
+  #expect(store.items.count == 1)
+  #expect(store.next == 1)
+  #expect(store.paging == "more")
+  store.clear()
+  store.choose("all")
+  #expect(store.state == ActivityState.loading)
+}
