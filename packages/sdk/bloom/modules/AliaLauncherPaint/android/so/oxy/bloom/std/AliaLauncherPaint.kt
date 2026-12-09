@@ -119,7 +119,7 @@ private fun Modifier.readingEdges(moving: Boolean, fadeDp: Float): Modifier {
 }
 
 @Composable
-internal fun aliaCaption(
+fun aliaCaption(
   title: String,
   text: String,
   phrase: String,
@@ -307,7 +307,7 @@ private fun CaptionPlayback(
 }
 
 @Composable
-internal fun aliaVoiceLight(level: Double, speaking: Boolean, speaker: String) {
+fun aliaVoiceLight(level: Double, speaking: Boolean, speaker: String) {
   val reduced = !ValueAnimator.areAnimatorsEnabled()
   val dark = LocalDark.current
   val accent = if (speaker == "user") Colors.tertiary else Colors.primary
