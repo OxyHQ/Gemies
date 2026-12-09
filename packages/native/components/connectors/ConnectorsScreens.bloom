@@ -134,7 +134,8 @@ struct ConnectorRow: View {
   }
 }
 
-/// The connectors store (`/connectors`).
+/// The connectors store (`/connectors`). It is a section of the menu, as the original's page is (connectors.tsx declares no `headerBackVisible`): the menu at the
+/// toolbar's start, never Back, however it was reached.
 public struct ConnectorsCatalogue: View {
   @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
@@ -229,15 +230,17 @@ public struct ConnectorsCatalogue: View {
       .frame(width: .full)
     }
     .topToolbar(
-      TopToolbar(text.storeTitle).search(
-        Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
-          .collapsible()
-          .size(.lg)
-          .placeholder(text.search),
-      ),
+      TopToolbar(text.storeTitle)
+        .search(
+          Search(Binding(get: store.query, set: { value in store.setQuery(value) }))
+            .collapsible()
+            .size(.lg)
+            .placeholder(text.search),
+        )
+        .toolbarLeading(MenuButton()),
     )
+    .navigationBarBackButtonHidden()
     .scrollEdge(.soft)
-    .backLabel(text.back)
     .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
       try? await sleep(for: .milliseconds(300))
       await loadStore(0)
@@ -347,10 +350,7 @@ public struct ConnectedPage: View {
         .description(text.connectedEmptyDescription)
         .action(Button(text.browse).onPress { onBrowse() })
       } else {
-        Text(text.connectedDescription)
-        .font(.sm)
-        .foregroundStyle(.muted)
-        .padding(.horizontal, .md)
+        Text(text.connectedDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
         for connection in store.connections {
           ConnectionRow(
             connection: connection,
@@ -361,10 +361,7 @@ public struct ConnectedPage: View {
           )
         }
         if store.disconnectFailed {
-          Text(text.disconnectFailed)
-          .font(.sm)
-          .foregroundStyle(.muted)
-          .padding(.horizontal, .md)
+          Text(text.disconnectFailed).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
         }
         Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
       }

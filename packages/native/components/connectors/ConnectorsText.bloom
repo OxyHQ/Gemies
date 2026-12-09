@@ -3,7 +3,6 @@
 import Settings
 
 struct ConnectorsText {
-  let back: String
   let signedOut: String
   let signIn: String
   let storeTitle: String
@@ -37,7 +36,6 @@ struct ConnectorsText {
 
 func connectorsText(_ locale: String) -> ConnectorsText {
   ConnectorsText(
-    back: String(localized: "common.back", locale: locale),
     signedOut: String(localized: "settings.page.signedOut", locale: locale),
     signIn: String(localized: "account.signIn.title", locale: locale),
     storeTitle: String(localized: "gemie.connectors.store.title", locale: locale),
