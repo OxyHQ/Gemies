@@ -177,13 +177,11 @@ public struct ConnectorsCatalogue: View {
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .md) {
-          if !session.signedIn {
-            EmptyState(text.storeTitle)
-            .icon(.lock)
-            .description(text.signedOut)
-            .action(Button(text.signIn).onPress { session.signIn() })
-          } else {
-            Text(text.storeDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          Text(text.storeDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          // Signed out the store reads nothing and stays empty under Oxy's sign-in dialog (connectors.tsx); while the session is read, its skeleton.
+          if session.resolving {
+            ConnectorsSkeleton()
+          } else if session.signedIn {
             if store.storeState == .ready || !store.categories.isEmpty { chips(text) }
             if store.storeState == .loading {
               ConnectorsSkeleton()
@@ -243,6 +241,8 @@ public struct ConnectorsCatalogue: View {
     )
     .navigationBarBackButtonHidden()
     .scrollEdge(.soft)
+    // Signed out, the page asks for the account at once: Oxy's sign-in dialog over the empty store (connectors.tsx's effect), no page of its own.
+    .task(id: "\(session.isSignedOut)") { if session.isSignedOut { session.signIn() } }
     .task(id: "\(session.accountId ?? "")|\(store.query)|\(store.category ?? "")") {
       try? await sleep(for: .milliseconds(300))
       await loadStore(0)
