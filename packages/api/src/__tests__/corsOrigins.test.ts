@@ -262,6 +262,26 @@ describe('the internal-routes CORS middleware', () => {
     }
   });
 
+  it("allows the Bloom app's web working copy on localhost:4317, exact origin only", async () => {
+    expect(await ask(MOUNTS.shipped, 'http://localhost:4317')).toEqual({
+      status: 200,
+      allowOrigin: 'http://localhost:4317',
+      allowCredentials: 'true',
+    });
+    expect(await ask(MOUNTS.shipped, 'http://localhost:4317', 'OPTIONS')).toEqual({
+      status: 204,
+      allowOrigin: 'http://localhost:4317',
+      allowCredentials: 'true',
+    });
+    for (const origin of [
+      'http://localhost:4318',
+      'https://localhost:4317',
+      'http://127.0.0.1:4317',
+    ]) {
+      expect((await ask(MOUNTS.shipped, origin)).allowOrigin).toBeNull();
+    }
+  });
+
   it('allows Inbosh (inbo.sh), which no *.oxy.so rule covers, over GET and preflight', async () => {
     expect(await ask(MOUNTS.shipped, 'https://inbo.sh')).toEqual({
       status: 200,
