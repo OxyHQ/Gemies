@@ -157,9 +157,11 @@ public struct ConnectorsCatalogue: View {
     ScrollArea {
       HStack(spacing: .sm) {
         Chip(text.all)
+        .size(.sm)
         .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
         for entry in storeCategories(store.categories) {
           Chip(categoryName(entry.id, prefs.locale))
+          .size(.sm)
           .toggle(
             Binding(get: store.category == entry.id, set: { _ in store.setCategory(entry.id) }),
           )

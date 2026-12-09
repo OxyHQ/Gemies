@@ -137,9 +137,11 @@ struct CatalogueBody: View {
         ScrollArea {
           HStack(spacing: .sm) {
             Chip(text.all)
+            .size(.xl)
             .toggle(Binding(get: store.category == none, set: { _ in store.setCategory(none) }))
             for category in categoriesOf(store.agents) {
               Chip(categoryLabel(category, prefs.locale))
+              .size(.xl)
               .toggle(
                 Binding(get: store.category == category, set: { _ in store.setCategory(category) }),
               )

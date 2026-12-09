@@ -759,12 +759,12 @@ struct DetailAction: View {
   }
 }
 
-/// Static chips in a wrapping row: the capabilities and the tags of a gemie.
+/// Static chips in a wrapping row: the capabilities and the tags of a gemie (`agent-detail-section.tsx`'s `ChipList`, its chips `lg`).
 struct DetailChips: View {
   let items: [String]
 
   var body: some View {
-    HStack(alignment: .center, spacing: .sm) { for item in items { Chip(item) } }
+    HStack(alignment: .center, spacing: .sm) { for item in items { Chip(item).size(.lg) } }
     .wrap()
     .frame(width: .full)
   }
