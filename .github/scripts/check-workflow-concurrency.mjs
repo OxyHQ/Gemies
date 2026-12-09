@@ -106,6 +106,8 @@ const EXPECTED_JOBS = {
   'deploy-frontends.yml#deploy-app': 'serialised',
   // The same, for the Bloom web app's Worker.
   'deploy-web.yml#deploy-web': 'serialised',
+  // The beta of the same Worker from every push to `bloom`, in the same group.
+  'deploy-web-beta.yml#deploy': 'serialised',
 };
 
 /** The top-level `concurrency:` block of a workflow, or `null`. */
