@@ -8,6 +8,8 @@ import ShellKit
 /// lead and the body) in 28 by 24 of padding; the lead puts the art (180, 240 once the stage is 768 wide) 16 over the headline (36 on 40, 48
 /// on 48 from `md`); the body puts the line 24 over the button. Its entrance is the original's: the art and the headline rise 10 and grow
 /// from 0.97 as they fade in (500 ms, ease-out), the body opens from nothing (800 ms), the line follows 400 ms in and the button 700 ms in.
+/// Its exit, once Get started has signed the person in (`startExit`), falls bottom-up: each element rises 22, shrinks to 0.97 and fades out,
+/// the button first and the art last (`FALL_*`), so the eye is drawn up and off the screen.
 let WELCOME_ART_SIZE = 180.0
 let WELCOME_ART_WIDE = 240.0
 let WELCOME_COLUMN_WIDTH = 640.0
@@ -36,7 +38,12 @@ let WELCOME_REVEAL = Animation.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 800.0
 
 /// An entrance of the original's `useAnimatedStyle`: from `from` to `to` on `EASE_OUT` (`cubic-bezier(0, 0, 0.58, 1)`) over `duration`,
 /// after holding `from` for `wait` (its `withDelay`).
-func welcomeEntrance(_ from: Double, _ to: Double, _ wait: Double, _ duration: Double) -> [Keyframe] {
+func welcomeEntrance(
+  _ from: Double,
+  _ to: Double,
+  _ wait: Double,
+  _ duration: Double,
+) -> [Keyframe] {
   [
     Keyframe.linear(from, duration: wait),
     Keyframe.timingCurve(to, 0.0, 0.0, 0.58, 1.0, duration: duration),
@@ -53,7 +60,57 @@ let LINE_RISE = KeyframeTrack.y(from: 10.0, welcomeEntrance(10.0, 0.0, 400.0, 50
 let CTA_FADE = KeyframeTrack.opacity(from: 0.0, welcomeEntrance(0.0, 1.0, 700.0, 400.0))
 let CTA_RISE = KeyframeTrack.y(from: 10.0, welcomeEntrance(10.0, 0.0, 700.0, 400.0))
 
+/// How far each element travels as it goes (`FALL_DISTANCE`).
+let WELCOME_FALL_DISTANCE = -22.0
+
+/// One element's fall (`EASE_FALL`, `cubic-bezier(0.5, 0, 0.75, 0)`): it holds still for `wait`, then fades out, rises 22 and shrinks to 0.97 over `duration`.
+func welcomeFall(_ from: Double, _ to: Double, _ wait: Double, _ duration: Double) -> [Keyframe] {
+  [
+    Keyframe.linear(from, duration: wait),
+    Keyframe.timingCurve(to, 0.5, 0.0, 0.75, 0.0, duration: duration),
+  ]
+}
+
+/// The four falls, bottom-up (`FALL_CTA`, `FALL_SUB`, `FALL_HEADLINE`, `FALL_MARK`): their delays and durations, and how far each travels (`FALL_DISTANCE`).
+struct WelcomeFall {
+  let fade: KeyframeTrack
+  let rise: KeyframeTrack
+  let shrink: KeyframeTrack
+}
+
+func welcomeFallOf(_ wait: Double, _ duration: Double) -> WelcomeFall {
+  WelcomeFall(
+    fade: KeyframeTrack.opacity(from: 1.0, welcomeFall(1.0, 0.0, wait, duration)),
+    rise: KeyframeTrack.y(from: 0.0, welcomeFall(0.0, WELCOME_FALL_DISTANCE, wait, duration)),
+    shrink: KeyframeTrack.scale(from: 1.0, welcomeFall(1.0, 0.97, wait, duration)),
+  )
+}
+
+let FALL_CTA = welcomeFallOf(0.0, 420.0)
+let FALL_SUB = welcomeFallOf(60.0, 420.0)
+let FALL_HEADLINE = welcomeFallOf(120.0, 460.0)
+let FALL_MARK = welcomeFallOf(180.0, 460.0)
+/// The whole exit: the art is last out (`onDismissed` once its fall ends), 180 + 460 ms.
+public let WELCOME_EXIT_MS = 640
+
+/// Where an element of the welcome falls from, once `leaving`: a stack around it (its entrance is the element's own), played and then held faded out.
+struct WelcomeFalling: View {
+  let fall: WelcomeFall
+  let leaving: Bool
+  let content: View
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) { content }
+    .opacity(leaving ? "transparent" : "opaque")
+    .keyframes(fall.fade, leaving)
+    .keyframes(fall.rise, leaving)
+    .keyframes(fall.shrink, leaving)
+  }
+}
+
 public struct WelcomeHome: View {
+  /// Get started has signed the person in: the welcome falls away before the home's chat takes its place (the page holds it for `WELCOME_EXIT_MS`).
+  public var leaving: Bool = false
   private let prefs = Preferences.shared
   private let session = Session.shared
   /// The page has appeared: its entrance plays.
@@ -62,8 +119,6 @@ public struct WelcomeHome: View {
   @State private var typed: Int = 0
   /// The caret's half of its blink: on, or faded.
   @State private var caretOn: Bool = true
-
-  public init() {}
 
   func signIn() { Session.shared.signIn() }
 
@@ -94,53 +149,61 @@ public struct WelcomeHome: View {
     VStack(alignment: .center, spacing: .none) {
       VStack(alignment: .center, spacing: .md) {
         VStack(alignment: .center, spacing: .lg) {
-          Image("gemies-welcome", "")
-          .frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
-          .when(.lg) { v in v.frame(width: WELCOME_ART_WIDE, height: WELCOME_ART_WIDE) }
-          .keyframes(LEAD_FADE, shown)
-          .keyframes(LEAD_RISE, shown)
-          .keyframes(LEAD_GROW, shown)
-          // The headline as far as it is typed, its caret after it; read whole by a screen reader.
-          HStack(alignment: .center, spacing: "1") {
-            // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
-            Text(String(headline.prefix(typed)))
-            .font("36")
-            .font(.display)
-            .leading("40px")
-            .weight(.light)
-            .textAlign(.center)
-            .when(.md) { v in v.font("48").leading("48px") }
-            ZStack {}
-            .frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_HEIGHT)
-            .when(.md) { v in v.frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_WIDE) }
-            .background(.foreground)
-            .opacity(!done && caretOn ? "opaque" : "transparent")
-            .animation(caretTiming(done), "\(done)\(caretOn)")
+          WelcomeFalling(fall: FALL_MARK, leaving: leaving) {
+            Image("gemies-welcome", "")
+            .frame(width: WELCOME_ART_SIZE, height: WELCOME_ART_SIZE)
+            .when(.lg) { v in v.frame(width: WELCOME_ART_WIDE, height: WELCOME_ART_WIDE) }
+            .keyframes(LEAD_FADE, shown)
+            .keyframes(LEAD_RISE, shown)
+            .keyframes(LEAD_GROW, shown)
           }
-          .label(headline)
-          .keyframes(LEAD_FADE, shown)
-          .keyframes(LEAD_RISE, shown)
-          .keyframes(LEAD_GROW, shown)
+          // The headline as far as it is typed, its caret after it; read whole by a screen reader.
+          WelcomeFalling(fall: FALL_HEADLINE, leaving: leaving) {
+            HStack(alignment: .center, spacing: "1") {
+              // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
+              Text(String(headline.prefix(typed)))
+              .font("36")
+              .font(.display)
+              .leading("40px")
+              .weight(.light)
+              .textAlign(.center)
+              .when(.md) { v in v.font("48").leading("48px") }
+              ZStack {}
+              .frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_HEIGHT)
+              .when(.md) { v in v.frame(width: WELCOME_CARET_WIDTH, height: WELCOME_CARET_WIDE) }
+              .background(.foreground)
+              .opacity(!done && caretOn ? "opaque" : "transparent")
+              .animation(caretTiming(done), "\(done)\(caretOn)")
+            }
+            .label(headline)
+            .keyframes(LEAD_FADE, shown)
+            .keyframes(LEAD_RISE, shown)
+            .keyframes(LEAD_GROW, shown)
+          }
         }
         .frame(maxWidth: WELCOME_TEXT_WIDTH)
         // The body opens from nothing, clipped, as the original scales its measured height (`revealStyle`).
         VStack(alignment: .center, spacing: .none) {
           if shown {
             VStack(alignment: .center, spacing: "2xl") {
-              Text(signInHint(prefs.locale, text.welcomeSubtitle))
-              .font("18")
-              .leading("28px")
-              .foregroundStyle(.muted)
-              .textAlign(.center)
-              .frame(maxWidth: WELCOME_TEXT_WIDTH)
-              .when(.md) { v in v.font(.xl) }
-              .keyframes(LINE_FADE, shown)
-              .keyframes(LINE_RISE, shown)
-              Button(text.welcomeCta)
-              .tint(.action)
-              .onPress { signIn() }
-              .keyframes(CTA_FADE, shown)
-              .keyframes(CTA_RISE, shown)
+              WelcomeFalling(fall: FALL_SUB, leaving: leaving) {
+                Text(signInHint(prefs.locale, text.welcomeSubtitle))
+                .font("18")
+                .leading("28px")
+                .foregroundStyle(.muted)
+                .textAlign(.center)
+                .frame(maxWidth: WELCOME_TEXT_WIDTH)
+                .when(.md) { v in v.font(.xl) }
+                .keyframes(LINE_FADE, shown)
+                .keyframes(LINE_RISE, shown)
+              }
+              WelcomeFalling(fall: FALL_CTA, leaving: leaving) {
+                Button(text.welcomeCta)
+                .tint(.action)
+                .onPress { signIn() }
+                .keyframes(CTA_FADE, shown)
+                .keyframes(CTA_RISE, shown)
+              }
             }
             .frame(width: .full)
           }

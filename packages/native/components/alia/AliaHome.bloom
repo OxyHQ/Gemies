@@ -21,16 +21,41 @@ public struct AliaHome: View {
 
 struct AliaContent: View {
   @State private var draft: String = ""
+  /// The welcome has come up: it stays until its exit has played, however the session changes meanwhile (the original latches `introState`, so a
+  /// session that arrives mid-animation does not tear it off).
+  @State private var intro: Bool = false
   private let session = Session.shared
+
+  /// Without a session and without Alia's conversation, the home is the welcome.
+  func welcomed() -> Bool { ChatStore.alia.state != .ready && session.isSignedOut }
+
+  var body: some View {
+    if welcomed() || intro {
+      // Once it is no longer the home (Get started signed the person in), it falls away, then the chat takes its place.
+      AliaWelcome(intro: $intro, leaving: intro && !welcomed())
+    } else {
+      AliaChat(draft: $draft, leading: { MenuButton() })
+    }
+  }
+}
+
+/// The welcome as the home's screen: the app's menu at its toolbar's start. It latches `intro` once it has come up, and once `leaving` it lets go
+/// when its exit has played.
+struct AliaWelcome: View {
+  @Binding var intro: Bool
+  let leaving: Bool
   private let prefs = Preferences.shared
 
   var body: some View {
-    if ChatStore.alia.state != .ready && session.isSignedOut {
-      WelcomeHome()
-      .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
-      .scrollEdge(.soft)
-    } else {
-      AliaChat(draft: $draft, leading: { MenuButton() })
+    WelcomeHome(leaving: leaving)
+    .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
+    .scrollEdge(.soft)
+    .task { intro = true }
+    .task(id: leaving) {
+      if leaving {
+        try? await sleep(for: .milliseconds(WELCOME_EXIT_MS))
+        intro = false
+      }
     }
   }
 }
