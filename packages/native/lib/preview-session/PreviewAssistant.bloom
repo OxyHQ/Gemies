@@ -112,11 +112,10 @@ public func previewConnectorPage(_ query: String, _ category: String?) -> ApiCon
   let text = "{\"servers\":[{\"id\":\"notion\",\"name\":\"Notion\",\"description\":\"Read and write the pages and databases of your workspace.\",\"category\":\"productivity\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":14,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"linear\",\"name\":\"Linear\",\"description\":\"Issues, projects and cycles.\",\"category\":\"development\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":9,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"slack\",\"name\":\"Slack\",\"description\":\"Search and post in your channels.\",\"category\":\"communication\",\"featured\":true,\"trust\":\"official\",\"source\":\"curated\",\"signIn\":\"oauth\",\"toolCount\":7,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"weather\",\"name\":\"Open Weather\",\"description\":\"Forecasts for any city, from a community server.\",\"category\":\"data\",\"featured\":false,\"trust\":\"community\",\"source\":\"mcp_registry\",\"signIn\":\"none\",\"toolCount\":3,\"docsUrl\":null,\"logoUrl\":null},{\"id\":\"figma\",\"name\":\"Figma\",\"description\":\"Read frames and components from your files.\",\"category\":\"design\",\"featured\":false,\"trust\":\"verified\",\"source\":\"mcp_registry\",\"signIn\":\"oauth\",\"toolCount\":null,\"docsUrl\":null,\"logoUrl\":null}],\"total\":5,\"nextOffset\":null,\"categories\":[{\"id\":\"productivity\",\"count\":1},{\"id\":\"development\",\"count\":1},{\"id\":\"communication\",\"count\":1},{\"id\":\"data\",\"count\":1},{\"id\":\"design\",\"count\":1}]}"
   do {
     let page = try JSON.decode(ApiConnectorPage.self, from: text)
-    let needle = query.trimmed().lowercased()
     var shown: [ApiConnectorEntry] = []
     for entry in page.servers {
       if category != none && entry.category != category { continue }
-      if !needle.isEmpty && !entry.name.lowercased().contains(needle) { continue }
+      if !searchMatches(entry.name, query) { continue }
       shown.append(entry)
     }
     return ApiConnectorPage(

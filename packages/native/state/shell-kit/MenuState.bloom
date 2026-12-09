@@ -52,10 +52,3 @@ public final class MenuState {
 
   public func setQuery(_ next: String) { query = next }
 }
-
-/// The gemies a search leaves in the menu: those whose name holds what was typed (ignoring case); all when nothing was.
-public func menuMatches(_ name: String, _ query: String) -> Bool {
-  let needle = query.trimmed().lowercased()
-  if needle.isEmpty { return true }
-  return name.lowercased().contains(needle)
-}

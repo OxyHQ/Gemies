@@ -15,12 +15,9 @@ public enum SkillsState: String {
 /// The name a skill is shown by: its display name, else its name.
 public func skillName(_ skill: ApiSkill) -> String { skill.displayName ?? skill.name }
 
-/// Whether the name, display name or description holds `query` (ignoring case); all of them match nothing typed.
+/// Whether the name, display name or description holds `query` (`searchMatches`); all of them match nothing typed.
 public func skillMatches(_ skill: ApiSkill, _ query: String) -> Bool {
-  let needle = query.trimmed().lowercased()
-  if needle.isEmpty { return true }
-  let haystack = "\(skill.name) \(skill.displayName ?? "") \(skill.description ?? "")".lowercased()
-  return haystack.contains(needle)
+  searchMatches("\(skill.name) \(skill.displayName ?? "") \(skill.description ?? "")", query)
 }
 
 /// The skills Alia's team and the registry publish (as the React Native catalogue's "Official" shelf); the rest is the community's.

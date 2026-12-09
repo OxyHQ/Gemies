@@ -111,12 +111,11 @@ public func historyRows(
   query: String,
   now: Date,
 ) -> [ChatHistoryRow] {
-  let needle = query.trimmed().lowercased()
   let pinned: Set<String> = Set(collections?.pinned ?? [])
   var out: [ChatHistoryRow] = []
   for conversation in historyConversations(conversations, collections) {
     let title = conversation.title ?? ""
-    if !needle.isEmpty && !title.lowercased().contains(needle) { continue }
+    if !searchMatches(title, query) { continue }
     out
     .append(
       ChatHistoryRow(

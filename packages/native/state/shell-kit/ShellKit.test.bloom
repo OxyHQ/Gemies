@@ -24,14 +24,6 @@ test("closing the search forgets what was typed") {
   #expect(menu.query == "")
 }
 
-test("a search keeps the gemies whose name holds it, ignoring case and the spaces around it") {
-  #expect(menuMatches("Alia", "") == true)
-  #expect(menuMatches("Alia", "  ") == true)
-  #expect(menuMatches("Muse", "us") == true)
-  #expect(menuMatches("Muse", " MU ") == true)
-  #expect(menuMatches("Craft", "mu") == false)
-}
-
 test("the menu marks the gemie whose chat is in front, Alia's at the start") {
   let menu = MenuState()
   #expect(menu.gemie == "alia")

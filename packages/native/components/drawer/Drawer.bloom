@@ -279,16 +279,16 @@ public struct GemiesSidebar: View {
 
   /// Whether a section has a row for the search: a section with none draws no title (the web's tree hides an empty section).
   func gemiesAny() -> Bool {
-    if menuMatches("Alia", menu.query) { return true }
-    for agent in catalogue.mine { if menuMatches(agentName(agent), menu.query) { return true } }
-    return PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query)
+    if searchMatches("Alia", menu.query) { return true }
+    for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
+    return PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query)
   }
 
   /// Whether anything in the lists answers the search (the demo's group and chats count while the preview is on).
   func anyMatch() -> Bool {
-    if menuMatches("Alia", menu.query) { return true }
-    for agent in catalogue.mine { if menuMatches(agentName(agent), menu.query) { return true } }
-    if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
+    if searchMatches("Alia", menu.query) { return true }
+    for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
+    if PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
     return !drawerChats().isEmpty
   }
 
@@ -464,7 +464,7 @@ public struct GemiesSidebar: View {
   /// The rows of "Your Gemies": the preview's group, Alia, then the person's gemies, each kept by the search.
   func gemieRows(_ text: ShellText) -> some View {
     Group {
-      if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
+      if PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query) {
         SidebarRow(
           title: PREVIEW_GROUP_TITLE,
           description: previewGroupLast(),
@@ -490,7 +490,7 @@ public struct GemiesSidebar: View {
           onLongPress: { selection.choose("group") },
         )
       }
-      if menuMatches("Alia", menu.query) {
+      if searchMatches("Alia", menu.query) {
         SidebarRow(
           title: "Alia",
           description: text.aliaTagline,
@@ -517,7 +517,7 @@ public struct GemiesSidebar: View {
         )
       }
       for agent in catalogue.mine {
-        if menuMatches(agentName(agent), menu.query) {
+        if searchMatches(agentName(agent), menu.query) {
           SidebarRow(
             title: agentName(agent),
             description: agent.tagline ?? "",

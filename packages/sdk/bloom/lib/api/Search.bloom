@@ -1,0 +1,35 @@
+// What a search finds: the words people see, ignoring case and the accents of the languages the app speaks (Foundation's
+// `localizedStandardContains`, which Bloom's strings do not have yet). Every list the apps search goes through `searchMatches`.
+
+/// Lower case without the accents of the languages the app speaks, so «reunion» finds «Reunión».
+public func folded(_ text: String) -> String {
+  var out = ""
+  for ch in text.lowercased() {
+    switch String(ch) {
+    case "á", "à", "â", "ä":
+      out += "a"
+    case "é", "è", "ê", "ë":
+      out += "e"
+    case "í", "ì", "î", "ï":
+      out += "i"
+    case "ó", "ò", "ô", "ö":
+      out += "o"
+    case "ú", "ù", "û", "ü":
+      out += "u"
+    case "ñ":
+      out += "n"
+    case "ç":
+      out += "c"
+    default:
+      out += String(ch)
+    }
+  }
+  return out
+}
+
+/// Whether `text` holds what was typed (`query`, without the spaces around it), ignoring case and accents; nothing typed matches all.
+public func searchMatches(_ text: String, _ query: String) -> Bool {
+  let needle = folded(query.trimmed())
+  if needle.isEmpty { return true }
+  return folded(text).contains(needle)
+}

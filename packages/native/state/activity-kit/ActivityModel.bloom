@@ -64,32 +64,6 @@ public func mergeNotifications(
   return out
 }
 
-/// Lower case without the accents of the languages the app speaks, so «reunion» finds «Reunión».
-public func folded(_ text: String) -> String {
-  var out = ""
-  for ch in text.lowercased() {
-    switch String(ch) {
-    case "á", "à", "â", "ä":
-      out += "a"
-    case "é", "è", "ê", "ë":
-      out += "e"
-    case "í", "ì", "î", "ï":
-      out += "i"
-    case "ó", "ò", "ô", "ö":
-      out += "o"
-    case "ú", "ù", "û", "ü":
-      out += "u"
-    case "ñ":
-      out += "n"
-    case "ç":
-      out += "c"
-    default:
-      out += String(ch)
-    }
-  }
-  return out
-}
-
 /// Days since a fixed day for a calendar date (the civil-day number): two dates' difference is the days between them.
 public func dayNumber(year: Int, month: Int, day: Int) -> Int {
   let y = month <= 2 ? year - 1 : year
@@ -113,17 +87,12 @@ func sectionOf(_ createdAt: String?, today: Int) -> String {
 /// The feed's lines: the notifications (those that match `query` in their title or body) under a header for each day they
 /// fall on, in the order they come. `now` is the current instant (a parameter so the rule can be tested).
 public func feedEntries(_ items: [ApiNotification], query: String, now: Date) -> [FeedEntry] {
-  let needle = folded(query.trimmed())
   let nowParts = now.components()
   let today = dayNumber(year: nowParts.year, month: nowParts.month, day: nowParts.day)
   var out: [FeedEntry] = []
   var opened: Set<String> = []
   for item in items {
-    if !needle.isEmpty &&
-      !folded(item.title).contains(needle) &&
-      !folded(item.body).contains(needle) {
-      continue
-    }
+    if !searchMatches(item.title, query) && !searchMatches(item.body, query) { continue }
     let section = sectionOf(item.createdAt, today: today)
     if !opened.contains(section) {
       opened.insert(section)

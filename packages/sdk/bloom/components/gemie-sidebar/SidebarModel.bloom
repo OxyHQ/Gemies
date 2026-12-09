@@ -56,10 +56,3 @@ public func selectionPlan(_ chosen: [String], _ pinnable: [String], _ pinned: [S
   }
   return SelectionPlan(canPin: eligible > 1 && eligible == chosen.count, pin: !allPinned, count: chosen.count)
 }
-
-/// The name a pinned tile or a row answers a search by (ignoring case); all when nothing was typed.
-public func sidebarMatches(_ name: String, _ query: String) -> Bool {
-  let needle = query.trimmed().lowercased()
-  if needle.isEmpty { return true }
-  return name.lowercased().contains(needle)
-}

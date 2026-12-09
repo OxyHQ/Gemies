@@ -470,3 +470,12 @@ test("a snapshot replaces the words and the open tools, and the frames newer tha
   // The same snapshot again changes nothing.
   #expect(sink.push(event) == false)
 }
+
+test("a search keeps what holds the words, ignoring case, accents and the spaces around them; nothing typed keeps all") {
+  #expect(searchMatches("Alia", ""))
+  #expect(searchMatches("Alia", "  "))
+  #expect(searchMatches("Muse", " MU "))
+  #expect(searchMatches("Producto y diseño", "DISENO"))
+  #expect(searchMatches("Reunión", "reunion"))
+  #expect(searchMatches("Craft", "mu") == false)
+}

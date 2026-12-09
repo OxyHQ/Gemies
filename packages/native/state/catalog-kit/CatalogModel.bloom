@@ -23,18 +23,15 @@ public func categoriesOf(_ agents: [ApiAgent]) -> [String] {
   return out
 }
 
-/// The gemies of one category (`none`: all) that `query` finds (ignoring case): in what the person sees of the gemie (its name and handle),
+/// The gemies of one category (`none`: all) that `query` finds (`searchMatches`): in what the person sees of the gemie (its name and handle),
 /// its tagline, description, category or tags, as the web's catalogue searches (`app/(app)/agents.tsx`).
 public func filterAgents(_ agents: [ApiAgent], category: String?, query: String) -> [ApiAgent] {
-  let needle = query.trimmed().lowercased()
   var out: [ApiAgent] = []
   for agent in agents {
     if let wanted = category { if agent.category != wanted { continue } }
-    if !needle.isEmpty {
-      let tags = (agent.tags ?? []).joined(separator: " ")
-      let haystack = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "") \(agent.description ?? "") \(agent.category ?? "") \(tags)".lowercased()
-      if !haystack.contains(needle) { continue }
-    }
+    let tags = (agent.tags ?? []).joined(separator: " ")
+    let words = "\(agent.name ?? "") \(agent.handle ?? "") \(agent.tagline ?? "") \(agent.description ?? "") \(agent.category ?? "") \(tags)"
+    if !searchMatches(words, query) { continue }
     out.append(agent)
   }
   return out

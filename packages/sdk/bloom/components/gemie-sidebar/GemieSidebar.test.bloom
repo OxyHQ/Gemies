@@ -35,9 +35,3 @@ test("several gemies can be pinned together, or unpinned when all are; a chat am
   #expect(selectionPlan(["p1", "chat"], pinnable, []).canPin == false)
   #expect(selectionPlan(["p1"], pinnable, []).canPin == false)
 }
-
-test("a search keeps what holds the words, ignoring case") {
-  #expect(sidebarMatches("Producto y diseño", "DISE"))
-  #expect(sidebarMatches("Pepe", "  "))
-  #expect(sidebarMatches("Pepe", "mira") == false)
-}
