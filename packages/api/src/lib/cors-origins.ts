@@ -93,6 +93,10 @@ export const DEV_ORIGINS: readonly string[] = [
   'http://localhost:5173',
   'http://localhost:8150',
   'http://10.0.2.2:8150',
+  // The Bloom app's web working copy (`cd packages/native && bloom dev web --port 4317`), which
+  // replaces the Expo web on 8150; unlisted, every read of this API from it fails as a network
+  // error and the screens say the connection is down.
+  'http://localhost:4317',
 ];
 
 /**
