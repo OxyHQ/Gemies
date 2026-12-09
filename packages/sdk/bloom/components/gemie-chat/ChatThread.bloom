@@ -94,7 +94,7 @@ public struct ChatHeaderVisual: View {
 
   var body: some View {
     if members.count > 1 {
-      GemieGroupHeader(members: members)
+      GemieGroupMark(members: members, size: .header)
     } else {
       for member in members {
         GemieMark(agent: member, size: CHAT_HEADER_MARK, working: working, reaction: turns)
@@ -103,29 +103,11 @@ public struct ChatHeaderVisual: View {
   }
 }
 
-/// A gemie's small picture beside its name: its portrait when the conversation's own gemie (or one of a group's members) has one, else its initial.
-struct ChatAuthorMark: View {
-  let name: String
-  let leadName: String
-  let leadAgent: ApiAgent?
-  var members: [ApiAgent] = []
-
-  var body: some View {
-    if let agent = authorAgent() {
-      GemieMark(agent: agent, size: CHAT_MARK)
-    } else if name == "Alia" {
-      // Alia is a gemie of her own (`ALIA_LEAD`, blue_beret in orchid: the runtime draws a preset's own colours).
-      AgentAvatar({ preset: "blue_beret" }).label(name).frame(width: CHAT_MARK, height: CHAT_MARK)
-    } else {
-      Avatar("", { name: name }).frame(width: CHAT_MARK, height: CHAT_MARK).corner(.full)
-    }
-  }
-
-  func authorAgent() -> ApiAgent? {
-    if let agent = leadAgent { if name == leadName { return agent } }
-    for member in members { if agentName(member) == name { return member } }
-    return none
-  }
+/// The gemie a reply's author is: the conversation's own gemie, or one of a group's members; none when neither is it.
+func authorAgent(_ name: String, leadName: String, leadAgent: ApiAgent?, members: [ApiAgent] = []) -> ApiAgent? {
+  if let agent = leadAgent { if name == leadName { return agent } }
+  for member in members { if agentName(member) == name { return member } }
+  return none
 }
 
 /// What the reader can do with a bubble: reply to it, copy it, choose it (and with some chosen, tap to choose more).
@@ -276,11 +258,10 @@ struct ChatBubble: View {
           ThreadReplyIdentity(
             name: author,
             avatar: {
-              ChatAuthorMark(
+              GemieAuthorMark(
+                agent: authorAgent(author, leadName: leadName, leadAgent: leadAgent, members: members),
                 name: author,
-                leadName: leadName,
-                leadAgent: leadAgent,
-                members: members,
+                size: CHAT_MARK,
               )
             },
             onPress: none,
@@ -799,7 +780,7 @@ struct ChatTailBubbles: View {
         if !leadName.isEmpty {
           ThreadReplyIdentity(
             name: leadName,
-            avatar: { ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent) },
+            avatar: { GemieAuthorMark(agent: leadAgent, name: leadName, size: CHAT_MARK) },
             onPress: none,
           )
           .padding(.horizontal, .lg)
@@ -831,7 +812,7 @@ struct ChatTailBubbles: View {
         ThreadWorking(
           label: tail.workingLabel,
           writing: true,
-          avatar: { ChatAuthorMark(name: leadName, leadName: leadName, leadAgent: leadAgent) },
+          avatar: { GemieAuthorMark(agent: leadAgent, name: leadName, size: CHAT_MARK) },
         )
       }
     }

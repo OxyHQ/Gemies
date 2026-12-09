@@ -1,5 +1,5 @@
 import ChatKit
-
+import GemieMark
 
 /// Alia as a button's icon (the SDK's `GemieAvatarIcon`): her likeness in Bloom's character renderer (`ALIA_AVATAR`: the
 /// `blue_beret` flower with its hat off, painted orchid), 20 square by default, playing her working turn while she answers
@@ -11,7 +11,7 @@ public struct GemieAvatarIcon: View {
   public var body: some View {
     let working = ask.store.busy ? 1 : 0
     AgentAvatar(
-      { preset: "blue_beret", accessory: "none", accountColor: "orchid" },
+      { preset: ALIA_PRESET, accessory: "none", accountColor: "orchid" },
       { workingKey: working },
     )
     .accessibilityHidden(true)

@@ -79,12 +79,24 @@ public struct GemieMark: View {
   }
 }
 
-/// A group's picture in a row (`SidebarGroupAvatar`): its gemies in one avatar slot, a diagonal, a triangle or a square by how many (`AvatarGroup`, `conversation`).
-public struct GemieGroupRow: View {
+/// Where a group's picture is drawn, which sizes it.
+public enum GemieGroupSize {
+  /// In a row (`SidebarGroupAvatar`): the one avatar slot, 36.
+  case row
+  /// In the header of its chat (`GemieParticipantsVisual`): 80.
+  case header
+}
+
+/// A group's picture: its gemies in one avatar, a diagonal, a triangle or a square by how many (`AvatarGroup`, `conversation`).
+public struct GemieGroupMark: View {
   public let members: [ApiAgent]
+  public var size: GemieGroupSize = .row
 
   public var body: some View {
-    AvatarGroup(faces()).layout(.conversation).size(markSizes.avatarSize.row).label(groupLabel())
+    AvatarGroup(faces())
+    .layout(.conversation)
+    .size(size == .header ? markSizes.avatarSize.header : markSizes.avatarSize.row)
+    .label(groupLabel())
   }
 
   func faces() -> [GemieFace] {
@@ -100,23 +112,25 @@ public struct GemieGroupRow: View {
   }
 }
 
-/// A group's picture in the header of its chat (`GemieParticipantsVisual`): the same component, at 80.
-public struct GemieGroupHeader: View {
-  public let members: [ApiAgent]
+/// Alia's likeness (`ALIA_AVATAR` of lib/alia-character.ts), the one place it is named. Bare, the preset wears its beret in its own
+/// colours (her row, her name in a thread); the launcher's icon takes the beret off and paints her orchid (`GemieAvatarIcon`).
+public let ALIA_PRESET = "blue_beret"
+
+/// A gemie's small picture beside its name: its portrait when its agent is known, Alia's likeness when the mark is hers, else its
+/// initial. Whether it is Alia's the caller knows from what it draws (her own row), never from a name.
+public struct GemieAuthorMark: View {
+  public let agent: ApiAgent?
+  public let name: String
+  public let size: Double
+  public var alia: Bool = false
 
   public var body: some View {
-    AvatarGroup(faces()).layout(.conversation).size(markSizes.avatarSize.header).label(groupLabel())
-  }
-
-  func faces() -> [GemieFace] {
-    var out: [GemieFace] = []
-    for member in members { out.append(gemieFace(member)) }
-    return out
-  }
-
-  func groupLabel() -> String {
-    var names: [String] = []
-    for member in members { names.append(agentName(member)) }
-    return names.joined(separator: ", ")
+    if let gemie = agent {
+      GemieMark(agent: gemie, size: size)
+    } else if alia {
+      AgentAvatar({ preset: ALIA_PRESET }).label(name).frame(width: size, height: size)
+    } else {
+      Avatar("", { name: name }).frame(width: size, height: size).corner(.full)
+    }
   }
 }

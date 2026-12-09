@@ -32,38 +32,11 @@ let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
 
-/// A gemie's portrait in the sidebar: its own, or Alia's mark (blue_beret, drawn with its own colours) when there is no agent.
-struct DrawerAvatar: View {
-  let agent: ApiAgent?
-  let name: String
-
-  var body: some View {
-    if let gemie = agent {
-      GemieMark(agent: gemie, size: DRAWER_AVATAR)
-    } else if name == "Alia" {
-      AgentAvatar({ preset: "blue_beret" })
-      .label(name)
-      .frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR)
-    } else {
-      Avatar("", { name: name }).frame(width: DRAWER_AVATAR, height: DRAWER_AVATAR).corner(.full)
-    }
-  }
-}
-
 /// The first three of the demo's gemies: the group "Producto y diseño" (a triangle).
 func previewGroupFirstThree() -> [ApiAgent] {
   var out: [ApiAgent] = []
   for agent in previewMine() { if out.count < 3 { out.append(agent) } }
   return out
-}
-
-/// A group's portrait: `AvatarGroup` in the conversation layout, in the one avatar slot.
-struct DrawerGroupMark: View {
-  let members: [ApiAgent]
-
-  var body: some View {
-    GemieGroupRow(members: members)
-  }
 }
 
 /// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and the
@@ -503,7 +476,7 @@ public struct GemiesSidebar: View {
           hasActions: true,
           activity: "",
           unread: 0,
-          avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
+          avatar: { GemieGroupMark(members: previewGroupFirstThree()) },
           actions: {
             DrawerRowActions(
               text: text,
@@ -529,7 +502,7 @@ public struct GemiesSidebar: View {
           hasActions: true,
           activity: "",
           unread: 0,
-          avatar: { DrawerAvatar(agent: none, name: "Alia") },
+          avatar: { GemieAuthorMark(agent: none, name: "Alia", size: DRAWER_AVATAR, alia: true) },
           actions: {
             DrawerRowActions(
               text: text,
@@ -556,7 +529,7 @@ public struct GemiesSidebar: View {
             hasActions: true,
             activity: "",
             unread: 0,
-            avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+            avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
             actions: {
               DrawerRowActions(
                 text: text,
