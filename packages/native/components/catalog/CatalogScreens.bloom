@@ -404,13 +404,13 @@ public struct AgentDetailScreen: View {
 
   /// The pinned gemies of the sidebar: the person's, or the demo's while the preview has none of its own.
   func pins() -> [String] {
-    if let own = SidebarState.shared.pins { return own }
+    if let own = SidebarSelection.shared.pins { return own }
     return PreviewState.shared.active ? previewPinned() : []
   }
 
   func isPinned() -> Bool { pins().contains(id) }
 
-  func togglePin() { SidebarState.shared.setPinned([id], !isPinned(), from: pins()) }
+  func togglePin() { SidebarSelection.shared.setPinned([id], !isPinned(), from: pins()) }
 
   /// There is no gemie editor in the app yet: the pencil opens the one of gemies.ai.
   func edit() { if let url = URL(string: "\(GEMIES_EDIT_URL)/\(id)") { openURL(url) } }

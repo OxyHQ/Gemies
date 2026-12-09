@@ -1,0 +1,23 @@
+// The glyphs of the menu's rows (Connectors and the secondary rows): the original's `Ri*Line` of sidebar.tsx, which BloomUI's `Sidebar` draws at its row's size.
+
+/// The glyph of a menu row, by what the row is (the original's `Ri*Line` of sidebar.tsx), at the size the row draws it.
+struct DrawerGlyph: View {
+  let kind: String
+  var size: IconSize = "22"
+
+  var body: some View {
+    if kind == "connectors" {
+      Icon(.plug).size(size)
+    } else if kind == "getApp" {
+      Icon(.smartphone).size(size)
+    } else if kind == "support" {
+      Icon(.customerService).size(size)
+    } else if kind == "privacy" {
+      Icon(.shield).size(size)
+    } else if kind == "terms" {
+      Icon(.fileText).size(size)
+    } else {
+      Icon(.settings4).size(size)
+    }
+  }
+}

@@ -1,0 +1,3 @@
+// Whether the menu has "Get the app" (the original's `Platform.OS === 'web'`): the web's file, which has it (the row signed out, the account menu's row signed in).
+
+let DRAWER_GET_APP = true

@@ -6,8 +6,8 @@ let sidebarStore = KeyValueStore(name: "gemies.sidebar")
 /// a press then chooses or drops it, and the bar asks what the chosen can be given. The pins are kept on this device (the web keeps them with
 /// the account), in the person's order; none stored yet is `none`, and the screen shows its own default.
 @Observable
-public final class SidebarState {
-  public static let shared = SidebarState()
+public final class SidebarSelection {
+  public static let shared = SidebarSelection()
 
   /// The keys of the rows chosen, in the order they were chosen.
   public private(set) var chosen: [String] = []

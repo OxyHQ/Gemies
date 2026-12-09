@@ -1,0 +1,4 @@
+// Whether the menu has "Get the app" (the original's `Platform.OS === 'web'`): the native app's file, which has none. The web's is `DrawerGetApp.web.bloom`, which Bloom
+// picks instead of this one when it builds for the DOM (platform files: one compiled per platform).
+
+let DRAWER_GET_APP = false

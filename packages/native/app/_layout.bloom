@@ -25,14 +25,23 @@ import ShellKit
 struct RootLayout: View {
   private let prefs = Preferences.shared
   private let menu = MenuState.shared
+  /// The docked sidebar's fold, which the shell's column and the sidebar both read.
+  private let sidebarState = gemiesSidebarState
 
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`Session.signIn()`).
     OxyAccountSheet(account: Session.shared.account) {
       ZStack {
+        // The sidebar in the form each width needs: docked from 768 (folding to its rail), the reveal drawer's below it. The room around it is the shell's.
         AiChatShell(
           AppStack(),
-          { sidebar: DrawerPanel(), sidebarCollapsed: menu.collapsed, collapsedSidebarWidth: 0, labels: { closeNavigation: shellText(prefs.locale).closeMenu } },
+          {
+            sidebar: GemiesSidebar(form: .docked),
+            mobileSidebar: GemiesSidebar(form: .drawer),
+            sidebarCollapsed: sidebarState.collapsed,
+            collapsedSidebarWidth: gemiesSidebarWidth(true),
+            labels: { closeNavigation: shellText(prefs.locale).closeMenu },
+          },
         )
         .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
         // TEMPORARY: says that the preview's example data is shown (components/shell/Preview.bloom).
@@ -69,6 +78,11 @@ struct RootLayout: View {
     .task(id: "\(menu.query)-\(ChatHistoryStore.shared.conversations.count)") {
       if !menu.query.trimmed().isEmpty { await loadMoreChatHistory() }
     }
+    // The folded sidebar is kept between launches (the web's `sidebar-collapsed`).
+    .onChange(of: sidebarState.collapsed) {
+      _, folded in
+      if folded { menu.collapse() } else { menu.expand() }
+    }
     // The previous account's in-memory state ends when the account changes (never on a first sign-in).
     .onChange(of: Session.shared.accountId) {
       before, now in
@@ -100,9 +114,11 @@ private struct AppStack: View {
         Tab(route: Route.alia, title: String(localized: "tabs.alia"), icon: "sparkling"),
         Tab(route: Route.gemies, title: String(localized: "tabs.gemies"), icon: "robot2"),
         // A dot on Activity while something in it is unread (ChatGPT's dot on the tab where a reply arrived).
-        Tab(route: Route.notifications, title: String(localized: "tabs.activity"), icon: "notification3").badge(
-          ActivityStore.shared.unread > 0 ? TabBadge.dot : none,
-        ),
+        Tab(
+          route: Route.notifications,
+          title: String(localized: "tabs.activity"),
+          icon: "notification3",
+        ).badge(ActivityStore.shared.unread > 0 ? TabBadge.dot : none),
       ],
     ) { route in RouteScreen(route: route) }
     // Codex's bar: no capsule and no labels, a plate on the tab in front, its name floating while a finger is on it (RN: `AppNavigation.bloom`).

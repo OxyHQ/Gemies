@@ -1,11 +1,11 @@
-// The menu: the original's sidebar (sidebar.tsx, Bloom's `ConversationSidebar`), as the sidebar of Bloom's reveal drawer (`AiChatShell`, around the whole
-// `NavigationStack`: the page, with its tab bar and toolbar, is the card that slides over it). The same elements in the same order: the Gemies mark and name
-// with the close button; search, the catalogue and the lime "+"; the person's gemies, Alia first, when there is a session; the person's chats (`ChatHistoryStore`:
-// the ones filed nowhere, pinned first); Connectors; and at the foot the secondary rows (without a session Get the app on the web, Support, the Privacy Policy and
-// the Terms of Service; Settings always) over the account. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
+// The menu: the original's sidebar (sidebar.tsx), which is Bloom's `ConversationSidebar`: BloomUI's one `Sidebar` (the kit's, `md`, the plain surface, 7 of
+// `contentPadding`) given what is Gemies' own. Its header is the Gemies mark and name (home) with the close control (the drawer's) or the collapse control (docked);
+// its toolbar the search and the three buttons (search, the catalogue, the lime "+"); its destination Connectors; its content the person's gemies, Alia first, and the
+// person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first) when there is a session; its secondary rows (without a session Get the app on the web,
+// Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`. While rows are chosen their bar takes the header's place. The room
+// around it (12 above and below, 6 across in the drawer) is the shell's. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
 
 import Api
-
 import Catalog
 import CatalogKit
 import ChatKit
@@ -20,15 +20,13 @@ import Settings
 import SettingsDialog
 import Shell
 import ShellKit
+import Sidebar
 
 let GEMIES_WEB = "https://gemies.ai"
-/// The menu's insets, the original's: the sidebar's own 7 (the kit's `Sidebar`, docked from 768 beside the page) inside the 12 the shell keeps above
-/// it, and in a narrow window the reveal drawer's 6 at its start (AppShellEngine.tsx: a 272 rail, the 260 sidebar in it), so its rows are 246 wide in both.
-let DRAWER_PAD = 19.0
-let DRAWER_INSET = 13.0
-let DRAWER_INSET_DOCKED = 7.0
-/// The room the list keeps under its last row for the foot that floats over it (the rows pass behind it, so at rest none is covered); the top toolbar's own inset keeps the first one clear.
-let DRAWER_FOOT_ROOM = 100.0
+/// The sidebar's own inset (`ConversationSidebar`'s `contentPadding`): its rows are 246 wide in the drawer's 260 and in the docked column.
+let DRAWER_PADDING = 7.0
+/// The Gemies mark in the logo's box (sidebar.tsx: `GemiesMark size={26}`).
+let DRAWER_MARK = 26.0
 let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
@@ -79,7 +77,6 @@ struct DrawerSelectionBar: View {
   let count: Int
   let onCancel: () -> Void
   let onPin: () -> Void
-  let onClose: () -> Void
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -105,7 +102,6 @@ struct DrawerSelectionBar: View {
         Item(text.clearSelection).icon(.close).onPress { onCancel() }
       }
       .id("options-\(count)-\(canPin)-\(pin)")
-      DrawerCloseButton(text: text, onClose: onClose)
     }
   }
 }
@@ -117,7 +113,7 @@ struct DrawerRowActions: View {
   let canPin: Bool
   let pinned: Bool
   let pins: [String]
-  private let sidebar = SidebarState.shared
+  private let selection = SidebarSelection.shared
 
   var body: some View {
     Menu(
@@ -131,9 +127,9 @@ struct DrawerRowActions: View {
       if canPin {
         Item(pinned ? text.unpinGemie : text.pinGemie)
         .icon(.pushpin)
-        .onPress { sidebar.setPinned([key], !pinned, from: pins) }
+        .onPress { selection.setPinned([key], !pinned, from: pins) }
       }
-      Item(text.select).icon(.checkboxCircleFill).onPress { sidebar.choose(key) }
+      Item(text.select).icon(.checkboxCircleFill).onPress { selection.choose(key) }
     }
   }
 }
@@ -157,7 +153,6 @@ struct DrawerPinnedRows: View {
   let agents: [ApiAgent]
   let activeId: String
   let onOpen: (String) -> Void
-  private let sidebar = SidebarState.shared
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
@@ -204,37 +199,63 @@ struct DrawerPinnedCell: View {
   let agent: ApiAgent
   let active: Bool
   let onOpen: (String) -> Void
-  private let sidebar = SidebarState.shared
+  private let selection = SidebarSelection.shared
 
   var body: some View {
     SidebarPinnedTile(
       name: agentName(agent),
       active: active,
-      selecting: sidebar.selecting,
-      checked: sidebar.chosen.contains(agent.id),
+      selecting: selection.selecting,
+      checked: selection.chosen.contains(agent.id),
       avatar: { GemieMark(agent: agent, size: 48.0) },
-      onPress: { if sidebar.selecting { sidebar.toggle(agent.id) } else { onOpen(agent.id) } },
-      onLongPress: { sidebar.choose(agent.id) },
+      onPress: { if selection.selecting { selection.toggle(agent.id) } else { onOpen(agent.id) } },
+      onLongPress: { selection.choose(agent.id) },
     )
     .padding(.horizontal, "2xs")
   }
 }
 
-/// The sidebar of the reveal drawer.
-public struct DrawerPanel: View {
+/// Whether the person folded the docked sidebar to its rail (the kit's `userCollapsed`), one model the shell's column and the sidebar both read; it starts from what
+/// `MenuState` kept between launches (the web's `sidebar-collapsed`), and the layout keeps it there.
+public let gemiesSidebarState = SidebarState(collapsed: MenuState.shared.collapsed)
+
+/// The column the shell gives the docked sidebar: 260 open, what its rail needs folded (no primary action: the lane is the row's square).
+public func gemiesSidebarWidth(_ collapsed: Bool) -> Double {
+  sidebarWidth(.md, collapsed: collapsed, hasAction: false)
+}
+
+/// A row of the menu that BloomUI's `Sidebar` draws: a destination, or a secondary row of its foot.
+func drawerItem(
+  _ kind: String,
+  _ label: String,
+  _ action: () -> Void,
+  secondary: Bool,
+) -> SidebarNavItem {
+  SidebarNavItem(
+    id: kind,
+    label: label,
+    icon: { _, size in DrawerGlyph(kind: kind, size: size) },
+    onPress: action,
+    secondary: secondary,
+  )
+}
+
+/// The menu, in the form the shell asks for: docked (beside the page from 768, folding to its rail) or the reveal drawer's (never folded, closing instead).
+public struct GemiesSidebar: View {
+  public let form: SidebarForm
   private let menu = MenuState.shared
   private let prefs = Preferences.shared
   private let session = Session.shared
   private let catalogue = CatalogStore.shared
-  private let sidebar = SidebarState.shared
+  private let selection = SidebarSelection.shared
   private let history = ChatHistoryStore.shared
   private let activity = ChatActivity.shared
   @Environment(\.openURL) private var openURL
-  @Environment(\.safeAreaInsets) private var insets
+  @Environment(\.pathname) private var pathname
 
   /// The pinned gemies' ids: the person's, or the demo's four while the preview has none of its own.
   func pinnedIds() -> [String] {
-    if let own = sidebar.pins { return own }
+    if let own = selection.pins { return own }
     return PreviewState.shared.active ? previewPinned() : []
   }
 
@@ -251,7 +272,7 @@ public struct DrawerPanel: View {
 
   /// A press: opens the row, or while rows are chosen chooses or drops it.
   func press(_ key: String, _ open: () -> Void) {
-    if sidebar.selecting { sidebar.toggle(key) } else { open() }
+    if selection.selecting { selection.toggle(key) } else { open() }
   }
 
   /// The chats the drawer lists for the search typed (the history's order, pins first).
@@ -267,7 +288,7 @@ public struct DrawerPanel: View {
   /// What the chosen rows are called, for the bar.
   func chosenLabels() -> [String] {
     var out: [String] = []
-    for key in sidebar.chosen {
+    for key in selection.chosen {
       if key == "alia" {
         out.append("Alia")
       } else if key == "group" {
@@ -302,7 +323,7 @@ public struct DrawerPanel: View {
   func plan() -> SelectionPlan {
     var ids: [String] = []
     for agent in catalogue.mine { ids.append(agent.id) }
-    return selectionPlan(sidebar.chosen, ids, pinnedIds())
+    return selectionPlan(selection.chosen, ids, pinnedIds())
   }
 
   func go(_ route: Route) {
@@ -338,238 +359,260 @@ public struct DrawerPanel: View {
     Task { await startNewGemie(prefs.locale) }
   }
 
+  /// The destination (`items`: Connectors, which the original lists before its tree) and the secondary rows (`secondaryItems`): without a session the links
+  /// (Get the app on the web, Support, the Privacy Policy, the Terms of Service), with one only Settings, the links being in the account's menu then.
+  func items(_ text: ShellText) -> [SidebarNavItem] {
+    var out: [SidebarNavItem] = [
+      drawerItem("connectors", text.connectors, { go(Route.connectors) }, secondary: false),
+    ]
+    if !session.signedIn {
+      if DRAWER_GET_APP {
+        out
+        .append(
+          drawerItem("getApp", text.getApp, { web("\(GEMIES_WEB)/download") }, secondary: true),
+        )
+      }
+      out.append(drawerItem("support", text.support, { web(SUPPORT_URL) }, secondary: true))
+      out.append(drawerItem("privacy", text.privacy, { web(PRIVACY_URL) }, secondary: true))
+      out.append(drawerItem("terms", text.terms, { web(TERMS_URL) }, secondary: true))
+    }
+    out.append(drawerItem("settings", text.settings, { settings() }, secondary: true))
+    return out
+  }
+
   /// The account menu's own rows (sidebar.tsx's `menuItems`: the links with `inAccountMenu`): Get the app on the web, Support.
   func accountMenuItems(_ text: ShellText) -> [OxyAccountMenuItem] {
     var items: [OxyAccountMenuItem] = []
     if DRAWER_GET_APP {
-      items.append(OxyAccountMenuItem(key: "download", label: text.getApp, icon: .download, onPress: { web("\(GEMIES_WEB)/download") }))
+      items
+      .append(
+        OxyAccountMenuItem(
+          key: "download",
+          label: text.getApp,
+          icon: .download,
+          onPress: { web("\(GEMIES_WEB)/download") },
+        ),
+      )
     }
-    items.append(OxyAccountMenuItem(key: "support", label: text.support, icon: .question, onPress: { web(SUPPORT_URL) }))
+    items
+    .append(
+      OxyAccountMenuItem(
+        key: "support",
+        label: text.support,
+        icon: .question,
+        onPress: { web(SUPPORT_URL) },
+      ),
+    )
     return items
   }
 
-  var body: some View {
-    panelContent(shellText(prefs.locale))
+  public var body: some View {
+    let text = shellText(prefs.locale)
+    Sidebar(
+      state: gemiesSidebarState,
+      items: items(text),
+      selected: pathname == "/connectors" ? "connectors" : none,
+      size: .md,
+      logo: SidebarLogo(
+        icon: {
+          Image("gemies-icon", "").frame(width: DRAWER_MARK, height: DRAWER_MARK).corner(.md)
+        },
+        label: text.goHome,
+        onPress: { goHome() },
+        href: "/",
+        wordmark: text.title,
+      ),
+      footer: { collapsed in
+        // Oxy's own account control (`ProfileButton`): "Sign In" signed out, the person and the shared account menu signed in, whose rows are the
+        // original's `menuItems` (Get the app on the web, Support).
+        ProfileButton(
+          account: session.account,
+          expanded: !collapsed,
+          menuItems: accountMenuItems(text),
+          onBeforeAddAccount: { menu.hide() },
+        )
+      },
+      onClose: { menu.hide() },
+      messages: SidebarMessages(
+        sidebar: text.title,
+        collapse: text.collapseMenu,
+        expand: text.openMenu,
+        close: text.closeMenu,
+      ),
+      contentPadding: DRAWER_PADDING,
+      contextualTopToolbar: selection.selecting ? { selectionBar(text) } : none,
+      toolbar: { collapsed in tools(text, collapsed) },
+      content: { lists(text) },
+      form: form,
+    )
   }
 
-  /// The title and its three buttons: the toolbar over the list, drawn with no capsule (`presentation(.content)`); the rows pass behind it and fade into it.
-  func topBlock(_ text: ShellText) -> some View {
+  /// The bar of the chosen rows (`header` of the original's sidebar): cancel, their name or "N selected", and what can be done with them.
+  func selectionBar(_ text: ShellText) -> some View {
+    DrawerSelectionBar(
+      title: selectionTitle(chosenLabels(), text.selectedCount),
+      text: text,
+      canPin: plan().canPin,
+      pin: plan().pin,
+      count: selection.chosen.count,
+      onCancel: { selection.clear() },
+      onPin: { selection.setPinned(selection.chosen, plan().pin, from: pinnedIds()) },
+    )
+  }
+
+  /// The tools under the header (`ConversationSidebar`'s toolbar): the search field while searching, and the three buttons. The rail has no room for them.
+  func tools(_ text: ShellText, _ collapsed: Bool) -> some View {
     VStack(alignment: .leading, spacing: .md) {
-      if sidebar.selecting {
-        DrawerSelectionBar(
-          title: selectionTitle(chosenLabels(), text.selectedCount),
+      if !collapsed {
+        if menu.searching {
+          Search(
+            Binding(
+              get: menu.query,
+              set: { value in
+                selection.clear()
+                menu.setQuery(value)
+              },
+            ),
+          )
+          .placeholder(text.searchPlaceholder)
+        }
+        DrawerActions(
           text: text,
-          canPin: plan().canPin,
-          pin: plan().pin,
-          count: sidebar.chosen.count,
-          onCancel: { sidebar.clear() },
-          onPin: { sidebar.setPinned(sidebar.chosen, plan().pin, from: pinnedIds()) },
-          onClose: { menu.hide() },
+          onSearch: { menu.toggleSearch() },
+          onCatalogue: { go(Route.agents(id: none)) },
+          onNewChat: { newChat() },
+          onNewGemie: { newGemie() },
+          onWeb: { web(GEMIES_WEB) },
         )
-        .padding(.horizontal, DRAWER_INSET)
-        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
-      } else {
-        DrawerHeader(text: text, onClose: { menu.hide() }, home: Route.alia, onHome: { goHome() })
-        .padding(.horizontal, DRAWER_INSET)
-        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
       }
-      if menu.searching {
-        Search(
-          Binding(
-            get: menu.query,
-            set: { value in
-              sidebar.clear()
-              menu.setQuery(value)
-            },
-          ),
-        )
-        .placeholder(text.searchPlaceholder)
-        .padding(.horizontal, DRAWER_INSET)
-        .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
-      }
-      // The three buttons under the title, as Bloom's `ConversationSidebar` draws them in the React Native app: search, the catalogue and the
-      // lime "+" with its create menu. (`ConversationSidebar` is not a node of the Kotlin backend, so they are composed here:
-      // docs/native-migration.md.)
-      DrawerActions(
-        text: text,
-        onSearch: { menu.toggleSearch() },
-        onCatalogue: { go(Route.agents(id: none)) },
-        onNewChat: { newChat() },
-        onNewGemie: { newGemie() },
-        onWeb: { web(GEMIES_WEB) },
-      )
-      .padding(.horizontal, DRAWER_INSET)
-      .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
     }
-    .padding(.top, DRAWER_PAD)
-    .padding(.bottom, .md)
     .frame(width: .full)
   }
 
-  /// The foot, as the original's sidebar has it (sidebar.tsx): without a session its links as rows (Get the app on the web, Support, the Privacy Policy, the Terms
-  /// of Service) and Settings, with one only Settings; then the account (Oxy's `ProfileButton`: "Sign In", or the person). The rows pass behind it and fade out.
-  func footBlock(_ text: ShellText) -> some View {
-    VStack(alignment: .leading, spacing: .md) {
-      VStack(alignment: .leading, spacing: .xs) {
-        if !session.signedIn {
-          if DRAWER_GET_APP { DrawerRow(kind: "getApp", label: text.getApp, action: { web("\(GEMIES_WEB)/download") }) }
-          DrawerRow(kind: "support", label: text.support, action: { web(SUPPORT_URL) })
-          DrawerRow(kind: "privacy", label: text.privacy, action: { web(PRIVACY_URL) })
-          DrawerRow(kind: "terms", label: text.terms, action: { web(TERMS_URL) })
+  /// The tree (`tree`, after the destination): with a session the pinned gemies, the person's gemies and their chats, the ghost rows while they load, and what a
+  /// search that found nothing says.
+  func lists(_ text: ShellText) -> some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if session.signedIn {
+        // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
+        if !pinnedAgents().isEmpty && !menu.searching {
+          DrawerPinnedGrid(
+            text: text,
+            agents: pinnedAgents(),
+            activeId: menu.gemie,
+            onOpen: { id in go(gemieChatRoute(id)) },
+          )
         }
-        DrawerRow(kind: "settings", label: text.settings, action: { settings() })
-      }
-      // Oxy's own account control (`ProfileButton`, expanded): "Sign In" signed out, the person and the shared account menu signed in, whose rows are the
-      // original's `menuItems` (Get the app on the web, Support).
-      ProfileButton(
-        account: Session.shared.account,
-        menuItems: accountMenuItems(text),
-        onBeforeAddAccount: { menu.hide() },
-      )
-    }
-    .padding(.horizontal, DRAWER_INSET)
-    .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
-    .padding(.bottom, insets.bottom + DRAWER_PAD)
-    .frame(width: .full)
-  }
-
-  func panelContent(_ text: ShellText) -> some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: .none) {
-        VStack(alignment: .leading, spacing: .none) {
-          if session.signedIn {
-            // The pinned gemies in a grid of three (a search leaves them out, as the web's does).
-            if !pinnedAgents().isEmpty && !menu.searching {
-              DrawerPinnedGrid(
+        if gemiesAny() { SidebarSectionTitle(title: text.yourGemies) }
+        if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
+          SidebarRow(
+            title: PREVIEW_GROUP_TITLE,
+            description: previewGroupLast(),
+            time: "",
+            active: false,
+            selecting: selection.selecting,
+            checked: selection.chosen.contains("group"),
+            hasActions: true,
+            activity: "",
+            unread: 0,
+            avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
+            actions: {
+              DrawerRowActions(
                 text: text,
-                agents: pinnedAgents(),
-                activeId: menu.gemie,
-                onOpen: { id in go(gemieChatRoute(id)) },
+                key: "group",
+                canPin: false,
+                pinned: false,
+                pins: pinnedIds(),
               )
-            }
-            if gemiesAny() { SidebarSectionTitle(title: text.yourGemies) }
-            if PreviewState.shared.active && menuMatches(PREVIEW_GROUP_TITLE, menu.query) {
-              SidebarRow(
-                title: PREVIEW_GROUP_TITLE,
-                description: previewGroupLast(),
-                time: "",
-                active: false,
-                selecting: sidebar.selecting,
-                checked: sidebar.chosen.contains("group"),
-                hasActions: true,
-                activity: "",
-                unread: 0,
-                avatar: { DrawerGroupMark(members: previewGroupFirstThree()) },
-                actions: {
-                  DrawerRowActions(
-                    text: text,
-                    key: "group",
-                    canPin: false,
-                    pinned: false,
-                    pins: pinnedIds(),
-                  )
-                },
-                onToggle: { sidebar.toggle("group") },
-                onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
-                onLongPress: { sidebar.choose("group") },
-              )
-            }
-            if menuMatches("Alia", menu.query) {
-              SidebarRow(
-                title: "Alia",
-                description: text.aliaTagline,
-                time: "",
-                active: menu.gemie == "alia",
-                selecting: sidebar.selecting,
-                checked: sidebar.chosen.contains("alia"),
-                hasActions: true,
-                activity: "",
-                unread: 0,
-                avatar: { DrawerAvatar(agent: none, name: "Alia") },
-                actions: {
-                  DrawerRowActions(
-                    text: text,
-                    key: "alia",
-                    canPin: false,
-                    pinned: false,
-                    pins: pinnedIds(),
-                  )
-                },
-                onToggle: { sidebar.toggle("alia") },
-                onPress: { press("alia", { go(Route.alia) }) },
-                onLongPress: { sidebar.choose("alia") },
-              )
-            }
-            for agent in catalogue.mine {
-              if menuMatches(agentName(agent), menu.query) {
-                SidebarRow(
-                  title: agentName(agent),
-                  description: agent.tagline ?? "",
-                  time: "",
-                  active: menu.gemie == agent.id,
-                  selecting: sidebar.selecting,
-                  checked: sidebar.chosen.contains(agent.id),
-                  hasActions: true,
-                  activity: "",
-                  unread: 0,
-                  avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
-                  actions: {
-                    DrawerRowActions(
-                      text: text,
-                      key: agent.id,
-                      canPin: true,
-                      pinned: isPinnedHere(agent.id),
-                      pins: pinnedIds(),
-                    )
-                  },
-                  onToggle: { sidebar.toggle(agent.id) },
-                  onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
-                  onLongPress: { sidebar.choose(agent.id) },
-                )
-              }
-            }
-          }
-          if session.signedIn {
-            let chats = drawerChats()
-            if !chats.isEmpty { SidebarSectionTitle(title: text.chats) }
-            for chat in chats {
-              SidebarChatRow(
-                title: chatTitle(chat, text),
-                time: chat.time,
-                pinned: chat.pinned,
-                selecting: sidebar.selecting,
-                checked: sidebar.chosen.contains("chat:\(chat.id)"),
-                streaming: activity.isStreaming(chat.id),
-                respondingLabel: text.responding,
-                unread: chat.unread,
-                unreadLabel: text.unreadCount.replacingOccurrences(
-                  of: "%{count}",
-                  with: "\(chat.unread)",
-                ),
-                onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
-                onLongPress: { sidebar.choose("chat:\(chat.id)") },
-              )
-            }
-          }
-          if session.signedIn &&
-            ((catalogue.state == .loading && catalogue.mine.isEmpty) || history.state == .loading) {
-            SidebarRowsSkeleton(rows: 4)
-          }
-          if session.signedIn && menu.searching && !menu.query.trimmed().isEmpty && !anyMatch() {
-            Text(text.noResults).font(.body2).foregroundStyle(.muted).padding(.all, .lg)
-          }
-          DrawerRow(kind: "connectors", label: text.connectors, action: { go(Route.connectors) })
-          .padding(.horizontal, DRAWER_INSET)
-          .when(.md) { v in v.padding(.horizontal, DRAWER_INSET_DOCKED) }
+            },
+            onToggle: { selection.toggle("group") },
+            onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
+            onLongPress: { selection.choose("group") },
+          )
         }
-        ZStack {}.frame(width: .full, height: DRAWER_FOOT_ROOM + insets.bottom)
+        if menuMatches("Alia", menu.query) {
+          SidebarRow(
+            title: "Alia",
+            description: text.aliaTagline,
+            time: "",
+            active: menu.gemie == "alia",
+            selecting: selection.selecting,
+            checked: selection.chosen.contains("alia"),
+            hasActions: true,
+            activity: "",
+            unread: 0,
+            avatar: { DrawerAvatar(agent: none, name: "Alia") },
+            actions: {
+              DrawerRowActions(
+                text: text,
+                key: "alia",
+                canPin: false,
+                pinned: false,
+                pins: pinnedIds(),
+              )
+            },
+            onToggle: { selection.toggle("alia") },
+            onPress: { press("alia", { go(Route.alia) }) },
+            onLongPress: { selection.choose("alia") },
+          )
+        }
+        for agent in catalogue.mine {
+          if menuMatches(agentName(agent), menu.query) {
+            SidebarRow(
+              title: agentName(agent),
+              description: agent.tagline ?? "",
+              time: "",
+              active: menu.gemie == agent.id,
+              selecting: selection.selecting,
+              checked: selection.chosen.contains(agent.id),
+              hasActions: true,
+              activity: "",
+              unread: 0,
+              avatar: { DrawerAvatar(agent: agent, name: agentName(agent)) },
+              actions: {
+                DrawerRowActions(
+                  text: text,
+                  key: agent.id,
+                  canPin: true,
+                  pinned: isPinnedHere(agent.id),
+                  pins: pinnedIds(),
+                )
+              },
+              onToggle: { selection.toggle(agent.id) },
+              onPress: { press(agent.id, { go(gemieChatRoute(agent.id)) }) },
+              onLongPress: { selection.choose(agent.id) },
+            )
+          }
+        }
+        let chats = drawerChats()
+        if !chats.isEmpty { SidebarSectionTitle(title: text.chats) }
+        for chat in chats {
+          SidebarChatRow(
+            title: chatTitle(chat, text),
+            time: chat.time,
+            pinned: chat.pinned,
+            selecting: selection.selecting,
+            checked: selection.chosen.contains("chat:\(chat.id)"),
+            streaming: activity.isStreaming(chat.id),
+            respondingLabel: text.responding,
+            unread: chat.unread,
+            unreadLabel: text.unreadCount.replacingOccurrences(
+              of: "%{count}",
+              with: "\(chat.unread)",
+            ),
+            onPress: { press("chat:\(chat.id)", { go(Route.conversation(id: chat.id)) }) },
+            onLongPress: { selection.choose("chat:\(chat.id)") },
+          )
+        }
+        if (catalogue.state == .loading && catalogue.mine.isEmpty) || history.state == .loading {
+          SidebarRowsSkeleton(rows: 4)
+        }
+        if menu.searching && !menu.query.trimmed().isEmpty && !anyMatch() {
+          Text(text.noResults).font(.body2).foregroundStyle(.muted).padding(.all, .lg)
+        }
       }
     }
-    // The header and the foot are the screen's own bars, the list scrolls behind both and fades into them (56 dp over the bar's edge).
-    .topToolbar(TopToolbar(topBlock(text)).presentation(.content))
-    .scrollEdge(.softToolbar)
-    .bottomToolbar(footBlock(text), { placement: "overlay", scrollEdge: "softToolbar" })
-    .frame(width: .full, height: .full)
+    .frame(width: .full)
   }
 }
 
