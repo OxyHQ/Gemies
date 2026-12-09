@@ -221,12 +221,13 @@ public struct SubscribePlans: View {
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .lg) {
-          HStack(spacing: .sm) {
-            Chip(text.monthly)
-            .toggle(Binding(get: !store.annual, set: { _ in store.setAnnual(false) }))
-            Chip(text.annual)
-            .toggle(Binding(get: store.annual, set: { _ in store.setAnnual(true) }))
-          }
+          // The billing period (`subscribe-shared.tsx`'s `SegmentedControl type="radio"`), sized to its segments.
+          Segmented(
+            Binding(get: store.annual, set: { annual in store.setAnnual(annual) }),
+            Option(false, text.monthly),
+            Option(true, text.annual),
+          )
+          .label(text.period)
           if store.state == .loading {
             BillingSkeleton()
           } else if store.state == .failed {

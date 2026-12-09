@@ -490,6 +490,7 @@
   },
   "billing": {
     "title": "Choose your plan",
+    "period": "Billing period",
     "monthly": "Monthly",
     "annual": "Annual · Save 20%",
     "perMonth": "/mo",

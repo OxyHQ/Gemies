@@ -2,6 +2,8 @@ import BillingKit
 
 struct BillingText {
   let title: String
+  /// The billing period's name for assistive technology (`subscribe.billingPeriod`).
+  let period: String
   let monthly: String
   let annual: String
   let perMonth: String
@@ -57,6 +59,7 @@ struct BillingText {
 func billingText(_ locale: String) -> BillingText {
   BillingText(
     title: String(localized: "billing.title", locale: locale),
+    period: String(localized: "billing.period", locale: locale),
     monthly: String(localized: "billing.monthly", locale: locale),
     annual: String(localized: "billing.annual", locale: locale),
     perMonth: String(localized: "billing.perMonth", locale: locale),

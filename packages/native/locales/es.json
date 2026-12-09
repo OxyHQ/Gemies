@@ -490,6 +490,7 @@
   },
   "billing": {
     "title": "Elige tu plan",
+    "period": "Periodo de facturación",
     "monthly": "Mensual",
     "annual": "Anual · Ahorra 20%",
     "perMonth": "/mes",
