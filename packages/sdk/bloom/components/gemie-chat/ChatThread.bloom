@@ -12,6 +12,8 @@ import GemieThread
 import MessageBubbleGroup
 
 let CHAT_COLUMN = 640.0
+/// A line of the thread at most the column and its 12 a side, centred (the list's reading column, `.contentMaxWidth`).
+let CHAT_LINE_WIDTH = CHAT_COLUMN + 24.0
 let CHAT_MARK = 20.0
 let CHAT_LINK_MARK = 24.0
 let CHAT_MAP_HEIGHT = 130.0
@@ -647,6 +649,7 @@ struct ChatLines: View {
       },
     )
     .headerContent(ChatHeaderSpace(members: members))
+    .contentMaxWidth(CHAT_LINE_WIDTH)
     .scrollPosition(id: $current)
     .topToolbarPlacement(.overlay)
     .scrollEdge(.soft)

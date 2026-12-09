@@ -78,6 +78,8 @@ public struct GemieExchangeScreen: View {
       )
     })
     .headerContent(Text(labels.notice).font(.caption1).foreground(.muted).padding(.all, .md))
+    // The conversation's reading column: each line at most 664, centred, as the chat's.
+    .contentMaxWidth(664)
     .emptyState(Text(labels.empty).font(.body).foreground(.muted).padding(.all, .lg))
     .scrollPosition(id: $position)
     .topToolbar(
