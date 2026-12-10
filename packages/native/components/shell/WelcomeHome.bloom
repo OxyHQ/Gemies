@@ -160,11 +160,11 @@ public struct WelcomeHome: View {
           // The headline as far as it is typed, its caret after it; read whole by a screen reader.
           WelcomeFalling(fall: FALL_HEADLINE, leaving: leaving) {
             HStack(alignment: .center, spacing: "1") {
-              // The display face a title this size takes (the SDK's GemieWelcomeMessage), 36 on 40.
+              // The page's heading, 36 on 40: Bloom sets a heading in its display face (welcome-intro.tsx's `fontFamilyStyle('display')`).
               Text(String(headline.prefix(typed)))
               .font("36")
-              .font(.display)
               .leading("40px")
+              .headingLevel(1)
               .weight(.light)
               .textAlign(.center)
               .when(.md) { v in v.font("48").leading("48px") }
