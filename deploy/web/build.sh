@@ -17,7 +17,8 @@ dist="$root/packages/native/.bloom/dist/web"
 for file in index.html entry.js bloom.css; do
   [ -f "$dist/$file" ] || { echo "build.sh: $dist/$file was not written" >&2; exit 1; }
 done
-grep -a -q 'https://api.gemies.ai' "$dist/entry.js" || { echo "build.sh: the page does not read https://api.gemies.ai" >&2; exit 1; }
+# The API's address is in whichever of the build's scripts holds the module that names it (the entry, or a chunk of it).
+grep -a -q 'https://api.gemies.ai' "$dist"/*.js || { echo "build.sh: the page does not read https://api.gemies.ai" >&2; exit 1; }
 # No React in a page that claims to have none.
 if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' "$dist"/*.js; then
   echo "build.sh: the bundle names React" >&2
