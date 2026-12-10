@@ -52,7 +52,7 @@ public struct WelcomeDetail: View {
       .frame(width: .full)
       Text(bodyText).font("18").leading(.normal)
       Button(actionLabel)
-        .style(.outline).tint(.neutral).shape(.pill).size(.large).frame(width: .full)
+        .style(.outline).tint(.neutral).shape(.pill).size(.large).fullWidth()
         .label(actionLabel)
         .onPress { onSelect() }
     }

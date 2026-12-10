@@ -207,15 +207,17 @@ struct ThreadQuote: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "1") {
-      Text(sender).font(.body2).weight(.medium).lines(1).foreground(mine ? "onPrimary" : "primary")
-      Text(preview).font(.body2).lines(1).foreground(mine ? "onPrimary" : "foreground")
-    }
-    .padding(.horizontal, THREAD_QUOTE_PAD)
-    .padding(.vertical, THREAD_QUOTE_PAD)
-    .background(.black.opacity(0.1))
-    .corner(.md)
-    .role(.button)
+    Button(
+      VStack(alignment: .leading, spacing: "1") {
+        Text(sender).font(.body2).weight(.medium).lines(1).foreground(mine ? "onPrimary" : "primary")
+        Text(preview).font(.body2).lines(1).foreground(mine ? "onPrimary" : "foreground")
+      }
+      .padding(.horizontal, THREAD_QUOTE_PAD)
+      .padding(.vertical, THREAD_QUOTE_PAD)
+      .background(.wash)
+      .corner(.md)
+    )
+    .style(.plain)
     .label(sender)
     .onPress { onPress() }
   }
@@ -265,7 +267,7 @@ public struct ThreadReplyIdentity: View {
     }
     .padding(.vertical, .xs)
     if let open = onPress {
-      row.role(.button).label(name).onPress { open() }
+      Button(row).style(.plain).fullWidth().label(name).onPress { open() }
     } else {
       row
     }

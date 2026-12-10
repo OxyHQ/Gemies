@@ -30,12 +30,14 @@ private struct ExchangeSelectionControl: View {
   let label: String
   let onToggle: () -> Void
   var body: some View {
-    ZStack {
-      if selected { Icon(.check).size(.sm).foreground(.onPrimary) }
-    }
-    .frame(width: .xl, height: .xl)
-    .background(selected ? "primary" : "transparent").corner(.full).border(.border, .thin)
-    .padding(.all, "10").label(label).role(.button).onPress { onToggle() }
+    Button(Icon(.check))
+    .iconOnly()
+    .shape(.circle)
+    .size(.compact)
+    .style(selected ? .solid : .outline)
+    .selected(selected)
+    .label(label)
+    .onPress { onToggle() }
   }
 }
 

@@ -56,7 +56,7 @@ public struct ExchangeBubble: View {
         }
         .padding(.vertical, .xs)
         if authorEnabled {
-          identity.role(.button).onPress { onAuthor() }
+          Button(identity).style(.plain).onPress { onAuthor() }
         } else {
           identity
         }
@@ -70,7 +70,7 @@ public struct ExchangeBubble: View {
           VStack(alignment: .leading, spacing: .xs) {
             if !row.quoteId.isEmpty {
               let preview = Text(row.quote).font(.body2).lines(2)
-              if selecting { preview } else { preview.role(.button).onPress { onQuote() } }
+              if selecting { preview } else { Button(preview).style(.plain).fullWidth().onPress { onQuote() } }
             }
             fittedText()
           }

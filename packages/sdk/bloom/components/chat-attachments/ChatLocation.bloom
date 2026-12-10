@@ -13,12 +13,14 @@ public struct ChatLocation: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      ZStack {
-        map()
-        Icon(.mapPin2Fill).size(.xl).foreground(markerColor).testID("gemie-location-pin")
-      }
-      .frame(width: .full, height: mapHeight).corner(.lg)
-      .role(.button).label(accessibilityLabel).testID("gemie-location-map").onPress { onOpen() }.onLongPress(onHold)
+      Button(
+        ZStack {
+          map()
+          Icon(.mapPin2Fill).size(.xl).foreground(markerColor).testID("gemie-location-pin")
+        }
+        .frame(width: .full, height: mapHeight).corner(.lg)
+      )
+      .style(.plain).fullWidth().label(accessibilityLabel).testID("gemie-location-map").onPress { onOpen() }.onLongPress(onHold)
       if !title.isEmpty || !address.isEmpty {
         VStack(alignment: .leading, spacing: "2xs") {
           if !title.isEmpty {

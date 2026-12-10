@@ -159,10 +159,8 @@ struct ChatContactButton: View {
   let onPress: () -> Void
 
   var body: some View {
-    ChatContactAction(label: label, color: mine ? .onPrimary : .primary)
-    .background(.black.opacity(0.05))
-    .corner(.full)
-    .role(.button)
+    Button(ChatContactAction(label: label, color: mine ? .onPrimary : .primary).background(.wash).corner(.full))
+    .style(.plain)
     .label(label)
     .onPress { onPress() }
   }
@@ -171,7 +169,7 @@ struct ChatContactButton: View {
 /// The decorative ground of a place's map.
 struct ChatMapSurface: View {
   var body: some View {
-    ZStack {}.frame(width: .full, height: CHAT_MAP_HEIGHT).background(.black.opacity(0.05))
+    ZStack {}.frame(width: .full, height: CHAT_MAP_HEIGHT).background(.wash)
   }
 }
 

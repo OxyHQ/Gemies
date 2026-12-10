@@ -14,17 +14,21 @@ public struct ComposerSuggestions: View {
     VStack(alignment: .leading, spacing: .none) {
       for row in rows {
         VStack(alignment: .leading, spacing: .none) {
-          HStack(alignment: .center, spacing: .none) {
-            Text(row.before, Text(row.match).foreground(.primary).weight(.medium), row.after)
-            .font(.sm)
-            .lines(1)
-          }
-          .padding(.horizontal, "6")
-          .padding(.vertical, .xs)
-          .frame(width: .full, minHeight: "30")
-          .background(row.selected ? "accent" : "transparent")
-          .corner("3xl")
-          .role(.button)
+          Button(
+            HStack(alignment: .center, spacing: .none) {
+              Text(row.before, Text(row.match).foreground(.primary).weight(.medium), row.after)
+              .font(.sm)
+              .lines(1)
+            }
+            .padding(.horizontal, "6")
+            .padding(.vertical, .xs)
+            .frame(width: .full, minHeight: "30")
+            .background(row.selected ? "accent" : "transparent")
+            .corner("3xl")
+          )
+          .style(.plain)
+          .fullWidth()
+          .selected(row.selected)
           .onPress { onPick(row.id) }
         }
         .frame(width: .full)

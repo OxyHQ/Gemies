@@ -70,18 +70,22 @@ public struct SidebarPinnedTile: View {
 
   var body: some View {
     let lit = selecting ? checked : active
-    VStack(alignment: .center, spacing: .xs) {
-      if checked {
-        AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: true)
-      } else {
-        ZStack { avatar() }.frame(width: SIDEBAR_PINNED_AVATAR, height: SIDEBAR_PINNED_AVATAR)
+    Button(
+      VStack(alignment: .center, spacing: .xs) {
+        if checked {
+          AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: true)
+        } else {
+          ZStack { avatar() }.frame(width: SIDEBAR_PINNED_AVATAR, height: SIDEBAR_PINNED_AVATAR)
+        }
+        Text(name).font(.caption1).weight(.medium).foreground(lit ? .primaryText : .foreground).lines(1)
       }
-      Text(name).font(.caption1).weight(.medium).foreground(lit ? .primaryText : .foreground).lines(1)
-    }
-    .frame(width: .full, height: SIDEBAR_PINNED_TILE)
-    .background(lit ? .primary.opacity(0.1) : .clear)
-    .corner(.lg)
-    .role(.button)
+      .frame(width: .full, height: SIDEBAR_PINNED_TILE)
+      .background(lit ? .primary.opacity(0.1) : .clear)
+      .corner(.lg)
+    )
+    .style(.plain)
+    .fullWidth()
+    .selected(lit)
     .label(name)
     .onPress { onPress() }
     .onLongPress { onLongPress() }

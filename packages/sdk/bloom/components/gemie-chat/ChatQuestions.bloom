@@ -32,20 +32,24 @@ struct QuestionOptionRow: View {
   let onPress: () -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      Icon(picked ? .checkboxCircleFill : .checkboxBlankCircle)
-      .foreground(picked ? .primary : .muted)
-      VStack(alignment: .leading, spacing: .none) {
-        Text(option.label).weight(.medium)
-        if !option.detail.isEmpty { Text(option.detail).font(.sm).foregroundStyle(.muted) }
+    Button(
+      HStack(alignment: .center, spacing: .md) {
+        Icon(picked ? .checkboxCircleFill : .checkboxBlankCircle)
+        .foreground(picked ? .primary : .muted)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(option.label).weight(.medium)
+          if !option.detail.isEmpty { Text(option.detail).font(.sm).foregroundStyle(.muted) }
+        }
+        .grow()
       }
-      .grow()
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .border(picked ? .primary : .border, .thin)
-    .corner(.md)
-    .role(.button)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .border(picked ? .primary : .border, .thin)
+      .corner(.md)
+    )
+    .style(.plain)
+    .fullWidth()
+    .selected(picked)
     .label(option.label)
     .onPress { onPress() }
   }

@@ -47,7 +47,7 @@ public struct TurnStatusLine: View {
   var body: some View {
     let line = Text(label).font(.body).foreground(.muted).padding(.vertical, .xs)
     if let open = onPress {
-      line.role(.button).hint(hint).onPress { open() }
+      Button(line).style(.plain).hint(hint).onPress { open() }
     } else {
       line
     }
