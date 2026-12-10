@@ -19,11 +19,8 @@ public struct ExchangeActionsButton: View {
   let onOpen: () -> Void
 
   var body: some View {
-    ZStack {
-      Icon(.more).size("18").foreground(.muted)
-    }
-    .frame(width: "44", height: "44")
-    .label(label).role(.button).onPress { onOpen() }
+    Button(Icon(.more)).iconOnly().style(.plain).shape(.circle).size(.compact)
+    .label(label).onPress { onOpen() }
   }
 }
 

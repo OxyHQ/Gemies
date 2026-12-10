@@ -81,7 +81,7 @@ struct CatalogueBlock: View {
           Button(text.viewAll)
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .onPress { onViewAll(category) }
         }
       }
@@ -215,7 +215,7 @@ public struct CatalogueScreen: View {
           // "Create", as on Skills: the page says what is created; the label for a screen reader still does.
           Button(Icon(.add), Text(text.createShort))
             .tint(.action)
-            .size(.md)
+            .size(.regular)
             .label(text.createGemie)
             .onPress { onCreate() },
         ),

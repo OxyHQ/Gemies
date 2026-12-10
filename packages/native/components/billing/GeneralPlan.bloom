@@ -95,7 +95,7 @@ public struct GeneralPlanSection: View {
             Button(text.manageLimits)
               .style(.outline)
               .tint(.neutral)
-              .size(.sm)
+              .size(.compact)
               .onPress { onManage() },
           )
         }

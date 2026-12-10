@@ -65,24 +65,15 @@ struct SkillRow: View {
   let onOpen: (String) -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      SkillMark(skill: skill, size: SKILL_ICON)
+    ListItem(skillName(skill))
+    .prefix(SkillMark(skill: skill, size: SKILL_ICON))
+    .content(
       VStack(alignment: .leading, spacing: .xs) {
         Text(skillName(skill)).font(.md).weight(.bold).lineLimit(1)
         Text(skill.description ?? "").font(.sm).foregroundStyle(.muted).lineLimit(2)
-      }
-      .grow()
-      if installed {
-        Icon(.check).foregroundStyle(.primaryText)
-      } else {
-        Icon(.arrowRightS).foregroundStyle(.muted)
-      }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .frame(width: .full)
-    .border(.border, .thin, .bottom)
-    .role(.button)
+      },
+    )
+    .trailing(installed ? Icon(.check).foregroundStyle(.primaryText) : Icon(.arrowRightS).foregroundStyle(.muted))
     .onPress { onOpen(skill._id) }
   }
 }

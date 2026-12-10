@@ -714,10 +714,10 @@ struct ChatTailView: View {
           }
           HStack(spacing: .sm) {
             if !tail.retryLabel.isEmpty {
-              Button(tail.retryLabel).size(.sm).onPress { tail.onRetry() }
+              Button(tail.retryLabel).size(.compact).onPress { tail.onRetry() }
             }
             Button(tail.dismissLabel)
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .onPress { tail.onDismiss() }
@@ -877,11 +877,14 @@ struct ChatEarlier: View {
     if history.loading {
       ChatSkeleton()
     } else {
-      Button(history.label)
-      .style(.subtle)
-      .tint(.neutral)
-      .size(.sm)
-      .onPress { history.onLoad() }
+      VStack(alignment: .center, spacing: .none) {
+        Button(history.label)
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.compact)
+        .frame(width: .full)
+        .onPress { history.onLoad() }
+      }
       .frame(width: .full)
       .padding(.vertical, .md)
     }

@@ -115,13 +115,13 @@ public struct GemieComposer: View {
           Text(said).font(.sm).foregroundStyle(.muted)
           if dictation.blocked {
             Button(voiceWords(prefs.locale).openSettings)
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .onPress { Task { await Permissions.openSettings() } }
           } else if dictation.kept != none && dictation.phase == "idle" {
             Button(voiceWords(prefs.locale).retry)
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .onPress { retry() }

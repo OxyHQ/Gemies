@@ -32,7 +32,7 @@ struct ThreadIconButton: View {
       .iconOnly()
       .style(.plain)
       .shape(.circle)
-      .size(.xs)
+      .size(.compact)
       .label(label)
       .onPress { onPress() }
   }

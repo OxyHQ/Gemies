@@ -15,7 +15,7 @@ struct DrawerCreateMenu: View {
         .style(.solid)
         .tint(.vivid)
         .shape(.pill)
-        .size(.lg)
+        .size(.large)
         .label(text.createLabel)
         .frame(width: .full),
     ) {

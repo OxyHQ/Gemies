@@ -56,7 +56,7 @@ struct DrawerSelectionBar: View {
       .shape(.circle)
       .style(.subtle)
       .tint(.neutral)
-      .size(.sm)
+      .size(.compact)
       .label(text.cancelSelection)
       .onPress { onCancel() }
       Text(title).font(.headline).weight(.semibold).lines(1).grow()
@@ -65,7 +65,7 @@ struct DrawerSelectionBar: View {
           .shape(.circle)
           .style(.subtle)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(text.selectionOptions),
       ) {
         if canPin {
@@ -93,7 +93,7 @@ struct DrawerRowActions: View {
         .shape(.circle)
         .style(.subtle)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .label(text.rowOptions),
     ) {
       if canPin {
@@ -573,7 +573,7 @@ struct DrawerActions: View {
       .style(.glass)
       .tint(.neutral)
       .shape(.pill)
-      .size(.lg)
+      .size(.large)
       .label(text.search)
       .grow()
       .onPress { onSearch() }
@@ -581,7 +581,7 @@ struct DrawerActions: View {
       .style(.glass)
       .tint(.neutral)
       .shape(.pill)
-      .size(.lg)
+      .size(.large)
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }

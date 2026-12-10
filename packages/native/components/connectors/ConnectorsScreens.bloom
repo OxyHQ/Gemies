@@ -118,7 +118,7 @@ struct ConnectorRow: View {
       }
       .grow()
       Button(connected > 0 ? text.connectAnother : text.connect)
-      .size(.sm)
+      .size(.compact)
       .style(.outline)
       .tint(.neutral)
       .onPress { onConnect() }
@@ -279,7 +279,7 @@ struct ConnectionRow: View {
         Text(why).font(.sm).foregroundStyle(.muted)
       }
       Button(text.disconnect)
-      .size(.sm)
+      .size(.compact)
       .style(.outline)
       .tint(.danger)
       .disabled(busy)

@@ -178,7 +178,7 @@ struct UsagePlanCard: View {
         Text(title).font(.title2).weight(.bold)
         if !description.isEmpty { Text(description).font(.sm).foregroundStyle(.muted) }
         if let label = action {
-          Button(label).style(.outline).tint(.neutral).size(.sm).onPress { onAction() }
+          Button(label).style(.outline).tint(.neutral).size(.compact).onPress { onAction() }
         }
       }
       .padding(.lg)
@@ -240,7 +240,7 @@ public struct UsagePage: View {
           Button(text.manage)
             .style(.outline)
             .tint(.neutral)
-            .size(.sm)
+            .size(.compact)
             .onPress { web(OXY_PAYMENTS_URL) },
         )
       }
@@ -260,7 +260,7 @@ public struct UsagePage: View {
           Button(store.cancelling ? text.canceling : text.cancelSubscription)
             .style(.outline)
             .tint(.neutral)
-            .size(.sm)
+            .size(.compact)
             .loading(store.cancelling)
             .disabled(store.cancelling)
             .onPress { cancel(text) },

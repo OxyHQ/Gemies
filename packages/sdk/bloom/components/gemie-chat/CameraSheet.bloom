@@ -72,7 +72,7 @@ public struct CameraPanel: View {
           .shape(.circle)
           .onPress { onClose() }
           ZStack {}.grow()
-          Button(Icon(.camera)).label(words.shutter).size(.lg).shape(.circle).onPress { shoot() }
+          Button(Icon(.camera)).label(words.shutter).size(.large).shape(.circle).onPress { shoot() }
           ZStack {}.grow()
           Menu(Button(Icon(.more)).label(words.more).style(.glass).shape(.circle)) {
             Item(words.flip).icon(.cameraSwitch).onPress { camera.flip() }

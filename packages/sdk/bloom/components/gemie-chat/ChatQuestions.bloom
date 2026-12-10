@@ -110,7 +110,7 @@ struct ChatQuestionCard: View {
           Button(Icon(.close).size(.sm))
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(words.dismiss)
           .onPress { onDismiss() }
         }
@@ -131,10 +131,10 @@ struct ChatQuestionCard: View {
         HStack(alignment: .center, spacing: .sm) {
           Spacer()
           if at > 0 {
-            Button(words.previous).style(.subtle).tint(.neutral).size(.sm).onPress { step = at - 1 }
+            Button(words.previous).style(.subtle).tint(.neutral).size(.compact).onPress { step = at - 1 }
           }
           Button(at + 1 < questions.count ? words.next : words.done)
-          .size(.sm)
+          .size(.compact)
           .disabled(!ready)
           .onPress { advance() }
         }

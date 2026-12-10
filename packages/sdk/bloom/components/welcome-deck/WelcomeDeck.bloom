@@ -52,8 +52,8 @@ public struct WelcomeDetail: View {
       .frame(width: .full)
       Text(bodyText).font("18").leading(.normal)
       Button(actionLabel)
-        .style(.outline).tint(.neutral).corner(.full).size(.lg)
-        .frame(width: .full, minHeight: "48").label(actionLabel)
+        .style(.outline).tint(.neutral).shape(.pill).size(.large).frame(width: .full)
+        .label(actionLabel)
         .onPress { onSelect() }
     }
     .frame(width: .full)

@@ -19,7 +19,7 @@ public struct MemorySettings: View {
           .wrapControl()
           .trailing(
             Button(Text(openLabel))
-              .size(.sm)
+              .size(.compact)
               .style(.outline)
               .tint(.neutral)
               .onPress { onOpen() }

@@ -205,7 +205,7 @@ public struct NotificationItemRow: View, Equatable {
           .padding(.leading, .sm)
       }
       Button(Icon(.close).size(.sm).label(row.dismissLabel)).label(row.dismissLabel)
-        .style(.plain).tint(.neutral).size(.sm)
+        .style(.plain).tint(.neutral).size(.compact)
         .onPress { onDismiss(row.id) }
     }.align(.top).spacing(.none)
     .padding(.horizontal, .md)

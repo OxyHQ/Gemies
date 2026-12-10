@@ -107,7 +107,7 @@ public struct GeneralSettingsSections: View {
         GroupedSectionItem(text.languageTitle)
         .description(text.languageDescription)
         .wrapControl()
-        .trailing(Button(languages).size(.sm).style(.outline).tint(.neutral).onPress { onLanguage() })
+        .trailing(Button(languages).size(.compact).style(.outline).tint(.neutral).onPress { onLanguage() })
         preference(
           text.appearanceTitle,
           prefs.appearance,
