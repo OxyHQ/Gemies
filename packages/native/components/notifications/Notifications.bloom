@@ -184,6 +184,19 @@ public struct NotificationItemRow: View, Equatable {
   let onDismiss: (String) -> Void
 
   var body: some View {
+    // A row that opens or marks read is Bloom's plain Card holding the row as it draws (ADR 0015 of Bloom): never a pressed stack.
+    if row.openable || row.unread {
+      Card { face() }
+        .style(.plain)
+        .frame(width: .full)
+        .label("\(row.title). \(row.body)")
+        .onPress { onOpen(row.id) }
+    } else {
+      face().label("\(row.title). \(row.body)")
+    }
+  }
+
+  func face() -> View {
     HStack {
       ZStack {
         Avatar("", { name: row.title }).frame(width: "4xl", height: "4xl").corner(.full)
@@ -213,9 +226,6 @@ public struct NotificationItemRow: View, Equatable {
     .frame(width: .full)
     .background(row.unread ? .primary.opacity(0.05) : .surfaceFill)
     .border(.border, .thin, .bottom)
-    .label("\(row.title). \(row.body)")
-    .role(row.openable || row.unread ? .button : .none)
-    .onPress { if row.openable || row.unread { onOpen(row.id) } }
   }
 
   static func == (a: Self, b: Self) -> Bool { a.row == b.row }
