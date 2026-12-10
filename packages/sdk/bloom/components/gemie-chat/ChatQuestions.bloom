@@ -32,7 +32,7 @@ struct QuestionOptionRow: View {
   let onPress: () -> Void
 
   var body: some View {
-    Button(
+    Card {
       HStack(alignment: .center, spacing: .md) {
         Icon(picked ? .checkboxCircleFill : .checkboxBlankCircle)
         .foreground(picked ? .primary : .muted)
@@ -46,10 +46,9 @@ struct QuestionOptionRow: View {
       .padding(.vertical, .sm)
       .border(picked ? .primary : .border, .thin)
       .corner(.md)
-    )
+    }
     .style(.plain)
-    .fullWidth()
-    .selected(picked)
+    .frame(width: .full)
     .label(option.label)
     .onPress { onPress() }
   }

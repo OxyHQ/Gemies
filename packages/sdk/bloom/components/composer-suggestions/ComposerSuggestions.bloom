@@ -14,7 +14,7 @@ public struct ComposerSuggestions: View {
     VStack(alignment: .leading, spacing: .none) {
       for row in rows {
         VStack(alignment: .leading, spacing: .none) {
-          Button(
+          Card {
             HStack(alignment: .center, spacing: .none) {
               Text(row.before, Text(row.match).foreground(.primary).weight(.medium), row.after)
               .font(.sm)
@@ -25,10 +25,9 @@ public struct ComposerSuggestions: View {
             .frame(width: .full, minHeight: "30")
             .background(row.selected ? "accent" : "transparent")
             .corner("3xl")
-          )
+          }
           .style(.plain)
-          .fullWidth()
-          .selected(row.selected)
+          .frame(width: .full)
           .onPress { onPick(row.id) }
         }
         .frame(width: .full)

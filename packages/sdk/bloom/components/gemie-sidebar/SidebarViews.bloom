@@ -70,7 +70,7 @@ public struct SidebarPinnedTile: View {
 
   var body: some View {
     let lit = selecting ? checked : active
-    Button(
+    Card {
       VStack(alignment: .center, spacing: .xs) {
         if checked {
           AvatarSelectionMark(size: SIDEBAR_PINNED_AVATAR, checked: true)
@@ -82,10 +82,9 @@ public struct SidebarPinnedTile: View {
       .frame(width: .full, height: SIDEBAR_PINNED_TILE)
       .background(lit ? .primary.opacity(0.1) : .clear)
       .corner(.lg)
-    )
+    }
     .style(.plain)
-    .fullWidth()
-    .selected(lit)
+    .frame(width: .full)
     .label(name)
     .onPress { onPress() }
     .onLongPress { onLongPress() }

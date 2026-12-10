@@ -159,7 +159,7 @@ struct ChatContactButton: View {
   let onPress: () -> Void
 
   var body: some View {
-    Button(ChatContactAction(label: label, color: mine ? .onPrimary : .primary).background(.wash).corner(.full))
+    Card { ChatContactAction(label: label, color: mine ? .onPrimary : .primary).background(.wash).corner(.full) }
     .style(.plain)
     .label(label)
     .onPress { onPress() }
