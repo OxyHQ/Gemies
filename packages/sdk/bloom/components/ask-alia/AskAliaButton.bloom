@@ -11,6 +11,9 @@ import lazy { AskAliaScreen } from "./AskAliaScreen"
 let LAUNCHER_READING = 240.0
 /// How long the title rests between two suggestions (`useAliaSuggestions`' `LABEL_REST_MS`).
 let LABEL_REST_MS = 5500.0
+/// How many suggestions it reads once awake (it came into view, the pointer came over it, its sheet closed) before its face
+/// rests on the title: one round of the two. A still screen draws no frame, as Alia's light rests (`wakeOnInteraction`).
+let SUGGESTIONS_AWAKE = 2
 
 /// "Ask Alia". Pressed, it presents the app's one sheet on its one conversation (`AskAlia.shared`); signed out, the app's
 /// sign-in instead. `label` is what it says and is named ("Ask Alia" in the reader's language by default); `prompt` is
@@ -26,6 +29,8 @@ public struct AskAliaButton: View {
   @State private var showing: Bool = false
   /// The suggestion read next, in turn (`index` of `showNext`).
   @State private var index: Int = 0
+  /// The suggestions it still reads before it rests on its title ([SUGGESTIONS_AWAKE] each time it wakes).
+  @State private var awake: Int = SUGGESTIONS_AWAKE
   /// The width the phrase it reads asks of it (`target`), none while it rests on its title.
   @State private var width: Double? = none
   /// This launcher's sheet is open: it unfolds from the launcher's glass (`glassID`) and folds back into it.
@@ -44,6 +49,12 @@ public struct AskAliaButton: View {
   func done(_ words: AskAliaWords) {
     showing = false
     index = (index + 1) % max(1, words.suggestions.count)
+    awake = max(0, awake - 1)
+  }
+
+  /// The person came to it (the pointer over it, its sheet closed): it reads another round, then rests again.
+  func wake() {
+    awake = SUGGESTIONS_AWAKE
   }
 
   /// How the line reads: Alia's words as they arrive (her title until the first one), a suggestion, or the title.
@@ -118,9 +129,11 @@ public struct AskAliaButton: View {
         .onPress { press(words) }
       }
     }
+    .onHover({ wake() }, none)
     // `rest(LABEL_REST_MS)`: the title rests 5.5 s, then the next suggestion is read; reading it through rests the title again.
-    .task(id: "\(showing):\(index)") {
-      if !showing && suggests && !compact {
+    // Once a round is read it rests on the title until it wakes.
+    .task(id: "\(showing):\(index):\(awake)") {
+      if !showing && suggests && !compact && awake > 0 {
         try? await sleep(for: .milliseconds(LABEL_REST_MS))
         showing = true
       }
@@ -136,7 +149,12 @@ public struct AskAliaButton: View {
         .glassTransition(.matchedGeometry)
         .label("Alia")
       },
-      { onDismiss: { open = false } },
+      {
+        onDismiss: {
+          open = false
+          wake()
+        },
+      },
     )
   }
 }
