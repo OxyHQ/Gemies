@@ -5,6 +5,7 @@
 // `AskAlia.shared.ask()`, as the original's `useAskGemie().ask()`.
 
 import ChatKit
+import lazy { AskAliaScreen } from "./AskAliaScreen"
 
 /// The widest a phrase grows the launcher, in points (`maxVoiceCaptionWidth`, the SDK's 240).
 let LAUNCHER_READING = 240.0
@@ -128,7 +129,7 @@ public struct AskAliaButton: View {
     .sheet(
       open,
       {
-        BottomSheet(AskAliaScreen())
+        BottomSheet(Deferred { AskAliaScreen() })
         .sizing(.fill)
         .detached(viewport.regular)
         .glassID("ask-alia", scope)

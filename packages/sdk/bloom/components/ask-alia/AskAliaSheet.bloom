@@ -6,10 +6,10 @@
 // It holds Alia's conversation screen itself (`AliaChat`), the one the Gemies app's first tab draws: the same toolbar ("Alia", her
 // recent conversations, a new one), the same thread or welcome deck and the same composer. The sheet is only its host: its body is
 // what scrolls the screen, and it ends the screen's toolbar with its close (Bloom's `BottomSheet`, `sheetDismiss`). It fills its
-// room (`sizing="fill"`) and floats from tablet width up (`detached` from `md`).
+// room (`sizing="fill"`) and floats from tablet width up (`detached` from `md`). The screen is a chunk of its own (`AskAliaScreen.bloom`,
+// `import lazy`): the chat is not on an app's first screen, and loads once the page is idle or the sheet first opens.
 
-import ChatKit
-import GemieChat
+import lazy { AskAliaScreen } from "./AskAliaScreen"
 
 /// The sheet the app mounts once (`GemieAskSheet`).
 public struct AskAliaSheet: View {
@@ -18,19 +18,9 @@ public struct AskAliaSheet: View {
   public init() {}
 
   public var body: some View {
-    BottomSheet(AskAliaScreen())
+    BottomSheet(Deferred { AskAliaScreen() })
     .sizing(.fill)
     .detached(viewport.regular)
     .label("Alia")
-  }
-}
-
-/// What the sheet holds: Alia's conversation screen, with the composer's draft a launcher fills.
-struct AskAliaScreen: View {
-  private let ask = AskAlia.shared
-
-  var body: some View {
-    AliaChat(draft: Binding(get: ask.draft, set: { text in ask.draft = text }))
-    .task(id: ask.owner ?? "") { await ask.loadCurrent() }
   }
 }
