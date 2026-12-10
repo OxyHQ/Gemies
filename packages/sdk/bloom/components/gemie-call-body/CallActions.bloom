@@ -1,3 +1,7 @@
+/// The side of a call's control, a size Bloom's Button scale does not hold yet (its largest is 56): until it does, the one frame left on
+/// these Buttons. Their paint is the Button's own (solid or subtle, neutral; the end call solid danger).
+let CALL_ACTION: Double = 76.0
+
 /// Each control has its own accessible name and toggled state, separate from its short caption.
 struct CallActions: View {
   let answered: Bool
@@ -17,29 +21,24 @@ struct CallActions: View {
     HStack(alignment: .top, spacing: .lg) {
       VStack(alignment: .center, spacing: "6") {
         Button(Icon(.volumeUp).size("31"))
-          .style(.plain).tint(.neutral)
+          .iconOnly().shape(.circle).style(audioSelected ? .solid : .subtle).tint(.neutral)
           .pressed(audioSelected).label(audioLabel)
-          .frame(width: "76", height: "76")
-          .background(audioSelected ? "foreground" : "card").corner(.full)
-          .foreground(audioSelected ? "background" : "foreground")
+          .frame(width: CALL_ACTION, height: CALL_ACTION)
           .disabled(!audioEnabled).onPress { onOutput() }
         Text(audioCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()
       VStack(alignment: .center, spacing: "6") {
         Button(Icon(.phoneFill).size("31").rotation("135"))
-          .style(.plain).tint(.neutral).label(endLabel)
-          .frame(width: "76", height: "76")
-          .background(.error).corner(.full).foreground("onError")
+          .iconOnly().shape(.circle).style(.solid).tint(.danger).label(endLabel)
+          .frame(width: CALL_ACTION, height: CALL_ACTION)
           .onPress { onEnd() }
         Text(endLabel).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()
       VStack(alignment: .center, spacing: "6") {
         Button(Icon(muted ? .micOff : .mic).size("31"))
-          .style(.plain).tint(.neutral)
+          .iconOnly().shape(.circle).style(muted ? .solid : .subtle).tint(.neutral)
           .pressed(muted).label(muteLabel)
-          .frame(width: "76", height: "76")
-          .background(muted ? "foreground" : "card").corner(.full)
-          .foreground(muted ? "background" : "foreground")
+          .frame(width: CALL_ACTION, height: CALL_ACTION)
           .disabled(!answered).onPress { onMute() }
         Text(muteCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()

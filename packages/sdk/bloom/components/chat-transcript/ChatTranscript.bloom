@@ -1,4 +1,5 @@
-/// A day boundary in the scrolling conversation. The caller supplies the label in the reader's locale.
+/// A day boundary in the scrolling conversation: its words on a capsule of Bloom's glass (its veil, rim and corners are the glass's own). The
+/// caller supplies the label in the reader's locale.
 public struct ChatTranscript: View {
   let label: String
 
@@ -8,7 +9,7 @@ public struct ChatTranscript: View {
         .font(.caption1).leading("16px").weight(.medium).lines(1)
         .foreground(.muted)
         .padding(.horizontal, "10").padding(.vertical, .xs)
-        .glass().background(.popover).corner(.full).border(.border, .thin)
+        .glass()
     }
     .frame(width: .full)
     .padding(.vertical, .sm)
