@@ -15,9 +15,10 @@
     "version": "0.1.0",
     "build": 1000,
     "displayName": "Gemies",
-    // What the web page says about the app: the head and link preview, the browser's chrome colour and the 1200 by 630 card.
+    // What the web page says about the app: the head and link preview and the 1200 by 630 card. The browser's chrome and the page
+    // before any script are the colour preset's own page (Gemies' green, light and dark), the one the app's root draws in.
     "description": "Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.",
-    "themeColor": "#004403",
+    "colorPreset": "gemies",
     "url": "https://gemies.ai",
     "socialImage": "assets/images/og-image.jpg",
     "socialImageAlt": "Two people arrange a pink clover, a green frog and a silver paperclip.",
