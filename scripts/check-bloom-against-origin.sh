@@ -8,12 +8,14 @@
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Gemies               this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy     each at origin/bloom, freshly fetched
+#   <tmp>/Bloom, <tmp>/oxy     at origin/main and origin/bloom, freshly fetched
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # and `bloom test` in the app. The temporary tree is removed on exit.
 #
 #   scripts/check-bloom-against-origin.sh                    by hand (fails when a tool or the network is missing)
 #   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (skips with a warning instead)
+#   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main
+#                                                            (BLOOM_WAIT_FOR=<n> git push does the same from the hook)
 #   scripts/check-bloom-against-origin.sh [--hook] --android  and the Android app's Kotlin: `bloom build android --check-only`
 #     (the Android project generated and its Kotlin compiled, as android-kotlin-bloom.yml does; `bloom check --platform android`
 #     runs no kotlinc). The toolchain: JAVA_HOME, ANDROID_HOME and Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, or `gradle` on
@@ -39,12 +41,16 @@ while read -r var; do unset "$var"; done < <(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*
 
 hook=false
 android=false
-for arg in "$@"; do
-  case "$arg" in
+wait_for="${BLOOM_WAIT_FOR:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
     --hook) hook=true ;;
     --android) android=true ;;
-    *) echo "check-bloom-against-origin: unknown argument $arg" >&2; exit 2 ;;
+    --wait-for) wait_for="${2:?--wait-for needs a Bloom pull request number}"; shift ;;
+    --wait-for=*) wait_for="${1#--wait-for=}" ;;
+    *) echo "check-bloom-against-origin: unknown argument $1" >&2; exit 2 ;;
   esac
+  shift
 done
 
 say() { echo "check-bloom-against-origin: $*" >&2; }
@@ -145,12 +151,36 @@ done
 command -v cargo >/dev/null 2>&1 || skip_or_fail "cargo is not on PATH (export the Bloom toolchain's CARGO_HOME, RUSTUP_HOME and PATH)"
 command -v bun >/dev/null 2>&1 || skip_or_fail "bun is not on PATH"
 
-for r in Bloom oxy; do
-  git -C "$root/$r" fetch --quiet origin bloom || skip_or_fail "cannot fetch $r's origin/bloom"
-done
-bloom_sha="$(git -C "$root/Bloom" rev-parse origin/bloom)"
+# A change that needs a Bloom pull request still in the merge queue waits for it to land on Bloom's main
+# (`BLOOM_WAIT_FOR=<number> git push`, or --wait-for <number>): polled with gh until it is merged, failing when it is
+# closed or after $BLOOM_WAIT_TIMEOUT minutes (default 60). Never skipped, even from the hook: the push asked for it.
+if [[ -n "$wait_for" ]]; then
+  [[ "$wait_for" =~ ^[0-9]+$ ]] || { say "--wait-for takes a Bloom pull request number, not '$wait_for'."; exit 2; }
+  command -v gh >/dev/null 2>&1 || { say "gh is not on PATH; cannot wait for OxyHQ/Bloom#$wait_for."; exit 1; }
+  deadline=$((SECONDS + ${BLOOM_WAIT_TIMEOUT:-60} * 60))
+  say "waiting for OxyHQ/Bloom#$wait_for to be merged into main…"
+  while :; do
+    state="$(gh pr view "$wait_for" --repo OxyHQ/Bloom --json state --jq .state 2>/dev/null || echo UNKNOWN)"
+    case "$state" in
+      MERGED) say "OxyHQ/Bloom#$wait_for is merged."; break ;;
+      CLOSED) say "OxyHQ/Bloom#$wait_for was closed without merging."; exit 1 ;;
+    esac
+    if ((SECONDS >= deadline)); then
+      say "OxyHQ/Bloom#$wait_for is not merged after ${BLOOM_WAIT_TIMEOUT:-60} minutes ($state); push again once it lands."
+      exit 1
+    fi
+    sleep 30
+  done
+fi
 
-# The compiler of origin/bloom, built once per Bloom commit. One build at a time (the cache's lock).
+# Each repository's line: Bloom's is `main` (its only branch since its first official release), the others' `bloom`.
+line_of() { if [[ $1 == Bloom ]]; then echo main; else echo bloom; fi; }
+for r in Bloom oxy; do
+  git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || skip_or_fail "cannot fetch $r's origin/$(line_of "$r")"
+done
+bloom_sha="$(git -C "$root/Bloom" rev-parse origin/main)"
+
+# The compiler of Bloom's origin/main, built once per Bloom commit. One build at a time (the cache's lock).
 bin="$cache/bin/$bloom_sha"
 if [[ ! -x "$bin/bloom" ]]; then
   mkdir -p "$cache"
@@ -178,7 +208,7 @@ git -C "$repo" worktree add --quiet --detach "$tmp/Gemies" "$head_sha"
 git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
 git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
 
-say "Gemies ${head_sha:0:9} against origin/bloom of Bloom ${bloom_sha:0:9} and oxy ${oxy_sha:0:9}"
+say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and oxy ${oxy_sha:0:9} (origin/bloom)"
 cd "$tmp/Gemies/packages/native"
 "$bin/bloom" check --platform web
 "$bin/bloom" test
