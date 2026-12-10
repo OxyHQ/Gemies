@@ -70,6 +70,16 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
+  // The Bloom app against Bloom's and oxy's origin/bloom, as the beta deploy builds it
+  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules.
+  if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/native/bloom.json')) {
+    checks.push({
+      name: 'Bloom app against origin/bloom',
+      when: (files) =>
+        files.some((f) => f.startsWith('packages/native/') || f.startsWith('packages/sdk/bloom/')),
+      command: () => ['bash', ['scripts/check-bloom-against-origin.sh', '--hook']],
+    });
+  }
   return checks;
 }
 

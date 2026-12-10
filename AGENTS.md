@@ -61,6 +61,7 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 
 - Cambio en `packages/api`: typecheck + test de `@alia/api`; si toca la base de datos, también `test:pg`.
 - Cambio en `packages/native`: `bloom check` y `bloom test` en `packages/native`. Cambio en el SDK: typecheck + test de `@gemies/sdk`.
+- Antes de subir `packages/native` o `packages/sdk/bloom` a `bloom`, `scripts/check-bloom-against-origin.sh` (el pre-push lo corre cuando el push toca la app). Por qué: la beta compila contra `origin/bloom` de Bloom y oxy sin node_modules, no contra las copias compartidas de al lado; un nombre que solo existe ahí pasa `bloom check` aquí y rompe cada despliegue.
 - Hecho = `bun run lint` y los tests del paquete tocado en verde, con CI verde en el PR.
 - Verifica con ejecuciones dirigidas del paquete afectado, no solo con la suite completa.
 
