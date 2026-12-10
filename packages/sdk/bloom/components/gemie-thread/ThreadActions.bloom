@@ -9,7 +9,7 @@ struct ThreadActionReveal: View {
   var body: some View { actions() }
 }
 
-/// A hover action: Bloom's Button, plain and round, 24 across under a fine pointer (a 44 target under a finger), its glyph 16 in the muted ink.
+/// A hover action: Bloom's Button, plain, round and compact (28 across, the nearest of its scale to the original's 24; under a finger its 44 target reaches past it), its glyph 16 in the muted ink.
 struct ThreadIconButton: View {
   let kind: String
   let label: String
