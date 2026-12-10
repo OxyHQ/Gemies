@@ -1,0 +1,94 @@
+// What each settings page draws (`SettingsPageBody`) and its bar's own actions (`SettingsPageBarActions`): every page's views, from Billing to
+// the connected phones, in a file of their own so `SettingsPages.bloom` loads them lazily (`import lazy`) and the page's first screen never
+// carries them; they load when the settings first open or once the page is idle.
+
+import Account
+import Assistant
+import Billing
+import Connectors
+import Navigation
+import OxyCore
+import OxyHost
+import Routes
+import Session
+import Settings
+import SettingsDialog
+import Shell
+import Skills
+
+/// A settings page's view: plain content, which the settings frame (the dialog's pane, or a screen with its title and Back).
+struct SettingsPageBody: View {
+  let id: String
+
+  var body: some View {
+    if id == "general" {
+      GeneralPage()
+    } else if id == "usage" {
+      // Settings → Billing: the person's own plan, credits and payments; its plan card opens the plans.
+      UsagePage(onPlans: { gemiesSettings.leave(Route.subscribe) })
+    } else if id == "skills" {
+      SkillsPage(onOpen: { skill in gemiesSettings.leave(Route.skills(id: skill)) })
+    } else if id == "connectors" {
+      ConnectedPage(onBrowse: { gemiesSettings.leave(Route.connectors) })
+    } else if id == "memory" {
+      MemoryPage()
+    } else if id == "personalization" {
+      PersonalizationPage()
+    } else if id == "proactive" {
+      NotificationsPage()
+    } else if id == "devices" {
+      DevicesPage(onOpen: { device in gemiesSettings.show("devices/\(device)") })
+    } else if id.hasPrefix("devices/") {
+      DevicePage(id: String(id.dropFirst(8)))
+    } else {
+      SettingsLaterPage(page: id)
+    }
+  }
+}
+
+/// A settings page's own actions, at the end of its bar: Personalization's save and cancel, Skills' import.
+struct SettingsPageBarActions: View {
+  let id: String
+
+  var body: some View {
+    if id == "personalization" {
+      PersonalizationPageActions()
+    } else if id == "skills" {
+      SkillsImportAction(onImport: { gemiesSettings.leave(Route.skills(id: "import")) })
+    }
+  }
+}
+
+/// Settings → General, main's `GeneralSection` (`general-section.tsx`, the kit's `SettingsGeneralPage`): the plan card and the
+/// limits row with a session, the app's own preferences, then Log out with a session; its sections 24 apart.
+struct GeneralPage: View {
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    VStack(spacing: "2xl") {
+      GeneralPlanSection(
+        onUpgrade: { gemiesSettings.leave(Route.subscribe) },
+        onManage: { gemiesSettings.show("usage") },
+      )
+      GeneralSettingsSections(languages: languageNames(prefs.locale), onLanguage: { openOxyLanguage() })
+      LogoutSection()
+      PreviewSection()
+    }
+  }
+}
+
+/// The languages Oxy shows the person in, each named in itself, primary first (the button of main's language row): the
+/// chosen ones, else the one the app shows.
+@MainActor
+func languageNames(_ shown: String) -> String {
+  let chosen = Session.shared.languages
+  return (chosen.isEmpty ? [shown] : chosen).map { nativeLanguageName($0) }.joined(separator: ", ")
+}
+
+/// Oxy's Language screen, where the app's language is chosen, the settings closed first (main's
+/// `afterClose(() => showBottomSheet('LanguageSelector'))`).
+@MainActor
+func openOxyLanguage() {
+  gemiesSettings.close()
+  Session.shared.account.showScreen("LanguageSelector")
+}
