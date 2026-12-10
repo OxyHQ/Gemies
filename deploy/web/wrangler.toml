@@ -15,20 +15,23 @@
 # apex. `.github/scripts/check-frontend-worker-targets.mjs` fails CI if a name or a host here is
 # one another Worker owns.
 name = "gemies-web"
-main = "worker.js"
+# The Worker is Bloom's, written by `bloom build web` beside the build (Bloom ADR 0013): the build's files (a hashed
+# chunk kept a year), the app's page for every address a route of `packages/native/app` answers, a real 404 (with
+# `noindex`) for one no route answers, `/@handle` kept as typed, and `noindex` on a `beta.` host. The app's
+# `bloom.json` names no document origin yet, so every page is the build's own head.
+main = "../../packages/native/.bloom/dist/web-worker/index.js"
 compatibility_date = "2026-08-24"
 
 workers_dev = false
 preview_urls = false
 
-# The build's output. The page is a client-routed single page (one `index.html`, `<base href="/">`,
-# absolute `/entry.js` and `/chunk-*.js`), so a deep link needs the fallback below. The worker only
-# adds headers and keeps `/@handle` readable (`worker.js`).
+# The build's output: one `index.html` (`<base href="/">`, absolute `/entry.js` and `/chunk-*.js`). No
+# single-page fallback: an address that is no file is the Worker's to answer.
 [assets]
 binding = "ASSETS"
 directory = "../../packages/native/.bloom/dist/web"
 run_worker_first = true
-not_found_handling = "single-page-application"
+not_found_handling = "none"
 
 # THE ONE LINE THAT MOVES THE APP FROM BETA TO THE NORMAL DOMAIN: `beta.gemies.ai` becomes `gemies.ai`.
 # That is only valid once `gemies.ai` is no longer a route of `gemies-app` (`packages/app/wrangler.toml`,

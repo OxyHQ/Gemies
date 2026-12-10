@@ -409,7 +409,7 @@ posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`
 El Worker de la app Expo (`packages/app/worker/index.js`, en `main`) sirve además `/sdk/voice-worklets/`
 con CORS abierto, los worklets de voz que cargan las apps que incrustan `@gemies/sdk`
 (`VOICE_WORKLETS_URL`). La rama `bloom` ya no lo tiene: el Worker de la web Bloom
-(`deploy/web/worker.js`) tiene que servirlos antes de quedarse con `gemies.ai`.
+(el que escribe `bloom build web`, Bloom ADR 0013) tiene que servirlos (un archivo de `packages/native/public/`) antes de quedarse con `gemies.ai`.
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a
