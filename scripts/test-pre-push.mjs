@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildChecks, pushedRefs } from './pre-push.mjs';
+import { buildChecks, pushedRefs, reachesAndroid } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -44,6 +44,20 @@ const bloomApp = buildChecks({}, (f) => BLOOM_APP.includes(f)).find((c) =>
 assert.ok(bloomApp.when(['packages/native/app/index.bloom']));
 assert.ok(bloomApp.when(['packages/sdk/bloom/Sources/Chat.bloom']));
 assert.ok(!bloomApp.when(['packages/api/src/index.ts']));
+// Its Kotlin is compiled too (`--android`) when the push changes what the Android app is built from.
+assert.deepEqual(bloomApp.command(['packages/native/app/index.bloom'])[1], [
+  'scripts/check-bloom-against-origin.sh',
+  '--hook',
+  '--android',
+]);
+assert.deepEqual(bloomApp.command(['packages/native/lib/x/X.web.bloom'])[1], [
+  'scripts/check-bloom-against-origin.sh',
+  '--hook',
+]);
+assert.ok(reachesAndroid('packages/native/bloom.json'));
+assert.ok(reachesAndroid('packages/sdk/bloom/Sources/Chat.bloom'));
+assert.ok(!reachesAndroid('packages/native/lib/x/X.test.bloom'));
+assert.ok(!reachesAndroid('packages/api/src/index.ts'));
 
 const biome = buildChecks({})[0];
 assert.ok(biome.when(['a.ts']));

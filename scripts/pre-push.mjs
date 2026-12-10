@@ -71,16 +71,36 @@ export function buildChecks(scripts, hasFile = existsSync) {
     });
   }
   // The Bloom app against Bloom's and oxy's origin/bloom, as the beta deploy builds it
-  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules.
+  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
+  // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
+  // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/native/bloom.json')) {
     checks.push({
       name: 'Bloom app against origin/bloom',
       when: (files) =>
         files.some((f) => f.startsWith('packages/native/') || f.startsWith('packages/sdk/bloom/')),
-      command: () => ['bash', ['scripts/check-bloom-against-origin.sh', '--hook']],
+      command: (files) => [
+        'bash',
+        [
+          'scripts/check-bloom-against-origin.sh',
+          '--hook',
+          ...(files.some(reachesAndroid) ? ['--android'] : []),
+        ],
+      ],
     });
   }
   return checks;
+}
+
+/**
+ * Whether a changed file reaches the Android app's build: the app's sources and the SDK's Bloom
+ * package (not a web-only alternative, `X.web.bloom`, nor a test), the app's manifest and assets.
+ */
+export function reachesAndroid(file) {
+  if (!file.startsWith('packages/native/') && !file.startsWith('packages/sdk/bloom/')) return false;
+  if (/\.(web|test)\.bloom$/.test(file)) return false;
+  if (/\.mdx?$/.test(file)) return false;
+  return true;
 }
 
 /** `[{ localSha, remoteSha }]` for the branches this push updates. */
