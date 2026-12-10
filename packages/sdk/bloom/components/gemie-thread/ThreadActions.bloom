@@ -9,25 +9,20 @@ struct ThreadActionReveal: View {
   var body: some View { actions() }
 }
 
-/// A 24px round button holding a 16px glyph.
+/// A hover action: Bloom's Button, plain and round, 24 across under a fine pointer (a 44 target under a finger), its glyph 16 in the muted ink.
 struct ThreadIconButton: View {
   let kind: String
   let label: String
   let onPress: () -> Void
 
   var body: some View {
-    ZStack {
-      if kind == "reply" {
-        Icon(.replyLine).size(.sm).foreground(.muted)
-      } else {
-        ThreadMoreDots()
-      }
-    }
-    .frame(width: THREAD_ICON_BUTTON, height: THREAD_ICON_BUTTON)
-    .corner(.full)
-    .role(.button)
-    .label(label)
-    .onPress { onPress() }
+    Button(Icon(kind == "reply" ? .replyLine : .more).size(.sm).foreground(.muted))
+      .iconOnly()
+      .style(.plain)
+      .shape(.circle)
+      .size(.xs)
+      .label(label)
+      .onPress { onPress() }
   }
 }
 

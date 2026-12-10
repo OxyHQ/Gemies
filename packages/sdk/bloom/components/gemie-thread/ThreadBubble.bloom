@@ -10,11 +10,6 @@
 /// The inset of the reply bubble above and below its words: 12, the side padding, less half of the leading of a 14 on 20 line.
 let THREAD_BUBBLE_INSET: Double = 9.0
 let THREAD_USER_INSET: Double = 7.0
-/// RiMoreDots at 16: three round dots of 2.3 with 1.5 between them (measured on the React Native app at 420 dpi: 6px and 4px).
-let THREAD_MORE_DOT: Double = 2.3
-let THREAD_MORE_GAP: Double = 1.5
-/// The side of a hover icon button.
-let THREAD_ICON_BUTTON: Double = 24.0
 let THREAD_QUOTE_PAD: Double = 5.0
 let THREAD_PILL_PAD: Double = 2.0
 /// A portrait beside a gemie's name.
@@ -246,21 +241,13 @@ struct ThreadReactions: View {
   }
 }
 
-/// The "more" of a turn on a touch screen: a 44px target holding a 16px glyph (`IconButton touchTarget` of `ChatBubble.tsx`).
+/// The "more" of a turn on a touch screen: Bloom's Button, plain and round, a 44 target holding the 16 glyph (`IconButton touchTarget` of
+/// `ChatBubble.tsx`).
 public struct ThreadActionsButton: View {
   let label: String
 
   var body: some View {
-    ZStack {
-      HStack(alignment: .center, spacing: .none) {
-        for i in [0, 1, 2] {
-          ZStack {}.frame(width: THREAD_MORE_DOT, height: THREAD_MORE_DOT).background(.muted).corner(.full)
-            .padding(.horizontal, THREAD_MORE_GAP / 2.0)
-        }
-      }
-    }
-    .frame(width: "44", height: "44")
-    .label(label)
+    Button(Icon(.more).size(.sm).foreground(.muted)).iconOnly().style(.plain).shape(.circle).size(.lg).label(label)
   }
 }
 
@@ -308,14 +295,3 @@ public struct ThreadActionIcons: View {
   }
 }
 
-/// RiMoreDots at 16.
-struct ThreadMoreDots: View {
-  var body: some View {
-    HStack(alignment: .center, spacing: .none) {
-      for i in [0, 1, 2] {
-        ZStack {}.frame(width: THREAD_MORE_DOT, height: THREAD_MORE_DOT).background(.muted).corner(.full)
-          .padding(.horizontal, THREAD_MORE_GAP / 2.0)
-      }
-    }
-  }
-}
