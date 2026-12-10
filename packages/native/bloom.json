@@ -46,7 +46,7 @@
     "platforms": { "android": 26, "ios": 17, "web": true },
   },
   "dependencies": {
-    "Bloom": "24.5.0",
+    "Bloom": "3.0.0",
     // The SDK's Bloom views, in this repository.
     "GemiesSDK": { "path": "../sdk/bloom" },
     // BloomUI's SettingsDialog holds the settings: a dialog on the web, the stack's screens on Android.

@@ -5,6 +5,6 @@
   // (components/gemie-thread is `import GemieThread`), its tests beside it.
   "name": "GemiesSDK",
   "dependencies": {
-    "Bloom": "24.3.0",
+    "Bloom": "3.0.0",
   },
 }

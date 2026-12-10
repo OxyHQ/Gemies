@@ -32,7 +32,7 @@ env:
   # main). A version is immutable, so the build is reproducible. It must be the first version that has
   # `build web --renderer dom` with the DOM `packages/native` needs (Bloom main of 2026-12-06; 1.23.0 on
   # npm predates it).
-  BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
+  BLOOM_COMPILER_VERSION: 2.0.0
   # The oxy checkout `packages/native/bloom.json` reads by path (`../../../oxy`: OxyCore and OxyHost),
   # as a commit of OxyHQ/oxy's main that has `packages/core/bloom-host`.
   OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-host
