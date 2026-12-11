@@ -45,6 +45,9 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   /// not read, and the computer an external gemie runs on (`null` for one that runs here).
   public let lastMessage: String?
   public let lastMessageAt: String?
+  /// How it has been received: the mean of its reviews and how many there are.
+  public let rating: Double?
+  public let reviewCount: Int?
   public let unreadCount: Int?
   public let external: ApiAgentExternal?
 }
@@ -573,4 +576,25 @@ public struct ApiConnection: Codable, Equatable, Identifiable {
 
 public struct ApiConnectionList: Codable, Equatable {
   public let servers: [ApiConnection]
+}
+
+/// Who wrote a review, as the API hydrates it from Oxy (`userId`: the account, or its bare id when Oxy could not resolve it).
+public struct ApiReviewAuthor: Codable, Equatable {
+  public let _id: String?
+  public let username: String?
+}
+
+/// One review of a gemie (`GET /agents/:id/reviews`).
+public struct ApiAgentReview: Codable, Equatable, Identifiable {
+  public let _id: String
+  public let rating: Double?
+  public let comment: String?
+  public let userId: ApiReviewAuthor?
+  public var id: String { _id }
+}
+
+/// A page of a gemie's reviews, and the reader's own.
+public struct ApiAgentReviewPage: Codable, Equatable {
+  public let reviews: [ApiAgentReview]
+  public let total: Int?
 }

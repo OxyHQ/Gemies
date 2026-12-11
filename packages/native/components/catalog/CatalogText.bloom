@@ -61,6 +61,8 @@ struct CatalogText {
   let tabRetry: String
   let sectionCapabilities: String
   let sectionTags: String
+  let sectionReviews: String
+  let noReviews: String
   let labelHires: String
   let statusActive: String
   let statusPaused: String
@@ -131,6 +133,8 @@ func catalogText(_ locale: String) -> CatalogText {
     tabRetry: String(localized: "gemies.tab.retry", locale: locale),
     sectionCapabilities: String(localized: "gemies.detail.sectionCapabilities", locale: locale),
     sectionTags: String(localized: "gemies.detail.sectionTags", locale: locale),
+    sectionReviews: String(localized: "gemies.detail.sectionReviews", locale: locale),
+    noReviews: String(localized: "gemies.detail.noReviews", locale: locale),
     labelHires: String(localized: "gemies.detail.hires", locale: locale),
     statusActive: String(localized: "gemies.detail.statusActive", locale: locale),
     statusPaused: String(localized: "gemies.detail.statusPaused", locale: locale),

@@ -245,7 +245,9 @@
       "statusPaused": "Paused",
       "acceptingHires": "Accepting tasks",
       "notAcceptingHires": "Not accepting tasks",
-      "statusFailed": "Could not update the status"
+      "statusFailed": "Could not update the status",
+      "sectionReviews": "Reviews",
+      "noReviews": "No reviews yet"
     },
     "call": {
       "start": "Call",

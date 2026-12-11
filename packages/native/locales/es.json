@@ -245,7 +245,9 @@
       "statusPaused": "En pausa",
       "acceptingHires": "Acepta tareas",
       "notAcceptingHires": "No acepta tareas",
-      "statusFailed": "No se ha podido actualizar el estado"
+      "statusFailed": "No se ha podido actualizar el estado",
+      "sectionReviews": "Reseñas",
+      "noReviews": "Todavía no hay reseñas"
     },
     "call": {
       "start": "Llamar",

@@ -366,6 +366,7 @@ public struct AgentDetailScreen: View {
   @State private var threadRows: [ChatRow] = []
   /// The person's threads with the gemie, listed under its name.
   @State private var threads: [ApiAgentThread] = []
+  @State private var reviews: [ApiAgentReview] = []
   @Environment(\.openURL) private var openURL
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -385,6 +386,15 @@ public struct AgentDetailScreen: View {
       return
     }
     do { threads = try await session.api().agentThreads(id: id).threads } catch { threads = [] }
+  }
+
+  /// The gemie's reviews (`GET /agents/:id/reviews`, public); none in the preview.
+  func loadReviews() async {
+    if PreviewState.shared.active {
+      reviews = []
+      return
+    }
+    do { reviews = try await GemiesAPI().agentReviews(id: id).reviews } catch { reviews = [] }
   }
 
   /// The pinned gemies of the sidebar: the person's, or the demo's while the preview has none of its own.
@@ -521,6 +531,7 @@ public struct AgentDetailScreen: View {
           pinned: isPinned(),
           pinLabel: isPinned() ? text.unpinShort : text.pinShort,
           threads: threads,
+          reviews: reviews,
           onChat: { onChat?.(gemie.id) },
           onCall: { Task { await alert(title: text.callTitle) } },
           onPin: { togglePin() },
@@ -571,6 +582,7 @@ public struct AgentDetailScreen: View {
     .scrollEdge(.soft)
     .underlay(AppBackground())
     .task(id: "\(store.agents.count)-\(store.mine.count)") { await load() }
+    .task(id: id) { await loadReviews() }
     .task(id: session.accountId ?? "") {
       await loadThread()
       await loadThreads()
@@ -593,6 +605,8 @@ struct AgentDetail: View {
   let pinned: Bool
   let pinLabel: String
   let threads: [ApiAgentThread]
+  /// What people said about it (`AgentReviewsSection`), newest first.
+  var reviews: [ApiAgentReview] = []
   let onChat: () -> Void
   let onCall: () -> Void
   let onPin: () -> Void
@@ -618,6 +632,9 @@ struct AgentDetail: View {
         if agent.handle != none && !(agent.tagline ?? "").trimmed().isEmpty {
           Text((agent.tagline ?? "").trimmed()).font(.body).textAlign(.center).lines(3)
         }
+        // How it has been received (`agent-identity-summary.tsx`'s `Rating`): the mean of its reviews and how many. Bloom's `Rating` is not
+        // drawn by the DOM and Compose runtimes yet, so it is the star and the figures.
+        GemieRatingLine(value: agent.rating ?? 0.0, count: agent.reviewCount ?? 0)
         // The four actions of the profile: round glass buttons, each with its name under it.
         HStack(alignment: .top, spacing: .lg) {
           DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)
@@ -693,6 +710,23 @@ struct AgentDetail: View {
           }
           if !(agent.tags ?? []).isEmpty {
             SettingsSection(text.sectionTags) { DetailChips(items: agent.tags ?? []) }
+          }
+          // What people said about it (`AgentReviewsSection`): each review's author and stars over its words; "No reviews yet" when none.
+          SettingsSection(text.sectionReviews) {
+            if reviews.isEmpty {
+              Text(text.noReviews).font(.body).foregroundStyle(.muted)
+            } else {
+              GroupedSection {
+                for review in reviews {
+                  GroupedSectionItem(review.userId?.username ?? "User")
+                  .description(review.comment ?? "")
+                  .descriptionLines(0)
+                  .trailing(GemieRatingLine(value: review.rating ?? 0.0))
+                  .id(review.id)
+                }
+              }
+              .separator(.line)
+            }
           }
           SettingsSection(text.sectionActions) {
             GroupedSection {
@@ -772,4 +806,20 @@ struct DetailInfoRow: View {
 func exampleOfficialAlia() -> ApiAgent? {
   let json = "{\"id\":\"alia\",\"name\":\"Alia\",\"handle\":\"alia\",\"color\":\"violet\",\"character\":{\"preset\":\"blue_beret\"},\"tagline\":\"Oxy's assistant\",\"description\":\"Oxy's assistant, one of your gemies.\",\"category\":\"Assistant\",\"authorName\":\"Oxy\",\"isFeatured\":true,\"usageCount\":1200,\"createdAt\":\"2026-11-12T00:00:00.000Z\"}"
   do { return try JSON.decode(ApiAgent.self, from: json) } catch { return none }
+}
+
+/// A rating as the star and its figures ("★ 4.5 · 12"), in place of Bloom's `Rating`, which the DOM and Compose runtimes do not draw yet.
+struct GemieRatingLine: View {
+  let value: Double
+  var count: Int? = none
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Icon(.starFill).size(.sm).foregroundStyle(.warning)
+      Text(count.map { n in "\(value.formatted(fractionDigits: 0...1)) · \(n)" } ?? value.formatted(fractionDigits: 0...1))
+      .font(.sm)
+      .foregroundStyle(.muted)
+      .lines(1)
+    }
+  }
 }

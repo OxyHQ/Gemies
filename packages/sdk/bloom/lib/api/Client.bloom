@@ -33,6 +33,11 @@ public struct GemiesAPI {
     try await client().get("agents/\(id)", as: ApiAgentEnvelope.self).agent
   }
 
+  /// What people said about a gemie (`GET /agents/:id/reviews`, readable signed out), newest first.
+  public func agentReviews(id: String) async throws -> ApiAgentReviewPage {
+    try await client().get("agents/\(id)/reviews", as: ApiAgentReviewPage.self, query: ["limit": "20"])
+  }
+
   /// The public skills.
   public func skills(limit: Int) async throws -> ApiSkillPage {
     try await client().get("skills", as: ApiSkillPage.self, query: ["limit": "\(limit)"])
