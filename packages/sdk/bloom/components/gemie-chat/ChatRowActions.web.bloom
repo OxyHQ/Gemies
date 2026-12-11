@@ -5,15 +5,16 @@ import GemieThread
 /// The web draws actions beside a bubble.
 let CHAT_ROW_ACTIONS = true
 
-/// The web's actions beside a bubble (shown when the pointer is over it): the "more" menu, with the quick reactions, Reply, Copy and Select.
+/// The web's actions beside a bubble, shown when the pointer is over it (`ChatBubble.tsx`'s react, reply and more): the quick reactions,
+/// Reply (where the message can be quoted), and the "more" menu with Reply, Copy and Select.
 struct ChatRowActions: View {
   let row: ChatRow
   let handlers: ChatHandlers
   let words: ChatActionWords
 
   var body: some View {
-    Menu(ThreadActionsButton(label: words.more)) {
-      Submenu(words.quick) {
+    HStack(alignment: .center, spacing: "2xs") {
+      Menu(Button(Icon(.emotionHappy).size(.sm).foreground(.muted)).iconOnly().style(.plain).shape(.circle).size(.compact).label(words.quick)) {
         Item("👍").onPress { handlers.onReact(row, "👍") }
         Item("❤️").onPress { handlers.onReact(row, "❤️") }
         Item("😂").onPress { handlers.onReact(row, "😂") }
@@ -21,9 +22,22 @@ struct ChatRowActions: View {
         Item("😢").onPress { handlers.onReact(row, "😢") }
         Item("🙏").onPress { handlers.onReact(row, "🙏") }
       }
-      Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
-      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
-      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
+      if row.conversationId.isEmpty {
+        Button(Icon(.replyLine).size(.sm).foreground(.muted))
+        .iconOnly()
+        .style(.plain)
+        .shape(.circle)
+        .size(.compact)
+        .label(words.reply)
+        .onPress { handlers.onReply(row) }
+      }
+      Menu(ThreadActionsButton(label: words.more)) {
+        if row.conversationId.isEmpty {
+          Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
+        }
+        Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) }
+        Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
+      }
     }
   }
 }

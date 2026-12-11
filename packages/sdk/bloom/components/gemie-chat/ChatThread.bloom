@@ -359,8 +359,8 @@ struct ChatPlainTurn: View {
   }
 }
 
-/// The row of icons under a reply (ChatGPT's): copy and the "more". Like, dislike, read aloud and share are not here: the app has no vote route,
-/// no speech and no share link for a single message.
+/// The row of icons under a reply (ChatGPT's, the original's feedback row): like and dislike where the reply can be voted on, copy, and the
+/// "more". Read aloud and share are not here: the app has no speech and no share link for a single message.
 struct ChatPlainActions: View {
   let row: ChatRow
   let handlers: ChatHandlers
@@ -368,6 +368,10 @@ struct ChatPlainActions: View {
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
+      if handlers.canVote {
+        Button(Icon(.thumbUp)).shape(.circle).style(.plain).tint(.neutral).label(words.like).onPress { handlers.onVote(row, "up") }
+        Button(Icon(.thumbDown)).shape(.circle).style(.plain).tint(.neutral).label(words.dislike).onPress { handlers.onVote(row, "down") }
+      }
       Button(Icon(.fileCopy))
       .shape(.circle)
       .style(.plain)
@@ -388,10 +392,6 @@ struct ChatPlainActions: View {
         }
         if !handlers.regenerateId.isEmpty && row.messageId == handlers.regenerateId {
           Item(words.regenerate).icon(.repeat).onPress { handlers.onRegenerate(row) }
-        }
-        if handlers.canVote {
-          Item(words.like).icon(.like).onPress { handlers.onVote(row, "up") }
-          Item(words.dislike).onPress { handlers.onVote(row, "down") }
         }
         Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) }
       }
