@@ -42,7 +42,7 @@
     "@livekit/rtc-node": "1.2.3",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@oxy.so/contracts": "7.21.0",
-    "@oxy.so/core": "7.79.0",
+    "@oxy.so/core": "7.80.0",
     "@oxy.so/db": "^1.7.0",
     "@oxy.so/mcp": "1.5.1",
     "@oxy.so/telemetry": "^2.2.0",
