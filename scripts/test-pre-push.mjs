@@ -36,10 +36,7 @@ assert.deepEqual(names({}, ['scripts/check-secret-scan.mjs']), [
 
 // The Bloom app is checked against origin only where it exists, and only when the push touches it.
 const BLOOM_APP = ['scripts/check-bloom-against-origin.sh', 'packages/native/bloom.json'];
-assert.deepEqual(names({}, BLOOM_APP), [
-  'Biome (changed files)',
-  'Bloom app against Bloom main and origin/bloom',
-]);
+assert.deepEqual(names({}, BLOOM_APP), ['Biome (changed files)', 'Bloom app against origin/bloom']);
 assert.deepEqual(names({}, BLOOM_APP.slice(0, 1)), ['Biome (changed files)']);
 const bloomApp = buildChecks({}, (f) => BLOOM_APP.includes(f)).find((c) =>
   c.name.startsWith('Bloom app'),

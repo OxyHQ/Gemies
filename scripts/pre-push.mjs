@@ -79,13 +79,13 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['node', ['scripts/check-toolbar-chrome.mjs']],
     });
   }
-  // The Bloom app against Bloom's origin/main and oxy's origin/bloom, as the beta deploy builds it
+  // The Bloom app against Bloom's and oxy's origin/bloom, as the beta deploy builds it
   // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
   // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/native/bloom.json')) {
     checks.push({
-      name: 'Bloom app against Bloom main and origin/bloom',
+      name: 'Bloom app against origin/bloom',
       when: (files) =>
         files.some((f) => f.startsWith('packages/native/') || f.startsWith('packages/sdk/bloom/')),
       command: (files) => [
