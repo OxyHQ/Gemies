@@ -1,7 +1,7 @@
 // Alia's conversation screen (`ChatStore.alia`), ONE declaration for every host: the Gemies app's first tab and Alia's sheet in any Oxy
 // app draw this same screen, and the host only gives what scrolls it and its own controls (a sheet adds its close to the toolbar).
 //
-// The screen declares its top toolbar (title "Alia" over her thread, none over her welcome, whose greeting is the mark; the app's menu
+// The screen declares its top toolbar (title "Alia" over her thread, and over her welcome where the host's original had it; the app's menu
 // first where the app gives one, her recent conversations and a new one once there is a conversation to leave) and its composer at the foot. With a thread (the person's last conversation with Alia, or
 // the one they start by sending), the thread; with none, her welcome: Bloom's welcome deck over the cards of `WelcomeSuggestions`, each
 // action writing its prompt in the composer. Nothing is invented: no reply, no history.
@@ -117,6 +117,9 @@ public struct AliaChat: View {
   @Binding var draft: String
   /// The toolbar's first button: the app's menu, where the app has one.
   var leading: (() -> View)? = none
+  /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
+  /// original's welcome toolbar had none (the greeting is the mark).
+  var welcomeTitle: String = "Alia"
   private let store = ChatStore.alia
   private let host = ChatHost.shared
   private let chats = AliaChats.shared
@@ -152,6 +155,7 @@ public struct AliaChat: View {
       empty: {
         AliaWelcome(
           draft: $draft,
+          title: welcomeTitle,
           leading: leading,
           actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
         )
@@ -203,10 +207,11 @@ struct AliaToolbarActions: View {
 
 /// Alia's welcome, under the screen's top toolbar: Bloom's welcome deck (`SuggestionStack`) over the cards of `WelcomeSuggestions` (MOCK data for
 /// now, the React Native app's own sample feed), each action writing its prompt in the composer. Its toolbar is the original's welcome toolbar
-/// (`AliaWelcomeTopToolbar`): no title, the greeting is the empty chat's mark; the app's menu and Alia's actions, and while the cards are read
-/// (the first one has scrolled away) a close alone, which folds the deck back to its top.
+/// (`AliaWelcomeTopToolbar`): the host's title (her sheet's "Alia"; none on the Gemies home, whose greeting is the mark), the app's menu and
+/// Alia's actions, and while the cards are read (the first one has scrolled away) a close in their place, which folds the deck back to its top.
 struct AliaWelcome: View {
   @Binding var draft: String
+  let title: String
   let leading: (() -> View)?
   let actions: () -> View
   @State private var reading: Bool = false
@@ -216,7 +221,7 @@ struct AliaWelcome: View {
   var body: some View {
     AliaWelcomeDeck(draft: $draft, reading: $reading, folds: folds)
     .topToolbar(
-      TopToolbar("")
+      TopToolbar(title)
         .toolbarLeading {
           if reading {
             // The original's close (`Button.Group` of one icon button): a glass island like the menu's.

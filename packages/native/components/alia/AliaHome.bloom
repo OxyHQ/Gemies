@@ -34,7 +34,8 @@ struct AliaContent: View {
       // Once it is no longer the home (Get started signed the person in), it falls away, then the chat takes its place.
       AliaWelcome(intro: $intro, leaving: intro && !welcomed())
     } else {
-      AliaChat(draft: $draft, leading: { MenuButton() })
+      // The original's home welcome had no title: the greeting is the mark.
+      AliaChat(draft: $draft, leading: { MenuButton() }, welcomeTitle: "")
     }
   }
 }
