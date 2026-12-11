@@ -5,8 +5,8 @@
 // (0 → .55 → .22 → 0). A suggestion longer than the button travels once, at `max(38, 2 × height)` points a second, held
 // 1300 ms on its first words and 1100 ms on its last (`aliaPromptTravel`); a short one rests centred for `aliaPromptHold`.
 // The button grows to the phrase as far as its toolbar's room (`onToolbarRoom`, `useTopToolbarActionWidth`; `onWidth`,
-// `useTriggerWidth`). Under the caption, Alia's light (`AliaLauncher`'s `Group(light, caption)`): her spectrum, or while she
-// answers her aqua voice light (`AliaAquaSurface`).
+// `useTriggerWidth`). Under the caption, Alia's light (`AliaLauncher`'s `Group(light, caption)`): her spectrum, which is the
+// button's own (`.aliaLight` on the Button draws it under its decoration), or while she answers her aqua voice light (`AliaAquaSurface`).
 
 import AliaCaption
 import AliaLauncher
@@ -95,12 +95,11 @@ struct LauncherDecoration: View {
     let drawn = ink()
     let fade = min(width / 8.0, Double((height * 0.075).rounded()))
     let edge = width > 0.0 ? fade / width : 0.0
-    // `AliaLauncher`: the light first, the caption over it.
+    // `AliaLauncher`: the light first, the caption over it. Her spectrum is the button's own (`.aliaLight` on the Button,
+    // drawn under its decoration); while she answers, her aqua voice light.
     ZStack {
       if voice {
         VStack {}.frame(width: .full, height: .full).corner(.full).aliaVoice(-1.0, true, "alia")
-      } else {
-        VStack {}.frame(width: .full, height: .full).aliaLight(.full)
       }
     HStack(alignment: .center, spacing: .none) {
       ZStack {
@@ -221,6 +220,3 @@ struct LauncherVoice: View {
     Group {}
   }
 }
-
-/// The web draws Alia's light under the caption, in the button's decoration.
-let LAUNCHER_LIGHT_ON_BUTTON = false

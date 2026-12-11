@@ -122,8 +122,9 @@ public struct AskAliaButton: View {
         // 240 ms on `cubic-bezier(.45,0,.55,1)`, from the width it shows.
         .frame(width: width)
         .animation(Animation.timingCurve(0.45, 0.0, 0.55, 1.0, duration: 240.0), width)
-        // Where the platform draws Alia's light round the button (Android, iOS); the web draws it under the caption.
-        .aliaLight(LAUNCHER_LIGHT_ON_BUTTON ? .full : none, voice)
+        // Alia's light is the button's own (its glass's rim on the web, the same node on Android and iOS): its shape, its
+        // material's size and its press, under the caption; it rests while her voice light shows.
+        .aliaLight(.full, voice)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }

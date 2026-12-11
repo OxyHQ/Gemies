@@ -50,6 +50,3 @@ struct LauncherDecoration: View {
     Group { if voice { LauncherVoice() } }
   }
 }
-
-/// The platforms draw Alia's light round the button.
-let LAUNCHER_LIGHT_ON_BUTTON = true
