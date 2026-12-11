@@ -1,0 +1,137 @@
+// The cards a tool result draws inside a reply, as data (`runtime/thread/tool-cards.ts`, `automation-labels.ts`): which results are a
+// card (`cardOf`, by the card's NAME: weather, market, FairCoin, a scheduled task), a price in the reader's language (`formatPrice`), a
+// temperature in their unit (`degrees`), a forecast's weekday (`forecastWeekday`), FairCoin's provenance lines (`faircoinChart`'s notes)
+// and a task's trigger as words (`triggerLabel`, `cronLabel`). Pure: the snapshot the tool stored goes in, words come out; nothing is
+// fetched, so a thread reopened next month shows the numbers it was answered with. `t` is the catalog's template for a key.
+
+/// The tool results that are a card rather than a step of the reply's work (`CARD_TYPES`).
+public let CHAT_CARD_TYPES: [String] = ["weather", "market", "faircoin", "scheduled-task"]
+
+/// A template's `%{name}` (or `{{name}}`) filled.
+public func fillCardWords(_ template: String, _ values: [String: String]) -> String {
+  var out = template
+  for (name, value) in values {
+    out = out.replacingOccurrences(of: "%{\(name)}", with: value).replacingOccurrences(of: "{{\(name)}}", with: value)
+  }
+  return out
+}
+
+/// A number the snapshot carried, or none for `null`, a missing field or a non-number (`quoted`).
+public func cardNumber(_ value: JSONValue?) -> Double? {
+  guard let n = value?.number else { return none }
+  return n.isFinite ? n : none
+}
+
+/// A price as the reader writes it (`formatPrice`): two decimals, six under 1 (a coin worth 0.000023 is not "0.00"); a currency that is
+/// no ISO 4217 code (what the reader typed) is written after the number, never handed to the formatter.
+public func cardPrice(_ value: Double, _ currency: String, _ locale: String) -> String {
+  let most = abs(value) < 1.0 ? 6 : 2
+  let code = currency.uppercased()
+  let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  let iso = code.characters.count == 3 && code.characters.filter { letters.contains($0) }.count == 3
+  if iso { return value.formatted(fractionDigits: 2...most, currency: code, locale: locale) }
+  return "\(value.formatted(fractionDigits: 2...most, locale: locale)) \(code)"
+}
+
+/// A temperature the tool gave in Celsius, in the reader's unit (`degrees`).
+public func cardDegrees(_ celsius: Double, fahrenheit: Bool) -> String {
+  let value = fahrenheit ? celsius * 9.0 / 5.0 + 32.0 : celsius
+  return "\(Int((value).rounded()))°"
+}
+
+/// The weekday a forecast's `YYYY-MM-DD` names, read at noon UTC so it is the same day everywhere (`forecastWeekday`).
+public func cardWeekday(_ date: String, _ locale: String) -> String {
+  guard let at = Date.parse(iso8601: "\(date)T12:00:00Z") else { return date }
+  return at.formatted(DateFormat.dateTime.weekday(), locale: locale, timeZone: "UTC")
+}
+
+/// The days of a cron's day-of-week field the scheduler writes (`0-6`, ranges and lists), or none for another shape.
+func cronDays(_ field: String) -> [Int]? {
+  var days: [Int] = []
+  for part in field.components(separatedBy: ",") {
+    let bounds = part.components(separatedBy: "-")
+    if bounds.count > 2 { return none }
+    guard let from = Int(bounds[0]), from >= 0, from <= 6 else { return none }
+    let to = bounds.count == 2 ? (Int(bounds[1]) ?? -1) : from
+    if to < from || to > 6 { return none }
+    for day in from...to { if !days.contains(day) { days.append(day) } }
+  }
+  return days.isEmpty ? none : days.sorted()
+}
+
+/// A cron as a sentence, for the shapes the app itself writes (`cronLabel`): every N minutes or hours, every day, weekdays, weekends or
+/// chosen days at a time; anything else verbatim (a wrong sentence is worse than a cron string).
+public func cardCronLabel(_ cron: String, _ t: (String) -> String) -> String {
+  let fields = cron.trimmed().components(separatedBy: " ").filter { !$0.isEmpty }
+  if fields.count != 5 { return cron }
+  let (minute, hour, dayOfMonth, month, dayOfWeek) = (fields[0], fields[1], fields[2], fields[3], fields[4])
+  if dayOfMonth != "*" || month != "*" { return cron }
+  if minute.hasPrefix("*/") && hour == "*" && dayOfWeek == "*" {
+    guard let minutes = Int(String(minute.dropFirst(2))) else { return cron }
+    if minutes == 60 { return t("automations.cron.everyHour") }
+    if minutes > 60 && minutes % 60 == 0 { return fillCardWords(t("automations.cron.everyHours"), ["count": "\(minutes / 60)"]) }
+    let key = minutes == 1 ? "automations.cron.everyMinutes.one" : "automations.cron.everyMinutes.other"
+    return fillCardWords(t(key), ["count": "\(minutes)"])
+  }
+  guard let m = Int(minute), let h = Int(hour), minute.characters.count <= 2, hour.characters.count <= 2, m <= 59, h <= 23 else {
+    return cron
+  }
+  let time = "\(h < 10 ? "0" : "")\(h):\(m < 10 ? "0" : "")\(m)"
+  if dayOfWeek == "*" { return fillCardWords(t("automations.cron.dailyAt"), ["time": time]) }
+  guard let days = cronDays(dayOfWeek) else { return cron }
+  if days.count == 7 { return fillCardWords(t("automations.cron.dailyAt"), ["time": time]) }
+  if days == [1, 2, 3, 4, 5] { return fillCardWords(t("automations.cron.weekdaysAt"), ["time": time]) }
+  if days == [0, 6] { return fillCardWords(t("automations.cron.weekendsAt"), ["time": time]) }
+  let names = days.map { t("automations.cron.dayPlural.\($0)") }.joined(separator: ", ")
+  return fillCardWords(t("automations.cron.daysAt"), ["days": names, "time": time])
+}
+
+/// A scheduled task's trigger as words (`triggerLabel`): a manual request, an app's event, or its schedule and time zone.
+public func cardTriggerLabel(_ trigger: JSONValue?, _ t: (String) -> String) -> String {
+  let kind = trigger?["type"]?.string ?? ""
+  if kind == "manual" { return t("automations.trigger.manual") }
+  if kind == "event" {
+    let app = trigger?["appId"]?.string ?? t("automations.trigger.anyApp")
+    let event = trigger?["eventType"]?.string ?? t("automations.trigger.anyEvent")
+    return "\(app) · \(event)"
+  }
+  let cron = trigger?["cron"]?.string ?? ""
+  let schedule = cron.isEmpty ? t("automations.trigger.unscheduled") : cardCronLabel(cron, t)
+  return "\(schedule) · \(trigger?["timezone"]?.string ?? "UTC")"
+}
+
+/// The periods FairCoin's explorer keeps, in the order the original's switcher offers them.
+public let FAIRCOIN_RANGES: [String] = ["24h", "7d", "30d", "1y", "all"]
+
+/// A compact total for FairCoin's notes (`$1.2K`, the scale's word appended: FairCoin's scale strings are suffixes).
+func faircoinCompact(_ value: Double, _ locale: String, _ t: (String) -> String) -> String {
+  for (at, key) in [(1.0e12, "trillion"), (1.0e9, "billion"), (1.0e6, "million"), (1.0e3, "thousand")] {
+    if abs(value) >= at {
+      return "$\((value / at).formatted(fractionDigits: 0...2, locale: locale))\(t("faircoin.scale.\(key)"))"
+    }
+  }
+  return cardPrice(value, "USD", locale)
+}
+
+/// The lines under FairCoin's price, always (`faircoinChart`'s notes): that it is an indexed pool price, where and when it came from, why
+/// there is no price, the periods the explorer did not answer for, and the 24 h volume, liquidity and market cap.
+public func faircoinNotes(_ data: JSONValue?, _ locale: String, _ t: (String) -> String) -> [String] {
+  var notes = [t("faircoin.indexed")]
+  var provenance = [fillCardWords(t("faircoin.source"), ["source": data?["source"]?.string ?? ""])]
+  if let stamp = data?["updatedAt"]?.string, let at = Date.parse(iso8601: stamp) {
+    provenance.append(fillCardWords(t("faircoin.updated"), ["time": at.formatted(date: .abbreviated, time: .shortened, locale: locale)]))
+  }
+  notes.append(provenance.joined(separator: " · "))
+  if cardNumber(data?["price"]) == none { notes.append(t("faircoin.noPriceHint")) }
+  let series = data?["series"]
+  let missing = FAIRCOIN_RANGES.filter { series?[$0] == none }
+  if !missing.isEmpty {
+    notes.append(fillCardWords(t("faircoin.unavailable"), ["ranges": missing.map { t("faircoin.range.\($0)") }.joined(separator: ", ")]))
+  }
+  var totals: [String] = []
+  if let v = cardNumber(data?["volume24h"]) { totals.append("\(t("faircoin.volume")) \(faircoinCompact(v, locale, t))") }
+  if let v = cardNumber(data?["liquidityUsd"]) { totals.append("\(t("faircoin.liquidity")) \(faircoinCompact(v, locale, t))") }
+  if let v = cardNumber(data?["marketCapUsd"]) { totals.append("\(t("faircoin.marketCap")) \(faircoinCompact(v, locale, t))") }
+  if !totals.isEmpty { notes.append(totals.joined(separator: " · ")) }
+  return notes
+}

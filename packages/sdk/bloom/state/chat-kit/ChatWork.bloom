@@ -12,8 +12,11 @@ public struct ChatTool: Equatable, Identifiable {
   public let state: String
   /// The result carries an `error`.
   public var failed: Bool = false
-  /// The result carries a card of its own (weather, market…): drawn as a card, not listed as a step.
+  /// The result carries a card of its own (weather, market, FairCoin, a scheduled task): drawn as a card, not listed as a step.
   public var card: Bool = false
+  /// The card's name (`weather`, `market`, `faircoin`, `scheduled-task`) and the snapshot the tool stored (`result.card.data`).
+  public var cardType: String? = none
+  public var cardData: JSONValue? = none
   /// The questions an `askUserQuestion` call asked; empty for any other call.
   public var questions: [ChatQuestion] = []
 }
@@ -84,6 +87,10 @@ public func readTools(_ list: [ApiToolInvocation]?) -> [ChatTool] {
   for call in list ?? [] {
     index += 1
     let failed = call.state == "result" && errorSet(call.result?["error"])
+    // A card by its NAME (`cardOf`): one this conversation draws, with its data.
+    let named = call.state == "result" ? call.result?["card"]?["type"]?.string : none
+    let cardType = named.flatMap { CHAT_CARD_TYPES.contains($0) ? $0 : none }
+    let cardData = cardType != none ? call.result?["card"]?["data"] : none
     out
     .append(
       ChatTool(
@@ -91,7 +98,9 @@ public func readTools(_ list: [ApiToolInvocation]?) -> [ChatTool] {
         name: call.toolName,
         state: call.state ?? "result",
         failed: failed,
-        card: call.state == "result" && call.result?["card"]?["type"]?.string != none,
+        card: cardType != none && cardData != none,
+        cardType: cardData != none ? cardType : none,
+        cardData: cardData,
         questions: askedQuestions(call.toolName, call.state, call.args),
       ),
     )

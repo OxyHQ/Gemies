@@ -260,6 +260,14 @@ struct ChatBubble: View {
           .padding(.top, .lg)
         }
       }
+      // Only the words are the bubble: a reply's cards stay above it, whole (`ThreadRow`'s bubbled reply).
+      if !mine {
+        for tool in row.tools {
+          if tool.card {
+            ChatToolCard(tool: tool).frame(maxWidth: CHAT_COLUMN).padding(.horizontal, .lg).padding(.top, .sm).id(tool.id)
+          }
+        }
+      }
       ChatTurnMenu(
         row: row,
         handlers: handlers,
@@ -331,6 +339,10 @@ struct ChatPlainTurn: View {
                   AiChatMessageLine(ReplyBody(text: row.text, size: .lg)),
                   { animate: false },
                 )
+              }
+              // The tool results that are cards (`ToolResultCard`), each its own block after the words.
+              for tool in row.tools {
+                if tool.card { ChatToolCard(tool: tool).id(tool.id) }
               }
               for card in row.media { ChatMediaCard(media: card, mine: false) }
               if row.last { ChatAskedLines(row: row) }

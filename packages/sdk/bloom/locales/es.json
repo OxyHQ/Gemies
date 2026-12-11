@@ -108,7 +108,12 @@
       "taskStopped": "No terminó"
     },
     "recent": "Recientes",
-    "newChat": "Nueva conversación"
+    "newChat": "Nueva conversación",
+    "toolCard": {
+      "openTask": "Abrir la tarea programada %{objective}",
+      "paused": "En pausa",
+      "scheduled": "Programada"
+    }
   },
   "power": {
     "title": "Potencia",
@@ -261,5 +266,96 @@
     "previous": "Anterior",
     "done": "Hecho",
     "dismiss": "Descartar"
+  },
+  "automations": {
+    "cron": {
+      "dailyAt": "Todos los días a las %{time}",
+      "dayPlural": {
+        "0": "domingos",
+        "1": "lunes",
+        "2": "martes",
+        "3": "miércoles",
+        "4": "jueves",
+        "5": "viernes",
+        "6": "sábados"
+      },
+      "daysAt": "Los %{days} a las %{time}",
+      "everyHour": "Cada hora",
+      "everyHours": "Cada %{count} horas",
+      "everyMinutes": {
+        "one": "Cada minuto",
+        "other": "Cada %{count} minutos"
+      },
+      "weekdaysAt": "De lunes a viernes a las %{time}",
+      "weekendsAt": "Los fines de semana a las %{time}"
+    },
+    "trigger": {
+      "anyApp": "Cualquier app",
+      "anyEvent": "Cualquier evento",
+      "manual": "A petición",
+      "unscheduled": "Sin programar"
+    }
+  },
+  "faircoin": {
+    "indexed": "Precio indexado del pool WFAIR/USDC en Base — FairCoin no cotiza en ningún exchange",
+    "liquidity": "Liquidez",
+    "marketCap": "Capitalización",
+    "name": "FairCoin",
+    "noChart": "Sólo hay una muestra — no bastan para trazar una línea.",
+    "noPrice": "Sin cotización",
+    "noPriceHint": "El pool WFAIR/USDC no tenía precio indexado cuando se preguntó.",
+    "noSamples": "Todavía no hay muestras de este periodo.",
+    "range": {
+      "1y": "1 A",
+      "24h": "24 h",
+      "30d": "30 D",
+      "7d": "7 D",
+      "all": "Todo"
+    },
+    "scale": {
+      "billion": " mil M",
+      "million": " M",
+      "thousand": " mil",
+      "trillion": " B"
+    },
+    "source": "De %{source}",
+    "symbol": "FAIR",
+    "unavailable": "Sin histórico para %{ranges}",
+    "updated": "Actualizado %{time}",
+    "volume": "Volumen 24 h"
+  },
+  "market": {
+    "dayHigh": "Máximo del día",
+    "dayLow": "Mínimo del día",
+    "marketCap": "Capitalización",
+    "noChart": "No hay histórico suficiente para dibujar este rango",
+    "noPrice": "Sin cotización disponible",
+    "open": "Apertura",
+    "range": {
+      "1D": "1D",
+      "1M": "1M",
+      "1Y": "1A",
+      "5D": "5D",
+      "5Y": "5A",
+      "6M": "6M",
+      "MAX": "MAX",
+      "YTD": "YTD"
+    },
+    "volume": "Volumen (24 h)"
+  },
+  "weather": {
+    "condition": {
+      "clear": "Despejado",
+      "cloudy": "Nublado",
+      "drizzle": "Llovizna",
+      "fog": "Niebla",
+      "partly-cloudy": "Parcialmente nublado",
+      "rain": "Lluvia",
+      "showers": "Chubascos",
+      "snow": "Nieve",
+      "snow-showers": "Chubascos de nieve",
+      "thunderstorm": "Tormenta"
+    },
+    "toggleUnit": "Cambiar unidad de temperatura"
   }
 }

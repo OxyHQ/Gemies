@@ -1,0 +1,135 @@
+// A tool result drawn inside a reply (`components/thread/ToolResultCard.tsx`), each card its own block of the turn, after its words:
+//
+//  - market, FairCoin: the price in words (`PriceInWords`), the quote's name and symbol over it; FairCoin's provenance lines always under
+//    it (an indexed pool price must never read as an exchange quote). The original drew the stored ranges with Bloom's `LineChartCard`,
+//    which Bloom's DOM and Android runtimes do not draw yet; its own fallback is this card, and the chart says it has no history.
+//  - weather: a `Card` with the condition on an `IconCircle`, the place, the temperature and the condition, the °C / °F `Segmented`
+//    (the reader's view, never stored), then the forecast as compact `ListItem`s.
+//  - scheduled task: a `Card` with its objective, its trigger in words and Scheduled or Paused.
+
+import ChatKit
+
+/// The icon of a weather condition (`CONDITION_ICON`).
+func weatherGlyph(_ condition: String) -> Glyph {
+  switch condition {
+  case "clear": return .sun
+  case "partly-cloudy", "fog": return .sunFoggy
+  case "drizzle", "rain", "showers": return .drop
+  case "snow", "snow-showers": return .snowflake
+  default: return .cloud
+  }
+}
+
+public struct ChatToolCard: View {
+  let tool: ChatTool
+  private let prefs = ChatHost.shared
+
+  func t(_ key: String) -> String { String.localized(key, locale: prefs.locale) }
+
+  public var body: some View {
+    let data = tool.cardData
+    if tool.cardType == "market" {
+      ChatPriceInWords(
+        title: "\(data?["name"]?.string ?? "") · \(data?["symbol"]?.string ?? "")",
+        price: cardNumber(data?["price"]).map { cardPrice($0, data?["currency"]?.string ?? "USD", prefs.locale) } ?? t("market.noPrice"),
+        hint: t("market.noChart"),
+      )
+    } else if tool.cardType == "faircoin" {
+      VStack(alignment: .leading, spacing: .xs) {
+        ChatPriceInWords(
+          title: "\(t("faircoin.name")) · \(t("faircoin.symbol"))",
+          price: cardNumber(data?["price"]).map { cardPrice($0, "USD", prefs.locale) } ?? t("faircoin.noPrice"),
+        )
+        for note in faircoinNotes(data, prefs.locale, { key in t(key) }) {
+          Text(note).font(.sm).foregroundStyle(.muted)
+        }
+      }
+    } else if tool.cardType == "weather" {
+      ChatWeatherCard(data: data)
+    } else if tool.cardType == "scheduled-task" {
+      Card {
+        ListItem(data?["objective"]?.string ?? "")
+        .supporting(cardTriggerLabel(data?["trigger"], { key in t(key) }))
+        .prefix(Icon(.calendarSchedule).size(.md))
+        .trailing(
+          Badge(t(data?["enabled"]?.bool == true ? "chat.toolCard.scheduled" : "chat.toolCard.paused"))
+          .style(.subtle)
+          .tint(data?["enabled"]?.bool == true ? .success : .neutral),
+        )
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A quote with no line to draw still says its price, in words (`PriceInWords`).
+struct ChatPriceInWords: View {
+  let title: String
+  let price: String
+  var hint: String? = none
+
+  var body: some View {
+    Card {
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.sm).foregroundStyle(.muted).lineLimit(1)
+        Text(price).font(.title1).weight(.medium).lineLimit(1)
+        if let said = hint { Text(said).font(.sm).foregroundStyle(.muted) }
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The weather card (`WeatherResult`): the unit is the reader's view and is not kept.
+struct ChatWeatherCard: View {
+  let data: JSONValue?
+  private let prefs = ChatHost.shared
+  @State private var fahrenheit: Bool = false
+
+  func t(_ key: String) -> String { String.localized(key, locale: prefs.locale) }
+
+  var body: some View {
+    let current = data?["current"]
+    let condition = current?["condition"]?.string ?? ""
+    let days = data?["daily"]?.array ?? []
+    Card {
+      VStack(alignment: .leading, spacing: .md) {
+        HStack(alignment: .center, spacing: .md) {
+          IconCircle(weatherGlyph(condition)).size(.lg)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(data?["place"]?.string ?? "").font(.sm).foregroundStyle(.muted).lineLimit(1)
+            Text(cardNumber(current?["temperature"]).map { cardDegrees($0, fahrenheit: fahrenheit) } ?? "—").font(.title1).weight(.medium)
+            Text(t("weather.condition.\(condition)")).font(.sm).foregroundStyle(.muted).lineLimit(1)
+          }
+          .grow()
+          .shrink(.normal)
+          Segmented($fahrenheit, Option(false, "°C"), Option(true, "°F")).label(t("weather.toggleUnit"))
+        }
+        if !days.isEmpty {
+          VStack(alignment: .leading, spacing: .none) {
+            for day in days {
+              let date = day["date"]?.string ?? ""
+              let dayCondition = day["condition"]?.string ?? ""
+              ListItem(cardWeekday(date, prefs.locale))
+              .supporting(t("weather.condition.\(dayCondition)"))
+              .prefix(Icon(weatherGlyph(dayCondition)).size(.sm))
+              .trailing(
+                Text(
+                  "\(cardNumber(day["high"]).map { cardDegrees($0, fahrenheit: fahrenheit) } ?? "—") / \(cardNumber(day["low"]).map { cardDegrees($0, fahrenheit: fahrenheit) } ?? "—")",
+                )
+                .weight(.medium),
+              )
+              .density(.compact)
+              .id(date)
+            }
+          }
+        }
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}

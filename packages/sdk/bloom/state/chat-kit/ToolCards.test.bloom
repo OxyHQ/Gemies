@@ -1,0 +1,58 @@
+import Api
+import ChatKit
+
+let cardCopy: [String: String] = [
+  "automations.cron.everyHour": "Every hour",
+  "automations.cron.everyHours": "Every %{count} hours",
+  "automations.cron.everyMinutes.other": "Every %{count} minutes",
+  "automations.cron.dailyAt": "Every day at %{time}",
+  "automations.cron.weekdaysAt": "Weekdays at %{time}",
+  "automations.cron.weekendsAt": "Weekends at %{time}",
+  "automations.cron.daysAt": "%{days} at %{time}",
+  "automations.cron.dayPlural.1": "Mondays",
+  "automations.cron.dayPlural.3": "Wednesdays",
+  "automations.trigger.manual": "Manual request",
+  "automations.trigger.unscheduled": "Unscheduled",
+]
+
+func copyOf(_ key: String) -> String { cardCopy[key] ?? key }
+
+test("a cron the app writes reads as a sentence, anything else verbatim") {
+  #expect(cardCronLabel("*/60 * * * *", copyOf) == "Every hour")
+  #expect(cardCronLabel("*/120 * * * *", copyOf) == "Every 2 hours")
+  #expect(cardCronLabel("*/15 * * * *", copyOf) == "Every 15 minutes")
+  #expect(cardCronLabel("0 9 * * *", copyOf) == "Every day at 09:00")
+  #expect(cardCronLabel("30 7 * * 1-5", copyOf) == "Weekdays at 07:30")
+  #expect(cardCronLabel("0 10 * * 0,6", copyOf) == "Weekends at 10:00")
+  #expect(cardCronLabel("0 9 * * 1,3", copyOf) == "Mondays, Wednesdays at 09:00")
+  #expect(cardCronLabel("0 9 1 * *", copyOf) == "0 9 1 * *")
+}
+
+test("a trigger is a manual request, an event, or its schedule and time zone") {
+  #expect(cardTriggerLabel(try! JSON.parse("{\"type\":\"manual\"}"), copyOf) == "Manual request")
+  #expect(cardTriggerLabel(try! JSON.parse("{\"type\":\"schedule\",\"cron\":\"0 9 * * *\",\"timezone\":\"Europe/Madrid\"}"), copyOf) == "Every day at 09:00 · Europe/Madrid")
+  #expect(cardTriggerLabel(try! JSON.parse("{\"type\":\"schedule\"}"), copyOf) == "Unscheduled · UTC")
+}
+
+test("a temperature is rounded in the reader's unit, and a non-number is no price") {
+  #expect(cardDegrees(21.4, fahrenheit: false) == "21°")
+  #expect(cardDegrees(20.0, fahrenheit: true) == "68°")
+  #expect(cardNumber(try! JSON.parse("null")) == none)
+  #expect(cardNumber(try! JSON.parse("3.5")) == 3.5)
+}
+
+test("only the cards this conversation draws are cards, with their data") {
+  let call = try JSON.decode(
+    ApiToolInvocation.self,
+    from: "{\"toolCallId\":\"t1\",\"toolName\":\"weather\",\"state\":\"result\",\"result\":{\"card\":{\"type\":\"weather\",\"data\":{\"place\":\"Madrid\"}}}}",
+  )
+  let other = try JSON.decode(
+    ApiToolInvocation.self,
+    from: "{\"toolCallId\":\"t2\",\"toolName\":\"x\",\"state\":\"result\",\"result\":{\"card\":{\"type\":\"unknown\",\"data\":{}}}}",
+  )
+  let tools = readTools([call, other])
+  #expect(tools[0].card)
+  #expect(tools[0].cardType == "weather")
+  #expect(tools[0].cardData?["place"]?.string == "Madrid")
+  #expect(!tools[1].card)
+}
