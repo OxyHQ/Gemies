@@ -3,12 +3,15 @@ import ChatRows
 
 /// What is drawn beside a bubble on the phone: nothing. The three dots are gone (the owner's decision): every action is the long press on the bubble, whose
 /// menu is the whole one (`ChatBubble`'s `ContextMenu`). `ChatRowActions.web.bloom` is the web's, where a pointer reveals them.
+/// No actions beside a bubble here: the bubble leaves no room for them (`ThreadBubble`'s `actions` is none).
+let CHAT_ROW_ACTIONS = false
+
 struct ChatRowActions: View {
   let row: ChatRow
   let handlers: ChatHandlers
   let words: ChatActionWords
 
   var body: some View {
-    Text("")
+    EmptyView()
   }
 }

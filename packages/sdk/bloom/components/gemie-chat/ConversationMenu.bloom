@@ -113,6 +113,8 @@ public struct ConversationMenu: View {
   var onPin: (() -> Void)? = none
   /// The trigger as one of a page's round action buttons (glass, big) instead of a toolbar's.
   var large: Bool = false
+  /// Whether the conversation can be shared (an ordinary chat; not a gemie's thread or a group): Share and Stop sharing only then.
+  var shareable: Bool = true
   private let prefs = ChatHost.shared
   private let session = ChatHost.shared
 
@@ -156,12 +158,16 @@ public struct ConversationMenu: View {
   var body: some View {
     let words = conversationWords(prefs.locale)
     Menu(ConversationMenuTrigger(large: large, label: words.more)) {
-      Item(words.share).icon(.share).onPress { share(words) }
-      Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
+      if shareable {
+        Item(words.share).icon(.share).onPress { share(words) }
+        Item(words.stopSharing).icon(.forbid).onPress { stopSharing(words) }
+      }
       Item(words.export).icon(.fileCopy).onPress { export(words) }
       if let pin = onPin { Item(pinLabel).icon(.pushpin).onPress { pin() } }
-      Item(words.clear).icon(.closeCircle).onPress { clear(words) }
-      Item(words.delete).icon(.close).onPress { delete(words) }
+      // What cannot be undone, apart and in the danger's ink (`chat-header-actions.tsx`: a separator, `tone="danger"`).
+      Divider()
+      Item(words.clear).icon(.closeCircle).destructive().onPress { clear(words) }
+      Item(words.delete).icon(.close).destructive().onPress { delete(words) }
     }
     .id("pin-\(pinned)")
   }

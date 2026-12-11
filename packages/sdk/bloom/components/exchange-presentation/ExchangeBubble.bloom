@@ -52,7 +52,7 @@ public struct ExchangeBubble: View {
       if !row.author.isEmpty {
         let identity = HStack(alignment: .center, spacing: .xs) {
           avatar()
-          Text(row.author).font(.body2).weight(.medium).foreground(.muted)
+          Text(row.author).font(.body2).weight(.medium).foreground(.muted).lines(1).shrink(.normal)
         }
         .padding(.vertical, .xs)
         if authorEnabled {
@@ -78,7 +78,6 @@ public struct ExchangeBubble: View {
         }
         .padding(.horizontal, .md)
         .padding(.vertical, .sm)
-        .glass()
         .background(row.mine ? "primary" : "popover")
         .corner(.xl)
         .frame(maxWidth: maxBubbleWidth)

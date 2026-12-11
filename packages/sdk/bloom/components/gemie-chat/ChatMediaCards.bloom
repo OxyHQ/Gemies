@@ -81,7 +81,11 @@ struct ChatPollOption: View {
         rail: mine ? .onPrimary : .border,
         accent: mine ? .onPrimary : .primary,
         onAccent: mine ? .primary : .onPrimary,
-        meter: { Text("") },
+        // The option's share of the votes, as a bar under its label (Bloom's Meter), on the rail's ink.
+        meter: {
+          Meter(Double(option.votes), Double(max(pollVotes(media), 1))).decorative().thickness(.xs).tint(mine ? .onPrimary : .primary)
+          .trackTint(mine ? .onPrimary.opacity(0.3) : .border)
+        },
       )
     }
   }
@@ -152,17 +156,14 @@ struct ChatContactCardView: View {
   }
 }
 
-/// A contact's button: the label on a washed pill (`ChatContactAction` inside a platform button).
+/// A contact's button in the Bloom chat: Bloom's Button, a subtle pill across the card (`ChatContactAction` is the npm SDK's caption inside its platform button).
 struct ChatContactButton: View {
   let label: String
   let mine: Bool
   let onPress: () -> Void
 
   var body: some View {
-    Card { ChatContactAction(label: label, color: mine ? .onPrimary : .primary).background(.wash).corner(.full) }
-    .style(.plain)
-    .label(label)
-    .onPress { onPress() }
+    Button(label).style(.subtle).shape(.pill).size(.compact).tint(mine ? .inverse : .accent).fullWidth().onPress { onPress() }
   }
 }
 

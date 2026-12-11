@@ -130,6 +130,8 @@ struct ChatActionWords {
   let like: String
   let dislike: String
   let regenerate: String
+  /// How a screen reader names a reaction under a bubble, `%{emoji}` in it.
+  let reaction: String
 }
 
 func chatActionWords(_ locale: String) -> ChatActionWords {
@@ -148,6 +150,7 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
     like: String(localized: "chat.like", locale: locale),
     dislike: String(localized: "chat.dislike", locale: locale),
     regenerate: String(localized: "chat.regenerate", locale: locale),
+    reaction: String(localized: "chat.reaction", locale: locale),
   )
 }
 
@@ -276,12 +279,15 @@ struct ChatBubble: View {
             quotePreview: row.quotePreview,
             reactions: row.reactions,
             content: { ChatBubbleWords(row: row, mine: mine, plain: plain) },
-            actions: { ChatRowActions(row: row, handlers: handlers, words: words) },
+            // The web's actions beside the bubble; on a phone there are none (every action is the long press), and no gap is left for them.
+            actions: CHAT_ROW_ACTIONS ? { ChatRowActions(row: row, handlers: handlers, words: words) } : none,
             selectionControl: {
               ChatSelectionMark(row: row, handlers: handlers, label: words.choose)
             },
             onPressQuote: {},
             onPressBubble: { if handlers.selecting { handlers.onToggle(row.id) } },
+            onReact: { emoji in handlers.onReact(row, emoji) },
+            reactionLabel: words.reaction,
           )
         },
       )
@@ -573,6 +579,8 @@ public struct ChatThread: View {
             onDeleted: onDeleted,
             callLabel: callLabel,
             onCall: onCall,
+            // Only an ordinary chat is shared (`conversation-screen.tsx`'s `shareable`): a gemie's thread and a group are not.
+            shareable: leadAgent == none && members.isEmpty,
             choosing: picked.count > 0,
             copyLabel: words.copy,
             onCopy: {
@@ -786,7 +794,7 @@ struct ChatTailBubbles: View {
             quotePreview: "",
             reactions: [],
             content: { ChatStreamingWords(text: ready[i]) },
-            actions: { Text("") },
+            actions: none,
             selectionControl: { Text("") },
             onPressQuote: {},
             onPressBubble: {},
@@ -816,6 +824,7 @@ struct ChatToolbarButtons: View {
   let onDeleted: (() -> Void)?
   let callLabel: String
   let onCall: (() -> Void)?
+  let shareable: Bool
   let choosing: Bool
   let copyLabel: String
   let onCopy: () -> Void
@@ -847,6 +856,7 @@ struct ChatToolbarButtons: View {
           leadName: leadName,
           onCleared: { onCleared?.() },
           onDeleted: { onDeleted?.() },
+          shareable: shareable,
         )
       }
     }

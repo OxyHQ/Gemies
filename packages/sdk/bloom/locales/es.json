@@ -61,6 +61,7 @@
       "email": "Correo"
     },
     "quickReactions": "Reacciones rápidas",
+    "reaction": "Has reaccionado con %{emoji}",
     "choose": "Seleccionar mensaje",
     "cancelSelection": "Cancelar la selección",
     "you": "Tú",

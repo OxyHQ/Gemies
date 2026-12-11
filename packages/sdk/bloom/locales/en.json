@@ -61,6 +61,7 @@
       "email": "Email"
     },
     "quickReactions": "Quick reactions",
+    "reaction": "Reacted with %{emoji}",
     "choose": "Select message",
     "cancelSelection": "Cancel selection",
     "you": "You",

@@ -109,34 +109,43 @@ struct RichRow: View {
   let dated: Bool
   @Environment(\.openURL) private var openURL
 
+  func open() { if let url = URL(string: item.href) { openURL(url) } }
+
   var body: some View {
     if dated {
       HStack(alignment: .top, spacing: .md) {
-        Text(item.date).font(.sm).foregroundStyle(.muted)
+        Text(item.date).font(.sm).foregroundStyle(.muted).lines(1)
         VStack(alignment: .leading, spacing: .xs) {
-          Text(item.title).weight(.medium)
+          Text(item.title).weight(.medium).lines(2)
           if !item.description.isEmpty { Text(item.description).font(.sm).foregroundStyle(.muted) }
         }
       }
       .padding(.vertical, .xs)
     } else {
-      HStack(alignment: .center, spacing: .md) {
-        if !item.image.isEmpty {
-          Image(item.image, item.title)
-          .contentFit(.cover)
-          .frame(width: CHAT_ROW_IMAGE, height: CHAT_ROW_IMAGE)
-          .corner(.sm)
-        }
-        VStack(alignment: .leading, spacing: .none) {
-          Text(item.title).weight(.medium)
-          if !item.meta.isEmpty { Text(item.meta).font(.sm).foregroundStyle(.muted) }
-        }
-        .grow()
-        if !item.href.isEmpty { Icon(.externalLink).size(.sm).foreground(.muted) }
+      // Bloom's ListItem, as the original's: pressable only when the row has an address, which it opens.
+      let row = ListItem(item.title)
+        .supporting(item.meta)
+        .supportingLines(1)
+        .padding(.vertical, .xs)
+      if item.image.isEmpty && item.href.isEmpty {
+        row
+      } else if item.href.isEmpty {
+        row.prefix(RichRowImage(item: item))
+      } else if item.image.isEmpty {
+        row.trailing(Icon(.externalLink).size(.sm).foreground(.muted)).onPress { open() }
+      } else {
+        row.prefix(RichRowImage(item: item)).trailing(Icon(.externalLink).size(.sm).foreground(.muted)).onPress { open() }
       }
-      .padding(.vertical, .xs)
-      .onPress { if let url = URL(string: item.href) { openURL(url) } }
     }
+  }
+}
+
+/// A compact list row's picture.
+struct RichRowImage: View {
+  let item: BlockItem
+
+  var body: some View {
+    Image(item.image, item.title).contentFit(.cover).frame(width: CHAT_ROW_IMAGE, height: CHAT_ROW_IMAGE).corner(.sm)
   }
 }
 

@@ -2,6 +2,9 @@ import ChatKit
 import ChatRows
 import GemieThread
 
+/// The web draws actions beside a bubble.
+let CHAT_ROW_ACTIONS = true
+
 /// The web's actions beside a bubble (shown when the pointer is over it): the "more" menu, with the quick reactions, Reply, Copy and Select.
 struct ChatRowActions: View {
   let row: ChatRow

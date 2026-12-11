@@ -121,7 +121,7 @@ struct ChatWorkSummary: View {
           Icon(toolStatus(tool, live: false) == "done" ? .check : .alert)
           .size(.sm)
           .foreground(toolStatus(tool, live: false) == "done" ? .muted : .errorText)
-          Text(workStep(tool, words, prefs.locale)).font(.sm).foregroundStyle(.muted)
+          Text(workStep(tool, words, prefs.locale)).font(.sm).foregroundStyle(.muted).lines(1).shrink(.normal)
         }
       }
     }

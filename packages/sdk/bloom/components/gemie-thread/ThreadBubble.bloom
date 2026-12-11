@@ -11,7 +11,6 @@
 let THREAD_BUBBLE_INSET: Double = 9.0
 let THREAD_USER_INSET: Double = 7.0
 let THREAD_QUOTE_PAD: Double = 5.0
-let THREAD_PILL_PAD: Double = 2.0
 /// A portrait beside a gemie's name.
 let THREAD_MARK: Double = 20.0
 
@@ -36,10 +35,15 @@ public struct ThreadBubble: View {
   /// The emoji left on this turn.
   let reactions: [String]
   let content: () -> View
-  let actions: () -> View
+  /// What is drawn beside the bubble (the web's actions); none draws nothing there, not even the row's gap.
+  let actions: (() -> View)?
   let selectionControl: () -> View
   let onPressQuote: () -> Void
   let onPressBubble: () -> Void
+  /// A press on one of the reactions under the bubble (`ChatBubble.tsx`'s `onReact`): it takes the emoji back. None leaves them unpressable.
+  var onReact: ((String) -> Void)? = none
+  /// How a screen reader names a reaction, `%{emoji}` in it ("Reacted with %{emoji}").
+  var reactionLabel: String = "%{emoji}"
 
   @State private var hovered: Bool = false
 
@@ -51,7 +55,7 @@ public struct ThreadBubble: View {
         mine: mine, plain: plain, continues: continues, followsAuthor: followsAuthor,
         selecting: selecting, touch: touch, highlighted: highlighted, quoteSender: quoteSender, quotePreview: quotePreview,
         reactions: reactions, content: content, actions: actions, selectionControl: selectionControl,
-        onPressQuote: onPressQuote, onPressBubble: onPressBubble,
+        onPressQuote: onPressQuote, onPressBubble: onPressBubble, onReact: onReact, reactionLabel: reactionLabel,
       ),
     )
   }
@@ -81,10 +85,12 @@ struct ThreadBubbleRow: View {
   /// The emoji left on this turn.
   let reactions: [String]
   let content: () -> View
-  let actions: () -> View
+  let actions: (() -> View)?
   let selectionControl: () -> View
   let onPressQuote: () -> Void
   let onPressBubble: () -> Void
+  let onReact: ((String) -> Void)?
+  let reactionLabel: String
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
@@ -93,7 +99,7 @@ struct ThreadBubbleRow: View {
         HStack(alignment: .center, spacing: .sm) {
           if mine {
             Spacer()
-            if !selecting { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
+            if !selecting, let actions { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
             ThreadSurface(
               mine: mine, plain: plain, quoteSender: quoteSender, quotePreview: quotePreview,
               content: content, onPressQuote: onPressQuote,
@@ -105,7 +111,7 @@ struct ThreadBubbleRow: View {
               content: content, onPressQuote: onPressQuote,
             )
             .frame(maxWidth: "4/5").onPress { onPressBubble() }
-            if !selecting { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
+            if !selecting, let actions { ThreadActionReveal(touch: touch, shown: hovered, actions: actions) }
             Spacer()
           }
         }
@@ -113,7 +119,7 @@ struct ThreadBubbleRow: View {
         if selecting && mine { selectionControl() }
       }
       .frame(width: .full)
-      if !reactions.isEmpty { ThreadReactions(reactions: reactions, mine: mine) }
+      if !reactions.isEmpty { ThreadReactions(reactions: reactions, mine: mine, label: reactionLabel, onReact: onReact) }
     }
     .frame(width: .full)
     .padding(.horizontal, .lg)
@@ -223,22 +229,30 @@ struct ThreadQuote: View {
   }
 }
 
-/// The emoji left on a turn, as small pills under its bubble (`ReactionDock`).
+/// The emoji left on a turn, under its bubble on the side it hugs (`ChatBubble.tsx`'s `ReactionPill`s): each is Bloom's Button, a compact
+/// subtle pill in the accent's wash, held (`selected`), and a press takes it back.
 struct ThreadReactions: View {
   let reactions: [String]
   let mine: Bool
+  let label: String
+  let onReact: ((String) -> Void)?
 
   var body: some View {
     HStack(alignment: .center, spacing: .xs) {
-      if mine { Spacer() }
       for emoji in reactions {
-        Text(emoji).font(.body2)
-          .padding(.horizontal, .sm).padding(.vertical, THREAD_PILL_PAD)
-          .background("popover").corner(.full).border(.border, .thin)
+        Button(emoji)
+          .style(.subtle)
+          .tint(.accent)
+          .shape(.pill)
+          .size(.compact)
+          .selected(true)
+          .disabled(onReact == none)
+          .label(label.replacingOccurrences(of: "%{emoji}", with: emoji))
+          .onPress { if let onReact { onReact(emoji) } }
       }
-      if !mine { Spacer() }
     }
     .frame(width: .full)
+    .justify(mine ? .end : .start)
     .padding(.top, .xs)
   }
 }
@@ -263,7 +277,7 @@ public struct ThreadReplyIdentity: View {
   var body: some View {
     let row = HStack(alignment: .center, spacing: .xs) {
       ZStack { avatar() }.frame(width: THREAD_MARK, height: THREAD_MARK)
-      Text(name).font(.body2).weight(.medium).foreground(.muted)
+      Text(name).font(.body2).weight(.medium).foreground(.muted).lines(1).shrink(.normal)
     }
     .padding(.vertical, .xs)
     if let open = onPress {
