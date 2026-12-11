@@ -178,6 +178,19 @@
         "warning": "Aviso",
         "critical": "Crítico"
       }
+    },
+    "storage": {
+      "title": "Almacenamiento",
+      "signedOut": "Inicia sesión para gestionar tus archivos",
+      "signedOutDescription": "Los archivos que subas a tu Biblioteca aparecen aquí.",
+      "openFile": "Abrir archivo",
+      "copyLink": "Copiar enlace",
+      "linkCopied": "Enlace copiado",
+      "noFiles": "Aún no hay archivos",
+      "documents": "Documentos",
+      "images": "Imágenes",
+      "other": "Otros",
+      "all": "Todos"
     }
   },
   "common": {

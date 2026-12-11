@@ -155,6 +155,11 @@ public struct AuthedAPI {
     )
   }
 
+  /// The person's Library, every file (`GET /library`).
+  public func library() async throws -> ApiLibraryPage {
+    try await decode("library", [:], ApiLibraryPage.self)
+  }
+
   /// What the person's gemies did, in sum (`GET /audit/summary`).
   public func auditSummary() async throws -> ApiAuditSummary {
     try await decode("audit/summary", [:], ApiAuditSummary.self)

@@ -1,0 +1,97 @@
+// Settings → Storage (main's `StorageSection`, Bloom's `SettingsStoragePage`, read-only): the person's Library, what was attached in their
+// chats and what their gemies made, filtered by kind (documents, images, other), each file with its kind's icon, its name, when it was
+// added and its size, and a menu to open it or copy its link. Nothing is uploaded from here. Deleting a file stays the web's for now.
+
+import Api
+import PreviewSession
+import Session
+import Settings
+
+/// A size as a person reads it (`1.2 MB`).
+public func librarySize(_ bytes: Int?, _ locale: String) -> String {
+  guard let n = bytes, n >= 0 else { return "" }
+  let value = Double(n)
+  for (at, unit) in [(1.0e9, "GB"), (1.0e6, "MB"), (1.0e3, "KB")] {
+    if value >= at { return "\((value / at).formatted(fractionDigits: 0...1, locale: locale)) \(unit)" }
+  }
+  return "\(n) B"
+}
+
+/// The icon of a file (`renderFileIcon`): a picture, a spreadsheet, a video, else a text document.
+public func libraryGlyph(_ file: ApiLibraryFile) -> Glyph {
+  if file.category == "images" { return .image }
+  let name = file.name.lowercased()
+  for ext in [".csv", ".xls", ".xlsx", ".numbers"] { if name.hasSuffix(ext) { return .fileExcel2 } }
+  for ext in [".mp4", ".mov", ".webm", ".mkv", ".avi"] { if name.hasSuffix(ext) { return .video } }
+  return .fileText
+}
+
+public struct StoragePage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  @Environment(\.openURL) private var openURL
+  @State private var files: [ApiLibraryFile] = []
+  @State private var reading: Bool = true
+  /// The kind shown: `all`, `documents`, `images` or `other`.
+  @State private var kind: String = "all"
+
+  func t(_ key: String) -> String { String.localized("settings.storage.\(key)", locale: prefs.locale) }
+
+  func load() async {
+    reading = true
+    if !session.signedIn || PreviewState.shared.active {
+      files = []
+      reading = false
+      return
+    }
+    files = (try? await session.api().library())?.files ?? []
+    reading = false
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      if !session.signedIn {
+        EmptyState(t("signedOut")).icon(.lock).description(t("signedOutDescription")).action(Button(assistantText(prefs.locale).signIn).onPress { session.signIn() })
+      } else if reading {
+        AssistantRowsSkeleton()
+      } else if files.isEmpty {
+        EmptyState(t("noFiles")).icon(.folder)
+      } else {
+        Segmented(
+          $kind,
+          Option("all", t("all")),
+          Option("documents", t("documents")),
+          Option("images", t("images")),
+          Option("other", t("other")),
+        )
+        .label(t("title"))
+        GroupedSection {
+          for file in files.filter({ kind == "all" || $0.category == kind }) {
+            GroupedSectionItem(file.name)
+            .leadingView(Icon(libraryGlyph(file)).size(.md).foregroundStyle(.muted))
+            .description(
+              [Date.parse(iso8601: file.createdAt ?? "")?.formatted(date: .abbreviated, locale: prefs.locale) ?? "", librarySize(file.size, prefs.locale)]
+              .filter { !$0.isEmpty }
+              .joined(separator: " · "),
+            )
+            .trailing(
+              Menu(Button(Icon(.more)).iconOnly().style(.plain).shape(.circle).size(.compact).label(t("openFile"))) {
+                Item(t("openFile")).icon(.externalLink).onPress { if let url = URL(string: file.url ?? "") { openURL(url) } }
+                Item(t("copyLink")).icon(.fileCopy).onPress {
+                  Task {
+                    await Pasteboard.general.setString(file.url ?? "")
+                    toast.success(t("linkCopied"))
+                  }
+                }
+              },
+            )
+            .lines(1)
+            .id(file.id)
+          }
+        }
+        .separator(.line)
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}

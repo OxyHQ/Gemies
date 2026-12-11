@@ -618,3 +618,18 @@ public struct ApiThreat: Codable, Equatable, Identifiable {
 public struct ApiThreatPage: Codable, Equatable {
   public let threats: [ApiThreat]
 }
+
+/// A file of the person's Library (`GET /library`): attached in a chat, or made by a gemie. `category` is `documents`, `images` or `other`.
+public struct ApiLibraryFile: Codable, Equatable, Identifiable {
+  public let _id: String
+  public let name: String
+  public let url: String?
+  public let size: Int?
+  public let category: String?
+  public let createdAt: String?
+  public var id: String { _id }
+}
+
+public struct ApiLibraryPage: Codable, Equatable {
+  public let files: [ApiLibraryFile]
+}

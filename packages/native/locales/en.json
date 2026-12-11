@@ -178,6 +178,19 @@
         "warning": "Warning",
         "critical": "Critical"
       }
+    },
+    "storage": {
+      "title": "Storage",
+      "signedOut": "Sign in to manage your files",
+      "signedOutDescription": "Files you upload to your Library appear here.",
+      "openFile": "Open file",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "noFiles": "No files yet",
+      "documents": "Documents",
+      "images": "Images",
+      "other": "Other",
+      "all": "All"
     }
   },
   "common": {

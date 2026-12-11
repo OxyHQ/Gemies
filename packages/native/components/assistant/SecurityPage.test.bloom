@@ -5,3 +5,9 @@ test("the audit summary reads its sessions, steps and threats, none as zero") {
   let summary = try JSON.decode(ApiAuditSummary.self, from: "{\"totalSessions\":12,\"totalSteps\":340}")
   #expect(auditSummaryLine(summary, "%{sessions} sessions · %{steps} steps · %{threats} threats") == "12 sessions · 340 steps · 0 threats")
 }
+
+test("a Library file's size reads in its unit") {
+  #expect(librarySize(1200000, "en") == "1.2 MB")
+  #expect(librarySize(512, "en") == "512 B")
+  #expect(librarySize(none, "en") == "")
+}
