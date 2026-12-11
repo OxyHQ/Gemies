@@ -236,9 +236,9 @@ describe('the internal-routes CORS middleware', () => {
     expect((await ask(MOUNTS.shipped, 'https://www.gemies.ai')).allowOrigin).toBeNull();
   });
 
-  it('allows the temporary beta hosts, exact origins only, over GET and preflight', async () => {
-    // beta.gemies.ai and beta.mention.org: remove with the entries in cors-origins.ts.
-    for (const origin of ['https://beta.gemies.ai', 'https://beta.mention.org']) {
+  it('allows the temporary beta host, exact origin only, over GET and preflight', async () => {
+    // beta.gemies.ai: remove with its entry in cors-origins.ts.
+    for (const origin of ['https://beta.gemies.ai']) {
       expect(await ask(MOUNTS.shipped, origin)).toEqual({
         status: 200,
         allowOrigin: origin,
@@ -250,10 +250,11 @@ describe('the internal-routes CORS middleware', () => {
         allowCredentials: 'true',
       });
     }
-    // A neighbouring host is not admitted by them: no wildcard, no suffix match.
+    // A neighbouring host, or Mention's retired beta, is not admitted: no wildcard, no suffix match.
     for (const origin of [
       'https://evil.gemies.ai',
       'https://evil.mention.org',
+      'https://beta.mention.org',
       'https://beta.gemies.ai.evil.example',
       'https://beta2.gemies.ai',
       'http://beta.gemies.ai',
