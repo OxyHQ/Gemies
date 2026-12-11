@@ -156,14 +156,14 @@ struct ChatContactCardView: View {
   }
 }
 
-/// A contact's button in the Bloom chat: Bloom's Button, a subtle pill across the card (`ChatContactAction` is the npm SDK's caption inside its platform button).
+/// A contact's button in the Bloom chat: Bloom's Button, a subtle pill across the card, inverted on the reader's own bubble (`ChatContactAction` is the npm SDK's caption inside its platform button).
 struct ChatContactButton: View {
   let label: String
   let mine: Bool
   let onPress: () -> Void
 
   var body: some View {
-    Button(label).style(.subtle).shape(.pill).size(.compact).tint(mine ? .inverse : .accent).fullWidth().onPress { onPress() }
+    Button(label).style(.subtle).shape(.pill).size(.compact).tint(.accent).inverted(mine).fullWidth().onPress { onPress() }
   }
 }
 
