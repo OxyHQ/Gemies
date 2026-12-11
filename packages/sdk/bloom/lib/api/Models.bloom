@@ -41,6 +41,27 @@ public struct ApiAgent: Codable, Equatable, Identifiable {
   public let status: String?
   public let archetype: String?
   public let createdAt: String?
+  /// `GET /agents/me` only: the last line of its thread (`null` before anything was said), when it was written, the replies the person has
+  /// not read, and the computer an external gemie runs on (`null` for one that runs here).
+  public let lastMessage: String?
+  public let lastMessageAt: String?
+  public let unreadCount: Int?
+  public let external: ApiAgentExternal?
+}
+
+/// The computer an external gemie runs on (`GET /agents/me`'s `external`): its command line, and whether it is connected now.
+public struct ApiAgentExternal: Codable, Equatable {
+  public let cli: String?
+  public let online: Bool?
+}
+
+/// The line under a gemie's row in the sidebar (`sidebar.tsx`): what it is doing now, else "offline" for an external gemie whose
+/// computer is not connected, else the last line of its thread, else the invitation before anything was said.
+public func agentRowDescription(_ agent: ApiAgent, activity: String, offline: String, noMessages: String) -> String {
+  if !activity.isEmpty { return activity }
+  if let external = agent.external, external.online != true { return offline }
+  let last = (agent.lastMessage ?? "").trimmed()
+  return last.isEmpty ? noMessages : last
 }
 
 /// `GET /agents/:id`: the gemie in an envelope.

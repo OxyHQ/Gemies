@@ -477,14 +477,15 @@ public struct GemiesSidebar: View {
         if searchMatches(agentName(agent), menu.query) {
           SidebarRow(
             title: agentName(agent),
-            description: agent.tagline ?? "",
+            // The last line of its thread, "offline" for an external gemie whose computer is away, the invitation before anything was said.
+            description: agentRowDescription(agent, activity: "", offline: text.externalOffline, noMessages: text.noAgentMessages),
             time: "",
             active: menu.gemie == agent.id,
             selecting: selection.selecting,
             checked: selection.chosen.contains(agent.id),
             hasActions: true,
             activity: "",
-            unread: 0,
+            unread: agent.unreadCount ?? 0,
             avatar: { GemieMark(agent: agent, size: DRAWER_AVATAR) },
             actions: {
               DrawerRowActions(

@@ -479,3 +479,14 @@ test("a search keeps what holds the words, ignoring case, accents and the spaces
   #expect(searchMatches("Reunión", "reunion"))
   #expect(searchMatches("Craft", "mu") == false)
 }
+
+test("a gemie's sidebar line: its activity, else offline for an away computer, else its last line, else the invitation") {
+  let fresh = try JSON.decode(ApiAgent.self, from: "{\"id\":\"a\",\"lastMessage\":null}")
+  let talked = try JSON.decode(ApiAgent.self, from: "{\"id\":\"b\",\"lastMessage\":\"  See you  \",\"unreadCount\":2}")
+  let away = try JSON.decode(ApiAgent.self, from: "{\"id\":\"c\",\"lastMessage\":\"x\",\"external\":{\"cli\":\"claude\",\"online\":false}}")
+  #expect(agentRowDescription(fresh, activity: "", offline: "Offline", noMessages: "No messages yet") == "No messages yet")
+  #expect(agentRowDescription(talked, activity: "", offline: "Offline", noMessages: "No messages yet") == "See you")
+  #expect(agentRowDescription(talked, activity: "typing…", offline: "Offline", noMessages: "-") == "typing…")
+  #expect(agentRowDescription(away, activity: "", offline: "Offline", noMessages: "-") == "Offline")
+  #expect(talked.unreadCount == 2)
+}

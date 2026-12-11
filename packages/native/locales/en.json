@@ -401,7 +401,9 @@
       "chats": "Chats",
       "newConversation": "New conversation",
       "responding": "Alia is responding",
-      "unreadCount": "%{count} unread"
+      "unreadCount": "%{count} unread",
+      "noAgentMessages": "No messages yet",
+      "externalOffline": "Offline: its computer is not connected"
     },
     "welcome": {
       "headline": "Create your Gemies",

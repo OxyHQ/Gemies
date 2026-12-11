@@ -46,6 +46,8 @@ public struct ShellText {
   public let newConversation: String
   public let responding: String
   public let unreadCount: String
+  public let noAgentMessages: String
+  public let externalOffline: String
 }
 
 public func shellText(_ locale: String) -> ShellText {
@@ -97,5 +99,7 @@ public func shellText(_ locale: String) -> ShellText {
     newConversation: String(localized: "shell.menu.newConversation", locale: locale),
     responding: String(localized: "shell.menu.responding", locale: locale),
     unreadCount: String(localized: "shell.menu.unreadCount", locale: locale),
+    noAgentMessages: String(localized: "shell.menu.noAgentMessages", locale: locale),
+    externalOffline: String(localized: "shell.menu.externalOffline", locale: locale),
   )
 }
