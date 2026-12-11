@@ -70,7 +70,7 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
-  // The Bloom app against Bloom's origin/main and oxy's origin/bloom, as the beta deploy builds it
+  // The Bloom app against Bloom's and oxy's origin/main, as the beta deploy builds it
   // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
   // where the Android toolchain is installed), as android-kotlin-bloom.yml does.

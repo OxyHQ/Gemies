@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Checks the Bloom app (packages/native) the way deploy-web-beta.yml does, on this machine, before a push.
 #
-# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's and OxyHQ/oxy's `bloom` branches on
+# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's and OxyHQ/oxy's `main` branches on
 # GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
 # checkout reads instead the shared Bloom/oxy checkouts (often ahead of origin, or with uncommitted work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
 # tree does not have). So a commit that checks here can fail the beta on every push after it.
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Gemies               this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy     at origin/main and origin/bloom, freshly fetched
+#   <tmp>/Bloom, <tmp>/oxy     at origin/main, freshly fetched
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # in the SDK's views (packages/sdk/bloom) and the app, and `bloom test` in the app. The temporary tree is removed on exit.
 #
@@ -26,7 +26,7 @@
 # pid). Concurrent Kotlin compiles in one shared daemon ran out of memory (GC overhead limit exceeded) and blocked pushes for
 # an hour. A queued push waits its turn; a holder that died is reaped; after $ANDROID_CHECK_LOCK_WAIT minutes (default 45) the
 # check FAILS with who holds the lock, it never skips. The compile builds in a tree kept per repo
-# (<root>/.android-build/android-check/Gemies/{Gemies,Bloom,oxy}, worktrees moved to this commit and origin/bloom, their
+# (<root>/.android-build/android-check/Gemies/{Gemies,Bloom,oxy}, worktrees moved to this commit and origin/main, their
 # generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed heap ($ANDROID_CHECK_GRADLE_HEAP, default
 # 4g; $ANDROID_CHECK_KOTLIN_HEAP, default 6g) every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
 #
@@ -173,8 +173,9 @@ if [[ -n "$wait_for" ]]; then
   done
 fi
 
-# Each repository's line: Bloom's is `main` (its only branch since its first official release), the others' `bloom`.
-line_of() { if [[ $1 == Bloom ]]; then echo main; else echo bloom; fi; }
+# Each repository's line: Bloom's and oxy's `main` (Bloom's only branch since its first official release; oxy's Bloom
+# packages since oxy#2560).
+line_of() { echo main; }
 for r in Bloom oxy; do
   git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || skip_or_fail "cannot fetch $r's origin/$(line_of "$r")"
 done
@@ -202,13 +203,13 @@ if [[ ! -x "$bin/bloom" ]]; then
 fi
 
 head_sha="$(git -C "$repo" rev-parse HEAD)"
-oxy_sha="$(git -C "$root/oxy" rev-parse origin/bloom)"
+oxy_sha="$(git -C "$root/oxy" rev-parse origin/main)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-check.XXXXXX")"
 git -C "$repo" worktree add --quiet --detach "$tmp/Gemies" "$head_sha"
 git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
 git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
 
-say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and oxy ${oxy_sha:0:9} (origin/bloom)"
+say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and oxy ${oxy_sha:0:9} (origin/main)"
 # The SDK's views first: `bloom check` holds their chrome to Bloom's toolbar too (B0520–B0528), and the app's check reads only its own files.
 cd "$tmp/Gemies/packages/sdk/bloom"
 "$bin/bloom" check --platform web

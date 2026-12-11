@@ -13,9 +13,9 @@ name: Deploy Web Beta (Bloom)
 #
 # What it builds with: the app at the pushed commit, and the repositories `packages/native/bloom.json`
 # reads by path at the HEAD of their line at that moment (OxyHQ/Bloom's `main`, its only branch since its
-# first official release: the compiler and `ui/`; OxyHQ/oxy's `bloom`: OxyCore and OxyServices). The compiler is built FROM SOURCE here (no compiler with
+# first official release: the compiler and `ui/`; OxyHQ/oxy's `main`: OxyCore and OxyServices). The compiler is built FROM SOURCE here (no compiler with
 # the DOM the app needs is published), cached by Bloom's commit. The job summary records the three SHAs.
-# A push to Bloom's `main` or oxy's `bloom` alone does not redeploy: the next push here, or a manual run
+# A push to Bloom's or oxy's `main` alone does not redeploy: the next push here, or a manual run
 # (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up their latest.
 #
 # `vars.BLOOM_BETA_DEPLOY` is the switch: nothing deploys unless that repository variable is `true`.
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
-          ref: bloom
+          ref: main
           path: oxy
           persist-credentials: false
       - name: Record what is built
@@ -82,7 +82,7 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Gemies | bloom | \`$RELEASE_SHA\` |"
             echo "| OxyHQ/Bloom | main | \`$bloom_sha\` |"
-            echo "| OxyHQ/oxy | bloom | \`$oxy_sha\` |"
+            echo "| OxyHQ/oxy | main | \`$oxy_sha\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       # The DOM build bundles with bun, and `bloom test` runs on it: the bun Gemies pins
       # (`packageManager`), read from the workspace root, where setup-bun looks.
