@@ -2,7 +2,6 @@
   "alia": {
     "composer": {
       "placeholder": "Pregúntame",
-      "send": "Enviar",
       "voice": "Voz"
     }
   },
@@ -62,8 +61,6 @@
       "email": "Correo"
     },
     "quickReactions": "Reacciones rápidas",
-    "more": "Más",
-    "copy": "Copiar",
     "choose": "Seleccionar mensaje",
     "cancelSelection": "Cancelar la selección",
     "you": "Tú",
@@ -87,9 +84,7 @@
       "clearMessage": "Se van todos los mensajes y la conversación se queda. No se puede deshacer.",
       "clearConfirm": "Vaciar",
       "deleteTitle": "¿Eliminar esta conversación?",
-      "deleteMessage": "Se va para siempre. No se puede deshacer.",
-      "deleteConfirm": "Eliminar",
-      "cancel": "Cancelar"
+      "deleteMessage": "Se va para siempre. No se puede deshacer."
     },
     "turnFailed": "Alia no ha podido responder ahora mismo.",
     "turnInterrupted": "Alia se interrumpió antes de terminar.",
@@ -163,14 +158,11 @@
     "notice": "Conversación entre Gemies. Solo lectura.",
     "empty": "Aún no hay mensajes",
     "back": "Volver",
-    "more": "Más",
     "select": "Seleccionar",
     "done": "Hecho",
-    "copy": "Copiar",
     "title": "Conversación entre Gemies"
   },
   "attach": {
-    "add": "Añadir",
     "files": "Archivos",
     "poll": "Encuesta",
     "contact": "Contacto",
@@ -178,12 +170,10 @@
     "soon": "Los archivos, las encuestas, los contactos y las ubicaciones aún no están disponibles en la app.",
     "group": "Adjuntar",
     "photos": "Fotos",
-    "share": "Compartir",
     "camera": "Cámara",
     "unreadable": "No se pudo leer %{name} y no se envió"
   },
   "camera": {
-    "back": "Atrás",
     "shutter": "Hacer una foto",
     "blocked": "La cámara está bloqueada: permítela en los ajustes del sistema.",
     "denied": "La cámara necesita tu permiso.",
@@ -208,7 +198,6 @@
       "too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo."
     },
     "transcribing": "Transcribiendo…",
-    "retry": "Reintentar",
     "openSettings": "Abrir ajustes"
   },
   "hint": {
@@ -269,7 +258,6 @@
     "other": "Otra",
     "otherPlaceholder": "Escribe aquí tu respuesta",
     "previous": "Anterior",
-    "next": "Siguiente",
     "done": "Hecho",
     "dismiss": "Descartar"
   }

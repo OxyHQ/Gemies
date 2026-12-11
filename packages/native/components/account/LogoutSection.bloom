@@ -20,7 +20,7 @@ func logoutText(_ locale: String) -> LogoutText {
   LogoutText(
     logout: String(localized: "settings.general.logout", locale: locale),
     confirm: String(localized: "settings.general.logoutConfirm", locale: locale),
-    cancel: String(localized: "common.cancel", locale: locale),
+    cancel: String.common(.cancel),
   )
 }
 

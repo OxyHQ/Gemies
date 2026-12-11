@@ -64,12 +64,12 @@ struct AssistantText {
 
 func assistantText(_ locale: String) -> AssistantText {
   AssistantText(
-    back: String(localized: "common.back", locale: locale),
+    back: String.common(.back),
     signedOut: String(localized: "settings.page.signedOut", locale: locale),
     signIn: String(localized: "account.signIn.title", locale: locale),
     tryAgain: String(localized: "common.tryAgain", locale: locale),
     loadFailed: String(localized: "settings.assistant.attention.loadFailed", locale: locale),
-    cancel: String(localized: "common.cancel", locale: locale),
+    cancel: String.common(.cancel),
     save: String(localized: "settings.saveButton", locale: locale),
     saving: String(localized: "settings.saving", locale: locale),
     saved: String(localized: "settings.saveSuccess", locale: locale),

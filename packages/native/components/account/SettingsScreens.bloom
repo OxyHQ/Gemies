@@ -64,8 +64,8 @@ public func settingsTitle(_ locale: String) -> String {
 /// What the dialog says itself: its close and back buttons, the list's search and what it says when nothing matches.
 public func settingsDialogLabels(_ locale: String) -> SettingsDialogLabels {
   SettingsDialogLabels(
-    close: String(localized: "common.close", locale: locale),
-    back: String(localized: "common.back", locale: locale),
+    close: String.common(.close),
+    back: String.common(.back),
     search: String(localized: "settings.search", locale: locale),
     noResults: String(localized: "settings.noResults", locale: locale),
   )

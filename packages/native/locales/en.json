@@ -168,9 +168,6 @@
     }
   },
   "common": {
-    "back": "Back",
-    "close": "Close",
-    "cancel": "Cancel",
     "tryAgain": "Try Again",
     "all": "All",
     "noResults": "No results found"
@@ -221,12 +218,9 @@
     },
     "detail": {
       "title": "Gemie",
-      "close": "Close",
-      "edit": "Edit",
       "threadOpen": "Open",
       "threadClosed": "Closed",
       "chat": "Chat",
-      "more": "More",
       "sectionChats": "Chats",
       "sectionInfo": "Information",
       "sectionActions": "Actions",
@@ -253,7 +247,6 @@
       "notAcceptingHires": "Not accepting tasks",
       "statusFailed": "Could not update the status"
     },
-    "retry": "Try again",
     "call": {
       "start": "Call",
       "unavailableTitle": "Calls with a gemie are not available in this app yet."
@@ -433,7 +426,6 @@
       "title": "Could not load the catalogue",
       "message": "Could not load the catalogue."
     },
-    "retry": "Try again",
     "install": "Install",
     "installing": "Installing…",
     "installFailed": "Could not install that",
@@ -494,7 +486,6 @@
       "title": "Could not load the plans",
       "message": "The plans couldn't be loaded. Try again in a moment."
     },
-    "retry": "Try again",
     "yourPlan": "Your plan",
     "credits": "Credits left",
     "renews": "Renews on",

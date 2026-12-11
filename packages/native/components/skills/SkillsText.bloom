@@ -53,7 +53,7 @@ func skillsText(_ locale: String) -> SkillsText {
     noResults: String(localized: "skills.noResults", locale: locale),
     failedTitle: String(localized: "skills.failed.title", locale: locale),
     failedMessage: String(localized: "skills.failed.message", locale: locale),
-    retry: String(localized: "skills.retry", locale: locale),
+    retry: String.common(.retry),
     install: String(localized: "skills.install", locale: locale),
     installing: String(localized: "skills.installing", locale: locale),
     installFailed: String(localized: "skills.installFailed", locale: locale),

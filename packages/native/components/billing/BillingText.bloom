@@ -77,7 +77,7 @@ func billingText(_ locale: String) -> BillingText {
     ultraUsage: String(localized: "billing.ultraUsage", locale: locale),
     failedTitle: String(localized: "billing.failed.title", locale: locale),
     failedMessage: String(localized: "billing.failed.message", locale: locale),
-    retry: String(localized: "billing.retry", locale: locale),
+    retry: String.common(.retry),
     yourPlan: String(localized: "billing.yourPlan", locale: locale),
     credits: String(localized: "billing.credits", locale: locale),
     renews: String(localized: "billing.renews", locale: locale),
@@ -115,7 +115,7 @@ func billingText(_ locale: String) -> BillingText {
     notInApp: String(localized: "subscribe.notInApp", locale: locale),
     editBilling: String(localized: "subscribe.editBilling", locale: locale),
     manageOxy: String(localized: "usage.manageOxy", locale: locale),
-    cancel: String(localized: "common.cancel", locale: locale),
+    cancel: String.common(.cancel),
   )
 }
 

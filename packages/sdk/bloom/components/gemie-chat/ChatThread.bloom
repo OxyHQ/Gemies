@@ -152,7 +152,7 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
     reply: String(localized: "chat.replyToMessage", locale: locale),
     quick: String(localized: "chat.quickReactions", locale: locale),
     more: String(localized: "chat.moreActions", locale: locale),
-    copy: String(localized: "chat.copy", locale: locale),
+    copy: String.common(.copy),
     select: String(localized: "chat.selectMessage", locale: locale),
     choose: String(localized: "chat.choose", locale: locale),
     cancel: String(localized: "chat.cancelSelection", locale: locale),

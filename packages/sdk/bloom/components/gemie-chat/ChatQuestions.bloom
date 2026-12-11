@@ -19,7 +19,7 @@ func questionWords(_ locale: String) -> QuestionWords {
     other: String(localized: "question.other", locale: locale),
     otherPlaceholder: String(localized: "question.otherPlaceholder", locale: locale),
     previous: String(localized: "question.previous", locale: locale),
-    next: String(localized: "question.next", locale: locale),
+    next: String.common(.next),
     done: String(localized: "question.done", locale: locale),
     dismiss: String(localized: "question.dismiss", locale: locale),
   )

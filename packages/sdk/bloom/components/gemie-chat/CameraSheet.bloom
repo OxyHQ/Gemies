@@ -106,9 +106,9 @@ func cameraText(_ locale: String) -> CameraWords {
   CameraWords(
     blocked: String(localized: "camera.blocked", locale: locale),
     denied: String(localized: "camera.denied", locale: locale),
-    back: String(localized: "camera.back", locale: locale),
+    back: String.common(.back),
     shutter: String(localized: "camera.shutter", locale: locale),
-    more: String(localized: "chat.more", locale: locale),
+    more: String.common(.more),
     flip: String(localized: "camera.flip", locale: locale),
     torch: String(localized: "camera.torch", locale: locale),
     settings: String(localized: "camera.settings", locale: locale),

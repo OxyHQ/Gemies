@@ -2,7 +2,6 @@
   "alia": {
     "composer": {
       "placeholder": "Ask me",
-      "send": "Send",
       "voice": "Voice"
     }
   },
@@ -62,8 +61,6 @@
       "email": "Email"
     },
     "quickReactions": "Quick reactions",
-    "more": "More",
-    "copy": "Copy",
     "choose": "Select message",
     "cancelSelection": "Cancel selection",
     "you": "You",
@@ -87,9 +84,7 @@
       "clearMessage": "Every message goes and the conversation stays. This cannot be undone.",
       "clearConfirm": "Clear",
       "deleteTitle": "Delete this conversation?",
-      "deleteMessage": "It goes for good. This cannot be undone.",
-      "deleteConfirm": "Delete",
-      "cancel": "Cancel"
+      "deleteMessage": "It goes for good. This cannot be undone."
     },
     "turnFailed": "Alia couldn't answer right now.",
     "turnInterrupted": "Alia was interrupted before finishing.",
@@ -163,14 +158,11 @@
     "notice": "Conversation between Gemies. Read only.",
     "empty": "No messages yet",
     "back": "Back",
-    "more": "More",
     "select": "Select",
     "done": "Done",
-    "copy": "Copy",
     "title": "Conversation between Gemies"
   },
   "attach": {
-    "add": "Add",
     "files": "Files",
     "poll": "Poll",
     "contact": "Contact",
@@ -178,12 +170,10 @@
     "soon": "Files, polls, contacts and locations are not available in the app yet.",
     "group": "Add",
     "photos": "Photos",
-    "share": "Share",
     "camera": "Camera",
     "unreadable": "%{name} couldn't be read and wasn't sent"
   },
   "camera": {
-    "back": "Back",
     "shutter": "Take a photo",
     "blocked": "The camera is blocked: allow it in the system settings.",
     "denied": "The camera needs your permission.",
@@ -208,7 +198,6 @@
       "too-long": "That dictation was too long: five minutes at most."
     },
     "transcribing": "Transcribing…",
-    "retry": "Try again",
     "openSettings": "Open settings"
   },
   "hint": {
@@ -269,7 +258,6 @@
     "other": "Other",
     "otherPlaceholder": "Enter your custom answer here",
     "previous": "Previous",
-    "next": "Next",
     "done": "Done",
     "dismiss": "Dismiss"
   }

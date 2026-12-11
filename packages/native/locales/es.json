@@ -168,9 +168,6 @@
     }
   },
   "common": {
-    "back": "Atrás",
-    "close": "Cerrar",
-    "cancel": "Cancelar",
     "tryAgain": "Reintentar",
     "all": "Todo",
     "noResults": "No se encontraron resultados"
@@ -221,12 +218,9 @@
     },
     "detail": {
       "title": "Gemie",
-      "close": "Cerrar",
-      "edit": "Editar",
       "threadOpen": "Abierto",
       "threadClosed": "Cerrado",
       "chat": "Chat",
-      "more": "Más",
       "sectionChats": "Chats",
       "sectionInfo": "Información",
       "sectionActions": "Acciones",
@@ -253,7 +247,6 @@
       "notAcceptingHires": "No acepta tareas",
       "statusFailed": "No se ha podido actualizar el estado"
     },
-    "retry": "Reintentar",
     "call": {
       "start": "Llamar",
       "unavailableTitle": "Las llamadas con un gemie aún no están disponibles en esta app."
@@ -433,7 +426,6 @@
       "title": "No se pudo cargar el catálogo",
       "message": "No se pudo cargar el catálogo."
     },
-    "retry": "Reintentar",
     "install": "Instalar",
     "installing": "Instalando…",
     "installFailed": "No se pudo instalar",
@@ -494,7 +486,6 @@
       "title": "No se pudieron cargar los planes",
       "message": "No se han podido cargar los planes. Inténtalo de nuevo en un momento."
     },
-    "retry": "Reintentar",
     "yourPlan": "Tu plan",
     "credits": "Créditos disponibles",
     "renews": "Se renueva el",

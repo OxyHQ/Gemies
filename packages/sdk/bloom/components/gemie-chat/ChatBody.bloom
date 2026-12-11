@@ -82,10 +82,10 @@ func exchangeText(_ locale: String) -> ExchangeWords {
     notice: String(localized: "exchange.notice", locale: locale),
     empty: String(localized: "exchange.empty", locale: locale),
     back: String(localized: "exchange.back", locale: locale),
-    more: String(localized: "exchange.more", locale: locale),
+    more: String.common(.more),
     select: String(localized: "exchange.select", locale: locale),
     done: String(localized: "exchange.done", locale: locale),
-    copy: String(localized: "exchange.copy", locale: locale),
+    copy: String.common(.copy),
   )
 }
 
@@ -319,10 +319,10 @@ struct AttachWords {
 func attachText(_ locale: String) -> AttachWords {
   AttachWords(
     camera: String(localized: "attach.camera", locale: locale),
-    add: String(localized: "attach.add", locale: locale),
+    add: String.common(.add),
     addGroup: String(localized: "attach.group", locale: locale),
     photos: String(localized: "attach.photos", locale: locale),
-    share: String(localized: "attach.share", locale: locale),
+    share: String.common(.share),
     files: String(localized: "attach.files", locale: locale),
     poll: String(localized: "attach.poll", locale: locale),
     contact: String(localized: "attach.contact", locale: locale),
@@ -429,7 +429,7 @@ func voiceWords(_ locale: String) -> VoiceWords {
     dictate: String(localized: "voice.dictate", locale: locale),
     soon: String(localized: "voice.soon", locale: locale),
     transcribing: String(localized: "voice.transcribing", locale: locale),
-    retry: String(localized: "voice.retry", locale: locale),
+    retry: String.common(.retry),
     openSettings: String(localized: "voice.openSettings", locale: locale),
   )
 }

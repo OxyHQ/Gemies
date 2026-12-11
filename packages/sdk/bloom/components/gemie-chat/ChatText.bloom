@@ -43,7 +43,7 @@ public func chatText(_ locale: String) -> ChatText {
     thinking: String(localized: "chat.thinking", locale: locale),
     typingSuffix: String(localized: "chat.typingSuffix", locale: locale),
     placeholder: String(localized: "alia.composer.placeholder", locale: locale),
-    send: String(localized: "alia.composer.send", locale: locale),
+    send: String.common(.send),
     voice: String(localized: "alia.composer.voice", locale: locale),
     sharedTitle: String(localized: "chat.shared.title", locale: locale),
   )

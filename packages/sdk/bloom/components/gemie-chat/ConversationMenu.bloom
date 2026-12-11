@@ -48,8 +48,8 @@ public func conversationWords(_ locale: String) -> ConversationWords {
     clearConfirm: String(localized: "chat.menu.clearConfirm", locale: locale),
     deleteTitle: String(localized: "chat.menu.deleteTitle", locale: locale),
     deleteMessage: String(localized: "chat.menu.deleteMessage", locale: locale),
-    deleteConfirm: String(localized: "chat.menu.deleteConfirm", locale: locale),
-    cancel: String(localized: "chat.menu.cancel", locale: locale),
+    deleteConfirm: String.common(.delete),
+    cancel: String.common(.cancel),
     you: String(localized: "chat.you", locale: locale),
     assistant: "Alia",
   )

@@ -70,7 +70,7 @@ func connectorsText(_ locale: String) -> ConnectorsText {
     ),
     disconnectFailed: String(localized: "gemie.connectors.disconnectFailed", locale: locale),
     usedBy: String(localized: "gemie.connectors.usedBy", locale: locale),
-    cancel: String(localized: "common.cancel", locale: locale),
+    cancel: String.common(.cancel),
     toolsZero: String(localized: "gemie.connectors.toolCount.zero", locale: locale),
     toolsOne: String(localized: "gemie.connectors.toolCount.one", locale: locale),
     toolsOther: String(localized: "gemie.connectors.toolCount.other", locale: locale),

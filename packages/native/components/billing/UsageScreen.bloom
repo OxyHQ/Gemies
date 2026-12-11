@@ -46,7 +46,7 @@ func usageText(_ locale: String) -> UsageText {
   UsageText(
     title: String(localized: "settings.sections.billing", locale: locale),
     failed: String(localized: "usage.failedToLoad", locale: locale),
-    retry: String(localized: "billing.retry", locale: locale),
+    retry: String.common(.retry),
     currentPlan: String(localized: "usage.currentPlan", locale: locale),
     freePlan: String(localized: "usage.freePlan", locale: locale),
     freePlanDescription: String(localized: "usage.freePlanDescription", locale: locale),
@@ -71,7 +71,7 @@ func usageText(_ locale: String) -> UsageText {
     recentTransactions: String(localized: "usage.recentTransactions", locale: locale),
     signInTitle: String(localized: "account.signIn.title", locale: locale),
     signIn: String(localized: "account.signIn.title", locale: locale),
-    back: String(localized: "common.back", locale: locale),
+    back: String.common(.back),
   )
 }
 
