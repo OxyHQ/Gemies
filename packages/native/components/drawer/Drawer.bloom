@@ -1,3 +1,4 @@
+// bloom:allow B0524 the selection bar fills Bloom Sidebar's contextualTopToolbar slot: the sidebar is no screen and draws no selection toolbar of its own yet
 // The menu: the original's sidebar (sidebar.tsx), which is Bloom's `ConversationSidebar`: BloomUI's one `Sidebar` (the kit's, `md`, the plain surface, 7 of
 // `contentPadding`) given what is Gemies' own. Its header is the Gemies mark and name (home) with the close control (the drawer's) or the collapse control (docked);
 // its toolbar the search and the three buttons (search, the catalogue, the lime "+"); its destination Connectors; its content the person's gemies, Alia first, and the

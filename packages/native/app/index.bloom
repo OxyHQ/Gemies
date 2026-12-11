@@ -1,6 +1,7 @@
 import Alia
+import Shell
 
-/// Alia's tab, the app's first screen (`/`).
+/// Alia's tab, the app's first screen (`/`): a root of the stack, so its toolbar leads with the app's menu.
 struct AliaScreen: View {
-  var body: some View { AliaHome() }
+  var body: some View { AliaHome(leading: { MenuButton() }) }
 }

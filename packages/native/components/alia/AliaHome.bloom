@@ -6,20 +6,21 @@ import Shell
 import ShellKit
 
 /// Alia, the first tab: her current conversation (`AliaChat` of GemiesSDK, the same one her sheet shows in any Oxy app) under the
-/// app's menu button. Without a session, the web's home is its welcome, with no composer under it.
+/// app's menu button. Without a session, the web's home is its welcome, with no composer under it. The menu is the tab's to give
+/// (`leading`): `/@alia` draws the same home pushed over another screen, where Bloom's Back leads alone.
 public struct AliaHome: View {
+  public var leading: (() -> View)? = none
   private let session = Session.shared
 
-  public init() {}
-
   public var body: some View {
-    AliaContent()
+    AliaContent(leading: leading)
     .task(id: session.accountId ?? "") { await loadAliaConversation() }
     .onScreenFocus { MenuState.shared.focusGemie("alia") }
   }
 }
 
 struct AliaContent: View {
+  var leading: (() -> View)? = none
   @State private var draft: String = ""
   /// The welcome has come up: it stays until its exit has played, however the session changes meanwhile (the original latches `introState`, so a
   /// session that arrives mid-animation does not tear it off).
@@ -32,24 +33,25 @@ struct AliaContent: View {
   var body: some View {
     if welcomed() || intro {
       // Once it is no longer the home (Get started signed the person in), it falls away, then the chat takes its place.
-      AliaWelcome(intro: $intro, leaving: intro && !welcomed())
+      AliaWelcome(intro: $intro, leaving: intro && !welcomed(), leading: leading)
     } else {
       // The original's home welcome had no title: the greeting is the mark.
-      AliaChat(draft: $draft, leading: { MenuButton() }, welcomeTitle: "")
+      AliaChat(draft: $draft, leading: leading, welcomeTitle: "")
     }
   }
 }
 
-/// The welcome as the home's screen: the app's menu at its toolbar's start. It latches `intro` once it has come up, and once `leaving` it lets go
+/// The welcome as the home's screen: the app's menu at its toolbar's start (on the tab, `leading`). It latches `intro` once it has come up, and once `leaving` it lets go
 /// when its exit has played.
 struct AliaWelcome: View {
   @Binding var intro: Bool
   let leaving: Bool
+  let leading: (() -> View)?
   private let prefs = Preferences.shared
 
   var body: some View {
     WelcomeHome(leaving: leaving)
-    .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading(MenuButton()))
+    .topToolbar(TopToolbar(shellText(prefs.locale).title).toolbarLeading { if let first = leading { first() } })
     .scrollEdge(.soft)
     .task { intro = true }
     .task(id: leaving) {

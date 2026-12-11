@@ -70,15 +70,6 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
-  // A screen's chrome is Bloom's toolbar (scripts/check-toolbar-chrome.mjs): cheap, so it runs whenever the app or the SDK's views change.
-  if (hasFile('scripts/check-toolbar-chrome.mjs')) {
-    checks.push({
-      name: "Screens use Bloom's toolbar",
-      when: (files) =>
-        files.some((f) => f.startsWith('packages/native/') || f.startsWith('packages/sdk/bloom/')),
-      command: () => ['node', ['scripts/check-toolbar-chrome.mjs']],
-    });
-  }
   // The Bloom app against Bloom's origin/main and oxy's origin/bloom, as the beta deploy builds it
   // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,

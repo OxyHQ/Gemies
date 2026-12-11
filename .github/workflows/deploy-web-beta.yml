@@ -149,6 +149,11 @@ jobs:
         run: node .github/scripts/check-frontend-worker-targets.mjs
       # Held to the web only: the platform this deploys. The Android and iOS backends have
       # their own gaps, which are not this page's.
+      # The SDK's views the app draws: the app's check reads only its own files, and `bloom check` holds the views' chrome to
+      # Bloom's toolbar (B0520–B0528) as it does the app's.
+      - name: Check the SDK's views for the web
+        working-directory: Gemies/packages/sdk/bloom
+        run: bloom check --platform web
       - name: Check the app for the web
         working-directory: Gemies/packages/native
         run: bloom check --platform web

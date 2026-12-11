@@ -10,7 +10,7 @@
 #   <tmp>/Gemies               this repository at HEAD (committed work only)
 #   <tmp>/Bloom, <tmp>/oxy     at origin/main and origin/bloom, freshly fetched
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
-# and `bloom test` in the app. The temporary tree is removed on exit.
+# in the SDK's views (packages/sdk/bloom) and the app, and `bloom test` in the app. The temporary tree is removed on exit.
 #
 #   scripts/check-bloom-against-origin.sh                    by hand (fails when a tool or the network is missing)
 #   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (skips with a warning instead)
@@ -209,10 +209,13 @@ git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
 git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
 
 say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and oxy ${oxy_sha:0:9} (origin/bloom)"
+# The SDK's views first: `bloom check` holds their chrome to Bloom's toolbar too (B0520–B0528), and the app's check reads only its own files.
+cd "$tmp/Gemies/packages/sdk/bloom"
+"$bin/bloom" check --platform web
 cd "$tmp/Gemies/packages/native"
 "$bin/bloom" check --platform web
 "$bin/bloom" test
-say "the app checks and passes its tests against origin."
+say "the SDK's views and the app check, and the app passes its tests, against origin."
 
 # The Android app's Kotlin, where the toolchain is (the owner's under .android-build unless the environment names one).
 if $android; then

@@ -1,3 +1,4 @@
+// bloom:allow B0520 B0527 the camera's own controls over its viewfinder (a round back, the shutter centred between two growing boxes): its chrome is the sheet's
 // The camera panel the add menu's "Camera" opens: Bloom's live preview (`CameraPreview`, CameraX) across the lower part of the screen under very
 // rounded top corners, with the controls over it: a round back button on the left, the shutter in the middle and "⋮" on the right (flash, torch, flip
 // camera), as in the owner's capture of the React Native app. The panel asks for the camera's permission when it opens; a refusal is said and
