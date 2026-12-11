@@ -15,6 +15,11 @@
  *     default edge: Alia's welcome had its title over the cards with no edge at all.
  *  4. no-hand-made-bar: no row (`HStack`) holding a close or back glyph button beside a headline title: that is a top toolbar made by
  *     hand. `.toolbarLeading`/`.toolbar` items of a `TopToolbar` are where those go.
+ *  5. no-spacer-box: no empty `ZStack {}` given a size (`.frame`, `.grow`) and nothing to paint: room held by a box is not flow. Content clears an
+ *     overlaid toolbar through Bloom's placement (the default keeps it under the toolbar, a stacked title included), not a box of the app's.
+ *  6. menu-on-roots: the shell's `MenuButton()` only in the screens listed in MENU_ROOTS (the tabs' roots and the menu's destinations, which
+ *     hide Back). A screen pushed over another has Bloom's Back there; Back and the menu together are two ways out, and the original's
+ *     conversation toolbar had Back alone.
  *
  * A known exception is listed in ALLOWED with the reason it stays; an entry that no longer matches fails, so the list cannot rot.
  */
@@ -29,12 +34,28 @@ export const ALLOWED = {
   'packages/sdk/bloom/components/gemie-chat/CameraSheet.bloom': {
     'back-is-the-routers':
       'the camera sheet’s own controls over the viewfinder (a sheet: its chrome is the BottomSheet’s)',
+    'no-spacer-box':
+      'the camera sheet’s controls row over the viewfinder (a sheet: its chrome is the BottomSheet’s)',
   },
   'packages/native/components/drawer/Drawer.bloom': {
     'no-hand-made-bar':
       'the drawer’s selection bar fills Bloom Sidebar’s contextualTopToolbar slot; the sidebar is not a screen and draws no selection toolbar of its own yet',
   },
 };
+
+/** The views that may lead their toolbar with the shell's menu: a tab's root or a destination of the menu (which hides Back). */
+export const MENU_ROOTS = new Set([
+  'AliaContent', // Alia's tab (`/`)
+  'AliaWelcome', // Alia's tab signed out
+  'GemiesContent', // the Gemies tab (`/gemies`)
+  'ActivityScreen', // the Activity tab (`/notifications`)
+  'CatalogueScreen', // the catalogue, a destination of the menu (`/agents`)
+  'ConnectorsCatalogue', // the connectors store, a destination of the menu (`/connectors`)
+  'MenuButton', // the button itself
+]);
+
+/** What paints a view (a box with one of these is a shape, not room). */
+const PAINT = /\.(?:background|border|corner|glass|ring|fill|overlay|stroke|shadow)\(/;
 
 /** Whether `path` is a screen source the rules read. */
 export function inScope(path) {
@@ -88,8 +109,16 @@ export function findProblems(path, text) {
   const lines = text.split('\n');
   const problems = [];
   const say = (rule, i) => problems.push({ rule, line: i + 1, text: lines[i].trim() });
+  let view = '';
   lines.forEach((line, i) => {
     const code = line.replace(/\/\/.*$/, '');
+    const declared = /^\s*(?:public\s+|private\s+)?struct\s+(\w+)/.exec(code);
+    if (declared) view = declared[1];
+    if (/\bMenuButton\(\)/.test(code) && !MENU_ROOTS.has(view)) say('menu-on-roots', i);
+    if (/\bZStack\s*\{\s*\}/.test(code)) {
+      const chain = chainLines(lines, i).join('\n');
+      if (/\.(?:frame|grow)\(/.test(chain) && !PAINT.test(chain)) say('no-spacer-box', i);
+    }
     if (/\.onBack\b|\b(?:let|var) onBack\b/.test(code) || /Icon\([^)\n]*\.arrowLeft/.test(code))
       say('back-is-the-routers', i);
     if (

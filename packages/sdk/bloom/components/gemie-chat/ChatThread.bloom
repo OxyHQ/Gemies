@@ -19,7 +19,6 @@ let CHAT_LINK_MARK = 24.0
 let CHAT_MAP_HEIGHT = 130.0
 let CHAT_CONTACT_MARK = 40.0
 let CHAT_HEADER_MARK = 72.0
-let CHAT_HEADER_SPACE = 32.0
 let CHAT_SKELETON_WIDTH = 360.0
 
 /// The earlier pages of a gemie's permanent thread: whether there is one above the lines, whether it is on its way, and what asking for it does. The SDK pages on its own when
@@ -70,20 +69,6 @@ func chatHeaderStatus(_ tail: ChatTail, _ members: [ApiAgent], _ locale: String)
     return String(localized: "chat.status.typing", locale: locale)
   }
   return none
-}
-
-/// The room the floating title block (portraits over the name's capsule) takes at the top of the lines: the toolbar paints over the content
-/// and reserves none (`.topToolbarPlacement(.overlay)`), so the first line of a short thread would sit under it.
-public struct ChatHeaderSpace: View {
-  public let members: [ApiAgent]
-
-  var body: some View {
-    if members.isEmpty {
-      Text("")
-    } else {
-      ZStack {}.frame(width: .full, height: CHAT_HEADER_SPACE)
-    }
-  }
 }
 
 /// The portraits of the conversation's gemie, or of a group's members, side by side: the `titleVisual` of the top toolbar
@@ -650,11 +635,9 @@ struct ChatLines: View {
         )
       },
     )
-    .headerContent(ChatHeaderSpace(members: members))
     .contentMaxWidth(CHAT_LINE_WIDTH)
     .scrollPosition(id: $current)
-    .topToolbarPlacement(.overlay)
-    // The chat's ambient field behind the lines (`AmbientField`, GemieChatContent.tsx:705-727).
+    // The lines start under the toolbar and its stacked title, in the flow (Bloom's default placement), and scroll under it; the chat's ambient field behind the lines (`AmbientField`, GemieChatContent.tsx:705-727).
     .underlay(AmbientField({ intensity: 1.0 }))
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)-\(history.loading)") {
       if history.loading { return }

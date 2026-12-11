@@ -92,7 +92,7 @@ public struct GemieExchangeScreen: View {
         .navigationBarBackButtonHidden(!selection.isEmpty)
         .toolbarLeading {
           if !selection.isEmpty {
-            Button(Icon(.close)).shape(.circle).label(labels.done).onPress { selection = [] }
+            ButtonGroup { Button(Icon(.close)).label(labels.done).onPress { selection = [] } }
           }
         },
     )

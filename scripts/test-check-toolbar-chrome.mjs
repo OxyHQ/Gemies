@@ -55,11 +55,41 @@ const cases = [
     `    ScrollView { Text("x") }
     .topToolbar(
       TopToolbar(text.title)
-        .toolbarLeading(MenuButton())
+        .toolbarLeading(Button(Icon(.share)).label(share))
         .toolbar(Button(Icon(.add)).label(add)),
     )
     // The edge is the toolbar's.
     .scrollEdge(.soft)`,
+    [],
+  ],
+  [
+    'a box holding room under an overlaid toolbar',
+    `      ZStack {}.frame(width: .full, height: CHAT_HEADER_SPACE)`,
+    ['no-spacer-box'],
+  ],
+  [
+    'a box that paints (a dot, a placeholder) is a shape, not room',
+    `        ZStack {}
+        .frame(width: 8, height: 8)
+        .background(.muted)`,
+    [],
+  ],
+  [
+    'the menu on a conversation pushed over another screen (Back and the menu together)',
+    `struct GemieThreadChat: View {
+  var body: some View {
+    GemieChat(store: chat, leading: { MenuButton() })
+  }
+}`,
+    ['menu-on-roots'],
+  ],
+  [
+    'the menu on a tab’s root',
+    `struct ActivityScreen: View {
+  var body: some View {
+    List {}.topToolbar(TopToolbar(title).toolbarLeading(MenuButton()))
+  }
+}`,
     [],
   ],
   ['an edge on the toolbar node itself', `      TopToolbar(title)\n        .scrollEdge(.none)`, []],

@@ -1,8 +1,8 @@
 // Alia's conversation screen (`ChatStore.alia`), ONE declaration for every host: the Gemies app's first tab and Alia's sheet in any Oxy
 // app draw this same screen, and the host only gives what scrolls it and its own controls (a sheet adds its close to the toolbar).
 //
-// The screen declares its top toolbar (title "Alia", which gives way to the welcome's cards while they are read, the app's menu first
-// where the app gives one, her recent conversations and a new one once there is a conversation to leave) and its composer at the foot. With a thread (the person's last conversation with Alia, or
+// The screen declares its top toolbar (title "Alia" over her thread, none over her welcome, whose greeting is the mark; the app's menu
+// first where the app gives one, her recent conversations and a new one once there is a conversation to leave) and its composer at the foot. With a thread (the person's last conversation with Alia, or
 // the one they start by sending), the thread; with none, her welcome: Bloom's welcome deck over the cards of `WelcomeSuggestions`, each
 // action writing its prompt in the composer. Nothing is invented: no reply, no history.
 
@@ -202,18 +202,33 @@ struct AliaToolbarActions: View {
 }
 
 /// Alia's welcome, under the screen's top toolbar: Bloom's welcome deck (`SuggestionStack`) over the cards of `WelcomeSuggestions` (MOCK data for
-/// now, the React Native app's own sample feed), each action writing its prompt in the composer.
+/// now, the React Native app's own sample feed), each action writing its prompt in the composer. Its toolbar is the original's welcome toolbar
+/// (`AliaWelcomeTopToolbar`): no title, the greeting is the empty chat's mark; the app's menu and Alia's actions, and while the cards are read
+/// (the first one has scrolled away) a close alone, which folds the deck back to its top.
 struct AliaWelcome: View {
   @Binding var draft: String
   let leading: (() -> View)?
   let actions: () -> View
-  /// The first card has scrolled away: the cards are being read, and the toolbar's title gives way to them (the original's
-  /// `AliaWelcomeTopToolbar reading`, which drew no title over the cards).
   @State private var reading: Bool = false
+  /// Each press of the close asks the deck to fold (`SuggestionStack`'s `foldRequest`).
+  @State private var folds: Int = 0
 
   var body: some View {
-    AliaWelcomeDeck(draft: $draft, reading: $reading)
-    .topToolbar(TopToolbar(reading ? "" : "Alia").toolbarLeading(AliaLeading(leading: leading)).toolbar(actions()))
+    AliaWelcomeDeck(draft: $draft, reading: $reading, folds: folds)
+    .topToolbar(
+      TopToolbar("")
+        .toolbarLeading {
+          if reading {
+            // The original's close (`Button.Group` of one icon button): a glass island like the menu's.
+            ButtonGroup { Button(Icon(.close)).label(String.common(.close)).onPress { folds += 1 } }
+          } else {
+            AliaLeading(leading: leading)
+          }
+        }
+        .toolbar {
+          if !reading { actions() }
+        },
+    )
     // The cards scroll under the toolbar's soft edge, declared with the toolbar (on the deck it would make a second, empty toolbar).
     .scrollEdge(.soft)
   }
@@ -223,6 +238,7 @@ struct AliaWelcome: View {
 struct AliaWelcomeDeck: View {
   @Binding var draft: String
   @Binding var reading: Bool
+  let folds: Int
   private let host = ChatHost.shared
 
   var body: some View {
@@ -235,6 +251,7 @@ struct AliaWelcomeDeck: View {
         subtitle: feed.subtitle,
         onSelect: { id in draft = welcomePrompt(id, locale) },
         onReadingChange: { now in reading = now },
+        foldRequest: folds,
         // Codex's own parts of the deck (`WelcomeDeck`), not Bloom's defaults.
         heading: WelcomeHeading(greeting: feed.greeting, subtitle: feed.subtitle),
         summary: {
