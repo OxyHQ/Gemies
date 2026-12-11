@@ -9,7 +9,6 @@ import GemieChat
 import PreviewSession
 import Session
 import Settings
-import Shell
 
 public struct ChatScreen: View {
   let conversationId: String
@@ -77,7 +76,7 @@ public struct ChatScreen: View {
     let text = chatText(Preferences.shared.locale)
     ZStack {
       if exchange {
-        ExchangeChat(store: store, onBack: { dismiss() })
+        ExchangeChat(store: store)
       } else {
         GemieChat(
           store: store,
@@ -94,12 +93,9 @@ public struct ChatScreen: View {
           onDeleted: { dismiss() },
           onOpen: onOpen,
           onDetail: onDetail,
-          leading: { MenuButton() },
         )
       }
     }
-    // The exchange draws its own back button (`GemieExchangeScreen.onBack`): the stack's would be a second one.
-    .navigationBarBackButtonHidden(exchange)
     .task(id: session.accountId ?? "") { await load() }
   }
 }

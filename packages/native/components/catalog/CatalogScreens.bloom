@@ -225,6 +225,9 @@ struct GemieThreadChat: View {
   let gemie: ApiAgent
   let onDetail: () -> Void
   var onOpen: ((String) -> Void)? = none
+  /// The toolbar's first button where the chat is a tab's root (the app's menu); a chat pushed over another screen has Bloom's Back there
+  /// instead, alone, as the original's conversation toolbar (`navigationButton="back"`).
+  var leading: (() -> View)? = none
   @State private var draft: String = ""
   private let prefs = Preferences.shared
   private let session = Session.shared
@@ -252,7 +255,7 @@ struct GemieThreadChat: View {
       // in the "…" of the gemie's page, as in ChatGPT's dot.
       callLabel: text.callLabel,
       onCall: { Task { await alert(title: text.callTitle) } },
-      leading: { MenuButton() },
+      leading: leading,
     )
   }
 }
@@ -281,6 +284,7 @@ struct GemiesContent: View {
         gemie: gemie,
         onDetail: { onDetail(gemie.id) },
         onOpen: onOpen,
+        leading: { MenuButton() },
       )
       // The gemie's page emptied or deleted its conversation: the tab reads it again.
       .task(id: store.threadEpoch) { if store.threadEpoch > 0 { await loadDefaultGemie() } }
@@ -310,8 +314,7 @@ struct GemiesTabSkeleton: View {
 
 /// The first page on its way: rows' shapes where the avatar and the text will be.
 /// What a gemie's screen shows while its gemie is not known yet (the skeleton) or is not there ("not here"): a scroll of its own, so the content starts
-/// below the bar and not under it, and a bar of its own with the back button (the screens above declare theirs; the DOM gives Back to the screen's root
-/// only, hence the explicit `onBack`).
+/// below the bar and not under it, and a bar of its own; its Back is the router's (Bloom's toolbar contract §1).
 struct GemieMissingScreen: View {
   let missing: Bool
   private let prefs = Preferences.shared
@@ -325,7 +328,7 @@ struct GemieMissingScreen: View {
         CatalogSkeletonRows()
       }
     }
-    .topToolbar(TopToolbar("").titleAppearance(.plain).onBack { dismiss() })
+    .topToolbar(TopToolbar("").titleAppearance(.plain))
   }
 }
 

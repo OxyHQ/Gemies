@@ -599,6 +599,8 @@ public struct ChatThread: View {
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
         .titleAction(detailLabel) { onDetail?.() },
     )
+    // The edge is the toolbar's, declared with it: on the lines (a view with no toolbar of its own) it would make a second, empty toolbar.
+    .scrollEdge(.soft)
   }
 }
 
@@ -652,7 +654,6 @@ struct ChatLines: View {
     .contentMaxWidth(CHAT_LINE_WIDTH)
     .scrollPosition(id: $current)
     .topToolbarPlacement(.overlay)
-    .scrollEdge(.soft)
     // The chat's ambient field behind the lines (`AmbientField`, GemieChatContent.tsx:705-727).
     .underlay(AmbientField({ intensity: 1.0 }))
     .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)-\(history.loading)") {

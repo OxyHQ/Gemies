@@ -47,7 +47,6 @@ public struct GemieExchangeScreen: View {
   public let labels: GemieExchangeLabels
   public let rows: [ExchangeRow]
   public let portrait: (String) -> View
-  public let onBack: () -> Void
   public let onAuthor: (String) -> Void
   public let onCopy: (String) -> Void
   @State private var selection: [String] = []
@@ -84,15 +83,18 @@ public struct GemieExchangeScreen: View {
     .contentMaxWidth(664)
     .emptyState(Text(labels.empty).font(.body).foreground(.muted).padding(.all, .lg))
     .scrollPosition(id: $position)
+    // Back is the router's (Bloom's toolbar contract §1); while lines are chosen, Done takes its place and lets them go.
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
         .scrollEdge(.none)
-        .toolbarLeading(
-          Button(Icon(selection.isEmpty ? .arrowLeft : .close))
-            .label(selection.isEmpty ? labels.back : labels.done)
-            .onPress { if selection.isEmpty { onBack() } else { selection = [] } },
-        ),
+        .backLabel(labels.back)
+        .navigationBarBackButtonHidden(!selection.isEmpty)
+        .toolbarLeading {
+          if !selection.isEmpty {
+            Button(Icon(.close)).shape(.circle).label(labels.done).onPress { selection = [] }
+          }
+        },
     )
     .sheet(action != none, {
       BottomSheet(VStack(alignment: .leading, spacing: .sm) {

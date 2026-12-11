@@ -14,10 +14,9 @@ import GemieMark
 import GroupWelcome
 
 /// A conversation between two gemies (`kind: "gemies"`), which the person reads and never writes in: the read-only exchange screen
-/// (`GemieExchangeScreen`) over the rows of its thread, with its own back button.
+/// (`GemieExchangeScreen`) over the rows of its thread; its Back is the router's.
 public struct ExchangeChat: View {
   let store: ChatStore
-  let onBack: () -> Void
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -35,7 +34,6 @@ public struct ExchangeChat: View {
       ),
       rows: exchangeRows(store.messages, prefs.locale),
       portrait: { id in Text("") },
-      onBack: { onBack() },
       onAuthor: { id in },
       onCopy: { copied in Task { await Pasteboard.general.setString(copied) } },
     )
