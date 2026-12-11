@@ -86,6 +86,7 @@ public struct AskAliaButton: View {
         .tint(.neutral)
         .decoration(Group { if voice { LauncherVoice() } })
         .aliaLight(.full, voice)
+        .aliaVoice(-1.0, true, voice ? "alia" : none)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
@@ -125,6 +126,9 @@ public struct AskAliaButton: View {
         // Alia's light is the button's own (its glass's rim on the web, the same node on Android and iOS): its shape, its
         // material's size and its press, under the caption; it rests while her voice light shows.
         .aliaLight(.full, voice)
+        // Her aqua voice light while she answers: on the web the button's own too (Bloom's `.aliaVoice`); the platforms
+        // paint it in the decoration (`LauncherVoice`, the SDK's `AliaLauncherPaint`).
+        .aliaVoice(-1.0, true, voice ? "alia" : none)
         .glassID("ask-alia", scope)
         .label(title)
         .onPress { press(words) }
