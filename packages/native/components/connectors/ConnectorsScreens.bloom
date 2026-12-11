@@ -108,7 +108,7 @@ struct ConnectorRow: View {
       ConnectorMark(logo: entry.logoUrl, name: entry.name)
       VStack(alignment: .leading, spacing: .xs) {
         HStack(alignment: .center, spacing: .sm) {
-          Text(entry.name).font(.md).weight(.bold).lineLimit(1)
+          Text(entry.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
           if let trust = entry.trust { Badge(trustName(trust, locale)) }
         }
         Text(entry.description ?? "").font(.sm).foregroundStyle(.muted).lineLimit(3)
@@ -261,11 +261,11 @@ struct ConnectionRow: View {
         ConnectorMark(logo: connection.logoUrl, name: connection.displayName)
         VStack(alignment: .leading, spacing: .xs) {
           HStack(alignment: .center, spacing: .sm) {
-            Text(connection.displayName).font(.md).weight(.bold).lineLimit(1)
+            Text(connection.displayName).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
             Badge(statusName(connection.status, locale))
             .tint(connection.status == "running" ? .success : .warning)
           }
-          if let line = accountLine(connection) { Text(line).font(.sm).foregroundStyle(.muted) }
+          if let line = accountLine(connection) { Text(line).font(.sm).foregroundStyle(.muted).lines(1) }
         }
         .grow()
       }

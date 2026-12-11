@@ -25,6 +25,8 @@ public struct ChatScreen: View {
   @State private var members: [ApiAgent] = []
   /// The preview's own gemie for `preview-pepe` (no catalogue is loaded when the route is opened by its link).
   @State private var previewLead: ApiAgent? = none
+  /// The conversation's own title (the original's `conversationDetails.title`), which the toolbar says before its gemie's name.
+  @State private var conversationTitle: String = ""
   private let session = Session.shared
 
   func load() async {
@@ -57,6 +59,7 @@ public struct ChatScreen: View {
     do {
       let conversation = try await session.api().conversation(conversationId)
       agent = conversation.agentId
+      conversationTitle = (conversation.title ?? "").trimmed()
       exchange = conversation.kind == "gemies"
       members = membersOf(conversation.memberAgentIds ?? [])
       store.load(chatMessages(conversation))
@@ -84,8 +87,9 @@ public struct ChatScreen: View {
           agent: agent,
           lead: lead(),
           members: members,
-          title: members.isEmpty ? (lead().flatMap { g in agentName(g) } ??
-            text.title) : groupTitle(members),
+          // The original's `conversationDetails?.title || agentName`: the conversation's title, else its gemie's name; a group says its members.
+          title: !members.isEmpty ? groupTitle(members) : (!conversationTitle.isEmpty ? conversationTitle : (lead().flatMap { g in agentName(g) } ??
+            text.title)),
           plain: conversationId == "preview-alia",
           placeholder: text.placeholder,
           conversationId: conversationId,

@@ -145,9 +145,9 @@ public struct NotificationsFooter: View, Equatable {
         }
         Button(paging.label).style(.plain).tint(.neutral).onPress { onMore() }
       }
-      VStack {}.spacing(.none).frame(height: "5xl")
     }.align(.center).spacing(.sm)
     .frame(width: .full)
+    .padding(.bottom, "5xl")
   }
 
   static func == (a: Self, b: Self) -> Bool { a.paging == b.paging }
@@ -213,7 +213,8 @@ public struct NotificationItemRow: View, Equatable {
       }.align(.leading).spacing(.xs)
       .grow()
       if row.unread {
-        VStack {}.spacing(.none).frame(width: .sm, height: .sm).background(.primary).corner(.full)
+        // Bloom's Badge dot, as the original's (`<Badge dot>` of notifications.tsx), in the accent.
+        Badge().dot().tint(.accent)
           .alignSelf(.center)
           .padding(.leading, .sm)
       }
@@ -231,7 +232,7 @@ public struct NotificationItemRow: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.row == b.row }
 }
 
-/// The action badge: the type's glyph, in white, on its colour role, 20 across in a thick ring of
+/// The action badge: the type's glyph, in the ink over the accent, on its colour role, 20 across in a thick ring of
 /// the page's background.
 public struct NotificationBadge: View, Equatable {
   let kind: String
@@ -240,11 +241,11 @@ public struct NotificationBadge: View, Equatable {
   var body: some View {
     ZStack {
       if kind == "chat_response_ready" {
-        Icon(.chat3).size(.xs).foreground(.white)
+        Icon(.chat3).size(.xs).foreground(.onPrimary)
       } else if kind == "agent_task_complete" {
-        Icon(.checkboxCircleFill).size(.xs).foreground(.white)
+        Icon(.checkboxCircleFill).size(.xs).foreground(.onPrimary)
       } else {
-        Icon(.notification3Fill).size(.xs).foreground(.white)
+        Icon(.notification3Fill).size(.xs).foreground(.onPrimary)
       }
     }
     .frame(width: .xl, height: .xl)

@@ -48,8 +48,9 @@ struct CatalogRow: View {
     .content(
       VStack(alignment: .leading, spacing: "2xs") {
         HStack(spacing: .xs) {
-          Text(agentName(agent)).font("14").leading("20px").weight(.medium).lineLimit(1)
-          if !author().isEmpty { Text(author()).font("14").leading("20px").foregroundStyle(.muted).lineLimit(1) }
+          // One line, as the original's (`agent-listing-row.tsx`): a long name gives way and its author is cut after it.
+          Text(agentName(agent)).font("14").leading("20px").weight(.medium).lineLimit(1).shrink(.normal)
+          if !author().isEmpty { Text(author()).font("14").leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.normal) }
         }
         Text(agent.tagline ?? "").font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(1)
       },

@@ -57,7 +57,7 @@ struct PlanCard: View {
     Card {
       VStack(alignment: .leading, spacing: .md) {
         HStack(alignment: .center, spacing: .sm) {
-          Text(plan.name).font(.title2).weight(.bold).grow()
+          Text(plan.name).font(.title2).weight(.bold).lines(1).grow().shrink(.normal)
           if plan.isFeatured ?? false { Badge(text.popular) }
           if action == PlanAction.currentPlan { Badge(text.currentPlan).tint(.success) }
         }

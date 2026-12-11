@@ -203,8 +203,8 @@ struct ActivityBody: View {
       }
     } else {
       let filtering = !query.trimmed().isEmpty || filter != "all"
+      // The feed's column, centred in the page by the row (no spacers on its sides).
       HStack(alignment: .top, spacing: .none) {
-        Spacer()
         NotificationsFeed(
           tabs: notificationTabs(text, unread),
           active: filter,
@@ -226,9 +226,10 @@ struct ActivityBody: View {
           onMore: onMore,
           loading: state == .loading,
         )
+        .grow()
         .frame(maxWidth: ACTIVITY_COLUMN)
-        Spacer()
       }
+      .justify(.center)
     }
   }
 }

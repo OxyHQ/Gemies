@@ -537,6 +537,8 @@ public struct AgentDetailScreen: View {
               onCleared: { threadChanged() },
               onDeleted: { threadChanged() },
               large: true,
+              // A gemie's thread is not shared (only an ordinary chat is).
+              shareable: false,
             )
           },
           hasThread: threadId != none,
@@ -611,6 +613,11 @@ struct AgentDetail: View {
     VStack(alignment: .center, spacing: .none) {
       VStack(alignment: .center, spacing: .lg) {
         if agent.isFeatured == true { Badge(text.official).size(.sm).tint(.accent) }
+        // Its tagline under the identity (`agent-identity-summary.tsx`): the toolbar's subtitle says it only for a gemie with no handle, whose
+        // handle is said there in its place.
+        if agent.handle != none && !(agent.tagline ?? "").trimmed().isEmpty {
+          Text((agent.tagline ?? "").trimmed()).font(.body).textAlign(.center).lines(3)
+        }
         // The four actions of the profile: round glass buttons, each with its name under it.
         HStack(alignment: .top, spacing: .lg) {
           DetailAction(kind: "chat", label: text.chatAction, onPress: onChat)
