@@ -13,11 +13,23 @@ import GemieExchange
 import GemieMark
 import GroupWelcome
 
+/// A turn's portrait in a conversation between gemies, the size of a gemie's mark over its reply (`THREAD_MARK`).
+let EXCHANGE_PORTRAIT = 20.0
+
 /// A conversation between two gemies (`kind: "gemies"`), which the person reads and never writes in: the read-only exchange screen
 /// (`GemieExchangeScreen`) over the rows of its thread; its Back is the router's.
 public struct ExchangeChat: View {
   let store: ChatStore
+  /// The gemies the app knows (its catalogue and the person's own): each turn's portrait is its gemie's mark; one it does not know is its
+  /// name's initials.
+  var known: [ApiAgent] = []
   private let prefs = ChatHost.shared
+
+  /// A turn's portrait (`GemieBetweenGemies`: every turn under its gemie's name and avatar).
+  func portrait(_ id: String) -> View {
+    let name = store.messages.first(where: { $0.authorId == id })?.author ?? ""
+    return GemieAuthorMark(agent: known.first(where: { $0.id == id }), name: name, size: EXCHANGE_PORTRAIT)
+  }
 
   var body: some View {
     let words = exchangeText(prefs.locale)
@@ -33,7 +45,7 @@ public struct ExchangeChat: View {
         copy: words.copy,
       ),
       rows: exchangeRows(store.messages, prefs.locale),
-      portrait: { id in Text("") },
+      portrait: { id in portrait(id) },
       onAuthor: { id in },
       onCopy: { copied in Task { await Pasteboard.general.setString(copied) } },
     )
@@ -51,7 +63,7 @@ func exchangeRows(_ messages: [ChatMessage], _ locale: String) -> [ExchangeRow] 
         text: line.text,
         day: line.day,
         author: line.author,
-        authorId: "",
+        authorId: line.authorId,
         mine: line.mine,
         continues: line.continues,
         canCopy: line.canCopy,

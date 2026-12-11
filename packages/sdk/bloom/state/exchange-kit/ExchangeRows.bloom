@@ -12,6 +12,8 @@ public struct ExchangeLine: Equatable, Identifiable {
   public let text: String
   public let day: String
   public let author: String
+  /// The gemie that said it (its id); empty for the person's.
+  public var authorId: String = ""
   public let mine: Bool
   public let continues: Bool
   public let canCopy: Bool
@@ -46,6 +48,7 @@ public func exchangeLines(_ rows: [ChatRow]) -> [ExchangeLine] {
         text: row.text,
         day: day,
         author: !mine && !continues ? author : "",
+        authorId: mine ? "" : (row.authorId ?? ""),
         mine: mine,
         continues: continues,
         canCopy: row.last,

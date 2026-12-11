@@ -79,7 +79,8 @@ public struct ChatScreen: View {
     let text = chatText(Preferences.shared.locale)
     ZStack {
       if exchange {
-        ExchangeChat(store: store)
+        // Each turn under its gemie's mark: the catalogue's gemies and the person's own.
+        ExchangeChat(store: store, known: CatalogStore.shared.mine + CatalogStore.shared.agents)
       } else {
         GemieChat(
           store: store,

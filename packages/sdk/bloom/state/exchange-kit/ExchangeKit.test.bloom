@@ -66,3 +66,13 @@ test("the person's bubbles are mine and carry no author; tool and system rows ar
   #expect(lines[1].mine == false)
   #expect(lines[1].continues == false)
 }
+
+test("every line of a gemie's message knows whose portrait it is; the person's knows none") {
+  let rows = [
+    ChatRow(id: "a-0", kind: "bubble", role: "assistant", text: "One", first: true, last: true, author: "Craft", authorId: "g1"),
+    ChatRow(id: "b-0", kind: "bubble", role: "user", text: "Hi", first: true, last: true, authorId: "g1"),
+  ]
+  let lines = exchangeLines(rows)
+  #expect(lines[0].authorId == "g1")
+  #expect(lines[1].authorId == "")
+}

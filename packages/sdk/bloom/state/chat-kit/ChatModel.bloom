@@ -16,6 +16,8 @@ public struct ChatMessage: Equatable, Identifiable {
   public var createdAt: String? = none
   /// The gemie's name when a gemie other than the conversation's wrote it.
   public var author: String? = none
+  /// That gemie's id (`agentInfo.id`): whose portrait a conversation between gemies draws beside it.
+  public var authorId: String? = none
   /// The conversation this message opened with other gemies (`call gemie`): who took part (ids), how many messages they
   /// exchanged, and the conversation's id. None when it opened none.
   public var exchangeWith: [String] = []
@@ -50,6 +52,8 @@ public struct ChatRow: Equatable, Identifiable {
   public var first: Bool = true
   public var last: Bool = true
   public var author: String? = none
+  /// The id of the gemie that wrote it, on every bubble of its message.
+  public var authorId: String? = none
   /// An `exchange` row (the link under a message to the gemies' own conversation): its members' ids, messages and id.
   public var members: [String] = []
   public var count: Int = 0
@@ -122,6 +126,7 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
     text: text,
     createdAt: message.createdAt,
     author: message.agentInfo?.name,
+    authorId: message.agentInfo?.id,
     pictures: pictures,
     images: pictures,
     media: cards,

@@ -83,6 +83,7 @@ public func chatRows(
           first: index == 0,
           last: index == bubbles.count - 1,
           author: index == 0 ? message.author : none,
+          authorId: message.authorId,
           messageId: message.id,
           segment: index,
           quote: index == 0 ? message.quote : none,
