@@ -613,6 +613,13 @@ jobs:
       - name: Check retired vocabulary cannot return
         run: node scripts/check-retired-vocabulary.mjs
 
+      # Every screen of the Bloom app and the SDK's views declares its chrome with Bloom's toolbar: no Back, menu button, edge or
+      # top bar made by hand (Bloom's docs/toolbar-contract.md). The test drives each rule against the shape it was written for.
+      - name: Check every screen uses Bloom's toolbar
+        run: |
+          node scripts/check-toolbar-chrome.mjs
+          node scripts/test-check-toolbar-chrome.mjs
+
       # The image build is the only thing that reads the Dockerfile, and CI does
       # not build the image — `Build API` runs `bun build`. So a COPY naming a
       # deleted workspace leaves every gate green and kills the deploy, which is
