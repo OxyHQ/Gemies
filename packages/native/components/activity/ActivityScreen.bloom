@@ -8,6 +8,7 @@ import ActivityKit
 import Api
 import Notifications
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import Shell
@@ -195,13 +196,15 @@ struct ActivityBody: View {
   var body: some View {
     // Signed out the feed is empty (its "no notifications" under the sign-in dialog), as the original's; while the session is read, its skeleton.
     // A tab's first page is read under the tabs (`loading`), so a tab chosen is marked and its skeleton in place at once.
-    if state == .signedOut && resolving {
-      ScrollView { NotificationSkeleton(count: 6.0) }
-    } else if state == .failed {
-      ScrollView {
+    QueryContent(
+      loading: state == .signedOut && resolving,
+      failed: state == .failed,
+      retry: { onRetry() },
+      skeleton: ScrollView { NotificationSkeleton(count: 6.0) },
+      failure: ScrollView {
         EmptyState(text.loadFailed).icon(.alert).action(Button(text.retry).onPress { onRetry() })
-      }
-    } else {
+      },
+    ) {
       let filtering = !query.trimmed().isEmpty || filter != "all"
       // The feed's column, centred in the page by the row (no spacers on its sides).
       HStack(alignment: .top, spacing: .none) {

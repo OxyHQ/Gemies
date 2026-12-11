@@ -8,6 +8,7 @@
 import Api
 import BillingKit
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import ShellKit
@@ -228,14 +229,16 @@ public struct SubscribePlans: View {
             Option(true, text.annual),
           )
           .label(text.period)
-          if store.state == .loading {
-            BillingSkeleton()
-          } else if store.state == .failed {
-            EmptyState(text.failedTitle)
+          QueryContent(
+            loading: store.state == .loading,
+            failed: store.state == .failed,
+            retry: { await loadBilling() },
+            skeleton: BillingSkeleton(),
+            failure: EmptyState(text.failedTitle)
             .icon(.alert)
             .description(text.failedMessage)
-            .action(Button(text.retry).onPress { Task { await loadBilling() } })
-          } else {
+            .action(Button(text.retry).onPress { Task { await loadBilling() } }),
+          ) {
             for plan in store.plans {
               let action = planAction(plan, store.plans, held, annual: store.annual)
               PlanCard(

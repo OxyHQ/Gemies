@@ -10,6 +10,7 @@ import CatalogKit
 import DeviceSurfaces
 import GemieMark
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import SettingsSurfaces
@@ -146,29 +147,33 @@ public struct MemoryPage: View {
     VStack(spacing: .lg) {
       if !session.signedIn {
         AssistantSignedOut(title: text.memoryTitle, text: text)
-      } else if store.memoryState == .failed {
-        AssistantFailed(
-          title: text.memoryTitle,
-          line: text.loadFailed,
-          retry: text.tryAgain,
-          onRetry: { Task { await loadMemory() } },
-        )
-      } else if store.memoryState == .loading {
-        AssistantRowsSkeleton()
       } else {
-        MemorySettings(
-          title: text.niloTitle,
-          description: text.niloDescription,
-          openLabel: text.openNilo,
-          recallLabel: text.recallLabel,
-          recallDescription: text.recallDescription,
-          enabled: recallEnabled(store.memory),
-          updating: store.updating,
-          onOpen: { if let url = URL(string: "https://nilo.so") { openURL(url) } },
-          onToggle: { on in toggle(on) },
-        )
-        if store.notice == AssistantNotice.recallFailed {
-          AssistantNoticeLine(line: text.recallFailed)
+        QueryContent(
+          loading: store.memoryState == .loading,
+          failed: store.memoryState == .failed,
+          retry: { await loadMemory() },
+          skeleton: AssistantRowsSkeleton(),
+          failure: AssistantFailed(
+            title: text.memoryTitle,
+            line: text.loadFailed,
+            retry: text.tryAgain,
+            onRetry: { Task { await loadMemory() } },
+          ),
+        ) {
+          MemorySettings(
+            title: text.niloTitle,
+            description: text.niloDescription,
+            openLabel: text.openNilo,
+            recallLabel: text.recallLabel,
+            recallDescription: text.recallDescription,
+            enabled: recallEnabled(store.memory),
+            updating: store.updating,
+            onOpen: { if let url = URL(string: "https://nilo.so") { openURL(url) } },
+            onToggle: { on in toggle(on) },
+          )
+          if store.notice == AssistantNotice.recallFailed {
+            AssistantNoticeLine(line: text.recallFailed)
+          }
         }
       }
     }
@@ -318,20 +323,24 @@ public struct PersonalizationPage: View {
     VStack(spacing: .lg) {
       if !session.signedIn {
         AssistantSignedOut(title: text.personalizationTitle, text: text)
-      } else if store.memoryState == .failed {
-        AssistantFailed(
-          title: text.personalizationTitle,
-          line: text.loadFailed,
-          retry: text.tryAgain,
-          onRetry: { Task { await loadMemory() } },
-        )
-      } else if store.memoryState == .loading {
-        AssistantRowsSkeleton()
       } else {
-        PersonalizationSettings(rows: rows, onChange: change)
-        if store.notice == AssistantNotice.saved { AssistantNoticeLine(line: text.saved) }
-        if store.notice == AssistantNotice.saveFailed {
-          AssistantNoticeLine(line: text.saveFailed)
+        QueryContent(
+          loading: store.memoryState == .loading,
+          failed: store.memoryState == .failed,
+          retry: { await loadMemory() },
+          skeleton: AssistantRowsSkeleton(),
+          failure: AssistantFailed(
+            title: text.personalizationTitle,
+            line: text.loadFailed,
+            retry: text.tryAgain,
+            onRetry: { Task { await loadMemory() } },
+          ),
+        ) {
+          PersonalizationSettings(rows: rows, onChange: change)
+          if store.notice == AssistantNotice.saved { AssistantNoticeLine(line: text.saved) }
+          if store.notice == AssistantNotice.saveFailed {
+            AssistantNoticeLine(line: text.saveFailed)
+          }
         }
       }
     }

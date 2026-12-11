@@ -6,6 +6,7 @@
 import Api
 import BillingKit
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 
@@ -291,27 +292,33 @@ public struct UsagePage: View {
         EmptyState(text.title)
         .icon(.lock)
         .action(Button(text.signIn).onPress { session.signIn() })
-      } else if store.accountState == .loading {
-        BillingSkeleton()
-      } else if let credits = store.credits {
-        let line = planLine(store.subscription, credits, text, prefs.locale)
-        UsagePlanCard(
-          title: line.title,
-          description: line.description,
-          badge: text.currentPlan,
-          action: line.action,
-          onAction: { onPlans() },
-        )
-        if let allowance = activeBundle(credits, now: Date.now) {
-          allowanceSection(allowance, text)
-        }
-        creditRows(credits, text)
-        if cancellable(store.subscription) { subscriptionSection(text) }
-        if store.transactions.count > 0 { transactionsSection(text) }
       } else {
-        EmptyState(text.failed)
-        .icon(.alert)
-        .action(Button(text.retry).onPress { Task { await loadAccount() } })
+        QueryContent(
+          loading: store.accountState == .loading,
+          failed: store.credits == none,
+          retry: { await loadAccount() },
+          skeleton: BillingSkeleton(),
+          failure: EmptyState(text.failed)
+          .icon(.alert)
+          .action(Button(text.retry).onPress { Task { await loadAccount() } }),
+        ) {
+          if let credits = store.credits {
+            let line = planLine(store.subscription, credits, text, prefs.locale)
+            UsagePlanCard(
+              title: line.title,
+              description: line.description,
+              badge: text.currentPlan,
+              action: line.action,
+              onAction: { onPlans() },
+            )
+            if let allowance = activeBundle(credits, now: Date.now) {
+              allowanceSection(allowance, text)
+            }
+            creditRows(credits, text)
+            if cancellable(store.subscription) { subscriptionSection(text) }
+            if store.transactions.count > 0 { transactionsSection(text) }
+          }
+        }
       }
     }
     .task(id: session.accountId ?? "") {

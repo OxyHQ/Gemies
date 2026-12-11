@@ -7,6 +7,7 @@
 import Api
 import ConnectorsKit
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import Shell
@@ -179,21 +180,23 @@ public struct ConnectorsCatalogue: View {
             ConnectorsSkeleton()
           } else if session.signedIn {
             if store.storeState == .ready || !store.categories.isEmpty { chips(text) }
-            if store.storeState == .loading {
-              ConnectorsSkeleton()
-            } else if store.storeState == .failed {
-              EmptyState(text.loadFailed)
+            QueryContent(
+              loading: store.storeState == .loading,
+              failed: store.storeState == .failed,
+              isEmpty: store.entries.isEmpty,
+              retry: { await loadStore(0) },
+              skeleton: ConnectorsSkeleton(),
+              failure: EmptyState(text.loadFailed)
               .icon(.alert)
-              .action(Button(text.retry).onPress { Task { await loadStore(0) } })
-            } else if store.entries.isEmpty {
-              EmptyState(
+              .action(Button(text.retry).onPress { Task { await loadStore(0) } }),
+              empty: EmptyState(
                 store.query.trimmed().isEmpty ? text.empty : text.noResults.replacingOccurrences(
                   of: "%{query}",
                   with: store.query.trimmed(),
                 ),
               )
-              .icon(.search)
-            } else {
+              .icon(.search),
+            ) {
               for entry in store.entries {
                 ConnectorRow(
                   entry: entry,
@@ -336,32 +339,36 @@ public struct ConnectedPage: View {
         .icon(.lock)
         .description(text.signedOut)
         .action(Button(text.signIn).onPress { session.signIn() })
-      } else if store.connectedState == .loading {
-        ConnectorsSkeleton()
-      } else if store.connectedState == .failed {
-        EmptyState(text.connectedLoadFailed)
-        .icon(.alert)
-        .action(Button(text.retry).onPress { Task { await loadConnected() } })
-      } else if store.connections.isEmpty {
-        EmptyState(text.connectedEmptyTitle)
-        .icon(.link)
-        .description(text.connectedEmptyDescription)
-        .action(Button(text.browse).onPress { onBrowse() })
       } else {
-        Text(text.connectedDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
-        for connection in store.connections {
-          ConnectionRow(
-            connection: connection,
-            text: text,
-            locale: prefs.locale,
-            busy: store.disconnecting,
-            onDisconnect: { disconnect(connection, text) },
-          )
+        QueryContent(
+          loading: store.connectedState == .loading,
+          failed: store.connectedState == .failed,
+          isEmpty: store.connections.isEmpty,
+          retry: { await loadConnected() },
+          skeleton: ConnectorsSkeleton(),
+          failure: EmptyState(text.connectedLoadFailed)
+          .icon(.alert)
+          .action(Button(text.retry).onPress { Task { await loadConnected() } }),
+          empty: EmptyState(text.connectedEmptyTitle)
+          .icon(.link)
+          .description(text.connectedEmptyDescription)
+          .action(Button(text.browse).onPress { onBrowse() }),
+        ) {
+          Text(text.connectedDescription).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          for connection in store.connections {
+            ConnectionRow(
+              connection: connection,
+              text: text,
+              locale: prefs.locale,
+              busy: store.disconnecting,
+              onDisconnect: { disconnect(connection, text) },
+            )
+          }
+          if store.disconnectFailed {
+            Text(text.disconnectFailed).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          }
+          Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
         }
-        if store.disconnectFailed {
-          Text(text.disconnectFailed).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
-        }
-        Button(text.browse).style(.plain).tint(.neutral).onPress { onBrowse() }
       }
     }
     .task(id: session.accountId ?? "") { await loadConnected() }

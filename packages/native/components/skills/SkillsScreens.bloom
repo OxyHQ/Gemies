@@ -4,6 +4,7 @@
 
 import Api
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import Shell
@@ -135,16 +136,18 @@ public struct SkillsPage: View {
     let text = skillsText(prefs.locale)
     VStack(alignment: .leading, spacing: .none) {
       Text(text.subtitle).foregroundStyle(.muted).padding(.horizontal, .md).padding(.top, .md)
-      if store.state == .loading {
-        SkillsSkeletonRows()
-      } else if store.state == .failed {
-        EmptyState(text.failedTitle)
+      QueryContent(
+        loading: store.state == .loading,
+        failed: store.state == .failed,
+        isEmpty: store.state == .empty,
+        retry: { await loadSkills() },
+        skeleton: SkillsSkeletonRows(),
+        failure: EmptyState(text.failedTitle)
         .icon(.alert)
         .description(text.failedMessage)
-        .action(Button(text.retry).onPress { Task { await loadSkills() } })
-      } else if store.state == .empty {
-        EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage)
-      } else {
+        .action(Button(text.retry).onPress { Task { await loadSkills() } }),
+        empty: EmptyState(text.emptyTitle).icon(.sparkling).description(text.emptyMessage),
+      ) {
         let shelves = store.shelves
         if shelves.isEmpty {
           EmptyState(text.noResults).icon(.search)

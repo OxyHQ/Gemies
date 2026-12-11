@@ -10,6 +10,7 @@ import ChatKit
 import GemieChat
 import GemieMark
 import PreviewSession
+import QueryContent
 import Session
 import Settings
 import Shell
@@ -150,14 +151,16 @@ struct CatalogueBody: View {
         .padding(.vertical, .md)
       }
       .padding(.horizontal, "6")
-      if store.state == .loading {
-        CatalogSkeletonRows()
-      } else if store.state == .failed {
-        EmptyState(text.failedTitle)
+      QueryContent(
+        loading: store.state == .loading,
+        failed: store.state == .failed,
+        retry: { await loadCatalogue() },
+        skeleton: CatalogSkeletonRows(),
+        failure: EmptyState(text.failedTitle)
         .icon(.alert)
         .description(text.failedMessage)
-        .action(Button(text.retry).onPress { Task { await loadCatalogue() } })
-      } else {
+        .action(Button(text.retry).onPress { Task { await loadCatalogue() } }),
+      ) {
         if visible.count == 0 {
           EmptyState(text.noAgents)
           .illustration(SadGemie())
