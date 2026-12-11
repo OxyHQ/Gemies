@@ -395,7 +395,8 @@ test("a message's cards are read from its parts, and an invalid one is left out"
   #expect(cards[1].phone == "+1 202 555 0143")
   #expect(cards[2].kind == "poll")
   #expect(pollVotes(cards[2]) == 4)
-  #expect(pollShare(cards[2], cards[2].options[0]) == "75%")
+  #expect(pollShare(cards[2], cards[2].options[0], locale: "en") == "75%")
+  #expect(pollShare(cards[2], cards[2].options[0], locale: "es") == "75\u{00A0}%")
   #expect(cards[2].options[0].selected)
 }
 

@@ -69,12 +69,13 @@ struct ChatPollOption: View {
   let media: ChatMedia
   let id: String
   let mine: Bool
+  private let prefs = ChatHost.shared
 
   var body: some View {
     if let option = pollOption(media, id) {
       ChatPollChoice(
         label: option.label,
-        percentage: pollShare(media, option),
+        percentage: pollShare(media, option, locale: prefs.locale),
         textColor: mine ? .onPrimary : .foreground,
         mutedColor: mine ? .onPrimary : .muted,
         selected: option.selected,

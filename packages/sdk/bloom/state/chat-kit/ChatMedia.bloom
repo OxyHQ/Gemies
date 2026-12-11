@@ -101,13 +101,14 @@ public func pollVotes(_ media: ChatMedia) -> Int {
   return total
 }
 
-/// The share of a poll an option has, as "40%"; empty until the reader has voted (a poll shows its totals to those who took part).
-public func pollShare(_ media: ChatMedia, _ option: ChatMediaOption) -> String {
+/// The share of a poll an option has, as "40%" in `locale`; empty until the reader has voted (a poll shows its totals to those who
+/// took part).
+public func pollShare(_ media: ChatMedia, _ option: ChatMediaOption, locale: String = "") -> String {
   let total = pollVotes(media)
   var voted = false
   for each in media.options { if each.selected { voted = true } }
   if total == 0 || !voted { return "" }
-  return "\(Int((Double(option.votes) * 100.0 / Double(total)).rounded()))%"
+  return (Double(option.votes) / Double(total)).formatted(percent: true, locale: locale)
 }
 
 /// What a card says in a line (the text a copy of the message carries: `chatMediaText`).
