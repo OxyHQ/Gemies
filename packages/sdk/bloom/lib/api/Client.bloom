@@ -155,6 +155,16 @@ public struct AuthedAPI {
     )
   }
 
+  /// What the person's gemies did, in sum (`GET /audit/summary`).
+  public func auditSummary() async throws -> ApiAuditSummary {
+    try await decode("audit/summary", [:], ApiAuditSummary.self)
+  }
+
+  /// The latest security events of the person's gemies (`GET /audit/threats`).
+  public func auditThreats(limit: Int) async throws -> ApiThreatPage {
+    try await decode("audit/threats", ["limit": "\(limit)"], ApiThreatPage.self)
+  }
+
   /// The person's own gemies (`GET /agents/me`), the most recently used first.
   public func myAgents() async throws -> ApiAgentPage {
     try await decode("agents/me", [:], ApiAgentPage.self)

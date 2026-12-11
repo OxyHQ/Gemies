@@ -1,0 +1,97 @@
+// Settings → Security (main's `SecuritySection`): the threat log of the person's gemies, its latest ten events each by its gemie, its severity
+// and what happened, dated, or "All clear" with none; then the audit summary (sessions, steps, threats). Read with the person's session; the
+// log holds its place as placeholder rows while it is read. The audit export (dates, format, download) is the web's for now.
+
+import Api
+import PreviewSession
+import Session
+import Settings
+
+/// The words of the page.
+struct SecurityText {
+  let title: String
+  let threatLog: String
+  let threatLogDesc: String
+  let noThreats: String
+  let auditSummary: String
+  let auditSummaryDetail: String
+}
+
+func securityText(_ locale: String) -> SecurityText {
+  SecurityText(
+    title: String(localized: "settings.security.title", locale: locale),
+    threatLog: String(localized: "settings.security.threatLog", locale: locale),
+    threatLogDesc: String(localized: "settings.security.threatLogDesc", locale: locale),
+    noThreats: String(localized: "settings.security.noThreats", locale: locale),
+    auditSummary: String(localized: "settings.security.auditSummary", locale: locale),
+    auditSummaryDetail: String(localized: "settings.security.auditSummaryDetail", locale: locale),
+  )
+}
+
+/// The summary's line: "12 sessions · 340 steps · 0 threats".
+public func auditSummaryLine(_ summary: ApiAuditSummary, _ template: String) -> String {
+  template
+  .replacingOccurrences(of: "%{sessions}", with: "\(summary.totalSessions ?? 0)")
+  .replacingOccurrences(of: "%{steps}", with: "\(summary.totalSteps ?? 0)")
+  .replacingOccurrences(of: "%{threats}", with: "\(summary.threatDetections ?? 0)")
+}
+
+public struct SecurityPage: View {
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  @State private var threats: [ApiThreat] = []
+  @State private var summary: ApiAuditSummary? = none
+  @State private var reading: Bool = true
+
+  func load() async {
+    reading = true
+    if !session.signedIn || PreviewState.shared.active {
+      threats = []
+      summary = none
+      reading = false
+      return
+    }
+    threats = (try? await session.api().auditThreats(limit: 20))?.threats ?? []
+    summary = try? await session.api().auditSummary()
+    reading = false
+  }
+
+  public var body: some View {
+    let text = securityText(prefs.locale)
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        AssistantSignedOut(title: text.title, text: assistantText(prefs.locale))
+      } else {
+        SettingsSection(text.threatLog) {
+          if reading {
+            AssistantRowsSkeleton()
+          } else {
+            GroupedSection {
+              if threats.isEmpty {
+                GroupedSectionItem(text.noThreats)
+              } else {
+                for threat in threats.prefix(10) {
+                  GroupedSectionItem(threat.agentName ?? "")
+                  .description(
+                    "\(String.localized("settings.security.severity.\(threat.severity ?? "info")", locale: prefs.locale)) · \(threat.description ?? "")",
+                  )
+                  .value(Date.parse(iso8601: threat.timestamp ?? "")?.formatted(date: .abbreviated, locale: prefs.locale) ?? "")
+                  .id(threat.id)
+                }
+              }
+            }
+            .separator(.line)
+          }
+        }
+        .description(text.threatLogDesc)
+        if let sum = summary {
+          GroupedSection {
+            GroupedSectionItem(text.auditSummary).description(auditSummaryLine(sum, text.auditSummaryDetail))
+          }
+          .separator(.line)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}

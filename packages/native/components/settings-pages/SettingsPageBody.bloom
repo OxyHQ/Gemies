@@ -38,6 +38,8 @@ struct SettingsPageBody: View {
       NotificationsPage()
     } else if id == "devices" {
       DevicesPage(onOpen: { device in gemiesSettings.show("devices/\(device)") })
+    } else if id == "security" {
+      SecurityPage()
     } else if id.hasPrefix("devices/") {
       DevicePage(id: String(id.dropFirst(8)))
     } else {

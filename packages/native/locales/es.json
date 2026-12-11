@@ -165,6 +165,19 @@
       "upgrade": "Mejorar a Pro",
       "logout": "Cerrar sesión",
       "logoutConfirm": "Cerrarás la sesión de Gemies en este dispositivo. Tus otros dispositivos siguen con la sesión iniciada."
+    },
+    "security": {
+      "title": "Seguridad",
+      "threatLog": "Actividad de amenazas",
+      "threatLogDesc": "Eventos de seguridad recientes de tus Gemies",
+      "noThreats": "Todo en orden: no se ha detectado ninguna amenaza",
+      "auditSummary": "Resumen de auditoría",
+      "auditSummaryDetail": "%{sessions} sesiones · %{steps} pasos · %{threats} amenazas",
+      "severity": {
+        "info": "Información",
+        "warning": "Aviso",
+        "critical": "Crítico"
+      }
     }
   },
   "common": {

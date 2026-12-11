@@ -598,3 +598,23 @@ public struct ApiAgentReviewPage: Codable, Equatable {
   public let reviews: [ApiAgentReview]
   public let total: Int?
 }
+
+/// What the person's gemies did, in sum (`GET /audit/summary`).
+public struct ApiAuditSummary: Codable, Equatable {
+  public let totalSessions: Int?
+  public let totalSteps: Int?
+  public let threatDetections: Int?
+}
+
+/// A security event of one of the person's gemies (`GET /audit/threats`): `info`, `warning` or `critical`.
+public struct ApiThreat: Codable, Equatable, Identifiable {
+  public let id: String
+  public let timestamp: String?
+  public let severity: String?
+  public let agentName: String?
+  public let description: String?
+}
+
+public struct ApiThreatPage: Codable, Equatable {
+  public let threats: [ApiThreat]
+}

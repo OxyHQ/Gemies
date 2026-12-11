@@ -165,6 +165,19 @@
       "upgrade": "Upgrade to Pro",
       "logout": "Log out",
       "logoutConfirm": "You will be signed out of Gemies on this device. Your other devices stay signed in."
+    },
+    "security": {
+      "title": "Security",
+      "threatLog": "Threat Activity",
+      "threatLogDesc": "Recent security events from your Gemies",
+      "noThreats": "All clear — no threats detected yet",
+      "auditSummary": "Audit summary",
+      "auditSummaryDetail": "%{sessions} sessions · %{steps} steps · %{threats} threats",
+      "severity": {
+        "info": "Info",
+        "warning": "Warning",
+        "critical": "Critical"
+      }
     }
   },
   "common": {
