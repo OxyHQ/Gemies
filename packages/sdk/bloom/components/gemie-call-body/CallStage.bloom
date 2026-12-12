@@ -13,7 +13,7 @@ public struct CallStage: View {
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
       ScrollView {
-        VStack(alignment: .center, spacing: "6") {
+        VStack(alignment: .center, spacing: .xsPlus) {
           Text(reconnecting ? reconnectingLabel : answered ? duration : callingLabel)
             .font(.title1).weight(.semibold).textAlign(.center).monospacedDigit()
             .testID("gemie-call-screen-status")

@@ -150,7 +150,7 @@ struct CatalogueBody: View {
         .axis(.horizontal)
         .padding(.vertical, .md)
       }
-      .padding(.horizontal, "6")
+      .padding(.horizontal, .xsPlus)
       QueryContent(
         loading: store.state == .loading,
         failed: store.state == .failed,
@@ -207,7 +207,7 @@ public struct CatalogueScreen: View {
         }
         // The page's width (at most the column's): the sideways chips scroll inside it rather than widen it.
         .frame(width: .full, maxWidth: CAT_COLUMN)
-        .padding(.horizontal, "10")
+        .padding(.horizontal, .smPlus)
         .padding(.bottom, "2xl")
       }
       .frame(width: .full)

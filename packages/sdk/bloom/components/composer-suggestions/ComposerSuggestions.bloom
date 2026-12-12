@@ -20,7 +20,7 @@ public struct ComposerSuggestions: View {
               .font(.sm)
               .lines(1)
             }
-            .padding(.horizontal, "6")
+            .padding(.horizontal, .xsPlus)
             .padding(.vertical, .xs)
             .frame(width: .full, minHeight: "30")
             .background(row.selected ? "accent" : "transparent")

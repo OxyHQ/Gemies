@@ -74,7 +74,7 @@ public struct ExchangeBubble: View {
             }
             fittedText()
           }
-          .padding(.vertical, "1")
+          .padding(.vertical, .xxs)
         }
         .padding(.horizontal, .md)
         .padding(.vertical, .sm)

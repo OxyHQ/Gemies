@@ -13,7 +13,7 @@ public struct ThreadExchangeLink: View {
   var body: some View {
     HStack(alignment: .center, spacing: .none) {
       Spacer()
-      Button(HStack(alignment: .center, spacing: "6") {
+      Button(HStack(alignment: .center, spacing: .xsPlus) {
         avatars()
         Text(caption).font(.body2).foreground(.muted).lines(1)
         if talking {

@@ -38,7 +38,7 @@ public struct SidebarSectionTitle: View {
 
   var body: some View {
     Text(title).font(.body).weight(.medium).foreground(.muted).lines(1)
-    .padding(.horizontal, "6")
+    .padding(.horizontal, .xsPlus)
     .role(.header)
   }
 }
@@ -49,7 +49,7 @@ public struct SidebarSection: View {
   let rows: View
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       SidebarSectionTitle(title: title)
       VStack(alignment: .leading, spacing: "2xs") { rows }.frame(width: .full)
     }
@@ -98,7 +98,7 @@ public struct SidebarPinnedGrid: View {
   let tiles: () -> View
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       SidebarSectionTitle(title: title)
       Grid { tiles() }.fixedColumns(3).spacing(.xs).frame(width: .full)
     }
@@ -255,7 +255,7 @@ struct SidebarTimeChip: View {
   var body: some View {
     Text(label).font(.caption1).weight(.medium).foreground(.muted).lines(1)
     .padding(.horizontal, .xs)
-    .padding(.vertical, "1")
+    .padding(.vertical, .xxs)
     .background(.popover)
     .corner(.xs)
   }
@@ -275,7 +275,7 @@ public struct SidebarRowsSkeleton: View {
             Skeleton("text").frame(width: SIDEBAR_SKELETON_LINE, height: SIDEBAR_SKELETON_LINE_HEIGHT).corner(.md)
           }
         }
-        .padding(.horizontal, "6")
+        .padding(.horizontal, .xsPlus)
         .padding(.vertical, sidebarTree.space.row)
       }
     }

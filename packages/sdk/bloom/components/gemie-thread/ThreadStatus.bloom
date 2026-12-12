@@ -20,7 +20,7 @@ public struct ThreadWorking: View {
     }
     .frame(width: .full)
     .padding(.horizontal, .lg)
-    .padding(.top, "10")
+    .padding(.top, .smPlus)
     .padding(.bottom, .lg)
     .liveRegion(.polite)
     .label(label)
@@ -90,7 +90,7 @@ struct ThreadSkeletonReply: View {
   let widths: [Double]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       for w in widths {
         Skeleton("text").frame(width: w, height: THREAD_SKELETON_LINE).corner(.md)
       }

@@ -84,7 +84,7 @@ public struct NotificationsHeader: View, Equatable {
             for tab in tabs {
               TabItem(tab.id, tab.label)
                 .count(tab.count)
-                .padding(.horizontal, "10")
+                .padding(.horizontal, .smPlus)
             }
           }
           .style(.underline)
@@ -121,7 +121,7 @@ struct NotificationsEmptyCopy: View, Equatable {
     VStack {
       Text(empty.title).font(.headline).weight(.semibold).textAlign(.center)
       Text(empty.subtitle).font(.md).foreground(.muted).textAlign(.center)
-    }.align(.center).spacing("6")
+    }.align(.center).spacing(.xsPlus)
     .padding(.horizontal, .lg)
     .padding(.vertical, "4xl")
     .frame(width: .full)

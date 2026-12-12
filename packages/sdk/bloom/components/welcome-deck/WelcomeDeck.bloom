@@ -42,7 +42,7 @@ public struct WelcomeDetail: View {
   let onSelect: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "14") {
+    VStack(alignment: .leading, spacing: .mdPlus) {
       HStack(alignment: .center, spacing: .md) {
         Text(title).font(.xl).leading(.snug).weight(.semibold).role(.header).grow().shrink(.normal)
         if !ornament.isEmpty {

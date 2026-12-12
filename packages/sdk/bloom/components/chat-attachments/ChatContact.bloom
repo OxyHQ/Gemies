@@ -44,6 +44,6 @@ public struct ChatContactAction: View {
     VStack(alignment: .center, spacing: .none) {
       Text(label).font(.body2).weight(.medium).leading("18px").foreground(color)
     }
-    .frame(width: .full).padding(.horizontal, "10").padding(.vertical, verticalInset)
+    .frame(width: .full).padding(.horizontal, .smPlus).padding(.vertical, verticalInset)
   }
 }

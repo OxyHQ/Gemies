@@ -159,7 +159,7 @@ public struct WelcomeHome: View {
           }
           // The headline as far as it is typed, its caret after it; read whole by a screen reader.
           WelcomeFalling(fall: FALL_HEADLINE, leaving: leaving) {
-            HStack(alignment: .center, spacing: "1") {
+            HStack(alignment: .center, spacing: .xxs) {
               // The page's heading, 36 on 40: Bloom sets a heading in its display face (welcome-intro.tsx's `fontFamilyStyle('display')`).
               Text(String(headline.prefix(typed)))
               .font("36")
@@ -215,7 +215,7 @@ public struct WelcomeHome: View {
       .frame(width: .full, maxWidth: WELCOME_COLUMN_WIDTH)
     }
     .justify(.center)
-    .padding(.horizontal, "28")
+    .padding(.horizontal, .xxl)
     .padding(.vertical, "2xl")
     .frame(width: .full, height: .full)
     .underlay(AmbientField({ intensity: 1.0 }))

@@ -8,7 +8,7 @@ public struct ChatTranscript: View {
       Text(label)
         .font(.caption1).leading("16px").weight(.medium).lines(1)
         .foreground(.muted)
-        .padding(.horizontal, "10").padding(.vertical, .xs)
+        .padding(.horizontal, .smPlus).padding(.vertical, .xs)
         .glass()
     }
     .frame(width: .full)

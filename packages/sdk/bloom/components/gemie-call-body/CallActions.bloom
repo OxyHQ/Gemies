@@ -19,7 +19,7 @@ struct CallActions: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: .lg) {
-      VStack(alignment: .center, spacing: "6") {
+      VStack(alignment: .center, spacing: .xsPlus) {
         Button(Icon(.volumeUp).size("31"))
           .iconOnly().shape(.circle).style(audioSelected ? .solid : .subtle).tint(.neutral)
           .pressed(audioSelected).label(audioLabel)
@@ -27,14 +27,14 @@ struct CallActions: View {
           .disabled(!audioEnabled).onPress { onOutput() }
         Text(audioCaption).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()
-      VStack(alignment: .center, spacing: "6") {
+      VStack(alignment: .center, spacing: .xsPlus) {
         Button(Icon(.phoneFill).size("31").rotation("135"))
           .iconOnly().shape(.circle).style(.solid).tint(.danger).label(endLabel)
           .frame(width: CALL_ACTION, height: CALL_ACTION)
           .onPress { onEnd() }
         Text(endLabel).font(.body2).weight(.medium).foreground(.muted).lines(1)
       }.grow()
-      VStack(alignment: .center, spacing: "6") {
+      VStack(alignment: .center, spacing: .xsPlus) {
         Button(Icon(muted ? .micOff : .mic).size("31"))
           .iconOnly().shape(.circle).style(muted ? .solid : .subtle).tint(.neutral)
           .pressed(muted).label(muteLabel)

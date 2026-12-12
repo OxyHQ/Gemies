@@ -94,7 +94,7 @@ struct ThreadBubbleRow: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         if selecting && !mine { selectionControl() }
         HStack(alignment: .center, spacing: .sm) {
           if mine {
@@ -214,7 +214,7 @@ struct ThreadQuote: View {
 
   var body: some View {
     Card {
-      VStack(alignment: .leading, spacing: "1") {
+      VStack(alignment: .leading, spacing: .xxs) {
         Text(sender).font(.body2).weight(.medium).lines(1).foreground(mine ? "onPrimary" : "primary")
         Text(preview).font(.body2).lines(1).foreground(mine ? "onPrimary" : "foreground")
       }
