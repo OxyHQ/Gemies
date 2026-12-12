@@ -175,7 +175,7 @@ describe('the purchase review', () => {
     expect(
       `${acceptance.acceptBeforeTerms}${acceptance.termsLink}${acceptance.acceptBeforePrivacy}${acceptance.privacyLink}${acceptance.acceptAfter}`,
     ).toBe(
-      'Al pagar, aceptas los Términos y condiciones (incluido el anexo E, créditos de Gemies) y la Política de privacidad.',
+      'Al pagar, aceptas los Términos del Servicio (incluida la sección 25.4, Créditos) y la Política de privacidad.',
     );
   });
 });
