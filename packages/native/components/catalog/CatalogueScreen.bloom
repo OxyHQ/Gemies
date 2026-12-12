@@ -60,7 +60,6 @@ struct CatalogRow: View {
       Button(text.chatRow)
         .style(.subtle)
         .tint(.neutral)
-        .stopPropagation()
         .onPress { onChat(agent.id) },
     )
     .onPress { onOpen(agent.id) }
