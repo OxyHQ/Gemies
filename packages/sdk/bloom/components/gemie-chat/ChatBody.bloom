@@ -6,6 +6,7 @@
 import Api
 import ChatKit
 import ChatRows
+import Conversation
 import ComposerPowerControl
 import ExchangeKit
 import ExchangePresentation
@@ -159,7 +160,7 @@ struct ChatBody: View {
   /// Alia's own thread: replies as plain text, not as bubbles.
   var plain: Bool = false
   /// The earlier pages of a gemie's permanent thread, and where each of its conversations begins (`messages` holds them first).
-  var history: ChatHistory = ChatHistory()
+  var history: ConversationHistory = ConversationHistory()
   var seams: [String] = []
   /// A gemie's permanent thread is its thread in every state: its header stands over no lines while they load.
   var always: Bool = false
@@ -215,7 +216,7 @@ struct ChatBody: View {
     } else {
       ScrollView {
         if state == .loading {
-          ChatSkeleton()
+          ConversationSkeleton()
         } else if state == .signedOut {
           EmptyState(text.signedOutTitle)
           .icon(.lock)
@@ -371,36 +372,6 @@ func agentNames(_ agents: [ApiAgent]) -> [String] {
   var names: [String] = []
   for agent in agents { names.append(agentName(agent)) }
   return names
-}
-
-/// The quote over the composer while a reply is open: who it answers, what it said (one line) and the button that drops it.
-struct ChatReplyBar: View {
-  let reply: ChatReply
-  let onClear: (() -> Void)?
-  private let prefs = ChatHost.shared
-
-  var body: some View {
-    let words = chatActionWords(prefs.locale)
-    HStack(alignment: .center, spacing: .sm) {
-      Icon(.replyLine).size(.sm).foreground(.muted)
-      VStack(alignment: .leading, spacing: .none) {
-        Text(words.replying.replacingOccurrences(of: "%{name}", with: reply.author))
-        .font(.sm)
-        .weight(.semibold)
-        .lineLimit(1)
-        Text(reply.text).font(.sm).foregroundStyle(.muted).lineLimit(1)
-      }
-      .grow()
-      Button(Icon(.close).size(.sm))
-      .style(.plain)
-      .tint(.neutral)
-      .size(.compact)
-      .label(words.cancel)
-      .onPress { onClear?.() }
-    }
-    .padding(.horizontal, .lg)
-    .frame(maxWidth: CHAT_COLUMN)
-  }
 }
 
 /// Alia's voice button (the empty composer's `emptyAction`: `GemieVoiceButton` of the SDK, tone `action`, the speaker with rays; Bloom's

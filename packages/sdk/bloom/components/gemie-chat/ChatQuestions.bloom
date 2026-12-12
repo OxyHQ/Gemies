@@ -3,6 +3,7 @@
 // Android backend has no `Questionnaire` node and the composer no `question` slot, so the card is built here from Bloom's plain nodes and docks over the composer in `ChatDock`.
 
 import ChatKit
+import Conversation
 
 /// The words of the card, in the reader's language (Bloom's `Questionnaire` strings).
 struct QuestionWords {
@@ -144,7 +145,7 @@ struct ChatQuestionCard: View {
       }.padding(.lg),
     )
     .style(.outline)
-    .frame(maxWidth: CHAT_COLUMN)
+    .frame(maxWidth: CONVERSATION_COLUMN)
     .padding(.horizontal, .md)
   }
 }

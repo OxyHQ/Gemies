@@ -466,7 +466,18 @@ jobs:
       - name: Typecheck SDK
         run: bun run --filter @gemies/sdk typecheck
 
+      # The thread's day label and date breaks are BloomUI's (`Conversation`, shared with Allo): the generator compiles them from a
+      # Bloom checkout (scripts/build-bloom-views.mjs, `BLOOM_CHECKOUT`).
+      - uses: actions/checkout@v7
+        with:
+          repository: OxyHQ/Bloom
+          ref: main
+          path: .bloom-checkout
+          persist-credentials: false
+
       - name: Check compiled Bloom web views
+        env:
+          BLOOM_CHECKOUT: ${{ github.workspace }}/.bloom-checkout
         run: |
           bun run --filter @gemies/sdk check:bloom-dom
 

@@ -43,7 +43,8 @@ const entries = [
     false,
     'react',
   ],
-  ['ChatTranscript', 'chat-transcript/ChatTranscript', 'components/thread/ChatDateDOM'],
+  // BloomUI's conversation (`Conversation`), from the Bloom checkout beside this repository: the one day label and date breaks.
+  ['ChatTranscript', 'bloomui:Conversation/ChatTranscript', 'components/thread/ChatDateDOM'],
   ['GroupWelcome', 'group-welcome/GroupWelcome', 'components/GroupWelcomeDOM', false],
   ['GroupWelcome', 'group-welcome/GroupWelcome', 'components/GroupWelcomeCompat', false, 'react'],
   [
@@ -57,7 +58,7 @@ const entries = [
     'components/WelcomeDeckDOM',
   ],
   ['CallStage', 'gemie-call-body/CallStage', 'components/voice/CallStageDOM'],
-  ['visitDateBreaks', 'chat-timeline/DateBreaks', 'runtime/thread/date-breaks'],
+  ['visitDateBreaks', 'bloomui:Conversation/DateBreaks', 'runtime/thread/date-breaks'],
   [
     'ComposerSuggestions',
     'composer-suggestions/ComposerSuggestions',
@@ -93,7 +94,10 @@ const entries = [
 ];
 
 // `--module=GemieThread` builds one module's entries: the module is its folder's name in PascalCase (bloom.json, ADR 0012).
-const pascal = (folder) => folder.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
+const pascal = (folder) =>
+  folder.startsWith('bloomui:')
+    ? folder.slice('bloomui:'.length)
+    : folder.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 const moduleName = process.argv.find((argument) => argument.startsWith('--module='))?.slice(9);
 const selected = moduleName
   ? entries.filter(([, source]) => pascal(source.split('/')[0]) === moduleName)

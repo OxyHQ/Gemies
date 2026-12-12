@@ -1,3 +1,5 @@
+import Conversation
+
 /// The row under a message that opened a conversation between gemies (`GemieConversationLink` of `thread/GemieConversationCard.tsx`): the
 /// partners' portraits, "2 messages with Mira" in the secondary colour at 13 and a chevron, centred in the column, 36px tall at least, with
 /// a radius of 12 and 8 by 4 of padding, and 6px between its parts. While the gemies talk the chevron gives way to the typing dots; a group

@@ -4,7 +4,7 @@
 // thread reads as any chat does (`showsWork`).
 
 import ChatKit
-import GemieThread
+import Conversation
 
 /// A tool's label (`getToolPillLabel` and `getToolDoneLabel`): the catalogue's name for it, in its running form while it runs and its finished form once it returned;
 /// a tool the catalogue does not name is made from its id.

@@ -3,6 +3,16 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Where a source lives: `bloomui:Conversation/ChatTranscript` is BloomUI's module in the Bloom checkout beside this repository
+ * (`BLOOM_CHECKOUT` names another, as CI's), anything else a folder of the package's `bloom/components`. */
+function sourcePath(source) {
+  if (!source.startsWith('bloomui:')) return `../bloom/components/${source}.bloom`;
+  const bloom = process.env.BLOOM_CHECKOUT
+    ? path.resolve(process.env.BLOOM_CHECKOUT)
+    : fileURLToPath(new URL('../../Bloom/', import.meta.url));
+  return path.join(bloom, 'ui', 'Sources', `${source.slice('bloomui:'.length)}.bloom`);
+}
+
 /** Bundle one source file’s public Bloom views. Share its runtime and keep only the glyphs it draws. */
 export async function buildBloomViews(script, entries) {
   const entry = fileURLToPath(script);
@@ -39,7 +49,7 @@ export async function buildBloomViews(script, entries) {
               },
             );
             builder.onLoad({ filter: /generate-bloom-views\.mjs$/ }, () => ({
-              contents: `export { ${names} } from "../bloom/components/${source}.bloom";`,
+              contents: `export { ${names} } from ${JSON.stringify(sourcePath(source))};`,
               loader: 'js',
             }));
             builder.onLoad({ filter: /\.bloom$/ }, async ({ path }) => ({

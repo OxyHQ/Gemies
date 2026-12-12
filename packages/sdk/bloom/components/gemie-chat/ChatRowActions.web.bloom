@@ -1,6 +1,6 @@
 import ChatKit
 import ChatRows
-import GemieThread
+import Conversation
 
 /// The web draws actions beside a bubble.
 let CHAT_ROW_ACTIONS = true

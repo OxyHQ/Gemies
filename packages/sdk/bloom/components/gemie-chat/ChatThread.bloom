@@ -1,34 +1,21 @@
-// The thread: day labels and bubbles in a virtualised list that opens at the newest line, so a long
-// conversation draws only what is on screen. The bubbles are Bloom's `MessageBubble` (the person's
-// outgoing, the gemie's incoming, each with its place in a run), a reply is `Markdown`, and what is
-// still arriving is `Markdown(...).streaming()` or `TypingBubble` until its first words.
+// The thread: day labels and bubbles on BloomUI's conversation (`Conversation`: the list that opens at the newest line, the bubbles,
+// the long-press menu and the toolbar, the same ones Allo's chats draw). What is Gemies' is here: the rows of its store, a reply as
+// `Markdown`, the reply still arriving (`Markdown(...).streaming()` or the typing line until its first words), the tools and cards,
+// the feedback rows and the choosing of bubbles.
 
 import Api
 import ChatKit
 import ChatRows
-import ChatTranscript
+import Conversation
 import GemieMark
 import GemieThread
 import MessageBubbleGroup
 
-let CHAT_COLUMN = 640.0
-/// A line of the thread at most the column and its 12 a side, centred (the list's reading column, `.contentMaxWidth`).
-let CHAT_LINE_WIDTH = CHAT_COLUMN + 24.0
 let CHAT_MARK = 20.0
 let CHAT_LINK_MARK = 24.0
 let CHAT_MAP_HEIGHT = 130.0
 let CHAT_CONTACT_MARK = 40.0
-let CHAT_HEADER_MARK = 72.0
-let CHAT_SKELETON_WIDTH = 360.0
-
-/// The earlier pages of a gemie's permanent thread: whether there is one above the lines, whether it is on its way, and what asking for it does. The SDK pages on its own when
-/// the reader reaches the top (`AiChatThread`'s anchor); `VirtualList` has no such event, so the thread offers the page as a line at its top.
-public struct ChatHistory {
-  public var more: Bool = false
-  public var loading: Bool = false
-  public var label: String = ""
-  public var onLoad: () -> Void = {}
-}
+let CHAT_HEADER_MARK = CONVERSATION_PORTRAIT
 
 /// What follows the last line while a turn is on its way or has failed: the reply arriving, three dots
 /// before it, or why it did not end with the two things that can be done about it. Nothing otherwise.
@@ -154,22 +141,6 @@ func chatActionWords(_ locale: String) -> ChatActionWords {
   )
 }
 
-/// Reply: not offered on a message of an earlier conversation of the thread, which the open one cannot quote (`canReply`: "False for messages from an earlier conversation in
-/// a Gemie's history").
-struct ChatReplyRow: View {
-  let row: ChatRow
-  let handlers: ChatHandlers
-  let words: ChatActionWords
-
-  var body: some View {
-    Group {
-      if row.conversationId.isEmpty {
-        Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
-      }
-    }
-  }
-}
-
 /// The rows of a menu a finished reply adds to the turn's (the SDK's `moreActions` when `hasFeedback`): ask for it again, only the last reply of the thread
 /// with no turn on its way, and like or dislike it, only where a server holds the conversation. Rows of a menu flatten into it.
 struct ChatFeedbackRows: View {
@@ -191,7 +162,7 @@ struct ChatFeedbackRows: View {
   }
 }
 
-/// The long-press menu of a turn (`TurnMenu.tsx`: Bloom's `ContextMenu`), with the actions the SDK's `ThreadRow` offers where each can be done: the quick
+/// The long-press menu of a turn (BloomUI's `ConversationTurnMenu`), with the actions the SDK's `ThreadRow` offers where each can be done: the quick
 /// reactions, reply, copy; and on the last bubble of a finished reply the ones `hasFeedback` gives it: ask for it again (only the last reply of the thread,
 /// with no turn on its way) and like or dislike it (only in a conversation a server holds). "Read aloud" and "Edit" are not here yet (no speech in the app;
 /// editing a sent question has no banner or route).
@@ -202,20 +173,16 @@ struct ChatTurnMenu: View {
   let content: () -> View
 
   var body: some View {
-    ContextMenu(
-      content(),
-      Submenu(words.quick) {
-        Item("👍").onPress { handlers.onReact(row, "👍") }
-        Item("❤️").onPress { handlers.onReact(row, "❤️") }
-        Item("😂").onPress { handlers.onReact(row, "😂") }
-        Item("😮").onPress { handlers.onReact(row, "😮") }
-        Item("😢").onPress { handlers.onReact(row, "😢") }
-        Item("🙏").onPress { handlers.onReact(row, "🙏") }
-      },
-      ChatReplyRow(row: row, handlers: handlers, words: words),
-      Item(words.copy).icon(.fileCopy).onPress { handlers.onCopy(row) },
-      ChatFeedbackRows(row: row, handlers: handlers, words: words),
-      Item(words.select).icon(.checkboxCircleFill).onPress { handlers.onSelect(row.id) },
+    // Reply is not offered on a message of an earlier conversation of the thread, which the open one cannot quote.
+    let quotable: (() -> Void)? = row.conversationId.isEmpty ? { handlers.onReply(row) } : none
+    ConversationTurnMenu(
+      words: ConversationMenuWords(quick: words.quick, reply: words.reply, copy: words.copy, select: words.select),
+      content: content,
+      onReact: { emoji in handlers.onReact(row, emoji) },
+      onReply: quotable,
+      onCopy: { handlers.onCopy(row) },
+      extra: { ChatFeedbackRows(row: row, handlers: handlers, words: words) },
+      onSelect: { handlers.onSelect(row.id) },
     )
   }
 }
@@ -264,7 +231,7 @@ struct ChatBubble: View {
       if !mine {
         for tool in row.tools {
           if tool.card {
-            ChatToolCard(tool: tool).frame(maxWidth: CHAT_COLUMN).padding(.horizontal, .lg).padding(.top, .sm).id(tool.id)
+            ChatToolCard(tool: tool).frame(maxWidth: CONVERSATION_COLUMN).padding(.horizontal, .lg).padding(.top, .sm).id(tool.id)
           }
         }
       }
@@ -349,7 +316,7 @@ struct ChatPlainTurn: View {
               if row.last { ChatPlainActions(row: row, handlers: handlers, words: words) }
             }
           }
-          .frame(maxWidth: CHAT_COLUMN)
+          .frame(maxWidth: CONVERSATION_COLUMN)
         }
         .frame(width: .full)
         .padding(.horizontal, .lg)
@@ -379,14 +346,7 @@ struct ChatPlainActions: View {
       .label(words.copy)
       .onPress { handlers.onCopy(row) }
       Menu(Button(Icon(.more)).shape(.circle).style(.plain).tint(.neutral).label(words.more)) {
-        Submenu(words.quick) {
-          Item("👍").onPress { handlers.onReact(row, "👍") }
-          Item("❤️").onPress { handlers.onReact(row, "❤️") }
-          Item("😂").onPress { handlers.onReact(row, "😂") }
-          Item("😮").onPress { handlers.onReact(row, "😮") }
-          Item("😢").onPress { handlers.onReact(row, "😢") }
-          Item("🙏").onPress { handlers.onReact(row, "🙏") }
-        }
+        ConversationReactionRows(label: words.quick, onReact: { emoji in handlers.onReact(row, emoji) })
         if row.conversationId.isEmpty {
           Item(words.reply).icon(.replyLine).onPress { handlers.onReply(row) }
         }
@@ -435,8 +395,6 @@ struct ChatBubbleWords: View {
 /// One line of the thread.
 struct ChatLine: View {
   let row: ChatRow
-  let tail: ChatTail
-  var history: ChatHistory = ChatHistory()
   let leadName: String
   let leadAgent: ApiAgent?
   let onOpen: ((String) -> Void)?
@@ -445,18 +403,14 @@ struct ChatLine: View {
   var plain: Bool = false
 
   var body: some View {
-    if row.kind == "tail" {
-      ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
-    } else if row.kind == "day" {
+    if row.kind == "day" {
       ChatTranscript(label: row.text)
     } else if row.kind == "seam" {
       // A new conversation of the thread begins here (`Divider` of `GemieThread.tsx`, `chat.newStretch`).
       Divider(Text(newStretchLabel(ChatHost.shared.locale)).foreground(.muted))
       .padding(.horizontal, .lg)
       .padding(.vertical, .lg)
-      .frame(maxWidth: CHAT_COLUMN)
-    } else if row.kind == "earlier" {
-      ChatEarlier(history: history)
+      .frame(maxWidth: CONVERSATION_COLUMN)
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
     } else {
@@ -495,7 +449,7 @@ public struct ChatThread: View {
   /// Replies to a bubble: the screen keeps the quote over its composer. None leaves Reply out.
   var onReply: ((ChatReply) -> Void)? = none
   /// The earlier pages of the thread (a gemie's permanent thread): a line at the top asks for the next.
-  var history: ChatHistory = ChatHistory()
+  var history: ConversationHistory = ConversationHistory()
   /// Leaves an emoji on a message, or takes it back (the message's id and the emoji); none leaves out "Quick reactions".
   var onReact: ((String, String) -> Void)? = none
   /// Likes (`up`) or dislikes (`down`) a reply, or takes the vote back (the message's id and the vote); none leaves both out.
@@ -555,97 +509,72 @@ public struct ChatThread: View {
       handlers: handlers,
     )
     .topToolbar(
-      TopToolbar(
+      conversationToolbar(
         picked.count > 0 ? selectedLabel(picked.count, words) : (members.isEmpty && !plain ? "" : title),
-      )
-        .titleAlign(.center)
-        .titleReveal(.always)
-        .titleLayout(.stacked)
+        subtitle: members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
         // Alia's own thread: her name as plain text, no capsule over the lines.
-        .titleAppearance(picked.count > 0 || !members.isEmpty ? .capsule : .plain)
-        .subtitle(
-          members.isEmpty ? none : chatHeaderStatus(tail, members, ChatHost.shared.locale),
-        )
-        .titleVisual {
+        capsule: picked.count > 0 || !members.isEmpty,
+        visual: {
           ChatHeaderVisual(
             members: members,
             working: tail.phase == "sending" || tail.phase == "streaming" ? 1 : 0,
             turns: rows.count,
           )
-        }
-        .toolbarLeading(
-          ChatLeading(
-            choosing: picked.count > 0,
-            label: words.cancel,
-            onClear: { chosen = [] },
-            leading: leading,
-          ),
-        )
-        .toolbar(
-          ChatToolbarButtons(
-            actions: actions,
-            conversationId: conversationId,
-            rows: rows,
-            leadName: leadName,
-            onCleared: onCleared,
-            onDeleted: onDeleted,
-            callLabel: callLabel,
-            onCall: onCall,
-            // Only an ordinary chat is shared (`conversation-screen.tsx`'s `shareable`): a gemie's thread and a group are not.
-            shareable: leadAgent == none && members.isEmpty,
-            choosing: picked.count > 0,
-            copyLabel: words.copy,
-            onCopy: {
-              copy(selectedText(rows, picked))
-              chosen = []
-            },
-          ),
-        )
+        },
+        leading: ChatLeading(
+          choosing: picked.count > 0,
+          label: words.cancel,
+          onClear: { chosen = [] },
+          leading: leading,
+        ),
+        actions: ChatToolbarButtons(
+          actions: actions,
+          conversationId: conversationId,
+          rows: rows,
+          leadName: leadName,
+          onCleared: onCleared,
+          onDeleted: onDeleted,
+          callLabel: callLabel,
+          onCall: onCall,
+          // Only an ordinary chat is shared (`conversation-screen.tsx`'s `shareable`): a gemie's thread and a group are not.
+          shareable: leadAgent == none && members.isEmpty,
+          choosing: picked.count > 0,
+          copyLabel: words.copy,
+          onCopy: {
+            copy(selectedText(rows, picked))
+            chosen = []
+          },
+        ),
         // The whole title (portraits, capsule and name) is one button: the gemie's page. Groups and Alia have none: the press does nothing.
-        .titleAction(detailLabel) { onDetail?.() },
+        titleLabel: detailLabel,
+        onTitle: { onDetail?.() },
+      ),
     )
     // The edge is the toolbar's, declared with it: on the lines (a view with no toolbar of its own) it would make a second, empty toolbar.
     .scrollEdge(.soft)
   }
 }
 
-/// The thread's lines, opening at the newest, over the chat's ambient field. The tail is the last line, so the list can scroll to it as
-/// the reply grows.
+/// The thread's lines on BloomUI's `ConversationLines` (opening at the newest, over the chat's ambient field), the tail after the last
+/// one so the list follows the reply as it grows.
 struct ChatLines: View {
   let rows: [ChatRow]
   let tail: ChatTail
-  let history: ChatHistory
+  let history: ConversationHistory
   let leadName: String
   let leadAgent: ApiAgent?
   let members: [ApiAgent]
   let plain: Bool
   let onOpen: ((String) -> Void)?
   let handlers: ChatHandlers
-  /// The id of the line at the top: the list reports it and takes it, so it opens at the newest.
-  @State private var current: String? = none
-  /// The line that was first when an earlier page was asked for: it goes back to the top once the page is in, so the reader keeps their place.
-  @State private var anchor: String? = none
 
   var body: some View {
-    let pager = ChatHistory(
-      more: history.more,
-      loading: history.loading,
-      label: history.label,
-      onLoad: {
-        anchor = rows.first?.id
-        history.onLoad()
-      },
-    )
-    let top = history.more ? [ChatRow(id: "earlier", kind: "earlier", role: "", text: "")] : []
-    let lines = top + rows + [ChatRow(id: "tail", kind: "tail", role: "", text: "")]
-    VirtualList(
-      lines,
-      {
-        row in
+    ConversationLines(
+      ids: rows.map { $0.id },
+      line: {
+        index in
         ChatLine(
-          row: row.item,
-          tail: tail,
-          history: pager,
+          row: rows[index],
           leadName: leadName,
           leadAgent: leadAgent,
           onOpen: onOpen,
@@ -654,20 +583,10 @@ struct ChatLines: View {
           plain: plain,
         )
       },
+      tail: { ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain) },
+      follow: "\(tail.phase)-\(tail.text.count)",
+      history: history,
     )
-    .contentMaxWidth(CHAT_LINE_WIDTH)
-    .scrollPosition(id: $current)
-    // The lines start under the toolbar and its stacked title, in the flow (Bloom's default placement), and scroll under it; the chat's ambient field behind the lines (`AmbientField`, GemieChatContent.tsx:705-727).
-    .underlay(AmbientField({ intensity: 1.0 }))
-    .task(id: "\(rows.count)-\(tail.phase)-\(tail.text.count)-\(history.loading)") {
-      if history.loading { return }
-      if let held = anchor {
-        anchor = none
-        current = held
-      } else {
-        current = "tail"
-      }
-    }
   }
 }
 
@@ -709,36 +628,32 @@ struct ChatTailView: View {
   var plain: Bool = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      if tail.phase == "failed" {
-        VStack(alignment: .leading, spacing: .sm) {
-          Text(tail.failure).font(.sm).foregroundStyle(.errorText)
-          if !tail.failureDetail.isEmpty {
-            Text(tail.failureDetail).font(.sm).foregroundStyle(.muted)
-          }
-          HStack(spacing: .sm) {
-            if !tail.retryLabel.isEmpty {
-              Button(tail.retryLabel).size(.compact).onPress { tail.onRetry() }
-            }
-            Button(tail.dismissLabel)
-            .size(.compact)
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress { tail.onDismiss() }
-          }
+    if tail.phase == "failed" {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(tail.failure).font(.sm).foregroundStyle(.errorText)
+        if !tail.failureDetail.isEmpty {
+          Text(tail.failureDetail).font(.sm).foregroundStyle(.muted)
         }
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .sm)
-      } else if tail.phase == "sending" || tail.phase == "streaming" {
-        if plain {
-          ChatTailPlain(tail: tail)
-        } else {
-          ChatTailBubbles(tail: tail, leadName: leadName, leadAgent: leadAgent)
+        HStack(spacing: .sm) {
+          if !tail.retryLabel.isEmpty {
+            Button(tail.retryLabel).size(.compact).onPress { tail.onRetry() }
+          }
+          Button(tail.dismissLabel)
+          .size(.compact)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { tail.onDismiss() }
         }
       }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+    } else if tail.phase == "sending" || tail.phase == "streaming" {
+      if plain {
+        ChatTailPlain(tail: tail)
+      } else {
+        ChatTailBubbles(tail: tail, leadName: leadName, leadAgent: leadAgent)
+      }
     }
-    .frame(width: .full)
-    .padding(.bottom, .md)
   }
 }
 
@@ -766,7 +681,7 @@ struct ChatTailPlain: View {
           ),
           { animate: false },
         )
-        .frame(maxWidth: CHAT_COLUMN)
+        .frame(maxWidth: CONVERSATION_COLUMN)
       }
       .frame(width: .full)
       .padding(.horizontal, .lg)
@@ -872,35 +787,6 @@ struct ChatToolbarButtons: View {
         )
       }
     }
-  }
-}
-
-/// The line at the top of a thread that has earlier pages: asks for the next one, and while it is on its way shows the skeleton, never a spinner.
-struct ChatEarlier: View {
-  let history: ChatHistory
-
-  var body: some View {
-    if history.loading {
-      ChatSkeleton()
-    } else {
-      VStack(alignment: .center, spacing: .none) {
-        Button(history.label)
-        .style(.subtle)
-        .tint(.neutral)
-        .size(.compact)
-        .frame(width: .full)
-        .onPress { history.onLoad() }
-      }
-      .frame(width: .full)
-      .padding(.vertical, .md)
-    }
-  }
-}
-
-/// What a conversation looks like while it is on its way (`ThreadSkeleton`): bubbles' worth of grey, never a spinner.
-struct ChatSkeleton: View {
-  var body: some View {
-    ThreadSkeleton(width: CHAT_SKELETON_WIDTH).frame(maxWidth: CHAT_COLUMN)
   }
 }
 

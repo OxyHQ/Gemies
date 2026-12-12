@@ -13,6 +13,7 @@
 
 import Api
 import ChatKit
+import Conversation
 
 public struct GemieChat: View {
   /// The conversation: its messages, its turn and its id.
@@ -177,9 +178,9 @@ public struct GemieChat: View {
   }
 
   /// The earlier pages of a gemie's permanent thread: a line at the top asks for the next one.
-  func earlierPages(_ more: Bool, _ loading: Bool) -> ChatHistory {
-    guard let load = onLoadEarlier else { return ChatHistory() }
-    return ChatHistory(
+  func earlierPages(_ more: Bool, _ loading: Bool) -> ConversationHistory {
+    guard let load = onLoadEarlier else { return ConversationHistory() }
+    return ConversationHistory(
       more: more,
       loading: loading,
       label: loadEarlierLabel(host.locale),
@@ -212,7 +213,7 @@ struct ChatThreadState {
   let tail: ChatTail
   let regenerateId: String
   let seams: [String]
-  let pages: ChatHistory
+  let pages: ConversationHistory
 }
 
 /// What the foot draws: the composer's turn, what it holds and says, and the questions docked over it.

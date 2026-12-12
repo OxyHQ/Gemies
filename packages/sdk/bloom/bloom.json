@@ -6,5 +6,8 @@
   "name": "GemiesSDK",
   "dependencies": {
     "Bloom": "3.0.0",
+    // BloomUI's conversation (`Conversation`: the thread's list and bubbles, the long-press menu, the messaging bar and the toolbar,
+    // the same ones Allo's chats draw), from the Bloom checkout beside this one (OxyHQ/Gemies and OxyHQ/Bloom side by side).
+    "BloomUI": { "path": "../../../../Bloom/ui" },
   },
 }

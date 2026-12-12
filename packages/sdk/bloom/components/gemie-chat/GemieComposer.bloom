@@ -10,6 +10,7 @@ import Api
 import ChatKit
 import ChatRows
 import ComposerPowerControl
+import Conversation
 import ExchangeKit
 import ExchangePresentation
 import GemieExchange
@@ -107,95 +108,110 @@ public struct GemieComposer: View {
     return attached ?? notice
   }
 
-  public var body: some View {
-    VStack(alignment: .center, spacing: .xs) {
-      if let said = line() {
-        HStack(alignment: .center, spacing: .sm) {
-          Text(said).font(.sm).foregroundStyle(.muted)
-          if dictation.blocked {
-            Button(voiceWords(prefs.locale).openSettings)
-            .size(.compact)
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress { Task { await Permissions.openSettings() } }
-          } else if dictation.kept != none && dictation.phase == "idle" {
-            Button(voiceWords(prefs.locale).retry)
-            .size(.compact)
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress { retry() }
-          }
-        }
-        .padding(.horizontal, .md)
-        .frame(maxWidth: CHAT_COLUMN)
-      }
-      if let target = reply { ChatReplyBar(reply: target, onClear: onClearReply) }
-      // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
-      // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
-      // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
-      // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`).
-      VStack(alignment: .center, spacing: .none) {
-        if mode == .attached {
-          Composer(
-            $draft,
-            {
-              layout: "pill",
-              expandOnFocus: true,
-              placeholder: placeholder,
-              maxLines: 4,
-              busy: busy,
-              onSubmit: { _ in onSend() },
-              onStop: onStop,
-              leading: addMenu(),
-              modeControl: PowerSlot(),
-              attachments: draftTiles(ChatDraft.shared.attachments),
-              onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
-              suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
-              onSelectSuggestion: { hint, index in draft = hint.prompt },
-              onMicrophone: { dictate() },
-              microphoneLabel: voiceWords(prefs.locale).dictate,
-              recording: dictation.phase == "recording",
-              levels: dictation.levels,
-              onCancelRecording: { cancelDictation(dictation) },
-              onStopRecording: { finish(send: false) },
-              onSendRecording: { finish(send: true) },
-              emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
-            },
-          )
-          // Alia's light (`ask-alia-pixel.mp4`): the composer lights its own card, with the card's corner and size as drawn (it
-          // grows on focus and with its lines), never the column round it; it rests by itself when the system's animations are
-          // off (`paused` is not driven: no view modifier tells a composer that its screen left the front, docs/native-migration.md).
-          .aliaLight()
-        } else {
-          Composer(
-            $draft,
-            {
-              layout: "chat",
-              placeholder: placeholder,
-              maxLines: 4,
-              busy: busy,
-              onSubmit: { _ in onSend() },
-              onStop: onStop,
-              leading: addMenu(),
-              attachments: draftTiles(ChatDraft.shared.attachments),
-              onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
-              suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
-              onSelectSuggestion: { hint, index in draft = hint.prompt },
-              onMicrophone: { dictate() },
-              microphoneLabel: voiceWords(prefs.locale).dictate,
-              recording: dictation.phase == "recording",
-              levels: dictation.levels,
-              onCancelRecording: { cancelDictation(dictation) },
-              onStopRecording: { finish(send: false) },
-              onSendRecording: { finish(send: true) },
-            },
-          )
-        }
-      }
-      .padding(.horizontal, .md)
-      .frame(maxWidth: CHAT_COLUMN)
+  /// The composer: one `Composer` in the layout of the conversation.
+  func field() -> some View {
+    // ConversationInput.tsx:513-577: the same `Composer` in two layouts. Alia's is the prompt pill (`layout: pill`), which expands on
+    // focus (`expandOnFocus`, GemieChatContent.tsx:992) and carries the power selector in its `modeControl` slot (:538-550,
+    // GemieChatContent.tsx:642-648 only for her own chat); a gemie's or a group's is the messaging bar (`layout: chat`, :991).
+    // The "+" is the app's own add button (`leading: AddMenu(…)`, ConversationInput's `addMenu`).
+    if mode == .attached {
+      Composer(
+        $draft,
+        {
+          layout: "pill",
+          expandOnFocus: true,
+          placeholder: placeholder,
+          maxLines: 4,
+          busy: busy,
+          onSubmit: { _ in onSend() },
+          onStop: onStop,
+          leading: addMenu(),
+          modeControl: PowerSlot(),
+          attachments: draftTiles(ChatDraft.shared.attachments),
+          onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+          suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
+          onSelectSuggestion: { hint, index in draft = hint.prompt },
+          onMicrophone: { dictate() },
+          microphoneLabel: voiceWords(prefs.locale).dictate,
+          recording: dictation.phase == "recording",
+          levels: dictation.levels,
+          onCancelRecording: { cancelDictation(dictation) },
+          onStopRecording: { finish(send: false) },
+          onSendRecording: { finish(send: true) },
+          emptyAction: VoiceButton(onPress: { attached = voiceWords(prefs.locale).soon }),
+        },
+      )
+      // Alia's light (`ask-alia-pixel.mp4`): the composer lights its own card, with the card's corner and size as drawn (it
+      // grows on focus and with its lines), never the column round it; it rests by itself when the system's animations are
+      // off (`paused` is not driven: no view modifier tells a composer that its screen left the front, docs/native-migration.md).
+      .aliaLight()
+    } else {
+      Composer(
+        $draft,
+        {
+          layout: "chat",
+          placeholder: placeholder,
+          maxLines: 4,
+          busy: busy,
+          onSubmit: { _ in onSend() },
+          onStop: onStop,
+          leading: addMenu(),
+          attachments: draftTiles(ChatDraft.shared.attachments),
+          onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+          suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
+          onSelectSuggestion: { hint, index in draft = hint.prompt },
+          onMicrophone: { dictate() },
+          microphoneLabel: voiceWords(prefs.locale).dictate,
+          recording: dictation.phase == "recording",
+          levels: dictation.levels,
+          onCancelRecording: { cancelDictation(dictation) },
+          onStopRecording: { finish(send: false) },
+          onSendRecording: { finish(send: true) },
+        },
+      )
     }
-    .frame(width: .full)
+  }
+
+  /// The button after the line: Open settings when the microphone is refused, Try again when a recording waits to be transcribed again.
+  func lineAction() -> (() -> View)? {
+    if dictation.blocked {
+      return {
+        Button(voiceWords(prefs.locale).openSettings)
+        .size(.compact)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { Task { await Permissions.openSettings() } }
+      }
+    }
+    if dictation.kept != none && dictation.phase == "idle" {
+      return {
+        Button(voiceWords(prefs.locale).retry)
+        .size(.compact)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { retry() }
+      }
+    }
+    return none
+  }
+
+  /// The quote over the composer while a reply is open: who it answers and what it said.
+  func quoted() -> ConversationReply? {
+    guard let target = reply else { return none }
+    let words = chatActionWords(prefs.locale)
+    return ConversationReply(title: words.replying.replacingOccurrences(of: "%{name}", with: target.author), text: target.text)
+  }
+
+  public var body: some View {
+    // BloomUI's messaging bar (`ConversationBar`, Allo's too): the line, the reply's quote and the composer in the reading column.
+    ConversationBar(
+      notice: line(),
+      noticeAction: lineAction(),
+      reply: quoted(),
+      cancelReplyLabel: chatActionWords(prefs.locale).cancel,
+      onCancelReply: { onClearReply?.() },
+      composer: { field() },
+    )
     .sheet(
       cameraOpen,
       {
