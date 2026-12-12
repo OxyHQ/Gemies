@@ -1,6 +1,6 @@
 /** Credit packs as the app shows them: euro prices, tax included, and the legal links. */
 
-/** The unified Oxy terms (Annex E covers Gemies credits) and privacy policy. */
+/** The Oxy Terms of Service (section 25.4, Credits, covers Gemies credits) and privacy policy. */
 export const OXY_TERMS_URL = 'https://oxy.so/transparency/legal/terms/';
 export const OXY_PRIVACY_URL = 'https://oxy.so/transparency/legal/privacy/';
 
