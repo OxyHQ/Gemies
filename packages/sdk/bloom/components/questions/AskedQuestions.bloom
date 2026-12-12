@@ -9,7 +9,7 @@ public struct AskedQuestionLines: View {
       }
     }
     .spacing(.xs)
-    .margin(.vertical, .sm)
+    .padding(.vertical, .sm)
   }
 }
 

@@ -198,12 +198,16 @@ public struct NotificationItemRow: View, Equatable {
 
   func face() -> View {
     HStack {
+      // The badge stands 2 past the avatar's bottom trailing corner: the avatar's own 2 of room there, and the column
+      // still 52 wide (40, 2 and 10 to the text).
       ZStack {
         Avatar("", { name: row.title }).frame(width: "4xl", height: "4xl").corner(.full)
-        NotificationBadge(kind: row.kind, priority: row.priority).offset(x: "2xs", y: "2xs")
+          .padding(.trailing, .xxs)
+          .padding(.bottom, .xxs)
+        NotificationBadge(kind: row.kind, priority: row.priority)
       }
       .alignment(.bottomTrailing)
-      .padding(.trailing, .md)
+      .padding(.trailing, .smPlus)
       VStack {
         HStack {
           Text(row.title).font(.md).leading("20px").weight(row.unread ? .bold : .medium).lines(2).shrink(.normal)
