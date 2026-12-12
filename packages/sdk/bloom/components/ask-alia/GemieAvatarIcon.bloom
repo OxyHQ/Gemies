@@ -6,10 +6,9 @@ import GemieMark
 /// (`useGemieActivity`). It is never interactive, so the button keeps the press: `Button { GemieAvatarIcon(); Text("Ask Alia") }`.
 public struct GemieAvatarIcon: View {
   var size: Double = 20.0
-  private let ask = AskAlia.shared
 
   public var body: some View {
-    let working = ask.store.busy ? 1 : 0
+    let working = AskAlia.shared.store.busy ? 1 : 0
     AgentAvatar(
       { preset: ALIA_PRESET, accessory: "none", accountColor: "orchid" },
       { workingKey: working },

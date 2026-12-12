@@ -15,10 +15,15 @@ public let HISTORY_PAGE = 20
 
 /// The person's conversations as the drawer lists them: the pages `GET /conversations` gave, and how the person files them
 /// (`GET /conversations/collections`). The app root says when to read them (`read`, `readMore`, with the person's API), the drawer draws
-/// `historyRows` of them; the store never asks the network by itself. One store for the app, like the original's account-wide conversation list.
+/// `historyRows` of them; the store never asks the network by itself. One store per account (Bloom's `AccountScoped`), like the original's
+/// account-wide conversation list, kept as it was while another account is in front.
 @Observable
 public final class ChatHistoryStore {
-  public static let shared = ChatHistoryStore()
+  static let copies = AccountScoped { _ in ChatHistoryStore() }
+  /// The list of the account in front.
+  public static var shared: ChatHistoryStore {
+    ChatHistoryStore.copies.current
+  }
 
   public private(set) var state: HistoryState = .idle
   public private(set) var conversations: [ApiConversationSummary] = []
@@ -90,10 +95,19 @@ public final class ChatHistoryStore {
 }
 
 /// The conversations whose reply is on its way in this app, for the drawer's row to say so (the original's `streamingConversationId`).
-/// Each thread's `ChatStore` keeps its own conversation's entry up to date.
+/// Each thread's `ChatStore` keeps its own conversation's entry up to date, in its account's copy.
 @Observable
 public final class ChatActivity {
-  public static let shared = ChatActivity()
+  static let copies = AccountScoped { _ in ChatActivity() }
+  /// The replies on their way for the account in front.
+  public static var shared: ChatActivity {
+    ChatActivity.copies.current
+  }
+
+  /// The replies on their way for `account`.
+  public static func of(_ account: String) -> ChatActivity {
+    ChatActivity.copies.of(account)
+  }
 
   public private(set) var streaming: [String] = []
 

@@ -994,3 +994,26 @@ test("Auto asks for no model, a level asks for itself, and what is not a level a
   #expect(powerModel("instant") == none)
   #expect(powerModel("gpt-5") == none)
 }
+
+/// Who is in front in the account tests: what `AccountScope` follows.
+final class ChatFront {
+  var account: String? = "a"
+}
+
+test("each account has its own Alia thread, draft and replies on their way, kept while another is in front") {
+  let front = ChatFront()
+  AccountScope.shared.follow { front.account }
+  ChatStore.alia.setConversation("a-1")
+  ChatDraft.shared.add(ChatAttachment(id: "pic-a", name: "a.png", kind: "image", mimeType: "image/png", size: 1, uri: "file:///a.png"))
+  ChatActivity.shared.set("a-1", true)
+  front.account = "b"
+  #expect(ChatStore.alia.conversationId == none)
+  #expect(ChatDraft.shared.attachments.isEmpty)
+  #expect(!ChatActivity.shared.isStreaming("a-1"))
+  front.account = "a"
+  #expect(ChatStore.alia.conversationId == "a-1")
+  #expect(ChatDraft.shared.attachments.count == 1)
+  #expect(ChatActivity.shared.isStreaming("a-1"))
+  front.account = ""
+  AccountScope.shared.follow { "" }
+}

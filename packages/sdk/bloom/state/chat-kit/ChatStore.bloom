@@ -16,12 +16,28 @@ public let THREAD_PAGE = 50
 
 /// One conversation's thread. The app has one for Alia's tab (`ChatStore.alia`) and one for each
 /// conversation opened by its id (the screen holds it); the screens read it and it never asks the network by itself.
+/// A thread is the account's that was in front when it was made (`account`): each account has its own Alia and gemie threads
+/// (Bloom's `AccountScoped`), kept as they were while another is in front, and a reply still arriving for an account that left
+/// lands in that account's thread.
 @Observable
 public final class ChatStore {
-  /// The Alia tab's conversation.
-  public static let alia = ChatStore()
-  /// The middle tab's: the thread with the default gemie.
-  public static let gemie = ChatStore()
+  static let aliaCopies = AccountScoped { account in ChatStore(account: account) }
+  static let gemieCopies = AccountScoped { account in ChatStore(account: account) }
+  /// The Alia tab's conversation, the account in front's.
+  public static var alia: ChatStore {
+    ChatStore.aliaCopies.current
+  }
+  /// The middle tab's: the thread with the default gemie, the account in front's.
+  public static var gemie: ChatStore {
+    ChatStore.gemieCopies.current
+  }
+  /// `account`'s Alia thread, in front or not.
+  public static func aliaThread(of account: String) -> ChatStore {
+    ChatStore.aliaCopies.of(account)
+  }
+
+  /// The account the thread belongs to (`AccountScope`'s key).
+  public let account: String
 
   public private(set) var state: ChatState = initialChatState()
   public private(set) var messages: [ChatMessage] = initialChatMessages()
@@ -64,7 +80,9 @@ public final class ChatStore {
 
   public func setRunning(_ job: Task<Unit>?) { running = job }
 
-  public init() {}
+  public init(account: String = AccountScope.shared.key) {
+    self.account = account
+  }
 
   /// The typed code of the failure (`insufficient_credits`, `network`…), while `turn` is `failed`.
   public var failure: String? {
@@ -82,7 +100,7 @@ public final class ChatStore {
   }
 
   public func setConversation(_ id: String?) {
-    if let left = conversationId, left != id { ChatActivity.shared.set(left, false) }
+    if let left = conversationId, left != id { ChatActivity.of(account).set(left, false) }
     conversationId = id
     announce()
   }
@@ -94,7 +112,7 @@ public final class ChatStore {
   }
 
   /// Tells the app which conversation has its reply on its way (the drawer's row says it).
-  func announce() { if let id = conversationId { ChatActivity.shared.set(id, busy) } }
+  func announce() { if let id = conversationId { ChatActivity.of(account).set(id, busy) } }
 
   /// The newest page of the thread's history (`gemieThread`'s first read): replaces what was held.
   public func setEarlier(_ messages: [ChatMessage], cursor: String?) {

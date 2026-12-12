@@ -32,7 +32,6 @@ public struct GemieComposer: View {
   @State private var cameraOpen: Bool = false
   /// The microphone's recording and transcription.
   @State private var dictation: Dictation = Dictation()
-  private let draftFiles = ChatDraft.shared
   private let prefs = ChatHost.shared
 
   /// The microphone: `AudioRecorder` records (its level is the pill's wave), the square stops and transcribes, the text joins the draft.
@@ -82,7 +81,7 @@ public struct GemieComposer: View {
   func addPhotos() {
     Task {
       let picked = await pickPhotos()
-      for item in picked.attachments { draftFiles.add(item) }
+      for item in picked.attachments { ChatDraft.shared.add(item) }
       if let name = picked.unreadable.first {
         attached = attachText(prefs.locale).unreadable.replacingOccurrences(
           of: "%{name}",
@@ -149,9 +148,9 @@ public struct GemieComposer: View {
               onStop: onStop,
               leading: addMenu(),
               modeControl: PowerSlot(),
-              attachments: draftTiles(draftFiles.attachments),
-              onRemoveAttachment: { id in draftFiles.remove(id) },
-              suggestions: draftHints(draftFiles.attachments, prefs.locale),
+              attachments: draftTiles(ChatDraft.shared.attachments),
+              onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+              suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
               onSelectSuggestion: { hint, index in draft = hint.prompt },
               onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
@@ -178,9 +177,9 @@ public struct GemieComposer: View {
               onSubmit: { _ in onSend() },
               onStop: onStop,
               leading: addMenu(),
-              attachments: draftTiles(draftFiles.attachments),
-              onRemoveAttachment: { id in draftFiles.remove(id) },
-              suggestions: draftHints(draftFiles.attachments, prefs.locale),
+              attachments: draftTiles(ChatDraft.shared.attachments),
+              onRemoveAttachment: { id in ChatDraft.shared.remove(id) },
+              suggestions: draftHints(ChatDraft.shared.attachments, prefs.locale),
               onSelectSuggestion: { hint, index in draft = hint.prompt },
               onMicrophone: { dictate() },
               microphoneLabel: voiceWords(prefs.locale).dictate,
@@ -201,7 +200,7 @@ public struct GemieComposer: View {
       cameraOpen,
       {
         BottomSheet(
-          CameraPanel(onClose: { cameraOpen = false }, onPhoto: { photo in draftFiles.add(photo) }),
+          CameraPanel(onClose: { cameraOpen = false }, onPhoto: { photo in ChatDraft.shared.add(photo) }),
         )
         .detached(false)
         .dragIndicator(.hidden)

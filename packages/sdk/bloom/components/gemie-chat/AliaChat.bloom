@@ -20,35 +20,33 @@ public struct AliaChat: View {
   /// The welcome's title: "Alia", as her sheet's toolbar (`AliaSheetTopToolbar`) has it in every Oxy app; none on the Gemies app's home, where the
   /// original's welcome toolbar had none (the greeting is the mark).
   var welcomeTitle: String = "Alia"
-  private let store = ChatStore.alia
   private let host = ChatHost.shared
-  private let chats = AliaChats.shared
 
   public var body: some View {
     let words = aliaChatWords(host.locale)
     // A conversation is open once a turn was sent or a stored one picked up: only then is there one to leave for a new one.
-    let talking = !store.messages.isEmpty || store.conversationId != none
-    let recent = aliaRecentItems(chats.recent, words.newChat)
+    let talking = !ChatStore.alia.messages.isEmpty || ChatStore.alia.conversationId != none
+    let recent = aliaRecentItems(AliaChats.shared.recent, words.newChat)
     let open: (String) -> Void = {
       id in
       draft = ""
-      Task { await chats.resume(id) }
+      Task { await AliaChats.shared.resume(id) }
     }
     let startNew: () -> Void = {
-      chats.startNew()
+      AliaChats.shared.startNew()
       draft = ""
     }
     GemieChat(
-      store: store,
+      store: ChatStore.alia,
       draft: $draft,
       title: "Alia",
       plain: true,
       placeholder: chatText(host.locale).placeholder,
-      conversationId: store.conversationId,
-      onCleared: { store.load([]) },
+      conversationId: ChatStore.alia.conversationId,
+      onCleared: { ChatStore.alia.load([]) },
       onDeleted: {
-        store.setConversation(none)
-        store.load([])
+        ChatStore.alia.setConversation(none)
+        ChatStore.alia.load([])
       },
       leading: leading,
       actions: { AliaToolbarActions(recent: recent, talking: talking, words: words, onOpen: open, onNewChat: startNew) },
@@ -62,7 +60,7 @@ public struct AliaChat: View {
       },
     )
     // Recent is read again when the open conversation changes (a first turn files a new one).
-    .task(id: "\(host.accountId ?? "")/\(store.conversationId ?? "")") { await chats.loadRecent() }
+    .task(id: "\(host.accountId ?? "")/\(ChatStore.alia.conversationId ?? "")") { await AliaChats.shared.loadRecent() }
   }
 }
 

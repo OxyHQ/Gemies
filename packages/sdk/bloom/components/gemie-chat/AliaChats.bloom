@@ -33,11 +33,15 @@ public func loadAliaConversation() async {
   }
 }
 
-/// Alia's recent conversations (the toolbar's Recent): one for the app, whichever host draws her.
+/// Alia's recent conversations (the toolbar's Recent): one per account (Bloom's `AccountScoped`), whichever host draws her.
 @Observable
 @MainActor
 public final class AliaChats {
-  public static let shared = AliaChats()
+  static let copies = AccountScoped { _ in AliaChats() }
+  /// The account in front's.
+  public static var shared: AliaChats {
+    AliaChats.copies.current
+  }
 
   /// The person's latest conversations with Alia, newest first (`useRecentConversations(ALIA_GEMIE_ID)`).
   public var recent: [ApiConversationSummary] = []

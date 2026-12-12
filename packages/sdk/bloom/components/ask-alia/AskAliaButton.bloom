@@ -36,12 +36,11 @@ public struct AskAliaButton: View {
   /// This launcher's sheet is open: it unfolds from the launcher's glass (`glassID`) and folds back into it.
   @State private var open: Bool = false
   @Namespace private var scope
-  private let ask = AskAlia.shared
   private let viewport = Viewport.shared
 
   /// The suggestion its face is reading, none at rest.
   func reading(_ words: AskAliaWords) -> AskAliaSuggestion? {
-    if !suggests || compact || ask.store.busy || !showing || words.suggestions.isEmpty { return none }
+    if !suggests || compact || AskAlia.shared.store.busy || !showing || words.suggestions.isEmpty { return none }
     return words.suggestions[index % words.suggestions.count]
   }
 
@@ -59,24 +58,24 @@ public struct AskAliaButton: View {
 
   /// How the line reads: Alia's words as they arrive (her title until the first one), a suggestion, or the title.
   func lineMode(voice: Bool, reading: Bool) -> String {
-    if voice { return ask.answer.isEmpty ? "voiceTitle" : "voice" }
+    if voice { return AskAlia.shared.answer.isEmpty ? "voiceTitle" : "voice" }
     return reading ? "prompt" : "title"
   }
 
   /// `onPress(origin, suggestion)`: a suggestion on its face opens the sheet with its draft, else with `prompt` sent.
   func press(_ words: AskAliaWords) {
     if let suggestion = reading(words) {
-      if ask.open(draft: suggestion.draft) { open = true }
-    } else if ask.open(prompt: prompt) {
+      if AskAlia.shared.open(draft: suggestion.draft) { open = true }
+    } else if AskAlia.shared.open(prompt: prompt) {
       open = true
     }
   }
 
   public var body: some View {
-    let words = askAliaWords(ask.locale)
+    let words = askAliaWords(AskAlia.shared.locale)
     let title = label ?? words.ask
     // Alia answers with the sheet closed: the launcher follows her words over her voice light.
-    let voice = ask.store.busy && !open && !ask.presented
+    let voice = AskAlia.shared.store.busy && !open && !AskAlia.shared.presented
     let suggestion = reading(words)
     VStack(alignment: .center, spacing: .none) {
       if compact {
@@ -92,8 +91,8 @@ public struct AskAliaButton: View {
         .onPress { press(words) }
       } else {
         let lineTitle = voice ? words.answering : title
-        let lineText = voice ? ask.answer : suggestion?.text ?? title
-        let linePhrase = voice ? ask.store.replyId : suggestion != none ? "suggestion-\(index)" : "title"
+        let lineText = voice ? AskAlia.shared.answer : suggestion?.text ?? title
+        let linePhrase = voice ? AskAlia.shared.store.replyId : suggestion != none ? "suggestion-\(index)" : "title"
         let mode = lineMode(voice: voice, reading: suggestion != none)
         Button(
           LauncherLine(

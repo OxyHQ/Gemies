@@ -94,29 +94,46 @@ public func askAliaWords(_ locale: String) -> AskAliaWords {
   )
 }
 
-/// The app's one Alia: her conversation, the composer's draft, and how she reaches the person.
+/// The app's Alia for the account in front: her conversation, the composer's draft, and whether her sheet is up. Each account has its
+/// own (Bloom's `AccountScoped`), kept as it was while another is in front, so a conversation is only ever drawn for the person who
+/// had it; how she reaches the person is the app's, one for every account (`configure`).
 @Observable
 @MainActor
 public final class AskAlia {
-  /// The app's one Alia, which every launcher opens.
-  public static let shared = AskAlia()
+  static let copies = AccountScoped { account in AskAlia(account: account) }
+  /// The app's Alia for the account in front, which every launcher opens.
+  public static var shared: AskAlia {
+    AskAlia.copies.current
+  }
+  /// How the app's Alia reaches the person (`configure`): the app's, whichever account is in front.
+  static var configured: AskAliaHost? = none
 
-  /// Alia's current conversation (hers belong to no gemie): the Gemies app's first tab holds the same one.
-  public let store = ChatStore.alia
+  /// The account this Alia is of (`AccountScope`'s key).
+  public let account: String
   /// What the composer holds.
   public var draft: String = ""
+  /// The composer's words are now `text` (the composer's binding).
+  public func setDraft(_ text: String) { draft = text }
   /// Alia's sheet is up: the app's one `AskAliaSheet`, mounted at its root, presents while this holds.
   public var presented: Bool = false
-  var host: AskAliaHost? = none
-  /// The account the conversation belongs to.
-  var owner: String? = none
 
-  public init() {}
+  public init(account: String = AccountScope.shared.key) {
+    self.account = account
+  }
+
+  /// Alia's current conversation (hers belong to no gemie), this account's: the Gemies app's first tab holds the same one.
+  public var store: ChatStore {
+    ChatStore.aliaThread(of: account)
+  }
+
+  var host: AskAliaHost? {
+    AskAlia.configured
+  }
 
   /// How the app's Alia reaches the person; the launchers do nothing until it is set. The conversation reaches the person
   /// through the same account unless the app named its own (`ChatHost`).
   public func configure(_ host: AskAliaHost) {
-    self.host = host
+    AskAlia.configured = host
     ChatHost.shared
     .adopt(
       ChatAccount(
@@ -158,14 +175,6 @@ public final class AskAlia {
       host.signIn()
       return false
     }
-    let account = host.account()
-    if owner != none && account != owner {
-      // A conversation belongs to the person who had it: another account starts from nothing.
-      store.reset()
-      draft = ""
-      AliaChats.shared.reset()
-    }
-    owner = account
     if let words = text { draft = words }
     if let turn = prompt { send(turn) }
     return true

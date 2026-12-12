@@ -6,10 +6,8 @@ import GemieChat
 
 /// What the sheet holds: Alia's conversation screen, with the composer's draft a launcher fills.
 struct AskAliaScreen: View {
-  private let ask = AskAlia.shared
-
   var body: some View {
-    AliaChat(draft: Binding(get: ask.draft, set: { text in ask.draft = text }))
-    .task(id: ask.owner ?? "") { await ask.loadCurrent() }
+    AliaChat(draft: Binding(get: AskAlia.shared.draft, set: { text in AskAlia.shared.setDraft(text) }))
+    .task(id: AskAlia.shared.account) { await AskAlia.shared.loadCurrent() }
   }
 }

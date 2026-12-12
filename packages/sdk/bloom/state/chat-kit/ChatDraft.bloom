@@ -3,7 +3,11 @@
 
 @Observable
 public final class ChatDraft {
-  public static let shared = ChatDraft()
+  static let copies = AccountScoped { _ in ChatDraft() }
+  /// The draft of the account in front: another account's attachments are its own, kept as it left them.
+  public static var shared: ChatDraft {
+    ChatDraft.copies.current
+  }
 
   public init() {}
 

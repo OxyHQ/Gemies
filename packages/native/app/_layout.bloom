@@ -124,7 +124,11 @@ private struct AppStack: View {
           icon: "notification3",
         ).badge(ActivityStore.shared.unread > 0 ? TabBadge.dot : none),
       ],
-    ) { route in RouteScreen(route: route) }
+    ) { route in
+      // Each screen is drawn for the account in front (Bloom's `PerAccount`): another account in front draws it again as that account
+      // (its threads, the SDK's stores of that account), while the stack keeps its place.
+      PerAccount { RouteScreen(route: route) }
+    }
     // Codex's bar: no capsule and no labels, a plate on the tab in front, its name floating while a finger is on it (RN: `AppNavigation.bloom`).
     .tabBarStyle(.bare)
   }
