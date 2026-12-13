@@ -197,6 +197,9 @@ struct ChatBubble: View {
   var members: [ApiAgent] = []
   let handlers: ChatHandlers
   var plain: Bool = false
+  /// The last bubble of its run, and whether a separator (a day's label) is the line above it (`conversationGap`, `conversationRunSide`).
+  var endsRun: Bool = true
+  var afterSeparator: Bool = false
   private let prefs = ChatHost.shared
 
   var body: some View {
@@ -224,7 +227,7 @@ struct ChatBubble: View {
             onPress: none,
           )
           .padding(.horizontal, .lg)
-          .padding(.top, .lg)
+          .padding(.top, conversationGap(continues: false, afterSeparator: afterSeparator))
         }
       }
       // Only the words are the bubble: a reply's cards stay above it, whole (`ThreadRow`'s bubbled reply).
@@ -265,6 +268,8 @@ struct ChatBubble: View {
             reactionLabel: words.reaction,
             // Words alone (no picture, no card): one to three emoji are drawn large with no bubble (BloomUI's `JumboEmoji`).
             words: row.pictures.isEmpty && row.media.isEmpty ? row.text : "",
+            endsRun: endsRun,
+            afterSeparator: afterSeparator,
           )
         },
       )
@@ -403,6 +408,8 @@ struct ChatLine: View {
   var members: [ApiAgent] = []
   let handlers: ChatHandlers
   var plain: Bool = false
+  var endsRun: Bool = true
+  var afterSeparator: Bool = false
 
   var body: some View {
     if row.kind == "day" {
@@ -411,7 +418,7 @@ struct ChatLine: View {
       // A new conversation of the thread begins here (`Divider` of `GemieThread.tsx`, `chat.newStretch`).
       Divider(Text(newStretchLabel(ChatHost.shared.locale)).foreground(.muted))
       .padding(.horizontal, .lg)
-      .padding(.vertical, .lg)
+      .padding(.top, CONVERSATION_SEPARATOR_GAP)
       .frame(maxWidth: CONVERSATION_COLUMN)
     } else if row.kind == "exchange" {
       ChatExchangeLink(row: row, onOpen: onOpen)
@@ -423,9 +430,25 @@ struct ChatLine: View {
         members: members,
         handlers: handlers,
         plain: plain,
+        endsRun: endsRun,
+        afterSeparator: afterSeparator,
       )
     }
   }
+}
+
+/// Whether the line at `index` is the last bubble of its run: the next line is no bubble continuing it.
+func endsRunAt(_ rows: [ChatRow], _ index: Int) -> Bool {
+  if index + 1 >= rows.count { return true }
+  let next = rows[index + 1]
+  return !(next.kind == "bubble" && next.continues)
+}
+
+/// Whether a separator (a day's label, a new conversation of the thread) is the line above the one at `index`.
+func afterSeparatorAt(_ rows: [ChatRow], _ index: Int) -> Bool {
+  if index == 0 { return false }
+  let kind = rows[index - 1].kind
+  return kind == "day" || kind == "seam"
 }
 
 /// The thread's lines, opening at the newest. It is the screen's root (a list inside another scroller
@@ -583,6 +606,8 @@ struct ChatLines: View {
           members: members,
           handlers: handlers,
           plain: plain,
+          endsRun: endsRunAt(rows, index),
+          afterSeparator: afterSeparatorAt(rows, index),
         )
       },
       tail: { ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain) },
@@ -710,7 +735,7 @@ struct ChatTailBubbles: View {
             onPress: none,
           )
           .padding(.horizontal, .lg)
-          .padding(.top, .lg)
+          .padding(.top, conversationGap(continues: false))
         }
         for i in 0..<ready.count {
           ThreadBubble(
@@ -729,6 +754,7 @@ struct ChatTailBubbles: View {
             selectionControl: { Text("") },
             onPressQuote: {},
             onPressBubble: {},
+            endsRun: i == ready.count - 1,
           )
         }
       }

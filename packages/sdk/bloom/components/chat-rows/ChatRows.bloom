@@ -60,6 +60,8 @@ public func chatRows(
       authorId: message.author ?? "",
       hasWork: !message.tools.isEmpty,
       hasText: !message.text.trimmed().isEmpty,
+      // When it was written: a run is a few minutes at most (`CONVERSATION_RUN_WINDOW`); one on its way has no time yet.
+      at: message.createdAt.flatMap { Date.parse(iso8601: $0) }.map { $0.timeIntervalSince1970 } ?? -1.0,
     )
     // A day label between two turns starts a new run (GemieThread.tsx: `dayLabel === undefined && …`).
     let continuesRun = dayStart == none && !seam && continuesAuthor(previous, turn)
