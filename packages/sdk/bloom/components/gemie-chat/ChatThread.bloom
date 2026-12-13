@@ -588,6 +588,8 @@ struct ChatLines: View {
       tail: { ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain) },
       follow: "\(tail.phase)-\(tail.text.count)",
       history: history,
+      // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
+      ambient: true,
     )
   }
 }
