@@ -113,7 +113,8 @@
       "openTask": "Open scheduled task %{objective}",
       "paused": "Paused",
       "scheduled": "Scheduled"
-    }
+    },
+    "newMessages": "New messages"
   },
   "power": {
     "title": "Power",

@@ -113,7 +113,8 @@
       "openTask": "Abrir la tarea programada %{objective}",
       "paused": "En pausa",
       "scheduled": "Programada"
-    }
+    },
+    "newMessages": "Mensajes nuevos"
   },
   "power": {
     "title": "Potencia",

@@ -582,6 +582,11 @@ public struct ChatThread: View {
 
 /// The thread's lines on BloomUI's `ConversationLines` (opening at the newest, over the chat's ambient field), the tail after the last
 /// one so the list follows the reply as it grows.
+/// The words of the thread's "new messages" button.
+func newMessagesWords(_ locale: String) -> String {
+  return String(localized: "chat.newMessages", locale: locale)
+}
+
 struct ChatLines: View {
   let rows: [ChatRow]
   let tail: ChatTail
@@ -594,6 +599,7 @@ struct ChatLines: View {
   let handlers: ChatHandlers
 
   var body: some View {
+    let newMessages = newMessagesWords(ChatHost.shared.locale)
     ConversationLines(
       ids: rows.map { $0.id },
       line: {
@@ -615,6 +621,7 @@ struct ChatLines: View {
       history: history,
       // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
       ambient: true,
+      newMessagesLabel: newMessages,
     )
   }
 }
