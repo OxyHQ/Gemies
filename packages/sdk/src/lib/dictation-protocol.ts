@@ -26,11 +26,7 @@ export const DICTATION_SAMPLE_RATE = 24_000;
 
 /** What a dictation ends with that is not a failure. */
 export type DictationCloseReason =
-  | 'ended'
-  | 'max-duration'
-  | 'idle-timeout'
-  | 'error'
-  | 'server-shutdown';
+  'ended' | 'max-duration' | 'idle-timeout' | 'error' | 'server-shutdown';
 
 /** Why a dictation failed, as Alia names it. */
 export type DictationStreamErrorCode =

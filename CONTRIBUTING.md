@@ -68,13 +68,11 @@ CI runs the following on every pull request, and each line runs locally as writt
 
 ```bash
 bun install --frozen-lockfile
-bunx biome ci .                           # Biome: format check + lint, whole repo
-bun run --filter @alia/api typecheck
-bun run --filter @alia/api test
-bun run --filter @gemies/sdk typecheck
-bun run --filter @gemies/sdk check:entries
+bun run check                               # all of the next three, plus the repo's validators
+bun run lint                                # Biome (format check + lint, whole repo) and TS directives
+bun run typecheck                           # every workspace
+bun run test                                # every suite that needs no database
 bun run build:api
-bun run --filter @alia/integrations type-check
 bun run --filter @alia/integrations test    # against a real Postgres
 bun run --filter @alia/api test:pg          # against a real Postgres
 ```

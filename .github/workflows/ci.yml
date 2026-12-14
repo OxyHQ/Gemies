@@ -145,10 +145,10 @@ jobs:
   # event) always runs everything: the conditions below only ever skip on
   # `pull_request`.
   #
-  # Deliberately narrow. `Lint & Test` and `Frontend Typecheck` are NOT
+  # Deliberately narrow. `Lint & Test` and `Typecheck` are NOT
   # filtered: the API's unit suite scans the whole tree (credential scan over
   # git history, documentation samples, the ownership matrix, deploy workflow
-  # assertions) and `Frontend Typecheck` carries repo-wide checks (every
+  # assertions) and `Typecheck` carries repo-wide checks (every
   # workspace's typecheck, model defaults across every client, the colour
   # vocabulary that crosses the API and the app). Only the three jobs whose
   # inputs are one package are filtered: `Build API` and `API (Postgres)` read
@@ -225,7 +225,7 @@ jobs:
     with:
       names: |
         Lint & Test
-        Frontend Typecheck
+        Typecheck
 
   race-finish:
     needs: race
@@ -237,7 +237,7 @@ jobs:
     with:
       names: |
         Lint & Test
-        Frontend Typecheck
+        Typecheck
 
   race-2:
     needs: [lint-and-test, lint-and-test-hosted, lint-and-test-rescue, changes]
@@ -293,7 +293,7 @@ jobs:
       - name: Verify the deploy scope decision
         run: bash .github/scripts/test-deploy-scope.sh
 
-      # `check-static-assets.mjs` runs in `Frontend Typecheck` and goes green
+      # `check-static-assets.mjs` runs in `Typecheck` and goes green
       # when the tree is sound — which is indistinguishable from going green
       # because it stopped looking. Its FIRST version did exactly that: a
       # `grep -E` backreference matched nothing and it reported a clean sweep
@@ -427,44 +427,39 @@ jobs:
       - name: Migration lock gate
         run: bun run --filter @alia/api db:check-locks && bun run --filter @alia/integrations db:check-locks
 
-      # One Biome pass over the whole repository: formatting, the recommended
-      # lint preset, and the guards ported from the per-package ESLint configs
-      # it replaced (`biome.json` overrides; the Expo `process.env` rules are
-      # GritQL plugins under `biome-plugins/`). `biome ci` never writes, and
-      # fails on any formatting drift or lint error anywhere in the tree.
-      - name: Lint and format check (Biome)
-        run: bunx biome ci .
+      # The root `lint` (oxy docs/engineering/standards.md), read-only. One Biome
+      # pass over the whole repository: formatting, the recommended lint preset,
+      # and the guards ported from the per-package ESLint configs it replaced
+      # (`biome.jsonc` overrides); it fails on any formatting drift or lint error
+      # anywhere in the tree. Then `scripts/check-ts-directives.mjs`, the half of
+      # ESLint's `ban-ts-comment` Biome cannot express: the no-check pragma, and
+      # an expect-error with no description. Biome's GritQL plugins match syntax
+      # nodes and comments are trivia, so that is a script. It needs the
+      # installed `typescript` to read comments the way the compiler does.
+      - name: Lint (Biome and TypeScript directive comments)
+        run: bun run lint
 
-      # The half of ESLint's `ban-ts-comment` Biome cannot express: the no-check
-      # pragma, and an expect-error with no description. Biome's GritQL plugins
-      # match syntax nodes and comments are trivia, so this is a script. It needs
-      # the installed `typescript` to read comments the way the compiler does.
-      - name: Check TypeScript directive comments
-        run: node scripts/check-ts-directives.mjs
-
-      - name: Verify that gate can still fail
+      - name: Verify the directive gate can still fail
         run: node .github/scripts/test-check-ts-directives.mjs
 
-      # API and integrations consume the published server entry points.
-      # The package publishes compiled ESM + CJS + types, unlike @gemies/sdk.
-      # A build that only runs at `npm publish` time is a build nobody has run.
-      - name: Build server SDK
-        run: bun run --filter @gemies/server build
-
-      - name: Typecheck API
-        run: bun run --filter @alia/api typecheck
-
-      - name: Run API tests
-        run: bun run --filter @alia/api test
-
-      # The suite runs on Node (vitest); the API runs on Bun. What only breaks
-      # on the runtime (an upgraded socket's `bytesWritten`, which let socket.io
-      # end every voice and MCP socket after 1 s) runs here on Bun as well.
-      - name: Run API runtime tests on Bun
-        run: bun run --filter @alia/api test:bun-runtime
-
-      - name: Typecheck SDK
-        run: bun run --filter @gemies/sdk typecheck
+      # The root `test`: every suite that needs no service beside it, in order.
+      # It builds `@gemies/server` first: API and integrations consume its
+      # published entry points (compiled ESM + CJS + types, unlike @gemies/sdk),
+      # and a build that only runs at `npm publish` time is a build nobody has
+      # run. Then the API suite; the API's runtime tests on Bun (the suite runs
+      # on Node with vitest, the API on Bun; what only breaks on the runtime, an
+      # upgraded socket's `bytesWritten` that let socket.io end every voice and
+      # MCP socket after 1 s, runs on Bun as well); the SDK streaming contract;
+      # the Gemies CLI, the daemon a person's computer runs (`gemies connect`,
+      # ADR 0043); the server SDK against the API's own SSE writers (imported
+      # across the workspace boundary, so a change to what
+      # `/v1/chat/completions` puts on the wire fails here, in the same commit);
+      # and GemiesOS (it runs model-authored commands: its isolation check, path
+      # gates in TypeScript and files.py, receipts and leases; Docker is faked,
+      # files.py runs under the runner's python3). The Postgres suites run in
+      # their own jobs below.
+      - name: Test (every suite that needs no service)
+        run: bun run test
 
       # The thread's day label and date breaks are BloomUI's (`Conversation`, shared with Allo): the generator compiles them from a
       # Bloom checkout (scripts/build-bloom-views.mjs, `BLOOM_CHECKOUT`).
@@ -481,9 +476,6 @@ jobs:
         run: |
           bun run --filter @gemies/sdk check:bloom-dom
 
-      - name: Test SDK streaming contract
-        run: bun run --filter @gemies/sdk test
-
       # @gemies/sdk ships raw source, so anything the root entry can reach is
       # compiled into every text-chat consumer's bundle. Keeps the voice call
       # behind the ./voice entry, and the retired livekit-client out of both.
@@ -495,20 +487,6 @@ jobs:
       # `className` types). This compiles a consumer of each entry alone.
       - name: Check SDK entry types
         run: bun run --filter @gemies/sdk check:entry-types
-
-      # The daemon a person's computer runs (`gemies connect`, ADR 0043).
-      - name: Typecheck and test the Gemies CLI
-        run: bun run --filter @gemies/cli typecheck && bun run --filter @gemies/cli test
-
-      - name: Typecheck server SDK
-        run: bun run --filter @gemies/server typecheck
-
-      # These fixtures are written by the API's OWN SSE writers, imported across
-      # the workspace boundary — so a change to what `/v1/chat/completions` puts
-      # on the wire fails here, in the same commit, rather than in a consumer's
-      # production logs a week later.
-      - name: Test server SDK against the API's own stream writers
-        run: bun run --filter @gemies/server test
 
       # Typecheck, tests and build all passed on 1.0.0 while the published
       # package could not be compiled against from a CommonJS backend — the
@@ -541,19 +519,22 @@ jobs:
     steps: *lint-and-test-steps
 
 
-  # The frontend packages had no typecheck, no lint and no test script between
-  # them, and none of them was referenced by this workflow — so every frontend PR
-  # merged on a green that said nothing about it. This is the gate for that.
+  # Every workspace's typecheck (the root `typecheck`) and the repo-wide source
+  # gates. It began as the frontend's gate: the frontend packages had no
+  # typecheck, no lint and no test script between them, and none of them was
+  # referenced by this workflow — so every frontend PR merged on a green that
+  # said nothing about it. Lint & Test runs the root `lint` and `test`; together
+  # with Deploy Script Tests they are `bun run check`.
   #
   # Deliberately NOT `needs: lint-and-test`. A dependent job that never runs
   # reports no conclusion, which reads as "not failing"; keeping this independent
-  # means a red API cannot mask a red frontend, and a frontend PR gets its answer
-  # without waiting on a suite it does not touch.
+  # means a red suite cannot mask a red typecheck, and the answer does not wait
+  # on a suite.
   frontend-typecheck:
-    name: Frontend Typecheck
+    name: Typecheck
     runs-on: *seldon-lane
     concurrency:
-      group: seldon-race-${{ github.run_id }}-${{ github.run_attempt }}-seldon-Frontend Typecheck
+      group: seldon-race-${{ github.run_id }}-${{ github.run_attempt }}-seldon-Typecheck
     permissions: *race-lane-permissions
     timeout-minutes: 20
 
@@ -581,21 +562,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Enumerates the workspaces and requires each to be checked here, checked by
-      # a named job elsewhere, explicitly excluded, or explicitly scriptless — so
-      # a new package cannot join the repo unnoticed. See the script's header.
-      - name: Build shared server SDK for desktop consumers
-        run: bun run --filter @gemies/server build
-
-      - name: Typecheck workspaces
-        run: bun .github/scripts/typecheck-workspaces.ts
-
-      # GemiesOS runs model-authored commands. Its isolation
-      # check, path gates (TypeScript and files.py), receipts and leases have a
-      # suite; Docker is faked, files.py runs under the runner's python3. The
-      # typecheck is picked up by `typecheck-workspaces.ts`.
-      - name: Test GemiesOS
-        run: bun run --filter @gemies/os test
+      # The root `typecheck`: builds `@gemies/server` (its consumers compile
+      # against its published entry points), then `typecheck-workspaces.ts`,
+      # which enumerates the workspaces and requires each to be checked,
+      # explicitly excluded, or explicitly scriptless — so a new package cannot
+      # join the repo unnoticed. See the script's header.
+      - name: Typecheck every workspace
+        run: bun run typecheck
 
       # `require('…/thing.png')` is typed `any`, so `tsc` never resolves it: a
       # source file naming a deleted asset passes every gate here and fails in
@@ -633,20 +606,20 @@ jobs:
 
   # frontend-typecheck's hosted twin in the Seldon race: the same name, services and steps.
   frontend-typecheck-hosted:
-    name: ${{ vars.CI_SELDON_RACE == 'true' && 'Frontend Typecheck' || 'Frontend Typecheck (seldon twin, off)' }}
+    name: ${{ vars.CI_SELDON_RACE == 'true' && 'Typecheck' || 'Typecheck (seldon twin, off)' }}
     needs: race
     if: ${{ !cancelled() && needs.race.outputs.race == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: seldon-race-${{ github.run_id }}-${{ github.run_attempt }}-hosted-Frontend Typecheck
+      group: seldon-race-${{ github.run_id }}-${{ github.run_attempt }}-hosted-Typecheck
     permissions: *race-lane-permissions
     steps: *frontend-typecheck-steps
 
   # frontend-typecheck's rescue: reruns it hosted when its Seldon lane failed (the house
   # network drops connections); a genuine failure fails again.
   frontend-typecheck-rescue:
-    name: ${{ vars.CI_SELDON_RACE == 'true' && 'Frontend Typecheck' || 'Frontend Typecheck (seldon rescue, off)' }}
+    name: ${{ vars.CI_SELDON_RACE == 'true' && 'Typecheck' || 'Typecheck (seldon rescue, off)' }}
     needs: frontend-typecheck
     if: ${{ !cancelled() && needs.frontend-typecheck.result == 'failure' && vars.CI_SELDON_RACE == 'true' && github.run_attempt == 1 && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
@@ -937,9 +910,6 @@ jobs:
 
       - name: Build server SDK dependency
         run: bun run --filter @gemies/server build
-
-      - name: Typecheck integrations
-        run: bun run --filter @alia/integrations type-check
 
       # The suite creates its own throwaway, fully-migrated database per run via
       # the REAL src/db/migrate.ts entrypoint, so this also exercises the phase

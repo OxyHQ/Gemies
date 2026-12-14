@@ -47,8 +47,7 @@ export interface TurnIdentity {
 
 /** What `loadTurnAgent` answered (Alia's gemie when nothing was named), plus the failure this module adds. */
 export type TurnAgentResolution =
-  | Awaited<ReturnType<typeof loadTurnAgent>>
-  | { readonly kind: 'resolution_unavailable' };
+  Awaited<ReturnType<typeof loadTurnAgent>> | { readonly kind: 'resolution_unavailable' };
 
 export interface PrefetchedTurnInputs {
   readonly userMemory: UserMemoryProfile | null;

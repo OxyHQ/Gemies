@@ -36,8 +36,7 @@ export type IntakeKind = 'image' | 'document';
 export type IntakeRefusal = 'empty' | 'too-large' | 'unsupported';
 
 export type IntakeVerdict =
-  | { accepted: true; kind: IntakeKind }
-  | { accepted: false; refusal: IntakeRefusal };
+  { accepted: true; kind: IntakeKind } | { accepted: false; refusal: IntakeRefusal };
 
 export interface IntakeCandidate {
   name: string;

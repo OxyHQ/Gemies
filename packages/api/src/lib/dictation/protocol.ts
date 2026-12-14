@@ -31,17 +31,11 @@ export const DICTATION_BYTES_PER_SECOND = DICTATION_SAMPLE_RATE * 2;
 
 /** What a dictation ends with that is not a failure. */
 export type DictationCloseReason =
-  | 'ended'
-  | 'max-duration'
-  | 'idle-timeout'
-  | 'error'
-  | 'server-shutdown';
+  'ended' | 'max-duration' | 'idle-timeout' | 'error' | 'server-shutdown';
 
 /** The failures a dictation reports: the batch route's codes, plus who may call. */
 export type DictationStreamErrorCode =
-  | TranscriptionErrorCode
-  | 'NOT_AUTHENTICATED'
-  | 'CREDENTIAL_NOT_SUPPORTED';
+  TranscriptionErrorCode | 'NOT_AUTHENTICATED' | 'CREDENTIAL_NOT_SUPPORTED';
 
 export type DictationServerEvent =
   | { readonly type: 'dictation.ready'; readonly maxDurationMs: number }

@@ -24,8 +24,7 @@ import {
 } from '../../domain/command-receipts';
 
 export type ChatTurnAdmission =
-  | { replayed: false }
-  | { replayed: true; answer: ChatTurnReceiptAnswer };
+  { replayed: false } | { replayed: true; answer: ChatTurnReceiptAnswer };
 
 export interface ChatTurnReceiptAnswer {
   object: 'chat.turn.receipt';

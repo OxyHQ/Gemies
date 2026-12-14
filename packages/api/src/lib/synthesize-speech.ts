@@ -43,10 +43,7 @@ export interface SynthesizedSpeech {
  *   something that is not audio.
  */
 export type SpeechFailureCode =
-  | 'SPEECH_UNAVAILABLE'
-  | 'SPEECH_REJECTED'
-  | 'SPEECH_LIMIT_REACHED'
-  | 'SPEECH_PROVIDER_FAILED';
+  'SPEECH_UNAVAILABLE' | 'SPEECH_REJECTED' | 'SPEECH_LIMIT_REACHED' | 'SPEECH_PROVIDER_FAILED';
 
 /** What led to the code, for the logs. Never shown to a person. */
 export type SpeechFailureReason =
