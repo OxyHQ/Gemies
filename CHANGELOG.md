@@ -13,6 +13,12 @@ All notable changes to Alia are documented here.
 - The structured data describes Gemies' own organization, site and app, with Oxy as its parent.
 - `robots.txt` lets Google-Extended fetch everything. The other training crawlers stay out.
 
+### Fixed
+
+- The signed-out home keeps what its HTML said once the app has loaded: the headline is the page's
+  one H1, and the sections and footer stay below it. The HTML is on screen until the app has painted
+  the same words.
+
 ## [2026-12-04]
 
 ### Added

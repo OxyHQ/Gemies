@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
  * The web draws the animation itself (`gemies-welcome-art.web.tsx`); here, until the native app
  * ships, the still frame.
  */
-const GEMIES_WELCOME_FRAME = require('../../../assets/images/gemies-welcome.webp');
+const GEMIES_WELCOME_FRAME = require('../../../public/welcome/gemies-poster.webp');
 
 /** The welcome art, square, at the size the intro gives it. */
 export function GemiesWelcomeArt({ size }: { size: number }) {

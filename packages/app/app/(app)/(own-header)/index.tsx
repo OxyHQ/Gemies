@@ -2,11 +2,14 @@ import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { WelcomeIntro } from '@/features/chat/ui/welcome-intro';
 import { useTranslation } from '@/shared/i18n/use-translation';
+import { usePrerenderHandover } from '@/shared/platform/use-prerender-handover';
+import { GemiesHomeSections } from '@/shared/ui/gemies-home-sections';
 import { SiteFooter } from '@/shared/ui/site-footer';
-import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
+import { AiChatHeader } from '@oxy.so/bloom/ai-chat';
 import { useAuth } from '@oxy.so/services/ui/client';
 import Head from 'expo-router/head';
 import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
 
 /**
  * The Gemies home is a new chat with Alia, the gemie everybody has (ADR 0034): the conversation
@@ -31,6 +34,8 @@ const ChatPage = () => {
     setIntroState('showing');
   }
   const handleIntroDismissed = useCallback(() => setIntroState('done'), []);
+  // Once it is known who this is, what follows is on the screen: the home, or their chat.
+  usePrerenderHandover(isAuthResolved);
 
   return (
     <>
@@ -38,13 +43,20 @@ const ChatPage = () => {
         <title>{isAuthenticated ? t('gemies.name') : t('gemies.homeTitle')}</title>
       </Head>
       {introState === 'showing' ? (
-        <WelcomeIntro brand="gemies" onDismissed={handleIntroDismissed}>
+        <WelcomeIntro
+          brand="gemies"
+          // On the web this is a page that is already being read: nothing types or slides in.
+          still={Platform.OS === 'web'}
+          onDismissed={handleIntroDismissed}
+        >
           {(intro) => (
             <ChatWorkspace
-              header={<AiChatMobileHeader title={t('gemies.name')} />}
+              // Only the menu: the page scrolls under this, and its headline is the name.
+              header={<AiChatHeader>{null}</AiChatHeader>}
               background={intro.background}
             >
               {intro.content}
+              <GemiesHomeSections />
               <SiteFooter />
             </ChatWorkspace>
           )}

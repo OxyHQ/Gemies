@@ -25,6 +25,8 @@ const ALIA_THE_GEMIE = new Set([
   'chatHeader.shareCopiedDescription',
   'chatHeader.shareText',
   'gemie.connectors.connected.description',
+  'gemies.home.make.p1',
+  'gemies.home.official.p1',
   'gemies.metaDescription',
   'panel.emptyCanvas',
   'settings.aliaLanguage.description',

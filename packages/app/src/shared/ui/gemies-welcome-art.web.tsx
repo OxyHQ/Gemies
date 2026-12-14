@@ -11,9 +11,10 @@ import { createElement, useState } from 'react';
  * 576 px: 3.7 MB, where quality 95 was 5.4 MB with no visible difference, 45.7 dB PSNR). The
  * first frame is the poster (a 39 KB WebP), so the space is never empty while either loads.
  */
-const POSTER = require('../../../assets/images/gemies-welcome.webp');
 const WEBM = '/welcome/gemies.webm';
 const WEBP = '/welcome/gemies.webp';
+/** Also what the HTML shows before the app is there (`worker/preview.js`). */
+const POSTER = '/welcome/gemies-poster.webp';
 
 /** WebKit without Blink: the engine that drops a WebM's alpha. */
 function isWebKitOnly(): boolean {
@@ -21,12 +22,6 @@ function isWebKitOnly(): boolean {
   const ua = navigator.userAgent;
   const ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   return ios || (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua));
-}
-
-/** The poster is a module asset: on the web it resolves to its URL (`uri`) or the URL itself. */
-function posterUrl(): string {
-  const asset = POSTER as string | { uri?: string; default?: string };
-  return typeof asset === 'string' ? asset : (asset.uri ?? asset.default ?? '');
 }
 
 export function GemiesWelcomeArt({ size }: { size: number }) {
@@ -40,12 +35,12 @@ export function GemiesWelcomeArt({ size }: { size: number }) {
       width: size,
       height: size,
       decoding: 'async',
-      style: { ...box, backgroundImage: `url(${posterUrl()})`, backgroundSize: 'contain' },
+      style: { ...box, backgroundImage: `url(${POSTER})`, backgroundSize: 'contain' },
     });
   }
   return createElement('video', {
     src: WEBM,
-    poster: posterUrl(),
+    poster: POSTER,
     autoPlay: true,
     loop: true,
     muted: true,

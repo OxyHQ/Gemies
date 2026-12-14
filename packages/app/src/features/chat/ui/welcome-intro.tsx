@@ -9,7 +9,13 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useScreenOnShow } from '@/shared/platform/use-screen-on-show';
 import { GemiesWelcomeArt } from '@/shared/ui/gemies-welcome-art';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, View, type LayoutChangeEvent, type PointerEvent } from 'react-native';
+import {
+  Platform,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type PointerEvent,
+} from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -89,11 +95,17 @@ const INTRO_COPY = {
 
 export function WelcomeIntro({
   brand = 'alia',
+  still = false,
   onExitStart,
   onDismissed,
   children,
 }: {
   brand?: WelcomeIntroBrand;
+  /**
+   * Drawn whole from the first frame, with no entrance, and as tall as the window: the top of a page
+   * that goes on below it, and that was in view before the app was.
+   */
+  still?: boolean;
   onExitStart?: () => void;
   onDismissed: () => void;
   children: (slots: WelcomeIntroSlots) => ReactNode;
@@ -108,7 +120,9 @@ export function WelcomeIntro({
 
   const copy = INTRO_COPY[brand];
   const headline = t(`${copy}.headline`);
-  const [typed, setTyped] = useState(0);
+  const [typed, setTyped] = useState(still ? headline.length : 0);
+  const { height: windowHeight } = useWindowDimensions();
+  const entered = still ? 1 : 0;
   const [exiting, setExiting] = useState(false);
   const [bodyHeight, setBodyHeight] = useState(0);
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -117,10 +131,10 @@ export function WelcomeIntro({
   const pointerY = useSharedValue(0);
 
   // Entrance drivers — each element has its own duration and delay.
-  const headlineIn = useSharedValue(0);
-  const reveal = useSharedValue(0);
-  const subtitleIn = useSharedValue(0);
-  const ctaIn = useSharedValue(0);
+  const headlineIn = useSharedValue(entered);
+  const reveal = useSharedValue(entered);
+  const subtitleIn = useSharedValue(entered);
+  const ctaIn = useSharedValue(entered);
   // Exit drivers, 0 at rest and 1 once the element has fallen.
   const markFall = useSharedValue(0);
   const headlineFall = useSharedValue(0);
@@ -128,15 +142,20 @@ export function WelcomeIntro({
   const ctaFall = useSharedValue(0);
 
   useEffect(() => {
+    if (still) return;
     headlineIn.value = withTiming(1, { duration: 500, easing: EASE_OUT });
     reveal.value = withTiming(1, { duration: 800, easing: EASE_REVEAL });
     subtitleIn.value = withDelay(400, withTiming(1, { duration: 500, easing: EASE_OUT }));
     ctaIn.value = withDelay(700, withTiming(1, { duration: 400, easing: EASE_OUT }));
-  }, [headlineIn, reveal, subtitleIn, ctaIn]);
+  }, [still, headlineIn, reveal, subtitleIn, ctaIn]);
 
   // Reveal the headline one character at a time; the interval clears itself
   // once the whole string is out.
   useEffect(() => {
+    if (still) {
+      setTyped(headline.length);
+      return;
+    }
     setTyped(0);
     const id = setInterval(() => {
       setTyped((n) => {
@@ -148,7 +167,7 @@ export function WelcomeIntro({
       });
     }, TYPE_INTERVAL);
     return () => clearInterval(id);
-  }, [headline]);
+  }, [still, headline]);
 
   const startExit = () => {
     if (exiting) return;
@@ -271,7 +290,11 @@ export function WelcomeIntro({
   );
 
   const content = (
-    <View style={styles.stage} onLayout={handleStageLayout} onPointerMove={handlePointerMove}>
+    <View
+      style={[styles.stage, still && [styles.pageStage, { minHeight: windowHeight - 140 }]]}
+      onLayout={handleStageLayout}
+      onPointerMove={handlePointerMove}
+    >
       <View style={styles.column}>
         <Animated.View style={styles.lead}>
           <Animated.View style={markStyle}>
@@ -284,10 +307,14 @@ export function WelcomeIntro({
           <Animated.View accessibilityLabel={headline} style={[styles.headlineRow, headlineStyle]}>
             {/* Typeface matches the chat greeting in the SDK's
                 GemieWelcomeMessage: the display face a title this size takes. */}
-            <Text style={[styles.headline, wide && styles.wideHeadline]}>
+            <Text
+              role="heading"
+              aria-level={1}
+              style={[styles.headline, wide && styles.wideHeadline]}
+            >
               {headline.slice(0, typed)}
             </Text>
-            <Caret done={typed >= headline.length} />
+            {still ? null : <Caret done={typed >= headline.length} />}
           </Animated.View>
         </Animated.View>
 
@@ -340,6 +367,8 @@ const useStyles = createTokenStyles((t) => ({
     paddingHorizontal: 28,
     paddingVertical: 24,
   },
+  // Above the page's text, not squeezed by it.
+  pageStage: { flexShrink: 0, flexBasis: 'auto' },
   column: { width: '100%', maxWidth: 640, alignItems: 'center', gap: 12 },
   lead: { maxWidth: 560, alignItems: 'center', gap: 16 },
   headlineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
