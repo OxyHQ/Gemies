@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { previewOf } from '../../../../worker/preview.js';
 
 /**
- * What the app draws below the intro is what the Worker wrote in the HTML before it, word for word:
- * the handover between them changes nothing a reader sees.
+ * What the app draws below the intro is what the Worker writes for readers without it, word for
+ * word: a crawler reads the same page whether or not it runs the app.
  */
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' }, View: 'View' }));
@@ -35,7 +35,7 @@ const textOf = (node: ReactTestRendererJSON | string): string =>
 const squash = (text: string) => text.replace(/\s+/g, '');
 
 describe('the home below its intro', () => {
-  it('says what the HTML before the app said', () => {
+  it('says what the HTML without the app says', () => {
     let renderer: ReturnType<typeof create> | undefined;
     act(() => {
       renderer = create((<GemiesHomeSections />) as React.ReactElement);

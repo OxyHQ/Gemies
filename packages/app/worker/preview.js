@@ -1,12 +1,8 @@
 /**
- * What a listed page says in its HTML before the app is there, for whoever reads it without running
- * the bundle.
- *
- * The home's is what the app's signed-out home then draws (`src/shared/content/gemies-home.ts`), so
- * it stays in view until the app has painted the same words and takes it away
- * (`use-prerender-handover.ts`). It sits beside the root element, which React empties when it
- * mounts. `/agents` says something its screen does not, so its block goes inside the root and is
- * never shown to a browser that runs the bundle (`seo.js`).
+ * What a listed page says in its HTML to whoever reads it without running the bundle. It is in a
+ * `<noscript>`, so a browser that runs the app never draws it: people see the app, and what a
+ * crawler reads after JavaScript is what the app draws. The home's words are the same ones the app's
+ * signed-out home draws (`src/shared/content/gemies-home.ts`).
  *
  * The words come from the app's own strings, `README.md` and `docs/`. Say only what the product does
  * today, and when they change, change that page's `<lastmod>` in `public/sitemap.xml`.
@@ -61,7 +57,6 @@ const FOOTER = [
 /** Markup, not text: nothing here comes from a request. */
 const PREVIEWS = {
   '/': {
-    image: '<img src="/welcome/gemies-poster.webp" alt="" class="art" width="240" height="240" />',
     heading: welcome.gemiesIntro.headline,
     lead: welcome.gemiesIntro.subtitle,
     sections: gemiesHomeSections(translate).map(({ question, blocks }) =>
@@ -70,7 +65,6 @@ const PREVIEWS = {
     footer: FOOTER,
   },
   '/agents': {
-    image: '<img src="/apple-touch-icon.png" alt="" class="icon" width="72" height="72" />',
     heading: 'Discover Gemies',
     lead: `${agents.subtitle}.`,
     sections: [
@@ -99,71 +93,34 @@ const PREVIEWS = {
   },
 };
 
-/** The paths whose block the app takes over: it draws the same words. */
-const HANDED_OVER = new Set(['/']);
-
-export const isHandedOver = (pathname) => HANDED_OVER.has(pathname);
-
-// The shape of the app's signed-out home (`welcome-intro.tsx`, `gemies-home-sections.tsx`,
-// `site-footer.tsx`), so that the app taking over moves as little as it can. From `lg` up the app
-// has its sidebar, so room is left for it.
 const STYLE = [
-  // The browser's own margin: the app's styles that drop it are not in yet.
+  // The browser's own margin, and the room the app's root keeps: neither is wanted without the app.
   'body{margin:0;background:#e6ffde}',
-  '#preview{box-sizing:border-box;min-height:100vh;font-family:var(--bloom-font-sans,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);font-size:16px;line-height:26px;background:#e6ffde;color:#0b1f05}',
-  '#preview header{min-height:calc(100vh - 140px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 28px;text-align:center}',
-  '#preview .icon{border-radius:22%}',
-  '#preview .art{width:180px;height:180px;object-fit:contain}',
-  '#preview h1{margin:4px 0 0;font-size:36px;line-height:40px;font-weight:300}',
+  '#root{min-height:0!important}',
+  '#preview{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:26px;background:#e6ffde;color:#0b1f05}',
+  '#preview header{display:flex;flex-direction:column;align-items:center;gap:12px;padding:64px 24px 16px;text-align:center}',
+  '#preview header img{border-radius:22%}',
+  '#preview h1{margin:8px 0 0;font-size:36px;line-height:40px;font-weight:600}',
   '#preview header p{margin:0;max-width:560px;font-size:18px;line-height:28px;opacity:.75}',
-  // Where the app puts its button.
-  '#preview header::after{content:"";height:48px}',
-  '#preview main{box-sizing:border-box;max-width:640px;margin:0 auto;padding:0 24px 24px}',
-  '#preview section{padding-top:32px}',
-  '#preview section>*{margin:0 0 16px}',
-  '#preview h2{font-size:22px;line-height:28px;font-weight:600}',
-  '#preview ul{padding:0;list-style:none}',
-  '#preview li{margin:0 0 4px}',
+  '#preview main{max-width:640px;margin:0 auto;padding:0 24px 24px}',
+  '#preview h2{margin:32px 0 8px;font-size:22px;line-height:28px;font-weight:600}',
   '#preview a{color:inherit}',
-  '#preview footer{padding:0 24px 16px;font-size:13px;line-height:20px;text-align:center}',
-  '#preview footer p{margin:0 0 4px}',
-  '#preview footer nav{display:flex;flex-wrap:wrap;justify-content:center;column-gap:16px}',
-  '@media (min-width:768px){#preview .art{width:240px;height:240px}#preview h1{font-size:48px;line-height:48px}#preview header p{font-size:20px}}',
-  // The app's sidebar on one side and the inset of the card it draws the page in on the other.
-  '@media (min-width:1024px){#preview.handed-over{padding:0 12px 0 260px}#preview.handed-over header{margin-top:12px}}',
-  '@media (prefers-color-scheme:dark){body,#preview{background:#1f391c;color:#d6f8c6}}',
-  // The app boots out of sight, and at its real size, behind the block it is about to take over.
-  '#preview.handed-over~#root{visibility:hidden;position:fixed;inset:0}',
+  '#preview footer{padding:24px 24px 48px;font-size:14px;line-height:22px;text-align:center}',
+  '#preview footer p{margin:0 0 8px}',
+  '#preview footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}',
+  '@media (prefers-color-scheme:dark){body,#preview{background:#0b1f05;color:#e6ffde}}',
 ].join('');
 
 /** The pages with something to read without the app: the ones listed to crawlers. */
 export const LISTED_PATHS = Object.keys(PREVIEWS);
 
-/** Where the web build keeps a session (`@oxy.so/core`'s `AUTH_STATE_STORAGE_KEY`). */
-export const SESSION_STORAGE_KEY = 'oxy.auth.v1';
-
-/**
- * The block takes itself out anywhere but its own page: the service worker keeps the last shell it
- * saw to answer any route offline. The home's also goes, before it is painted, for a browser with a
- * session: what follows for that person is their conversations, not this.
- */
-const removalScript = (pathname) => {
-  const elsewhere = `location.pathname!==${JSON.stringify(pathname)}`;
-  const gone = isHandedOver(pathname)
-    ? `${elsewhere}||localStorage.getItem(${JSON.stringify(SESSION_STORAGE_KEY)})`
-    : elsewhere;
-  return `<script>try{if(${gone})document.getElementById('preview').remove()}catch{}</script>`;
-};
-
 /** The block for the page at exactly `pathname`, or nothing. */
 export function previewOf(pathname) {
   if (!Object.hasOwn(PREVIEWS, pathname)) return '';
-  const { image, heading, lead, sections, footer } = PREVIEWS[pathname];
-  const handedOver = isHandedOver(pathname) ? ' class="handed-over"' : '';
+  const { heading, lead, sections, footer } = PREVIEWS[pathname];
   return [
-    `<div id="preview"${handedOver}><style>${STYLE}</style>`,
-    `<header>${image}<h1>${heading}</h1><p>${lead}</p></header>`,
-    `<main>${sections.join('')}</main>${footer}</div>`,
-    removalScript(pathname),
+    `<noscript><div id="preview"><style>${STYLE}</style>`,
+    `<header><img src="/apple-touch-icon.png" alt="" width="72" height="72" /><h1>${heading}</h1><p>${lead}</p></header>`,
+    `<main>${sections.join('')}</main>${footer}</div></noscript>`,
   ].join('');
 }

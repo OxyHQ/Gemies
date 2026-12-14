@@ -6,8 +6,8 @@ import { fontFamilyStyle, Text } from '@oxy.so/bloom/typography';
 import { Platform, View } from 'react-native';
 
 /**
- * What the signed-out home of `gemies.ai` says below its intro, the same content the Worker wrote
- * before the app was there (`shared/content/gemies-home.ts`). A web page's text, so nothing on
+ * What the signed-out home of `gemies.ai` says below its intro, the same content the Worker writes
+ * for readers without the app (`shared/content/gemies-home.ts`). A web page's text, so nothing on
  * native.
  */
 export function GemiesHomeSections() {

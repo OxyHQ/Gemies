@@ -12,7 +12,7 @@ import { Platform, View } from 'react-native';
 
 /**
  * Who makes Gemies, and the legal and source links: what the signed-out home of `gemies.ai` ends
- * in, as the HTML before the app does (`worker/preview.js`). A web page's footer, so nothing on
+ * in, as the HTML without the app does (`worker/preview.js`). A web page's footer, so nothing on
  * native.
  */
 export function SiteFooter() {

@@ -103,7 +103,7 @@ export function WelcomeIntro({
   brand?: WelcomeIntroBrand;
   /**
    * Drawn whole from the first frame, with no entrance, and as tall as the window: the top of a page
-   * that goes on below it, and that was in view before the app was.
+   * that goes on below it.
    */
   still?: boolean;
   onExitStart?: () => void;

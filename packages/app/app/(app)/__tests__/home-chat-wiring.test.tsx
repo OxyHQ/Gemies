@@ -33,10 +33,6 @@ vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('expo-router/head', () => ({ default: () => null }));
-const handover = vi.hoisted(() => ({ ready: [] as boolean[] }));
-vi.mock('@/shared/platform/use-prerender-handover', () => ({
-  usePrerenderHandover: (ready: boolean) => handover.ready.push(ready),
-}));
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 vi.mock('@/shared/ui/gemies-home-sections', async () => {
   const ReactModule = await import('react');
@@ -104,7 +100,6 @@ beforeEach(() => {
   auth.isAuthResolved = true;
   captured.screen = [];
   captured.dismiss = null;
-  handover.ready = [];
 });
 
 describe('the new-chat route', () => {
@@ -139,8 +134,6 @@ describe('the new-chat route', () => {
     const renderer = mount();
 
     expect(renderer.root.findAllByType('IntroWords' as never)).toHaveLength(0);
-    // Nor taking the HTML away: there is nothing of the app's to show in its place yet.
-    expect(handover.ready).not.toContain(true);
   });
 });
 
