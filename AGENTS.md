@@ -15,13 +15,19 @@ Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser 
 
 ## Comandos
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
 ```bash
 bun install
-bun run lint                                          # Biome; CI: bunx biome ci .
-bun run --filter @alia/api typecheck && bun run --filter @alia/api test
-bun run --filter @alia/app typecheck && bun run --filter @alia/app test
-bun run --filter @gemies/sdk typecheck && bun run --filter @gemies/sdk test
+bun run --filter @alia/api typecheck && bun run --filter @alia/api test   # un solo paquete
 bun run --filter @alia/api test:pg                    # Postgres real; necesita TEST_DATABASE_URL
+bun run --filter @alia/integrations test              # también Postgres real (TEST_DATABASE_URL)
 bun run dev:api                                       # también dev:app, dev:integrations
 ```
 
@@ -60,7 +66,7 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 
 - Cambio en `packages/api`: typecheck + test de `@alia/api`; si toca la base de datos, también `test:pg`.
 - Cambio en `packages/app` o el SDK: typecheck + test de ese paquete.
-- Hecho = `bun run lint` y los tests del paquete tocado en verde, con CI verde en el PR.
+- Hecho = `bun run lint` y los tests del paquete tocado en verde (o `bun run check`), con CI verde en el PR.
 - Verifica con ejecuciones dirigidas del paquete afectado, no solo con la suite completa.
 
 ## PR y commits

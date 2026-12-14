@@ -20,7 +20,7 @@ const GATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../scripts/che
 const workspace = mkdtempSync(join(tmpdir(), 'check-bun-pin-'));
 process.on('exit', () => rmSync(workspace, { recursive: true, force: true }));
 
-const PIN = '1.4.3';
+const PIN = '1.4.5';
 
 const SETUP_BUN = `jobs:
   build:
@@ -95,10 +95,10 @@ check('a tree where everything runs the pinned bun passes', {
   contains: ['OK', '2 Dockerfile bun source(s)', '1 setup-bun step(s)'],
 });
 
-check('an oven/bun stage on another version fails', {
+check('an oven/bun stage on another bun than the other images fails', {
   root: tree('oven-drift', { 'packages/api/Dockerfile': OVEN_STAGE.replace(PIN, '1.4.2') }),
   status: 1,
-  contains: ['packages/api/Dockerfile', 'oven/bun:1.4.2-slim', `bun@${PIN}`],
+  contains: ['2 different buns', 'packages/api/Dockerfile (oven/bun:1.4.2-slim)', `bun ${PIN}:`],
 });
 
 check('a literal oven/bun tag behind --platform on another version fails', {
@@ -134,12 +134,12 @@ check('the install script with no version fails', {
   contains: ['packages/integrations/Dockerfile', 'installs the newest bun'],
 });
 
-check('the install script on another version fails', {
+check('the install script on another bun than the other images fails', {
   root: tree('script-drift', {
     'packages/integrations/Dockerfile': INSTALL_SCRIPT.replace(PIN, '1.4.2'),
   }),
   status: 1,
-  contains: ['installs bun-v1.4.2'],
+  contains: ['2 different buns', 'installs bun-v1.4.2'],
 });
 
 check('a Dockerfile that runs bun from an image the gate cannot see fails', {
@@ -172,10 +172,17 @@ check('a setup-bun step with no version fails', {
   contains: ['has no `bun-version-file: package.json`'],
 });
 
-check('moving packageManager without the images fails', {
-  root: tree('pin-moved', { 'package.json': JSON.stringify({ packageManager: 'bun@1.4.4' }) }),
-  status: 1,
-  contains: ['oven/bun:1.4.3-slim', 'installs bun-v1.4.3', 'bun@1.4.4'],
+// The images keep their own bun until a deploy change moves them (oxy
+// docs/engineering/standards.md), so a pin bump that leaves them passes, and says so.
+check('moving packageManager without the images passes, and names the image bun', {
+  root: tree('pin-moved', { 'package.json': JSON.stringify({ packageManager: 'bun@1.4.6' }) }),
+  status: 0,
+  contains: [
+    'OK',
+    'bun 1.4.6',
+    `all run bun ${PIN}`,
+    `the images run bun ${PIN}, not the pinned bun@1.4.6`,
+  ],
 });
 
 check('a .bun-version that disagrees fails', {

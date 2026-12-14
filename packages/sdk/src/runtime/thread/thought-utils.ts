@@ -362,9 +362,7 @@ export function buildSteps(
  *    server's progress message), shown as they are.
  */
 export type AuditText =
-  | { key: string; params?: Record<string, string | number> }
-  | { tool: string }
-  | { text: string };
+  { key: string; params?: Record<string, string | number> } | { tool: string } | { text: string };
 
 /**
  * The tools this app has its own words for, in every locale.

@@ -16,7 +16,7 @@
     "packages/gemies-os",
     "packages/gemies-os-protocol"
   ],
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
     "verify": "bun scripts/pre-push.mjs --all",
@@ -31,9 +31,12 @@
     "start:app": "bun run --filter @alia/app start",
     "start:api": "bun run --filter @alia/api start",
     "start:integrations": "bun run --filter @alia/integrations start",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-ts-directives.mjs",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
+    "typecheck": "bun run --filter @gemies/server build && bun .github/scripts/typecheck-workspaces.ts",
+    "test": "bun run --filter @gemies/server build && bun run --filter @alia/api test && bun run --filter @alia/api test:bun-runtime && bun run --filter @gemies/sdk test && bun run --filter @gemies/cli test && bun run --filter @gemies/server test && bun run --filter @gemies/os test && bun run --filter @alia/app test",
+    "check": "bun scripts/check.mjs",
     "doctor:oxy": "oxy-doctor --ci",
     "i18n:check": "oxy-doctor-i18n --ci",
     "android": "bun run --filter @alia/app android",
@@ -50,8 +53,8 @@
   ],
   "author": "",
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@oxy.so/doctor": "1.10.1",
+    "@biomejs/biome": "2.6.11",
+    "@oxy.so/doctor": "1.11.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {

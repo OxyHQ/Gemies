@@ -79,11 +79,7 @@ export enum ReportStatus {
  * deliberate state.
  */
 export type ModerationLocalStatus =
-  | 'received'
-  | 'queued'
-  | 'submitted'
-  | 'delivery_failed'
-  | 'closed';
+  'received' | 'queued' | 'submitted' | 'delivery_failed' | 'closed';
 export const MODERATION_LOCAL_STATUSES: readonly ModerationLocalStatus[] = [
   'received',
   'queued',

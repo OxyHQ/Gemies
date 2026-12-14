@@ -1,5 +1,5 @@
 /**
- * Every place that picks a bun runs the one `packageManager` pins.
+ * Every workflow runs the bun `packageManager` pins, and the images run one bun among themselves.
  *
  * `packageManager: "bun@x.y.z"` in the root package.json is the pin. CI reads it
  * (`bun-version-file: package.json`), but the Docker images name bun as a
@@ -9,13 +9,21 @@
  * newest on the day it was built. The frozen install then either fails in the
  * image build, after merge, or passes on a bun nobody tested.
  *
+ * The production images are the exception, since the developer-command standard
+ * (oxy docs/engineering/standards.md, 2026-12-14): "container images that run Bun
+ * in production keep their own digest-pinned tag; moving them is a deploy
+ * change". So the images are held to ONE bun among themselves, the image bun,
+ * and this says so when it is not the pin, rather than failing a pin bump that
+ * leaves them where they are.
+ *
  * What it checks:
  *
- *  - every `FROM oven/bun:<tag>` stage, with `ARG` defaults substituted, runs
- *    the pinned version; an untagged or digest-only `oven/bun` fails, because
- *    its version cannot be read;
+ *  - every `FROM oven/bun:<tag>` stage, with `ARG` defaults substituted, names
+ *    a version; an untagged or digest-only `oven/bun` fails, because its
+ *    version cannot be read;
  *  - every RUN that fetches bun's install script (`bun.sh/install`,
- *    `bun.com/install`) passes `bun-v<version>` equal to the pin;
+ *    `bun.com/install`) passes `bun-v<version>`;
+ *  - every Dockerfile bun found that way is the same version (the image bun);
  *  - a Dockerfile that runs bun but gets it from neither of those fails: its
  *    bun comes from somewhere this gate cannot see;
  *  - every `oven-sh/setup-bun` step in `.github/workflows` reads
@@ -107,6 +115,12 @@ function expand(text, args) {
 
 const dockerfiles = findDockerfiles(root);
 let dockerBunSources = 0;
+/** version -> where it was found, e.g. `packages/api/Dockerfile (oven/bun:1.4.3-slim)` */
+const imageBuns = new Map();
+const sawImageBun = (version, where) => {
+  if (!imageBuns.has(version)) imageBuns.set(version, []);
+  imageBuns.get(version).push(where);
+};
 
 for (const file of dockerfiles) {
   const name = relative(root, file);
@@ -142,10 +156,7 @@ for (const file of dockerfiles) {
           );
           break;
         }
-        const version = tag.split('-')[0];
-        if (version !== pin) {
-          failures.push(`${name}: builds on oven/bun:${tag}, but package.json pins bun@${pin}.`);
-        }
+        sawImageBun(tag.split('-')[0], `${name} (oven/bun:${tag})`);
         break;
       }
       case 'RUN': {
@@ -162,8 +173,8 @@ for (const file of dockerfiles) {
           failures.push(
             `${name}: runs bun's install script with no \`bun-v<version>\`, so it installs the newest bun, not bun ${pin}.`,
           );
-        } else if (version !== pin) {
-          failures.push(`${name}: installs bun-v${version}, but package.json pins bun@${pin}.`);
+        } else {
+          sawImageBun(version, `${name} (installs bun-v${version})`);
         }
         break;
       }
@@ -189,6 +200,16 @@ if (dockerfiles.length > 0 && dockerBunSources === 0) {
     `found ${String(dockerfiles.length)} Dockerfile(s) and no bun in any of them (no oven/bun stage, no install script); the patterns stopped matching, so this gate is measuring nothing.`,
   );
 }
+
+if (imageBuns.size > 1) {
+  failures.push(
+    `the images run ${String(imageBuns.size)} different buns; they move together, in one deploy change:\n` +
+      [...imageBuns]
+        .map(([version, where]) => `    bun ${version}: ${where.join(', ')}`)
+        .join('\n'),
+  );
+}
+const imageBun = imageBuns.size === 1 ? [...imageBuns.keys()][0] : null;
 
 // ------------------------------------------------------------------ workflows
 
@@ -254,15 +275,23 @@ if (existsSync(toolVersions)) {
 }
 
 if (failures.length > 0) {
-  console.error(`check-bun-pin: something runs a bun other than the pinned bun@${pin}.\n`);
+  console.error(
+    `check-bun-pin: something runs a bun this gate cannot vouch for (pin bun@${pin}).\n`,
+  );
   for (const failure of failures) console.error(`  ${failure}`);
   console.error(
-    '\n  package.json `packageManager` is the one pin. Move every image and workflow to it in the same change.',
+    '\n  package.json `packageManager` is the pin for every workflow; the images share one bun, moved together in a deploy change.',
   );
   process.exit(1);
 }
 
 console.log(
-  `check-bun-pin: OK — bun ${pin}: ${String(dockerBunSources)} Dockerfile bun source(s) across ` +
-    `${String(dockerfiles.length)} Dockerfile(s) and ${String(setupBunSteps)} setup-bun step(s) all run it.`,
+  `check-bun-pin: OK — bun ${pin}: ${String(setupBunSteps)} setup-bun step(s) run it; ` +
+    `${String(dockerBunSources)} Dockerfile bun source(s) across ${String(dockerfiles.length)} Dockerfile(s) ` +
+    `all run bun ${imageBun ?? '(none)'}.`,
 );
+if (imageBun && imageBun !== pin) {
+  console.log(
+    `check-bun-pin: note — the images run bun ${imageBun}, not the pinned bun@${pin}; moving them is a deploy change (oxy docs/engineering/standards.md).`,
+  );
+}

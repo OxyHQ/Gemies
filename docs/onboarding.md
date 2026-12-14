@@ -260,6 +260,9 @@ bun run dev:api                          # API only (Express + hot reload)
 bun run dev:app                          # Expo app only (web + tunnel)
 bun run lint                             # Biome: format check + lint, whole repo
 bun run format                           # Biome: format the whole repo
+bun run typecheck                        # Every workspace
+bun run test                             # Every suite that needs no database
+bun run check                            # What CI runs (lint, typecheck, test, validators)
 bun run --filter @alia/api typecheck     # Typecheck the API
 bun run --filter @alia/api test          # API tests (vitest; needs no database)
 bun run --filter @alia/api test:pg       # API tests against a real Postgres

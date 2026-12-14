@@ -40,7 +40,7 @@ import { describe, expect, it } from 'vitest';
 import { POST_PHASE_GREP_PATTERN } from '@oxy.so/db/migrate';
 
 // `__dirname`, not `import.meta.url`: this package's tsconfig is
-// `module: commonjs`, so `import.meta` is a TS1343 under its own `type-check`.
+// `module: commonjs`, so `import.meta` is a TS1343 under its own `typecheck`.
 // `src/db/__tests__/protectedReads.test.ts` resolves the same way.
 const REPOSITORY_ROOT = join(__dirname, '..', '..', '..', '..', '..');
 
