@@ -49,6 +49,11 @@ vi.mock('@oxy.so/core', () => ({
       return () => {};
     }
     async createAccount(input: StoredAccount) {
+      // Oxy refuses a capital and never folds it (ADR 0074, `USERNAME_NOT_LOWERCASE`).
+      // The fixture says the same, so every case below proves what is SENT is lowercase.
+      if (input.username !== input.username.toLowerCase()) {
+        throw Object.assign(new Error('USERNAME_NOT_LOWERCASE'), { status: 400 });
+      }
       if (oxy.taken.has(input.username)) {
         throw Object.assign(new Error('username taken'), { status: 409 });
       }
@@ -283,6 +288,34 @@ describe('the handle an agent is minted with', () => {
     // sent as `garden-helperbot-i` and had refused all over again.
     expect(sent()).toEqual(['garden-helper-ibot']);
     expect(result.agent?.handle.toLowerCase().endsWith('bot')).toBe(true);
+  });
+
+  it.each([
+    ['Garden Helper', 'garden-helperbot'],
+    ['NADIA', 'nadiabot'],
+    ['Élodie Müller', 'elodie-mullerbot'],
+    ['ℍello Wörld', 'hello-worldbot'],
+    ['𝐀𝐥𝐢𝐜𝐞', 'alicebot'],
+  ])(
+    'sends Oxy a lowercase handle for the mixed-case or accented name %j',
+    async (name, handle) => {
+      const result = await create({ name, description: 'Helps.' });
+
+      expect(result.success).toBe(true);
+      expect(sent()).toEqual([handle]);
+      expect(result.agent?.handle).toBe(handle);
+    },
+  );
+
+  it('keeps the handle lowercase through a collision retry', async () => {
+    // Base-36 is lowercase, but that is a property of `Math.random().toString(36)`
+    // and not of anything this file controls, so it is asserted on what Oxy received.
+    oxy.taken.add('nadiabot');
+    const result = await create({ name: 'NADIA', description: 'Helps.' });
+
+    expect(result.success).toBe(true);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatch(/^nadia-[0-9a-z]{1,4}bot$/);
   });
 
   it('does not label a name that already carries one', async () => {

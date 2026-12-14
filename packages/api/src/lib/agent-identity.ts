@@ -315,6 +315,18 @@ export function applyBotUsernameSuffix(candidate: string): string {
  * so it is trimmed — an improvement to the proposal, not a verdict on it.
  * `isValidUsername` gives the verdict, and it gives it last.
  *
+ * ## Compatibility-normalise FIRST, lowercase SECOND
+ *
+ * Oxy refuses a username with a capital (`USERNAME_NOT_LOWERCASE`, ADR 0074) and
+ * never folds it, so a proposal must already be lowercase. The order is what
+ * makes that true. `NFKD` turns characters that have NO lowercase mapping into
+ * plain capitals — `ℍ` (double-struck), `𝐀` (mathematical bold), `ᴬ` (modifier
+ * letter), `Ａ` (fullwidth, which does fold) — so lowercasing before it, as this
+ * did, let `ℍello` through as `Hello`. Lowercasing after it folds every letter
+ * `NFKD` can produce, and `stripDisallowedUsernameCharacters` (which keeps
+ * `A-Z`, because it is a character filter and not the policy) then has nothing
+ * uppercase left to keep.
+ *
  * ## It proposes a NAME, and the minter adds the label
  *
  * What comes back does not end in `bot` and is not meant to: this is the base a
@@ -336,7 +348,7 @@ export function applyBotUsernameSuffix(candidate: string): string {
  */
 export function suggestAgentUsername(name: string): string | null {
   const shaped = stripDisallowedUsernameCharacters(
-    name.toLowerCase().normalize('NFKD').trim().replace(/\s+/g, '-'),
+    name.normalize('NFKD').toLowerCase().trim().replace(/\s+/g, '-'),
   )
     .slice(0, USERNAME_MAX_LENGTH)
     .replace(/[-_]+$/, '');

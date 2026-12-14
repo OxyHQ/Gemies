@@ -203,3 +203,33 @@ describe('the route answers only a colour it offered', () => {
     expect([...AGENT_COLORS]).toEqual([...FREE_USER_PROFILE_COLOR_PRESETS]);
   });
 });
+
+/**
+ * The username the route proposes is lowercase, whatever the model named the agent.
+ *
+ * Oxy refuses a username with a capital (`USERNAME_NOT_LOWERCASE`) and never folds it, and this
+ * answer is what the create screen offers to `POST /accounts`. The model names agents in title case
+ * ("Deep Reader") and with accents, so the proposal is shaped from exactly the input that carries
+ * capitals; asserted on the response, where the person's form reads it from.
+ */
+describe('the route proposes a lowercase username', () => {
+  it.each([
+    ['Deep Reader', 'deep-reader'],
+    ['NADIA', 'nadia'],
+    ['Élodie Müller', 'elodie-muller'],
+    ['ℍello Wörld', 'hello-world'],
+  ])('proposes %j as %j', async (name, expected) => {
+    state.modelText = modelAnswer({ name });
+    const body = await generate();
+
+    expect(body.suggestedUsername).toBe(expected);
+    expect(body.suggestedUsername).toBe((body.suggestedUsername as string).toLowerCase());
+  });
+
+  it('proposes a lowercase fallback when the name proposes nothing', async () => {
+    state.modelText = modelAnswer({ name: 'Al' });
+    const body = await generate();
+
+    expect(body.suggestedUsername).toMatch(/^agent-[0-9a-f]{8}$/);
+  });
+});

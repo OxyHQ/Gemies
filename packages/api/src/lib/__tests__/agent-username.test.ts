@@ -51,6 +51,58 @@ describe('the username an agent is offered', () => {
     expect(isValidUsername(proposed ?? '')).toBe(true);
   });
 
+  /**
+   * Oxy refuses a capital (`USERNAME_NOT_LOWERCASE`) and never folds it, so the
+   * proposal has to be lowercase itself. Asserted against the string, not
+   * through `isValidUsername`: Alia's installed `@oxy.so/contracts` may predate
+   * the rule, and a check that defers to it would pass over the very capitals
+   * this is about.
+   */
+  it.each([
+    ['Community Maestro', 'community-maestro'],
+    ['NADIA', 'nadia'],
+    ['McDonald Bot', 'mcdonald-bot'],
+    ['Élodie', 'elodie'],
+    ['Zoë Ruiz', 'zoe-ruiz'],
+    ['Ünïcödé Nâme', 'unicode-name'],
+    ['İstanbul Guide', 'istanbul-guide'],
+    // Characters with NO lowercase mapping that NFKD turns into plain capitals.
+    // Lowercasing first (the previous order) proposed `Hello`, `Alice`, `Bot`.
+    ['ℍello Wörld', 'hello-world'],
+    ['𝐀𝐥𝐢𝐜𝐞 Assistant', 'alice-assistant'],
+    ['ᴮᴼᵀ Helper', 'bot-helper'],
+    ['ＡＢＣ Agent', 'abc-agent'],
+    ['K Kelvin', 'k-kelvin'],
+  ])('proposes %j as the lowercase %j', (name, expected) => {
+    const proposed = suggestAgentUsername(name);
+
+    expect(proposed).toBe(expected);
+    expect(proposed).toBe(expected.toLowerCase());
+  });
+
+  it('never proposes a capital, over mixed-case, accented and compatibility characters', () => {
+    const names = [
+      'Nadia',
+      'NADIA',
+      'nAdIa',
+      'Zoë Ruiz',
+      'Ünïcödé Nâme',
+      'ℍℯℓℓℴ',
+      '𝕊𝕦𝕡𝕖𝕣 𝔸𝕘𝕖𝕟𝕥',
+      '𝓕𝓪𝓷𝓬𝔂 𝓝𝓪𝓶𝓮',
+      'ＦＵＬＬＷＩＤＴＨ',
+      'ǅ Digraph',
+      'Straße Helper',
+      'Dr. Strange, PhD',
+    ];
+
+    for (const name of names) {
+      const proposed = suggestAgentUsername(name);
+      if (proposed !== null)
+        expect(proposed, `${name} -> ${proposed}`).toBe(proposed.toLowerCase());
+    }
+  });
+
   it('offers nothing for a name the schema refuses once shaped', () => {
     // `suggestAgentUsername` ends in `isValidUsername(shaped) ? shaped : null`,
     // so this asserts the deferral, not a rule of its own: the contract is asked
@@ -120,6 +172,7 @@ describe('the username an agent is offered', () => {
     for (let attempt = 0; attempt < 200; attempt++) {
       const fallback = fallbackAgentUsername();
       expect(isValidUsername(fallback), fallback).toBe(true);
+      expect(fallback, 'lowercase, as Oxy requires').toBe(fallback.toLowerCase());
     }
   });
 
