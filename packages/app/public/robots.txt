@@ -4,11 +4,14 @@
 User-agent: *
 Allow: /
 
-# Crawlers that collect training data may fetch nothing.
+# Google-Extended may fetch everything.
+User-agent: Google-Extended
+Allow: /
+
+# Other crawlers that collect training data may fetch nothing.
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: CCBot
-User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: Bytespider
 User-agent: meta-externalagent

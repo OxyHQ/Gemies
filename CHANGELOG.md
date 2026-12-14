@@ -11,6 +11,7 @@ All notable changes to Alia are documented here.
   its code is, and ends in a footer naming Oxy with the privacy, terms and source links. The same
   footer is under the signed-out intro.
 - The structured data describes Gemies' own organization, site and app, with Oxy as its parent.
+- `robots.txt` lets Google-Extended fetch everything. The other training crawlers stay out.
 
 ## [2026-12-04]
 

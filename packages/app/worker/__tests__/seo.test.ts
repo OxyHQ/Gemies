@@ -198,7 +198,7 @@ describe('what crawlers are told exists', () => {
     expect([...section.matchAll(/\]\((.*?)\)/g)].map((m) => m[1])).toEqual(listedUrls);
   });
 
-  it('keeps training crawlers out, and no search or answer crawler', () => {
+  it('keeps training crawlers out, but not Google-Extended or any search or answer crawler', () => {
     const groups = publicFile('robots.txt')
       .replace(/^#.*\n/gm, '')
       .split(/\n\n+/);
@@ -209,12 +209,12 @@ describe('what crawlers are told exists', () => {
       'GPTBot',
       'ClaudeBot',
       'CCBot',
-      'Google-Extended',
       'Applebot-Extended',
       'Bytespider',
       'meta-externalagent',
     ]);
     expect(groups).toContain('User-agent: *\nAllow: /');
+    expect(groups).toContain('User-agent: Google-Extended\nAllow: /');
   });
 
   it('points robots at that sitemap alone', () => {
