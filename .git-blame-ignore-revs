@@ -3,3 +3,6 @@ c408b7b8acdb39bd5de5d496d9b882e3b05a9c6b
 
 # Formatting the ten files the source-reading tests used to pin
 d3aa09694a2e9d7854b4cc453a6e7fe29aef4290
+
+# Biome 2.6.11: the format pass (squashed into #323 with the standard developer commands)
+696070dd95ae518966e336864431c0485c5c35b9
