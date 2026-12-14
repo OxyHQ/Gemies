@@ -14,7 +14,7 @@
       "note": "Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API.",
       "size": "M",
       "blocker": "backend",
-      "native": ["packages/native/app/index.bloom#AliaHome()"],
+      "native": ["packages/native/app/index.bloom#AliaScreen"],
       "wave": 2
     },
     {
@@ -322,7 +322,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#ConnectedPage("],
+      "native": ["packages/native/components/connectors/ConnectorsScreens.bloom#ConnectedPage"],
       "wave": 2
     },
     {
@@ -337,7 +337,7 @@
       "note": "Página nativa. El original en gemies.ai responde «no existe» a esta URL sin sesión.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#DevicesPage("],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#DevicesPage"],
       "wave": 3
     },
     {
@@ -366,7 +366,7 @@
       "impact": 4,
       "note": "Hecha y persistente; en el original sale en un modal sobre /.",
       "blocker": "none",
-      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#GeneralPage()"]
+      "native": ["packages/native/components/settings-pages/SettingsPageBody.bloom#GeneralPage"]
     },
     {
       "id": "route:/settings",
@@ -424,7 +424,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": ["packages/native/components/settings-pages/SettingsPages.bloom#MemoryPage()"],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#MemoryPage"],
       "wave": 2
     },
     {
@@ -439,9 +439,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": [
-        "packages/native/components/settings-pages/SettingsPages.bloom#PersonalizationPage()"
-      ],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#PersonalizationPage"],
       "wave": 2
     },
     {
@@ -456,9 +454,7 @@
       "note": "Página nativa; sin probar con cuenta real.",
       "size": "M",
       "blocker": "session",
-      "native": [
-        "packages/native/components/settings-pages/SettingsPages.bloom#NotificationsPage()"
-      ],
+      "native": ["packages/native/components/assistant/AssistantScreens.bloom#NotificationsPage"],
       "wave": 3
     },
     {
@@ -518,7 +514,7 @@
       "note": "Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere).",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/components/billing/UsageScreen.bloom#UsageScreen"],
+      "native": ["packages/native/components/billing/UsageScreen.bloom#UsagePage"],
       "wave": 2,
       "slices": [
         "Créditos y saldo",

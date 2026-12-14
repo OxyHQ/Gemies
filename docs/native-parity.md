@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **153 hechos** (29 %), 114 parciales, 27 stubs, **219 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 816.
+536 ítems verificados en 6 áreas: **153 hechos** (29 %), 116 parciales, 25 stubs, **219 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -54,9 +54,9 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Chat y conversación | 141 | 44 | 29 | 5 | 58 | 5 | 31 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
-| Ajustes, facturación y notificaciones | 106 | 48 | 16 | 7 | 33 | 2 | 45 % |
+| Ajustes, facturación y notificaciones | 106 | 48 | 18 | 5 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **153** | **114** | **27** | **219** | **23** | **29 %** |
+| **Total** | **536** | **153** | **116** | **25** | **219** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -94,75 +94,76 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 449 ficheros; components 226 (25390 líneas), hooks 37 (4823 líneas), lib 80 (7031 líneas), runtime 79 (14418 líneas), realtime 8 (1031 líneas). Módulos `.bloom` del SDK: 19 (2012 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4829 líneas), lib 80 (7046 líneas), runtime 79 (14418 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 22 (6357 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
-- Web: 15 ficheros en `public/`; el Worker (149 líneas) hace: 301 redirect www -> apex, canonical Link header, hashed assets cache-control, X-Robots-Tag on private prefixes.
+- Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
 
 | Feature (`src/features/*`) | Ficheros | Líneas | UI | Runtime/model | `.bloom` |
 |---|---:|---:|---:|---:|---:|
 | agents | 76 | 7473 | 45 | 31 | 2 |
-| billing | 17 | 1880 | 5 | 12 | 0 |
-| chat | 47 | 5233 | 24 | 23 | 0 |
-| connections | 15 | 1296 | 9 | 6 | 2 |
+| billing | 17 | 1883 | 5 | 12 | 0 |
+| chat | 47 | 5240 | 24 | 23 | 0 |
+| connections | 15 | 1386 | 9 | 6 | 2 |
 | library | 1 | 123 | 0 | 1 | 0 |
 | local-models | 4 | 463 | 0 | 4 | 0 |
 | memory | 2 | 75 | 0 | 2 | 0 |
-| notifications | 7 | 882 | 2 | 5 | 0 |
+| notifications | 7 | 884 | 2 | 5 | 0 |
 | onboarding | 7 | 514 | 4 | 3 | 0 |
 | profile | 2 | 67 | 1 | 1 | 0 |
 | projects | 3 | 348 | 1 | 2 | 0 |
-| realtime | 2 | 168 | 0 | 2 | 0 |
-| settings | 57 | 4036 | 55 | 2 | 6 |
+| realtime | 2 | 170 | 0 | 2 | 0 |
+| settings | 58 | 4258 | 56 | 2 | 6 |
 | skills | 17 | 1704 | 16 | 1 | 0 |
 | spaces | 4 | 494 | 1 | 3 | 0 |
 | voice | 5 | 160 | 0 | 5 | 0 |
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 118 ficheros `.bloom`, 17060 líneas; 13 ficheros de prueba (189 pruebas); Kotlin/Swift/JS escrito a mano: 0.
-- Rutas (`enum Route`): `/`, `/gemies`, `/notifications`, `/@:handle`, `/@:handle/details`, `/settings/:page`, `/agents/:id`, `/c/:id`, `/shared/:token`, `/connectors`, `/skills/:id`, `/subscribe`.
-- Páginas de ajustes que dibuja de verdad: general, usage, skills, connectors, memory, personalization, proactive, devices, devices/:id (el resto cae a `SettingsLaterPage`, un aviso con «Abrir en gemies.ai»). El contenedor es `SettingsDialog` de BloomUI: un diálogo en la web y las pantallas de la pila en Android.
-- Catálogos de cadenas: original en 2324, es 2324; nativo en 650, es 650 claves. Claves del nativo que no existen en el original: 372.
+- `packages/native`: 94 ficheros `.bloom`, 10239 líneas; 10 ficheros de prueba (95 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
+- Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 453, es 453 claves. Claves del nativo que no existen en el original: 258.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
-| Account | 2 | 213 |
-| Activity | 2 | 340 |
-| ActivityKit | 2 | 279 |
-| Alia | 2 | 215 |
-| Api | 7 | 1691 |
-| Assistant | 2 | 820 |
-| AssistantKit | 2 | 263 |
-| Billing | 4 | 876 |
-| BillingKit | 2 | 337 |
-| Catalog | 5 | 1369 |
-| CatalogKit | 4 | 292 |
-| Chat | 16 | 3531 |
-| ChatKit | 20 | 1763 |
-| ChatRows | 1 | 111 |
-| Connectors | 2 | 524 |
-| ConnectorsKit | 2 | 144 |
-| ExchangeKit | 1 | 61 |
-| Gemies | 8 | 1207 |
-| PreviewSession | 5 | 677 |
-| Session | 5 | 465 |
-| Settings | 6 | 549 |
-| Shell | 11 | 432 |
-| ShellKit | 2 | 164 |
-| Skills | 2 | 514 |
-| SkillsKit | 2 | 115 |
-| WelcomeSuggestions | 1 | 108 |
+| components/account | 2 | 183 |
+| components/activity | 2 | 332 |
+| components/alia | 1 | 65 |
+| components/assistant | 4 | 976 |
+| components/billing | 4 | 880 |
+| components/catalog | 5 | 1338 |
+| components/chat | 1 | 107 |
+| components/connectors | 2 | 515 |
+| components/device-surfaces | 2 | 172 |
+| components/drawer | 7 | 724 |
+| components/notifications | 1 | 299 |
+| components/settings | 6 | 428 |
+| components/settings-pages | 2 | 135 |
+| components/settings-surfaces | 3 | 126 |
+| components/shell | 8 | 371 |
+| components/skills | 2 | 530 |
+| lib/account-lifecycle | 1 | 28 |
+| lib/navigation | 2 | 39 |
+| lib/preview-session | 6 | 743 |
+| lib/session | 2 | 259 |
+| state/activity-kit | 2 | 267 |
+| state/assistant-kit | 2 | 263 |
+| state/billing-kit | 2 | 337 |
+| state/catalog-kit | 4 | 283 |
+| state/connectors-kit | 2 | 144 |
+| state/shell-kit | 2 | 161 |
+| state/skills-kit | 2 | 112 |
 
 ## Rutas del original, una a una
 
 | Ruta original | Fichero | Estado | Ruta nueva | Sin sesión | Verificado | Nota |
 |---|---|---|---|---|---|---|
 | `/gemies` | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | /gemies (Route.gemies) | sí | crawl | Sin sesión o sin gemies propios la pestaña dibuja el catálogo, como el código del original (el rastreo vio el esqueleto del chat mientras la sesión se resuelve). |
-| `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:63` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
+| `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:59` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
 | `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | (no existe) | no | crawl | En el nativo da «página no encontrada». Es la pantalla de crear/editar gemie. |
-| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:74` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. |
+| `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. |
 | `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
 | `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | falta | (no existe) | no | crawl | Mismo editor que /:username/edit. |
 | `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
@@ -199,7 +200,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/skills/import` | `app/app/(app)/skills/import.tsx:17` | parcial | /skills/import | sí | crawl | Formulario nativo; la importación real no se ha probado. |
 | `/download` | `app/app/(biglayout)/download.tsx:31` | n/a | (no existe) | no | crawl | Decisión del dueño: «Get the app» y /download son solo de la web. La web de Bloom aún no la lleva (DrawerChrome.web.bloom la menciona). |
 | `/shared/:token` | `app/app/(biglayout)/shared/[token].tsx:20` | hecho | /shared/:token (Route.shared) | sí | crawl | Distingue «ya no existe» de fallo de red; sin un enlace real no se vio una conversación. |
-| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:57` | parcial | /subscribe (Route.subscribe) | sí | crawl | Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha. |
+| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:68` | parcial | /subscribe (Route.subscribe) | sí | crawl | Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha. |
 | `*` | `app/app/+not-found.tsx:8` | hecho | (Route desconocida) | sí | crawl | Beta: «Page not found» con «Go to the start». |
 
 ## Matriz por área
@@ -244,7 +245,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.thread-skeleton` | Hilo con esqueleto mientras se busca el gemie (sin esperar tras un spinner) | `app/src/features/agents/ui/agent-thread-screen.tsx:29` | parcial | S | ninguno | no | code | Muestra filas de esqueleto del catálogo; el original dibuja el chat ya con el gemie que conoce el cajón y el esqueleto solo donde van los turnos. |
 | `agents.thread-by-id` | Hilo de un gemie sin handle en /agents/<id> (gemie externo o sin cuenta Oxy) | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | S | ninguno | no | code | En el nativo /agents/<id> abre la ficha, no el hilo; un gemie sin handle no tiene chat desde el cajón. Falta GET /agents/:id/thread. |
 | `agents.thread-starters` | Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features | `sdk/src/runtime/agents.ts:145` | falta | M | ninguno | no | code | ApiAgent no lee starters ni features (GET /agents/:id/features); el chat de un gemie nuevo sale vacío y el «+» ofrece todo. |
-| `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | `app/app/(app)/(own-toolbar)/[username]/index.tsx:40` | parcial | S | ninguno | sí | web | Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona). |
+| `agents.username-resolution` | /@nombre decide entre gemie (bot) y perfil de persona; /@@x y /x son lo mismo | `app/app/(app)/(own-toolbar)/[username]/index.tsx:43` | parcial | S | ninguno | sí | web | Resuelve @handle y handle entre los gemies que conoce, sin mayúsculas; si no hay gemie dice «no está aquí» (nunca mira si es una persona). |
 | `agents.person-profile` | Perfil público de una persona en /@usuario (portada, foto, nombre, handle, insignia, bio) | `app/src/features/profile/ui/user-profile.tsx:19` | falta | M | session | sí | code | Usa la cuenta pública de Oxy (useUserByUsername) y AiProfileCard de Bloom. El nativo no tiene cliente del directorio de Oxy. |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | parcial | L | ninguno | no | preview | Hecho: hilos, información (con contrataciones), capacidades, tags e interruptor del dueño. Faltan la cuadrícula de actividad (ag-heatmap), las reseñas y la valoración (ag-rating): el backend Kotlin de Bloom no tiene Rating ni ActivityHeatmap. |
 | `agents.detail-load-states` | Ficha: esqueleto al cargar, «no está aquí» con volver, error con reintento | `app/src/features/agents/ui/detail/agent-details-page.tsx:17` | hecho |  | ninguno | sí | web | Cold start en /@handle/details lee las listas y solo entonces dice «no está aquí»; 404 distinto de fallo de red (reintentar). |
@@ -478,12 +479,12 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
-| `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | `app/app/_layout.tsx:7` | parcial | L | session | sí | code | App raíz con tema, haptics, Session.start(), color de la cuenta (useAccountColor) y reinicio al cambiar de cuenta. Falta el idioma de la cuenta y la clasificación del registro. Android/Commons sin probar con cuenta real; web: OxyWebHost en la rama de oxy feat/g-web-session, sin pantalla de entrada; iOS sin sesión. |
+| `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | `app/app/_layout.tsx:7` | parcial | L | session | sí | code | App raíz con tema, haptics, Session.start(), color de la cuenta (useAccountColor) y reinicio al cambiar de cuenta. Falta el idioma de la cuenta y la clasificación del registro. Android/Commons sin probar con cuenta real; web: OxyAccount sobre OxyWebHost (bloom de oxy), sin pantalla de entrada; iOS sin sesión. |
 | `platform.sign-in-native` | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) | `app/src/shell/account-lifecycle.ts:29` | parcial | M | session | no | device | Código y arranque probados en emulador sin Commons (aviso «Get the app»). Nunca contra una cuenta real: id nativedev no está en OXY_PACKAGES y no hay firma del ecosistema. |
-| `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | `app/app/_layout.tsx:38` | falta | L | bloom:platform-oxy-web-session | no | web | El respaldo web existe en oxy (rama feat/g-web-session: OxyWebHost, OxyHostKit) y SessionBackend.bloom lo usa en la rama feat/g-session (no en la línea compartida hasta que oxy lo integre). Falta la pantalla de entrada: OxyAccountUI (PR 2489) no se puede importar junto a OxyCore (B0807). Hoy en beta.gemies.ai sigue sin poderse entrar. |
+| `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | `app/app/_layout.tsx:38` | falta | L | bloom:platform-oxy-web-session | no | web | Session es una OxyAccount de oxy (OxyWebHost en la web). «Sign in with Oxy» en la web sigue bloqueado en Bloom (sin ventana emergente, postMessage ni aleatorio seguro: B1-B4 de oxy), así que dice commonsMissing; la entrada por correo espera a OxyAccountUI sobre OxyCore (B8 de oxy). Hoy en beta.gemies.ai sigue sin poderse entrar. |
 | `platform.sign-in-ios` | Sesión de Oxy en iOS (sin OxyHost de iOS) | `app/src/shell/account-lifecycle.ts` | falta | L | native:oxy-ios | no | code | Package.bloom declara .iOS(17) pero no hay build de iOS del nativo ni cliente de sesión de iOS; el original sí corre en iOS (Expo). |
-| `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | `app/app/_layout.tsx:7` | parcial | M | session | no | code | Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. La lógica (arranque con y sin cuenta, una sola vez, perfil, entrar, salir, 401) está probada con un SessionSource falso (SessionTests); la rama con cuenta no se ha visto en pantalla ni contra una cuenta real. |
-| `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | session | no | code | Pide confirmación (el texto del original), llama a OxyNativeHost.signOut (Android) o OxyWebHost.signOut (web, rama) y vuelve a arrancar; el cambio de cuenta vacía el estado de la anterior (account-lifecycle). |
+| `platform.session-restore` | Restaurar la sesión al arrancar en frío (credencial del llavero o sesión del dispositivo) | `app/app/_layout.tsx:7` | parcial | M | session | no | code | Session.start() decide sin iniciar sesión sola; esqueleto mientras resuelve. La lógica es la de OxyAccount (probada en oxy); SessionTests prueba la capa de Gemies sobre una cuenta sin servidor; la rama con cuenta no se ha visto en pantalla ni contra una cuenta real. |
+| `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | session | no | code | Pide confirmación (el texto del original), llama a OxyAccount.signOut (OxyNativeHost en Android, OxyWebHost en la web) y vuelve a arrancar; el cambio de cuenta vacía el estado de la anterior (account-lifecycle). |
 | `platform.account-switching` | Cambiar entre cuentas de Oxy y reflejarlo en toda la app | `app/app/_layout.tsx:7` | falta | L | session | no | code | Session no tiene accounts() ni switchTo(); en oxy tampoco existen para Android todavía. |
 | `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | `app/src/shell/account-lifecycle.ts:31` | parcial | M | session | no | code | Al cambiar de cuenta (no en el primer inicio de sesión) se vacían los hilos (y el turno en curso se corta), adjuntos, gemies propios, Ajustes del asistente, conectores, skills, plan y Activity; las pantallas recargan con .task(id: accountId). Probado la regla y el reset del hilo; no hay cambio de cuenta en Session (switchTo) ni se cancelan las lecturas en vuelo de los demás almacenes. |
 | `platform.account-scoped-storage` | Borradores, copia sin conexión y listas guardadas ligados a la cuenta (AccountScopedKey) | `app/src/shared/state/account-scope.ts:40` | falta | M | ninguno | no | code | Nativo solo persiste preferencias, el cajón y el gemie por defecto (KeyValueStore); nada por cuenta (agentes, conversaciones, borradores). |
@@ -499,7 +500,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | `sdk/src/hooks/useVoiceLauncher.ts:84` | stub | S | bloom:platform-audio-stream | no | code | El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». Sin llamada detrás. |
 | `platform.voice-socket` | Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo | `sdk/src/lib/voice-protocol.ts:7` | falta | L | bloom:platform-websocket | no | code | Sin WebSocket en la std de Bloom (hueco 16). Las pruebas del protocolo del SDK no se han portado. |
 | `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | `sdk/src/lib/voice-audio-engine.ts:2` | falta | XL | bloom:platform-audio-stream | no | code | La std solo tiene AudioRecorder de clips (dictado). Faltan flujos PCM de entrada y salida (hueco 15). |
-| `platform.voice-room-state` | Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin | `sdk/src/hooks/useVoiceRoom.ts:107` | falta | M | ninguno | no | code | Lógica pura portable a un *Kit: callState, motivos de cierre, un VoiceErrorCode por texto del catálogo y la lengua de voz regional de la app. |
+| `platform.voice-room-state` | Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin | `sdk/src/hooks/useVoiceRoom.ts:112` | falta | M | ninguno | no | code | Lógica pura portable a un *Kit: callState, motivos de cierre, un VoiceErrorCode por texto del catálogo y la lengua de voz regional de la app. |
 | `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | `sdk/src/components/voice/VoiceSession.tsx:21` | falta | M | ninguno | no | code | Un colgar no dice nada; lo demás sí. El hilo muestra los mensajes guardados por el servidor al terminar. |
 | `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | `sdk/src/components/voice/GemieCallScreen.tsx:27` | falta | M | ninguno | no | code | La interfaz ya existe como módulo Bloom del SDK (GemieCallBody, CallActions, CallStage) y no se importa en packages/native. |
 | `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | `sdk/src/components/voice/VoiceControls.tsx:3` | falta | S | ninguno | no | code | Controles de voz de Bloom con el texto de estado encima. |
@@ -523,18 +524,18 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | bloom:platform-websocket | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. |
 | `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | falta | S | bloom:platform-web-pwa | sí | web | https://beta.gemies.ai/manifest.json devuelve index.html. El build web no emite manifest ni iconos de 192/512 ni maskable. |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | `app/public/sw.js:2` | falta | M | bloom:platform-web-pwa | sí | web | Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva. |
-| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/index.js:93` | falta | S | bloom:platform-web-pwa | sí | web | El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>. |
-| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:57` | falta | M | ninguno | sí | web | El Worker gemies-app sirve la web RN; el nativo web (beta) no tiene Worker propio. Sin él, /@pepe pasa por el 307 y /shared se indexa. |
-| `platform.robots-sitemap` | robots.txt y sitemap.xml generado | `app/scripts/generate-sitemap.ts` | n/a | S | ninguno | sí | web | Solo la web pública; la app nativa no tiene SEO. En beta ambos devuelven index.html. Si la web nueva sustituye a gemies.ai hay que llevarlos. |
+| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/seo.js:114` | falta | S | bloom:platform-web-pwa | sí | web | El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>. |
+| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:32` | falta | M | ninguno | sí | web | El Worker gemies-app sirve la web RN; el nativo web (beta) no tiene Worker propio. Sin él, /@pepe pasa por el 307 y /shared se indexa. |
+| `platform.robots-sitemap` | robots.txt y sitemap.xml generado | `app/public/sitemap.xml` | n/a | S | ninguno | sí | web | Solo la web pública; la app nativa no tiene SEO. En beta ambos devuelven index.html. Si la web nueva sustituye a gemies.ai hay que llevarlos. |
 | `platform.download-page` | Página /download con enlaces a las tiendas | `app/app/(biglayout)/download.tsx` | n/a | S | ninguno | sí | web | Solo web por diseño (docs/native-migration.md): «Get the app» y /download no existen en la app nativa. En beta /download da «Page not found». |
-| `platform.not-found` | Pantalla «Página no encontrada» con botón a Inicio (noindex) | `app/app/+not-found.tsx` | hecho | S | ninguno | sí | web | Beta: «Page not found \| /does-not-exist \| Go to the start». Es la pantalla de Bloom, no del repo: no se puede personalizar el texto. |
+| `platform.not-found` | Pantalla «Página no encontrada» con botón a Inicio (noindex) | `app/app/+not-found.tsx` | hecho | S | ninguno | sí | web | La app tiene la suya: app/+not-found.bloom («This page does not exist.» y un enlace a Alia), la ruta comodín que Bloom prueba la última. |
 | `platform.error-boundary` | Límite de errores global con pantalla de recuperación y «Reintentar» | `app/src/shell/error-boundary.tsx:8` | falta | M | bloom:platform-error-boundary | sí | code | En Android un fallo no capturado cierra la app (se vio con .bottomToolbar sin leading). Bloom no ofrece un ErrorBoundary declarativo. |
 | `platform.error-reporting` | Informe de errores (Sentry opcional) y registro en desarrollo | `app/src/shell/error-boundary.tsx:15` | n/a | S | ninguno | sí | code | Sentry no está en package.json: el require del original va en try/catch y no hace nada. No hay telemetría de errores en ninguna de las dos. |
 | `platform.analytics-telemetry` | Analíticas y telemetría de uso | `app/src/features/chat/runtime/use-alia-host.ts:4` | n/a | S | ninguno | sí | code | No hay analíticas. @clarity.surf/sdk solo se usa para resolveFaviconUrl (iconos de fuentes web en el chat); no es telemetría. Nada que portar salvo ese icono. |
 | `platform.offline-conversations` | Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla | `app/src/features/chat/runtime/offline-conversations.ts:13` | falta | L | ninguno | no | code | Sin red el nativo muestra error o vacío. Original: bloom-data persistente (agentes y espacios) y copia de conversaciones; consultas sin persistir. |
 | `platform.outbox-pending-turns` | Cola de envío: el mensaje queda «esperando/enviando/fallido» y se reintenta sin duplicar | `sdk/src/runtime/gemie-outbox.ts:20` | parcial | M | ninguno | no | code | Hay reintento del último turno con el mismo id (el API lo ejecuta una vez); no hay cola por conversación ni sobrevive a cerrar la app. |
 | `platform.connection-banner` | Aviso de conexión perdida/recuperada | `app/src/shared/api/query-client.ts:42` | parcial | S | ninguno | sí | code | Lo dibuja el ConnectionFrame de Bloom que envuelve la App en el MainActivity generado (doc): no hay código propio ni prueba de que se vea; el original usa NetInfo y bloom-data. |
-| `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | `app/src/shared/api/client.ts:36` | parcial | M | session | sí | code | Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove), ahora en OxySessionCalls igual para Android y web (rama). Base fija, sin variante local; lo que cambia de cuenta recarga con .task(id: accountId). |
+| `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | `app/src/shared/api/client.ts:36` | parcial | M | session | sí | code | Un 401 refresca una vez y reintenta (fetch/post/put/patch/remove), con OxyAccount.client igual para Android y web. Base fija, sin variante local; lo que cambia de cuenta recarga con .task(id: accountId). |
 | `platform.shared-state-and-types` | Contratos y tipos compartidos (agents, chat-turn, spaces) y utilidades de formato | `app/src/shared/contracts/chat-turn.ts` | n/a | S | ninguno | sí | code | Son tipos de TypeScript; en .bloom cada forma vive en Sources/Api/Models.bloom y ActivityModel (shortAge). Sin comportamiento propio. |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | `app/app.config.ts:51` | falta | XL | bloom:platform-ota | sí | code | El nativo no puede actualizarse sin pasar por la tienda (hueco 12): un cambio solo de interfaz hoy exige binario nuevo. |
 | `platform.android-release-ci` | Publicar el Android desde CI (android-release.yml con builder bloom-native) | `app/eas.json:22` | falta | M | ninguno | sí | code | El workflow actual compila la app RN (ai.gemies.app). El enganche del nativo (bloom-native + check-apk-purity) es solo propuesta en el doc; falta bloom en seldon. |
@@ -565,7 +566,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 48 hechos, 16 parciales, 7 stubs, 33 faltan, 2 n/a.
+106 ítems: 48 hechos, 18 parciales, 5 stubs, 33 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -594,19 +595,19 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.billing-transactions` | Movimientos recientes (fecha, importe, créditos) | `app/src/features/settings/ui/billing-section.tsx:37` | hecho | S | ninguno | no | code | Las 10 últimas con descripción, fecha, importe y créditos; un fallo no rompe la página. |
 | `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | `app/src/features/settings/ui/billing-section.tsx:6` | falta | S | ninguno | no | code | Requiere que el pago ocurra en la app; hoy se paga en el navegador y no hay retorno. |
 | `settings.billing-load-state` | Carga y error de Facturación (esqueleto, «No se pudo cargar», reintentar) | `app/src/features/settings/ui/billing-section.tsx:35` | hecho | S | ninguno | sí | web | Visto en web: error con «Try again» en localhost y planes cargados en beta.gemies.ai. |
-| `settings.subscribe-plans` | Pantalla de planes: tarjetas con precio, créditos, canales y características por categoría | `app/app/(biglayout)/subscribe.tsx:37` | hecho | M | ninguno | sí | web | Beta carga Free, Go, Pro… con «Popular», créditos y listas por categoría (GET /billing/plans público). Verificado en https://beta.gemies.ai/subscribe. |
+| `settings.subscribe-plans` | Pantalla de planes: tarjetas con precio, créditos, canales y características por categoría | `app/app/(biglayout)/subscribe.tsx:48` | hecho | M | ninguno | sí | web | Beta carga Free, Go, Pro… con «Popular», créditos y listas por categoría (GET /billing/plans público). Verificado en https://beta.gemies.ai/subscribe. |
 | `settings.subscribe-billing-toggle` | Alternar mensual/anual («Ahorra 20 %») | `app/src/features/billing/ui/subscribe-shared.tsx:89` | hecho | S | ninguno | sí | web | Dos Chip; el anual muestra un doceavo al mes y «billed yearly». Visto en web. |
 | `settings.subscribe-current-plan` | Marca del plan actual y sin botón de mejorar en él | `app/src/features/billing/ui/subscribe-shared.tsx:200` | hecho | S | ninguno | no | code | Badge «Current plan». No se vio en pantalla: en preview los planes no cargaban en localhost. |
-| `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | `app/app/(biglayout)/subscribe.tsx:67` | falta | S | bloom:settings-window-width | sí | web | Nativo es una columna de 640 pt a cualquier ancho (rebanada 5 del hito 6). |
-| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:153` | parcial | M | ninguno | no | code | Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing. |
-| `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | `app/app/(biglayout)/subscribe.tsx:130` | hecho | M | ninguno | no | code | POST /billing/subscription/change-plan, aviso de subida o bajada y confirmación al bajar; botones subir, bajar, reactivar y cambiar de periodo (probado). |
-| `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | `app/app/(biglayout)/subscribe.tsx:170` | hecho | S | ninguno | no | code | Pasar a Free cancela al fin del periodo, con confirmación destructiva que dice la fecha. |
-| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:72` | parcial | S | ninguno | no | code | Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web. |
-| `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | `app/app/(biglayout)/subscribe.tsx:80` | falta | S | ninguno | no | code | Solo web. Ligado a que el checkout se haga dentro de la app. |
+| `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | `app/app/(biglayout)/subscribe.tsx:78` | falta | S | bloom:settings-window-width | sí | web | Nativo es una columna de 640 pt a cualquier ancho (rebanada 5 del hito 6). |
+| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:168` | parcial | M | ninguno | no | code | Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing. |
+| `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | `app/app/(biglayout)/subscribe.tsx:145` | hecho | M | ninguno | no | code | POST /billing/subscription/change-plan, aviso de subida o bajada y confirmación al bajar; botones subir, bajar, reactivar y cambiar de periodo (probado). |
+| `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | `app/app/(biglayout)/subscribe.tsx:185` | hecho | S | ninguno | no | code | Pasar a Free cancela al fin del periodo, con confirmación destructiva que dice la fecha. |
+| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:83` | parcial | S | ninguno | no | code | Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web. |
+| `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | `app/app/(biglayout)/subscribe.tsx:92` | falta | S | ninguno | no | code | Solo web. Ligado a que el checkout se haga dentro de la app. |
 | `settings.subscribe-action-scope` | Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope) | `app/src/features/billing/runtime/use-billing-action-scope.ts:5` | hecho | S | ninguno | no | code | Un cambio de plan o cancelación solo avisa si la cuenta sigue siendo la que lo empezó. |
 | `settings.subscribe-info-banners` | Avisos de Equipo y de Seguridad y cumplimiento bajo los planes | `app/src/features/billing/ui/subscribe-shared.tsx:447` | hecho | S | ninguno | sí | web | Dos tarjetas con botón; «Learn more» abre oxy.so/legal/privacy. |
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | `app/src/features/billing/ui/subscribe-shared.tsx:470` | parcial | S | ninguno | sí | code | «Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza). |
-| `settings.subscribe-load-error` | Planes sin cargar: aviso y reintento | `app/app/(biglayout)/subscribe.tsx:279` | hecho | S | ninguno | sí | web | EmptyState con «Try again» (visto en localhost sin acceso a la API). |
+| `settings.subscribe-load-error` | Planes sin cargar: aviso y reintento | `app/app/(biglayout)/subscribe.tsx:317` | hecho | S | ninguno | sí | web | EmptyState con «Try again» (visto en localhost sin acceso a la API). |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo. |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | `app/src/features/chat/runtime/use-credit-warnings.ts:59` | falta | S | ninguno | no | code | Toasts una vez por cuenta y sesión. Necesita leer credit_warning del frame de uso del turno. |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | `app/src/features/billing/ui/credits-fallback-banner.tsx:12` | falta | S | ninguno | no | code | Se apaga sola al llegar saldo. Necesita la señal de turno en fallback del flujo de chat. |
@@ -617,10 +618,10 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.connectors` | Conectados (/settings/connectors): cuentas de conectores con estado, quién las usa, reconectar, renombrar y desconectar | `app/src/features/settings/ui/connectors-section.tsx:12` | parcial | M | ninguno | no | preview | Lista (estado, «Used by») y Desconectar con confirmación. Sin reconectar ni renombrar; conectar abre la web (OAuth). Detalle: otro agente. |
 | `settings.connectors-browse` | Tienda de conectores (/connectors) enlazada desde Conectados («Browse connectors») | `app/src/features/settings/ui/connectors-section.tsx:19` | hecho | S | ninguno | no | preview | Botón que empuja Route.connectors; la tienda tiene búsqueda y categorías. El conectar de verdad es web. |
 | `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | `app/src/features/settings/ui/accounts-section.tsx:10` | stub | L | ninguno | no | preview | Página «aún no está en la app nativa» + abrir en gemies.ai. Panel del SDK GemieConnectedAccounts, sin equivalente .bloom. |
-| `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | `app/src/features/settings/ui/storage-section.tsx:55` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». Original: tabla de Bloom, solo lectura salvo borrar. |
+| `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | `app/src/features/settings/ui/storage-section.tsx:55` | parcial | L | ninguno | no | code | La página nativa existe (StoragePage, solo lectura): biblioteca filtrada por tipo, abrir y copiar enlace. Borrar un archivo sigue en la web. |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | `app/src/features/settings/ui/storage-section.tsx:39` | falta | S | ninguno | no | code | Borrar con toast de éxito/fallo; enlace al portapapeles. |
 | `settings.storage-signed-out` | Almacenamiento sin sesión: aviso con descripción | `app/src/features/settings/ui/storage-section.tsx:140` | hecho | S | ninguno | sí | web | El aviso genérico «Sign in to manage this» con botón de iniciar sesión; no son los textos del original. |
-| `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | `app/src/features/settings/ui/security-section.tsx:37` | stub | M | ninguno | no | preview | No hay contraseña, sesiones ni 2FA: es la auditoría de los gemies (/audit/threats, /summary, /export). Nativo: aviso «aún no está». |
+| `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | `app/src/features/settings/ui/security-section.tsx:37` | parcial | M | ninguno | no | code | La página nativa existe (SecurityPage): registro de amenazas y resumen de auditoría. Exportar la auditoría sigue en la web. |
 | `settings.security-threat-log` | Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas | `app/src/features/settings/ui/security-section.tsx:100` | falta | S | ninguno | no | code | Con esqueleto de dos filas al leer y «sin amenazas» vacío. |
 | `settings.security-audit-export` | Exportar auditoría: desde, hasta, formato JSON/CSV, resumen y descarga o compartir | `app/src/features/settings/ui/security-section.tsx:62` | falta | M | bloom:settings-share-file | no | code | Web descarga un Blob; móvil usa la hoja de compartir con el texto. Faltan campo de fecha y guardar/compartir fichero. |
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | `app/src/features/settings/ui/personalization-section.tsx:32` | parcial | S | ninguno | no | preview | Idioma, longitud y personalidad guardan con PUT /memory/preferences. Falta la frase de muestra en streaming (hay el saludo fijo). La voz es n/a (ver ítem). |
@@ -643,8 +644,8 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | `app/src/features/settings/ui/writing-style-section.tsx:67` | falta | M | ninguno | no | code | Campos de lista separados por comas. |
 | `settings.writing-style-reset` | Reanalizar con IA y restablecer el perfil (confirmación) | `app/src/features/settings/ui/writing-style-section.tsx:382` | falta | S | ninguno | no | code | Dos acciones destructivas/costosas con confirm(). |
 | `settings.writing-style-empty` | Estado vacío: aún no hay perfil de estilo | `app/src/features/settings/ui/writing-style-section.tsx:214` | falta | S | ninguno | no | code | Se pinta con la página; no hay equivalente separado. |
-| `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | `app/src/features/settings/ui/external-agents-section.tsx:34` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». Detalle del emparejado: otro agente. |
-| `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | `app/src/features/settings/ui/external-agents-section.tsx:49` | falta | M | ninguno | no | code | Necesita portapapeles y la API de invitaciones. |
+| `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». Detalle del emparejado: otro agente. |
+| `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | `app/src/features/settings/ui/external-agents-section.tsx:52` | falta | M | ninguno | no | code | Necesita portapapeles y la API de invitaciones. |
 | `settings.external-agents-chatgpt-relay` | Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | falta | M | ninguno | no | code | Va detrás de chatgptRelayEnabled; invisible si la bandera está apagada. |
 | `settings.devices` | Dispositivos (/settings/devices): lista, ficha, permisos, gemies permitidos, emparejar este teléfono, desconectar | `app/src/features/settings/ui/devices-section.tsx:71` | parcial | M | native:device-actions | no | preview | Lista, ficha y desconectar con confirmación (lo importa de packages/app/bloom). Permisos y gemies se ven pero no se cambian; este teléfono no se empareja. |
 | `settings.devices-list` | Lista de teléfonos conectados con nombre y sistema; vacío y error con reintento | `app/src/features/settings/ui/devices-section.tsx:16` | hecho | S | ninguno | no | preview | Visto: «Ana's Pixel — Android 16», «Old tablet». GET /devices. |
@@ -721,13 +722,13 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | `sdk/src/runtime/connectors.ts:396` | falta | S | session | no | code | Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie. |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | `sdk/src/components/connectors/GrantSwitchRow.tsx:7` | falta | S | ninguno | no | code | Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla. |
 | `connectors.tool-lookup` | Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat) | `sdk/src/runtime/connectors.ts:448` | falta | S | session | no | code | Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos. |
-| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | stub | L | session | no | web | /settings/accounts muestra «Aún no» con «Abrir en gemies.ai» (o «inicia sesión»). Es el SettingsLaterPage genérico. |
+| `accounts.page` | Ajustes › Cuentas conectadas (WhatsApp y Telegram): pantalla y estados | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:447` | stub | L | session | no | web | /settings/accounts muestra «Aún no» con «Abrir en gemies.ai» (o «inicia sesión»). Es el SettingsPageScreen genérico. |
 | `accounts.connect-whatsapp` | Conectar WhatsApp: código de emparejamiento o QR y espera a que se complete | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | falta | M | bloom:sc-qr, session | no | code | El original encola un enlace y consulta su estado; al expirar avisa. Dibuja un QR (react-native-qrcode-svg) y no existe en Bloom. |
 | `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:108` | falta | M | session | no | code | Dos pasos y enlace que abre Telegram (Business); una cuenta a medias queda con sus pasos hasta que se conecte. |
 | `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:257` | falta | M | session | no | code | Telegram añade «sin permiso para responder»; un chat de grupo se lista como grupo. Cambios con PATCH por cuenta. |
 | `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | `sdk/src/components/accounts/GemieAccountGrants.tsx:15` | falta | S | session | no | code | Misma fila GrantSwitchRow; el gemie que contesta solo aparece como «contesta por su cuenta». El editor lo envuelve en agents.editor-accounts-grants. |
-| `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | `app/src/features/settings/ui/external-agents-section.tsx:34` | stub | L | session | no | web | /settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsLaterPage). |
-| `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:75` | falta | M | session | no | code | ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar. |
+| `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | session | no | web | /settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsPageScreen). |
+| `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:102` | falta | M | session | no | code | ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar. |
 | `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | falta | M | session | no | code | ADR 0043: ruta absoluta (/, ~, unidad); el ordenador decide si está permitida. Crea la conversación y abre el hilo /agents/<id>. |
 | `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | falta | M | session | no | code | ADR 0047. Oculto del todo si el relé está apagado; un enlace chatgpt no es un gemie y no sale en las listas. |
 | `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | M | native:LocalModels | no | web | /settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari. |
@@ -736,7 +737,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ## Sin Expo: qué sustituye a cada módulo
 
-Cada dependencia de `packages/app` y `packages/sdk` que trae código nativo o de plataforma (71), con los ficheros que la importan hoy (cuenta automática) y su sustituto en Bloom. Todas tienen sustituto asignado.
+Cada dependencia de `packages/app` y `packages/sdk` que trae código nativo o de plataforma (73), con los ficheros que la importan hoy (cuenta automática) y su sustituto en Bloom. **Sin sustituto asignado: @expo/router-server.**
 
 Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` = hay que escribir un `extern native` (Kotlin/Swift) y publicarlo como módulo; `language` = lo da el lenguaje o el compilador; `std` = biblioteca estándar de Bloom; `drop` = deja de existir; `backend` = lo hace la API.
 
@@ -744,16 +745,18 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 |---|---|---:|---|---|---|---|---|---|---|
 | `@clarity.surf/sdk` | 0.12.0 | 1/0 | `app/src/features/chat/runtime/use-alia-host.ts` | extern-native | Analytics/session replay: no Bloom module. Decide first whether to keep Clarity; otherwise Logger + a backend event route | falta | M | decisión del dueño + native:analytics | Un solo uso (use-alia-host.ts). La app nativa no mide nada hoy. |
 | `@expo/app-integrity` | ~58.0.2 | 0/0 |  | extern-native | Play Integrity / App Attest in OxyHost (oxy side), not in Gemies | falta | M | native:play-integrity | Sin import directo en Gemies: lo usa la capa de sesión de Oxy; OxyHost debe cubrirlo. |
+| `@expo/router-server` | ~58.0.21 | 0/0 |  |  | **sin asignar** |  |  |  |  |
 | `@expo/vector-icons` | ^15.1.1 | 0/0 |  | drop | Bloom Icon (glyph set of the runtime) | parcial | S | bloom:bloom-glyphs | Sin import directo; faltan glifos en Kotlin (huecos 24, 42, 52). |
 | `@oxy.so/app-preset` | 6.9.2 | 0/0 |  | bloom-module | Package.bloom (permissions, queries, links) + Bloom web build; OTA = Bloom Updates | parcial | M | bloom:bloom-updates | Plugin withOxyUpdates (OTA) no tiene sustituto (hueco 12). |
-| `@oxy.so/bloom` | 24.3.0 | 153/164 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | bloom-module | BloomUI nodes of the Kotlin/DOM runtimes (Bloom 24.x React kit is the legacy runtime) | parcial | XL | bloom:bloom-kotlin-nodes | 153+164 ficheros lo importan; lo que no existe en Kotlin/DOM está en los huecos de Bloom. |
+| `@oxy.so/bloom` | 24.5.0 | 154/164 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | bloom-module | BloomUI nodes of the Kotlin/DOM runtimes (Bloom 24.x React kit is the legacy runtime) | parcial | XL | bloom:bloom-kotlin-nodes | 153+164 ficheros lo importan; lo que no existe en Kotlin/DOM está en los huecos de Bloom. |
 | `@oxy.so/bloom-data` | 0.1.2 | 19/23 | `app/src/features/agents/runtime/default-gemie-preference.ts` | std | Bloom Data std (@Model, @Query, sources, actions) | hecho |  |  | La app nativa usa stores propios (@Observable) y Api; Data std disponible para la caché offline. |
 | `@oxy.so/bloom-language` | 2.14.0 | 27/31 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | drop | The compiler itself (bloom CLI) | hecho |  |  | Toolchain, no dependencia de ejecución. |
 | `@oxy.so/bloom-language-compiler` | 1.22.0 | 0/0 |  | drop | The compiler itself (bloom CLI) | hecho |  |  | Toolchain, no dependencia de ejecución. |
-| `@oxy.so/contracts` | 7.17.0 | 1/0 | `app/src/features/billing/runtime/use-billing.ts` | language | Codable types in packages/native/Sources/Api (hand-copied shapes) | parcial | M |  | Los modelos se copian a mano; no hay generación desde contracts. |
-| `@oxy.so/core` | 7.74.1 | 5/5 | `app/src/features/agents/runtime/default-gemie-preference.ts` | bloom-module | OxyCore + OxyHost (Oxy session, ContentProvider client) | hecho |  | session | Conectado, sin probar con una cuenta real (docs/native-migration.md, 'Sesión de Oxy'). |
+| `@oxy.so/bloom-lens` | 1.3.0 | 0/0 |  | bloom-module | Camera std (CameraController + CameraPreview) + Lens flows in Bloom | parcial | L | bloom:bloom-lens | Cámara y foto con mensaje hechas; Lens (reconocimiento) sin sustituto. |
+| `@oxy.so/contracts` | 7.21.0 | 1/0 | `app/src/features/billing/runtime/use-billing.ts` | language | Codable types in packages/native/lib/api (hand-copied shapes) | parcial | M |  | Los modelos se copian a mano; no hay generación desde contracts. |
+| `@oxy.so/core` | 7.77.0 | 5/5 | `app/src/features/agents/runtime/default-gemie-preference.ts` | bloom-module | OxyCore + OxyHost (Oxy session, ContentProvider client) | hecho |  | session | Conectado, sin probar con una cuenta real (docs/native-migration.md, 'Sesión de Oxy'). |
 | `@oxy.so/expo-splash` | ^1.1.0 | 1/0 | `app/app/_layout.tsx` | language | splash: in Package.bloom | hecho |  |  |  |
-| `@oxy.so/services` | 15.2.0 | 66/22 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | bloom-module | AuthedAPI + OxyHost fetch; Oxy services (files, billing, notifications) as Api clients | parcial | L | session | Lectura con sesión hecha; escritura, ficheros de Oxy y subida faltan. |
+| `@oxy.so/services` | 15.3.0 | 66/22 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | bloom-module | AuthedAPI + OxyHost fetch; Oxy services (files, billing, notifications) as Api clients | parcial | L | session | Lectura con sesión hecha; escritura, ficheros de Oxy y subida faltan. |
 | `@pierre/diffs` | 1.7.2 | 0/0 |  | extern-native | WebView with the diffs viewer, or a native diff node in Bloom | falta | L | bloom:rt-webview | Visor de diffs de turnos de agentes de código; el bundle se genera con build:diffs. |
 | `@react-native-async-storage/async-storage` | ^2.2.0 | 7/0 | `app/src/features/billing/runtime/product-checkout.ts` | std | KeyValueStore (SQLite on Android, localStorage on web) | hecho |  |  |  |
 | `@react-native-community/netinfo` | ^12.0.1 | 0/0 |  | bloom-module | ConnectionFrame of Bloom | hecho |  |  |  |
@@ -770,7 +773,7 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 | `expo-blur` | ~58.0.5 | 0/0 |  | language | Bloom material (glass) of the runtime | hecho |  |  |  |
 | `expo-build-properties` | ~58.0.11 | 0/0 |  | language | Package.bloom App(...) options | hecho |  |  | Sin hueco: usesCleartextTraffic/networkSecurityConfig aún no existen (hueco 40). |
 | `expo-calendar` | ~58.0.6 | 1/0 | `app/src/features/connections/runtime/device-hardware.ts` | extern-native | Calendar read (device actions of the gemie) | falta | M | native:calendar | Lo usa device-hardware.ts para las acciones de dispositivo. |
-| `expo-clipboard` | ~58.0.4 | 6/1 | `app/src/features/agents/ui/edit/sections/agent-channel-bindings-section.tsx` | std | Pasteboard (text); image copy missing | parcial | S | bloom:bloom-pasteboard-image | Copiar texto sí; copiar imagen no. |
+| `expo-clipboard` | ~58.0.4 | 7/1 | `app/src/features/agents/ui/edit/sections/agent-channel-bindings-section.tsx` | std | Pasteboard (text); image copy missing | parcial | S | bloom:bloom-pasteboard-image | Copiar texto sí; copiar imagen no. |
 | `expo-constants` | ~58.0.13 | 2/0 | `app/src/features/notifications/runtime/use-notification-setup.ts` | std | Bundle.main (version, build) | hecho |  |  |  |
 | `expo-contacts` | ~58.0.10 | 1/0 | `app/src/features/connections/runtime/device-hardware.ts` | extern-native | Contacts read (device actions) | falta | M | native:contacts | Lo usa device-hardware.ts. |
 | `expo-crypto` | ~58.0.7 | 4/0 | `app/src/features/billing/runtime/product-checkout.ts` | std | UniqueID (core) + digest | parcial | S |  | UUID aleatorio hay (UniqueID); falta resumen SHA para product-checkout. |
@@ -799,7 +802,7 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 | `expo-updates` | ~58.0.21 | 0/0 |  | extern-native | Bloom Updates (IR + VM, ADR 0004 D4) | falta | XL | bloom:bloom-updates | Hueco 12. Sin OTA hasta entonces: cada cambio de la app nativa es una release de Play. |
 | `expo-web-browser` | ~58.0.6 | 2/4 | `app/src/features/chat/ui/workspace/agent-panel.tsx` | extern-native | Custom Tabs / in-app browser; auth session via OxyHost | parcial | S | native:custom-tabs | openURL abre el navegador; falta pestaña integrada. |
 | `i18n-js` | ^4.5.3 | 2/0 | `app/src/shared/i18n/index.ts` | std | Localization catalogs (Resources/Localizable) | hecho |  |  |  |
-| `react-native` | 0.88.1 | 107/128 | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx` | drop | Compose (Android) / SwiftUI (iOS) / DOM through Bloom | hecho |  |  | check-apk-purity.sh lo impone. |
+| `react-native` | 0.88.1 | 108/128 | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx` | drop | Compose (Android) / SwiftUI (iOS) / DOM through Bloom | hecho |  |  | check-apk-purity.sh lo impone. |
 | `react-native-audio-api` | 0.13.6 | 0/1 | `sdk/src/lib/voice-audio-engine.native.ts` | extern-native | Streaming PCM input/output (AudioInput/AudioOutput) for voice calls and TTS worklets | falta | XL | bloom:platform-audio-stream | Llamada de voz: PCM16 24 kHz por WebSocket; AudioRecorder solo graba clips. |
 | `react-native-gesture-handler` | ~3.3.0 | 0/0 |  | language | Compose gestures of Bloom nodes | hecho |  |  |  |
 | `react-native-keyboard-controller` | 1.22.7 | 1/2 | `app/src/shared/platform/keyboard.native.tsx` | bloom-module | Bloom keyboard handling (KeyboardOverlay, composer inset) | hecho |  |  |  |
@@ -818,7 +821,6 @@ Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependen
 
 | Elemento | Tipo | Sustituto en Bloom | Estado | Tam. | Bloqueo | Nota |
 |---|---|---|---|---|---|---|
-| `@oxy.so/bloom-lens` | bloom-module | Camera std (CameraController + CameraPreview) + Lens flows in Bloom | parcial | L | bloom:bloom-lens | Cámara y foto con mensaje hechas; Lens (reconocimiento) sin sustituto. |
 | `react` | drop | Bloom runtime (no React in the artifact) | hecho |  |  | check-apk-purity.sh lo impone. |
 | `react-dom` | drop | Bloom DOM renderer | hecho |  |  |  |
 | `gemie-system-call (módulo propio)` | extern-native | Android ConnectionService / iOS CallKit as an extern native module | falta | L | native:telecom | 989 líneas de Kotlin/Swift; llamada entrante y saliente a nivel de sistema. |
@@ -1121,7 +1123,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.modal-presentation` | Presentación: diálogo con carril lateral en escritorio, vista compacta (menú y página) en teléfono | parcial | M | 2 | bloom:settings-window-width |  |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | parcial | M | 2 | ninguno |  |
 | `settings.personalization-personality` | Personalidad de Alia (7 estilos) con frase de muestra en streaming | parcial | M | 2 | ninguno |  |
-| `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | stub | M | 2 | ninguno |  |
+| `settings.security` | Seguridad (/settings/security): registro de amenazas y exportación de auditoría | parcial | M | 2 | ninguno |  |
 | `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | falta | M | 2 | ninguno |  |
 | `settings.writing-style-profile` | Ver el perfil: resumen de IA, descripción, tono, saludos, cierres, firma, palabras, jerga e idiomas | falta | M | 2 | ninguno |  |
 | `skills.create` | Crear una skill desde una frase: el modelo redacta SKILL.md, se guarda y se abre en el editor | falta | M | 2 | session |  |
@@ -1140,7 +1142,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | stub | L | 2 | ninguno | 1. Leer cuentas de canal y su estado 2. Conceder y revocar a cada gemie; elegir quién responde 3. Conectar WhatsApp/Telegram (código o enlace) |
 | `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | falta | L | 2 | ninguno | 1. Leer GET /billing/credit-packs y pintar paquetes y pedidos 2. Cantidad libre con rango y precio con IVA 3. Gate por plataforma: solo web (tiendas no venden) |
 | `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | stub | L | 2 | ninguno | 1. Crear y regenerar código de emparejado con copiar y caducidad 2. Lista de agentes conectados (en línea/fuera de línea, reconectar, quitar) 3. Diálogo de nueva sesión con carpeta (ADR 0043) 4. Relé de ChatGPT (ADR 0047) tras su bandera |
-| `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | stub | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
+| `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | parcial | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
 | `settings.writing-style` | Estilo de escritura (/settings/writing-style): perfil aprendido de tus correos | stub | L | 2 | ninguno | 1. Leer perfil y pintar resumen, patrones y estado (con vacío) 2. Hoja de edición de preferencias (tono, saludos, despedidas, firma, palabras) 3. Reanalizar con IA y restablecer perfil con confirmación |
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
@@ -1265,7 +1267,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `platform-audio-stream` | Audio PCM en streaming. Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips. | `sdk/src/lib/voice-audio-engine.native.ts` | `platform.voice-call` `platform.voice-button` `platform.voice-audio-engine` `platform.voice-levels-wave` | hueco 15 |
 | `platform-oxy-web-session` | Sesión de Oxy en el DOM. Paquete de oxy para web en .bloom (almacenamiento de credenciales, inicio de sesión del navegador, refresco) que Session pueda usar en lugar de SessionBackend.bloom. | `app/app/_layout.tsx:7` | `platform.sign-in-web` |  |
 | `platform-keyboard-shortcuts` | Atajos de teclado globales. Modificador o nodo para registrar atajos de teclado (⌘/Ctrl+tecla) a nivel de ventana y mostrar un diálogo; solo DOM y escritorio. | `app/src/shell/command-palette.tsx:30` | `platform.command-palette` `platform.keyboard-shortcuts-dialog` |  |
-| `platform-web-pwa` | Ficheros y cabecera de la web instalable. Que bloom build web emita manifest.json, iconos, service worker, robots.txt, sitemap.xml y las etiquetas del <head> (descripción, og, canónica, iconos) desde Package.bloom. | `app/worker/index.js:93` | `platform.pwa-manifest` `platform.service-worker` `platform.web-head-meta` |  |
+| `platform-web-pwa` | Ficheros y cabecera de la web instalable. Que bloom build web emita manifest.json, iconos, service worker, robots.txt, sitemap.xml y las etiquetas del <head> (descripción, og, canónica, iconos) desde Package.bloom. | `app/worker/index.js#withShellHead (?)` | `platform.pwa-manifest` `platform.service-worker` `platform.web-head-meta` |  |
 | `platform-error-boundary` | Límite de errores declarativo. Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento. | `app/src/shell/error-boundary.tsx:8` | `platform.error-boundary` |  |
 | `platform-ota` | Actualizaciones OTA del nativo. Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates. | `app/app.config.ts:51` | `platform.ota-updates` | hueco 12 |
 | `rt-local-inference` | Inferencia local en el dispositivo. Un módulo de inferencia local (modelos descargables) | `app/src/features/local-models` | `route:/settings/local-models` |  |
@@ -1353,10 +1355,11 @@ Metadatos del documento de `/` (HTTP, lo que envía el servidor; en un SPA es el
 
 ## Cobertura: ficheros del original que ningún ítem cita
 
-0 de 816 ficheros fuente (sin pruebas ni generados ni los de `ignore.json`). Un fichero queda cubierto cuando un ítem lo cita en `ref` o `covers` (las variantes `.web`/`.native` cuentan con su base). Es la medida de cuánto del original falta por inventariar.
+1 de 817 ficheros fuente (sin pruebas ni generados ni los de `ignore.json`). Un fichero queda cubierto cuando un ítem lo cita en `ref` o `covers` (las variantes `.web`/`.native` cuentan con su base). Es la medida de cuánto del original falta por inventariar.
 
 | Carpeta | Sin citar |
 |---|---:|
+| `app/src/features/settings` | 1 |
 
 <!-- parity:end -->` **se genera**; no se edita a mano.
 

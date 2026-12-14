@@ -334,7 +334,7 @@
         "packages/sdk/src/lib/alia-gemie.ts",
         "packages/sdk/src/lib/alia-character.ts"
       ],
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerAvatar"],
+      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieAuthorMark"],
       "size": "S",
       "wave": 4,
       "note": "El nativo pinta a Alia con el preset blue_beret; el original usa la marca de luz animada."
@@ -348,10 +348,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": [
-        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieGroupRow",
-        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieGroupHeader"
-      ],
+      "native": ["packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieGroupMark"],
       "note": "AvatarGroup .conversation a 36 y a 80 dp; visto en el cajón y en la cabecera del grupo de la vista previa."
     },
     {
@@ -816,7 +813,7 @@
       "impact": 2,
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#AgentDetail",
-        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection"
       ],
       "note": "La ficha tiene «Fijar/Desfijar» (botón y fila); el original lo hace desde el menú de la fila del cajón. Comparten el almacén y el límite de 6."
     },
@@ -1177,8 +1174,8 @@
       "verified": "preview",
       "impact": 5,
       "native": [
-        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
-        "packages/native/components/drawer/Drawer.bloom#DrawerAvatar"
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar",
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieAuthorMark"
       ],
       "note": "En escritorio (1280) y móvil con la vista previa; con cuenta real, código leído. Solo con sesión (el original igual)."
     },
@@ -1192,7 +1189,7 @@
       "verified": "preview",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar.tsx"],
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "M",
       "wave": 2,
       "note": "La fila muestra el tagline fijo. Faltan lastMessage/unreadCount (en GET /agents/me) y la actividad en vivo (sin cliente de tiempo real; Bloom ya tiene WebSocket)."
@@ -1226,7 +1223,7 @@
       ],
       "native": [
         "packages/native/components/drawer/Drawer.bloom#DrawerPinnedGrid",
-        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection"
       ],
       "size": "S",
       "wave": 3,
@@ -1244,7 +1241,7 @@
       "covers": ["packages/app/src/shell/sidebar-session.ts"],
       "native": [
         "packages/native/components/drawer/Drawer.bloom#DrawerSelectionBar",
-        "packages/native/components/catalog/SidebarState.bloom#SidebarState"
+        "packages/native/components/catalog/SidebarSelection.bloom#SidebarSelection"
       ],
       "size": "S",
       "wave": 4,
@@ -1259,7 +1256,7 @@
       "noSession": false,
       "verified": "preview",
       "impact": 3,
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "note": "menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado."
     },
     {
@@ -1272,10 +1269,7 @@
       "verified": "preview",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar-conversations.ts"],
-      "native": [
-        "packages/native/components/drawer/Drawer.bloom#DrawerGroupMark",
-        "packages/native/components/drawer/Drawer.bloom#previewGroupFirstThree"
-      ],
+      "native": ["packages/native/components/drawer/Drawer.bloom#previewGroupFirstThree"],
       "size": "M",
       "wave": 2,
       "note": "Solo aparece «Producto y diseño» de la vista previa; los grupos reales de la cuenta no se leen del listado de conversaciones."
@@ -1297,7 +1291,7 @@
         "packages/sdk/bloom/state/chat-kit/ChatHistory.bloom#historyConversations",
         "packages/sdk/bloom/state/chat-kit/ChatHistoryStore.bloom#ChatHistoryStore",
         "packages/native/components/drawer/ChatHistoryLoader.bloom#loadChatHistory",
-        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar",
         "packages/sdk/bloom/components/gemie-sidebar/SidebarViews.bloom#SidebarChatRow"
       ],
       "size": "M",
@@ -1415,8 +1409,8 @@
       "verified": "preview",
       "impact": 2,
       "native": [
-        "packages/native/components/drawer/Drawer.bloom#DrawerLinks",
-        "packages/native/components/drawer/Drawer.bloom#DrawerPanel"
+        "packages/native/components/drawer/Drawer.bloom#SUPPORT_URL",
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar"
       ],
       "note": "Cuatro botones en el pie y una fila Conectores; «Obtén la app» solo en la web (como el original)."
     },
@@ -1443,8 +1437,8 @@
       "verified": "preview",
       "impact": 3,
       "native": [
-        "packages/native/components/shell/DrawerChrome.bloom#DrawerFooter",
-        "packages/native/components/drawer/Drawer.bloom#DrawerPanel"
+        "packages/native/components/drawer/Drawer.bloom#DrawerActions",
+        "packages/native/components/drawer/Drawer.bloom#GemiesSidebar"
       ],
       "note": "Nuevo (lima), búsqueda y cuenta/entrar; visto en escritorio con la vista previa."
     },
@@ -1457,7 +1451,7 @@
       "noSession": false,
       "verified": "code",
       "impact": 2,
-      "native": ["packages/native/components/drawer/Drawer.bloom#DrawerPanel"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "S",
       "wave": 3,
       "note": "Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas."

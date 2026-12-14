@@ -57,6 +57,17 @@ assert.deepEqual(bloomApp.command(['packages/native/lib/x/X.web.bloom'])[1], [
   'scripts/check-bloom-against-origin.sh',
   '--hook',
 ]);
+// The parity matrix is checked where its script exists, when the push reaches the app, the SDK's Bloom package or the matrix.
+const PARITY = ['scripts/native-parity/check.sh'];
+assert.deepEqual(names({}, PARITY), ['Biome (changed files)', 'Native parity matrix']);
+const parity = buildChecks({}, (f) => PARITY.includes(f)).find(
+  (c) => c.name === 'Native parity matrix',
+);
+assert.ok(parity.when(['packages/native/components/drawer/Drawer.bloom']));
+assert.ok(parity.when(['packages/sdk/bloom/components/gemie-chat/ChatBody.bloom']));
+assert.ok(parity.when(['docs/native-parity-data/items-chat.json']));
+assert.ok(!parity.when(['packages/api/src/index.ts']));
+assert.deepEqual(parity.command([])[1], ['scripts/native-parity/check.sh']);
 assert.ok(reachesAndroid('packages/native/bloom.json'));
 assert.ok(reachesAndroid('packages/sdk/bloom/Sources/Chat.bloom'));
 assert.ok(!reachesAndroid('packages/native/lib/x/X.test.bloom'));
