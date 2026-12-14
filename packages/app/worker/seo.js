@@ -13,7 +13,7 @@
 import { agents, dialogs, gemies, subscribe } from '../src/shared/i18n/locales/en.json';
 import { OXY_URL, SOURCE_CODE_URL } from '../src/shared/platform/oxy-links';
 import { WEB_ORIGIN } from '../src/shared/platform/web-origin';
-import { previewOf } from './preview.js';
+import { isHandedOver, previewOf } from './preview.js';
 
 /**
  * The public pages with a title and description of their own. Those that also have something to
@@ -134,8 +134,14 @@ function headTags(path) {
     `<meta name="twitter:description" content="${text.description}" />`,
     `<meta name="twitter:image" content="${SHARE_IMAGE}" />`,
     `<script type="application/ld+json">${JSON.stringify(STRUCTURED_DATA).replaceAll('<', '\\u003c')}</script>`,
-    '<style id="seo-prerender-hide">#preview{display:none!important}</style>',
-    '<noscript><style>#preview{display:flex!important}</style></noscript>',
+    // A block the app does not draw the words of is for readers without the bundle only, and must
+    // not be painted before it (`preview.js`).
+    ...(isHandedOver(path)
+      ? []
+      : [
+          '<style id="seo-prerender-hide">#preview{display:none!important}</style>',
+          '<noscript><style>#preview{display:block!important}</style></noscript>',
+        ]),
   ].join('');
 }
 
@@ -150,7 +156,11 @@ export function renderPage(shell, pathname) {
   const path = canonicalPath(pathname);
   const title = INDEXED_PAGES[path]?.title;
   const html = appendToHead(title ? setTitle(shell, title) : shell, headTags(path));
-  return html.replace('<div id="root">', () => `<div id="root">${previewOf(pathname)}`);
+  const preview = previewOf(pathname);
+  // React empties the root when it mounts: what the app takes over itself has to be beside it.
+  return html.replace('<div id="root">', (root) =>
+    isHandedOver(pathname) ? `${preview}${root}` : `${root}${preview}`,
+  );
 }
 
 /** The shell for a path that is nothing: the app still draws what it draws for it. */

@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { AUTH_STATE_STORAGE_KEY } from '@oxy.so/core/session';
 import { describe, expect, it } from 'vitest';
 import worker from '../index.js';
-import { LISTED_PATHS } from '../preview.js';
+import { isHandedOver, LISTED_PATHS, SESSION_STORAGE_KEY } from '../preview.js';
 import { isAppRoute } from '../routes.js';
 import { INDEXED_PAGES, isPrivatePage } from '../seo.js';
 import { assets } from './assets';
@@ -79,24 +80,24 @@ describe("a page's head, written by the Worker", () => {
   });
 });
 
-/** The words a reader without the app gets: the root element's, without markup, styles or scripts. */
+/** The words a reader without the app gets: the block's and the root's, without markup, styles or scripts. */
 const wordsOf = (html: string) =>
   html
-    .slice(html.indexOf('<div id="root">'))
-    .replace(/<(style|script)[^>]*>.*?<\/\1>/gs, ' ')
+    .slice(html.indexOf('<body'))
+    .replace(/<(style|script|noscript)[^>]*>.*?<\/\1>/gs, ' ')
     .replace(/<[^>]*>/g, ' ')
     .match(/[\p{L}\p{N}@][^\s]*/gu) ?? [];
 
 describe('a listed page before the app', () => {
-  it.each(LISTED_PATHS)('%s has one h1 and at least 150 words inside the root', async (path) => {
+  it.each(LISTED_PATHS)('%s has one h1 and at least 150 words', async (path) => {
     const html = await page(path);
-    expect(html).toMatch(/<div id="root"><div id="preview">/);
     expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(wordsOf(html).length).toBeGreaterThanOrEqual(150);
     // Every string it is built from exists.
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('..<');
-    expect(html).toContain(`if(location.pathname!=="${path}")`);
+    expect(html).not.toContain('{{');
+    expect(html).toContain(`location.pathname!=="${path}"`);
   });
 
   it('has a headline of its own on each', async () => {
@@ -131,33 +132,30 @@ describe('a listed page before the app', () => {
   });
 });
 
-describe('seo prerender hide style', () => {
-  it.each(LISTED_PATHS)('%s has the hide style in head before body', async (path) => {
-    const html = await page(path);
-    const headIndex = html.indexOf('<head>');
-    const bodyIndex = html.indexOf('<body');
-    const styleIndex = html.indexOf('id="seo-prerender-hide"');
-    const noscriptIndex = html.indexOf(
-      '<noscript><style>#preview{display:flex!important}</style></noscript>',
-    );
-    // Style tag is in <head>, before </head>
-    expect(styleIndex).toBeGreaterThan(headIndex);
-    expect(styleIndex).toBeLessThan(bodyIndex);
-    // Noscript override is also before <body>
-    expect(noscriptIndex).toBeGreaterThan(headIndex);
-    expect(noscriptIndex).toBeLessThan(bodyIndex);
-    // Prerender text still present
-    expect(html).toMatch(/<div id="root"><div id="preview">/);
+const HIDDEN = '<style id="seo-prerender-hide">#preview{display:none!important}</style>';
+
+describe('the block the app takes over', () => {
+  it('is painted before the app: beside the root React empties, and never hidden', async () => {
+    const html = await page('/');
+    expect(isHandedOver('/')).toBe(true);
+    expect(html).not.toContain('seo-prerender-hide');
+    expect(html).not.toContain('display:none');
+    expect(html).toMatch(/<div id="preview" class="handed-over">.*<div id="root">/s);
+    expect(html).toContain('#preview.handed-over~#root{visibility:hidden');
   });
 
-  it('is on every page, not just listed routes', async () => {
-    const html = await page('/c/abc');
-    const headIndex = html.indexOf('<head>');
-    const bodyIndex = html.indexOf('<body');
-    const styleIndex = html.indexOf('id="seo-prerender-hide"');
-    expect(styleIndex).toBeGreaterThan(headIndex);
-    expect(styleIndex).toBeLessThan(bodyIndex);
-    expect(styleIndex).toBeGreaterThan(0);
+  it('is not painted for a browser with a session, stored where @oxy.so/core stores it', async () => {
+    expect(SESSION_STORAGE_KEY).toBe(AUTH_STATE_STORAGE_KEY);
+    expect(await page('/')).toContain(`localStorage.getItem("${SESSION_STORAGE_KEY}")`);
+  });
+
+  it('leaves a page the app draws differently to readers without the bundle', async () => {
+    const html = await page('/agents');
+    expect(isHandedOver('/agents')).toBe(false);
+    expect(html.indexOf(HIDDEN)).toBeGreaterThan(html.indexOf('<head>'));
+    expect(html.indexOf(HIDDEN)).toBeLessThan(html.indexOf('</head>'));
+    expect(html).toContain('<noscript><style>#preview{display:block!important}</style></noscript>');
+    expect(html).toMatch(/<div id="root"><div id="preview">/);
   });
 });
 

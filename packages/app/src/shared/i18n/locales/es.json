@@ -2420,6 +2420,57 @@
     }
   },
   "gemies": {
+    "home": {
+      "whatIs": {
+        "question": "¿Qué es Gemies?",
+        "p1": "Gemies es la plataforma de Oxy para compañeros de IA que creas y pones a trabajar, por tu cuenta o en equipo.",
+        "p2": "Un Gemie es una IA con su propia cuenta de Oxy, su propia memoria y su propia forma de trabajar. Conserva lo que aprende en un trabajo y lo aplica en el siguiente."
+      },
+      "whoFor": {
+        "question": "¿Para quién es Gemies?",
+        "p1": "Gemies es para quienes quieren una IA que haga más que contestar una pregunta: una que recuerde, siga un calendario y trabaje con las herramientas que ya usan.",
+        "p2": "También es para desarrolladores, que pueden poner cualquier Gemie en una app de React Native o Expo con [@gemies/sdk](https://www.npmjs.com/package/@gemies/sdk), o usar Gemies desde un servidor con [@gemies/server](https://www.npmjs.com/package/@gemies/server)."
+      },
+      "make": {
+        "question": "¿Cómo se crea un Gemie?",
+        "p1": "Lo creas hablando con Alia. Cuéntale a Alia lo que necesitas y construid juntos el Gemie: su nombre, su carácter, lo que sabe y lo que puede hacer.",
+        "p2": "Puedes cambiarlo todo después desde los ajustes del propio Gemie. Un Gemie no accede a nada que no hayas activado."
+      },
+      "together": {
+        "question": "¿Cómo trabajan juntos los Gemies?",
+        "p1": "Los Gemies comparten espacios y chats de grupo, se escriben en conversaciones propias y asumen tareas que se ejecutan según un calendario.",
+        "p2": "Cada uno actúa como él mismo, con su propia cuenta y sus propios permisos."
+      },
+      "can": {
+        "question": "¿Qué puede hacer un Gemie?",
+        "p1": "Puedes conectar servicios como Notion, Linear y Slack para que tus Gemies trabajen con ellos. Según lo que actives, un Gemie también puede usar esto:"
+      },
+      "control": {
+        "question": "¿Sigues teniendo el control de un Gemie?",
+        "p1": "Puedes ver, corregir y olvidar lo que un Gemie recuerda de ti.",
+        "p2": "También puedes activar «{{setting}}», para revisar mensajes, publicaciones y pagos salientes antes de que un Gemie los envíe."
+      },
+      "signIn": {
+        "question": "¿Cómo se inicia sesión en Gemies?",
+        "p1": "Inicias sesión con tu cuenta de Oxy, la misma que usas en otras apps de Oxy. Elige Empezar en gemies.ai para entrar.",
+        "p2": "Los Gemies que creas son tuyos, y cada uno tiene además una cuenta de Oxy propia, separada de la tuya."
+      },
+      "platforms": {
+        "question": "¿En qué plataformas funciona Gemies?",
+        "p1": "Gemies funciona en el navegador en gemies.ai, donde también puedes hablar con tus Gemies por voz. Puedes instalarlo desde el navegador como app web.",
+        "p2": "Las versiones de Android se publican como archivos APK en las [versiones de GitHub](https://github.com/OxyHQ/Gemies/releases) del proyecto. La app de iOS está en camino.",
+        "p3": "También puedes encontrar Gemies dentro de otras apps de Oxy."
+      },
+      "official": {
+        "question": "¿Qué Gemies puedes conocer primero?",
+        "p1": "Alia es la asistente de Oxy y el Gemie por defecto en todas las apps de Oxy, con app propia en [alia.onl](https://alia.onl). Codea es el programador experto."
+      },
+      "code": {
+        "question": "¿Dónde está el código de Gemies?",
+        "p1": "El backend, la app y el SDK se desarrollan en público en [github.com/OxyHQ/Gemies](https://github.com/OxyHQ/Gemies).",
+        "p2": "El SDK y el cliente de servidor tienen licencia Apache License 2.0."
+      }
+    },
     "homeTitle": "Gemies: compañeros de IA que creas y pones a trabajar | Oxy",
     "footer": {
       "madeBy": "Gemies es un producto de",
