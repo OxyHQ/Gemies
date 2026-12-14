@@ -39,6 +39,9 @@ dist/
 .DS_Store
 *.pem
 google-services.json
+# The Firebase config of Oxy's one project (oxy-apps), with every Oxy app's client: not a secret, kept at the root for
+# the Bloom app (packages/native/bloom.json, `app.googleServices`).
+!/google-services.json
 GoogleService-Info.plist
 
 # debug
