@@ -38,10 +38,9 @@ jobs:
     with:
       pin-file: packages/native/bloom.pin
       base: bloom
-      # Without the App, a pull request opened with GITHUB_TOKEN starts no workflow: the Android Kotlin check is dispatched
-      # on its branch, and after the merge the beta's deploy on `bloom`.
+      # A pull request opened with GITHUB_TOKEN starts no workflow: the Android Kotlin check is dispatched on its branch, and
+      # after the merge the beta's deploy on `bloom`.
       ci-workflows: android-kotlin-bloom.yml
       after-merge: deploy-web-beta.yml
-    secrets:
-      BUN_BOT_CLIENT_ID: ${{ secrets.BUN_BOT_CLIENT_ID }}
-      BUN_BOT_PRIVATE_KEY: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
+    # No App credentials, as oxy-autobump.yml: this repository holds none, and deployWorkflow.test.ts allows a workflow only the
+    # secrets it names (the job token here).
