@@ -11,6 +11,7 @@
  * exported `index.html` at build time (`package.json` `build`).
  */
 import { agents, dialogs, gemies, subscribe } from '../src/shared/i18n/locales/en.json';
+import { OXY_URL, SOURCE_CODE_URL } from '../src/shared/platform/oxy-links';
 import { WEB_ORIGIN } from '../src/shared/platform/web-origin';
 import { previewOf } from './preview.js';
 
@@ -20,7 +21,7 @@ import { previewOf } from './preview.js';
  * (`__tests__/seo.test.ts`).
  */
 export const INDEXED_PAGES = {
-  '/': { title: gemies.name, description: gemies.metaDescription },
+  '/': { title: gemies.homeTitle, description: gemies.metaDescription },
   '/agents': { title: 'Discover Gemies', description: agents.subtitle },
   '/download': {
     title: subscribe.download.pageTitle,
@@ -38,22 +39,56 @@ const PRIVATE_PAGE =
 
 const SHARE_IMAGE = `${WEB_ORIGIN}/og-image.jpg`;
 
+const OXY_ID = 'https://oxy.so/#organization';
+const GEMIES_ID = `${WEB_ORIGIN}/#organization`;
+
+/**
+ * The entity every Oxy product describes itself with: the same Oxy node everywhere, referenced only
+ * by its `@id`, and Gemies' own organization, site and app.
+ */
 const STRUCTURED_DATA = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': 'https://oxy.so/#organization',
+      '@id': OXY_ID,
       name: 'Oxy',
-      url: 'https://oxy.so/',
+      legalName: 'Oxy Platforms, Inc.',
+      url: OXY_URL,
+    },
+    {
+      '@type': ['Organization', 'Brand'],
+      '@id': GEMIES_ID,
+      name: gemies.name,
+      alternateName: 'Gemies by Oxy',
+      url: `${WEB_ORIGIN}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${WEB_ORIGIN}/icon-512.png`,
+        width: 512,
+        height: 512,
+      },
+      description: 'Gemies are AI teammates you shape, and Alia is one of them.',
+      parentOrganization: { '@id': OXY_ID },
+      sameAs: [SOURCE_CODE_URL],
     },
     {
       '@type': 'WebSite',
       '@id': `${WEB_ORIGIN}/#website`,
       name: gemies.name,
       url: `${WEB_ORIGIN}/`,
-      description: gemies.metaDescription,
-      publisher: { '@id': 'https://oxy.so/#organization' },
+      inLanguage: 'en',
+      publisher: { '@id': GEMIES_ID },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${WEB_ORIGIN}/#app`,
+      name: gemies.name,
+      url: `${WEB_ORIGIN}/`,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      publisher: { '@id': OXY_ID },
+      brand: { '@id': GEMIES_ID },
     },
   ],
 };

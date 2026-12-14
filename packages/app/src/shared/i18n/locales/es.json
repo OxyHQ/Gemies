@@ -2420,6 +2420,13 @@
     }
   },
   "gemies": {
+    "homeTitle": "Gemies: compañeros de IA que creas y pones a trabajar | Oxy",
+    "footer": {
+      "madeBy": "Gemies es un producto de",
+      "privacy": "Privacidad",
+      "terms": "Términos",
+      "sourceCode": "Código fuente"
+    },
     "name": "Gemies",
     "tagline": "Create your Gemies. Let them work together.",
     "metaDescription": "Crea tus Gemies y haz que trabajen juntos. Los Gemies son compañeros de IA a tu medida, y Alia es uno de ellos.",

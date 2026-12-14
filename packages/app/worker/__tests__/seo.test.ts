@@ -43,9 +43,33 @@ describe("a page's head, written by the Worker", () => {
   it('says who and what the site is', async () => {
     const html = await page('/');
     const json = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)?.[1] ?? '';
-    const types = JSON.parse(json)['@graph'].map((node: { '@type': string }) => node['@type']);
-    expect(types).toEqual(['Organization', 'WebSite']);
+    const [oxy, organization, website, app] = JSON.parse(json)['@graph'];
+    expect(oxy).toEqual({
+      '@type': 'Organization',
+      '@id': 'https://oxy.so/#organization',
+      name: 'Oxy',
+      legalName: 'Oxy Platforms, Inc.',
+      url: 'https://oxy.so/',
+    });
+    expect(organization['@id']).toBe('https://gemies.ai/#organization');
+    expect(organization.parentOrganization).toEqual({ '@id': oxy['@id'] });
+    expect(organization.sameAs).toEqual(['https://github.com/OxyHQ/Gemies']);
+    expect(website.publisher).toEqual({ '@id': organization['@id'] });
+    expect(app.publisher).toEqual({ '@id': oxy['@id'] });
+    expect(app.brand).toEqual({ '@id': organization['@id'] });
+    // Nothing is claimed about price or ratings.
+    expect(app).not.toHaveProperty('offers');
+    expect(app).not.toHaveProperty('aggregateRating');
     expect(html.indexOf('ld+json')).toBeLessThan(html.indexOf('</head>'));
+    const logo = organization.logo.url.replace('https://gemies.ai/', '');
+    const png = readFileSync(fileURLToPath(new URL(`../../public/${logo}`, import.meta.url)));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([512, 512]);
+  });
+
+  it('titles the home with what Gemies is', async () => {
+    expect(await page('/')).toContain(
+      '<title>Gemies: AI teammates you create and put to work | Oxy</title>',
+    );
   });
 
   it('never reads a path as a replacement pattern', async () => {
@@ -78,6 +102,26 @@ describe('a listed page before the app', () => {
   it('has a headline of its own on each', async () => {
     expect(await page('/')).toContain('<h1>Create your Gemies</h1>');
     expect(await page('/agents')).toContain('<h1>Discover Gemies</h1>');
+  });
+
+  it('answers what Gemies is on the home, at length', async () => {
+    const html = await page('/');
+    const questions = [...html.matchAll(/<h2>(.*?)<\/h2>/g)].map((match) => match[1]);
+    expect(questions).toContain('What is Gemies?');
+    for (const question of questions) expect(question).toMatch(/\?$/);
+    expect(wordsOf(html).join(' ').length).toBeGreaterThanOrEqual(3000);
+  });
+
+  it('ends in a footer that names who makes Gemies', async () => {
+    const footer = /<footer>.*<\/footer>/s.exec(await page('/'))?.[0] ?? '';
+    expect(footer).toContain('Gemies is made by <a href="https://oxy.so/">Oxy</a>.');
+    for (const url of [
+      'https://oxy.so/transparency/legal/privacy/',
+      'https://oxy.so/transparency/legal/terms/',
+      'https://github.com/OxyHQ/Gemies',
+    ]) {
+      expect(footer).toContain(`href="${url}"`);
+    }
   });
 
   it('is on no other page', async () => {
@@ -154,7 +198,7 @@ describe('what crawlers are told exists', () => {
     expect([...section.matchAll(/\]\((.*?)\)/g)].map((m) => m[1])).toEqual(listedUrls);
   });
 
-  it('keeps training crawlers out, and no search or answer crawler', () => {
+  it('keeps training crawlers out, but not Google-Extended or any search or answer crawler', () => {
     const groups = publicFile('robots.txt')
       .replace(/^#.*\n/gm, '')
       .split(/\n\n+/);
@@ -165,12 +209,12 @@ describe('what crawlers are told exists', () => {
       'GPTBot',
       'ClaudeBot',
       'CCBot',
-      'Google-Extended',
       'Applebot-Extended',
       'Bytespider',
       'meta-externalagent',
     ]);
     expect(groups).toContain('User-agent: *\nAllow: /');
+    expect(groups).toContain('User-agent: Google-Extended\nAllow: /');
   });
 
   it('points robots at that sitemap alone', () => {

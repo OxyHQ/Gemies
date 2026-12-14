@@ -2420,6 +2420,13 @@
     }
   },
   "gemies": {
+    "homeTitle": "Gemies: AI teammates you create and put to work | Oxy",
+    "footer": {
+      "madeBy": "Gemies is made by",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "sourceCode": "Source code"
+    },
     "name": "Gemies",
     "tagline": "Create your Gemies. Let them work together.",
     "metaDescription": "Create your Gemies. Let them work together. Gemies are AI teammates you shape, and Alia is one of them.",
