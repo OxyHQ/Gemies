@@ -3,7 +3,7 @@
  *
  * `require('@/assets/images/agent-avatar-reference.png')` is typed `any` by
  * TypeScript, which never resolves the path — so a source file naming an image
- * that has been deleted passes `Frontend Typecheck`, passes every test suite,
+ * that has been deleted passes `Typecheck`, passes every test suite,
  * and fails in Metro at runtime. It is the same defect
  * `check-dockerfile-workspaces.mjs` exists for, one layer up: a reference and
  * the file it references are one fact, and splitting them across two changes
