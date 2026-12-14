@@ -1,15 +1,11 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true,
-    "defaultBranch": "main"
-  },
+  "extends": ["@oxy.so/doctor/biome"],
+  // Only this repository's exceptions below; the rest is the shared base in @oxy.so/doctor.
   "files": {
-    "ignoreUnknown": true,
+    // The base's ignores, restated, then this repository's own. Not its leading "**": Biome 2.6
+    // adds an extended config's catch-all itself and fails a second one (noBiomeFirstException).
     "includes": [
-      "**",
       "!**/node_modules",
       "!.worktrees",
       "!**/dist",
@@ -18,51 +14,20 @@
       "!**/.next",
       "!**/drizzle/meta",
       "!**/*.generated.*",
+      // Declarations the Bloom compiler writes next to each `.bloom` source.
       "!**/*.d.bloom.ts",
+      // Committed audit records and runbook evidence: byte-for-byte records, not source.
       "!docs/audits",
       "!docs/runbooks/evidence"
     ]
-  },
-  "formatter": {
-    "enabled": true,
-    "includes": ["**"],
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100,
-    "lineEnding": "lf"
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "jsxQuoteStyle": "double",
-      "semicolons": "always",
-      "trailingCommas": "all",
-      "arrowParentheses": "always",
-      "bracketSpacing": true
-    }
-  },
-  "json": {
-    "formatter": {
-      "trailingCommas": "none"
-    }
   },
   // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here: the
   // Markdown one rewrites front matter (it un-nests `metadata:` in packages/api/skills/*/SKILL.md,
   // which the skill loader parses) and the YAML one moves comments in the workflows.
   "markdown": { "formatter": { "enabled": false } },
   "yaml": { "formatter": { "enabled": false } },
-  "assist": {
-    "enabled": true,
-    "actions": {
-      "source": {
-        "organizeImports": "off"
-      }
-    }
-  },
   "linter": {
-    "enabled": true,
     "rules": {
-      "preset": "recommended",
       "a11y": {
         "noRedundantRoles": "warn",
         "noStaticElementInteractions": "warn",
@@ -89,6 +54,10 @@
         "useRegexLiterals": "warn"
       },
       "correctness": {
+        // New in Biome 2.6; baselined at the bump, tighten in a follow-up
+        "noComponentHookFactories": "warn",
+        // New in Biome 2.6; baselined at the bump, tighten in a follow-up
+        "noReactNativeRawText": "warn",
         "noChildrenProp": "warn",
         "noSwitchDeclarations": "warn",
         "noUnsafeOptionalChaining": "warn",
