@@ -3,17 +3,8 @@
   "extends": ["@oxy.so/doctor/biome"],
   // Only this repository's exceptions below; the rest is the shared base in @oxy.so/doctor.
   "files": {
-    // The base's ignores, restated, then this repository's own. Not its leading "**": Biome 2.6
-    // adds an extended config's catch-all itself and fails a second one (noBiomeFirstException).
+    // Only this repository's own ignores: Biome 2.6 concatenates them with the base's list.
     "includes": [
-      "!**/node_modules",
-      "!.worktrees",
-      "!**/dist",
-      "!**/coverage",
-      "!**/.expo",
-      "!**/.next",
-      "!**/drizzle/meta",
-      "!**/*.generated.*",
       // Committed audit records and runbook evidence: byte-for-byte records, not source.
       "!docs/audits",
       "!docs/runbooks/evidence",
