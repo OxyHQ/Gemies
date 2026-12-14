@@ -108,6 +108,15 @@
   },
   "overrides": [
     {
+      // Read as text by packages/app/__tests__/persisted-data-version.test.ts, which fingerprints
+      // their declarations: reformatting one reads as a persisted shape change.
+      "includes": [
+        "packages/app/src/shared/contracts/agents.ts",
+        "packages/app/src/shared/contracts/spaces.ts"
+      ],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["packages/app/**"],
       "linter": {
         "rules": {
