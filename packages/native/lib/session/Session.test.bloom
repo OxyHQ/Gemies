@@ -8,11 +8,12 @@ import Session
 // account itself decides (the registry, the restore, Commons, the refresh) is oxy's and tested there
 // (`packages/core/bloom-host`, `OxyAccount.test.bloom`); these hold what Gemies' face over it names.
 //
-// NOWHERE opens no connection: its port is out of range, so every request fails as the URL is read, before any socket or proxy.
-// Why: it was `http://127.0.0.1:1`, which counted on the machine refusing a closed port at once. A sandbox that drops the
-// connection instead (an agent's on the owner's PC) made every request wait out the test's 5 s, and four tests timed out in
-// `bloom test` and the pre-push check.
-let NOWHERE = "http://127.0.0.1:65536"
+// NOWHERE is a closed port of the IPv6 loopback: the kernel refuses it at once (a proxy is not asked where NO_PROXY lists the
+// loopback, as the sandbox's does). Why not `http://127.0.0.1:1`: a sandbox that drops a closed IPv4 port instead of refusing
+// it (an agent's on the owner's PC) made every request wait out the test's 5 s, and four tests timed out in `bloom test` and
+// the pre-push check. It must parse: oxy's client replaces a base URL that does not with api.oxy.so, and the tests would ask
+// production.
+let NOWHERE = "http://[::1]:1"
 
 func offlineSession() -> Session {
   Session(account: OxyAccount(clientId: "client-1", apiURL: NOWHERE, clock: { 1000.0 }))
@@ -22,8 +23,9 @@ func parsed(_ text: String) -> JSONValue? {
   do { return try JSON.parse(text) } catch { return none }
 }
 
-test("NOWHERE is no URL a request can reach, so no test here waits on the network") {
-  #expect(URL(string: NOWHERE) == none)
+test("NOWHERE is the IPv6 loopback's closed port 1, a URL that parses, so no test here waits on the network or asks api.oxy.so") {
+  #expect(URL(string: NOWHERE)?.host == "[::1]")
+  #expect(URL(string: NOWHERE)?.port == 1)
 }
 
 test("the cold boot is resolving until the account answers, and a boot with no session ends signed out") {
