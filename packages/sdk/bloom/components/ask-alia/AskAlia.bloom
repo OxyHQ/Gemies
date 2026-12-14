@@ -48,7 +48,7 @@ public struct AskAliaHost {
   }
 }
 
-/// The words of the launcher, in the reader's language (English, or Spanish).
+/// The words of the launcher, in the reader's language.
 public struct AskAliaWords {
   public let ask: String
   public let answering: String
@@ -61,34 +61,21 @@ public struct AskAliaSuggestion: Equatable {
   public let draft: String
 }
 
+/// The launcher's words in `locale`, the reader's language (`AskAlia.locale`), from the SDK's catalogs (`alia.launcher.*` in
+/// `locales/<lang>.json`; a language without them reads English). Looked up where the launcher draws, never kept, so a change of
+/// language reads again.
 public func askAliaWords(_ locale: String) -> AskAliaWords {
-  if locale.lowercased().hasPrefix("es") {
-    return AskAliaWords(
-      ask: "Pregunta a Alia",
-      answering: "Alia responde",
-      suggestions: [
-        AskAliaSuggestion(
-          text: "Ayúdame a desarrollar una idea.",
-          draft: "Ayúdame a ordenar una idea. Pregúntame qué tengo en mente.",
-        ),
-        AskAliaSuggestion(
-          text: "¿Por dónde puedo empezar?",
-          draft: "Ayúdame a elegir un primer paso. Pregúntame qué quiero conseguir.",
-        ),
-      ],
-    )
-  }
   return AskAliaWords(
-    ask: "Ask Alia",
-    answering: "Alia is answering",
+    ask: String(localized: "alia.launcher.ask", locale: locale),
+    answering: String(localized: "alia.launcher.answering", locale: locale),
     suggestions: [
       AskAliaSuggestion(
-        text: "Help me develop an idea.",
-        draft: "Help me think through an idea. Ask me what I have in mind.",
+        text: String(localized: "alia.launcher.suggestions.idea.text", locale: locale),
+        draft: String(localized: "alia.launcher.suggestions.idea.draft", locale: locale),
       ),
       AskAliaSuggestion(
-        text: "Where should I start?",
-        draft: "Help me choose a first step. Ask me what I want to achieve.",
+        text: String(localized: "alia.launcher.suggestions.start.text", locale: locale),
+        draft: String(localized: "alia.launcher.suggestions.start.draft", locale: locale),
       ),
     ],
   )

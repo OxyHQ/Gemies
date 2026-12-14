@@ -3,6 +3,20 @@
     "composer": {
       "placeholder": "Ask me",
       "voice": "Voice"
+    },
+    "launcher": {
+      "ask": "Ask Alia",
+      "answering": "Alia is answering",
+      "suggestions": {
+        "idea": {
+          "text": "Help me develop an idea.",
+          "draft": "Help me think through an idea. Ask me what I have in mind."
+        },
+        "start": {
+          "text": "Where should I start?",
+          "draft": "Help me choose a first step. Ask me what I want to achieve."
+        }
+      }
     }
   },
   "chat": {

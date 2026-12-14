@@ -1,0 +1,18 @@
+{
+  "alia": {
+    "launcher": {
+      "ask": "Demander à Alia",
+      "answering": "Alia répond",
+      "suggestions": {
+        "idea": {
+          "text": "Aide-moi à développer une idée.",
+          "draft": "Aide-moi à réfléchir à une idée. Demande-moi ce que j’ai en tête."
+        },
+        "start": {
+          "text": "Par où commencer ?",
+          "draft": "Aide-moi à choisir une première étape. Demande-moi ce que je veux accomplir."
+        }
+      }
+    }
+  }
+}

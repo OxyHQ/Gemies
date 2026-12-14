@@ -1,0 +1,18 @@
+{
+  "alia": {
+    "launcher": {
+      "ask": "Tanya Alia",
+      "answering": "Alia sedang menjawab",
+      "suggestions": {
+        "idea": {
+          "text": "Bantu aku mengembangkan sebuah ide.",
+          "draft": "Bantu aku memikirkan sebuah ide. Tanyakan apa yang ada di pikiranku."
+        },
+        "start": {
+          "text": "Harus mulai dari mana?",
+          "draft": "Bantu aku memilih langkah pertama. Tanyakan apa yang ingin kucapai."
+        }
+      }
+    }
+  }
+}

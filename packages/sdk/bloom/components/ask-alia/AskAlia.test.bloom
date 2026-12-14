@@ -1,11 +1,40 @@
 import AskAlia
 
+/// The languages the SDK's catalogs carry for the launcher (`alia.launcher.*` in `locales/<lang>.json`): the ones Mention ships.
+let LAUNCHER_LANGUAGES = ["es", "ca", "ar", "bn", "de", "fr", "hi", "id", "it", "ja", "pt", "ru", "tr", "zh"]
+
 test("the launcher speaks the reader's language, and offers a draft longer than each suggestion it reads") {
   let english = askAliaWords("en-GB")
   #expect(english.ask == "Ask Alia")
+  #expect(english.answering == "Alia is answering")
   #expect(english.suggestions.count == 2)
   let spanish = askAliaWords("es")
   #expect(spanish.ask == "Pregunta a Alia")
+  #expect(spanish.answering == "Alia responde")
   for suggestion in spanish.suggestions { #expect(suggestion.draft.count > suggestion.text.count) }
-  #expect(askAliaWords("fr").ask == "Ask Alia")
+  let catalan = askAliaWords("ca")
+  #expect(catalan.ask == "Pregunta a l’Alia")
+  #expect(catalan.suggestions[1].text == "Per on puc començar?")
+  // A language the catalogs do not carry reads English.
+  #expect(askAliaWords("sw").ask == "Ask Alia")
+}
+
+test("every language the app ships has the launcher's words in its catalog, not English's") {
+  let english = askAliaWords("en")
+  for language in LAUNCHER_LANGUAGES {
+    let words = askAliaWords(language)
+    #expect(words.ask != english.ask)
+    #expect(words.answering != english.answering)
+    #expect(words.suggestions.count == english.suggestions.count)
+    for (index, suggestion) in words.suggestions.enumerated() {
+      #expect(suggestion.text != english.suggestions[index].text)
+      #expect(suggestion.draft != english.suggestions[index].draft)
+      #expect(suggestion.draft.count > suggestion.text.count)
+    }
+  }
+}
+
+test("a regional language reads its language's words") {
+  #expect(askAliaWords("ca-ES").ask == askAliaWords("ca").ask)
+  #expect(askAliaWords("pt-BR").ask == askAliaWords("pt").ask)
 }

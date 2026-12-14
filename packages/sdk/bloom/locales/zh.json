@@ -1,0 +1,18 @@
+{
+  "alia": {
+    "launcher": {
+      "ask": "问 Alia",
+      "answering": "Alia 正在回答",
+      "suggestions": {
+        "idea": {
+          "text": "帮我把一个想法发展起来。",
+          "draft": "帮我理清一个想法。问问我心里是怎么想的。"
+        },
+        "start": {
+          "text": "我该从哪里开始？",
+          "draft": "帮我选好第一步。问问我想要达成什么。"
+        }
+      }
+    }
+  }
+}
