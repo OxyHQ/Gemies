@@ -3,6 +3,20 @@
     "composer": {
       "placeholder": "Pregúntame",
       "voice": "Voz"
+    },
+    "launcher": {
+      "ask": "Pregunta a Alia",
+      "answering": "Alia responde",
+      "suggestions": {
+        "idea": {
+          "text": "Ayúdame a desarrollar una idea.",
+          "draft": "Ayúdame a ordenar una idea. Pregúntame qué tengo en mente."
+        },
+        "start": {
+          "text": "¿Por dónde puedo empezar?",
+          "draft": "Ayúdame a elegir un primer paso. Pregúntame qué quiero conseguir."
+        }
+      }
     }
   },
   "chat": {

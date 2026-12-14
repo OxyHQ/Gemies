@@ -1,0 +1,18 @@
+{
+  "alia": {
+    "launcher": {
+      "ask": "Pregunta a l’Alia",
+      "answering": "L’Alia respon",
+      "suggestions": {
+        "idea": {
+          "text": "Ajuda’m a desenvolupar una idea.",
+          "draft": "Ajuda’m a ordenar una idea. Pregunta’m què tinc al cap."
+        },
+        "start": {
+          "text": "Per on puc començar?",
+          "draft": "Ajuda’m a triar un primer pas. Pregunta’m què vull aconseguir."
+        }
+      }
+    }
+  }
+}
