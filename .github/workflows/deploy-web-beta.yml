@@ -11,12 +11,14 @@ name: Deploy Web Beta (Bloom)
 # itself, and its gate is the checks of the code it ships, run in the same job before anything is
 # uploaded: the Worker target guard, `bloom check --platform web` and `bloom test` of `packages/native`, and the build.
 #
-# What it builds with: the app at the pushed commit, and the repositories `packages/native/bloom.json`
-# reads by path at the HEAD of their line at that moment (OxyHQ/Bloom's `main`, its only branch since its
-# first official release: the compiler and `ui/`; OxyHQ/oxy's `main`: OxyCore and OxyServices). The compiler is built FROM SOURCE here (no compiler with
+# What it builds with: the app at the pushed commit, Bloom at the commit `packages/native/bloom.pin` names (the
+# compiler and `ui/`), and OxyHQ/oxy at the HEAD of its `main` at that moment (OxyCore and OxyServices). Bloom's
+# `main` reaches the beta only through the pull request that moves the pin (Gemies main's bloom-pin.yml, OxyHQ/oxy
+# bloom-pin.yml): Bloom #2066 changed the existing bottom bar in place and, built against Bloom's moving `main`,
+# broke mention.org's mobile bottom bar with no app change. The compiler is built FROM SOURCE here (no compiler with
 # the DOM the app needs is published), cached by Bloom's commit. The job summary records the three SHAs.
-# A push to Bloom's or oxy's `main` alone does not redeploy: the next push here, or a manual run
-# (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up their latest.
+# A push to oxy's `main` alone does not redeploy: the next push here, or a manual run
+# (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up its latest.
 #
 # `vars.BLOOM_BETA_DEPLOY` is the switch: nothing deploys unless that repository variable is `true`.
 
@@ -56,10 +58,17 @@ jobs:
           ref: ${{ env.RELEASE_SHA }}
           path: Gemies
           persist-credentials: false
+      - name: The Bloom commit the app pins
+        id: pin
+        run: |
+          set -euo pipefail
+          sha="$(tr -d '[:space:]' <Gemies/packages/native/bloom.pin)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Gemies/packages/native/bloom.pin holds no Bloom commit"; exit 1; }
+          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Bloom
-          ref: main
+          ref: ${{ steps.pin.outputs.bloom }}
           path: Bloom
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,7 +90,7 @@ jobs:
             echo "| repository | branch | commit |"
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Gemies | bloom | \`$RELEASE_SHA\` |"
-            echo "| OxyHQ/Bloom | main | \`$bloom_sha\` |"
+            echo "| OxyHQ/Bloom | packages/native/bloom.pin | \`$bloom_sha\` |"
             echo "| OxyHQ/oxy | main | \`$oxy_sha\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       # The DOM build bundles with bun, and `bloom test` runs on it: the bun Gemies pins

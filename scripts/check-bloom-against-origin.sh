@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
 # Checks the Bloom app (packages/native) the way deploy-web-beta.yml does, on this machine, before a push.
 #
-# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's and OxyHQ/oxy's `main` branches on
-# GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
+# The beta (and the Android Kotlin check) builds the pushed commit against the Bloom commit it pins
+# (`packages/native/bloom.pin`) and the HEAD of OxyHQ/oxy's `main` on GitHub, with a compiler built from that Bloom and no
+# node_modules. A check run in the owner's
 # checkout reads instead the shared Bloom/oxy checkouts (often ahead of origin, or with uncommitted work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
 # tree does not have). So a commit that checks here can fail the beta on every push after it.
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Gemies               this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy     at origin/main, freshly fetched
+#   <tmp>/Bloom                at the commit HEAD pins (packages/native/bloom.pin)
+#   <tmp>/oxy                  at origin/main, freshly fetched
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # in the SDK's views (packages/sdk/bloom) and the app, and `bloom test` in the app. The temporary tree is removed on exit.
 #
 #   scripts/check-bloom-against-origin.sh                    by hand (fails when a tool or the network is missing)
 #   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (fails the same way: it never skips)
-#   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main
-#                                                            (BLOOM_WAIT_FOR=<n> git push does the same from the hook)
+#   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main, then
+#                                                            fails unless the pin contains it (BLOOM_WAIT_FOR=<n> git push
+#                                                            does the same from the hook)
+#
+# Bloom is the pin, not origin/main: the check predicts what the beta builds. Bloom's main reaches the app only through the
+# pull request that moves the pin (Gemies main's bloom-pin.yml, OxyHQ/oxy bloom-pin.yml), whose own checks are the forward
+# check. Why: Bloom #2066 changed the existing bottom bar in place and broke mention.org's mobile bar with no app change.
 #   scripts/check-bloom-against-origin.sh [--hook] --android  and the Android app's Kotlin: `bloom build android --check-only`
 #     (the Android project generated and its Kotlin compiled, as android-kotlin-bloom.yml does; `bloom check --platform android`
 #     runs no kotlinc). The toolchain: JAVA_HOME, ANDROID_HOME and Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, or `gradle` on
@@ -168,7 +175,11 @@ if [[ -n "$wait_for" ]]; then
   while :; do
     state="$(gh pr view "$wait_for" --repo OxyHQ/Bloom --json state --jq .state 2>/dev/null || echo UNKNOWN)"
     case "$state" in
-      MERGED) say "OxyHQ/Bloom#$wait_for is merged."; break ;;
+      MERGED)
+        say "OxyHQ/Bloom#$wait_for is merged."
+        wait_merge="$(gh pr view "$wait_for" --repo OxyHQ/Bloom --json mergeCommit --jq .mergeCommit.oid)"
+        break
+        ;;
       CLOSED) say "OxyHQ/Bloom#$wait_for was closed without merging."; exit 1 ;;
     esac
     if ((SECONDS >= deadline)); then
@@ -185,9 +196,19 @@ line_of() { echo main; }
 for r in Bloom oxy; do
   git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || cannot_run "cannot fetch $r's origin/$(line_of "$r")"
 done
-bloom_sha="$(git -C "$root/Bloom" rev-parse origin/main)"
+# The Bloom commit HEAD pins, as the beta reads it.
+pin_file=packages/native/bloom.pin
+bloom_sha="$(git -C "$repo" show "HEAD:$pin_file" 2>/dev/null | tr -d '[:space:]' || true)"
+[[ "$bloom_sha" =~ ^[0-9a-f]{40}$ ]] || cannot_run "HEAD's $pin_file holds no Bloom commit (40 hex digits)"
+git -C "$root/Bloom" cat-file -e "$bloom_sha^{commit}" 2>/dev/null || git -C "$root/Bloom" fetch --quiet origin "$bloom_sha" ||
+  cannot_run "Bloom has no commit $bloom_sha ($pin_file)"
+if [[ -n "${wait_merge:-}" ]] && ! git -C "$root/Bloom" merge-base --is-ancestor "$wait_merge" "$bloom_sha"; then
+  say "$pin_file pins Bloom ${bloom_sha:0:9}, which does not contain OxyHQ/Bloom#$wait_for (${wait_merge:0:9})."
+  say "move the pin in this change: git -C $root/Bloom rev-parse origin/main >$pin_file, commit, and push again."
+  exit 1
+fi
 
-# The compiler of Bloom's origin/main, built once per Bloom commit. One build at a time (the cache's lock).
+# The compiler of the pinned Bloom, built once per Bloom commit. One build at a time (the cache's lock).
 bin="$cache/bin/$bloom_sha"
 if [[ ! -x "$bin/bloom" ]]; then
   mkdir -p "$cache"
@@ -215,7 +236,7 @@ git -C "$repo" worktree add --quiet --detach "$tmp/Gemies" "$head_sha"
 git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
 git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
 
-say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and oxy ${oxy_sha:0:9} (origin/main)"
+say "Gemies ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (the pin) and oxy ${oxy_sha:0:9} (origin/main)"
 # The SDK's views first: `bloom check` holds their chrome to Bloom's toolbar too (B0520–B0528), and the app's check reads only its own files.
 cd "$tmp/Gemies/packages/sdk/bloom"
 "$bin/bloom" check --platform web
