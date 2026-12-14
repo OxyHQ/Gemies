@@ -72,6 +72,8 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 
 Vienen del entorno (`.env`, secretos de ECS), nunca se imprimen ni se commitean; `TEST_DATABASE_URL` solo apunta a una base de pruebas.
 
+Un secreto vive solo en el entorno, SSM o los secretos de GitHub: nunca en un archivo, script, doc, prueba o ejemplo (una prueba que necesita algo con forma de clave lo arma en tiempo de ejecución). El censo de `packages/api/src/lib/security/known-disclosures.ts` falla con cualquier credencial nueva en el historial y GitHub bloquea el push; nunca te saltes ninguno. Si una se filtra, primero se rota y después se limpia.
+
 ## El Mac del dueño
 
 - Nunca instales ni arranques emuladores, AVDs, imágenes de sistema de Android ni runtimes del Simulador de iOS, ni navegadores descargados para automatizar (Playwright, Puppeteer, chrome-headless-shell), ni SDKs, toolchains, cachés o herramientas globales que la tarea no necesite y el dueño no haya aprobado. Emuladores, simuladores y navegadores automatizados corren en CI.
