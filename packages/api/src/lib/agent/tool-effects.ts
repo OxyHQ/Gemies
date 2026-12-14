@@ -48,14 +48,7 @@ export function inheritToolEffects<T extends object>(source: object, wrapper: T)
 }
 
 export type ToolEffect =
-  | 'read'
-  | 'internal'
-  | 'reversible'
-  | 'background'
-  | 'blocked'
-  | 'outgoing'
-  | 'spend'
-  | 'unknown';
+  'read' | 'internal' | 'reversible' | 'background' | 'blocked' | 'outgoing' | 'spend' | 'unknown';
 
 type Args = Record<string, unknown>;
 type TargetResolver = (
@@ -68,8 +61,7 @@ export interface ToolEffectContext {
   invocation?: ToolExecutionOptions;
 }
 type EffectDeclaration =
-  | ToolEffect
-  | ((args: Args, context: ToolEffectContext) => ToolEffect | Promise<ToolEffect>);
+  ToolEffect | ((args: Args, context: ToolEffectContext) => ToolEffect | Promise<ToolEffect>);
 interface EffectMetadata {
   effect: EffectDeclaration;
   connector?: string;

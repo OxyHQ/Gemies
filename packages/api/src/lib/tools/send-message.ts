@@ -56,8 +56,7 @@ export type GemieChainDelivery = (
  * chain that turn belongs to, to the one gemie it talks to.
  */
 export type MessageDelivery =
-  | { readonly startsIn: string }
-  | { readonly continues: GemieChainDelivery };
+  { readonly startsIn: string } | { readonly continues: GemieChainDelivery };
 
 export interface SendMessageOptions {
   readonly person: {

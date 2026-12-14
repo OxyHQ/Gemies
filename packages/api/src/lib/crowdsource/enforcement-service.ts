@@ -65,8 +65,7 @@ export interface EnforcementOutcome {
 }
 
 type EffectResult =
-  | { changed: true; previousState: ModerationPreviousState }
-  | { changed: false; reason: string };
+  { changed: true; previousState: ModerationPreviousState } | { changed: false; reason: string };
 
 /**
  * The most recent APPLIED action of a kind against this subject.

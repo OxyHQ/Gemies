@@ -57,8 +57,7 @@ export interface CustomConnectorSpec {
 }
 
 export type CustomConnectorResult =
-  | { ok: true; spec: CustomConnectorSpec }
-  | { ok: false; error: string };
+  { ok: true; spec: CustomConnectorSpec } | { ok: false; error: string };
 
 function refusal(error: z.ZodError): { ok: false; error: string } {
   const issue = error.issues[0];

@@ -18,14 +18,7 @@ export const CHANNEL_MESSAGE_MAX_BYTES = 7 * 1024 * 1024;
 
 /** What a piece of media was on its platform. */
 export type GemieChannelMediaKind =
-  | 'photo'
-  | 'sticker'
-  | 'voice'
-  | 'audio'
-  | 'video'
-  | 'video_note'
-  | 'animation'
-  | 'document';
+  'photo' | 'sticker' | 'voice' | 'audio' | 'video' | 'video_note' | 'animation' | 'document';
 
 /** Bytes, base64, with their media type. */
 export interface GemieChannelBytes {

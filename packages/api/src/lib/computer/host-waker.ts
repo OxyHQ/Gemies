@@ -32,13 +32,7 @@ import { DescribeInstancesCommand, EC2Client, StartInstancesCommand } from '@aws
 import { GemiesOsError } from './computer-errors.js';
 
 export type InstanceState =
-  | 'pending'
-  | 'running'
-  | 'stopping'
-  | 'stopped'
-  | 'shutting-down'
-  | 'terminated'
-  | 'unknown';
+  'pending' | 'running' | 'stopping' | 'stopped' | 'shutting-down' | 'terminated' | 'unknown';
 
 /** What the waker needs from EC2, so a test can hand it a double. */
 export interface InstanceControl {

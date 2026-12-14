@@ -60,8 +60,7 @@ interface Options {
  * saved row is really gone.
  */
 type PendingScroll =
-  | { kind: 'end' }
-  | { kind: 'offset'; position: TimelinePosition; setAgainst: readonly string[] };
+  { kind: 'end' } | { kind: 'offset'; position: TimelinePosition; setAgainst: readonly string[] };
 
 /**
  * A restore is waiting for its conversation's rows: the row it was saved

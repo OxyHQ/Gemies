@@ -59,8 +59,7 @@ export function buildResponsesBody(input: {
 
 /** The result of one call: the failure carries what OpenAI said, never a token. */
 export type ApiResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly failure: ApiFailure };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: ApiFailure };
 
 async function failureOf(response: Response, emitted: boolean): Promise<ApiFailure> {
   let code: string | undefined;

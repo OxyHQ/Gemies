@@ -46,12 +46,7 @@ export const commandRequestSchema = z
 export type CommandRequest = z.infer<typeof commandRequestSchema>;
 
 export type CommandStatus =
-  | 'running'
-  | 'started'
-  | 'succeeded'
-  | 'failed'
-  | 'timed_out'
-  | 'interrupted';
+  'running' | 'started' | 'succeeded' | 'failed' | 'timed_out' | 'interrupted';
 
 export interface CommandReceipt {
   operationId: string;

@@ -133,8 +133,7 @@ export async function findReferralByInviteCode(
  * type-safe.
  */
 export type RedeemOutcome =
-  | { readonly outcome: 'claimed' }
-  | { readonly outcome: 'already_redeemed' };
+  { readonly outcome: 'claimed' } | { readonly outcome: 'already_redeemed' };
 
 export interface RedeemInput {
   readonly referrerId: string;

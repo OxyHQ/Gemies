@@ -45,8 +45,7 @@ export interface ArchetypeConfig {
  * listed or shared, and has no connected accounts, inbox or background work.
  */
 export type AgentIdentitySource =
-  | { source: 'oxy'; oxyAccountId: string }
-  | { source: 'local'; name: string; color: string };
+  { source: 'oxy'; oxyAccountId: string } | { source: 'local'; name: string; color: string };
 
 /**
  * An agent, as the API serves it.

@@ -110,8 +110,7 @@ type PrivateContentKind = LegacyStoredObjectKind;
 
 /** Who owns a stored file: Alia itself, or one person, whose file Gemies stores acting for them. */
 export type ContentOwner =
-  | { readonly kind: 'alia' }
-  | { readonly kind: 'person'; readonly oxyUserId: string };
+  { readonly kind: 'alia' } | { readonly kind: 'person'; readonly oxyUserId: string };
 
 /** Where one stored file is. A row stores both columns; at least one is set. */
 export interface StoredContent {

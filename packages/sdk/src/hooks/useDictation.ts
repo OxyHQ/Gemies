@@ -36,11 +36,7 @@ const COUNTDOWN_FROM_MS = 30_000;
 const CLOCK_MS = 250;
 
 export type DictationState =
-  | 'idle'
-  | 'requesting-permission'
-  | 'recording'
-  | 'transcribing'
-  | 'error';
+  'idle' | 'requesting-permission' | 'recording' | 'transcribing' | 'error';
 
 export interface UseDictationOptions {
   apiUrl?: string;

@@ -124,8 +124,7 @@ async function assignmentsFor(executor: Executor, automationIds: string[]) {
 }
 
 type AutomationActorSelection =
-  | { mode: 'fixed'; agentId: string | null }
-  | { mode: 'automatic'; eligibleAgentIds: string[] };
+  { mode: 'fixed'; agentId: string | null } | { mode: 'automatic'; eligibleAgentIds: string[] };
 
 function actorSelectionOf(
   row: DefinitionRow,
