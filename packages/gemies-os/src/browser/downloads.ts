@@ -90,8 +90,7 @@ function trimPartialUtf8(buffer: Buffer): Buffer {
 }
 
 export type CaptureResult =
-  | { ok: true; download: PendingDownload }
-  | { ok: false; failure: DownloadFailure };
+  { ok: true; download: PendingDownload } | { ok: false; failure: DownloadFailure };
 
 export async function captureDownload(options: {
   source: DownloadSource;

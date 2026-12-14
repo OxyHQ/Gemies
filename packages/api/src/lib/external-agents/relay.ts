@@ -244,8 +244,7 @@ type Command =
  * hash names the survivor, so the new daemon is never the one dropped, whichever arrives first.
  */
 export type Disconnect =
-  | { reason: 'revoked' }
-  | { reason: 'credential-replaced'; credentialHash: string };
+  { reason: 'revoked' } | { reason: 'credential-replaced'; credentialHash: string };
 
 export interface ExternalAgentRelay {
   readonly route: WebSocketRoute;
