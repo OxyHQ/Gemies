@@ -51,6 +51,11 @@
       "trailingCommas": "none"
     }
   },
+  // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here: the
+  // Markdown one rewrites front matter (it un-nests `metadata:` in packages/api/skills/*/SKILL.md,
+  // which the skill loader parses) and the YAML one moves comments in the workflows.
+  "markdown": { "formatter": { "enabled": false } },
+  "yaml": { "formatter": { "enabled": false } },
   "assist": {
     "enabled": true,
     "actions": {
