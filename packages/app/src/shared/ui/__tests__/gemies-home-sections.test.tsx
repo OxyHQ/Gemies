@@ -41,7 +41,9 @@ describe('the home below its intro', () => {
       renderer = create((<GemiesHomeSections />) as React.ReactElement);
     });
     const drawn = textOf(renderer?.toJSON() as ReactTestRendererJSON);
-    const written = /<main>(.*)<\/main>/s.exec(previewOf('/'))?.[1].replace(/<[^>]*>/g, '') ?? '';
+    const main = /<main>.*<\/main>/s.exec(previewOf('/'))?.[0] ?? '';
+    // The runs of text between its tags.
+    const written = Array.from(main.matchAll(/>([^<]*)/g), (run) => run[1]).join('');
 
     expect(written).toContain('What is Gemies?');
     expect(squash(drawn)).toBe(squash(written));
