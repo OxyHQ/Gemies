@@ -128,9 +128,8 @@ public struct GemieChat: View {
       welcomeView()
       .bottomToolbar(
         composer(foot),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
       )
-      .replacesBottomBar(false)
     } else {
       content(text, thread)
       .bottomToolbar(
@@ -139,9 +138,8 @@ public struct GemieChat: View {
           onAnswer: { words in sendWords(words) },
           composer: { composer(foot) },
         ),
-        { placement: "overlay", scrollEdge: "none", keyboard: "follow" },
+        { placement: "overlay", scrollEdge: "none", keyboard: "follow", tabs: true },
       )
-      .replacesBottomBar(false)
     }
   }
 
