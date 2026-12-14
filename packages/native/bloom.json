@@ -21,7 +21,8 @@
     "colorPreset": "gemies",
     "url": "https://gemies.ai",
     // Android's Firebase config (push, Bloom's `Notifications`): the file of Oxy's one Firebase project (`oxy-apps`), whose clients
-    // include `ai.gemies.app` and `ai.gemies.app.dev`. Firebase is linked only once the app's code names `Notifications`.
+    // include `ai.gemies.app`. Debug builds (`ai.gemies.app.dev`) take no push: the project registers no `.dev` client. Firebase is
+    // linked only once the app's code names `Notifications`.
     "googleServices": "../../google-services.json",
     "socialImage": "assets/images/og-image.jpg",
     "socialImageAlt": "Two people arrange a pink clover, a green frog and a silver paperclip.",
