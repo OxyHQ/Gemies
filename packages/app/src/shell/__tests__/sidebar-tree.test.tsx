@@ -739,6 +739,7 @@ describe('the sidebar list', () => {
     // The account menu's own footer links Oxy's Privacy Policy and Terms of
     // Service; rows for them as well listed each document twice.
     expect(keys).not.toContain('privacy');
+    expect(keys).not.toContain('health-privacy');
     expect(keys).not.toContain('terms');
     // A row without a glyph name draws "…" in the account menu, and a name the
     // menu's subset icon font does not carry draws "?".

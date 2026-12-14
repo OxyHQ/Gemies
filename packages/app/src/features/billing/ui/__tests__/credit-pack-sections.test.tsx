@@ -177,6 +177,9 @@ describe('the purchase review', () => {
     ).toBe(
       'Al pagar, aceptas los Términos del Servicio (incluida la sección 25.4, Créditos) y la Política de privacidad.',
     );
+    // The health data notice is its own link, never folded into the Privacy Policy sentence.
+    expect(en.creditPacks.healthPrivacyLink).toBe('Consumer Health Data Privacy');
+    expect(es.creditPacks.healthPrivacyLink).toBe('Privacidad de datos de salud del consumidor');
   });
 });
 

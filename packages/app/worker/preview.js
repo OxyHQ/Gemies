@@ -12,6 +12,7 @@
 import en from '../src/shared/i18n/locales/en.json';
 import { gemiesHomeSections } from '../src/shared/content/gemies-home';
 import {
+  OXY_HEALTH_PRIVACY_URL,
   OXY_PRIVACY_URL,
   OXY_TERMS_URL,
   OXY_URL,
@@ -50,7 +51,7 @@ const sectionOf = (title, blocks) => `<section><h2>${title}</h2>${blocks.join(''
 const FOOTER = [
   '<footer>',
   `<p>${gemies.footer.madeBy} <a href="${OXY_URL}">Oxy</a>.</p>`,
-  `<nav><a href="${OXY_PRIVACY_URL}">${gemies.footer.privacy}</a> <a href="${OXY_TERMS_URL}">${gemies.footer.terms}</a> <a href="${SOURCE_CODE_URL}">${gemies.footer.sourceCode}</a></nav>`,
+  `<nav><a href="${OXY_PRIVACY_URL}">${gemies.footer.privacy}</a> <a href="${OXY_HEALTH_PRIVACY_URL}">${gemies.footer.healthPrivacy}</a> <a href="${OXY_TERMS_URL}">${gemies.footer.terms}</a> <a href="${SOURCE_CODE_URL}">${gemies.footer.sourceCode}</a></nav>`,
   '</footer>',
 ].join('');
 

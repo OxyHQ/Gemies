@@ -474,6 +474,7 @@
     "logOut": "Log out",
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
+    "healthPrivacy": "Consumer Health Data Privacy",
     "today": "Today",
     "yesterday": "Yesterday",
     "previous7Days": "Previous 7 days",
@@ -950,6 +951,7 @@
     "termsLink": "Terms of Service",
     "acceptBeforePrivacy": " (including section 25.4, Credits) and the ",
     "privacyLink": "Privacy Policy",
+    "healthPrivacyLink": "Consumer Health Data Privacy",
     "acceptAfter": ".",
     "pay": "Pay {{price}}",
     "unavailable": "Credit purchases are not available yet.",
@@ -2475,6 +2477,7 @@
     "footer": {
       "madeBy": "Gemies is made by",
       "privacy": "Privacy",
+      "healthPrivacy": "Consumer Health Data Privacy",
       "terms": "Terms",
       "sourceCode": "Source code"
     },

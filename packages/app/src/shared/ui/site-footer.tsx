@@ -1,6 +1,7 @@
 import { useTranslation } from '@/shared/i18n/use-translation';
 import { WebLink } from '@/shared/ui/web-link';
 import {
+  OXY_HEALTH_PRIVACY_URL,
   OXY_PRIVACY_URL,
   OXY_TERMS_URL,
   OXY_URL,
@@ -31,6 +32,9 @@ export function SiteFooter() {
       <View style={styles.links}>
         <WebLink url={OXY_PRIVACY_URL} style={styles.text}>
           {t('gemies.footer.privacy')}
+        </WebLink>
+        <WebLink url={OXY_HEALTH_PRIVACY_URL} style={styles.text}>
+          {t('gemies.footer.healthPrivacy')}
         </WebLink>
         <WebLink url={OXY_TERMS_URL} style={styles.text}>
           {t('gemies.footer.terms')}

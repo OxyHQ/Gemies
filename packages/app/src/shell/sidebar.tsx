@@ -72,6 +72,7 @@ import { RiFileTextLine } from '@oxy.so/bloom/icons/RiFileTextLine';
 import { RiGiftLine } from '@oxy.so/bloom/icons/RiGiftLine';
 import { RiPlugLine } from '@oxy.so/bloom/icons/RiPlugLine';
 import { RiSettings4Line } from '@oxy.so/bloom/icons/RiSettings4Line';
+import { RiHeartPulseLine } from '@oxy.so/bloom/icons/RiHeartPulseLine';
 import { RiShieldLine } from '@oxy.so/bloom/icons/RiShieldLine';
 import { RiSmartphoneLine } from '@oxy.so/bloom/icons/RiSmartphoneLine';
 import type {
@@ -85,6 +86,7 @@ import { confirm } from '@oxy.so/bloom/surfaces';
 import { ProfileButton, useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { usePathname, useRouter } from 'expo-router';
 import { GemiesMark } from '@/shared/ui/gemies-mark';
+import { OXY_HEALTH_PRIVACY_URL } from '@/shared/platform/oxy-links';
 import React from 'react';
 import {
   Linking,
@@ -894,6 +896,15 @@ function useSidebarProps() {
       inAccountMenu: false,
       onPress: () => {
         void Linking.openURL(PRIVACY_URL);
+      },
+    },
+    {
+      key: 'health-privacy',
+      label: t('sidebar.healthPrivacy'),
+      icon: RiHeartPulseLine,
+      inAccountMenu: false,
+      onPress: () => {
+        void Linking.openURL(OXY_HEALTH_PRIVACY_URL);
       },
     },
     {

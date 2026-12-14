@@ -22,6 +22,7 @@ import { countryOptions } from '../model/countries';
 import {
   type CreditPack,
   formatMoney,
+  OXY_HEALTH_PRIVACY_URL,
   OXY_PRIVACY_URL,
   OXY_TERMS_URL,
 } from '../model/credit-packs';
@@ -100,6 +101,7 @@ export function CreditPurchaseDialog({ pack, onClose }: { pack: CreditPack; onCl
           {link(t('creditPacks.privacyLink'), OXY_PRIVACY_URL)}
           {t('creditPacks.acceptAfter')}
         </Muted>
+        <Muted>{link(t('creditPacks.healthPrivacyLink'), OXY_HEALTH_PRIVACY_URL)}</Muted>
         {refusal ? <Text accessibilityRole="alert">{refusal}</Text> : null}
         <Button
           testID="credit-purchase-pay"

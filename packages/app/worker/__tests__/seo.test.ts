@@ -116,6 +116,7 @@ describe('a listed page before the app', () => {
     expect(footer).toContain('Gemies is made by <a href="https://oxy.so/">Oxy</a>.');
     for (const url of [
       'https://oxy.so/transparency/legal/privacy/',
+      'https://oxy.so/transparency/legal/health-privacy/',
       'https://oxy.so/transparency/legal/terms/',
       'https://github.com/OxyHQ/Gemies',
     ]) {
