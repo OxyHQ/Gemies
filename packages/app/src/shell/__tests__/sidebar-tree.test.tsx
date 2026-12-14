@@ -267,6 +267,7 @@ vi.mock('@oxy.so/bloom/icons/RiMoreFill', () => ({ RiMoreFill: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiNotification3Line', () => ({ RiNotification3Line: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiRobot2Line', () => ({ RiRobot2Line: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSettings4Line', () => ({ RiSettings4Line: () => null }));
+vi.mock('@oxy.so/bloom/icons/RiHeartPulseLine', () => ({ RiHeartPulseLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiShieldLine', () => ({ RiShieldLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSmartphoneLine', () => ({ RiSmartphoneLine: () => null }));
 vi.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
@@ -739,6 +740,7 @@ describe('the sidebar list', () => {
     // The account menu's own footer links Oxy's Privacy Policy and Terms of
     // Service; rows for them as well listed each document twice.
     expect(keys).not.toContain('privacy');
+    expect(keys).not.toContain('health-privacy');
     expect(keys).not.toContain('terms');
     // A row without a glyph name draws "…" in the account menu, and a name the
     // menu's subset icon font does not carry draws "?".

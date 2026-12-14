@@ -474,6 +474,7 @@
     "logOut": "Cerrar sesión",
     "termsOfService": "Términos de Servicio",
     "privacyPolicy": "Política de Privacidad",
+    "healthPrivacy": "Privacidad de datos de salud del consumidor",
     "today": "Hoy",
     "yesterday": "Ayer",
     "previous7Days": "Últimos 7 días",
@@ -950,6 +951,7 @@
     "termsLink": "Términos del Servicio",
     "acceptBeforePrivacy": " (incluida la sección 25.4, Créditos) y la ",
     "privacyLink": "Política de privacidad",
+    "healthPrivacyLink": "Privacidad de datos de salud del consumidor",
     "acceptAfter": ".",
     "pay": "Pagar {{price}}",
     "unavailable": "La compra de créditos aún no está disponible.",
@@ -2475,6 +2477,7 @@
     "footer": {
       "madeBy": "Gemies es un producto de",
       "privacy": "Privacidad",
+      "healthPrivacy": "Privacidad de datos de salud del consumidor",
       "terms": "Términos",
       "sourceCode": "Código fuente"
     },
