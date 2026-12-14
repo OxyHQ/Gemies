@@ -13,8 +13,9 @@
  * (oxy docs/engineering/standards.md, 2026-12-14): "container images that run Bun
  * in production keep their own digest-pinned tag; moving them is a deploy
  * change". So the images are held to ONE bun among themselves, the image bun,
- * and this says so when it is not the pin, rather than failing a pin bump that
- * leaves them where they are.
+ * which may trail the pin by a patch release on the same major.minor (a
+ * `::warning::` until the images move); a newer image bun, another minor or
+ * major, or a tag that names no version (`latest`) fails.
  *
  * What it checks:
  *
@@ -23,7 +24,8 @@
  *    version cannot be read;
  *  - every RUN that fetches bun's install script (`bun.sh/install`,
  *    `bun.com/install`) passes `bun-v<version>`;
- *  - every Dockerfile bun found that way is the same version (the image bun);
+ *  - every Dockerfile bun found that way is the same x.y.z version (the image
+ *    bun), equal to the pin or an older patch of the same major.minor;
  *  - a Dockerfile that runs bun but gets it from neither of those fails: its
  *    bun comes from somewhere this gate cannot see;
  *  - every `oven-sh/setup-bun` step in `.github/workflows` reads
@@ -156,7 +158,14 @@ for (const file of dockerfiles) {
           );
           break;
         }
-        sawImageBun(tag.split('-')[0], `${name} (oven/bun:${tag})`);
+        const version = tag.split('-')[0];
+        if (!/^\d+\.\d+\.\d+$/.test(version)) {
+          failures.push(
+            `${name}: \`FROM ${image}\` names no bun version (\`${tag}\`); it runs whatever bun that tag points at, not bun ${pin}.`,
+          );
+          break;
+        }
+        sawImageBun(version, `${name} (oven/bun:${tag})`);
         break;
       }
       case 'RUN': {
@@ -210,6 +219,23 @@ if (imageBuns.size > 1) {
   );
 }
 const imageBun = imageBuns.size === 1 ? [...imageBuns.keys()][0] : null;
+/** The image bun may trail the pin by a patch on the same major.minor, never lead it. */
+let imageTrails = false;
+if (imageBun && imageBun !== pin) {
+  const [im, iminor, ipatch] = imageBun.split('.').map(Number);
+  const [pm, pminor, ppatch] = pin.split('.').map(Number);
+  if (im !== pm || iminor !== pminor) {
+    failures.push(
+      `the images run bun ${imageBun}, another minor than the pinned bun@${pin}; only a patch release may separate them.`,
+    );
+  } else if (ipatch > ppatch) {
+    failures.push(
+      `the images run bun ${imageBun}, newer than the pinned bun@${pin}; CI never tested what they run.`,
+    );
+  } else {
+    imageTrails = true;
+  }
+}
 
 // ------------------------------------------------------------------ workflows
 
@@ -290,8 +316,8 @@ console.log(
     `${String(dockerBunSources)} Dockerfile bun source(s) across ${String(dockerfiles.length)} Dockerfile(s) ` +
     `all run bun ${imageBun ?? '(none)'}.`,
 );
-if (imageBun && imageBun !== pin) {
+if (imageTrails) {
   console.log(
-    `check-bun-pin: note — the images run bun ${imageBun}, not the pinned bun@${pin}; moving them is a deploy change (oxy docs/engineering/standards.md).`,
+    `::warning::check-bun-pin: the images run bun ${imageBun}, a patch behind the pinned bun@${pin}; moving them is a deploy change (oxy docs/engineering/standards.md).`,
   );
 }

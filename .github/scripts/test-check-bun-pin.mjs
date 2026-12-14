@@ -173,16 +173,38 @@ check('a setup-bun step with no version fails', {
 });
 
 // The images keep their own bun until a deploy change moves them (oxy
-// docs/engineering/standards.md), so a pin bump that leaves them passes, and says so.
-check('moving packageManager without the images passes, and names the image bun', {
+// docs/engineering/standards.md): a patch behind the pin passes with a warning;
+// anything else fails.
+check('images a patch behind packageManager pass, with a warning', {
   root: tree('pin-moved', { 'package.json': JSON.stringify({ packageManager: 'bun@1.4.6' }) }),
   status: 0,
   contains: [
     'OK',
     'bun 1.4.6',
     `all run bun ${PIN}`,
-    `the images run bun ${PIN}, not the pinned bun@1.4.6`,
+    `::warning::`,
+    `a patch behind the pinned bun@1.4.6`,
   ],
+});
+
+check('images newer than packageManager fail', {
+  root: tree('image-newer', { 'package.json': JSON.stringify({ packageManager: 'bun@1.4.4' }) }),
+  status: 1,
+  contains: [`the images run bun ${PIN}, newer than the pinned bun@1.4.4`],
+});
+
+check('images on another minor than packageManager fail', {
+  root: tree('image-minor', { 'package.json': JSON.stringify({ packageManager: 'bun@1.5.0' }) }),
+  status: 1,
+  contains: [`the images run bun ${PIN}, another minor than the pinned bun@1.5.0`],
+});
+
+check('an oven/bun tag that names no version fails', {
+  root: tree('oven-latest', {
+    'packages/api/Dockerfile': 'FROM oven/bun:latest AS b\nRUN bun install\n',
+  }),
+  status: 1,
+  contains: ['names no bun version (`latest`)'],
 });
 
 check('a .bun-version that disagrees fails', {
