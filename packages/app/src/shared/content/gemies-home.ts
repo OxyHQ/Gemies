@@ -2,9 +2,9 @@ import { SOURCE_CODE_URL } from '../platform/oxy-links';
 import { WEB_ORIGIN } from '../platform/web-origin';
 
 /**
- * What the home of `gemies.ai` says below its intro: one model, drawn twice. The Worker writes it
- * as HTML before the app is there (`worker/preview.js`) and the app draws it in React
- * (`shared/ui/gemies-home-sections.tsx`), so what a reader sees first is what stays on the screen.
+ * What the home of `gemies.ai` says below its intro: one model, drawn twice. The app draws it in
+ * React (`shared/ui/gemies-home-sections.tsx`), and the Worker writes it as HTML for whoever does
+ * not run the app (`worker/preview.js`), so both read the same thing.
  *
  * The words are the catalogues' (`gemies.home` in `en.json` and `es.json`), where `[text](url)` is
  * a link and every address is a value from here: a translation holds no URL (the API's sanitiser

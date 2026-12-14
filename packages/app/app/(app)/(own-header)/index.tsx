@@ -2,7 +2,6 @@ import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { WelcomeIntro } from '@/features/chat/ui/welcome-intro';
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { usePrerenderHandover } from '@/shared/platform/use-prerender-handover';
 import { GemiesHomeSections } from '@/shared/ui/gemies-home-sections';
 import { SiteFooter } from '@/shared/ui/site-footer';
 import { AiChatHeader } from '@oxy.so/bloom/ai-chat';
@@ -34,8 +33,6 @@ const ChatPage = () => {
     setIntroState('showing');
   }
   const handleIntroDismissed = useCallback(() => setIntroState('done'), []);
-  // Once it is known who this is, what follows is on the screen: the home, or their chat.
-  usePrerenderHandover(isAuthResolved);
 
   return (
     <>
@@ -45,7 +42,7 @@ const ChatPage = () => {
       {introState === 'showing' ? (
         <WelcomeIntro
           brand="gemies"
-          // On the web this is a page that is already being read: nothing types or slides in.
+          // On the web this is a page to be read: its headline is whole from the start.
           still={Platform.OS === 'web'}
           onDismissed={handleIntroDismissed}
         >

@@ -15,9 +15,9 @@ All notable changes to Alia are documented here.
 
 ### Fixed
 
-- The signed-out home keeps what its HTML said once the app has loaded: the headline is the page's
-  one H1, and the sections and footer stay below it. The HTML is on screen until the app has painted
-  the same words.
+- The signed-out home draws what its HTML says: the headline is the page's one H1, with the
+  sections and footer below it. The HTML's own copy is in a `<noscript>`, so people only ever see
+  the app.
 
 ## [2026-12-04]
 

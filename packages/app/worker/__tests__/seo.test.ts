@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { AUTH_STATE_STORAGE_KEY } from '@oxy.so/core/session';
 import { describe, expect, it } from 'vitest';
 import worker from '../index.js';
-import { isHandedOver, LISTED_PATHS, SESSION_STORAGE_KEY } from '../preview.js';
+import { LISTED_PATHS } from '../preview.js';
 import { isAppRoute } from '../routes.js';
 import { INDEXED_PAGES, isPrivatePage } from '../seo.js';
 import { assets } from './assets';
@@ -80,11 +79,11 @@ describe("a page's head, written by the Worker", () => {
   });
 });
 
-/** The words a reader without the app gets: the block's and the root's, without markup, styles or scripts. */
+/** The words a reader without the app gets, without markup, styles or scripts. */
 const wordsOf = (html: string) =>
   html
     .slice(html.indexOf('<body'))
-    .replace(/<(style|script|noscript)[^>]*>.*?<\/\1>/gs, ' ')
+    .replace(/<(style|script)[^>]*>.*?<\/\1>/gs, ' ')
     .replace(/<[^>]*>/g, ' ')
     .match(/[\p{L}\p{N}@][^\s]*/gu) ?? [];
 
@@ -97,7 +96,6 @@ describe('a listed page before the app', () => {
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('..<');
     expect(html).not.toContain('{{');
-    expect(html).toContain(`location.pathname!=="${path}"`);
   });
 
   it('has a headline of its own on each', async () => {
@@ -132,31 +130,17 @@ describe('a listed page before the app', () => {
   });
 });
 
-const HIDDEN = '<style id="seo-prerender-hide">#preview{display:none!important}</style>';
-
-describe('the block the app takes over', () => {
-  it('is painted before the app: beside the root React empties, and never hidden', async () => {
-    const html = await page('/');
-    expect(isHandedOver('/')).toBe(true);
-    expect(html).not.toContain('seo-prerender-hide');
-    expect(html).not.toContain('display:none');
-    expect(html).toMatch(/<div id="preview" class="handed-over">.*<div id="root">/s);
-    expect(html).toContain('#preview.handed-over~#root{visibility:hidden');
-  });
-
-  it('is not painted for a browser with a session, stored where @oxy.so/core stores it', async () => {
-    expect(SESSION_STORAGE_KEY).toBe(AUTH_STATE_STORAGE_KEY);
-    expect(await page('/')).toContain(`localStorage.getItem("${SESSION_STORAGE_KEY}")`);
-  });
-
-  it('leaves a page the app draws differently to readers without the bundle', async () => {
-    const html = await page('/agents');
-    expect(isHandedOver('/agents')).toBe(false);
-    expect(html.indexOf(HIDDEN)).toBeGreaterThan(html.indexOf('<head>'));
-    expect(html.indexOf(HIDDEN)).toBeLessThan(html.indexOf('</head>'));
-    expect(html).toContain('<noscript><style>#preview{display:block!important}</style></noscript>');
-    expect(html).toMatch(/<div id="root"><div id="preview">/);
-  });
+describe('the block for readers without the app', () => {
+  it.each(LISTED_PATHS)(
+    '%s is inside a noscript, so a browser that runs the app never draws it',
+    async (path) => {
+      const html = await page(path);
+      expect(html).toMatch(/<noscript><div id="preview">.*<\/div><\/noscript><div id="root">/s);
+      // Nothing hides it, shows it or takes it away by hand.
+      expect(html).not.toContain('display:none');
+      expect(html).not.toContain("getElementById('preview')");
+    },
+  );
 });
 
 const publicFile = (name: string) =>
