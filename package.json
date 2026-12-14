@@ -16,7 +16,7 @@
     "packages/gemies-os",
     "packages/gemies-os-protocol"
   ],
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "patchedDependencies": {
     "@react-native-community/netinfo@12.0.1": "patches/react-native-community-netinfo@12.0.1.patch",
     "react-native-audio-api@0.13.6": "patches/react-native-audio-api@0.13.6.patch",
@@ -33,9 +33,12 @@
     "build:integrations": "bun run --filter @alia/integrations build",
     "start:api": "bun run --filter @alia/api start",
     "start:integrations": "bun run --filter @alia/integrations start",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-ts-directives.mjs",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
+    "typecheck": "bun run --filter @gemies/server build && bun .github/scripts/typecheck-workspaces.ts",
+    "test": "bun run --filter @gemies/server build && bun run --filter @alia/api test && bun run --filter @alia/api test:bun-runtime && bun run --filter @gemies/sdk test && bun run --filter @gemies/cli test && bun run --filter @gemies/server test && bun run --filter @gemies/os test",
+    "check": "bun scripts/check.mjs",
     "doctor:oxy": "oxy-doctor --ci",
     "i18n:check": "oxy-doctor-i18n --ci"
   },

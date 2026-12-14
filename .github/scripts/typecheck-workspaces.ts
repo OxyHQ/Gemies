@@ -68,19 +68,12 @@ function readWorkspaces(): Workspace[] {
 /**
  * Typechecked by another job, which is named so a reader can go and look.
  *
- * `@alia/integrations` spells its script `type-check`, which is why it does not
- * appear to have one below. It is checked; the name is just different, and
- * renaming someone else's script from this PR would be a change to a package
- * this gate is only supposed to observe.
+ * Empty since the root `typecheck` (oxy docs/engineering/standards.md) runs this
+ * script for every workspace: the API, SDK, server SDK and CLI typechecks moved
+ * here from Lint & Test, and `@alia/integrations` (whose script was `type-check`)
+ * from Integrations (Postgres).
  */
-const CHECKED_ELSEWHERE: Readonly<Record<string, string>> = {
-  '@alia/api': 'Lint & Test — "Typecheck API"',
-  '@gemies/sdk': 'Lint & Test — "Typecheck SDK"',
-  '@gemies/server': 'Lint & Test — "Typecheck server SDK"',
-  '@gemies/cli': 'Lint & Test — "Typecheck and test the Gemies CLI"',
-  '@alia/integrations':
-    'Integrations (Postgres) — "Typecheck integrations" (script is `type-check`)',
-};
+const CHECKED_ELSEWHERE: Readonly<Record<string, string>> = {};
 
 /**
  * Has a `typecheck` script that does not pass yet.
@@ -159,7 +152,7 @@ function main(): void {
   // number beside it, which is the review this gate exists to force.
   const counts: readonly [string, number, number][] = [
     ['workspaces', workspaces.length, 8],
-    ['CHECKED_ELSEWHERE', Object.keys(CHECKED_ELSEWHERE).length, 5],
+    ['CHECKED_ELSEWHERE', Object.keys(CHECKED_ELSEWHERE).length, 0],
     ['EXCLUDED', Object.keys(EXCLUDED).length, 0],
     ['NO_TYPECHECK', Object.keys(NO_TYPECHECK).length, 1],
   ];
@@ -180,7 +173,7 @@ function main(): void {
 
   // The vacuity floor. An empty checked set satisfies "no package failed", and a
   // filter bug, a renamed workspace or an over-grown exclusion list all produce
-  // exactly that. Two today (`@gemies/os`, `@gemies/os-protocol`).
+  // exactly that. Seven today (every workspace but `@alia/app`).
   if (checked.length < 2) {
     console.error(`Only ${checked.length} workspace(s) would be checked; the gate has eroded.`);
     process.exit(1);

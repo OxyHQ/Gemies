@@ -16,14 +16,21 @@ Este repo nació el 2026-11-12 de `OxyHQ/Alia`, con todo su historial y sin ser 
 
 ## Comandos
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
 ```bash
 bun install
-bun run lint                                          # Biome; CI: bunx biome ci .
-bun run --filter @alia/api typecheck && bun run --filter @alia/api test
-bun run --filter @gemies/sdk typecheck && bun run --filter @gemies/sdk test
+bun run --filter @alia/api typecheck && bun run --filter @alia/api test   # un solo paquete
 bun run --filter @alia/api test:pg                    # Postgres real; necesita TEST_DATABASE_URL
+bun run --filter @alia/integrations test              # también Postgres real (TEST_DATABASE_URL)
 bun run dev:api                                       # también dev:integrations
-cd packages/native && bloom check && bloom test       # la app Bloom; `bloom dev web` la sirve
+cd packages/native && bloom check && bloom test       # la app Bloom (fuera de check); `bloom dev web` la sirve
 ```
 
 ## Mapa
@@ -66,7 +73,7 @@ Pregunta antes de: cambiar un contrato entre productos Oxy, añadir una ruta Web
 - La app (beta, Kotlin de Android, pre-push) compila contra un solo commit de Bloom, `packages/native/bloom.pin`, nunca contra el `main` de Bloom que se mueve. El `main` de Bloom llega a `bloom` solo por el PR `bloom-pin/bloom` que abre `bloom-pin.yml` de `main` (llama al de oxy): los checks corren en él, una migración se sube a esa rama y la beta cambia solo al fusionarlo; se fusiona solo con todos los checks en verde, salvo que un fragmento de Bloom diga `existing: changed` (entonces una persona revisa cada `opt-in`). Por qué: Bloom #2066 cambió en su sitio la barra inferior existente y rompió la de mention.org sin ningún cambio de Mention ([el pin de Bloom](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-deploy.md#the-bloom-pin)).
 - Cuando el push llega a la app Android, el pre-push añade `--android` (`bloom build android --check-only`). Cada compilación Android de esta máquina (la de aquí, la de Mention y `compile-apps.sh` de Bloom) toma un único candado, `.android-build/android-check.lock` (con el pid dentro; el de un proceso muerto se recoge), y compila en un árbol que se conserva (`.android-build/android-check/Gemies`) sobre un solo daemon de Gradle caliente con memoria fija (`ANDROID_CHECK_GRADLE_HEAP` 4g; el daemon de Kotlin toma los argumentos del proyecto generado, su heap y su pila de 8 MB, una sola fuente); un push en cola espera, y tras `ANDROID_CHECK_LOCK_WAIT` minutos (45) falla diciendo quién tiene el candado. Nunca te lo saltes con `--no-verify` ni mates el daemon de otro agente. Por qué: varias compilaciones a la vez en un mismo daemon de Kotlin morían con `GC overhead limit exceeded` y bloquearon todos los push durante una hora.
 - El servidor de desarrollo de 4317 (esta app, desde `packages/native`) y el de Mention en 4350 se reconstruyen y reinician solo con `scripts/rebuild-shared-binary.sh` de Bloom, que lanza el actualizador de espejos cuando Bloom o una app se movió: con un candado de toda la máquina rechaza un espejo editado, se niega a bajar de versión, compila el binario desde el espejo de Bloom con un sello (commit, hora) y deja exactamente un servidor por puerto. Nunca arranques `bloom dev web` en esos puertos a mano ni con otro binario. Por qué: servidores reiniciados con binarios viejos servían código viejo del runtime (un `floating.ts` desfasado).
-- Hecho = `bun run lint` y los tests del paquete tocado en verde, con CI verde en el PR.
+- Hecho = `bun run lint` y los tests del paquete tocado en verde (o `bun run check`), con CI verde en el PR.
 - Verifica con ejecuciones dirigidas del paquete afectado, no solo con la suite completa.
 
 ## PR y commits

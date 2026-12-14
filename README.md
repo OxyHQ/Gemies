@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@gemies/sdk"><img alt="@gemies/sdk" src="https://img.shields.io/npm/v/@gemies/sdk?style=flat-square&label=%40gemies%2Fsdk&labelColor=0b1f05&color=1dfc00"></a>
-  <img alt="Bun" src="https://img.shields.io/badge/bun-1.4.3-0b1f05?style=flat-square&logo=bun&logoColor=white">
+  <img alt="Bun" src="https://img.shields.io/badge/bun-1.4.5-0b1f05?style=flat-square&logo=bun&logoColor=white">
   <img alt="Bloom" src="https://img.shields.io/badge/app-Bloom-0b1f05?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-0b1f05?style=flat-square&logo=typescript&logoColor=white">
 </p>
@@ -172,8 +172,10 @@ cd packages/native && bloom dev web   # the app on the web; `bloom build android
 
 | | |
 |---|---|
-| Lint and format | `bun run lint`, `bun run lint:fix` (Biome) |
-| Tests | `bun run --filter <package> test` (vitest; never bare `bun test`) |
+| Lint and format | `bun run lint`, `bun run format`, `bun run lint:fix` (Biome) |
+| Typecheck | `bun run typecheck` |
+| Tests | `bun run test`, or `bun run --filter <package> test` (vitest; never bare `bun test`) |
+| What CI runs | `bun run check` |
 | Build | `bun run build`, or `build:api`, `build:integrations` |
 | The app | `bloom check`, `bloom test`, `bloom build web --renderer dom` in `packages/native` |
 
