@@ -2429,7 +2429,7 @@
       "whoFor": {
         "question": "Who is Gemies for?",
         "p1": "Gemies is for people who want an AI that does more than answer one question: one that remembers, follows a schedule and works with the tools they already use.",
-        "p2": "It is also for developers, who can put any Gemie in a React Native or Expo app with [@gemies/sdk](https://www.npmjs.com/package/@gemies/sdk), or reach Gemies from a server with [@gemies/server](https://www.npmjs.com/package/@gemies/server)."
+        "p2": "It is also for developers, who can put any Gemie in a React Native or Expo app with [@gemies/sdk]({{sdkUrl}}), or reach Gemies from a server with [@gemies/server]({{serverUrl}})."
       },
       "make": {
         "question": "How do you make a Gemie?",
@@ -2452,22 +2452,22 @@
       },
       "signIn": {
         "question": "How do you sign in to Gemies?",
-        "p1": "You sign in with your Oxy account, the same account you use across other Oxy apps. Choose Get started on gemies.ai to sign in.",
+        "p1": "You sign in with your Oxy account, the same account you use across other Oxy apps. Choose Get started on {{siteDomain}} to sign in.",
         "p2": "The Gemies you make belong to you, and each of them also has an Oxy account of its own, separate from yours."
       },
       "platforms": {
         "question": "Which platforms does Gemies run on?",
-        "p1": "Gemies runs in the web browser at gemies.ai, where you can also talk to your Gemies by voice. You can install it from the browser as a web app.",
-        "p2": "Android builds are published as APK files on the project’s [GitHub releases](https://github.com/OxyHQ/Gemies/releases). The iOS app is on the way.",
+        "p1": "Gemies runs in the web browser at {{siteDomain}}, where you can also talk to your Gemies by voice. You can install it from the browser as a web app.",
+        "p2": "Android builds are published as APK files on the project’s [GitHub releases]({{releasesUrl}}). The iOS app is on the way.",
         "p3": "You can also meet Gemies inside other Oxy apps."
       },
       "official": {
         "question": "Which Gemies can you meet first?",
-        "p1": "Alia is Oxy’s assistant and the default Gemie in every Oxy app, with an app of its own at [alia.onl](https://alia.onl). Codea is the expert programmer."
+        "p1": "Alia is Oxy’s assistant and the default Gemie in every Oxy app, with an app of its own at [{{aliaDomain}}]({{aliaUrl}}). Codea is the expert programmer."
       },
       "code": {
         "question": "Where is the Gemies code?",
-        "p1": "The backend, the app and the SDK are developed in public at [github.com/OxyHQ/Gemies](https://github.com/OxyHQ/Gemies).",
+        "p1": "The backend, the app and the SDK are developed in public at [{{repository}}]({{repositoryUrl}}).",
         "p2": "The SDK and the server client are licensed under the Apache License 2.0."
       }
     },

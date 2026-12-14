@@ -1,11 +1,15 @@
+import { SOURCE_CODE_URL } from '../platform/oxy-links';
+import { WEB_ORIGIN } from '../platform/web-origin';
+
 /**
  * What the home of `gemies.ai` says below its intro: one model, drawn twice. The Worker writes it
  * as HTML before the app is there (`worker/preview.js`) and the app draws it in React
  * (`shared/ui/gemies-home-sections.tsx`), so what a reader sees first is what stays on the screen.
  *
  * The words are the catalogues' (`gemies.home` in `en.json` and `es.json`), where `[text](url)` is
- * a link. Say only what the product does today, and when they change, change the `<lastmod>` of `/`
- * in `public/sitemap.xml`.
+ * a link and every address is a value from here: a translation holds no URL (the API's sanitiser
+ * gate reads them). Say only what the product does today, and when they change, change the
+ * `<lastmod>` of `/` in `public/sitemap.xml`.
  */
 
 export type Translate = (key: string, values?: Record<string, string>) => string;
@@ -37,6 +41,18 @@ export function segmentsOf(text: string): Segment[] {
   return segments;
 }
 
+/** The addresses the home's strings name. */
+const ADDRESSES = {
+  siteDomain: new URL(WEB_ORIGIN).host,
+  aliaDomain: 'alia.onl',
+  aliaUrl: 'https://alia.onl',
+  sdkUrl: 'https://www.npmjs.com/package/@gemies/sdk',
+  serverUrl: 'https://www.npmjs.com/package/@gemies/server',
+  repository: SOURCE_CODE_URL.replace('https://', ''),
+  repositoryUrl: SOURCE_CODE_URL,
+  releasesUrl: `${SOURCE_CODE_URL}/releases`,
+};
+
 /** The capabilities the home names, of those a Gemie can be given. */
 const CAPABILITIES = ['web', 'artifacts', 'automation', 'calls', 'computer'] as const;
 
@@ -46,7 +62,7 @@ const sentence = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 export function gemiesHomeSections(t: Translate): HomeSection[] {
   const paragraph = (key: string, values?: Record<string, string>): Block => ({
     kind: 'paragraph',
-    segments: segmentsOf(t(`gemies.home.${key}`, values)),
+    segments: segmentsOf(t(`gemies.home.${key}`, { ...ADDRESSES, ...values })),
   });
   const section = (id: string, ...blocks: Block[]): HomeSection => ({
     question: t(`gemies.home.${id}.question`),
