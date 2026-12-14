@@ -2,6 +2,7 @@ import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
 import { ConversationScreen } from '@/features/chat/ui/conversation-screen';
 import { WelcomeIntro } from '@/features/chat/ui/welcome-intro';
 import { useTranslation } from '@/shared/i18n/use-translation';
+import { SiteFooter } from '@/shared/ui/site-footer';
 import { AiChatMobileHeader } from '@oxy.so/bloom/ai-chat';
 import { useAuth } from '@oxy.so/services/ui/client';
 import Head from 'expo-router/head';
@@ -34,7 +35,7 @@ const ChatPage = () => {
   return (
     <>
       <Head>
-        <title>Gemies</title>
+        <title>{isAuthenticated ? t('gemies.name') : t('gemies.homeTitle')}</title>
       </Head>
       {introState === 'showing' ? (
         <WelcomeIntro brand="gemies" onDismissed={handleIntroDismissed}>
@@ -44,6 +45,7 @@ const ChatPage = () => {
               background={intro.background}
             >
               {intro.content}
+              <SiteFooter />
             </ChatWorkspace>
           )}
         </WelcomeIntro>

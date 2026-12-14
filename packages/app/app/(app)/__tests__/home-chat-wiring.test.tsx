@@ -33,6 +33,10 @@ vi.mock('@/shared/i18n/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('expo-router/head', () => ({ default: () => null }));
+vi.mock('@/shared/ui/site-footer', async () => {
+  const ReactModule = await import('react');
+  return { SiteFooter: () => ReactModule.createElement('SiteFooter', null) };
+});
 vi.mock('@oxy.so/bloom/ai-chat', () => ({ AiChatMobileHeader: () => null }));
 vi.mock('@/features/chat/ui/chat-workspace', async () => {
   const ReactModule = await import('react');
@@ -109,11 +113,13 @@ describe('the new-chat route', () => {
     const renderer = mount();
 
     expect(renderer.root.findAllByType('IntroWords' as never)).toHaveLength(1);
+    expect(renderer.root.findAllByType('SiteFooter' as never)).toHaveLength(1);
     expect(renderer.root.findAllByType('ConversationScreen' as never)).toHaveLength(0);
 
     act(() => captured.dismiss?.());
 
     expect(renderer.root.findAllByType('ConversationScreen' as never)).toHaveLength(1);
+    expect(renderer.root.findAllByType('SiteFooter' as never)).toHaveLength(0);
   });
 
   it('waits to know who is signed in rather than flashing the intro at someone who is', () => {

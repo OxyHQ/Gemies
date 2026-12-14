@@ -2,6 +2,16 @@
 
 All notable changes to Alia are documented here.
 
+## [2026-12-14]
+
+### Changed
+
+- `gemies.ai` is titled `Gemies: AI teammates you create and put to work | Oxy`.
+- The home's HTML answers what Gemies is, who it is for, how to sign in, where it runs and where
+  its code is, and ends in a footer naming Oxy with the privacy, terms and source links. The same
+  footer is under the signed-out intro.
+- The structured data describes Gemies' own organization, site and app, with Oxy as its parent.
+
 ## [2026-12-04]
 
 ### Added
