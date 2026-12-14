@@ -89,6 +89,22 @@ export function buildChecks(scripts, hasFile = existsSync) {
       ],
     });
   }
+  // The parity matrix's evidence still names views that exist (scripts/native-parity/check.sh says why), when the push
+  // reaches the app, the SDK's Bloom package or the matrix.
+  if (hasFile('scripts/native-parity/check.sh')) {
+    checks.push({
+      name: 'Native parity matrix',
+      when: (files) =>
+        files.some(
+          (f) =>
+            f.startsWith('packages/native/') ||
+            f.startsWith('packages/sdk/bloom/') ||
+            f.startsWith('docs/native-parity') ||
+            f.startsWith('scripts/native-parity'),
+        ),
+      command: () => ['bash', ['scripts/native-parity/check.sh']],
+    });
+  }
   return checks;
 }
 

@@ -603,7 +603,7 @@
         "packages/sdk/src/runtime/connected-accounts.ts",
         "packages/sdk/src/components/accounts/account-parts.tsx"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
       "size": "L",
       "wave": 3,
       "slices": [
@@ -677,7 +677,7 @@
       "noSession": false,
       "verified": "web",
       "impact": 1,
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
       "size": "L",
       "wave": 4,
       "slices": [
@@ -745,7 +745,7 @@
         "packages/app/src/features/settings/ui/local-models-fallback.ts",
         "packages/app/src/features/settings/ui/LocalModelsSettings.bloom"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsPageScreen"],
+      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
       "size": "M",
       "wave": 4,
       "note": "/settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari."

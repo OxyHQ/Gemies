@@ -10,14 +10,20 @@ name: Native parity
 # refuses `--browser` unless CI is set. Copy the artifact into docs/native-parity-data/ and run the generator to refresh the doc.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - docs/native-parity.md
       - docs/native-parity-data/**
       - scripts/native-parity.mjs
       - scripts/native-parity-crawl.mjs
       - scripts/native-parity/**
       - packages/native/**
+      - packages/sdk/bloom/**
       - .github/workflows/native-parity.yml
+  # The native app moves through pushes to `bloom` as much as through pull requests: a push that renames a view the matrix
+  # names fails here, where it happened, not in the next pull request that touches packages/native (scripts/native-parity/check.sh).
+  push:
+    branches: [bloom]
+    paths: *paths
   workflow_dispatch:
     inputs:
       new_url:
@@ -34,7 +40,7 @@ concurrency:
 jobs:
   matrix:
     name: The matrix is valid and current
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -50,7 +56,7 @@ jobs:
       - run: node scripts/native-parity.mjs --check
   crawl:
     name: Render the routes in a browser
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

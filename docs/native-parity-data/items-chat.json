@@ -90,7 +90,7 @@
       "noSession": false,
       "native": [
         "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieMark",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatAuthorMark"
+        "packages/sdk/bloom/components/gemie-mark/GemieMark.bloom#GemieAuthorMark"
       ],
       "verified": "preview",
       "impact": 4,
@@ -1047,7 +1047,7 @@
       "blocker": "none",
       "noSession": false,
       "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ChatReplyBar",
+        "packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#ConversationReply",
         "packages/sdk/bloom/state/chat-kit/ChatSelection.bloom#replyTo"
       ],
       "verified": "preview",
@@ -1437,7 +1437,7 @@
       "noSession": false,
       "native": [
         "packages/native/components/catalog/CatalogScreens.bloom#GemieChatScreen",
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatEarlier"
+        "packages/sdk/bloom/components/gemie-chat/GemieChat.bloom#onLoadEarlier"
       ],
       "verified": "code",
       "impact": 4,
@@ -1472,8 +1472,7 @@
         "packages/sdk/src/components/thread/ThreadDateStamp.native.tsx",
         "packages/sdk/src/components/thread/ThreadDateStamp.web.tsx",
         "packages/sdk/src/components/thread/ThreadDateStamp.tsx",
-        "packages/sdk/src/components/thread/ThreadDateStampFallback.tsx",
-        "packages/sdk/bloom/components/chat-transcript/ChatTranscript.bloom"
+        "packages/sdk/src/components/thread/ThreadDateStampFallback.tsx"
       ],
       "blocker": "none",
       "noSession": false,
@@ -1492,10 +1491,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": [
-        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatSkeleton",
-        "packages/sdk/bloom/components/gemie-thread/ThreadStatus.bloom#ThreadSkeleton"
-      ],
+      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ConversationSkeleton"],
       "verified": "code",
       "impact": 3,
       "note": "Estado loading de ChatBody; no lo vi en el navegador porque la vista previa carga al instante."
@@ -2270,7 +2266,7 @@
       "status": "done",
       "blocker": "none",
       "noSession": false,
-      "native": ["packages/sdk/bloom/components/gemie-chat/ChatBody.bloom#ChatReplyBar"],
+      "native": ["packages/sdk/bloom/components/gemie-chat/GemieComposer.bloom#ConversationReply"],
       "verified": "preview",
       "impact": 3,
       "note": "Visto. Falta el banner «Editando mensaje» (ver chat.edit-message)."

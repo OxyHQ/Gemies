@@ -774,7 +774,7 @@
     {
       "id": "platform.web-head-meta",
       "item": "Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica",
-      "ref": "packages/app/worker/index.js#withShellHead",
+      "ref": "packages/app/worker/seo.js#renderPage",
       "status": "missing",
       "size": "S",
       "blocker": "bloom:platform-web-pwa",
@@ -801,9 +801,9 @@
     {
       "id": "platform.robots-sitemap",
       "item": "robots.txt y sitemap.xml generado",
-      "ref": "packages/app/scripts/generate-sitemap.ts",
+      "ref": "packages/app/public/sitemap.xml",
       "status": "na",
-      "covers": ["packages/app/public/robots.txt", "packages/app/public/sitemap.xml"],
+      "covers": ["packages/app/public/robots.txt"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
@@ -942,7 +942,7 @@
         "packages/sdk/src/runtime/api.ts"
       ],
       "native": [
-        "packages/native/lib/session/Session.bloom#fetch",
+        "packages/sdk/bloom/lib/api/Client.bloom#clientAPI",
         "packages/sdk/bloom/lib/api/ApiBase.bloom#GEMIES_API_URL"
       ],
       "size": "M",
@@ -1152,7 +1152,6 @@
       "ref": "packages/sdk/src/lib/labels.tsx#useLabels",
       "status": "partial",
       "native": [
-        "packages/native/components/shell/DrawerChrome.bloom#DrawerCloseButton",
         "packages/native/components/assistant/AssistantScreens.bloom#PersonalizationActions"
       ],
       "size": "M",
@@ -1252,10 +1251,7 @@
         "packages/app/src/shell/use-sidebar-spaces.tsx",
         "packages/app/src/shell/SidebarChatIndex.bloom"
       ],
-      "native": [
-        "packages/native/components/drawer/Drawer.bloom#DrawerPanel",
-        "packages/native/components/shell/DrawerChrome.web.bloom#DrawerHeader"
-      ],
+      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "L",
       "blocker": "none",
       "noSession": false,
@@ -1396,7 +1392,7 @@
       "item": "Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push",
       "ref": "packages/app/app/(app)/_layout.tsx#CommandPalette",
       "status": "partial",
-      "native": ["packages/native/components/shell/DrawerChrome.web.bloom#DrawerHeader"],
+      "native": ["packages/native/components/drawer/Drawer.bloom#GemiesSidebar"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
