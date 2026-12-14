@@ -38,7 +38,7 @@ assert.deepEqual(names({}, ['scripts/check-secret-scan.mjs']), [
 const BLOOM_APP = ['scripts/check-bloom-against-origin.sh', 'packages/native/bloom.json'];
 assert.deepEqual(names({}, BLOOM_APP), [
   'Biome (changed files)',
-  'Bloom app against Bloom main and origin/bloom',
+  'Bloom app against its Bloom pin and origin',
 ]);
 assert.deepEqual(names({}, BLOOM_APP.slice(0, 1)), ['Biome (changed files)']);
 const bloomApp = buildChecks({}, (f) => BLOOM_APP.includes(f)).find((c) =>
