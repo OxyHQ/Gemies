@@ -92,7 +92,7 @@ Misma rama. La primera parte (hasta «Resultados») es con Bloom `a60bf349` (ram
 | `emit --std JSON,Storage` y sustituir las fuentes Kotlin del proyecto | `bloom build android` enlaza los módulos de la std que se importan (`Storage`) |
 | `build-android.sh` entero | `bloom build android --target native [--release]`; solo queda `scripts/build-fixtures.sh` (el APK de capturas) |
 | Botón de volver propio (`.toolbarLeading { Button(Icon(.arrowLeft)) … }`) | una pantalla apilada dibuja Back sola y el gesto predictivo del stack va con ella; la pantalla solo pone `.backLabel(...)` (nombre accesible). No uso `.onBack { dismiss() }`: haría lo mismo que el valor por defecto |
-| `.footer { … }` | `.bottomToolbar { … }` (más `.replacesBottomBar(false)`, que sigue existiendo, para que la barra de pestañas siga debajo) |
+| `.footer { … }` | `.bottomToolbar { … }` (con `{ tabs: true }` para que la barra de pestañas siga debajo; `.replacesBottomBar()` está obsoleto, Bloom #2066) |
 | Enlace simbólico `node_modules` para la web | nada; ver «el hueco 5 sigue abierto» más abajo |
 
 **Lo que no se pudo quitar**: los hápticos apagados. La preferencia necesitaba `NoHaptics` en `LocalHapticFeedback`,
