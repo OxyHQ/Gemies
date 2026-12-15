@@ -109,7 +109,7 @@ describe('the web patch view', () => {
           selectable: false,
         },
         events: expect.anything(),
-        workerUrl: '/diffs/1.7.2/worker.js',
+        workerUrl: '/diffs/1.7.3/worker.js',
       },
     ]);
     expect(root.findAllByType('PatchLines' as never)).toHaveLength(0);

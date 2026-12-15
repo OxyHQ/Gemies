@@ -49,7 +49,7 @@ describe('loadDiffsViewer', () => {
     expect(scripts[0]).toMatchObject({
       type: 'module',
       async: true,
-      src: '/diffs/1.7.2/viewer.js',
+      src: '/diffs/1.7.3/viewer.js',
     });
     expect(appended).toHaveBeenCalledWith(scripts[0]);
 
@@ -71,7 +71,7 @@ describe('loadDiffsViewer', () => {
     const loadDiffsViewer = await load();
     const failed = loadDiffsViewer();
     scripts[0]?.onerror?.();
-    await expect(failed).rejects.toThrow(/could not be loaded from \/diffs\/1\.7\.2\/viewer\.js/);
+    await expect(failed).rejects.toThrow(/could not be loaded from \/diffs\/1\.7\.3\/viewer\.js/);
     expect(scripts[0]?.remove).toHaveBeenCalled();
 
     const again = loadDiffsViewer();
