@@ -4,7 +4,7 @@
  * version. The version in the path follows the dependency (`diffs-assets.test.ts` holds the two
  * together), so a deploy of a newer library never serves an older page a worker it does not speak.
  */
-export const DIFFS_VERSION = '1.7.2';
+export const DIFFS_VERSION = '1.7.3';
 
 /** Same-origin, as a worker must be. */
 export const DIFFS_VIEWER_URL = `/diffs/${DIFFS_VERSION}/viewer.js`;
