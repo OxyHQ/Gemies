@@ -485,8 +485,20 @@ export function createExternalAgentRelay(
   };
 
   const publishCommand = (agentId: string, command: Command): void => {
-    bus?.publish(`${CMD_PREFIX}${agentId}`, JSON.stringify(command)).catch(() => undefined);
+    bus?.publish(`${CMD_PREFIX}${agentId}`, JSON.stringify(command)).catch((err: unknown) => {
+      log.general.warn(
+        { err, agentId, command: command.kind },
+        'Could not publish an external agent command',
+      );
+    });
   };
+
+  /** Presence is a TTL'd hint, so a failed write is not retried, but it is never silent. */
+  const presenceFailed =
+    (presenceKey: string, action: 'set' | 'clear') =>
+    (err: unknown): void => {
+      log.general.warn({ err, presenceKey, action }, 'Could not update external agent presence');
+    };
 
   const announce = (agentId: string): void => {
     bus?.setPresence(agentId).catch((err: unknown) => {
@@ -670,8 +682,10 @@ export function createExternalAgentRelay(
     }
     connections.delete(agentId);
     connection.egress?.close();
-    bus?.clearPresence(agentId).catch(() => undefined);
-    bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
+    bus?.clearPresence(agentId).catch(presenceFailed(agentId, 'clear'));
+    bus
+      ?.clearPresence(egressPresenceKey(agentId))
+      .catch(presenceFailed(egressPresenceKey(agentId), 'clear'));
     failTurnsOf(agentId, new ExternalAgentOfflineError('The external agent was disconnected'));
   };
 
@@ -1135,7 +1149,9 @@ export function createExternalAgentRelay(
         existing.ws.close(4000, 'Replaced by new connection');
       }
       existing?.egress?.close();
-      bus?.clearPresence(egressPresenceKey(frame.agentId)).catch(() => undefined);
+      bus
+        ?.clearPresence(egressPresenceKey(frame.agentId))
+        .catch(presenceFailed(egressPresenceKey(frame.agentId), 'clear'));
       // A link with no credential of its own (the retired session lane) never routes anything.
       const carrier =
         link.cli === 'chatgpt' || link.credentialHash === null ? null : createCarrier(ws, link);
@@ -1316,9 +1332,13 @@ export function createExternalAgentRelay(
         const connection = connections.get(agentId);
         if (!connection?.egress || typeof frame.allowed !== 'boolean') return;
         if (frame.allowed) {
-          bus?.setPresence(egressPresenceKey(agentId)).catch(() => undefined);
+          bus
+            ?.setPresence(egressPresenceKey(agentId))
+            .catch(presenceFailed(egressPresenceKey(agentId), 'set'));
         } else {
-          bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
+          bus
+            ?.clearPresence(egressPresenceKey(agentId))
+            .catch(presenceFailed(egressPresenceKey(agentId), 'clear'));
         }
         const revoke = !frame.allowed && frame.revoke === true;
         const { ownerOxyUserId } = connection;
@@ -1383,7 +1403,9 @@ export function createExternalAgentRelay(
       if (agentId === null || own?.ws !== ws) return;
       announce(agentId);
       if (own.egress?.allowed) {
-        bus?.setPresence(egressPresenceKey(agentId)).catch(() => undefined);
+        bus
+          ?.setPresence(egressPresenceKey(agentId))
+          .catch(presenceFailed(egressPresenceKey(agentId), 'set'));
       }
       // A switch turned off elsewhere whose news was lost still ends the tunnels.
       if (own.egress?.busy) refreshCarrier(agentId, own.egress);
@@ -1423,8 +1445,10 @@ export function createExternalAgentRelay(
         connections.delete(agentId);
         own.egress?.close();
         signalAccount(own.ownerOxyUserId, 'presence', { agentId, online: false });
-        bus?.clearPresence(agentId).catch(() => undefined);
-        bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
+        bus?.clearPresence(agentId).catch(presenceFailed(agentId, 'clear'));
+        bus
+          ?.clearPresence(egressPresenceKey(agentId))
+          .catch(presenceFailed(egressPresenceKey(agentId), 'clear'));
         failTurnsOf(agentId, new ExternalAgentOfflineError('The external agent disconnected'));
         log.general.info({ agentId }, 'External agent disconnected');
       }
@@ -1547,8 +1571,10 @@ export function createExternalAgentRelay(
       for (const [agentId, connection] of connections) {
         connection.egress?.close();
         connection.ws.close(1001, 'Server shutting down');
-        bus?.clearPresence(agentId).catch(() => undefined);
-        bus?.clearPresence(egressPresenceKey(agentId)).catch(() => undefined);
+        bus?.clearPresence(agentId).catch(presenceFailed(agentId, 'clear'));
+        bus
+          ?.clearPresence(egressPresenceKey(agentId))
+          .catch(presenceFailed(egressPresenceKey(agentId), 'clear'));
       }
       connections.clear();
       for (const controller of remoteTurns.values()) controller.abort();

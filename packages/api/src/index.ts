@@ -38,7 +38,12 @@ import { startSpeechClipSweeper, stopSpeechClipSweeper } from './lib/speech-clip
 import { startOxyFileSync, stopOxyFileSync } from './lib/files/oxy-file-sync.js';
 import oxyFilesWebhookRouter from './routes/oxy-files-webhook.js';
 import { log } from './lib/logger.js';
-import { isAbortError, isFatalError, isTransientNetworkError } from './lib/error-classification.js';
+import {
+  isAbortError,
+  isFatalError,
+  isRedisCommandAborted,
+  isTransientNetworkError,
+} from './lib/error-classification.js';
 
 // Routes
 import healthRouter from './routes/health.js';
@@ -449,6 +454,15 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 // Process-level error handlers — prevent crashes from taking down all users
 // Classifies errors to determine logging level (inspired by openclaw)
 process.on('unhandledRejection', (reason) => {
+  // A Redis command dropped on reconnect is lost work, not a cancellation: say so.
+  if (isRedisCommandAborted(reason)) {
+    log.general.error(
+      { err: reason, command: (reason as { command: { name: string } }).command.name },
+      '[Process] Redis command dropped on reconnect and nobody handled it',
+    );
+    return;
+  }
+
   // AbortError: intentional cancellation (user stopped request) — suppress
   if (isAbortError(reason)) return;
 

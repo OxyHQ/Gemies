@@ -40,7 +40,12 @@ async function claimSend(
     return {
       claimed: true,
       release: async () => {
-        await redis.del(key).catch(() => undefined);
+        await redis.del(key).catch((err: unknown) => {
+          log.tools.warn(
+            { err, runId },
+            'Could not release a Telegram send claim; a retry within its TTL will skip the send',
+          );
+        });
       },
     };
   } catch (error: unknown) {
