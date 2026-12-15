@@ -32,7 +32,7 @@
         "@gemies/os-protocol": "workspace:*",
         "@gemies/server": "workspace:*",
         "@kaana.ai/contracts": "8.16.0",
-        "@kaana.ai/sdk": "3.17.0",
+        "@kaana.ai/sdk": "4.0.0",
         "@livekit/rtc-node": "1.2.3",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@oxy.so/contracts": "7.24.0",
@@ -840,7 +840,7 @@
 
     "@kaana.ai/contracts": ["@kaana.ai/contracts@8.16.0", "", { "dependencies": { "zod": ">=4.6.7 <5.0.0" } }, "sha512-7k35caW1HfHkG2s87u9bxpLVhKpw1G/dXB3vEi4Xgfj5t89FY87pDE3qDoAt5aoqdZBRcSxa2VhEynNOJ5ud9g=="],
 
-    "@kaana.ai/sdk": ["@kaana.ai/sdk@3.17.0", "", { "dependencies": { "@kaana.ai/contracts": "8.16.0" } }, "sha512-bGOgirHHZ2uSC+I5JXs8H7Hg4Jc+C98BGqTNmyq5/1gi8skFc3mkd/pgiPV7CYkaJF/RjArTlsgY9m40mtDCgw=="],
+    "@kaana.ai/sdk": ["@kaana.ai/sdk@4.0.0", "", { "dependencies": { "@kaana.ai/contracts": "8.17.0" } }, "sha512-x76pvEpH3VkX7OSPJqa5h1tNXgePcybkxTsHiTO9aw0/EXNAIuZdJdHn96FhuQ8aV+Yy3B6JChLCW++muzv6Lg=="],
 
     "@keyv/bigmap": ["@keyv/bigmap@1.3.1", "", { "dependencies": { "hashery": "^1.4.0", "hookified": "^1.15.0" }, "peerDependencies": { "keyv": "^5.6.0" } }, "sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ=="],
 
@@ -2723,6 +2723,8 @@
     "@jest/types/@types/node": ["@types/node@25.9.3", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-603BddQMv3pUcr4U2dhujk83N2tTDVr/34wII2B6bJy6g+8WD6yUb11jszNs0gdi4PesVWl7ABt8nYMVpnLUcg=="],
 
     "@jest/types/chalk": ["chalk@4.1.2", "", { "dependencies": { "ansi-styles": "^4.1.0", "supports-color": "^7.1.0" } }, "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA=="],
+
+    "@kaana.ai/sdk/@kaana.ai/contracts": ["@kaana.ai/contracts@8.17.0", "", { "dependencies": { "zod": ">=4.6.7 <5.0.0" } }, "sha512-1nHZBb1bNpvm47WygpLytlDerF/s7/IpI7V3+2qiBPANYFZbLXYqmbXP2qTW+kAUAjXXaLW49s3bTRKRJsHOpQ=="],
 
     "@livekit/rtc-node/pino": ["pino@9.14.0", "", { "dependencies": { "@pinojs/redact": "^0.4.0", "atomic-sleep": "^1.0.0", "on-exit-leak-free": "^2.1.0", "pino-abstract-transport": "^2.0.0", "pino-std-serializers": "^7.0.0", "process-warning": "^5.0.0", "quick-format-unescaped": "^4.0.3", "real-require": "^0.2.0", "safe-stable-stringify": "^2.3.1", "sonic-boom": "^4.0.1", "thread-stream": "^3.0.0" }, "bin": { "pino": "bin.js" } }, "sha512-8OEwKp5juEvb/MjpIc4hjqfgCNysrS94RIOMXYvpYCdm/jglrKEiAYmiumbmGhCvs+IcInsphYDFwqrjr7398w=="],
 
