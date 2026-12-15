@@ -120,7 +120,9 @@ export function createRedisRoomBus(publisher: Redis, subscriber: Redis): RoomBus
         current.delete(handler);
         if (current.size === 0) {
           handlers.delete(channel);
-          subscriber.unsubscribe(channel).catch(() => undefined);
+          subscriber.unsubscribe(channel).catch((err: unknown) => {
+            log.general.warn({ err, channel }, 'Could not unsubscribe from a room channel');
+          });
         }
       };
     },

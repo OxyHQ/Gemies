@@ -4,7 +4,7 @@
  * Requires REDIS_URL env var. Returns null if not configured.
  */
 
-import Redis from 'ioredis';
+import Redis, { type RedisOptions } from 'ioredis';
 import { log } from './logger.js';
 
 let client: Redis | null = null;
@@ -55,25 +55,54 @@ function parseRedisUrl(): {
 /**
  * Get the shared Redis client (singleton). Returns null if REDIS_URL not set.
  */
+/**
+ * The wire protocol every connection speaks. ioredis 6 defaults to RESP3; this service, BullMQ and
+ * the Socket.IO adapter were built and tested on RESP2 replies and pub/sub, so it stays pinned until
+ * a change moves it on purpose.
+ */
+export const REDIS_PROTOCOL = 2;
+
+/**
+ * The options of the shared client and the subscriber.
+ *
+ * What a dropped connection does to a command with these options (ioredis 6): a command in flight
+ * is resent after the reconnect (`autoResendUnfulfilledCommands`), except one a cut transaction or
+ * pipeline cannot resend, which REJECTS with an `AbortError` (`isRedisCommandAborted`); a command
+ * still waiting after `maxRetriesPerRequest` reconnects rejects with `MaxRetriesPerRequestError`;
+ * any command past `commandTimeout` rejects. Every caller handles the rejection: it retries
+ * (BullMQ re-runs a failed job), falls back (pub/sub delivers locally) or surfaces it, and
+ * `lib/__tests__/redis-reconnect.test.ts` holds that against a real ioredis client.
+ */
+export function redisClientOptions(
+  config: NonNullable<ReturnType<typeof parseRedisUrl>>,
+  label: string,
+): RedisOptions {
+  return {
+    ...config,
+    protocol: REDIS_PROTOCOL,
+    maxRetriesPerRequest: 3,
+    connectTimeout: 5000,
+    commandTimeout: 2000,
+    retryStrategy: (times) => {
+      if (times > MAX_RETRIES) {
+        log.general.warn(`${label} giving up after ${MAX_RETRIES} retries`);
+        return null; // Stop reconnecting
+      }
+      return Math.min(times * 500, 5000);
+    },
+  };
+}
+
+/**
+ * Get the shared Redis client (singleton). Returns null if REDIS_URL not set.
+ */
 export function getRedisClient(): Redis | null {
   if (client) return client;
 
   const config = parseRedisUrl();
   if (!config) return null;
 
-  client = new Redis({
-    ...config,
-    maxRetriesPerRequest: 3,
-    connectTimeout: 5000,
-    commandTimeout: 2000,
-    retryStrategy: (times) => {
-      if (times > MAX_RETRIES) {
-        log.general.warn(`Redis client giving up after ${MAX_RETRIES} retries`);
-        return null; // Stop reconnecting
-      }
-      return Math.min(times * 500, 5000);
-    },
-  });
+  client = new Redis(redisClientOptions(config, 'Redis client'));
 
   client.on('error', (err) => {
     throttledErrorLog('Redis client error', err);
@@ -96,19 +125,7 @@ export function getRedisSubClient(): Redis | null {
   const config = parseRedisUrl();
   if (!config) return null;
 
-  subClient = new Redis({
-    ...config,
-    maxRetriesPerRequest: 3,
-    connectTimeout: 5000,
-    commandTimeout: 2000,
-    retryStrategy: (times) => {
-      if (times > MAX_RETRIES) {
-        log.general.warn(`Redis subscriber giving up after ${MAX_RETRIES} retries`);
-        return null;
-      }
-      return Math.min(times * 500, 5000);
-    },
-  });
+  subClient = new Redis(redisClientOptions(config, 'Redis subscriber'));
 
   subClient.on('error', (err) => {
     throttledErrorLog('Redis subscriber client error', err);
@@ -122,11 +139,14 @@ export function getRedisSubClient(): Redis | null {
  * BullMQ requires maxRetriesPerRequest: null.
  */
 export function getRedisConnection():
-  | (ReturnType<typeof parseRedisUrl> & { maxRetriesPerRequest: null })
+  | (NonNullable<ReturnType<typeof parseRedisUrl>> & {
+      maxRetriesPerRequest: null;
+      protocol: typeof REDIS_PROTOCOL;
+    })
   | null {
   const config = parseRedisUrl();
   if (!config) return null;
-  return { ...config, maxRetriesPerRequest: null };
+  return { ...config, maxRetriesPerRequest: null, protocol: REDIS_PROTOCOL };
 }
 
 /**

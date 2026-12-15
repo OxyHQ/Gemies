@@ -1,6 +1,7 @@
 /** Ephemeral routing metadata only. The owner retains all audio, credentials and call state. */
 import { randomUUID } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
+import { log } from '../logger.js';
 import { getRedisClient, withRedisTimeout } from '../redis.js';
 
 export const VOICE_PEER_PATH = '/internal/voice/relay';
@@ -176,7 +177,10 @@ export function createVoiceRouting(input: {
           return;
         }
         void withRedisTimeout(input.redis.eval(RENEW, 1, key, value, remaining))
-          .catch(() => undefined) // Never recreate an expired/replaced ownership lease.
+          // Never recreate an expired/replaced ownership lease; a failed renewal is still reported.
+          .catch((err: unknown) => {
+            log.general.warn({ err, sessionId }, 'Could not renew a voice route lease');
+          })
           .finally(() => {
             renewing = false;
           });

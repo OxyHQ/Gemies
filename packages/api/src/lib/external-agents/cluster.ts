@@ -62,7 +62,12 @@ export function createRedisClusterBus(publisher: Redis, subscriber: Redis): Clus
         current.delete(handler);
         if (current.size === 0) {
           exact.delete(channel);
-          subscriber.unsubscribe(channel).catch(() => undefined);
+          subscriber.unsubscribe(channel).catch((err: unknown) => {
+            log.general.warn(
+              { err, channel },
+              'Could not unsubscribe from an external agent channel',
+            );
+          });
         }
       };
     },
@@ -81,7 +86,12 @@ export function createRedisClusterBus(publisher: Redis, subscriber: Redis): Clus
         current.delete(handler);
         if (current.size === 0) {
           prefixed.delete(pattern);
-          subscriber.punsubscribe(pattern).catch(() => undefined);
+          subscriber.punsubscribe(pattern).catch((err: unknown) => {
+            log.general.warn(
+              { err, pattern },
+              'Could not unsubscribe from an external agent pattern',
+            );
+          });
         }
       };
     },

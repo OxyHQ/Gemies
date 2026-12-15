@@ -264,7 +264,9 @@ export function createRedisTurnReplayStore(publisher: Redis, subscriber: Redis):
         current.handlers.delete(handler);
         if (current.handlers.size === 0) {
           channels.delete(channel);
-          subscriber.unsubscribe(channel).catch(() => undefined);
+          subscriber.unsubscribe(channel).catch((err: unknown) => {
+            log.general.warn({ err, channel }, 'Could not unsubscribe from a turn replay channel');
+          });
         }
       };
     },

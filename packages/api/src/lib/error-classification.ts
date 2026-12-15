@@ -7,7 +7,7 @@
  * Categories:
  * - Fatal: OOM, worker failures → must exit
  * - Transient network: ECONNRESET, ETIMEDOUT → warn and continue
- * - Abort: intentional cancellation → suppress
+ * - Abort: intentional cancellation → suppress (never a Redis command dropped on reconnect)
  * - Other: unexpected → error level, continue
  */
 
@@ -57,8 +57,26 @@ function extractCodeWithCause(err: unknown): string | undefined {
   return extractErrorCode(err) ?? extractErrorCode(getErrorCause(err));
 }
 
+/**
+ * A Redis command ioredis gave up on because its connection closed: ioredis 6 rejects the commands
+ * a reconnect drops (a transaction or pipeline cut mid-reply) with an `AbortError` carrying the
+ * `command`. It shares the name of a user's cancellation but is the opposite: work that did NOT
+ * happen, which must surface as an error and never be suppressed as an intentional abort.
+ */
+export function isRedisCommandAborted(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if (!('name' in err) || (err as Error).name !== 'AbortError') return false;
+  const command = (err as { command?: unknown }).command;
+  return (
+    !!command &&
+    typeof command === 'object' &&
+    typeof (command as { name?: unknown }).name === 'string'
+  );
+}
+
 export function isAbortError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
+  if (isRedisCommandAborted(err)) return false;
   const name = 'name' in err ? String((err as Error).name) : '';
   if (name === 'AbortError') return true;
   const message =
