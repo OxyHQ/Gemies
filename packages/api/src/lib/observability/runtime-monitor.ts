@@ -6,12 +6,15 @@
  * the `Maximum` statistic in CloudWatch is the worst task.
  */
 
-import { type IntervalHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { EmfPublisher, MetricDefinition } from '@oxy.so/telemetry/metrics';
 import { createLogger } from '../logger.js';
 import { type HeapAttribution, heapAttribution } from './heap-attribution.js';
 
 const runtimeLog = createLogger('runtime');
+
+/** The event-loop delay histogram `monitorEventLoopDelay` returns (`ELDHistogram` in `@types/node` 26). */
+type EventLoopHistogram = ReturnType<typeof monitorEventLoopDelay>;
 
 export const EVENT_LOOP_LAG_P99: MetricDefinition = {
   name: 'EventLoopLagP99',
@@ -47,7 +50,7 @@ export interface RuntimeSources {
 const milliseconds = (nanoseconds: number): number =>
   Number.isFinite(nanoseconds) ? Math.round(nanoseconds / 1e6) : 0;
 
-function processSources(histogram: IntervalHistogram): RuntimeSources {
+function processSources(histogram: EventLoopHistogram): RuntimeSources {
   return {
     eventLoopLag() {
       const lag = {
@@ -91,7 +94,7 @@ export function runtimeTick(publisher: EmfPublisher | null, sources: RuntimeSour
   };
 }
 
-let monitor: { timer: ReturnType<typeof setInterval>; histogram: IntervalHistogram } | null = null;
+let monitor: { timer: ReturnType<typeof setInterval>; histogram: EventLoopHistogram } | null = null;
 
 export function startRuntimeMonitor(publisher: EmfPublisher | null): void {
   if (monitor) return;

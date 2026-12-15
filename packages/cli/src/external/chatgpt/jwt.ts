@@ -3,7 +3,7 @@
  * issuer, audience (the client id OpenAI issued), expiry and the nonce of this very attempt. Only
  * `node:crypto`: no JWT library.
  */
-import { createPublicKey, verify, type JsonWebKey } from 'node:crypto';
+import { createPublicKey, verify, type webcrypto } from 'node:crypto';
 
 export const ISSUER = 'https://auth.openai.com';
 export const JWKS_URL = 'https://auth.openai.com/.well-known/jwks.json';
@@ -11,7 +11,7 @@ const JWKS_CACHE_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
 const CLOCK_TOLERANCE_S = 5;
 
-export interface Jwk extends JsonWebKey {
+export interface Jwk extends webcrypto.JsonWebKey {
   kid?: string;
 }
 /** `refresh: true` bypasses the cache (an unknown `kid` means the keys rotated). */

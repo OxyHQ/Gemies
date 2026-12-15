@@ -1,5 +1,5 @@
 /** Fixtures for the ChatGPT tests: a signing key, ID tokens and fake OpenAI endpoints. No network. */
-import { createSign, generateKeyPairSync, type JsonWebKey } from 'node:crypto';
+import { createSign, generateKeyPairSync, type webcrypto } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
 export const KID = 'test-key-1';
 export const jwk = (): Jwk => ({
-  ...(pair.publicKey.export({ format: 'jwk' }) as JsonWebKey),
+  ...(pair.publicKey.export({ format: 'jwk' }) as webcrypto.JsonWebKey),
   kid: KID,
   alg: 'RS256',
   use: 'sig',
