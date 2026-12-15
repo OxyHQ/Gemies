@@ -38,7 +38,7 @@
     "@gemies/os-protocol": "workspace:*",
     "@gemies/server": "workspace:*",
     "@kaana.ai/contracts": "8.16.0",
-    "@kaana.ai/sdk": "3.17.0",
+    "@kaana.ai/sdk": "4.0.0",
     "@livekit/rtc-node": "1.2.3",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@oxy.so/contracts": "7.24.0",
