@@ -79,11 +79,20 @@ function getStripe(): Stripe {
       throw new BillingNotConfiguredError();
     }
     stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2026-08-26.dahlia',
+      apiVersion: '2026-11-18.endive',
     });
   }
   return stripeInstance;
 }
+
+/**
+ * How old a Stripe webhook signature may be, in seconds, before it is refused as a replay.
+ *
+ * Set explicitly rather than left to the SDK's default: stripe-node 23 reads an omitted
+ * `tolerance` as its default but a `0` as "skip the timestamp check", so the value that
+ * keeps replay protection on is written here. Always positive.
+ */
+export const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 
 function getWebhookSecret(): string {
   return process.env.STRIPE_WEBHOOK_SECRET || '';
@@ -313,7 +322,6 @@ router.post('/checkout/subscription', authenticateToken, async (req: Request, re
 
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
-      payment_method_types: ['card'],
       line_items: [lineItem],
       mode: 'subscription',
       allow_promotion_codes: true,
@@ -650,7 +658,12 @@ router.post('/webhook', async (req: Request, res: Response) => {
 
   let event: Stripe.Event;
   try {
-    event = getStripe().webhooks.constructEvent(req.body, sig, webhookSecret);
+    event = getStripe().webhooks.constructEvent(
+      req.body,
+      sig,
+      webhookSecret,
+      STRIPE_WEBHOOK_TOLERANCE_SECONDS,
+    );
   } catch (err: unknown) {
     log.credits.error({ err }, 'Webhook verification failed');
     return res
