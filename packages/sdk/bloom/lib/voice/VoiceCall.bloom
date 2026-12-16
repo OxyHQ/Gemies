@@ -1,0 +1,944 @@
+// One voice call over the `/v1/voice/session` socket (ADR 0017 §3–§4): a port of the original's `lib/voice-call.ts` (`VoiceCall`)
+// and the projections `useVoiceRoom` drew from it. The call screen and the composer's bar watch it (`@Observable`).
+//
+// Gemies holds the realtime session with Kaana; turn detection and barge-in are the model's, on the server. The device only:
+//
+// - captures the microphone and sends it as PCM16 frames (nothing while muted);
+// - plays the answer's PCM16 frames from a jitter-buffered queue;
+// - when the server says the person started speaking, drops what it has not played and tells Gemies how much of the answer was
+//   HEARD (`playback.interrupted`), so the model remembers what was said, not what it generated;
+// - shows a state it can prove (`VoiceCallState`). "Listening" needs the session ready upstream, a first captured buffer and
+//   Gemies' acknowledgement of the first appended audio; "speaking" needs the first answer frame actually playing.
+//
+// A socket that drops without `session.closed` is resumed within the session's resume window (`session.resume { afterSeq }`), and
+// the call reads `reconnecting` meanwhile, never `listening`.
+//
+// Its three edges are seams, so the state machine is the same in a test and on a device: the socket (`VoiceTransport`, Bloom's
+// `WebSocket` by default), the device's audio (`VoiceAudio`, made by `makeAudio` with the call's handlers: Bloom's `AudioStream`
+// fits it in a few lines) and time (`VoiceClock`).
+
+/// Every way a call can fail that a person is told about, as a stable code: Gemies' (`VoiceServerErrorCode`) and the device's.
+public enum VoiceErrorCode: String, Equatable {
+  case notAuthenticated = "not-authenticated"
+  case credentialNotSupported = "credential-not-supported"
+  case planRequired = "plan-required"
+  case creditsExhausted = "credits-exhausted"
+  case agentUnavailable = "agent-unavailable"
+  case callUnavailable = "call-unavailable"
+  case invalidRequest = "invalid-request"
+  case resumeUnavailable = "resume-unavailable"
+  case realtimeUnavailable = "realtime-unavailable"
+  case realtimeLimited = "realtime-limited"
+  case realtimeRejected = "realtime-rejected"
+  case realtimeFailed = "realtime-failed"
+  /// The person refused the microphone.
+  case micDenied = "mic-denied"
+  /// The microphone is refused for good: only the system's settings can allow it.
+  case micBlocked = "mic-blocked"
+  case micUnavailable = "mic-unavailable"
+  case connectionLost = "connection-lost"
+  /// This platform has no audio for a call.
+  case voiceUnavailable = "voice-unavailable"
+}
+
+/// The device's code of a server's.
+public func voiceErrorOf(_ code: VoiceServerErrorCode) -> VoiceErrorCode {
+  VoiceErrorCode(rawValue: code.rawValue) ?? VoiceErrorCode.realtimeFailed
+}
+
+/// The call's honest state (ADR 0017 §4). Every state is entered on an event that proves it, never on a timer:
+///
+/// - `connecting`: socket open → authenticated → `session.start` accepted → the realtime session created upstream (`session.ready`).
+/// - `listening`: ONLY once the session is ready, the microphone delivered its first buffer and Gemies acknowledged the first
+///   appended audio.
+/// - `userSpeaking`: the server heard speech start.
+/// - `thinking`: from the end of the person's speech to the first answer audio or a tool.
+/// - `usingTool`: a tool runs in Gemies; `tool` is its name, for a label only.
+/// - `speaking`: the first answer frame is PLAYING, not merely received.
+/// - `reconnecting`: a resume, or Gemies re-opening the session upstream.
+/// - `ended`: the call is over; `call-moved-elsewhere` is a reason, not an error.
+/// - `failed`: a typed failure ended it.
+public enum VoiceCallState: Equatable {
+  case idle
+  case connecting
+  case listening
+  case userSpeaking
+  case thinking
+  case usingTool(tool: String)
+  case speaking
+  case reconnecting
+  case ended(reason: VoiceCloseReason)
+  case failed(code: VoiceErrorCode)
+
+  /// The original's `kind`: `idle`, `connecting`, `listening`, `user-speaking`, `thinking`, `using-tool`, `speaking`,
+  /// `reconnecting`, `ended`, `error`.
+  public var kind: String {
+    switch self {
+    case .idle:
+      return "idle"
+    case .connecting:
+      return "connecting"
+    case .listening:
+      return "listening"
+    case .userSpeaking:
+      return "user-speaking"
+    case .thinking:
+      return "thinking"
+    case .usingTool:
+      return "using-tool"
+    case .speaking:
+      return "speaking"
+    case .reconnecting:
+      return "reconnecting"
+    case .ended:
+      return "ended"
+    case .failed:
+      return "error"
+    }
+  }
+
+  /// A live call's state: someone has the turn.
+  public var isLive: Bool {
+    switch self {
+    case .listening, .userSpeaking, .thinking, .usingTool, .speaking:
+      return true
+    default:
+      return false
+    }
+  }
+
+  /// The call is over, however it ended.
+  public var isOver: Bool {
+    switch self {
+    case .ended, .failed:
+      return true
+    default:
+      return false
+    }
+  }
+}
+
+/// The call's connection, coarse: what a bar or a wave needs. `reconnecting` while a dropped socket resumes or Gemies re-opens the
+/// session upstream.
+public enum VoiceRoomState: String, Equatable {
+  case disconnected
+  case connecting
+  case connected
+  case reconnecting
+  case error
+}
+
+/// Who has the turn, coarse: the palette of the ambient field and the bar's word.
+public enum VoiceAgentState: String, Equatable {
+  case idle
+  case listening
+  case thinking
+  case speaking
+}
+
+/// The coarse connection state the bar and the wave read.
+public func voiceRoomStateOf(_ state: VoiceCallState) -> VoiceRoomState {
+  switch state {
+  case .idle, .ended:
+    return .disconnected
+  case .connecting:
+    return .connecting
+  case .reconnecting:
+    return .reconnecting
+  case .failed:
+    return .error
+  default:
+    return .connected
+  }
+}
+
+/// Who has the turn, coarsely.
+public func voiceAgentStateOf(_ state: VoiceCallState) -> VoiceAgentState {
+  switch state {
+  case .listening, .userSpeaking:
+    return .listening
+  case .thinking, .usingTool:
+    return .thinking
+  case .speaking:
+    return .speaking
+  default:
+    return .idle
+  }
+}
+
+/// A tool an answer ran, by name and state (`call` while it runs, `result` once it finished): the device never receives its
+/// arguments or result, and the stored message that carries them replaces this one once it is saved.
+public struct VoiceToolInvocation: Equatable {
+  public let toolCallId: String
+  public let toolName: String
+  public let state: String
+}
+
+/// One message of the live transcript, both sides. The stored one is the conversation's.
+public struct VoiceMessage: Equatable {
+  public let id: String
+  public let role: VoiceRole
+  public var content: String
+  /// Milliseconds since 1970 when it began.
+  public let timestamp: Double
+  public var isStreaming: Bool
+  public var toolInvocations: [VoiceToolInvocation]
+}
+
+/// What `interrupt` reports: how much of the item that was playing was actually heard.
+public struct VoiceHeard: Equatable {
+  public let itemId: String
+  public let playedMs: Int
+}
+
+/// Why the device's audio could not start (`AudioStreamStart`).
+public enum VoiceAudioStart: Equatable {
+  case started
+  case denied
+  case blocked
+  case unavailable
+}
+
+/// The error a refused start ends the call with; none when it started.
+public func voiceAudioFailure(_ start: VoiceAudioStart) -> VoiceErrorCode? {
+  switch start {
+  case .started:
+    return none
+  case .denied:
+    return .micDenied
+  case .blocked:
+    return .micBlocked
+  case .unavailable:
+    return .micUnavailable
+  }
+}
+
+/// What the device's audio tells the call. Audio crosses the seam as PCM16 little-endian bytes, 24 kHz, mono: the format the
+/// socket carries both ways, so the call never converts.
+public struct VoiceAudioHandlers {
+  /// One captured frame (~40 ms).
+  public let onFrame: ([Int]) -> Void
+  /// The first sample of an item is audible now: not received, PLAYING.
+  public let onPlaybackStarted: (String) -> Void
+  /// Everything queued has been played.
+  public let onPlaybackIdle: () -> Void
+  /// The device failed during the call (the microphone went away).
+  public let onError: (VoiceErrorCode) -> Void
+}
+
+/// The device's audio for one call: one engine captures the microphone and plays the answer, because echo cancellation only
+/// cancels what the SAME audio stack plays.
+///
+/// Bloom's `AudioStream` is this seam: it takes and gives PCM16 LE bytes, as the socket does. A `.stopped` the call did not ask for
+/// is the microphone lost (`onError(.micUnavailable)`); `.interrupted` (a phone call) is no failure, the stream resumes by itself.
+///
+///     makeAudio: { handlers in
+///       let stream = AudioStream(
+///         onFrame: { bytes in handlers.onFrame(bytes) },
+///         onPlaybackStarted: { item in handlers.onPlaybackStarted(item) },
+///         onPlaybackIdle: { handlers.onPlaybackIdle() })
+///       return VoiceAudio(
+///         start: { voiceAudioStart(await stream.start()) },          // .started/.denied/.blocked/.unavailable, one to one
+///         play: { bytes, item in stream.play(bytes, item: item) },
+///         interrupt: { await stream.interrupt().map { at in VoiceHeard(itemId: at.item, playedMs: at.playedMs) } },
+///         stop: { stream.stop() },
+///         setInputMuted: { muted in stream.setInputMuted(muted) },
+///         canRoute: true,
+///         setSpeaker: { on in stream.setRoute(on ? .speaker : .earpiece) })
+///     }
+public struct VoiceAudio {
+  /// Asks for the microphone and starts capturing and the player.
+  public let start: () async -> VoiceAudioStart
+  /// Queues a chunk of an item's audio (PCM16 LE bytes) behind what is already queued.
+  public let play: ([Int], String) -> Void
+  /// Drops everything queued and stops playing at once: how much of the item that was playing was heard, none when nothing was.
+  public let interrupt: () async -> VoiceHeard?
+  /// Releases the microphone and the player. Safe to call more than once.
+  public let stop: () -> Void
+  /// The microphone muted or not (its level reads silent while muted).
+  public var setInputMuted: (Bool) -> Void = { _ in }
+  /// Whether the engine can silence the answer (`setOutputMuted`).
+  public var canMuteOutput: Bool = false
+  public var setOutputMuted: (Bool) -> Void = { _ in }
+  /// Whether the engine chooses where the answer comes out: the loudspeaker or the earpiece (`AudioStream.setRoute`). A connected
+  /// headset still wins.
+  public var canRoute: Bool = false
+  /// Where it starts: the loudspeaker (`AudioStreamRoute.speaker`, the default) or the earpiece.
+  public var startsOnSpeaker: Bool = true
+  public var setSpeaker: (Bool) -> Void = { _ in }
+}
+
+/// What a socket tells the call.
+public struct VoiceSocketHandlers {
+  public let onOpen: () -> Void
+  public let onText: (String) -> Void
+  public let onBinary: ([Int]) -> Void
+  /// Once, last: the connection ended (closed by either side, or dropped).
+  public let onClose: () -> Void
+}
+
+/// The part of a socket a call uses.
+public struct VoiceSocketLink {
+  /// False when the connection is not open.
+  public let send: (String) -> Bool
+  public let sendBytes: ([Int]) -> Bool
+  public let isOpen: () -> Bool
+  /// A normal closing (1000, "call ended").
+  public let close: () -> Void
+}
+
+/// How a call opens its socket: Bloom's `WebSocket` (`VoiceTransport.webSocket`), or a test's.
+public struct VoiceTransport {
+  public let open: (String, VoiceSocketHandlers) -> VoiceSocketLink
+
+  /// The platform's WebSocket. The credential is the first text frame (`auth`), never a header: a browser cannot send one.
+  public static var webSocket: VoiceTransport {
+    VoiceTransport(
+      open: { url, handlers in
+        let socket = WebSocket.connect(
+          url,
+          onOpen: { handlers.onOpen() },
+          onMessage: { text in handlers.onText(text) },
+          onBinary: { bytes in handlers.onBinary(bytes) },
+          onClose: { _, _ in handlers.onClose() },
+          onError: { _ in },
+        )
+        return VoiceSocketLink(
+          send: { text in socket.send(text) },
+          sendBytes: { bytes in socket.sendBytes(bytes) },
+          isOpen: { socket.isOpen },
+          close: { socket.close(code: 1000, reason: "call ended") },
+        )
+      },
+    )
+  }
+}
+
+/// Time for a call: now, and a callback after a while (with the call that cancels it).
+public struct VoiceClock {
+  /// Milliseconds since 1970.
+  public let now: () -> Double
+  public let after: (Int, () -> Void) -> () -> Void
+
+  /// The device's clock.
+  public static var system: VoiceClock {
+    VoiceClock(
+      now: { Date().millisecondsSince1970 },
+      after: { ms, fire in
+        let timer = Task.run { signal in
+          try await sleep(for: .milliseconds(Double(ms)), cancellation: signal)
+          fire()
+        }
+        return { timer.cancel() }
+      },
+    )
+  }
+}
+
+/// How often the Oxy token is re-read, and re-sent when it changed.
+public let VOICE_TOKEN_REFRESH_MS = 240000
+/// Between two attempts to resume a dropped socket.
+public let VOICE_RESUME_RETRY_MS = 1000
+/// Until the server says otherwise in `session.ready`.
+public let VOICE_DEFAULT_RESUME_WINDOW_MS = 30000
+
+/// Where a call goes and what it brings.
+public struct VoiceCallOptions {
+  /// The Gemies API the account talks to (`ChatHost.apiURL`, the build's `gemiesApi`).
+  public let apiUrl: String
+  /// The person's Oxy session token (the bearer without `Bearer `), read at connect and every few minutes.
+  public let getToken: () async -> String?
+  public let conversationId: String
+  public let voice: ProductVoice
+  /// BCP-47.
+  public let locale: String
+  /// The device's audio, made once per call with the call's handlers.
+  public let makeAudio: (VoiceAudioHandlers) -> VoiceAudio
+  /// The host's Oxy app assertion, sent with the first `auth` of each socket so an agent Oxy confines to an app opens only there
+  /// (ADR 0021). None: none.
+  public var getAppAssertion: () async -> String? = { none }
+  /// The agent the call talks to; none, Alia.
+  public var agentId: String? = none
+  /// The ringing call from the gemie that this call answers.
+  public var callId: String? = none
+  public var transport: VoiceTransport = VoiceTransport.webSocket
+  public var clock: VoiceClock = VoiceClock.system
+  /// The first upstream `session.ready`, before microphone frames or the answer's playback.
+  public var onAnswered: () -> Void = {}
+  /// Gemies stored messages of the call in the conversation.
+  public var onMessagesSaved: (String, [String]) -> Void = { _, _ in }
+  public var tokenRefreshMs: Int = VOICE_TOKEN_REFRESH_MS
+  public var resumeRetryMs: Int = VOICE_RESUME_RETRY_MS
+}
+
+/// The texts of one message, by the item each was spoken in, in the order the items began.
+struct VoiceItemText {
+  let itemId: String
+  var text: String
+}
+
+struct VoiceMessageItems {
+  let messageId: String
+  var items: [VoiceItemText]
+}
+
+/// A tool running now, by its call.
+struct VoiceActiveTool {
+  let callId: String
+  let name: String
+}
+
+/// The call's text: what an item's message says once `text` changes the item.
+func voiceMessageContent(_ items: [VoiceItemText]) -> String {
+  var parts: [String] = []
+  for item in items { if !item.text.isEmpty { parts.append(item.text) } }
+  return parts.joined(separator: " ")
+}
+
+@Observable
+public final class VoiceCall {
+  public private(set) var state: VoiceCallState = VoiceCallState.idle
+  /// The live transcript, both sides.
+  public private(set) var messages: [VoiceMessage] = []
+  public private(set) var isMuted: Bool = false
+  public private(set) var outputMuted: Bool = false
+  /// The answer comes out of the loudspeaker (true) or the earpiece, where the device's audio chooses (`canRoute`).
+  public private(set) var onSpeaker: Bool = true
+  /// Whether the call's audio control switches the loudspeaker (else it silences the answer, `toggleOutputMuted`).
+  public private(set) var canRoute: Bool = false
+  /// Milliseconds left when the server warned that the call is about to end.
+  public private(set) var endingSoonMs: Int? = none
+  /// The model serving the call, once the session is ready.
+  public private(set) var model: VoiceModel? = none
+
+  let options: VoiceCallOptions
+  private var messageItems: [VoiceMessageItems] = []
+  /// The message each item belongs to.
+  var messageOfItem: [String: String] = [:]
+
+  var audio: VoiceAudio? = none
+  var socket: VoiceSocketLink? = none
+  /// Each socket's number: a frame or a close of an older one is not this one's.
+  var generation = 0
+  var authenticated = false
+  var lastToken: String? = none
+  var voiceSessionId: String? = none
+  var lastSeq = -1
+  var resumeWindowMs: Int = VOICE_DEFAULT_RESUME_WINDOW_MS
+  var droppedAt: Double? = none
+  var cancelResume: (() -> Void)? = none
+  var cancelRefresh: (() -> Void)? = none
+  var finished = false
+  var refreshingToken = false
+
+  /// The three facts "listening" needs.
+  var ready = false
+  var captured = false
+  var inputReady = false
+
+  /// Assistant items the person talked over: late frames of them are dropped.
+  var interrupted: Set<String> = Set<String>()
+  var lastReceivedItem: String? = none
+  var playingItem: String? = none
+  private var activeTools: [VoiceActiveTool] = []
+  /// A tool ran since the last response ended: another response follows it.
+  var toolRan = false
+  /// The error Gemies sent before closing, which the close then ends the call with.
+  var serverError: VoiceErrorCode? = none
+
+  public init(_ options: VoiceCallOptions) { self.options = options }
+
+  /// The first upstream `session.ready` supplied the model; a reconnect is the same call.
+  public var isAnswered: Bool {
+    model != none
+  }
+
+  public var roomState: VoiceRoomState {
+    voiceRoomStateOf(state)
+  }
+
+  public var agentState: VoiceAgentState {
+    voiceAgentStateOf(state)
+  }
+
+  /// Who is speaking right now; none when the room is quiet.
+  public var speaker: VoiceRole? {
+    if state == VoiceCallState.speaking { return VoiceRole.assistant }
+    if state == VoiceCallState.userSpeaking { return VoiceRole.user }
+    return none
+  }
+
+  /// Asks for the microphone, then opens the socket and the session.
+  public func start() async {
+    if state != VoiceCallState.idle { return }
+    setState(VoiceCallState.connecting)
+    guard await readToken() != none else { return }
+    if finished { return }
+    let made = options.makeAudio(audioHandlers())
+    audio = made
+    canRoute = made.canRoute
+    onSpeaker = made.startsOnSpeaker
+    let started = await made.start()
+    if finished { return }
+    if let refused = voiceAudioFailure(started) {
+      fail(refused)
+      return
+    }
+    await openSocket(false)
+    if finished { return }
+    scheduleTokenRefresh()
+  }
+
+  /// The person hung up, or the screen holding the call went away.
+  public func hangUp() {
+    if finished { return }
+    send(VoiceClientEvent.sessionEnd)
+    finish(VoiceCallState.ended(reason: VoiceCloseReason.hangup))
+  }
+
+  public func setMuted(_ muted: Bool) {
+    if isMuted == muted { return }
+    isMuted = muted
+    audio?.setInputMuted(muted)
+  }
+
+  public func toggleMute() { self.setMuted(!isMuted) }
+
+  /// Silences the answer, or lets it be heard again, where the device's audio can.
+  /// The loudspeaker on or off, where the device's audio routes (the call screen's audio control).
+  public func setSpeaker(_ enabled: Bool) {
+    if finished { return }
+    guard let engine = audio, engine.canRoute else { return }
+    if onSpeaker == enabled { return }
+    onSpeaker = enabled
+    engine.setSpeaker(enabled)
+  }
+
+  public func toggleOutputMuted() {
+    if finished { return }
+    guard let engine = audio, engine.canMuteOutput else { return }
+    outputMuted = !outputMuted
+    engine.setOutputMuted(outputMuted)
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------------------- */
+
+  func audioHandlers() -> VoiceAudioHandlers {
+    VoiceAudioHandlers(
+      onFrame: { pcm in self.captureFrame(pcm) },
+      onPlaybackStarted: { item in self.playbackStarted(item) },
+      onPlaybackIdle: { self.playbackIdle() },
+      onError: { code in self.fail(code) },
+    )
+  }
+
+  func captureFrame(_ pcm: [Int]) {
+    if finished { return }
+    if !captured {
+      captured = true
+      maybeListening()
+    }
+    if isMuted || !ready || !authenticated { return }
+    guard let link = socket, link.isOpen() else { return }
+    _ = link.sendBytes(pcm)
+  }
+
+  func playbackStarted(_ item: String) {
+    if finished || interrupted.contains(item) { return }
+    playingItem = item
+    if state.isLive { setState(VoiceCallState.speaking) }
+  }
+
+  func playbackIdle() {
+    playingItem = none
+    if state == VoiceCallState.speaking { afterSpeech() }
+  }
+
+  func openSocket(_ resuming: Bool) async {
+    guard await readToken() != none else { return }
+    if finished { return }
+    authenticated = false
+    generation += 1
+    let mine = generation
+    socket = options.transport.open(
+      voiceSessionUrl(options.apiUrl),
+      VoiceSocketHandlers(
+        onOpen: { _ = Task.run { _ in await self.authenticateSocket(mine) } },
+        onText: { text in self.receiveText(mine, text, resuming) },
+        onBinary: { bytes in self.receiveAudio(mine, bytes) },
+        onClose: { self.socketClosed(mine) },
+      ),
+    )
+  }
+
+  func receiveText(_ mine: Int, _ text: String, _ resuming: Bool) {
+    if mine != generation || finished { return }
+    guard let parsed = parseVoiceServerEvent(text) else { return }
+    handle(parsed, resuming)
+  }
+
+  func receiveAudio(_ mine: Int, _ bytes: [Int]) {
+    if mine != generation || finished { return }
+    guard let frame = decodeAssistantAudioFrame(bytes) else { return }
+    if interrupted.contains(frame.itemId) { return }
+    lastReceivedItem = frame.itemId
+    audio?.play(frame.pcm, frame.itemId)
+  }
+
+  func socketClosed(_ mine: Int) {
+    if mine != generation || finished { return }
+    socket = none
+    authenticated = false
+    if let code = serverError {
+      fail(code)
+      return
+    }
+    if voiceSessionId == none {
+      fail(VoiceErrorCode.connectionLost)
+      return
+    }
+    if droppedAt == none { droppedAt = options.clock.now() }
+    setState(VoiceCallState.reconnecting)
+    scheduleResume()
+  }
+
+  func scheduleResume() {
+    if finished { return }
+    let now = options.clock.now()
+    let since = droppedAt ?? now
+    droppedAt = since
+    if now - since >= Double(resumeWindowMs) {
+      fail(VoiceErrorCode.connectionLost)
+      return
+    }
+    cancelResume?.()
+    cancelResume = options.clock.after(options.resumeRetryMs) {
+      self.cancelResume = none
+      if !self.finished { _ = Task.run { _ in await self.openSocket(true) } }
+    }
+  }
+
+  /// The session's token, or none (and the call ends as `not-authenticated`) when there is none.
+  func readToken() async -> String? {
+    let token = await options.getToken()
+    if finished { return none }
+    guard let value = token, !value.isEmpty else {
+      fail(VoiceErrorCode.notAuthenticated)
+      return none
+    }
+    return value
+  }
+
+  func authenticateSocket(_ mine: Int) async {
+    let assertion = await options.getAppAssertion()
+    guard let token = await readToken() else { return }
+    if finished || mine != generation { return }
+    guard let link = socket, link.isOpen() else { return }
+    lastToken = token
+    let carried = (assertion ?? "").isEmpty ? none : assertion
+    _ = link.send(
+      encodeVoiceClientEvent(VoiceClientEvent.auth(token: token, appAssertion: carried)),
+    )
+  }
+
+  func scheduleTokenRefresh() {
+    if finished { return }
+    cancelRefresh = options.clock.after(options.tokenRefreshMs) {
+      self.cancelRefresh = none
+      if self.finished { return }
+      self.scheduleTokenRefresh()
+      _ = Task.run { _ in await self.refreshToken() }
+    }
+  }
+
+  func refreshToken() async {
+    if refreshingToken || !authenticated { return }
+    guard let link = socket, link.isOpen() else { return }
+    let mine = generation
+    refreshingToken = true
+    let token = await readToken()
+    refreshingToken = false
+    guard let value = token else { return }
+    if finished || mine != generation || !authenticated || !link.isOpen() { return }
+    if value == lastToken { return }
+    lastToken = value
+    send(VoiceClientEvent.auth(token: value, appAssertion: none))
+  }
+
+  func send(_ event: VoiceClientEvent) {
+    guard let link = socket, link.isOpen() else { return }
+    _ = link.send(encodeVoiceClientEvent(event))
+  }
+
+  func handle(_ received: ReceivedVoiceEvent, _ resuming: Bool) {
+    if let seq = received.seq {
+      if seq <= lastSeq { return }
+      lastSeq = seq
+    }
+    switch received.event {
+    case .authOk:
+      if authenticated { return }
+      authenticated = true
+      if resuming, let session = voiceSessionId {
+        send(VoiceClientEvent.sessionResume(voiceSessionId: session, afterSeq: lastSeq))
+      } else {
+        send(
+          VoiceClientEvent.sessionStart(
+            conversationId: options.conversationId,
+            agentId: options.agentId,
+            voice: options.voice,
+            locale: options.locale,
+            callId: options.callId,
+          ),
+        )
+      }
+    case let .sessionAccepted(session, _):
+      voiceSessionId = session
+    case let .sessionReady(serving, _, _, window):
+      if !ready { options.onAnswered() }
+      ready = true
+      model = serving
+      resumeWindowMs = window
+      if state == VoiceCallState.reconnecting {
+        setState(VoiceCallState.listening)
+      } else {
+        maybeListening()
+      }
+    case .inputReady:
+      inputReady = true
+      maybeListening()
+    case .sessionResumed:
+      droppedAt = none
+      if state == VoiceCallState.reconnecting { setState(VoiceCallState.listening) }
+    case .sessionReconnecting:
+      setState(VoiceCallState.reconnecting)
+    case .userSpeechStarted:
+      bargeIn()
+      if state.isLive { setState(VoiceCallState.userSpeaking) }
+    case .userSpeechStopped:
+      if state == VoiceCallState.userSpeaking || state == VoiceCallState.listening {
+        setState(VoiceCallState.thinking)
+      }
+    case let .transcriptDelta(role, messageId, itemId, text):
+      upsertMessage(role, messageId, itemId, text, true)
+    case let .transcriptDone(role, messageId, itemId, text):
+      upsertMessage(
+        role,
+        messageId,
+        itemId,
+        text,
+        false,
+      ) // Playback, not these events, is what moves the state to `speaking`.
+    case .assistantSpeaking:
+      return
+    case .assistantAudioDone:
+      return
+    case let .assistantDone(itemId, _):
+      settleStreaming(itemId)
+      if toolRan {
+        // A response that called tools is followed by the one that answers.
+        toolRan = false
+        return
+      }
+      if state == VoiceCallState.thinking && playingItem == none { afterSpeech() }
+    case let .toolStarted(messageId, callId, name):
+      recordTool(messageId, callId, name, "call")
+      if activeTools.contains(where: { tool in tool.callId == callId }) {
+        activeTools = activeTools.updating(where: { tool in tool.callId == callId }) {
+          _ in
+          VoiceActiveTool(callId: callId, name: name)
+        }
+      } else {
+        activeTools.append(VoiceActiveTool(callId: callId, name: name))
+      }
+      toolRan = true
+      if state.isLive { setState(VoiceCallState.usingTool(tool: name)) }
+    case let .toolFinished(messageId, callId, name, _):
+      recordTool(messageId, callId, name, "result")
+      activeTools = activeTools.removingAll { tool in tool.callId == callId }
+      guard case .usingTool = state else { return }
+      if let still = activeTools.last {
+        setState(VoiceCallState.usingTool(tool: still.name))
+      } else {
+        setState(VoiceCallState.thinking)
+      }
+    case let .messagesSaved(conversationId, messageIds):
+      options.onMessagesSaved(conversationId, messageIds)
+    case let .endingSoon(remainingMs):
+      endingSoonMs = remainingMs
+    case let .failure(code, _, _, _):
+      serverError = voiceErrorOf(code)
+    case let .sessionClosed(reason, _):
+      closedByServer(reason)
+    }
+  }
+
+  /// The person spoke: stop the answer now and report what of it was heard.
+  func bargeIn() {
+    if let received = lastReceivedItem { interrupted.insert(received) }
+    guard let engine = audio else { return }
+    playingItem = none
+    _ = Task.run { _ in
+      let heard = await engine.interrupt()
+      guard let what = heard else { return }
+      if self.finished { return }
+      self.interrupted.insert(what.itemId)
+      self.send(VoiceClientEvent.playbackInterrupted(itemId: what.itemId, playedMs: what.playedMs))
+    }
+  }
+
+  /// Back to listening once the answer has been said, or nothing more is coming.
+  func afterSpeech() {
+    if let tool = activeTools.last {
+      setState(VoiceCallState.usingTool(tool: tool.name))
+      return
+    }
+    setState(VoiceCallState.listening)
+  }
+
+  func maybeListening() {
+    if state != VoiceCallState.connecting { return }
+    if ready && captured && inputReady { setState(VoiceCallState.listening) }
+  }
+
+  func closedByServer(_ reason: VoiceCloseReason) {
+    if reason == VoiceCloseReason.error {
+      fail(serverError ?? VoiceErrorCode.realtimeFailed)
+      return
+    }
+    finish(VoiceCallState.ended(reason: reason))
+  }
+
+  /// One message per `messageId`, the id the server stores and announces it under, so the stored copy that reaches the thread is
+  /// this message, not a second one. Its text is its items' texts in order. `delta` adds to the item's text; otherwise `text` is
+  /// the item's whole text.
+  func upsertMessage(
+    _ role: VoiceRole,
+    _ messageId: String,
+    _ itemId: String,
+    _ text: String,
+    _ delta: Bool,
+  ) {
+    messageOfItem[itemId] = messageId
+    var entry = VoiceMessageItems(messageId: messageId, items: [])
+    var at = -1
+    var index = 0
+    for held in messageItems {
+      if held.messageId == messageId {
+        entry = held
+        at = index
+      }
+      index += 1
+    }
+    var found = false
+    var items: [VoiceItemText] = []
+    for item in entry.items {
+      if item.itemId == itemId {
+        found = true
+        items.append(VoiceItemText(itemId: itemId, text: delta ? item.text + text : text))
+      } else {
+        items.append(item)
+      }
+    }
+    if !found { items.append(VoiceItemText(itemId: itemId, text: text)) }
+    entry.items = items
+    if at == -1 {
+      messageItems.append(entry)
+    } else {
+      messageItems = messageItems.replacing(at: at, with: entry)
+    }
+    let content = voiceMessageContent(items)
+    writeMessage(messageId, role) { message in
+      var next = message
+      next.content = content
+      next.isStreaming = delta
+      return next
+    }
+  }
+
+  func recordTool(_ messageId: String, _ callId: String, _ name: String, _ phase: String) {
+    let invocation = VoiceToolInvocation(toolCallId: callId, toolName: name, state: phase)
+    writeMessage(messageId, VoiceRole.assistant) { message in
+      var next = message
+      var tools: [VoiceToolInvocation] = []
+      var found = false
+      for tool in message.toolInvocations {
+        if tool.toolCallId == callId {
+          found = true
+          tools.append(invocation)
+        } else {
+          tools.append(tool)
+        }
+      }
+      if !found { tools.append(invocation) }
+      next.toolInvocations = tools
+      return next
+    }
+  }
+
+  func writeMessage(
+    _ messageId: String,
+    _ role: VoiceRole,
+    _ change: (VoiceMessage) -> VoiceMessage,
+  ) {
+    var at = -1
+    var index = 0
+    for message in messages {
+      if message.id == messageId { at = index }
+      index += 1
+    }
+    if at == -1 {
+      let fresh = VoiceMessage(
+        id: messageId,
+        role: role,
+        content: "",
+        timestamp: options.clock.now(),
+        isStreaming: false,
+        toolInvocations: [],
+      )
+      messages.append(change(fresh))
+    } else {
+      messages = messages.replacing(at: at, with: change(messages[at]))
+    }
+  }
+
+  func settleStreaming(_ itemId: String?) {
+    guard let item = itemId, let messageId = messageOfItem[item] else { return }
+    messages = messages.updating(
+      where: { message in message.id == messageId && message.isStreaming },
+    ) { message in
+      var next = message
+      next.isStreaming = false
+      return next
+    }
+  }
+
+  func fail(_ code: VoiceErrorCode) { finish(VoiceCallState.failed(code: code)) }
+
+  func finish(_ last: VoiceCallState) {
+    if finished { return }
+    finished = true
+    cancelResume?.()
+    cancelRefresh?.()
+    cancelResume = none
+    cancelRefresh = none
+    audio?.stop()
+    audio = none
+    let link = socket
+    socket = none
+    // Whatever the old socket says from now on is not this call's.
+    generation += 1
+    link?.close()
+    messages = messages.updating(where: { message in message.isStreaming }) { message in
+      var next = message
+      next.isStreaming = false
+      return next
+    }
+    setState(last)
+  }
+
+  func setState(_ next: VoiceCallState) {
+    if finished && !next.isOver { return }
+    state = next
+  }
+}

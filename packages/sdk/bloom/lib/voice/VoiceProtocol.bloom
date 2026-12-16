@@ -1,0 +1,428 @@
+// The client half of the voice call's protocol, `GET /v1/voice/session` (ADR 0017 §3–§4): a port of the original's
+// `lib/voice-protocol.ts`. The server's copy is the API's `lib/voice/protocol.ts`; the shapes are restated here and
+// `VOICE_PROTOCOL_VERSION` is what turns a mismatch into a refusal instead of a misunderstanding.
+//
+// - Binary, client → Gemies: microphone PCM16 LE, 24 kHz, mono, ~40 ms a frame.
+// - Binary, Gemies → client: `[u8 n][n bytes: assistant item id, UTF-8][PCM16 LE]`.
+// - Text: one JSON event per frame. Every server event after `session.accepted` carries `seq`; a resume replays from
+//   `afterSeq`.
+//
+// There is no heartbeat of the protocol's own: the server pings the socket every 20 s (`voice-socket.ts`) and the platform's
+// WebSocket answers the ping by itself. Pure: no socket, so a test reads a frame without a server.
+
+/// 2: every transcript and tool event names `messageId`, the message it belongs to as it is stored.
+public let VOICE_PROTOCOL_VERSION = 2
+
+public let VOICE_SESSION_PATH = "/v1/voice/session"
+
+/// PCM16 mono at this rate, both directions.
+public let VOICE_SAMPLE_RATE = 24000
+
+/// Samples in one ~40 ms microphone frame.
+public let VOICE_FRAME_SAMPLES = 960
+
+/// Milliseconds of audio in `bytes` of PCM16 mono at `VOICE_SAMPLE_RATE`.
+public func pcmBytesToMs(_ bytes: Int) -> Double {
+  Double(bytes) / 2.0 / Double(VOICE_SAMPLE_RATE) * 1000.0
+}
+
+/// Which of the product's two voices answers.
+public enum ProductVoice: String, Equatable {
+  case male
+  case female
+}
+
+/// Codes Gemies ends a call with.
+public enum VoiceServerErrorCode: String, Equatable {
+  case notAuthenticated = "not-authenticated"
+  case credentialNotSupported = "credential-not-supported"
+  case planRequired = "plan-required"
+  case creditsExhausted = "credits-exhausted"
+  case agentUnavailable = "agent-unavailable"
+  case callUnavailable = "call-unavailable"
+  case invalidRequest = "invalid-request"
+  case resumeUnavailable = "resume-unavailable"
+  case realtimeUnavailable = "realtime-unavailable"
+  case realtimeLimited = "realtime-limited"
+  case realtimeRejected = "realtime-rejected"
+  case realtimeFailed = "realtime-failed"
+}
+
+/// Why a call ended. `call-moved-elsewhere` is a reason, never an error.
+public enum VoiceCloseReason: String, Equatable {
+  case hangup
+  case callMovedElsewhere = "call-moved-elsewhere"
+  case maxDuration = "max-duration"
+  case idleTimeout = "idle-timeout"
+  case creditsExhausted = "credits-exhausted"
+  case error
+  case serverShutdown = "server-shutdown"
+}
+
+public enum VoiceRole: String, Equatable {
+  case user
+  case assistant
+}
+
+/// How an answer ended (`assistant.done`); anything the client does not know is `completed`.
+public enum VoiceAnswerStatus: String, Equatable {
+  case completed
+  case cancelled
+  case incomplete
+  case failed
+}
+
+/// The model serving a call (its name may be shown; the operator never is).
+public struct VoiceModel: Equatable {
+  public let id: String
+  public let displayName: String
+  public let publisher: String
+}
+
+/// What Gemies says on the socket, as this client understands it.
+public enum VoiceServerEvent: Equatable {
+  case authOk
+  case sessionAccepted(voiceSessionId: String, callId: String)
+  case sessionReady(model: VoiceModel, maxDurationMs: Int, idleTimeoutMs: Int, resumeWindowMs: Int)
+  case inputReady
+  case userSpeechStarted(itemId: String)
+  case userSpeechStopped(itemId: String)
+  /// `messageId` is the message the text belongs to, the id it is stored and announced under: an assistant turn's items are
+  /// one message.
+  case transcriptDelta(role: VoiceRole, messageId: String, itemId: String, text: String)
+  case transcriptDone(role: VoiceRole, messageId: String, itemId: String, text: String)
+  case assistantSpeaking(itemId: String)
+  case assistantAudioDone(itemId: String)
+  case assistantDone(itemId: String?, status: VoiceAnswerStatus)
+  case toolStarted(messageId: String, callId: String, name: String)
+  case toolFinished(messageId: String, callId: String, name: String, ok: Bool)
+  case messagesSaved(conversationId: String, messageIds: [String])
+  /// `session.warning { code: 'ending-soon' }`: the call is about to reach its time limit.
+  case endingSoon(remainingMs: Int)
+  case sessionReconnecting
+  case sessionResumed(afterSeq: Int)
+  case failure(code: VoiceServerErrorCode, message: String, retryable: Bool, reference: String)
+  /// `endedByGemie`: the gemie hung up (`endedBy: 'gemie'`).
+  case sessionClosed(reason: VoiceCloseReason, endedByGemie: Bool)
+}
+
+/// A server event as received: numbered once a session exists.
+public struct ReceivedVoiceEvent: Equatable {
+  public let event: VoiceServerEvent
+  public let seq: Int?
+}
+
+/// A server event, or none for a frame this client does not understand, which it ignores rather than guesses at.
+public func parseVoiceServerEvent(_ raw: String) -> ReceivedVoiceEvent? {
+  guard let value = try? JSON.parse(raw) else { return none }
+  guard value.object != none else { return none }
+  guard let type = value["type"]?.string else { return none }
+  guard let event = readVoiceServerEvent(type, value) else { return none }
+  return ReceivedVoiceEvent(event: event, seq: value["seq"]?.int)
+}
+
+func readVoiceServerEvent(_ type: String, _ event: JSONValue) -> VoiceServerEvent? {
+  switch type {
+  case "auth.ok":
+    return .authOk
+  case "input.ready":
+    return .inputReady
+  case "session.reconnecting":
+    return .sessionReconnecting
+  case "session.accepted":
+    guard let voiceSessionId = event["voiceSessionId"]?.string, let callId = event["callId"]?.string else {
+      return none
+    }
+    return .sessionAccepted(voiceSessionId: voiceSessionId, callId: callId)
+  case "session.ready":
+    guard let model = event["model"], let id = model["id"]?.string else { return none }
+    guard let maxDurationMs = event["maxDurationMs"]?.int else { return none }
+    guard let idleTimeoutMs = event["idleTimeoutMs"]?.int else { return none }
+    guard let resumeWindowMs = event["resumeWindowMs"]?.int else { return none }
+    return .sessionReady(
+      model: VoiceModel(
+        id: id,
+        displayName: model["displayName"]?.string ?? id,
+        publisher: model["publisher"]?.string ?? "",
+      ),
+      maxDurationMs: maxDurationMs,
+      idleTimeoutMs: idleTimeoutMs,
+      resumeWindowMs: resumeWindowMs,
+    )
+  case "user.speech_started":
+    guard let itemId = event["itemId"]?.string else { return none }
+    return .userSpeechStarted(itemId: itemId)
+  case "user.speech_stopped":
+    guard let itemId = event["itemId"]?.string else { return none }
+    return .userSpeechStopped(itemId: itemId)
+  case "assistant.speaking":
+    guard let itemId = event["itemId"]?.string else { return none }
+    return .assistantSpeaking(itemId: itemId)
+  case "assistant.audio_done":
+    guard let itemId = event["itemId"]?.string else { return none }
+    return .assistantAudioDone(itemId: itemId)
+  case "transcript.delta":
+    guard let role = VoiceRole(rawValue: event["role"]?.string ?? "") else { return none }
+    guard let messageId = event["messageId"]?.string, let itemId = event["itemId"]?.string else {
+      return none
+    }
+    guard let text = event["text"]?.string else { return none }
+    return .transcriptDelta(role: role, messageId: messageId, itemId: itemId, text: text)
+  case "transcript.done":
+    guard let role = VoiceRole(rawValue: event["role"]?.string ?? "") else { return none }
+    guard let messageId = event["messageId"]?.string, let itemId = event["itemId"]?.string else {
+      return none
+    }
+    guard let text = event["text"]?.string else { return none }
+    return .transcriptDone(role: role, messageId: messageId, itemId: itemId, text: text)
+  case "assistant.done":
+    // `itemId` is a string or `null`; absent or anything else is not this event.
+    let item = event["itemId"]
+    let itemId = item?.string
+    if itemId == none && !jsonIsNullMember(event, "itemId") { return none }
+    let status = VoiceAnswerStatus(rawValue: event["status"]?.string ?? "") ??
+      VoiceAnswerStatus.completed
+    return .assistantDone(itemId: itemId, status: status)
+  case "tool.started":
+    guard let messageId = event["messageId"]?.string, let callId = event["callId"]?.string else {
+      return none
+    }
+    guard let name = event["name"]?.string else { return none }
+    return .toolStarted(messageId: messageId, callId: callId, name: name)
+  case "tool.finished":
+    guard let messageId = event["messageId"]?.string, let callId = event["callId"]?.string else {
+      return none
+    }
+    guard let name = event["name"]?.string else { return none }
+    return .toolFinished(
+      messageId: messageId,
+      callId: callId,
+      name: name,
+      ok: event["ok"]?.bool == true,
+    )
+  case "messages.saved":
+    guard let conversationId = event["conversationId"]?.string, let items = event["messageIds"]?.array else {
+      return none
+    }
+    var messageIds: [String] = []
+    for item in items { if let id = item.string { messageIds.append(id) } }
+    return .messagesSaved(conversationId: conversationId, messageIds: messageIds)
+  case "session.warning":
+    guard event["code"]?.string == "ending-soon", let remainingMs = event["remainingMs"]?.int else {
+      return none
+    }
+    return .endingSoon(remainingMs: remainingMs)
+  case "session.resumed":
+    guard let afterSeq = event["afterSeq"]?.int else { return none }
+    return .sessionResumed(afterSeq: afterSeq)
+  case "error":
+    // A code this client does not know is still a failure of the call upstream.
+    return .failure(
+      code: VoiceServerErrorCode(rawValue: event["code"]?.string ?? "") ??
+        VoiceServerErrorCode.realtimeFailed,
+      message: event["message"]?.string ?? "",
+      retryable: event["retryable"]?.bool == true,
+      reference: event["reference"]?.string ?? "",
+    )
+  case "session.closed":
+    return .sessionClosed(
+      reason: VoiceCloseReason(rawValue: event["reason"]?.string ?? "") ?? VoiceCloseReason.error,
+      endedByGemie: event["endedBy"]?.string == "gemie",
+    )
+  default:
+    return none
+  }
+}
+
+/// Whether `key` is present in the object `value` as JSON's `null` (a lenient read names both absent and `null` none).
+func jsonIsNullMember(_ value: JSONValue, _ key: String) -> Bool {
+  let member = jsonMemberOf(value, key)
+  return jsonIsAbsentOrNull(member) && !jsonIsAbsent(member)
+}
+
+/// What this client says on the socket.
+public enum VoiceClientEvent: Equatable {
+  /// `appAssertion`: the host's Oxy app assertion (ADR 0021); a socket cannot carry the header.
+  case auth(token: String, appAssertion: String?)
+  /// `callId`: answer this ringing call from a gemie.
+  case sessionStart(
+    conversationId: String,
+    agentId: String?,
+    voice: ProductVoice,
+    locale: String,
+    callId: String?,
+  )
+  case sessionResume(voiceSessionId: String, afterSeq: Int)
+  case playbackInterrupted(itemId: String, playedMs: Int)
+  case sessionEnd
+}
+
+/// `event` as the JSON text frame the server reads.
+public func encodeVoiceClientEvent(_ event: VoiceClientEvent) -> String {
+  var fields: [String: JSONValue] = [:]
+  switch event {
+  case let .auth(token, appAssertion):
+    fields["type"] = String.encode("auth")
+    fields["token"] = String.encode(token)
+    if let assertion = appAssertion { fields["appAssertion"] = String.encode(assertion) }
+  case let .sessionStart(conversationId, agentId, voice, locale, callId):
+    fields["type"] = String.encode("session.start")
+    fields["protocol"] = Int.encode(VOICE_PROTOCOL_VERSION)
+    fields["conversationId"] = String.encode(conversationId)
+    if let agent = agentId { fields["agentId"] = String.encode(agent) }
+    if let call = callId { fields["callId"] = String.encode(call) }
+    fields["voice"] = String.encode(voice.rawValue)
+    fields["locale"] = String.encode(locale)
+  case let .sessionResume(voiceSessionId, afterSeq):
+    fields["type"] = String.encode("session.resume")
+    fields["protocol"] = Int.encode(VOICE_PROTOCOL_VERSION)
+    fields["voiceSessionId"] = String.encode(voiceSessionId)
+    fields["afterSeq"] = Int.encode(afterSeq)
+  case let .playbackInterrupted(itemId, playedMs):
+    fields["type"] = String.encode("playback.interrupted")
+    fields["itemId"] = String.encode(itemId)
+    fields["playedMs"] = Int.encode(playedMs)
+  case .sessionEnd:
+    fields["type"] = String.encode("session.end")
+  }
+  return JSON.stringify(jsonObject(fields))
+}
+
+/// One frame of the answer's audio: the assistant item it belongs to and its PCM16 LE bytes.
+public struct VoiceAudioFrame: Equatable {
+  public let itemId: String
+  public let pcm: [Int]
+}
+
+/// `[u8 n][n bytes: item id][PCM16]`, or none for a frame that is not one.
+public func decodeAssistantAudioFrame(_ frame: [Int]) -> VoiceAudioFrame? {
+  if frame.count < 2 { return none }
+  let length = frame[0]
+  if length == 0 || frame.count < 1 + length { return none }
+  var id: [Int] = []
+  var pcm: [Int] = []
+  var index = 0
+  for byte in frame {
+    if index >= 1 && index <= length { id.append(byte) } else if index > length { pcm.append(byte) }
+    index += 1
+  }
+  return VoiceAudioFrame(itemId: utf8Text(id), pcm: pcm)
+}
+
+/// The test and dev counterpart: what the server sends.
+public func encodeAssistantAudioFrame(_ itemId: String, _ pcm: [Int]) -> [Int] {
+  let id = utf8Encoded(itemId)
+  var frame: [Int] = [id.count]
+  for byte in id { frame.append(byte) }
+  for byte in pcm { frame.append(byte) }
+  return frame
+}
+
+/// `https://api.gemies.ai` → `wss://api.gemies.ai/v1/voice/session`.
+public func voiceSessionUrl(_ apiUrl: String) -> String {
+  var base = apiUrl
+  while base.hasSuffix("/") { base = String(base.dropLast(1)) }
+  var ws = base
+  if base.hasPrefix("https://") {
+    ws = "wss://" + base.droppingPrefix("https://")
+  } else if base.hasPrefix("http://") {
+    ws = "ws://" + base.droppingPrefix("http://")
+  }
+  return ws + VOICE_SESSION_PATH
+}
+
+/// `text` as UTF-8 bytes, from its UTF-16 code units (a lone surrogate is U+FFFD).
+public func utf8Encoded(_ text: String) -> [Int] {
+  let units = text.utf16.codeUnits
+  var out: [Int] = []
+  var k = 0
+  while k < units.count {
+    var point = units[k]
+    if point >= 55296 &&
+      point <= 56319 &&
+      k + 1 < units.count &&
+      units[k + 1] >= 56320 &&
+      units[k + 1] <= 57343 {
+      point = 65536 + (point - 55296) * 1024 + (units[k + 1] - 56320)
+      k += 1
+    } else if point >= 55296 && point <= 57343 {
+      point = 65533
+    }
+    if point < 128 {
+      out.append(point)
+    } else if point < 2048 {
+      out.append(192 + point / 64)
+      out.append(128 + point % 64)
+    } else if point < 65536 {
+      out.append(224 + point / 4096)
+      out.append(128 + (point / 64) % 64)
+      out.append(128 + point % 64)
+    } else {
+      out.append(240 + point / 262144)
+      out.append(128 + (point / 4096) % 64)
+      out.append(128 + (point / 64) % 64)
+      out.append(128 + point % 64)
+    }
+    k += 1
+  }
+  return out
+}
+
+let HEX_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+
+func hexUnit(_ unit: Int) -> String {
+  "\\u" +
+    HEX_DIGITS[(unit / 4096) % 16] +
+    HEX_DIGITS[(unit / 256) % 16] +
+    HEX_DIGITS[(unit / 16) % 16] +
+    HEX_DIGITS[unit % 16]
+}
+
+/// UTF-8 `bytes` as text (TextDecoder's: a malformed sequence is U+FFFD). The text is made from JSON's `\u` escapes of its UTF-16
+/// units, the one way Bloom builds a string from numbers on every platform.
+public func utf8Text(_ bytes: [Int]) -> String {
+  var escaped = ""
+  var k = 0
+  while k < bytes.count {
+    let lead = bytes[k]
+    var point = 65533
+    var need = 0
+    if lead < 128 {
+      point = lead
+    } else if lead >= 194 && lead < 224 {
+      point = lead - 192
+      need = 1
+    } else if lead >= 224 && lead < 240 {
+      point = lead - 224
+      need = 2
+    } else if lead >= 240 && lead < 245 {
+      point = lead - 240
+      need = 3
+    }
+    var used = 1
+    var good = true
+    while used <= need {
+      if k + used >= bytes.count || bytes[k + used] < 128 || bytes[k + used] > 191 {
+        good = false
+        break
+      }
+      point = point * 64 + (bytes[k + used] - 128)
+      used += 1
+    }
+    if !good ||
+      (need == 2 && (point < 2048 || (point >= 55296 && point <= 57343))) ||
+      (need == 3 && (point < 65536 || point > 1114111)) {
+      point = 65533
+      used = good ? used : max(used, 1)
+    }
+    if point >= 65536 {
+      let rest = point - 65536
+      escaped += hexUnit(55296 + rest / 1024)
+      escaped += hexUnit(56320 + rest % 1024)
+    } else {
+      escaped += hexUnit(point)
+    }
+    k += used
+  }
+  return (try? JSON.parse("\"" + escaped + "\""))?.string ?? ""
+}

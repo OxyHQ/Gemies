@@ -1,0 +1,177 @@
+// What a call says, in the reader's language: the original's `labels` of a call (`voiceError`, `voiceEnded`, `voiceEndingSoon`,
+// `voiceBlocked`, `voiceControls`) and `VoiceControls`' status line, and what `VoiceSession` tells the person when a call ends.
+// A hang-up says nothing; a failure, a call moved to another device or cut by the server, the time limit near, do.
+
+/// The words of a failure.
+public func voiceErrorText(_ code: VoiceErrorCode, _ locale: String) -> String {
+  switch code {
+  case .notAuthenticated:
+    return String(localized: "voice.errors.not-authenticated", locale: locale)
+  case .credentialNotSupported:
+    return String(localized: "voice.errors.credential-not-supported", locale: locale)
+  case .planRequired:
+    return String(localized: "voice.errors.plan-required", locale: locale)
+  case .creditsExhausted:
+    return String(localized: "voice.errors.credits-exhausted", locale: locale)
+  case .agentUnavailable:
+    return String(localized: "voice.errors.agent-unavailable", locale: locale)
+  case .callUnavailable:
+    return String(localized: "voice.errors.call-unavailable", locale: locale)
+  case .invalidRequest:
+    return String(localized: "voice.errors.invalid-request", locale: locale)
+  case .resumeUnavailable:
+    return String(localized: "voice.errors.resume-unavailable", locale: locale)
+  case .realtimeUnavailable:
+    return String(localized: "voice.errors.realtime-unavailable", locale: locale)
+  case .realtimeLimited:
+    return String(localized: "voice.errors.realtime-limited", locale: locale)
+  case .realtimeRejected:
+    return String(localized: "voice.errors.realtime-rejected", locale: locale)
+  case .realtimeFailed:
+    return String(localized: "voice.errors.realtime-failed", locale: locale)
+  case .micDenied:
+    return String(localized: "voice.errors.mic-denied", locale: locale)
+  case .micBlocked:
+    return String(localized: "voice.errors.mic-blocked", locale: locale)
+  case .micUnavailable:
+    return String(localized: "voice.errors.mic-unavailable", locale: locale)
+  case .connectionLost:
+    return String(localized: "voice.errors.connection-lost", locale: locale)
+  case .voiceUnavailable:
+    return String(localized: "voice.errors.voice-unavailable", locale: locale)
+  }
+}
+
+/// Why a call ended without failing, or none: a hang-up (the person knows) and `error` (the error says it) say nothing.
+/// `call-moved-elsewhere` is information, not an error.
+public func voiceEndedText(_ reason: VoiceCloseReason, _ locale: String) -> String? {
+  switch reason {
+  case .callMovedElsewhere:
+    return String(localized: "voice.ended.call-moved-elsewhere", locale: locale)
+  case .maxDuration:
+    return String(localized: "voice.ended.max-duration", locale: locale)
+  case .idleTimeout:
+    return String(localized: "voice.ended.idle-timeout", locale: locale)
+  case .creditsExhausted:
+    return String(localized: "voice.ended.credits-exhausted", locale: locale)
+  case .serverShutdown:
+    return String(localized: "voice.ended.server-shutdown", locale: locale)
+  case .hangup, .error:
+    return none
+  }
+}
+
+/// The call is about to reach its time limit.
+public func voiceEndingSoonText(_ locale: String) -> String {
+  String(localized: "voice.endingSoon", locale: locale)
+}
+
+/// How a notice is shown: the toast's kind.
+public enum VoiceNoticeKind: String, Equatable {
+  case info
+  case warning
+  case error
+}
+
+/// Something the person is told about a call.
+public struct VoiceNotice: Equatable {
+  public let kind: VoiceNoticeKind
+  public let text: String
+}
+
+/// What the person is told once a call is over (`VoiceSession`): a failure as an error, an ending with a reason as information, a
+/// hang-up nothing. None while the call is not over.
+public func voiceEndNotice(_ state: VoiceCallState, _ locale: String) -> VoiceNotice? {
+  switch state {
+  case let .failed(code):
+    return VoiceNotice(kind: .error, text: voiceErrorText(code, locale))
+  case let .ended(reason):
+    guard let text = voiceEndedText(reason, locale) else { return none }
+    return VoiceNotice(kind: .info, text: text)
+  default:
+    return none
+  }
+}
+
+/// The time-limit warning, said once (`VoiceSession`), when the server sent it.
+public func voiceEndingSoonNotice(_ endingSoonMs: Int?, _ locale: String) -> VoiceNotice? {
+  guard endingSoonMs != none else { return none }
+  return VoiceNotice(kind: .warning, text: voiceEndingSoonText(locale))
+}
+
+/// The bar's status line (`VoiceControls`' `getStatusText`): what the call is doing, `notice` (the time limit near) in place of
+/// "Listening…", empty once it is over.
+public func voiceStatusText(
+  _ state: VoiceCallState,
+  muted: Bool,
+  notice: String?,
+  locale: String,
+) -> String {
+  switch voiceRoomStateOf(state) {
+  case .connecting:
+    return String(localized: "voice.controls.connecting", locale: locale)
+  case .reconnecting:
+    return String(localized: "voice.controls.reconnecting", locale: locale)
+  case .connected:
+    break
+  default:
+    return ""
+  }
+  let agent = voiceAgentStateOf(state)
+  if agent == VoiceAgentState.listening {
+    if muted { return String(localized: "voice.controls.muted", locale: locale) }
+    return notice ?? String(localized: "voice.controls.listening", locale: locale)
+  }
+  if case .usingTool = state {
+    return String(localized: "voice.controls.usingTool", locale: locale)
+  }
+  if agent == VoiceAgentState.thinking {
+    return String(localized: "voice.controls.thinking", locale: locale)
+  }
+  if agent == VoiceAgentState.speaking {
+    return String(localized: "voice.controls.speaking", locale: locale)
+  }
+  return String(localized: "voice.controls.connected", locale: locale)
+}
+
+/// The call screen's words (`GemieCallScreen`): its status, its controls and their accessible names.
+public struct VoiceCallWords {
+  public let calling: String
+  public let reconnecting: String
+  public let audio: String
+  public let minimize: String
+  public let restore: String
+  public let speakerOn: String
+  public let speakerOff: String
+  public let muteOutput: String
+  public let unmuteOutput: String
+  public let mute: String
+  public let unmute: String
+  public let end: String
+}
+
+public func voiceCallWords(_ locale: String) -> VoiceCallWords {
+  VoiceCallWords(
+    calling: String(localized: "voice.call.dialing", locale: locale),
+    reconnecting: String(localized: "voice.controls.reconnecting", locale: locale),
+    audio: String(localized: "voice.call.audio", locale: locale),
+    minimize: String(localized: "voice.call.minimize", locale: locale),
+    restore: String(localized: "voice.call.restore", locale: locale),
+    speakerOn: String(localized: "voice.call.speakerOn", locale: locale),
+    speakerOff: String(localized: "voice.call.speakerOff", locale: locale),
+    muteOutput: String(localized: "voice.call.muteOutput", locale: locale),
+    unmuteOutput: String(localized: "voice.call.unmuteOutput", locale: locale),
+    mute: String(localized: "voice.controls.mute", locale: locale),
+    unmute: String(localized: "voice.controls.unmute", locale: locale),
+    end: String(localized: "voice.controls.end", locale: locale),
+  )
+}
+
+/// A call's running time, `mm:ss` (the call screen's clock).
+public func voiceCallDuration(_ seconds: Int) -> String {
+  let minutes = seconds / 60
+  let rest = seconds % 60
+  let mm = minutes < 10 ? "0\(minutes)" : "\(minutes)"
+  let ss = rest < 10 ? "0\(rest)" : "\(rest)"
+  return "\(mm):\(ss)"
+}

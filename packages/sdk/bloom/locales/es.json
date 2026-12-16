@@ -233,7 +233,62 @@
       "too-long": "Ese dictado fue demasiado largo: cinco minutos como máximo."
     },
     "transcribing": "Transcribiendo…",
-    "openSettings": "Abrir ajustes"
+    "openSettings": "Abrir ajustes",
+    "errors": {
+      "not-authenticated": "Inicia sesión para usar la voz",
+      "credential-not-supported": "La voz solo está disponible con tu sesión de Gemies",
+      "plan-required": "El modo voz necesita un plan de pago",
+      "credits-exhausted": "Te has quedado sin créditos para esta llamada",
+      "agent-unavailable": "Este Gemie no está disponible para una llamada",
+      "call-unavailable": "Esa llamada ya no está sonando",
+      "invalid-request": "No se pudo iniciar la llamada",
+      "resume-unavailable": "No se pudo retomar la llamada: empieza una nueva",
+      "realtime-unavailable": "La voz no está disponible ahora mismo: inténtalo más tarde",
+      "realtime-limited": "La voz ha llegado a su límite por ahora: inténtalo más tarde",
+      "realtime-rejected": "No se pudo iniciar la llamada con esta configuración",
+      "realtime-failed": "La llamada ha fallado: inténtalo de nuevo",
+      "mic-denied": "Se necesita permiso para usar el micrófono",
+      "mic-blocked": "El micrófono está bloqueado: permítelo en los ajustes del sistema",
+      "mic-unavailable": "No se pudo usar el micrófono: revisa tus dispositivos de entrada",
+      "connection-lost": "Se perdió la conexión",
+      "voice-unavailable": "La voz no está disponible en este dispositivo o navegador"
+    },
+    "call": {
+      "dialing": "Llamando…",
+      "audio": "Audio",
+      "minimize": "Minimizar llamada",
+      "restore": "Volver a la llamada",
+      "speakerOn": "Usar altavoz",
+      "speakerOff": "Usar auricular del teléfono",
+      "muteOutput": "Silenciar el audio de la llamada",
+      "unmuteOutput": "Activar el audio de la llamada"
+    },
+    "controls": {
+      "connecting": "Conectando…",
+      "reconnecting": "Reconectando…",
+      "connected": "Conectado",
+      "listening": "Escuchando…",
+      "muted": "Silenciado",
+      "thinking": "Pensando…",
+      "usingTool": "Trabajando en ello…",
+      "speaking": "Hablando…",
+      "mute": "Silenciar",
+      "unmute": "Activar micrófono",
+      "end": "Colgar"
+    },
+    "ended": {
+      "call-moved-elsewhere": "La llamada sigue en tu otro dispositivo",
+      "max-duration": "La llamada llegó a su límite de 30 minutos",
+      "idle-timeout": "La llamada terminó tras dos minutos de silencio",
+      "credits-exhausted": "La llamada terminó: te quedaste sin créditos",
+      "server-shutdown": "La llamada terminó mientras Gemies se actualizaba: empieza una nueva"
+    },
+    "endingSoon": "Queda un minuto de llamada",
+    "blocked": {
+      "sign-in": "Inicia sesión para usar la voz",
+      "plan-required": "El modo voz necesita un plan de pago",
+      "credits-exhausted": "Te has quedado sin créditos"
+    }
   },
   "hint": {
     "compareImages": "Compara las imágenes",

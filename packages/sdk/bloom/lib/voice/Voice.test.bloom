@@ -1,0 +1,1176 @@
+// The voice call, after the original's `tests/lib/voice-protocol.test.ts` and `tests/lib/voice-call.test.ts`: the protocol's frames
+// and events, then a call with its edges replaced (the socket to Gemies, the device's audio and time) and everything between them
+// real: the protocol, the honest state machine, barge-in, resume.
+
+import Voice
+
+/// A JSON value written with its object keys sorted, so two events compare whatever order their keys were written in.
+func canonical(_ value: JSONValue) -> String {
+  if let members = value.object {
+    var keys: [String] = []
+    for (key, _) in members { keys.append(key) }
+    var parts: [String] = []
+    for key in keys.sorted(by: { a, b in a < b }) {
+      parts.append("\(key):\(canonical(members[key] ?? JSONValue.null))")
+    }
+    return "{" + parts.joined(separator: ",") + "}"
+  }
+  return JSON.stringify(value)
+}
+
+/// `text` (JSON) as `canonical` writes it.
+func json(_ text: String) -> String { canonical(JSON.parse(text)) }
+
+// MARK: the protocol
+
+test("derives the socket address from the API address") {
+  #expect(voiceSessionUrl("https://api.gemies.ai") == "wss://api.gemies.ai/v1/voice/session")
+  #expect(voiceSessionUrl("http://localhost:4150/") == "ws://localhost:4150/v1/voice/session")
+}
+
+test("round-trips an assistant audio frame with its item id") {
+  let pcm = [1, 2, 3, 4]
+  let frame = encodeAssistantAudioFrame("item_ñ1", pcm)
+  #expect(frame[0] == 8)
+  #expect(decodeAssistantAudioFrame(frame) == VoiceAudioFrame(itemId: "item_ñ1", pcm: pcm))
+  #expect(decodeAssistantAudioFrame([9, 1]) == none)
+  #expect(decodeAssistantAudioFrame([0, 1, 2]) == none)
+  #expect(decodeAssistantAudioFrame([1]) == none)
+}
+
+test("UTF-8 both ways, as TextEncoder and TextDecoder") {
+  #expect(utf8Encoded("aé€😀") == [97, 195, 169, 226, 130, 172, 240, 159, 152, 128])
+  #expect(utf8Text([97, 195, 169, 226, 130, 172, 240, 159, 152, 128]) == "aé€😀")
+  #expect(utf8Text([97, 255, 98]) == "a\u{FFFD}b")
+}
+
+test("parses the events it knows and refuses the rest") {
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"input.ready\",\"seq\":4}") ==
+      ReceivedVoiceEvent(event: .inputReady, seq: 4),
+  )
+  #expect(parseVoiceServerEvent("{\"type\":\"nope\"}") == none)
+  #expect(parseVoiceServerEvent("not json") == none)
+  #expect(
+    parseVoiceServerEvent(
+      "{\"type\":\"transcript.done\",\"role\":\"bot\",\"itemId\":\"a\",\"text\":\"x\"}",
+    ) ==
+      none,
+  )
+}
+
+test("reads who hung up, when the gemie starts speaking, and a call no longer ringing") {
+  #expect(
+    parseVoiceServerEvent(
+      "{\"type\":\"session.closed\",\"reason\":\"hangup\",\"endedBy\":\"gemie\"}",
+    )?.event ==
+      VoiceServerEvent.sessionClosed(reason: .hangup, endedByGemie: true),
+  )
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"assistant.speaking\",\"itemId\":\"a1\"}")?.event ==
+      VoiceServerEvent.assistantSpeaking(itemId: "a1"),
+  )
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"error\",\"code\":\"call-unavailable\"}")?.event ==
+      VoiceServerEvent.failure(
+        code: .callUnavailable,
+        message: "",
+        retryable: false,
+        reference: "",
+      ),
+  )
+}
+
+test("reads an unknown error code as a failed call and an unknown close reason as an error") {
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"error\",\"code\":\"brand-new\"}")?.event ==
+      VoiceServerEvent.failure(code: .realtimeFailed, message: "", retryable: false, reference: ""),
+  )
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"session.closed\",\"reason\":\"???\"}")?.event ==
+      VoiceServerEvent.sessionClosed(reason: .error, endedByGemie: false),
+  )
+}
+
+test("reads a session ready, an answer done with or without its item, and the time-limit warning") {
+  let ready = parseVoiceServerEvent(
+    "{\"type\":\"session.ready\",\"model\":{\"id\":\"m\"},\"maxDurationMs\":1800000,\"idleTimeoutMs\":120000,\"resumeWindowMs\":30000,\"seq\":1}",
+  )
+  #expect(
+    ready?.event ==
+      VoiceServerEvent.sessionReady(
+        model: VoiceModel(id: "m", displayName: "m", publisher: ""),
+        maxDurationMs: 1800000,
+        idleTimeoutMs: 120000,
+        resumeWindowMs: 30000,
+      ),
+  )
+  #expect(parseVoiceServerEvent("{\"type\":\"session.ready\",\"model\":{\"id\":\"m\"}}") == none)
+  #expect(
+    parseVoiceServerEvent(
+      "{\"type\":\"assistant.done\",\"itemId\":null,\"status\":\"cancelled\"}",
+    )?.event ==
+      VoiceServerEvent.assistantDone(itemId: none, status: .cancelled),
+  )
+  #expect(
+    parseVoiceServerEvent(
+      "{\"type\":\"assistant.done\",\"itemId\":\"a1\",\"status\":\"odd\"}",
+    )?.event ==
+      VoiceServerEvent.assistantDone(itemId: "a1", status: .completed),
+  )
+  #expect(parseVoiceServerEvent("{\"type\":\"assistant.done\",\"status\":\"completed\"}") == none)
+  #expect(
+    parseVoiceServerEvent(
+      "{\"type\":\"session.warning\",\"code\":\"ending-soon\",\"remainingMs\":60000}",
+    )?.event ==
+      VoiceServerEvent.endingSoon(remainingMs: 60000),
+  )
+  #expect(
+    parseVoiceServerEvent("{\"type\":\"session.warning\",\"code\":\"other\",\"remainingMs\":1}") ==
+      none,
+  )
+}
+
+test("writes the client's events with the protocol version") {
+  #expect(
+    json(encodeVoiceClientEvent(.auth(token: "t", appAssertion: none))) ==
+      json("{\"type\":\"auth\",\"token\":\"t\"}"),
+  )
+  #expect(
+    json(
+      encodeVoiceClientEvent(
+        .sessionStart(
+          conversationId: "c",
+          agentId: "a",
+          voice: .female,
+          locale: "es-ES",
+          callId: none,
+        ),
+      ),
+    ) ==
+      json(
+        "{\"type\":\"session.start\",\"protocol\":2,\"conversationId\":\"c\",\"agentId\":\"a\",\"voice\":\"female\",\"locale\":\"es-ES\"}",
+      ),
+  )
+  #expect(
+    json(encodeVoiceClientEvent(.sessionResume(voiceSessionId: "vs", afterSeq: 8))) ==
+      json("{\"type\":\"session.resume\",\"protocol\":2,\"voiceSessionId\":\"vs\",\"afterSeq\":8}"),
+  )
+  #expect(
+    json(encodeVoiceClientEvent(.playbackInterrupted(itemId: "a1", playedMs: 740))) ==
+      json("{\"type\":\"playback.interrupted\",\"itemId\":\"a1\",\"playedMs\":740}"),
+  )
+  #expect(json(encodeVoiceClientEvent(.sessionEnd)) == json("{\"type\":\"session.end\"}"))
+}
+
+test("measures PCM16 24 kHz mono in milliseconds") {
+  #expect(pcmBytesToMs(48000) == 1000.0)
+  #expect(pcmBytesToMs(1920) == 40.0)
+}
+
+// MARK: a call
+
+/// A socket the test drives by hand: what the client sent is in `sent` (text) and `audio` (binary), and the server's frames are
+/// delivered with `receive` / `receiveAudio`.
+final class FakeSocket {
+  let url: String
+  let handlers: VoiceSocketHandlers
+  var open = false
+  var closed = false
+  var sent: [String] = []
+  var audio: [[Int]] = []
+
+  init(url: String, handlers: VoiceSocketHandlers) {
+    self.url = url
+    self.handlers = handlers
+  }
+
+  func link() -> VoiceSocketLink {
+    VoiceSocketLink(
+      send: { text in
+        if !self.open { return false }
+        self.sent.append(text)
+        return true
+      },
+      sendBytes: { bytes in
+        if !self.open { return false }
+        self.audio.append(bytes)
+        return true
+      },
+      isOpen: { self.open },
+      close: {
+        self.open = false
+        self.closed = true
+      },
+    )
+  }
+
+  /// The server accepted the connection.
+  func accept() {
+    open = true
+    handlers.onOpen()
+  }
+
+  func receive(_ text: String) { handlers.onText(text) }
+
+  func receiveAudio(_ itemId: String, _ pcm: [Int]) {
+    handlers.onBinary(encodeAssistantAudioFrame(itemId, pcm))
+  }
+
+  /// The network dropped it, without a `session.closed`.
+  func drop() {
+    open = false
+    handlers.onClose()
+  }
+
+  /// The JSON events the client sent, as `canonical` writes them.
+  func events() -> [String] {
+    var out: [String] = []
+    for text in sent { out.append(json(text)) }
+    return out
+  }
+
+  func types() -> [String] {
+    var out: [String] = []
+    for text in sent { out.append(JSON.parse(text)["type"]?.string ?? "") }
+    return out
+  }
+}
+
+/// An audio engine with no device behind it: the test captures frames, makes an item start playing, and decides what an
+/// interruption reports as heard.
+final class FakeAudio {
+  var handlers: VoiceAudioHandlers? = none
+  var startsAs: VoiceAudioStart = VoiceAudioStart.started
+  var started = false
+  var played: [String] = []
+  var playedBytes: [Int] = []
+  var heard: VoiceHeard? = none
+  var interrupts = 0
+  var stopped = false
+  var inputMuted = false
+  var routes = false
+  var speakerCalls: [Bool] = []
+
+  func make(_ given: VoiceAudioHandlers) -> VoiceAudio {
+    handlers = given
+    return VoiceAudio(
+      start: {
+        self.started = self.startsAs == VoiceAudioStart.started
+        return self.startsAs
+      },
+      play: { pcm, item in
+        self.played.append(item)
+        self.playedBytes.append(pcm.count)
+      },
+      interrupt: {
+        self.interrupts += 1
+        let what = self.heard
+        self.heard = none
+        return what
+      },
+      stop: { self.stopped = true },
+      setInputMuted: { muted in self.inputMuted = muted },
+      canRoute: self.routes,
+      setSpeaker: { enabled in self.speakerCalls.append(enabled) },
+    )
+  }
+
+  /// The microphone delivered a frame of ~40 ms.
+  func capture() { handlers?.onFrame(Array(repeating: 0, count: 1920)) }
+
+  /// The first sample of `item` is playing.
+  func play(_ item: String) { handlers?.onPlaybackStarted(item) }
+
+  /// The queue ran dry.
+  func drain() { handlers?.onPlaybackIdle() }
+}
+
+/// Time the test moves by hand.
+final class FakeClock {
+  var now: Double = 1000000.0
+  var timers: [FakeTimer] = []
+  var nextId = 0
+
+  func clock() -> VoiceClock {
+    VoiceClock(
+      now: { self.now },
+      after: { ms, fire in
+        self.nextId += 1
+        let id = self.nextId
+        self.timers.append(FakeTimer(id: id, at: self.now + Double(ms), fire: fire))
+        return { self.timers = self.timers.removingAll { timer in timer.id == id } }
+      },
+    )
+  }
+
+  /// Moves time on by `ms`, firing every timer that comes due.
+  func advance(_ ms: Int) {
+    now = now + Double(ms)
+    let due = timers.filter { timer in timer.at <= self.now }
+    timers = timers.filter { timer in timer.at > self.now }
+    for timer in due { timer.fire() }
+  }
+}
+
+final class FakeTimer {
+  let id: Int
+  let at: Double
+  let fire: () -> Void
+
+  init(id: Int, at: Double, fire: () -> Void) {
+    self.id = id
+    self.at = at
+    self.fire = fire
+  }
+}
+
+/// Lets the call's tasks (the auth after an open, an interruption, a resume) run.
+func settle() async { try? await sleep(for: .milliseconds(2)) }
+
+let READY = "{\"type\":\"session.ready\",\"model\":{\"id\":\"openai/gpt-realtime\",\"displayName\":\"GPT Realtime\",\"publisher\":\"OpenAI\"},\"maxDurationMs\":1800000,\"idleTimeoutMs\":120000,\"resumeWindowMs\":30000,\"seq\":1}"
+
+/// One call and its edges.
+final class Rig {
+  var sockets: [FakeSocket] = []
+  let audio = FakeAudio()
+  let time = FakeClock()
+  var token: String? = "oxy-session"
+  var assertion: String? = none
+  var saved: [String] = []
+  var answered = 0
+  var call: VoiceCall? = none
+
+  init(agentId: String? = "agent-1", callId: String? = none) {
+    var options = VoiceCallOptions(
+      apiUrl: "https://api.gemies.test",
+      getToken: { self.token },
+      conversationId: "conv-1",
+      voice: ProductVoice.female,
+      locale: "es-ES",
+      makeAudio: { handlers in self.audio.make(handlers) },
+    )
+    options.getAppAssertion = { self.assertion }
+    options.agentId = agentId
+    options.callId = callId
+    options.transport = VoiceTransport(
+      open: { url, handlers in
+        let socket = FakeSocket(url: url, handlers: handlers)
+        self.sockets.append(socket)
+        return socket.link()
+      },
+    )
+    options.clock = time.clock()
+    options.onAnswered = { self.answered += 1 }
+    options.onMessagesSaved = {
+      conversationId, ids in
+      self.saved.append("\(conversationId):\(ids.joined(separator: ","))")
+    }
+    options.tokenRefreshMs = 1000
+    options.resumeRetryMs = 10
+    call = VoiceCall(options)
+  }
+
+  var it: VoiceCall {
+    call!
+  }
+
+  var socket: FakeSocket {
+    sockets[sockets.count - 1]
+  }
+
+  var kind: String {
+    it.state.kind
+  }
+
+  /// Through `session.accepted`: the call is still connecting.
+  func accepted() async {
+    await it.start()
+    socket.accept()
+    await settle()
+    socket.receive("{\"type\":\"auth.ok\"}")
+    socket
+    .receive(
+      "{\"type\":\"session.accepted\",\"voiceSessionId\":\"vs-1\",\"callId\":\"call-1\",\"seq\":0}",
+    )
+  }
+
+  /// All the way to listening.
+  func live() async {
+    await accepted()
+    socket.receive(READY)
+    audio.capture()
+    socket.receive("{\"type\":\"input.ready\",\"seq\":2}")
+  }
+}
+
+test("opening: authenticates first, then starts the session for the conversation and agent") {
+  let rig = Rig()
+  await rig.it.start()
+  #expect(rig.socket.url == "wss://api.gemies.test/v1/voice/session")
+  rig.socket.accept()
+  await settle()
+  #expect(rig.socket.events() == [json("{\"type\":\"auth\",\"token\":\"oxy-session\"}")])
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  #expect(
+    rig.socket.events()[1] ==
+      json(
+        "{\"type\":\"session.start\",\"protocol\":2,\"conversationId\":\"conv-1\",\"agentId\":\"agent-1\",\"voice\":\"female\",\"locale\":\"es-ES\"}",
+      ),
+  )
+  rig.it.hangUp()
+}
+
+test("opening: answers a gemie's ringing call by naming it when the session starts") {
+  let rig = Rig(callId: "call_1")
+  await rig.it.start()
+  rig.socket.accept()
+  await settle()
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  #expect(JSON.parse(rig.socket.sent[1])["callId"]?.string == "call_1")
+  rig.it.hangUp()
+}
+
+test("opening: sends the host's app assertion with auth, and a plain auth without one (ADR 0021)") {
+  let rig = Rig()
+  rig.assertion = "clarity-assertion"
+  await rig.it.start()
+  rig.socket.accept()
+  await settle()
+  #expect(
+    rig.socket.events() ==
+      [
+        json(
+          "{\"type\":\"auth\",\"token\":\"oxy-session\",\"appAssertion\":\"clarity-assertion\"}",
+        ),
+      ],
+  )
+  let plain = Rig()
+  plain.assertion = ""
+  await plain.it.start()
+  plain.socket.accept()
+  await settle()
+  #expect(plain.socket.events() == [json("{\"type\":\"auth\",\"token\":\"oxy-session\"}")])
+}
+
+test("opening: says listening only after the session is ready, a buffer was captured AND Gemies acknowledged audio") {
+  let rig = Rig()
+  await rig.accepted()
+  #expect(rig.kind == "connecting")
+  // Captured before the session is ready: counted, never sent.
+  rig.audio.capture()
+  #expect(rig.socket.audio.count == 0)
+  #expect(rig.kind == "connecting")
+  rig.socket.receive(READY)
+  #expect(rig.kind == "connecting")
+  #expect(rig.answered == 1)
+  rig.audio.capture()
+  #expect(rig.socket.audio.count == 1)
+  #expect(rig.kind == "connecting")
+  rig.socket.receive("{\"type\":\"input.ready\",\"seq\":2}")
+  #expect(rig.kind == "listening")
+  #expect(rig.it.model?.displayName == "GPT Realtime")
+  #expect(rig.it.isAnswered)
+}
+
+test("opening: does not count Gemies acknowledging audio as listening before the microphone delivered anything") {
+  let rig = Rig()
+  await rig.accepted()
+  rig.socket.receive(READY)
+  rig.socket.receive("{\"type\":\"input.ready\",\"seq\":2}")
+  #expect(rig.kind == "connecting")
+  rig.audio.capture()
+  #expect(rig.kind == "listening")
+}
+
+test("opening: ends as not-authenticated with no token, without opening the microphone") {
+  let rig = Rig()
+  rig.token = none
+  await rig.it.start()
+  #expect(rig.it.state == VoiceCallState.failed(code: .notAuthenticated))
+  #expect(rig.audio.handlers == none)
+  #expect(rig.sockets.count == 0)
+}
+
+test("opening: ends with the device's error when the microphone is refused, denied for good or missing") {
+  let denied = Rig()
+  denied.audio.startsAs = VoiceAudioStart.denied
+  await denied.it.start()
+  #expect(denied.it.state == VoiceCallState.failed(code: .micDenied))
+  #expect(denied.sockets.count == 0)
+  #expect(denied.audio.stopped)
+  let blocked = Rig()
+  blocked.audio.startsAs = VoiceAudioStart.blocked
+  await blocked.it.start()
+  #expect(blocked.it.state == VoiceCallState.failed(code: .micBlocked))
+  let missing = Rig()
+  missing.audio.startsAs = VoiceAudioStart.unavailable
+  await missing.it.start()
+  #expect(missing.it.state == VoiceCallState.failed(code: .micUnavailable))
+}
+
+test("the conversation: sends microphone frames once live, and nothing while muted") {
+  let rig = Rig()
+  await rig.live()
+  let before = rig.socket.audio.count
+  rig.audio.capture()
+  #expect(rig.socket.audio.count == before + 1)
+  rig.it.setMuted(true)
+  rig.audio.capture()
+  #expect(rig.socket.audio.count == before + 1)
+  #expect(rig.it.isMuted)
+  #expect(rig.audio.inputMuted)
+}
+
+test("the conversation: moves through user-speaking, thinking and speaking, speaking only once audio PLAYS") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_started\",\"itemId\":\"u1\",\"seq\":3}")
+  #expect(rig.kind == "user-speaking")
+  rig.socket.receive("{\"type\":\"user.speech_stopped\",\"itemId\":\"u1\",\"seq\":4}")
+  #expect(rig.kind == "thinking")
+  rig.socket.receiveAudio("a1", Array(repeating: 0, count: 4800))
+  #expect(rig.audio.played == ["a1"])
+  #expect(rig.audio.playedBytes == [4800])
+  #expect(rig.kind == "thinking")
+  rig.audio.play("a1")
+  #expect(rig.kind == "speaking")
+  #expect(rig.it.speaker == VoiceRole.assistant)
+  rig.socket
+  .receive("{\"type\":\"assistant.done\",\"itemId\":\"a1\",\"status\":\"completed\",\"seq\":5}")
+  #expect(rig.kind == "speaking")
+  rig.audio.drain()
+  #expect(rig.kind == "listening")
+}
+
+test("the conversation: keeps both sides of the transcript, live and then settled") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.delta\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Hola\",\"seq\":3}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Hola, Alia\",\"seq\":4}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.delta\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a1\",\"text\":\"Hola\",\"seq\":5}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.delta\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a1\",\"text\":\", ¿qué tal?\",\"seq\":6}",
+  )
+  let messages = rig.it.messages
+  #expect(messages.count == 2)
+  #expect(messages[0].id == "voice-user-1")
+  #expect(messages[0].role == VoiceRole.user)
+  #expect(messages[0].content == "Hola, Alia")
+  #expect(messages[0].isStreaming == false)
+  #expect(messages[1].id == "voice-turn-1")
+  #expect(messages[1].content == "Hola, ¿qué tal?")
+  #expect(messages[1].isStreaming)
+  rig.socket
+  .receive("{\"type\":\"assistant.done\",\"itemId\":\"a1\",\"status\":\"completed\",\"seq\":7}")
+  #expect(rig.it.messages[1].isStreaming == false)
+}
+
+test("the conversation: one message per stored message, repeated transcripts and a turn of two items") {
+  let rig = Rig()
+  await rig.live()
+  // xAI: a growing transcript at every pause, and the final one repeated.
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Busca\",\"seq\":3}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Busca el tiempo\",\"seq\":4}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Busca el tiempo en Madrid\",\"seq\":5}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"messageId\":\"voice-user-1\",\"itemId\":\"u1\",\"text\":\"Busca el tiempo en Madrid\",\"seq\":6}",
+  )
+  // A turn that called a tool, then answered: two items, one message.
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a1\",\"text\":\"Lo miro.\",\"seq\":7}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.delta\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a2\",\"text\":\"Hace sol\",\"seq\":8}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.delta\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a2\",\"text\":\", 24 grados.\",\"seq\":9}",
+  )
+  rig.socket
+  .receive("{\"type\":\"assistant.done\",\"itemId\":\"a2\",\"status\":\"completed\",\"seq\":10}")
+  let messages = rig.it.messages
+  #expect(messages.count == 2)
+  #expect(messages[0].content == "Busca el tiempo en Madrid")
+  #expect(messages[0].isStreaming == false)
+  #expect(messages[1].content == "Lo miro. Hace sol, 24 grados.")
+  #expect(messages[1].isStreaming == false)
+}
+
+test("the conversation: draws an answer's tools inside its message, by name and state") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a1\",\"text\":\"Busco tus posts.\",\"seq\":3}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.started\",\"messageId\":\"voice-turn-1\",\"callId\":\"c1\",\"name\":\"oxy_mention__search\",\"seq\":4}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.started\",\"messageId\":\"voice-turn-1\",\"callId\":\"c2\",\"name\":\"oxy_mention__get_user_feed\",\"seq\":5}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.finished\",\"messageId\":\"voice-turn-1\",\"callId\":\"c1\",\"name\":\"oxy_mention__search\",\"ok\":false,\"seq\":6}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"assistant\",\"messageId\":\"voice-turn-1\",\"itemId\":\"a2\",\"text\":\"No pude recuperarlos.\",\"seq\":7}",
+  )
+  #expect(rig.it.messages.count == 1)
+  let message = rig.it.messages[0]
+  #expect(message.content == "Busco tus posts. No pude recuperarlos.")
+  #expect(
+    message.toolInvocations ==
+      [
+        VoiceToolInvocation(toolCallId: "c1", toolName: "oxy_mention__search", state: "result"),
+        VoiceToolInvocation(
+          toolCallId: "c2",
+          toolName: "oxy_mention__get_user_feed",
+          state: "call",
+        ),
+      ],
+  )
+}
+
+test("the conversation: ignores a tool or transcript event without the message it belongs to") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"tool.started\",\"callId\":\"c1\",\"name\":\"x\",\"seq\":3}")
+  rig.socket
+  .receive(
+    "{\"type\":\"transcript.done\",\"role\":\"user\",\"itemId\":\"u1\",\"text\":\"Hola\",\"seq\":4}",
+  )
+  #expect(rig.it.messages.isEmpty)
+}
+
+test("the conversation: shows a running tool by name, and thinks until the answer comes") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_stopped\",\"itemId\":\"u1\",\"seq\":3}")
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.started\",\"messageId\":\"voice-turn-1\",\"callId\":\"t1\",\"name\":\"getWeather\",\"seq\":4}",
+  )
+  #expect(rig.it.state == VoiceCallState.usingTool(tool: "getWeather"))
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.finished\",\"messageId\":\"voice-turn-1\",\"callId\":\"t1\",\"name\":\"getWeather\",\"ok\":true,\"seq\":5}",
+  )
+  #expect(rig.kind == "thinking")
+  // The response that called the tool ends; the one that answers follows.
+  rig.socket
+  .receive("{\"type\":\"assistant.done\",\"itemId\":null,\"status\":\"completed\",\"seq\":6}")
+  #expect(rig.kind == "thinking")
+}
+
+test("the conversation: goes back to listening when a response ends with nothing to say") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_stopped\",\"itemId\":\"u1\",\"seq\":3}")
+  rig.socket
+  .receive("{\"type\":\"assistant.done\",\"itemId\":null,\"status\":\"completed\",\"seq\":4}")
+  #expect(rig.kind == "listening")
+}
+
+test("the conversation: hands stored messages to the host so it can refresh the thread") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"messages.saved\",\"conversationId\":\"conv-1\",\"messageIds\":[\"m1\",\"m2\"],\"seq\":3}",
+  )
+  #expect(rig.saved == ["conv-1:m1,m2"])
+}
+
+test("the conversation: ignores an event it has already seen (a replay)") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.started\",\"messageId\":\"voice-turn-1\",\"callId\":\"t1\",\"name\":\"x\",\"seq\":2}",
+  )
+  #expect(rig.kind == "listening")
+}
+
+test("barge-in: stops playback and tells Gemies how much of the answer was heard") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receiveAudio("a1", Array(repeating: 0, count: 4800))
+  rig.audio.play("a1")
+  rig.audio.heard = VoiceHeard(itemId: "a1", playedMs: 740)
+  rig.socket.receive("{\"type\":\"user.speech_started\",\"itemId\":\"u2\",\"seq\":3}")
+  #expect(rig.kind == "user-speaking")
+  await settle()
+  #expect(rig.audio.interrupts == 1)
+  #expect(
+    rig.socket.events()[rig.socket.events().count - 1] ==
+      json("{\"type\":\"playback.interrupted\",\"itemId\":\"a1\",\"playedMs\":740}"),
+  )
+  // Frames of the interrupted answer still in flight are not played.
+  rig.socket.receiveAudio("a1", Array(repeating: 0, count: 4800))
+  #expect(rig.audio.played.count == 1)
+  // The next answer is.
+  rig.socket.receiveAudio("a2", Array(repeating: 0, count: 4800))
+  #expect(rig.audio.played == ["a1", "a2"])
+}
+
+test("barge-in: reports nothing when nothing was playing") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"user.speech_started\",\"itemId\":\"u1\",\"seq\":3}")
+  await settle()
+  #expect(!rig.socket.types().contains("playback.interrupted"))
+}
+
+test("reconnection: resumes a dropped socket from the last event seen, reading reconnecting meanwhile") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.started\",\"messageId\":\"voice-turn-1\",\"callId\":\"t\",\"name\":\"x\",\"seq\":7}",
+  )
+  rig.socket
+  .receive(
+    "{\"type\":\"tool.finished\",\"messageId\":\"voice-turn-1\",\"callId\":\"t\",\"name\":\"x\",\"ok\":true,\"seq\":8}",
+  )
+  rig.socket.drop()
+  #expect(rig.kind == "reconnecting")
+  rig.time.advance(10)
+  await settle()
+  #expect(rig.sockets.count == 2)
+  rig.socket.accept()
+  await settle()
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  #expect(
+    rig.socket.events()[rig.socket.events().count - 1] ==
+      json(
+        "{\"type\":\"session.resume\",\"protocol\":2,\"voiceSessionId\":\"vs-1\",\"afterSeq\":8}",
+      ),
+  )
+  #expect(rig.kind == "reconnecting")
+  rig.socket.receive("{\"type\":\"session.resumed\",\"afterSeq\":8,\"seq\":9}")
+  #expect(rig.kind == "listening")
+}
+
+test("reconnection: reads reconnecting while Gemies re-opens the session upstream, and listening once ready again") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"session.reconnecting\",\"seq\":3}")
+  #expect(rig.kind == "reconnecting")
+  rig.socket
+  .receive(
+    "{\"type\":\"session.ready\",\"model\":{\"id\":\"m\"},\"maxDurationMs\":1,\"idleTimeoutMs\":1,\"resumeWindowMs\":30000,\"seq\":4}",
+  )
+  #expect(rig.kind == "listening")
+  #expect(rig.answered == 1)
+}
+
+test("reconnection: ends as resume-unavailable when Gemies cannot pick the call up") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.drop()
+  rig.time.advance(10)
+  await settle()
+  rig.socket.accept()
+  await settle()
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  rig.socket
+  .receive(
+    "{\"type\":\"error\",\"code\":\"resume-unavailable\",\"message\":\"gone\",\"retryable\":false,\"reference\":\"r\"}",
+  )
+  rig.socket.drop()
+  #expect(rig.it.state == VoiceCallState.failed(code: .resumeUnavailable))
+}
+
+test("reconnection: gives up as connection-lost after the resume window") {
+  let rig = Rig()
+  await rig.accepted()
+  rig.socket
+  .receive(
+    "{\"type\":\"session.ready\",\"model\":{\"id\":\"m\"},\"maxDurationMs\":1,\"idleTimeoutMs\":1,\"resumeWindowMs\":20,\"seq\":1}",
+  )
+  rig.socket.drop()
+  // Every attempt fails to connect.
+  var attempts = 0
+  while rig.kind != "error" && attempts < 10 {
+    rig.time.advance(10)
+    await settle()
+    if !rig.socket.open { rig.socket.drop() }
+    attempts += 1
+  }
+  #expect(rig.sockets.count > 1)
+  #expect(rig.it.state == VoiceCallState.failed(code: .connectionLost))
+}
+
+test("reconnection: connection-lost when the socket drops before any session existed") {
+  let rig = Rig()
+  await rig.it.start()
+  rig.socket.accept()
+  await settle()
+  rig.socket.drop()
+  #expect(rig.it.state == VoiceCallState.failed(code: .connectionLost))
+}
+
+test("the end: a call moved to another device is an ending, not an error") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket.receive("{\"type\":\"session.closed\",\"reason\":\"call-moved-elsewhere\",\"seq\":3}")
+  #expect(rig.it.state == VoiceCallState.ended(reason: .callMovedElsewhere))
+  #expect(rig.audio.stopped)
+}
+
+test("the end: ends with the typed code Gemies sent before closing") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"error\",\"code\":\"credits-exhausted\",\"message\":\"out\",\"retryable\":false,\"reference\":\"ref\",\"seq\":3}",
+  )
+  rig.socket.receive("{\"type\":\"session.closed\",\"reason\":\"error\",\"seq\":4}")
+  #expect(rig.it.state == VoiceCallState.failed(code: .creditsExhausted))
+}
+
+test("the end: refuses before a session exists with a typed code (plan-required)") {
+  let rig = Rig()
+  await rig.it.start()
+  rig.socket.accept()
+  await settle()
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  rig.socket
+  .receive(
+    "{\"type\":\"error\",\"code\":\"plan-required\",\"message\":\"paid\",\"retryable\":false,\"reference\":\"r\"}",
+  )
+  rig.socket.drop()
+  #expect(rig.it.state == VoiceCallState.failed(code: .planRequired))
+}
+
+test("the end: hangs up with session.end and releases the device") {
+  let rig = Rig()
+  await rig.live()
+  let first = rig.sockets[0]
+  rig.it.hangUp()
+  #expect(first.types()[first.types().count - 1] == "session.end")
+  #expect(rig.it.state == VoiceCallState.ended(reason: .hangup))
+  #expect(rig.audio.stopped)
+  #expect(first.closed)
+}
+
+test("the end: warns when the call is about to reach its time limit") {
+  let rig = Rig()
+  await rig.live()
+  rig.socket
+  .receive(
+    "{\"type\":\"session.warning\",\"code\":\"ending-soon\",\"remainingMs\":60000,\"seq\":3}",
+  )
+  #expect(rig.it.endingSoonMs == 60000)
+}
+
+test("the token: no auth after the session ends while an app assertion was pending") {
+  let rig = Rig()
+  await rig.it.start()
+  rig.token = none
+  rig.socket.accept()
+  await settle()
+  #expect(rig.socket.sent.isEmpty)
+  #expect(rig.it.state == VoiceCallState.failed(code: .notAuthenticated))
+}
+
+test("the token: ends an authenticated call when its session is removed") {
+  let rig = Rig()
+  await rig.live()
+  rig.token = none
+  rig.time.advance(1000)
+  await settle()
+  #expect(rig.it.state == VoiceCallState.failed(code: .notAuthenticated))
+}
+
+test("the token: re-sends a fresher Oxy token on the open socket, without a second session") {
+  let rig = Rig()
+  await rig.live()
+  rig.token = "oxy-session-2"
+  rig.time.advance(1000)
+  await settle()
+  #expect(
+    rig.socket.events()[rig.socket.events().count - 1] ==
+      json("{\"type\":\"auth\",\"token\":\"oxy-session-2\"}"),
+  )
+  // The same token again is not sent twice.
+  let count = rig.socket.sent.count
+  rig.time.advance(1000)
+  await settle()
+  #expect(rig.socket.sent.count == count)
+  // A later auth.ok does not start a second session.
+  rig.socket.receive("{\"type\":\"auth.ok\"}")
+  #expect(rig.socket.types().filter { type in type == "session.start" }.count == 1)
+  rig.it.hangUp()
+}
+
+test("the coarse projections the bar and the wave read") {
+  #expect(voiceRoomStateOf(.idle) == VoiceRoomState.disconnected)
+  #expect(voiceRoomStateOf(.connecting) == VoiceRoomState.connecting)
+  #expect(voiceRoomStateOf(.thinking) == VoiceRoomState.connected)
+  #expect(voiceRoomStateOf(.reconnecting) == VoiceRoomState.reconnecting)
+  #expect(voiceRoomStateOf(.failed(code: .connectionLost)) == VoiceRoomState.error)
+  #expect(voiceRoomStateOf(.ended(reason: .hangup)) == VoiceRoomState.disconnected)
+  #expect(voiceAgentStateOf(.userSpeaking) == VoiceAgentState.listening)
+  #expect(voiceAgentStateOf(.usingTool(tool: "x")) == VoiceAgentState.thinking)
+  #expect(voiceAgentStateOf(.speaking) == VoiceAgentState.speaking)
+  #expect(voiceAgentStateOf(.connecting) == VoiceAgentState.idle)
+}
+
+// MARK: what a call says (the original's labels and `VoiceSession`'s notices)
+
+test("a failure is an error notice, an ending with a reason information, a hang-up nothing") {
+  #expect(
+    voiceEndNotice(.failed(code: .creditsExhausted), "en") ==
+      VoiceNotice(kind: .error, text: "You've run out of credits for this call"),
+  )
+  #expect(
+    voiceEndNotice(.ended(reason: .callMovedElsewhere), "en") ==
+      VoiceNotice(kind: .info, text: "The call continues on your other device"),
+  )
+  #expect(voiceEndNotice(.ended(reason: .hangup), "en") == none)
+  #expect(voiceEndNotice(.ended(reason: .error), "en") == none)
+  #expect(voiceEndNotice(.listening, "en") == none)
+  #expect(
+    voiceEndingSoonNotice(60000, "es") ==
+      VoiceNotice(kind: .warning, text: "Queda un minuto de llamada"),
+  )
+  #expect(voiceEndingSoonNotice(none, "es") == none)
+  #expect(
+    voiceErrorText(.micBlocked, "es") ==
+      "El micrófono está bloqueado: permítelo en los ajustes del sistema",
+  )
+}
+
+test("the bar's status line follows the call, muted and the time limit in place of listening") {
+  #expect(voiceStatusText(.connecting, muted: false, notice: none, locale: "en") == "Connecting…")
+  #expect(
+    voiceStatusText(.reconnecting, muted: false, notice: none, locale: "en") == "Reconnecting…",
+  )
+  #expect(voiceStatusText(.listening, muted: false, notice: none, locale: "en") == "Listening…")
+  #expect(voiceStatusText(.userSpeaking, muted: true, notice: none, locale: "en") == "Muted")
+  #expect(
+    voiceStatusText(
+      .listening,
+      muted: false,
+      notice: "One minute left in this call",
+      locale: "en",
+    ) ==
+      "One minute left in this call",
+  )
+  #expect(
+    voiceStatusText(.usingTool(tool: "x"), muted: false, notice: none, locale: "en") ==
+      "Working on it…",
+  )
+  #expect(voiceStatusText(.thinking, muted: false, notice: none, locale: "en") == "Thinking…")
+  #expect(voiceStatusText(.speaking, muted: false, notice: none, locale: "es") == "Hablando…")
+  #expect(voiceStatusText(.ended(reason: .hangup), muted: false, notice: none, locale: "en") == "")
+  #expect(
+    voiceStatusText(.failed(code: .connectionLost), muted: false, notice: none, locale: "en") == "",
+  )
+}
+
+test("the call screen's clock") {
+  #expect(voiceCallDuration(0) == "00:00")
+  #expect(voiceCallDuration(75) == "01:15")
+  #expect(voiceCallDuration(6000) == "100:00")
+}
+
+// MARK: the launcher (the original's `useVoiceLauncher` and the app's gate)
+
+test("the gate: an account, a plan with voice and credits, in that order") {
+  #expect(voiceGate(signedIn: false, voiceMode: true, credits: 10.0) == VoiceBlockReason.signIn)
+  #expect(
+    voiceGate(signedIn: true, voiceMode: false, credits: 10.0) == VoiceBlockReason.planRequired,
+  )
+  #expect(
+    voiceGate(signedIn: true, voiceMode: true, credits: 0.0) == VoiceBlockReason.creditsExhausted,
+  )
+  #expect(voiceGate(signedIn: true, voiceMode: true, credits: none) == none)
+  #expect(voiceGate(signedIn: true, voiceMode: true, credits: 0.5) == none)
+  #expect(voiceBlockedNotice(.creditsExhausted, "en").kind == VoiceNoticeKind.error)
+  #expect(
+    voiceBlockedNotice(.planRequired, "en") ==
+      VoiceNotice(kind: .info, text: "Voice mode needs a paid plan"),
+  )
+}
+
+test("Alia talks in her voice mode; any other gemie is a call") {
+  #expect(!isGemieCall(none))
+  #expect(!isGemieCall("alia"))
+  #expect(!isGemieCall(ALIA_GEMIE_ID))
+  #expect(isGemieCall("gemie-7"))
+}
+
+test("a request is for one conversation, account and gemie, for fifteen seconds") {
+  let asked = VoiceCallRequest(conversationId: "c1", accountId: "u1", actorId: "g1", at: 1000.0)
+  #expect(isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g1", now: 16000.0))
+  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g1", now: 16001.0))
+  #expect(!isRequestFor(asked, conversationId: "c2", accountId: "u1", actorId: "g1", now: 1000.0))
+  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u2", actorId: "g1", now: 1000.0))
+  #expect(!isRequestFor(asked, conversationId: "c1", accountId: "u1", actorId: "g2", now: 1000.0))
+  #expect(!isRequestFor(asked, conversationId: none, accountId: "u1", actorId: "g1", now: 1000.0))
+  #expect(!isRequestFor(none, conversationId: "c1", accountId: "u1", actorId: "g1", now: 1000.0))
+}
+
+/// A launcher and what its host heard.
+final class LauncherRig {
+  var blockedBy: VoiceBlockReason? = none
+  var notices: [VoiceNotice] = []
+  var blocked: [VoiceBlockReason] = []
+  var ended = 0
+  var made: String? = "new-conv"
+  var resolved = 0
+  let requests = VoiceCallRequests()
+  var launcher: VoiceLauncher? = none
+
+  init() {
+    var host = VoiceLauncherHost()
+    host.gate = { self.blockedBy }
+    host.onBlocked = { reason in self.blocked.append(reason) }
+    host.notify = { notice in self.notices.append(notice) }
+    host.onCallEnded = { self.ended += 1 }
+    host.resolveConversation = { beforeOpen in
+      self.resolved += 1
+      guard let id = self.made else { return none }
+      if !beforeOpen(id) { return none }
+      return id
+    }
+    host.now = { 1000.0 }
+    launcher = VoiceLauncher(host, requests: requests)
+  }
+
+  var it: VoiceLauncher {
+    launcher!
+  }
+}
+
+func place(
+  _ conversationId: String?,
+  account: String? = "u1",
+  agent: String? = none,
+  focused: Bool = true,
+) -> VoicePlace {
+  VoicePlace(conversationId: conversationId, accountId: account, agentId: agent, focused: focused)
+}
+
+test("the launcher: the gate says why and opens nothing") {
+  let rig = LauncherRig()
+  rig.blockedBy = VoiceBlockReason.planRequired
+  await rig.it.start(place("c1"))
+  #expect(!rig.it.isActive)
+  #expect(rig.blocked == [VoiceBlockReason.planRequired])
+  #expect(rig.notices == [VoiceNotice(kind: .info, text: "Voice mode needs a paid plan")])
+  #expect(rig.resolved == 0)
+}
+
+test("the launcher: an open conversation dials on the press; one call at a time; ending tells the host") {
+  let rig = LauncherRig()
+  await rig.it.start(place("c1"))
+  #expect(rig.it.isActive)
+  await rig.it.start(place("c1"))
+  #expect(rig.resolved == 0)
+  rig.it.end()
+  #expect(!rig.it.isActive)
+  #expect(rig.ended == 1)
+  // Ending what never opened tells nobody.
+  rig.it.end()
+  #expect(rig.ended == 1)
+}
+
+test("the launcher: not on show, no call") {
+  let rig = LauncherRig()
+  await rig.it.start(place("c1", focused: false))
+  #expect(!rig.it.isActive)
+}
+
+test("the launcher: with no conversation the host makes one, and the screen that shows it opens the call") {
+  let rig = LauncherRig()
+  await rig.it.start(place(none, agent: "g1"))
+  #expect(rig.resolved == 1)
+  #expect(!rig.it.isActive)
+  #expect(!rig.it.isPreparing)
+  #expect(rig.requests.request?.conversationId == "new-conv")
+  // Another account's screen, or another gemie's, does not take it.
+  let other = VoiceLauncher(VoiceLauncherHost(), requests: rig.requests)
+  other.follow(place("new-conv", account: "u2", agent: "g1"))
+  #expect(!other.isActive)
+  // The new conversation's screen does.
+  rig.it.follow(place("new-conv", agent: "g1"))
+  #expect(rig.it.isActive)
+  #expect(rig.requests.request == none)
+}
+
+test("the launcher: no conversation made, no call") {
+  let rig = LauncherRig()
+  rig.made = none
+  await rig.it.start(place(none))
+  #expect(rig.requests.request == none)
+  #expect(!rig.it.isActive)
+}
+
+test("the launcher: a call ends when its screen goes, or the account, conversation or gemie changes") {
+  let rig = LauncherRig()
+  await rig.it.start(place("c1"))
+  rig.it.follow(place("c1"))
+  #expect(rig.it.isActive)
+  rig.it.follow(place("c1", focused: false))
+  #expect(!rig.it.isActive)
+  #expect(rig.ended == 1)
+  await rig.it.start(place("c1"))
+  rig.it.follow(place("c2"))
+  #expect(!rig.it.isActive)
+  await rig.it.start(place("c1"))
+  rig.it.follow(place("c1", account: "u2"))
+  #expect(!rig.it.isActive)
+  await rig.it.start(place("c1"))
+  rig.it.follow(place("c1", agent: "g9"))
+  #expect(!rig.it.isActive)
+  #expect(rig.ended == 4)
+}
+
+test("the audio control: the loudspeaker where the device routes, and nothing where it cannot") {
+  let rig = Rig()
+  rig.audio.routes = true
+  await rig.live()
+  #expect(rig.it.canRoute)
+  #expect(rig.it.onSpeaker)
+  rig.it.setSpeaker(false)
+  rig.it.setSpeaker(false)
+  #expect(!rig.it.onSpeaker)
+  #expect(rig.audio.speakerCalls == [false])
+  let fixed = Rig()
+  await fixed.live()
+  fixed.it.setSpeaker(false)
+  fixed.it.toggleOutputMuted()
+  #expect(fixed.it.onSpeaker)
+  #expect(!fixed.it.outputMuted)
+  #expect(fixed.audio.speakerCalls.isEmpty)
+}

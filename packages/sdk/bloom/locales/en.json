@@ -233,7 +233,62 @@
       "too-long": "That dictation was too long: five minutes at most."
     },
     "transcribing": "Transcribing…",
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "errors": {
+      "not-authenticated": "Sign in to use voice",
+      "credential-not-supported": "Voice is only available when you are signed in to Gemies",
+      "plan-required": "Voice mode needs a paid plan",
+      "credits-exhausted": "You've run out of credits for this call",
+      "agent-unavailable": "This Gemie is not available for a call",
+      "call-unavailable": "That call is not ringing any more",
+      "invalid-request": "The call could not be started",
+      "resume-unavailable": "The call could not be picked up again: start a new one",
+      "realtime-unavailable": "Voice is not available right now: try again later",
+      "realtime-limited": "Voice has reached its limit for now: try again later",
+      "realtime-rejected": "The call could not be started with these settings",
+      "realtime-failed": "The call failed: try again",
+      "mic-denied": "Microphone permission required",
+      "mic-blocked": "The microphone is blocked: allow it in the system settings",
+      "mic-unavailable": "The microphone could not be used: check your input devices",
+      "connection-lost": "The connection was lost",
+      "voice-unavailable": "Voice is not available on this device or browser"
+    },
+    "call": {
+      "dialing": "Calling…",
+      "audio": "Audio",
+      "minimize": "Minimize call",
+      "restore": "Return to call",
+      "speakerOn": "Use speakerphone",
+      "speakerOff": "Use earpiece",
+      "muteOutput": "Mute call audio",
+      "unmuteOutput": "Unmute call audio"
+    },
+    "controls": {
+      "connecting": "Connecting…",
+      "reconnecting": "Reconnecting…",
+      "connected": "Connected",
+      "listening": "Listening…",
+      "muted": "Muted",
+      "thinking": "Thinking…",
+      "usingTool": "Working on it…",
+      "speaking": "Speaking…",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "end": "End"
+    },
+    "ended": {
+      "call-moved-elsewhere": "The call continues on your other device",
+      "max-duration": "The call reached its 30-minute limit",
+      "idle-timeout": "The call ended after two minutes of silence",
+      "credits-exhausted": "The call ended: you ran out of credits",
+      "server-shutdown": "The call ended while Gemies was updating: start a new one"
+    },
+    "endingSoon": "One minute left in this call",
+    "blocked": {
+      "sign-in": "Sign in to use voice",
+      "plan-required": "Voice mode needs a paid plan",
+      "credits-exhausted": "You've run out of credits"
+    }
   },
   "hint": {
     "compareImages": "Compare the images",
