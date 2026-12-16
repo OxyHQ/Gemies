@@ -1,0 +1,140 @@
+// Buying credits and checking out a plan on the Gemies API, as the web app does: the credit packs on sale and the person's latest orders
+// (`GET /billing/credit-packs`), starting a purchase (`POST /billing/credit-packs/checkout`, Oxy sells and Peable takes the payment), the
+// offers a plan's checkout is bound to in Oxy's catalogue (`GET /billing/product-checkout`) and the payment-methods portal
+// (`POST /billing/portal`). Nothing here grants a credit on the client's word.
+
+/// One pack on sale: its version, credits and price in minor units of the catalogue's currency, tax included.
+public struct ApiCreditPack: Codable, Equatable {
+  public let id: String
+  public let version: Int
+  public let credits: Int
+  public let amountMinorUnits: Int
+}
+
+/// A chosen amount of credits, priced as Oxy prices it: per thousand credits, between its bounds.
+public struct ApiCustomCreditAmount: Codable, Equatable {
+  public let version: Int
+  public let minCredits: Int
+  public let maxCredits: Int
+  public let amountMinorUnitsPerThousandCredits: Int
+}
+
+/// What is on sale: whether it is, under which terms' version, in which currency, the packs and the chosen amount.
+public struct ApiCreditCatalogue: Codable, Equatable {
+  public let purchasesAvailable: Bool?
+  public let euPurchasesAvailable: Bool?
+  public let currency: String?
+  public let termsVersion: String?
+  public let packs: [ApiCreditPack]?
+  public let customAmount: ApiCustomCreditAmount?
+}
+
+/// One of the person's orders: `pending`, `fulfilled` or `closed`, and why it closed (`unpaid`, `country_unavailable`,
+/// `country_manual_refund`, `abandoned`).
+public struct ApiCreditOrder: Codable, Equatable {
+  public let id: String
+  public let status: String
+  public let closedReason: String?
+  public let credits: Int
+  public let amountMinorUnits: Int
+  public let currency: String?
+  public let createdAt: String?
+}
+
+/// `GET /billing/credit-packs`: whose orders they are, the catalogue and the orders.
+public struct ApiCreditPacks: Codable, Equatable {
+  public let subjectAccountId: String?
+  public let catalogue: ApiCreditCatalogue
+  public let orders: [ApiCreditOrder]?
+}
+
+/// `POST /billing/credit-packs/checkout`: the order and, while it waits for payment, the page that takes it.
+public struct ApiCreditCheckout: Codable, Equatable {
+  public let order: ApiCreditOrder
+  public let checkoutUrl: String?
+}
+
+/// One plan and billing period bound to an offer of Oxy's catalogue.
+public struct ApiProductCheckoutPlan: Codable, Equatable {
+  public let planId: String
+  public let billingPeriod: String
+  public let offerId: String
+  public let offerVersion: Int
+}
+
+/// `GET /billing/product-checkout`: the product a plan's checkout is sold as in Oxy (none: not configured) and its bound offers.
+public struct ApiProductCheckout: Codable, Equatable {
+  public let productId: String?
+  public let plans: [ApiProductCheckoutPlan]?
+}
+
+public struct ApiPortal: Codable, Equatable {
+  public let url: String?
+}
+
+/// What the person bought: the pack (or the chosen amount), the billing country and the consent they gave, under its wording's version.
+public struct CreditPurchase: Equatable {
+  public let requestId: String
+  public let pack: ApiCreditPack
+  public let country: String
+  public let consented: Bool
+  public let consentVersion: String
+
+  public init(
+    requestId: String,
+    pack: ApiCreditPack,
+    country: String,
+    consented: Bool,
+    consentVersion: String,
+  ) {
+    self.requestId = requestId
+    self.pack = pack
+    self.country = country
+    self.consented = consented
+    self.consentVersion = consentVersion
+  }
+}
+
+extension AuthedAPI {
+  /// The packs on sale and the person's latest orders (`GET /billing/credit-packs`); reading it also settles an order just paid for.
+  public func creditPacks() async throws -> ApiCreditPacks {
+    try await decode("billing/credit-packs", [:], ApiCreditPacks.self)
+  }
+
+  /// Starts a purchase (`POST /billing/credit-packs/checkout`). A refusal is an `HTTPError` whose body names it (`{ error: code }`).
+  public func buyCredits(_ purchase: CreditPurchase) async throws -> ApiCreditCheckout {
+    let consent = jsonObject(
+      [
+        "accepted": Bool.encode(purchase.consented),
+        "textVersion": String.encode(purchase.consentVersion),
+      ],
+    )
+    let fields: [String: JSONValue] = [
+      "requestId": String.encode(purchase.requestId),
+      "packId": String.encode(purchase.pack.id),
+      "packVersion": Int.encode(purchase.pack.version),
+      "credits": Int.encode(purchase.pack.credits),
+      "amountMinorUnits": Int.encode(purchase.pack.amountMinorUnits),
+      "country": String.encode(purchase.country),
+      "consent": consent,
+    ]
+    guard let body = try await write("billing/credit-packs/checkout", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiCreditCheckout.self, from: JSON.stringify(body))
+  }
+
+  /// The product and offers a plan's checkout is sold as in Oxy (`GET /billing/product-checkout`).
+  public func productCheckout() async throws -> ApiProductCheckout {
+    try await decode("billing/product-checkout", [:], ApiProductCheckout.self)
+  }
+
+  /// The payment provider's portal for the person's payment methods, coming back to `returnUrl` (`POST /billing/portal`).
+  public func billingPortal(returnUrl: String) async throws -> String? {
+    guard let body = try await write(
+      "billing/portal",
+      jsonObject(["returnUrl": String.encode(returnUrl)]),
+    ) else { throw ApiError.noSession }
+    return try JSON.decode(ApiPortal.self, from: JSON.stringify(body)).url
+  }
+}

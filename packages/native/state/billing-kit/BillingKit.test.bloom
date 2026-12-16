@@ -250,10 +250,18 @@ test("a plan's button is dead when current, managed in Oxy, complimentary, busy,
   #expect(planActionDisabled(PlanAction.upgrade, paid, busy: false, checkoutOpen: false) == false)
 }
 
-test("signed out the press starts sign-in; with a session a checkout needs a place that sells") {
-  #expect(canCheckout(signedIn: false, soldHere: false) == true)
-  #expect(canCheckout(signedIn: true, soldHere: false) == false)
-  #expect(canCheckout(signedIn: true, soldHere: true) == true)
+test("signed out the press starts sign-in; with a session a checkout needs a country, a place that sells and the plan's offer") {
+  let options = CheckoutOptions(
+    productId: "gemies",
+    available: true,
+    plans: [CheckoutPlan(planId: "go", billingPeriod: "monthly", offerId: "go_m", offerVersion: 1, amountMinorUnits: 399, currency: "EUR")],
+    currentPlanId: none,
+  )
+  #expect(canCheckoutPlan("go", period: "monthly", signedIn: false, soldHere: false, country: "", options: none))
+  #expect(!canCheckoutPlan("go", period: "monthly", signedIn: true, soldHere: false, country: "ES", options: options))
+  #expect(!canCheckoutPlan("go", period: "monthly", signedIn: true, soldHere: true, country: "", options: options))
+  #expect(!canCheckoutPlan("go", period: "annual", signedIn: true, soldHere: true, country: "ES", options: options))
+  #expect(canCheckoutPlan("go", period: "monthly", signedIn: true, soldHere: true, country: "ES", options: options))
 }
 
 test("the credits are written with their separators, the free ones against their limit") {

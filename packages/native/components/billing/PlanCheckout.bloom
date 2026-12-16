@@ -1,0 +1,197 @@
+// A plan's checkout without a subscription, as the web app starts it (`useProductCheckoutOptions`, `useCreateSubscriptionCheckout`): the
+// offers the Gemies API binds each plan and billing period to (`GET /billing/product-checkout`), their prices in Oxy's public catalogue
+// (`GET /billing/product-plans/<product>`), the plan the person already pays for there (`GET /billing/product-subscriptions`), and the
+// checkout itself, which is Oxy's (`POST /billing/checkout/product-plan`, with the operation's key kept before it is sent so a retry
+// never charges twice) and answers with Peable's hosted page. Oxy's own payments are Oxy's: nothing here charges anything.
+
+import Api
+import BillingKit
+import OxyAccountCenter
+import OxyAccountData
+import OxyCore
+import OxyHost
+import Session
+import Settings
+
+/// A checkout Oxy refused or could not start, in the words the page says it with: its error codes and its own message.
+public struct CheckoutRefusal: Error {
+  public let codes: [String]
+  public let message: String
+}
+
+/// The message of a refused answer, as an error's `message` says it.
+func refusedMessage(_ reply: AuthReply) -> String {
+  switch reply {
+  case .unreachable:
+    return ""
+  case let .answered(_, json, _):
+    return json?["message"]?.string ??
+      json?["error"]?["message"]?.string ?? json?["error"]?.string ?? ""
+  }
+}
+
+/// The offers of a catalogue answer, each with its interval and price.
+func catalogueOffers(_ catalogue: PlusCatalogue?) -> [CatalogueOffer] {
+  var out: [CatalogueOffer] = []
+  for offer in catalogue?.plans ?? [] {
+    if let price = offer.price {
+      out
+      .append(
+        CatalogueOffer(
+          offerId: offer.offerId,
+          offerVersion: offer.offerVersion,
+          interval: price.interval,
+          amountMinorUnits: price.amountMinorUnits,
+          currency: price.currency,
+        ),
+      )
+    }
+  }
+  return out
+}
+
+/// Reads what a plan's checkout can do into the store, for the person signed in now; nothing without a session.
+@MainActor
+public func loadCheckoutOptions() async {
+  let session = Session.shared
+  guard session.signedIn, let accountId = session.accountId else { return }
+  let store = BillingStore.shared
+  do {
+    let config = try await session.api().productCheckout()
+    guard let productId = config.productId else {
+      store
+      .loadCheckout(
+        CheckoutOptions(productId: none, available: false, plans: [], currentPlanId: none),
+      )
+      return
+    }
+    let bindings = config.plans ?? []
+    let account = session.account
+    let catalogue = plusCatalogue(
+      plusPayload(
+        await account.send(.get, "/billing/product-plans/\(percentEncoded(productId))", json: none),
+      ),
+    )
+    var sources: [HeldSource] = []
+    for source in try await loadProductSubscriptions(account, accountId: accountId) {
+      sources
+      .append(
+        HeldSource(
+          status: source.status,
+          offers: source.offers.map {
+            offer in
+            HeldOffer(
+              origin: offer.origin,
+              offerId: offer.offerId,
+              offerVersion: offer.offerVersion,
+            )
+          },
+        ),
+      )
+    }
+    if session.accountId != accountId { return }
+    store
+    .loadCheckout(
+      CheckoutOptions(
+        productId: productId,
+        available: catalogue?.purchase == "available",
+        plans: checkoutPlans(bindings, catalogueOffers(catalogue)),
+        currentPlanId: heldCheckoutPlan(bindings, sources),
+      ),
+    )
+  } catch {
+
+    // The checkout's options are a courtesy of the plans: without them a plan's checkout stays closed.
+  }
+}
+
+/// The operation's key, kept before the request is sent (`getProductCheckoutKey`): the one kept, else a new one.
+func productCheckoutKey(_ name: String) -> String {
+  if let saved = RawLocalStorage.string(name) { if !saved.isEmpty { return saved } }
+  let created = paymentRequestId()
+  RawLocalStorage.set(created, for: name)
+  return created
+}
+
+/// Starts a plan's checkout on Oxy and answers the page to open, or none when there is nothing left to pay (`fulfilled`). Throws a
+/// `CheckoutRefusal` with Oxy's codes (`PAYMENT_REVIEW_REQUIRED`, `PURCHASES_UNAVAILABLE_IN_COUNTRY`) or the original's words.
+@MainActor
+public func startPlanCheckout(
+  _ planId: String,
+  period: String,
+  country: String?,
+) async throws -> URL? {
+  let session = Session.shared
+  guard let accountId = session.accountId else {
+    throw CheckoutRefusal(codes: [], message: "Sign in to continue")
+  }
+  let config = try await session.api().productCheckout()
+  guard let productId = config.productId, let binding = (config.plans ?? []).first(
+    where: { p in p.planId == planId && p.billingPeriod == period },
+  ) else { throw CheckoutRefusal(codes: [], message: "This subscription is unavailable") }
+  if session.accountId != accountId { throw CheckoutRefusal(codes: [], message: "Account changed") }
+  let keyName = productCheckoutStorageKey(
+    accountId,
+    productId,
+    binding.offerId,
+    binding.offerVersion,
+  )
+  let idempotencyKey = productCheckoutKey(keyName)
+  var fields: [String: JSONValue] = [
+    "expectedSubjectAccountId": String.encode(accountId),
+    "productId": String.encode(productId),
+    "offerId": String.encode(binding.offerId),
+    "offerVersion": Int.encode(binding.offerVersion),
+    "idempotencyKey": String.encode(idempotencyKey),
+  ]
+  if let code = country { if !code.isEmpty { fields["country"] = String.encode(code) } }
+  let reply = await session.account.send(
+    .post,
+    "/billing/checkout/product-plan",
+    json: jsonObject(fields),
+  )
+  if session.accountId != accountId { throw CheckoutRefusal(codes: [], message: "Account changed") }
+  guard plusAnswered(reply), let result = plusCheckoutResult(plusPayload(reply)) else {
+    throw CheckoutRefusal(codes: plusFailureCodes(reply), message: refusedMessage(reply))
+  }
+  if result.state == "closed" || result.state == "fulfilled" { RawLocalStorage.remove(keyName) }
+  if result.state == "unconfigured" {
+    throw CheckoutRefusal(codes: [], message: "This subscription is unavailable")
+  }
+  if result.state == "closed" {
+    throw CheckoutRefusal(
+      codes: [],
+      message: "Checkout is closed. If funds were sent, check its status in Peable before paying again.",
+    )
+  }
+  if result.state == "fulfilled" { return none }
+  guard let page = result.checkoutUrl, let url = URL(string: page) else {
+    throw CheckoutRefusal(
+      codes: [],
+      message: "Checkout is pending. Retry to continue the same payment.",
+    )
+  }
+  // The person's display currency travels as a preference of the checkout page.
+  return url.appendingQuery(["displayCurrency": displayCurrency(session.account.user)])
+}
+
+/// The billing country (the web's `Select` of every country, named and sorted in the person's language).
+public struct BillingCountryChoice: View {
+  let selected: String?
+  let disabled: Bool
+  let onSelect: (String) -> Void
+  private let prefs = Preferences.shared
+
+  public var body: some View {
+    let locale = prefs.locale
+    let label = String(localized: "creditPacks.country", locale: locale)
+    // The setter's value typed as optional: Bloom's checker reads a `Picker`'s choice over `String?` as `String`, while the Kotlin it
+    // writes hands the setter a `String?`.
+    Picker(Binding(get: selected, set: { (code: String?) in if let chosen = code { onSelect(chosen) } })) {
+      for choice in countryChoices(locale) { Option(choice.0, choice.1) }
+    }
+    .placeholder(label)
+    .label(label)
+    .disabled(disabled)
+  }
+}

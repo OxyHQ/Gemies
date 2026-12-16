@@ -277,11 +277,12 @@
       "id": "settings.usage",
       "item": "Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#BillingSection",
-      "status": "partial",
+      "status": "done",
       "covers": ["packages/app/src/features/settings/ui/usage-section.tsx"],
       "native": [
         "packages/native/components/billing/UsageScreen.bloom#UsagePage",
-        "packages/native/state/billing-kit/BillingModel.bloom#planHolding"
+        "packages/native/components/billing/CreditPacks.bloom#CreditPacksSections",
+        "packages/native/components/billing/CreditPacks.bloom#PaymentMethodsSection"
       ],
       "size": "L",
       "blocker": "none",
@@ -289,13 +290,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "slices": [
-        "Tarjeta del plan con precio, renovación y acciones (cambiar plan, cancelar con confirmación)",
-        "Desglose de créditos (gratis x/límite, de pago, recarga diaria) y bolsa de Oxy One",
-        "Movimientos recientes con importe y créditos",
-        "Retorno de pago (?success) con sondeo de la suscripción"
-      ],
-      "note": "Plan, bolsa de Oxy, créditos, cancelar y movimientos. Falta lo que el original solo vende en la web (paquetes de créditos, portal de pago) y el sondeo tras volver del pago."
+      "note": "Secciones en el orden del original: bolsa de Oxy, plan, créditos, suscripción, comprar créditos, compras recientes, métodos de pago (solo web) y movimientos. El retorno con ?success no llega a esta página en el original (ver settings.billing-return-polling). No visto con sesión."
     },
     {
       "id": "settings.billing-plan-card",
@@ -373,7 +368,7 @@
       "id": "settings.billing-credit-packs",
       "item": "Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes",
       "ref": "packages/app/src/features/billing/ui/use-credit-pack-sections.tsx#useCreditPackSections",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/features/billing/runtime/use-credit-packs.ts",
         "packages/app/src/features/billing/model/credit-packs.ts"
@@ -384,18 +379,19 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "slices": [
-        "Leer GET /billing/credit-packs y pintar paquetes y pedidos",
-        "Cantidad libre con rango y precio con IVA",
-        "Gate por plataforma: solo web (tiendas no venden)"
-      ],
-      "note": "Solo en web en el original (creditsSoldHere): las builds de tienda no venden. En nativo es n/a por política de tiendas; en la web del nuevo falta."
+      "note": "GET /billing/credit-packs (descartado si es de otra cuenta): paquetes con precio e IVA, cantidad libre con su rango y precio redondeado hacia arriba, pedidos con su estado. Web vende; Android dice «la app no vende» sin nada que pulsar, como el original. Con pruebas.",
+      "native": [
+        "packages/native/components/billing/CreditPacks.bloom#CreditPacksSections",
+        "packages/native/state/billing-kit/Checkout.bloom#customCreditPack",
+        "packages/native/state/billing-kit/Selling.web.bloom#creditsSoldHere",
+        "packages/sdk/bloom/lib/api/CreditPacks.bloom#creditPacks"
+      ]
     },
     {
       "id": "settings.billing-credit-purchase-dialog",
       "item": "Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar",
       "ref": "packages/app/src/features/billing/ui/credit-purchase-dialog.tsx#CreditPurchaseDialog",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/app/src/features/billing/model/countries.ts",
         "packages/app/src/features/billing/runtime/product-checkout.ts"
@@ -406,20 +402,25 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Solo web. Idempotencia por requestId+país y errores country_unavailable, consent_required, checkout_review_changed."
+      "note": "Precio con IVA, términos, país (lista ISO con nombres del idioma), consentimiento sin marcar, vendedor, enlaces legales; Pagar con requestId por país y la misma pestaña hacia el checkout; errores con sus textos. El precio va en peso medio, no seminegrita (regla B0526 de Bloom).",
+      "native": [
+        "packages/native/components/billing/CreditPacks.bloom#CreditPurchaseDialog",
+        "packages/native/components/billing/PlanCheckout.bloom#BillingCountryChoice"
+      ]
     },
     {
       "id": "settings.billing-payment-methods",
       "item": "Gestionar métodos de pago (portal de Stripe)",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#handleManagePayment",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Solo web en el original (creditsSoldHere). Crea una sesión de portal con vuelta a /settings/usage."
+      "note": "Solo web: POST /billing/portal con vuelta a /settings/usage del mismo origen, abierto en otra pestaña.",
+      "native": ["packages/native/components/billing/CreditPacks.bloom#PaymentMethodsSection"]
     },
     {
       "id": "settings.billing-transactions",
@@ -443,7 +444,7 @@
       "id": "settings.billing-return-polling",
       "item": "Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado",
       "ref": "packages/app/src/features/settings/ui/billing-section.tsx#useSubscriptionPolling",
-      "status": "missing",
+      "status": "na",
       "covers": ["packages/app/src/features/billing/runtime/use-checkout-confirmation.ts"],
       "size": "S",
       "blocker": "none",
@@ -451,7 +452,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Requiere que el pago ocurra en la app; hoy se paga en el navegador y no hay retorno."
+      "note": "En el original el sondeo de BillingSection no se alcanza: ninguna ruta le pasa success (settings/usage.tsx es SettingsLink y la página es <BillingSection />). El retorno vivo es /subscribe?success=true, que solo pide releer la suscripción (useCheckoutConfirmation, «no es prueba de pago»); la página de planes nativa la lee al abrirse."
     },
     {
       "id": "settings.billing-load-state",
@@ -539,14 +540,17 @@
       "id": "settings.subscribe-checkout",
       "item": "Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#handleSubscribe",
-      "status": "partial",
+      "status": "done",
       "covers": [
         "packages/app/src/features/billing/runtime/use-billing.ts",
-        "packages/app/src/features/billing/runtime/product-checkout.ts"
+        "packages/app/src/features/billing/runtime/product-checkout.ts",
+        "packages/app/src/features/billing/runtime/use-checkout-confirmation.ts"
       ],
       "native": [
-        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans",
-        "packages/native/state/billing-kit/BillingModel.bloom#creditsSoldHere"
+        "packages/native/components/billing/PlanCheckout.bloom#startPlanCheckout",
+        "packages/native/components/billing/PlanCheckout.bloom#loadCheckoutOptions",
+        "packages/native/components/billing/BillingScreens.bloom#checkout",
+        "packages/native/state/billing-kit/Checkout.bloom#canCheckoutPlan"
       ],
       "size": "M",
       "blocker": "none",
@@ -554,7 +558,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing."
+      "note": "Web: país, GET /billing/product-checkout, catálogo y suscripciones de Oxy, POST /billing/checkout/product-plan de Oxy con clave de operación guardada antes (la misma clave de localStorage que la web original) y displayCurrency; abre el checkout de Peable. Android: «la app no vende», como el original. No probado con un pago real."
     },
     {
       "id": "settings.subscribe-change-plan",
@@ -594,28 +598,32 @@
       "id": "settings.subscribe-oxy-managed",
       "item": "Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#nativePlan",
-      "status": "partial",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web.",
-      "native": ["packages/native/state/billing-kit/BillingModel.bloom#planHolding"]
+      "note": "El plan que la persona paga en Oxy (currentPlan de sus suscripciones) o una bolsa de producto vigente deja los botones inertes; en la web, «Gestionar o renovar en Oxy» abre accounts.oxy.so/payments.",
+      "native": [
+        "packages/native/state/billing-kit/Checkout.bloom#holdingWithOxyPlan",
+        "packages/native/components/billing/BillingScreens.bloom#SubscribePlans"
+      ]
     },
     {
       "id": "settings.subscribe-payment-review",
       "item": "Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable",
       "ref": "packages/app/app/(biglayout)/subscribe.tsx#paymentReview",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Solo web. Ligado a que el checkout se haga dentro de la app."
+      "note": "Solo web: con PAYMENT_REVIEW_REQUIRED se avisa y aparece «Revisar el pago en Peable»; un país sin venta tiene su propio aviso.",
+      "native": ["packages/native/components/billing/BillingScreens.bloom#checkout"]
     },
     {
       "id": "settings.subscribe-action-scope",
@@ -643,7 +651,7 @@
       "verified": "web",
       "impact": 1,
       "wave": 4,
-      "note": "Dos tarjetas con botón; «Learn more» abre oxy.so/legal/privacy."
+      "note": "Dos tarjetas con botón; sus botones no hacen nada, como en el original (InfoBanners da la etiqueta sin acción)."
     },
     {
       "id": "settings.subscribe-footer-help",
@@ -1471,7 +1479,7 @@
         "Avisos: rechazo de origen (CORS), no alcanzable y Safari",
         "Relé por WebSocket hacia el servidor de Gemies"
       ],
-      "note": "Visto en preview: «aún no está en la app nativa». Necesita el relé por WebSocket (hueco 16) y http:// del servidor local en el manifiesto (hueco 40)."
+      "note": "Sigue en el aviso «aún no»: la página sola sería un interruptor que no hace nada. El relé (local.serving) necesita adjuntos binarios en Socket.IO de Bloom, lectura HTTP por trozos hacia localhost y la sonda no-cors (hueco settings-websocket), y en Android http en claro hacia la máquina (settings-http-local)."
     },
     {
       "id": "settings.local-models-consent-endpoint",
@@ -1821,7 +1829,7 @@
     {
       "id": "settings-websocket",
       "title": "Socket.IO (WebSocket de la std ya existe)",
-      "needs": "La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público); falta el relé de modelos locales sobre ella (subscribe-user-runtime y sus peticiones).",
+      "needs": "La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público y emite). Falta para el relé de modelos locales: adjuntos binarios de Socket.IO (el relé manda la respuesta del servidor local como user-runtime:chunk con un Uint8Array, y SocketIO.bloom dice «No binary attachments»), una lectura HTTP por trozos de bytes hacia localhost para reenviarlos, y la sonda no-cors que distingue «no hay nada» de «rechaza este origen».",
       "origin": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
       "items": ["settings.local-models", "settings.local-models-list-status"],
       "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
@@ -1856,18 +1864,6 @@
       "needs": "Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card.",
       "origin": "packages/app/src/features/settings/ui/general-section.tsx#SettingsPlanCard",
       "items": ["settings.general-plan-card", "settings.billing-plan-card"],
-      "existing": ""
-    },
-    {
-      "id": "oxy-services-billing",
-      "title": "Cliente de facturación de Oxy",
-      "needs": "Un cliente de la API de Oxy (productPlans, productSubscriptions, startProductPlanCheckout, portal) para el checkout alojado y el plan declarado en el registro de Oxy; hoy OxyCore de Bloom solo cubre sesión.",
-      "origin": "packages/app/src/features/billing/runtime/use-billing.ts#useCreateSubscriptionCheckout",
-      "items": [
-        "settings.subscribe-checkout",
-        "settings.subscribe-oxy-managed",
-        "settings.billing-credit-packs"
-      ],
       "existing": ""
     },
     {

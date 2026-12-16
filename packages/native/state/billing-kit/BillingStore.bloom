@@ -21,6 +21,14 @@ public final class BillingStore {
   public private(set) var busyPlan: String? = none
   /// The subscription's cancellation is running.
   public private(set) var cancelling: Bool = false
+  /// The credit packs on sale and the person's latest orders (`GET /billing/credit-packs`), once read.
+  public private(set) var creditPacks: ApiCreditPacks? = none
+  /// What a plan's checkout can do (the product in Oxy, its priced offers, the plan held there), once read.
+  public private(set) var checkout: CheckoutOptions? = none
+  /// The billing country chosen on the plans (the web's), empty until one is.
+  public private(set) var country: String = ""
+  /// The last checkout needs review in Peable: the plans say so, with the way there.
+  public private(set) var paymentReview: Bool = false
 
   public init() {}
 
@@ -52,7 +60,19 @@ public final class BillingStore {
     credits = none
     transactions = []
     accountState = .loading
+    creditPacks = none
+    checkout = none
+    country = ""
+    paymentReview = false
   }
+
+  public func loadCreditPacks(_ next: ApiCreditPacks?) { creditPacks = next }
+
+  public func loadCheckout(_ next: CheckoutOptions?) { checkout = next }
+
+  public func setCountry(_ next: String) { country = next }
+
+  public func setPaymentReview(_ next: Bool) { paymentReview = next }
 
   public func setAnnual(_ next: Bool) { annual = next }
 

@@ -1,0 +1,304 @@
+// Billing's "Buy credits", the recent credit purchases and the payment methods (the web app's `useCreditPackSections`,
+// `CreditPurchaseDialog` and `BillingSection`'s payment row). The web build sells: each pack (and a chosen amount) opens the review before
+// paying, with the price and its VAT, the billing country, the consent (unchecked until the person checks it), who sells and the terms;
+// Pay starts the order (`POST /billing/credit-packs/checkout`) and hands this tab to the hosted checkout. A store build sells nothing:
+// "Buy credits" says so and offers nothing to press, as the original. The balance itself follows the account's realtime `credits` event.
+
+import Api
+import BillingKit
+import OxyAccountCenter
+import Session
+import Settings
+import SettingsDialog
+
+func packText(_ key: String, _ locale: String) -> String { String(localized: key, locale: locale) }
+
+func packText(_ key: String, _ args: [String: String], _ locale: String) -> String {
+  var text = String(localized: key, locale: locale)
+  for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+  return text
+}
+
+/// Every billing country, named and sorted in the person's language (`countryOptions`).
+func countryChoices(_ locale: String) -> [(String, String)] {
+  let names = Locale(identifier: locale)
+  var out: [(String, String)] = []
+  for code in BILLING_COUNTRY_CODES {
+    out.append((code, names.localizedString(forRegionCode: code) ?? code))
+  }
+  out.sort { a, b in a.1.compare(b.1, locale: locale) < 0 }
+  return out
+}
+
+/// The packs on sale and the person's latest orders. Read when Billing opens, which also settles an order just paid for. A read for
+/// another account than the one signed in now is dropped (`Credit account changed`).
+@MainActor
+public func loadCreditPacks() async {
+  let session = Session.shared
+  if !session.signedIn { return }
+  let account = session.accountId
+  guard let answer = try? await session.api().creditPacks() else { return }
+  if answer.subjectAccountId != account || session.accountId != account { return }
+  BillingStore.shared.loadCreditPacks(answer)
+}
+
+/// "Buy credits" and the recent purchases: two sections of Billing.
+public struct CreditPacksSections: View {
+  private let prefs = Preferences.shared
+  private let store = BillingStore.shared
+  @State private var customAmount: String = ""
+  /// The pack under review, and a fresh review each time one is chosen.
+  @State private var selected: ApiCreditPack? = none
+  @State private var reviewing: Bool = false
+
+  func choose(_ pack: ApiCreditPack?) {
+    guard let chosen = pack else { return }
+    selected = chosen
+    reviewing = true
+  }
+
+  func buySection(_ catalogue: ApiCreditCatalogue, _ locale: String) -> some View {
+    let onSale = creditPacksOnSale(catalogue, sellsHere: creditsSoldHere())
+    let currency = catalogue.currency ?? "EUR"
+    let custom = customCreditPack(catalogue.customAmount, Int(customAmount))
+    return SettingsSection(packText("creditPacks.buyTitle", locale)) {
+      if onSale {
+        GroupedSection {
+          for pack in catalogue.packs ?? [] {
+            let price = moneyText(pack.amountMinorUnits, currency: currency, locale: locale)
+            GroupedSectionItem(
+              packText(
+                "creditPacks.packName",
+                ["count": pack.credits.formatted(locale: locale)],
+                locale,
+              ),
+            )
+            .description(packText("creditPacks.priceWithVat", ["price": price], locale))
+            .wrapControl()
+            .trailing(
+              Button(price).size(.sm).style(.outline).tint(.neutral).onPress { choose(pack) },
+            )
+            .id(pack.id)
+          }
+          if let range = catalogue.customAmount {
+            GroupedSectionItem(packText("creditPacks.customCredits", locale))
+            .description(
+              packText(
+                "creditPacks.customRange",
+                [
+                  "min": range.minCredits.formatted(locale: locale),
+                  "max": range.maxCredits.formatted(locale: locale),
+                ],
+                locale,
+              ),
+            )
+            .wrapControl()
+            .trailing(
+              SettingsTextField(
+                label: packText("creditPacks.customCredits", locale),
+                value: customAmount,
+                onCommit: { text in customAmount = digitsOnly(text) },
+                keyboard: .numberPad,
+                savedToast: false,
+              ),
+            )
+            GroupedSectionItem(
+              custom.map {
+                pack in
+                packText(
+                  "creditPacks.priceWithVat",
+                  ["price": moneyText(pack.amountMinorUnits, currency: currency, locale: locale)],
+                  locale,
+                )
+              } ??
+                packText("creditPacks.customCredits", locale),
+            )
+            .wrapControl()
+            .trailing(
+              Button(packText("creditPacks.continue", locale))
+                .size(.sm)
+                .style(.outline)
+                .tint(.neutral)
+                .disabled(custom == none)
+                .onPress { choose(custom) },
+            )
+          }
+        }
+        .separator(.line)
+      }
+    }.description(packText(creditPacksNoticeKey(catalogue, sellsHere: creditsSoldHere()), locale))
+  }
+
+  func ordersSection(_ orders: [ApiCreditOrder], _ locale: String) -> some View {
+    SettingsSection(packText("creditPacks.recentOrders", locale)) {
+      GroupedSection {
+        for order in orders {
+          let day = dayText(order.createdAt, locale: locale) ?? ""
+          let money = moneyText(order.amountMinorUnits, currency: order.currency, locale: locale)
+          GroupedSectionItem(
+            packText(
+              "creditPacks.packName",
+              ["count": order.credits.formatted(locale: locale)],
+              locale,
+            ),
+          )
+          .description("\(day) · \(money)")
+          .value(packText(creditOrderStatusKey(order), locale))
+          .id(order.id)
+        }
+      }
+      .separator(.line)
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: .lg) {
+      if let packs = store.creditPacks {
+        buySection(packs.catalogue, locale)
+        if !(packs.orders ?? []).isEmpty { ordersSection(packs.orders ?? [], locale) }
+        if creditPacksOnSale(packs.catalogue, sellsHere: creditsSoldHere()) {
+          if let pack = selected {
+            CreditPurchaseDialog(pack: pack, presented: $reviewing).id("\(pack.id):\(pack.credits)")
+          }
+        }
+      }
+    }
+    .task(id: Session.shared.accountId ?? "") { await loadCreditPacks() }
+  }
+}
+
+/// The review before paying (`CreditPurchaseDialog`): the price with VAT, the billing country, the consent (unchecked until the person
+/// checks it), who sells and the terms. Made per pack, so every field starts empty.
+struct CreditPurchaseDialog: View {
+  let pack: ApiCreditPack
+  @Binding var presented: Bool
+  private let prefs = Preferences.shared
+  @State private var country: String? = none
+  @State private var consented: Bool = false
+  @State private var paying: Bool = false
+  @State private var refusal: String? = none
+  /// One request id per country: pressing Pay again resumes the same order.
+  @State private var requestBase: String = paymentRequestId()
+
+  func pay() {
+    guard let code = country else { return }
+    let locale = prefs.locale
+    paying = true
+    refusal = none
+    let purchase = CreditPurchase(
+      requestId: creditRequestId(requestBase, country: code),
+      pack: pack,
+      country: code,
+      consented: consented,
+      consentVersion: CREDIT_CONSENT_VERSION,
+    )
+    Task {
+      do {
+        let started = try await Session.shared.api().buyCredits(purchase)
+        // The same tab: a window opened after a request is a blocked pop-up.
+        if let page = started.checkoutUrl.flatMap({ address in URL(string: address) }) {
+          _ = Browser.open(page, target: .sameTab)
+        }
+      } catch let refused as HTTPError {
+        let code = (try? JSON.parse(refused.body))?["error"]?.string
+        refusal = packText(creditRefusalKey(code), locale)
+      } catch { refusal = packText("billing.failedCheckout", locale) }
+      paying = false
+    }
+  }
+
+  var body: some View {
+    let locale = prefs.locale
+    let price = moneyText(pack.amountMinorUnits, currency: "EUR", locale: locale)
+    Dialog(
+      VStack(alignment: .leading, spacing: .md) {
+        // The price at the original's title-3 size; medium, not semibold: Bloom keeps a dialog's first semibold title-sized line for its
+        // title (B0526), and this dialog's title is its own.
+        Text(packText("creditPacks.priceWithVat", ["price": price], locale))
+        .font(.title3)
+        .weight(.medium)
+        Text(packText("creditPacks.terms", locale)).font(.sm).foregroundStyle(.muted)
+        BillingCountryChoice(
+          selected: country,
+          disabled: paying,
+          onSelect: { code in country = code },
+        )
+        Checkbox($consented, packText("creditPacks.consent", locale)).disabled(paying)
+        Text(packText("creditPacks.seller", locale)).font(.sm).foregroundStyle(.muted)
+        Text(
+          packText("creditPacks.acceptBeforeTerms", locale),
+          Text(packText("creditPacks.termsLink", locale)).link(OXY_TERMS_URL),
+          packText("creditPacks.acceptBeforePrivacy", locale),
+          Text(packText("creditPacks.privacyLink", locale)).link(OXY_PRIVACY_URL),
+          packText("creditPacks.acceptAfter", locale),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
+        Text(Text(packText("creditPacks.healthPrivacyLink", locale)).link(OXY_HEALTH_PRIVACY_URL))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        if let said = refusal { Text(said).role(.alert) }
+        Button(packText("creditPacks.pay", ["price": price], locale))
+        .frame(width: .full)
+        .loading(paying)
+        .disabled(!consented || country == none || paying)
+        .onPress { pay() }
+      },
+    )
+    .title(
+      packText(
+        "creditPacks.reviewTitle",
+        ["count": pack.credits.formatted(locale: locale)],
+        locale,
+      ),
+    )
+    .presented($presented)
+  }
+}
+
+/// "Payment methods": the payment provider's portal for the person's cards, coming back to Billing. The web's alone, as the original.
+public struct PaymentMethodsSection: View {
+  private let prefs = Preferences.shared
+  @State private var opening: Bool = false
+
+  func open() {
+    let locale = prefs.locale
+    opening = true
+    Task {
+      do {
+        // Back to Billing on this page's own origin (`Linking.createURL('/settings/usage')`).
+        let back = "\(Browser.origin ?? GEMIES_WEB_URL)/settings/usage"
+        if let page = try await Session.shared
+          .api()
+          .billingPortal(returnUrl: back)
+          .flatMap({ address in URL(string: address) }) {
+          _ = Browser.open(page)
+        }
+      } catch let refused as HTTPError {
+        toast.error(refusalText(refused.body) ?? packText("billing.failedPortal", locale))
+      } catch { toast.error(packText("billing.failedPortal", locale)) }
+      opening = false
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    SettingsSection(packText("billing.paymentMethods", locale)) {
+      GroupedSection {
+        GroupedSectionItem(packText("billing.managePaymentMethods", locale))
+        .wrapControl()
+        .trailing(
+          Button(Icon(.externalLink), Text(packText("settings.account.manage", locale)))
+            .size(.sm)
+            .style(.outline)
+            .tint(.neutral)
+            .loading(opening)
+            .disabled(opening)
+            .onPress { open() },
+        )
+      }
+      .separator(.line)
+    }
+  }
+}

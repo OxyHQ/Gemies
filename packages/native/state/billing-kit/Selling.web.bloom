@@ -1,0 +1,4 @@
+// Whether this build sells: the web does (`creditsSoldHere` of the web app's `use-credit-packs.ts`, `Platform.OS === 'web'`).
+
+/// Whether this build sells (a checkout, credit packs, the payment portal): the web build does, through Oxy's checkout and Peable.
+public func creditsSoldHere() -> Bool { true }

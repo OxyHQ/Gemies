@@ -1,0 +1,6 @@
+// Whether this build sells. `Selling.web.bloom` is the web's.
+
+/// Whether this build sells (a checkout, credit packs, the payment portal): the store builds sell nothing (`creditsSoldHere` of the web
+/// app's `use-credit-packs.ts`). An app from Google Play or the App Store may not take payment for digital goods outside the store's own
+/// billing, which Gemies does not use, so here a plan's checkout says so and the packs are listed with nothing to press, as the original.
+public func creditsSoldHere() -> Bool { false }

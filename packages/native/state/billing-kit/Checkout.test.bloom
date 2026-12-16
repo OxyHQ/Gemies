@@ -1,0 +1,90 @@
+import Api
+import BillingKit
+
+// FIXTURE data: an invented catalogue of packs and offers. Never shown by the app.
+func fixtureCatalogue(_ json: String) -> ApiCreditCatalogue {
+  do { return try JSON.decode(ApiCreditCatalogue.self, from: json) } catch { fatal("fixture") }
+}
+
+let onSaleCatalogue = fixtureCatalogue(
+  "{\"purchasesAvailable\":true,\"currency\":\"EUR\",\"termsVersion\":\"gemies-credits-2026-12-03\",\"packs\":[{\"id\":\"p1\",\"version\":1,\"credits\":1000,\"amountMinorUnits\":499}],\"customAmount\":{\"version\":2,\"minCredits\":500,\"maxCredits\":100000,\"amountMinorUnitsPerThousandCredits\":499}}",
+)
+
+test("the packs are on sale only where this build sells, the catalogue sells, under the wording it carries") {
+  #expect(creditPacksOnSale(onSaleCatalogue, sellsHere: true))
+  #expect(!creditPacksOnSale(onSaleCatalogue, sellsHere: false))
+  #expect(creditPacksNoticeKey(onSaleCatalogue, sellsHere: false) == "creditPacks.notInApp")
+  #expect(creditPacksNoticeKey(onSaleCatalogue, sellsHere: true) == "creditPacks.buyDescription")
+  let other = fixtureCatalogue("{\"purchasesAvailable\":true,\"termsVersion\":\"older\"}")
+  #expect(creditPacksNoticeKey(other, sellsHere: true) == "creditPacks.unavailable")
+}
+
+test("a chosen amount is priced per thousand, rounded up, and only within its bounds") {
+  let custom = onSaleCatalogue.customAmount
+  #expect(customCreditPack(custom, 1500)?.amountMinorUnits == 749)
+  #expect(customCreditPack(custom, 1500)?.version == 2)
+  #expect(customCreditPack(custom, 499) == none)
+  #expect(customCreditPack(custom, none) == none)
+  #expect(digitsOnly("1.5k 00") == "1500")
+}
+
+test("an order says where it stands, and a refusal has its words") {
+  let refunded = try! JSON.decode(
+    ApiCreditOrder.self,
+    from: "{\"id\":\"o\",\"status\":\"closed\",\"closedReason\":\"country_unavailable\",\"credits\":1,\"amountMinorUnits\":1}",
+  )
+  #expect(creditOrderStatusKey(refunded) == "creditPacks.orderRefunded")
+  #expect(creditRefusalKey("consent_required") == "creditPacks.consentRequired")
+  #expect(creditRefusalKey("boom") == "billing.failedCheckout")
+  #expect(creditRequestId("abc", country: "ES") == "abc-ES")
+}
+
+test("the bound plans take the catalogue's price; the plan held in Oxy is an individual offer of a live source") {
+  let bindings = [
+    try! JSON.decode(
+      ApiProductCheckoutPlan.self,
+      from: "{\"planId\":\"go\",\"billingPeriod\":\"monthly\",\"offerId\":\"go_m\",\"offerVersion\":1}",
+    ),
+    try! JSON.decode(
+      ApiProductCheckoutPlan.self,
+      from: "{\"planId\":\"go\",\"billingPeriod\":\"annual\",\"offerId\":\"go_y\",\"offerVersion\":1}",
+    ),
+  ]
+  let offers = [
+    CatalogueOffer(
+      offerId: "go_m",
+      offerVersion: 1,
+      interval: "month",
+      amountMinorUnits: 400,
+      currency: "EUR",
+    ),
+    CatalogueOffer(
+      offerId: "go_y",
+      offerVersion: 2,
+      interval: "year",
+      amountMinorUnits: 3800,
+      currency: "EUR",
+    ),
+  ]
+  let plans = checkoutPlans(bindings, offers)
+  #expect(plans.count == 1)
+  #expect(plans[0].amountMinorUnits == 400)
+  let held = [
+    HeldSource(
+      status: "active",
+      offers: [HeldOffer(origin: "individual", offerId: "go_y", offerVersion: 1)],
+    ),
+  ]
+  #expect(heldCheckoutPlan(bindings, held) == "go")
+  let ended = [
+    HeldSource(
+      status: "canceled",
+      offers: [HeldOffer(origin: "individual", offerId: "go_m", offerVersion: 1)],
+    ),
+  ]
+  #expect(heldCheckoutPlan(bindings, ended) == none)
+  #expect(
+    productCheckoutStorageKey("a b", "gemies", "go_m", 1) ==
+      "alia.product-checkout.a%20b.gemies.go_m.1",
+  )
+}

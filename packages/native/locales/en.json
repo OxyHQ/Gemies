@@ -353,6 +353,9 @@
         "disconnected": "Computer disconnected.",
         "disconnectFailed": "Couldn't disconnect the computer."
       }
+    },
+    "account": {
+      "manage": "Manage"
     }
   },
   "common": {
@@ -803,7 +806,11 @@
     "securityDescription": "Enterprise-grade security and industry-standard certifications.",
     "learnMore": "Learn more",
     "helpText": "Having a problem?",
-    "helpCenter": "Go to Help center"
+    "helpCenter": "Go to Help center",
+    "paymentMethods": "Payment methods",
+    "managePaymentMethods": "Manage payment methods",
+    "failedPortal": "Failed to open customer portal",
+    "failedCheckout": "Failed to create checkout"
   },
   "memory": {
     "recallToggleLabel": "Use in AI responses",
@@ -873,7 +880,11 @@
     "downgradeSuccess": "Plan changed successfully.",
     "failedPlanChange": "Failed to change plan. Please try again.",
     "notInApp": "Buying credits is not available in the app.",
-    "editBilling": "Edit billing"
+    "editBilling": "Edit billing",
+    "countryUnavailable": "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
+    "paymentReview": "Payment needs review in Peable. Do not send funds again.",
+    "reviewPayment": "Review payment in Peable",
+    "failedCheckout": "Failed to create checkout session"
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -885,5 +896,37 @@
     "credits": "Credits",
     "manageBilling": "Manage billing",
     "upgrade": "Upgrade"
+  },
+  "creditPacks": {
+    "buyTitle": "Buy credits",
+    "buyDescription": "One-time purchase, VAT included. Credits never expire.",
+    "packName": "%{count} credits",
+    "priceWithVat": "%{price} including VAT",
+    "customCredits": "Custom amount",
+    "customRange": "Between %{min} and %{max} credits",
+    "continue": "Continue",
+    "reviewTitle": "Buy %{count} credits",
+    "terms": "Credits do not expire, cannot be transferred and have no cash value.",
+    "country": "Billing country",
+    "consent": "I request immediate access to the credits and I acknowledge that I lose my 14-day right of withdrawal once the credits are added to my account.",
+    "seller": "Sold by Oxy Platforms, Inc., 2810 N Church St, STE 91894, Wilmington, DE 19802, USA. Payment is processed by Peable, with Stripe.",
+    "acceptBeforeTerms": "By paying you accept the ",
+    "termsLink": "Terms of Service",
+    "acceptBeforePrivacy": " (including section 25.4, Credits) and the ",
+    "privacyLink": "Privacy Policy",
+    "healthPrivacyLink": "Consumer Health Data Privacy",
+    "acceptAfter": ".",
+    "pay": "Pay %{price}",
+    "unavailable": "Credit purchases are not available yet.",
+    "countryUnavailable": "Purchases are unavailable in your country yet.",
+    "notInApp": "Buying credits is not available in the app.",
+    "consentRequired": "Check the box to continue.",
+    "emailRequired": "Add an email address to your Oxy account before buying.",
+    "reviewChanged": "The offer changed. Reload the page and review it again.",
+    "orderPending": "Payment pending",
+    "orderFulfilled": "Added",
+    "orderRefunded": "Not sold in your country: refunded",
+    "orderClosed": "Not paid",
+    "recentOrders": "Recent credit purchases"
   }
 }

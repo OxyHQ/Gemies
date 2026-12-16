@@ -198,10 +198,6 @@ public func subscribeStep(
   return .checkout
 }
 
-/// Whether the person may start a checkout for a plan from this screen: signed out, the press is what starts sign-in; with a session,
-/// a checkout is the hosted page of Oxy and Peable, which the web alone opens (`creditsSoldHere`: the store builds sell nothing).
-public func canCheckout(signedIn: Bool, soldHere: Bool) -> Bool { !signedIn || soldHere }
-
 /// A plan's button is dead when the plan is the current one, the plan is Oxy's or complimentary (the API refuses both a change and a
 /// cancellation on those), a change is running, or there is no subscription to change and no checkout to open.
 public func planActionDisabled(
@@ -271,9 +267,3 @@ public func activeBundle(_ credits: ApiCredits, now: Date) -> ApiProductAllowanc
 public func allowanceTitle(_ bundle: ApiProductAllowance) -> String {
   bundle.source == "oxy_one" ? "Oxy One" : "Gemies \(bundle.planId ?? "")"
 }
-
-/// Whether this build sells (a checkout, credit packs, the payment portal). The store builds sell nothing: an app from Google Play or the
-/// App Store may not take payment for digital goods outside the store's own billing, which Gemies does not use (`creditsSoldHere` of the web
-/// app's `use-credit-packs.ts`: the web alone sells). This app is the Android build; the web build of it has no Oxy session to sell with
-/// (the checkout is `oxyServices.billing`, which Bloom does not have), so it does not sell either.
-public func creditsSoldHere() -> Bool { false }

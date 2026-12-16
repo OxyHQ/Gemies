@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **178 hechos** (33 %), 136 parciales, 13 stubs, **186 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **186 hechos** (35 %), 132 parciales, 13 stubs, **181 faltan**, 24 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 26 | 1 | 34 | 12 | 13 % |
-| Rutas (una por pantalla del original) | 43 | 8 | 19 | 3 | 11 | 2 | 19 % |
-| Ajustes, facturación y notificaciones | 106 | 61 | 22 | 1 | 20 | 2 | 58 % |
+| Rutas (una por pantalla del original) | 43 | 9 | 18 | 3 | 11 | 2 | 21 % |
+| Ajustes, facturación y notificaciones | 106 | 68 | 19 | 1 | 15 | 3 | 64 % |
 | Skills, conectores y cuentas | 51 | 17 | 16 | 1 | 17 | 0 | 33 % |
-| **Total** | **536** | **178** | **136** | **13** | **186** | **23** | **33 %** |
+| **Total** | **536** | **186** | **132** | **13** | **181** | **24** | **35 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 97 ficheros `.bloom`, 12483 líneas; 15 ficheros de prueba (123 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 102 ficheros `.bloom`, 13326 líneas; 16 ficheros de prueba (127 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 685, es 686 claves. Claves del nativo que no existen en el original: 259.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 724, es 725 claves. Claves del nativo que no existen en el original: 260.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -131,7 +131,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
 | components/assistant | 7 | 2609 |
-| components/billing | 5 | 993 |
+| components/billing | 7 | 1562 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
 | components/connectors | 2 | 634 |
@@ -150,7 +150,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
-| state/billing-kit | 3 | 491 |
+| state/billing-kit | 6 | 765 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
 | state/shell-kit | 2 | 161 |
@@ -193,7 +193,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/security` | `app/app/(app)/settings/security.tsx:2` | stub | /settings/security | no | crawl | Aviso «aún no nativa». |
 | `/settings/skills` | `app/app/(app)/settings/skills.tsx:2` | parcial | /settings/skills | sí | crawl | Beta lista el catálogo; faltan crear y editar. |
 | `/settings/storage` | `app/app/(app)/settings/storage.tsx:2` | stub | /settings/storage | no | crawl | Aviso «aún no nativa». |
-| `/settings/usage` | `app/app/(app)/settings/usage.tsx:2` | parcial | /settings/usage | sí | crawl | Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere). |
+| `/settings/usage` | `app/app/(app)/settings/usage.tsx:2` | hecho | /settings/usage | sí | code | Facturación nativa completa: plan, bolsa de Oxy, créditos, cancelar, comprar créditos y compras recientes, métodos de pago (web) y movimientos. En Android «Comprar créditos» dice que la app no vende, como el original. |
 | `/settings/writing-style` | `app/app/(app)/settings/writing-style.tsx:2` | hecho | /settings/writing-style | no | code | Página nativa de estilo de escritura. |
 | `/skills/:id` | `app/app/(app)/skills/[id].tsx:61` | parcial | /skills/:id (Route.skills) | sí | crawl | Beta la dibuja; instalar/editar/borrar necesitan sesión y no están probados. |
 | `/skills/create` | `app/app/(app)/skills/create.tsx:21` | falta | (no existe) | no | crawl | El nativo la toma como id «create» y dice «skill no encontrada». |
@@ -201,7 +201,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/skills/import` | `app/app/(app)/skills/import.tsx:17` | parcial | /skills/import | sí | crawl | Formulario nativo; la importación real no se ha probado. |
 | `/download` | `app/app/(biglayout)/download.tsx:31` | n/a | (no existe) | no | crawl | Decisión del dueño: «Get the app» y /download son solo de la web. La web de Bloom aún no la lleva (DrawerChrome.web.bloom la menciona). |
 | `/shared/:token` | `app/app/(biglayout)/shared/[token].tsx:20` | hecho | /shared/:token (Route.shared) | sí | crawl | Distingue «ya no existe» de fallo de red; sin un enlace real no se vio una conversación. |
-| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:68` | parcial | /subscribe (Route.subscribe) | sí | crawl | Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha. |
+| `/subscribe` | `app/app/(biglayout)/subscribe.tsx:68` | parcial | /subscribe (Route.subscribe) | sí | crawl | Planes con botón según lo que se tiene, confirmaciones, cambio de plan y, en la web, país y checkout de Oxy con precios del catálogo. En Android el checkout no se vende, como en el original. Faltan la moneda (USD/EUR/FAIR) y la tabla ancha. |
 | `*` | `app/app/+not-found.tsx:8` | hecho | (Route desconocida) | sí | crawl | Beta: «Page not found» con «Go to the start». |
 
 ## Matriz por área
@@ -567,7 +567,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 61 hechos, 22 parciales, 1 stubs, 20 faltan, 2 n/a.
+106 ítems: 68 hechos, 19 parciales, 1 stubs, 15 faltan, 3 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -585,28 +585,28 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.general-accent` | Color de acento: presets de Bloom y el color de la cuenta de Oxy (se guarda en la cuenta) | `app/src/features/settings/ui/general-section.tsx:11` | parcial | M | session | sí | web | Diez presets como en el original, pero solo locales; no se guarda en la cuenta ni se toma el color de la cuenta que llevan las demás apps de Oxy. |
 | `settings.general-haptics` | Interruptor de vibración al pulsar | `app/src/features/settings/ui/general-section.tsx:5` | hecho | S | ninguno | sí | code | Toggle + .haptics(prefs.haptics) en la raíz de la app (hueco 26 cerrado). El efecto de apagarlo no es observable por adb; no verificado en dispositivo. |
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | `app/src/features/settings/ui/logout-section.tsx:12` | parcial | S | ninguno | no | preview | Fila «Sign Out» en la sección Cuenta de General, sin diálogo de confirmación destructivo. Con la vista previa solo apaga el interruptor. |
-| `settings.usage` | Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos | `app/src/features/settings/ui/billing-section.tsx:28` | parcial | L | ninguno | no | code | Plan, bolsa de Oxy, créditos, cancelar y movimientos. Falta lo que el original solo vende en la web (paquetes de créditos, portal de pago) y el sondeo tras volver del pago. |
+| `settings.usage` | Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos | `app/src/features/settings/ui/billing-section.tsx:28` | hecho | L | ninguno | no | code | Secciones en el orden del original: bolsa de Oxy, plan, créditos, suscripción, comprar créditos, compras recientes, métodos de pago (solo web) y movimientos. El retorno con ?success no llega a esta página en el original (ver settings.billing-return-polling). No visto con sesión. |
 | `settings.billing-plan-card` | Tarjeta del plan: nombre, precio, descripción, renovación o fin, «Cambiar plan»; plan gratis y plan de Oxy One | `app/src/features/settings/ui/billing-section.tsx:108` | hecho | S | ninguno | no | code | Plan de pago con precio y renovación o fin, «Cambiar plan» (no en planes de cortesía), plan gratis con recarga diaria y plan de Oxy. |
 | `settings.billing-credits-breakdown` | Créditos: gratuitos x/límite, de pago y recarga diaria | `app/src/features/settings/ui/billing-section.tsx:105` | hecho | S | ninguno | no | code | Gratuitos x / límite, de pago (si hay) y recarga diaria (si hay). |
 | `settings.billing-oxy-one-allowance` | Bolsa de créditos de Oxy One / producto Oxy con «Gestionar» en accounts.oxy.so | `app/src/features/settings/ui/billing-section.tsx:140` | hecho | S | ninguno | no | code | Bolsa vigente (Oxy One o plan de producto) con quedan/incluidos y «Gestionar» que abre accounts.oxy.so/payments. |
 | `settings.billing-cancel-subscription` | Cancelar suscripción desde la app (se mantiene hasta fin de periodo) | `app/src/features/settings/ui/billing-section.tsx:84` | hecho | S | ninguno | no | code | POST /billing/subscription/cancel y aviso; como el original, sin confirmación en esta página (la confirma «pasar a Free» en Planes). |
-| `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | `app/src/features/billing/ui/use-credit-pack-sections.tsx:28` | falta | L | ninguno | no | code | Solo en web en el original (creditsSoldHere): las builds de tienda no venden. En nativo es n/a por política de tiendas; en la web del nuevo falta. |
-| `settings.billing-credit-purchase-dialog` | Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar | `app/src/features/billing/ui/credit-purchase-dialog.tsx:44` | falta | M | ninguno | no | code | Solo web. Idempotencia por requestId+país y errores country_unavailable, consent_required, checkout_review_changed. |
-| `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | `app/src/features/settings/ui/billing-section.tsx:93` | falta | S | ninguno | no | code | Solo web en el original (creditsSoldHere). Crea una sesión de portal con vuelta a /settings/usage. |
+| `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | `app/src/features/billing/ui/use-credit-pack-sections.tsx:28` | hecho | L | ninguno | no | code | GET /billing/credit-packs (descartado si es de otra cuenta): paquetes con precio e IVA, cantidad libre con su rango y precio redondeado hacia arriba, pedidos con su estado. Web vende; Android dice «la app no vende» sin nada que pulsar, como el original. Con pruebas. |
+| `settings.billing-credit-purchase-dialog` | Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar | `app/src/features/billing/ui/credit-purchase-dialog.tsx:44` | hecho | M | ninguno | no | code | Precio con IVA, términos, país (lista ISO con nombres del idioma), consentimiento sin marcar, vendedor, enlaces legales; Pagar con requestId por país y la misma pestaña hacia el checkout; errores con sus textos. El precio va en peso medio, no seminegrita (regla B0526 de Bloom). |
+| `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | `app/src/features/settings/ui/billing-section.tsx:93` | hecho | S | ninguno | no | code | Solo web: POST /billing/portal con vuelta a /settings/usage del mismo origen, abierto en otra pestaña. |
 | `settings.billing-transactions` | Movimientos recientes (fecha, importe, créditos) | `app/src/features/settings/ui/billing-section.tsx:37` | hecho | S | ninguno | no | code | Las 10 últimas con descripción, fecha, importe y créditos; un fallo no rompe la página. |
-| `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | `app/src/features/settings/ui/billing-section.tsx:6` | falta | S | ninguno | no | code | Requiere que el pago ocurra en la app; hoy se paga en el navegador y no hay retorno. |
+| `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | `app/src/features/settings/ui/billing-section.tsx:6` | n/a | S | ninguno | no | code | En el original el sondeo de BillingSection no se alcanza: ninguna ruta le pasa success (settings/usage.tsx es SettingsLink y la página es <BillingSection />). El retorno vivo es /subscribe?success=true, que solo pide releer la suscripción (useCheckoutConfirmation, «no es prueba de pago»); la página de planes nativa la lee al abrirse. |
 | `settings.billing-load-state` | Carga y error de Facturación (esqueleto, «No se pudo cargar», reintentar) | `app/src/features/settings/ui/billing-section.tsx:35` | hecho | S | ninguno | sí | web | Visto en web: error con «Try again» en localhost y planes cargados en beta.gemies.ai. |
 | `settings.subscribe-plans` | Pantalla de planes: tarjetas con precio, créditos, canales y características por categoría | `app/app/(biglayout)/subscribe.tsx:48` | hecho | M | ninguno | sí | web | Beta carga Free, Go, Pro… con «Popular», créditos y listas por categoría (GET /billing/plans público). Verificado en https://beta.gemies.ai/subscribe. |
 | `settings.subscribe-billing-toggle` | Alternar mensual/anual («Ahorra 20 %») | `app/src/features/billing/ui/subscribe-shared.tsx:89` | hecho | S | ninguno | sí | web | Dos Chip; el anual muestra un doceavo al mes y «billed yearly». Visto en web. |
 | `settings.subscribe-current-plan` | Marca del plan actual y sin botón de mejorar en él | `app/src/features/billing/ui/subscribe-shared.tsx:200` | hecho | S | ninguno | no | code | Badge «Current plan». No se vio en pantalla: en preview los planes no cargaban en localhost. |
 | `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | `app/app/(biglayout)/subscribe.tsx:78` | falta | S | bloom:settings-window-width | sí | web | Nativo es una columna de 640 pt a cualquier ancho (rebanada 5 del hito 6). |
-| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:168` | parcial | M | ninguno | no | code | Android: igual que el original (no se vende en la app: el botón queda inactivo con sesión; sin sesión inicia sesión). Web: falta el checkout, que necesita el cliente de facturación de Oxy (oxyServices.billing), hueco oxy-services-billing. |
+| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | `app/app/(biglayout)/subscribe.tsx:168` | hecho | M | ninguno | no | code | Web: país, GET /billing/product-checkout, catálogo y suscripciones de Oxy, POST /billing/checkout/product-plan de Oxy con clave de operación guardada antes (la misma clave de localStorage que la web original) y displayCurrency; abre el checkout de Peable. Android: «la app no vende», como el original. No probado con un pago real. |
 | `settings.subscribe-change-plan` | Cambiar de plan con suscripción activa (subir/bajar) y confirmar la bajada | `app/app/(biglayout)/subscribe.tsx:145` | hecho | M | ninguno | no | code | POST /billing/subscription/change-plan, aviso de subida o bajada y confirmación al bajar; botones subir, bajar, reactivar y cambiar de periodo (probado). |
 | `settings.subscribe-downgrade-free` | Pasar a Free = cancelar al fin del periodo, con confirmación destructiva | `app/app/(biglayout)/subscribe.tsx:185` | hecho | S | ninguno | no | code | Pasar a Free cancela al fin del periodo, con confirmación destructiva que dice la fecha. |
-| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:83` | parcial | S | ninguno | no | code | Un plan de producto de Oxy vigente (leído de los créditos) deja todos los botones inertes. Falta el plan que declara el registro de Oxy (checkoutOptions.currentPlan) y el botón «Gestionar en Oxy», que el original solo muestra en la web. |
-| `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | `app/app/(biglayout)/subscribe.tsx:92` | falta | S | ninguno | no | code | Solo web. Ligado a que el checkout se haga dentro de la app. |
+| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | `app/app/(biglayout)/subscribe.tsx:83` | hecho | S | ninguno | no | code | El plan que la persona paga en Oxy (currentPlan de sus suscripciones) o una bolsa de producto vigente deja los botones inertes; en la web, «Gestionar o renovar en Oxy» abre accounts.oxy.so/payments. |
+| `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | `app/app/(biglayout)/subscribe.tsx:92` | hecho | S | ninguno | no | code | Solo web: con PAYMENT_REVIEW_REQUIRED se avisa y aparece «Revisar el pago en Peable»; un país sin venta tiene su propio aviso. |
 | `settings.subscribe-action-scope` | Una continuación de pago pertenece a la cuenta y sesión que la empezó (useBillingActionScope) | `app/src/features/billing/runtime/use-billing-action-scope.ts:5` | hecho | S | ninguno | no | code | Un cambio de plan o cancelación solo avisa si la cuenta sigue siendo la que lo empezó. |
-| `settings.subscribe-info-banners` | Avisos de Equipo y de Seguridad y cumplimiento bajo los planes | `app/src/features/billing/ui/subscribe-shared.tsx:447` | hecho | S | ninguno | sí | web | Dos tarjetas con botón; «Learn more» abre oxy.so/legal/privacy. |
+| `settings.subscribe-info-banners` | Avisos de Equipo y de Seguridad y cumplimiento bajo los planes | `app/src/features/billing/ui/subscribe-shared.tsx:447` | hecho | S | ninguno | sí | web | Dos tarjetas con botón; sus botones no hacen nada, como en el original (InfoBanners da la etiqueta sin acción). |
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | `app/src/features/billing/ui/subscribe-shared.tsx:470` | parcial | S | ninguno | sí | code | «Editar facturación ›» lleva a Facturación; el texto de ayuda va sin enlace (el original tampoco lo enlaza). |
 | `settings.subscribe-load-error` | Planes sin cargar: aviso y reintento | `app/app/(biglayout)/subscribe.tsx:317` | hecho | S | ninguno | sí | web | EmptyState con «Try again» (visto en localhost sin acceso a la API). |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | `app/src/features/billing/ui/usage-limit-dialog.tsx:13` | parcial | M | ninguno | no | code | El título, la descripción y la cuenta atrás de cada límite (créditos, ritmo, ventana, proveedor, modelo) salen en la tarjeta del turno fallido (failureWords). Faltan «Mejorar plan» y «Comprar créditos» y la presentación como diálogo. |
@@ -654,7 +654,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.devices-disconnect` | Desconectar un dispositivo con confirmación destructiva | `app/src/features/settings/ui/devices-section.tsx:152` | hecho | S | ninguno | no | code | confirm() del sistema; DELETE /devices/:id. |
 | `settings.devices-permissions-edit` | Activar o quitar permisos (contactos, llamadas, ubicación, calendario, mensajes) y los gemies permitidos | `app/src/features/settings/ui/devices-section.tsx:184` | falta | M | native:device-actions | no | code | PATCH /devices/:id exige la clave del propio teléfono (X-Gemies-Device-Key), guardada en el almacén seguro del dispositivo. |
 | `settings.devices-pair-this-phone` | «Conectar este teléfono»: registrar el dispositivo y guardar su clave en el almacén seguro | `app/src/features/connections/runtime/device-connection.ts:156` | falta | L | native:device-actions | no | code | Segunda pata en plataforma.device-connection. Sin extern native: contactos, llamadas, ubicación, calendario y mensajes. |
-| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | L | bloom:settings-websocket | no | preview | Visto en preview: «aún no está en la app nativa». Necesita el relé por WebSocket (hueco 16) y http:// del servidor local en el manifiesto (hueco 40). |
+| `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | L | bloom:settings-websocket | no | preview | Sigue en el aviso «aún no»: la página sola sería un interruptor que no hace nada. El relé (local.serving) necesita adjuntos binarios en Socket.IO de Bloom, lectura HTTP por trozos hacia localhost y la sonda no-cors (hueco settings-websocket), y en Android http en claro hacia la máquina (settings-http-local). |
 | `settings.local-models-consent-endpoint` | Interruptor de consentimiento, dirección del servidor y nombre del dispositivo | `app/src/features/settings/ui/local-models-section.tsx:86` | falta | M | bloom:settings-http-local | no | code | Un interruptor sin relé no haría nada (doc del hito 6). |
 | `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | `app/src/features/settings/ui/local-models-section.tsx:67` | falta | M | bloom:settings-websocket | no | code | Solo tiene sentido en web/escritorio (el navegador llama a localhost). |
 | `settings.activity-feed` | Activity: bandeja de notificaciones agrupada por día con avatar, título, edad y resumen | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | hecho | M | ninguno | no | preview | Secciones Hoy, 7 días y Antes con filas de la vista previa. Comparte el módulo Notifications del paquete app. Contra la API real sin probar. |
@@ -844,7 +844,7 @@ Estado de la lista: falta 20, parcial 17, hecho 47, n/a 3.
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (47)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (44)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -879,7 +879,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username` | Hilo de un gemie por @handle (o perfil de persona) | parcial | M | 4 | session |  |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | parcial | M | 4 | ninguno |  |
 | `settings.general` | Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión | parcial | M | 4 | ninguno |  |
-| `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | parcial | M | 4 | ninguno |  |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | parcial | L | 4 | ninguno | 1. Estado y valoración en la cabecera 2. Capacidades y tags 3. Interruptor pausar/reanudar del dueño 4. Cuadrícula de secciones a varias columnas |
 | `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | parcial | L | 4 | session | 1. Pedir la conversación por páginas con cursor y pintar la ventana 2. Cargar páginas anteriores al llegar arriba sin mover la lectura 3. Hilo de gemie: unir las conversaciones anteriores con sus costuras |
 | `chat.work-summary` | Resumen del trabajo de una respuesta: pasos, búsquedas web con favicons y lista de tareas | parcial | L | 4 | bloom:chat-disclosure, session | 1. Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo) 2. Etiquetas de herramienta y estado (hecho, en curso, error) 3. Fila de resumen «Trabajó 5m» con lista de pasos plegable |
@@ -887,9 +886,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.offline-conversations` | Copia sin conexión de las conversaciones por cuenta y lista del cajón que sale antes de leerla | falta | L | 4 | ninguno | 1. Persistir conversaciones y mensajes recientes por cuenta en KeyValueStore o FileStore 2. Dibujar la copia antes de la lectura y refrescar encima 3. Cola de lecturas y escrituras que esperan red (networkMode offlineFirst) |
 | `platform.sign-in-web` | Entrar en la web de Gemies con Oxy (flujo de OxyProvider en navegador) | falta | L | 4 | bloom:platform-oxy-web-session | 1. Paquete de Oxy para web en .bloom (OxyCore web) con almacenamiento de credenciales 2. Pantalla/flujo de inicio de sesión web y retorno 3. Cierre de sesión y refresco del token en el DOM |
 | `platform.voice-socket` | Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo | parcial | L | 4 | bloom:platform-audio-stream | 1. Tipos y codificación de tramas (cliente de /v1/voice/session) 2. Conexión con token, latidos y cierre por motivo 3. Cortes del servidor: llamada movida a otro dispositivo, límite de tiempo |
-| `route:/settings/usage` | Ajustes: facturación (planes y créditos) | parcial | L | 4 | session | 1. Créditos y saldo 2. Compra de paquetes 3. Pago de plan (checkout) 4. Gestionar suscripción |
-| `route:/subscribe` | Planes y suscripción (pantalla ancha) | parcial | L | 4 | session | 1. Selector de moneda 2. Checkout de plan 3. Confirmación del pago |
-| `settings.usage` | Facturación (/settings/usage): plan, créditos, bolsas, gestionar pago, movimientos | parcial | L | 4 | ninguno | 1. Tarjeta del plan con precio, renovación y acciones (cambiar plan, cancelar con confirmación) 2. Desglose de créditos (gratis x/límite, de pago, recarga diaria) y bolsa de Oxy One 3. Movimientos recientes con importe y créditos 4. Retorno de pago (?success) con sondeo de la suscripción |
+| `route:/subscribe` | Planes y suscripción (pantalla ancha) | parcial | L | 4 | session | 1. Selector de moneda 2. Tabla ancha |
 | `agents.editor-screen` | Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto | falta | XL | 4 | bloom:ag-creator, session | 1. Ruta /@handle/edit y /agents/edit/<id> con carga y estados 2. Campos de perfil y autosave 3. Aspecto (preset, partes, color) 4. Modo contexto 5. Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills) 6. Secciones de solo lectura (bandeja, memoria) |
 | `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | falta | XL | 4 | bloom:platform-audio-stream | 1. Captura PCM del micrófono en Android (extern native AudioRecord con cancelación de eco) 2. Reproducción PCM en streaming (AudioTrack) con jitter buffer 3. Equivalente web (AudioWorklet desde un fichero propio con hash) 4. Selección de salida: altavoz o auricular |
 | `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | parcial | XL | 4 | bloom:platform-audio-stream | 1. Cliente WebSocket del protocolo de voz (platform.voice-socket) 2. Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine) 3. Máquina de estados de la llamada y errores (platform.voice-room-state) 4. Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen) 5. Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate) |
@@ -1007,7 +1004,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (121)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (116)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1059,8 +1056,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/reset-password` | Restablecer contraseña con token | falta | S | 2 | ninguno |  |
 | `route:/skills/import` | Importar una skill desde GitHub | parcial | S | 2 | session |  |
 | `settings.accounts` | Cuentas conectadas (/settings/accounts): WhatsApp y Telegram, a qué gemies se conceden y quién responde | parcial | S | 2 | bloom:sc-brand-mark |  |
-| `settings.billing-payment-methods` | Gestionar métodos de pago (portal de Stripe) | falta | S | 2 | ninguno |  |
-| `settings.billing-return-polling` | Retorno de pago (?success=true): sondea la suscripción hasta 32 s y avisa sin dar por cobrado | falta | S | 2 | ninguno |  |
 | `settings.credits-fallback-banner` | Banda sobre el compositor cuando responde un modelo ligero por falta de créditos | falta | S | 2 | ninguno |  |
 | `settings.credits-low-balance-warning` | Aviso de saldo bajo (<50) y de gasto inusual tras un turno | falta | S | 2 | ninguno |  |
 | `settings.email-alerts-agent-mailbox` | Interruptor de buzón proactivo por gemie en su editor (setEnabled(agentId)) | falta | S | 2 | ninguno |  |
@@ -1070,7 +1065,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | falta | S | 2 | bloom:settings-web-service-worker |  |
 | `settings.security-threat-log` | Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas | falta | S | 2 | ninguno |  |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | falta | S | 2 | ninguno |  |
-| `settings.subscribe-oxy-managed` | Plan gestionado en Oxy: aviso «Manage Oxy subscription» y plan actual del producto | parcial | S | 2 | ninguno |  |
 | `skills.catalogue-actions` | Acciones del catálogo: Importar y Crear | parcial | S | 2 | ninguno |  |
 | `skills.catalogue-paging` | Más páginas del catálogo al llegar al final de cada estante | falta | S | 2 | ninguno |  |
 | `skills.catalogue-search` | Búsqueda: el servidor filtra tras 250 ms y la lista de instaladas se filtra en local | parcial | S | 2 | ninguno |  |
@@ -1112,7 +1106,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/settings/devices` | Ajustes: dispositivos conectados y detalle | parcial | M | 2 | session |  |
 | `route:/settings/proactive` | Ajustes: proactividad y avisos por correo | parcial | M | 2 | session |  |
 | `route:/settings/storage` | Ajustes: almacenamiento | stub | M | 2 | session |  |
-| `settings.billing-credit-purchase-dialog` | Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar | falta | M | 2 | ninguno |  |
 | `settings.modal-presentation` | Presentación: diálogo con carril lateral en escritorio, vista compacta (menú y página) en teléfono | parcial | M | 2 | bloom:settings-window-width |  |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | parcial | M | 2 | ninguno |  |
 | `settings.personalization-personality` | Personalidad de Alia (7 estilos) con frase de muestra en streaming | parcial | M | 2 | ninguno |  |
@@ -1128,12 +1121,11 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.voice-system-call-ios` | Llamada integrada en iOS (CallKit y modo de fondo voip) | falta | L | 2 | native:callkit | 1. Extern native Swift con CallKit 2. UIBackgroundModes audio y voip en el manifiesto de iOS |
 | `route:/skills/create` | Crear una skill (con ayuda de Alia) | falta | L | 2 | session | 1. Compositor con borrador generado 2. Formulario de la skill 3. Guardar |
 | `route:/skills/edit/:id` | Editar una skill | falta | L | 2 | session | 1. Formulario 2. Ficheros de la skill 3. Guardar y borrar |
-| `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | falta | L | 2 | ninguno | 1. Leer GET /billing/credit-packs y pintar paquetes y pedidos 2. Cantidad libre con rango y precio con IVA 3. Gate por plataforma: solo web (tiendas no venden) |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | parcial | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (61)
+### Ola 4: cola larga (60)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1169,7 +1161,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.org-invite` | Invitación a una organización (/org-invite/<token>): aviso de no disponible | falta | S | 1 | ninguno |  |
 | `route:/channel-auth` | Aterrizaje del enlace de canal (token en el fragmento) -> /authorize | falta | S | 1 | ninguno |  |
 | `settings.subscribe-footer-help` | Pie con «¿Problemas? Ve al Centro de ayuda» (enlace) | parcial | S | 1 | ninguno |  |
-| `settings.subscribe-payment-review` | Revisión de pago pendiente (PAYMENT_REVIEW_REQUIRED) con enlace a Peable | falta | S | 1 | ninguno |  |
 | `settings.subscribe-wide-grid` | Rejilla de planes en varias columnas (ventana de 900 px o más) | falta | S | 1 | bloom:settings-window-width |  |
 | `skills.catalogue-refresh` | Tirar para recargar el catálogo y lo instalado | falta | S | 1 | ninguno |  |
 | `skills.detail-files` | Archivos que trae la skill con su tipo y tamaño (KB/MB) | parcial | S | 1 | ninguno |  |
@@ -1206,7 +1197,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | ID | Qué pide a Bloom | Código original que lo necesita | Ítems | Hueco previo |
 |---|---|---|---|---|
 | `bloom-webview` (`chat-webview` `rt-webview`) | Nodo WebView. Nodo WebView para el terminal xterm del panel de trabajo / Un nodo WebView (Compose AndroidView / WKWebView / iframe) | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | `chat.workspace-panel` `route:/agents/computer/:id` | hueco 14 |
-| `bloom-websocket-socketio` (`platform-websocket` `settings-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. / La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público); falta el relé de modelos locales sobre ella (subscribe-user-runtime y sus peticiones). | `sdk/src/realtime/connection.ts:5`, `app/src/features/realtime/runtime/use-app-realtime.ts:20` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` `settings.local-models` `settings.local-models-list-status` | hueco 16 (cerrado en la std, Socket.IO incluido) |
+| `bloom-websocket-socketio` (`platform-websocket` `settings-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. / La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público y emite). Falta para el relé de modelos locales: adjuntos binarios de Socket.IO (el relé manda la respuesta del servidor local como user-runtime:chunk con un Uint8Array, y SocketIO.bloom dice «No binary attachments»), una lectura HTTP por trozos de bytes hacia localhost para reenviarlos, y la sonda no-cors que distingue «no hay nada» de «rechaza este origen». | `sdk/src/realtime/connection.ts:5`, `app/src/features/realtime/runtime/use-app-realtime.ts:20` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` `settings.local-models` `settings.local-models-list-status` | hueco 16 (cerrado en la std, Socket.IO incluido) |
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
 | `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` `agents.editor-look` | hueco 34 (parcial: solo preset) |
@@ -1253,7 +1244,6 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `settings-http-local` | HTTP en claro hacia el servidor local. El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio. | `app/src/features/settings/ui/local-models-section.tsx:28` | `settings.local-models-consent-endpoint` | hueco 40 |
 | `settings-web-service-worker` | Service worker y Push en el build web. Que el build DOM de Bloom registre un service worker propio y use PushManager (más ficheros públicos: sw.js, manifest). | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | `settings.push-web` `settings.push-web-click` |  |
 | `settings-plan-card` | Tarjeta del plan de Ajustes. Un nodo SettingsPlanCard en el lenguaje (el original lo usa de @oxy.so/bloom/settings-modal/pages, con su ilustración); hoy la app compone una Card. | `app/src/features/settings/ui/general-section.tsx:7` | `settings.general-plan-card` `settings.billing-plan-card` |  |
-| `oxy-services-billing` | Cliente de facturación de Oxy. Un cliente de la API de Oxy (productPlans, productSubscriptions, startProductPlanCheckout, portal) para el checkout alojado y el plan declarado en el registro de Oxy; hoy OxyCore de Bloom solo cubre sesión. | `app/src/features/billing/runtime/use-billing.ts:248` | `settings.subscribe-checkout` `settings.subscribe-oxy-managed` `settings.billing-credit-packs` |  |
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
 | `sc-auth-session` | Sesión de autenticación en Android: la vuelta del proveedor en su sitio. Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo. | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |

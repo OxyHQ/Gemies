@@ -1,0 +1,251 @@
+// Buying credits and checking out a plan, as the web app decides them (`features/billing/model/credit-packs.ts`, `use-credit-packs.ts`,
+// `use-credit-pack-sections.tsx`, `use-billing.ts`, `app/(biglayout)/subscribe.tsx`): what is on sale here, a chosen amount's price, an
+// order's state, a refusal's words, a plan's offer in Oxy's catalogue and its price, the plan held in Oxy, whether a plan's checkout can
+// start, and where a checkout's operation key is kept. Pure; the screens draw it.
+
+import Api
+
+/// Names the consent wording (`creditPacks.consent`), together with the `termsVersion` Oxy's catalogue publishes: an order whose version
+/// differs is refused, and a catalogue under other terms cannot be bought from this build.
+public let CREDIT_CONSENT_VERSION = "gemies-credits-2026-12-03"
+
+/// The Oxy Terms of Service (section 25.4, Credits, covers Gemies credits) and privacy policies, as the web app links them.
+public let OXY_TERMS_URL = "https://oxy.so/transparency/legal/terms/"
+public let OXY_PRIVACY_URL = "https://oxy.so/transparency/legal/privacy/"
+public let OXY_HEALTH_PRIVACY_URL = "https://oxy.so/transparency/legal/health-privacy/"
+
+/// Where a payment that needs review is looked at (Peable's).
+public let PEABLE_URL = "https://peable.to"
+
+/// Whether the packs can be bought here: this build sells, the catalogue is on sale, under the wording this build carries.
+public func creditPacksOnSale(_ catalogue: ApiCreditCatalogue, sellsHere: Bool) -> Bool {
+  sellsHere &&
+    (catalogue.purchasesAvailable ?? false) &&
+    catalogue.termsVersion == CREDIT_CONSENT_VERSION
+}
+
+/// What "Buy credits" says under its title: that the store builds sell nothing, that sales are off, or what a purchase is.
+public func creditPacksNoticeKey(_ catalogue: ApiCreditCatalogue, sellsHere: Bool) -> String {
+  if !sellsHere { return "creditPacks.notInApp" }
+  return creditPacksOnSale(
+    catalogue,
+    sellsHere: sellsHere,
+  ) ? "creditPacks.buyDescription" : "creditPacks.unavailable"
+}
+
+/// The pack a chosen amount makes, priced as Oxy prices it (rounded up to the minor unit); none outside the bounds (`customCreditPack`).
+public func customCreditPack(_ custom: ApiCustomCreditAmount?, _ credits: Int?) -> ApiCreditPack? {
+  guard let amount = custom, let count = credits else { return none }
+  if count < amount.minCredits || count > amount.maxCredits { return none }
+  let total = count * amount.amountMinorUnitsPerThousandCredits
+  return ApiCreditPack(
+    id: "custom",
+    version: amount.version,
+    credits: count,
+    amountMinorUnits: (total + 999) / 1000,
+  )
+}
+
+/// What was typed in the amount field, its digits only.
+public func digitsOnly(_ text: String) -> String {
+  var out = ""
+  for character in text { if "0123456789".contains(character) { out += String(character) } }
+  return out
+}
+
+/// An order's state in words: refunded when the country could not be sold to, else pending, added or not paid.
+public func creditOrderStatusKey(_ order: ApiCreditOrder) -> String {
+  if order.closedReason == "country_unavailable" { return "creditPacks.orderRefunded" }
+  if order.status == "pending" { return "creditPacks.orderPending" }
+  if order.status == "fulfilled" { return "creditPacks.orderFulfilled" }
+  return "creditPacks.orderClosed"
+}
+
+/// The words of a refused purchase (`REFUSAL_KEYS`): the server's refusal codes this screen words, anything else a failed checkout.
+public func creditRefusalKey(_ code: String?) -> String {
+  switch code ?? "" {
+  case "purchases_unavailable":
+    return "creditPacks.unavailable"
+  case "country_unavailable":
+    return "creditPacks.countryUnavailable"
+  case "consent_required":
+    return "creditPacks.consentRequired"
+  case "billing_email_required":
+    return "creditPacks.emailRequired"
+  case "checkout_review_changed":
+    return "creditPacks.reviewChanged"
+  default:
+    return "billing.failedCheckout"
+  }
+}
+
+/// A purchase's request id: one per billing country, so pressing Pay again resumes the same order.
+public func creditRequestId(_ base: String, country: String) -> String { "\(base)-\(country)" }
+
+/// One plan and billing period of the checkout, bound to an offer of Oxy's catalogue, with its price there (tax included, final).
+public struct CheckoutPlan: Equatable {
+  public let planId: String
+  public let billingPeriod: String
+  public let offerId: String
+  public let offerVersion: Int
+  public let amountMinorUnits: Int
+  public let currency: String
+}
+
+/// An offer of Oxy's catalogue: its id, version, interval (`month` or `year`) and price.
+public struct CatalogueOffer: Equatable {
+  public let offerId: String
+  public let offerVersion: Int
+  public let interval: String
+  public let amountMinorUnits: Int
+  public let currency: String
+}
+
+/// What a plan's checkout can do (`useProductCheckoutOptions`): the product, whether Oxy sells it now, each bound plan with its price,
+/// and the plan the person already holds there.
+public struct CheckoutOptions: Equatable {
+  public let productId: String?
+  public let available: Bool
+  public let plans: [CheckoutPlan]
+  public let currentPlanId: String?
+}
+
+/// The bound plans the catalogue prices: each binding whose offer, version and interval the catalogue publishes.
+public func checkoutPlans(
+  _ bindings: [ApiProductCheckoutPlan],
+  _ offers: [CatalogueOffer],
+) -> [CheckoutPlan] {
+  var out: [CheckoutPlan] = []
+  for binding in bindings {
+    let interval = binding.billingPeriod == "annual" ? "year" : "month"
+    if let offer = offers.first(
+      where: {
+        o in
+        o.offerId == binding.offerId &&
+          o.offerVersion == binding.offerVersion &&
+          o.interval == interval
+      },
+    ) {
+      out
+      .append(
+        CheckoutPlan(
+          planId: binding.planId,
+          billingPeriod: binding.billingPeriod,
+          offerId: binding.offerId,
+          offerVersion: binding.offerVersion,
+          amountMinorUnits: offer.amountMinorUnits,
+          currency: offer.currency,
+        ),
+      )
+    }
+  }
+  return out
+}
+
+/// One offer a source the person pays for in Oxy holds: where it comes from (`individual`), its id and version.
+public struct HeldOffer: Equatable {
+  public let origin: String
+  public let offerId: String
+  public let offerVersion: Int
+}
+
+/// A source the person pays for in Oxy: its status and its offers.
+public struct HeldSource: Equatable {
+  public let status: String
+  public let offers: [HeldOffer]
+}
+
+/// The plan the person holds in Oxy (`currentPlan`): the first binding an individual offer of a live source matches.
+public func heldCheckoutPlan(
+  _ bindings: [ApiProductCheckoutPlan],
+  _ sources: [HeldSource],
+) -> String? {
+  let live: [String] = ["active", "past_due", "unpaid", "incomplete"]
+  for source in sources {
+    if !live.contains(source.status) { continue }
+    for offer in source.offers {
+      if let binding = bindings.first(
+        where: {
+          b in
+          offer.origin == "individual" &&
+            offer.offerId == b.offerId &&
+            offer.offerVersion == b.offerVersion
+        },
+      ) {
+        return binding.planId
+      }
+    }
+  }
+  return none
+}
+
+/// The plan as the page prices it (`buildTiers`' input): the monthly and annual prices the catalogue declares for its bound offers,
+/// over the API's.
+public func pricedPlan(_ plan: ApiPlan, _ options: CheckoutOptions?) -> ApiPlan {
+  let monthly = options?.plans.first(
+    where: { p in p.planId == plan.id && p.billingPeriod == "monthly" },
+  )
+  let annual = options?.plans.first(
+    where: { p in p.planId == plan.id && p.billingPeriod == "annual" },
+  )
+  if monthly == none && annual == none { return plan }
+  return ApiPlan(
+    id: plan.id,
+    name: plan.name,
+    product: plan.product,
+    creditsPerMonth: plan.creditsPerMonth,
+    monthlyPrice: monthly?.amountMinorUnits ?? plan.monthlyPrice,
+    annualPrice: annual?.amountMinorUnits ?? plan.annualPrice,
+    currency: annual?.currency ?? monthly?.currency ?? plan.currency,
+    features: plan.features,
+    creditsLabel: plan.creditsLabel,
+    isFeatured: plan.isFeatured,
+    isFree: plan.isFree,
+    sortOrder: plan.sortOrder,
+    subtitle: plan.subtitle,
+  )
+}
+
+/// Whether a plan's checkout can start (`canCheckout` of the plans' grid): signed out, the press is what starts sign-in; signed in, a
+/// billing country is chosen, this build sells, Oxy sells the product now and binds this plan and period.
+public func canCheckoutPlan(
+  _ planId: String,
+  period: String,
+  signedIn: Bool,
+  soldHere: Bool,
+  country: String,
+  options: CheckoutOptions?,
+) -> Bool {
+  if !signedIn { return true }
+  guard let held = options else { return false }
+  return !country.isEmpty &&
+    soldHere &&
+    held.available &&
+    held.plans.contains(where: { p in p.planId == planId && p.billingPeriod == period })
+}
+
+/// Where a plan checkout's operation key is kept, as the web app kept it (`productCheckoutStorageKey`), so a checkout started there is
+/// the same operation here: a retry never charges twice.
+public func productCheckoutStorageKey(
+  _ accountId: String,
+  _ productId: String,
+  _ offerId: String,
+  _ version: Int,
+) -> String {
+  "alia.product-checkout.\(percentEncoded(accountId)).\(percentEncoded(productId)).\(percentEncoded(offerId)).\(version)"
+}
+
+/// What the person holds, with the plan they pay for in Oxy first (`nativePlan`: the checkout's `currentPlan`, else a running Oxy
+/// product allowance, which `planHolding` reads): a plan held there is managed there.
+public func holdingWithOxyPlan(_ held: PlanHolding, _ oxyPlanId: String?) -> PlanHolding {
+  guard let planId = oxyPlanId else { return held }
+  return PlanHolding(
+    planId: planId,
+    period: none,
+    active: true,
+    cancelAtPeriodEnd: false,
+    comped: false,
+    managedInOxy: true,
+    periodEnd: none,
+  )
+}

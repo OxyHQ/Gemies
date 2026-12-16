@@ -508,22 +508,19 @@
       "id": "route:/settings/usage",
       "item": "Ajustes: facturación (planes y créditos)",
       "ref": "packages/app/app/(app)/settings/usage.tsx:2",
-      "status": "partial",
+      "status": "done",
       "newRoute": "/settings/usage",
       "noSession": true,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 4,
-      "note": "Página de facturación nativa (plan, bolsa de Oxy, créditos, cancelar, movimientos). Compra de créditos y portal de pago son solo web en el original (creditsSoldHere).",
+      "note": "Facturación nativa completa: plan, bolsa de Oxy, créditos, cancelar, comprar créditos y compras recientes, métodos de pago (web) y movimientos. En Android «Comprar créditos» dice que la app no vende, como el original.",
       "size": "L",
       "blocker": "session",
-      "native": ["packages/native/components/billing/UsageScreen.bloom#UsagePage"],
-      "wave": 2,
-      "slices": [
-        "Créditos y saldo",
-        "Compra de paquetes",
-        "Pago de plan (checkout)",
-        "Gestionar suscripción"
-      ]
+      "native": [
+        "packages/native/components/billing/UsageScreen.bloom#UsagePage",
+        "packages/native/components/billing/CreditPacks.bloom#CreditPacksSections"
+      ],
+      "wave": 2
     },
     {
       "id": "route:/settings/writing-style",
@@ -634,12 +631,12 @@
       "noSession": true,
       "verified": "crawl",
       "impact": 4,
-      "note": "Planes reales con botón según lo que se tiene (subir, bajar, reactivar, cambiar de periodo), confirmaciones y cambio de plan. En Android el checkout no se vende, como en el original. Faltan moneda (USD/EUR/FAIR) y la tabla ancha.",
+      "note": "Planes con botón según lo que se tiene, confirmaciones, cambio de plan y, en la web, país y checkout de Oxy con precios del catálogo. En Android el checkout no se vende, como en el original. Faltan la moneda (USD/EUR/FAIR) y la tabla ancha.",
       "size": "L",
       "blocker": "session",
       "native": ["packages/native/components/billing/BillingScreens.bloom#SubscribePlans"],
       "wave": 2,
-      "slices": ["Selector de moneda", "Checkout de plan", "Confirmación del pago"]
+      "slices": ["Selector de moneda", "Tabla ancha"]
     },
     {
       "id": "route:*",

@@ -1,9 +1,11 @@
 // The plans (`/subscribe`, a conversion of the web app's `app/(biglayout)/subscribe.tsx` and `subscribe-shared.tsx`): the plans and their
 // prices are public (`GET /billing/plans`); the person's own plan and credits come with a session. With a subscription the buttons
 // change plan (`POST /billing/subscription/change-plan`) or end it (Free is cancelling it at the close of the period), asking before
-// a downgrade. Without one the hosted checkout is the web's alone (`creditsSoldHere`), as it is in the React Native app: here the
-// buttons are dead for a signed-in person, and signing in is what a press does without a session. The person's own plan, credits
-// and payments are `UsagePage` (Settings → Billing).
+// a downgrade. Without one a plan is bought through Oxy's checkout (`startPlanCheckout`), on the web alone (`creditsSoldHere`), with
+// the billing country chosen above the plans and each plan's price as Oxy's catalogue declares it; a store build says it sells nothing,
+// as the original. A plan held in Oxy is managed there. The return from a payment (`?success=true`) asks only for the subscription
+// again, which this page reads on opening (`useCheckoutConfirmation`): it is not proof of payment. Signing in is what a press does
+// without a session. The person's own plan, credits and payments are `UsagePage` (Settings → Billing).
 
 import Api
 import BillingKit
@@ -13,8 +15,6 @@ import Settings
 import ShellKit
 
 let BILLING_COLUMN = 640.0
-let SUBSCRIBE_URL = "\(GEMIES_WEB_URL)/subscribe"
-let SECURITY_URL = "https://oxy.so/legal/privacy"
 
 /// The plans, and the person's own side with a session.
 func loadBilling() async {
@@ -27,6 +27,7 @@ func loadBilling() async {
     } catch { store.show(.failed) }
   }
   await loadAccount()
+  await loadCheckoutOptions()
 }
 
 struct BillingSkeleton: View {
@@ -111,19 +112,19 @@ struct PlanCard: View {
   }
 }
 
-/// The web's two banners under the plans: Team and Security and Compliance.
+/// The web's two banners under the plans: Team and Security and Compliance. Their buttons do nothing, as the original's (`InfoBanners`
+/// names an action label and no action).
 struct InfoCard: View {
   let title: String
   let message: String
   let action: String
-  let onPress: () -> Void
 
   var body: some View {
     Card {
       VStack(alignment: .leading, spacing: .sm) {
         Text(title).font(.headline).weight(.semibold)
         Text(message).foregroundStyle(.muted)
-        Button(action).style(.outline).frame(width: .full).onPress { onPress() }
+        Button(action).style(.outline).frame(width: .full)
       }
       .padding(.lg)
       .frame(width: .full)
@@ -141,7 +142,41 @@ public struct SubscribePlans: View {
 
   func web(_ address: String) { if let url = URL(string: address) { openURL(url) } }
 
-  func held() -> PlanHolding { planHolding(store.subscription, store.credits, now: Date.now) }
+  /// What the person holds, the plan they pay for in Oxy first (`nativePlan`).
+  func held() -> PlanHolding {
+    holdingWithOxyPlan(planHolding(store.subscription, store.credits, now: Date.now), store.checkout?.currentPlanId)
+  }
+
+  /// Starts a plan's checkout on Oxy and opens its page (`handleSubscribe`'s last branch); a payment that needs review is said with the
+  /// way to Peable, a country Oxy cannot sell to yet with its own words.
+  func checkout(_ plan: ApiPlan, _ text: BillingText, account: String?) async {
+    let locale = prefs.locale
+    let billed = store.annual ? "annual" : "monthly"
+    store.setPaymentReview(false)
+    store.setBusyPlan(plan.id)
+    do {
+      if let page = try await startPlanCheckout(plan.id, period: billed, country: store.country) {
+        if session.accountId == account { _ = Browser.open(page) }
+      }
+    } catch let refused as CheckoutRefusal {
+      if session.accountId == account {
+        let review = refused.codes.contains("PAYMENT_REVIEW_REQUIRED") || refused.message == "PAYMENT_REVIEW_REQUIRED"
+        store.setPaymentReview(review)
+        if refused.codes.contains("PURCHASES_UNAVAILABLE_IN_COUNTRY") {
+          toast.error(String(localized: "subscribe.countryUnavailable", locale: locale))
+        } else if review {
+          toast.error(String(localized: "subscribe.paymentReview", locale: locale))
+        } else {
+          toast.error(refused.message.isEmpty ? String(localized: "subscribe.failedCheckout", locale: locale) : refused.message)
+        }
+      }
+    } catch let failed as HTTPError {
+      if session.accountId == account {
+        toast.error(refusalText(failed.body) ?? String(localized: "subscribe.failedCheckout", locale: locale))
+      }
+    } catch { if session.accountId == account { toast.error(String(localized: "subscribe.failedCheckout", locale: locale)) } }
+    if session.accountId == account { store.setBusyPlan(none) }
+  }
 
   func period() -> String { store.annual ? "annual" : "monthly" }
 
@@ -209,7 +244,8 @@ public struct SubscribePlans: View {
       } else if step == SubscribeStep.change {
         await change(plan, text, account: account)
       } else if step == SubscribeStep.checkout {
-        toast.info(text.notInApp)
+        // No subscription: the declared product checkout owned by Oxy and Peable, on the web only.
+        if creditsSoldHere() { await checkout(plan, text, account: account) } else { toast.info(text.notInApp) }
       }
     }
   }
@@ -217,7 +253,6 @@ public struct SubscribePlans: View {
   public var body: some View {
     let text = billingText(prefs.locale)
     let held = held()
-    let open = canCheckout(signedIn: session.signedIn, soldHere: creditsSoldHere())
     ScrollView {
       VStack(alignment: .center) {
         VStack(alignment: .leading, spacing: .lg) {
@@ -228,6 +263,27 @@ public struct SubscribePlans: View {
             Option(true, text.annual),
           )
           .label(text.period)
+          // The billing country, where this build sells (the web's `Select` beside the period).
+          if creditsSoldHere() {
+            BillingCountryChoice(
+              selected: store.country.isEmpty ? none : store.country,
+              disabled: store.busyPlan != none,
+              onSelect: { code in store.setCountry(code) },
+            )
+          }
+          if store.paymentReview && creditsSoldHere() {
+            VStack(alignment: .center, spacing: .sm) {
+              Text(String(localized: "subscribe.paymentReview", locale: prefs.locale))
+              Button(String(localized: "subscribe.reviewPayment", locale: prefs.locale)).onPress { web(PEABLE_URL) }
+            }
+            .frame(width: .full)
+          }
+          if held.managedInOxy && creditsSoldHere() {
+            VStack(alignment: .center, spacing: .none) {
+              Button(text.manageOxy).onPress { web(OXY_PAYMENTS_URL) }
+            }
+            .frame(width: .full)
+          }
           QueryContent(
             loading: store.state == .loading,
             failed: store.state == .failed,
@@ -238,7 +294,9 @@ public struct SubscribePlans: View {
             .description(text.failedMessage)
             .action(Button(text.retry).onPress { Task { await loadBilling() } }),
           ) {
-            for plan in store.plans {
+            for listed in store.plans {
+              // Each plan priced as Oxy's catalogue declares its bound offers.
+              let plan = pricedPlan(listed, store.checkout)
               let action = planAction(plan, store.plans, held, annual: store.annual)
               PlanCard(
                 plan: plan,
@@ -248,7 +306,14 @@ public struct SubscribePlans: View {
                   action,
                   held,
                   busy: store.busyPlan != none,
-                  checkoutOpen: open,
+                  checkoutOpen: canCheckoutPlan(
+                    plan.id,
+                    period: period(),
+                    signedIn: session.signedIn,
+                    soldHere: creditsSoldHere(),
+                    country: store.country,
+                    options: store.checkout,
+                  ),
                 ),
                 busy: store.busyPlan == plan.id,
                 text: text,
@@ -264,13 +329,11 @@ public struct SubscribePlans: View {
             title: text.teamTitle,
             message: text.teamDescription,
             action: text.getTeam,
-            onPress: { web(SUBSCRIBE_URL) },
           )
           InfoCard(
             title: text.securityTitle,
             message: text.securityDescription,
             action: text.learnMore,
-            onPress: { web(SECURITY_URL) },
           )
           Text("\(text.helpText) \(text.helpCenter).").font(.sm).foregroundStyle(.muted)
           if session.signedIn {
