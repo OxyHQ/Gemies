@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **186 hechos** (35 %), 132 parciales, 13 stubs, **181 faltan**, 24 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
+536 ítems verificados en 6 áreas: **188 hechos** (35 %), 134 parciales, 13 stubs, **178 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
-| Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 26 | 1 | 34 | 12 | 13 % |
+| Sesión, llamadas, voz, enlaces y plataforma | 84 | 13 | 28 | 1 | 31 | 11 | 15 % |
 | Rutas (una por pantalla del original) | 43 | 9 | 18 | 3 | 11 | 2 | 21 % |
 | Ajustes, facturación y notificaciones | 106 | 68 | 19 | 1 | 15 | 3 | 64 % |
 | Skills, conectores y cuentas | 51 | 17 | 16 | 1 | 17 | 0 | 33 % |
-| **Total** | **536** | **186** | **132** | **13** | **181** | **24** | **35 %** |
+| **Total** | **536** | **188** | **134** | **13** | **178** | **23** | **35 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 102 ficheros `.bloom`, 13351 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 102 ficheros `.bloom`, 13351 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 1.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 724, es 725 claves. Claves del nativo que no existen en el original: 260.
@@ -476,7 +476,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Sesión, llamadas, voz, enlaces y plataforma
 
-84 ítems: 11 hechos, 26 parciales, 1 stubs, 34 faltan, 12 n/a.
+84 ítems: 13 hechos, 28 parciales, 1 stubs, 31 faltan, 11 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -523,11 +523,11 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | `sdk/src/realtime/connection.ts:5` | hecho | XL | ninguno | no | code | Portado sobre SocketIOClient de la std de Bloom (solo WebSocket, como el original): una conexión por API con token fresco en cada conexión, reconexión de 1 a 30 s, cursor de la cuenta, rt:sync al conectar, huecos, reset, temas re-suscritos y noteSnapshot (lectura del cajón). Pruebas con un servidor simulado (Realtime.test.bloom). Diferencias: tras un handshake rechazado reintenta SocketIOClient (4 s doblando hasta 30 s, no 5 s hasta 60 s); se pausa en segundo plano y se pone al día al volver. Fuera: la fusión de mensajes del hilo abierto y las reacciones (chat.realtime-socket), la actividad (platform.realtime-activity) y el protocolo del runtime local (send/listen). Sin probar en vivo con una cuenta real. |
 | `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | parcial | M | ninguno | no | code | Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. Falta lo que el nativo aún no tiene como lista: runtimes locales, agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real. |
 | `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | ninguno | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on("activity")); falta el almacén con caducidad y el texto en la fila y la conversación. |
-| `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | falta | S | bloom:platform-web-pwa | sí | web | https://beta.gemies.ai/manifest.json devuelve index.html. El build web no emite manifest ni iconos de 192/512 ni maskable. |
+| `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | hecho | S | ninguno | sí | web | Bloom escribe manifest.webmanifest desde bloom.json (iconos 192, 512 y maskable, fondo #004403; theme_color es la página del preset gemies) y la página lo enlaza. /manifest.json, el del original con sus iconos, se sirve igual desde public/. Visto en wrangler dev de la build. |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | `app/public/sw.js:2` | falta | M | bloom:platform-web-pwa | sí | web | Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva. |
-| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/seo.js:114` | falta | S | bloom:platform-web-pwa | sí | web | El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>. |
-| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:32` | falta | M | ninguno | sí | web | El Worker gemies-app sirve la web RN; el nativo web (beta) no tiene Worker propio. Sin él, /@pepe pasa por el 307 y /shared se indexa. |
-| `platform.robots-sitemap` | robots.txt y sitemap.xml generado | `app/public/sitemap.xml` | n/a | S | ninguno | sí | web | Solo la web pública; la app nativa no tiene SEO. En beta ambos devuelven index.html. Si la web nueva sustituye a gemies.ai hay que llevarlos. |
+| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/seo.js:114` | parcial | S | backend | sí | web | La build escribe título, descripción, og/Twitter con og-image 1200x630, iconos y canónica, pero iguales en todas las rutas: título «Gemies» y canónica https://gemies.ai/ en cada página. Lo por página (título, canónica, JSON-LD de la home, <noscript> de / y /agents) necesita un origen de documentos en la API (web.documents, ADR 0013 de Bloom), sin añadir aún. |
+| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | `app/worker/index.js:32` | parcial | M | bloom:platform-web-edge, backend | sí | web | El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos) y 404 para /pepe sin @ (la ruta [handle] lo reclama). |
+| `platform.robots-sitemap` | robots.txt y sitemap.xml generado | `app/public/sitemap.xml` | hecho | S | ninguno | sí | web | Portados a packages/native/public/ (con llms.txt); la build los copia y el Worker los sirve como archivos. Visto en wrangler dev de la build. |
 | `platform.download-page` | Página /download con enlaces a las tiendas | `app/app/(biglayout)/download.tsx` | n/a | S | ninguno | sí | web | Solo web por diseño (docs/native-migration.md): «Get the app» y /download no existen en la app nativa. En beta /download da «Page not found». |
 | `platform.not-found` | Pantalla «Página no encontrada» con botón a Inicio (noindex) | `app/app/+not-found.tsx` | hecho | S | ninguno | sí | web | La app tiene la suya: app/+not-found.bloom («This page does not exist.» y un enlace a Alia), la ruta comodín que Bloom prueba la última. |
 | `platform.error-boundary` | Límite de errores global con pantalla de recuperación y «Reintentar» | `app/src/shell/error-boundary.tsx:8` | falta | M | bloom:platform-error-boundary | sí | code | En Android un fallo no capturado cierra la app (se vio con .bottomToolbar sin leading). Bloom no ofrece un ErrorBoundary declarativo. |
@@ -929,7 +929,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | parcial | S | 3 | ninguno |  |
 | `platform.sign-out` | Cerrar sesión de este dispositivo (la sesión compartida de Oxy) | parcial | S | 3 | session |  |
 | `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | falta | S | 3 | ninguno |  |
-| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | falta | S | 3 | bloom:platform-web-pwa |  |
+| `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | parcial | S | 3 | backend |  |
 | `route:/agents/:id` | Hilo con un gemie por id (el original abre la conversación, no la ficha) | parcial | S | 3 | ninguno |  |
 | `route:/connectors` | Tienda de conectores | parcial | S | 3 | session |  |
 | `route:/gemies` | Pestaña Gemies: chat con el gemie por defecto (con sesión) o catálogo | parcial | S | 3 | session |  |
@@ -1004,7 +1004,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (116)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (115)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1045,7 +1045,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | falta | S | 2 | session |  |
 | `connectors.store-filters` | Filtros Oficial, Verificado y «Sin inicio de sesión», y orden (destacados, nombre, recientes) | falta | S | 2 | session |  |
 | `platform.diff-web-only-features` | Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push | parcial | S | 2 | ninguno |  |
-| `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | falta | S | 2 | bloom:platform-web-pwa |  |
 | `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | falta | S | 2 | ninguno |  |
 | `platform.splash` | Pantalla de arranque con la marca de Gemies y esconderla al estar lista | parcial | S | 2 | ninguno |  |
 | `platform.voice-ringback` | Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca | falta | S | 2 | bloom:platform-audio-playback |  |
@@ -1101,7 +1100,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.referrals-dialog` | Invitar amigos: crear y compartir tu código de invitación | falta | M | 2 | session |  |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | falta | M | 2 | bloom:platform-web-pwa |  |
 | `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | falta | M | 2 | bloom:platform-audio-stream |  |
-| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | falta | M | 2 | ninguno |  |
+| `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | parcial | M | 2 | bloom:platform-web-edge, backend |  |
 | `route:/agents/session/:sessionId` | Actividad de una sesión de agente | falta | M | 2 | session |  |
 | `route:/settings/devices` | Ajustes: dispositivos conectados y detalle | parcial | M | 2 | session |  |
 | `route:/settings/proactive` | Ajustes: proactividad y avisos por correo | parcial | M | 2 | session |  |
@@ -1236,9 +1235,10 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `platform-audio-stream` | Audio PCM en streaming. Flujos de entrada (micrófono con cancelación de eco, PCM16 24 kHz) y de salida (reproducción con colchón) en la std; hoy solo AudioRecorder de clips. | `sdk/src/lib/voice-audio-engine.native.ts` | `platform.voice-call` `platform.voice-button` `platform.voice-audio-engine` `platform.voice-levels-wave` | hueco 15 |
 | `platform-oxy-web-session` | Sesión de Oxy en el DOM. Paquete de oxy para web en .bloom (almacenamiento de credenciales, inicio de sesión del navegador, refresco) que Session pueda usar en lugar de SessionBackend.bloom. | `app/app/_layout.tsx:7` | `platform.sign-in-web` |  |
 | `platform-keyboard-shortcuts` | Atajos de teclado globales. Modificador o nodo para registrar atajos de teclado (⌘/Ctrl+tecla) a nivel de ventana y mostrar un diálogo; solo DOM y escritorio. | `app/src/shell/command-palette.tsx:30` | `platform.command-palette` `platform.keyboard-shortcuts-dialog` |  |
-| `platform-web-pwa` | Ficheros y cabecera de la web instalable. Que bloom build web emita manifest.json, iconos, service worker, robots.txt, sitemap.xml y las etiquetas del <head> (descripción, og, canónica, iconos) desde Package.bloom. | `app/worker/index.js#withShellHead (?)` | `platform.pwa-manifest` `platform.service-worker` `platform.web-head-meta` |  |
+| `platform-web-pwa` | Ficheros y cabecera de la web instalable. Que el build DOM registre un service worker propio (shell sin conexión). El manifiesto, los iconos, robots.txt, sitemap.xml y el <head> ya los da la build (bloom.json y public/). | `app/worker/index.js#withShellHead (?)` | `platform.service-worker` |  |
 | `platform-error-boundary` | Límite de errores declarativo. Un nodo o modificador de Bloom que capture el fallo de una vista en Compose y en DOM y muestre una vista de recuperación con reintento. | `app/src/shell/error-boundary.tsx:8` | `platform.error-boundary` |  |
 | `platform-ota` | Actualizaciones OTA del nativo. Bloom Updates (VM de IR, ADR 0004 D4): paquete de IR firmado, política de runtime por versión y publicación a Oxy Updates. | `app/app.config.ts:51` | `platform.ota-updates` | hueco 12 |
+| `platform-web-edge` | El Worker de la web: redirección de host, forma de una ruta y cabeceras por dirección. Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare). | `app/worker/index.js:32` | `platform.web-worker-routing` |  |
 | `rt-local-inference` | Inferencia local en el dispositivo. Un módulo de inferencia local (modelos descargables) | `app/src/features/local-models` | `route:/settings/local-models` |  |
 | `settings-window-width` | Leer el ancho de la ventana. Un modificador o entorno de Bloom con el ancho/clase de tamaño de la ventana (breakpoints) para elegir rejilla de dos columnas o el carril lateral de Ajustes. | `app/src/features/settings/ui/settings-dialog.tsx:2` | `settings.modal-presentation` `settings.subscribe-wide-grid` |  |
 | `settings-http-local` | HTTP en claro hacia el servidor local. El manifiesto admite http:// de un servidor en la misma máquina/red (cleartext por dominio) para llamar a Ollama/LM Studio. | `app/src/features/settings/ui/local-models-section.tsx:28` | `settings.local-models-consent-endpoint` | hueco 40 |

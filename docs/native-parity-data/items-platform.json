@@ -276,9 +276,7 @@
       "item": "Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar",
       "ref": "packages/sdk/src/components/voice/GemieVoiceCall.tsx#GemieVoiceCall",
       "status": "partial",
-      "native": [
-        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall"
-      ],
+      "native": ["packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall"],
       "covers": [
         "packages/sdk/src/components/voice/CallModal.tsx",
         "packages/sdk/src/components/voice/CallPresentation.tsx",
@@ -781,14 +779,15 @@
       "id": "platform.pwa-manifest",
       "item": "Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403)",
       "ref": "packages/app/public/manifest.json",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "bloom:platform-web-pwa",
+      "blocker": "none",
       "noSession": true,
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "https://beta.gemies.ai/manifest.json devuelve index.html. El build web no emite manifest ni iconos de 192/512 ni maskable."
+      "note": "Bloom escribe manifest.webmanifest desde bloom.json (iconos 192, 512 y maskable, fondo #004403; theme_color es la página del preset gemies) y la página lo enlaza. /manifest.json, el del original con sus iconos, se sirve igual desde public/. Visto en wrangler dev de la build.",
+      "native": ["packages/native/bloom.json", "packages/native/public/manifest.json"]
     },
     {
       "id": "platform.service-worker",
@@ -807,41 +806,48 @@
       "id": "platform.web-head-meta",
       "item": "Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica",
       "ref": "packages/app/worker/seo.js#renderPage",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "bloom:platform-web-pwa",
+      "blocker": ["backend"],
       "noSession": true,
       "verified": "web",
       "impact": 3,
       "wave": 3,
-      "note": "El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>."
+      "note": "La build escribe título, descripción, og/Twitter con og-image 1200x630, iconos y canónica, pero iguales en todas las rutas: título «Gemies» y canónica https://gemies.ai/ en cada página. Lo por página (título, canónica, JSON-LD de la home, <noscript> de / y /agents) necesita un origen de documentos en la API (web.documents, ADR 0013 de Bloom), sin añadir aún.",
+      "native": ["packages/native/bloom.json"]
     },
     {
       "id": "platform.web-worker-routing",
       "item": "Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared",
       "ref": "packages/app/worker/index.js#REDIRECT_HOSTS",
-      "status": "missing",
+      "status": "partial",
       "covers": ["packages/app/wrangler.toml"],
       "size": "M",
-      "blocker": "none",
+      "blocker": ["bloom:platform-web-edge", "backend"],
       "noSession": true,
       "verified": "web",
       "impact": 2,
       "wave": 3,
-      "note": "El Worker gemies-app sirve la web RN; el nativo web (beta) no tiene Worker propio. Sin él, /@pepe pasa por el 307 y /shared se indexa."
+      "note": "El Worker de Bloom da /@handle sin 307, 404 reales con noindex, el 301 de /terms y /privacy a oxy.so (web.redirects) y noindex en beta. Faltan: www → apex (Bloom no redirige un host; www se queda en gemies-app), noindex de /shared y demás privadas (origen de documentos) y 404 para /pepe sin @ (la ruta [handle] lo reclama).",
+      "native": ["packages/native/bloom.json", "deploy/web/wrangler.production.toml"]
     },
     {
       "id": "platform.robots-sitemap",
       "item": "robots.txt y sitemap.xml generado",
       "ref": "packages/app/public/sitemap.xml",
-      "status": "na",
-      "covers": ["packages/app/public/robots.txt"],
+      "status": "done",
+      "covers": ["packages/app/public/robots.txt", "packages/app/public/llms.txt"],
       "size": "S",
       "blocker": "none",
       "noSession": true,
       "verified": "web",
       "impact": 1,
-      "note": "Solo la web pública; la app nativa no tiene SEO. En beta ambos devuelven index.html. Si la web nueva sustituye a gemies.ai hay que llevarlos."
+      "note": "Portados a packages/native/public/ (con llms.txt); la build los copia y el Worker los sirve como archivos. Visto en wrangler dev de la build.",
+      "native": [
+        "packages/native/public/robots.txt",
+        "packages/native/public/sitemap.xml",
+        "packages/native/public/llms.txt"
+      ]
     },
     {
       "id": "platform.download-page",
@@ -1463,11 +1469,7 @@
       "title": "Socket.IO sobre el WebSocket de la std",
       "needs": "El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco.",
       "origin": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
-      "items": [
-        "platform.voice-call",
-        "platform.voice-socket",
-        "platform.device-connection"
-      ],
+      "items": ["platform.voice-call", "platform.voice-socket", "platform.device-connection"],
       "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
     },
     {
@@ -1522,9 +1524,9 @@
     {
       "id": "platform-web-pwa",
       "title": "Ficheros y cabecera de la web instalable",
-      "needs": "Que bloom build web emita manifest.json, iconos, service worker, robots.txt, sitemap.xml y las etiquetas del <head> (descripción, og, canónica, iconos) desde Package.bloom.",
+      "needs": "Que el build DOM registre un service worker propio (shell sin conexión). El manifiesto, los iconos, robots.txt, sitemap.xml y el <head> ya los da la build (bloom.json y public/).",
       "origin": "packages/app/worker/index.js#withShellHead",
-      "items": ["platform.pwa-manifest", "platform.service-worker", "platform.web-head-meta"],
+      "items": ["platform.service-worker"],
       "existing": ""
     },
     {
@@ -1542,6 +1544,14 @@
       "origin": "packages/app/app.config.ts#withOxyUpdates",
       "items": ["platform.ota-updates"],
       "existing": "hueco 12"
+    },
+    {
+      "id": "platform-web-edge",
+      "title": "El Worker de la web: redirección de host, forma de una ruta y cabeceras por dirección",
+      "needs": "Que web de bloom.json pueda redirigir un host entero (www.gemies.ai → gemies.ai con ruta y query), decir que una ruta solo es página con un valor de cierta forma (/[handle] solo con @, el resto 404) y dar cabeceras por dirección (CORS y caché de /sdk/voice-worklets/, hoy con public/_headers de Cloudflare).",
+      "origin": "packages/app/worker/index.js#REDIRECT_HOSTS",
+      "items": ["platform.web-worker-routing"],
+      "existing": ""
     }
   ],
   "ignorePrefixes": [

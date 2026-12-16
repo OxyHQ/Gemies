@@ -1,0 +1,32 @@
+# The Bloom web app on https://gemies.ai, released by `deploy-web.yml` from `main` only, and only while the repository
+# variable `BLOOM_WEB_DEPLOY` is `true` (the cutover's one switch; docs/deployment.md, "La web Bloom en gemies.ai"). The
+# beta, `beta.gemies.ai`, is another Worker (`gemies-web`, `wrangler.toml` beside this one), which every push to `bloom`
+# deploys: two names, so a push to `bloom` can never reach the apex, whatever custom domains a Worker keeps.
+#
+# The Worker is Bloom's (Bloom ADR 0013), written by `bloom build web` beside the build: the legal redirects of
+# `packages/native/bloom.json`'s `web`, the build's files (`public/` included: robots.txt, sitemap.xml, llms.txt,
+# manifest.json, the voice worklets with `public/_headers`), and the app's page for every address a route answers, a real
+# 404 (`noindex`) for one no route answers.
+#
+# `gemies.ai` is a custom domain of `gemies-app` (the Expo web app, `packages/app/wrangler.toml` on `main`) until the
+# cutover; this Worker takes it then. `www.gemies.ai` is NOT here: Bloom's Worker has no host redirect, so `www` stays a
+# custom domain of `gemies-app`, whose Worker answers it with a 301 to the apex (path and query kept), until Bloom can say it.
+# Rollback: redeploy `gemies-app` from main's last Expo commit (its config claims `gemies.ai` back).
+#
+# `.github/scripts/check-frontend-worker-targets.mjs` fails CI if the name or the route changes.
+name = "gemies-web-production"
+main = "../../packages/native/.bloom/dist/web-worker/index.js"
+compatibility_date = "2026-08-24"
+
+workers_dev = false
+preview_urls = false
+
+[assets]
+binding = "ASSETS"
+directory = "../../packages/native/.bloom/dist/web"
+run_worker_first = true
+not_found_handling = "none"
+
+[[routes]]
+pattern = "gemies.ai"
+custom_domain = true

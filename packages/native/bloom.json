@@ -58,6 +58,17 @@
   "config": {
     "gemiesApi": { "debug": "http://localhost:4150", "release": "https://api.gemies.ai" },
   },
+  // The web app at the edge (Bloom ADR 0013): the Worker `bloom build web` writes. The legal pages live on oxy.so, as the Expo web
+  // app's Worker sent them (`LEGAL` of main's packages/app/worker/index.js): 301, a trailing slash the same address. The site's
+  // own files (robots.txt, sitemap.xml, llms.txt, the old manifest.json and its icons, the SDK's voice worklets) are `public/`,
+  // copied as they are; `public/_headers` gives the worklets open CORS and a year's cache. No document origin yet, so every page
+  // is the build's own head (docs/deployment.md, "La web Bloom en gemies.ai").
+  "web": {
+    "redirects": {
+      "/terms": "https://oxy.so/transparency/legal/terms/",
+      "/privacy": "https://oxy.so/transparency/legal/privacy/",
+    },
+  },
   "dependencies": {
     "Bloom": "3.0.0",
     // The SDK's Bloom views, in this repository.

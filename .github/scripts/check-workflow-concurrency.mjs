@@ -108,9 +108,9 @@ const EXPECTED_JOBS = {
   'deploy-integrations.yml#deploy': 'serialised',
   // One Worker upload at a time.
   'deploy-frontends.yml#deploy-app': 'serialised',
-  // The same, for the Bloom web app's Worker.
+  // The same, for the Bloom web app's production Worker (`gemies-web-production`).
   'deploy-web.yml#deploy-web': 'serialised',
-  // The beta of the same Worker from every push to `bloom`, in the same group.
+  // The beta's Worker (`gemies-web`) from every push to `bloom`, in a group of its own.
   'deploy-web-beta.yml#deploy': 'serialised',
 };
 

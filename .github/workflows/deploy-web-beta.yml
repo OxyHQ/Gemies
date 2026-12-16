@@ -2,8 +2,9 @@ name: Deploy Web Beta (Bloom)
 
 # Every push to `bloom` publishes the Bloom web app (`packages/native`, `bloom build web --renderer dom`)
 # to https://beta.gemies.ai: the Worker `gemies-web` of `deploy/web/wrangler.toml`. The production path
-# (`deploy-frontends.yml`, and the draft `deploy-web.yml` that will release this app from `main`) is
-# not touched.
+# (`deploy-frontends.yml` of the Expo app on `main`, and `deploy-web.yml`, which releases this app to
+# `gemies-web-production` on gemies.ai from `main` behind `vars.BLOOM_WEB_DEPLOY`) is never touched: a
+# push here deploys only the beta (`.github/scripts/check-frontend-worker-targets.mjs`).
 #
 # Why `push` and not `workflow_run` of CI: GitHub starts a `workflow_run` (and `schedule`,
 # `repository_dispatch`) workflow only from the file on the DEFAULT branch, and `ci.yml` runs on `main`
@@ -42,8 +43,8 @@ jobs:
       vars.BLOOM_BETA_DEPLOY == 'true' &&
       github.repository == 'OxyHQ/Gemies' &&
       github.ref == 'refs/heads/bloom'
-    # One Worker upload at a time, shared with deploy-web.yml (the same Worker); never cancelled
-    # mid-upload. A newer push waits behind the running one, and only the newest waiting push runs
+    # One upload to the beta's Worker at a time (production's is another Worker, in its own group); never
+    # cancelled mid-upload. A newer push waits behind the running one, and only the newest waiting push runs
     # next, so the beta always ends on the newest commit and never goes back to an older one.
     concurrency:
       group: deploy-gemies-web
@@ -174,6 +175,9 @@ jobs:
         env:
           BLOOM_CMD: bloom
         run: deploy/web/build.sh
+      - name: Test the built Worker
+        working-directory: Gemies
+        run: node --test deploy/web/site.test.mjs
       # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden
       # fleet-wide). Run from an empty directory with `--config`, so npm reads no workspace manifest;
       # wrangler resolves `main` and the assets directory from the config's own folder.
@@ -203,4 +207,5 @@ jobs:
           curl --silent --show-error --max-time 20 "https://$host/c/smoke" | grep -q '/entry.js'
           missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
           [[ "$missing" == 404 ]]
+          ./verify.sh "$host"
           echo "Deployed to https://$host" >>"$GITHUB_STEP_SUMMARY"

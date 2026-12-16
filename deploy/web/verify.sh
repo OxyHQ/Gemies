@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Checks a deployed Bloom web app with curl alone: the page's head tags, every icon, the manifest and the card picture,
-# the headers that keep a beta out of search results and cache hashed chunks, a deep link, and a missing chunk.
+# the headers that keep a beta out of search results and cache hashed chunks, a deep link, and a missing chunk; and
+# what gemies.ai answered before the Bloom app (main's Expo Worker): the site's files, the SDK's voice worklets with
+# open CORS and a year's cache, the legal pages' 301 to oxy.so and a real 404.
 #
 #   deploy/web/verify.sh beta.example.org            # as the host resolves
 #   RESOLVE_IP=1.2.3.4 deploy/web/verify.sh beta.example.org   # before a local resolver knows a new host
+#   ORIGIN=http://127.0.0.1:8791 deploy/web/verify.sh beta.gemies.ai   # `wrangler dev` of the built Worker
 #
 # Exits 1 when an own file is not 200, an icon is not an image, or a header is missing. A zone's bot protection that
 # answers a challenge (403) to a path shows here as a failure of that path: it is the zone's, not the app's.
@@ -13,8 +16,13 @@ ip="${RESOLVE_IP:-}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 failed=0
+origin="${ORIGIN:-}"
 c() {
-  if [[ -n "$ip" ]]; then curl --resolve "$host:443:$ip" --max-time 30 -s "$@"; else curl --max-time 30 -s "$@"; fi
+  if [[ -n "$origin" ]]; then
+    local args=()
+    for arg in "$@"; do args+=("${arg/https:\/\/$host/$origin}"); done
+    curl --max-time 30 -s "${args[@]}"
+  elif [[ -n "$ip" ]]; then curl --resolve "$host:443:$ip" --max-time 30 -s "$@"; else curl --max-time 30 -s "$@"; fi
 }
 bad() { echo "  FAIL $*"; failed=1; }
 
@@ -56,4 +64,36 @@ echo "/@someone -> $deep"
 missing="$(c -o /dev/null -w '%{http_code}' "https://$host/chunk-notthere.js")"
 echo "missing chunk -> $missing"
 [[ "$missing" == 404 ]] || bad "a missing chunk is not 404"
+
+echo "== the site's files"
+for path in /robots.txt /sitemap.xml /llms.txt /manifest.json; do
+  out="$(c -o /dev/null -w '%{http_code} %{content_type}' "https://$host$path")"
+  echo "$path -> $out"
+  case "$out" in "200 text/html"* | [!2]*) bad "$path is not the file" ;; esac
+done
+c "https://$host/manifest.json" | grep -o -E '"src": *"[^"]*"' | sed -E 's/"src": *"//; s/"$//' | while read -r icon; do
+  out="$(c -o /dev/null -w '%{http_code} %{content_type}' "https://$host$icon")"
+  echo "$icon -> $out"
+  [[ "$out" == "200 image/"* ]] || echo "  FAIL $icon" >>"$tmp/failed"
+done
+[[ -s "$tmp/failed" ]] && { cat "$tmp/failed"; failed=1; }
+# The revision the SDK of this checkout names (`VOICE_WORKLETS_REVISION`).
+sdk="$(dirname "${BASH_SOURCE[0]}")/../../packages/sdk/src/lib/voice-worklets.ts"
+worklet="$(sed -n "s/^export const VOICE_WORKLETS_REVISION = '\([0-9a-f]\{16\}\)';/\1/p" "$sdk")"
+[[ -n "$worklet" ]] || bad "no VOICE_WORKLETS_REVISION in $sdk"
+headers="$(c -D - -o /dev/null -H 'Origin: https://mention.org' "https://$host/sdk/voice-worklets/$worklet.js" | tr -d '\r')"
+echo "/sdk/voice-worklets/$worklet.js -> $(echo "$headers" | grep -i -E '^HTTP|^content-type|^access-control-allow-origin|^cache-control' | tr '\n' ' ')"
+echo "$headers" | grep -q -E '^HTTP/[0-9.]+ 200' || bad "the voice worklets are not served"
+echo "$headers" | grep -q -i '^access-control-allow-origin: \*' || bad "the voice worklets have no open CORS"
+echo "$headers" | grep -q -i '^cache-control:.*immutable' || bad "the voice worklets are not immutable"
+
+echo "== legal redirects, a real 404"
+for path in /terms /terms/ /privacy /privacy/; do
+  out="$(c -o /dev/null -w '%{http_code} %{redirect_url}' "https://$host$path")"
+  echo "$path -> $out"
+  [[ "$out" == "301 https://oxy.so/transparency/legal/"* ]] || bad "$path is not a 301 to oxy.so"
+done
+out="$(c -D - -o /dev/null "https://$host/nope/nothing" | tr -d '\r')"
+echo "/nope/nothing -> $(echo "$out" | grep -i -E '^HTTP|^x-robots-tag' | tr '\n' ' ')"
+echo "$out" | grep -q -E '^HTTP/[0-9.]+ 404' || bad "an address no route has is not a 404"
 exit "$failed"

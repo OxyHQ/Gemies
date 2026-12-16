@@ -387,16 +387,58 @@ compiles the same sources to the web ([native-migration](./native-migration.md))
 Android release (`android-release.yml`), its OTA (`publish-update.yml`) and its web Worker on `gemies.ai`
 are released from `main` only, until `bloom` is merged.
 
-- **Web**: `deploy-web.yml` releases `packages/native` to the Worker `gemies-web`
-  (`deploy/web/wrangler.toml`), `beta.gemies.ai` today and `gemies.ai` by its one route line. It is still
-  a draft: its header lists what it waits for. `deploy-frontends.yml` (the Expo web on `gemies-app`) is
-  kept until then, but has nothing left to build on this branch.
+- **Web**: two Workers built from the same `packages/native`. Every push to `bloom` deploys the beta,
+  `gemies-web` on `beta.gemies.ai` (`deploy-web-beta.yml`, `deploy/web/wrangler.toml`). `deploy-web.yml`
+  releases production, `gemies-web-production` on `gemies.ai` (`deploy/web/wrangler.production.toml`), from
+  `main` only and only while `vars.BLOOM_WEB_DEPLOY` is `true` (see below). `deploy-frontends.yml` (the
+  Expo web on `gemies-app`) has nothing left to build on this branch.
 - **Android**: `android-release.yml` releases `ai.gemies.app` through oxy's reusable workflow (`builder: bloom-native`, Bloom
   at `packages/native/bloom.pin`, oxy at its main, built and signed on seldon) to Play's production track, tagged
   `android-native-v<version>`. It runs from `main` only, so it starts with the `bloom` → `main` merge. At most one automatic
   release a day (a push to the app's paths or the daily cron, held until 24 h after the last tag), and a dispatch for an urgent
   one (or `halt` for an emergency). The first release (2.0.0, above every versionCode the Expo app put on Play) is dispatched by
   hand at the cutover; after it nobody bumps the version.
+
+### La web Bloom en gemies.ai
+
+El Worker es el de Bloom (ADR 0013 de Bloom), escrito por `bloom build web`; nada de Worker a mano. Lo que
+`gemies.ai` respondía con el Worker de la app Expo (`main`, `packages/app/worker/`) lo da así:
+
+- **Archivos del sitio**: `packages/native/public/`, que la build copia tal cual: `robots.txt`, `sitemap.xml`,
+  `llms.txt`, el `manifest.json` antiguo con sus iconos (`icon-192.png`, `icon-512.png` y las maskable; la
+  página enlaza el `manifest.webmanifest` que escribe Bloom), y `sdk/voice-worklets/<16 hex>.js`. `og-image.jpg`,
+  `apple-touch-icon.png` y `favicon.ico` los escribe la build desde `bloom.json` (`socialImage`, `icon`). Los
+  vídeos de `welcome/` no se portan: la app Bloom no los usa.
+- **Los worklets de voz** (`VOICE_WORKLETS_URL` de `@gemies/sdk`, que otras apps cargan desde `gemies.ai`):
+  `public/_headers` les da CORS abierto y un año `immutable`; lo lee el servidor de assets de Cloudflare y el
+  Worker de Bloom pasa la respuesta tal cual. Al cambiar `worklets/voice-processors.js` se añade el archivo con
+  su hash nuevo y nunca se borra uno (`deploy/web/site.test.mjs` lo comprueba).
+- **Legales**: `web.redirects` de `bloom.json`, 301 de `/terms` y `/privacy` (con o sin barra) a oxy.so.
+- **404 reales**: los da el Worker con las rutas de `packages/native/app` (`noindex`); `noindex, nofollow` en
+  todo `beta.`.
+- **`www.gemies.ai`**: el Worker de Bloom no sabe redirigir un host, así que `www` sigue siendo un dominio de
+  `gemies-app` (su Worker responde 301 al apex con ruta y query) y no está en la configuración de producción.
+
+Pruebas: `deploy/web/site.test.mjs` (`node --test`, tras `deploy/web/build.sh`) corre el Worker construido con
+la build como assets; `deploy/web/verify.sh <host>` comprueba un despliegue con curl (`ORIGIN=http://127.0.0.1:<port>`
+para `wrangler dev`). `.github/scripts/check-frontend-worker-targets.mjs` impide que `deploy-web-beta.yml` toque
+otro Worker que `gemies-web` ni otro host que `beta.gemies.ai`, y que `deploy-web.yml` despliegue sin el
+interruptor o desde otra rama que `main`.
+
+Lo que falta para no perder nada al pasar (sin hacer):
+
+- **SEO por página**: sin origen de documentos (`web.documents`), cada página lleva la cabecera de la build:
+  título «Gemies», la descripción de la app y `canonical` `https://gemies.ai/` en todas. El Worker de `main`
+  daba título, descripción, canonical, Open Graph y JSON-LD por página, contenido en `<noscript>` para `/` y
+  `/agents`, `X-Robots-Tag: noindex, nofollow` en las páginas privadas y 404 a una dirección de un segmento sin
+  `@`. La vía de Bloom es un origen de documentos en la API (`routes/webDocuments.ts`, como Allo y Mention), que
+  necesita el visto bueno antes de añadirse.
+- **Una dirección de un segmento** (`/pepe`, `/icon-9.png`) es `200` con la app: la ruta `app/[handle].bloom` la
+  reclama y Bloom no tiene forma de decir «solo si empieza por `@`».
+
+El paso a producción (sin hacer; lo autoriza el coordinador): fusionar `bloom` en `main` y poner
+`vars.BLOOM_WEB_DEPLOY` a `true`. El primer `deploy-web.yml` toma el dominio `gemies.ai` de `gemies-app`.
+Marcha atrás: volver a desplegar `gemies-app` desde el último commit Expo de `main`.
 
 The Oxy packages stay current through `oxy-autobump.yml` (daily, one
 `autobump/oxy-packages` PR that auto-merges when CI is green) and
@@ -411,10 +453,9 @@ directorio `public/bloom-character/`, la publicación de releases inmutables a R
 `AVATAR_R2_ACCESS_KEY_ID` y `AVATAR_R2_SECRET_ACCESS_KEY` del workflow), la verificación
 posterior al despliegue y las rutas `/bloom-character/` del Worker de `alia.onl`.
 
-El Worker de la app Expo (`packages/app/worker/index.js`, en `main`) sirve además `/sdk/voice-worklets/`
-con CORS abierto, los worklets de voz que cargan las apps que incrustan `@gemies/sdk`
-(`VOICE_WORKLETS_URL`). La rama `bloom` ya no lo tiene: el Worker de la web Bloom
-(el que escribe `bloom build web`, Bloom ADR 0013) tiene que servirlos (un archivo de `packages/native/public/`) antes de quedarse con `gemies.ai`.
+Los worklets de voz que cargan las apps que incrustan `@gemies/sdk` (`VOICE_WORKLETS_URL`,
+`/sdk/voice-worklets/`, CORS abierto) los sirve la web Bloom desde `packages/native/public/` con
+`public/_headers` ([La web Bloom en gemies.ai](#la-web-bloom-en-gemiesai)).
 
 El bucket `alia-avatar-runtime` de R2 no se borra desde aquí: ya no está enlazado al Worker, pero
 conserva las releases publicadas. Un binario nativo antiguo, compilado con un Bloom anterior a

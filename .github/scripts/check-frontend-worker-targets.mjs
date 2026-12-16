@@ -9,22 +9,49 @@
  * with no error from Cloudflare.
  *
  * So the config must name exactly the Worker and the custom domains listed below, and no Worker
- * name or route in it may mention Alia's. Static: it reads the file
- * `deploy-web.yml` deploys from, in the CI job that installs nothing.
+ * name or route in it may mention Alia's. Static: it reads the files `deploy-web-beta.yml` and
+ * `deploy-web.yml` deploy from, in the CI job that installs nothing.
+ *
+ * The beta and production are two Workers, and each workflow deploys only its own: a push to `bloom`
+ * (`deploy-web-beta.yml`) reaches `beta.gemies.ai` and never `gemies.ai` or `www`, and production
+ * (`deploy-web.yml`) releases only from `main` and only behind the switch `vars.BLOOM_WEB_DEPLOY`.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const EXPECTED = [
-  // The 100% Bloom web app (`packages/native`, `deploy-web.yml`). `hosts` are the only names its single
-  // route may be: `beta.gemies.ai` now, and `gemies.ai` when it replaces `gemies-app`, the Expo web app
-  // that `main` still deploys. Moving it off the beta is the one route line of its own wrangler.toml.
+  // The beta of the 100% Bloom web app (`packages/native`), deployed by every push to `bloom`
+  // (`deploy-web-beta.yml`). Its one host is the beta's: never the apex or `www`.
   {
     file: 'deploy/web/wrangler.toml',
     name: 'gemies-web',
-    hosts: ['beta.gemies.ai', 'gemies.ai'],
+    routes: ['beta.gemies.ai'],
+  },
+  // The same app on the apex, released from `main` by `deploy-web.yml` behind `vars.BLOOM_WEB_DEPLOY`.
+  // `www.gemies.ai` stays `gemies-app`'s (main's Expo Worker redirects it to the apex): Bloom's Worker
+  // has no host redirect.
+  {
+    file: 'deploy/web/wrangler.production.toml',
+    name: 'gemies-web-production',
+    routes: ['gemies.ai'],
   },
 ];
+
+/**
+ * Which workflow may deploy which config: each names its own with `--config`, never the other's, and
+ * no other workflow names either. `gate` is what the production release must hold before it uploads.
+ */
+const WORKFLOWS = {
+  '.github/workflows/deploy-web-beta.yml': {
+    config: 'deploy/web/wrangler.toml',
+    branch: 'bloom',
+  },
+  '.github/workflows/deploy-web.yml': {
+    config: 'deploy/web/wrangler.production.toml',
+    branch: 'main',
+    gate: "vars.BLOOM_WEB_DEPLOY == 'true'",
+  },
+};
 
 /** Alia's production Workers and hostnames, deployed from OxyHQ/Alia. */
 const FORBIDDEN = /alia-app|alia\.onl/;
@@ -41,7 +68,7 @@ const failures = [];
 
 const claimed = new Map();
 
-for (const { file, name, routes, hosts } of EXPECTED) {
+for (const { file, name, routes } of EXPECTED) {
   const lines = significantLines(readFileSync(file, 'utf8'));
   const names = lines
     .map((line) => /^name\s*=\s*"([^"]*)"$/.exec(line)?.[1])
@@ -52,15 +79,9 @@ for (const { file, name, routes, hosts } of EXPECTED) {
   const patterns = lines
     .map((line) => /^pattern\s*=\s*"([^"]*)"$/.exec(line)?.[1])
     .filter((value) => value !== undefined);
-  if (routes) {
-    if (JSON.stringify([...patterns].sort()) !== JSON.stringify([...routes].sort())) {
-      failures.push(
-        `${file}: the routes are ${JSON.stringify(patterns)}, expected ${JSON.stringify(routes)}.`,
-      );
-    }
-  } else if (patterns.length !== 1 || !hosts.includes(patterns[0])) {
+  if (JSON.stringify([...patterns].sort()) !== JSON.stringify([...routes].sort())) {
     failures.push(
-      `${file}: the routes are ${JSON.stringify(patterns)}, expected exactly one of ${JSON.stringify(hosts)}.`,
+      `${file}: the routes are ${JSON.stringify(patterns)}, expected ${JSON.stringify(routes)}.`,
     );
   }
   const customDomains = lines.filter((line) => /^custom_domain\s*=\s*true$/.test(line)).length;
@@ -87,6 +108,45 @@ for (const { file, name, routes, hosts } of EXPECTED) {
     if (FORBIDDEN.test(line)) {
       failures.push(`${file}: \`${line}\` names one of Alia's Workers or hostnames.`);
     }
+  }
+}
+
+const configs = EXPECTED.map((entry) => entry.file);
+for (const workflow of readdirSync('.github/workflows')) {
+  const file = `.github/workflows/${workflow}`;
+  const text = readFileSync(file, 'utf8');
+  const named = configs.filter((config) => text.includes(config));
+  const own = WORKFLOWS[file];
+  if (!own) {
+    for (const config of named)
+      failures.push(`${file}: names ${config}, which only its own workflow deploys.`);
+    continue;
+  }
+  const deploys = [...text.matchAll(/wrangler deploy[\s\S]*?--config\s+"?([^"\s]+)"?/g)].map(
+    (m) => m[1],
+  );
+  if (deploys.length !== 1 || !deploys[0].endsWith(`/${own.config}`)) {
+    failures.push(
+      `${file}: deploys ${JSON.stringify(deploys)}, expected exactly one \`--config\` ending in ${own.config}.`,
+    );
+  }
+  for (const config of named) {
+    if (config !== own.config)
+      failures.push(`${file}: names ${config}, another workflow's Worker.`);
+  }
+  const branches = [...text.matchAll(/^\s*branches:\s*\[([^\]]*)\]/gm)].flatMap((m) =>
+    m[1].split(',').map((branch) => branch.trim()),
+  );
+  if (branches.some((branch) => branch !== own.branch)) {
+    failures.push(`${file}: runs on ${JSON.stringify(branches)}, expected only ${own.branch}.`);
+  }
+  if (!text.includes(`refs/heads/${own.branch}`)) {
+    failures.push(`${file}: does not hold its jobs to refs/heads/${own.branch}.`);
+  }
+  if (own.gate && !text.includes(own.gate)) {
+    failures.push(
+      `${file}: the switch \`${own.gate}\` is missing; merging it would release by itself.`,
+    );
   }
 }
 
