@@ -36,6 +36,7 @@ vi.mock('../../db/schema/notifications.js', () => ({
   NOTIFICATION_STATUSES: [],
   NOTIFICATION_TYPES: [],
   PUSH_TOKEN_PLATFORMS: [],
+  PUSH_TOKEN_SERVICES: [],
 }));
 vi.mock('../../lib/notification-service.js', () => ({}));
 vi.mock('../../db/agents/agentRepository.js', () => ({

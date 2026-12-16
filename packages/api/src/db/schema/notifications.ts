@@ -67,6 +67,14 @@ export const NOTIFICATION_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as co
 export type NotificationPriority = (typeof NOTIFICATION_PRIORITIES)[number];
 
 export const PUSH_TOKEN_PLATFORMS = ['ios', 'android', 'web'] as const;
+/**
+ * Who delivers a device's pushes, which is what the token is a token OF: `expo` for the Expo app's
+ * Expo push tokens (sent through Expo's push service), `fcm` for a Firebase Cloud Messaging
+ * registration token (the Bloom app on Android, sent straight to FCM). The sender picks the
+ * channel by it, never by the token's shape.
+ */
+export const PUSH_TOKEN_SERVICES = ['expo', 'fcm'] as const;
+export type PushTokenService = (typeof PUSH_TOKEN_SERVICES)[number];
 export const SUGGESTION_TYPES = ['welcome', 'autocomplete'] as const;
 export type SuggestionType = (typeof SUGGESTION_TYPES)[number];
 export const SUGGESTION_SCOPES = ['global', 'personal'] as const;
@@ -168,8 +176,9 @@ export const notifications = pgTable(
  * A device push token.
  *
  * `token` is a credential AND a lookup key — `notification-service` finds a row
- * by it to handle a `DeviceNotRegistered` receipt — so it is plaintext and
- * indexed, per the rule the bot and trigger webhook secrets established.
+ * by it to handle a `DeviceNotRegistered` receipt or an FCM "not registered" —
+ * so it is plaintext and indexed, per the rule the bot and trigger webhook
+ * secrets established. `service` says who delivers to it.
  */
 export const pushTokens = pgTable(
   'push_tokens',
@@ -180,6 +189,10 @@ export const pushTokens = pgTable(
     token: text().notNull(),
     deviceId: text(),
     platform: text({ enum: PUSH_TOKEN_PLATFORMS as unknown as [string, ...string[]] }),
+    /** {@link PUSH_TOKEN_SERVICES}. Every row written before FCM was an Expo token. */
+    service: text({ enum: PUSH_TOKEN_SERVICES as unknown as [string, ...string[]] })
+      .notNull()
+      .default('expo'),
     active: boolean().notNull().default(true),
     lastUsedAt: timestamptz(),
     createdAt: createdAt(),
@@ -189,6 +202,7 @@ export const pushTokens = pgTable(
     uniqueIndex('push_tokens_user_token_key').on(t.oxyUserId, t.token),
     index('push_tokens_token_idx').on(t.token),
     checkOneOf('push_tokens_platform_check', t.platform, PUSH_TOKEN_PLATFORMS),
+    checkOneOf('push_tokens_service_check', t.service, PUSH_TOKEN_SERVICES),
   ],
 );
 

@@ -215,7 +215,9 @@ rollout is that Oxy returns a non-empty catalogue to the Alia application
 
 SSM Parameter Store is the ONE source of every runtime secret: `/oxy/alia/<NAME>` and
 `/oxy/alia-integrations/<NAME>` (`SecureString`), plus the oxy-infra-owned
-`/oxy/_shared/*`. ECS injects them at task launch. GitHub holds none of them, and no
+`/oxy/_shared/*` (the API's `FIREBASE_SERVICE_ACCOUNT_BASE64`, Oxy's one Firebase project that Mention and
+Allo send with too, which sends the Bloom app's Android pushes; `deploy-aws.yml` binds it by reference). ECS
+injects them at task launch. GitHub holds none of them, and no
 workflow writes one: `packages/api/src/db/__tests__/deployWorkflow.test.ts` fails if a
 workflow writes a secret to SSM or reads a repo secret other than the job token and the
 Cloudflare credentials `deploy-frontends.yml` spends. Until 2026-10-10 the API and

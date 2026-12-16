@@ -583,6 +583,18 @@ describe('runtime secrets live in SSM only; no workflow writes one', () => {
     }
   });
 
+  it('binds the shared Firebase service account to the API task, from SSM, by reference only', () => {
+    // FCM sends the Bloom app's Android pushes (`lib/fcm-push.ts`). The value is oxy-infra's
+    // `/oxy/_shared/` parameter that Mention and Allo read too; the workflow names it and never
+    // holds or writes it.
+    const declared = /TASK_SECRET_OVERRIDES_JSON: >-\s*\n\s*(\{.*\})/.exec(workflow)?.[1];
+    if (declared === undefined) throw new Error('deploy-aws.yml binds no task secret overrides');
+    expect(JSON.parse(declared)).toEqual({
+      FIREBASE_SERVICE_ACCOUNT_BASE64:
+        'arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64',
+    });
+  });
+
   it('holds no avatar storage credential: Bloom draws avatars as SVG and nothing is published for them', () => {
     const code = workflows.find((workflow) => workflow.name === 'deploy-frontends.yml')?.code;
     expect(code).toBeDefined();

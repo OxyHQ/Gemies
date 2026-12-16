@@ -3,7 +3,8 @@
  *
  * Delivers notifications to users via multiple channels:
  * - in_app: Socket.io real-time event
- * - push: Expo push notifications (mobile)
+ * - push: the device's push service — Expo for the Expo app's tokens, Firebase Cloud Messaging for
+ *   the Bloom app's Android tokens (`push_tokens.service`) — and Web Push for browsers
  * - telegram: the shared Gemies bot, in the person's own chat with it, when they linked their
  *   Telegram to one of their gemies (ADR 0037)
  *
@@ -28,6 +29,7 @@ import {
   setDeliveryStatus,
   touchPushTokens,
   type NotificationRow,
+  type PushTokenRow,
 } from '../db/notifications/notificationRepository.js';
 import type {
   NotificationChannel,
@@ -38,6 +40,7 @@ import { getStatusCode } from './errors/index.js';
 import { findPersonAccountOf } from '../db/integrations/connectedAccountRepository.js';
 import { notifyAccountPerson } from './connected-accounts.js';
 import { webPush, VAPID_PUBLIC_KEY, isUnrecoverableSubscriptionError } from './web-push.js';
+import { fcmData, sendFcm } from './fcm-push.js';
 import { publishAccountEvent } from './realtime/publish.js';
 import { log } from './logger.js';
 
@@ -79,7 +82,7 @@ async function resolveChannels(
 
   // Check push availability only. Telegram is never inferred.
   const [hasPushTokens, hasWebPushSubs] = await Promise.all([
-    // Push: check if user has any active Expo push tokens
+    // Push: check if user has any active device push tokens (Expo or FCM)
     hasActivePushToken(getDb(), userId).catch(() => false),
 
     // Web push: check if user has any active browser push subscriptions (only if VAPID configured)
@@ -126,12 +129,76 @@ async function deliverTelegram(userId: string, notification: NotificationRow): P
 // ── Expo Push Notifications ─────────────────────────────────────────
 
 /**
- * Deliver a push notification to all of a user's registered Expo push tokens.
- * Handles chunked sending (Expo limit) and async receipt checking.
+ * Deliver a push notification to all of a user's registered device tokens, each through the
+ * service it is a token of (`push_tokens.service`): Expo or Firebase Cloud Messaging.
  */
 async function deliverPush(userId: string, notification: NotificationRow): Promise<boolean> {
   const tokens = await listActivePushTokens(getDb(), userId);
 
+  if (tokens.length === 0) return false;
+
+  const [expoOk, fcmOk] = await Promise.all([
+    deliverExpoPush(
+      userId,
+      notification,
+      tokens.filter((t) => t.service === 'expo'),
+    ),
+    deliverFcmPush(
+      notification,
+      tokens.filter((t) => t.service === 'fcm'),
+    ),
+  ]);
+  return expoOk || fcmOk;
+}
+
+/**
+ * Deliver to the Bloom app's Android devices through FCM. The data is what the Expo message
+ * carries, as strings: the app's tap reads `agentHandle`, `agentId`, `path` and `conversationId`
+ * from it. A token FCM says is gone is deactivated.
+ */
+async function deliverFcmPush(
+  notification: NotificationRow,
+  tokens: PushTokenRow[],
+): Promise<boolean> {
+  if (tokens.length === 0) return false;
+  const { delivered, deadTokens } = await sendFcm(
+    tokens.map((t) => t.token),
+    {
+      title: notification.title,
+      body: notification.body,
+      data: fcmData({
+        notificationId: notification.id,
+        type: notification.type,
+        conversationId: notification.conversationId,
+        ...notification.data,
+      }),
+      priority:
+        notification.priority === 'urgent' || notification.priority === 'high' ? 'high' : 'normal',
+    },
+  );
+  for (const token of deadTokens) await deactivatePushTokenByToken(getDb(), token);
+  if (deadTokens.length > 0) {
+    log.general.info({ count: deadTokens.length }, 'FCM tokens no longer registered, deactivated');
+  }
+  if (delivered) {
+    const dead = new Set(deadTokens);
+    await touchPushTokens(
+      getDb(),
+      tokens.filter((t) => !dead.has(t.token)).map((t) => t.id),
+    );
+  }
+  return delivered;
+}
+
+/**
+ * Deliver to the Expo app's devices through Expo's push service.
+ * Handles chunked sending (Expo limit) and async receipt checking.
+ */
+async function deliverExpoPush(
+  userId: string,
+  notification: NotificationRow,
+  tokens: PushTokenRow[],
+): Promise<boolean> {
   if (tokens.length === 0) return false;
 
   // Build messages — one per device token
@@ -377,7 +444,7 @@ export async function sendNotification(options: SendNotificationOptions): Promis
           success = await deliverTelegram(userId, notification);
           break;
         case 'push': {
-          // Deliver to both Expo (mobile) and web push in parallel
+          // Deliver to the devices (Expo, FCM) and web push in parallel
           const [expoPushOk, webPushOk] = await Promise.all([
             deliverPush(userId, notification),
             deliverWebPush(userId, notification),

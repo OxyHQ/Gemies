@@ -13,7 +13,9 @@ import {
   NOTIFICATION_STATUSES,
   NOTIFICATION_TYPES,
   PUSH_TOKEN_PLATFORMS,
+  PUSH_TOKEN_SERVICES,
   type NotificationStatus,
+  type PushTokenService,
   type NotificationTypeValue,
 } from '../db/schema/notifications.js';
 import { authenticateToken } from '../middleware/auth.js';
@@ -145,27 +147,54 @@ router.patch('/:id/dismiss', async (req: Request, res: Response) => {
 
 // ── Push Token Management ─────────────────────────────────────────
 
-// POST /notifications/push-token — register or update an Expo push token
+/**
+ * An FCM registration token as Firebase hands it out: opaque, URL-safe characters and `:`, well
+ * under this length. Anything else is refused before it is stored and sent to.
+ */
+const FCM_TOKEN = /^[\w:.-]{20,4096}$/;
+
+// POST /notifications/push-token — register or update a device push token.
+// `service` says who delivers to it: `expo` (the default, the Expo app's Expo push token) or
+// `fcm` (the Bloom app's Firebase Cloud Messaging registration token on Android).
 router.post('/push-token', async (req: Request, res: Response) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     const userId = req.user.id as string;
-    const { token, deviceId, platform } = req.body;
+    const { token, deviceId, platform, service = 'expo' } = req.body;
 
     if (!token || typeof token !== 'string') {
       return res.status(400).json({ error: 'Push token is required' });
     }
 
-    if (!Expo.isExpoPushToken(token)) {
+    if (!(PUSH_TOKEN_SERVICES as readonly string[]).includes(service)) {
+      return res.status(400).json({ error: 'Invalid service (must be expo or fcm)' });
+    }
+
+    if (service === 'expo' && !Expo.isExpoPushToken(token)) {
       return res.status(400).json({ error: 'Invalid Expo push token format' });
+    }
+
+    if (service === 'fcm' && !FCM_TOKEN.test(token)) {
+      return res.status(400).json({ error: 'Invalid FCM registration token format' });
     }
 
     if (platform && !(PUSH_TOKEN_PLATFORMS as readonly string[]).includes(platform)) {
       return res.status(400).json({ error: 'Invalid platform (must be ios, android, or web)' });
     }
 
+    if (deviceId !== undefined && typeof deviceId !== 'string') {
+      return res.status(400).json({ error: 'Invalid deviceId' });
+    }
+
     // Upsert: if user already registered this token, just reactivate it
-    const pushToken = await upsertPushToken(getDb(), userId, token, deviceId, platform);
+    const pushToken = await upsertPushToken(
+      getDb(),
+      userId,
+      token,
+      deviceId,
+      platform,
+      service as PushTokenService,
+    );
 
     log.general.info({ userId, tokenId: pushToken.id }, 'Push token registered');
     res.json({ success: true, id: pushToken.id });
