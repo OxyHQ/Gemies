@@ -17,38 +17,41 @@
  *
  * ## Why this file censuses SOURCE and also drives the route
  *
- * A test that only fed a hand-written body to the schema would have passed on
- * the broken code, because the hand-written body is written by whoever writes
- * the test and they write the one the schema accepts. The body has to come from
- * the EDITOR, read out of its own source, or the two lists are still free to
- * drift the moment somebody adds a field to the screen.
- *
- * And a test that only checked the schema would have missed the other half:
- * that a body the schema accepts survives the route and lands in the
- * repository. So the keys are extracted from the screen and then sent through a
- * real express server.
+ * This file read the body out of the Expo editor's source
+ * (`use-agent-autosave.ts`), so the two lists could not drift. That editor is
+ * gone from this branch (the Bloom app in `packages/native` replaces it), so its
+ * last body is frozen below, key for key, and still sent through a real express
+ * server: a body the schema accepts must survive the route and land in the
+ * repository.
  */
 
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
-import path from 'node:path';
-import ts from 'typescript';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentKnowledgeRef, AgentSkillRef } from '../../db/agents/agentRepository.js';
-import {
-  CAPABILITY_FAMILIES,
-  FIXED_FAMILY_TOOLS,
-  UNGRANTED_TOOLS,
-  type FixedCapabilityFamily,
-} from '../../domain/capability-grants.js';
 
-const REPO_ROOT = path.resolve(__dirname, '../../../../..');
-// The editor's saves live in its autosave hook (#608 §4). The editor is Bloom's `AgentCreator` in
-// the right panel (a screen on phones); it has no publish toggle or other action of its own.
-const EDITOR = ['packages/app/src/features/agents/runtime/use-agent-autosave.ts'];
-const FAMILIES = 'packages/app/src/features/chat/model/capability-families.ts';
+/**
+ * The keys of the editor's DRAFT save, the agent row's own fields, as the Expo editor's autosave
+ * hook last sent them (#608 §4). Its other save is who a gemie with no Oxy account is (its name and
+ * colour, ADR 0036), asserted on its own below.
+ */
+const EDITOR_SAVE_KEYS: readonly string[] = [
+  'access',
+  'archetype',
+  'archetypeConfig',
+  'capabilityGrants',
+  'category',
+  'character',
+  'description',
+  'knowledge',
+  'modelId',
+  'price',
+  'skills',
+  'starters',
+  'systemPrompt',
+  'tagline',
+  'tags',
+];
 
 const state = vi.hoisted(() => ({
   userId: 'oxy-caller',
@@ -208,104 +211,6 @@ beforeEach(() => {
   repository.findAgentKnowledge.mockResolvedValue([]);
 });
 
-/**
- * The property names of every `updates` object the editor sends to the route.
- *
- * Anchored on the MUTATION's argument rather than on a function name. This read
- * `debouncedSave(…)` until that function was deleted, and a census keyed on a
- * name it no longer finds returns an empty list — which passes every assertion
- * below by iterating zero times, silently. `mutateAsync({ id, updates: {…} })`
- * is the wire payload itself, so this can only go quiet if the screen stops
- * sending one.
- *
- * Parsed with the TypeScript compiler rather than matched with a regex: the
- * payload is a multi-line object literal, and a regex over it would find the
- * state variables one edit away from finding the wrong ones.
- */
-function editorSavePayloads(): ts.ObjectLiteralExpression[] {
-  const payloads: ts.ObjectLiteralExpression[] = [];
-
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === 'mutateAsync' &&
-      node.arguments[0] !== undefined &&
-      ts.isObjectLiteralExpression(node.arguments[0])
-    ) {
-      for (const property of node.arguments[0].properties) {
-        if (
-          ts.isPropertyAssignment(property) &&
-          (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)) &&
-          property.name.text === 'updates' &&
-          ts.isObjectLiteralExpression(property.initializer)
-        ) {
-          payloads.push(property.initializer);
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  for (const relative of EDITOR) {
-    const file = path.join(REPO_ROOT, relative);
-    visit(
-      ts.createSourceFile(
-        file,
-        readFileSync(file, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX,
-      ),
-    );
-  }
-  return payloads;
-}
-
-function payloadKeys(payload: ts.ObjectLiteralExpression): string[] {
-  const keys = new Set<string>();
-  for (const property of payload.properties) {
-    const name = property.name;
-    if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name))) {
-      keys.add(name.text);
-    }
-  }
-  return [...keys].sort();
-}
-
-/**
- * The keys of the DRAFT's save, the agent row's own fields. The editor's other `updates` is who a
- * gemie with no Oxy account is (its name and colour, ADR 0036), saved by its own debounce and
- * asserted on its own below: an Oxy gemie's name is its account's, so the two never travel together.
- */
-function editorSaveKeys(): string[] {
-  const draft = editorSavePayloads().find((payload) => payloadKeys(payload).includes('tagline'));
-  return draft === undefined ? [] : payloadKeys(draft);
-}
-
-/** The keys of the identity save of a gemie with no Oxy account. */
-function identitySaveKeys(): string[] {
-  const identity = editorSavePayloads().find((payload) => payloadKeys(payload).includes('name'));
-  return identity === undefined ? [] : payloadKeys(identity);
-}
-
-/** Every `catch` in the source whose block does nothing at all. */
-function emptyCatchCount(source: string): number {
-  const file = ts.createSourceFile(
-    'probe.tsx',
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  let count = 0;
-  const visit = (node: ts.Node): void => {
-    if (ts.isCatchClause(node) && node.block.statements.length === 0) count += 1;
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return count;
-}
-
 /** A value the schema will accept for each key the editor can send. */
 const VALUE_FOR: Readonly<Record<string, unknown>> = {
   tagline: 'a tagline',
@@ -338,23 +243,11 @@ async function patch(body: unknown): Promise<{ status: number; body: Record<stri
 }
 
 describe('the editor and the route agree on what a save contains', () => {
-  it('reads a real payload out of the screen, so an empty parse cannot pass', () => {
-    // The vacuity floor. A moved file, a payload bound to a `const` first, or a
-    // parser that stopped matching all produce an empty list, which would
-    // satisfy every assertion below by iterating zero times.
-    expect(editorSavePayloads().length).toBeGreaterThanOrEqual(2);
-
-    const keys = editorSaveKeys();
-    expect(keys.length).toBeGreaterThanOrEqual(10);
-    expect(keys).toContain('tagline');
-    expect(keys).toContain('systemPrompt');
-  });
-
   it('has a fixture value for every key the editor sends', () => {
     // Without this, a key the editor added and the fixture did not know about
     // would be sent as `undefined`, dropped by `JSON.stringify`, and the route
     // test below would pass while never exercising the new field at all.
-    const unmapped = editorSaveKeys().filter((key) => VALUE_FOR[key] === undefined);
+    const unmapped = EDITOR_SAVE_KEYS.filter((key) => VALUE_FOR[key] === undefined);
     expect(
       unmapped,
       `${unmapped.join(', ')} is sent by the agent editor and has no fixture here. ` +
@@ -369,7 +262,7 @@ describe('the editor and the route agree on what a save contains', () => {
    * schema that did not name it, on every autosave, silently.
    */
   it('answers 200 to the exact body the editor sends, and persists every field', async () => {
-    const keys = editorSaveKeys();
+    const keys = EDITOR_SAVE_KEYS;
     /**
      * Every key gets a VALUE, including one the fixture does not know.
      *
@@ -414,7 +307,6 @@ describe('the editor and the route agree on what a save contains', () => {
    * identity save for it reaches the row, and nothing is written to an account.
    */
   it('saves the name and colour of a gemie with no Oxy account to its row', async () => {
-    expect(identitySaveKeys()).toEqual(['name']);
     const local = {
       ...AGENT_ROW,
       identity: { source: 'local', name: 'Claude Code · desk', color: 'orange' },
@@ -547,7 +439,7 @@ describe('the editor and the route agree on what a save contains', () => {
     repository.findAgentById.mockResolvedValue(stale);
     repository.updateAgent.mockResolvedValue({ ...stale, capabilityGrants: ['web', 'mcp:conn-1'] });
 
-    const keys = editorSaveKeys();
+    const keys = EDITOR_SAVE_KEYS;
     const body = Object.fromEntries(keys.map((key) => [key, VALUE_FOR[key] ?? 'unmapped']));
     body.capabilityGrants = stale.capabilityGrants;
 
@@ -579,251 +471,6 @@ describe('the editor and the route agree on what a save contains', () => {
     // distinction the 200 above makes for the editor's whole body.
     const written = repository.updateAgent.mock.calls[0][2] as Record<string, unknown>;
     expect(written.capabilityGrants).toEqual(both);
-  });
-});
-
-/**
- * The app's family list, read out of its own source.
- *
- * `packages/app` cannot import from `packages/api`, so the labels live on one
- * side and the vocabulary on the other — which is exactly the arrangement that
- * let `AGENT_TOOLS` and `PERMISSION_CONFIG` disagree for as long as they both
- * existed. This is the check that stops the new pair repeating it.
- */
-function appRuntimeToolFamilies(): Record<string, string> {
-  const file = path.join(REPO_ROOT, FAMILIES);
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const map: Record<string, string> = {};
-
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'RUNTIME_TOOL_FAMILIES' &&
-      node.initializer !== undefined
-    ) {
-      const literal = ts.isAsExpression(node.initializer)
-        ? node.initializer.expression
-        : node.initializer;
-      if (ts.isObjectLiteralExpression(literal)) {
-        for (const property of literal.properties) {
-          if (
-            ts.isPropertyAssignment(property) &&
-            (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)) &&
-            ts.isStringLiteralLike(property.initializer)
-          ) {
-            map[property.name.text] = property.initializer.text;
-          }
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return map;
-}
-
-function appFamilyIds(): string[] {
-  const file = path.join(REPO_ROOT, FAMILIES);
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const ids: string[] = [];
-
-  const visit = (node: ts.Node): void => {
-    // Every `id: '…'` inside the exported array, and the instanced ids from the
-    // label map beside it — the two shapes the file declares.
-    if (
-      ts.isPropertyAssignment(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'id' &&
-      ts.isStringLiteralLike(node.initializer)
-    ) {
-      ids.push(node.initializer.text);
-    }
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'INSTANCED_FAMILY_LABELS' &&
-      node.initializer !== undefined
-    ) {
-      const literal = ts.isAsExpression(node.initializer)
-        ? node.initializer.expression
-        : node.initializer;
-      if (ts.isObjectLiteralExpression(literal)) {
-        for (const property of literal.properties) {
-          // `mcp: 'Connectors'` and `'oxy_service': '…'` alike: a key written
-          // bare is an `Identifier`, quoted it is a string literal, and a
-          // parser that knew only one would report a family as missing on the
-          // day somebody added the quotes.
-          if (
-            ts.isPropertyAssignment(property) &&
-            (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name))
-          ) {
-            ids.push(property.name.text);
-          }
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return [...new Set(ids)].sort();
-}
-
-describe('the app and the API name the same capability families', () => {
-  it('reads ids out of the app source, so an empty parse cannot pass', () => {
-    const ids = appFamilyIds();
-    expect(ids.length).toBeGreaterThanOrEqual(9);
-    expect(ids).toContain('browser');
-    expect(ids).toContain('mcp');
-    // Retired with the sandbox they needed; the API drops them on read and write.
-    expect(ids).not.toContain('shell');
-    expect(ids).not.toContain('files');
-    // Retired for the person's own grant of each connected account (ADR 0035 as amended).
-    expect(ids).not.toContain('messaging');
-  });
-
-  it('declares exactly the families the vocabulary declares', () => {
-    /**
-     * BOTH directions, and each has its own failure.
-     *
-     * A family the app names and the API does not is a switch whose grant is
-     * refused on write. A family the API names and the app does not is a
-     * capability nobody can ever turn on — which is how `oxy_service` would
-     * quietly become unreachable the day somebody added it to one side only.
-     */
-    expect(appFamilyIds()).toEqual([...CAPABILITY_FAMILIES].sort());
-  });
-
-  /**
-   * The app's tool-to-family map agrees with the ASSEMBLER's.
-   *
-   * `RUNTIME_TOOL_FAMILIES` exists so the activity panel takes a tool's icon
-   * from the family that grants it, instead of choosing its own — which is how
-   * `delegate` ended up as lucide's `Users` in the panel and the owner's
-   * `robot_2` in the editor, the same label under two icons two screens apart.
-   *
-   * It is a SECOND declaration of something the API already knows, so it needs
-   * this: put `delegate` under `browser` on the app side and the panel would
-   * draw a browser for a hire, silently and forever.
-   */
-  it('maps each runtime tool to the family the assembler grants it from', () => {
-    const app = appRuntimeToolFamilies();
-
-    // The floor: a parse that found nothing would satisfy every comparison
-    // below by iterating an empty object.
-    expect(Object.keys(app).length).toBeGreaterThanOrEqual(2);
-
-    // `Object.hasOwn` first: `family` is a string parsed out of another
-    // package's source, so indexing the table with it directly would answer an
-    // inherited `Object.prototype` member for `constructor` — and `?.includes`
-    // is a guard against `undefined`, not against inheritance.
-    const wrong = Object.entries(app)
-      .filter(
-        ([tool, family]) =>
-          !Object.hasOwn(FIXED_FAMILY_TOOLS, family) ||
-          !FIXED_FAMILY_TOOLS[family as FixedCapabilityFamily].includes(tool),
-      )
-      .map(([tool, family]) => `${tool} is mapped to ${family}`);
-    expect(
-      wrong,
-      `${wrong.join(', ')} — the app puts a tool in a family the assembler does not. ` +
-        'The icon a tool carries has to come from the family that actually grants it.',
-    ).toEqual([]);
-  });
-
-  it('covers every session primitive except the ungranted one', () => {
-    // `plan` is in `UNGRANTED_TOOLS`, so it has no family and no icon to
-    // inherit. Every OTHER primitive must be mapped, or the panel silently
-    // falls back to a generic glyph for it.
-    const app = appRuntimeToolFamilies();
-    const primitives = [
-      'browser',
-      'delegate',
-      'computer_status',
-      'computer_start',
-      'computer_stop',
-      'run_computer_command',
-      'list_computer_files',
-      'read_computer_file',
-      'write_computer_file',
-      'browser_open',
-      'browser_read',
-      'browser_screenshot',
-      'browser_click',
-      'browser_type',
-      'browser_key',
-      'browser_scroll',
-      'browser_close',
-    ];
-    expect(primitives.filter((tool) => app[tool] === undefined)).toEqual([]);
-    // And maps nothing that no longer exists: `shell` and `file_edit` left with
-    // their families.
-    expect(Object.keys(app).sort()).toEqual([...primitives].sort());
-    expect(app.plan).toBeUndefined();
-    expect(UNGRANTED_TOOLS).toContain('plan');
-  });
-});
-
-describe('the editor screen reports a failed save instead of swallowing it', () => {
-  /**
-   * The reason the 400 above survived for the editor's whole life.
-   *
-   * `} catch { // silent }` around the autosave and a `console.error`-only
-   * catch in the store meant a refused write cleared the spinner and looked
-   * exactly like a successful one. `catch {}` is banned outright by the
-   * repository's own standards; this is the check that keeps it out of the one
-   * file where it did the most damage.
-   */
-  it('has no empty catch in the agent editor', () => {
-    /**
-     * Asked of the syntax tree, not of the text.
-     *
-     * A regex over the source counted this file's own DOCBLOCK — which quotes
-     * `} catch { // silent }` to explain what was removed — as a live defect.
-     * A check that fires on prose about the bug is a check that cannot tell the
-     * bug from its own commit message.
-     */
-    const editorSource = EDITOR.map((file) =>
-      readFileSync(path.join(REPO_ROOT, file), 'utf8'),
-    ).join('\n');
-    expect(
-      emptyCatchCount(editorSource),
-      'A save that fails must say so. An empty catch here is what turned every ' +
-        'autosave 400 into a spinner that stopped and a screen that looked saved.',
-    ).toBe(0);
-  });
-
-  it('can tell an empty catch from a handled one, and from prose about one', () => {
-    // The positive control. Without it, "found none" and "the walk never ran"
-    // print the same result — and the version this replaced reported a defect
-    // that was only a comment.
-    expect(emptyCatchCount('try { f(); } catch {}')).toBe(1);
-    expect(emptyCatchCount('try { f(); } catch { /* nothing */ }')).toBe(1);
-    expect(emptyCatchCount('try { f(); } catch (e) { report(e); }')).toBe(0);
-    expect(emptyCatchCount('// the old code said: } catch { // silent }')).toBe(0);
-  });
-
-  it('finds the files it reads, so a moved screen cannot pass silently', () => {
-    // All of them, and TRACKED rather than merely present: a new file is invisible to
-    // `git ls-files` until it is staged, so this also says the app half of the
-    // change was actually committed.
-    const tracked = execFileSync('git', ['ls-files', ...EDITOR, FAMILIES], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    });
-    expect(tracked.trim().split('\n').sort()).toEqual([...EDITOR, FAMILIES].sort());
   });
 });
 

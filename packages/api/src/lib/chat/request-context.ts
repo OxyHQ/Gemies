@@ -69,6 +69,8 @@ import {
   selectedChatgptComputer,
 } from './chatgpt-routing.js';
 import type { Entitlements } from '../plan-access.js';
+import { readAccountBillingEntitlements } from '../account-billing-entitlements.js';
+import { ALIA_GEMIE_ID } from '../../domain/alia-gemie.js';
 import {
   buildTurnSkills,
   EMPTY_SKILL_RUNTIME,
@@ -94,6 +96,7 @@ import { FilePartError, filePartsOf, type ResolvedFiles } from '../files/person-
 import { turnFeatureUsesOf, type GatedPart } from '../agent-features.js';
 import { appSurfaceOf } from '../app-surface.js';
 import { usableMessageId } from '../../domain/conversation.js';
+import { isPowerLevel } from '../models/power-levels.js';
 import { CHAT_HOLD_RECOVERY_MS } from '../../domain/credit-operation.js';
 import { noteUsageLimit } from '../usage-limit/record.js';
 import type { OpenAITool } from '../tool-converter.js';
@@ -820,6 +823,34 @@ export async function buildChatRequestContext(
    * opened, so an unknown model is a plain 400 rather than a refund. The
    * catalogue read is cached (`lib/models/catalogue.ts`).
    */
+  // Rooms have their own handler. Machine, service, channel and private-device turns
+  // retain their own routing contracts.
+  const personalHostedAlia =
+    !req.serviceApp &&
+    !req.machineCredential &&
+    !req.channelContext &&
+    (requestedAgentId === undefined || requestedAgentId === ALIA_GEMIE_ID) &&
+    localResolved === null &&
+    !computerSelected;
+  let requested = personalHostedAlia && body.model === 'instant' ? undefined : body.model;
+  let requestedEffort = body.reasoningEffort;
+  let checkedEntitlements: Promise<Entitlements | null> | undefined;
+  let validateDiscardedModel: string | undefined;
+  if (
+    personalHostedAlia &&
+    ((requested != null && requested !== 'auto') || requestedEffort != null)
+  ) {
+    checkedEntitlements = req.user?.id
+      ? readAccountBillingEntitlements(req.user.id, req.accessToken).catch(() => null)
+      : Promise.resolve(null);
+    if ((await checkedEntitlements)?.features['power-selector'] !== true) {
+      // Validate stale catalogue ids as usual; only the automatic route is used for the turn.
+      if (typeof requested === 'string' && !isPowerLevel(requested))
+        validateDiscardedModel = requested;
+      requested = undefined;
+      if (isReasoningEffort(requestedEffort)) requestedEffort = undefined;
+    }
+  }
   let resolved: ResolvedModel;
   if (localResolved !== null) {
     resolved = localResolved;
@@ -841,8 +872,9 @@ export async function buildChatRequestContext(
           };
   } else {
     try {
+      if (validateDiscardedModel !== undefined) await resolveModel(validateDiscardedModel);
       resolved =
-        typeof body.model === 'string' ? await resolveModel(body.model) : resolveDefaultModel();
+        typeof requested === 'string' ? await resolveModel(requested) : resolveDefaultModel();
     } catch (err: unknown) {
       clearTimeout(globalTimer);
       const refusal =
@@ -871,7 +903,7 @@ export async function buildChatRequestContext(
   // A local turn is named by the full `local/<runtime>/<model>` the person
   // picked; `resolved.modelId` is only the runtime's own tag.
   const modelId = localRuntime === null ? resolved.modelId : String(body.model);
-  const requestedModel = typeof body.model === 'string' && !computerSelected ? body.model : modelId;
+  const requestedModel = typeof requested === 'string' && !computerSelected ? requested : modelId;
 
   /**
    * The effort level: `low` | `medium` | `high`, and only one the model
@@ -880,12 +912,12 @@ export async function buildChatRequestContext(
    * keeps only the level's models that accept it.
    */
   let reasoningEffort: ReasoningEffort | null = null;
-  if (body.reasoningEffort !== undefined && body.reasoningEffort !== null) {
+  if (requestedEffort !== undefined && requestedEffort !== null) {
     const offered: readonly ReasoningEffort[] =
       resolved.powerLevel !== null
         ? REASONING_EFFORTS
         : (resolved.catalogue?.reasoningEfforts ?? []);
-    if (!isReasoningEffort(body.reasoningEffort) || !offered.includes(body.reasoningEffort)) {
+    if (!isReasoningEffort(requestedEffort) || !offered.includes(requestedEffort)) {
       clearTimeout(globalTimer);
       const refusal = {
         message: redactUnsafeDetail(
@@ -904,7 +936,7 @@ export async function buildChatRequestContext(
       }
       return null;
     }
-    reasoningEffort = body.reasoningEffort;
+    reasoningEffort = requestedEffort;
   }
 
   // What the client says about where the turn happens: its `clientContext` (a channel's, an
@@ -957,7 +989,7 @@ export async function buildChatRequestContext(
     loadUserMemory: personalization,
   };
   const turnGemie = resolveTurnGemie(identity);
-  const turnInputs = prefetchTurnInputs(identity, turnGemie);
+  const turnInputs = prefetchTurnInputs(identity, turnGemie, checkedEntitlements);
 
   /**
    * What the turn uses that an agent can gate — its attachments, deep research,

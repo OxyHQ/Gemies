@@ -38,6 +38,7 @@ import {
   GEMIE_MESSAGE_ID_PREFIX,
   type GemieChainBounds,
   continueInstructions,
+  gemieExchangeMessagePrefixes,
   gemieMessageIdOf,
   gemieReplyIdOf,
   mayWriteAgain,
@@ -278,8 +279,8 @@ async function reply(data: GemieStepData, deps: GemieEngineDeps): Promise<GemieS
     },
   });
   const tokens = data.tokens + outcome.tokensUsed;
-  const content = outcome.response.trim();
-  if (outcome.error !== undefined || content === '') {
+  const content = outcome.response;
+  if (outcome.error !== undefined || !content.trim()) {
     await emit('alia.agent_end', {
       consultId: replyId,
       status: 'failed',
@@ -312,10 +313,10 @@ function exchangeOf(
   rows: readonly TranscriptRow[],
   data: GemieStepData,
 ): Array<{ from: string; text: string }> {
+  const prefixes = gemieExchangeMessagePrefixes(data.chainId);
   const ofChain = (id: string | null) =>
     id !== null &&
-    (id.startsWith(gemieMessageIdOf(data.chainId, 0).slice(0, -1)) ||
-      id.startsWith(gemieReplyIdOf(data.chainId, 0).slice(0, -1)));
+    prefixes.some((prefix) => id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length)));
   return rows
     .filter((row) => ofChain(row.clientMessageId))
     .map((row) => ({

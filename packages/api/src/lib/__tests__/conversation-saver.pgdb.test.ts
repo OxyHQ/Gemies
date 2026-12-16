@@ -73,6 +73,8 @@ vi.mock('../logger.js', () => ({
 
 import { closePostgres, connectPostgres, type ApiDatabase } from '../../db/index.js';
 import { conversations, messages } from '../../db/schema/chat.js';
+import { resolveMessageReply, withMessageReply } from '../chat/message-reply.js';
+import { toClientMessages } from '../chat/client-message.js';
 import { saveConversation } from '../conversation-saver.js';
 import { sharedMessagesOf } from '../shared-conversation.js';
 import { clientMessageExists, voteMessage } from '../../db/chat/messageRepository.js';
@@ -835,5 +837,68 @@ describe('saveConversation (a channel turn)', () => {
       .from(conversations)
       .where(eq(conversations.oxyUserId, USER));
     expect(conversation?.source).toBe('telegram');
+  });
+});
+
+describe('message replies', () => {
+  it('resolves the selected bubble in this account and thread, and preserves it across history rewrites', async () => {
+    const thread = { agentId: ALIA_GEMIE_ID, userId: USER, conversationId: CONV };
+    const first = { role: 'user', id: 'prompt', content: 'Which days?' };
+    const source = { role: 'assistant', id: 'source', content: 'Monday Tuesday Thursday Friday' };
+    await saveConversation({
+      ...thread,
+      messages: [first],
+      assistantResponse: source.content,
+      assistantMessageId: source.id,
+    });
+    const selected = {
+      messageId: source.id,
+      segmentIndex: 2,
+      text: 'invented quote',
+      authorName: 'someone else',
+    };
+    for (const [owner, convo, selector] of [
+      ['another owner', CONV, selected],
+      [USER, 'another conversation', selected],
+      [USER, CONV, { ...selected, segmentIndex: 3 }],
+      [USER, CONV, { messageId: first.id, segmentIndex: 0 }],
+    ] as const) {
+      expect(await resolveMessageReply(db, owner, convo, selector, 'answer')).toBeUndefined();
+    }
+    expect(await resolveMessageReply(db, USER, CONV, selected, source.id)).toBeUndefined();
+    const replyTo = await resolveMessageReply(db, USER, CONV, selected, 'answer');
+    expect(replyTo).toEqual({
+      messageId: source.id,
+      segmentIndex: 2,
+      role: 'assistant',
+      text: 'Thursday Friday',
+    });
+    const answer = { role: 'user', id: 'answer', content: 'Those work.' };
+    const history = [first, source, answer];
+    const model = withMessageReply(history, replyTo);
+    expect(model.at(-1)?.content).toContain('Thursday Friday');
+    expect(history.at(-1)?.content).toBe('Those work.');
+    await saveConversation({
+      ...thread,
+      messages: history,
+      replyTo,
+      assistantResponse: 'OK',
+      assistantMessageId: 'ack',
+    });
+    expect(toClientMessages(await stored()).find((m) => m.id === answer.id)).toMatchObject({
+      content: answer.content,
+      replyTo,
+    });
+    // An older client edits a later message without echoing any reply metadata.
+    await saveConversation({
+      ...thread,
+      messages: history,
+      assistantResponse: 'New answer',
+      assistantMessageId: 'new-ack',
+    });
+    const reloaded = toClientMessages(await stored());
+    expect(reloaded.filter((m) => m.replyTo).map((m) => [m.id, m.replyTo])).toEqual([
+      [answer.id, replyTo],
+    ]);
   });
 });

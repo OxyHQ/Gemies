@@ -23,7 +23,8 @@ const turn = vi.hoisted(() => ({
   prefetchFails: false,
 }));
 
-vi.mock('../../chat-core.js', () => ({
+vi.mock('../../chat-core.js', async (original) => ({
+  ...(await original<typeof import('../../chat-core.js')>()),
   resolveModel: async (id: string) =>
     id.includes('/')
       ? {
@@ -53,9 +54,6 @@ vi.mock('../../chat-core.js', () => ({
           catalogue: null,
           powerLevel: id,
         },
-  resolveDefaultModel: () => {
-    throw new Error('every request here names its model');
-  },
 }));
 
 vi.mock('../../tools/oxy-services.js', () => ({
@@ -144,7 +142,9 @@ vi.mock('../../product-credit-access', () => ({
   },
   ProductCreditAuthorityUnavailableError: productCredits.Unavailable,
 }));
-vi.mock('../../plan-access.js', () => ({ getUserEntitlements: async () => null }));
+vi.mock('../../plan-access.js', () => ({
+  getUserEntitlements: async () => ({ planId: 'pro', features: { 'power-selector': true } }),
+}));
 vi.mock('../../autonomy/runtime.js', () => ({ runAutonomyBeforeChat: async () => null }));
 vi.mock('../../logger.js', () => {
   const channel = () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() });

@@ -197,6 +197,7 @@ export function roomSelectionData(input: RoomSelectionInput): string {
           role: row.role,
           agentId: row.agentId ?? null,
           name: row.agentName,
+          ...(row.replyTo && { replyTo: row.replyTo }),
           ...(row.reactions?.length
             ? { reactions: { sender: 'person', emojis: row.reactions } }
             : {}),

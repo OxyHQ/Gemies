@@ -28,8 +28,8 @@ export interface CatalogueResponseWire {
   readonly object: 'list';
   readonly data: readonly CatalogueEntryWire[];
   /**
-   * The power levels a request may name as `model` (ADR 0014) — what Alia's
-   * own app offers instead of the models below.
+   * Routing profiles a request can name as `model` (ADR 0014), including the
+   * legacy explicit Instant profile. Alia's manual picker offers a subset.
    */
   readonly powerLevels: readonly PowerLevel[];
   /** What a request that names nothing runs on: always `auto`. */

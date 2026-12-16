@@ -16,9 +16,8 @@
  * than a change of shape.
  *
  * The two legacy fields beside it — `features`, `planId` — are Alia's own
- * product derivations and are DERIVED FROM the same reads, not from a second
- * query. There is no per-plan model list: every plan sees every model in the
- * catalogue, and plans differ only by credits (ADR 0012).
+ * product derivations. The paid power selector checks the held plan against the
+ * product catalogue. Hosted models remain available through Auto on every plan.
  *
  * ## `payAsYouGo` is `null`, and that is a measurement rather than a stub
  *
@@ -57,7 +56,8 @@ import {
   findActiveSubscriptions,
   type SubscriptionRow,
 } from '../db/billing/subscriptionRepository.js';
-import { getPlanFeatures, type PlanFeatureData } from './gateway-client.js';
+import { getPlanFeatures, getPlans, type PlanFeatureData } from './gateway-client.js';
+import { log } from './logger.js';
 import { TTLCache } from './ttl-cache.js';
 import { readSharedOneCredits } from './shared-one-credits';
 
@@ -147,9 +147,23 @@ function planFrom(
   };
 }
 
+/** Test live subscription and grant IDs against the catalogue, including future paid plans. */
+async function holdsPaidAliaPlan(ids: readonly string[]): Promise<boolean | undefined> {
+  const candidates = ids.filter((id) => id !== 'free');
+  if (candidates.length === 0) return false;
+  try {
+    const paid = await getPlans({ product: 'alia', isFree: false });
+    return paid.some((plan) => candidates.includes(plan.planId));
+  } catch (err) {
+    log.credits.warn({ err }, 'Paid Alia plans unavailable; keeping power on Auto');
+    return undefined;
+  }
+}
+
 export async function getUserEntitlements(
   userId: string,
   onePlanId?: string | null,
+  productGrantPlanId?: string | null,
 ): Promise<Entitlements> {
   const [standalone, sharedPlan] = await Promise.all([
     getStandaloneEntitlements(userId),
@@ -157,14 +171,17 @@ export async function getUserEntitlements(
       ? readSharedOneCredits(userId).then((balance) => balance?.productAllowance?.planId)
       : onePlanId,
   ]);
-  if (!sharedPlan || sharedPlan === standalone.planId) return standalone;
-  return {
-    ...standalone,
-    features: combineFeatures(
-      await getPlanFeatures(sharedPlan),
-      Object.entries(standalone.features),
-    ),
-  };
+  const grant = productGrantPlanId ?? sharedPlan;
+  const mergeShared = !!sharedPlan && sharedPlan !== standalone.planId;
+  if (!mergeShared && (!grant || grant === standalone.planId)) return standalone;
+  const [sharedFeatures, paidGrant] = await Promise.all([
+    mergeShared ? getPlanFeatures(sharedPlan) : [],
+    grant && standalone.features['power-selector'] !== true ? holdsPaidAliaPlan([grant]) : false,
+  ]);
+  const features = combineFeatures(sharedFeatures, Object.entries(standalone.features));
+  if (paidGrant || standalone.features['power-selector'] === true)
+    features['power-selector'] = true;
+  return { ...standalone, features };
 }
 
 function combineFeatures(
@@ -173,7 +190,7 @@ function combineFeatures(
 ): Record<string, boolean | number> {
   const features = new Map(initial);
   for (const feature of planFeatures) {
-    if (feature.enabled === false) continue;
+    if (feature.enabled === false || feature.featureId === 'power-selector') continue;
     const existing = features.get(feature.featureId);
     features.set(
       feature.featureId,
@@ -195,12 +212,14 @@ async function getStandaloneEntitlements(userId: string): Promise<Entitlements> 
   if (planIds.length === 0) planIds.push('free');
 
   // Fetch all plans and filter client-side (providers API returns all plans)
-  const allPlanFeatures = await Promise.all(planIds.map((id) => getPlanFeatures(id))).then(
-    (results) => results.flat(),
-  );
+  const [allPlanFeatures, paid] = await Promise.all([
+    Promise.all(planIds.map((id) => getPlanFeatures(id))).then((results) => results.flat()),
+    holdsPaidAliaPlan(planIds),
+  ]);
   const planFeatures = allPlanFeatures.filter((pf) => pf.enabled !== false);
 
   const features = combineFeatures(planFeatures);
+  if (paid) features['power-selector'] = true;
 
   const highestPlan =
     planIds.includes('free') && planIds.length === 1
@@ -226,7 +245,7 @@ async function getStandaloneEntitlements(userId: string): Promise<Entitlements> 
     }),
   };
 
-  cache.set(userId, result);
+  if (paid !== undefined) cache.set(userId, result);
   return result;
 }
 

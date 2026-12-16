@@ -5,6 +5,7 @@
  * The worker uses Gemies' registered authority for its unattended turns.
  */
 
+import type { MessageReply } from '../../../domain/conversation.js';
 import { randomUUID } from 'node:crypto';
 import { markConversationActive, clearConversationActive } from '../activity.js';
 import { findAgentById } from '../../../db/agents/agentRepository.js';
@@ -35,6 +36,7 @@ export interface PreparedRoom {
 }
 
 interface PrepareRoomInput {
+  readonly replyTo?: MessageReply;
   readonly userId: string;
   readonly conversationId: string;
   readonly memberAgentIds: readonly string[];
@@ -102,6 +104,7 @@ export const prepareRoom: PrepareRoom = async (input) => {
     conversationId,
     messages: messages as unknown as SaveParams['messages'],
     assistantResponse: '',
+    ...(input.replyTo && { replyTo: input.replyTo }),
     omitLeadReply: true,
     agentId: ROOM_GEMIE_ID,
   });

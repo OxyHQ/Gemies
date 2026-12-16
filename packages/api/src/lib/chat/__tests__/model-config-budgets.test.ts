@@ -34,6 +34,29 @@ function build(stream: boolean, extra: Record<string, unknown> = {}) {
   return { ...built, onUsage };
 }
 
+describe('reply bubbles', () => {
+  it.each([
+    { stream: true, replyLayout: 'bubbles', enabled: true },
+    { stream: false, replyLayout: 'bubbles', enabled: false },
+    { stream: true, replyLayout: undefined, enabled: false },
+    { stream: true, replyLayout: 'paragraphs', enabled: false },
+  ])('enables the protocol only for a streaming opt-in ($stream, $replyLayout)', (test) => {
+    const { stream, replyLayout, enabled } = test;
+    const { config, clearFirstByteTimer, watchdog } = build(stream, {
+      body: { stream, replyLayout },
+      convertedMessages: [{ role: 'system', content: 'Use plain language.' }],
+    });
+    clearFirstByteTimer();
+    watchdog?.stop();
+    expect(config.system).toEqual(
+      enabled
+        ? expect.stringContaining('Use plain language.\n\nOccasionally')
+        : 'Use plain language.',
+    );
+    expect(typeof config.experimental_transform).toBe(enabled ? 'function' : 'undefined');
+  });
+});
+
 describe('usage is the whole turn', () => {
   it('bills totalUsage, not the last step alone, with the reasoning breakdown of the total', async () => {
     const { config, onUsage } = build(true);

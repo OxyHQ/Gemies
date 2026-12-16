@@ -425,6 +425,7 @@ vi.mock('../../../db/chat/conversationRepository.js', () => ({
   upsertConversation: vi.fn(async () => ({})),
 }));
 vi.mock('../../../db/chat/messageRepository.js', () => ({
+  findReplyTarget: vi.fn(async () => undefined),
   messageExistsInConversation: vi.fn(async () => false),
   countMessages: vi.fn(async () => 0),
   countMessagesInConversation: vi.fn(async () => 0),
@@ -726,9 +727,10 @@ const RESERVATION = {
   initialPaidCredits: 0,
 };
 
+// These sessions request an exact hosted model, an option on a paid personal plan.
 const ENTITLEMENTS = {
-  tier: 'free',
-  features: {},
+  planId: 'pro',
+  features: { 'power-selector': true },
 };
 
 /**
@@ -887,6 +889,7 @@ describe('fixture: an explicit agent id is fail-closed at the streaming route', 
     expect(H.timeline).not.toContain('model:doGenerate');
     expect(H.state.calls).toHaveLength(0);
     expect(H.timeline.filter((entry) => entry.startsWith('credits:'))).toEqual([
+      'credits:window',
       'credits:reserve',
       'credits:refund',
     ]);
@@ -963,6 +966,7 @@ describe('fixture: app chat flow — streaming, direct user session, one server 
       // Pre-flight: SSE opens BEFORE any async work so the client sees the
       // connection immediately (`lib/chat/request-context.ts:134`).
       'sse:comment(keep-alive)',
+      'credits:window',
       'credits:reserve',
       // Memory recall runs here — before the model call, and its result reaches
       // the system prompt (asserted separately below).
@@ -994,6 +998,71 @@ describe('fixture: app chat flow — streaming, direct user session, one server 
       'sse:[DONE]',
       'http:end',
     ]);
+  });
+
+  it.each([true, false])(
+    'answers a server-resolved quote and saves the original input (stream=%s)',
+    async (stream) => {
+      const { findReplyTarget } = await import('../../../db/chat/messageRepository.js');
+      const { saveConversation } = await import('../../../lib/conversation-saver.js');
+      vi.mocked(findReplyTarget).mockResolvedValueOnce({
+        role: 'assistant',
+        content: 'Monday\u2029Tuesday',
+        authorName: 'Mira',
+      });
+      H.state.generateContent = [{ type: 'text', text: 'Confirmed.' }];
+      const messages = [{ id: 'answer', role: 'user', content: 'That works' }];
+      await run(
+        recordingReq({
+          body: {
+            model: CHAT_MODEL,
+            messages,
+            stream,
+            conversationId: 'my-thread',
+            replyTo: { messageId: 'old', segmentIndex: 1, text: 'forged quote' },
+          },
+        }),
+        recordingRes(),
+      );
+      expect(findReplyTarget).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-ws13',
+        'my-thread',
+        'old',
+      );
+      const prompt = JSON.stringify(H.state.calls[0]?.prompt);
+      expect(prompt).toContain('Tuesday');
+      expect(prompt).not.toContain('Monday');
+      expect(prompt).not.toContain('forged quote');
+      expect(vi.mocked(saveConversation).mock.lastCall?.[0]).toMatchObject({
+        messages,
+        replyTo: {
+          messageId: 'old',
+          segmentIndex: 1,
+          role: 'assistant',
+          text: 'Tuesday',
+          authorName: 'Mira',
+        },
+      });
+    },
+  );
+
+  it('refuses an unavailable target before any inference', async () => {
+    const res = recordingRes();
+    await run(
+      recordingReq({
+        body: {
+          model: CHAT_MODEL,
+          stream: true,
+          conversationId: 'some-thread',
+          messages: [{ id: 'answer', role: 'user', content: 'Proceed' }],
+          replyTo: { messageId: 'not-in-this-thread' },
+        },
+      }),
+      res,
+    );
+    expect(res.jsonBody).toMatchObject({ error: { code: 'invalid_reply_target' } });
+    expect(H.state.calls).toHaveLength(0);
   });
 
   it("labels the conversation with the embedding app's host.app, and Alia's own with none", async () => {
@@ -1646,7 +1715,12 @@ describe('fixture: what a failure surfaces to the user', () => {
       res,
     );
 
-    expect(H.timeline).toEqual(['credits:reserve', 'http:status(402)', 'http:json']);
+    expect(H.timeline).toEqual([
+      'credits:window',
+      'credits:reserve',
+      'http:status(402)',
+      'http:json',
+    ]);
     expect(res.jsonBody).toEqual({
       error: {
         message: "You've run out of credits. Add more or upgrade your plan to continue.",
@@ -1674,6 +1748,7 @@ describe('fixture: what a failure surfaces to the user', () => {
 
     expect(H.timeline).toEqual([
       'sse:comment(keep-alive)',
+      'credits:window',
       'credits:reserve',
       'sse:error(INSUFFICIENT_CREDITS)',
       'sse:[DONE]',
@@ -1812,6 +1887,7 @@ describe('fixture: code-completion flow — Oxy session, non-streaming, no clien
     );
 
     expect(H.timeline).toEqual([
+      'credits:window',
       'credits:reserve',
       'observe:agent.start',
       'model:doGenerate',
@@ -2015,6 +2091,7 @@ describe('fixture: editor client flow — Oxy session, streaming, client-supplie
     expect(H.timeline.length).toBeGreaterThan(10);
     expect(H.timeline).toEqual([
       'sse:comment(keep-alive)',
+      'credits:window',
       'credits:reserve',
       'sse:event:alia.context',
       'observe:agent.start',
