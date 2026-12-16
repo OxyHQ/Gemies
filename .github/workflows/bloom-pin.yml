@@ -1,6 +1,6 @@
 name: Bloom pin
 
-# Moves the Bloom app's pin (`packages/native/bloom.pin` on the `bloom` line) to Bloom's `main` through ONE pull request,
+# Moves the Bloom app's pin (`packages/native/pins/Bloom.pin` on the `bloom` line) to Bloom's `main` through ONE pull request,
 # `bloom-pin/bloom` (OxyHQ/oxy bloom-pin.yml; oxy docs/engineering/build-and-deploy.md#the-bloom-pin). The beta
 # (deploy-web-beta.yml), the Android Kotlin check and the pre-push check build against the pin, never Bloom's moving `main`.
 # The app's Android Kotlin check runs on this pull request against the new Bloom, a migration the new Bloom needs is pushed
@@ -36,7 +36,7 @@ jobs:
       statuses: read
     uses: OxyHQ/oxy/.github/workflows/bloom-pin.yml@main
     with:
-      pin-file: packages/native/bloom.pin
+      pin-file: packages/native/pins/Bloom.pin
       base: bloom
       # A pull request opened with GITHUB_TOKEN starts no workflow: the Android Kotlin check is dispatched on its branch, and
       # after the merge the beta's deploy on `bloom`.
