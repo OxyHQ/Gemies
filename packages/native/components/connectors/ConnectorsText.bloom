@@ -1,5 +1,6 @@
 // The connectors pages' strings, from the web app's own keys (`gemie.connectors.*`), looked up outside the views.
 
+import ConnectorsKit
 import Settings
 
 struct ConnectorsText {
@@ -32,6 +33,14 @@ struct ConnectorsText {
   let toolsZero: String
   let toolsOne: String
   let toolsOther: String
+  let reconnect: String
+  let reconnected: String
+  let reconnectFailed: String
+  let signInConnected: String
+  let signInDeclined: String
+  let signInExpired: String
+  let signInFailed: String
+  let signInFailedGeneric: String
 }
 
 func connectorsText(_ locale: String) -> ConnectorsText {
@@ -74,7 +83,30 @@ func connectorsText(_ locale: String) -> ConnectorsText {
     toolsZero: String(localized: "gemie.connectors.toolCount.zero", locale: locale),
     toolsOne: String(localized: "gemie.connectors.toolCount.one", locale: locale),
     toolsOther: String(localized: "gemie.connectors.toolCount.other", locale: locale),
+    reconnect: String(localized: "gemie.connectors.reconnect", locale: locale),
+    reconnected: String(localized: "gemie.connectors.reconnected", locale: locale),
+    reconnectFailed: String(localized: "gemie.connectors.reconnectFailed", locale: locale),
+    signInConnected: String(localized: "gemie.connectors.signIn.connected", locale: locale),
+    signInDeclined: String(localized: "gemie.connectors.signIn.declined", locale: locale),
+    signInExpired: String(localized: "gemie.connectors.signIn.expired", locale: locale),
+    signInFailed: String(localized: "gemie.connectors.signIn.failed", locale: locale),
+    signInFailedGeneric: String(localized: "gemie.connectors.signIn.failedGeneric", locale: locale),
   )
+}
+
+/// A message with the connector's name in it (`%{name}`).
+func named(_ message: String, _ name: String) -> String { message.replacingOccurrences(of: "%{name}", with: name) }
+
+/// Why a provider's sign-in did not connect, as the person reads it (`signInErrorKey`).
+func signInErrorText(_ error: String, _ text: ConnectorsText) -> String {
+  switch signInErrorKind(error) {
+  case "declined":
+    text.signInDeclined
+  case "expired":
+    text.signInExpired
+  default:
+    text.signInFailedGeneric
+  }
 }
 
 /// A category's name as the person reads it.

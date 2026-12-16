@@ -353,6 +353,16 @@
       "disconnectDescription": "Gemies forgets this account and asks %{name} to revoke its access. Gemies that used it lose its tools.",
       "disconnectFailed": "It could not be disconnected right now. Try again.",
       "disconnectTitle": "Disconnect %{name}?",
+      "reconnect": "Reconnect",
+      "reconnectFailed": "%{name} could not be reconnected.",
+      "reconnected": "%{name} is connected again.",
+      "signIn": {
+        "connected": "%{name} is connected.",
+        "declined": "Sign-in was cancelled.",
+        "expired": "The sign-in took too long. Try again.",
+        "failed": "%{name} could not be connected. Try again.",
+        "failedGeneric": "The connector could not be connected. Try again."
+      },
       "status": {
         "error": "Needs reconnecting",
         "installed": "Not connected yet",

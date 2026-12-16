@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **156 hechos** (29 %), 123 parciales, 24 stubs, **210 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **156 hechos** (29 %), 125 parciales, 23 stubs, **209 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -55,8 +55,8 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 21 | 1 | 39 | 12 | 13 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
 | Ajustes, facturación y notificaciones | 106 | 50 | 21 | 5 | 28 | 2 | 47 % |
-| Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **156** | **123** | **24** | **210** | **23** | **29 %** |
+| Skills, conectores y cuentas | 51 | 10 | 14 | 3 | 24 | 0 | 20 % |
+| **Total** | **536** | **156** | **125** | **23** | **209** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 89 ficheros `.bloom`, 9773 líneas; 11 ficheros de prueba (102 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 89 ficheros `.bloom`, 9972 líneas; 11 ficheros de prueba (107 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 454, es 454 claves. Claves del nativo que no existen en el original: 259.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 462, es 462 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -134,7 +134,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/billing | 4 | 874 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
-| components/connectors | 2 | 504 |
+| components/connectors | 2 | 634 |
 | components/device-surfaces | 2 | 172 |
 | components/drawer | 7 | 762 |
 | components/notifications | 1 | 299 |
@@ -152,7 +152,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | state/assistant-kit | 2 | 263 |
 | state/billing-kit | 2 | 343 |
 | state/catalog-kit | 5 | 400 |
-| state/connectors-kit | 2 | 144 |
+| state/connectors-kit | 2 | 200 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
 
@@ -680,7 +680,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Skills, conectores y cuentas
 
-51 ítems: 10 hechos, 12 parciales, 4 stubs, 25 faltan, 0 n/a.
+51 ítems: 10 hechos, 14 parciales, 3 stubs, 24 faltan, 0 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -713,13 +713,13 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `connectors.store-card` | Tarjeta con insignia con icono, categoría o «N conectadas», enlace a la documentación y «sin inicio de sesión» | `sdk/src/components/connectors/GemieConnectorsStore.tsx:168` | parcial | S | session | no | preview | Tiene insignia de confianza y herramientas; falta el enlace Docs (docsUrl ya se lee), la categoría y el recuento de cuentas conectadas. |
 | `connectors.category-counts` | Chips de categoría con el recuento de cada una bajo la búsqueda actual | `sdk/src/components/connectors/GemieConnectorsStore.tsx:56` | parcial | S | session | no | preview | Los chips salen en el orden de la web y solo los que tienen entradas; no enseñan el número. |
 | `connectors.load-more` | Paginación: «N más» al pie de la lista de conectores | `sdk/src/components/connectors/GemieConnectorsStore.tsx:56` | hecho |  | ninguno | no | code | Pide 30 por página (nextOffset) y pone el botón con el resto; el estado «cargando más» es del botón. Con cuenta real no se ha ejecutado. |
-| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | `sdk/src/runtime/connectors.ts:353` | stub | M | bloom:sc-auth-session, session | no | preview | «Connect» solo abre gemies.ai/connectors en el navegador. Faltan el navegador del sistema con retorno por esquema y completeConnectorSignIn. |
+| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | `sdk/src/runtime/connectors.ts:353` | parcial | M | bloom:sc-auth-session | no | code | Portado de runtime/connectors.ts: POST /mcp/connect con returnTo (la tienda en la web, gemies://connectors en la app), Browser.open en la misma pestaña (web) o en una Custom Tab (Android), vuelta a /connectors con mcp_oauth_state/code/error en la dirección, POST /mcp/oauth/complete una sola vez, aviso y dirección limpia; «Add account» si ya hay cuentas y botón ocupado mientras empieza. En la web es el flujo del original. En Android la vuelta es un enlace profundo que apila otra tienda encima (el original termina en su sitio con la sesión de expo-web-browser): hueco sc-auth-session. Ningún inicio de sesión real con un proveedor: código leído y compilado, no ejecutado. |
 | `connectors.custom-server` | Añadir un servidor MCP propio por URL (nombre, URL y cabecera opcional) | `sdk/src/components/connectors/GemieConnectorsStore.tsx:295` | falta | M | session | no | code | Diálogo con «Avanzado» desplegable; añade con addCustomConnector y avisa «conectado» o «falló». |
 | `connectors.logo` | Logo del conector servido por el API con monograma si falta o no carga | `sdk/src/components/connectors/ConnectorLogo.tsx:8` | hecho |  | ninguno | no | preview | Avatar con la URL del origen del API o la inicial; esquinas redondeadas. Con la vista previa se ven las iniciales (sin logos reales). |
-| `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | `sdk/src/components/connectors/GemieConnectedConnectors.tsx:26` | parcial | S | ninguno | no | preview | Con la vista previa: Notion conectada «Work · Used by Alia, Pepe», Linear «Needs reconnecting». Falta el nº de herramientas y reconectar/renombrar. |
+| `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | `sdk/src/components/connectors/GemieConnectedConnectors.tsx:26` | parcial | S | ninguno | no | preview | Con la vista previa: Notion conectada «Work · Used by Alia, Pepe», Linear «Needs reconnecting». Falta el nº de herramientas y renombrar; reconectar es connectors.reconnect. |
 | `connectors.connected-states` | Conectados: esqueleto, «no se pudo cargar» con reintento, vacío con «Ver conectores», sin sesión | `sdk/src/components/connectors/GemieConnectedConnectors.tsx:26` | hecho |  | ninguno | sí | web | Sin sesión visto en beta («Sign in to manage this»); vacío y fallo son código leído. |
 | `connectors.disconnect` | Desconectar una cuenta: confirmación y borrado (puede fallar con 502 y reintentarse) | `sdk/src/runtime/connectors.ts:406` | hecho |  | ninguno | no | preview | Diálogo destructivo; en la vista previa quita la fila sin llamar al API. Con cuenta real es código leído. |
-| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | `sdk/src/runtime/connectors.ts:384` | falta | S | bloom:sc-auth-session, session | no | code | Aparece en las cuentas con error o sin terminar; vuelve a abrir el inicio de sesión del proveedor (comparte el bloqueo de connectors.connect). |
+| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | `sdk/src/runtime/connectors.ts:384` | parcial | S | bloom:sc-auth-session | no | code | Ajustes › Conectados: «Reconnect», sólido si la cuenta no está conectada y de contorno si lo está; POST /mcp/:id/reconnect y el mismo inicio de sesión que connectors.connect, que vuelve a la tienda con «X is connected» (como el original en la web). Sin inicio de sesión avisa «connected again» o el fallo. En Android la vuelta es la tienda apilada y no Ajustes en su sitio (hueco sc-auth-session). Código leído, no ejecutado. |
 | `connectors.rename` | Poner nombre a una cuenta («Trabajo», correo) para distinguir varias del mismo proveedor | `sdk/src/runtime/connectors.ts:396` | falta | S | session | no | code | Diálogo de una línea; la etiqueta sale en la tienda, en la lista y en el editor de cada gemie. |
 | `connectors.grant-row` | Fila con interruptor para conceder una cuenta o skill a un gemie (logo, nombre, detalle) | `sdk/src/components/connectors/GrantSwitchRow.tsx:7` | falta | S | ninguno | no | code | Pieza común de los editores de gemie (conectores, skills, cuentas); existe GroupedSectionItem con Toggle para componerla. |
 | `connectors.tool-lookup` | Saber a qué conector pertenece una herramienta (logo y nombre en la llamada del chat) | `sdk/src/runtime/connectors.ts:448` | falta | S | session | no | code | Lo usa el chat para dibujar la llamada con el logo del conector; del área de chat, aquí solo el origen de los datos. |
@@ -869,7 +869,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.message-images` | Imágenes del mensaje en la burbuja (fotos enviadas, stickers y fotos de canal en el historial) | parcial | M | 4 | session |  |
 | `chat.outbox` | Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse | falta | M | 4 | ninguno |  |
 | `chat.usage-limit` | Límite de uso: aviso con restablecimiento, mejora de plan y reanudación automática | parcial | M | 4 | ninguno |  |
-| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | stub | M | 4 | bloom:sc-auth-session, session |  |
+| `connectors.connect` | Conectar una cuenta: inicio de sesión del proveedor y vuelta a la app (gemies://connectors); «añadir otra cuenta» | parcial | M | 4 | bloom:sc-auth-session |  |
 | `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | parcial | M | 4 | session |  |
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
 | `platform.app-identity` | Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy | parcial | M | 4 | session |  |
@@ -925,7 +925,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.voice-launcher-button` | Botón de voz del compositor (altavoz con rayos) que abre el modo de voz de Alia | stub | S | 3 | native:livekit |  |
 | `chat.welcome-intro-signed-out` | Intro de bienvenida sin sesión: animación, titular, «Get started» y «Skip» | parcial | S | 3 | ninguno |  |
 | `connectors.connected-list` | Ajustes › Conectados: cada cuenta con su estado, qué gemies la usan y cuántas herramientas | parcial | S | 3 | ninguno |  |
-| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | falta | S | 3 | bloom:sc-auth-session, session |  |
+| `connectors.reconnect` | Reconectar una cuenta cuyo acceso caducó | parcial | S | 3 | bloom:sc-auth-session |  |
 | `platform.connection-banner` | Aviso de conexión perdida/recuperada | parcial | S | 3 | ninguno |  |
 | `platform.native-purity-gate` | Puerta de pureza del binario: ni JavaScript ni librerías RN/Expo en el APK/AAB | parcial | S | 3 | ninguno |  |
 | `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | parcial | S | 3 | bloom:platform-share-sheet |  |
@@ -1278,7 +1278,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `oxy-services-billing` | Cliente de facturación de Oxy. Un cliente de la API de Oxy (productPlans, productSubscriptions, startProductPlanCheckout, portal) para el checkout alojado y el plan declarado en el registro de Oxy; hoy OxyCore de Bloom solo cubre sesión. | `app/src/features/billing/runtime/use-billing.ts:248` | `settings.subscribe-checkout` `settings.subscribe-oxy-managed` `settings.billing-credit-packs` |  |
 | `settings-display-currency` | Selector de moneda de visualización. El selector USD/EUR/FAIR de Oxy (DisplayCurrencySelector, useDisplayPrice) como nodo o módulo de Bloom. | `app/src/features/billing/ui/subscribe-shared.tsx:89` | `route:/subscribe` |  |
 | `sc-cover-canvas` | Portada generativa de la skill. Dibujo de una cuadrícula de celdas con color por semilla (Canvas o Grid de fondos) y animación opcional, en Kotlin y DOM | `app/src/features/skills/ui/skill-cover.tsx:5` | `skills.cover` |  |
-| `sc-auth-session` | Inicio de sesión del proveedor con retorno a la app. Abrir el navegador del sistema (Custom Tabs / ASWebAuthenticationSession) y recibir el retorno por esquema gemies://connectors | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
+| `sc-auth-session` | Sesión de autenticación en Android: la vuelta del proveedor en su sitio. Un Browser.openAuthSession(url, returnTo) que espere la vuelta por el esquema y la devuelva a quien la abrió cerrando la Custom Tab, como openAuthSessionAsync de expo-web-browser. Hoy Browser.open abre la Custom Tab desde el contexto de la aplicación (en otra tarea) y gemies://connectors?… llega por Navigation.open, que apila la ruta sobre la pantalla de delante. La web ya hace todo el flujo. | `sdk/src/runtime/connectors.ts:353` | `connectors.connect` `connectors.reconnect` |  |
 | `sc-qr` | Código QR. Nodo o módulo que dibuje un QR a partir de un texto | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:137` | `accounts.connect-whatsapp` |  |
 
 ## Rastreo de URLs (abierto con un navegador, sin sesión)

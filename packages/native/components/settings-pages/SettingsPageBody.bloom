@@ -29,7 +29,7 @@ struct SettingsPageBody: View {
     } else if id == "skills" {
       SkillsPage(onOpen: { skill in gemiesSettings.leave(Route.skills(id: skill)) })
     } else if id == "connectors" {
-      ConnectedPage(onBrowse: { gemiesSettings.leave(Route.connectors) })
+      ConnectedPage(onBrowse: { gemiesSettings.leave(Route.connectors(mcp_oauth_state: none, mcp_oauth_code: none, mcp_oauth_error: none)) })
     } else if id == "memory" {
       MemoryPage()
     } else if id == "personalization" {

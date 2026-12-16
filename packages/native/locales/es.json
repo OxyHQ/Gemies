@@ -353,6 +353,16 @@
       "disconnectDescription": "Gemies olvida esta cuenta y pide a %{name} que retire su acceso. Los gemies que la usaban pierden sus herramientas.",
       "disconnectFailed": "Ahora mismo no se pudo desconectar. Vuelve a intentarlo.",
       "disconnectTitle": "¿Desconectar %{name}?",
+      "reconnect": "Volver a conectar",
+      "reconnectFailed": "No se pudo volver a conectar %{name}.",
+      "reconnected": "%{name} vuelve a estar conectado.",
+      "signIn": {
+        "connected": "%{name} está conectado.",
+        "declined": "Se canceló el inicio de sesión.",
+        "expired": "El inicio de sesión tardó demasiado. Vuelve a intentarlo.",
+        "failed": "No se pudo conectar %{name}. Vuelve a intentarlo.",
+        "failedGeneric": "No se pudo conectar el conector. Vuelve a intentarlo."
+      },
       "status": {
         "error": "Hay que volver a conectarlo",
         "installed": "Aún sin conectar",

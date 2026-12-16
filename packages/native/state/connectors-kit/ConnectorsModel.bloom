@@ -1,6 +1,6 @@
 // What the connectors pages hold and decide: the store's page and the accounts the person connected, as the web app reads
-// them (`@gemies/sdk` `runtime/connectors.ts`). Pure; the shapes are `Api`'s. Connecting an account is a provider's sign-in
-// and stays with the web page: this reads the store and the connected list and disconnects.
+// them (`@gemies/sdk` `runtime/connectors.ts`), and where a provider's sign-in sends the person back and what it brought.
+// Pure; the shapes are `Api`'s.
 
 import Api
 
@@ -55,4 +55,44 @@ public func connectedCount(_ registryId: String, _ connections: [ApiConnection])
   var n = 0
   for connection in connections where connection.registryId == registryId { n = n + 1 }
   return n
+}
+
+/// The store's path in the app: where a provider's sign-in comes back to (`CONNECTORS_PATH`).
+public let CONNECTORS_PATH = "/connectors"
+
+/// The app's own scheme (`bloom.json`'s `schemes`), which a sign-in comes back to in the app (`nativeScheme="gemies"` of the original).
+public let CONNECTORS_SCHEME = "gemies"
+
+/// Where the provider sends the person back after signing in (`connectorReturnTo`): the store's page on the page's own origin on the web,
+/// the store's deep link on the app's scheme (`gemies://connectors`) off it, where there is no page (`origin` none).
+public func connectorReturnTo(_ origin: String?) -> String {
+  if let page = origin { return "\(page)\(CONNECTORS_PATH)" }
+  return "\(CONNECTORS_SCHEME):/\(CONNECTORS_PATH)"
+}
+
+/// What a provider's sign-in brought back on the store's address (`?mcp_oauth_state=&mcp_oauth_code=`, or `?mcp_oauth_error=`):
+/// `state` and `code` to finish it with, or why it did not connect.
+public struct ConnectorSignInReturn: Equatable {
+  public let state: String
+  public let code: String
+  /// Set when the sign-in did not connect (`access_denied`, `expired`…); `state` and `code` are empty then.
+  public let error: String?
+
+  /// What tells one return from another, so each is finished once.
+  public var key: String { error.map { why in "error:\(why)" } ?? state }
+}
+
+/// `state` and `code` (or the error) from the values the store's address carried (`signInResult`); none when it carried no sign-in.
+public func connectorSignInReturn(state: String?, code: String?, error: String?) -> ConnectorSignInReturn? {
+  if let why = error, !why.isEmpty { return ConnectorSignInReturn(state: "", code: "", error: why) }
+  guard let issued = state, let given = code else { return none }
+  if issued.isEmpty || given.isEmpty { return none }
+  return ConnectorSignInReturn(state: issued, code: given, error: none)
+}
+
+/// Why a sign-in did not connect, as its message names it (`signInErrorKey`): `declined`, `expired` or `failedGeneric`.
+public func signInErrorKind(_ error: String) -> String {
+  if error == "access_denied" { return "declined" }
+  if error == "expired" { return "expired" }
+  return "failedGeneric"
 }

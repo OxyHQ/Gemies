@@ -1,5 +1,6 @@
 // What the connectors pages show: the store's entries for the chosen search and category with how to ask for the next page,
-// and the accounts the person connected, each with the state of its read.
+// the accounts the person connected, each with the state of its read, which one is being connected, and the last provider's
+// sign-in finished here.
 
 import Api
 
@@ -22,6 +23,10 @@ public final class ConnectorsStore {
   public private(set) var connections: [ApiConnection] = []
   public private(set) var disconnecting: Bool = false
   public private(set) var disconnectFailed: Bool = false
+  /// The store's entry or the account being connected (its sign-in asked for): its button is busy.
+  public private(set) var connecting: String? = none
+  /// The last provider's sign-in this app finished (`ConnectorSignInReturn.key`): one that came back is finished once.
+  public private(set) var signInFinished: String? = none
 
   public init() {}
 
@@ -31,6 +36,7 @@ public final class ConnectorsStore {
     connections = []
     disconnecting = false
     disconnectFailed = false
+    connecting = none
   }
 
   public func setQuery(_ text: String) { query = text }
@@ -64,6 +70,15 @@ public final class ConnectorsStore {
 
   public func failDisconnect(_ on: Bool) { disconnectFailed = on }
 
+  public func setConnecting(_ id: String?) { connecting = id }
+
+  /// Whether `key`'s sign-in is still to finish; it is marked finished as it is asked, so it is finished once.
+  public func takeSignIn(_ key: String) -> Bool {
+    if signInFinished == key { return false }
+    signInFinished = key
+    return true
+  }
+
   public func connectionGone(_ id: String) {
     connections = connections.filter { connection in connection.id != id }
   }
@@ -80,5 +95,6 @@ public final class ConnectorsStore {
     connections = []
     disconnecting = false
     disconnectFailed = false
+    connecting = none
   }
 }

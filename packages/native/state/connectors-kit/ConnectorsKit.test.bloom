@@ -57,3 +57,44 @@ test("a disconnected account leaves the list") {
   #expect(store.connections.count == 1)
   #expect(store.connections[0].id == "b")
 }
+
+test("a provider's sign-in comes back to the store's page on the web and to gemies://connectors in the app") {
+  #expect(connectorReturnTo("https://gemies.ai") == "https://gemies.ai/connectors")
+  #expect(connectorReturnTo(none) == "gemies://connectors")
+}
+
+test("what a sign-in brought back: state and code, the error, or nothing") {
+  let done = connectorSignInReturn(state: "s1", code: "c1", error: none)
+  #expect(done?.state == "s1")
+  #expect(done?.code == "c1")
+  #expect(done?.error == none)
+  #expect(connectorSignInReturn(state: "s1", code: "c1", error: "access_denied")?.error == "access_denied")
+  #expect(connectorSignInReturn(state: "s1", code: none, error: none) == none)
+  #expect(connectorSignInReturn(state: "", code: "c1", error: "") == none)
+  #expect(connectorSignInReturn(state: none, code: none, error: none) == none)
+}
+
+test("why a sign-in did not connect") {
+  #expect(signInErrorKind("access_denied") == "declined")
+  #expect(signInErrorKind("expired") == "expired")
+  #expect(signInErrorKind("invalid") == "failedGeneric")
+}
+
+test("a sign-in that came back is finished once") {
+  let store = ConnectorsStore()
+  #expect(store.takeSignIn("s1"))
+  #expect(!store.takeSignIn("s1"))
+  #expect(store.takeSignIn("s2"))
+}
+
+test("decodes where to sign in, the account connected at once, and the account a sign-in connected") {
+  let started = try JSON.decode(ApiConnectorStart.self, from: "{\"authorizationUrl\":\"https://provider.example/authorize?state=x\"}")
+  #expect(started.authorizationUrl == "https://provider.example/authorize?state=x")
+  #expect(started.server == none)
+  let account = "{\"_id\":\"s1\",\"id\":\"s1\",\"name\":\"notion\",\"displayName\":\"Notion\",\"status\":\"running\"}"
+  let direct = try JSON.decode(ApiConnectorStart.self, from: "{\"server\":\(account)}")
+  #expect(direct.authorizationUrl == none)
+  #expect(direct.server?.displayName == "Notion")
+  let signedIn = try JSON.decode(ApiConnectorSignedIn.self, from: "{\"server\":\(account)}")
+  #expect(signedIn.server.status == "running")
+}
