@@ -46,7 +46,7 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **155 hechos** (29 %), 120 parciales, 24 stubs, **214 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **156 hechos** (29 %), 123 parciales, 24 stubs, **210 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -54,9 +54,9 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 | Chat y conversación | 141 | 44 | 30 | 5 | 57 | 5 | 31 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 21 | 1 | 39 | 12 | 13 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
-| Ajustes, facturación y notificaciones | 106 | 49 | 18 | 5 | 32 | 2 | 46 % |
+| Ajustes, facturación y notificaciones | 106 | 50 | 21 | 5 | 28 | 2 | 47 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **155** | **120** | **24** | **214** | **23** | **29 %** |
+| **Total** | **536** | **156** | **123** | **24** | **210** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -77,11 +77,11 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 5 | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) (`platform.sign-in-native`) | parcial | M | 1 | session |
 | 6 | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores (`platform.oxy-provider`) | parcial | L | 1 | session |
 | 7 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
-| 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | falta | L | 1 | native:fcm |
+| 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | parcial | L | 1 | backend |
 | 9 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
 | 10 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
 | 11 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
-| 12 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
+| 12 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | parcial | S | 1 | backend |
 | 13 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
 | 14 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | falta | M | 1 | bloom:ag-creator, session |
 | 15 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 88 ficheros `.bloom`, 9631 líneas; 10 ficheros de prueba (98 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 89 ficheros `.bloom`, 9773 líneas; 11 ficheros de prueba (102 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 454, es 454 claves. Claves del nativo que no existen en el original: 259.
@@ -145,6 +145,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/skills | 2 | 524 |
 | lib/account-lifecycle | 1 | 28 |
 | lib/app-realtime | 1 | 114 |
+| lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
@@ -566,7 +567,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 49 hechos, 18 parciales, 5 stubs, 32 faltan, 2 n/a.
+106 ítems: 50 hechos, 21 parciales, 5 stubs, 28 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -668,12 +669,12 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.activity-states` | Estados de Activity: esqueleto, sin sesión, error con reintento y vacío | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:18` | hecho | S | ninguno | sí | web | Sin sesión (web): «Sign in to see your notifications» con botón. |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | `app/src/features/notifications/ui/notifications-bell.tsx:25` | parcial | M | ninguno | no | code | Nativo: pestaña Activity con punto de no leídas. Sin campana ni desplegable (acción «open», marcar todas) en escritorio. |
 | `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | `app/src/features/notifications/runtime/use-notifications.ts:11` | hecho | M | ninguno | no | code | El evento notification de la conexión de la cuenta relee la primera página del filtro y el contador (el punto de la pestaña Activity), una vez por evento, aunque la pestaña no se haya abierto. Sin probar en vivo con una cuenta real. |
-| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | falta | L | native:fcm | no | code | Original: Expo Push con el projectId de Gemies. Sin push no hay aviso de respuesta con la app cerrada (hueco 13). |
-| `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | `app/src/features/notifications/runtime/use-notification-setup.ts:70` | falta | S | native:fcm | no | code | Android 13+ y iOS; el original lo pide solo con sesión y projectId. |
-| `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | `app/src/features/notifications/runtime/use-notification-setup.ts:38` | falta | S | native:fcm | no | code | shouldShowBanner/List/Sound/SetBadge verdaderos. |
-| `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | `app/src/features/notifications/runtime/use-notification-setup.ts:103` | falta | S | native:fcm | no | code | El destino ya se calcula en notificationTarget para Activity; falta recibir el toque del sistema. |
-| `settings.push-badge-count` | Número en el icono de la app | `app/src/features/notifications/runtime/use-notification-setup.ts:43` | falta | S | native:fcm | no | code | Ligado a push; el contador existe en la API (unread-count). |
-| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | `app/src/features/notifications/runtime/use-notification-setup.ts:160` | falta | M | bloom:settings-web-service-worker | no | web | La web de beta no sirve /sw.js ni manifest (devuelve index.html). |
+| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | parcial | L | backend | no | code | Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: que main acepte y envíe a tokens FCM (PR #345); iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo. |
+| `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | `app/src/features/notifications/runtime/use-notification-setup.ts:70` | hecho | S | ninguno | no | code | Con sesión, Permissions.request(.notifications): el aviso del sistema (POST_NOTIFICATIONS en Android 13+), solo mientras se puede preguntar. Sin pantalla propia. Sin probar en un dispositivo. |
+| `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | `app/src/features/notifications/runtime/use-notification-setup.ts:38` | parcial | S | backend | no | code | En Android, Bloom muestra un push en primer plano como uno en segundo plano (el de FCM, canal «default»): aviso, lista y sonido; sin número (Android no lo tiene). Llega cuando main envía a tokens FCM (PR #345). Sin probar en un dispositivo. |
+| `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | `app/src/features/notifications/runtime/use-notification-setup.ts:103` | parcial | S | backend | no | code | Android: Notifications.onOpen (también el toque que abrió la app, que espera a la sesión) abre, en el orden del original, el hilo del gemie (agentHandle → /@handle, agentId → /agents/<id>), la ruta de la app validada como APP_PATH (push(href:)) o /c/<id>. Probado con bloom test. Falta que main envíe a tokens FCM (PR #345); sin probar en un dispositivo. |
+| `settings.push-badge-count` | Número en el icono de la app | `app/src/features/notifications/runtime/use-notification-setup.ts:43` | falta | S | native:fcm | no | code | Ligado a push; el contador existe en la API (unread-count). Notifications.setBadge de Bloom no hace nada en Android (el lanzador dibuja un punto mientras hay un aviso) y iOS está en pausa. |
+| `settings.push-web` | Web push: clave VAPID, service worker y suscripción en /notifications/web-push-subscription | `app/src/features/notifications/runtime/use-notification-setup.ts:160` | falta | M | bloom:settings-web-service-worker | no | web | La web de beta no sirve /sw.js ni manifest (devuelve index.html). El registro de la app espera el PushToken tipado de Web Push de Bloom (endpoint y claves): hoy pushPlatform(.webpush) no manda nada. |
 | `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | `app/public/sw.js:20` | falta | S | bloom:settings-web-service-worker | no | web | Orden: /@handle, ruta de la app validada, /c/id, /. |
 | `settings.local-notifications` | Notificaciones locales programadas por la app | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | n/a | S | ninguno | no | code | El original tampoco las programa (no hay scheduleNotificationAsync); solo recibe push remoto. |
 
@@ -790,7 +791,7 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 | `expo-linking` | ~58.0.14 | 6/0 | `app/app/(biglayout)/subscribe.tsx` | std | openURL + links: (App Links) in Package.bloom | parcial | S |  | Falta publicar assetlinks.json en gemies.ai (404 hoy) para App Links verificados. |
 | `expo-localization` | ~58.0.5 | 3/0 | `app/src/features/voice/model/speech-locale.ts` | std | Localization (+ Locale.prefer) | hecho |  |  |  |
 | `expo-location` | ~58.0.20 | 1/0 | `app/src/features/connections/runtime/device-hardware.ts` | extern-native | Location (device actions) | falta | M | native:location | Lo usa device-hardware.ts y el mensaje de ubicación. |
-| `expo-notifications` | ~58.1.6 | 1/0 | `app/src/features/notifications/runtime/use-notification-setup.ts` | extern-native | Notifications std (FCM): token, onReceive, onOpen (not started in Bloom) | falta | XL | bloom:bloom-fcm | Hueco 13; Bloom lo tiene como pendiente. Web: service worker + PushManager. |
+| `expo-notifications` | ~58.1.6 | 1/0 | `app/src/features/notifications/runtime/use-notification-setup.ts` | extern-native | Notifications std de Bloom (FCM): pushToken, onPushTokenChange, onOpen, setBadge; DevicePush de la app | parcial | XL | bloom:bloom-fcm | Android hecho en la app (lib/device-push); la web espera Web Push en Bloom y iOS espera APNs. |
 | `expo-router` | ~58.0.26 | 68/0 | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` | std | Navigation (NavigationStack, Routable, deep links) | hecho |  |  |  |
 | `expo-secure-store` | ~58.0.2 | 1/0 | `app/src/features/connections/runtime/device-connection.ts` | std | SecureStore | hecho |  |  |  |
 | `expo-sharing` | ~58.0.20 | 1/0 | `app/src/features/chat/runtime/save-image.ts` | extern-native | Share sheet (ACTION_SEND) for images, files and links | falta | S | native:share | save-image.ts y compartir conversación. |
@@ -828,7 +829,7 @@ Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependen
 | `gemies-bloom (islas Android)` | drop | Nothing: the islands are the app now | n/a |  |  | 3 882 líneas de Kotlin que dibujan islas en RN; desaparecen con el host nativo. |
 | `gemies-bloom-ios (islas iOS)` | drop | Nothing: the islands are the app now | n/a |  |  | 1 175 líneas; desaparecen con el host nativo. |
 | `withOxySharedPermissions (plugin)` | language | permissions: + queries: in Package.bloom | hecho |  |  |  |
-| `google-services.json / FCM (plugin)` | extern-native | App(firebase:) path of Bloom + FirebaseMessagingService | falta | M | bloom:bloom-fcm | Va con expo-notifications. |
+| `google-services.json / FCM (plugin)` | extern-native | bloom.json app.googleServices (el google-services.json de oxy-apps); Bloom enlaza Firebase porque la app nombra Notifications | hecho | M | none | Solo ai.gemies.app; ai.gemies.app.dev no tiene cliente, por decisión del dueño. |
 | `Service worker web push (public/sw.js)` | extern-native | DOM build service worker (firebase-messaging-sw.js) written by Bloom | falta | M | bloom:bloom-fcm | La web nativa (Bloom DOM) no escribe service worker ni manifest hoy. |
 | `PWA: manifest, iconos, oxy-sw-base (oxy-web-pwa)` | bloom-module | Bloom web build: manifest.json, icons and offline shell | falta | M | bloom:platform-web-pwa | beta.gemies.ai no sirve manifest.json, robots.txt ni sitemap.xml (responde el index.html). |
 | `Worker de Cloudflare (worker/index.js)` | backend | A Cloudflare Worker over the Bloom web artifact (redirects, canonical, cache, X-Robots-Tag) | falta | M |  | Hoy lo hace worker/index.js sobre el build de Expo; hay que repetirlo para el artefacto Bloom. |
@@ -837,7 +838,7 @@ Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependen
 | `Adaptive icon + splash` | language | Package.bloom adaptiveIcon / splash | hecho |  |  |  |
 | `@gemies/sdk (53 000 líneas de TS)` | bloom-module | packages/sdk/bloom modules (19 modules, 2 000 lines) + packages/native Sources | parcial | XL |  | El SDK TS sigue siendo la fuente de la conversación; la app nativa reimplementa lo esencial. |
 
-Estado de la lista: falta 22, parcial 16, hecho 46, n/a 3.
+Estado de la lista: falta 20, parcial 17, hecho 47, n/a 3.
 
 ## Backlog por olas
 
@@ -854,11 +855,11 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.sign-in-native` | Entrar con la identidad de Oxy del dispositivo (Commons, sin pantalla de contraseña) | parcial | M | 5 | session |  |
 | `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | parcial | L | 5 | session | 1. Sesión de Oxy en Android contra una cuenta real (ver platform.sign-in-native) 2. Sesión de Oxy en web (platform.sign-in-web) 3. Sesión en iOS (platform.sign-in-ios) |
 | `route:/c/:id` | Conversación por id | parcial | L | 5 | session | 1. Leer y paginar el historial real 2. Envío con cuenta real (turno SSE) 3. Reanudar el flujo cortado 4. Adjuntos en el turno |
-| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | falta | L | 5 | native:fcm | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
+| `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | parcial | L | 5 | backend | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | parcial | S | 4 | ninguno |  |
 | `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | parcial | S | 4 | ninguno |  |
 | `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | stub | S | 4 | bloom:platform-audio-stream |  |
-| `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | falta | S | 4 | native:fcm |  |
+| `settings.push-tap-deep-link` | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación | parcial | S | 4 | backend |  |
 | `agents.avatar-custom-character` | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real | falta | M | 4 | bloom:ag-avatar-parts |  |
 | `agents.editor-profile-fields` | Campos de perfil: nombre, tagline, descripción | falta | M | 4 | bloom:ag-creator, session |  |
 | `chat.attach-files` | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande | stub | M | 4 | ninguno |  |
@@ -895,7 +896,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | bloom:ag-creator, session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
 | `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | bloom:ag-creator, session | 1. Ver /:username/edit |
 
-### Ola 2: flujos habituales (110)
+### Ola 2: flujos habituales (109)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -940,7 +941,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.limits-plan-usage` | Barras de uso del plan (AgentLimitsCard) y salto a Facturación o a los planes | falta | S | 3 | bloom:settings-agent-limits-card |  |
 | `settings.personalization` | Personalización: idioma de respuesta, longitud, voz y personalidad, con Guardar/Cancelar | parcial | S | 3 | ninguno |  |
 | `settings.power-entitlement` | El selector de potencia solo si el plan lo permite (power-selector) | falta | S | 3 | ninguno |  |
-| `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | falta | S | 3 | native:fcm |  |
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
@@ -1069,7 +1069,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `settings.general-logout` | Cerrar sesión de este dispositivo tras confirmar (el resto de dispositivos sigue abierto) | parcial | S | 2 | ninguno |  |
 | `settings.limits-context-window` | Tarjeta de ventana de contexto de la última conversación (espacio libre) | falta | S | 2 | bloom:settings-agent-limits-card |  |
 | `settings.push-badge-count` | Número en el icono de la app | falta | S | 2 | native:fcm |  |
-| `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | falta | S | 2 | native:fcm |  |
+| `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | parcial | S | 2 | backend |  |
 | `settings.push-web-click` | Click en una notificación web: enfoca una pestaña y navega a su destino | falta | S | 2 | bloom:settings-web-service-worker |  |
 | `settings.security-threat-log` | Registro de amenazas (agente, gravedad, descripción, fecha), 10 últimas | falta | S | 2 | ninguno |  |
 | `settings.storage-file-actions` | Acciones por archivo: abrir, copiar enlace y borrar | falta | S | 2 | ninguno |  |
@@ -1242,7 +1242,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |
 | `ag-call` | Llamada de voz con un gemie. LiveKit y captura de audio como módulo nativo (es del inventario de voz) | `sdk/src/components/GemieVoiceButton.tsx:8` | `agents.detail-call` | hueco 15 |
 | `ag-selected-preview` | SelectedAgentPreview en DOM y Kotlin. SelectedAgentPreview (los gemies elegidos: uno grande, un trío o un anillo, y el texto «Elige quién se une…») dibujado por el DOM y por Compose; hoy solo existe en React | `app/src/features/agents/ui/group-picker-dialog.tsx:28` | `agents.group-picker` |  |
-| `bloom-fcm` | Notificaciones push (FCM) en la std. Notifications.token(), onReceive y onOpen sobre FirebaseMessagingService; App(firebase:) con google-services.json; en la web, service worker + PushManager. Bloom lo tiene como pendiente (docs/native-gaps-2026-12-04.md). | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-registration-native` `settings.push-permission-prompt` `settings.push-foreground-display` `settings.push-tap-deep-link` `settings.push-badge-count` | hueco 13 |
+| `bloom-fcm` | Notificaciones push (FCM) en la std. En Android ya está (Bloom 2.4.0: Notifications.pushToken, onPushTokenChange, onOpen y setBadge sobre FCM, con app.googleServices). Falta un PushToken de Web Push con la suscripción del navegador (endpoint y claves) y APNs en iOS; Android no tiene número en el icono. | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-badge-count` | hueco 13 |
 | `bloom-glyphs` | Glifos que faltan en el conjunto de Kotlin. Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...). | `app/src/settings-icons.ts (?)` |  | huecos 24, 42, 52 |
 | `bloom-kotlin-nodes` | Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM. Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*). | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` |  | huecos 18, 21, 34, 46-62 |
 | `bloom-lens` | Lens (reconocimiento sobre la cámara). Un flujo Lens sobre CameraController (la cámara y la foto ya están). | `app/src/features/chat/ui/composer/use-composer-host.ts` |  |  |

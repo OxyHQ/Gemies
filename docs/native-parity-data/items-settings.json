@@ -1667,9 +1667,9 @@
       "id": "settings.push-registration-native",
       "item": "Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#useNotificationSetup",
-      "status": "missing",
+      "status": "partial",
       "size": "L",
-      "blocker": "native:fcm",
+      "blocker": "backend",
       "noSession": false,
       "verified": "code",
       "impact": 5,
@@ -1679,46 +1679,58 @@
         "Canal «default» de importancia alta en Android",
         "POST del token y reintento al cambiar de cuenta"
       ],
-      "note": "Original: Expo Push con el projectId de Gemies. Sin push no hay aviso de respuesta con la app cerrada (hueco 13)."
+      "note": "Android: con sesión, el token FCM de Bloom (Notifications.pushToken) va a POST /notifications/push-token con service fcm y platform android, y otra vez al cambiar de cuenta o de token (onPushTokenChange); el canal «default» lo crea Bloom. Como el original, cerrar sesión no borra el token. Falta: que main acepte y envíe a tokens FCM (PR #345); iOS espera APNs en Bloom; las builds de depuración (ai.gemies.app.dev) no tienen push. Sin probar en un dispositivo.",
+      "native": [
+        "packages/native/lib/device-push/DevicePush.bloom#registerDevicePush",
+        "packages/native/lib/device-push/DevicePush.bloom#followDevicePush",
+        "packages/native/app/_layout.bloom#registerDevicePush"
+      ]
     },
     {
       "id": "settings.push-permission-prompt",
       "item": "Pedir permiso de notificaciones al iniciar sesión",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#requestPermissionsAsync",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "native:fcm",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "Android 13+ y iOS; el original lo pide solo con sesión y projectId."
+      "note": "Con sesión, Permissions.request(.notifications): el aviso del sistema (POST_NOTIFICATIONS en Android 13+), solo mientras se puede preguntar. Sin pantalla propia. Sin probar en un dispositivo.",
+      "native": ["packages/native/lib/device-push/DevicePush.bloom#registerDevicePush"]
     },
     {
       "id": "settings.push-foreground-display",
       "item": "Mostrar aviso, sonido y número en primer plano",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#setNotificationHandler",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "native:fcm",
+      "blocker": "backend",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "shouldShowBanner/List/Sound/SetBadge verdaderos."
+      "note": "En Android, Bloom muestra un push en primer plano como uno en segundo plano (el de FCM, canal «default»): aviso, lista y sonido; sin número (Android no lo tiene). Llega cuando main envía a tokens FCM (PR #345). Sin probar en un dispositivo.",
+      "native": ["packages/native/lib/device-push/DevicePush.bloom#followDevicePush"]
     },
     {
       "id": "settings.push-tap-deep-link",
       "item": "Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación",
       "ref": "packages/app/src/features/notifications/runtime/use-notification-setup.ts#addNotificationResponseReceivedListener",
-      "status": "missing",
+      "status": "partial",
       "size": "S",
-      "blocker": "native:fcm",
+      "blocker": "backend",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "El destino ya se calcula en notificationTarget para Activity; falta recibir el toque del sistema."
+      "note": "Android: Notifications.onOpen (también el toque que abrió la app, que espera a la sesión) abre, en el orden del original, el hilo del gemie (agentHandle → /@handle, agentId → /agents/<id>), la ruta de la app validada como APP_PATH (push(href:)) o /c/<id>. Probado con bloom test. Falta que main envíe a tokens FCM (PR #345); sin probar en un dispositivo.",
+      "native": [
+        "packages/native/lib/device-push/DevicePush.bloom#pushTarget",
+        "packages/native/lib/device-push/DevicePush.bloom#openPushTarget",
+        "packages/native/lib/device-push/DevicePush.bloom#followDevicePush"
+      ]
     },
     {
       "id": "settings.push-badge-count",
@@ -1731,7 +1743,7 @@
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Ligado a push; el contador existe en la API (unread-count)."
+      "note": "Ligado a push; el contador existe en la API (unread-count). Notifications.setBadge de Bloom no hace nada en Android (el lanzador dibuja un punto mientras hay un aviso) y iOS está en pausa."
     },
     {
       "id": "settings.push-web",
@@ -1745,7 +1757,7 @@
       "verified": "web",
       "impact": 3,
       "wave": 3,
-      "note": "La web de beta no sirve /sw.js ni manifest (devuelve index.html)."
+      "note": "La web de beta no sirve /sw.js ni manifest (devuelve index.html). El registro de la app espera el PushToken tipado de Web Push de Bloom (endpoint y claves): hoy pushPlatform(.webpush) no manda nada."
     },
     {
       "id": "settings.push-web-click",
@@ -1795,10 +1807,7 @@
       "title": "Socket.IO (WebSocket de la std ya existe)",
       "needs": "La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público); falta el relé de modelos locales sobre ella (subscribe-user-runtime y sus peticiones).",
       "origin": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
-      "items": [
-        "settings.local-models",
-        "settings.local-models-list-status"
-      ],
+      "items": ["settings.local-models", "settings.local-models-list-status"],
       "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
     },
     {

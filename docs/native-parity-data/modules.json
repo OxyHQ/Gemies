@@ -366,11 +366,11 @@
     {
       "name": "expo-notifications",
       "kind": "extern-native",
-      "replacement": "Notifications std (FCM): token, onReceive, onOpen (not started in Bloom)",
-      "status": "missing",
+      "replacement": "Notifications std de Bloom (FCM): pushToken, onPushTokenChange, onOpen, setBadge; DevicePush de la app",
+      "status": "partial",
       "size": "XL",
       "blocker": "bloom:bloom-fcm",
-      "note": "Hueco 13; Bloom lo tiene como pendiente. Web: service worker + PushManager."
+      "note": "Android hecho en la app (lib/device-push); la web espera Web Push en Bloom y iOS espera APNs."
     },
     {
       "name": "expo-router",
@@ -616,11 +616,11 @@
     {
       "name": "google-services.json / FCM (plugin)",
       "kind": "extern-native",
-      "replacement": "App(firebase:) path of Bloom + FirebaseMessagingService",
-      "status": "missing",
+      "replacement": "bloom.json app.googleServices (el google-services.json de oxy-apps); Bloom enlaza Firebase porque la app nombra Notifications",
+      "status": "done",
       "size": "M",
-      "blocker": "bloom:bloom-fcm",
-      "note": "Va con expo-notifications."
+      "blocker": "none",
+      "note": "Solo ai.gemies.app; ai.gemies.app.dev no tiene cliente, por decisión del dueño."
     },
     {
       "name": "Service worker web push (public/sw.js)",

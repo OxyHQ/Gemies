@@ -6,15 +6,9 @@
     {
       "id": "bloom-fcm",
       "title": "Notificaciones push (FCM) en la std",
-      "needs": "Notifications.token(), onReceive y onOpen sobre FirebaseMessagingService; App(firebase:) con google-services.json; en la web, service worker + PushManager. Bloom lo tiene como pendiente (docs/native-gaps-2026-12-04.md).",
+      "needs": "En Android ya está (Bloom 2.4.0: Notifications.pushToken, onPushTokenChange, onOpen y setBadge sobre FCM, con app.googleServices). Falta un PushToken de Web Push con la suscripción del navegador (endpoint y claves) y APNs en iOS; Android no tiene número en el icono.",
       "origin": "packages/app/src/features/notifications/runtime/use-notification-setup.ts",
-      "items": [
-        "settings.push-registration-native",
-        "settings.push-permission-prompt",
-        "settings.push-foreground-display",
-        "settings.push-tap-deep-link",
-        "settings.push-badge-count"
-      ],
+      "items": ["settings.push-badge-count"],
       "existing": "hueco 13"
     },
     {
