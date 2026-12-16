@@ -456,4 +456,29 @@ public struct AuthedAPI {
 
   /// Disconnects one account (`DELETE /mcp/:id`): the provider is asked to revoke it first, so this can fail with a 502 to try again.
   public func disconnectConnector(_ id: String) async throws { _ = try await remove("mcp/\(id)") }
+
+  /// Connects a new account of a store's connector (`POST /mcp/connect`, `connectConnector` of the original): where the person signs in at the
+  /// provider, which sends them back to `returnTo`, or the account at once for a server that needs no sign-in.
+  public func connectConnector(registryId: String, returnTo: String) async throws -> ApiConnectorStart {
+    let fields: [String: JSONValue] = ["registryId": String.encode(registryId), "returnTo": String.encode(returnTo)]
+    guard let body = try await write("mcp/connect", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiConnectorStart.self, from: JSON.stringify(body))
+  }
+
+  /// Connects an account again (`POST /mcp/:id/reconnect`): through its provider's sign-in, which sends the person back to `returnTo`, when it
+  /// needs one.
+  public func reconnectConnector(_ id: String, returnTo: String) async throws -> ApiConnectorStart {
+    guard let body = try await write("mcp/\(id)/reconnect", jsonObject(["returnTo": String.encode(returnTo)])) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiConnectorStart.self, from: JSON.stringify(body))
+  }
+
+  /// Finishes a provider's sign-in with what it sent back (`POST /mcp/oauth/complete`): the account it connected. The server takes the `state`
+  /// only from the account it was issued to.
+  public func completeConnectorSignIn(state: String, code: String) async throws -> ApiConnection {
+    let fields: [String: JSONValue] = ["state": String.encode(state), "code": String.encode(code)]
+    guard let body = try await write("mcp/oauth/complete", jsonObject(fields)) else { throw ApiError.noSession }
+    return try JSON.decode(ApiConnectorSignedIn.self, from: JSON.stringify(body)).server
+  }
 }

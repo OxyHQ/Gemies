@@ -629,6 +629,18 @@ public struct ApiConnectionList: Codable, Equatable {
   public let servers: [ApiConnection]
 }
 
+/// What starting a connection answers (`POST /mcp/connect`, `POST /mcp/:id/reconnect`): where the person signs in at the provider, or the
+/// account itself when its server needs no sign-in.
+public struct ApiConnectorStart: Codable, Equatable {
+  public let authorizationUrl: String?
+  public let server: ApiConnection?
+}
+
+/// The account a provider's sign-in connected (`POST /mcp/oauth/complete`).
+public struct ApiConnectorSignedIn: Codable, Equatable {
+  public let server: ApiConnection
+}
+
 /// Who wrote a review, as the API hydrates it from Oxy (`userId`: the account, or its bare id when Oxy could not resolve it).
 public struct ApiReviewAuthor: Codable, Equatable {
   public let _id: String?
