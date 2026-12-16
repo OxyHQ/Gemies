@@ -687,6 +687,21 @@ func page(
   ApiConversationPage(conversations: rows, nextCursor: cursor, hasMore: more)
 }
 
+test("the group chats are the conversations of two gemies or more, newest first, but not a space's room nor one between gemies") {
+  let list = [
+    summary("old", "Old", "2026-12-01T10:00:00Z", members: ["a", "b"]),
+    summary("chat", "Chat", "2026-12-06T10:00:00Z"),
+    summary("one", "One", "2026-12-06T10:00:00Z", members: ["a"]),
+    summary("room", "Room", "2026-12-06T10:00:00Z", members: ["a", "b"], space: "s1"),
+    summary("between", "Between", "2026-12-06T10:00:00Z", kind: "gemies", members: ["a", "b"]),
+    summary("new", "", "2026-12-05T10:00:00Z", members: ["a", "b", "c"]),
+  ]
+  #expect(ids(groupConversations(list)) == ["new", "old"])
+  #expect(groupRowTitle(list[0], ["Pepe", "Mira"], fallback: "New conversation") == "Old")
+  #expect(groupRowTitle(list[5], ["Pepe", "Mira"], fallback: "New conversation") == "Pepe, Mira")
+  #expect(groupRowTitle(list[5], [], fallback: "New conversation") == "New conversation")
+}
+
 test("the history store holds the first page, asks for the next while there is one and never lists a conversation twice") {
   let store = ChatHistoryStore()
   #expect(store.state == HistoryState.idle)

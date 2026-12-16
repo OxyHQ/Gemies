@@ -87,6 +87,40 @@ public func historyConversations(
   return out
 }
 
+/// The group chats the drawer lists with the gemies (`sidebar.tsx`: a group chat is a contact like a gemie, not a chat of Alia's), newest first:
+/// the conversations with more than one member (`isGroupConversation`), but not a space's room, which is listed inside its space
+/// (`conversationsOutsideSpaces`), nor a conversation between two gemies.
+public func groupConversations(
+  _ conversations: [ApiConversationSummary],
+) -> [ApiConversationSummary] {
+  var kept: [ApiConversationSummary] = []
+  var times: [Double] = []
+  var positions: [Int] = []
+  for conversation in conversations {
+    if conversation.kind == "gemies" { continue }
+    if !(conversation.spaceId ?? "").isEmpty { continue }
+    if (conversation.memberAgentIds ?? []).count < 2 { continue }
+    positions.append(kept.count)
+    kept.append(conversation)
+    times.append(historyRecency(conversation))
+  }
+  var out: [ApiConversationSummary] = []
+  for position in newestFirst(positions, times) { out.append(kept[position]) }
+  return out
+}
+
+/// What a group's row is called (`sidebar.tsx`'s `agentSection`): its title, else its members' names, else `fallback` ("New conversation").
+public func groupRowTitle(
+  _ conversation: ApiConversationSummary,
+  _ memberNames: [String],
+  fallback: String,
+) -> String {
+  let title = (conversation.title ?? "").trimmed()
+  if !title.isEmpty { return title }
+  let names = memberNames.joined(separator: ", ")
+  return names.isEmpty ? fallback : names
+}
+
 /// The time chip of a row: `now`, `34m`, `2h`, `1d`, `3w`, and past a year `Nd ago` (`shortTime`, then `formatRelativeTime`). Empty when the
 /// conversation has no readable date.
 public func historyTime(_ updatedAt: String?, now: Date) -> String {

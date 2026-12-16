@@ -301,6 +301,13 @@
     "tab": {
       "loadFailed": "No se pudo cargar este Gemie",
       "retry": "Reintentar"
+    },
+    "group": {
+      "title": "Nuevo grupo",
+      "choose": "Elige quién se une a la conversación",
+      "start": "Empezar el grupo (%{count})",
+      "startFailed": "No se pudo empezar el grupo",
+      "needTwo": "Un grupo necesita al menos dos Gemies."
     }
   },
   "account": {

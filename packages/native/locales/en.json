@@ -301,6 +301,13 @@
     "tab": {
       "loadFailed": "This Gemie could not be loaded",
       "retry": "Retry"
+    },
+    "group": {
+      "title": "New group",
+      "choose": "Choose who is joining the conversation",
+      "start": "Start the group (%{count})",
+      "startFailed": "Could not start the group",
+      "needTwo": "A group needs at least two Gemies."
     }
   },
   "account": {

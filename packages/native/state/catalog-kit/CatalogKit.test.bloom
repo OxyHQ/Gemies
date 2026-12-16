@@ -229,3 +229,26 @@ test("the person's own gemies are loading until they are read, and say so when t
   #expect(store.mineState == CatalogState.ready)
   #expect(store.mine.count == 7)
 }
+
+test("a group takes the gemies in the order they are chosen, at most six, and starts with two or more") {
+  var chosen: [String] = []
+  chosen = groupChoice(chosen, "a", checked: true)
+  chosen = groupChoice(chosen, "b", checked: true)
+  chosen = groupChoice(chosen, "a", checked: true)
+  #expect(chosen == ["a", "b"])
+  #expect(groupStartable(chosen, starting: false) == true)
+  #expect(groupStartable(chosen, starting: true) == false)
+  #expect(groupStartable(["a"], starting: false) == false)
+  chosen = groupChoice(chosen, "a", checked: false)
+  #expect(chosen == ["b"])
+  let full = ["1", "2", "3", "4", "5", "6"]
+  #expect(groupChoice(full, "7", checked: true) == full)
+  let picker = GroupPickerState()
+  picker.show()
+  picker.choose("a", true)
+  picker.choose("b", true)
+  #expect(picker.chosen == ["a", "b"])
+  picker.close()
+  #expect(picker.open == false)
+  #expect(picker.chosen.isEmpty)
+}

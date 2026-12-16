@@ -856,7 +856,7 @@
         "Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills)",
         "Secciones de solo lectura (bandeja, memoria)"
       ],
-      "note": "No hay ruta ni pantalla. AgentCreator, AgentCreatorField y AgentCreatorSection existen como nodos del lenguaje; no consta que el backend Kotlin los dibuje."
+      "note": "Comprobado el 2026-12-16 con Bloom f83a34b5 (compilador 2.4.0): el lenguaje tiene AgentCreator, AgentCreatorField y AgentCreatorSection, pero el DOM falla con B0960 («no los dibuja todavía») y Compose dice «not supported by this backend yet». Sin ellos no hay editor que portar sin copiar el componente; el lápiz del gemie sigue abriendo gemies.ai (GEMIES_EDIT_URL). El modo contexto (agent-context.tsx) no está en origin/main."
     },
     {
       "id": "agents.editor-load-states",
@@ -883,7 +883,7 @@
       "impact": 4,
       "size": "M",
       "wave": 2,
-      "note": "El nombre y el color van a la cuenta de Oxy (updateAccount); tagline, descripción y personaje a la fila de Gemies. Sin voz."
+      "note": "Comprobado el 2026-12-16 con Bloom f83a34b5 (compilador 2.4.0): el lenguaje tiene AgentCreator, AgentCreatorField y AgentCreatorSection, pero el DOM falla con B0960 («no los dibuja todavía») y Compose dice «not supported by this backend yet». El nombre y el color van por PATCH /agents/:id (el API los escribe en la cuenta de Oxy) y el handle por accounts.update de Oxy; tagline, descripción y personaje a la fila de Gemies. Sin voz."
     },
     {
       "id": "agents.editor-look",
@@ -902,7 +902,7 @@
         "Editor de partes (forma, ojos, gafas, accesorio)",
         "Vista previa del avatar en grande"
       ],
-      "note": "El color es libre (hex) escrito en la identidad; el personaje se guarda entero. Las partes necesitan los vectores en Kotlin (hueco de Bloom)."
+      "note": "Bloqueado por AgentCreator (ag-creator: EmotionPicker, ShapeArc, la fila de colores con GlossArt, CustomColorPicker y CharacterControls solo existen en React) y por las partes en Kotlin. El color es libre (hex) escrito en la cuenta; el personaje se guarda entero."
     },
     {
       "id": "agents.editor-handle",
@@ -1262,16 +1262,19 @@
       "id": "agents.drawer-group-rows",
       "item": "Los grupos (chats con varios gemies) como filas-contacto con avatares juntos",
       "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
-      "status": "missing",
+      "status": "partial",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar-conversations.ts"],
-      "native": [],
+      "native": [
+        "packages/native/components/drawer/Drawer.bloom#drawerGroups",
+        "packages/sdk/bloom/state/chat-kit/ChatHistory.bloom#groupConversations"
+      ],
       "size": "M",
       "wave": 2,
-      "note": "La fila de ejemplo de la vista previa se retiró (2026-12-16); los grupos reales de la cuenta no se leen del listado de conversaciones."
+      "note": "Los grupos reales (conversaciones con 2 o más miembros, fuera de espacios) salen tras Alia en «Tus Gemies» con las caras de sus tres primeros miembros, su título y el último mensaje; la búsqueda mira título y miembros. Sin el menú de la conversación (fijar, mover, borrar), como los chats nativos. Sin probar con cuenta real."
     },
     {
       "id": "agents.drawer-chats-history",
@@ -1396,7 +1399,7 @@
       "native": ["packages/native/components/drawer/DrawerCreate.bloom#DrawerCreateMenu"],
       "size": "S",
       "wave": 2,
-      "note": "Nuevo chat funciona; Gemie, Grupo y Equipo abren gemies.ai (stub). En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
+      "note": "Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo (espacios) sigue abriendo gemies.ai. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM)."
     },
     {
       "id": "agents.drawer-links",
@@ -1486,15 +1489,20 @@
       "id": "agents.group-picker",
       "item": "Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo",
       "ref": "packages/app/src/features/agents/ui/group-picker-dialog.tsx#GroupPicker",
-      "status": "missing",
-      "blocker": ["session"],
+      "status": "partial",
+      "blocker": ["bloom:ag-selected-preview"],
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "covers": ["packages/app/src/features/agents/runtime/use-start-group.ts"],
       "size": "M",
       "wave": 2,
-      "note": "POST /conversations/new con agentIds; el cliente nativo solo crea con un gemie (newConversation(agent:)). «Grupo» del «+» abre gemies.ai."
+      "note": "«Grupo» del «+» abre el diálogo: los gemies propios como filas a marcar (2 a 6, en el orden elegido); «Empezar el grupo (N)» hace POST /conversations/new con agentIds y abre /c/<id>; si falla, lo avisa. Falta la vista de los elegidos encima (SelectedAgentPreview no se dibuja en DOM ni Kotlin) y «Iniciar un grupo» desde el menú del chat. Sin probar con cuenta real.",
+      "native": [
+        "packages/native/components/catalog/GroupPicker.bloom#GroupPicker",
+        "packages/native/state/catalog-kit/GroupPickerState.bloom#groupChoice",
+        "packages/sdk/bloom/lib/api/Client.bloom#newGroup"
+      ]
     },
     {
       "id": "agents.group-header",
@@ -1729,7 +1737,7 @@
     {
       "id": "ag-creator",
       "title": "AgentCreator y campos de editor",
-      "needs": "AgentCreator/AgentCreatorField/AgentCreatorSection (o equivalentes: tarjeta con filas etiquetadas, interruptor, selector, textarea) dibujados en Kotlin y DOM; selector de color libre",
+      "needs": "AgentCreator, AgentCreatorField y AgentCreatorSection dibujados por el DOM (hoy B0960) y por Compose (no están entre sus nodos), con lo que el de React lleva dentro: cabecera con deshacer/rehacer, título y cerrar; escenario del avatar con EmotionPicker, ShapeArc y AgentAvatar interactivo; fila de colores (GlossArt) y CustomColorPicker en un popover; CharacterControls; tarjeta de nombre, etiqueta y descripción con hueco para el handle; hueco de secciones",
       "origin": "packages/app/src/features/agents/ui/edit/agent-profile-fields.tsx#AgentProfileFields",
       "items": [
         "agents.editor-screen",
@@ -1802,6 +1810,14 @@
       "origin": "packages/sdk/src/components/GemieVoiceButton.tsx#GemieVoiceButton",
       "items": ["agents.detail-call"],
       "existing": "hueco 15"
+    },
+    {
+      "id": "ag-selected-preview",
+      "title": "SelectedAgentPreview en DOM y Kotlin",
+      "needs": "SelectedAgentPreview (los gemies elegidos: uno grande, un trío o un anillo, y el texto «Elige quién se une…») dibujado por el DOM y por Compose; hoy solo existe en React",
+      "origin": "packages/app/src/features/agents/ui/group-picker-dialog.tsx#GroupPickerDialog",
+      "items": ["agents.group-picker"],
+      "existing": ""
     }
   ]
 }

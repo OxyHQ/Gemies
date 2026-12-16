@@ -2,7 +2,7 @@
 // The menu: the original's sidebar (sidebar.tsx), which is Bloom's `ConversationSidebar`: BloomUI's one `Sidebar` (the kit's, `md`, the plain surface, 7 of
 // `contentPadding`) given what is Gemies' own. Its header is the Gemies mark and name (home) with the close control (the drawer's) or the collapse control (docked);
 // its toolbar the search and the three buttons (search, the catalogue, the lime "+"); its destination Connectors; its content the person's gemies, Alia first, and the
-// person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first) when there is a session; its secondary rows (without a session Get the app on the web,
+// person's chats (`ChatHistoryStore`: the ones filed nowhere, pinned first, and the group chats, listed with the gemies) when there is a session; its secondary rows (without a session Get the app on the web,
 // Support, the Privacy Policy and the Terms of Service; Settings always) over Oxy's `ProfileButton`. While rows are chosen their bar takes the header's place. The room
 // around it (12 above and below, 6 across in the drawer) is the shell's. The web's projects, folders and spaces are not drawn: the native app has no list of them yet.
 
@@ -199,6 +199,46 @@ public struct GemiesSidebar: View {
     historyRows(history.conversations, history.collections, query: menu.query, now: Date.now)
   }
 
+  /// A group's members among the person's gemies, in the order they answer (`sidebar.tsx`: `agentsById` of `myAgents`).
+  func groupMembers(_ group: ApiConversationSummary) -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for id in group.memberAgentIds ?? [] {
+      for agent in catalogue.mine { if agent.id == id { out.append(agent) } }
+    }
+    return out
+  }
+
+  /// What a group's row is called: its title, else its members' names, else "New conversation".
+  func groupTitle(_ group: ApiConversationSummary, _ text: ShellText) -> String {
+    var names: [String] = []
+    for member in groupMembers(group) { names.append(agentName(member)) }
+    return groupRowTitle(group, names, fallback: text.newConversation)
+  }
+
+  /// The person's group chats the search keeps: on the group's name and its members' (`agentSection`'s `groupRows`).
+  func drawerGroups(_ text: ShellText) -> [ApiConversationSummary] {
+    var out: [ApiConversationSummary] = []
+    for group in groupConversations(history.conversations) {
+      var names: [String] = [groupTitle(group, text)]
+      for member in groupMembers(group) { names.append(agentName(member)) }
+      if searchMatches(names.joined(separator: " "), menu.query) { out.append(group) }
+    }
+    return out
+  }
+
+  /// A group's second line: the last thing said in it, or "No messages yet".
+  func groupDescription(_ group: ApiConversationSummary, _ text: ShellText) -> String {
+    let last = (group.lastMessage ?? "").trimmed()
+    return last.isEmpty ? text.noAgentMessages : last
+  }
+
+  /// The first three members, the faces the group's avatar holds.
+  func groupFaces(_ group: ApiConversationSummary) -> [ApiAgent] {
+    var out: [ApiAgent] = []
+    for member in groupMembers(group) { if out.count < 3 { out.append(member) } }
+    return out
+  }
+
   /// What a chat row says: its title, or "New conversation" while it has none.
   func chatTitle(_ chat: ChatHistoryRow, _ text: ShellText) -> String {
     chat.title.isEmpty ? text.newConversation : chat.title
@@ -210,6 +250,11 @@ public struct GemiesSidebar: View {
     for key in selection.chosen {
       if key == "alia" {
         out.append("Alia")
+      } else if key.hasPrefix("group:") {
+        let id = String(key.dropFirst(6))
+        for group in history.conversations {
+          if group.id == id { out.append(groupTitle(group, shellText(prefs.locale))) }
+        }
       } else if key.hasPrefix("chat:") {
         let id = String(key.dropFirst(5))
         for chat in drawerChats() {
@@ -225,6 +270,7 @@ public struct GemiesSidebar: View {
   /// Whether a section has a row for the search: a section with none draws no title (the web's tree hides an empty section).
   func gemiesAny() -> Bool {
     if searchMatches("Alia", menu.query) { return true }
+    if !drawerGroups(shellText(prefs.locale)).isEmpty { return true }
     for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
     return false
   }
@@ -232,6 +278,7 @@ public struct GemiesSidebar: View {
   /// Whether anything in the lists answers the search.
   func anyMatch() -> Bool {
     if searchMatches("Alia", menu.query) { return true }
+    if !drawerGroups(shellText(prefs.locale)).isEmpty { return true }
     for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
     return !drawerChats().isEmpty
   }
@@ -273,6 +320,12 @@ public struct GemiesSidebar: View {
   func newGemie() {
     go(Route.alia)
     Task { await startNewGemie(prefs.locale) }
+  }
+
+  /// "Group chat": the new group's dialog, which the app root draws (`setGroupPickerOpen(true)`).
+  func newGroup() {
+    menu.hide()
+    GroupPickerState.shared.show()
   }
 
   /// The destination (`items`: Connectors, which the original lists before its tree) and the secondary rows (`secondaryItems`): without a session the links
@@ -398,6 +451,7 @@ public struct GemiesSidebar: View {
           onCatalogue: { go(Route.agents(id: none)) },
           onNewChat: { newChat() },
           onNewGemie: { newGemie() },
+          onNewGroup: { newGroup() },
           onWeb: { web(GEMIES_WEB_URL) },
         )
       }
@@ -405,7 +459,7 @@ public struct GemiesSidebar: View {
     .frame(width: .full)
   }
 
-  /// The rows of "Your Gemies": Alia, then the person's gemies, each kept by the search.
+  /// The rows of "Your Gemies" (`agentSection`): Alia, the person's group chats, then their gemies, each kept by the search.
   func gemieRows(_ text: ShellText) -> some View {
     Group {
       if searchMatches("Alia", menu.query) {
@@ -433,6 +487,34 @@ public struct GemiesSidebar: View {
           onPress: { press("alia", { go(Route.alia) }) },
           onLongPress: { selection.choose("alia") },
         )
+      }
+      // The person's group chats, contacts like their gemies (`sidebar.tsx`): the members' faces together, the group's name and the last thing said.
+      for group in drawerGroups(text) {
+        SidebarRow(
+          title: groupTitle(group, text),
+          description: groupDescription(group, text),
+          time: "",
+          active: false,
+          selecting: selection.selecting,
+          checked: selection.chosen.contains("group:\(group.id)"),
+          hasActions: true,
+          activity: "",
+          unread: group.unreadCount ?? 0,
+          avatar: { GemieGroupMark(members: groupFaces(group)) },
+          actions: {
+            DrawerRowActions(
+              text: text,
+              key: "group:\(group.id)",
+              canPin: false,
+              pinned: false,
+              pins: pinnedIds(),
+            )
+          },
+          onToggle: { selection.toggle("group:\(group.id)") },
+          onPress: { press("group:\(group.id)", { go(Route.conversation(id: group.id)) }) },
+          onLongPress: { selection.choose("group:\(group.id)") },
+        )
+        .id(group.id)
       }
       for agent in catalogue.mine {
         if searchMatches(agentName(agent), menu.query) {
@@ -527,6 +609,7 @@ struct DrawerActions: View {
   let onCatalogue: () -> Void
   let onNewChat: () -> Void
   let onNewGemie: () -> Void
+  let onNewGroup: () -> Void
   let onWeb: () -> Void
 
   var body: some View {
@@ -547,7 +630,7 @@ struct DrawerActions: View {
       .label(text.catalogue)
       .grow()
       .onPress { onCatalogue() }
-      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onWeb: onWeb)
+      DrawerCreateMenu(text: text, onNewChat: onNewChat, onNewGemie: onNewGemie, onNewGroup: onNewGroup, onWeb: onWeb)
       .grow()
     }
   }

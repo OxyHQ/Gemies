@@ -71,9 +71,9 @@
       "noSession": false,
       "verified": "crawl",
       "impact": 4,
-      "note": "En el nativo da «página no encontrada». Es la pantalla de crear/editar gemie.",
+      "note": "En el nativo da «página no encontrada». No se añade mientras Bloom no dibuje AgentCreator en DOM y Kotlin (bloom:ag-creator de items-agents): sería una pantalla que no edita.",
       "size": "XL",
-      "blocker": "session",
+      "blocker": ["bloom:ag-creator", "session"],
       "wave": 2,
       "slices": [
         "Cabecera y perfil (nombre, handle, avatar)",
@@ -107,9 +107,9 @@
       "noSession": false,
       "verified": "crawl",
       "impact": 4,
-      "note": "Mismo editor que /:username/edit.",
+      "note": "Mismo editor que /:username/edit; bloqueado igual (bloom:ag-creator).",
       "size": "XL",
-      "blocker": "session",
+      "blocker": ["bloom:ag-creator", "session"],
       "wave": 2,
       "slices": ["Ver /:username/edit"]
     },

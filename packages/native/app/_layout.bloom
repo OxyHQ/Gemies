@@ -53,6 +53,8 @@ struct RootLayout: View {
           pageActions: { id in SettingsPageActions(id: id) },
           labels: settingsDialogLabels(prefs.locale),
         )
+        // The new group's dialog, opened from the drawer's "+" (the original's `GroupPickerDialog`).
+        GroupPicker()
       }
     }
     // The cold boot of the Oxy session: the app's own credential, else the device's. It never signs in. The SDK's conversations

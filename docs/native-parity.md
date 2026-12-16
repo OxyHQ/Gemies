@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **153 hechos** (29 %), 116 parciales, 24 stubs, **220 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **153 hechos** (29 %), 118 parciales, 24 stubs, **218 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 36 | 19 | 2 | 52 | 2 | 32 % |
+| Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 44 | 29 | 5 | 58 | 5 | 31 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
 | Ajustes, facturación y notificaciones | 106 | 48 | 18 | 5 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **153** | **116** | **24** | **220** | **23** | **29 %** |
+| **Total** | **536** | **153** | **118** | **24** | **218** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,10 +120,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 85 ficheros `.bloom`, 9166 líneas; 10 ficheros de prueba (93 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 87 ficheros `.bloom`, 9413 líneas; 10 ficheros de prueba (94 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 449, es 449 claves. Claves del nativo que no existen en el original: 254.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 454, es 454 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
@@ -132,11 +132,11 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/alia | 1 | 65 |
 | components/assistant | 4 | 936 |
 | components/billing | 4 | 874 |
-| components/catalog | 5 | 1273 |
+| components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
 | components/connectors | 2 | 504 |
 | components/device-surfaces | 2 | 172 |
-| components/drawer | 7 | 675 |
+| components/drawer | 7 | 760 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
 | components/settings-pages | 2 | 134 |
@@ -149,7 +149,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 2 | 263 |
 | state/billing-kit | 2 | 337 |
-| state/catalog-kit | 4 | 272 |
+| state/catalog-kit | 5 | 320 |
 | state/connectors-kit | 2 | 144 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
@@ -161,10 +161,10 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/gemies` | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | parcial | /gemies (Route.gemies) | sí | crawl | Sin sesión o sin gemies propios la pestaña dibuja el catálogo, como el código del original (el rastreo vio el esqueleto del chat mientras la sesión se resuelve). |
 | `/` | `app/app/(app)/(own-toolbar)/(tabs)/index.tsx:59` | parcial | / (Route.alia) | sí | crawl | Portada igual en beta y original. Con sesión el hilo y el compositor existen; el mazo de bienvenida usa datos de ejemplo (WelcomeSuggestions), sin API. |
 | `/notifications` | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:41` | parcial | /notifications (Route.notifications) | sí | crawl | Sin sesión: tarjeta «Inicia sesión» (el original muestra «No notifications yet»). Con sesión solo con datos de ejemplo. |
-| `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | (no existe) | no | crawl | En el nativo da «página no encontrada». Es la pantalla de crear/editar gemie. |
+| `/:username/edit` | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | (no existe) | no | crawl | En el nativo da «página no encontrada». No se añade mientras Bloom no dibuje AgentCreator en DOM y Kotlin (bloom:ag-creator de items-agents): sería una pantalla que no edita. |
 | `/:username` | `app/app/(app)/(own-toolbar)/[username]/index.tsx:77` | parcial | /@:handle (Route.gemie) | sí | crawl | Beta lo dibuja con el compositor. Perfil de persona (features/profile) no existe en el nativo. |
 | `/agents/:id` | `app/app/(app)/(own-toolbar)/agents/[id].tsx:11` | parcial | /agents/:id (Route.agents) | sí | crawl | En el nativo /agents/:id abre la ficha pública; el original abre el hilo (AgentThreadScreen). Ver agents.thread-by-id. |
-| `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | falta | (no existe) | no | crawl | Mismo editor que /:username/edit. |
+| `/agents/edit/:id` | `app/app/(app)/(own-toolbar)/agents/edit/[id].tsx:11` | falta | (no existe) | no | crawl | Mismo editor que /:username/edit; bloqueado igual (bloom:ag-creator). |
 | `/agents` | `app/app/(app)/(own-toolbar)/agents.tsx:1` | hecho | /agents (Route.agents) | sí | code | Resumen, chips, búsqueda, dos columnas, Chat por fila, recargar y Crear. Los personajes por partes siguen en ag-avatar-parts. |
 | `/c/:id` | `app/app/(app)/(own-toolbar)/c/[id]/index.tsx:91` | parcial | /c/:id (Route.c) | no | crawl | Sin sesión: «Inicia sesión para leer tus conversaciones». Con sesión lee GET /conversations/:id; sin probar con cuenta real. |
 | `/:username/details` | `app/app/(app)/[username]/details.tsx:14` | parcial | /@:handle/details (Route.gemieDetail) | sí | crawl | Beta: chat, llamar, fijar, información, handle. Faltan hilos, reseñas y cuadrícula de actividad. |
@@ -208,7 +208,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 36 hechos, 19 parciales, 2 stubs, 52 faltan, 2 n/a.
+111 ítems: 36 hechos, 21 parciales, 2 stubs, 50 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -265,10 +265,10 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.detail-computer-button` | Botón «Ordenador» en la ficha si el gemie tiene la capacidad computer | `app/src/features/agents/ui/detail/agent-toolbar-actions.tsx:23` | falta | S | bloom:ag-browser-view | no | code | Depende de la pantalla agents/computer; el botón solo aparece si grants incluye computer y el gemie es público o del dueño. |
 | `agents.detail-pin` | Fijar o desfijar el gemie desde su ficha (atajo del cajón) | `app/src/shell/pinned-gemies.tsx:23` | hecho |  | ninguno | no | preview | La ficha tiene «Fijar/Desfijar» (botón y fila); el original lo hace desde el menú de la fila del cajón. Comparten el almacén y el límite de 6. |
 | `agents.detail-conversation-menu` | Menú «⋯» de la ficha: vaciar o borrar la conversación del gemie | `app/src/features/agents/ui/detail/agent-detail.tsx:2` | hecho |  | ninguno | no | preview | Extra del nativo (ConversationMenu en la ficha): vaciar y borrar piden confirmación y refrescan el hilo y las demás pantallas. |
-| `agents.editor-screen` | Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | XL | bloom:ag-creator, session | no | code | No hay ruta ni pantalla. AgentCreator, AgentCreatorField y AgentCreatorSection existen como nodos del lenguaje; no consta que el backend Kotlin los dibuje. |
+| `agents.editor-screen` | Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto | `app/app/(app)/(own-toolbar)/[username]/edit.tsx:20` | falta | XL | bloom:ag-creator, session | no | code | Comprobado el 2026-12-16 con Bloom f83a34b5 (compilador 2.4.0): el lenguaje tiene AgentCreator, AgentCreatorField y AgentCreatorSection, pero el DOM falla con B0960 («no los dibuja todavía») y Compose dice «not supported by this backend yet». Sin ellos no hay editor que portar sin copiar el componente; el lápiz del gemie sigue abriendo gemies.ai (GEMIES_EDIT_URL). El modo contexto (agent-context.tsx) no está en origin/main. |
 | `agents.editor-load-states` | Editor: esqueleto al cargar, «no es tuyo / no existe» con volver, error con reintento | `app/src/features/agents/ui/edit/agent-editor-load-states.tsx:15` | falta | S | session | no | code | El 404 es «no es tuyo o no existe» sin reintento; lo demás reintenta. Un gemie no editable pero con mayGrantAccounts abre el editor bloqueado. |
-| `agents.editor-profile-fields` | Campos de perfil: nombre, tagline, descripción | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | falta | M | bloom:ag-creator, session | no | code | El nombre y el color van a la cuenta de Oxy (updateAccount); tagline, descripción y personaje a la fila de Gemies. Sin voz. |
-| `agents.editor-look` | Aspecto: elegir personaje (preset y partes), color libre y vista del avatar | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | falta | L | bloom:ag-avatar-parts, bloom:ag-creator | no | code | El color es libre (hex) escrito en la identidad; el personaje se guarda entero. Las partes necesitan los vectores en Kotlin (hueco de Bloom). |
+| `agents.editor-profile-fields` | Campos de perfil: nombre, tagline, descripción | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | falta | M | bloom:ag-creator, session | no | code | Comprobado el 2026-12-16 con Bloom f83a34b5 (compilador 2.4.0): el lenguaje tiene AgentCreator, AgentCreatorField y AgentCreatorSection, pero el DOM falla con B0960 («no los dibuja todavía») y Compose dice «not supported by this backend yet». El nombre y el color van por PATCH /agents/:id (el API los escribe en la cuenta de Oxy) y el handle por accounts.update de Oxy; tagline, descripción y personaje a la fila de Gemies. Sin voz. |
+| `agents.editor-look` | Aspecto: elegir personaje (preset y partes), color libre y vista del avatar | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | falta | L | bloom:ag-avatar-parts, bloom:ag-creator | no | code | Bloqueado por AgentCreator (ag-creator: EmotionPicker, ShapeArc, la fila de colores con GlossArt, CustomColorPicker y CharacterControls solo existen en React) y por las partes en Kotlin. El color es libre (hex) escrito en la cuenta; el personaje se guarda entero. |
 | `agents.editor-handle` | Editar el @handle del gemie (hasta 32 caracteres, propuesto al crearlo) | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | falta | S | session | no | code | Solo para gemies con cuenta Oxy; los externos (ADR 0036) no tienen handle. |
 | `agents.editor-autosave` | Autoguardado con espera de 1 s, un aviso que se reemplaza y escritura a Oxy y a Gemies por separado | `app/src/features/agents/runtime/use-agent-autosave.ts:152` | falta | M | session | no | code | El borrador incluye starters, precio, acceso, arquetipo, modelo y conocimiento; no encuentro UI que los edite (AgentCreator va con showPreferences=false). |
 | `agents.editor-live-preview` | Cambios del aspecto visibles al instante en lista, cajón, cabecera y ficha | `app/src/features/agents/runtime/use-agent-live-preview.ts:33` | falta | S | ninguno | no | code | Escribe la edición en myAgents, perfil y ficha mientras se hace y revierte si el guardado falla. Aquí bastaría actualizar CatalogStore.mine/agents. |
@@ -294,21 +294,21 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.pinned-gemies` | Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo | `app/src/shell/pinned-gemies.tsx:23` | parcial | S | ninguno | no | preview | Cuadrícula, límite y orden igual (misma GemiePins). Alia no se puede fijar aquí; un fijado de un gemie borrado no se poda y no avisa al llenar. |
 | `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | `app/src/shell/sidebar-selection-actions.ts:28` | parcial | S | ninguno | no | preview | Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos. |
 | `agents.drawer-search` | Búsqueda en el cajón que filtra gemies y chats, sin sección vacía | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | no | preview | menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado. |
-| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | falta | M | ninguno | no | code | La fila de ejemplo de la vista previa se retiró (2026-12-16); los grupos reales de la cuenta no se leen del listado de conversaciones. |
+| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | parcial | M | ninguno | no | code | Los grupos reales (conversaciones con 2 o más miembros, fuera de espacios) salen tras Alia en «Tus Gemies» con las caras de sus tres primeros miembros, su título y el último mensaje; la búsqueda mira título y miembros. Sin el menú de la conversación (fijar, mover, borrar), como los chats nativos. Sin probar con cuenta real. |
 | `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | parcial | M | ninguno | no | code | El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat. |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | `app/src/shell/sidebar-menus.tsx:58` | falta | M | session | no | code | El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón. |
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | `app/src/features/projects/ui/project-edit-dialog.tsx:35` | falta | L | session | no | code | Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo. |
 | `agents.spaces-sidebar` | Espacios: carpetas de gemies con su sala «General» y los gemies dentro | `app/src/shell/use-sidebar-spaces.tsx:34` | falta | L | session | no | code | ADR 0028. Un espacio tiene nombre, instrucciones, hasta SPACE_MAX_AGENTS gemies y una sala (conversación) propia. |
 | `agents.spaces-dialog` | Diálogo de espacio: crear (nombre, brief, primeros gemies), renombrar, editar brief y añadir gemies | `app/src/features/spaces/ui/space-dialog.tsx:27` | falta | M | session | no | code | Errores space_full y agent_in_other_space con su frase. Solo ofrece gemies propios que no estén en otro espacio. |
 | `agents.spaces-menu` | Menú del espacio: renombrar, editar brief, añadir gemie, borrar | `app/src/shell/sidebar-space-menus.tsx:7` | falta | S | session | no | code | Añadir gemie se oculta cuando el espacio está lleno. |
-| `agents.drawer-create-menu` | Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación | `app/src/shell/sidebar-create-options.tsx:11` | parcial | S | ninguno | no | preview | Nuevo chat funciona; Gemie, Grupo y Equipo abren gemies.ai (stub). En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM). |
+| `agents.drawer-create-menu` | Menú «+» de crear: nuevo chat, gemie, grupo y espacio, cada uno con su explicación | `app/src/shell/sidebar-create-options.tsx:11` | parcial | S | ninguno | no | preview | Nuevo chat funciona; Gemie abre el chat de Alia con el primer mensaje; Grupo abre el diálogo del grupo; Equipo (espacios) sigue abriendo gemies.ai. En la web del nativo no salen los textos de ayuda (.subtitle no se dibuja en DOM). |
 | `agents.drawer-links` | Pie del cajón: Soporte, Privacidad, Términos, Ajustes y Conectores | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | sí | preview | Cuatro botones en el pie y una fila Conectores; «Obtén la app» solo en la web (como el original). |
 | `agents.drawer-upgrade-invite` | «Mejorar a Pro» e «Invitar amigos» en el cajón (con el diálogo de invitación) | `app/src/shell/sidebar.tsx:177` | falta | M | session | no | code | Se salta Pro si ya es de pago; invitar abre InviteDialog (onboarding). La suscripción es del área de facturación. |
 | `agents.drawer-bottom-bar` | Barra inferior del cajón: Nuevo, búsqueda y cuenta | `app/src/shell/sidebar-bottom-toolbar-controls.tsx:5` | hecho |  | ninguno | no | preview | Nuevo (lima), búsqueda y cuenta/entrar; visto en escritorio con la vista previa. |
 | `agents.drawer-states` | Cajón: esqueleto de filas mientras carga y error de carga con reintento | `app/src/shell/sidebar.tsx:1` | parcial | S | ninguno | no | code | Hay SidebarRowsSkeleton con sesión; no hay mensaje de fallo ni reintento de las listas. |
 | `agents.primary-tabs` | Destinos principales: Alia, Gemies y Notificaciones como pestañas | `app/src/shell/primary-destinations.ts:1` | hecho |  | ninguno | sí | preview | Tres pestañas con punto de no leído en Actividad; las del original se llaman index, gemies y notifications. |
 | `agents.hover-prefetch` | Precarga de hilo y conversación al pasar el ratón por una fila | `app/src/shell/hover-intent.ts:14` | n/a |  | ninguno | no | code | Optimización de puntero de la web (150 ms de intención); el nativo no tiene hover. |
-| `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | `app/src/features/agents/ui/group-picker-dialog.tsx:28` | falta | M | session | no | code | POST /conversations/new con agentIds; el cliente nativo solo crea con un gemie (newConversation(agent:)). «Grupo» del «+» abre gemies.ai. |
+| `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | `app/src/features/agents/ui/group-picker-dialog.tsx:28` | parcial | M | bloom:ag-selected-preview | no | code | «Grupo» del «+» abre el diálogo: los gemies propios como filas a marcar (2 a 6, en el orden elegido); «Empezar el grupo (N)» hace POST /conversations/new con agentIds y abre /c/<id>; si falla, lo avisa. Falta la vista de los elegidos encima (SelectedAgentPreview no se dibuja en DOM ni Kotlin) y «Iniciar un grupo» desde el menú del chat. Sin probar con cuenta real. |
 | `agents.group-header` | Cabecera del grupo: avatares de los miembros juntos y sus nombres como título | `sdk/src/components/GemieParticipants.tsx:84` | hecho |  | ninguno | no | preview | Con la vista previa (preview-group). En real lee memberAgentIds entre los gemies conocidos (catálogo y propios); el original solo cuenta los propios. |
 | `agents.group-welcome` | Bienvenida de un grupo vacío sobre los retratos de sus miembros | `sdk/src/components/GemieGroupWelcome.tsx:14` | hecho |  | ninguno | no | preview | Usa el módulo GroupWelcome del SDK de Bloom dentro de ChatScreen cuando el grupo no tiene mensajes. |
 | `agents.group-first-send-flight` | Al enviar el primer mensaje de un grupo, los avatares vuelan de la bienvenida a la cabecera | `sdk/src/components/GemieParticipants.tsx:8` | falta | S | bloom:ag-avatar-flight | no | code | Coreografía de Bloom (AvatarFlightLayer/useAvatarFlights); el que responde primero aterriza en su respuesta. |
@@ -893,8 +893,8 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.editor-screen` | Editor del gemie como pantalla (/@handle/edit, /agents/edit/<id>) con modo perfil y modo contexto | falta | XL | 4 | bloom:ag-creator, session | 1. Ruta /@handle/edit y /agents/edit/<id> con carga y estados 2. Campos de perfil y autosave 3. Aspecto (preset, partes, color) 4. Modo contexto 5. Secciones con interruptores (trabajo, aprobaciones, cuentas, conectores, skills) 6. Secciones de solo lectura (bandeja, memoria) |
 | `platform.voice-audio-engine` | Motor de audio de la llamada: micrófono (eco, ruido, ganancia) a PCM16 24 kHz y reproducción con colchón | falta | XL | 4 | bloom:platform-audio-stream | 1. Captura PCM del micrófono en Android (extern native AudioRecord con cancelación de eco) 2. Reproducción PCM en streaming (AudioTrack) con jitter buffer 3. Equivalente web (AudioWorklet desde un fichero propio con hash) 4. Selección de salida: altavoz o auricular |
 | `platform.voice-call` | Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar | falta | XL | 4 | bloom:platform-audio-stream, bloom:platform-websocket | 1. Cliente WebSocket del protocolo de voz (platform.voice-socket) 2. Motor de audio: captura y reproducción PCM16 24 kHz (platform.voice-audio-engine) 3. Máquina de estados de la llamada y errores (platform.voice-room-state) 4. Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen) 5. Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate) |
-| `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
-| `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | session | 1. Ver /:username/edit |
+| `route:/:username/edit` | Editor del gemie por @handle | falta | XL | 4 | bloom:ag-creator, session | 1. Cabecera y perfil (nombre, handle, avatar) 2. Secciones de contexto, trabajo y memoria 3. Secciones de skills y conectores 4. Aprobaciones, cuentas y bandeja 5. Guardado automático |
+| `route:/agents/edit/:id` | Editor del gemie por id | falta | XL | 4 | bloom:ag-creator, session | 1. Ver /:username/edit |
 
 ### Ola 2: flujos habituales (110)
 
@@ -945,11 +945,11 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
-| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | falta | M | 3 | ninguno |  |
+| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | parcial | M | 3 | ninguno |  |
 | `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | parcial | M | 3 | ninguno |  |
 | `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | parcial | M | 3 | ninguno |  |
 | `agents.editor-autosave` | Autoguardado con espera de 1 s, un aviso que se reemplaza y escritura a Oxy y a Gemies por separado | falta | M | 3 | session |  |
-| `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | falta | M | 3 | session |  |
+| `agents.group-picker` | Elegir 2 a 6 gemies propios para un grupo (vista del grupo y chips) y empezarlo | parcial | M | 3 | bloom:ag-selected-preview |  |
 | `agents.thread-starters` | Sugerencias del gemie en su chat vacío (starters) y menú de adjuntos según sus features | falta | M | 3 | ninguno |  |
 | `chat.alia-welcome-deck` | Portada de Alia con mazo de tarjetas de sugerencia (noticias y actividad) y saludo | stub | M | 3 | backend |  |
 | `chat.approval-cards` | Tarjetas de aprobación de un CLI (Claude Code): qué quiere ejecutar y botones Permitir, Permitir en sesión y Denegar | falta | M | 3 | session |  |
@@ -1233,7 +1233,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
 | `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` `agents.editor-look` | hueco 34 (parcial: solo preset) |
-| `ag-creator` | AgentCreator y campos de editor. AgentCreator/AgentCreatorField/AgentCreatorSection (o equivalentes: tarjeta con filas etiquetadas, interruptor, selector, textarea) dibujados en Kotlin y DOM; selector de color libre | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | `agents.editor-screen` `agents.editor-profile-fields` `agents.editor-look` `agents.detail-edit` |  |
+| `ag-creator` | AgentCreator y campos de editor. AgentCreator, AgentCreatorField y AgentCreatorSection dibujados por el DOM (hoy B0960) y por Compose (no están entre sus nodos), con lo que el de React lleva dentro: cabecera con deshacer/rehacer, título y cerrar; escenario del avatar con EmotionPicker, ShapeArc y AgentAvatar interactivo; fila de colores (GlossArt) y CustomColorPicker en un popover; CharacterControls; tarjeta de nombre, etiqueta y descripción con hueco para el handle; hueco de secciones | `app/src/features/agents/ui/edit/agent-profile-fields.tsx:24` | `agents.editor-screen` `agents.editor-profile-fields` `agents.editor-look` `agents.detail-edit` |  |
 | `ag-heatmap` | ActivityHeatmap en Kotlin. Nodo ActivityHeatmap (data de días, niveles, onPressDay) dibujado por el backend Kotlin | `app/src/features/agents/ui/detail/activity-grid.tsx:46` | `agents.detail-activity-grid` |  |
 | `ag-rating` | Rating y RatingInput en Kotlin. Nodos Rating y RatingInput dibujados por el backend Kotlin (existen en el lenguaje) | `app/src/features/agents/ui/detail/agent-reviews-section.tsx:25` | `agents.detail-reviews-list` `agents.detail-reviews-write` |  |
 | `ag-snapshot` | Captura de una vista a imagen. API para renderizar una vista (el avatar a 640 px) a JPEG/base64 | `app/src/features/agents/ui/edit/sections/gemie-avatar-photo-host.tsx:14` | `agents.avatar-photo` |  |
@@ -1242,6 +1242,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | `ag-avatar-flight` | Vuelo de avatares. AvatarFlightLayer / useAvatarFlights / AvatarAnchor dibujados en Kotlin | `sdk/src/components/GemieParticipants.tsx:8` | `agents.group-first-send-flight` |  |
 | `ag-side-panel` | Panel lateral / hoja de trabajo. Contenedor de panel lateral en ancho y hoja inferior en móvil con título y cierre | `app/src/shell/workspace-panel.tsx:15` | `agents.workspace-panel` |  |
 | `ag-call` | Llamada de voz con un gemie. LiveKit y captura de audio como módulo nativo (es del inventario de voz) | `sdk/src/components/GemieVoiceButton.tsx:8` | `agents.detail-call` | hueco 15 |
+| `ag-selected-preview` | SelectedAgentPreview en DOM y Kotlin. SelectedAgentPreview (los gemies elegidos: uno grande, un trío o un anillo, y el texto «Elige quién se une…») dibujado por el DOM y por Compose; hoy solo existe en React | `app/src/features/agents/ui/group-picker-dialog.tsx:28` | `agents.group-picker` |  |
 | `bloom-fcm` | Notificaciones push (FCM) en la std. Notifications.token(), onReceive y onOpen sobre FirebaseMessagingService; App(firebase:) con google-services.json; en la web, service worker + PushManager. Bloom lo tiene como pendiente (docs/native-gaps-2026-12-04.md). | `app/src/features/notifications/runtime/use-notification-setup.ts` | `settings.push-registration-native` `settings.push-permission-prompt` `settings.push-foreground-display` `settings.push-tap-deep-link` `settings.push-badge-count` | hueco 13 |
 | `bloom-glyphs` | Glifos que faltan en el conjunto de Kotlin. Los ~100 glifos de Kotlin frente a los ~250 del conjunto web (plug, store, smartphone, headset, shield, file-text, login, robot2...). | `app/src/settings-icons.ts (?)` |  | huecos 24, 42, 52 |
 | `bloom-kotlin-nodes` | Nodos de @oxy.so/bloom sin equivalente en Kotlin/DOM. Los nodos del kit React que la app original usa y el backend Kotlin o el DOM aún no dibujan (ver los huecos chat-*, ag-*, settings-*). | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx` |  | huecos 18, 21, 34, 46-62 |

@@ -1,0 +1,47 @@
+// The new group's picker (`group-picker-dialog.tsx` and the UI store's `groupPickerOpen` of the original): whether it is open, which of the
+// person's gemies are chosen, in the order they will answer, and whether the group is being started. The drawer's "+" opens it; the app root
+// draws it once.
+
+/// The most gemies one group holds (the API's own limit, `domain/conversation-groups.ts`).
+public let GROUP_MAX = 6
+/// The fewest a group needs.
+public let GROUP_MIN = 2
+
+/// The chosen gemies after a row is checked or unchecked (`selectAgent`): a checked one joins at the end unless it is there or the group is
+/// full; an unchecked one leaves.
+public func groupChoice(_ chosen: [String], _ id: String, checked: Bool) -> [String] {
+  if !checked { return chosen.filter { candidate in candidate != id } }
+  if chosen.contains(id) || chosen.count >= GROUP_MAX { return chosen }
+  return chosen + [id]
+}
+
+/// Whether the group can be started: enough gemies chosen and none being started already.
+public func groupStartable(_ chosen: [String], starting: Bool) -> Bool {
+  chosen.count >= GROUP_MIN && !starting
+}
+
+@Observable
+public final class GroupPickerState {
+  /// The app's one picker.
+  public static let shared = GroupPickerState()
+
+  public private(set) var open: Bool = false
+  public private(set) var chosen: [String] = []
+  public private(set) var starting: Bool = false
+
+  public init() {}
+
+  public func show() { open = true }
+
+  /// Closed, and nothing stays chosen (`close`).
+  public func close() {
+    open = false
+    chosen = []
+  }
+
+  public func choose(_ id: String, _ checked: Bool) {
+    chosen = groupChoice(chosen, id, checked: checked)
+  }
+
+  public func setStarting(_ on: Bool) { starting = on }
+}

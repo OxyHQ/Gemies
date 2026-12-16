@@ -69,6 +69,11 @@ struct CatalogText {
   let acceptingHires: String
   let notAcceptingHires: String
   let statusFailed: String
+  let groupTitle: String
+  let groupChoose: String
+  let groupStart: String
+  let groupStartFailed: String
+  let groupNeedTwo: String
 }
 
 func catalogText(_ locale: String) -> CatalogText {
@@ -141,6 +146,11 @@ func catalogText(_ locale: String) -> CatalogText {
     acceptingHires: String(localized: "gemies.detail.acceptingHires", locale: locale),
     notAcceptingHires: String(localized: "gemies.detail.notAcceptingHires", locale: locale),
     statusFailed: String(localized: "gemies.detail.statusFailed", locale: locale),
+    groupTitle: String(localized: "gemies.group.title", locale: locale),
+    groupChoose: String(localized: "gemies.group.choose", locale: locale),
+    groupStart: String(localized: "gemies.group.start", locale: locale),
+    groupStartFailed: String(localized: "gemies.group.startFailed", locale: locale),
+    groupNeedTwo: String(localized: "gemies.group.needTwo", locale: locale),
   )
 }
 

@@ -1,0 +1,101 @@
+// The new group's dialog (`group-picker-dialog.tsx` and `use-start-group.ts` of the original): the person's own gemies as rows to check, two to
+// six, and the action that starts the group and goes to it. The drawer's "+" opens it (`GroupPickerState`); the app root draws it once. Bloom's
+// dialog places itself (from the bottom, centred from `md`), as the original's `placement` asks.
+//
+// Not drawn: the original's `SelectedAgentPreview` above the rows (the chosen gemies composed as one large avatar, a trio or a ring, and the
+// caption under them). Bloom's `SelectedAgentPreview` node is not drawn by the DOM renderer nor by Compose yet.
+
+import Api
+import AvatarSelection
+import CatalogKit
+import ChatKit
+import GemieMark
+import Routes
+import Session
+import Settings
+
+/// A gemie's row (the original's `List` item with `role: 'checkbox'` and `selecting`): its portrait, or once checked the selection mark in its
+/// place (`AvatarSelectionMark`, Bloom's one base for a person picked for a group), and its name. Pressing it checks or unchecks it.
+struct GroupPickerRow: View {
+  let agent: ApiAgent
+  let checked: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    ListItem(agentName(agent))
+    .prefix(
+      checked ? AvatarSelectionMark(size: CAT_AVATAR, checked: true) : GemieMark(
+        agent: agent,
+        size: CAT_AVATAR,
+      ),
+    )
+    .active(checked)
+    .role(.checkbox)
+    .accessibilityState(checked: checked)
+    .label(agentName(agent))
+    .onPress { onToggle() }
+  }
+}
+
+public struct GroupPicker: View {
+  private let picker = GroupPickerState.shared
+  private let catalogue = CatalogStore.shared
+  private let prefs = Preferences.shared
+
+  /// Starts the group with the chosen gemies, in the order they were chosen, and goes to it; the picker stays open and says so when it cannot.
+  func start(_ text: CatalogText) async {
+    if !groupStartable(picker.chosen, starting: picker.starting) { return }
+    picker.setStarting(true)
+    do {
+      let api = Session.shared.api()
+      let group = try await api.newGroup(agentIds: picker.chosen)
+      picker.setStarting(false)
+      picker.close()
+      push(Route.conversation(id: group.id))
+      // The drawer lists it with the gemies (`createConversation`'s `settle`: the new conversation goes to the top of the person's list).
+      await ChatHistoryStore.shared.read(api)
+    } catch {
+      picker.setStarting(false)
+      toast.error(text.groupStartFailed)
+    }
+  }
+
+  public var body: some View {
+    let text = catalogText(prefs.locale)
+    Dialog(
+      VStack(alignment: .center, spacing: .lg) {
+        VStack(alignment: .leading, spacing: .none) {
+          for agent in catalogue.mine {
+            GroupPickerRow(
+              agent: agent,
+              checked: picker.chosen.contains(agent.id),
+              onToggle: { picker.choose(agent.id, !picker.chosen.contains(agent.id)) },
+            )
+            .id(agent.id)
+          }
+        }
+        .role(.list)
+        .label(text.groupChoose)
+        .frame(width: .full)
+        if catalogue.mine.count < GROUP_MIN {
+          Text(text.groupNeedTwo).font(.body).foreground(.muted)
+        }
+      },
+    )
+    .title(text.groupTitle)
+    .buttons(
+      [
+        {
+          label: text.groupStart.replacingOccurrences(
+            of: "%{count}",
+            with: "\(picker.chosen.count)",
+          ),
+          disabled: !groupStartable(picker.chosen, starting: picker.starting),
+          shouldCloseOnPress: false,
+          onPress: { Task { await start(text) } },
+        },
+      ],
+    )
+    .presented(Binding(get: picker.open, set: { on in if !on { picker.close() } }))
+  }
+}
