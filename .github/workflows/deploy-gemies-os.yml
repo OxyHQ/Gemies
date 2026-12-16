@@ -63,7 +63,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: OxyHQ/oxy/.github/actions/buildx@a590dacb74e89e937905c847c58bc3d1936198f1 # OxyHQ/oxy#2726, moves to @main
 
       - name: Build and push both images (linux/arm64)
         id: build
