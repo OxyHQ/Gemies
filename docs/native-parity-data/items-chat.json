@@ -442,7 +442,7 @@
       "id": "chat.tool-cards",
       "item": "Tarjetas de resultado de herramienta: tiempo, mercado, FairCoin y tarea programada",
       "ref": "packages/sdk/src/components/thread/ToolResultCard.tsx#ToolResultCard",
-      "status": "missing",
+      "status": "partial",
       "covers": [
         "packages/sdk/src/runtime/thread/tool-cards.ts",
         "packages/sdk/src/lib/tool-renderers.tsx",
@@ -456,7 +456,13 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "chatMessages descarta los mensajes de herramienta; la tarjeta se guarda en el resultado y hay que traerla al ChatMessage.",
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatToolCard.bloom#ChatToolCard",
+        "packages/sdk/bloom/state/chat-kit/ToolCards.bloom#CHAT_CARD_TYPES",
+        "packages/sdk/bloom/state/chat-kit/ChatWork.bloom#readTools",
+        "packages/sdk/bloom/components/gemie-chat/ChatThread.bloom#ChatTailCards"
+      ],
+      "note": "La tarjeta se lee del resultado guardado (cardOf, por su nombre) en el historial y del flujo en cuanto llega el resultado; va antes de las palabras en el hilo de Alia y sobre la burbuja en el de un gemie, una vez por mensaje, y una respuesta con solo tarjeta se muestra. Tiempo (°C/°F, previsión) y tarea programada (objetivo, disparador en palabras, Programada/Pausada) como el original. Mercado y FairCoin dan su precio en palabras (PriceInWords, la vía del original sin gráficos) con las notas de FairCoin: LineChartCard no lo dibuja ni el DOM ni Kotlin. La tarea programada no se abre: la app no tiene pantalla de automatizaciones (sin openAutomation, como un host del original que no la da). Los renderizadores propios de un host (tool-renderers, catalogue-tool) no están.",
       "slices": [
         "Leer card.type y data del resultado de herramienta guardado con el mensaje",
         "Tarjeta del tiempo y tarea programada (Card/Item)",
@@ -482,7 +488,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Las llamadas de herramienta se guardan del historial y del flujo (nombres, argumentos por trozos, resultados) y Alia muestra «Trabajó N min» y una fila por llamada con su marca (hecho, error, sin terminar). TaskList, WebSearch (favicons) y Collapsible no son nodos de Kotlin y no hay panel de pensamiento: la línea no se abre.",
+      "note": "Las llamadas de herramienta se guardan del historial y del flujo (nombres, argumentos por trozos, resultados) y Alia muestra «Trabajó N min» y una fila por llamada con su marca (hecho, error, sin terminar). TaskList y WebSearch (favicons) no los dibuja ni Kotlin ni el DOM (Collapsible y Accordion sí, desde Bloom f83a34b) y no hay panel de pensamiento: la línea no se abre.",
       "slices": [
         "Guardar las llamadas de herramienta del mensaje en ChatMessage (historial y flujo)",
         "Etiquetas de herramienta y estado (hecho, en curso, error)",
@@ -579,14 +585,23 @@
       "id": "chat.agent-task-card",
       "item": "Tarjeta de una ejecución de agente en curso (pasos, tiempo transcurrido)",
       "ref": "packages/sdk/src/components/thread/AgentTaskCard.tsx#AgentTaskCard",
-      "status": "missing",
+      "status": "partial",
+      "covers": [
+        "packages/sdk/src/runtime/thread/agent-activity.ts",
+        "packages/sdk/src/runtime/use-agent-activity.ts"
+      ],
       "size": "M",
-      "blocker": "session",
+      "blocker": ["bloom:chat-agent-run-nodes", "session"],
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatAgentRun.bloom#ChatAgentTask",
+        "packages/sdk/bloom/state/chat-kit/AgentRun.bloom#applyActivityEvent",
+        "packages/sdk/bloom/state/chat-kit/TurnRun.bloom#followAgentRun"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Para gemies con agente externo en el ordenador de la persona; no hay rastro en el hilo nativo."
+      "note": "El turno lee alia.agent_turn, sigue los temas agent-session:<id> y agent:<id> del socket de la cuenta (solo si la app lo tiene abierto, como el original dentro de su proveedor) y siembra el estado con GET /agents/sessions/:id/status. Bajo la última línea: Badge de estado con el reloj y n/m del plan, la última respuesta y el error. Faltan el plan (AgentProgress) y la acción en curso (AgentThinking): ni el DOM ni Kotlin dibujan esos nodos. Tampoco está el aviso de una ejecución fallida (useAgentRunFailureToast): el hilo no tiene toasts."
     },
     {
       "id": "chat.agent-work",
@@ -609,14 +624,18 @@
       "id": "chat.agent-result-card",
       "item": "Tarjeta de resultado de una ejecución de agente con duración",
       "ref": "packages/sdk/src/components/thread/AgentResultCard.tsx#AgentResultCard",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "session",
       "noSession": false,
+      "native": [
+        "packages/sdk/bloom/components/gemie-chat/ChatAgentRun.bloom#ChatAgentResult",
+        "packages/sdk/bloom/state/chat-kit/AgentRun.bloom#runStatsLine"
+      ],
       "verified": "code",
       "impact": 2,
       "wave": 4,
-      "note": "Sin datos de ejecución de agente en el modelo nativo."
+      "note": "Cuando la ejecución termina, la tarjeta de trabajo pasa a su resumen: Badge del resultado, título, duración · pasos · plan · créditos, el error y el plan en un Accordion con su marca por línea. Sin probar con una sesión real."
     },
     {
       "id": "chat.command-output",
@@ -839,7 +858,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "El lector solo sigue alia.tool_result, alia.agent_tool y alia.reasoning para «Working/Thinking»; el resto se ignora."
+      "note": "El lector sigue alia.tool_result, alia.agent_tool y alia.reasoning para «Working/Thinking» y para las tarjetas en vivo, y alia.agent_turn para seguir la ejecución del agente; el resto se ignora."
     },
     {
       "id": "chat.stop-turn",
@@ -2557,17 +2576,25 @@
   ],
   "gaps": [
     {
+      "id": "chat-agent-run-nodes",
+      "title": "Sin AgentProgress ni AgentThinking",
+      "needs": "Nodos AgentProgress (los pasos del plan con sus anillos) y AgentThinking (la acción en curso, variante wave) en el DOM y el backend Kotlin: están en el spec del lenguaje, pero ninguno de los dos los dibuja (Bloom f83a34b)",
+      "origin": "packages/sdk/src/components/thread/AgentTaskCard.tsx#AgentTaskCard",
+      "items": ["chat.agent-task-card"],
+      "existing": ""
+    },
+    {
       "id": "chat-disclosure",
-      "title": "Sin sección plegable en Kotlin",
-      "needs": "Nodos Accordion/Disclosure, TaskList y WebSearch en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo (hoy el resumen es una fila por llamada con su marca)",
+      "title": "Sin TaskList ni WebSearch",
+      "needs": "Nodos TaskList y WebSearch en el backend Kotlin y el DOM, para filas de pasos, plan y resumen de trabajo (hoy el resumen es una fila por llamada con su marca); Accordion y Collapsible ya los dibujan los dos (Bloom f83a34b)",
       "origin": "packages/sdk/src/components/thought/ToolStep.tsx#ToolStep",
       "items": ["chat.work-summary", "chat.thought-panel", "chat.agent-work", "chat.plan-preview"],
       "existing": ""
     },
     {
       "id": "chat-chart-nodes",
-      "title": "Sin gráficos en Kotlin",
-      "needs": "Nodos LineChartCard, ChartStatTiles y ProgressBar en el backend Kotlin (están en el spec del lenguaje, no en ui/*.kt)",
+      "title": "Sin gráficos en Kotlin ni en el DOM",
+      "needs": "Nodos LineChartCard, ChartStatTiles y ProgressBar en el backend Kotlin (están en el spec del lenguaje, no en ui/*.kt); LineChartCard tampoco lo dibuja el DOM (Bloom f83a34b)",
       "origin": "packages/sdk/src/components/canvas/ChartRenderer.tsx#ChartRenderer",
       "items": ["chat.canvas-chart", "chat.canvas-dashboard", "chat.tool-cards"],
       "existing": ""
