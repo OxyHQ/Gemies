@@ -19,7 +19,7 @@
 import type { Response } from 'express';
 import { asSchema, type ToolSet } from 'ai';
 import { log } from '../logger.js';
-import { makeChunk } from '../streaming-helpers.js';
+import { makeChunk, writeTextChunk } from '../streaming-helpers.js';
 import type { ResolvedModel } from '../chat-core.js';
 import type { ToolInvocation } from './tool-calls.js';
 import { createReasoningRelay } from './reasoning-relay.js';
@@ -34,6 +34,8 @@ export interface TextToolFallbackParams {
    * (`RunStreamResult.withheldToolMarkup`). It is read here, never shown.
    */
   withheldToolMarkup?: string;
+  /** Keep visible narration along with the follow-up when the stream withheld the raw call. */
+  preserveStreamedReply?: boolean;
   /** Native tool invocations collected during the stream; mutated in place. */
   toolInvocations: ToolInvocation[];
   /** The truncated tool set the model had access to. */
@@ -63,6 +65,7 @@ export async function runTextToolFallback(
   let assistantResponse = params.assistantResponse;
   // Where the model's calls may be: in what was shown, or in what the stream withheld.
   const scanned = assistantResponse + (params.withheldToolMarkup ?? '');
+  const keepVisible = params.preserveStreamedReply && Boolean(params.withheldToolMarkup);
 
   let textToolCallIdx = 0;
   /** Everything the follow-up completions streamed, across every executed call. */
@@ -151,6 +154,8 @@ export async function runTextToolFallback(
       // Follow-up LLM call so the model generates a natural response: the shared tools-disabled
       // pass, which also tells the model to speak (`tool-synthesis.ts`).
       try {
+        const prior = params.assistantResponse + followUpTotal;
+        let firstText = true;
         await streamToolSynthesis({
           res,
           requestId,
@@ -158,6 +163,21 @@ export async function runTextToolFallback(
           baseConfig,
           completed: [invocation],
           relay,
+          ...(keepVisible
+            ? {
+                write(text: string) {
+                  const split = firstText && /\S$/.test(prior) && /^\S/.test(text);
+                  const written = writeTextChunk(
+                    res,
+                    requestId,
+                    modelId,
+                    split ? `\n\n${text}` : text,
+                  );
+                  if (written) firstText = false;
+                  return written;
+                },
+              }
+            : {}),
           onText: (shown) => {
             followUpTotal += shown;
           },
@@ -251,5 +271,7 @@ export async function runTextToolFallback(
     }
   }
 
-  return { assistantResponse };
+  return {
+    assistantResponse: keepVisible ? params.assistantResponse + followUpTotal : assistantResponse,
+  };
 }

@@ -1,3 +1,4 @@
+import type { MessageReply } from '../../domain/conversation.js';
 import type { ActionApprovalGate } from '../approvals/policy.js';
 /**
  * One Kaana-hosted attempt for /v1/chat/completions.
@@ -55,6 +56,7 @@ import type { ChatMessage } from '../message-converter.js';
 import type { AutonomyRuntimeContext } from '../autonomy/runtime.js';
 import type { SSEWriter } from './sse-writer.js';
 import { buildBaseConfig, type TurnStepBounds } from './model-config.js';
+import { usesReplyBubbles } from './reply-bubbles.js';
 import { runNonStreaming } from './non-streaming.js';
 import { runStream, type StreamRunnerState } from './stream-runner.js';
 import { runTextToolFallback } from './text-tool-fallback.js';
@@ -109,6 +111,7 @@ export interface ProviderLoopParams {
   messages: ChatMessage[];
   conversationId: string | undefined;
   /** The client's id for this turn's reply; see `ChatRequestContext`. */
+  replyTo?: MessageReply;
   assistantMessageId: string | undefined;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -239,6 +242,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
     conversationId,
     agentId,
     assistantMessageId,
+    ...(params.replyTo && { replyTo: params.replyTo }),
     messages,
     modelId: state.modelId,
     requestedModel,
@@ -381,6 +385,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
             reasoningEffort,
             conversationId,
             assistantMessageId,
+            ...(params.replyTo && { replyTo: params.replyTo }),
             ...(originApp === undefined ? {} : { originApp }),
             messages,
             creditReservation: state.creditReservation,
@@ -485,6 +490,7 @@ export async function runProviderLoop(params: ProviderLoopParams): Promise<Provi
           await runTextToolFallback({
             assistantResponse,
             withheldToolMarkup: streamResult.withheldToolMarkup,
+            preserveStreamedReply: usesReplyBubbles(body),
             toolInvocations,
             tools: truncatedTools,
             baseConfig,

@@ -58,6 +58,7 @@ export function roomRuntime(): RoomRuntime {
         clientMessageId: row.clientMessageId,
         role: row.role,
         content: row.content,
+        ...(row.replyTo && { replyTo: row.replyTo }),
         agentId: row.agentInfoId,
         seq: row.seq,
         createdAt: row.createdAt,

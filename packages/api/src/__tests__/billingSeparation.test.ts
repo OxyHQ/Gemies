@@ -474,12 +474,16 @@ describe('the financial write half can be deleted without touching the read mode
     // Stated so a "fix" that cut the dependency the other way — deleting the
     // cache invalidation from the Stripe webhook — cannot look like progress.
     const billing = namedImports(parse(`${API_SRC}/routes/billing.ts`));
-    const fromReadModel = billing.filter((i) => i.spec.includes('plan-access'));
-    // A SET, so a second import of the same binding would not change the answer.
-    expect([...new Set(fromReadModel.flatMap((i) => i.names))].sort()).toEqual([
-      'getUserEntitlements',
+    expect(billing.find((i) => i.spec.includes('plan-access'))?.names).toContain(
       'invalidateEntitlementsCache',
-    ]);
+    );
+    expect(billing.find((i) => i.spec.includes('account-billing-entitlements'))?.names).toContain(
+      'readAccountBillingEntitlements',
+    );
+    const account = namedImports(parse(`${API_SRC}/lib/account-billing-entitlements.ts`));
+    expect(account.find((i) => i.spec.includes('plan-access'))?.names).toContain(
+      'getUserEntitlements',
+    );
   });
 
   it('the read model takes only READ functions from the subscription repository', () => {

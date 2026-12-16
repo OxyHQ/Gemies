@@ -76,6 +76,7 @@ export async function prefetchTurnInputs(
   identity: TurnIdentity,
   /** The gemie, when the caller already started resolving it (the chat admission waits on it alone). */
   gemie: Promise<TurnAgentResolution> = resolveTurnGemie(identity),
+  knownEntitlements?: Promise<Entitlements | null>,
 ): Promise<PrefetchedTurnInputs> {
   const { oxyUserId, isDirectUserSession } = identity;
   const [userMemory, oxyUser, entitlements, turnAgent] = await Promise.all([
@@ -93,9 +94,10 @@ export async function prefetchTurnInputs(
         ]).catch(() => null)
       : Promise.resolve<OxyUserProfile | null>(null),
 
-    oxyUserId !== undefined
-      ? getUserEntitlements(oxyUserId).catch(() => null)
-      : Promise.resolve(null),
+    knownEntitlements ??
+      (oxyUserId !== undefined
+        ? getUserEntitlements(oxyUserId).catch(() => null)
+        : Promise.resolve(null)),
 
     gemie,
   ]);

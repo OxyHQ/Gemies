@@ -28,6 +28,7 @@ import type { CreditUsage } from '../credits-manager.js';
 import type { StreamRunnerState } from './stream-runner.js';
 import type { ReasoningEffort } from '../models/catalogue.js';
 import { stepBudget, type ToolRouting } from '../tool-budget.js';
+import { bubbleReplyOptions, usesReplyBubbles } from './reply-bubbles.js';
 
 /**
  * The stream's inactivity timer: aborts the attempt when the provider goes
@@ -126,7 +127,7 @@ export interface BuildBaseConfigParams {
   resolved: ResolvedModel;
   /** The turn's tool-loop bounds ({@link turnStepBounds}); an ordinary chat turn's when absent. */
   stepBounds?: TurnStepBounds;
-  /** Request body — read for `temperature`, `max_tokens`, and `stream`. */
+  /** Request body — read for `temperature`, `max_tokens`, `stream`, and `replyLayout`. */
   body: Record<string, unknown> & { stream?: boolean };
   convertedMessages: ModelMessage[];
   truncatedTools: ToolSet;
@@ -238,11 +239,16 @@ export function buildBaseConfig(params: BuildBaseConfigParams): BaseConfigResult
     onInferenceRequest,
   });
 
+  const prompt = splitSystemMessages(convertedMessages);
+
   // Build common config for both streaming and non-streaming
   // biome-ignore lint/suspicious/noExplicitAny: AI SDK config is dynamically extended; strict SDK param types don't support this pattern
   const baseConfig: any = {
     model,
-    ...splitSystemMessages(convertedMessages),
+    ...prompt,
+    ...(usesReplyBubbles(body)
+      ? bubbleReplyOptions(prompt.system, { preserveToolMarkup: true })
+      : {}),
     // Only a temperature the caller asked for. An invented default is a
     // parameter the model never requested, and the reasoning models (GPT-5.6,
     // GPT-6, Gemini 3.7) take none: with Kaana's `require_parameters` routing,

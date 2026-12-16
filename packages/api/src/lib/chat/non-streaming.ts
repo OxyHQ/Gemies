@@ -15,6 +15,7 @@
  * (`ai`, `../chat-lifecycle.js`, `../logger.js`) match the paths the route used
  * inline so the timeout suite's module mocks keep intercepting them.
  */
+import type { MessageReply } from '../../domain/conversation.js';
 import type { Request, Response } from 'express';
 import {
   saveConversationResult,
@@ -56,6 +57,7 @@ export interface NonStreamingParams {
   /** The reasoning parameter, computed once by the provider loop. */
   reasoningEffort: string | null;
   conversationId: string | undefined;
+  replyTo?: MessageReply;
   assistantMessageId: string | undefined;
   /** The embedding app (`host.app`), which labels a conversation this turn creates. */
   originApp?: string;
@@ -166,6 +168,7 @@ export async function runNonStreaming(params: NonStreamingParams): Promise<void>
     conversationId,
     agentId,
     assistantMessageId,
+    ...(params.replyTo && { replyTo: params.replyTo }),
     messages,
     modelId,
     requestedModel,

@@ -125,6 +125,8 @@ function toolSetConstructions(): Map<string, string[]> {
  */
 const ALLOWED: Readonly<Record<string, string>> = {
   'packages/api/src/lib/tool-pipeline.ts': 'THE ASSEMBLER. The only thing that gathers.',
+  'packages/api/src/lib/tools/mobile-device.ts':
+    'SOURCE: the capabilities granted to this gemie on phones its owner paired (contacts, calls, location, messages and calendar).',
   'packages/api/src/lib/tools/mcp.ts': 'SOURCE: one origin (MCP connectors), merges nothing.',
   'packages/api/src/lib/tools/oxy-services.ts': 'SOURCE: one origin (the oxy_services manifests).',
   'packages/api/src/lib/tools/accounts.ts':

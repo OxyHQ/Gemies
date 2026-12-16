@@ -26,7 +26,13 @@ import {
 import { sql } from 'drizzle-orm';
 import { createdAt, generatedId, timestamptz, updatedAt } from '@oxy.so/db';
 import { GROUP_MAX_MEMBERS } from '../../domain/conversation-groups.js';
-import { CONVERSATION_SOURCES, MESSAGE_ROLES, MESSAGE_VOTES } from '../../domain/conversation.js';
+import type { PollBallots } from '../../domain/chat-media.js';
+import {
+  type MessageReply,
+  CONVERSATION_SOURCES,
+  MESSAGE_ROLES,
+  MESSAGE_VOTES,
+} from '../../domain/conversation.js';
 import { checkOneOf } from './columns';
 
 /**
@@ -218,6 +224,9 @@ export const messages = pgTable(
     clientMessageId: text(),
     role: text({ enum: MESSAGE_ROLES as unknown as [string, ...string[]] }).notNull(),
     content: jsonb().notNull(),
+    replyTo: jsonb().$type<MessageReply>(),
+    /** A personal chat's poll votes by authenticated voter. The option counters are derived at read time. */
+    pollBallots: jsonb().$type<PollBallots>(),
     vote: text({ enum: MESSAGE_VOTES as unknown as [string, ...string[]] }),
     /** The emoji the person left on this message (`domain/message-reactions.ts`), a JSON array of strings; NULL when none. */
     reactions: jsonb(),

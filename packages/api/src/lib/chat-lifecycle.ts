@@ -1,3 +1,4 @@
+import type { MessageReply } from '../domain/conversation.js';
 import type { ConversationSource } from '../domain/conversation.js';
 import type { Request } from 'express';
 import {
@@ -27,6 +28,7 @@ export interface LifecycleContext {
   /** The turn's gemie, which a conversation this turn creates belongs to. */
   agentId: string;
   /** The client's id for this turn's reply, which the reply is stored under. */
+  replyTo?: MessageReply;
   assistantMessageId?: string;
   messages: ChatMessage[];
   /** The `publisher/model` (or local runtime model) the turn ran on. */
@@ -150,6 +152,7 @@ export async function saveConversationResult(
       messages,
       assistantResponse,
       assistantMessageId,
+      ...(ctx.replyTo && { replyTo: ctx.replyTo }),
       toolInvocations,
       agentId,
       ...(originApp === undefined ? {} : { originApp }),

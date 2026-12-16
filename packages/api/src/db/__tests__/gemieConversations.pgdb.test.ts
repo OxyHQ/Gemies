@@ -11,7 +11,12 @@ import {
 } from '../chat/conversationRepository';
 import { isGemieConversation, openGemieConversation } from '../chat/gemieConversationRepository';
 import { listGroupMembers } from '../chat/conversationMemberRepository';
-import { insertMessages, listMessages, toStoredMessage } from '../chat/messageRepository';
+import {
+  countMessages,
+  insertMessages,
+  listMessages,
+  toStoredMessage,
+} from '../chat/messageRepository';
 import { ALIA_GEMIE_ID } from '../../domain/alia-gemie';
 import type { AgentInfo } from '../../domain/conversation';
 import type { RoomEvent } from '../../lib/chat/room/bus';
@@ -127,7 +132,7 @@ describe('one conversation per person and pair', () => {
 });
 
 describe('a chain of several turns, on Postgres', () => {
-  it('stores the whole conversation, each gemie as itself, readable as the view reads it', async () => {
+  it('keeps the exchange in the private thread and the original DM with its lead', async () => {
     await createConversation(db, {
       oxyUserId: USER,
       conversationId: 'chat',
@@ -154,7 +159,9 @@ describe('a chain of several turns, on Postgres', () => {
       runTurn: async (turn) => {
         if (turn.agent._id === LUMEN.id) {
           const said = JSON.parse(turn.task.slice(turn.task.lastIndexOf('): ') + 3)) as string;
-          return { response: `About "${said}": yes.`, tokensUsed: 10, creditsCharged: 1 };
+          const response = `About "${said}": yes.`;
+          turn.observer?.onTextDelta?.(response);
+          return { response, tokensUsed: 10, creditsCharged: 1 };
         }
         pepeTurns += 1;
         if (pepeTurns < 3) {
@@ -195,10 +202,12 @@ describe('a chain of several turns, on Postgres', () => {
       // The person is told in their chat, as a gemie posts there on its own.
       tellPerson: async (input: {
         userId: string;
+        agentId: string;
         conversationId: string;
         content: string;
         key: string;
       }) => {
+        expect(input.agentId).toBe(PEPE.id);
         const stored = await real.storeReply({
           userId: input.userId,
           conversationId: input.conversationId,
@@ -232,11 +241,31 @@ describe('a chain of several turns, on Postgres', () => {
       LUMEN.id,
     ]);
     expect(new Set(between.map((m) => m.id)).size).toBe(6);
+
     // The person's chat holds what Pepe told them, as Pepe's own reply.
     const chat = (await listMessages(db, USER, 'chat')).map(toStoredMessage);
     expect(chat.map((m) => [m.role, m.content, m.agentInfo?.id])).toEqual([
       ['assistant', 'Lumen and I agree: take it.', PEPE.id],
     ]);
+    expect(await listGroupMembers(db, USER, 'chat')).toEqual([]);
+    expect(await listGroupMembers(db, USER, conversationId)).toEqual([PEPE.id, LUMEN.id]);
+    expect(
+      events
+        .filter((event) => event.event === 'alia.agent_start')
+        .map((event) => [event.conversationId, event.data.agent]),
+    ).toEqual([
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+      [conversationId, LUMEN],
+      ['chat', PEPE],
+    ]);
+    expect(
+      events
+        .filter((event) => event.event === 'alia.agent_delta')
+        .map((event) => event.conversationId),
+    ).toEqual([conversationId, conversationId, conversationId]);
     // Its preview and the conversation between gemies moved with what was said.
     const [row] = await db
       .select()
@@ -246,6 +275,19 @@ describe('a chain of several turns, on Postgres', () => {
       );
     expect(row?.lastMessage).toBe('About "Follow-up 2": yes.');
     expect(events.filter((e) => e.event === 'group.idle')).toHaveLength(2);
+    await real.storeReply({
+      userId: USER,
+      conversationId,
+      clientMessageId: gemieMessageIdOf('pg-chain-other', 0),
+      content: 'A separate discussion between the same Gemies.',
+      agentInfo: PEPE,
+    });
+    expect(await countMessages(db, USER, conversationId)).toBe(7);
+    expect(await countMessages(db, USER, conversationId, 'pg-chain')).toBe(6);
+    expect(await countMessages(db, `${USER}-other`, conversationId, 'pg-chain')).toBe(0);
+    expect((await listMessages(db, USER, conversationId, 'pg-chain')).map(toStoredMessage)).toEqual(
+      between,
+    );
   });
 });
 
