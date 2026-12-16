@@ -721,7 +721,7 @@ jobs:
     # A throwaway database for the smoke; nothing else uses it.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: alia
           POSTGRES_PASSWORD: alia
@@ -735,7 +735,7 @@ jobs:
           --health-retries 10
       # Production runs with Redis and the API refuses to boot without it (`lib/boot-guards.ts`).
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6382:6379
         options: >-
@@ -819,7 +819,7 @@ jobs:
       (github.event_name != 'pull_request' || needs.changes.outputs.gemies_os == 'true')
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: alia
           POSTGRES_PASSWORD: alia
@@ -881,7 +881,7 @@ jobs:
     # class of defect only a real server catches.
     services: &integrations-postgres-services
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: alia
           POSTGRES_PASSWORD: alia
@@ -979,7 +979,7 @@ jobs:
     # every local `bun run test` require Docker.
     services: &api-postgres-services
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis:7-alpine
         ports:
           - 6381:6379
         options: >-
@@ -988,7 +988,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: alia
           POSTGRES_PASSWORD: alia
