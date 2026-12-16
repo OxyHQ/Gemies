@@ -1,0 +1,70 @@
+import Api
+import AssistantKit
+
+// FIXTURE data: invented links and computers as `GET /agents/external` lists them. Never shown by the app.
+func fixtureExternal(_ json: String) -> ApiExternalAgents {
+  do { return try JSON.decode(ApiExternalAgents.self, from: json) } catch { fatal("fixture") }
+}
+
+let externalList = fixtureExternal(
+  "{\"agents\":[{\"agentId\":\"a1\",\"cli\":\"claude\",\"hostName\":\"laptop\",\"online\":false},{\"agentId\":\"c1\",\"cli\":\"chatgpt\",\"hostName\":\"laptop\",\"online\":true}],\"chatgptRelay\":{\"enabled\":true},\"computers\":[{\"computerId\":\"k1\",\"hostName\":\"laptop\",\"agentIds\":[\"a1\"],\"online\":true,\"allowedOnComputer\":true,\"egress\":{\"active\":false,\"at\":null}},{\"computerId\":\"k2\",\"hostName\":\"desk\",\"agentIds\":[\"n1\"],\"networkOnly\":true,\"online\":false,\"egress\":{\"active\":true,\"at\":\"2026-12-01T00:00:00.000Z\"}}]}",
+)
+
+test("a folder is absolute on the agent's computer: /, ~ or a drive, at most 1024 long") {
+  #expect(isSessionFolder("/home/ana/app"))
+  #expect(isSessionFolder(" ~ "))
+  #expect(isSessionFolder("~/app"))
+  #expect(isSessionFolder("C:\\work"))
+  #expect(isSessionFolder("d:/work"))
+  #expect(!isSessionFolder("app"))
+  #expect(!isSessionFolder("~app"))
+  #expect(!isSessionFolder(""))
+}
+
+test("a folder outside the allowed roots is refused; one the app cannot judge passes") {
+  #expect(isAllowedFolder("/home/ana/app/src", ["/home/ana/app/"]))
+  #expect(isAllowedFolder("/home/ana/app", ["/home/ana/app"]))
+  #expect(!isAllowedFolder("/home/ana/apple", ["/home/ana/app"]))
+  #expect(isAllowedFolder("~/x", ["/home/ana/app"]))
+  #expect(isAllowedFolder("/etc", []))
+  #expect(isAllowedFolder("/etc", ["/home/ana/app", "~/work"]))
+}
+
+test("a link is named by its agent and its computer; routing says where it stands") {
+  let store = ExternalStore()
+  store.loaded(externalList)
+  #expect(store.agents.count == 1)
+  #expect(externalLabel(store.agents[0]) == "Claude Code · laptop")
+  #expect(store.chatgptLinks.count == 1)
+  #expect(egressStatusKey(externalList.computers![0]) == "settings.connections.egress.offReady")
+  #expect(egressStatusKey(externalList.computers![1]) == "settings.connections.egress.onOffline")
+}
+
+test("presence, a removal, a consent and a switch are drawn on the list") {
+  #expect(withPresence(externalList, agentId: "a1", online: true).agents![0].online == true)
+  let gone = withoutExternal(externalList, agentId: "a1")
+  #expect(gone.agents!.count == 1)
+  #expect(gone.computers!.count == 1)
+  #expect(gone.computers![0].computerId == "k2")
+  let consented = withConsent(
+    externalList,
+    agentId: "c1",
+    consent: ApiChatgptConsent(active: true, version: "v", at: none),
+  )
+  #expect(consented.agents![1].consent?.active == true)
+  let routed = withEgress(externalList, computerId: "k1", active: true, at: "now")
+  #expect(routed.computers![0].egress?.active == true)
+  #expect(routed.computers![1].egress?.active == false)
+}
+
+test("a code expires at its deadline, and a reconnect code goes with its link") {
+  let store = ExternalStore()
+  store.loaded(externalList)
+  let invite = ApiPairingInvite(code: "ABC", expiresAt: "2026-12-16T10:00:00.000Z", prompt: "paste")
+  store.setInvite(HeldInvite(invite: invite, agentId: "a1", expired: false))
+  store.expire("ABC")
+  #expect(store.invite?.expired == true)
+  store.forget("a1")
+  #expect(store.invite == none)
+  #expect(store.agents.count == 0)
+}

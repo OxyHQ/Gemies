@@ -1,0 +1,653 @@
+// Settings → Connect external Gemie (`/settings/external-agents`): the web app's `ExternalAgentsSection`
+// (`features/settings/ui/external-agents-section.tsx`) with its two sections of its own, `useEgressSection` (route the gemies' browser
+// through one of the person's computers, ADR 0053) and `useChatgptRelaySection` (ChatGPT on their computer, ADR 0047), and the new
+// session dialog (`connections/ui/new-session-dialog.tsx`, ADR 0043). A coding agent (Claude Code, Codex, OpenCode) is connected with a
+// single-use code and one text to paste: it signs in to nothing, the code is the authorisation (ADR 0038). The routing section is absent
+// when the server does not offer it, the ChatGPT one while the relay is off.
+
+import Api
+import AssistantKit
+import Session
+import Settings
+import SettingsDialog
+
+func externalText(_ key: String, _ locale: String) -> String {
+  String(localized: "settings.connections.\(key)", locale: locale)
+}
+
+func externalText(_ key: String, _ args: [String: String], _ locale: String) -> String {
+  var text = externalText(key, locale)
+  for (name, value) in args { text = text.replacingOccurrences(of: "%{\(name)}", with: value) }
+  return text
+}
+
+/// Reads the person's links and computers.
+@MainActor
+public func loadExternalAgents() async {
+  let store = ExternalStore.shared
+  if !Session.shared.signedIn { return }
+  do { store.loaded(try await Session.shared.api().externalAgents()) } catch { store.failed() }
+}
+
+/// When a code stops working, as the clock reads it.
+func inviteTime(_ invite: ApiPairingInvite, _ locale: String) -> String {
+  Date.parse(iso8601: invite.expiresAt)?.formatted(time: .shortened, locale: locale) ?? ""
+}
+
+/// What a code's row says of its deadline: expired, or when it ends.
+func inviteDeadline(_ held: HeldInvite, _ locale: String) -> String {
+  if held.expired { return externalText("externalAgents.expired", locale) }
+  return externalText("externalAgents.codeHint", ["time": inviteTime(held.invite, locale)], locale)
+}
+
+/// Marks a code expired at its deadline (`useInvite`'s timer).
+@MainActor
+func watchInvite(_ invite: ApiPairingInvite) async {
+  let left = Date.parse(iso8601: invite.expiresAt)?.timeIntervalSince(Date.now) ?? 0.0
+  if left > 0.0 { do { try await sleep(for: .seconds(left)) } catch { return } }
+  ExternalStore.shared.expire(invite.code)
+}
+
+/// Copies a text and says where it goes.
+func copyExternal(_ text: String, _ said: String) {
+  Task {
+    await Pasteboard.general.setString(text)
+    toast.success(said)
+  }
+}
+
+/// A small outlined button, with its glyph when it has one.
+struct ExternalButton: View {
+  let label: String
+  let glyph: Glyph?
+  let disabled: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    if let icon = glyph {
+      Button(Icon(icon), Text(label))
+      .size(.sm)
+      .style(.outline)
+      .tint(.neutral)
+      .disabled(disabled)
+      .onPress { onPress() }
+    } else {
+      Button(label)
+      .size(.sm)
+      .style(.outline)
+      .tint(.neutral)
+      .disabled(disabled)
+      .onPress { onPress() }
+    }
+  }
+}
+
+/// A code's two rows: the code with when it ends (and what it reconnects), Copy and New code; then, while it works, the text to use.
+struct InviteRows: View {
+  let held: HeldInvite
+  let lead: String?
+  let copyLabel: String
+  let textLabel: String
+  let creating: Bool
+  let onCopy: () -> Void
+  let onRegenerate: () -> Void
+  private let prefs = Preferences.shared
+
+  var body: some View {
+    let locale = prefs.locale
+    let deadline = inviteDeadline(held, locale)
+    Group {
+      GroupedSectionItem(held.invite.code)
+      .lines(0)
+      .description([lead ?? "", deadline].filter { part in !part.isEmpty }.joined(separator: " "))
+      .descriptionLines(0)
+      .wrapControl()
+      .trailing(
+        HStack(alignment: .center, spacing: .sm) {
+          if !held.expired {
+            ExternalButton(label: copyLabel, glyph: .fileCopy, disabled: false, onPress: onCopy)
+          }
+          ExternalButton(
+            label: externalText("externalAgents.regenerate", locale),
+            glyph: .refresh,
+            disabled: creating,
+            onPress: onRegenerate,
+          )
+        },
+      )
+      if !held.expired {
+        GroupedSectionItem(textLabel).lines(0).description(held.invite.prompt).descriptionLines(0)
+      }
+    }
+    .task(id: held.invite.code) { await watchInvite(held.invite) }
+  }
+}
+
+/// "Route traffic through this computer" (`useEgressSection`): a switch per computer, off for everyone, switched on only after the
+/// person reads and accepts what it does; and a code to connect a computer just for this.
+struct EgressSection: View {
+  let computers: [ApiEgressComputer]
+  private let prefs = Preferences.shared
+  private let store = ExternalStore.shared
+
+  func t(_ key: String) -> String { externalText("egress.\(key)", prefs.locale) }
+
+  func create() {
+    let locale = prefs.locale
+    store.setCreatingNetwork(true)
+    Task {
+      do {
+        let invite = try await Session.shared.api().pairExternal(locale: locale, kind: "network")
+        store.setNetworkInvite(HeldInvite(invite: invite, agentId: none, expired: false))
+        copyExternal(invite.prompt, t("copied"))
+      } catch { toast.error(t("createFailed")) }
+      store.setCreatingNetwork(false)
+    }
+  }
+
+  func change(_ computer: ApiEgressComputer, _ active: Bool) {
+    Task {
+      // Switching on is a consent: the person reads what it does and says yes. Off is immediate.
+      if active {
+        let accepted = await confirm(
+          title: externalText("egress.consentTitle", ["host": computer.hostName], prefs.locale),
+          message: t("consent"),
+          confirmLabel: t("consentConfirm"),
+          cancelLabel: String.common(.cancel),
+          destructive: false,
+        )
+        if !accepted { return }
+      }
+      let before = store.list
+      if let held = before {
+        store
+        .draw(
+          withEgress(held, computerId: computer.computerId, active: active, at: Date.now.iso8601),
+        )
+      }
+      store.setSaving(computer.computerId, true)
+      do { try await Session.shared.api().setEgress(computer.computerId, active: active) } catch {
+        if let held = before { store.draw(held) }
+        toast.error(t("failed"))
+      }
+      store.setSaving(computer.computerId, false)
+    }
+  }
+
+  func disconnect(_ computer: ApiEgressComputer) {
+    Task {
+      let ok = await confirm(
+        title: t("disconnectTitle"),
+        message: t("disconnectConfirm"),
+        confirmLabel: t("disconnect"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !ok { return }
+      do {
+        for agentId in computer.agentIds ?? [] {
+          try await Session.shared.api().removeExternal(agentId)
+          store.forget(agentId)
+        }
+        toast.success(t("disconnected"))
+      } catch { toast.error(t("disconnectFailed")) }
+    }
+  }
+
+  var body: some View {
+    SettingsSection(t("title")) {
+      GroupedSection {
+        if computers.isEmpty { GroupedSectionItem(t("empty")).lines(0) }
+        for computer in computers {
+          GroupedSectionItem(computer.hostName)
+          .lines(0)
+          .description(String(localized: egressStatusKey(computer), locale: prefs.locale))
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            HStack(alignment: .center, spacing: .sm) {
+              if computer.networkOnly ?? false {
+                ExternalButton(
+                  label: t("disconnect"),
+                  glyph: none,
+                  disabled: false,
+                  onPress: { disconnect(computer) },
+                )
+              }
+              Toggle(
+                Binding(get: computer.egress?.active ?? false, set: { on in change(computer, on) }),
+              )
+              .label(externalText("egress.switchLabel", ["host": computer.hostName], prefs.locale))
+              .disabled(store.saving.contains(computer.computerId))
+            },
+          )
+          .id(computer.computerId)
+        }
+        GroupedSectionItem(t("createLabel"))
+        .lines(0)
+        .description(t("createHint"))
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          ExternalButton(
+            label: t("create"),
+            glyph: .add,
+            disabled: store.creatingNetwork,
+            onPress: { create() },
+          ),
+        )
+        if let held = store.networkInvite {
+          InviteRows(
+            held: held,
+            lead: none,
+            copyLabel: t("copy"),
+            textLabel: t("commandLabel"),
+            creating: store.creatingNetwork,
+            onCopy: { copyExternal(held.invite.prompt, t("copied")) },
+            onRegenerate: { create() },
+          )
+        }
+      }
+      .separator(.line)
+    }
+    .description(t("description"))
+  }
+}
+
+/// "ChatGPT (your computer)" (`useChatgptRelaySection`): the code and the command to run, then each connected computer with its status,
+/// Disconnect and the switch for background use of the person's ChatGPT plan.
+struct ChatgptRelaySection: View {
+  let links: [ApiExternalAgent]
+  private let prefs = Preferences.shared
+  private let store = ExternalStore.shared
+
+  func t(_ key: String) -> String { externalText("chatgpt.\(key)", prefs.locale) }
+
+  func create() {
+    let locale = prefs.locale
+    store.setCreatingChatgpt(true)
+    Task {
+      do {
+        let invite = try await Session.shared.api().pairExternal(locale: locale, kind: "chatgpt")
+        store.setChatgptInvite(HeldInvite(invite: invite, agentId: none, expired: false))
+        copyExternal(invite.prompt, t("copied"))
+      } catch { toast.error(t("createFailed")) }
+      store.setCreatingChatgpt(false)
+    }
+  }
+
+  func consent(_ link: ApiExternalAgent, _ active: Bool) {
+    let before = store.list
+    if let held = before {
+      store
+      .draw(
+        withConsent(
+          held,
+          agentId: link.agentId,
+          consent: ApiChatgptConsent(
+            active: active,
+            version: link.consent?.version ?? "",
+            at: link.consent?.at ?? Date.now.iso8601,
+          ),
+        ),
+      )
+    }
+    store.setSaving(link.agentId, true)
+    Task {
+      do {
+        let saved = try await Session.shared.api().setChatgptConsent(link.agentId, active: active)
+        if let held = store.list {
+          store.draw(withConsent(held, agentId: link.agentId, consent: saved))
+        }
+      } catch {
+        if let held = before { store.draw(held) }
+        toast.error(t("consentFailed"))
+      }
+      store.setSaving(link.agentId, false)
+    }
+  }
+
+  func disconnect(_ link: ApiExternalAgent) {
+    Task {
+      let ok = await confirm(
+        title: t("disconnectTitle"),
+        message: t("disconnectConfirm"),
+        confirmLabel: t("disconnect"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !ok { return }
+      do {
+        try await Session.shared.api().removeExternal(link.agentId)
+        store.forget(link.agentId)
+        toast.success(t("disconnected"))
+      } catch { toast.error(t("disconnectFailed")) }
+    }
+  }
+
+  var body: some View {
+    SettingsSection(t("title")) {
+      GroupedSection {
+        GroupedSectionItem(t("createLabel"))
+        .lines(0)
+        .description(t("createHint"))
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          ExternalButton(
+            label: t("create"),
+            glyph: .add,
+            disabled: store.creatingChatgpt,
+            onPress: { create() },
+          ),
+        )
+        if let held = store.chatgptInvite {
+          InviteRows(
+            held: held,
+            lead: none,
+            copyLabel: t("copy"),
+            textLabel: t("commandLabel"),
+            creating: store.creatingChatgpt,
+            onCopy: { copyExternal(held.invite.prompt, t("copied")) },
+            onRegenerate: { create() },
+          )
+        }
+        for link in links {
+          let consented = link.consent?.active ?? false
+          GroupedSectionItem(link.hostName)
+          .lines(0)
+          .description((link.online ?? false) ? t("connected") : t("offline"))
+          .wrapControl()
+          .trailing(
+            ExternalButton(
+              label: t("disconnect"),
+              glyph: none,
+              disabled: false,
+              onPress: { disconnect(link) },
+            ),
+          )
+          .id("\(link.agentId)-status")
+          GroupedSectionItem(t("consentLabel"))
+          .lines(0)
+          .description(consented ? t("consentOn") : t("consentOff"))
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            Toggle(Binding(get: consented, set: { on in consent(link, on) }))
+              .label(t("consentLabel"))
+              .disabled(store.saving.contains(link.agentId)),
+          )
+          .id("\(link.agentId)-consent")
+        }
+      }
+      .separator(.line)
+    }
+    .description(t("description"))
+  }
+}
+
+/// Opens a session with an external agent (ADR 0043): a new conversation that works in a folder on the agent's computer, picked from
+/// the folders its computer allows and the ones its sessions worked in lately, or typed. Gemies only asks for the folder: the computer
+/// decides, and refuses one its owner did not allow there.
+struct NewSessionDialog: View {
+  let agentId: String
+  let name: String
+  let onClose: () -> Void
+  /// Told the agent whose new conversation opened: its own thread opens on it.
+  let onStarted: (String) -> Void
+  private let prefs = Preferences.shared
+  @State private var folder: String = ""
+  @State private var touched: Bool = false
+  @State private var starting: Bool = false
+  @State private var recent: [String] = []
+  @State private var roots: [String] = []
+
+  func t(_ key: String) -> String { externalText("externalAgents.session.\(key)", prefs.locale) }
+
+  func load() async {
+    let api = Session.shared.api()
+    // Its computer answers live: an offline one, or an older daemon that does not say, leaves the list empty and nothing is judged.
+    roots = (try? await api.externalRoots(agentId)) ?? []
+    let worked = (try? await api.externalFolders(agentId)) ?? []
+    // A folder worked in once may no longer be allowed: it is not offered again.
+    recent = worked.filter { path in isAllowedFolder(path, roots) }
+  }
+
+  func pick(_ path: String) {
+    folder = path
+    touched = false
+  }
+
+  func begin() {
+    touched = true
+    let wellFormed = isSessionFolder(folder)
+    if !wellFormed || !isAllowedFolder(folder, roots) || starting { return }
+    starting = true
+    let path = folder.trimmed()
+    Task {
+      do {
+        let api = Session.shared.api()
+        let conversation = try await api.newConversation(agent: agentId)
+        try await api.startExternalSession(agentId, conversationId: conversation.id, folder: path)
+        starting = false
+        onClose()
+        onStarted(agentId)
+      } catch {
+        starting = false
+        toast.error(t("startFailed"))
+      }
+    }
+  }
+
+  var body: some View {
+    let wellFormed = isSessionFolder(folder)
+    let valid = wellFormed && isAllowedFolder(folder, roots)
+    // The dialog in a group of its own: the group reads the folders when it opens (Compose's `Dialog` takes no `.task`).
+    Group {
+      Dialog(
+        VStack(alignment: .leading, spacing: .lg) {
+          VStack(alignment: .leading, spacing: .sm) {
+            TextField($folder, t("folderLabel"))
+            .placeholder(t("folderPlaceholder"))
+            .invalid(touched && !valid)
+            .autocapitalize(.none)
+            .autocorrect(false)
+            if touched && !valid {
+              Text(t(wellFormed ? "notAllowed" : "invalid")).font(.sm).foregroundStyle(.muted)
+            } else {
+              Text(t("folderHint")).font(.sm).foregroundStyle(.muted)
+            }
+          }
+          if !roots.isEmpty {
+            GroupedSection {
+              for root in roots {
+                GroupedSectionItem(root).lines(1).onPress { pick(root) }.id(root)
+              }
+            }
+            .label(t("allowed"))
+          }
+          if !recent.isEmpty {
+            GroupedSection {
+              for path in recent {
+                GroupedSectionItem(path).lines(1).onPress { pick(path) }.id(path)
+              }
+            }
+            .label(t("recent"))
+          }
+        },
+      )
+      .title("\(t("title")) · \(name)")
+      .buttons(
+        [
+          {
+            label: t("start"),
+            disabled: !valid || starting,
+            shouldCloseOnPress: false,
+            onPress: { begin() },
+          },
+        ],
+      )
+      .presented(Binding(get: true, set: { open in if !open { onClose() } }))
+    }
+    .task(id: agentId) { await load() }
+  }
+}
+
+/// Settings → Connect external Gemie.
+public struct ExternalAgentsPage: View {
+  /// Opens an agent's own thread, where a session just opened is its newest conversation.
+  let onOpenAgent: (String) -> Void
+  private let prefs = Preferences.shared
+  private let session = Session.shared
+  private let store = ExternalStore.shared
+  /// The agent a new session is being opened with, and its name.
+  @State private var sessionFor: String? = none
+  @State private var sessionName: String = ""
+
+  func t(_ key: String) -> String { externalText("externalAgents.\(key)", prefs.locale) }
+
+  /// Mints a code for a new agent, or to reconnect `agentId` (a new machine, a lost credential), and copies its text.
+  func create(_ agentId: String?) {
+    let locale = prefs.locale
+    store.setCreating(true)
+    Task {
+      do {
+        let invite = try await session.api().pairExternal(locale: locale, agentId: agentId)
+        store.setInvite(HeldInvite(invite: invite, agentId: agentId, expired: false))
+        copyExternal(invite.prompt, t("copied"))
+      } catch { toast.error(t("createFailed")) }
+      store.setCreating(false)
+    }
+  }
+
+  func remove(_ agent: ApiExternalAgent) {
+    Task {
+      do {
+        try await session.api().removeExternal(agent.agentId)
+        store.forget(agent.agentId)
+        toast.success(t("removed"))
+      } catch { toast.error(t("removeFailed")) }
+    }
+  }
+
+  func connectSection() -> some View {
+    let held = store.invite
+    let reconnecting = held?.agentId.flatMap {
+      id in
+      store.agents.first(where: { agent in agent.agentId == id })
+    }
+    return SettingsSection(t("title")) {
+      GroupedSection {
+        GroupedSectionItem(t("createLabel"))
+        .lines(0)
+        .description(t("createHint"))
+        .descriptionLines(0)
+        .wrapControl()
+        .trailing(
+          ExternalButton(
+            label: t("create"),
+            glyph: .add,
+            disabled: store.creating,
+            onPress: { create(none) },
+          ),
+        )
+        if let invite = held {
+          InviteRows(
+            held: invite,
+            lead: reconnecting.map {
+              agent in
+              externalText(
+                "externalAgents.reconnectFor",
+                ["name": externalLabel(agent)],
+                prefs.locale,
+              )
+            },
+            copyLabel: t("copy"),
+            textLabel: t("promptLabel"),
+            creating: store.creating,
+            onCopy: { copyExternal(invite.invite.prompt, t("copied")) },
+            onRegenerate: { create(invite.agentId) },
+          )
+        }
+      }
+      .separator(.line)
+    }.description(t("description"))
+  }
+
+  func connectedSection() -> some View {
+    SettingsSection(t("connectedTitle")) {
+      GroupedSection {
+        if store.agents.isEmpty { GroupedSectionItem(t("empty")).lines(0) }
+        for agent in store.agents {
+          let online = agent.online ?? false
+          GroupedSectionItem(externalLabel(agent))
+          .lines(0)
+          .description(online ? t("online") : t("offline"))
+          .descriptionLines(0)
+          .wrapControl()
+          .trailing(
+            HStack(alignment: .center, spacing: .sm) {
+              ExternalButton(
+                label: t("newSession"),
+                glyph: none,
+                disabled: !online,
+                onPress: {
+                  sessionName = externalLabel(agent)
+                  sessionFor = agent.agentId
+                },
+              )
+              ExternalButton(
+                label: t("reconnect"),
+                glyph: none,
+                disabled: store.creating,
+                onPress: { create(agent.agentId) },
+              )
+              ExternalButton(
+                label: t("remove"),
+                glyph: none,
+                disabled: false,
+                onPress: { remove(agent) },
+              )
+            },
+          )
+          .id(agent.agentId)
+        }
+      }
+      .separator(.line)
+    }
+  }
+
+  public var body: some View {
+    let locale = prefs.locale
+    VStack(alignment: .leading, spacing: "2xl") {
+      if !session.signedIn {
+        EmptyState(String(localized: "settings.sections.externalAgents", locale: locale))
+        .icon(.lock)
+        .description(String(localized: "settings.page.signedOut", locale: locale))
+        .action(
+          Button(String(localized: "account.signIn.title", locale: locale)).onPress {
+            session.signIn()
+          },
+        )
+      } else if !store.read {
+        SettingsSkeleton(count: 2)
+      } else {
+        connectSection()
+        connectedSection()
+        if let computers = store.list?.computers { EgressSection(computers: computers) }
+        if store.list?.chatgptRelay?.enabled ?? false {
+          ChatgptRelaySection(links: store.chatgptLinks)
+        }
+        if let agent = sessionFor {
+          NewSessionDialog(
+            agentId: agent,
+            name: sessionName,
+            onClose: { sessionFor = none },
+            onStarted: onOpenAgent,
+          )
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await loadExternalAgents() }
+  }
+}

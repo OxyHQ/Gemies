@@ -692,41 +692,40 @@
       "id": "external.page",
       "item": "Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT)",
       "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#ExternalAgentsSection",
-      "status": "stub",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
-      "verified": "web",
+      "verified": "code",
       "impact": 1,
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#ExternalAgentsPage"
+      ],
       "size": "L",
       "wave": 4,
-      "slices": [
-        "Crear código de emparejamiento y copiar el texto a pegar",
-        "Lista de agentes conectados con en línea/fuera de línea",
-        "Reconectar y quitar",
-        "Abrir una sesión en una carpeta",
-        "ChatGPT en tu ordenador (relé)"
-      ],
-      "note": "/settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsPageScreen)."
+      "note": "Conectar, lista con en línea/fuera de línea, Nueva sesión, Reconectar y Quitar; esqueleto mientras lee."
     },
     {
       "id": "external.invite",
       "item": "Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente)",
       "ref": "packages/app/src/features/connections/runtime/use-external-agents.ts#useExternalAgents",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar."
+      "note": "POST /agents/external/pair con locale (y agentId al reconectar); la caducidad la marca una tarea a la hora del código.",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#InviteRows",
+        "packages/native/state/assistant-kit/ExternalAgents.bloom#HeldInvite"
+      ]
     },
     {
       "id": "external.session",
       "item": "Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación)",
       "ref": "packages/app/src/features/connections/ui/new-session-dialog.tsx#NewSessionDialog",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
@@ -734,20 +733,27 @@
       "covers": ["packages/app/src/features/connections/runtime/use-external-sessions.ts"],
       "size": "M",
       "wave": 4,
-      "note": "ADR 0043: ruta absoluta (/, ~, unidad); el ordenador decide si está permitida. Crea la conversación y abre el hilo /agents/<id>."
+      "note": "Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute).",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#NewSessionDialog",
+        "packages/native/state/assistant-kit/ExternalAgents.bloom#isSessionFolder"
+      ]
     },
     {
       "id": "external.chatgpt-relay",
       "item": "ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag)",
       "ref": "packages/app/src/features/settings/ui/chatgpt-relay-section.tsx#useChatgptRelaySection",
-      "status": "missing",
+      "status": "done",
       "blocker": ["session"],
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "size": "M",
       "wave": 4,
-      "note": "ADR 0047. Oculto del todo si el relé está apagado; un enlace chatgpt no es un gemie y no sale en las listas."
+      "note": "Oculto con el relé apagado; un enlace chatgpt no entra en la lista de gemies (ExternalStore.agents).",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#ChatgptRelaySection"
+      ]
     },
     {
       "id": "local.settings",

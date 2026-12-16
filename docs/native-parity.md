@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **170 hechos** (32 %), 136 parciales, 16 stubs, **191 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **178 hechos** (33 %), 136 parciales, 13 stubs, **186 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 0 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
 | Chat y conversación | 141 | 45 | 32 | 5 | 54 | 5 | 32 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 26 | 1 | 34 | 12 | 13 % |
-| Rutas (una por pantalla del original) | 43 | 7 | 19 | 4 | 11 | 2 | 16 % |
-| Ajustes, facturación y notificaciones | 106 | 58 | 22 | 2 | 22 | 2 | 55 % |
-| Skills, conectores y cuentas | 51 | 13 | 16 | 2 | 20 | 0 | 25 % |
-| **Total** | **536** | **170** | **136** | **16** | **191** | **23** | **32 %** |
+| Rutas (una por pantalla del original) | 43 | 8 | 19 | 3 | 11 | 2 | 19 % |
+| Ajustes, facturación y notificaciones | 106 | 61 | 22 | 1 | 20 | 2 | 58 % |
+| Skills, conectores y cuentas | 51 | 17 | 16 | 1 | 17 | 0 | 33 % |
+| **Total** | **536** | **178** | **136** | **13** | **186** | **23** | **33 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -120,17 +120,17 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 95 ficheros `.bloom`, 11535 líneas; 14 ficheros de prueba (118 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 97 ficheros `.bloom`, 12483 líneas; 15 ficheros de prueba (123 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 607, es 608 claves. Claves del nativo que no existen en el original: 259.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 685, es 686 claves. Claves del nativo que no existen en el original: 259.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | components/account | 2 | 183 |
 | components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
-| components/assistant | 6 | 1955 |
+| components/assistant | 7 | 2609 |
 | components/billing | 5 | 993 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
@@ -139,17 +139,17 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/drawer | 7 | 762 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
-| components/settings-pages | 2 | 141 |
+| components/settings-pages | 2 | 144 |
 | components/settings-surfaces | 3 | 126 |
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
-| lib/account-lifecycle | 1 | 31 |
-| lib/app-realtime | 1 | 118 |
+| lib/account-lifecycle | 1 | 32 |
+| lib/app-realtime | 1 | 135 |
 | lib/device-push | 1 | 131 |
 | lib/navigation | 2 | 39 |
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
-| state/assistant-kit | 4 | 526 |
+| state/assistant-kit | 5 | 799 |
 | state/billing-kit | 3 | 491 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
@@ -182,7 +182,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | `/settings/accounts` | `app/app/(app)/settings/accounts.tsx:2` | parcial | /settings/accounts | no | code | Página nativa de cuentas conectadas; falta la marca de WhatsApp y Telegram junto a cada cuenta (hueco sc-brand-mark). |
 | `/settings/connectors` | `app/app/(app)/settings/connectors.tsx:2` | parcial | /settings/connectors | no | crawl | Página nativa; sin probar con cuenta real. |
 | `/settings/devices` | `app/app/(app)/settings/devices.tsx:2` | parcial | /settings/devices | no | crawl | Página nativa. El original en gemies.ai responde «no existe» a esta URL sin sesión. |
-| `/settings/external-agents` | `app/app/(app)/settings/external-agents.tsx:2` | stub | /settings/external-agents | no | crawl | Aviso «aún no nativa». |
+| `/settings/external-agents` | `app/app/(app)/settings/external-agents.tsx:2` | hecho | /settings/external-agents | no | code | Página nativa: conectar, conectados, enrutar por un ordenador y ChatGPT en tu ordenador. |
 | `/settings/general` | `app/app/(app)/settings/general.tsx:2` | hecho | /settings/general | sí | crawl | Hecha y persistente; en el original sale en un modal sobre /. |
 | `/settings` | `app/app/(app)/settings/index.tsx:2` | hecho | /settings | sí | crawl | Índice nativo con los mismos grupos; sin sesión solo General. |
 | `/settings/limits` | `app/app/(app)/settings/limits.tsx:3` | hecho | /settings/limits | no | code | Página nativa de uso y límites (LimitsPage). |
@@ -567,7 +567,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 58 hechos, 22 parciales, 2 stubs, 22 faltan, 2 n/a.
+106 ítems: 61 hechos, 22 parciales, 1 stubs, 20 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -645,9 +645,9 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.writing-style-edit` | Editar preferencias de estilo en una hoja (Cancelar/Guardar) | `app/src/features/settings/ui/writing-style-section.tsx:67` | hecho | M | ninguno | no | code | Diálogo con cuatro campos separados por comas, Cancelar y Guardar (PUT /writing-style). La descripción del diálogo va como primera línea del cuerpo: el diálogo de Compose aún no tiene .message. |
 | `settings.writing-style-reset` | Reanalizar con IA y restablecer el perfil (confirmación) | `app/src/features/settings/ui/writing-style-section.tsx:382` | hecho | S | ninguno | no | code | Reanalizar (bloqueado hasta 50 mensajes) y restablecer con confirmación destructiva, con sus avisos. |
 | `settings.writing-style-empty` | Estado vacío: aún no hay perfil de estilo | `app/src/features/settings/ui/writing-style-section.tsx:214` | hecho | S | ninguno | no | code | Una fila con el título y cuándo empieza (15 mensajes); un fallo de lectura también la muestra, como el original. |
-| `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | ninguno | no | preview | Visto en preview: «aún no está en la app nativa». Detalle del emparejado: otro agente. |
-| `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | `app/src/features/settings/ui/external-agents-section.tsx:52` | falta | M | ninguno | no | code | Necesita portapapeles y la API de invitaciones. |
-| `settings.external-agents-chatgpt-relay` | Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | falta | M | ninguno | no | code | Va detrás de chatgptRelayEnabled; invisible si la bandera está apagada. |
+| `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | `app/src/features/settings/ui/external-agents-section.tsx:35` | hecho | L | ninguno | no | code | Portada sección a sección con «Enrutar el tráfico por este ordenador» (useEgressSection: interruptor con consentimiento, código de red, desconectar) y ChatGPT. La lista se lee al abrir y la mantiene el tiempo real (presence, gemies, reconexión, reset), sin temporizador. Leído en código y probado; no visto con sesión. |
+| `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | `app/src/features/settings/ui/external-agents-section.tsx:52` | hecho | M | ninguno | no | code | Crear (y reconectar) copia el texto al portapapeles; fila del código con su hora de caducidad, Copiar y «Nuevo código»; al caducar dice «Caducado» y oculta el texto. |
+| `settings.external-agents-chatgpt-relay` | Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | hecho | M | ninguno | no | code | Solo con chatgptRelay.enabled: código y comando, por ordenador estado, Desconectar (confirmado) y el interruptor de uso de tu plan, que vuelve atrás si el servidor lo rechaza. |
 | `settings.devices` | Dispositivos (/settings/devices): lista, ficha, permisos, gemies permitidos, emparejar este teléfono, desconectar | `app/src/features/settings/ui/devices-section.tsx:71` | parcial | M | native:device-actions | no | preview | Lista, ficha y desconectar con confirmación (lo importa de packages/app/bloom). Permisos y gemies se ven pero no se cambian; este teléfono no se empareja. |
 | `settings.devices-list` | Lista de teléfonos conectados con nombre y sistema; vacío y error con reintento | `app/src/features/settings/ui/devices-section.tsx:16` | hecho | S | ninguno | no | preview | Visto: «Ana's Pixel — Android 16», «Old tablet». GET /devices. |
 | `settings.devices-detail` | Ficha del dispositivo: modelo, sistema, última vez visto, permisos y gemies | `app/src/features/settings/ui/devices-section.tsx:15` | hecho | S | ninguno | no | code | Solo lectura de permisos y gemies (ver ítem de edición). |
@@ -680,7 +680,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Skills, conectores y cuentas
 
-51 ítems: 13 hechos, 16 parciales, 2 stubs, 20 faltan, 0 n/a.
+51 ítems: 17 hechos, 16 parciales, 1 stubs, 17 faltan, 0 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -728,10 +728,10 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `accounts.connect-telegram` | Conectar Telegram: pasos con enlace al bot, y cuenta pendiente que se conserva | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:108` | hecho | M | session | no | code | Los dos pasos con «Abrir Telegram» y su código; una cuenta de Telegram a medias conserva sus pasos y se sigue consultando. |
 | `accounts.answering` | Qué gemie contesta una cuenta por su cuenta y a quién (todos, elegidos, nadie), respuestas en grupos y chats elegidos | `sdk/src/components/accounts/GemieConnectedAccounts.tsx:257` | hecho | M | session | no | code | Selects de quién contesta, a quién y en grupos (no en Telegram), chats elegidos con interruptores y el aviso de Telegram sin permiso para responder; PATCH dibujado al momento y deshecho si falla. |
 | `accounts.grants` | Concesión por gemie de cada cuenta (en Ajustes) y vista desde el gemie (en su editor) | `sdk/src/components/accounts/GemieAccountGrants.tsx:15` | parcial | S | session | no | code | En Ajustes, hecho: un interruptor por gemie, «contesta por su cuenta» en el que contesta. Falta la vista desde el editor del gemie (agents.editor-accounts-grants). |
-| `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | `app/src/features/settings/ui/external-agents-section.tsx:35` | stub | L | session | no | web | /settings/external-agents es el aviso «Aún no» con enlace a gemies.ai (SettingsPageScreen). |
-| `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:102` | falta | M | session | no | code | ADR 0030 y 0038: el agente no inicia sesión en nada, el código es la autorización. Copia al portapapeles y avisa al caducar. |
-| `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | falta | M | session | no | code | ADR 0043: ruta absoluta (/, ~, unidad); el ordenador decide si está permitida. Crea la conversación y abre el hilo /agents/<id>. |
-| `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | falta | M | session | no | code | ADR 0047. Oculto del todo si el relé está apagado; un enlace chatgpt no es un gemie y no sale en las listas. |
+| `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | `app/src/features/settings/ui/external-agents-section.tsx:35` | hecho | L | session | no | code | Conectar, lista con en línea/fuera de línea, Nueva sesión, Reconectar y Quitar; esqueleto mientras lee. |
+| `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | `app/src/features/connections/runtime/use-external-agents.ts:102` | hecho | M | session | no | code | POST /agents/external/pair con locale (y agentId al reconectar); la caducidad la marca una tarea a la hora del código. |
+| `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | `app/src/features/connections/ui/new-session-dialog.tsx:26` | hecho | M | session | no | code | Diálogo con la carpeta, carpetas permitidas y recientes (las no permitidas se ocultan); crea la conversación, registra la carpeta y abre el hilo del gemie (gemieChatRoute). |
+| `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | `app/src/features/settings/ui/chatgpt-relay-section.tsx:28` | hecho | M | session | no | code | Oculto con el relé apagado; un enlace chatgpt no entra en la lista de gemies (ExternalStore.agents). |
 | `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | `app/src/features/settings/ui/local-models-section.tsx:28` | stub | M | native:LocalModels | no | web | /settings/local-models cae al aviso genérico. El original distingue inalcanzable, rechazado (CORS), HTTP y vacío, y avisa de Safari. |
 | `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | `app/src/features/local-models/runtime/use-local-runtime.ts:136` | falta | L | native:LocalModels | no | code | En Android http://localhost necesita permitir tráfico en claro (manifiesto). Bloom ya tiene WebSocket; falta el cliente de tiempo real de la app. |
 | `channel-auth.landing` | Aterrizaje de la autorización de un canal (token en el fragmento o en parámetros) hacia /authorize | `app/app/(app)/channel-auth.tsx:13` | falta | S | ninguno | sí | code | El API redirige con #token=…&channel=…; en nativo llega por parámetros del enlace. Reenvía a /authorize (otra área) y sin datos vuelve al inicio. |
@@ -1007,7 +1007,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.ios-build` | Compilar y publicar la app en iOS | falta | XL | 3 | native:oxy-ios | 1. bloom build ios de packages/native en CI (macOS) 2. Sesión (platform.sign-in-ios), push (APNs) y llamadas (CallKit) 3. Ficha de TestFlight y release |
 | `platform.ota-updates` | Actualizaciones OTA de JS (expo-updates y Oxy Updates, canal production) | falta | XL | 3 | bloom:platform-ota | 1. Bloom Updates (VM de IR) disponible en Bloom 2. Publicar el paquete de IR desde un workflow como publish-update.yml 3. Política de runtime por versión de la app (appVersion) |
 
-### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (124)
+### Ola 3: se nota poco o a pocos (voz, ficheros, espacios, búsqueda...) (121)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1110,11 +1110,9 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.web-worker-routing` | Worker de la web: apex canónico (www redirige), rutas /@handle sin 307 y cabecera noindex en /shared | falta | M | 2 | ninguno |  |
 | `route:/agents/session/:sessionId` | Actividad de una sesión de agente | falta | M | 2 | session |  |
 | `route:/settings/devices` | Ajustes: dispositivos conectados y detalle | parcial | M | 2 | session |  |
-| `route:/settings/external-agents` | Ajustes: agentes externos y relé | stub | M | 2 | session |  |
 | `route:/settings/proactive` | Ajustes: proactividad y avisos por correo | parcial | M | 2 | session |  |
 | `route:/settings/storage` | Ajustes: almacenamiento | stub | M | 2 | session |  |
 | `settings.billing-credit-purchase-dialog` | Revisión antes de pagar: precio con IVA, país, consentimiento, vendedor, términos y pagar | falta | M | 2 | ninguno |  |
-| `settings.external-agents-pairing-code` | Crear código de emparejado, copiar el comando, regenerar y ver caducidad | falta | M | 2 | ninguno |  |
 | `settings.modal-presentation` | Presentación: diálogo con carril lateral en escritorio, vista compacta (menú y página) en teléfono | parcial | M | 2 | bloom:settings-window-width |  |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | parcial | M | 2 | ninguno |  |
 | `settings.personalization-personality` | Personalidad de Alia (7 estilos) con frase de muestra en streaming | parcial | M | 2 | ninguno |  |
@@ -1131,12 +1129,11 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `route:/skills/create` | Crear una skill (con ayuda de Alia) | falta | L | 2 | session | 1. Compositor con borrador generado 2. Formulario de la skill 3. Guardar |
 | `route:/skills/edit/:id` | Editar una skill | falta | L | 2 | session | 1. Formulario 2. Ficheros de la skill 3. Guardar y borrar |
 | `settings.billing-credit-packs` | Comprar paquetes de créditos (fijos y cantidad libre) y pedidos recientes | falta | L | 2 | ninguno | 1. Leer GET /billing/credit-packs y pintar paquetes y pedidos 2. Cantidad libre con rango y precio con IVA 3. Gate por plataforma: solo web (tiendas no venden) |
-| `settings.external-agents` | Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones | stub | L | 2 | ninguno | 1. Crear y regenerar código de emparejado con copiar y caducidad 2. Lista de agentes conectados (en línea/fuera de línea, reconectar, quitar) 3. Diálogo de nueva sesión con carpeta (ADR 0043) 4. Relé de ChatGPT (ADR 0047) tras su bandera |
 | `settings.storage` | Almacenamiento (/settings/storage): tabla de archivos de la biblioteca | parcial | L | 2 | ninguno | 1. Leer la biblioteca (archivos, tipo, tamaño, fecha) y pintar la lista 2. Filtro por tipo y orden 3. Menú por archivo: abrir, copiar enlace, borrar con confirmación |
 | `skills.edit` | Editar una skill propia: presentación (nombre, tags, visibilidad) y documento como versión nueva; borrar en dos pulsaciones | falta | L | 2 | session | 1. Ruta, carga y campos (nombre visible, descripción, instrucciones, licencia, compatibilidad, herramientas) 2. Guardar presentación (PATCH) frente a guardar versión (POST, aviso de «sin cambios») 3. Interruptor de pública y borrado con doble confirmación |
 | `route:/agents/computer/:id` | Ordenador del gemie: navegador en vivo, ficheros, actividad | falta | XL | 2 | bloom:rt-webview | 1. Actividad del ordenador (lista) 2. Ficheros del espacio de trabajo 3. Navegador en vivo (WebView) 4. Terminal |
 
-### Ola 4: cola larga (66)
+### Ola 4: cola larga (61)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -1190,18 +1187,13 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `chat.diff-comments` | Comentarios sobre líneas del diff que viajan con el siguiente mensaje | falta | M | 1 | session |  |
 | `chat.file-changes-card` | Tarjeta de archivos que editó el agente con +/− por archivo | falta | M | 1 | session |  |
 | `chat.turn-checkpoints` | Punto de control por turno y deshacer los cambios del agente (revertir) | falta | M | 1 | session |  |
-| `external.chatgpt-relay` | ChatGPT en tu ordenador: código y comando, una tarjeta por ordenador con consentimiento y desconectar (con flag) | falta | M | 1 | session |  |
-| `external.invite` | Código de emparejamiento de un solo uso y el texto que se pega en el agente (caduca; regenerar; reconectar uno existente) | falta | M | 1 | session |  |
-| `external.session` | Abrir una sesión con un agente externo en una carpeta de su ordenador (con carpetas recientes y validación) | falta | M | 1 | session |  |
 | `local.settings` | Ajustes › Modelos locales: activar, dirección del servidor, nombre del dispositivo, probar y lista de modelos | stub | M | 1 | native:LocalModels |  |
 | `platform.authorize-channel-link` | Vincular el chat de un bot (Discord) con la cuenta: /authorize | falta | M | 1 | session |  |
-| `settings.external-agents-chatgpt-relay` | Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera) | falta | M | 1 | ninguno |  |
 | `settings.local-models-consent-endpoint` | Interruptor de consentimiento, dirección del servidor y nombre del dispositivo | falta | M | 1 | bloom:settings-http-local |  |
 | `settings.local-models-list-status` | Lista de modelos locales y estado, con avisos de rechazo y de Safari | falta | M | 1 | bloom:settings-websocket |  |
 | `settings.security-audit-export` | Exportar auditoría: desde, hasta, formato JSON/CSV, resumen y descarga o compartir | falta | M | 1 | bloom:settings-share-file |  |
 | `agents.editor-telegram-bot` | Bot de Telegram propio del gemie: pegar token de @BotFather, estado, grupos, vincular a la persona, quitar | falta | L | 1 | session | 1. Conectar con token y primer estado 2. Estado en vivo (webhook, error de sincronización) y reintentar 3. Respuestas en grupos y modo privacidad, añadir a un grupo 4. Vincular o desvincular el Telegram de la persona 5. Quién paga los turnos y quitar el bot |
 | `chat.diff-viewer` | Visor de cambios del turno: parches con líneas y numeración, árbol de archivos | falta | L | 1 | session | 1. Parser de parche unificado a líneas (añadida, borrada, contexto) 2. Vista de líneas con numeración y paginación (PatchLines) 3. Cabecera por archivo y árbol |
-| `external.page` | Ajustes › Conectar un gemie externo (Claude Code, Codex, OpenCode, ChatGPT) | stub | L | 1 | session | 1. Crear código de emparejamiento y copiar el texto a pegar 2. Lista de agentes conectados con en línea/fuera de línea 3. Reconectar y quitar 4. Abrir una sesión en una carpeta 5. ChatGPT en tu ordenador (relé) |
 | `local.serving` | Servir turnos desde un modelo local de este dispositivo por la conexión en tiempo real, y anunciar sus modelos a los demás | falta | L | 1 | native:LocalModels | 1. Almacén del consentimiento, dirección y nombre 2. Sondeo GET /models y clasificación del fallo 3. Cliente de tiempo real y anuncio de modelos al conectar 4. Atender una petición del servidor con fetch a localhost |
 | `route:/settings/local-models` | Ajustes: modelos locales | stub | L | 1 | bloom:rt-local-inference | 1. Lista y estado 2. Descarga y borrado 3. Inferencia local |
 | `settings.local-models` | Modelos locales (/settings/local-models): ofrecer los modelos de tu máquina a Gemies | stub | L | 1 | bloom:settings-websocket | 1. Consentimiento y dirección del servidor local con nombre de dispositivo 2. Leer los modelos (/v1/models) y estado conectado/no conectado 3. Avisos: rechazo de origen (CORS), no alcanzable y Safari 4. Relé por WebSocket hacia el servidor de Gemies |
@@ -1340,11 +1332,10 @@ Metadatos del documento de `/` (HTTP, lo que envía el servidor; en un SPA es el
 
 ## Cobertura: ficheros del original que ningún ítem cita
 
-1 de 817 ficheros fuente (sin pruebas ni generados ni los de `ignore.json`). Un fichero queda cubierto cuando un ítem lo cita en `ref` o `covers` (las variantes `.web`/`.native` cuentan con su base). Es la medida de cuánto del original falta por inventariar.
+0 de 817 ficheros fuente (sin pruebas ni generados ni los de `ignore.json`). Un fichero queda cubierto cuando un ítem lo cita en `ref` o `covers` (las variantes `.web`/`.native` cuentan con su base). Es la medida de cuánto del original falta por inventariar.
 
 | Carpeta | Sin citar |
 |---|---:|
-| `app/src/features/settings` | 1 |
 
 <!-- parity:end -->` **se genera**; no se edita a mano.
 

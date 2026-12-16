@@ -45,6 +45,9 @@ struct SettingsPageBody: View {
       AccountsPage()
     } else if id == "writing-style" {
       WritingStylePage()
+    } else if id == "external-agents" {
+      // A session opened with an external gemie opens its own thread.
+      ExternalAgentsPage(onOpenAgent: { agent in gemiesSettings.leave(gemieChatRoute(agent)) })
     } else if id == "storage" {
       StoragePage()
     } else if id == "security" {

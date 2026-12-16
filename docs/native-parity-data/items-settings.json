@@ -1279,53 +1279,59 @@
       "id": "settings.external-agents",
       "item": "Conectar gemie externo (/settings/external-agents): código de emparejado, ordenadores conectados y sesiones",
       "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#ExternalAgentsSection",
-      "status": "stub",
+      "status": "done",
       "covers": [
         "packages/app/app/(app)/settings/external-agents.tsx",
         "packages/app/src/features/connections/runtime/use-external-agents.ts",
         "packages/app/src/features/connections/runtime/use-external-sessions.ts",
-        "packages/app/src/features/connections/ui/new-session-dialog.tsx"
+        "packages/app/src/features/connections/ui/new-session-dialog.tsx",
+        "packages/app/src/features/settings/ui/egress-section.tsx"
       ],
-      "native": ["packages/native/components/account/SettingsScreens.bloom#SettingsLaterPage"],
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#ExternalAgentsPage",
+        "packages/native/state/assistant-kit/ExternalAgents.bloom#ExternalStore",
+        "packages/sdk/bloom/lib/api/ExternalAgents.bloom#externalAgents"
+      ],
       "size": "L",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 2,
       "wave": 3,
-      "slices": [
-        "Crear y regenerar código de emparejado con copiar y caducidad",
-        "Lista de agentes conectados (en línea/fuera de línea, reconectar, quitar)",
-        "Diálogo de nueva sesión con carpeta (ADR 0043)",
-        "Relé de ChatGPT (ADR 0047) tras su bandera"
-      ],
-      "note": "Visto en preview: «aún no está en la app nativa». Detalle del emparejado: otro agente."
+      "note": "Portada sección a sección con «Enrutar el tráfico por este ordenador» (useEgressSection: interruptor con consentimiento, código de red, desconectar) y ChatGPT. La lista se lee al abrir y la mantiene el tiempo real (presence, gemies, reconexión, reset), sin temporizador. Leído en código y probado; no visto con sesión."
     },
     {
       "id": "settings.external-agents-pairing-code",
       "item": "Crear código de emparejado, copiar el comando, regenerar y ver caducidad",
       "ref": "packages/app/src/features/settings/ui/external-agents-section.tsx#handleCreate",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Necesita portapapeles y la API de invitaciones."
+      "note": "Crear (y reconectar) copia el texto al portapapeles; fila del código con su hora de caducidad, Copiar y «Nuevo código»; al caducar dice «Caducado» y oculta el texto.",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#InviteRows",
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#create"
+      ]
     },
     {
       "id": "settings.external-agents-chatgpt-relay",
       "item": "Relé de ChatGPT en tu ordenador: código, consentimiento por equipo y desconectar (tras bandera)",
       "ref": "packages/app/src/features/settings/ui/chatgpt-relay-section.tsx#useChatgptRelaySection",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 1,
       "wave": 4,
-      "note": "Va detrás de chatgptRelayEnabled; invisible si la bandera está apagada."
+      "note": "Solo con chatgptRelay.enabled: código y comando, por ordenador estado, Desconectar (confirmado) y el interruptor de uso de tu plan, que vuelve atrás si el servidor lo rechaza.",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#ChatgptRelaySection"
+      ]
     },
     {
       "id": "settings.devices",

@@ -27,4 +27,5 @@ public func resetAccountSession() {
   ContextUsageStore.shared.clear()
   WritingStyleStore.shared.clear()
   AccountsStore.shared.clear()
+  ExternalStore.shared.clear()
 }

@@ -13,8 +13,9 @@
 // - back after a disconnection, the signals of the time away (presence) are not replayed: the person's gemies are read again, once.
 // - too far behind to catch up (`reset`): every list the app holds is read again, once.
 //
-// Left out, because the native app has no list for them yet: the external agents' and a gemie's Telegram bot's reads (`gemies`,
-// `presence`), the local runtimes (`runtimes`, and this device offering its own models), the spaces (`reset`) and the import of what
+// - `gemies` and `presence` also keep Settings → Connect external Gemie's links and computers, when it holds them.
+//
+// Left out, because the native app has no list for them yet: a gemie's Telegram bot's read (`gemies`), the local runtimes (`runtimes`, and this device offering its own models), the spaces (`reset`) and the import of what
 // a device filed before folders were the account's.
 
 import Activity
@@ -43,7 +44,7 @@ public func followAppRealtime(account: String) -> () -> Void {
     attachRealtimeStores(realtime, account: account),
     realtime.on("conversation", account: account) { frame in threadMoved(frame) },
     realtime.on("conversation.deleted", account: account) { frame in threadShrank(frame) },
-    realtime.on("gemies", account: account) { _ in Task { await loadMyGemies() } },
+    realtime.on("gemies", account: account) { _ in gemiesChanged() },
     realtime.on("presence", account: account) { frame in computerMoved(frame) },
     realtime.on("credits", account: account) { frame in creditsSettled(frame) },
     realtime.on("notification", account: account) { _ in Task { await startActivity() } },
@@ -56,6 +57,7 @@ public func followAppRealtime(account: String) -> () -> Void {
       if !wasDown { return }
       wasDown = false
       Task { await loadMyGemies() }
+      externalsChanged()
     },
     realtime.onReset { Task { await rereadAfterReset() } },
   ]
@@ -88,6 +90,20 @@ func threadShrank(_ frame: RealtimeFrame) {
 func computerMoved(_ frame: RealtimeFrame) {
   guard let presence = readRealtimePresence(frame.data) else { return }
   CatalogStore.shared.setOnline(presence.agentId, presence.online)
+  // Settings → Connect external Gemie: the link's state at once; what each computer allows of routing is read, not written from it.
+  ExternalStore.shared.presence(presence.agentId, online: presence.online)
+  externalsChanged()
+}
+
+/// A gemie made, edited or deleted on any device: the person's gemies are read again, and the external links when they are held.
+func gemiesChanged() {
+  Task { await loadMyGemies() }
+  externalsChanged()
+}
+
+/// The external links and computers are read again when they are held (else when Settings next shows them).
+func externalsChanged() {
+  if ExternalStore.shared.list != none { Task { await loadExternalAgents() } }
 }
 
 /// The balance as the server settled it; without one, the credits are read again when they are held (else when they are next shown).
@@ -114,4 +130,5 @@ func rereadAfterReset() async {
   if ActivityStore.shared.state != .signedOut { await startActivity() }
   if ConnectorsStore.shared.connectedState == .ready { await loadConnected() }
   if AccountsStore.shared.answer != none { await loadConnectedAccounts() }
+  if ExternalStore.shared.list != none { await loadExternalAgents() }
 }

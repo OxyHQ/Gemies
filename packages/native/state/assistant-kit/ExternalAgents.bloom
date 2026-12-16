@@ -1,0 +1,272 @@
+// Settings → Connect external Gemie's state (the web app's `use-external-agents.ts`, `use-external-sessions.ts`, `egress-section.tsx`):
+// the person's links and computers, read when the page opens and kept by the account's realtime connection (`presence` writes a
+// computer's state into it, `gemies` and a reset read it again: never a timer); the three single-use codes it can mint (a gemie's, the
+// ChatGPT relay's and a computer's for routing only) with their deadlines; and the pure rules the page draws by.
+
+import Api
+
+/// A coding agent's product name (`CLI_LABELS`).
+public func cliLabel(_ cli: String) -> String {
+  if cli == "claude" { return "Claude Code" }
+  if cli == "codex" { return "Codex" }
+  if cli == "opencode" { return "OpenCode" }
+  if cli == "chatgpt" { return "ChatGPT" }
+  return cli
+}
+
+/// A link as a person reads it: `Claude Code · laptop` (`agentLabel`).
+public func externalLabel(_ agent: ApiExternalAgent) -> String {
+  "\(cliLabel(agent.cli)) · \(agent.hostName)"
+}
+
+/// The key of the sentence that says where routing stands on a computer (`egressStatusKey`).
+public func egressStatusKey(_ computer: ApiEgressComputer) -> String {
+  let prefix = (computer.egress?.active ?? false) ? "on" : "off"
+  if !(computer.online ?? false) { return "settings.connections.egress.\(prefix)Offline" }
+  return "settings.connections.egress.\(prefix)\((computer.allowedOnComputer ?? false) ? "Ready" : "NotAllowed")"
+}
+
+/// Whether `path` names a folder as the API accepts one (ADR 0043): absolute on the agent's computer, `/…`, `~`, `~/…` or a drive
+/// (`C:\…`, `D:/…`). The computer still decides whether it exists and is allowed; this spares a round trip for a typo (`isSessionFolder`).
+public func isSessionFolder(_ path: String) -> Bool {
+  let value = path.trimmed()
+  if value.isEmpty || value.count > 1024 { return false }
+  guard let pattern = try? Regex.compile("^(?:/|~(?:/|$)|[A-Za-z]:[\\\\/])") else { return false }
+  return pattern.isMatch(value)
+}
+
+/// A path without the slashes it ends with.
+func trimmedFolder(_ path: String) -> String {
+  var out = path
+  while out.hasSuffix("/") { out = String(out.dropLast(1)) }
+  return out
+}
+
+/// Whether `folder` is inside one of `roots`, the folders the computer allows (`isAllowedFolder`): only a hint, the computer decides and
+/// resolves links. A path it cannot judge (`~/…`, a drive, no roots known, a root it cannot compare) passes.
+public func isAllowedFolder(_ folder: String, _ roots: [String]) -> Bool {
+  let path = trimmedFolder(folder.trimmed())
+  if roots.isEmpty || !path.hasPrefix("/") { return true }
+  let absolute = roots.map { root in trimmedFolder(root) }.filter { root in root.hasPrefix("/") }
+  if absolute.count < roots.count { return true }
+  return absolute.contains(where: { root in path == root || path.hasPrefix("\(root)/") })
+}
+
+/// The list with a computer's state as `presence` said it: the link and its computer online or not.
+public func withPresence(
+  _ list: ApiExternalAgents,
+  agentId: String,
+  online: Bool,
+) -> ApiExternalAgents {
+  ApiExternalAgents(
+    agents: (list.agents ?? []).map {
+      agent in
+      agent.agentId != agentId ? agent : ApiExternalAgent(
+        agentId: agent.agentId,
+        cli: agent.cli,
+        hostName: agent.hostName,
+        online: online,
+        createdAt: agent.createdAt,
+        lastConnectedAt: agent.lastConnectedAt,
+        consent: agent.consent,
+      )
+    },
+    chatgptRelay: list.chatgptRelay,
+    computers: list.computers,
+  )
+}
+
+/// The list without a link (`remove`): gone from the links and from each computer, a computer left with none gone too.
+public func withoutExternal(_ list: ApiExternalAgents, agentId: String) -> ApiExternalAgents {
+  var computers: [ApiEgressComputer]? = none
+  if let held = list.computers {
+    var kept: [ApiEgressComputer] = []
+    for computer in held {
+      let ids = (computer.agentIds ?? []).filter { id in id != agentId }
+      if !ids.isEmpty {
+        kept
+        .append(
+          ApiEgressComputer(
+            computerId: computer.computerId,
+            hostName: computer.hostName,
+            networkOnly: computer.networkOnly,
+            agentIds: ids,
+            online: computer.online,
+            allowedOnComputer: computer.allowedOnComputer,
+            egress: computer.egress,
+          ),
+        )
+      }
+    }
+    computers = kept
+  }
+  return ApiExternalAgents(
+    agents: (list.agents ?? []).filter { agent in agent.agentId != agentId },
+    chatgptRelay: list.chatgptRelay,
+    computers: computers,
+  )
+}
+
+/// The list with a ChatGPT link's consent drawn (`setChatgptConsent`'s write).
+public func withConsent(
+  _ list: ApiExternalAgents,
+  agentId: String,
+  consent: ApiChatgptConsent?,
+) -> ApiExternalAgents {
+  ApiExternalAgents(
+    agents: (list.agents ?? []).map {
+      agent in
+      agent.agentId != agentId ? agent : ApiExternalAgent(
+        agentId: agent.agentId,
+        cli: agent.cli,
+        hostName: agent.hostName,
+        online: agent.online,
+        createdAt: agent.createdAt,
+        lastConnectedAt: agent.lastConnectedAt,
+        consent: consent,
+      )
+    },
+    chatgptRelay: list.chatgptRelay,
+    computers: list.computers,
+  )
+}
+
+/// The list with routing switched on one computer: one at a time, so switching one on switches the others off (`setEgress`'s write).
+public func withEgress(
+  _ list: ApiExternalAgents,
+  computerId: String,
+  active: Bool,
+  at: String?,
+) -> ApiExternalAgents {
+  ApiExternalAgents(
+    agents: list.agents,
+    chatgptRelay: list.chatgptRelay,
+    computers: list.computers.map {
+      held in
+      held
+      .map { computer in
+        var egress = computer.egress
+        if computer.computerId == computerId {
+          egress = ApiEgressState(active: active, at: active ? at : none)
+        } else if active {
+          egress = ApiEgressState(active: false, at: none)
+        }
+        return ApiEgressComputer(
+          computerId: computer.computerId,
+          hostName: computer.hostName,
+          networkOnly: computer.networkOnly,
+          agentIds: computer.agentIds,
+          online: computer.online,
+          allowedOnComputer: computer.allowedOnComputer,
+          egress: egress,
+        )
+      }
+    },
+  )
+}
+
+/// A minted code, which agent it reconnects (none: a new one) and whether its deadline has passed.
+public struct HeldInvite: Equatable {
+  public let invite: ApiPairingInvite
+  public let agentId: String?
+  public let expired: Bool
+}
+
+@Observable
+public final class ExternalStore {
+  public static let shared = ExternalStore()
+
+  /// Whether the list has been read: until then a skeleton.
+  public private(set) var read: Bool = false
+  public private(set) var list: ApiExternalAgents? = none
+  /// The gemie's code (`invite`), the ChatGPT relay's and the routing computer's.
+  public private(set) var invite: HeldInvite? = none
+  public private(set) var chatgptInvite: HeldInvite? = none
+  public private(set) var networkInvite: HeldInvite? = none
+  /// A code is being minted (each section's own).
+  public private(set) var creating: Bool = false
+  public private(set) var creatingChatgpt: Bool = false
+  public private(set) var creatingNetwork: Bool = false
+  /// The links and computers whose switch is being written: not flipped again meanwhile.
+  public private(set) var saving: [String] = []
+
+  public init() {}
+
+  /// The coding agents: a `chatgpt` link is not a gemie and never joins them.
+  public var agents: [ApiExternalAgent] {
+    (list?.agents ?? []).filter { agent in agent.cli != "chatgpt" }
+  }
+
+  public var chatgptLinks: [ApiExternalAgent] {
+    (list?.agents ?? []).filter { agent in agent.cli == "chatgpt" }
+  }
+
+  public func loaded(_ next: ApiExternalAgents) {
+    list = next
+    read = true
+  }
+
+  /// A read failed: what was read stays; a first one shows the page empty, as the original's query does.
+  public func failed() { read = true }
+
+  public func draw(_ next: ApiExternalAgents) { list = next }
+
+  public func presence(_ agentId: String, online: Bool) {
+    if let held = list { list = withPresence(held, agentId: agentId, online: online) }
+  }
+
+  public func setInvite(_ next: HeldInvite?) { invite = next }
+
+  public func setChatgptInvite(_ next: HeldInvite?) { chatgptInvite = next }
+
+  public func setNetworkInvite(_ next: HeldInvite?) { networkInvite = next }
+
+  /// A code's deadline passed: the section then offers a new one.
+  public func expire(_ code: String) {
+    if let held = invite {
+      if held.invite.code == code {
+        invite = HeldInvite(invite: held.invite, agentId: held.agentId, expired: true)
+      }
+    }
+    if let held = chatgptInvite {
+      if held.invite.code == code {
+        chatgptInvite = HeldInvite(invite: held.invite, agentId: none, expired: true)
+      }
+    }
+    if let held = networkInvite {
+      if held.invite.code == code {
+        networkInvite = HeldInvite(invite: held.invite, agentId: none, expired: true)
+      }
+    }
+  }
+
+  /// A link was removed: a reconnect code for it would reconnect nothing.
+  public func forget(_ agentId: String) {
+    if let held = list { list = withoutExternal(held, agentId: agentId) }
+    if invite?.agentId == agentId { invite = none }
+  }
+
+  public func setCreating(_ on: Bool) { creating = on }
+
+  public func setCreatingChatgpt(_ on: Bool) { creatingChatgpt = on }
+
+  public func setCreatingNetwork(_ on: Bool) { creatingNetwork = on }
+
+  public func setSaving(_ id: String, _ on: Bool) {
+    saving = saving.filter { held in held != id }
+    if on { saving.append(id) }
+  }
+
+  /// The account changed: the last person's links, computers and codes go.
+  public func clear() {
+    read = false
+    list = none
+    invite = none
+    chatgptInvite = none
+    networkInvite = none
+    creating = false
+    creatingChatgpt = false
+    creatingNetwork = false
+    saving = []
+  }
+}

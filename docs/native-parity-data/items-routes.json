@@ -344,15 +344,17 @@
       "id": "route:/settings/external-agents",
       "item": "Ajustes: agentes externos y relé",
       "ref": "packages/app/app/(app)/settings/external-agents.tsx:2",
-      "status": "stub",
+      "status": "done",
       "newRoute": "/settings/external-agents",
       "noSession": false,
-      "verified": "crawl",
+      "verified": "code",
       "impact": 2,
-      "note": "Aviso «aún no nativa».",
+      "note": "Página nativa: conectar, conectados, enrutar por un ordenador y ChatGPT en tu ordenador.",
       "size": "M",
-      "blocker": "session",
-      "native": ["packages/native/app/settings/[[page]].bloom#SettingsDialogScreen("],
+      "blocker": "none",
+      "native": [
+        "packages/native/components/assistant/ExternalAgentsPage.bloom#ExternalAgentsPage"
+      ],
       "wave": 4
     },
     {

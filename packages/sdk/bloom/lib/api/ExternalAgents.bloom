@@ -1,0 +1,159 @@
+// The person's external gemies and computers (`/agents/external`, ADR 0030 and 0038): a coding-agent CLI (Claude Code, Codex, OpenCode)
+// on their own computer connected as one of their gemies with a single-use code, ChatGPT on their computer (ADR 0047, not a gemie),
+// routing their gemies' browser through one of their computers (ADR 0053), and a session opened in a folder there (ADR 0043). The calls
+// of the web app's `use-external-agents.ts` and `use-external-sessions.ts`.
+
+/// What the person agreed to for background use of their ChatGPT plan, and when.
+public struct ApiChatgptConsent: Codable, Equatable {
+  public let active: Bool
+  public let version: String?
+  public let at: String?
+}
+
+/// One connection from the person's computer, and whether that computer is reachable now. `cli` is `claude`, `codex`, `opencode` or
+/// `chatgpt`: a `chatgpt` one is not a gemie.
+public struct ApiExternalAgent: Codable, Equatable {
+  public let agentId: String
+  public let cli: String
+  public let hostName: String
+  public let online: Bool?
+  public let createdAt: String?
+  public let lastConnectedAt: String?
+  /// Only a `chatgpt` link has one: none until the daemon recorded it.
+  public let consent: ApiChatgptConsent?
+}
+
+/// Browser routing on one computer: on or off, and since when.
+public struct ApiEgressState: Codable, Equatable {
+  public let active: Bool
+  public let at: String?
+}
+
+/// One of the person's computers as their gemies' browser could leave through it.
+public struct ApiEgressComputer: Codable, Equatable {
+  public let computerId: String
+  public let hostName: String
+  /// Connected only for this: it has no gemie, and is disconnected from here.
+  public let networkOnly: Bool?
+  public let agentIds: [String]?
+  public let online: Bool?
+  public let allowedOnComputer: Bool?
+  public let egress: ApiEgressState?
+}
+
+public struct ApiChatgptRelay: Codable, Equatable {
+  public let enabled: Bool?
+}
+
+/// `GET /agents/external`: the links, whether the ChatGPT relay is on, and the computers (none: this server does not offer routing).
+public struct ApiExternalAgents: Codable, Equatable {
+  public let agents: [ApiExternalAgent]?
+  public let chatgptRelay: ApiChatgptRelay?
+  public let computers: [ApiEgressComputer]?
+}
+
+/// A single-use code and the text to paste into the agent (or the command to run). The code is the whole authorisation: the agent that
+/// runs it signs in to nothing (ADR 0038).
+public struct ApiPairingInvite: Codable, Equatable {
+  public let code: String
+  public let expiresAt: String
+  public let prompt: String
+}
+
+public struct ApiFolders: Codable, Equatable {
+  public let folders: [String]?
+}
+
+public struct ApiComputerRoots: Codable, Equatable {
+  public let roots: [String]?
+}
+
+/// The wording of the routing consent this app shows (`settings.connections.egress.consent`), as the API's `EGRESS_CONSENT_VERSION`: a
+/// server that asks for newer wording refuses this one.
+public let EGRESS_CONSENT_VERSION = "2026-12-04.1"
+
+extension AuthedAPI {
+  /// The person's external links and computers (`GET /agents/external`).
+  public func externalAgents() async throws -> ApiExternalAgents {
+    try await decode("agents/external", [:], ApiExternalAgents.self)
+  }
+
+  /// Mints a code (`POST /agents/external/pair`): for a new coding agent, to reconnect `agentId`, or of a `kind` that is not a gemie
+  /// (`chatgpt`, `network`). Throws when the server refuses.
+  public func pairExternal(
+    locale: String,
+    agentId: String? = none,
+    kind: String? = none,
+  ) async throws -> ApiPairingInvite {
+    var fields: [String: JSONValue] = ["locale": String.encode(locale)]
+    if let agent = agentId { fields["agentId"] = String.encode(agent) }
+    if let named = kind { fields["kind"] = String.encode(named) }
+    guard let body = try await write("agents/external/pair", jsonObject(fields)) else {
+      throw ApiError.noSession
+    }
+    return try JSON.decode(ApiPairingInvite.self, from: JSON.stringify(body))
+  }
+
+  /// Removes a link (`DELETE /agents/external/:agentId`).
+  public func removeExternal(_ agentId: String) async throws {
+    _ = try await remove("agents/external/\(percentEncoded(agentId))")
+  }
+
+  /// Turns background use of the person's ChatGPT plan on or off (`PUT /agents/external/:agentId/consent`); the answer is the consent.
+  public func setChatgptConsent(
+    _ agentId: String,
+    active: Bool,
+  ) async throws -> ApiChatgptConsent? {
+    guard let body = try await put(
+      "agents/external/\(percentEncoded(agentId))/consent",
+      jsonObject(["active": Bool.encode(active)]),
+    ) else { throw ApiError.noSession }
+    return body["consent"].flatMap {
+      consent in
+      try? JSON.decode(ApiChatgptConsent.self, from: JSON.stringify(consent))
+    }
+  }
+
+  /// Switches "route traffic through this computer" (`PUT /agents/external/computers/:computerId/egress`), with the consent's wording
+  /// when it is switched on.
+  public func setEgress(_ computerId: String, active: Bool) async throws {
+    var fields: [String: JSONValue] = ["active": Bool.encode(active)]
+    if active { fields["consentVersion"] = String.encode(EGRESS_CONSENT_VERSION) }
+    _ = try await put(
+      "agents/external/computers/\(percentEncoded(computerId))/egress",
+      jsonObject(fields),
+    )
+  }
+
+  /// The folders an external agent's sessions worked in most recently.
+  public func externalFolders(_ agentId: String) async throws -> [String] {
+    try await decode(
+      "agents/external/\(percentEncoded(agentId))/folders",
+      [:],
+      ApiFolders.self,
+    ).folders ??
+      []
+  }
+
+  /// The folders an external agent's computer allows sessions in; empty when it cannot say.
+  public func externalRoots(_ agentId: String) async throws -> [String] {
+    try await decode(
+      "agents/external/\(percentEncoded(agentId))/terminal-sessions",
+      [:],
+      ApiComputerRoots.self,
+    ).roots ??
+      []
+  }
+
+  /// Registers the folder a new conversation with an external agent works in (`POST /agents/external/:agentId/sessions`).
+  public func startExternalSession(
+    _ agentId: String,
+    conversationId: String,
+    folder: String,
+  ) async throws {
+    _ = try await write(
+      "agents/external/\(percentEncoded(agentId))/sessions",
+      jsonObject(["conversationId": String.encode(conversationId), "cwd": String.encode(folder)]),
+    )
+  }
+}
