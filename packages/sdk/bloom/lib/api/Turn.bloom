@@ -115,14 +115,27 @@ public final class StreamSink {
   let onText: (String) -> Void
   /// Told when a tool starts or ends working for the reply, or the model starts or stops reasoning: (working, thinking).
   let onActivity: (Bool, Bool) -> Void
+  /// Told when the reply's tool calls changed (one started, its arguments arrived, its result came back): the cards it draws as they arrive.
+  let onTools: ([ApiToolInvocation]) -> Void
+  /// Told once when the turn started a run of its gemie's agent (`alia.agent_turn`): the run's id and the agent's (may be empty).
+  let onAgentTurn: (String, String) -> Void
   var working = false
   var thinking = false
+  var calls: [ApiToolInvocation] = []
+  var agentTurn: String? = none
   /// The number of the newest numbered frame applied: a frame at or below it (a replay that overlaps, the same frame on two connections) is dropped, so a delta is applied once.
   public private(set) var cursor = 0
 
-  public init(onText: (String) -> Void, onActivity: (Bool, Bool) -> Void) {
+  public init(
+    onText: (String) -> Void,
+    onActivity: (Bool, Bool) -> Void,
+    onTools: ([ApiToolInvocation]) -> Void = { _ in },
+    onAgentTurn: (String, String) -> Void = { _, _ in },
+  ) {
     self.onText = onText
     self.onActivity = onActivity
+    self.onTools = onTools
+    self.onAgentTurn = onAgentTurn
   }
 
   /// Folds a chunk; whether it carried a frame the reply did not have.
@@ -150,6 +163,14 @@ public final class StreamSink {
       working = state.working
       thinking = state.reasoning
       onActivity(working, thinking)
+    }
+    if state.calls != calls {
+      calls = state.calls
+      onTools(state.toolCalls)
+    }
+    if let run = state.agentTurnId, run != (agentTurn ?? "") {
+      agentTurn = run
+      onAgentTurn(run, state.agentTurnAgent)
     }
     return fresh
   }
@@ -189,8 +210,10 @@ public func streamTurn(
   authorization: String,
   onText: (String) -> Void,
   onActivity: (Bool, Bool) -> Void,
+  onTools: ([ApiToolInvocation]) -> Void = { _ in },
+  onAgentTurn: (String, String) -> Void = { _, _ in },
 ) async throws -> ChatStreamState {
-  let sink = StreamSink(onText: onText, onActivity: onActivity)
+  let sink = StreamSink(onText: onText, onActivity: onActivity, onTools: onTools, onAgentTurn: onAgentTurn)
   let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")

@@ -41,11 +41,12 @@ public func chatRows(
   var rows: [ChatRow] = []
   var previous: ThreadSpeaker? = none
   for message in messages {
-    // A bubble thread draws no work (`showsWork`): a reply that only worked has nothing to say there.
+    // A bubble thread draws no work (`showsWork`): a reply that only worked has nothing to say there. Its cards it does draw, above its bubble.
     if showTime &&
       message.text.trimmed().isEmpty &&
       message.pictures.isEmpty &&
-      message.media.isEmpty {
+      message.media.isEmpty &&
+      !message.tools.contains(where: { tool in tool.card }) {
       continue
     }
     let dayStart = days[message.id]

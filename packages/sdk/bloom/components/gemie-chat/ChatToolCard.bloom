@@ -1,4 +1,4 @@
-// A tool result drawn inside a reply (`components/thread/ToolResultCard.tsx`), each card its own block of the turn, after its words:
+// A tool result drawn inside a reply (`components/thread/ToolResultCard.tsx`), each card its own block of the turn, before its words (`ThreadRow`):
 //
 //  - market, FairCoin: the price in words (`PriceInWords`), the quote's name and symbol over it; FairCoin's provenance lines always under
 //    it (an indexed pool price must never read as an exchange quote). The original drew the stored ranges with Bloom's `LineChartCard`,

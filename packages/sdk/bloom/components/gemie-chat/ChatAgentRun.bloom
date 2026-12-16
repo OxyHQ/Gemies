@@ -1,0 +1,151 @@
+// The run of a gemie's agent on the person's computer, under the thread's last line (`GemieThread.tsx`): while it works its card
+// (`AgentTaskCard.tsx`), once it ended its summary (`AgentResultCard.tsx`). A run that failed has no card, finished or still open (the
+// original tells it with a toast, `useAgentRunFailureToast`).
+//
+// Bloom all the way down: a `Card` whose header carries the run's status as a `Badge` with the elapsed time, an error as an `Admonition`, and
+// once it ended the plan as an `Accordion` section. The working card's plan (`AgentProgress`, its rings the checklist) and what the agent is doing
+// right now (`AgentThinking`) are Bloom nodes neither the DOM nor the Android backend draws yet: until they do, the card leaves them out rather
+// than drawing a copy of them.
+
+import ChatKit
+
+/// The run's card: its summary once it ended, its working card until then. The thread draws it only after the run's first event and never for a run
+/// that failed (`ChatAgentRunLine`).
+struct ChatAgentRunCard: View {
+  let activity: AgentActivity
+
+  var body: some View {
+    if activity.isComplete {
+      ChatAgentResult(activity: activity)
+    } else {
+      ChatAgentTask(activity: activity)
+    }
+  }
+}
+
+/// `chat.agentRun.*`, `%{name}` filled.
+func runWords(_ key: String, _ values: [String: String] = [:]) -> String {
+  fillCardWords(String(localized: "chat.agentRun.\(key)", locale: ChatHost.shared.locale), values)
+}
+
+/// The run while it works (`AgentTaskCard`): its status and clock, how far its plan got, and what it last said.
+struct ChatAgentTask: View {
+  let activity: AgentActivity
+  /// The clock runs while the agent does; a finished run keeps its last reading.
+  @State private var now: Double = Date.now.millisecondsSince1970
+
+  func tick() async {
+    while true {
+      now = Date.now.millisecondsSince1970
+      do { try await sleep(for: .seconds(1)) } catch { return }
+    }
+  }
+
+  var body: some View {
+    // Nothing to show yet.
+    if activity.plan != none || activity.currentAction != none || activity.eventCount > 0 {
+      let running = activity.startedAt != none && !activity.isComplete
+      Card {
+        CardHeader {
+          HStack(alignment: .center, spacing: .sm) {
+            if activity.isComplete {
+              Badge(runWords("complete")).style(.subtle).tint(.success)
+            } else if activity.hasError {
+              Badge(runWords("error")).style(.subtle).tint(.danger)
+            } else {
+              Badge(runWords("working")).style(.subtle).tint(.info)
+            }
+            Text(runClockLine(activity, now)).font(.sm).foregroundStyle(.muted)
+          }
+          .justify(.between)
+          .frame(width: .full)
+        }
+        CardBody {
+          VStack(alignment: .leading, spacing: .md) {
+            if let response = activity.latestResponse, !activity.isComplete {
+              Text(response.count > 200 ? "\(String(response.prefix(200)))…" : response)
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .lineLimit(4)
+            }
+            if let error = activity.lastError, activity.hasError {
+              Admonition(Text(error)).style(.error)
+            }
+          }
+          .frame(width: .full)
+        }
+      }
+      .frame(width: .full)
+      .task(id: running) { if running { await tick() } }
+    }
+  }
+}
+
+/// The summary a run leaves when it ends (`AgentResultCard`): the outcome beside the heading, the run's numbers in one line, an error, and the plan.
+struct ChatAgentResult: View {
+  let activity: AgentActivity
+  /// Measured once, when the card first draws the finished run.
+  @State private var now: Double = Date.now.millisecondsSince1970
+  @State private var open: [String] = []
+
+  var body: some View {
+    let success = activity.isComplete && !activity.hasError
+    Card {
+      CardHeader {
+        HStack(alignment: .center, spacing: .sm) {
+          if success {
+            Badge(runWords("completed")).style(.subtle).tint(.success)
+          } else if activity.hasError {
+            Badge(runWords("failed")).style(.subtle).tint(.danger)
+          } else {
+            Badge(runWords("unknown")).style(.subtle).tint(.neutral)
+          }
+          Text(runWords(success ? "taskComplete" : "taskFailed"))
+          .font(.headline)
+          .weight(.semibold)
+          .grow()
+          .shrink(.normal)
+        }
+        .frame(width: .full)
+      }
+      CardBody {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(
+            runStatsLine(
+              activity,
+              now,
+              { key in String(localized: "chat.agentRun.\(key)", locale: ChatHost.shared.locale) },
+            ),
+          )
+          .font(.sm)
+          .foregroundStyle(.muted)
+          if let error = activity.lastError, activity.hasError {
+            Admonition(Text(error)).style(.error)
+          }
+          if let plan = activity.plan, !plan.items.isEmpty {
+            Accordion($open) {
+              AccordionItem("plan") {
+                AccordionTrigger(runWords("planSummary"))
+                AccordionContent {
+                  for item in plan.items {
+                    ListItem(item.text)
+                    .prefix(
+                      Icon(
+                        item.status == "completed" ? .checkboxCircle : (item.status ==
+                          "blocked" ? .alert : .closeCircle),
+                      ).size(.sm),
+                    )
+                    .density(.compact)
+                    .id("\(item.id)")
+                  }
+                }
+              }
+            }
+          }
+        }
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+  }
+}

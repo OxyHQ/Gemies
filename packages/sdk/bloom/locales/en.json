@@ -128,7 +128,21 @@
       "paused": "Paused",
       "scheduled": "Scheduled"
     },
-    "newMessages": "New messages"
+    "newMessages": "New messages",
+    "agentRun": {
+      "complete": "Task complete",
+      "completed": "Completed",
+      "credits": "%{count} credits",
+      "error": "Error",
+      "failed": "Failed",
+      "planItems": "%{done}/%{total} plan items",
+      "planSummary": "Plan summary",
+      "steps": "%{count} steps",
+      "taskComplete": "Task complete",
+      "taskFailed": "Task failed",
+      "unknown": "Unknown",
+      "working": "Gemie working"
+    }
   },
   "power": {
     "title": "Power",

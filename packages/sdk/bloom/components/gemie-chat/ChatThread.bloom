@@ -40,6 +40,10 @@ public struct ChatTail {
   public var thinking: Bool = false
   /// "Craft is typing…": the line before the dots, when the conversation has a gemie to name.
   public var workingLabel: String = ""
+  /// The reply's tool calls so far: the cards it draws as their results come back (`ToolResultCard`, revealed with the turn).
+  public var tools: [ChatTool] = []
+  /// What the run of the gemie's agent on the person's computer has done (`agentActivity`), none with no run.
+  public var agent: AgentActivity? = none
   public var onRetry: () -> Void = {}
   public var onDismiss: () -> Void = {}
 }
@@ -231,7 +235,7 @@ struct ChatBubble: View {
         }
       }
       // Only the words are the bubble: a reply's cards stay above it, whole (`ThreadRow`'s bubbled reply).
-      if !mine {
+      if !mine && row.first {
         for tool in row.tools {
           if tool.card {
             ChatToolCard(tool: tool).frame(maxWidth: CONVERSATION_COLUMN).padding(.horizontal, .lg).padding(.top, .sm).id(tool.id)
@@ -308,15 +312,17 @@ struct ChatPlainTurn: View {
               }
             } else {
               if row.first && !workTools(row.tools).isEmpty { ChatWorkSummary(row: row) }
+              // The tool results that are cards (`ToolResultCard`), each its own block of the turn, before its words (`ThreadRow`), once per message.
+              if row.first {
+                for tool in row.tools {
+                  if tool.card { ChatToolCard(tool: tool).id(tool.id) }
+                }
+              }
               if !row.text.isEmpty {
                 AiChatAssistantMessage(
                   AiChatMessageLine(ReplyBody(text: row.text, size: .lg)),
                   { animate: false },
                 )
-              }
-              // The tool results that are cards (`ToolResultCard`), each its own block after the words.
-              for tool in row.tools {
-                if tool.card { ChatToolCard(tool: tool).id(tool.id) }
               }
               for card in row.media { ChatMediaCard(media: card, mine: false) }
               if row.last { ChatAskedLines(row: row) }
@@ -604,8 +610,14 @@ struct ChatLines: View {
           afterSeparator: afterSeparatorAt(rows, index),
         )
       },
-      tail: { ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain) },
-      follow: "\(tail.phase)-\(tail.text.count)",
+      tail: {
+        VStack(alignment: .leading, spacing: .none) {
+          ChatTailView(tail: tail, leadName: leadName, leadAgent: leadAgent, plain: plain)
+          if let activity = tail.agent { ChatAgentRunLine(activity: activity) }
+        }
+        .frame(width: .full)
+      },
+      follow: "\(tail.phase)-\(tail.text.count)-\(tail.tools.count)-\(tail.agent?.eventCount ?? 0)",
       history: history,
       // Gemies' own look: the animated colour field behind the lines (Allo's and Mention's chats keep the theme's background).
       ambient: true,
@@ -686,29 +698,70 @@ struct ChatTailPlain: View {
   let tail: ChatTail
 
   var body: some View {
-    if tail.text.isEmpty {
-      Text(tail.thinkingLabel)
-      .font(.body)
-      .foreground(.muted)
-      .padding(.horizontal, .xl)
-      .padding(.vertical, .md)
-      .liveRegion(.polite)
-    } else {
-      // The same surface as the finished reply (`ChatPlainTurn`): across the reading column, with no cap of a bubble's.
-      VStack(alignment: .center, spacing: .none) {
-        AiChatAssistantMessage(
-          AiChatMessageLine(
-            ChatStreamingWords(
-              text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n"),
-              size: .lg,
+    VStack(alignment: .leading, spacing: .none) {
+      ChatTailCards(tools: tail.tools)
+      if tail.text.isEmpty {
+        Text(tail.thinkingLabel)
+        .font(.body)
+        .foreground(.muted)
+        .padding(.horizontal, .xl)
+        .padding(.vertical, .md)
+        .liveRegion(.polite)
+      } else {
+        // The same surface as the finished reply (`ChatPlainTurn`): across the reading column, with no cap of a bubble's.
+        VStack(alignment: .center, spacing: .none) {
+          AiChatAssistantMessage(
+            AiChatMessageLine(
+              ChatStreamingWords(
+                text: tail.text.replacingOccurrences(of: "\u{2029}", with: "\n\n"),
+                size: .lg,
+              ),
             ),
-          ),
-          { animate: false },
-        )
+            { animate: false },
+          )
+          .frame(maxWidth: CONVERSATION_COLUMN)
+        }
+        .frame(width: .full)
+        .padding(.horizontal, .lg)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The cards of Alia's reply while it arrives, in the reading column as the finished reply's (`ChatPlainTurn`).
+struct ChatTailCards: View {
+  let tools: [ChatTool]
+
+  var body: some View {
+    if tools.contains(where: { tool in tool.card }) {
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .leading, spacing: .xs) {
+          for tool in tools {
+            if tool.card { ChatToolCard(tool: tool).id(tool.id) }
+          }
+        }
         .frame(maxWidth: CONVERSATION_COLUMN)
       }
       .frame(width: .full)
       .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+    }
+  }
+}
+
+/// The run of the gemie's agent under the last line, in the reading column (`GemieThread`'s place for it, after the rows).
+struct ChatAgentRunLine: View {
+  let activity: AgentActivity
+
+  var body: some View {
+    if activity.eventCount > 0 && !activity.hasError {
+      VStack(alignment: .center, spacing: .none) {
+        ChatAgentRunCard(activity: activity).frame(maxWidth: CONVERSATION_COLUMN)
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .lg)
+      .padding(.top, .sm)
     }
   }
 }
@@ -722,6 +775,12 @@ struct ChatTailBubbles: View {
   var body: some View {
     let ready = tail.phase == "streaming" ? deliveredBubbleTexts(tail.text, true) : []
     VStack(alignment: .leading, spacing: .none) {
+      // The reply's cards stay above its bubbles, whole, as they do once it is a message.
+      for tool in tail.tools {
+        if tool.card {
+          ChatToolCard(tool: tool).frame(maxWidth: CONVERSATION_COLUMN).padding(.horizontal, .lg).padding(.top, .sm).id(tool.id)
+        }
+      }
       if !ready.isEmpty {
         if !leadName.isEmpty {
           ThreadReplyIdentity(

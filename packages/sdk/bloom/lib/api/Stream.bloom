@@ -73,6 +73,10 @@ public struct ChatStreamState: Equatable {
   /// A call's arguments arrive in pieces after its first one, which names it: which call each `index` is, and the text so far.
   var callAt: [String: String] = [:]
   var argText: [String: String] = [:]
+  /// The run the turn started for its gemie's agent on the person's computer (`alia.agent_turn`): its id (the agent session's) and the agent's, which may be
+  /// empty (the caller names the gemie it asked).
+  public private(set) var agentTurnId: String? = none
+  public private(set) var agentTurnAgent: String = ""
 
   public init() {}
 
@@ -221,6 +225,13 @@ public struct ChatStreamState: Equatable {
         if body["phase"]?.string == "result" { closeTool(id) } else { openTool(id) }
       } else if name == "alia.reasoning" {
         if !(body["content"]?.string ?? "").isEmpty { reasoning = true }
+      } else if name == "alia.agent_turn" {
+        if let run = body["turnId"]?.string {
+          if !run.isEmpty {
+            agentTurnId = run
+            agentTurnAgent = body["agentId"]?.string ?? ""
+          }
+        }
       }
       return
     }

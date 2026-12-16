@@ -1,0 +1,298 @@
+// The run of a gemie's agent on the person's computer, as data (`runtime/thread/agent-activity.ts`): the events it emits, the state they add
+// up to, and the state seeded from what the run had already done (`hydrateActivity`); how long it has run (`formatRunElapsed` of
+// `AgentTaskCard.tsx`, `formatRunDuration` of `AgentResultCard.tsx`). Pure: the tests run
+// it. `followAgentRun` (TurnRun.bloom) feeds it from the run's realtime topics and its status (`use-agent-activity.ts`).
+
+import Api
+
+/// The run a turn started for its gemie's agent (`alia.agent_turn`, `AgentRun`): its id is the agent session's.
+public struct ChatAgentRun: Equatable {
+  public let turnId: String
+  public let agentId: String
+}
+
+/// A line of the run's plan (`PlanItem`).
+public struct AgentPlanItem: Equatable {
+  public let id: Int
+  public let text: String
+  public let status: String
+}
+
+/// The run's plan and how far it got (`PlanProgress`).
+public struct AgentPlan: Equatable {
+  public let items: [AgentPlanItem]
+  public let completed: Int
+  public let total: Int
+}
+
+/// What the run is doing now: the tool and what it said about it (`currentAction`).
+public struct AgentAction: Equatable {
+  public let toolName: String
+  public let content: String
+}
+
+/// One event of the run (`AgentActivityEvent`), with the parts of its `metadata` and `data` the state reads.
+public struct AgentRunEvent: Equatable {
+  public let type: String
+  public let content: String
+  public let timestamp: Double
+  public let sessionId: String
+  public var toolName: String? = none
+  public var url: String? = none
+  public var title: String? = none
+  public var domain: String? = none
+  public var plan: AgentPlan? = none
+}
+
+/// A page the run found while browsing (`AgentSource`).
+public struct AgentSource: Equatable {
+  public let url: String
+  public let title: String
+  public let domain: String
+  public let snippet: String
+  public let timestamp: Double
+}
+
+/// What the run adds up to (`AgentActivityState`); the empty one is `INITIAL_ACTIVITY`.
+public struct AgentActivity: Equatable {
+  public var plan: AgentPlan? = none
+  public var currentAction: AgentAction? = none
+  public var isComplete: Bool = false
+  public var hasError: Bool = false
+  public var lastError: String? = none
+  /// Every event received, also the ones no longer kept.
+  public var eventCount: Int = 0
+  /// The last `MAX_ACTIVITY_EVENTS` events.
+  public var events: [AgentRunEvent] = []
+  /// When its first event came (milliseconds since 1970).
+  public var startedAt: Double? = none
+  public var sources: [AgentSource] = []
+  public var latestResponse: String? = none
+  /// The credits the run cost, once it settled.
+  public var creditsCharged: Double? = none
+}
+
+/// How many events the state keeps.
+public let MAX_ACTIVITY_EVENTS = 50
+
+/// A text the way JavaScript's `||` reads it: none for a missing or empty one.
+func filledText(_ value: String?) -> String? {
+  guard let text = value else { return none }
+  return text.isEmpty ? none : text
+}
+
+/// The plan an event or a session carries, its items as they came.
+func readPlanItems(_ value: JSONValue?) -> [AgentPlanItem] {
+  var out: [AgentPlanItem] = []
+  for item in value?.array ?? [] {
+    out
+    .append(
+      AgentPlanItem(
+        id: item["id"]?.int ?? 0,
+        text: item["text"]?.string ?? "",
+        status: item["status"]?.string ?? "",
+      ),
+    )
+  }
+  return out
+}
+
+/// A `plan_progress` event's plan (`data.plan`), or none when it carries none.
+func readPlan(_ value: JSONValue?) -> AgentPlan? {
+  guard let plan = value, plan.object != none else { return none }
+  let items = readPlanItems(plan["items"])
+  return AgentPlan(
+    items: items,
+    completed: plan["completed"]?.int ?? 0,
+    total: plan["total"]?.int ?? 0,
+  )
+}
+
+/// An `agent.activity` frame's event (the server's `AgentActivityEvent`), or none when it names no type.
+public func readAgentEvent(_ data: JSONValue) -> AgentRunEvent? {
+  guard let type = data["type"]?.string else { return none }
+  let metadata = data["metadata"]
+  return AgentRunEvent(
+    type: type,
+    content: data["content"]?.string ?? "",
+    timestamp: data["timestamp"]?.number ?? 0.0,
+    sessionId: data["sessionId"]?.string ?? "",
+    toolName: metadata?["toolName"]?.string,
+    url: metadata?["url"]?.string,
+    title: metadata?["title"]?.string,
+    domain: metadata?["domain"]?.string,
+    plan: readPlan(data["data"]?["plan"]),
+  )
+}
+
+/// Adds one event to the run's state (`applyActivityEvent`).
+public func applyActivityEvent(_ prev: AgentActivity, _ event: AgentRunEvent) -> AgentActivity {
+  var next = prev
+  next.eventCount = prev.eventCount + 1
+  var kept = prev.events
+  if kept.count > MAX_ACTIVITY_EVENTS - 1 {
+    kept = Array(kept.dropFirst(kept.count - (MAX_ACTIVITY_EVENTS - 1)))
+  }
+  next.events = kept + [event]
+  next.startedAt = prev.startedAt ?? event.timestamp
+  switch event.type {
+  case "plan_progress":
+    if let plan = event.plan { next.plan = plan }
+  case "tool_call":
+    next.currentAction = AgentAction(
+      toolName: filledText(event.toolName) ?? "action",
+      content: event.content,
+    )
+  case "tool_result":
+    next.currentAction = none
+  case "error":
+    next.hasError = true
+    next.lastError = event.content
+    next.currentAction = none
+  case "complete":
+    next.isComplete = true
+    next.currentAction = none
+    next.latestResponse = none
+  case "source_found":
+    if let url = filledText(event.url) {
+      if !prev.sources.contains(where: { source in source.url == url }) {
+        let domain = filledText(event.domain) ?? (URL(string: url)?.host ?? "")
+        next.sources = prev.sources +
+          [
+            AgentSource(
+              url: url,
+              title: event.title ?? "",
+              domain: domain,
+              snippet: String(event.content.prefix(200)),
+              timestamp: event.timestamp,
+            ),
+          ]
+      }
+    }
+  case "response":
+    next.latestResponse = event.content
+  default:
+    break
+  }
+  return next
+}
+
+/// The live type of an event as the session-status route stores it (`eventTypeOf`).
+func storedEventType(_ type: String) -> String {
+  switch type {
+  case "action":
+    return "tool_call"
+  case "observation":
+    return "tool_result"
+  case "threat_detected":
+    return "threat"
+  case "thinking", "response", "error", "complete", "screenshot", "plan_progress", "file_change", "source_found":
+    return type // `user_message`, `system_message`, `plan_update` and anything newer.
+  default:
+    return "system"
+  }
+}
+
+/// Seeds the state with what the run had done before the thread followed it (`hydrateActivity`): `status` is what `GET` on the session's status answers.
+public func hydrateActivity(
+  _ prev: AgentActivity,
+  _ status: JSONValue,
+  _ sessionId: String,
+) -> AgentActivity {
+  var events: [AgentRunEvent] = []
+  for entry in status["recentEvents"]?.array ?? [] {
+    let metadata = entry["metadata"]
+    events
+    .append(
+      AgentRunEvent(
+        type: storedEventType(entry["type"]?.string ?? ""),
+        content: entry["content"]?.string ?? "",
+        timestamp: entry["timestamp"]?.number ?? 0.0,
+        sessionId: sessionId,
+        toolName: metadata?["toolName"]?.string,
+        url: metadata?["url"]?.string,
+        title: metadata?["title"]?.string,
+        domain: metadata?["domain"]?.string,
+      ),
+    )
+  }
+  if events.count > MAX_ACTIVITY_EVENTS {
+    events = Array(events.dropFirst(events.count - MAX_ACTIVITY_EVENTS))
+  }
+  let session = status["session"]
+  let planItems = readPlanItems(session?["plan"]?["items"])
+  let state = session?["status"]?.string ?? ""
+  let failed = state == "failed"
+  let result = filledText(session?["result"]?.string)
+  var next = prev
+  next.events = events
+  next.eventCount = events.count
+  // `events[0]?.timestamp || prev.startedAt`: a first event stamped 0 is no start.
+  let first = events.first.map { event in event.timestamp } ?? 0.0
+  next.startedAt = first != 0.0 ? first : prev.startedAt
+  if !planItems.isEmpty {
+    next.plan = AgentPlan(
+      items: planItems,
+      completed: planItems.filter { item in item.status == "completed" }.count,
+      total: planItems.count,
+    )
+  }
+  next.isComplete = state == "completed" || state == "cancelled"
+  next.hasError = failed
+  if failed { next.lastError = result ?? prev.lastError }
+  next.latestResponse = result ?? prev.latestResponse
+  if let credits = session?["stats"]?["creditsCharged"]?.number { next.creditsCharged = credits }
+  return next
+}
+
+/// How long the run has been going (`formatRunElapsed`): "42s", "3m 5s"; nothing before it started.
+public func formatRunElapsed(_ startedAt: Double?, _ now: Double) -> String {
+  guard let started = startedAt, started != 0.0 else { return "" }
+  let seconds = max(0, Int(((now - started) / 1000.0).floor()))
+  if seconds < 60 { return "\(seconds)s" }
+  return "\(seconds / 60)m \(seconds % 60)s"
+}
+
+/// How long the run took (`formatRunDuration`): "42s", "3m 5s", "1h 2m"; "--" before it started.
+public func formatRunDuration(_ startedAt: Double?, _ now: Double) -> String {
+  guard let started = startedAt, started != 0.0 else { return "--" }
+  let seconds = max(0, Int(((now - started) / 1000.0).floor()))
+  if seconds < 60 { return "\(seconds)s" }
+  let minutes = seconds / 60
+  if minutes < 60 { return "\(minutes)m \(seconds % 60)s" }
+  return "\(minutes / 60)h \(minutes % 60)m"
+}
+
+/// The working card's line beside its status: how long it has run and how far its plan got ("42s · 2/5").
+public func runClockLine(_ activity: AgentActivity, _ now: Double) -> String {
+  var parts: [String] = []
+  let elapsed = formatRunElapsed(activity.startedAt, now)
+  if !elapsed.isEmpty { parts.append(elapsed) }
+  if let plan = activity.plan, plan.total > 0 { parts.append("\(plan.completed)/\(plan.total)") }
+  return parts.joined(separator: " · ")
+}
+
+/// A count as JavaScript's `String(n)` writes it: a whole number has no decimals.
+func plainNumber(_ value: Double) -> String {
+  value == value.floor() ? "\(Int(value))" : "\(value)"
+}
+
+/// The finished run's numbers in one line ("3m 5s · 12 steps · 2/5 plan items · 4 credits"): `t` is the template of a `chat.agentRun` key.
+public func runStatsLine(
+  _ activity: AgentActivity,
+  _ now: Double,
+  _ t: (String) -> String,
+) -> String {
+  var stats = [
+    formatRunDuration(activity.startedAt, now),
+    fillCardWords(t("steps"), ["count": "\(activity.eventCount)"]),
+  ]
+  if let plan = activity.plan {
+    stats
+    .append(fillCardWords(t("planItems"), ["done": "\(plan.completed)", "total": "\(plan.total)"]))
+  }
+  if let credits = activity.creditsCharged {
+    stats.append(fillCardWords(t("credits"), ["count": plainNumber(credits)]))
+  }
+  return stats.joined(separator: " · ")
+}

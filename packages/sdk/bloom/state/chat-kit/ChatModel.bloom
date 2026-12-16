@@ -117,8 +117,8 @@ func readMessage(_ message: ApiMessage) -> ChatMessage? {
   let cards = mediaParts(message.content, message.id)
   let pictures = imageParts(message.content)
   let tools = readTools(message.toolInvocations)
-  // A reply of tool calls and no words is still a turn: its work, or the question it asked, is what it says.
-  let spoke = !workTools(tools).isEmpty || tools.contains { tool in !tool.questions.isEmpty }
+  // A reply of tool calls and no words is still a turn: its work, its cards (`showsContent`'s `toolCards`), or the question it asked, is what it says.
+  let spoke = !workTools(tools).isEmpty || tools.contains { tool in tool.card || !tool.questions.isEmpty }
   if text.trimmed().isEmpty && cards.isEmpty && pictures.isEmpty && !spoke { return none }
   return ChatMessage(
     id: message.id,

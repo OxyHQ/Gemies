@@ -1121,3 +1121,27 @@ test("a deletion and the filing arrive by account: each lands in that account's 
   front.account = ""
   AccountScope.shared.follow { "" }
 }
+
+test("a reply that only drew a card is still a turn of the thread, its card with it") {
+  let text = "{\"id\":\"c1\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"content\":\"Weather?\"},{\"id\":\"2\",\"role\":\"assistant\",\"content\":\"\",\"toolInvocations\":[{\"toolCallId\":\"t1\",\"toolName\":\"weather\",\"state\":\"result\",\"args\":{},\"result\":{\"card\":{\"type\":\"weather\",\"data\":{\"place\":\"Madrid\"}}}}]}]}"
+  let conversation = try JSON.decode(ApiConversation.self, from: text)
+  let messages = chatMessages(conversation)
+  #expect(messages.count == 2)
+  #expect(messages[1].tools[0].card)
+  #expect(messages[1].tools[0].cardType == "weather")
+}
+
+test("the cards of a reply still arriving go with it when it is stopped, and leave with a new turn") {
+  let store = ChatStore(account: "test-live-tools")
+  store.begin(text: "Weather?", messageId: "u1", turnId: "t1")
+  store.stream("It is")
+  let tools = readTools([ApiToolInvocation(toolCallId: "w1", toolName: "weather", state: "result", args: none, result: try JSON.parse("{\"card\":{\"type\":\"weather\",\"data\":{\"place\":\"Madrid\"}}}"))])
+  store.setLiveTools(tools)
+  #expect(store.liveTools.count == 1)
+  store.stopped(messageId: "r1")
+  #expect(store.liveTools.isEmpty)
+  #expect(store.messages[1].tools[0].cardType == "weather")
+  store.setLiveTools(tools)
+  store.begin(text: "Again", messageId: "u2", turnId: "t2")
+  #expect(store.liveTools.isEmpty)
+}

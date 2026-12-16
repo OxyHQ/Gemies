@@ -1,0 +1,182 @@
+// What a gemie's agent run adds up to as its events arrive, and as it is picked up halfway (`tests/runtime/agent-activity.test.ts`), and the run
+// cards' clock (`tests/components/thread/agent-run-cards.test.ts`). The card in the thread reads this, so a wrong sum is a wrong card.
+
+import Api
+import ChatKit
+
+func runEvent(_ type: String, content: String = "", timestamp: Double = 1000.0) -> AgentRunEvent {
+  AgentRunEvent(type: type, content: content, timestamp: timestamp, sessionId: "s1")
+}
+
+func runOf(_ events: [AgentRunEvent]) -> AgentActivity {
+  var state = AgentActivity()
+  for event in events { state = applyActivityEvent(state, event) }
+  return state
+}
+
+test("a run counts every event and remembers when the first one came") {
+  let state = runOf([runEvent("thinking", timestamp: 5.0), runEvent("thinking", timestamp: 9.0)])
+  #expect(state.eventCount == 2)
+  #expect(state.startedAt == 5.0)
+}
+
+test("a run shows the tool being used until its result lands") {
+  var call = runEvent("tool_call", content: "looking")
+  call.toolName = "browser"
+  let during = runOf([call])
+  #expect(during.currentAction == AgentAction(toolName: "browser", content: "looking"))
+  #expect(applyActivityEvent(during, runEvent("tool_result")).currentAction == none)
+  // A call that names no tool is an action.
+  #expect(runOf([runEvent("tool_call", content: "x")]).currentAction?.toolName == "action")
+}
+
+test("a run takes the plan as the latest one reported") {
+  let plan = AgentPlan(
+    items: [AgentPlanItem(id: 1, text: "a", status: "completed")],
+    completed: 1,
+    total: 1,
+  )
+  var event = runEvent("plan_progress")
+  event.plan = plan
+  #expect(runOf([event]).plan == plan)
+}
+
+test("a run ends on an error with its words, and on completion with no answer left pending") {
+  let failed = runOf([runEvent("response", content: "partial"), runEvent("error", content: "boom")])
+  #expect(failed.hasError)
+  #expect(failed.lastError == "boom")
+  #expect(failed.currentAction == none)
+  let done = runOf([runEvent("response", content: "answer"), runEvent("complete")])
+  #expect(done.isComplete)
+  #expect(done.latestResponse == none)
+}
+
+test("a run lists each source once, by its address") {
+  func found(_ url: String) -> AgentRunEvent {
+    var event = runEvent("source_found", content: "snippet")
+    event.url = url
+    event.title = "T"
+    return event
+  }
+  let state = runOf(
+    [found("https://a.test/x"), found("https://a.test/x"), found("https://b.test/y")],
+  )
+  #expect(state.sources.map { source in source.url } == ["https://a.test/x", "https://b.test/y"])
+  #expect(state.sources.map { source in source.domain } == ["a.test", "b.test"])
+}
+
+test("a run keeps the last events and no more") {
+  var many: [AgentRunEvent] = []
+  for i in 0..<(MAX_ACTIVITY_EVENTS + 10) {
+    many.append(runEvent("thinking", timestamp: Double(i)))
+  }
+  let state = runOf(many)
+  #expect(state.events.count == MAX_ACTIVITY_EVENTS)
+  #expect(state.events[0].timestamp == 10.0)
+  #expect(state.eventCount == MAX_ACTIVITY_EVENTS + 10)
+}
+
+test("an agent.activity frame reads as the run's event, its plan and tool included") {
+  let data = try! JSON.parse(
+    "{\"type\":\"plan_progress\",\"content\":\"\",\"timestamp\":7,\"sessionId\":\"s1\",\"metadata\":{\"toolName\":\"browser\"},\"data\":{\"plan\":{\"items\":[{\"id\":1,\"text\":\"a\",\"status\":\"pending\"}],\"completed\":0,\"total\":1}}}",
+  )
+  let event = readAgentEvent(data)
+  #expect(event?.type == "plan_progress")
+  #expect(event?.sessionId == "s1")
+  #expect(event?.toolName == "browser")
+  #expect(event?.plan?.total == 1)
+  #expect(event?.plan?.items[0].text == "a")
+  #expect(readAgentEvent(try! JSON.parse("{\"content\":\"no type\"}")) == none)
+}
+
+test("a stored run reads its events as the live ones they were") {
+  let status = try! JSON.parse(
+    "{\"recentEvents\":[{\"type\":\"action\",\"content\":\"go\",\"timestamp\":3,\"metadata\":{\"toolName\":\"browser\"}},{\"type\":\"observation\",\"content\":\"seen\",\"timestamp\":4},{\"type\":\"threat_detected\",\"content\":\"hmm\",\"timestamp\":5},{\"type\":\"user_message\",\"content\":\"hi\",\"timestamp\":6}]}",
+  )
+  let state = hydrateActivity(AgentActivity(), status, "s1")
+  #expect(
+    state.events.map { event in event.type } == ["tool_call", "tool_result", "threat", "system"],
+  )
+  #expect(state.events.allSatisfy { event in event.sessionId == "s1" })
+  #expect(state.startedAt == 3.0)
+  #expect(state.eventCount == 4)
+}
+
+test("a stored run counts the plan's completed items and reads how the session ended") {
+  let status = try! JSON.parse(
+    "{\"session\":{\"plan\":{\"items\":[{\"id\":1,\"text\":\"a\",\"status\":\"completed\"},{\"id\":2,\"text\":\"b\",\"status\":\"pending\"}]},\"status\":\"completed\",\"result\":\"done\",\"stats\":{\"creditsCharged\":4}}}",
+  )
+  let state = hydrateActivity(AgentActivity(), status, "s1")
+  #expect(state.plan?.completed == 1)
+  #expect(state.plan?.total == 2)
+  #expect(state.plan?.items.count == 2)
+  #expect(state.isComplete)
+  #expect(state.hasError == false)
+  #expect(state.latestResponse == "done")
+  #expect(state.creditsCharged == 4.0)
+}
+
+test("a stored run that failed says so, with the reason it left") {
+  let state = hydrateActivity(
+    AgentActivity(),
+    try! JSON.parse("{\"session\":{\"status\":\"failed\",\"result\":\"out of steps\"}}"),
+    "s1",
+  )
+  #expect(state.hasError)
+  #expect(state.lastError == "out of steps")
+  #expect(state.isComplete == false)
+}
+
+test("a status with nothing keeps the plan the socket already told") {
+  var event = runEvent("plan_progress")
+  event.plan = AgentPlan(items: [], completed: 0, total: 0)
+  let live = runOf([event])
+  #expect(hydrateActivity(live, try! JSON.parse("{}"), "s1").plan == live.plan)
+}
+
+test("the run clock reads seconds, then minutes and seconds, and hours on a long run") {
+  #expect(formatRunElapsed(1000.0, 43000.0) == "42s")
+  #expect(formatRunElapsed(0.0, 1.0) == "")
+  #expect(formatRunElapsed(none, 1.0) == "")
+  #expect(formatRunElapsed(1000.0, 186000.0) == "3m 5s")
+  #expect(formatRunDuration(none, 5.0) == "--")
+  #expect(formatRunDuration(1.0, 3721001.0) == "1h 2m")
+}
+
+test("the working card's line and the finished run's numbers") {
+  var running = AgentActivity()
+  running.startedAt = 1000.0
+  running.plan = AgentPlan(items: [], completed: 2, total: 5)
+  #expect(runClockLine(running, 43000.0) == "42s · 2/5")
+  #expect(runClockLine(AgentActivity(), 43000.0) == "")
+  let words: [String: String] = [
+    "steps": "%{count} steps",
+    "planItems": "%{done}/%{total} plan items",
+    "credits": "%{count} credits",
+  ]
+  var done = running
+  done.eventCount = 12
+  done.creditsCharged = 4.0
+  #expect(
+    runStatsLine(done, 186000.0, { key in words[key] ?? key }) ==
+      "3m 5s · 12 steps · 2/5 plan items · 4 credits",
+  )
+  #expect(runStatsLine(AgentActivity(), 5.0, { key in words[key] ?? key }) == "-- · 0 steps")
+}
+
+test("a run's events land only in the run the store follows, and another conversation ends it") {
+  let store = ChatStore(account: "test-agent-run")
+  store.setConversation("c1")
+  var released = 0
+  store.startAgentRun(ChatAgentRun(turnId: "s1", agentId: "g1"), release: { released += 1 })
+  store.applyAgentEvent(runEvent("thinking"))
+  store
+  .applyAgentEvent(AgentRunEvent(type: "thinking", content: "", timestamp: 1.0, sessionId: "other"))
+  #expect(store.agentActivity.eventCount == 1)
+  store.hydrateAgentRun("other", try! JSON.parse("{\"session\":{\"status\":\"completed\"}}"))
+  #expect(store.agentActivity.isComplete == false)
+  store.setConversation("c2")
+  #expect(store.agentRun == none)
+  #expect(store.agentActivity.eventCount == 0)
+  #expect(released == 1)
+}

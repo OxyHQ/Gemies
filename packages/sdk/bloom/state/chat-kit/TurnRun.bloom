@@ -6,6 +6,7 @@
 // The app says how it reaches the person (`TurnAccess`), so this knows nothing of Oxy and builds for the web and the tests.
 
 import Api
+import Realtime
 
 /// How a turn reaches the person's account: the API's calls as them, and the bearer a stream that opens its own request
 /// sends (asked each time: the session refreshes it when it is due), with one new bearer after a 401.
@@ -102,6 +103,11 @@ public func runStoreTurn(
           store.setWorking(working)
           store.setThinking(thinking)
         },
+        onTools: { calls in store.setLiveTools(readTools(calls)) },
+        // The run's agent when the server names none is the gemie the turn asked (`parsed.agentId ?? agentId`).
+        onAgentTurn: { run, runAgent in
+          followAgentRun(store, ChatAgentRun(turnId: run, agentId: runAgent.isEmpty ? (agent ?? "") : runAgent), access: access)
+        },
       )
       store
       .finish(
@@ -120,4 +126,36 @@ public func runStoreTurn(
     } catch { return settleFailure(store, FailureInfo(code: "network")) }
   }
   return none
+}
+
+/// Follows the run a turn started for its gemie's agent (`useAgentActivity`): its session's topic and the agent's on the account's realtime connection
+/// (`agent-session:<id>`, `agent:<id>`, docs/realtime.mdx), each `agent.activity` frame of this run folded into the store, seeded with what the run had already
+/// done (`GET` on its status, best-effort: the topics still carry live progress). Only where the app holds the connection, as the original follows a topic only
+/// inside a realtime provider: an app that holds none hears nothing. The store stops following when the run or its conversation is replaced.
+public func followAgentRun(_ store: ChatStore, _ run: ChatAgentRun, access: TurnAccess) {
+  let realtime = GemiesRealtime.shared(access.baseURL)
+  var stops: [() -> Void] = []
+  if let held = realtime.account {
+    let sessionTopic = "agent-session:\(run.turnId)"
+    let agentTopic = run.agentId.isEmpty ? "" : "agent:\(run.agentId)"
+    stops.append(realtime.follow(topic: sessionTopic))
+    if !agentTopic.isEmpty { stops.append(realtime.follow(topic: agentTopic)) }
+    stops
+    .append(
+      realtime
+      .on("agent.activity", account: held) {
+        frame in
+        let topic = frame.topic ?? ""
+        if topic.isEmpty || (topic != sessionTopic && topic != agentTopic) { return }
+        if let event = readAgentEvent(frame.data) { store.applyAgentEvent(event) }
+      },
+    )
+  }
+  let release = stops
+  store.startAgentRun(run, release: { for stop in release { stop() } })
+  Task {
+    do {
+      if let status = try await access.api.agentSessionStatus(run.turnId) { store.hydrateAgentRun(run.turnId, status) }
+    } catch {}
+  }
 }

@@ -498,3 +498,29 @@ test("the API a client names is the one asked: there is no default to fall back 
   // the Gemies API in its place: not testable here, it ends the process.
   #expect(URL.parse("http://127.0.0.1:65536") == none)
 }
+
+test("a turn that starts its gemie's agent names the run once, and each tool result reaches the reply as it lands") {
+  var runs: [String] = []
+  var seen: [[ApiToolInvocation]] = []
+  let sink = StreamSink(
+    onText: { text in },
+    onActivity: { working, thinking in },
+    onTools: { calls in seen.append(calls) },
+    onAgentTurn: { run, agent in runs.append("\(run)/\(agent)") },
+  )
+  let started = "event: alia.agent_turn\ndata: {\"eventVersion\":1,\"turnId\":\"s1\",\"agentId\":\"g1\",\"conversationId\":\"c1\"}\n\n"
+  let _ = sink.push(started)
+  let _ = sink.push(started)
+  #expect(runs == ["s1/g1"])
+  #expect(sink.state.agentTurnId == "s1")
+  let _ = sink.push("id: 1\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"t1\",\"function\":{\"name\":\"weather\",\"arguments\":\"{}\"}}]}}]}\n\n")
+  #expect(seen.count == 1)
+  #expect(seen[0][0].state == "call")
+  let _ = sink.push("id: 2\nevent: alia.tool_result\ndata: {\"tool_call_id\":\"t1\",\"name\":\"weather\",\"output\":{\"card\":{\"type\":\"weather\",\"data\":{\"place\":\"Madrid\"}}}}\n\n")
+  #expect(seen.count == 2)
+  #expect(seen[1][0].state == "result")
+  #expect(seen[1][0].result?["card"]?["type"]?.string == "weather")
+  // Words alone change no call.
+  let _ = sink.push("id: 3\ndata: {\"choices\":[{\"delta\":{\"content\":\"Sunny\"}}]}\n\n")
+  #expect(seen.count == 2)
+}

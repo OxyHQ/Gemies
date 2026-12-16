@@ -58,6 +58,14 @@ public final class ChatStore {
   public private(set) var working: Bool = false
   /// The model is reasoning before it says words (`alia.reasoning`).
   public private(set) var thinking: Bool = false
+  /// The tool calls of the reply while it arrives (the cards it draws as their results come back); the finished message carries its own.
+  public private(set) var liveTools: [ChatTool] = []
+  /// The run the conversation's last turn started for its gemie's agent on the person's computer (`agentRun`), and what it has done so far
+  /// (`useAgentActivity`); none while there is none. A run outlives its turn: it is the conversation's until another starts or the conversation changes.
+  public private(set) var agentRun: ChatAgentRun? = none
+  public private(set) var agentActivity: AgentActivity = AgentActivity()
+  /// What stops following the run (its realtime topics).
+  var agentRelease: (() -> Void)? = none
   /// The typed error of the failure (`Failure.bloom`), while `turn` is `failed`.
   public private(set) var failureInfo: FailureInfo? = none
   /// The reply that had arrived when the turn failed, kept in the thread (its message id): the card says "interrupted" under it, and a retry cuts it back.
@@ -101,6 +109,8 @@ public final class ChatStore {
 
   public func setConversation(_ id: String?) {
     if let left = conversationId, left != id { ChatActivity.of(account).set(left, false) }
+    // Another conversation: the run was the previous one's (`setAgentRun(null)` of the original's reset).
+    if conversationId != id { endAgentRun() }
     conversationId = id
     announce()
   }
@@ -267,6 +277,7 @@ public final class ChatStore {
     failureInfo = none
     stopping = false
     pending = ""
+    liveTools = []
   }
 
   /// Stop was pressed.
@@ -289,6 +300,36 @@ public final class ChatStore {
 
   public func setWorking(_ on: Bool) { working = on }
 
+  public func setLiveTools(_ tools: [ChatTool]) { liveTools = tools }
+
+  /// A turn started a run of its gemie's agent: the run is followed from now (`release` stops it), from nothing done.
+  public func startAgentRun(_ run: ChatAgentRun, release: () -> Void) {
+    endAgentRun()
+    agentRun = run
+    agentActivity = AgentActivity()
+    agentRelease = release
+  }
+
+  /// An event of the run (`applyActivityEvent`); an event of another run is not this one's.
+  public func applyAgentEvent(_ event: AgentRunEvent) {
+    guard let run = agentRun, run.turnId == event.sessionId else { return }
+    agentActivity = applyActivityEvent(agentActivity, event)
+  }
+
+  /// What the run had done before it was followed (`hydrateActivity`), for the run it was read for.
+  public func hydrateAgentRun(_ sessionId: String, _ status: JSONValue) {
+    guard let run = agentRun, run.turnId == sessionId else { return }
+    agentActivity = hydrateActivity(agentActivity, status, sessionId)
+  }
+
+  /// No run any more: its topics are no longer followed.
+  public func endAgentRun() {
+    agentRelease?()
+    agentRelease = none
+    agentRun = none
+    agentActivity = AgentActivity()
+  }
+
   public func setThinking(_ on: Bool) { thinking = on }
 
   public func stream(_ text: String) {
@@ -302,7 +343,7 @@ public final class ChatStore {
     if pending.trimmed().isEmpty {
       dismiss()
     } else {
-      finish(messageId: messageId, text: appWords(pending))
+      finish(messageId: messageId, text: appWords(pending), tools: liveTools)
     }
   }
 
@@ -326,6 +367,7 @@ public final class ChatStore {
         ),
       ]
     pending = ""
+    liveTools = []
     working = false
     thinking = false
     stopping = false
@@ -339,10 +381,11 @@ public final class ChatStore {
     let kept = pending
     if !kept.trimmed().isEmpty && !partialMessageId.isEmpty {
       messages = messages +
-        [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept))]
+        [ChatMessage(id: partialMessageId, role: "assistant", text: appWords(kept), tools: liveTools)]
       partialId = partialMessageId
     }
     pending = ""
+    liveTools = []
     working = false
     thinking = false
     stopping = false
@@ -356,6 +399,7 @@ public final class ChatStore {
 
   /// The person dismissed the failure: the thread is as it was.
   public func dismiss() {
+    liveTools = []
     working = false
     thinking = false
     stopping = false
@@ -376,6 +420,8 @@ public final class ChatStore {
     setConversation(none)
     turn = .idle
     pending = ""
+    liveTools = []
+    endAgentRun()
     working = false
     thinking = false
     failureInfo = none

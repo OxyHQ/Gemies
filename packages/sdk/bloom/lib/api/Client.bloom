@@ -223,6 +223,12 @@ public struct AuthedAPI {
     try await decode("conversations/\(id)", [:], ApiConversation.self)
   }
 
+  /// What a gemie's agent run has done so far (`GET /agents/sessions/:id/status`): its session (plan, status, result, credits) and its recent events, as the
+  /// server stored them; none with no session. Read as it came: the run's card folds it (`hydrateActivity`).
+  public func agentSessionStatus(_ id: String) async throws -> JSONValue? {
+    try await fetch("agents/sessions/\(id)/status", [:])
+  }
+
   /// Mints the conversation's read-only link (`POST conversations/:id/share`, 1 to 168 hours): its token, which `gemies.ai/shared/<token>` reads.
   public func shareConversation(_ id: String, hours: Int) async throws -> String {
     let fields = ["ttlHours": Int.encode(hours)]

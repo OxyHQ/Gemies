@@ -128,7 +128,21 @@
       "paused": "En pausa",
       "scheduled": "Programada"
     },
-    "newMessages": "Mensajes nuevos"
+    "newMessages": "Mensajes nuevos",
+    "agentRun": {
+      "complete": "Tarea completada",
+      "completed": "Completada",
+      "credits": "%{count} créditos",
+      "error": "Error",
+      "failed": "Fallida",
+      "planItems": "%{done}/%{total} pasos del plan",
+      "planSummary": "Resumen del plan",
+      "steps": "%{count} pasos",
+      "taskComplete": "Tarea completada",
+      "taskFailed": "La tarea falló",
+      "unknown": "Desconocido",
+      "working": "Gemie trabajando"
+    }
   },
   "power": {
     "title": "Potencia",
