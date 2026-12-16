@@ -275,7 +275,10 @@
       "id": "platform.voice-call",
       "item": "Llamada de voz con un gemie (voz a voz por /v1/voice/session): marcar, hablar, colgar",
       "ref": "packages/sdk/src/components/voice/GemieVoiceCall.tsx#GemieVoiceCall",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall"
+      ],
       "covers": [
         "packages/sdk/src/components/voice/CallModal.tsx",
         "packages/sdk/src/components/voice/CallPresentation.tsx",
@@ -288,7 +291,7 @@
         "packages/sdk/src/lib/call-thread.ts"
       ],
       "size": "XL",
-      "blocker": ["bloom:platform-audio-stream", "bloom:platform-websocket"],
+      "blocker": "bloom:platform-audio-stream",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -300,7 +303,7 @@
         "Pantalla de llamada con GemieCallBody del SDK (platform.voice-call-screen)",
         "Puerta del lanzador: plan, créditos, sesión (platform.voice-launcher-gate)"
       ],
-      "note": "En packages/native no hay ni una línea de LiveKit ni de llamadas (grep). El original no usa LiveKit: es un WebSocket propio con audio PCM16. Solo existe el botón del compositor."
+      "note": "Protocolo, máquina de estados y puerta ya están en el SDK (módulo Voice) con su costura de audio (VoiceAudio) lista para el AudioStream de Bloom. Falta el audio (AudioStream aún no está en el pin de Bloom) y la pantalla. El original no usa LiveKit: es un WebSocket propio con audio PCM16."
     },
     {
       "id": "platform.voice-button",
@@ -317,13 +320,17 @@
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». Sin llamada detrás."
+      "note": "El botón existe con el glifo de Gemies, pero al pulsar solo muestra «soon». El lanzador (VoiceLauncher) y la llamada (VoiceCall) ya están en el SDK; no se conecta hasta tener audio: una llamada real sin micrófono abriría una sesión de voz con coste sin sonido."
     },
     {
       "id": "platform.voice-socket",
       "item": "Protocolo de la llamada: WebSocket binario (PCM16) y mensajes JSON, versión del protocolo",
       "ref": "packages/sdk/src/lib/voice-protocol.ts#VOICE_PROTOCOL_VERSION",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceProtocol.bloom#parseVoiceServerEvent",
+        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceTransport"
+      ],
       "covers": [
         "packages/sdk/src/lib/voice-call.ts",
         "packages/sdk/src/lib/audio-session-binding.ts",
@@ -331,7 +338,7 @@
         "packages/sdk/src/voice-messages.ts"
       ],
       "size": "L",
-      "blocker": "bloom:platform-websocket",
+      "blocker": "bloom:platform-audio-stream",
       "noSession": false,
       "verified": "code",
       "impact": 4,
@@ -341,7 +348,7 @@
         "Conexión con token, latidos y cierre por motivo",
         "Cortes del servidor: llamada movida a otro dispositivo, límite de tiempo"
       ],
-      "note": "Sin WebSocket en la std de Bloom (hueco 16). Las pruebas del protocolo del SDK no se han portado."
+      "note": "Portado al SDK (módulo Voice): tramas binarias con cabecera [u8 n][id], eventos JSON, versión 2, auth como primera trama con el token, sesión, reanudación con afterSeq, renovación del token cada 4 min, motivos de cierre (otro dispositivo, límite de tiempo) y barge-in (playback.interrupted). Pruebas portadas de voice-protocol.test.ts y voice-call.test.ts. Sin latido propio: el servidor hace ping cada 20 s y el WebSocket de la plataforma responde solo. Sin probar contra el servidor más allá de abrir sin token (responde error not-authenticated y cierra 4001). Falta usarlo en la app (necesita el audio)."
     },
     {
       "id": "platform.voice-audio-engine",
@@ -368,13 +375,17 @@
         "Equivalente web (AudioWorklet desde un fichero propio con hash)",
         "Selección de salida: altavoz o auricular"
       ],
-      "note": "La std solo tiene AudioRecorder de clips (dictado). Faltan flujos PCM de entrada y salida (hueco 15)."
+      "note": "La std solo tiene AudioRecorder de clips (dictado). El AudioStream de Bloom (en otro PR, fuera del pin) es el motor; la costura del SDK ya existe (VoiceAudio en lib/voice/VoiceCall.bloom, con el ejemplo de cableado) y se conecta en unas líneas."
     },
     {
       "id": "platform.voice-room-state",
       "item": "Estado de la llamada (marcando, conectada, hablando, colgada) y textos de error y de fin",
       "ref": "packages/sdk/src/hooks/useVoiceRoom.ts#useVoiceRoom",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceCall",
+        "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceStatusText"
+      ],
       "covers": [
         "packages/app/src/features/voice/model/voice-error-text.ts",
         "packages/app/src/features/voice/model/speech-locale.ts",
@@ -387,20 +398,24 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Lógica pura portable a un *Kit: callState, motivos de cierre, un VoiceErrorCode por texto del catálogo y la lengua de voz regional de la app."
+      "note": "Máquina de estados de la llamada en el SDK (VoiceCall: connecting, listening, user-speaking, thinking, using-tool, speaking, reconnecting, ended, error), proyecciones roomState/agentState, códigos tipados (VoiceErrorCode, con mic-blocked del AudioStream) y textos de error, fin y estado en en/es. Probado con fakes. Falta la lengua de voz regional de la app (speech-locale.ts) y useAliaVoicePresentation; sin pantalla que lo muestre."
     },
     {
       "id": "platform.voice-session-messages",
       "item": "Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo",
       "ref": "packages/sdk/src/components/voice/VoiceSession.tsx#VoiceSession",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceText.bloom#voiceEndNotice",
+        "packages/sdk/bloom/lib/voice/VoiceCall.bloom#VoiceMessage"
+      ],
       "size": "M",
       "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Un colgar no dice nada; lo demás sí. El hilo muestra los mensajes guardados por el servidor al terminar."
+      "note": "Avisos portados (fallo como error, llamada movida, límite de tiempo, colgar sin aviso) y la transcripción en vivo un mensaje por messageId con sus herramientas; falta mostrarlos (toast, hilo) en la app."
     },
     {
       "id": "platform.voice-call-screen",
@@ -420,7 +435,7 @@
       "verified": "code",
       "impact": 4,
       "wave": 3,
-      "note": "La interfaz ya existe como módulo Bloom del SDK (GemieCallBody, CallActions, CallStage) y no se importa en packages/native."
+      "note": "GemieCallBody (CallActions, CallStage) existe en el SDK y los textos de la pantalla (voiceCallWords, voiceCallDuration) también. Falta en Bloom el patrón de la pantalla de llamada inmersiva y la píldora minimizada (CallScreen, CallMinimisedPill de @oxy.so/bloom/call-ui en el original) y el audio; no se cablea hasta entonces."
     },
     {
       "id": "platform.voice-call-controls",
@@ -439,14 +454,18 @@
       "id": "platform.voice-launcher-gate",
       "item": "Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta",
       "ref": "packages/sdk/src/hooks/useVoiceLauncher.ts#sessionProps",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#VoiceLauncher",
+        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#voiceGate"
+      ],
       "size": "M",
-      "blocker": "none",
+      "blocker": "bloom:platform-audio-stream",
       "noSession": false,
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Responde con el estado de cuenta; hoy el nativo no lee derechos del plan (ver settings.power-entitlement)."
+      "note": "Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. Falta: el nativo no lee GET /billing/entitlements (voice-mode) y nada lo usa todavía; el tono de llamada (platform.voice-ringback) no está."
     },
     {
       "id": "platform.voice-ringback",
