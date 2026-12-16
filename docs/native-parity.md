@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 102 ficheros `.bloom`, 13326 líneas; 16 ficheros de prueba (127 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 102 ficheros `.bloom`, 13351 líneas; 16 ficheros de prueba (128 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 724, es 725 claves. Claves del nativo que no existen en el original: 260.
@@ -131,7 +131,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
 | components/assistant | 7 | 2609 |
-| components/billing | 7 | 1562 |
+| components/billing | 7 | 1574 |
 | components/catalog | 6 | 1385 |
 | components/chat | 1 | 79 |
 | components/connectors | 2 | 634 |
@@ -150,7 +150,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 5 | 799 |
-| state/billing-kit | 6 | 765 |
+| state/billing-kit | 6 | 773 |
 | state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 200 |
 | state/shell-kit | 2 | 161 |
@@ -505,7 +505,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.voice-session-messages` | Mensajes de la llamada: avisos de fallo, llamada movida, límite de tiempo y transcripción en el hilo | `sdk/src/components/voice/VoiceSession.tsx:21` | parcial | M | ninguno | no | code | Avisos portados (fallo como error, llamada movida, límite de tiempo, colgar sin aviso) y la transcripción en vivo un mensaje por messageId con sus herramientas; falta mostrarlos (toast, hilo) en la app. |
 | `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | `sdk/src/components/voice/GemieCallScreen.tsx:27` | falta | M | ninguno | no | code | GemieCallBody (CallActions, CallStage) existe en el SDK y los textos de la pantalla (voiceCallWords, voiceCallDuration) también. Falta en Bloom el patrón de la pantalla de llamada inmersiva y la píldora minimizada (CallScreen, CallMinimisedPill de @oxy.so/bloom/call-ui en el original) y el audio; no se cablea hasta entonces. |
 | `platform.voice-call-controls` | Barra de voz que sustituye al compositor: estado, micrófono y colgar | `sdk/src/components/voice/VoiceControls.tsx:3` | falta | S | ninguno | no | code | Controles de voz de Bloom con el texto de estado encima. |
-| `platform.voice-launcher-gate` | Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta | `sdk/src/hooks/useVoiceLauncher.ts:8` | parcial | M | bloom:platform-audio-stream | no | code | Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. Falta: el nativo no lee GET /billing/entitlements (voice-mode) y nada lo usa todavía; el tono de llamada (platform.voice-ringback) no está. |
+| `platform.voice-launcher-gate` | Puerta antes de llamar: plan, créditos, sesión; una llamada a la vez; terminar si cambia pantalla, conversación o cuenta | `sdk/src/hooks/useVoiceLauncher.ts:8` | parcial | M | bloom:platform-audio-stream | no | code | Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. El nativo lee GET /billing/entitlements al cambiar de cuenta (BillingStore.entitled, voice-mode), aún sin botón que lo use; el tono de llamada (platform.voice-ringback) no está. |
 | `platform.voice-ringback` | Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca | `sdk/src/lib/gemie-ringback.ts:6` | falta | S | bloom:platform-audio-playback | no | code | Fichero gemie-ringback.wav del SDK. La std no tiene reproductor de audio. |
 | `platform.voice-sound-effects` | Sonidos de la voz: pensando, herramienta, conectar y desconectar | `sdk/src/hooks/useSoundEffects.ts:26` | falta | S | bloom:platform-audio-playback | no | code | Cuatro mp3 que la app entrega al SDK; el nativo no los empaqueta. |
 | `platform.voice-levels-wave` | Niveles de audio en vivo y onda ambiente del fondo de la llamada | `sdk/src/hooks/useAudioLevelMonitor.ts:17` | falta | M | bloom:platform-audio-stream | no | code | 20 lecturas por segundo del nivel del micrófono y de la reproducción; el fondo animado es del SDK (CallStage). |

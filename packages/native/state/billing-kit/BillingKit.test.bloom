@@ -301,3 +301,12 @@ test("a realtime balance lands over the credits held, and changes nothing before
   #expect(store.credits?.freeCredits == 10.0)
   #expect(store.credits?.dailyRefresh == 5.0)
 }
+
+test("a gate reads the plan's features: off until they are read, and off again signed out") {
+  let store = BillingStore()
+  #expect(!store.entitled("voice-mode"))
+  store.loadEntitlements(try JSON.decode(ApiEntitlements.self, from: "{\"features\":{\"voice-mode\":true}}"))
+  #expect(store.entitled("voice-mode"))
+  store.loadEntitlements(none)
+  #expect(!store.entitled("voice-mode"))
+}

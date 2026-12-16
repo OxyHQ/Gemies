@@ -349,6 +349,11 @@ public struct AuthedAPI {
     try await decode("credits", [:], ApiCredits.self)
   }
 
+  /// What the person's plan includes (`GET /billing/entitlements`, the original's `useEntitlements`): its features by name.
+  public func entitlements() async throws -> ApiEntitlements {
+    try await decode("billing/entitlements", [:], ApiEntitlements.self)
+  }
+
   /// A page of the person's notifications, newest first (`GET /notifications?limit=&offset=`), only of one `type` when it
   /// names one. The answer carries the total and how many are unread.
   public func notifications(

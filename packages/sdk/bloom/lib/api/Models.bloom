@@ -473,6 +473,17 @@ public struct ApiUsageWindow: Codable, Equatable {
 }
 
 /// `GET /credits` (authenticated): what is left to spend.
+/// What the person's plan includes (`GET /billing/entitlements`): `features` by name (`voice-mode`, `power-selector`…), each on when
+/// it is `true`. A feature the answer does not name is off.
+public struct ApiEntitlements: Codable, Equatable {
+  public let features: JSONValue?
+
+  public init(features: JSONValue?) { self.features = features }
+
+  /// Whether the plan includes `feature`.
+  public func has(_ feature: String) -> Bool { features?[feature]?.bool == true }
+}
+
 public struct ApiCredits: Codable, Equatable {
   public let credits: Double?
   public let freeCredits: Double?

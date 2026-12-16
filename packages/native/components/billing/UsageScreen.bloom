@@ -92,6 +92,18 @@ public func loadAccount() async {
   } catch { store.showAccount(.failed) }
 }
 
+/// What the person's plan includes, for the gates that read it (the voice call's `voice-mode`): read when the account changes, none
+/// signed out. A failed read leaves the features off, as the original's gate does before `useEntitlements` answers.
+@MainActor
+public func loadEntitlements() async {
+  let store = BillingStore.shared
+  if !Session.shared.signedIn {
+    store.loadEntitlements(none)
+    return
+  }
+  store.loadEntitlements(try? await Session.shared.api().entitlements())
+}
+
 /// The person's recent payments; their failure is silent (the page stands without them).
 @MainActor
 func loadPayments() async {

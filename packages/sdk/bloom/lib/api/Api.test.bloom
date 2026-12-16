@@ -534,3 +534,15 @@ test("what the turn put in the context window is told as it arrives, and leaves 
   #expect(told[0]["max"]?.number == 1000.0)
   #expect(sink.state.text == "")
 }
+
+test("the plan's entitlements: a feature is on only when the answer says true") {
+  let read = try JSON.decode(
+    ApiEntitlements.self,
+    from: "{\"plan\":\"pro\",\"features\":{\"voice-mode\":true,\"power-selector\":false,\"limit\":3}}",
+  )
+  #expect(read.has("voice-mode"))
+  #expect(!read.has("power-selector"))
+  #expect(!read.has("limit"))
+  #expect(!read.has("deep-research"))
+  #expect(!(try JSON.decode(ApiEntitlements.self, from: "{}")).has("voice-mode"))
+}

@@ -10,6 +10,8 @@ public final class BillingStore {
   /// The person's subscription (none on the free floor, and without a session).
   public private(set) var subscription: ApiSubscription? = none
   public private(set) var credits: ApiCredits? = none
+  /// What the person's plan includes (`GET /billing/entitlements`), once read; none without a session or before it answers.
+  public private(set) var entitlements: ApiEntitlements? = none
   /// Whether the person's own side (subscription and credits) has been read: Billing draws its skeleton until then, and says it could
   /// not load when the credits could not be read.
   public private(set) var accountState: BillingState = .loading
@@ -27,6 +29,12 @@ public final class BillingStore {
   public private(set) var checkout: CheckoutOptions? = none
   /// The billing country chosen on the plans (the web's), empty until one is.
   public private(set) var country: String = ""
+
+  /// The plan's features as the API said them, or none (signed out, or not read).
+  public func loadEntitlements(_ read: ApiEntitlements?) { entitlements = read }
+
+  /// Whether the plan includes `feature` (`voice-mode`…): off until the entitlements are read.
+  public func entitled(_ feature: String) -> Bool { entitlements?.has(feature) ?? false }
   /// The last checkout needs review in Peable: the plans say so, with the way there.
   public private(set) var paymentReview: Bool = false
 

@@ -457,7 +457,8 @@
       "status": "partial",
       "native": [
         "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#VoiceLauncher",
-        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#voiceGate"
+        "packages/sdk/bloom/lib/voice/VoiceLauncher.bloom#voiceGate",
+        "packages/native/components/billing/UsageScreen.bloom#loadEntitlements"
       ],
       "size": "M",
       "blocker": "bloom:platform-audio-stream",
@@ -465,7 +466,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 3,
-      "note": "Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. Falta: el nativo no lee GET /billing/entitlements (voice-mode) y nada lo usa todavía; el tono de llamada (platform.voice-ringback) no está."
+      "note": "Puerta (sesión, plan con voice-mode, créditos), aviso del bloqueo, una llamada a la vez, la petición entre pantallas (15 s, misma cuenta y gemie) y el fin al cambiar de pantalla, conversación, cuenta o gemie, en el SDK y probados. El nativo lee GET /billing/entitlements al cambiar de cuenta (BillingStore.entitled, voice-mode), aún sin botón que lo use; el tono de llamada (platform.voice-ringback) no está."
     },
     {
       "id": "platform.voice-ringback",

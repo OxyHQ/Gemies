@@ -7,6 +7,7 @@ import AccountLifecycle
 import ActivityKit
 import Api
 import AppRealtime
+import Billing
 import Catalog
 import CatalogKit
 import ChatKit
@@ -68,6 +69,10 @@ struct RootLayout: View {
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
+    }
+    // What the account's plan includes (the voice call's gate reads `voice-mode`), read when the account changes.
+    .task(id: Session.shared.accountId ?? "") {
+      await loadEntitlements()
     }
     // The account's realtime connection while someone is signed in, one hold per account (docs/realtime.mdx): the drawer's chats,
     // the gemies' rows, the credits, the notifications and the connected accounts follow its events (`followAppRealtime`).
