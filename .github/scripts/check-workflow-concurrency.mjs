@@ -52,6 +52,10 @@ const MAIN_REF = "'refs/heads/main'";
  */
 const EXPECTED = {
   'ci.yml': 'per-commit',
+  // The Bloom app's Kotlin check: on main every commit is checked, elsewhere a newer push supersedes.
+  'android-kotlin-bloom.yml': 'per-commit',
+  // One Android release at a time, never cancelled mid-upload to Play (the Bloom app, from main only).
+  'android-release.yml': 'serialised',
   'native-parity.yml': 'per-commit',
   'native-purity.yml': 'per-commit',
   'production-chat-canary.yml': 'serialised',

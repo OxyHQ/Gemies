@@ -10,10 +10,12 @@
   "name": "Gemies",
   "app": {
     // The same id as the React Native app it replaces: installing over it needs `build` above every versionCode that
-    // app holds (it is at 1.1.0, 1001000), so the release's `version` must put it there.
+    // app holds (it is at 1.1.0, 1001000). 2.0.0 is the first Bloom release (android-release.yml): its build is the
+    // version's derived number (major * 1,000,000 + minor * 1,000 + patch), as oxy's release checks; the release writes the
+    // next versions itself, from the `android-native-v*` tags.
     "id": "ai.gemies.app",
-    "version": "0.1.0",
-    "build": 1000,
+    "version": "2.0.0",
+    "build": 2000000,
     "displayName": "Gemies",
     // What the web page says about the app: the head and link preview and the 1200 by 630 card. The browser's chrome and the page
     // before any script are the colour preset's own page (Gemies' green, light and dark), the one the app's root draws in.

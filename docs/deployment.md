@@ -391,7 +391,12 @@ are released from `main` only, until `bloom` is merged.
   (`deploy/web/wrangler.toml`), `beta.gemies.ai` today and `gemies.ai` by its one route line. It is still
   a draft: its header lists what it waits for. `deploy-frontends.yml` (the Expo web on `gemies-app`) is
   kept until then, but has nothing left to build on this branch.
-- **Android**: no release workflow yet; `native-purity.yml` says what a CI build of the APK still needs.
+- **Android**: `android-release.yml` releases `ai.gemies.app` through oxy's reusable workflow (`builder: bloom-native`, Bloom
+  at `packages/native/bloom.pin`, oxy at its main, built and signed on seldon) to Play's production track, tagged
+  `android-native-v<version>`. It runs from `main` only, so it starts with the `bloom` → `main` merge. At most one automatic
+  release a day (a push to the app's paths or the daily cron, held until 24 h after the last tag), and a dispatch for an urgent
+  one (or `halt` for an emergency). The first release (2.0.0, above every versionCode the Expo app put on Play) is dispatched by
+  hand at the cutover; after it nobody bumps the version.
 
 The Oxy packages stay current through `oxy-autobump.yml` (daily, one
 `autobump/oxy-packages` PR that auto-merges when CI is green) and
