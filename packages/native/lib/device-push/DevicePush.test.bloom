@@ -1,0 +1,35 @@
+import DevicePush
+
+// Where a tapped push goes, as the original's tap handler and `notificationHref` decide it (their tests in
+// `notification-center-items.test.ts`), and which tokens the server is told about.
+
+test("an agent's message opens its thread: by handle first, else by id, before any page or conversation") {
+  #expect(pushTarget(["agentHandle": "pepe", "agentId": "g1", "path": "/settings/accounts", "conversationId": "c1"]) == PushTarget.gemie("pepe"))
+  #expect(pushTarget(["agentId": "g1", "conversationId": "c1"]) == PushTarget.agent("g1"))
+  #expect(pushTarget(["agentHandle": "", "agentId": "g1"]) == PushTarget.agent("g1"))
+}
+
+test("the page a notice names opens before its conversation, and only a page of this app") {
+  #expect(pushTarget(["path": "/settings/accounts"]) == PushTarget.page("/settings/accounts"))
+  #expect(pushTarget(["path": "/settings/accounts", "conversationId": "c1"]) == PushTarget.page("/settings/accounts"))
+  #expect(pushTarget(["conversationId": "c1"]) == PushTarget.conversation("c1"))
+  for path in ["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x", "/\n/evil.example", "https://evil.example"] {
+    #expect(pushTarget(["path": path]) == none)
+    #expect(pushTarget(["path": path, "conversationId": "c1"]) == PushTarget.conversation("c1"))
+  }
+  #expect(pushTarget([:]) == none)
+  #expect(pushTarget(["notificationId": "n1", "type": "system"]) == none)
+}
+
+test("a path of this app keeps its query and fragment") {
+  #expect(isAppPath("/c/c1?threadId=t1#end"))
+  #expect(isAppPath("/@pepe"))
+  #expect(!isAppPath(""))
+  #expect(!isAppPath("settings/accounts"))
+}
+
+test("Android's FCM token is registered as android; a web token waits for one that carries the browser's subscription") {
+  #expect(pushPlatform(PushService.fcm) == "android")
+  #expect(pushPlatform(PushService.apns) == "ios")
+  #expect(pushPlatform(PushService.webpush) == none)
+}

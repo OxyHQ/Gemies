@@ -370,6 +370,20 @@ public struct AuthedAPI {
     _ = try await write("notifications/read-all", none)
   }
 
+  /// Tells the server where this device's pushes go (`POST /notifications/push-token`): the token, who delivers to it
+  /// (`fcm` on Android) and the platform, as the original's `{ token, platform }` plus the service the server sends through.
+  /// Registering the same token again reactivates it.
+  public func registerPushToken(_ token: String, service: String, platform: String) async throws {
+    _ = try await write(
+      "notifications/push-token",
+      jsonObject([
+        "token": String.encode(token),
+        "service": String.encode(service),
+        "platform": String.encode(platform),
+      ]),
+    )
+  }
+
   /// What Alia answers by and the memory switches (`GET /memory`).
   public func memory() async throws -> ApiMemory { try await decode("memory", [:], ApiMemory.self) }
 

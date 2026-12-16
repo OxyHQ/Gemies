@@ -10,6 +10,7 @@ import AppRealtime
 import Catalog
 import CatalogKit
 import ChatKit
+import DevicePush
 import Drawer
 import GemieChat
 import Navigation
@@ -74,6 +75,16 @@ struct RootLayout: View {
       guard let account = Session.shared.accountId else { return }
       let stop = followAppRealtime(account: account)
       defer { stop() }
+      await Task.cancellation
+    }
+    // This device's pushes while someone is signed in (`useNotificationSetup` of the original): the system's notification
+    // prompt, the device's token told to the server for this account and again when it changes, and a tapped notification
+    // opening where it points.
+    .task(id: Session.shared.accountId ?? "") {
+      guard let account = Session.shared.accountId else { return }
+      let stop = followDevicePush(account: account)
+      defer { stop() }
+      await registerDevicePush(account: account)
       await Task.cancellation
     }
     // The person's chats, for the drawer's history: read when the account changes, when the drawer opens and when a reply

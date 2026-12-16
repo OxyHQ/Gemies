@@ -1,0 +1,130 @@
+// This device's push notifications: the original's `useNotificationSetup` (`features/notifications/runtime/`). While someone is
+// signed in the root asks for the system's notification permission (the platform's own prompt, nothing of Gemies'), reads the
+// device's push token and tells the server where this device's pushes go (`registerPushToken`), and again whenever the token
+// changes or another account signs in. Tapping a notification opens its gemie's thread, the app page it names or its
+// conversation (`pushTarget`, the original's tap and `notificationHref`). As in the original, signing out leaves the token: the
+// server stops sending to it when the device's push service says it is gone.
+//
+// Android is Firebase Cloud Messaging (`bloom.json`'s `googleServices`; a debug build, `ai.gemies.app.dev`, has no client and
+// gets no token). The web waits for Bloom's typed Web Push token: the server takes a browser's subscription (its endpoint and
+// keys), which `PushToken` does not carry yet, so a `webpush` token is not sent (`pushPlatform`).
+
+import Api
+import Routes
+import Session
+
+/// The platform the server records for a token of `service`, or none where the app does not register one yet: `fcm` is
+/// Android, `apns` iOS; `webpush` waits for a token that carries the browser's subscription.
+public func pushPlatform(_ service: PushService) -> String? {
+  switch service {
+  case .fcm:
+    return "android"
+  case .apns:
+    return "ios"
+  case .webpush:
+    return none
+  }
+}
+
+/// A path of this app, as a browser resolves it (the original's `APP_PATH`): `/`, not followed by a second slash, then only
+/// the characters a URL path, query and fragment are made of. A backslash, whitespace or a control character never passes,
+/// so a notification can never send anyone elsewhere.
+public func isAppPath(_ path: String) -> Bool {
+  do {
+    return try Regex("^/(?!/)[\\w\\-.~!$&'()*+,;=:@%/?#]*$").isMatch(path)
+  } catch {
+    return false
+  }
+}
+
+/// Where tapping a notification goes.
+public enum PushTarget: Equatable {
+  /// A gemie's thread, by its handle (`/@handle`).
+  case gemie(String)
+  /// A gemie's thread, by its id: one with no handle (`/agents/<id>`).
+  case agent(String)
+  /// A page of this app that the notification names (`data.path`).
+  case page(String)
+  /// A conversation (`/c/<id>`).
+  case conversation(String)
+}
+
+/// Where a tapped notification goes, from the data its server put in it, in the original's order: an agent's message opens
+/// its permanent thread (`agentHandle`, else `agentId`), else the page it names when that is a path of this app, else its
+/// conversation; none when it opens nothing.
+public func pushTarget(_ data: [String: String]) -> PushTarget? {
+  if let handle = data["agentHandle"] {
+    if !handle.isEmpty { return .gemie(handle) }
+  }
+  if let agent = data["agentId"] {
+    if !agent.isEmpty { return .agent(agent) }
+  }
+  if let path = data["path"] {
+    if isAppPath(path) { return .page(path) }
+  }
+  if let chat = data["conversationId"] {
+    if !chat.isEmpty { return .conversation(chat) }
+  }
+  return none
+}
+
+/// Opens what a tapped notification points at, over the app's stack.
+@MainActor
+func openPushTarget(_ target: PushTarget) {
+  switch target {
+  case let .gemie(handle):
+    push(Route.gemie(handle: handle))
+  case let .agent(id):
+    push(Route.agents(id: id))
+  case let .page(path):
+    push(href: path)
+  case let .conversation(id):
+    push(Route.conversation(id: id))
+  }
+}
+
+/// The token the server last took for an account, so the same pair is never sent twice.
+@MainActor
+final class DevicePushState {
+  static let shared = DevicePushState()
+  var sent: String = ""
+}
+
+/// Tells the server `token` is where `account`'s pushes go on this device. A failure is left for the next launch or token,
+/// as in the original: nothing else depends on it.
+@MainActor
+func sendPushToken(_ token: PushToken, account: String) async {
+  guard let platform = pushPlatform(token.service) else { return }
+  let key = "\(account) \(token.value)"
+  if DevicePushState.shared.sent == key { return }
+  do {
+    try await Session.shared.api().registerPushToken(token.value, service: token.service.rawValue, platform: platform)
+    if Session.shared.accountId == account { DevicePushState.shared.sent = key }
+  } catch {}
+}
+
+/// Asks for the notification permission (the system's prompt, only while the person can still be asked) and registers the
+/// device's token for `account`: the root's task once that account is signed in.
+@MainActor
+public func registerDevicePush(account: String) async {
+  if await Permissions.request(.notifications) != .granted { return }
+  guard let token = await Notifications.pushToken() else { return }
+  if Session.shared.accountId != account { return }
+  await sendPushToken(token, account: account)
+}
+
+/// While `account` is signed in: a new token is registered again, and a tapped notification opens where it points (one tapped
+/// before anyone was signed in waits for this). Ends with the call it returns.
+@MainActor
+public func followDevicePush(account: String) -> () -> Void {
+  let stopTokens = Notifications.onPushTokenChange { token in
+    Task { await sendPushToken(token, account: account) }
+  }
+  let stopOpens = Notifications.onOpen { data in
+    if let target = pushTarget(data) { openPushTarget(target) }
+  }
+  return {
+    stopTokens()
+    stopOpens()
+  }
+}
