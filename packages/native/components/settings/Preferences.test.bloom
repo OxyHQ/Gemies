@@ -46,11 +46,3 @@ test("the power a message asks for is one of the levels, and a level the app doe
   prefs.setPower("auto")
 }
 
-test("the temporary preview switch starts off and is kept") {
-  let prefs = Preferences.shared
-  #expect(prefs.previewSession == false)
-  prefs.setPreviewSession(true)
-  #expect(prefs.previewSession == true)
-  prefs.setPreviewSession(false)
-  #expect(prefs.previewSession == false)
-}

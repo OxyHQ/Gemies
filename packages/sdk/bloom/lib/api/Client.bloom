@@ -13,18 +13,12 @@ public struct GemiesAPI {
   /// `baseURL` read as a URL: the one every request goes to.
   public let url: URL
 
-  /// The Gemies API, `GEMIES_API_URL`: an app that configures no base URL.
-  public init() {
-    self.baseURL = GEMIES_API_URL
-    self.url = URL.parse(GEMIES_API_URL) ?? fatal("GEMIES_API_URL is not a URL")
-  }
-
   /// The API at `baseURL`. One that is not an absolute URL stops here, loudly, as the client is built: never the Gemies API in
   /// its place. Why: it was, silently, so a misconfigured app or a test's unreachable URL asked production (OxyHQ/oxy#2678 for
   /// Oxy's client).
   public init(baseURL: String) {
     self.baseURL = baseURL
-    self.url = URL.parse(baseURL) ?? fatal("GemiesAPI: the base URL \"\(baseURL)\" is not an absolute URL; configure a URL, or none for \(GEMIES_API_URL)")
+    self.url = URL.parse(baseURL) ?? fatal("GemiesAPI: the base URL \"\(baseURL)\" is not an absolute URL; name the API's absolute URL")
   }
 
   func client() -> HTTPClient {

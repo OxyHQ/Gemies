@@ -1,8 +1,7 @@
 // How a conversation reaches the person: the app that draws the chat (the Gemies app, Alia's sheet in any Oxy app) names it
 // once (`ChatHost.shared.configure(ChatAccount(…))`), and the chat reads it the way it read the app's session and preferences:
 // whether someone is signed in and who, the sign-in to open, the Gemies API with the account's bearer, the reader's language,
-// the power the next turn asks for, the gemies the app knows (their portraits and names in a thread) and, while the app shows
-// example data (the Gemies app's preview), how a turn is answered with nothing leaving the device.
+// the power the next turn asks for and the gemies the app knows (their portraits and names in a thread).
 
 import Api
 import ChatKit
@@ -22,9 +21,6 @@ public struct ChatAccount {
   /// The power level the next turn asks for (`powerLevels`), and what choosing another does.
   public var power: () -> String = { "auto" }
   public var setPower: (String) -> Void = { _ in }
-  /// Nothing leaves the device: the app shows example data (the Gemies app's preview), and a turn is `answerOffline`'s.
-  public var offline: () -> Bool = { false }
-  public var answerOffline: (ChatStore, String?) async -> Void = { _, _ in }
   /// A gemie the app knows, by id (the person's own and the catalogue's): its portrait and name in a thread.
   public var gemie: (String) -> ApiAgent? = { _ in none }
   /// Where the person is in the app ("Mention, on the profile of @ada"), told to Alia with each turn; none for nothing.
@@ -65,10 +61,6 @@ public final class ChatHost {
 
   public func signIn() { account?.signIn() }
 
-  public var offline: Bool {
-    account?.offline() ?? false
-  }
-
   public var context: String? {
     account?.context()
   }
@@ -79,7 +71,7 @@ public final class ChatHost {
   public func access() -> TurnAccess {
     if let host = account { return host.access() }
     return TurnAccess(
-      api: clientAPI({ gemiesClient() }),
+      api: clientAPI({ gemiesClient(GEMIES_API_URL) }),
       authorization: { none },
       refresh: { false },
     )
@@ -88,18 +80,19 @@ public final class ChatHost {
   /// The API's calls that need the person.
   public func api() -> AuthedAPI { access().api }
 
+  /// The Gemies API the account talks to (`TurnAccess.baseURL`).
+  public var apiURL: String {
+    access().baseURL
+  }
+
+  /// The API's calls that need nobody (a shared conversation), on the account's API.
+  public func publicAPI() -> GemiesAPI { GemiesAPI(baseURL: apiURL) }
+
   /// The bearer a request carries now, or none: what a stream that opens its own request sends.
   public func authorization() async -> String? {
-    if offline { return none }
-    return await access().authorization()
+    await access().authorization()
   }
 
   /// After a 401: asks for a new bearer once. True when there is one.
   public func refresh() async -> Bool { await access().refresh() }
-
-  /// A turn answered with nothing leaving the device.
-  public func answerOffline(_ store: ChatStore, _ agent: String?) async {
-    guard let host = account else { return }
-    await host.answerOffline(store, agent)
-  }
 }

@@ -111,7 +111,7 @@ public struct SharedConversation: View {
   func load() async {
     state = .loading
     do {
-      let shared = try await GemiesAPI().shared(token: token)
+      let shared = try await ChatHost.shared.publicAPI().shared(token: token)
       let next = sharedChatMessages(shared)
       messages = next
       state = next.count == 0 ? .empty : .ready

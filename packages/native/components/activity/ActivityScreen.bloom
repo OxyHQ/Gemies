@@ -2,12 +2,10 @@
 // (components/notifications, the same view the web app's Activity uses) with what the API says: the filters Chats and Tasks as the
 // API's `type`, pages of 30 as the list ends, pull to refresh, search over what is loaded, mark one read when opened,
 // dismiss one, mark all read. Without a session it says so; while it reads, a skeleton; if it cannot, one line and «Retry».
-// With the preview on it reads example notifications and nothing leaves the device.
 
 import ActivityKit
 import Api
 import Notifications
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -21,10 +19,6 @@ let ACTIVITY_COLUMN = 640.0
 @MainActor
 func loadActivity(_ offset: Int) async {
   let store = ActivityStore.shared
-  if PreviewState.shared.active {
-    store.load(previewNotificationPage(filterType(store.filter)), offset: 0)
-    return
-  }
   if !Session.shared.signedIn { return }
   do {
     let page = try await Session.shared

@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **153 hechos** (29 %), 116 parciales, 25 stubs, **219 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **153 hechos** (29 %), 116 parciales, 24 stubs, **220 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Gemies (agentes) | 111 | 36 | 19 | 3 | 51 | 2 | 32 % |
+| Gemies (agentes) | 111 | 36 | 19 | 2 | 52 | 2 | 32 % |
 | Chat y conversación | 141 | 44 | 29 | 5 | 58 | 5 | 31 % |
 | Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
 | Ajustes, facturación y notificaciones | 106 | 48 | 18 | 5 | 33 | 2 | 45 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **153** | **116** | **25** | **219** | **23** | **29 %** |
+| **Total** | **536** | **153** | **116** | **24** | **220** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -94,7 +94,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 - Rutas de Expo Router: 43 pantallas (+ layouts) en `packages/app/app`; 16 son enlaces a un modal de ajustes (`SettingsLink`).
 - Páginas de ajustes (`SettingsNavigation.bloom`): 15: general, usage, limits, connectors, accounts, storage, security, personalization, memory, proactive, skills, writing-style, external-agents, devices, local-models.
-- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 22 (6371 líneas).
+- SDK (`packages/sdk/src`): 450 ficheros; components 226 (25390 líneas), hooks 37 (4824 líneas), lib 80 (7041 líneas), runtime 79 (14416 líneas), realtime 8 (1035 líneas). Módulos `.bloom` del SDK: 22 (6355 líneas).
 - Módulos nativos propios de la app RN (`packages/app/modules`): gemie-device-actions (2 ficheros nativos, 88 líneas); gemie-system-call (6 ficheros nativos, 989 líneas); gemies-bloom (31 ficheros nativos, 3882 líneas); gemies-bloom-ios (18 ficheros nativos, 1175 líneas).
 - Plugins de Expo (`app.json`): 19; permisos de Android: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS; modos de fondo de iOS: audio, voip, remote-notification.
 - Web: 16 ficheros en `public/`; el Worker (119 líneas) hace: hashed assets cache-control.
@@ -120,37 +120,36 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 94 ficheros `.bloom`, 10239 líneas; 10 ficheros de prueba (95 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 85 ficheros `.bloom`, 9166 líneas; 10 ficheros de prueba (93 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
-- Catálogos de cadenas: original en 2350, es 2350; nativo en 453, es 453 claves. Claves del nativo que no existen en el original: 258.
+- Catálogos de cadenas: original en 2350, es 2350; nativo en 449, es 449 claves. Claves del nativo que no existen en el original: 254.
 
 | Módulo nativo (`Sources/*`) | Ficheros | Líneas |
 |---|---:|---:|
 | components/account | 2 | 183 |
-| components/activity | 2 | 332 |
+| components/activity | 2 | 326 |
 | components/alia | 1 | 65 |
-| components/assistant | 4 | 976 |
-| components/billing | 4 | 880 |
-| components/catalog | 5 | 1338 |
-| components/chat | 1 | 107 |
-| components/connectors | 2 | 515 |
+| components/assistant | 4 | 936 |
+| components/billing | 4 | 874 |
+| components/catalog | 5 | 1273 |
+| components/chat | 1 | 79 |
+| components/connectors | 2 | 504 |
 | components/device-surfaces | 2 | 172 |
-| components/drawer | 7 | 724 |
+| components/drawer | 7 | 675 |
 | components/notifications | 1 | 299 |
-| components/settings | 6 | 428 |
-| components/settings-pages | 2 | 135 |
+| components/settings | 6 | 420 |
+| components/settings-pages | 2 | 134 |
 | components/settings-surfaces | 3 | 126 |
-| components/shell | 8 | 371 |
-| components/skills | 2 | 530 |
+| components/shell | 5 | 298 |
+| components/skills | 2 | 524 |
 | lib/account-lifecycle | 1 | 28 |
 | lib/navigation | 2 | 39 |
-| lib/preview-session | 6 | 743 |
-| lib/session | 2 | 259 |
+| lib/session | 2 | 241 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 2 | 263 |
 | state/billing-kit | 2 | 337 |
-| state/catalog-kit | 4 | 283 |
+| state/catalog-kit | 4 | 272 |
 | state/connectors-kit | 2 | 144 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
@@ -209,7 +208,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Gemies (agentes)
 
-111 ítems: 36 hechos, 19 parciales, 3 stubs, 51 faltan, 2 n/a.
+111 ítems: 36 hechos, 19 parciales, 2 stubs, 52 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -228,7 +227,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.gemies-tab-states` | Pestaña Gemies: esqueleto mientras carga «mis gemies» y «no se pudo cargar» con reintento | `app/app/(app)/(own-toolbar)/(tabs)/gemies.tsx:18` | hecho | S | ninguno | no | code | Esqueleto mientras carga «mis gemies» y «no se pudo cargar» con Reintentar (mineState en CatalogStore, probado). |
 | `agents.default-gemie-rule` | Regla del gemie predeterminado: el elegido si sigue siendo suyo, si no el primero que creó | `app/src/features/agents/model/default-gemie.ts:5` | hecho |  | ninguno | no | code | Misma regla (createdAt, luego id); probada en Tests/CatalogTests. Leído el código; con cuenta real no se ha ejecutado. |
 | `agents.default-gemie-choice` | Elegir el gemie predeterminado (se guarda en la cuenta, igual en todos los dispositivos) | `app/src/features/agents/runtime/use-default-gemie.ts:17` | parcial | M | session | no | preview | Se elige en la ficha («Hacer predeterminado») y se guarda por dispositivo (KeyValueStore); el original usa Oxy appData y el menú de la fila. |
-| `agents.my-gemies-load` | Lista de «mis gemies» (GET /agents/me, orden por último uso) al arrancar y al cambiar la sesión | `app/src/features/agents/runtime/use-my-agents.ts:29` | hecho |  | ninguno | no | preview | Con la vista previa aparecen en el cajón; con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states). |
+| `agents.my-gemies-load` | Lista de «mis gemies» (GET /agents/me, orden por último uso) al arrancar y al cambiar la sesión | `app/src/features/agents/runtime/use-my-agents.ts:29` | hecho |  | ninguno | no | preview | Se vieron en el cajón con la vista previa (retirada el 2026-12-16); con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states). |
 | `agents.scheduled-work` | Autorizar el trabajo programado de los gemies propios (POST /agents/:id/work) mientras la app está abierta | `app/src/features/agents/runtime/use-my-agents.ts:35` | falta | S | session | no | code | Sin esto los gemies con scheduleInterval no reciben la autoridad de sesión desde la app nativa. Reintenta cada 60 s salvo 401/403. |
 | `agents.avatar-preset` | Avatar del gemie con su personaje preset, color de cuenta, accesorio y color del cuerpo | `sdk/src/lib/agent-character.ts:59` | hecho |  | ninguno | no | preview | En la vista previa se ven los presets en lista, cajón y ficha. Con datos reales solo los gemies con character.preset (p. ej. Eusebio); ver el ítem siguiente. |
 | `agents.avatar-custom-character` | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real | `sdk/src/lib/agent-character.ts:38` | falta | M | bloom:ag-avatar-parts | sí | web | Abierto en beta: Craft, Muse, Sindi… salen como inicial en un círculo; solo se pinta el preset. AgentAvatar de Kotlin no dibuja partes. |
@@ -295,7 +294,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `agents.pinned-gemies` | Gemies fijados: cuadrícula de 3 en el cajón (hasta 6), orden de la persona, guardada en el dispositivo | `app/src/shell/pinned-gemies.tsx:23` | parcial | S | ninguno | no | preview | Cuadrícula, límite y orden igual (misma GemiePins). Alia no se puede fijar aquí; un fijado de un gemie borrado no se poda y no avisa al llenar. |
 | `agents.drawer-multiselect` | Selección múltiple de filas (pulsación larga) con barra de «N seleccionados» y fijar a la vez | `app/src/shell/sidebar-selection-actions.ts:28` | parcial | S | ninguno | no | preview | Elegir, fijar y desfijar en bloque funcionan; el original también borra en lote chats y proyectos. |
 | `agents.drawer-search` | Búsqueda en el cajón que filtra gemies y chats, sin sección vacía | `app/src/shell/sidebar.tsx:177` | hecho |  | ninguno | no | preview | menuMatches filtra Alia, gemies y (en la vista previa) chats; «Sin resultados» si nada coincide. Solo sobre lo cargado. |
-| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | stub | M | ninguno | no | preview | Solo aparece «Producto y diseño» de la vista previa; los grupos reales de la cuenta no se leen del listado de conversaciones. |
+| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | `app/src/shell/sidebar.tsx:177` | falta | M | ninguno | no | code | La fila de ejemplo de la vista previa se retiró (2026-12-16); los grupos reales de la cuenta no se leen del listado de conversaciones. |
 | `agents.drawer-chats-history` | Historial de chats en el cajón (sin proyecto, fijados primero, hora, indicador de respuesta y no leídos) | `app/src/shell/sidebar-history.ts:18` | parcial | M | ninguno | no | code | El cajón lista las conversaciones reales (GET /conversations + fijados, favoritos y proyectos de /conversations/collections) en el orden del original, con hora, indicador de respuesta (solo en este dispositivo) y contador de no leídos; 12 pruebas de bloom test. No probado con cuenta real ni en dispositivo. Falta: más páginas al desplazar (Bloom: ScrollView.onEndReached en Kotlin; hoy solo se cargan más al buscar), actividad en vivo de otras sesiones (sin tiempo real), proyectos y carpetas (los chats archivados en ellos no salen en la lista plana, como en el original, pero la app aún no dibuja esos grupos) y el menú de cada chat. |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | `app/src/shell/sidebar-menus.tsx:58` | falta | M | session | no | code | El menú «⋯» de la conversación abierta (compartir, Markdown, vaciar, borrar) existe en otro lado; falta el de las filas del cajón. |
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | `app/src/features/projects/ui/project-edit-dialog.tsx:35` | falta | L | session | no | code | Colecciones de la cuenta, iguales en cada dispositivo. import-local-collections migra datos locales antiguos de la web y no aplica al nativo. |
@@ -946,7 +945,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `skills.catalogue` | Catálogo de skills (/skills): estantes Instaladas, Oficiales y Comunidad con su subtítulo | parcial | S | 3 | ninguno |  |
 | `skills.uninstall` | Desinstalar la skill de mi estante | falta | S | 3 | session |  |
 | `agents.drawer-chat-menu` | Menú de cada chat: renombrar, fijar, favorito, mover a proyecto o carpeta, borrar | falta | M | 3 | session |  |
-| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | stub | M | 3 | ninguno |  |
+| `agents.drawer-group-rows` | Los grupos (chats con varios gemies) como filas-contacto con avatares juntos | falta | M | 3 | ninguno |  |
 | `agents.drawer-row-menu` | Menú «⋯» de la fila: ficha, editar, ordenador, compartir, mover a espacio, pausar, borrar, predeterminado | parcial | M | 3 | ninguno |  |
 | `agents.drawer-row-preview` | Fila del gemie con su último mensaje, «X está escribiendo…» en vivo y contador de no leídos | parcial | M | 3 | ninguno |  |
 | `agents.editor-autosave` | Autoguardado con espera de 1 s, un aviso que se reemplaza y escritura a Oxy y a Gemies por separado | falta | M | 3 | session |  |

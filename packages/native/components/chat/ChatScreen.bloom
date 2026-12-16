@@ -1,12 +1,11 @@
 // A conversation as a screen (`/c/<id>`): the SDK's one conversation view (`GemieChat` of GemiesSDK) over the conversation the
-// route names, or the read-only exchange screen when it is between two gemies. This screen only reads it (the account's, or the
-// preview's example) and says who is in it.
+// route names, or the read-only exchange screen when it is between two gemies. This screen only reads it (the account's) and says
+// who is in it.
 
 import Api
 import CatalogKit
 import ChatKit
 import GemieChat
-import PreviewSession
 import Session
 import Settings
 
@@ -23,8 +22,6 @@ public struct ChatScreen: View {
   @State private var exchange: Bool = false
   /// The members of a group conversation (those of the person's gemies the conversation names), for its header.
   @State private var members: [ApiAgent] = []
-  /// The preview's own gemie for `preview-pepe` (no catalogue is loaded when the route is opened by its link).
-  @State private var previewLead: ApiAgent? = none
   /// The conversation's own title (the original's `conversationDetails.title`), which the toolbar says before its gemie's name.
   @State private var conversationTitle: String = ""
   private let session = Session.shared
@@ -32,29 +29,6 @@ public struct ChatScreen: View {
   func load() async {
     if !session.signedIn { return }
     store.setConversation(conversationId)
-    // The preview's example conversations (PreviewSession): one between two gemies, any other a chat.
-    if PreviewState.shared.active {
-      let between = conversationId == "preview-exchange"
-      let group = conversationId == "preview-group"
-      exchange = between
-      let example = previewAgents()
-      let direct = conversationId == "preview-pepe"
-      members = group ? [example[0], example[1], example[2]] : []
-      previewLead = direct ? example[0] : none
-      agent = direct ? example[0].id : none
-      store
-      .load(
-        between ? previewExchangeMessages() : (group ? previewGroupMessages() : (direct ? previewGemieMessages(
-          "Pepe",
-          "Mira",
-        ) : (conversationId == "preview-alia" ? previewAliaMessages() : previewMessages()))),
-      )
-      // Codex's demo goes on by itself in its gemie's and its group's conversations: the prompt, its answer and the meetup.
-      if direct || group {
-        await playPreviewDemo(store, direct ? "Pepe" : "Pepe", group ? previewGroupMembers() : [])
-      }
-      return
-    }
     store.show(.loading)
     do {
       let conversation = try await session.api().conversation(conversationId)
@@ -68,7 +42,6 @@ public struct ChatScreen: View {
 
   /// The conversation's gemie when it is one of the person's, for the avatar button of the toolbar.
   func lead() -> ApiAgent? {
-    if let example = previewLead { return example }
     if let id = agent {
       for candidate in CatalogStore.shared.mine { if candidate.id == id { return candidate } }
     }
@@ -91,7 +64,6 @@ public struct ChatScreen: View {
           // The original's `conversationDetails?.title || agentName`: the conversation's title, else its gemie's name; a group says its members.
           title: !members.isEmpty ? groupTitle(members) : (!conversationTitle.isEmpty ? conversationTitle : (lead().flatMap { g in agentName(g) } ??
             text.title)),
-          plain: conversationId == "preview-alia",
           placeholder: text.placeholder,
           conversationId: conversationId,
           onCleared: { store.load([]) },

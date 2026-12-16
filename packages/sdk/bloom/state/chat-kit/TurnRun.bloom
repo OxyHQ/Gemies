@@ -13,11 +13,29 @@ public struct TurnAccess {
   public let api: AuthedAPI
   public let authorization: () async -> String?
   public let refresh: () async -> Bool
+  /// The Gemies API the turn's stream and dictation go to: the app's build's (the Gemies app's `BuildConfig.gemiesApi`), production
+  /// for an app that embeds the SDK and names none.
+  public let baseURL: String
 
+  /// The production API's access (an app that embeds the SDK and names no API of its own).
   public init(api: AuthedAPI, authorization: () async -> String?, refresh: () async -> Bool) {
     self.api = api
     self.authorization = authorization
     self.refresh = refresh
+    self.baseURL = GEMIES_API_URL
+  }
+
+  /// The access to the Gemies API at `baseURL` (the Gemies app's build's).
+  public init(
+    api: AuthedAPI,
+    authorization: () async -> String?,
+    refresh: () async -> Bool,
+    baseURL: String,
+  ) {
+    self.api = api
+    self.authorization = authorization
+    self.refresh = refresh
+    self.baseURL = baseURL
   }
 }
 
@@ -77,6 +95,7 @@ public func runStoreTurn(
     do {
       let reply = try await streamTurn(
         request,
+        api: access.baseURL,
         authorization: bearer,
         onText: { text in store.stream(text) },
         onActivity: { working, thinking in

@@ -52,7 +52,7 @@ public final class AliaChats {
   /// when it fails: Recent offers none.
   public func loadRecent() async {
     let host = ChatHost.shared
-    if !host.signedIn || host.offline { return }
+    if !host.signedIn { return }
     do {
       let page = try await host.api().conversations(limit: 20)
       var found: [ApiConversationSummary] = []

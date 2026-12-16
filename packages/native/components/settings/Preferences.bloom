@@ -69,8 +69,6 @@ public final class Preferences {
   public private(set) var accent: String = "gemies"
   /// Whether presses give haptic feedback.
   public private(set) var haptics: Bool = true
-  /// The temporary "preview signed in" switch (PreviewSession): the example person and example data, kept across launches.
-  public private(set) var previewSession: Bool = false
   /// A name of `powerLevels`: how much power the next message asks for.
   public private(set) var power: String = "auto"
   /// The language the app's strings are looked up in now (a BCP 47 tag: `es-ES`; a catalog the app lacks
@@ -87,7 +85,6 @@ public final class Preferences {
     let savedAccent = readPreference("accent")
     if let value = savedAccent, accentPresets.contains(value) { accent = value }
     haptics = readBoolPreference("haptics") ?? true
-    previewSession = readBoolPreference("previewSession") ?? false
     let savedPower = readPreference("power")
     if let value = savedPower, powerLevels.contains(value) { power = value }
   }
@@ -120,11 +117,6 @@ public final class Preferences {
     if !accentPresets.contains(value) { return }
     accent = value
     writePreference("accent", value)
-  }
-
-  public func setPreviewSession(_ value: Bool) {
-    previewSession = value
-    writeBoolPreference("previewSession", value)
   }
 
   public func setPower(_ value: String) {

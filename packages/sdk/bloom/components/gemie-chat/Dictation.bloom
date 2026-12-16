@@ -5,16 +5,13 @@
 import Api
 import ChatKit
 
-/// The clip to the route with the person's bearer (one new bearer after a 401). While the app shows example data nothing leaves the device: the
-/// upload fails as `transcription-unavailable`, said as it is, not a made-up text.
+/// The clip to the route with the person's bearer (one new bearer after a 401).
 func transcribeRecording(_ clip: RecordedAudio, locale: String) async throws -> String {
-  if ChatHost.shared.offline {
-    throw TranscriptionFailure(code: "transcription-unavailable", status: 0)
-  }
   let session = ChatHost.shared
   return try await transcribeAuthorized(
     clip,
     locale: locale,
+    api: session.apiURL,
     authorization: { await session.authorization() },
     refresh: { await session.refresh() },
   )

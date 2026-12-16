@@ -257,10 +257,9 @@
       "verified": "preview",
       "impact": 5,
       "native": [
-        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies",
-        "packages/native/state/catalog-kit/DefaultGemie.bloom#ownGemiesSource"
+        "packages/native/components/catalog/CatalogScreens.bloom#loadMyGemies"
       ],
-      "note": "Con la vista previa aparecen en el cajón; con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states)."
+      "note": "Se vieron en el cajón con la vista previa (retirada el 2026-12-16); con cuenta real es código leído (myAgents), no ejecutado. Falla en silencio (ver agents.gemies-tab-states)."
     },
     {
       "id": "agents.scheduled-work",
@@ -1263,16 +1262,16 @@
       "id": "agents.drawer-group-rows",
       "item": "Los grupos (chats con varios gemies) como filas-contacto con avatares juntos",
       "ref": "packages/app/src/shell/sidebar.tsx#SidebarView",
-      "status": "stub",
+      "status": "missing",
       "blocker": "none",
       "noSession": false,
-      "verified": "preview",
+      "verified": "code",
       "impact": 3,
       "covers": ["packages/app/src/shell/sidebar-conversations.ts"],
-      "native": ["packages/native/components/drawer/Drawer.bloom#previewGroupFirstThree"],
+      "native": [],
       "size": "M",
       "wave": 2,
-      "note": "Solo aparece «Producto y diseño» de la vista previa; los grupos reales de la cuenta no se leen del listado de conversaciones."
+      "note": "La fila de ejemplo de la vista previa se retiró (2026-12-16); los grupos reales de la cuenta no se leen del listado de conversaciones."
     },
     {
       "id": "agents.drawer-chats-history",

@@ -1,3 +1,0 @@
-/// On the web the label is left out: drawn by the app's root over everything it covered the portrait of a chat at 390 and touched the card's edge at 1280.
-/// (On the phone it sits in the status bar.)
-public func previewBandHidden(menuOpen: Bool) -> Bool { true }

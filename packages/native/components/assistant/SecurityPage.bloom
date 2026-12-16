@@ -3,7 +3,6 @@
 // log holds its place as placeholder rows while it is read. The audit export (dates, format, download) is the web's for now.
 
 import Api
-import PreviewSession
 import Session
 import Settings
 
@@ -45,7 +44,7 @@ public struct SecurityPage: View {
 
   func load() async {
     reading = true
-    if !session.signedIn || PreviewState.shared.active {
+    if !session.signedIn {
       threats = []
       summary = none
       reading = false

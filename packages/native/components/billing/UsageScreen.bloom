@@ -5,7 +5,6 @@
 
 import Api
 import BillingKit
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -80,10 +79,6 @@ func usageText(_ locale: String) -> UsageText {
 @MainActor
 func loadAccount() async {
   let store = BillingStore.shared
-  if PreviewState.shared.active {
-    store.loadAccount(previewSubscription(), previewCredits())
-    return
-  }
   if !Session.shared.signedIn {
     store.clearAccount()
     return
@@ -99,7 +94,7 @@ func loadAccount() async {
 /// The person's recent payments; their failure is silent (the page stands without them).
 @MainActor
 func loadPayments() async {
-  if PreviewState.shared.active || !Session.shared.signedIn { return }
+  if !Session.shared.signedIn { return }
   do {
     BillingStore.shared
     .loadTransactions(

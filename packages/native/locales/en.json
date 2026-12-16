@@ -533,12 +533,6 @@
     "helpText": "Having a problem?",
     "helpCenter": "Go to Help center"
   },
-  "preview": {
-    "group": "Preview",
-    "title": "Preview signed in",
-    "description": "Temporary: example data, to see the app with a session. Nothing goes to the API.",
-    "subtitle": "Preview"
-  },
   "memory": {
     "recallToggleLabel": "Use in AI responses",
     "recallToggleDescription": "Include this memory when responding",

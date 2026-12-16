@@ -66,7 +66,6 @@ public func regenerateTurn(_ store: ChatStore, _ replyId: String, agent: String?
 public func voteOn(_ store: ChatStore, _ messageId: String, _ tapped: String) async -> String? {
   let failed = String(localized: "chat.feedbackFailed", locale: ChatHost.shared.locale)
   guard let conversation = store.conversation(of: messageId) else { return failed }
-  if ChatHost.shared.offline { return none }
   let held = store.votes[messageId]
   let next = store.castVote(messageId, tapped)
   do {
@@ -87,10 +86,10 @@ public func retryTurn(_ store: ChatStore, agent: String?) async -> String? {
 
 /// Stop was pressed: the server is asked to stop the turn, and the stream is cut only if it says it did (`createChatTurnControl.stop`). A turn already past its
 /// commit point is not stopped: its stream carries it to its own end, stored. Pressing it again while the answer is awaited asks nothing more. The line to show
-/// when the server could not stop it, none otherwise (the preview has no server: the reading is cut).
+/// when the server could not stop it, none otherwise (a turn with no conversation yet has nothing to ask: the reading is cut).
 public func stopTurn(_ store: ChatStore) async -> String? {
   if store.stopping { return none }
-  if ChatHost.shared.offline || store.conversationId == none {
+  if store.conversationId == none {
     store.running?.cancel()
     return none
   }
@@ -108,13 +107,9 @@ public func stopTurn(_ store: ChatStore) async -> String? {
 }
 
 /// The turn `store` holds, through the API as the person (`runStoreTurn` of ChatKit, which every app's conversation shares), told where
-/// the person is in the app; while the app shows example data, the host answers it with no network.
+/// the person is in the app.
 func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
   let host = ChatHost.shared
-  if host.offline {
-    await host.answerOffline(store, agent)
-    return none
-  }
   return await runStoreTurn(
     store,
     agent: agent,
@@ -125,10 +120,9 @@ func runTurn(_ store: ChatStore, _ agent: String?) async -> String? {
 }
 
 /// Leaves an emoji on a message of `store`, or takes it back: on the screen at once, and on the account through the API when the thread is a
-/// stored conversation (the preview's is not). A reaction the API refused is taken back.
+/// stored conversation. A reaction the API refused is taken back.
 public func reactTo(_ store: ChatStore, _ messageId: String, _ emoji: String) {
   let active = store.toggleReaction(messageId, emoji)
-  if ChatHost.shared.offline { return }
   guard let conversation = store.conversation(of: messageId) else { return }
   Task {
     do {

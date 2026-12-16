@@ -491,9 +491,9 @@ test("a gemie's sidebar line: its activity, else offline for an away computer, e
   #expect(talked.unreadCount == 2)
 }
 
-test("only an absent base URL is the Gemies API; a configured one is the one asked") {
-  #expect(GemiesAPI().url.host == "api.gemies.ai")
+test("the API a client names is the one asked: there is no default to fall back on") {
   #expect(GemiesAPI(baseURL: "https://api.example.test").url.host == "api.example.test")
+  #expect(gemiesClient("http://localhost:4150").baseURL.port == 4150)
   // A configured base URL that does not parse (`http://127.0.0.1:65536`) stops GemiesAPI(baseURL:) with a fatal error, never
   // the Gemies API in its place: not testable here, it ends the process.
   #expect(URL.parse("http://127.0.0.1:65536") == none)

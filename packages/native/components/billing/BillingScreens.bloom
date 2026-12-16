@@ -7,7 +7,6 @@
 
 import Api
 import BillingKit
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -23,7 +22,7 @@ func loadBilling() async {
   if store.state != .ready {
     store.show(.loading)
     do {
-      let list = try await GemiesAPI().plans()
+      let list = try await publicGemiesAPI().plans()
       store.load(list.plans)
     } catch { store.show(.failed) }
   }

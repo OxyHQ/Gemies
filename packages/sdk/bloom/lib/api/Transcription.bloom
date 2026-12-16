@@ -61,11 +61,12 @@ public func transcribeClip(
   mimeType: String,
   language: String,
   durationMs: Int,
+  api: String,
   authorization: String,
   cancellation: TaskSignal? = none,
   onProgress: ((Double) -> Void)? = none,
 ) async throws -> Transcription {
-  let client = gemiesClient()
+  let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .timeout(.seconds(120))
   do {
@@ -97,6 +98,7 @@ public func transcribeClip(
 public func transcribeAuthorized(
   _ clip: RecordedAudio,
   locale: String,
+  api: String,
   authorization: () async -> String?,
   refresh: () async -> Bool,
 ) async throws -> String {
@@ -113,6 +115,7 @@ public func transcribeAuthorized(
         mimeType: clip.mimeType,
         language: locale,
         durationMs: clip.durationMs,
+        api: api,
         authorization: bearer,
       )
       answer = result.text

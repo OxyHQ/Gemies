@@ -1,25 +1,16 @@
 // The reads that fill the drawer's chat list (`ChatHistoryStore`): the person's conversations a page at a time, and how they file them. The app
-// root calls `loadChatHistory` when it starts, when the session or the preview changes, when the drawer opens and when a reply starts or ends
+// root calls `loadChatHistory` when it starts, when the session changes, when the drawer opens and when a reply starts or ends
 // (the original keeps the list current with the account's realtime events, which the native app has no connection for yet:
 // docs/native-parity.md, `platform.realtime-account-events`).
 
 import Api
 import ChatKit
-import PreviewSession
 import Session
 
-/// The first page and the filing into the store: the preview's example chats, the account's, or nothing with nobody signed in.
+/// The first page and the filing into the store: the account's, or nothing with nobody signed in.
 @MainActor
 public func loadChatHistory() async {
   let store = ChatHistoryStore.shared
-  if PreviewState.shared.active {
-    store
-    .load(
-      ApiConversationPage(conversations: previewConversations(), nextCursor: none, hasMore: false),
-      collections: previewCollections(),
-    )
-    return
-  }
   let session = Session.shared
   if !session.signedIn {
     store.clear()
@@ -28,9 +19,9 @@ public func loadChatHistory() async {
   await store.read(session.api())
 }
 
-/// The page after the last one held, for the account (the preview's chats are one page).
+/// The page after the last one held, for the account.
 @MainActor
 public func loadMoreChatHistory() async {
-  if PreviewState.shared.active || !Session.shared.signedIn { return }
+  if !Session.shared.signedIn { return }
   await ChatHistoryStore.shared.readMore(Session.shared.api())
 }

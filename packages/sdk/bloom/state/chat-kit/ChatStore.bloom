@@ -54,7 +54,7 @@ public final class ChatStore {
   public private(set) var turn: TurnPhase = .idle
   /// The reply so far, while it arrives.
   public private(set) var pending: String = ""
-  /// A tool is running for the reply (the stream's `alia.agent_tool` until its `alia.tool_result`); the preview's script sets it, the API's stream does not yet.
+  /// A tool is running for the reply (the stream's `alia.agent_tool` until its `alia.tool_result`).
   public private(set) var working: Bool = false
   /// The model is reasoning before it says words (`alia.reasoning`).
   public private(set) var thinking: Bool = false

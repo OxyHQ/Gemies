@@ -1,12 +1,11 @@
 // Connectors: the store (`/connectors`: every provider's MCP server the person can connect, searched and sorted into
 // categories by the API) and what the person connected (Settings → Connected: each account with its state, which gemies
 // may use it, and the way to disconnect it). Both read `GET /mcp/registry` and `GET /mcp/installed`, which need a session;
-// with the preview on they read example data. Signing in at a provider is the web page's: «Connect» opens it.
+// signing in at a provider is the web page's: «Connect» opens it.
 // Nothing is invented: when a read fails the page says so and offers «Retry».
 
 import Api
 import ConnectorsKit
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -19,10 +18,6 @@ let CONNECTORS_URL = "\(GEMIES_WEB_URL)/connectors"
 @MainActor
 func loadStore(_ offset: Int) async {
   let store = ConnectorsStore.shared
-  if PreviewState.shared.active {
-    store.loadStore(previewConnectorPage(store.query, store.category), offset: 0)
-    return
-  }
   if !Session.shared.signedIn { return }
   if offset == 0 && store.entries.isEmpty { store.showStore(.loading) }
   do {
@@ -48,10 +43,6 @@ func loadStore(_ offset: Int) async {
 @MainActor
 func loadConnected() async {
   let store = ConnectorsStore.shared
-  if PreviewState.shared.active {
-    store.loadConnected(previewConnections())
-    return
-  }
   if !Session.shared.signedIn { return }
   if store.connections.isEmpty { store.showConnected(.loading) }
   do { store.loadConnected(try await Session.shared.api().connections().servers) } catch {
@@ -88,7 +79,7 @@ struct ConnectorMark: View {
 
   var body: some View {
     Avatar(
-      logo.flatMap { path in URL.parse(GEMIES_API_URL).flatMap { URL.resolve(path, against: $0) }?.absoluteString } ?? "",
+      logo.flatMap { path in URL.parse(gemiesAPIBase).flatMap { URL.resolve(path, against: $0) }?.absoluteString } ?? "",
       { name: name },
     )
     .frame(width: "3xl", height: "3xl")
@@ -322,9 +313,7 @@ public struct ConnectedPage: View {
         store.setDisconnecting(true)
         store.failDisconnect(false)
         var gone = true
-        if !PreviewState.shared.active {
-          do { try await session.api().disconnectConnector(connection.id) } catch { gone = false }
-        }
+        do { try await session.api().disconnectConnector(connection.id) } catch { gone = false }
         if gone { store.connectionGone(connection.id) } else { store.failDisconnect(true) }
         store.setDisconnecting(false)
       }

@@ -76,7 +76,6 @@ struct GeneralPage: View {
       )
       GeneralSettingsSections(languages: languageNames(prefs.locale), onLanguage: { openOxyLanguage() })
       LogoutSection()
-      PreviewSection()
     }
   }
 }

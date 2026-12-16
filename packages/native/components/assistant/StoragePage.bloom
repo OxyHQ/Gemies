@@ -3,7 +3,6 @@
 // added and its size, and a menu to open it or copy its link. Nothing is uploaded from here. Deleting a file stays the web's for now.
 
 import Api
-import PreviewSession
 import Session
 import Settings
 
@@ -39,7 +38,7 @@ public struct StoragePage: View {
 
   func load() async {
     reading = true
-    if !session.signedIn || PreviewState.shared.active {
+    if !session.signedIn {
       files = []
       reading = false
       return

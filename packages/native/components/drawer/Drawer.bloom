@@ -14,7 +14,6 @@ import GemieMark
 import GemieSidebar
 import Navigation
 import OxyAccountSheet
-import PreviewSession
 import Routes
 import Session
 import Settings
@@ -31,13 +30,6 @@ let DRAWER_AVATAR = 36.0
 let SUPPORT_URL = "https://oxy.so/help"
 let PRIVACY_URL = "https://oxy.so/legal/privacy"
 let TERMS_URL = "https://oxy.so/legal/terms"
-
-/// The first three of the demo's gemies: the group "Producto y diseño" (a triangle).
-func previewGroupFirstThree() -> [ApiAgent] {
-  var out: [ApiAgent] = []
-  for agent in previewMine() { if out.count < 3 { out.append(agent) } }
-  return out
-}
 
 /// The bar that takes the header's place while rows are chosen (the web's `contextualTopToolbar`): cancel, the row's name or "N selected" and the
 /// options of what is chosen.
@@ -183,11 +175,8 @@ public struct GemiesSidebar: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.pathname) private var pathname
 
-  /// The pinned gemies' ids: the person's, or the demo's four while the preview has none of its own.
-  func pinnedIds() -> [String] {
-    if let own = selection.pins { return own }
-    return PreviewState.shared.active ? previewPinned() : []
-  }
+  /// The pinned gemies' ids: the person's.
+  func pinnedIds() -> [String] { selection.pins ?? [] }
 
   func isPinnedHere(_ id: String) -> Bool { pinnedIds().contains(id) }
 
@@ -221,8 +210,6 @@ public struct GemiesSidebar: View {
     for key in selection.chosen {
       if key == "alia" {
         out.append("Alia")
-      } else if key == "group" {
-        out.append(PREVIEW_GROUP_TITLE)
       } else if key.hasPrefix("chat:") {
         let id = String(key.dropFirst(5))
         for chat in drawerChats() {
@@ -239,14 +226,13 @@ public struct GemiesSidebar: View {
   func gemiesAny() -> Bool {
     if searchMatches("Alia", menu.query) { return true }
     for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
-    return PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query)
+    return false
   }
 
-  /// Whether anything in the lists answers the search (the demo's group and chats count while the preview is on).
+  /// Whether anything in the lists answers the search.
   func anyMatch() -> Bool {
     if searchMatches("Alia", menu.query) { return true }
     for agent in catalogue.mine { if searchMatches(agentName(agent), menu.query) { return true } }
-    if PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query) { return true }
     return !drawerChats().isEmpty
   }
 
@@ -419,35 +405,9 @@ public struct GemiesSidebar: View {
     .frame(width: .full)
   }
 
-  /// The rows of "Your Gemies": the preview's group, Alia, then the person's gemies, each kept by the search.
+  /// The rows of "Your Gemies": Alia, then the person's gemies, each kept by the search.
   func gemieRows(_ text: ShellText) -> some View {
     Group {
-      if PreviewState.shared.active && searchMatches(PREVIEW_GROUP_TITLE, menu.query) {
-        SidebarRow(
-          title: PREVIEW_GROUP_TITLE,
-          description: previewGroupLast(),
-          time: "",
-          active: false,
-          selecting: selection.selecting,
-          checked: selection.chosen.contains("group"),
-          hasActions: true,
-          activity: "",
-          unread: 0,
-          avatar: { GemieGroupMark(members: previewGroupFirstThree()) },
-          actions: {
-            DrawerRowActions(
-              text: text,
-              key: "group",
-              canPin: false,
-              pinned: false,
-              pins: pinnedIds(),
-            )
-          },
-          onToggle: { selection.toggle("group") },
-          onPress: { press("group", { go(Route.conversation(id: "preview-group")) }) },
-          onLongPress: { selection.choose("group") },
-        )
-      }
       if searchMatches("Alia", menu.query) {
         SidebarRow(
           title: "Alia",

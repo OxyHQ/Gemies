@@ -533,12 +533,6 @@
     "helpText": "¿Tienes un problema?",
     "helpCenter": "Ir al centro de ayuda"
   },
-  "preview": {
-    "group": "Vista previa",
-    "title": "Vista previa con sesión iniciada",
-    "description": "Temporal: datos de ejemplo, para ver la app con una sesión. Nada va a la API.",
-    "subtitle": "Vista previa"
-  },
   "memory": {
     "recallToggleLabel": "Usar en respuestas de IA",
     "recallToggleDescription": "Incluir este recuerdo al responder",

@@ -3,12 +3,20 @@
 // without one.
 
 import Api
+import BuildConfig
 import OxyClient
 import OxyCore
 import OxyHost
 
 /// Gemies' application on Oxy: the client id the React Native app's `OxyProvider` uses (`app.config.ts`, `eas.json`),
 /// which Oxy's registry classifies before any stored secret is read.
+/// The Gemies API of this build (`bloom.json`'s `config`, Bloom ADR 0012): the API on this machine in a debug build, api.gemies.ai in a
+/// release build. Every client the app builds names it; a debug build never talks to production.
+public let gemiesAPIBase = BuildConfig.gemiesApi
+
+/// The Gemies API's calls that need nobody (the catalogue, skills, plans), on this build's API.
+public func publicGemiesAPI() -> GemiesAPI { GemiesAPI(baseURL: gemiesAPIBase) }
+
 public let gemiesOxyClientId = "oxy_dk_f69446329297cf395ee13c39c78678c4602e2cd989b112de"
 
 /// Where the session is. `resolving` is the cold boot, before anything is known: screens draw their
@@ -108,11 +116,3 @@ public func signInHint(_ locale: String, _ own: String) -> String {
   return own
 }
 
-/// The API while the preview is on: every call answers nothing, as with no session, and none reaches the network.
-let PREVIEW_API = AuthedAPI(
-  fetch: { _, _ in none },
-  write: { _, _ in none },
-  put: { _, _ in none },
-  patch: { _, _ in none },
-  remove: { _ in none },
-)

@@ -1,5 +1,5 @@
 // The app's root view (a top `_layout` without `content`, as Expo's root layout): the reveal drawer around the stack of
-// app/'s screens, the preview's label and the settings dialog, and what the whole app does once (the Oxy session, the
+// app/'s screens and the settings dialog, and what the whole app does once (the Oxy session, the
 // person's gemies and chats, the theme). The three tabs are Alia, Gemies and Activity; every other screen is a file of app/.
 
 import Account
@@ -13,7 +13,6 @@ import Drawer
 import GemieChat
 import Navigation
 import OxyAccountSheet
-import PreviewSession
 import Routes
 import Session
 import Settings
@@ -44,8 +43,6 @@ struct RootLayout: View {
           },
         )
         .navOpen(Binding(get: menu.open, set: { on in if on { menu.show() } else { menu.hide() } }))
-        // TEMPORARY: says that the preview's example data is shown (components/shell/Preview.bloom).
-        PreviewBand()
         // The settings: a dialog over the page on the web, opened by `gemiesSettings`; nothing on Android, where they are the stack's screens.
         SettingsDialog(
           state: gemiesSettings,
@@ -65,13 +62,13 @@ struct RootLayout: View {
       await Session.shared.start()
     }
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
-    .task(id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)") {
+    .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
     }
-    // The person's chats, for the drawer's history: read when the account or the preview changes, when the drawer opens and when a reply
+    // The person's chats, for the drawer's history: read when the account changes, when the drawer opens and when a reply
     // starts or ends (a new chat joins the list, an answered one moves up).
     .task(
-      id: "\(Session.shared.accountId ?? "")-\(PreviewState.shared.active)-\(menu.open)-\(ChatActivity.shared.streaming.count)",
+      id: "\(Session.shared.accountId ?? "")-\(menu.open)-\(ChatActivity.shared.streaming.count)",
     ) { await loadChatHistory() }
     // A search finds an older chat too: while one is typed the pages that are not held are read, one after the other.
     .task(id: "\(menu.query)-\(ChatHistoryStore.shared.conversations.count)") {
@@ -134,9 +131,8 @@ private struct AppStack: View {
   }
 }
 
-/// How the SDK's conversations (`GemieChat`, `AliaChat`) reach the person in Gemies: the app's one session (its Oxy account, or the
-/// preview's example person), the reader's language and power from the preferences, the gemies the catalogue holds, and while the
-/// preview is on, its canned answers with no network.
+/// How the SDK's conversations (`GemieChat`, `AliaChat`) reach the person in Gemies: the app's one session (its Oxy account), the
+/// reader's language and power from the preferences, and the gemies the catalogue holds.
 @MainActor
 func gemiesChatAccount() -> ChatAccount {
   let session = Session.shared
@@ -150,26 +146,22 @@ func gemiesChatAccount() -> ChatAccount {
         api: session.api(),
         authorization: { await session.authorization() },
         refresh: { await session.refresh() },
+        baseURL: gemiesAPIBase,
       )
     },
     locale: { prefs.locale },
     power: { prefs.power },
     setPower: { level in prefs.setPower(level) },
-    offline: { PreviewState.shared.active },
-    answerOffline: { store, agent in await previewTurn(store, agent) },
     gemie: { id in knownGemie(id) },
   )
 }
 
-/// A gemie among those the catalogue holds (the person's own first), and with the preview on, among its examples.
+/// A gemie among those the catalogue holds (the person's own first).
 @MainActor
 func knownGemie(_ id: String) -> ApiAgent? {
   let store = CatalogStore.shared
   var found: ApiAgent? = none
   for agent in store.agents { if agent.id == id { found = agent } }
   for agent in store.mine { if agent.id == id { found = agent } }
-  if PreviewState.shared.active {
-    for agent in previewAgents() { if agent.id == id && found == none { found = agent } }
-  }
   return found
 }

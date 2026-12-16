@@ -1,8 +1,7 @@
 // Whether the person is signed in, and who, and the Gemies API as the person: Gemies' one session, on Android and
 // on the web. A thin face over ONE `OxyAccount` (oxy's `OxyHost` package): the account boots, signs in with Oxy,
 // signs out, refreshes the bearer and loads `GET /users/me`; this store only names it as the screens read it
-// (`phase`, `profile`, `pending`, `commonsMissing`, `error`, `start()`, `signIn()`, `signOut()`) and lays the preview
-// (PreviewSession) over it.
+// (`phase`, `profile`, `pending`, `commonsMissing`, `error`, `start()`, `signIn()`, `signOut()`).
 //
 // On Android the account runs on `OxyNativeHost` (the Keystore, Commons' identity, the device session the other Oxy
 // apps share); on the web on `OxyWebHost` (this origin's credential). Every "Sign in" opens Oxy's account dialog
@@ -13,7 +12,6 @@ import Api
 import OxyClient
 import OxyCore
 import OxyHost
-import PreviewSession
 
 @Observable
 @MainActor
@@ -27,22 +25,13 @@ public final class Session {
   /// A session over `account`: the app's is `shared`; the tests give one that asks no server.
   public init(account: OxyAccount) { self.account = account }
 
-  /// Where the session is: the example person's when the preview is on, else the account's.
+  /// Where the session is.
   public var phase: SessionPhase {
-    if PreviewState.shared.active { return .signedIn(PREVIEW_ACCOUNT) }
-    return sessionPhase(account.phase)
+    sessionPhase(account.phase)
   }
 
-  /// Who the signed-in account is, once `GET /users/me` answered: the example person when the preview is on.
+  /// Who the signed-in account is, once `GET /users/me` answered.
   public var profile: SessionProfile? {
-    if PreviewState.shared.active {
-      return SessionProfile(
-        id: PREVIEW_ACCOUNT,
-        username: PREVIEW_USERNAME,
-        displayName: PREVIEW_NAME,
-        color: none,
-      )
-    }
     guard let user = account.user else { return none }
     return sessionProfile(user)
   }
@@ -105,25 +94,19 @@ public final class Session {
 
   /// Signs the account out of the device. The screen changes once it has ended.
   public func signOut() async {
-    // The example person signs out by turning the preview off.
-    if PreviewState.shared.active {
-      PreviewState.shared.set(false)
-      return
-    }
     await account.signOut()
   }
 
   /// The Gemies API as the person: every request carries the session's bearer (read anew each time, the session
   /// refreshes it when it is due), and a 401 asks the session for a new one once.
   func client() -> HTTPClient {
-    account.client(gemiesClient())
+    account.client(gemiesClient(gemiesAPIBase))
   }
 
   /// The bearer a request carries now (the session refreshes it when it is due), or none with no session: what a
   /// stream that opens its own request (a chat turn, dictation) sends.
   public func authorization() async -> String? {
-    if PreviewState.shared.active { return none }
-    return await account.session.authorization()
+    await account.session.authorization()
   }
 
   /// After a 401: asks the session for a new bearer once. True when it has one.
@@ -131,9 +114,8 @@ public final class Session {
     await account.session.credentials.refreshAccessToken("response-401") != none
   }
 
-  /// The API's calls that need the person, over `client()`; while the preview is on, every call answers nothing.
+  /// The API's calls that need the person, over `client()`.
   public func api() -> AuthedAPI {
-    if PreviewState.shared.active { return PREVIEW_API }
-    return clientAPI({ client() })
+    clientAPI({ client() })
   }
 }

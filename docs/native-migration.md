@@ -1472,6 +1472,19 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
 16. WebSocket y SSE: `HTTP` de la std no tiene streaming ni socket.
 17. Permisos en tiempo de ejecución (cámara, micrófono, contactos, calendario).
 
+## 2026-12-16: sin vista previa y con el API de cada build
+
+- **La vista previa con sesión se fue.** El módulo `PreviewSession` (persona de ejemplo, datos inventados y respuestas
+  enlatadas), el interruptor de Ajustes → General, la etiqueta «Preview», `ChatAccount.offline`/`answerOffline` del SDK,
+  `check-preview-absent.sh` y su paso en `native-purity.yml`. Cada pantalla lee solo la cuenta real o dice que no hay sesión.
+  Los ítems de la matriz con `verified: preview` se vieron con datos de ejemplo, no con una cuenta: siguen sin probar con datos reales.
+- **El API sale de la build** (`bloom.json` `config`, ADR 0012 de Bloom, pin `f83a34b`): `BuildConfig.gemiesApi` es
+  `http://localhost:4150` en debug (`bun run dev:api`) y `https://api.gemies.ai` en release. La app lo pasa a cada cliente:
+  `gemiesAPIBase`/`publicGemiesAPI()` (Session), `gemiesClient(_:)` y `TurnAccess(baseURL:)`, que el SDK usa para el turno, el
+  dictado y la conversación compartida. El SDK ya no tiene `GemiesAPI()` sin URL; una app que lo incrusta sin nombrar API
+  (Alia en Mention, `TurnAccess` de tres argumentos) sigue en producción. Comprobado: la web `--release` no lleva `localhost:4150`.
+- **Sin probar todavía**: entrar con una cuenta real (web y Android) y todo lo que se ve con sesión.
+
 ## CI
 
 - `.github/workflows/native-purity.yml` (PR/push que toquen `packages/native/**` o el gate): pruebas sintéticas

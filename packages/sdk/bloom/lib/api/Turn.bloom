@@ -185,12 +185,13 @@ func finalStatus(_ status: Int) -> Bool {
 /// the server refuses it for good or the attempts are spent (`createResumableFrameSource`).
 public func streamTurn(
   _ request: TurnRequest,
+  api: String,
   authorization: String,
   onText: (String) -> Void,
   onActivity: (Bool, Bool) -> Void,
 ) async throws -> ChatStreamState {
   let sink = StreamSink(onText: onText, onActivity: onActivity)
-  let client = gemiesClient()
+  let client = gemiesClient(api)
     .adding(header: "authorization", value: authorization)
     .adding(header: "accept", value: "text/event-stream")
     .adding(header: "idempotency-key", value: request.turnId)

@@ -3,7 +3,6 @@
 // need a session. Nothing is invented: when the API cannot be read the screen says so.
 
 import Api
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -22,16 +21,11 @@ func loadSkills() async {
   if store.state != .ready {
     store.show(.loading)
     do {
-      let page = try await GemiesAPI().skills(limit: 100)
+      let page = try await publicGemiesAPI().skills(limit: 100)
       store.load(page.skills)
     } catch { store.show(.failed) }
   }
-  if PreviewState.shared.active {
-    // The example person has the first two skills of the catalogue on their shelf.
-    var shelf: [ApiSkill] = []
-    for skill in store.skills.prefix(2) { shelf.append(skill) }
-    store.loadInstalled(shelf)
-  } else if Session.shared.signedIn {
+  if Session.shared.signedIn {
     do {
       let shelf = try await Session.shared.api().installedSkills()
       store.loadInstalled(shelf.skills)
@@ -239,7 +233,7 @@ public struct SkillDetailScreen: View {
   func load() async {
     state = .loading
     do {
-      let found = try await GemiesAPI().skill(id: id)
+      let found = try await publicGemiesAPI().skill(id: id)
       detail = found
       state = .ready
     } catch {

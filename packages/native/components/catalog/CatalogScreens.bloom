@@ -15,7 +15,6 @@ import ChatRows
 import GemieChat
 import GemieMark
 import GemieSidebar
-import PreviewSession
 import Session
 import Settings
 import Shell
@@ -31,31 +30,18 @@ let GEMIES_EDIT_URL = "\(GEMIES_WEB_URL)/agents/edit"
 /// The first page of the public catalogue into the store.
 func loadCatalogue() async {
   let store = CatalogStore.shared
-  // The preview's example gemies (PreviewSession), or the API's.
-  if PreviewState.shared.active {
-    store.load(previewAgents())
-    store.loadMine(previewMine())
-    store.markExample(true)
-    return
-  }
-  if store.example {
-    store.load([])
-    store.loadMine([])
-    store.markExample(false)
-  }
   if store.state == .ready { return }
   store.show(.loading)
   do {
-    let page = try await GemiesAPI().agents(limit: 100)
+    let page = try await publicGemiesAPI().agents(limit: 100)
     store.load(page.agents)
   } catch { store.show(.failed) }
 }
 
 /// The catalogue read again (pull to refresh): what is held stays on screen until the new page arrives, and is kept when it cannot be read.
 func reloadCatalogue() async {
-  if PreviewState.shared.active { return }
   do {
-    let page = try await GemiesAPI().agents(limit: 100)
+    let page = try await publicGemiesAPI().agents(limit: 100)
     CatalogStore.shared.load(page.agents)
   } catch {
 
@@ -63,19 +49,12 @@ func reloadCatalogue() async {
   }
 }
 
-/// The person's own gemies into the store, from the preview's examples or the account (`ownGemiesSource`), or none with nobody signed
-/// in. The app root calls it when it starts and when the session or the preview changes: the drawer's "Your Gemies" lists them from
-/// the first screen, whichever tab is open.
+/// The person's own gemies into the store from the account, or none with nobody signed in. The app root calls it when it starts and
+/// when the account changes: the drawer's "Your Gemies" lists them from the first screen, whichever tab is open.
 @MainActor
 public func loadMyGemies() async {
   let store = CatalogStore.shared
-  let source = ownGemiesSource(
-    signedIn: Session.shared.signedIn,
-    preview: PreviewState.shared.active,
-  )
-  if source == "preview" {
-    store.loadMine(previewMine())
-  } else if source == "account" {
+  if Session.shared.signedIn {
     if store.mine.isEmpty { store.showMine(.loading) }
     do { store.loadMine(try await Session.shared.api().myAgents().agents) } catch {
       store.showMine(.failed)
@@ -89,11 +68,6 @@ public func loadMyGemies() async {
 @MainActor
 func loadDefaultGemie() async {
   let session = Session.shared
-  if PreviewState.shared.active {
-    ChatStore.gemie.setConversation("preview-conversation")
-    ChatStore.gemie.load(previewGemieMessages("Pepe", "Mira"))
-    return
-  }
   guard let account = session.accountId else { return }
   do {
     let page = try await session.api().myAgents()
@@ -173,18 +147,10 @@ public struct GemieChatScreen: View {
 
   func load() async {
     var known: ApiAgent? = lookup()
-    if known == none && !PreviewState.shared.active {
-      do { known = try await GemiesAPI().agent(id: id) } catch { missing = true }
+    if known == none {
+      do { known = try await publicGemiesAPI().agent(id: id) } catch { missing = true }
     }
     gemie = known
-    if PreviewState.shared.active {
-      store.setConversation("preview-conversation")
-      let name = previewGemieName(id)
-      store.load(previewGemieMessages(name, name == "Mira" ? "Pepe" : "Mira"))
-      // Codex's demo goes on by itself: the prompt, its answer and the meetup (`demo-playback.ts`).
-      await playPreviewDemo(store, name, [])
-      return
-    }
     if !session.signedIn { return }
     store.show(.loading)
     do {
@@ -372,15 +338,8 @@ public struct AgentDetailScreen: View {
   private let session = Session.shared
   private let store = CatalogStore.shared
 
-  /// The gemie's threads (`GET /agents/:id/threads`); the preview lists the ones of its example conversation.
+  /// The gemie's threads (`GET /agents/:id/threads`).
   func loadThreads() async {
-    if PreviewState.shared.active {
-      // The example conversation as the one thread the demo has: its first words, open, a minute ago.
-      let first = threadRows.first.map { row in row.text } ?? ""
-      let json = "{\"id\":\"preview-conversation\",\"title\":\"\(first.replacingOccurrences(of: "\"", with: ""))\",\"status\":\"open\",\"updatedAt\":\"2026-12-05T11:00:00.000Z\"}"
-      do { threads = [try JSON.decode(ApiAgentThread.self, from: json)] } catch { threads = [] }
-      return
-    }
     if !session.signedIn {
       threads = []
       return
@@ -388,20 +347,13 @@ public struct AgentDetailScreen: View {
     do { threads = try await session.api().agentThreads(id: id).threads } catch { threads = [] }
   }
 
-  /// The gemie's reviews (`GET /agents/:id/reviews`, public); none in the preview.
+  /// The gemie's reviews (`GET /agents/:id/reviews`, public).
   func loadReviews() async {
-    if PreviewState.shared.active {
-      reviews = []
-      return
-    }
-    do { reviews = try await GemiesAPI().agentReviews(id: id).reviews } catch { reviews = [] }
+    do { reviews = try await publicGemiesAPI().agentReviews(id: id).reviews } catch { reviews = [] }
   }
 
-  /// The pinned gemies of the sidebar: the person's, or the demo's while the preview has none of its own.
-  func pins() -> [String] {
-    if let own = SidebarSelection.shared.pins { return own }
-    return PreviewState.shared.active ? previewPinned() : []
-  }
+  /// The pinned gemies of the sidebar: the person's.
+  func pins() -> [String] { SidebarSelection.shared.pins ?? [] }
 
   func isPinned() -> Bool { pins().contains(id) }
 
@@ -412,15 +364,6 @@ public struct AgentDetailScreen: View {
 
   /// The conversation the gemie's chat shows, read the way the chat reads it, so that the menu acts on the same one.
   func loadThread() async {
-    if PreviewState.shared.active {
-      let name = previewGemieName(id)
-      threadId = "preview-conversation"
-      threadRows = chatRows(
-        previewGemieMessages(name, name == "Mira" ? "Pepe" : "Mira"),
-        prefs.locale,
-      )
-      return
-    }
     if !session.signedIn {
       threadId = none
       return
@@ -457,11 +400,9 @@ public struct AgentDetailScreen: View {
     }
   }
 
-  /// The gemie among the lists the app has read (the person's own, the catalogue's), and the demo's official Alia.
+  /// The gemie among the lists the app has read (the person's own, the catalogue's).
   func lookup() -> ApiAgent? {
     var known: ApiAgent? = none
-    // The demo's official gemie: Alia, to see the badge of a gemie that is Oxy's own.
-    if PreviewState.shared.active && id == "alia" { known = exampleOfficialAlia() }
     for candidate in store.agents { if candidate.id == id { known = candidate } }
     if known == none { for candidate in store.mine { if candidate.id == id { known = candidate } } }
     return known
@@ -482,13 +423,8 @@ public struct AgentDetailScreen: View {
       state = .ready
       return
     }
-    if PreviewState.shared.active {
-      missing = true
-      state = .failed
-      return
-    }
     do {
-      let found = try await GemiesAPI().agent(id: id)
+      let found = try await publicGemiesAPI().agent(id: id)
       agent = found
       state = .ready
     } catch {

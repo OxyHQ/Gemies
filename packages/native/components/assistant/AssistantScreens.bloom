@@ -1,7 +1,7 @@
 // The assistant's settings pages: Memory, Personalization, Notifications and Devices. Each draws the React Native app's own
 // views (`features/settings/ui/*Settings.bloom`, `features/connections/ui/Device*.bloom`, now `SettingsSurfaces` and `DeviceSurfaces`)
 // with what the API says: `GET /memory`, `GET /notifications/email-alerts` and `GET /devices`, and the writes the web
-// app makes. With the preview on they read example data and nothing leaves the device. Without a session each
+// app makes. Without a session each
 // says so and offers sign-in; while it reads, a skeleton; when it cannot, one line and «Try again». Nothing is invented.
 
 import Api
@@ -9,7 +9,6 @@ import AssistantKit
 import CatalogKit
 import DeviceSurfaces
 import GemieMark
-import PreviewSession
 import QueryContent
 import Session
 import Settings
@@ -20,10 +19,6 @@ import Shell
 @MainActor
 func loadMemory() async {
   let store = AssistantStore.shared
-  if PreviewState.shared.active {
-    store.loadMemory(previewMemory())
-    return
-  }
   if !Session.shared.signedIn { return }
   if store.memory == none { store.showMemory(.loading) }
   do { store.loadMemory(try await Session.shared.api().memory()) } catch {
@@ -35,10 +30,6 @@ func loadMemory() async {
 @MainActor
 func loadAlerts() async {
   let store = AssistantStore.shared
-  if PreviewState.shared.active {
-    store.loadAlerts(previewEmailAlerts())
-    return
-  }
   if !Session.shared.signedIn { return }
   if store.alerts == none { store.showAlerts(.loading) }
   do { store.loadAlerts(try await Session.shared.api().emailAlerts()) } catch {
@@ -50,11 +41,6 @@ func loadAlerts() async {
 @MainActor
 func loadDevices() async {
   let store = AssistantStore.shared
-  if PreviewState.shared.active {
-    store.loadDevices(previewDevices())
-    CatalogStore.shared.loadMine(previewMine())
-    return
-  }
   if !Session.shared.signedIn { return }
   // The gemies a phone may be allowed for are the person's own.
   if let mine = try? await Session.shared.api().myAgents() {
@@ -125,14 +111,10 @@ public struct MemoryPage: View {
     store.setUpdating(true)
     store.say(none)
     Task {
-      if PreviewState.shared.active {
-        store.recallChanged(on)
-      } else {
-        do {
-          let settings = try await session.api().setRecall(on)
-          store.recallChanged(settings.recallEnabled ?? on)
-        } catch { store.say(.recallFailed) }
-      }
+      do {
+        let settings = try await session.api().setRecall(on)
+        store.recallChanged(settings.recallEnabled ?? on)
+      } catch { store.say(.recallFailed) }
       store.setUpdating(false)
     }
   }
@@ -209,7 +191,7 @@ struct PersonalizationActions: View {
   }
 }
 
-/// Saves Personalization's draft as a whole (the preview keeps it in memory), and says how it went.
+/// Saves Personalization's draft as a whole, and says how it went.
 func savePersonalization() {
   let session = Session.shared
   let store = AssistantStore.shared
@@ -218,28 +200,14 @@ func savePersonalization() {
   store.say(none)
   let draft = store.draft
   Task {
-    if PreviewState.shared.active {
+    do {
       store
       .saved(
-        ApiMemory(
-          settings: store.memory?.settings,
-          preferences: ApiMemoryPreferences(
-            language: draft.language.isEmpty ? none : draft.language,
-            tone: draft.tone.isEmpty ? none : draft.tone,
-            responseLength: draft.length.isEmpty ? none : draft.length,
-          ),
-        ),
+        try await session
+          .api()
+          .savePreferences(language: draft.language, tone: draft.tone, length: draft.length),
       )
-    } else {
-      do {
-        store
-        .saved(
-          try await session
-            .api()
-            .savePreferences(language: draft.language, tone: draft.tone, length: draft.length),
-        )
-      } catch { store.say(.saveFailed) }
-    }
+    } catch { store.say(.saveFailed) }
     store.setSaving(false)
   }
 }
@@ -359,14 +327,10 @@ public struct NotificationsPage: View {
     store.setAlertsSaving(true)
     store.say(none)
     Task {
-      if PreviewState.shared.active {
+      do {
+        try await session.api().setEmailAlert(agent: none, enabled: on)
         store.aliaAlertChanged(on)
-      } else {
-        do {
-          try await session.api().setEmailAlert(agent: none, enabled: on)
-          store.aliaAlertChanged(on)
-        } catch { store.say(.alertFailed) }
-      }
+      } catch { store.say(.alertFailed) }
       store.setAlertsSaving(false)
     }
   }
@@ -478,11 +442,9 @@ public struct DevicePage: View {
         store.setDisconnecting(true)
         store.say(none)
         var gone = true
-        if !PreviewState.shared.active {
-          do { try await session.api().disconnectDevice(id) } catch {
-            gone = false
-            store.say(.deviceFailed)
-          }
+        do { try await session.api().disconnectDevice(id) } catch {
+          gone = false
+          store.say(.deviceFailed)
         }
         if gone {
           store.deviceGone(id)

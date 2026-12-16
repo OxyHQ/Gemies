@@ -49,6 +49,13 @@
     ],
     "platforms": { "android": 26, "ios": 17, "web": true },
   },
+  // The build's configuration (Bloom ADR 0012): `BuildConfig.gemiesApi` is where the Gemies API is. A debug build (`bloom dev`,
+  // `bloom run`) talks to the API on this machine (`bun run dev:api`, port 4150; a phone reaches it with `adb reverse tcp:4150 tcp:4150`),
+  // never to production; a release build (the web's deploy, the store's Android) talks to api.gemies.ai. The root hands it to the SDK
+  // (`GemiesEndpoint`) before the first request.
+  "config": {
+    "gemiesApi": { "debug": "http://localhost:4150", "release": "https://api.gemies.ai" },
+  },
   "dependencies": {
     "Bloom": "3.0.0",
     // The SDK's Bloom views, in this repository.
