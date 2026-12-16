@@ -1,10 +1,11 @@
 // The reads that fill the drawer's chat list (`ChatHistoryStore`): the person's conversations a page at a time, and how they file them. The app
-// root calls `loadChatHistory` when it starts, when the session changes, when the drawer opens and when a reply starts or ends
-// (the original keeps the list current with the account's realtime events, which the native app has no connection for yet:
-// docs/native-parity.md, `platform.realtime-account-events`).
+// root calls `loadChatHistory` when it starts, when the session changes, when the drawer opens and when a reply starts or ends; between
+// reads the account's realtime events keep it current (`followAppRealtime`: a conversation's row moves, a deleted one leaves, the filing
+// is replaced), and each read tells the connection the head it was read at, so an event it predates is applied again over it.
 
 import Api
 import ChatKit
+import Realtime
 import Session
 
 /// The first page and the filing into the store: the account's, or nothing with nobody signed in.
@@ -16,7 +17,8 @@ public func loadChatHistory() async {
     store.clear()
     return
   }
-  await store.read(session.api())
+  let realtime = session.realtime
+  await store.read(session.api(), snapshot: { seq in realtime.noteSnapshot(seq) })
 }
 
 /// The page after the last one held, for the account.

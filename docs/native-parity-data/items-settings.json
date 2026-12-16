@@ -1649,15 +1649,19 @@
       "id": "settings.notifications-realtime",
       "item": "Notificación nueva en vivo (evento del socket invalida la bandeja y el contador)",
       "ref": "packages/app/src/features/notifications/runtime/use-notifications.ts#useNotifications",
-      "status": "missing",
+      "status": "done",
       "covers": ["packages/app/src/features/notifications/runtime/use-notifications.ts"],
+      "native": [
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime",
+        "packages/native/components/activity/ActivityScreen.bloom#startActivity"
+      ],
       "size": "M",
-      "blocker": "bloom:settings-websocket",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 2,
-      "note": "Nativo lee al abrir y al tirar; no hay socket (hueco 16). Contador también en vivo (useUnreadCount)."
+      "note": "El evento notification de la conexión de la cuenta relee la primera página del filtro y el contador (el punto de la pestaña Activity), una vez por evento, aunque la pestaña no se haya abierto. Sin probar en vivo con una cuenta real."
     },
     {
       "id": "settings.push-registration-native",
@@ -1789,14 +1793,13 @@
     {
       "id": "settings-websocket",
       "title": "Socket.IO (WebSocket de la std ya existe)",
-      "needs": "La std tiene WebSocket; falta Socket.IO v4 sobre él (o una ruta WebSocket plana, que hay que consultar) para eventos en vivo y el relé de modelos locales.",
+      "needs": "La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público); falta el relé de modelos locales sobre ella (subscribe-user-runtime y sus peticiones).",
       "origin": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
       "items": [
-        "settings.notifications-realtime",
         "settings.local-models",
         "settings.local-models-list-status"
       ],
-      "existing": "hueco 16 (cerrado en la std; queda Socket.IO)"
+      "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
     },
     {
       "id": "settings-http-local",

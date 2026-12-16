@@ -50,6 +50,19 @@ public final class CatalogStore {
   }
 
 
+  /// A gemie's thread moved (a realtime `conversation` event): its row shows the newest line and what is unread, in the server's order.
+  public func patchThread(_ agentId: String, lastMessage: String?, lastMessageAt: String?, unreadCount: Int) {
+    if let next = patchAgentRow(mine, agentId, lastMessage: lastMessage, lastMessageAt: lastMessageAt, unreadCount: unreadCount) {
+      mine = next
+    }
+  }
+
+  /// A gemie's thread total after one of its conversations was deleted.
+  public func setThreadUnread(_ agentId: String, _ unreadCount: Int) { mine = agentsWithUnread(mine, agentId, unreadCount) }
+
+  /// An external gemie's computer came online or went away.
+  public func setOnline(_ agentId: String, _ online: Bool) { mine = agentsWithPresence(mine, agentId, online: online) }
+
   public func setCategory(_ next: String?) { category = next }
 
   public func setQuery(_ next: String) { query = next }

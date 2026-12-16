@@ -2301,7 +2301,8 @@
       "id": "chat.realtime-socket",
       "item": "Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura",
       "ref": "packages/sdk/src/realtime/connection.ts",
-      "status": "missing",
+      "status": "partial",
+      "native": ["packages/sdk/bloom/lib/realtime/GemiesRealtime.bloom#GemiesRealtime"],
       "covers": [
         "packages/sdk/src/realtime/contract.ts",
         "packages/sdk/src/realtime/index.ts",
@@ -2317,7 +2318,7 @@
       "verified": "code",
       "impact": 3,
       "wave": 2,
-      "note": "WebSocket.bloom ya existe en la std de Bloom, pero un navegador no manda cabeceras: el token iría por URL o subprotocolo. El hueco 16 está desfasado.",
+      "note": "El socket autenticado por cuenta, la reconexión con espera y la relectura existen (platform.realtime-socket; el token va en el auth del handshake de Socket.IO). Faltan las salas, fusionar por id los mensajes que gana el hilo abierto (appended, reload) y las reacciones: cada hilo es el ChatStore de su pantalla, sin registro, y el turno añade la respuesta sin fusionar por id.",
       "slices": [
         "Conexión WebSocket con bearer, latido y reconexión de 1 a 30 s con jitter",
         "Almacén de eventos y suscripción por conversación",

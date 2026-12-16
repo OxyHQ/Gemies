@@ -563,11 +563,9 @@
     {
       "name": "socket.io-client",
       "kind": "extern-native",
-      "replacement": "WebSocket std + Socket.IO framing written in Bloom, or a plain WebSocketRoute on the API",
-      "status": "missing",
-      "size": "L",
-      "blocker": "bloom:platform-websocket / backend",
-      "note": "WebSocket std existe y está enlazado en Android; falta el protocolo Socket.IO. AGENTS.md: añadir una ruta WebSocket pide permiso."
+      "replacement": "SocketIOClient of Bloom's std (SocketIO.bloom) under GemiesRealtime (packages/sdk/bloom/lib/realtime)",
+      "status": "done",
+      "note": "La conexión de tiempo real de la cuenta va sobre él (platform.realtime-socket); la voz y el dispositivo tienen sus propios ítems."
     },
     {
       "name": "zustand",

@@ -77,7 +77,7 @@ func usageText(_ locale: String) -> UsageText {
 
 /// The person's own side: the subscription and the credits (their failure is the page's).
 @MainActor
-func loadAccount() async {
+public func loadAccount() async {
   let store = BillingStore.shared
   if !Session.shared.signedIn {
     store.clearAccount()

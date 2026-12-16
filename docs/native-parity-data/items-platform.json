@@ -695,7 +695,7 @@
       "id": "platform.realtime-socket",
       "item": "Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync)",
       "ref": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
-      "status": "missing",
+      "status": "done",
       "covers": [
         "packages/sdk/src/realtime/contract.ts",
         "packages/sdk/src/realtime/store.ts",
@@ -704,8 +704,15 @@
         "packages/sdk/src/realtime/react.tsx",
         "packages/app/src/features/realtime/runtime/app-realtime.tsx"
       ],
+      "native": [
+        "packages/sdk/bloom/lib/realtime/GemiesRealtime.bloom#GemiesRealtime",
+        "packages/sdk/bloom/lib/realtime/RealtimeLog.bloom#RealtimeLog",
+        "packages/sdk/bloom/lib/realtime/RealtimeContract.bloom#readRealtimeFrame",
+        "packages/sdk/bloom/state/chat-kit/ChatRealtime.bloom#applyRealtimeFrame",
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime"
+      ],
       "size": "XL",
-      "blocker": "bloom:platform-websocket",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 5,
@@ -716,20 +723,25 @@
         "Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás",
         "Suscripción a temas por pantalla (acquire/release)"
       ],
-      "note": "El nativo no tiene ningún socket: todo se lee al abrir y con SSE por turno (hueco 16). Sin él no hay «escribiendo…», ni mensajes de gemies en vivo, ni contadores en vivo."
+      "note": "Portado sobre SocketIOClient de la std de Bloom (solo WebSocket, como el original): una conexión por API con token fresco en cada conexión, reconexión de 1 a 30 s, cursor de la cuenta, rt:sync al conectar, huecos, reset, temas re-suscritos y noteSnapshot (lectura del cajón). Pruebas con un servidor simulado (Realtime.test.bloom). Diferencias: tras un handshake rechazado reintenta SocketIOClient (4 s doblando hasta 30 s, no 5 s hasta 60 s); se pausa en segundo plano y se pone al día al volver. Fuera: la fusión de mensajes del hilo abierto y las reacciones (chat.realtime-socket), la actividad (platform.realtime-activity) y el protocolo del runtime local (send/listen). Sin probar en vivo con una cuenta real."
     },
     {
       "id": "platform.realtime-account-events",
       "item": "Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales",
       "ref": "packages/app/src/features/realtime/runtime/use-app-realtime.ts#useAppRealtime",
-      "status": "missing",
+      "status": "partial",
+      "native": [
+        "packages/native/lib/app-realtime/AppRealtime.bloom#followAppRealtime",
+        "packages/native/state/catalog-kit/CatalogModel.bloom#patchAgentRow",
+        "packages/native/state/billing-kit/BillingStore.bloom#setBalance"
+      ],
       "size": "M",
-      "blocker": "bloom:platform-websocket",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 4,
       "wave": 1,
-      "note": "Cada evento corrige lo que trae y relee a lo sumo una lista; nada de sondeo. El saldo de créditos y el contador de Activity dependen de él."
+      "note": "Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. Falta lo que el nativo aún no tiene como lista: runtimes locales, agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real."
     },
     {
       "id": "platform.realtime-activity",
@@ -738,12 +750,12 @@
       "status": "missing",
       "covers": ["packages/sdk/src/realtime/activity-text.ts"],
       "size": "S",
-      "blocker": "bloom:platform-websocket",
+      "blocker": "none",
       "noSession": false,
       "verified": "code",
       "impact": 2,
       "wave": 3,
-      "note": "Texto corto «escribiendo…/usando X» derivado de los eventos del socket."
+      "note": "Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on(\"activity\")); falta el almacén con caducidad y el texto en la fila y la conversación."
     },
     {
       "id": "platform.pwa-manifest",
@@ -1429,17 +1441,14 @@
     {
       "id": "platform-websocket",
       "title": "Socket.IO sobre el WebSocket de la std",
-      "needs": "El cliente WebSocket (texto y binario) YA existe en la std de Bloom (WebSocket.bloom, WebSocketExterns.kt en Android, socket-connection.ts en la web). Falta el protocolo Socket.IO v4 (framing de engine.io: open/ping/pong, conexión al namespace, paquetes de evento, acks, binarios) escrito en Bloom sobre esa std, o una WebSocketRoute plana en la API (AGENTS.md: añadir una ruta WebSocket se pregunta al dueño antes).",
+      "needs": "El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco.",
       "origin": "packages/sdk/src/realtime/connection.ts#acquireRealtime",
       "items": [
         "platform.voice-call",
         "platform.voice-socket",
-        "platform.device-connection",
-        "platform.realtime-socket",
-        "platform.realtime-account-events",
-        "platform.realtime-activity"
+        "platform.device-connection"
       ],
-      "existing": "hueco 16 (cerrado en la std; queda Socket.IO)"
+      "existing": "hueco 16 (cerrado en la std, Socket.IO incluido)"
     },
     {
       "id": "platform-audio-stream",

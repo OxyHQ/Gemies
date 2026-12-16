@@ -16,8 +16,8 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
   llamadas de voz son un WebSocket propio (`GET /v1/voice/session`, PCM16 24 kHz mono, `packages/sdk/src/lib/voice-protocol.ts`)
   con `react-native-audio-api` para capturar y reproducir. Lo que Bloom necesita es audio PCM en streaming, no LiveKit.
 - **El WebSocket ya existe en la std de Bloom** (`WebSocket.bloom`, `WebSocketExterns.kt` enlazado en Android, `socket-connection.ts`
-  en la web): el hueco 16 de `native-migration.md` está cerrado ahí. Lo que falta es el protocolo **Socket.IO** sobre él
-  (la app usa `socket.io-client`) o una ruta WebSocket plana en la API, que según `AGENTS.md` se consulta antes con el dueño.
+  en la web): el hueco 16 de `native-migration.md` está cerrado ahí, y también **Socket.IO** (`SocketIO.bloom`: `SocketIOClient`),
+  sobre el que va la conexión de tiempo real de la cuenta (`GemiesRealtime`, `platform.realtime-socket`).
 - **Los ajustes del original son un modal**, no páginas: `/settings/<página>` redirige a `/` y abre el modal (`SettingsLink`). En
   la app nueva son pantallas apiladas; por eso el rastreo marca como «renderizado» ambas cosas y la diferencia está en las
   páginas que la nueva aún no dibuja (`stub`).
@@ -46,17 +46,17 @@ Hallazgos del inventario que corrigen supuestos (todos comprobados en el código
 
 ## Resumen de una página
 
-536 ítems verificados en 6 áreas: **153 hechos** (29 %), 118 parciales, 24 stubs, **218 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
+536 ítems verificados en 6 áreas: **155 hechos** (29 %), 120 parciales, 24 stubs, **214 faltan**, 23 n/a. Sin veredicto todavía: 0 (rutas o páginas de ajustes enumeradas sin ítem). Ficheros del original sin asignar a ningún ítem: 1 de 817.
 
 | Área | Ítems | Hecho | Parcial | Stub | Falta | n/a | % hecho |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Gemies (agentes) | 111 | 36 | 21 | 2 | 50 | 2 | 32 % |
-| Chat y conversación | 141 | 44 | 29 | 5 | 58 | 5 | 31 % |
-| Sesión, llamadas, voz, enlaces y plataforma | 84 | 10 | 20 | 1 | 41 | 12 | 12 % |
+| Chat y conversación | 141 | 44 | 30 | 5 | 57 | 5 | 31 % |
+| Sesión, llamadas, voz, enlaces y plataforma | 84 | 11 | 21 | 1 | 39 | 12 | 13 % |
 | Rutas (una por pantalla del original) | 43 | 5 | 18 | 7 | 11 | 2 | 12 % |
-| Ajustes, facturación y notificaciones | 106 | 48 | 18 | 5 | 33 | 2 | 45 % |
+| Ajustes, facturación y notificaciones | 106 | 49 | 18 | 5 | 32 | 2 | 46 % |
 | Skills, conectores y cuentas | 51 | 10 | 12 | 4 | 25 | 0 | 20 % |
-| **Total** | **536** | **153** | **118** | **24** | **218** | **23** | **29 %** |
+| **Total** | **536** | **155** | **120** | **24** | **214** | **23** | **29 %** |
 
 Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, sin sesión):
 
@@ -78,13 +78,13 @@ Rastreo en navegador (2026-12-06; 43 URL, móvil 390 px y escritorio 1280 px, si
 | 6 | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores (`platform.oxy-provider`) | parcial | L | 1 | session |
 | 7 | Conversación por id (`route:/c/:id`) | parcial | L | 1 | session |
 | 8 | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token (`settings.push-registration-native`) | falta | L | 1 | native:fcm |
-| 9 | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) (`platform.realtime-socket`) | falta | XL | 1 | bloom:platform-websocket |
-| 10 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
-| 11 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
-| 12 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
-| 13 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
-| 14 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
-| 15 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | falta | M | 1 | bloom:ag-creator, session |
+| 9 | Menú «+»: Fotos (elegir de la galería, varias) (`chat.attach-photos`) | parcial | S | 1 | ninguno |
+| 10 | Menú de pulsación larga sobre un turno con las acciones del turno (`chat.turn-menu`) | parcial | S | 1 | ninguno |
+| 11 | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada (`platform.voice-button`) | stub | S | 1 | bloom:platform-audio-stream |
+| 12 | Tocar una notificación abre el hilo del gemie (/@handle), una ruta de la app o la conversación (`settings.push-tap-deep-link`) | falta | S | 1 | native:fcm |
+| 13 | Avatar de un personaje construido con partes (shape, eyes, eyewear, accessory) como los del API real (`agents.avatar-custom-character`) | falta | M | 1 | bloom:ag-avatar-parts |
+| 14 | Campos de perfil: nombre, tagline, descripción (`agents.editor-profile-fields`) | falta | M | 1 | bloom:ag-creator, session |
+| 15 | Menú «+»: Archivos (documentos), con aviso de vacío o demasiado grande (`chat.attach-files`) | stub | M | 1 | ninguno |
 
 ## Qué se enumeró (automático)
 
@@ -120,7 +120,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 
 **Nuevo (Bloom)**
 
-- `packages/native`: 87 ficheros `.bloom`, 9413 líneas; 10 ficheros de prueba (94 pruebas); Kotlin/Swift/JS escrito a mano: 0.
+- `packages/native`: 88 ficheros `.bloom`, 9631 líneas; 10 ficheros de prueba (98 pruebas); Kotlin/Swift/JS escrito a mano: 0.
 - Rutas (los archivos de `app/`): `/*path`, `/@:handle/details`, `/@:handle`, `/:handle`, `/agents/:id`, `/c/:id`, `/connectors`, `/gemies`, `/`, `/notifications`, `/settings/:page`, `/shared/:token`, `/skills/:id`, `/subscribe`.
 - Páginas de ajustes que dibuja de verdad: devices/:id (el resto cae a `SettingsPageScreen`, un aviso con «Abrir en gemies.ai»).
 - Catálogos de cadenas: original en 2350, es 2350; nativo en 454, es 454 claves. Claves del nativo que no existen en el original: 259.
@@ -136,7 +136,7 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/chat | 1 | 79 |
 | components/connectors | 2 | 504 |
 | components/device-surfaces | 2 | 172 |
-| components/drawer | 7 | 760 |
+| components/drawer | 7 | 762 |
 | components/notifications | 1 | 299 |
 | components/settings | 6 | 420 |
 | components/settings-pages | 2 | 134 |
@@ -144,12 +144,13 @@ Todo esto sale de `scripts/native-parity/enumerate.mjs` sobre el árbol actual; 
 | components/shell | 5 | 298 |
 | components/skills | 2 | 524 |
 | lib/account-lifecycle | 1 | 28 |
+| lib/app-realtime | 1 | 114 |
 | lib/navigation | 2 | 39 |
-| lib/session | 2 | 241 |
+| lib/session | 2 | 248 |
 | state/activity-kit | 2 | 267 |
 | state/assistant-kit | 2 | 263 |
-| state/billing-kit | 2 | 337 |
-| state/catalog-kit | 5 | 320 |
+| state/billing-kit | 2 | 343 |
+| state/catalog-kit | 5 | 400 |
 | state/connectors-kit | 2 | 144 |
 | state/shell-kit | 2 | 161 |
 | state/skills-kit | 2 | 112 |
@@ -326,7 +327,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Chat y conversación
 
-141 ítems: 44 hechos, 29 parciales, 5 stubs, 58 faltan, 5 n/a.
+141 ítems: 44 hechos, 30 parciales, 5 stubs, 57 faltan, 5 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -456,7 +457,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `chat.reply-banner` | Banner de respuesta sobre el campo con «Respondiendo a X» y cancelar | `sdk/src/components/ConversationInput.tsx:86` | hecho |  | ninguno | no | preview | Visto. Falta el banner «Editando mensaje» (ver chat.edit-message). |
 | `chat.composer-notice` | Línea de aviso sobre el compositor: sin sesión, dictado, adjunto no disponible | `sdk/src/components/ConversationInput.tsx:86` | hecho |  | ninguno | sí | preview | Una línea muted sobre el compositor con «Abrir ajustes» o «Reintentar» según el caso. |
 | `chat.composer-placeholder-states` | Textos del campo según el estado: grupo, editar, responder a la pregunta del agente, límite de uso | `sdk/src/components/GemieChatContent.tsx:159` | parcial | S | ninguno | no | code | Un solo placeholder («Pregúntame»); faltan los de grupo, edición, aprobación pendiente y límite de uso. |
-| `chat.realtime-socket` | Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura | `sdk/src/realtime/connection.ts` | falta | L | session | no | code | WebSocket.bloom ya existe en la std de Bloom, pero un navegador no manda cabeceras: el token iría por URL o subprotocolo. El hueco 16 está desfasado. |
+| `chat.realtime-socket` | Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura | `sdk/src/realtime/connection.ts` | parcial | L | session | no | code | El socket autenticado por cuenta, la reconexión con espera y la relectura existen (platform.realtime-socket; el token va en el auth del handshake de Socket.IO). Faltan las salas, fusionar por id los mensajes que gana el hilo abierto (appended, reload) y las reacciones: cada hilo es el ChatStore de su pantalla, sin registro, y el turno añade la respuesta sin fusionar por id. |
 | `chat.realtime-typing` | Indicadores en vivo de otros: «X está escribiendo», actividad del gemie y reacciones que llegan | `sdk/src/runtime/use-agent-activity.ts` | falta | M | session | no | code | Depende del socket; hoy solo se ve el estado del turno propio. |
 | `chat.offline-conversations` | Copia sin conexión de las conversaciones por cuenta, para leer sin red | `app/src/features/chat/runtime/offline-conversations.ts:13` | falta | M | ninguno | no | code | Sin caché: sin red el hilo cae a «no se pudo cargar». KeyValueStore está por cuenta en el nativo para ajustes, no para conversaciones. |
 | `chat.outbox` | Cola de salida: el mensaje se queda en el hilo («esperando», «enviando», «falló») hasta entregarse | `sdk/src/runtime/gemie-outbox.ts:48` | falta | M | ninguno | no | code | El nativo añade el mensaje y falla con Reintentar, pero sin conexión no guarda el envío ni reintenta solo al volver la red. |
@@ -474,7 +475,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Sesión, llamadas, voz, enlaces y plataforma
 
-84 ítems: 10 hechos, 20 parciales, 1 stubs, 41 faltan, 12 n/a.
+84 ítems: 11 hechos, 21 parciales, 1 stubs, 39 faltan, 12 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -518,9 +519,9 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `platform.shared-conversation` | Conversación compartida de solo lectura (/shared/<token>), sin sesión y no indexable | `app/app/(biglayout)/shared/[token].tsx:20` | parcial | S | ninguno | sí | web | Con token inválido sale «Este enlace ya no funciona» (visto en beta). No se ha leído un enlace válido real ni sus artefactos de canvas; falta noindex (meta robots). |
 | `platform.share-mint-link` | Crear el enlace de solo lectura de una conversación (24 h) y retirarlo | `sdk/src/hooks/useShareHandler.ts:11` | hecho | S | ninguno | no | code | Menú «⋯» de la conversación: Compartir y Dejar de compartir (POST y DELETE de /share). Probado con la vista previa solo en parte. |
 | `platform.share-link-delivery` | Entregar el enlace con la hoja de compartir del sistema (Share / navigator.share), o copiarlo | `app/src/features/chat/runtime/conversation-share.ts:17` | parcial | S | bloom:platform-share-sheet | no | code | Nativo copia al portapapeles (no hay hoja de compartir en la std); el original abre la hoja y solo copia si no hay. |
-| `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | `sdk/src/realtime/connection.ts:5` | falta | XL | bloom:platform-websocket | no | code | El nativo no tiene ningún socket: todo se lee al abrir y con SSE por turno (hueco 16). Sin él no hay «escribiendo…», ni mensajes de gemies en vivo, ni contadores en vivo. |
-| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | falta | M | bloom:platform-websocket | no | code | Cada evento corrige lo que trae y relee a lo sumo una lista; nada de sondeo. El saldo de créditos y el contador de Activity dependen de él. |
-| `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | bloom:platform-websocket | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. |
+| `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | `sdk/src/realtime/connection.ts:5` | hecho | XL | ninguno | no | code | Portado sobre SocketIOClient de la std de Bloom (solo WebSocket, como el original): una conexión por API con token fresco en cada conexión, reconexión de 1 a 30 s, cursor de la cuenta, rt:sync al conectar, huecos, reset, temas re-suscritos y noteSnapshot (lectura del cajón). Pruebas con un servidor simulado (Realtime.test.bloom). Diferencias: tras un handshake rechazado reintenta SocketIOClient (4 s doblando hasta 30 s, no 5 s hasta 60 s); se pausa en segundo plano y se pone al día al volver. Fuera: la fusión de mensajes del hilo abierto y las reacciones (chat.realtime-socket), la actividad (platform.realtime-activity) y el protocolo del runtime local (send/listen). Sin probar en vivo con una cuenta real. |
+| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | `app/src/features/realtime/runtime/use-app-realtime.ts:20` | parcial | M | ninguno | no | code | Hecho: fila del gemie (último mensaje y no leídos, en el orden del servidor), no leídos tras un borrado, gemies releídos, presencia del ordenador externo, saldo de créditos, bandeja de Activity, cuentas conectadas, relectura tras reconectar y tras reset. Falta lo que el nativo aún no tiene como lista: runtimes locales, agentes externos, bot de Telegram y espacios. Sin probar en vivo con una cuenta real. |
+| `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | `sdk/src/realtime/activity.ts` | falta | S | ninguno | no | code | Texto corto «escribiendo…/usando X» derivado de los eventos del socket. La conexión ya existe (platform.realtime-socket: GemiesRealtime.on("activity")); falta el almacén con caducidad y el texto en la fila y la conversación. |
 | `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | `app/public/manifest.json` | falta | S | bloom:platform-web-pwa | sí | web | https://beta.gemies.ai/manifest.json devuelve index.html. El build web no emite manifest ni iconos de 192/512 ni maskable. |
 | `platform.service-worker` | Service worker: shell sin conexión y caché estática (oxy-sw-base) y registro | `app/public/sw.js:2` | falta | M | bloom:platform-web-pwa | sí | web | Beta no sirve /sw.js (index.html) ni registra ninguno (controller = null). Sin shell offline en la web nueva. |
 | `platform.web-head-meta` | Etiquetas del <head>: título, descripción, tarjeta de compartir (og y Twitter), iconos y URL canónica | `app/worker/seo.js:114` | falta | S | bloom:platform-web-pwa | sí | web | El Worker del original las escribe en el shell para cada ruta (og-image 1200x630). El index.html nuevo solo trae <title>Gemies</title>. |
@@ -565,7 +566,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 
 ### Ajustes, facturación y notificaciones
 
-106 ítems: 48 hechos, 18 parciales, 5 stubs, 33 faltan, 2 n/a.
+106 ítems: 49 hechos, 18 parciales, 5 stubs, 32 faltan, 2 n/a.
 
 | ID | Ítem | Original | Estado | Tam. | Bloqueo | Sin sesión | Verif. | Nota |
 |---|---|---|---|---|---|---|---|---|
@@ -666,7 +667,7 @@ Estado: hecho / parcial / stub / falta / n/a (definiciones en la cabecera de `sc
 | `settings.activity-settings-shortcut` | Engranaje que lleva a las notificaciones de Ajustes | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:27` | hecho | S | ninguno | no | code | Va a /settings/proactive. |
 | `settings.activity-states` | Estados de Activity: esqueleto, sin sesión, error con reintento y vacío | `app/app/(app)/(own-toolbar)/(tabs)/notifications.tsx:18` | hecho | S | ninguno | sí | web | Sin sesión (web): «Sign in to see your notifications» con botón. |
 | `settings.notifications-bell` | Campana en la barra de cada página con contador y centro de notificaciones desplegable | `app/src/features/notifications/ui/notifications-bell.tsx:25` | parcial | M | ninguno | no | code | Nativo: pestaña Activity con punto de no leídas. Sin campana ni desplegable (acción «open», marcar todas) en escritorio. |
-| `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | `app/src/features/notifications/runtime/use-notifications.ts:11` | falta | M | bloom:settings-websocket | no | code | Nativo lee al abrir y al tirar; no hay socket (hueco 16). Contador también en vivo (useUnreadCount). |
+| `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | `app/src/features/notifications/runtime/use-notifications.ts:11` | hecho | M | ninguno | no | code | El evento notification de la conexión de la cuenta relee la primera página del filtro y el contador (el punto de la pestaña Activity), una vez por evento, aunque la pestaña no se haya abierto. Sin probar en vivo con una cuenta real. |
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | `app/src/features/notifications/runtime/use-notification-setup.ts:2` | falta | L | native:fcm | no | code | Original: Expo Push con el projectId de Gemies. Sin push no hay aviso de respuesta con la app cerrada (hueco 13). |
 | `settings.push-permission-prompt` | Pedir permiso de notificaciones al iniciar sesión | `app/src/features/notifications/runtime/use-notification-setup.ts:70` | falta | S | native:fcm | no | code | Android 13+ y iOS; el original lo pide solo con sesión y projectId. |
 | `settings.push-foreground-display` | Mostrar aviso, sonido y número en primer plano | `app/src/features/notifications/runtime/use-notification-setup.ts:38` | falta | S | native:fcm | no | code | shouldShowBanner/List/Sound/SetBadge verdaderos. |
@@ -813,7 +814,7 @@ Tipos: `bloom-module` = módulo nativo de Bloom que ya existe; `extern-native` =
 | `react-native-web` | ~0.21.4 | 0/0 |  | drop | Bloom DOM renderer | hecho |  |  |  |
 | `react-native-webview` | 14.0.1 | 1/0 | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | extern-native | WebView node (Compose AndroidView / WKWebView) | falta | M | bloom:rt-webview | Terminal del ordenador del gemie, visor de diffs y páginas de ayuda; Bloom no tiene nodo. |
 | `react-native-worklets` | 0.13.0 | 0/0 |  | language | Compose side effects / native audio thread | hecho |  |  | Solo lo usan las worklets de voz (sdk/worklets). |
-| `socket.io-client` | ^4.8.3 | 0/1 | `sdk/src/realtime/connection.ts` | extern-native | WebSocket std + Socket.IO framing written in Bloom, or a plain WebSocketRoute on the API | falta | L | bloom:platform-websocket / backend | WebSocket std existe y está enlazado en Android; falta el protocolo Socket.IO. AGENTS.md: añadir una ruta WebSocket pide permiso. |
+| `socket.io-client` | ^4.8.3 | 0/1 | `sdk/src/realtime/connection.ts` | extern-native | SocketIOClient of Bloom's std (SocketIO.bloom) under GemiesRealtime (packages/sdk/bloom/lib/realtime) | hecho |  |  | La conexión de tiempo real de la cuenta va sobre él (platform.realtime-socket); la voz y el dispositivo tienen sus propios ítems. |
 | `zustand` | ^5.0.15 | 12/9 | `app/src/features/agents/runtime/pinned-gemies-store.ts` | language | @Observable classes | hecho |  |  |  |
 
 Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependencia):
@@ -836,13 +837,13 @@ Otros (módulos propios de la app RN, plugins de Expo y capacidades sin dependen
 | `Adaptive icon + splash` | language | Package.bloom adaptiveIcon / splash | hecho |  |  |  |
 | `@gemies/sdk (53 000 líneas de TS)` | bloom-module | packages/sdk/bloom modules (19 modules, 2 000 lines) + packages/native Sources | parcial | XL |  | El SDK TS sigue siendo la fuente de la conversación; la app nativa reimplementa lo esencial. |
 
-Estado de la lista: falta 23, parcial 16, hecho 45, n/a 3.
+Estado de la lista: falta 22, parcial 16, hecho 46, n/a 3.
 
 ## Backlog por olas
 
 La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro de una ola, impacto y luego tamaño. Un ítem con bloqueo de Bloom o nativo solo se puede empezar cuando ese hueco o módulo exista; los demás, ya. Cada línea cabe en un agente; los L/XL traen sus rebanadas (S/M). Sale de los ítems que no son `hecho` ni `n/a`.
 
-### Ola 1: lo que impide usarla en lugar de la app de hoy (49)
+### Ola 1: lo que impide usarla en lugar de la app de hoy (47)
 
 | ID | Qué | Estado | Tam. | Impacto | Bloqueo | Rebanadas |
 |---|---|---|---|---:|---|---|
@@ -854,7 +855,6 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.oxy-provider` | Raíz de la app: OxyProvider (API de Oxy, client id, idioma de la cuenta), Bloom, cliente de consultas, avatares y límite de errores | parcial | L | 5 | session | 1. Sesión de Oxy en Android contra una cuenta real (ver platform.sign-in-native) 2. Sesión de Oxy en web (platform.sign-in-web) 3. Sesión en iOS (platform.sign-in-ios) |
 | `route:/c/:id` | Conversación por id | parcial | L | 5 | session | 1. Leer y paginar el historial real 2. Envío con cuenta real (turno SSE) 3. Reanudar el flujo cortado 4. Adjuntos en el turno |
 | `settings.push-registration-native` | Registrar el token de push (FCM/APNs) y mandarlo a /notifications/push-token | falta | L | 5 | native:fcm | 1. extern native: token FCM (Android) y APNs (iOS) y permiso de notificaciones 2. Canal «default» de importancia alta en Android 3. POST del token y reintento al cambiar de cuenta |
-| `platform.realtime-socket` | Una conexión Socket.IO por cuenta: token fresco, reconexión con espera, cursor y repetición de eventos (rt:sync) | falta | XL | 5 | bloom:platform-websocket | 1. Cliente WebSocket/Socket.IO en la std (extern native + DOM) 2. Conexión por cuenta con autenticación y reconexión con espera creciente 3. Cursor de eventos, rt:sync y huecos; reiniciar si se queda muy atrás 4. Suscripción a temas por pantalla (acquire/release) |
 | `chat.attach-photos` | Menú «+»: Fotos (elegir de la galería, varias) | parcial | S | 4 | ninguno |  |
 | `chat.turn-menu` | Menú de pulsación larga sobre un turno con las acciones del turno | parcial | S | 4 | ninguno |  |
 | `platform.voice-button` | Botón de voz del compositor (altavoz) y de la barra de un gemie para empezar la llamada | stub | S | 4 | bloom:platform-audio-stream |  |
@@ -872,13 +872,12 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `platform.account-lifecycle` | Al cambiar o salir de la cuenta: cancelar consultas y vaciar los almacenes en memoria de la anterior | parcial | M | 4 | session |  |
 | `platform.api-client-auth` | Cliente de la API: bearer de Oxy, reintento tras 401, dueño de sesión y base https://api.gemies.ai | parcial | M | 4 | session |  |
 | `platform.app-identity` | Identidad de la app: id ai.gemies.app, firma del ecosistema y permisos de firma de Oxy | parcial | M | 4 | session |  |
-| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | falta | M | 4 | bloom:platform-websocket |  |
+| `platform.realtime-account-events` | Listas de la app al día por eventos: fila del gemie (último mensaje y no leídos), créditos, borrados, runtimes locales | parcial | M | 4 | ninguno |  |
 | `platform.voice-call-screen` | Pantalla de llamada a pantalla completa: marcando, temporizador, silenciar, salida de audio, minimizar y restaurar | falta | M | 4 | ninguno |  |
 | `route:/` | Inicio: portada sin sesión; con sesión, el chat con Alia y el mazo de bienvenida | parcial | M | 4 | backend |  |
 | `route:/:username` | Hilo de un gemie por @handle (o perfil de persona) | parcial | M | 4 | session |  |
 | `settings.credits-usage-limit-dialog` | Diálogo al topar con un límite (ventana, proveedor, modelo bloqueado, sin créditos, ritmo) con cuenta atrás y mejorar plan o comprar | parcial | M | 4 | ninguno |  |
 | `settings.general` | Página General: plan, límites, idioma, apariencia, color, hápticos y cerrar sesión | parcial | M | 4 | ninguno |  |
-| `settings.notifications-realtime` | Notificación nueva en vivo (evento del socket invalida la bandeja y el contador) | falta | M | 4 | bloom:settings-websocket |  |
 | `settings.subscribe-checkout` | Contratar un plan sin suscripción: checkout alojado de Oxy/Peable y abrirlo | parcial | M | 4 | ninguno |  |
 | `agents.detail-page` | Ficha del gemie (/@handle/details): identidad, hilos, información y acciones | parcial | L | 4 | ninguno | 1. Estado y valoración en la cabecera 2. Capacidades y tags 3. Interruptor pausar/reanudar del dueño 4. Cuadrícula de secciones a varias columnas |
 | `chat.history-pagination` | Historial hacia atrás por páginas al acercarse a lo más antiguo y mezcla de conversaciones del hilo | parcial | L | 4 | session | 1. Pedir la conversación por páginas con cursor y pintar la ventana 2. Cargar páginas anteriores al llegar arriba sin mover la lectura 3. Hilo de gemie: unir las conversaciones anteriores con sus costuras |
@@ -998,7 +997,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `agents.drawer-projects-folders` | Proyectos y carpetas del cajón: crear, editar (nombre, descripción, color), mover chats, borrar | falta | L | 3 | session | 1. Leer las colecciones de la cuenta (carpetas, proyectos, fijados, favoritos) 2. Secciones del cajón y filas de chats dentro 3. Diálogo de proyecto y de carpeta 4. Mover un chat a proyecto o carpeta y borrar con confirmación |
 | `agents.editor-look` | Aspecto: elegir personaje (preset y partes), color libre y vista del avatar | falta | L | 3 | bloom:ag-avatar-parts, bloom:ag-creator | 1. Rejilla de presets con AgentAvatar 2. Selector de color libre (hex) 3. Editor de partes (forma, ojos, gafas, accesorio) 4. Vista previa del avatar en grande |
 | `chat.group-room-events` | Sala de grupo: los miembros siguen hablando tras la petición y el servidor empuja sus mensajes | falta | L | 3 | session | 1. Abrir el socket autenticado y suscribirse a la sala (ver chat.realtime-socket) 2. Plegar group:event en el hilo (applyRoomEvent) sin duplicar con la petición 3. Línea «X está escribiendo» por miembro y silencio de 120 s |
-| `chat.realtime-socket` | Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura | falta | L | 3 | session | 1. Conexión WebSocket con bearer, latido y reconexión de 1 a 30 s con jitter 2. Almacén de eventos y suscripción por conversación 3. Relectura de la conversación al reconectar y eventos de reacción |
+| `chat.realtime-socket` | Un solo socket autenticado por cuenta: eventos de sala, reacciones, actividad, reintento con espera y relectura | parcial | L | 3 | session | 1. Conexión WebSocket con bearer, latido y reconexión de 1 a 30 s con jitter 2. Almacén de eventos y suscripción por conversación 3. Relectura de la conversación al reconectar y eventos de reacción |
 | `chat.tool-cards` | Tarjetas de resultado de herramienta: tiempo, mercado, FairCoin y tarea programada | falta | L | 3 | bloom:chat-chart-nodes, session | 1. Leer card.type y data del resultado de herramienta guardado con el mensaje 2. Tarjeta del tiempo y tarea programada (Card/Item) 3. Tarjetas de mercado y FairCoin con gráfico de precio |
 | `platform.account-switching` | Cambiar entre cuentas de Oxy y reflejarlo en toda la app | falta | L | 3 | session | 1. AccountFlow de OxyAccountUI (accounts(), switchTo()) cuando sea importable (G11 de oxy) 2. Selector de cuentas en la sección Cuenta 3. Recargar cada tienda al cambiar (ver account-lifecycle) |
 | `platform.diff-native-only-features` | Funciones solo nativas en el original: push, dispositivo conectado, llamada del sistema, cámara, contactos, ubicación | parcial | L | 3 | native:fcm | 1. Push (settings.push-registration-native) 2. Dispositivo conectado (platform.device-connection) 3. Llamada del sistema (platform.voice-system-call-android) 4. Contactos, ubicación y calendario como adjuntos |
@@ -1053,7 +1052,7 @@ La ola sale del impacto (4-5 = ola 1, 3 = ola 2, 2 = ola 3, 1 = ola 4); dentro d
 | `connectors.store-filters` | Filtros Oficial, Verificado y «Sin inicio de sesión», y orden (destacados, nombre, recientes) | falta | S | 2 | session |  |
 | `platform.diff-web-only-features` | Funciones solo web en el original: paleta, atajos, Get the app, /download, créditos de pago, descarga de auditoría, web push | parcial | S | 2 | ninguno |  |
 | `platform.pwa-manifest` | Manifiesto de la web instalable (nombre, iconos, pantalla completa, color #004403) | falta | S | 2 | bloom:platform-web-pwa |  |
-| `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | falta | S | 2 | bloom:platform-websocket |  |
+| `platform.realtime-activity` | Actividad en vivo de un gemie (qué está haciendo) en la fila y la conversación | falta | S | 2 | ninguno |  |
 | `platform.splash` | Pantalla de arranque con la marca de Gemies y esconderla al estar lista | parcial | S | 2 | ninguno |  |
 | `platform.voice-ringback` | Tono de llamada saliente (425 Hz, un segundo y cuatro de silencio) mientras marca | falta | S | 2 | bloom:platform-audio-playback |  |
 | `platform.voice-sound-effects` | Sonidos de la voz: pensando, herramienta, conectar y desconectar | falta | S | 2 | bloom:platform-audio-playback |  |
@@ -1229,7 +1228,7 @@ Lo que el código original necesita y Bloom aún no da. «Hueco» = número en l
 | ID | Qué pide a Bloom | Código original que lo necesita | Ítems | Hueco previo |
 |---|---|---|---|---|
 | `bloom-webview` (`chat-webview` `rt-webview`) | Nodo WebView. Nodo WebView para el terminal xterm del panel de trabajo / Un nodo WebView (Compose AndroidView / WKWebView / iframe) | `app/src/features/chat/ui/workspace/agent-terminal.tsx` | `chat.workspace-panel` `route:/agents/computer/:id` | hueco 14 |
-| `bloom-websocket-socketio` (`platform-websocket` `settings-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) YA existe en la std de Bloom (WebSocket.bloom, WebSocketExterns.kt en Android, socket-connection.ts en la web). Falta el protocolo Socket.IO v4 (framing de engine.io: open/ping/pong, conexión al namespace, paquetes de evento, acks, binarios) escrito en Bloom sobre esa std, o una WebSocketRoute plana en la API (AGENTS.md: añadir una ruta WebSocket se pregunta al dueño antes). / La std tiene WebSocket; falta Socket.IO v4 sobre él (o una ruta WebSocket plana, que hay que consultar) para eventos en vivo y el relé de modelos locales. | `sdk/src/realtime/connection.ts:5`, `app/src/features/realtime/runtime/use-app-realtime.ts:20` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` `platform.realtime-socket` `platform.realtime-account-events` `platform.realtime-activity` `settings.notifications-realtime` `settings.local-models` `settings.local-models-list-status` | hueco 16 (cerrado en la std; queda Socket.IO) |
+| `bloom-websocket-socketio` (`platform-websocket` `settings-websocket`) | Socket.IO sobre el WebSocket de la std. El cliente WebSocket (texto y binario) y Socket.IO v4 sin adjuntos binarios (SocketIO.bloom: SocketIOClient) YA existen en la std de Bloom, y la conexión de tiempo real de la cuenta va sobre él (GemiesRealtime, platform.realtime-socket). Queda lo de la voz y del dispositivo que usa este hueco. / La std ya tiene Socket.IO (SocketIOClient) y la app la conexión de la cuenta (GemiesRealtime, cuyo socket es público); falta el relé de modelos locales sobre ella (subscribe-user-runtime y sus peticiones). | `sdk/src/realtime/connection.ts:5`, `app/src/features/realtime/runtime/use-app-realtime.ts:20` | `platform.voice-call` `platform.voice-socket` `platform.device-connection` `settings.local-models` `settings.local-models-list-status` | hueco 16 (cerrado en la std, Socket.IO incluido) |
 | `bloom-audio-playback` (`chat-audio-playback` `platform-audio-playback`) | Reproductor de audio en la std. AudioPlayer en la biblioteca estándar (URL o archivo local, play/pausa/posición) para leer en voz alta, notas de voz y sonidos / Un AudioPlayer en la std para sonidos de la interfaz, el tono de llamada y los clips de lectura en voz alta (TTS). | `sdk/src/hooks/useTTS.ts:41`, `sdk/src/hooks/useSoundEffects.ts:26` | `chat.voice-notes` `chat.read-aloud` `chat.sounds` `platform.voice-ringback` `platform.voice-sound-effects` `platform.speech-synthesis` |  |
 | `bloom-share-sheet` (`chat-share-sheet` `platform-share-sheet` `settings-share-file`) | Hoja de compartir y guardar ficheros del sistema. Share.share(url, title) como módulo de la biblioteca estándar (Bloom ya tiene Share.kt en ui/, no .bloom) / API de la std para la hoja de compartir (Share en Android/iOS, navigator.share en web) con el resultado compartido/descartado. / API de la std para descargar un fichero en web y compartirlo con la hoja del sistema en móvil (más un campo de fecha). | `sdk/src/runtime/sharing.ts`, `app/src/features/chat/runtime/conversation-share.ts:17`, `app/src/features/settings/ui/security-section.tsx:37` | `chat.share-link` `chat.export-markdown` `platform.share-link-delivery` `settings.security-audit-export` |  |
 | `ag-avatar-parts` | AgentAvatar de un personaje por partes. AgentAvatar de Kotlin con shape, eyes, eyewear, accessory, mood y animación (hoy solo el preset, imagen fija; los vectores pesan 6 MB) | `sdk/src/lib/agent-character.ts:59` | `agents.avatar-custom-character` `agents.editor-look` | hueco 34 (parcial: solo preset) |

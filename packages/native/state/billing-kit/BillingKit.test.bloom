@@ -281,3 +281,15 @@ test("a payment line is its description or its type, and the day it was made wit
     #expect(transactionDetail(bare, locale: "en") == "$0.00")
   } catch { fatal("decode") }
 }
+
+test("a realtime balance lands over the credits held, and changes nothing before they were read") {
+  let store = BillingStore()
+  store.setBalance(12.0)
+  #expect(store.credits == none)
+  let read = try JSON.decode(ApiCredits.self, from: "{\"credits\":40,\"freeCredits\":10,\"dailyRefresh\":5}")
+  store.loadAccount(none, read)
+  store.setBalance(12.5)
+  #expect(store.credits?.credits == 12.5)
+  #expect(store.credits?.freeCredits == 10.0)
+  #expect(store.credits?.dailyRefresh == 5.0)
+}

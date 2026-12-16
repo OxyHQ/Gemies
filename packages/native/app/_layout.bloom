@@ -6,6 +6,7 @@ import Account
 import AccountLifecycle
 import ActivityKit
 import Api
+import AppRealtime
 import Catalog
 import CatalogKit
 import ChatKit
@@ -66,6 +67,14 @@ struct RootLayout: View {
     // The person's own gemies, for the drawer, from the first screen (not only once the middle tab has opened).
     .task(id: Session.shared.accountId ?? "") {
       await loadMyGemies()
+    }
+    // The account's realtime connection while someone is signed in, one hold per account (docs/realtime.mdx): the drawer's chats,
+    // the gemies' rows, the credits, the notifications and the connected accounts follow its events (`followAppRealtime`).
+    .task(id: Session.shared.accountId ?? "") {
+      guard let account = Session.shared.accountId else { return }
+      let stop = followAppRealtime(account: account)
+      defer { stop() }
+      await Task.cancellation
     }
     // The person's chats, for the drawer's history: read when the account changes, when the drawer opens and when a reply
     // starts or ends (a new chat joins the list, an answered one moves up).

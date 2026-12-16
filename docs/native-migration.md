@@ -1485,6 +1485,25 @@ es una coincidencia de dónde está el árbol de trabajo; en CI o en una copia f
   (Alia en Mention, `TurnAccess` de tres argumentos) sigue en producción. Comprobado: la web `--release` no lleva `localhost:4150`.
 - **Sin probar todavía**: entrar con una cuenta real (web y Android) y todo lo que se ve con sesión.
 
+## 2026-12-16: tiempo real (una conexión por cuenta)
+
+- **La conexión** es del SDK (`packages/sdk/bloom/lib/realtime`, `import Realtime`), portada de `realtime/connection.ts` y
+  `contract.ts` del original sobre `SocketIOClient` de la std de Bloom (el mismo que usa Mention), sin otro cliente:
+  `GemiesRealtime.shared(gemiesAPIBase)` (`Session.shared.realtime`), solo WebSocket, `{ token }` en cada handshake con el
+  portador que `Session.authorization()` lee en ese momento, reconexión de 1 a 30 s (`WebSocketBackoff.realtime`), pausa en
+  segundo plano. El cursor de la cuenta (`RealtimeLog`: `rt:sync` al conectar, huecos, `reset`, `noteSnapshot`) es puro y lo
+  prueban `Realtime.test.bloom` (el `connection.test.ts` del original) y un servidor simulado.
+- **Lo que mueve**: el SDK aplica `conversation`, `conversation.deleted` y `collections` a la lista del cajón
+  (`ChatRealtime.bloom`, el `store.ts` del original); la app (`lib/app-realtime`, `use-app-realtime.ts`) la fila de cada gemie,
+  sus no leídos, la presencia, el saldo, la bandeja de Activity y su punto, las cuentas conectadas, y relee al volver de una
+  desconexión y tras `reset`. La raíz la sostiene con `.task(id:)` sobre la cuenta.
+- **Fuera, a propósito**: la fusión de mensajes del hilo abierto y las reacciones (cada hilo es el `ChatStore` de su pantalla y
+  el turno añade la respuesta sin fusionar por id: `chat.realtime-socket`), la actividad «escribiendo…»
+  (`platform.realtime-activity`) y el runtime local (el nativo no tiene esa lista). Tras un handshake rechazado reintenta
+  `SocketIOClient` (4 s doblando hasta 30 s) en vez de 5 s hasta 60 s.
+- **Sin probar todavía**: eventos en vivo con una cuenta real. Una sonda sin token a `wss://api.gemies.ai/socket.io/` responde
+  el `open` de Engine.IO y rechaza el namespace con `44{"message":"Authentication required"}`, que `SocketIOClient` reintenta.
+
 ## CI
 
 - `.github/workflows/native-purity.yml` (PR/push que toquen `packages/native/**` o el gate): pruebas sintéticas

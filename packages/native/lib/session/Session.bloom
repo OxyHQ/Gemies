@@ -12,6 +12,7 @@ import Api
 import OxyClient
 import OxyCore
 import OxyHost
+import Realtime
 
 @Observable
 @MainActor
@@ -112,6 +113,12 @@ public final class Session {
   /// After a 401: asks the session for a new bearer once. True when it has one.
   public func refresh() async -> Bool {
     await account.session.credentials.refreshAccessToken("response-401") != none
+  }
+
+  /// The account's realtime connection to this build's API (docs/realtime.mdx): the app holds it while someone is signed in
+  /// (`followAppRealtime`), with the bearer `authorization()` reads on every connection.
+  public var realtime: GemiesRealtime {
+    GemiesRealtime.shared(gemiesAPIBase)
   }
 
   /// The API's calls that need the person, over `client()`.

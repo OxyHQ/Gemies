@@ -252,3 +252,46 @@ test("a group takes the gemies in the order they are chosen, at most six, and st
   #expect(picker.open == false)
   #expect(picker.chosen.isEmpty)
 }
+
+// FIXTURE: the person's own gemies as `GET /agents/me` lists them, in the server's order (thread activity).
+func ownGemie(_ id: String, _ said: String?, _ created: String, unread: Int = 0, external: String = "") -> ApiAgent {
+  let at = said.map { value in "\"\(value)\"" } ?? "null"
+  let computer = external.isEmpty ? "null" : external
+  let text = "{\"id\":\"\(id)\",\"name\":\"\(id)\",\"lastMessage\":\"was\",\"lastMessageAt\":\(at),\"createdAt\":\"\(created)\",\"unreadCount\":\(unread),\"external\":\(computer)}"
+  do { return try JSON.decode(ApiAgent.self, from: text) } catch { fatal("fixture") }
+}
+
+test("the sidebar's order is the server's: the newest thread first, a gemie nobody spoke to after them by creation, then by id") {
+  let quiet = ownGemie("q", none, "2026-12-03T00:00:00Z")
+  let older = ownGemie("o", "2026-12-01T10:00:00Z", "2026-11-01T00:00:00Z")
+  let newer = ownGemie("n", "2026-12-02T10:00:00Z", "2026-11-01T00:00:00Z")
+  let sorted = [quiet, older, newer].sorted(by: byThreadActivity)
+  #expect(sorted.map { agent in agent.id } == ["n", "o", "q"])
+  #expect(byThreadActivity(ownGemie("b", none, "x"), ownGemie("a", none, "x")))
+}
+
+test("a gemie's thread event writes its row and moves it up; an older line keeps the newer one but takes the unread count") {
+  let mine = [
+    ownGemie("a", "2026-12-02T10:00:00Z", "2026-11-01T00:00:00Z"),
+    ownGemie("b", "2026-12-01T10:00:00Z", "2026-11-01T00:00:00Z"),
+  ]
+  let moved = patchAgentRow(mine, "b", lastMessage: "hola", lastMessageAt: "2026-12-03T10:00:00Z", unreadCount: 3) ?? []
+  #expect(moved.map { agent in agent.id } == ["b", "a"])
+  #expect(moved[0].lastMessage == "hola")
+  #expect(moved[0].unreadCount == 3)
+  let replayed = patchAgentRow(moved, "b", lastMessage: "before", lastMessageAt: "2026-12-02T09:00:00Z", unreadCount: 1) ?? []
+  #expect(replayed[0].lastMessage == "hola")
+  #expect(replayed[0].lastMessageAt == "2026-12-03T10:00:00Z")
+  #expect(replayed[0].unreadCount == 1)
+  #expect(patchAgentRow(mine, "z", lastMessage: "x", lastMessageAt: "2026-12-03T10:00:00Z", unreadCount: 0) == none)
+}
+
+test("a deletion sets the thread's unread total; presence moves only an external gemie's computer") {
+  let mine = [
+    ownGemie("a", "2026-12-02T10:00:00Z", "2026-11-01T00:00:00Z", unread: 4),
+    ownGemie("x", none, "2026-11-01T00:00:00Z", external: "{\"cli\":\"claude\",\"online\":false}"),
+  ]
+  #expect(agentsWithUnread(mine, "a", 1)[0].unreadCount == 1)
+  #expect(agentsWithPresence(mine, "x", online: true)[1].external?.online == true)
+  #expect(agentsWithPresence(mine, "a", online: true)[0].external == none)
+}

@@ -39,6 +39,12 @@ public final class BillingStore {
     accountState = left == none ? .failed : .ready
   }
 
+  /// The balance as the server settled it (a realtime `credits` event), over the credits held; nothing before they were read.
+  public func setBalance(_ balance: Double) {
+    guard let held = credits else { return }
+    credits = held.with(credits: balance)
+  }
+
   public func loadTransactions(_ list: [ApiTransaction]) { transactions = list }
 
   public func clearAccount() {

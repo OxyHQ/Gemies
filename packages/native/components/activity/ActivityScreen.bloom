@@ -32,7 +32,7 @@ func loadActivity(_ offset: Int) async {
 
 /// The first read for whoever is signed in now (and nothing for nobody).
 @MainActor
-func startActivity() async {
+public func startActivity() async {
   let store = ActivityStore.shared
   if Session.shared.signedIn {
     if store.state == .signedOut { store.choose(store.filter) }

@@ -41,7 +41,7 @@ func loadStore(_ offset: Int) async {
 
 /// `GET /mcp/installed` into the store.
 @MainActor
-func loadConnected() async {
+public func loadConnected() async {
   let store = ConnectorsStore.shared
   if !Session.shared.signedIn { return }
   if store.connections.isEmpty { store.showConnected(.loading) }

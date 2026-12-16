@@ -161,3 +161,70 @@ public func grantedFamilies(_ grants: [String]) -> [String] {
 
 /// Whether the gemie accepts tasks: its `status` is `active` (a missing one is not).
 public func isAccepting(_ agent: ApiAgent) -> Bool { agent.status == "active" }
+
+/// The sidebar's order of the person's own gemies, exactly as the API's `listAgentsByAuthor` states it (`byThreadActivity`): the newest
+/// thing said in the thread first, a gemie nobody has spoken to after them by when it was made, newest first, and the id breaking a tie.
+/// A missing `lastMessageAt` sorts last. Whether `a` goes before `b`.
+public func byThreadActivity(_ a: ApiAgent, _ b: ApiAgent) -> Bool {
+  if a.lastMessageAt != b.lastMessageAt {
+    guard let spokenA = a.lastMessageAt else { return false }
+    guard let spokenB = b.lastMessageAt else { return true }
+    return spokenA > spokenB
+  }
+  if a.createdAt != b.createdAt { return (a.createdAt ?? "") > (b.createdAt ?? "") }
+  return a.id > b.id
+}
+
+/// What the server says about one gemie's thread (a realtime `conversation` event) written into its row of `mine`: the newest line,
+/// when it was said and what is unread, the list kept in the server's order (`patchAgentRow`). An older line never replaces a newer
+/// one (an event replayed over a fresher read): only the unread count is taken. None when the gemie is not in the list.
+public func patchAgentRow(
+  _ mine: [ApiAgent],
+  _ agentId: String,
+  lastMessage: String?,
+  lastMessageAt: String?,
+  unreadCount: Int,
+) -> [ApiAgent]? {
+  var changed = false
+  var next: [ApiAgent] = []
+  for agent in mine {
+    if agent.id != agentId {
+      next.append(agent)
+      continue
+    }
+    changed = true
+    var older = false
+    if let held = agent.lastMessageAt, let said = lastMessageAt { older = said < held }
+    if older {
+      next
+      .append(
+        agent.with(lastMessage: agent.lastMessage, lastMessageAt: agent.lastMessageAt, unreadCount: unreadCount, external: agent.external),
+      )
+    } else {
+      next.append(agent.with(lastMessage: lastMessage, lastMessageAt: lastMessageAt, unreadCount: unreadCount, external: agent.external))
+    }
+  }
+  return changed ? next.sorted(by: byThreadActivity) : none
+}
+
+/// A gemie's thread lost a conversation (a realtime `conversation.deleted` event): its row's unread total as the server counts it now.
+public func agentsWithUnread(_ mine: [ApiAgent], _ agentId: String, _ unreadCount: Int) -> [ApiAgent] {
+  mine.map { agent in
+    agent.id == agentId
+      ? agent.with(lastMessage: agent.lastMessage, lastMessageAt: agent.lastMessageAt, unreadCount: unreadCount, external: agent.external)
+      : agent
+  }
+}
+
+/// An external gemie's computer came online or went away (a realtime `presence` signal, ADR 0030); a gemie that runs here is left as it is.
+public func agentsWithPresence(_ mine: [ApiAgent], _ agentId: String, online: Bool) -> [ApiAgent] {
+  mine.map { agent in
+    guard agent.id == agentId, let computer = agent.external else { return agent }
+    return agent.with(
+      lastMessage: agent.lastMessage,
+      lastMessageAt: agent.lastMessageAt,
+      unreadCount: agent.unreadCount,
+      external: ApiAgentExternal(cli: computer.cli, online: online),
+    )
+  }
+}
