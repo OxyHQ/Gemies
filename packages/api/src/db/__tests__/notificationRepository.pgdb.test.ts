@@ -334,6 +334,32 @@ describe('push tokens', () => {
     expect(await hasActivePushToken(db, USER)).toBe(false);
   });
 
+  it('records an Expo token unless told otherwise, and an FCM token as one', async () => {
+    // The sender picks the channel by `service`, never by the token's shape.
+    const expo = await upsertPushToken(db, USER, TOKEN);
+    expect(expo.service).toBe('expo');
+
+    const fcm = await upsertPushToken(
+      db,
+      USER,
+      'fcm-registration:token_0123456789',
+      'd',
+      'android',
+      'fcm',
+    );
+    expect(fcm.service).toBe('fcm');
+    expect((await listActivePushTokens(db, USER)).map((t) => t.service).sort()).toEqual([
+      'expo',
+      'fcm',
+    ]);
+  });
+
+  it('refuses a service the sender has no channel for', async () => {
+    await expect(
+      db.insert(pushTokens).values({ oxyUserId: USER, token: 'x', service: 'apns' as 'fcm' }),
+    ).rejects.toThrow();
+  });
+
   it('touches last_used_at for the given ids, and no-ops on an empty list', async () => {
     const token = await upsertPushToken(db, USER, TOKEN);
     expect(token.lastUsedAt).toBeNull();

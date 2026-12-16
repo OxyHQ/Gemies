@@ -42,6 +42,7 @@ import {
   type NotificationPriority,
   type NotificationStatus,
   type NotificationTypeValue,
+  type PushTokenService,
 } from '../schema/notifications';
 
 export type NotificationRow = typeof notifications.$inferSelect;
@@ -257,7 +258,8 @@ export async function listActivePushTokens(
  *
  * `device_id` and `platform` are written only when SUPPLIED, matching the
  * source's conditional `$set` — a re-registration that omits them must not erase
- * what the first one recorded.
+ * what the first one recorded. `service` is always written: it is what the token
+ * is a token of, which the caller always knows.
  */
 export async function upsertPushToken(
   db: ApiDatabase,
@@ -265,6 +267,7 @@ export async function upsertPushToken(
   token: string,
   deviceId?: string,
   platform?: string,
+  service: PushTokenService = 'expo',
 ): Promise<PushTokenRow> {
   const optional = {
     ...(deviceId ? { deviceId } : {}),
@@ -273,10 +276,10 @@ export async function upsertPushToken(
 
   const [row] = await db
     .insert(pushTokens)
-    .values({ oxyUserId, token, active: true, ...optional })
+    .values({ oxyUserId, token, service, active: true, ...optional })
     .onConflictDoUpdate({
       target: [pushTokens.oxyUserId, pushTokens.token],
-      set: { active: true, ...optional, updatedAt: new Date() },
+      set: { active: true, service, ...optional, updatedAt: new Date() },
     })
     .returning();
 
@@ -298,7 +301,7 @@ export async function deactivatePushToken(
   return result.count > 0;
 }
 
-/** Deactivate by TOKEN alone — an Expo `DeviceNotRegistered` names no account. */
+/** Deactivate by TOKEN alone — an Expo `DeviceNotRegistered` or an FCM "not registered" names no account. */
 export async function deactivatePushTokenByToken(db: ApiDatabase, token: string): Promise<void> {
   await db.update(pushTokens).set({ active: false }).where(eq(pushTokens.token, token));
 }
